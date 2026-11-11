@@ -722,10 +722,17 @@ export class SceneryAdditions {
 		// above the composite ground at runtime (Swimmer).
 		const manateeLoop = [ [ 40, - 5.0, 66 ], [ 56, - 5.6, 70 ], [ 62, - 5.2, 80 ], [ 52, - 6.0, 86 ], [ 40, - 5.8, 82 ], [ 34, - 5.0, 72 ] ];
 		const sharkLoop = [ [ 72, - 5.5, 92 ], [ 60, - 8.0, 104 ], [ 50, - 9.5, 118 ], [ 46, - 10.0, 132 ], [ 58, - 8.5, 136 ], [ 70, - 6.5, 126 ], [ 76, - 5.5, 108 ] ];
+		// swim.freq: the body wave's beat in Hz at the loop's speed (required — Swimmer validates it);
+		// the wave's shape (bodyLength, swimAxis, swimAmp, swimK) is the species' material, MODELS
+		// above. Tuning values, not measurements — the models carry no animation: by Tidewater's own
+		// tail-beat law (Fish.js: f0 + f1 x body lengths / s) a 3.5 m grazer at 0.16 BL/s beats like
+		// its turtle (0.34 Hz) and a 3.6 m shark at 0.47 BL/s a little under its barracuda and tarpon
+		// (0.85 Hz); both waves run down the body faster than the animal swims. The two manatees are
+		// one model, so one material: they are drawn with one phase, and their beats are kept equal.
 		const swimmers = [
-			{ id: 'manatee-1', model: 'manatee', path: manateeLoop, speed: 0.55, phase: 0.0, clearance: 1.1, ceiling: - 2.5, bob: { amp: 0.25, freq: 0.05 }, drawDistance: 120 },
-			{ id: 'manatee-2', model: 'manatee', path: manateeLoop.map( ( p ) => [ p[ 0 ] + 2.5, p[ 1 ] + 0.4, p[ 2 ] - 1.5 ] ), speed: 0.52, phase: 0.12, clearance: 1.3, ceiling: - 2.5, bob: { amp: 0.3, freq: 0.04 }, drawDistance: 120 },
-			{ id: 'hammerhead', model: 'hammerhead', path: sharkLoop, speed: 1.7, phase: 0.4, clearance: 2.0, ceiling: - 3.0, drawDistance: 140 },
+			{ id: 'manatee-1', model: 'manatee', path: manateeLoop, speed: 0.55, phase: 0.0, clearance: 1.1, ceiling: - 2.5, swim: { freq: 0.35 }, bob: { amp: 0.25, freq: 0.05 }, drawDistance: 120 },
+			{ id: 'manatee-2', model: 'manatee', path: manateeLoop.map( ( p ) => [ p[ 0 ] + 2.5, p[ 1 ] + 0.4, p[ 2 ] - 1.5 ] ), speed: 0.52, phase: 0.12, clearance: 1.3, ceiling: - 2.5, swim: { freq: 0.35 }, bob: { amp: 0.3, freq: 0.04 }, drawDistance: 120 },
+			{ id: 'hammerhead', model: 'hammerhead', path: sharkLoop, speed: 1.7, phase: 0.4, clearance: 2.0, ceiling: - 3.0, swim: { freq: 0.75 }, drawDistance: 140 },
 		];
 		// reef-fish communities (Tidewater's species) at the wreck and the temple: homes picked by
 		// the vendor's own spot search inside each zone (depth bands, anchors)
@@ -889,7 +896,10 @@ export class SceneryAdditions {
 
 				const model = this._model( s.model );
 				model.load( { ...loadOpts, mode: 'swim' } );
-				const sw = new Swimmer( { ...s, model }, { parent: group, groundAt: ( x, z ) => this.floor.floorHeightAt( x, z ) } );
+				// an invalid definition (Swimmer validates it when built) is reported and left out, as a
+				// model or a fish community that fails is: optional scenery never stops the game loading
+				let sw;
+				try { sw = new Swimmer( { ...s, model }, { parent: group, groundAt: ( x, z ) => this.floor.floorHeightAt( x, z ) } ); } catch ( e ) { console.error( 'SceneryAdditions swimmer ' + s.id, e ); continue; }
 				cat.swimmers.push( sw );
 				work.push( sw.load() );
 

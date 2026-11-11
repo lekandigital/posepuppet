@@ -461,6 +461,162 @@ check('containment band is the sampler\'s (12 m), never the 55 m region band', n
   check('the lighthouse stands on high ground (> 8 m) near the water', !!lh && T.heightAt(lh.x, lh.z) > 8, lh);
   // the composite ground: without GPU fields every structure query is −Infinity, so the reef wins
   check('composite ground falls back to the reef where no field is loaded', a1.ground.structureAt(-78, 58) === reef.structureAt(-78, 58) && a1.floor.floorHeightAt(0, 66) === reef.floorHeightAt(0, 66));
+
+  // ---- the imported swimmers (regression). No wildlife definition carried `swim.freq`, and
+  // Swimmer.update() read it unguarded: the app's first frame threw "Cannot read properties of
+  // undefined (reading 'freq')" and the loader never got past "Compiling shaders…". The session
+  // that wrote the layer never got a frame out of the app (eval/ASSET_PASS_NOTES.md §5.1), so no
+  // swimmer had ever been stepped. The checks below run the app's own code on the real
+  // definitions without a GPU: the swim materials (uniform blocks only), the Swimmer, and the
+  // layer's start-up exactly as DolphinApp.init() drives it.
+  const { Swimmer, swimFrequency } = await import('../src/additions/Swimmers.js');
+  const { SceneryModel, buildMaterial } = await import('../src/additions/GLBScenery.js');
+  const { Group, Vector3, BufferGeometry, PerspectiveCamera } = await import('../vendor/tidewater/src/engine/index.js');
+  type SwimDef = { id: string; model: string; path: number[][]; speed: number; phase: number; clearance: number; ceiling: number; swim?: { freq?: unknown } };
+  const TAU = Math.PI * 2;
+  const thrown = (fn: () => unknown): string | null => { try { fn(); return null; } catch (e) { return String((e as Error).message); } };
+  const validFreq = (d: SwimDef) => !!d.swim && typeof d.swim.freq === 'number' && Number.isFinite(d.swim.freq) && d.swim.freq > 0;
+  const defs = P.wildlife.swimmers as SwimDef[];
+  check('wildlife swimmers: the manatee pair and the hammerhead', defs.map((d) => d.id).join() === 'manatee-1,manatee-2,hammerhead', defs.map((d) => d.id));
+  check('every wildlife swimmer has a finite body-wave frequency above 0 Hz (swim.freq)', defs.every(validFreq), Object.fromEntries(defs.map((d) => [d.id, d.swim ? d.swim.freq : 'no swim block'])));
+  // the wave's shape stays the species' material (MODELS): the fix adds the beat, nothing else
+  const SHAPE: Record<string, { bodyLength: number; swimAxis: number[]; swimAmp: number; swimK: number }> = { manatee: { bodyLength: 3.5, swimAxis: [0, 1, 0], swimAmp: 0.13, swimK: 3.2 }, hammerhead: { bodyLength: 3.6, swimAxis: [1, 0, 0], swimAmp: 0.2, swimK: 4.6 } };
+  check('the species\' body-wave shape is unchanged (bodyLength, swimAxis, swimAmp, swimK)', Object.entries(SHAPE).every(([id, s]) => MODELS[id].swim === true && MODELS[id].bodyLength === s.bodyLength && MODELS[id].swimAmp === s.swimAmp && MODELS[id].swimK === s.swimK && MODELS[id].swimAxis.join() === s.swimAxis.join()));
+
+  // validation: a missing or invalid frequency is a descriptive error naming the swimmer, raised
+  // when the swimmer is built — not an undefined-property exception inside the frame loop
+  const bad: [string, unknown][] = [['no swim block', undefined], ['no freq', {}], ['zero', { freq: 0 }], ['negative', { freq: -0.4 }], ['NaN', { freq: NaN }], ['infinite', { freq: Infinity }], ['a string', { freq: '0.35' }], ['null', { freq: null }]];
+  const rejected = bad.map(([what, swim]) => [what, thrown(() => swimFrequency({ id: 'probe-7', swim }))]);
+  check('swimFrequency rejects a missing, zero, negative, NaN, infinite or non-numeric swim.freq with an error naming the swimmer', rejected.every(([, m]) => typeof m === 'string' && m.includes('"probe-7"') && m.includes('swim.freq')), rejected.filter(([, m]) => !(typeof m === 'string' && m.includes('"probe-7"') && m.includes('swim.freq'))));
+  check('swimFrequency returns a valid frequency as it is', thrown(() => swimFrequency({ id: 'ok', swim: { freq: 0.35 } })) === null && swimFrequency({ id: 'ok', swim: { freq: 0.35 } }) === 0.35);
+  const floorAt = (x: number, z: number) => a1.floor.floorHeightAt(x, z);
+  const mkModel = (id: string) => { const material = buildMaterial({}, {}, { ...MODELS[id], mode: 'swim' }, 'unit-' + id); return { id, ready: true, load: async () => {}, material, lods: [{ prims: [{ geometry: new BufferGeometry(), material }], tris: 0 }] }; };
+  {
+    const parent = new Group();
+    const msg = thrown(() => new Swimmer({ ...defs[2]!, id: 'no-beat', swim: undefined, model: mkModel('hammerhead') }, { parent, groundAt: floorAt }));
+    check('a Swimmer without swim.freq fails when it is built (by id), and joins nothing to the scene', typeof msg === 'string' && msg.includes('"no-beat"') && msg.includes('swim.freq') && parent.children.length === 0, msg);
+  }
+
+  // each real definition on the real swim material: 20 s of frames
+  for (const def of defs) {
+    const model = mkModel(def.model);
+    const u = model.material.uniforms;
+    const parent = new Group();
+    let sw: InstanceType<typeof Swimmer> | null = null;
+    const built = thrown(() => { sw = new Swimmer({ ...def, model }, { parent, groundAt: floorAt }); });
+    if (built !== null || sw === null) { check(`${def.id}: builds`, false, built); continue; }
+    const s = sw as InstanceType<typeof Swimmer> & { swimPhase: number; _dPhase: number; dist: number; pos: { x: number; y: number; z: number }; group: { quaternion: { x: number; y: number; z: number; w: number } }; meshes: unknown[] };
+    await s.load();
+    const eye = new Vector3(55, -6, 100); // inside every swimmer's draw distance
+    const dt = 1 / 60, seconds = 20, d0 = s.dist;
+    let finite = true, written = true, held = true, turned = 0, prev = s.swimPhase;
+    const stepped = thrown(() => {
+      for (let i = 0; i < seconds / dt; i++) {
+        s.update(dt, eye);
+        const ph = s.swimPhase, q = s.group.quaternion;
+        if (!(Number.isFinite(ph) && ph >= 0 && ph < TAU && Number.isFinite(s._dPhase) && s._dPhase > 0)) finite = false;
+        if (![s.pos.x, s.pos.y, s.pos.z, q.x, q.y, q.z, q.w].every(Number.isFinite)) finite = false;
+        if (u.swimPhase.value !== ph || u.swimDPhase.value !== s._dPhase) written = false;
+        if (s.pos.y > def.ceiling + 1e-9 || s.pos.y < Math.min(def.ceiling, floorAt(s.pos.x, s.pos.z) + def.clearance) - 1e-9) held = false;
+        turned += (ph < prev ? ph + TAU : ph) - prev;
+        prev = ph;
+      }
+    });
+    const beats = turned / TAU, want = validFreq(def) ? (def.swim!.freq as number) * seconds : NaN, travelled = s.dist - d0;
+    check(`${def.id}: 20 s of frames without an exception, one mesh on the swim material`, stepped === null && s.meshes.length === 1, stepped);
+    check(`${def.id}: body-wave phase finite in [0, 2π), pose finite, every frame`, stepped === null && finite);
+    check(`${def.id}: the phase and its per-frame step reach the material (swimPhase, swimDPhase)`, stepped === null && written);
+    check(`${def.id}: beats at its swim.freq (${want / seconds} Hz, within 4 % as the pace eases)`, Math.abs(beats / want - 1) < 0.04, { beats: +beats.toFixed(2), want: +want.toFixed(2) });
+    check(`${def.id}: still follows its loop at its own speed (${def.speed} m/s ± 16 %), above the seabed, below its ceiling`, Math.abs(travelled / (def.speed * seconds) - 1) < 0.16 && held, { travelledM: +travelled.toFixed(1), held });
+  }
+
+  // Swimmers of one model share that model's one material (SceneryModel builds it once), so the
+  // GPU draws them all with the phase written last. Their own phases therefore have to stay
+  // together: equal swim.freq (the pace easing moves them a little, never apart). Found in the
+  // running app: at 0.35 / 0.33 Hz the manatee pair was drawn at the second one's beat, and the
+  // first one's setting had no effect.
+  for (const id of new Set(defs.map((d) => d.model))) {
+    const group = defs.filter((d) => d.model === id);
+    if (group.length < 2) continue;
+    let apart = 0;
+    const failed = thrown(() => {
+      const model = mkModel(id), parent = new Group(), eye = new Vector3(55, -6, 100);
+      const sws = group.map((d) => new Swimmer({ ...d, model }, { parent, groundAt: floorAt }) as unknown as { swimPhase: number; update(dt: number, eye: unknown): void });
+      for (let i = 0; i < 600 * 60; i++) {
+        for (const s of sws) s.update(1 / 60, eye);
+        for (const s of sws) { const d = s.swimPhase - sws[0]!.swimPhase; apart = Math.max(apart, Math.abs(Math.atan2(Math.sin(d), Math.cos(d)))); }
+      }
+    });
+    check(`${group.map((d) => d.id).join(' + ')}: one model, so one material and one drawn phase — their own phases stay within 0.5 rad of each other over 10 min`, failed === null && apart < 0.5, failed ?? { maxApartRad: +apart.toFixed(3) });
+  }
+
+  // the layer's start-up as DolphinApp.init() drives it, in every loading mode. Headless there is
+  // no GPU to upload geometry and textures to: the instanced scenery stays not-ready (the layer
+  // tolerates that by design); the swim models come up on their real materials with empty
+  // geometry, so the swimmers are built, meshed and stepped as in the app, and the fish too.
+  (SceneryModel.prototype as unknown as { _load: unknown })._load = async function (this: { id: string; def: object; lods: unknown[]; ready: boolean }, opts: { mode?: string }) {
+    if (opts.mode !== 'swim') return;
+    const material = buildMaterial({}, {}, { ...this.def, mode: 'swim' }, 'unit-layer-' + this.id);
+    this.lods = [{ prims: [{ geometry: new BufferGeometry(), material }], tris: 0 }];
+    this.ready = true;
+  };
+  const camera = new PerspectiveCamera(55, 16 / 9, 0.1, 2000);
+  camera.position.set(20, -3, 70);
+  camera.updateMatrixWorld();
+  type Layer = InstanceType<typeof SceneryAdditions> & { categories: Map<string, { group: { visible: boolean }; swimmers: { time: number; swimPhase: number; ready: boolean; meshes: { material: { uniforms: { swimPhase: { value: number } } } }[]; def: { id: string } }[]; fish: unknown[] }> };
+  const boot = async (query: string, edit?: (a: Layer) => void) => {
+    const a = new SceneryAdditions({ ...mkApp(), qs: new URLSearchParams(query) }) as Layer;
+    if (edit) edit(a);
+    await a.load();
+    for (let i = 0; i < 2; i++) a.update(1 / 60, camera); // DolphinApp.precompile(): one frame per water variant
+    a.attach();
+    for (let i = 0; i < 2; i++) a.update(1 / 60, camera); // the warm-up frames (the frame that threw)
+    for (let i = 0; i < 120; i++) a.update(1 / 60, camera); // two seconds of play
+    return a;
+  };
+  const swimmersOf = (a: Layer) => a.categories.get('wildlife')!.swimmers;
+  const swimming = (a: Layer) => swimmersOf(a).every((w) => w.ready && w.meshes.length === 1 && Math.abs(w.time - 124 / 60) < 1e-9 && Number.isFinite(w.swimPhase));
+  // [ query, swimmers built, swimmers stepped ] — ?original loads everything but leaves it switched off
+  for (const [query, n, steps] of [['', 3, true], ['enhanced', 3, true], ['original', 3, false], ['additions=wildlife', 3, true], ['additions=kelpWall,wreck', 0, true], ['noAdditions', 0, true], ['lazyAdditions', 3, true]] as [string, number, boolean][]) {
+    let a: Layer | null = null;
+    const failed = await boot(query).then((l) => { a = l; return null; }, (e: Error) => e.message);
+    const l = a as Layer | null;
+    check(`start-up ${query ? '?' + query : '(default)'}: load, precompile and warm-up frames, two seconds of play — no exception; ${n} swimmers ${steps ? 'swimming' : 'built and idle'}`, failed === null && !!l && l.ready && l.attached && swimmersOf(l).length === n && (steps ? swimming(l) : swimmersOf(l).every((w) => w.time === 0)), failed);
+  }
+
+  {
+    const l = await boot('enhanced').catch(() => null);
+    const sw = l ? swimmersOf(l) : [];
+    const mat = (i: number) => sw[i]!.meshes[0]!.material;
+    check('in the layer the manatee pair is drawn with one material (the hammerhead has its own), each carrying the phase written last', sw.length === 3 && sw.every((w) => w.meshes.length === 1) && mat(0) === mat(1) && mat(0) !== mat(2) && mat(1).uniforms.swimPhase.value === sw[1]!.swimPhase && mat(2).uniforms.swimPhase.value === sw[2]!.swimPhase);
+  }
+
+  // Original / Enhanced: everything off is Tidewater's own contact surface and an idle layer; on again resumes
+  {
+    const a = await boot('original');
+    const off = !a.anyOn && [...a.categories.values()].every((c) => !c.group.visible) && a.structureAt(56, 114) === -Infinity && a.ground.structureAt(-78, 58) === reef.structureAt(-78, 58) && a.floor.floorHeightAt(0, 66) === reef.floorHeightAt(0, 66);
+    check('Original (?original): every category off, the contact surface is Tidewater\'s own, no swimmer is stepped', off && swimmersOf(a).every((w) => w.time === 0));
+    let on = false;
+    const toggled = thrown(() => {
+      a.setAll(true);
+      for (let i = 0; i < 60; i++) a.update(1 / 60, camera);
+      on = a.allOn && swimmersOf(a).every((w) => Math.abs(w.time - 1) < 1e-9 && Number.isFinite(w.swimPhase));
+      a.setCategory('wildlife', false);
+      for (let i = 0; i < 60; i++) a.update(1 / 60, camera);
+    });
+    check('Enhanced switched on at runtime: the swimmers start swimming; the wildlife category off again: they hold still', toggled === null && on && !a.allOn && swimmersOf(a).every((w) => Math.abs(w.time - 1) < 1e-9), toggled);
+  }
+
+  // optional content never stops the game: an invalid definition is reported by id and left out
+  {
+    const errors: string[] = [];
+    const consoleError = console.error;
+    console.error = (...args: unknown[]) => { errors.push(args.map((x) => (x instanceof Error ? x.message : String(x))).join(' ')); };
+    let a: Layer | null = null;
+    const failed = await boot('enhanced', (l) => { (l.placed.wildlife.swimmers as SwimDef[]).push({ ...defs[2]!, id: 'no-beat-shark', swim: { freq: 0 } }); }).then((l) => { a = l; return null; }, (e: Error) => e.message).finally(() => { console.error = consoleError; });
+    const l = a as Layer | null;
+    check('a wildlife definition with an invalid swim.freq is reported once, by id, and left out: the layer still loads and the three valid swimmers swim', failed === null && !!l && swimmersOf(l).length === 3 && swimming(l) && errors.length === 1 && errors[0]!.includes('"no-beat-shark"') && errors[0]!.includes('swim.freq'), { failed, errors });
+  }
 }
 
 console.log(failed === 0 ? '\nall passed' : `\n${failed} FAILED`);

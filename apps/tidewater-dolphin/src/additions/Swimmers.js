@@ -48,12 +48,34 @@ export function loopPath( points, step = 0.5 ) {
 
 }
 
+// The body-wave frequency of a swimmer definition: tail beats per second (Hz) at the loop's own
+// speed. Required, finite and above zero. A definition without one is a configuration error and
+// is reported here, by swimmer id, when the swimmer is built — not as an undefined-property
+// exception (or a frozen, backward or NaN wave) inside the frame loop. There is no default: the
+// beat is species tuning and is authored with the definition.
+export function swimFrequency( def ) {
+
+	const freq = def && def.swim ? def.swim.freq : undefined;
+	if ( typeof freq !== 'number' || ! Number.isFinite( freq ) || freq <= 0 ) {
+
+		const got = typeof freq === 'string' ? JSON.stringify( freq ) : String( freq );
+		throw new Error( `Swimmer "${ def && def.id }": swim.freq must be a finite body-wave frequency above 0 Hz (got ${ got })` );
+
+	}
+
+	return freq;
+
+}
+
 export class Swimmer {
 
 	// def: { id, model, path: [ [ x, y, z ], ... ], speed (m/s), phase (0..1 along the loop), clearance,
-	//        ceiling, swim: { amp, freq (Hz), k, axis }, bob: { amp, freq } }
+	//        ceiling, swim: { freq (Hz) }, bob: { amp, freq } }
+	// swim.freq is required (swimFrequency above). The wave's shape — bodyLength, swimAxis, swimAmp,
+	// swimK — belongs to the species' material (MODELS in SceneryAdditions.js), not to the definition.
 	constructor( def, { parent, groundAt } ) {
 
+		this.swimFreq = swimFrequency( def ); // throws on a missing / invalid swim.freq, before anything joins the scene
 		this.def = def;
 		this.model = def.model;
 		this.groundAt = groundAt;
@@ -164,8 +186,7 @@ export class Swimmer {
 		// speed eases along the loop (slow in the turns), the body wave rate follows the speed
 		const sp = this.speed * ( 1 + 0.15 * Math.sin( this.time * 0.37 + ( this.def.phase || 0 ) * 7 ) );
 		this.dist += sp * dt;
-		const sw = this.def.swim;
-		const dPhase = TAU * sw.freq * ( 0.75 + 0.25 * sp / this.speed ) * dt;
+		const dPhase = TAU * this.swimFreq * ( 0.75 + 0.25 * sp / this.speed ) * dt;
 		this.swimPhase = ( this.swimPhase + dPhase ) % TAU;
 		this._dPhase = dPhase;
 		this._place( dt );
