@@ -95,7 +95,11 @@ export function analyze({ tape, signals, dump, adapter, latencyFloorMs = 0 }) {
   }
 
   const heading = ch.heading ? unwrap(S.map((x) => ch.heading(x.s))) : null;
-  const yawRateDeg = heading ? rate(ts, heading).map((v) => (v * 180) / Math.PI * (ch.rightSign ?? 1)) : null;
+  // turn rate in °/s, + = right: the game's own rate when it has one (globe worlds: heading vs north
+  // spins near a pole), else the derivative of the unwrapped heading
+  const yawRateDeg = ch.turnRateDeg
+    ? S.map((x) => ch.turnRateDeg(x.s) * (ch.rightSign ?? 1))
+    : heading ? rate(ts, heading).map((v) => (v * 180) / Math.PI * (ch.rightSign ?? 1)) : null;
   const speed = ch.speed ? S.map((x) => ch.speed(x.s)) : null;
   const depth = ch.depth ? S.map((x) => ch.depth(x.s)) : null;
   const alt = ch.altitude ? S.map((x) => ch.altitude(x.s)) : null;
