@@ -13,10 +13,12 @@ export default {
     this.label = `BodyArcade Rowing · profile ${profile}`;
     await page.waitForTimeout(400);
   },
+  speed: { eps: 0.04, cruise: 0.18, unit: 'game units' },
   sampler: `() => { const f = window.__FLIGHT; if (!f) return null; const s = f.state(); if (!s) return null; const r = f.row();
     return { heading: s.heading, hr: s.headingRateDegS, speed: s.speed, phase: s.phase, vehicle: s.vehicle, pos: s.pos,
       reason: r && r.reason, spm: r ? r.strokeRate * 60 : 0, turn: r && r.turnRate, cruise: r && r.cruiseArmed }; }`,
-  channels: { heading: (s) => s.heading, turnRateDeg: (s) => s.hr, rightSign: -1, speed: (s) => s.speed, tracking: (s) => String(s.reason) },
+  // the boat heading is integrated only from turn input (Boat.ts:259); headingRateDegS stays 0 for boats
+  channels: { heading: (s) => s.heading, rightSign: -1, speed: (s) => s.speed, tracking: (s) => String(s.reason) },
   highlight(s) { return s.speed > 0 ? { score: s.speed * 50, tags: ['pulling'] } : { score: 0, tags: [] }; },
   summary(samples) {
     const S = samples.filter((x) => x.s); if (!S.length) return {};

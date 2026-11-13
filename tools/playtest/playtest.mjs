@@ -77,6 +77,10 @@ let stopCast = null;
 const run = { game: { id: adapter.id, label: adapter.label }, motion, started: new Date().toISOString(), capture, outDir };
 try {
   await injectAgent(context, agentPath);
+  // never send analytics from playtests (the live site has PostHog); blocked requests are counted
+  let blocked = 0;
+  for (const re of adapter.block ?? []) await context.route(re, (r) => { blocked++; return r.abort(); });
+  run.blockedRequests = () => blocked;
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text().slice(0, 300)}`); });
@@ -133,6 +137,7 @@ if (capFrames.length) {
   run.capturedFrames = kept.length;
   if (!flag('keep-frames')) { rmSync(resolve(outDir, 'frames'), { recursive: true, force: true }); rmSync(resolve(outDir, 'frames.txt'), { force: true }); }
 }
+if (typeof run.blockedRequests === 'function') run.blockedRequests = run.blockedRequests();
 writeFileSync(resolve(outDir, 'run.json'), JSON.stringify(run, null, 1));
 writeFileSync(resolve(outDir, 'report.md'), markdown(run));
 const a = run.analysis;

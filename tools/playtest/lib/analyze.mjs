@@ -145,12 +145,16 @@ export function analyze({ tape, signals, dump, adapter, latencyFloorMs = 0 }) {
     if (e.speed && speed && ii.length) {
       const base = speed[ii[0]];
       const end = mean(settle.map((i) => speed[i]));
-      if (e.speed === 'up') check('speeds up', end - base > 0.5 || end > 3.5, `${r(base)} → ${r(end)} m/s`);
-      if (e.speed === 'down') check('slows down', end < base - 0.3, `${r(base)} → ${r(end)} m/s`);
-      if (e.speed === 'hold') check('keeps speed', end > 2.5, `${r(base)} → ${r(end)} m/s`);
-      if (e.speed === 'burst') check('bursts', Math.max(...ii.map((i) => speed[i])) > base + 1, `peak ${r(Math.max(...ii.map((i) => speed[i])))} from ${r(base)} m/s`);
+      // thresholds in the game's own speed units (adapter.speed: { eps, cruise, unit }; default m/s)
+      const sp = adapter.speed ?? { eps: 0.5, cruise: 3.5, unit: 'm/s' };
+      const u = sp.unit;
+      const hi = Math.max(...ii.map((i) => speed[i]));
+      if (e.speed === 'up') check('speeds up', end - base > sp.eps || end > sp.cruise, `${r(base, 3)} → ${r(end, 3)} ${u}`);
+      if (e.speed === 'down') check('slows down', end < base - 0.6 * sp.eps, `${r(base, 3)} → ${r(end, 3)} ${u}`);
+      if (e.speed === 'hold') check('keeps speed', end > 0.7 * sp.cruise, `${r(base, 3)} → ${r(end, 3)} ${u}`);
+      if (e.speed === 'burst') check('bursts', hi > base + 2 * sp.eps, `peak ${r(hi, 3)} from ${r(base, 3)} ${u}`);
       if (e.speed === 'up') {
-        const lat = onsetLatency(ts, speed, t0, t1, 0.5, 0.5);
+        const lat = onsetLatency(ts, speed, t0, t1, 0.5, (adapter.speed ?? { eps: 0.5 }).eps);
         const sl = onsetLatency(sigT, sigSwimRate, t0, t1, 0.5, 0.3);
         out.latency.push({ segment: seg.label, channel: 'speed', signalMs: sl?.latencyMs ?? null, gameMs: lat?.latencyMs ?? null });
       }
