@@ -77,6 +77,46 @@ export const CHOREOS = {
     ],
   },
 
+  // Flight, Superman profile (posepuppet default): arms out to fly, lean banks, arms high climbs,
+  // hands forward dives + boosts, crouch descends, drop arms = stabilise
+  superman: {
+    name: 'superman',
+    segments: [
+      ...opening,
+      { label: 'arms out (fly)', dur: 4, pose: { armsOut: 1 } },
+      { label: 'arms out + lean right', dur: 4, pose: { armsOut: 1, leanX: 12 }, expect: { turn: 'right' } },
+      { label: 'arms out', dur: 2, pose: { armsOut: 1 } },
+      { label: 'arms out + lean left', dur: 4, pose: { armsOut: 1, leanX: -12 }, expect: { turn: 'left' } },
+      { label: 'arms out', dur: 2, pose: { armsOut: 1 } },
+      { label: 'arms high (climb)', dur: 4, pose: { armsOut: 1, armsUp: 0.8 }, expect: { altitude: 'up' } },
+      { label: 'arms out', dur: 2, pose: { armsOut: 1 } },
+      { label: 'crouch (descend)', dur: 4, pose: { armsOut: 1, crouch: 0.6 }, expect: { altitude: 'down' } },
+      { label: 'hands forward (dive + boost)', dur: 3, pose: { handsFwd: 1 }, expect: { speed: 'up', altitude: 'down' } },
+      { label: 'arms down (stabilise)', dur: 4 },
+      { label: 'stand', dur: 2 },
+    ],
+  },
+
+  // Flight, Head Pilot profile = the live site's "Shoulders" default: shoulder-line lean turns,
+  // lean back climbs, lean forward descends, speed automated. Arms stay down.
+  shoulders: {
+    name: 'shoulders',
+    segments: [
+      ...opening,
+      { label: 'sit still', dur: 3 },
+      { label: 'lean right', dur: 4, pose: { leanX: 12 }, expect: { turn: 'right' } },
+      { label: 'centre', dur: 2 },
+      { label: 'lean left', dur: 4, pose: { leanX: -12 }, expect: { turn: 'left' } },
+      { label: 'centre', dur: 2 },
+      { label: 'lean back (climb)', dur: 4, pose: { leanY: -8 }, expect: { altitude: 'up' } },
+      { label: 'centre', dur: 2 },
+      { label: 'lean forward (descend)', dur: 4, pose: { leanY: 10 }, expect: { altitude: 'down' } },
+      { label: 'centre', dur: 3 },
+      { label: 'small lean right', dur: 4, pose: { leanX: 5 }, expect: { turn: 'right' } },
+      { label: 'centre', dur: 2 },
+    ],
+  },
+
   // rowing: strokes drive the boat, lean steers (coxswain), stopping coasts
   row: {
     name: 'row',
