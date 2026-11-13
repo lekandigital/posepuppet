@@ -115,7 +115,8 @@ export function analyze({ tape, signals, dump, adapter, latencyFloorMs = 0 }) {
     const t0 = seg.start * 1000, t1 = seg.end * 1000;
     const inSeg = (i) => ts[i] >= t0 && ts[i] <= t1;
     const ii = ts.map((_, i) => i).filter(inSeg);
-    const settle = ii.filter((i) => ts[i] >= t0 + 0.5 * (t1 - t0));
+    const excluded = adapter.exclude ? ii.filter((i) => adapter.exclude(S[i].s)) : [];
+    const settle = ii.filter((i) => ts[i] >= t0 + 0.5 * (t1 - t0) && !(adapter.exclude && adapter.exclude(S[i].s)));
     const row = { label: seg.label, fromS: seg.start, toS: seg.end, frame: frameStats(dump.frames, t0, t1) };
     if (yawRateDeg && settle.length) row.turnDegS = r(mean(settle.map((i) => yawRateDeg[i])), 1);
     if (speed && ii.length) { row.speedStart = r(speed[ii[0]]); row.speedEnd = r(speed[ii.at(-1)]); row.speedMean = r(mean(ii.map((i) => speed[i]))); }
@@ -128,6 +129,7 @@ export function analyze({ tape, signals, dump, adapter, latencyFloorMs = 0 }) {
       row.tracking = states;
     }
     if (ch.source && ii.length) row.source = [...new Set(ii.map((i) => ch.source(S[i].s)))].join('/');
+    if (excluded.length) row.note = `${((excluded.length / Math.max(1, ii.length)) * 100).toFixed(0)}% of samples excluded (${adapter.excludeReason ?? 'game event'})`;
     out.segments.push(row);
 
     // expectations
@@ -135,7 +137,7 @@ export function analyze({ tape, signals, dump, adapter, latencyFloorMs = 0 }) {
     const check = (what, ok, detail) => out.checks.push({ segment: seg.label, what, ok, detail });
     if (e.turn && row.turnDegS != null) {
       const want = e.turn === 'right' ? 1 : -1;
-      check(`turns ${e.turn}`, row.turnDegS * want > 5, `${row.turnDegS}°/s (positive = right)`);
+      check(`turns ${e.turn}`, row.turnDegS * want > 5, `${row.turnDegS}°/s (positive = right)${row.note ? '; ' + row.note : ''}`);
       const lat = onsetLatency(ts, yawRateDeg, t0, t1, 0.5, 5);
       const sl = onsetLatency(sigT, sigLeanX, t0, t1, 0.5, 0.15);
       out.latency.push({ segment: seg.label, channel: 'turn', signalMs: sl?.latencyMs ?? null, gameMs: lat?.latencyMs ?? null });

@@ -23,7 +23,12 @@ export default {
     heading: (s) => s.heading, turnRateDeg: (s) => s.hr, rightSign: -1, speed: (s) => s.speed, altitude: (s) => s.alt,
     tracking: (s) => String(s.mode ?? 'n/a'),
   },
+  // TinySkies hazards (twisters force turnRate 8 rad/s) turn the plane far faster than any body
+  // input can (body cap 1.2 rad/s, about 69 deg/s): such samples say nothing about the controls.
+  exclude: (s) => Math.abs(s.hr ?? 0) > 150,
+  excludeReason: 'twister / hazard spin, faster than any body input',
   highlight(s, prev) {
+    if (Math.abs(s.hr ?? 0) > 150) return { score: 5, tags: ['caught in a twister'] };
     let score = 0; const tags = [];
     if (Math.abs(s.bank) > 0.6) { score += 1.5; tags.push('steep bank'); }
     if (prev && s.alt < prev.alt - 0.0005) { score += 0.5; tags.push('diving'); }

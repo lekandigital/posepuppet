@@ -101,12 +101,12 @@ export function markdown(run) {
     L.push('');
   }
   L.push('## Segments');
-  L.push('| segment | s | fps | turn °/s | speed | depth / alt | tracking | input |');
-  L.push('|---|---|---|---|---|---|---|---|');
+  L.push('| segment | s | fps | turn °/s | speed | depth / alt | tracking | input | note |');
+  L.push('|---|---|---|---|---|---|---|---|---|');
   for (const s of a.segments) {
     const da = s.depthStart != null ? `${s.depthStart}→${s.depthEnd} m` : s.altStart != null ? `${s.altStart}→${s.altEnd}` : '';
     const tr = s.tracking ? Object.entries(s.tracking).map(([k, v]) => `${k} ${v}`).join(', ') : '';
-    L.push(`| ${s.label} | ${s.fromS.toFixed(1)}–${s.toS.toFixed(1)} | ${s.frame?.fps ?? ''} | ${s.turnDegS ?? ''} | ${s.speedStart ?? ''}→${s.speedEnd ?? ''} | ${da} | ${tr} | ${s.source ?? ''} |`);
+    L.push(`| ${s.label} | ${s.fromS.toFixed(1)}–${s.toS.toFixed(1)} | ${s.frame?.fps ?? ''} | ${s.turnDegS ?? ''} | ${s.speedStart ?? ''}→${s.speedEnd ?? ''} | ${da} | ${tr} | ${s.source ?? ''} | ${s.note ?? ''} |`);
   }
   L.push('');
   L.push('## Tracking');
