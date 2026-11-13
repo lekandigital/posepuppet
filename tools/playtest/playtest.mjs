@@ -14,7 +14,7 @@
 
 import { mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { resolve, basename } from 'node:path';
-import { hostname } from 'node:os';
+import { hostname, loadavg, cpus } from 'node:os';
 import { bundle, loadOffline, PT, REPO } from './lib/bundle.mjs';
 import { synthesize } from './lib/synth.mjs';
 import { CHOREOS, SMOKE } from './lib/choreo.mjs';
@@ -74,7 +74,7 @@ const { browser, context } = await launch({ viewport: { width: vw, height: vh } 
 const errors = [];
 const capFrames = [];
 let stopCast = null;
-const run = { game: { id: adapter.id, label: adapter.label }, motion, started: new Date().toISOString(), capture, outDir };
+const run = { game: { id: adapter.id, label: adapter.label }, motion, started: new Date().toISOString(), capture, outDir, loadStart: loadavg().map((x) => +x.toFixed(1)), cores: cpus().length };
 try {
   await injectAgent(context, agentPath);
   // never send analytics from playtests (the live site has PostHog); blocked requests are counted
@@ -138,6 +138,8 @@ if (capFrames.length) {
   if (!flag('keep-frames')) { rmSync(resolve(outDir, 'frames'), { recursive: true, force: true }); rmSync(resolve(outDir, 'frames.txt'), { force: true }); }
 }
 if (typeof run.blockedRequests === 'function') run.blockedRequests = run.blockedRequests();
+run.loadEnd = loadavg().map((x) => +x.toFixed(1));
+if (run.loadStart[0] > run.cores) console.log(`[playtest] WARNING: machine load ${run.loadStart[0]} on ${run.cores} cores — frame times are not product numbers`);
 writeFileSync(resolve(outDir, 'run.json'), JSON.stringify(run, null, 1));
 writeFileSync(resolve(outDir, 'report.md'), markdown(run));
 const a = run.analysis;
