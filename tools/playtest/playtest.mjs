@@ -128,7 +128,7 @@ if (capFrames.length) {
   const kept = capFrames.filter((f) => f.t >= -500);
   makeVideo(outDir, kept);
   const items = tape.segments.map((s) => ({ t: (s.start + 0.8 * (s.end - s.start)) * 1000, label: s.label }));
-  contactSheet(outDir, kept, items);
+  await contactSheet(outDir, kept, items);
   run.analysis.highlights.forEach((h, i) => { h.clip = basename(cutClip(outDir, `highlight-${i + 1}`, h.fromS, h.toS, kept[0].t) ?? ''); });
   run.capturedFrames = kept.length;
 }

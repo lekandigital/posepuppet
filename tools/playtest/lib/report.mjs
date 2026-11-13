@@ -5,12 +5,10 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const FONT = ['/System/Library/Fonts/Helvetica.ttc', '/System/Library/Fonts/Supplemental/Arial.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'].find((f) => existsSync(f));
 
 function ff(args) {
   execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { stdio: ['ignore', 'ignore', 'pipe'] });
 }
-const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/:/g, '\\:').replace(/'/g, '’').replace(/%/g, '\\%');
 
 /** frames: [{ file, t }] with t = ms on the run clock. Writes video.mp4 (constant 30 fps resample). */
 export function makeVideo(outDir, frames) {
@@ -38,26 +36,34 @@ export function cutClip(outDir, name, fromS, toS, firstFrameT) {
   return out;
 }
 
-/** One frame per item (nearest to item.t ms), labelled, tiled 3 wide → contact.jpg */
-export function contactSheet(outDir, frames, items, name = 'contact.jpg', width = 480) {
+/** One frame per item (nearest to item.t ms), labelled, tiled 3 wide → contact.jpg.
+ *  Rendered as an HTML grid in headless Chromium (portable; no ffmpeg text filters needed). */
+export async function contactSheet(outDir, frames, items, name = 'contact.jpg', width = 420) {
   if (!frames.length || !items.length) return null;
-  const tmp = resolve(outDir, '_sheet');
-  mkdirSync(tmp, { recursive: true });
-  const tiles = [];
-  items.forEach((it, k) => {
+  const { chromium } = await import('playwright');
+  const cells = items.map((it) => {
     let best = frames[0];
     for (const f of frames) if (Math.abs(f.t - it.t) < Math.abs(best.t - it.t)) best = f;
-    const p = resolve(tmp, `${String(k).padStart(3, '0')}.jpg`);
-    const label = esc(`${(it.t / 1000).toFixed(1)}s  ${it.label}`.slice(0, 60));
-    const draw = FONT ? `,drawbox=x=0:y=ih-30:w=iw:h=30:color=black@0.6:t=fill,drawtext=fontfile=${FONT}:text='${label}':x=8:y=h-23:fontsize=17:fontcolor=white` : '';
-    ff(['-i', best.file, '-vf', `scale=${width}:-2${draw}`, '-q:v', '3', p]);
-    tiles.push(p);
+    const label = `${(it.t / 1000).toFixed(1)} s · ${it.label}`.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    return `<figure><img src="file://${best.file}"><figcaption>${label}</figcaption></figure>`;
   });
-  const cols = Math.min(3, tiles.length);
-  const rows = Math.ceil(tiles.length / cols);
-  const out = resolve(outDir, name);
-  ff(['-framerate', '1', '-i', resolve(tmp, '%03d.jpg'), '-vf', `tile=${cols}x${rows}:padding=4:color=black`, '-frames:v', '1', '-q:v', '3', out]);
-  return out;
+  const html = `<!doctype html><meta charset=utf-8><style>body{margin:0;background:#111;font:14px -apple-system,Helvetica,Arial,sans-serif;color:#eee}
+    main{display:grid;grid-template-columns:repeat(3,${width}px);gap:4px;padding:4px;width:max-content}
+    figure{margin:0;position:relative}img{width:${width}px;display:block}
+    figcaption{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.62);padding:4px 7px}</style><main>${cells.join('')}</main>`;
+  const htmlPath = resolve(outDir, '_sheet.html');
+  writeFileSync(htmlPath, html);
+  const b = await chromium.launch();
+  try {
+    const p = await b.newPage({ viewport: { width: width * 3 + 16, height: 400 } });
+    await p.goto(`file://${htmlPath}`);
+    await p.waitForLoadState('load');
+    const out = resolve(outDir, name);
+    await p.locator('main').screenshot({ path: out, type: 'jpeg', quality: 82 });
+    return out;
+  } finally {
+    await b.close();
+  }
 }
 
 export function markdown(run) {
