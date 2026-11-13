@@ -12,7 +12,7 @@
 // Outputs (default .local/playtest/<game>-<choreo>-<stamp>/): run.json, report.md, frames/,
 // video.mp4, contact.jpg, highlight-N.mp4.
 
-import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { resolve, basename } from 'node:path';
 import { hostname } from 'node:os';
 import { bundle, loadOffline, PT, REPO } from './lib/bundle.mjs';
@@ -131,6 +131,7 @@ if (capFrames.length) {
   await contactSheet(outDir, kept, items);
   run.analysis.highlights.forEach((h, i) => { h.clip = basename(cutClip(outDir, `highlight-${i + 1}`, h.fromS, h.toS, kept[0].t) ?? ''); });
   run.capturedFrames = kept.length;
+  if (!flag('keep-frames')) { rmSync(resolve(outDir, 'frames'), { recursive: true, force: true }); rmSync(resolve(outDir, 'frames.txt'), { force: true }); }
 }
 writeFileSync(resolve(outDir, 'run.json'), JSON.stringify(run, null, 1));
 writeFileSync(resolve(outDir, 'report.md'), markdown(run));

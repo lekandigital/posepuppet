@@ -22,7 +22,7 @@ export function makeVideo(outDir, frames) {
   const listPath = resolve(outDir, 'frames.txt');
   writeFileSync(listPath, list.join('\n') + '\n');
   const out = resolve(outDir, 'video.mp4');
-  ff(['-f', 'concat', '-safe', '0', '-i', listPath, '-vf', 'fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '23', out]);
+  ff(['-f', 'concat', '-safe', '0', '-i', listPath, '-vf', 'fps=30,scale=960:-2', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-crf', '27', out]);
   return out;
 }
 
@@ -32,7 +32,7 @@ export function cutClip(outDir, name, fromS, toS, firstFrameT) {
   if (!existsSync(src)) return null;
   const ss = Math.max(0, fromS - firstFrameT / 1000);
   const out = resolve(outDir, `${name}.mp4`);
-  ff(['-ss', ss.toFixed(2), '-i', src, '-t', (toS - fromS).toFixed(2), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '23', out]);
+  ff(['-ss', ss.toFixed(2), '-i', src, '-t', (toS - fromS).toFixed(2), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '25', out]);
   return out;
 }
 
