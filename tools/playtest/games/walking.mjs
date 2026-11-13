@@ -6,6 +6,7 @@ export default {
   url(b, extra = '') { return `${b}/?pp=companion&hud=0${extra ? '&' + extra : ''}`; },
   readyExpr: `!!(window.__WALK && window.__WALK.pose())`,
   speed: { eps: 0.3, cruise: 0.8, unit: 'm/s' },
+  caption: (s) => `${s.speed.toFixed(1)} m/s · ${s.tracking}`,
   sampler: `() => { const w = window.__WALK; if (!w) return null; const p = w.pose(); const h = w.hud();
     return { x: p.x, z: p.z, yaw: p.yawDeg * Math.PI / 180, speed: p.speed, mode: p.mode, vignette: p.vignette,
       tracking: h && (h.tracking ?? h.state ?? 'n/a') }; }`,

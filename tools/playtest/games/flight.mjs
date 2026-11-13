@@ -17,6 +17,7 @@ export default {
     await page.waitForTimeout(400);
   },
   speed: { eps: 0.15, cruise: 0.9, unit: 'game units' },
+  caption: (s) => `turn ${Math.round(-(s.hr ?? 0))}°/s (+ right) · alt ${s.alt.toFixed(2)} · ${s.mode}`,
   sampler: `() => { const f = window.__FLIGHT; if (!f) return null; const s = f.state(); if (!s) return null; const b = f.body();
     return { heading: s.heading, hr: s.headingRateDegS, speed: s.speed, alt: s.altitude, bank: s.bankAngle, phase: s.phase, vehicle: s.vehicle,
       pos: s.pos, mode: b && (b.mode ?? b.reason ?? b.status), src: b && (b.source ?? b.transport ?? null) }; }`,

@@ -21,6 +21,7 @@ import { CHOREOS, SMOKE } from './lib/choreo.mjs';
 import { launch, injectAgent, screencast, environment } from './lib/browser.mjs';
 import { analyze } from './lib/analyze.mjs';
 import { makeVideo, contactSheet, cutClip, markdown } from './lib/report.mjs';
+import { resheet } from './lib/resheet.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const a = argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
@@ -131,6 +132,7 @@ if (capFrames.length) {
   capFrames.sort((a, b) => a.t - b.t);
   const kept = capFrames.filter((f) => f.t >= -500);
   makeVideo(outDir, kept);
+  run.videoStartMs = kept[0]?.t ?? 0;
   const items = tape.segments.map((s) => ({ t: (s.start + 0.8 * (s.end - s.start)) * 1000, label: s.label }));
   await contactSheet(outDir, kept, items);
   run.analysis.highlights.forEach((h, i) => { h.clip = basename(cutClip(outDir, `highlight-${i + 1}`, h.fromS, h.toS, kept[0].t) ?? ''); });
@@ -142,5 +144,7 @@ run.loadEnd = loadavg().map((x) => +x.toFixed(1));
 if (run.loadStart[0] > run.cores) console.log(`[playtest] WARNING: machine load ${run.loadStart[0]} on ${run.cores} cores — frame times are not product numbers`);
 writeFileSync(resolve(outDir, 'run.json'), JSON.stringify(run, null, 1));
 writeFileSync(resolve(outDir, 'report.md'), markdown(run));
+// real-footage tapes have one segment: rebuild the sheet at even intervals from the video, captioned with game state
+if (capFrames.length && tape.segments.length < 4) await resheet(outDir).catch((e) => console.log('[playtest] resheet failed', String(e)));
 const a = run.analysis;
 console.log(`[playtest] ${a.checks.filter((c) => c.ok).length}/${a.checks.length} checks · ${a.frame?.fps} fps (p95 ${a.frame?.p95ms} ms) · report ${resolve(outDir, 'report.md')}`);

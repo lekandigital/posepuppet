@@ -9,6 +9,7 @@ export function swimAdapter({ id, label, base, path, handle, readyExtra = '', be
     readyExpr: `!!(window.${handle} && window.${handle}.state && window.${handle}.state())${readyExtra}`,
     readyTimeoutMs: 15 * 60 * 1000,
     begin,
+    caption: (s) => `${s.speed.toFixed(1)} m/s · ${(-s.y).toFixed(1)} m deep · ${s.tracking}`,
     sampler: `() => { const d = window.${handle}; if (!d) return null; const s = d.state();
       return { x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: s.pitch, roll: s.roll, speed: s.speed, kicks: s.kickCount,
         breaches: s.breachCount, phase: s.phase, tracking: s.tracking, source: s.source ?? 'body', gfps: s.fps,
