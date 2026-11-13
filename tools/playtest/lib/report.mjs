@@ -53,7 +53,8 @@ export async function contactSheet(outDir, frames, items, name = 'contact.jpg', 
     figcaption{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.62);padding:4px 7px}</style><main>${cells.join('')}</main>`;
   const htmlPath = resolve(outDir, '_sheet.html');
   writeFileSync(htmlPath, html);
-  const b = await chromium.launch();
+  // installed Google Chrome first (the run itself uses it); Playwright's bundled browser only as a fallback
+  const b = await chromium.launch({ channel: process.platform === 'darwin' ? 'chrome' : undefined }).catch(() => chromium.launch());
   try {
     const p = await b.newPage({ viewport: { width: width * 3 + 16, height: 400 } });
     await p.goto(`file://${htmlPath}`);
