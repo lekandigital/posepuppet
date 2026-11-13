@@ -1,0 +1,121 @@
+// Run outputs: the captured frames → an mp4 on the run clock, a labelled contact sheet (one frame
+// per choreography segment), highlight clips, and a Markdown report a person can read.
+
+import { execFileSync } from 'node:child_process';
+import { writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const FONT = ['/System/Library/Fonts/Helvetica.ttc', '/System/Library/Fonts/Supplemental/Arial.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'].find((f) => existsSync(f));
+
+function ff(args) {
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { stdio: ['ignore', 'ignore', 'pipe'] });
+}
+const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/:/g, '\\:').replace(/'/g, '’').replace(/%/g, '\\%');
+
+/** frames: [{ file, t }] with t = ms on the run clock. Writes video.mp4 (constant 30 fps resample). */
+export function makeVideo(outDir, frames) {
+  if (frames.length < 2) return null;
+  const list = frames.map((f, i) => {
+    const next = frames[i + 1];
+    const d = next ? Math.max(0.001, (next.t - f.t) / 1000) : 0.033;
+    return `file '${f.file}'\nduration ${d.toFixed(4)}`;
+  });
+  list.push(`file '${frames.at(-1).file}'`);
+  const listPath = resolve(outDir, 'frames.txt');
+  writeFileSync(listPath, list.join('\n') + '\n');
+  const out = resolve(outDir, 'video.mp4');
+  ff(['-f', 'concat', '-safe', '0', '-i', listPath, '-vf', 'fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '23', out]);
+  return out;
+}
+
+/** Cut [fromS, toS] (run clock, s) out of video.mp4; firstFrameT = run-clock ms of the video's first frame. */
+export function cutClip(outDir, name, fromS, toS, firstFrameT) {
+  const src = resolve(outDir, 'video.mp4');
+  if (!existsSync(src)) return null;
+  const ss = Math.max(0, fromS - firstFrameT / 1000);
+  const out = resolve(outDir, `${name}.mp4`);
+  ff(['-ss', ss.toFixed(2), '-i', src, '-t', (toS - fromS).toFixed(2), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '23', out]);
+  return out;
+}
+
+/** One frame per item (nearest to item.t ms), labelled, tiled 3 wide → contact.jpg */
+export function contactSheet(outDir, frames, items, name = 'contact.jpg', width = 480) {
+  if (!frames.length || !items.length) return null;
+  const tmp = resolve(outDir, '_sheet');
+  mkdirSync(tmp, { recursive: true });
+  const tiles = [];
+  items.forEach((it, k) => {
+    let best = frames[0];
+    for (const f of frames) if (Math.abs(f.t - it.t) < Math.abs(best.t - it.t)) best = f;
+    const p = resolve(tmp, `${String(k).padStart(3, '0')}.jpg`);
+    const label = esc(`${(it.t / 1000).toFixed(1)}s  ${it.label}`.slice(0, 60));
+    const draw = FONT ? `,drawbox=x=0:y=ih-30:w=iw:h=30:color=black@0.6:t=fill,drawtext=fontfile=${FONT}:text='${label}':x=8:y=h-23:fontsize=17:fontcolor=white` : '';
+    ff(['-i', best.file, '-vf', `scale=${width}:-2${draw}`, '-q:v', '3', p]);
+    tiles.push(p);
+  });
+  const cols = Math.min(3, tiles.length);
+  const rows = Math.ceil(tiles.length / cols);
+  const out = resolve(outDir, name);
+  ff(['-framerate', '1', '-i', resolve(tmp, '%03d.jpg'), '-vf', `tile=${cols}x${rows}:padding=4:color=black`, '-frames:v', '1', '-q:v', '3', out]);
+  return out;
+}
+
+export function markdown(run) {
+  const a = run.analysis;
+  const L = [];
+  L.push(`# Playtest: ${run.game.label} · ${run.motion.name}`);
+  L.push('');
+  L.push(`- When: ${run.started} · machine: ${run.env.machine} · renderer: ${run.env.webgpu ? `WebGPU ${run.env.webgpu.vendor}/${run.env.webgpu.architecture}` : 'no WebGPU'} · WebGL: ${run.env.webgl}`);
+  L.push(`- Viewport ${run.env.size?.join('×')} · headless · capture ${run.capture ? 'on (CDP screencast; costs some fps)' : 'off'}`);
+  L.push(`- Motion: ${run.motion.source} · ${run.motion.duration?.toFixed?.(1)} s · ${run.motion.signals} signals · PPC ${run.motion.ppc ? 'on' : 'off'}`);
+  if (a.signalPosting) L.push(`- Signal posting lateness: p50 ${a.signalPosting.p50ms} ms, p95 ${a.signalPosting.p95ms} ms`);
+  L.push('');
+  L.push('## Frame pacing');
+  const f = a.frame;
+  if (f) L.push(`${f.fps} fps mean · frame time p50 ${f.p50ms} ms, p95 ${f.p95ms} ms, p99 ${f.p99ms} ms · ${f.over33}% of frames over 33 ms, ${f.over50}% over 50 ms (${f.frames} frames)`);
+  L.push('');
+  if (Object.keys(a.summary ?? {}).length) {
+    L.push('## Session');
+    for (const [k, v] of Object.entries(a.summary)) L.push(`- ${k}: ${v}`);
+    L.push('');
+  }
+  L.push('## Did the control do what the body asked?');
+  L.push('| segment | check | result | detail |');
+  L.push('|---|---|---|---|');
+  for (const c of a.checks) L.push(`| ${c.segment} | ${c.what} | ${c.ok ? 'yes' : '**NO**'} | ${c.detail} |`);
+  L.push('');
+  L.push(`${a.checks.filter((c) => c.ok).length} of ${a.checks.length} checks passed.`);
+  L.push('');
+  if (a.latency.length) {
+    L.push('## Latency (from the moment the body starts the move)');
+    L.push('Signal = body-input reaches half of its settled value; game = the game state reaches half of its settled change. Camera capture and pose detection are not included for synthetic motion' + (a.latencyFloorMs ? ` (add about ${a.latencyFloorMs} ms measured separately)` : '') + '.');
+    L.push('| segment | channel | signal ms | game ms |');
+    L.push('|---|---|---|---|');
+    for (const l of a.latency) L.push(`| ${l.segment} | ${l.channel} | ${l.signalMs ?? '—'} | ${l.gameMs ?? '—'} |`);
+    L.push('');
+  }
+  L.push('## Segments');
+  L.push('| segment | s | fps | turn °/s | speed | depth / alt | tracking | input |');
+  L.push('|---|---|---|---|---|---|---|---|');
+  for (const s of a.segments) {
+    const da = s.depthStart != null ? `${s.depthStart}→${s.depthEnd} m` : s.altStart != null ? `${s.altStart}→${s.altEnd}` : '';
+    const tr = s.tracking ? Object.entries(s.tracking).map(([k, v]) => `${k} ${v}`).join(', ') : '';
+    L.push(`| ${s.label} | ${s.fromS.toFixed(1)}–${s.toS.toFixed(1)} | ${s.frame?.fps ?? ''} | ${s.turnDegS ?? ''} | ${s.speedStart ?? ''}→${s.speedEnd ?? ''} | ${da} | ${tr} | ${s.source ?? ''} |`);
+  }
+  L.push('');
+  L.push('## Tracking');
+  L.push(`- Signal confidence below 0.5: ${a.tracking.signalLowConfidence.map((x) => `${x.fromS}–${x.toS} s`).join(', ') || 'never'}`);
+  if (a.tracking.gameNotLive) L.push(`- Game not reporting live body tracking: ${a.tracking.gameNotLive.map((x) => `${x.fromS}–${x.toS} s`).join(', ') || 'never'}`);
+  if (a.tracking.gameNotOnBody) L.push(`- Game input source not the body: ${a.tracking.gameNotOnBody.map((x) => `${x.fromS}–${x.toS} s`).join(', ') || 'never'}`);
+  L.push('');
+  if (a.highlights.length) {
+    L.push('## Moments worth replaying');
+    for (const h of a.highlights) L.push(`- ${h.fromS}–${h.toS} s (score ${h.score}): ${h.tags.join(', ')}${h.clip ? ` → \`${h.clip}\`` : ''}`);
+    L.push('');
+  }
+  if (run.errors?.length) {
+    L.push('## Page errors');
+    for (const e of run.errors.slice(0, 20)) L.push(`- ${e}`);
+  }
+  return L.join('\n') + '\n';
+}

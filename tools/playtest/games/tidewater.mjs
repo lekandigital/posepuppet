@@ -1,0 +1,70 @@
+// Tidewater Dolphin (apps/tidewater-dolphin) — BodyArcade's dolphin in Daniel Greenheck's
+// Tidewater. Server: `npm --prefix apps/tidewater-dolphin run dev` (127.0.0.1:5199).
+// Reads only the game's own eval handle window.__TIDEWATER_DOLPHIN; never calls its test.* hooks
+// during a body run (they would bypass the input path being tested).
+//
+// Conventions (from src/dolphin/sim.ts and src/input/swimControls.ts): lean right → intent.roll +
+// → roll + → yaw + ("banking right (roll+) turns right", the same as the D key); lean toward the
+// camera → intent.pitch + → pitch + = nose down; y is up (depth = −y).
+
+export default {
+  id: 'tidewater',
+  label: 'Tidewater Dolphin',
+  defaultChoreo: 'dolphin',
+  base: () => process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5199',
+  url(base, flags = '') { return `${base}/?noAudio${flags ? '&' + flags : ''}`; },
+  readyExpr: '!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui)',
+  readyTimeoutMs: 15 * 60 * 1000, // first load compiles several hundred shaders
+  async begin(page) {
+    // the start overlay appears after the loader fades; clicking it is what a player does
+    await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 90000 }).catch(() => {});
+    await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
+    await page.waitForTimeout(500);
+  },
+  sampler: `() => { const d = window.__TIDEWATER_DOLPHIN; if (!d) return null; const s = d.state();
+    return { x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: s.pitch, roll: s.roll, speed: s.speed, kicks: s.kickCount,
+      breaches: s.breachCount, phase: s.phase, tracking: s.tracking, source: s.source, swimLevel: s.swimLevel,
+      gfps: s.fps, time: s.time, depthHere: s.depthHere, shore: s.shoreDist, wl: s.waterlineM, splashes: s.splashes,
+      anim: s.animation && s.animation.base }; }`,
+  channels: {
+    heading: (s) => s.yaw,
+    rightSign: +1,
+    speed: (s) => s.speed,
+    depth: (s) => -s.y,
+    pitchDown: (s) => s.pitch,
+    tracking: (s) => s.tracking,
+    source: (s) => s.source,
+  },
+  /** per-sample "worth replaying" score and tags */
+  highlight(s, prev) {
+    let score = 0;
+    const tags = [];
+    if (prev && s.breaches > prev.breaches) { score += 6; tags.push('breach'); }
+    if (s.phase === 'air') { score += 3; tags.push('airborne'); }
+    if (s.speed > 7) { score += 1.5; tags.push('fast'); }
+    if (Math.abs(s.y - (s.wl ?? 0)) < 0.6 && s.speed > 3.5) { score += 1; tags.push('skimming the surface'); }
+    if (prev) {
+      const dyaw = Math.abs(s.yaw - prev.yaw);
+      if (dyaw > 0.02) { score += 1; tags.push('carving'); }
+    }
+    if (s.depthHere != null && s.depthHere - -s.y < 1.5 && s.speed > 3) { score += 1; tags.push('close to the floor'); }
+    return { score, tags };
+  },
+  summary(samples) {
+    const last = samples.at(-1)?.s;
+    const first = samples.find((x) => x.s)?.s;
+    if (!last || !first) return {};
+    let dist = 0;
+    for (let i = 1; i < samples.length; i++) {
+      const a = samples[i - 1].s, b = samples[i].s;
+      if (a && b) dist += Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+    }
+    return {
+      'distance swum (m)': dist.toFixed(1),
+      'kicks registered by the game': last.kicks - first.kicks,
+      breaches: last.breaches - first.breaches,
+      'top speed (m/s)': Math.max(...samples.filter((x) => x.s).map((x) => x.s.speed)).toFixed(2),
+      'max depth (m)': Math.max(...samples.filter((x) => x.s).map((x) => -x.s.y)).toFixed(1),
+    };
+  },
+};
