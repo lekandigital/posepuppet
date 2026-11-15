@@ -24,6 +24,8 @@ const st = {
   seen: [] as { t: number; s: any }[],
   log: [] as any[], notes: [] as { t: number; note: string }[], errors: [] as string[],
   done: false, lastTag: '',
+  /** hand landmark frames to the game's own body layer (window.__ARCADE.body.inject) instead of running the chain here */
+  inject: false,
 };
 
 function tick(): void {
@@ -44,11 +46,19 @@ function tick(): void {
     if (cmd.done) st.done = true;
     const { frame, truth } = st.perf.step(st.stepMs / 1000, cmd);
     frame.tsMs = Math.round(t);
-    const sig = st.chain.push(frame);
-    try {
-      st.bc?.postMessage(sig);
-      window.postMessage({ t: ENVELOPE, signal: sig }, '*');
-    } catch (e) { if (st.errors.length < 10) st.errors.push(String(e)); }
+    let sig: any;
+    const layer = st.inject ? (W.__ARCADE && W.__ARCADE.body) : null;
+    if (layer) {
+      // the game's body layer runs continuity + body-input itself, and its own standing start decides
+      // when signals reach the game: this is the path a camera takes, minus the detector
+      sig = layer.inject(frame);
+    } else {
+      sig = st.chain.push(frame);
+      try {
+        st.bc?.postMessage(sig);
+        window.postMessage({ t: ENVELOPE, signal: sig }, '*');
+      } catch (e) { if (st.errors.length < 10) st.errors.push(String(e)); }
+    }
     st.log.push({
       t: Math.round(t), tag: cmd.tag ?? '',
       want: { lx: +(cmd.pose?.leanX ?? 0).toFixed(1), ly: +(cmd.pose?.leanY ?? 0).toFixed(1), kick: cmd.kick?.hz ?? 0, row: cmd.row?.spm ?? 0, march: cmd.march?.hz ?? 0, fwd: cmd.pose?.handsFwd ?? 0, out: cmd.pose?.armsOut ?? 0, cr: cmd.pose?.crouch ?? 0 },
@@ -60,12 +70,13 @@ function tick(): void {
 }
 
 W.__PLAYER = {
-  start(o: { policySrc: string; samplerSrc: string; goal?: any; reactionMs?: number; ppc?: boolean; performer?: any }): number {
+  start(o: { policySrc: string; samplerSrc: string; goal?: any; reactionMs?: number; ppc?: boolean; performer?: any; inject?: boolean }): number {
     st.policy = new Function(`return (${o.policySrc})`)();
     st.sampler = new Function(`return (${o.samplerSrc})`)();
     st.goal = o.goal ?? null;
     st.mem = {};
     st.reactionMs = o.reactionMs ?? 220;
+    st.inject = !!o.inject;
     st.perf = createPerformer(o.performer ?? {});
     st.chain = createChain({ mirror: false, ppc: o.ppc ?? true });
     if (!st.bc) st.bc = new BroadcastChannel(ENVELOPE);

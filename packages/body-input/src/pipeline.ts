@@ -12,6 +12,7 @@ import { SeatedDetector, seatedCondition } from './seated';
 import { GaitDetector } from './gait';
 import { AxisShaper } from './stages';
 import { StrokeDetector } from './stroke';
+import { SwimV2, resolveSwimV2 } from './swim';
 import type {
   AxisName, BodyEvent, BodyInputConfig, BodyInputFrame, BodySignal, DeepPartial,
 } from './types';
@@ -70,6 +71,9 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
   // its own slow EMA (see defaults.swim for the measured floors).
   const swimDet = new StrokeDetector(cfg.swim);
   let swimRef: number | null = null;
+  // Opt-in kick detector v2 (cfg.swim.v2; see swim.ts). Absent = the original path above, untouched.
+  let swimV2: SwimV2 | null = cfg.swim.v2 ? new SwimV2(resolveSwimV2(cfg.swim.v2)) : null;
+  let swimV2Key = cfg.swim.v2 ? JSON.stringify(cfg.swim.v2) : '';
   // Gait (steps): knee-lift alternation when legs are framed, lateral hip
   // sway when they aren't. One detector, one rhythm (see gait.ts).
   const gaitDet = new GaitDetector(cfg.gait);
@@ -231,6 +235,28 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
       }
       swimDet.step(frame.tsMs, swimSignal, swimSignal);
       const swim = swimDet.snapshot(frame.tsMs);
+      // v2 (opt-in): same tilt-corrected extent, its own reference and detector, plus the hip-dip source
+      let swimV2Out: { active: boolean; count: number; rate: number; phase: number; amp: number } | null = null;
+      if (swimV2) {
+        let ext2: number | null = null;
+        const ok2 = m.ok && eventsOk && m.shoulderNormY !== null && m.hipNormY !== null;
+        if (ok2) {
+          // Sideways lean: divide out the torso's TRUE roll, read from the world landmarks (unclamped;
+          // the original path uses the clamped lean axis, which under-corrects past 15 degrees — one
+          // false kick on a real hard-lean tape). Lean toward / away from the camera: the clamped
+          // axis, and no measurement at all once it saturates (the torso is foreshortened, not waving).
+          const DEG2 = Math.PI / 180;
+          const vy = m.basis.vy;
+          const cosRoll = Math.abs(vy.y) / Math.max(1e-6, Math.hypot(vy.x, vy.y));
+          const ly = raw.leanY ?? 0;
+          if (Math.abs(ly) < 0.98) {
+            const tP = Math.cos(ly * cfg.extraction.maxLeanYDeg * DEG2);
+            ext2 = (m.hipNormY! - m.shoulderNormY!) / Math.max(0.5, tP * cosRoll);
+          }
+        }
+        swimV2.step(frame.tsMs, { ok: ok2 && ext2 !== null, extent: ext2, hipNormY: ok2 ? m.hipNormY : null });
+        swimV2Out = swimV2.snapshot();
+      }
 
       // gait: marching knee alternation ('legs') with lateral hip sway as
       // the kneeless fallback ('sway'). The sway DC reference keeps
@@ -283,13 +309,21 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
           ampL: quantize(stroke.ampL),
           ampR: quantize(stroke.ampR),
         },
-        swim: {
-          active: swim.active,
-          count: swim.count,
-          rate: quantize(swim.rate),
-          phase: quantize(swim.phase),
-          amp: quantize(Math.min(swim.ampL, 1)),
-        },
+        swim: swimV2Out
+          ? {
+              active: swimV2Out.active,
+              count: swimV2Out.count,
+              rate: quantize(swimV2Out.rate),
+              phase: quantize(swimV2Out.phase),
+              amp: quantize(Math.min(swimV2Out.amp, 1)),
+            }
+          : {
+              active: swim.active,
+              count: swim.count,
+              rate: quantize(swim.rate),
+              phase: quantize(swim.phase),
+              amp: quantize(Math.min(swim.ampL, 1)),
+            },
         gait: {
           active: gait.active,
           count: gait.count,
@@ -316,6 +350,7 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
       strokeDet.reset();
       swimDet.reset();
       swimRef = null;
+      if (swimV2) swimV2.reset();
       gaitDet.reset();
       gaitSwayRef = null;
       neutral = null;
@@ -338,6 +373,11 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
       actionMachine.configure(cfg.events.action);
       strokeDet.configure(cfg.stroke);
       swimDet.configure(cfg.swim);
+      const k2 = cfg.swim.v2 ? JSON.stringify(cfg.swim.v2) : '';
+      if (k2 !== swimV2Key) {
+        swimV2Key = k2;
+        swimV2 = cfg.swim.v2 ? new SwimV2(resolveSwimV2(cfg.swim.v2)) : null;
+      }
       gaitDet.configure(cfg.gait);
     },
 

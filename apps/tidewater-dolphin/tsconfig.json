@@ -17,7 +17,9 @@
     "types": ["vite/client"],
     "resolveJsonModule": true,
     "paths": {
-      "@bodyarcade/body-input": ["../../packages/body-input/src/index.ts"]
+      "@bodyarcade/body-input": ["../../packages/body-input/src/index.ts"],
+      "@bodyarcade/pose-runtime": ["../../packages/pose-runtime/src/index.ts"],
+      "@bodyarcade/pose-hud": ["../../packages/pose-hud/src/index.ts"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.d.ts"]

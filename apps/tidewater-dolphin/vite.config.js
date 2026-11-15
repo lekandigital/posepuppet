@@ -21,6 +21,11 @@ const APP_PUBLIC = resolve( APP, 'public' );
 const VENDOR_PUBLIC = resolve( APP, 'vendor/tidewater/public' );
 const DIST = resolve( APP, 'dist' );
 const ROOTS = [ APP_PUBLIC, VENDOR_PUBLIC ];
+// Arcade layer: the body tracker's model and WASM (PosePuppet's public/models, public/mediapipe-wasm —
+// fetched by the root postinstall, not in git) are served under pose/ so they never collide with
+// Tidewater's own models/. POSEPUPPET_PUBLIC points at another checkout's public/ when this
+// worktree has none.
+const POSE_PUBLIC = [ resolve( APP, '../../public' ), process.env.POSEPUPPET_PUBLIC ].filter( ( d ) => d && existsSync( resolve( d, 'mediapipe-wasm' ) ) )[ 0 ] || null;
 
 const MIME = {
 	'.glb': 'model/gltf-binary',
@@ -51,6 +56,20 @@ function staticRoots() {
 
 				const url = decodeURIComponent( ( req.url ?? '' ).split( '?' )[ 0 ] );
 				if ( url === '/' || url.startsWith( '/src/' ) || url.startsWith( '/vendor/' ) || url.startsWith( '/@' ) || url.startsWith( '/node_modules/' ) ) return next();
+				if ( POSE_PUBLIC && ( url.startsWith( '/pose/models/pose_landmarker_' ) || url.startsWith( '/pose/mediapipe-wasm/' ) ) ) {
+
+					const file = normalize( join( POSE_PUBLIC, url.slice( '/pose'.length ) ) );
+					if ( file.startsWith( POSE_PUBLIC ) && existsSync( file ) && statSync( file ).isFile() ) {
+
+						res.setHeader( 'Content-Type', extname( file ) === '.task' ? 'application/octet-stream' : ( MIME[ extname( file ).toLowerCase() ] ?? 'application/octet-stream' ) );
+						res.setHeader( 'Cache-Control', 'no-cache' );
+						createReadStream( file ).pipe( res );
+						return;
+
+					}
+
+				}
+
 				for ( const root of ROOTS ) {
 
 					const file = normalize( join( root, url ) );
@@ -71,6 +90,12 @@ function staticRoots() {
 
 			// vendor first so app assets win on a path collision (there are none today)
 			for ( const root of [ VENDOR_PUBLIC, APP_PUBLIC ] ) if ( existsSync( root ) ) cpSync( root, DIST, { recursive: true } );
+			if ( POSE_PUBLIC ) {
+
+				cpSync( resolve( POSE_PUBLIC, 'mediapipe-wasm' ), resolve( DIST, 'pose/mediapipe-wasm' ), { recursive: true } );
+				cpSync( resolve( POSE_PUBLIC, 'models/pose_landmarker_lite.task' ), resolve( DIST, 'pose/models/pose_landmarker_lite.task' ) );
+
+			}
 
 		},
 	};
@@ -84,6 +109,8 @@ export default defineConfig( {
 	resolve: {
 		alias: {
 			'@bodyarcade/body-input': fileURLToPath( new URL( '../../packages/body-input/src/index.ts', import.meta.url ) ),
+			'@bodyarcade/pose-runtime': fileURLToPath( new URL( '../../packages/pose-runtime/src/index.ts', import.meta.url ) ),
+			'@bodyarcade/pose-hud': fileURLToPath( new URL( '../../packages/pose-hud/src/index.ts', import.meta.url ) ),
 		},
 	},
 	server: {

@@ -113,6 +113,12 @@ export interface SwimControls {
   hudState(): SwimControlsHud;
   prefs(): DolphinControlPrefs;
   setPrefs(p: Partial<DolphinControlPrefs>): DolphinControlPrefs;
+  /** Arcade layer: while this returns false, body input is treated as not there (the dolphin
+   *  glides). Used so nothing reaches the dolphin before the standing start has taken "upright". */
+  setBodyGate(fn: (() => boolean) | null): void;
+  /** Arcade layer: how kick rhythm becomes swim effort. 'legacy' = rate / 2.4 (Checkpoint 10);
+   *  'effort' = rate x depth against 1.5 kicks a second, and a sprint kick bursts. */
+  setKickModel(m: 'legacy' | 'effort'): void;
   debug(): {
     lastTs: number; ageMs: number; gotBroadcast: boolean; gotMessage: boolean;
     axes: { leanX: number; leanY: number; crouch: number } | null;
@@ -291,13 +297,19 @@ export function createSwimControls(win: ControlsWindow = window, hooks: SwimCont
   let activeSource: InputSource = 'keyboard';
   let lastSwimLevel = 0;
   let lastKickRate = 0;
+  // arcade layer (both default to the Checkpoint 10 behaviour)
+  let bodyGate: (() => boolean) | null = null;
+  let kickModel: 'legacy' | 'effort' = 'legacy';
+  let sprintMs = 0;
+  let sprintUntil = 0;
 
   function bodyIntent(dtMs: number, now: number): SwimIntent {
     const dt = dtMs / 1000;
     const s = latest;
     const stale = !s || now - latestAt > SIGNAL_STALE_MS;
     const lowConf = !!s && s.confidence < MIN_CONFIDENCE;
-    const lost = stale || lowConf;
+    const gated = bodyGate !== null && !bodyGate();
+    const lost = stale || lowConf || gated;
 
     if (lost) {
       const k = Math.exp(-dt / LOSS_DECAY_TAU_S);
@@ -347,15 +359,28 @@ export function createSwimControls(win: ControlsWindow = window, hooks: SwimCont
     const kicks = pendingKicks;
     pendingKicks = 0;
     const kickRate = sig.swim?.rate ?? 0;
+    let swim = kickRate > 0.4 ? clamp(kickRate / 2.4, 0, 1) : 0;
+    let sprint = false;
+    if (kickModel === 'effort') {
+      // A swimmer's speed follows tail-beat frequency x amplitude (a near-constant Strouhal number),
+      // so effort is rate x depth: 1.5 kicks a second at full depth is cruise. A sprint kick
+      // (effort held above 1.3) is a burst — harder kicking is faster, with no extra gesture.
+      const depth = 0.5 + 0.5 * clamp(sig.swim?.amp ?? 0.5, 0, 1);
+      const effort = kickRate > 0.3 ? (kickRate * depth) / 1.5 : 0;
+      swim = clamp(effort, 0, 1);
+      sprintMs = effort >= 1.3 ? sprintMs + dtMs : 0;
+      if (sprintMs >= 400) sprintUntil = now + 400;
+      sprint = now < sprintUntil;
+    }
     return {
       pitch: held.pitch,
       roll: held.roll,
       kicks,
       kickAmp: sig.swim?.amp ?? 0.5,
       kickRate,
-      burst: now < burstUntil,
+      burst: now < burstUntil || sprint,
       brake: false,
-      swim: kickRate > 0.4 ? clamp(kickRate / 2.4, 0, 1) : 0,
+      swim,
       depthTrim: held.depthTrim,
       autopilot: false,
     };
@@ -621,6 +646,14 @@ export function createSwimControls(win: ControlsWindow = window, hooks: SwimCont
         source: activeSource,
         swimLevel: lastSwimLevel,
       };
+    },
+    setBodyGate(fn: (() => boolean) | null): void {
+      bodyGate = fn;
+    },
+    setKickModel(m: 'legacy' | 'effort'): void {
+      kickModel = m;
+      sprintMs = 0;
+      sprintUntil = 0;
     },
     prefs: () => ({ ...prefs }),
     setPrefs(p: Partial<DolphinControlPrefs>) {

@@ -10,6 +10,7 @@
 //   cmd.pose   target pose (keys as in synth.mjs: leanX, leanY in degrees; crouch, tall, armsOut,
 //              armsUp, handsFwd in 0..1); unspecified keys return to neutral
 //   cmd.kick   { hz, amp = 0.25, pitchDeg = 4 }   torso wave; amp is the synth "crunch" (spine shortens 0.6 × amp)
+//   cmd.dip    { hz, depth = 0.3 }                quick knee dips (the leg-driven kick): crouch pulses of `depth`
 //   cmd.row    { spm, amp = 1 }
 //   cmd.march  { hz, liftDeg = 55 }
 //   cmd.flap   { hz, amp = 0.5 }
@@ -49,9 +50,9 @@ export function createPerformer({ seed = 1, noise = 0.001, framing = 'full', dis
   const tanV = Math.tan(25 * DEG);
   const tanH = tanV * (16 / 9);
   const pose = Object.fromEntries(POSE_KEYS.map((k) => [k, 0]));
-  const ph = { kick: 0, row: 0, march: 0, flap: 0, sway: 0 };
-  const gain = { kick: 0, row: 0, march: 0, flap: 0, sway: 0 };
-  const last = { kick: { hz: 1, amp: 0.25, pitchDeg: 4 }, row: { spm: 24, amp: 1 }, march: { hz: 1.8, liftDeg: 55 }, flap: { hz: 1.2, amp: 0.5 }, sway: { hz: 0.9, amp: 0.08 } };
+  const ph = { kick: 0, dip: 0, row: 0, march: 0, flap: 0, sway: 0 };
+  const gain = { kick: 0, dip: 0, row: 0, march: 0, flap: 0, sway: 0 };
+  const last = { kick: { hz: 1, amp: 0.25, pitchDeg: 4 }, dip: { hz: 1.5, depth: 0.3 }, row: { spm: 24, amp: 1 }, march: { hz: 1.8, liftDeg: 55 }, flap: { hz: 1.2, amp: 0.5 }, sway: { hz: 0.9, amp: 0.08 } };
   let t = 0;
 
   return {
@@ -75,6 +76,11 @@ export function createPerformer({ seed = 1, noise = 0.001, framing = 'full', dis
         p.crunch = (last.kick.amp ?? 0.25) * w * gain.kick;
         p.kickPitch = (last.kick.pitchDeg ?? 4) * w * gain.kick;
       }
+      if (gain.dip > 0) {
+        ph.dip += last.dip.hz * dt;
+        const w = (1 - Math.cos(2 * Math.PI * ph.dip)) / 2;
+        p.crouch = Math.min(1, (p.crouch ?? 0) + (last.dip.depth ?? 0.3) * w * gain.dip);
+      }
       if (gain.row > 0) {
         ph.row += (last.row.spm / 60) * dt;
         p.row = { phase: ph.row % 1, amp: (last.row.amp ?? 1) * gain.row };
@@ -97,7 +103,7 @@ export function createPerformer({ seed = 1, noise = 0.001, framing = 'full', dis
         swayX = (last.sway.amp ?? 0.08) * Math.sin(2 * Math.PI * ph.sway) * gain.sway;
       }
       const tsMs = Math.round(t * 1000);
-      const truth = { t, pose: { ...pose }, kick: gain.kick > 0.5 ? last.kick.hz : 0, row: gain.row > 0.5 ? last.row.spm : 0, march: gain.march > 0.5 ? last.march.hz : 0 };
+      const truth = { t, pose: { ...pose }, kick: gain.kick > 0.5 ? last.kick.hz : 0, dip: gain.dip > 0.5 ? last.dip.hz : 0, row: gain.row > 0.5 ? last.row.spm : 0, march: gain.march > 0.5 ? last.march.hz : 0 };
       if (cmd.dropout) return { frame: { tsMs, world: null, norm: null }, truth };
 
       const pts = bodyPoints(p);

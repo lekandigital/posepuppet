@@ -20,10 +20,18 @@ export default {
     const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
     if (mem.i === undefined) { mem.i = 0; mem.legStart = 7.6; mem.breachStart = s.breaches; mem.path = 0; mem.px = s.x; mem.pz = s.z; mem.legs = []; }
     mem.path += Math.hypot(s.x - mem.px, s.z - mem.pz); mem.px = s.x; mem.pz = s.z;
-    // opening a careful player would do: stand until the game has its "upright" (4.2 s), T-pose to recentre, stand
-    if (t < 4.6) return { tag: 'stand' };
-    if (t < 6.8) return { tag: 'T-pose (recentre)', pose: { armsOut: 1 } };
-    if (t < 7.6) return { tag: 'stand' };
+    if (s.body && s.body.source !== 'none') {
+      // the game's own standing start (arcade layer): do what the screen asks — stand tall until it says ready
+      if (!s.body.calibrated) { mem.legStart = t + 0.6; return { tag: `standing start (${s.body.phase})` }; }
+      if (mem.readyAt === undefined) { mem.readyAt = t; return { tag: 'ready', note: `the game took "upright" after ${t.toFixed(1)} s` }; }
+      if (t < mem.readyAt + 0.6) return { tag: 'ready' };
+    } else {
+      // no body layer in the page: the opening a careful player would do — stand until the game has its
+      // "upright" (4.2 s), T-pose to recentre, stand
+      if (t < 4.6) return { tag: 'stand' };
+      if (t < 6.8) return { tag: 'T-pose (recentre)', pose: { armsOut: 1 } };
+      if (t < 7.6) return { tag: 'stand' };
+    }
     const wp = goal.waypoints[mem.i];
     if (!wp) return { tag: 'finished', done: true };
     const dx = wp.x - s.x, dz = wp.z - s.z, dist = Math.hypot(dx, dz), depth = -s.y;

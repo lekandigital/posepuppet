@@ -248,6 +248,8 @@ export interface BodyInputConfig {
   swim: StrokeConfig & {
     /** slow EMA time constant for the self-normalizing extent reference */
     refTauMs: number;
+    /** OPT-IN kick detector v2 (swim.ts). Absent = the original detector, byte-identical. */
+    v2?: Partial<import('./swim').SwimV2Config>;
   };
   /** gait (step) detector — marching legs + weight-shift sway banks */
   gait: GaitConfig;

@@ -33,6 +33,8 @@ export type { TunerDeps } from './tuner';
 export { AxisShaper, deadZone, expo } from './stages';
 export { HoldToFire, ImpulseDetector } from './events';
 export { StrokeDetector } from './stroke';
+export { SwimV2, defaultSwimV2, resolveSwimV2 } from './swim';
+export type { SwimV2Config, SwimSource } from './swim';
 export { GaitDetector } from './gait';
 export { OneEuro } from './oneEuro';
 export type { NeutralState } from './extract';

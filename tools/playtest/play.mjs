@@ -6,6 +6,8 @@
 //
 //   node tools/playtest/play.mjs <game> --policy=<name> [--seconds=90] [--capture] [--out=<dir>]
 //        [--flags=<url query>] [--reaction=220] [--profile=<game profile>] [--no-ppc] [--viewport=1280x720]
+//        [--inject]   hand landmark frames to the game's own body layer (Tidewater arcade: its standing start and
+//                     its core configuration are then part of what is tested)
 //
 // <game> is an adapter in games/, <name> a policy in policies/. The policy sees the game's own
 // state `reaction` ms late (human reaction time) and returns what the body should do; the body is
@@ -61,7 +63,7 @@ try {
   run.env = { ...(await environment(page)), machine: `${hostname()} (${process.platform}/${process.arch})` };
 
   const t0 = await page.evaluate((src) => window.__PLAYTEST.sampleOnly(src), adapter.sampler);
-  await page.evaluate((o) => window.__PLAYER.start(o), { policySrc: pol.policy.toString(), samplerSrc: adapter.sampler, goal: pol.goal ?? null, reactionMs, ppc: !flag('no-ppc'), performer: pol.performer ?? {} });
+  await page.evaluate((o) => window.__PLAYER.start(o), { policySrc: pol.policy.toString(), samplerSrc: adapter.sampler, goal: pol.goal ?? null, reactionMs, ppc: !flag('no-ppc'), performer: pol.performer ?? {}, inject: flag('inject') });
   const origin = await page.evaluate(() => performance.timeOrigin);
   const t0Epoch = origin + t0;
   let stopCast = null;

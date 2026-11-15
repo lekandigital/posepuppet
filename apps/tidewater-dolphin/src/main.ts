@@ -7,6 +7,7 @@ import { DolphinApp } from './DolphinApp.js';
 import { UI } from '../vendor/tidewater/src/ui/UI.js';
 import { DolphinAppUI } from './DolphinAppUI.js';
 import { installCredits } from './credits';
+import { installArcade } from './arcade';
 
 // ?bench runs in background tabs too (automation): rAF does not fire in a hidden page
 if ( /[?&]bench\b/.test( location.search ) ) {
@@ -25,6 +26,8 @@ installCredits( ui );
 app.init( ( ( p: number, text: string, until?: number ) => ui.setLoading( p, text, until ) ) as () => void ).then( async () => {
 
 	app.ui = new DolphinAppUI( app, ui );
+	// BodyArcade arcade layer (additive; ?noArcade leaves it out entirely)
+	installArcade( app as never );
 	ui.setLoading( 1, 'Ready' );
 	await ui.hideLoader();
 	// frame-time benchmark and reference shots (Tidewater's core/Bench.js): it drives the frames itself

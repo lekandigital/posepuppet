@@ -132,6 +132,7 @@ export class DolphinApp {
 		this._walkerPose = null; // where the walker was left (restored on the next switch to Walking)
 		this.modeSwitches = 0;
 		this.onPlayerMode = null; // ( mode, prev ) hook for the UI
+		this.arcade = null; // BodyArcade arcade layer (src/arcade), installed by main.ts; null with ?noArcade
 
 	}
 
@@ -1014,6 +1015,7 @@ fn terrainWetness( xz: vec2f, h: f32 ) -> vec2f {
 		this.profiler.update( dt );
 
 		this.updateAudio( dt );
+		if ( this.arcade ) this.arcade.update( dt ); // arcade layer: body input, activities, session (additive)
 		if ( this.ui ) this.ui.update( dt );
 		this.input.endFrame();
 
