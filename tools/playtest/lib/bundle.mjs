@@ -24,6 +24,7 @@ function newest(dir) {
 const ENTRIES = {
   offline: { input: resolve(PT, 'src/offline.ts'), platform: 'node' },
   inject: { input: resolve(PT, 'src/inject.ts'), platform: 'browser' },
+  player: { input: resolve(PT, 'src/player.ts'), platform: 'browser' },
 };
 
 /** Build (if stale) and return the absolute path of the bundled entry. */
@@ -34,6 +35,7 @@ export async function bundle(name) {
   const out = resolve(BUILD, `${name}.mjs`);
   const srcT = Math.max(
     newest(resolve(PT, 'src')),
+    newest(resolve(PT, 'lib')),
     newest(resolve(REPO, 'packages/body-input/src')),
     newest(resolve(REPO, 'packages/pose-runtime/src')),
   );

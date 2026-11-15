@@ -67,3 +67,34 @@ export function landmarksToSignals(frames: RawFrame[], opts: OfflineOptions = {}
 }
 
 export { canonicalStreamJSON };
+
+/** The same chain, one frame at a time (closed-loop play: the next frame depends on the game). */
+export function createChain(opts: OfflineOptions = {}): { push(f: RawFrame): BodySignal } {
+  const mirror = opts.mirror ?? false;
+  const ppcOn = opts.ppc ?? true;
+  const core = createBodyInputCore(opts.config);
+  const cont = new PoseContinuity();
+  cont.enabled = ppcOn;
+  const mW: LandmarkPoint[] = [];
+  const mN: LandmarkPoint[] = [];
+  return {
+    push(f: RawFrame): BodySignal {
+      let world = f.world;
+      let norm = f.norm;
+      if (world && norm && mirror) {
+        norm = mirrorNorm(norm, mN);
+        world = mirrorWorld(world, mW);
+      }
+      const c = cont.apply(world, norm, f.tsMs);
+      const tracking: Record<string, TrackingState> = {};
+      for (const s of cont.states()) tracking[s.name] = s.state.toLowerCase() as TrackingState;
+      const sig = core.push({
+        tsMs: f.tsMs,
+        world: c ? c.world : null,
+        norm: c ? c.norm : null,
+        tracking: ppcOn ? (tracking as never) : undefined,
+      });
+      return JSON.parse(JSON.stringify(sig)) as BodySignal;
+    },
+  };
+}
