@@ -94,6 +94,7 @@ function staticRoots() {
 
 				cpSync( resolve( POSE_PUBLIC, 'mediapipe-wasm' ), resolve( DIST, 'pose/mediapipe-wasm' ), { recursive: true } );
 				cpSync( resolve( POSE_PUBLIC, 'models/pose_landmarker_lite.task' ), resolve( DIST, 'pose/models/pose_landmarker_lite.task' ) );
+				cpSync( resolve( POSE_PUBLIC, 'models/pose_landmarker_full.task' ), resolve( DIST, 'pose/models/pose_landmarker_full.task' ) );
 
 			}
 

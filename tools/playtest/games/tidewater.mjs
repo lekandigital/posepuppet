@@ -22,12 +22,12 @@ export default {
     await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
     await page.waitForTimeout(500);
   },
-  caption: (s) => `${s.speed.toFixed(1)} m/s · ${(-s.y).toFixed(1)} m deep · ${s.tracking}`,
+  caption: (s) => (s.arcade && s.arcade.craft ? `${s.arcade.craft.id} · ${s.arcade.craft.speed.toFixed(1)} m/s · ${s.arcade.craft.status} · ${s.arcade.craft.source}` : `${s.speed.toFixed(1)} m/s · ${(-s.y).toFixed(1)} m deep · ${s.tracking}`),
   sampler: `() => { const d = window.__TIDEWATER_DOLPHIN; if (!d) return null; const s = d.state();
     return { x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: s.pitch, roll: s.roll, speed: s.speed, kicks: s.kickCount,
       breaches: s.breachCount, phase: s.phase, tracking: s.tracking, source: s.source, swimLevel: s.swimLevel,
       gfps: s.fps, time: s.time, depthHere: s.depthHere, shore: s.shoreDist, wl: s.waterlineM, splashes: s.splashes,
-      anim: s.animation && s.animation.base, body: window.__ARCADE ? window.__ARCADE.state().body : null, steer: window.__ARCADE ? window.__ARCADE.steerSign : 1, arcade: window.__ARCADE ? (({ session, breach, passage, card, mark }) => ({ session, breach, passage, card, mark }))(window.__ARCADE.state()) : null }; }`,
+      anim: s.animation && s.animation.base, body: window.__ARCADE ? window.__ARCADE.state().body : null, steer: window.__ARCADE ? window.__ARCADE.steerSign : 1, arcade: window.__ARCADE ? (({ session, breach, passage, card, mark, craft, near, mode, berths }) => ({ session, breach, passage, card, mark, craft, near, mode, berths }))(window.__ARCADE.state()) : null }; }`,
   channels: {
     heading: (s) => s.yaw,
     rightSign: +1,

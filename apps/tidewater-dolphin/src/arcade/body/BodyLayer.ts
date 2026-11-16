@@ -110,6 +110,7 @@ export class BodyLayer {
   private signalListeners = new Set<(s: BodySignal) => void>();
   private lastPhaseEmitted: string = '';
   private wantRecenter = false;
+  private model: 'lite' | 'full' = 'lite';
 
   /** legacy switch: ?kick=legacy keeps the original kick detector */
   readonly legacyKick: boolean;
@@ -180,6 +181,13 @@ export class BodyLayer {
     c.setConfig(this.profileConfig);
   }
 
+  /** which pose model the camera pipeline runs ('full' reads wrist depth, needed for rowing; 'lite' is cheaper) */
+  setModel(variant: 'lite' | 'full'): void {
+    if (this.model === variant) return;
+    this.model = variant;
+    if (this.runtime) void this.runtime.setModel(variant);
+  }
+
   private activeCore(): BodyInputCore | null {
     return this.runtime ? this.runtime.core : this.core;
   }
@@ -206,7 +214,7 @@ export class BodyLayer {
         import('@bodyarcade/pose-hud'),
       ]);
       const rt = createPoseRuntime({
-        model: 'lite', // no wrist depth is needed for the swim kick; the GPU budget goes to the world
+        model: this.model, // 'lite' for swimming (no wrist depth needed); rowing asks for 'full'
         // Detection runs on the main thread here. Measured 2026-11-15 (M5, lite model, 30 Hz): the game
         // holds 60 fps with no frame over 33 ms. The worker path (?bodyWorker=1) fails to initialise
         // under this app ("ModuleFactory not set": MediaPipe's loader inside a module worker) and

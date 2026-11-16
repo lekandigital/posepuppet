@@ -224,6 +224,17 @@ export class DolphinApp {
 		this.additions = new SceneryAdditions( this );
 		await this.additions.load();
 
+		// BodyArcade arcade layer: its world (the float off the pier, the craft that lie at it) is built
+		// here so it is loaded, compiled and warmed up behind the loading screen like everything else.
+		// ?noArcade: nothing is constructed.
+		this.arcadeWorld = null;
+		if ( ! qs.has( 'noArcade' ) ) {
+
+			const { preloadArcade } = await import( './arcade/world/preload.js' );
+			this.arcadeWorld = await preloadArcade( this, progress );
+
+		}
+
 		this.boat = new BoatModel();
 		scene.add( this.boat.group );
 		this.boat.group.position.copy( WORLD.boatDock.position );
@@ -454,7 +465,7 @@ fn terrainWetness( xz: vec2f, h: f32 ) -> vec2f {
 			if ( window.__ui && window.__ui.isPointerOverUI ) return;
 			// CP10: pointer lock only for Tidewater's mouse-look modes (walker / boat); the chase
 			// camera looks by dragging the view, so in dolphin mode a click only unlocks audio
-			if ( this.playerMode !== 'dolphin' ) this.input.requestLock();
+			if ( this.playerMode !== 'dolphin' && this.playerMode !== 'arcade' ) this.input.requestLock();
 			if ( this.audio ) this.audio.resume();
 
 		} );
@@ -635,6 +646,11 @@ fn terrainWetness( xz: vec2f, h: f32 ) -> vec2f {
 			this.camera.fov = this.chaseFov();
 			this.camera.updateProjectionMatrix();
 
+		} else if ( this.playerMode === 'arcade' ) {
+
+			this.camera.fov = 58; // (the craft's chase camera takes over again this frame)
+			this.camera.updateProjectionMatrix();
+
 		} else if ( this.player.mode !== 'boat' && this.player.mode !== 'deck' ) {
 
 			this.dropPlayerAtCamera();
@@ -681,6 +697,7 @@ fn terrainWetness( xz: vec2f, h: f32 ) -> vec2f {
 	get displayedMode() {
 
 		if ( this.playerMode === 'dolphin' ) return 'dolphin';
+		if ( this.playerMode === 'arcade' ) return 'arcade';
 		const m = this.player.mode;
 		return m === 'boat' || m === 'deck' ? 'boat' : 'walk';
 
@@ -691,6 +708,15 @@ fn terrainWetness( xz: vec2f, h: f32 ) -> vec2f {
 	setPlayerMode( mode ) {
 
 		if ( ! PLAY_MODES.includes( mode ) ) return false;
+		// in an arcade craft: step off first (the craft goes back to its berth), then carry on
+		if ( this.playerMode === 'arcade' ) {
+
+			if ( this.arcade ) this.arcade.fleet.release();
+			this.leaveArcade( mode === 'dolphin' ? 'dolphin' : 'walk' );
+			if ( mode === this.displayedMode ) return true;
+
+		}
+
 		const prev = this.playerMode;
 		const p = this.player;
 		const aboard = p.mode === 'boat' || p.mode === 'deck';
@@ -758,6 +784,59 @@ fn terrainWetness( xz: vec2f, h: f32 ) -> vec2f {
 
 	}
 
+	// ---- arcade layer: hand the input and the camera to a craft at the float, and take them back.
+	// Nothing in the world is rebuilt; the dolphin hovers on its autopilot and the walker / boat idle.
+	enterArcade() {
+
+		if ( this.playerMode === 'arcade' ) return;
+		const prev = this.playerMode, p = this.player;
+		const aboard = p.mode === 'boat' || p.mode === 'deck';
+		if ( this.freeCam ) this.freeCam = false;
+		if ( prev === 'dolphin' ) this.dolphin.setControlled( false );
+		else {
+
+			if ( p.mode === 'boat' ) p.leaveHelm();
+			this._moorIfDocked();
+			if ( ! aboard ) this._walkerPose = { x: p.position.x, y: p.position.y, z: p.position.z, yaw: p.yaw, pitch: p.pitch, mode: p.mode };
+
+		}
+
+		this.playerMode = 'arcade';
+		p.busy = false;
+		if ( document.pointerLockElement ) document.exitPointerLock?.();
+		this.input.consumeLook();
+		this.modeSwitches ++;
+		this.applyFishing();
+		if ( typeof this.onPlayerMode === 'function' ) this.onPlayerMode( 'arcade', prev );
+
+	}
+
+	leaveArcade( to = 'dolphin', pose = null ) {
+
+		if ( this.playerMode !== 'arcade' ) return;
+		if ( to === 'walk' ) {
+
+			this.playerMode = 'walk';
+			this.camera.fov = TIDEWATER_FOV;
+			this.camera.updateProjectionMatrix();
+			this.placeWalker( pose || this._walkerPose || { x: WORLD.start.position.x, z: WORLD.start.position.z, yaw: WORLD.start.yaw } );
+
+		} else {
+
+			this.playerMode = 'dolphin';
+			this.camera.fov = this.chaseFov();
+			this.camera.updateProjectionMatrix();
+			this.dolphin.resume();
+
+		}
+
+		this.input.consumeLook();
+		this.modeSwitches ++;
+		this.applyFishing();
+		if ( typeof this.onPlayerMode === 'function' ) this.onPlayerMode( this.playerMode, 'arcade' );
+
+	}
+
 	// a boat left at the dock ties up again (as Tidewater's exitBoat does)
 	_moorIfDocked() {
 
@@ -815,7 +894,7 @@ fn terrainWetness( xz: vec2f, h: f32 ) -> vec2f {
 
 	applyFishing() {
 
-		const active = this.fishing && this.playerMode !== 'dolphin';
+		const active = this.fishing && this.playerMode !== 'dolphin' && this.playerMode !== 'arcade';
 		if ( active === this._fishingActive ) return;
 		this._fishingActive = active;
 		const g = this.game;
@@ -932,9 +1011,12 @@ fn terrainWetness( xz: vec2f, h: f32 ) -> vec2f {
 		// animation → chase camera (with the free camera out it only animates). Walker / boat modes:
 		// Tidewater's Player as in App.js; the dolphin keeps simulating on its neutral autopilot.
 		const dolphinMode = this.playerMode === 'dolphin';
+		const arcadeMode = this.playerMode === 'arcade';
 		if ( this.freeCam ) this.fly.update( dt );
-		else if ( ! dolphinMode ) this.player.update( dt );
+		else if ( ! dolphinMode && ! arcadeMode ) this.player.update( dt );
 		this.dolphin.update( dt, { paused: this.freeCam } );
+		// arcade layer: the craft at the float (physics, floating, and the active craft's camera)
+		if ( this.arcade ) this.arcade.drive( dt, this.freeCam );
 		// CP10: the fishing game updates only while enabled and the walker / boat is the player;
 		// otherwise the vendors idle on their own (animated when the camera is near)
 		if ( this._fishingActive ) {
@@ -955,6 +1037,7 @@ fn terrainWetness( xz: vec2f, h: f32 ) -> vec2f {
 		this.query.setCamera( this.camera.position.x, this.camera.position.z );
 		this.boatCtl.queueQueries();
 		this.dolphin.queueQueries(); // CP10: the dolphin's wave-height slot (the walker had one too)
+		if ( this.arcade ) this.arcade.queueQueries(); // arcade layer: the water under each craft
 		this.query.update();
 		if ( this.query.cpuValid ) {
 
@@ -987,7 +1070,7 @@ fn terrainWetness( xz: vec2f, h: f32 ) -> vec2f {
 		if ( this.vegetation ) this.vegetation.update( dt, this.camera );
 		if ( this.whale ) this.whale.update( dt, this.camera );
 		this.boat.update( dt );
-		this.wildlife.update( dt, this.camera, this.freeCam ? null : dolphinMode ? this.dolphin.viewer : this.player ); // CP10: the player is the viewer
+		this.wildlife.update( dt, this.camera, this.freeCam ? null : dolphinMode ? this.dolphin.viewer : arcadeMode && this.arcade ? this.arcade.fleet.viewer : this.player ); // CP10: the player is the viewer
 		this.additions.update( dt, this.camera );
 		this.localLights.update( this.camera, dt );
 
@@ -1056,7 +1139,7 @@ fn terrainWetness( xz: vec2f, h: f32 ) -> vec2f {
 			nearPier: Math.abs( p.x - WORLD.pier.x ) < 12 && p.z > WORLD.pier.zStart - 5 && p.z < WORLD.pier.zEnd + 8,
 			boat: {
 				active: this.boatCtl.driven, rpm: this.boatCtl.rpm, throttle: this.boatCtl.throttle, speed: this.boatCtl.velocity.length(),
-				position: this.boat.group.position, listenerInside: this.playerMode !== 'dolphin' && this.player.mode === 'boat' && this.player.camMode === 'first',
+				position: this.boat.group.position, listenerInside: this.playerMode !== 'dolphin' && this.playerMode !== 'arcade' && this.player.mode === 'boat' && this.player.camMode === 'first',
 			},
 		} );
 

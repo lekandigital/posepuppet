@@ -44,7 +44,7 @@ function tick(): void {
     const delayed = st.seen[0].t <= t - st.reactionMs ? st.seen[0].s : st.seen[0].s; // oldest available
     let cmd: Cmd = {};
     try { cmd = (st.policy && delayed ? st.policy(delayed, t / 1000, st.mem, st.goal) : {}) || {}; } catch (e) { if (st.errors.length < 10) st.errors.push(`policy: ${String(e)}`); }
-    if (cmd.note) st.notes.push({ t, note: cmd.note });
+    if (cmd.note && (!st.notes.length || st.notes[st.notes.length - 1].note !== cmd.note)) st.notes.push({ t, note: cmd.note });
     if (cmd.key) {
       const init = { code: cmd.key, key: cmd.key.replace(/^Key/, '').toLowerCase(), bubbles: true };
       window.dispatchEvent(new KeyboardEvent('keydown', init));

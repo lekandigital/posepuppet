@@ -150,3 +150,54 @@ its determinism digest are untouched.
 lean then turns right on screen"; the tour still reaches 4 of 4 goals.
 
 **For Lekan to confirm:** that the mirrored sense was a defect and not something he had come to rely on.
+
+## Milestones 5 and 6 — the float, boarding, and rowing
+
+**Reference.** Lekan added Daniel Greenheck's original Tidewater development prompts as a standard for anything that
+extends the world. What was taken from it here: new objects are built with Tidewater's own builder, props and
+materials; the wake and spray are Tidewater's own systems following the new boats, not a second implementation;
+everything is loaded behind the loading screen; 60 fps is the budget.
+
+**Built** (`src/arcade/world/`, `src/arcade/craft/RowPhysics.ts`)
+
+- **The float** (`DockSite.js`): a low timber pontoon 40 m long off the west side of the pier, reached by a stair
+  through the gap that already exists in the pier's west rail. Deck planks, stringers, flotation drums, guide piles,
+  cleats, tyre fenders, rope, a life ring, three mooring buoys: all Tidewater's builder and props, drawn with the
+  village's own wood and metal materials (no new pipelines). Walkable for Tidewater's walker. The pier is untouched.
+- **The fleet** (`Fleet.js`): the craft that lie at the float, each riding the sea under it (one water query per
+  hull: height and slope). One craft at a time is the player. Approach a craft as the dolphin or on foot and Tidewater's
+  own prompt pill offers it; **Enter, or both arms held up for a moment**, boards; the same at the float steps off
+  (Backspace gives a craft up anywhere; it is brought back to its berth). The player goes back to what they were.
+  The app gained `enterArcade()` / `leaveArcade()`; Tidewater's wake simulation follows the active boat at that
+  boat's own strength and returns to the lobster boat afterwards.
+- **Two rowing boats** (`RowingBoat.js`): Tidewater's own rowboat (its `rowboat()` and `oar()`), and a single scull
+  whose cedar shell is turned on the same builder. A jointed wooden lay figure sits in each, hands on the handles,
+  legs and back following the stroke.
+- **Rowing physics** (`craft/RowPhysics.ts`, 120 Hz). The blades drive the boat: each oar is a lever, the water's force
+  on the blade grows with the square of the blade's speed through the water, capped at what a person can put on a
+  blade. The blade's speed comes from the player's own stroke (rate and length from the tracker; W on the keyboard).
+  A blade slower than the passing water checks the boat; pressure on one side turns her (lean to steer); blades held
+  square are a brake; not rowing and leaning trails the inside blade and swings her round for a landing. Hull
+  resistance k·v² with a wave-making wall near hull speed; grounding on the real sea floor; sliding contact with
+  the float, piles and pier.
+  Numbers and their standing: scull drag 3.5 N s²/m² and oar geometry are from published rowing data; the rowboat's
+  drag and the 300 N blade-force cap are estimates, marked as such in the file. No watts or calories are claimed.
+
+**Verified**
+
+- `test/arcade.ts` (now 50 checks): a steady 20 strokes a minute settles at 2.9 m/s in the scull, 28 at 4.0, 36 at
+  4.7; the hull surges 0.9 m/s within each stroke; short strokes are slower; the rowboat holds near its 2.4 m/s hull
+  speed; running on, holding water, steering and the trailed blade all behave.
+- In the world, by body signals only (M5, harness through the body layer, 60 fps): the player swam to the float,
+  raised both arms and was taken aboard, rowed the scull round a mark 70 m off (31 s out, top speed 4.2 m/s), came
+  back with a trailed-blade landing and stepped off; the same outing in the rowboat (top speed 2.3 m/s).
+- Tour, Breach, unit and controls tests still pass; the build without the layer (`?noArcade`) is unchanged; default
+  body signals byte-identical (23/23).
+- Frames looked at: the float from sea and shore, both boats under way, the landing.
+
+**Needs a person**
+
+- Rowing switches the tracker to the full pose model (the stroke is read from the hands' reach toward the camera,
+  which the lite model cannot see). Its cost on a real camera was not measured here.
+- Whether an air stroke feels connected to the blades, and whether lean-to-steer is the right default.
+- The lay figure and the scull's shell are plain; they were judged from chase-camera frames only.

@@ -94,7 +94,7 @@ export class DolphinAppUI {
 			onChange: ( v ) => { if ( ! app.setPlayerMode( v ) ) s.mode = app.displayedMode; },
 		} );
 		who.addButton( { label: 'Return to the dolphin', icon: 'swim', onClick: () => app.setPlayerMode( 'dolphin' ) } );
-		who.addInfo( { label: 'Controls', get: () => app.displayedMode === 'dolphin' ? BINDINGS[ s.controlProfile ].short : MODE_CONTROLS[ app.displayedMode ] } );
+		who.addInfo( { label: 'Controls', get: () => app.displayedMode === 'dolphin' ? BINDINGS[ s.controlProfile ].short : app.displayedMode === 'arcade' ? 'A craft from the float · Enter at the float steps off' : MODE_CONTROLS[ app.displayedMode ] } );
 		const fish = play.addFolder( 'Fishing', { icon: 'anchor' } );
 		fish.addToggle( {
 			label: 'Fishing gameplay', object: s, key: 'fishing',
@@ -165,7 +165,7 @@ export class DolphinAppUI {
 			s.camMode = app.player.camMode;
 			if ( this.camModeCtl ) this.camModeCtl.setVisible( mode === 'boat' );
 			ui.refresh();
-			ui.toast( mode === 'dolphin' ? ( s.controlProfile === 'legacy' ? 'Dolphin · Shift to kick, Space to burst' : 'Dolphin · hold Space to swim' ) : mode === 'walk' ? 'Walking · click the view to look around' : 'Boat · at the helm — W throttle, A/D steer, V camera' );
+			if ( mode !== 'arcade' ) ui.toast( mode === 'dolphin' ? ( s.controlProfile === 'legacy' ? 'Dolphin · Shift to kick, Space to burst' : 'Dolphin · hold Space to swim' ) : mode === 'walk' ? 'Walking · click the view to look around' : 'Boat · at the helm — W throttle, A/D steer, V camera' );
 
 		};
 
@@ -388,6 +388,15 @@ export class DolphinAppUI {
 
 		}
 
+		if ( app.playerMode === 'arcade' && app.arcade ) {
+
+			// arcade layer: a craft from the float is the player; it fills Tidewater's own mode chip,
+			// prompt pill and boat gauges
+			app.arcade.fillVendorUI( ui );
+			return;
+
+		}
+
 		if ( app.playerMode !== 'dolphin' ) {
 
 			// Tidewater's own walker / boat HUD (AppUI.update verbatim)
@@ -414,6 +423,7 @@ export class DolphinAppUI {
 
 			const depth = ( app.cameraWaterHeight ?? 0 ) - app.camera.position.y;
 			ui.setDepth( { visible: p.mode === 'swim' && depth > 0.3, meters: depth } );
+			if ( app.arcade && app.arcade.fleet.prompt && ! p.prompt ) ui.setPrompt( app.arcade.fleet.prompt.key, app.arcade.fleet.prompt.text );
 			return;
 
 		}
@@ -432,6 +442,7 @@ export class DolphinAppUI {
 		else if ( tr === 'live' ) ui.setPrompt( '●', 'Body input live' );
 		else if ( tr === 'gamepad' ) ui.setPrompt( 'RT', this.s.controlProfile === 'legacy' ? 'A kicks · B bursts · left stick steers' : 'RT or A swims · LB or B charges · LT brakes · left stick steers' );
 		else ui.setPrompt( null );
+		if ( app.arcade && app.arcade.fleet.prompt ) ui.setPrompt( app.arcade.fleet.prompt.key, app.arcade.fleet.prompt.text );
 
 		const depth = ( app.cameraWaterHeight ?? 0 ) - app.camera.position.y;
 		ui.setDepth( { visible: depth > 0.3, meters: depth } );

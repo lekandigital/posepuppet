@@ -267,6 +267,13 @@ export class DolphinPlayer {
     this.controls.setPrefs({ cameraStyle: style });
   }
 
+  /** Arcade layer: put the dolphin somewhere (stepping off a craft). Takes effect on the next resume(). */
+  placeAt(x: number, z: number, y: number, yaw: number, speed = 0.5): void {
+    const s = this.sim.state;
+    s.x = x; s.z = z; s.y = y; s.yaw = yaw; s.pitch = 0; s.roll = 0; s.speed = speed;
+    s.wvx = Math.sin(yaw) * speed; s.wvz = Math.cos(yaw) * speed; s.wvy = 0;
+  }
+
   /** the dolphin becomes the player again: valid water (else the spawn), camera snapped behind it */
   resume(): void {
     const s = this.sim.state;
