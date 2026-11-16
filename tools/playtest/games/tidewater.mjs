@@ -12,7 +12,8 @@ export default {
   label: 'Tidewater Dolphin',
   defaultChoreo: 'dolphin',
   base: () => process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5199',
-  url(base, flags = '') { return `${base}/?noAudio${flags ? '&' + flags : ''}`; },
+  // noCamera: a playtest never offers the real camera; noSave: a playtest never writes the player's progress
+  url(base, flags = '') { return `${base}/?noAudio&noCamera&noSave${flags ? '&' + flags : ''}`; },
   readyExpr: '!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui)',
   readyTimeoutMs: 15 * 60 * 1000, // first load compiles several hundred shaders
   async begin(page) {
@@ -26,7 +27,7 @@ export default {
     return { x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: s.pitch, roll: s.roll, speed: s.speed, kicks: s.kickCount,
       breaches: s.breachCount, phase: s.phase, tracking: s.tracking, source: s.source, swimLevel: s.swimLevel,
       gfps: s.fps, time: s.time, depthHere: s.depthHere, shore: s.shoreDist, wl: s.waterlineM, splashes: s.splashes,
-      anim: s.animation && s.animation.base, body: window.__ARCADE ? window.__ARCADE.state().body : null }; }`,
+      anim: s.animation && s.animation.base, body: window.__ARCADE ? window.__ARCADE.state().body : null, arcade: window.__ARCADE ? (({ session, breach, passage, card, mark }) => ({ session, breach, passage, card, mark }))(window.__ARCADE.state()) : null }; }`,
   channels: {
     heading: (s) => s.yaw,
     rightSign: +1,

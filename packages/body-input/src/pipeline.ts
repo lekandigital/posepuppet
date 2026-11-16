@@ -243,16 +243,14 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
         if (ok2) {
           // Sideways lean: divide out the torso's TRUE roll, read from the world landmarks (unclamped;
           // the original path uses the clamped lean axis, which under-corrects past 15 degrees — one
-          // false kick on a real hard-lean tape). Lean toward / away from the camera: the clamped
-          // axis, and no measurement at all once it saturates (the torso is foreshortened, not waving).
+          // false kick on a real hard-lean tape). Lean toward / away from the camera: the clamped axis;
+          // a torso foreshortened to under 60 % of its resting length is ignored inside the detector.
           const DEG2 = Math.PI / 180;
           const vy = m.basis.vy;
           const cosRoll = Math.abs(vy.y) / Math.max(1e-6, Math.hypot(vy.x, vy.y));
           const ly = raw.leanY ?? 0;
-          if (Math.abs(ly) < 0.98) {
-            const tP = Math.cos(ly * cfg.extraction.maxLeanYDeg * DEG2);
-            ext2 = (m.hipNormY! - m.shoulderNormY!) / Math.max(0.5, tP * cosRoll);
-          }
+          const tP = Math.cos(ly * cfg.extraction.maxLeanYDeg * DEG2);
+          ext2 = (m.hipNormY! - m.shoulderNormY!) / Math.max(0.5, tP * cosRoll);
         }
         swimV2.step(frame.tsMs, { ok: ok2 && ext2 !== null, extent: ext2, hipNormY: ok2 ? m.hipNormY : null });
         swimV2Out = swimV2.snapshot();

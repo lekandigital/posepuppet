@@ -92,3 +92,43 @@ TIDEWATER_URL=http://127.0.0.1:5198 node ../../tools/playtest/tests/tidewater-e2
   wastes about 20 s before falling back; it is opt-in (`?bodyWorker=1`) until fixed in `packages/pose-runtime`.
   On slower machines main-thread detection may cost frames; not measured.
 - No real camera has been used (development rule). A person must do the first live swim.
+
+## Milestones 3 and 4 — the ending, the weekly tide, places and passages, Breach
+
+**Built** (`src/arcade/core/`, `src/arcade/play/`, `src/arcade/ui/hud.ts`)
+
+- **Session** (`core/Session.ts`). Counts what happened: play time, distance by kind of travel, kicks / strokes /
+  steps, breaches and the best height, places, passages. "Active" time accrues only while the body is doing rhythmic
+  work the tracker counted; leaning and keyboard play are never active time. No calorie figure anywhere.
+- **The weekly tide** (`core/Progress.ts`). One JSON document in the browser's own storage (`?noSave` for test runs).
+  A week "holds the tide" with five active minutes; the tide is the run of consecutive kept weeks; a week that has not
+  been kept yet does not break the run; the week's bar marks 75 and 150 active minutes. No daily streak, no guilt.
+- **The ending** (Finish in the top bar). One card: active minutes, distances, counts, best breach, places found,
+  records, the week's tide with its seven days, and two taps ("How did that feel?", "How hard was it?"). No video.
+- **Places** (`play/Places.ts`). Eight places read from the game's own placement record: the pier, the village
+  beach, the wreck, the kelp wall, the drowned temple, the stone head, the lighthouse, and the humpback (she moves).
+  Arriving shows a card and fills the field guide (Places button, or G).
+- **Passages** (`play/Passages.ts`). Named stretches timed without asking, from the edge of one place to the edge of
+  the next; the best run's path is kept and played back as a ghost light. Records are per kind of travel.
+- **Breach** (Breach button, or B, as a dolphin). Ten seconds to find a rhythm, a sprint, one jump, scored in metres
+  of air; two kicks start the next round. The game adds no physics: the score is the dolphin's own rise above the
+  waterline in the swim simulation. It knows it needs depth: in shallow water it waits, says so and marks the nearest
+  deep water.
+- The kick detector no longer blanks its measurement during a hard forward or backward lean (found by the Breach
+  playtest: a player who kicks while diving lost the rhythm).
+
+**Verified**
+
+- `test/arcade.ts`: 37 checks of the pure logic (ISO weeks, tide runs and breaks, reload, active time, counter
+  restarts and teleports, arrival events, passage timing and ghosts, the breach state machine).
+- In the world (M5, harness through the body layer): the tour found the wreck, the kelp wall, the temple and the
+  pier, timed "The colonnade run" and "Home to the pier", and ended with a session of 57 s of play, 51 s active, 61
+  kicks, 293 m. Three rounds of Breach produced three jumps (1.3, 1.4, 1.3 m) after the player followed the
+  deep-water mark out of the shallows; before the game knew about depth, one round in three produced a jump.
+- Screens looked at: place card, passage timer, ending card, field guide, Breach panel, deep-water mark.
+
+**Needs a person**
+
+- Whether Breach is fun, and whether a real sprint kick reaches the burst that makes a high jump.
+- Whether the ending card reads well in ten seconds, and whether "active" matches how tired the player feels.
+- The ghost is a light with a label, not a second dolphin.

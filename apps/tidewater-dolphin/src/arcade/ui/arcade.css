@@ -52,3 +52,98 @@
 .ba-help li { display: grid; grid-template-columns: 96px 1fr; gap: 10px; font-size: calc(12.5 * var(--tw-u, 1px)); line-height: 1.35; }
 .ba-help li b { font-weight: 500; color: var(--tw-aqua, #5fe3d4); }
 .ba-help li span { opacity: 0.82; }
+
+/* ---- the arcade bar (top centre): where you are, how long you have moved, what you can do */
+.ba-bar { position: absolute; top: calc(14 * var(--tw-u, 1px)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 5px 6px; pointer-events: auto; font-size: calc(12 * var(--tw-u, 1px)); white-space: nowrap; }
+.ba-bar .seg { padding: 5px 10px; border-radius: calc(10 * var(--tw-u, 1px)); display: flex; align-items: baseline; gap: 6px; }
+.ba-bar .seg small { opacity: 0.55; font-size: calc(10 * var(--tw-u, 1px)); letter-spacing: 0.08em; text-transform: uppercase; }
+.ba-bar .num { font-family: var(--tw-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; }
+.ba-bar button { all: unset; cursor: pointer; padding: 5px 11px; border-radius: calc(10 * var(--tw-u, 1px)); background: rgba(170, 215, 235, 0.07); transition: background var(--tw-fast, 140ms); }
+.ba-bar button:hover, .ba-bar button:focus-visible { background: rgba(var(--tw-aqua-rgb, 95, 227, 212), 0.2); }
+.ba-bar button[aria-pressed='true'] { background: rgba(var(--tw-aqua-rgb, 95, 227, 212), 0.28); color: #fff; }
+.ba-bar .live { width: 6px; height: 6px; border-radius: 50%; background: rgba(170, 215, 235, 0.3); align-self: center; }
+.ba-bar .live.on { background: var(--tw-aqua, #5fe3d4); box-shadow: 0 0 8px rgba(var(--tw-aqua-rgb, 95, 227, 212), 0.9); }
+
+/* ---- arriving somewhere */
+.ba-place { position: absolute; top: calc(64 * var(--tw-u, 1px)); left: 50%; transform: translate(-50%, -8px); padding: 12px 20px 11px; text-align: center; opacity: 0; transition: opacity var(--tw-slow, 420ms) var(--tw-ease, ease), transform var(--tw-slow, 420ms) var(--tw-ease, ease); max-width: min(440px, 86vw); }
+.ba-place.is-on { opacity: 1; transform: translate(-50%, 0); }
+.ba-place .k { font-size: calc(10 * var(--tw-u, 1px)); letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.6; }
+.ba-place .n { font-size: calc(21 * var(--tw-u, 1px)); font-weight: 300; letter-spacing: 0.02em; margin: 2px 0 3px; }
+.ba-place .b { font-size: calc(12 * var(--tw-u, 1px)); opacity: 0.72; line-height: 1.4; }
+.ba-place .k b { color: var(--tw-sun, #ffb86b); font-weight: 500; }
+
+/* ---- a passage being timed */
+.ba-run { position: absolute; top: calc(64 * var(--tw-u, 1px)); right: calc(76 * var(--tw-u, 1px)); padding: 9px 14px; opacity: 0; transition: opacity var(--tw-med, 240ms); font-size: calc(12 * var(--tw-u, 1px)); text-align: right; }
+.ba-run.is-on { opacity: 1; }
+.ba-run .t { font-family: var(--tw-mono, ui-monospace, monospace); font-size: calc(20 * var(--tw-u, 1px)); font-variant-numeric: tabular-nums; }
+.ba-run .d { opacity: 0.6; }
+.ba-run .d.ahead { color: var(--tw-aqua, #5fe3d4); opacity: 1; }
+.ba-run .d.behind { color: var(--tw-sun, #ffb86b); opacity: 1; }
+
+/* ---- the ghost of your best run, and other points in the world */
+.ba-mark { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transition: opacity 200ms; will-change: transform; }
+.ba-mark.is-on { opacity: 1; }
+.ba-mark i { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.9); box-shadow: 0 0 14px rgba(var(--tw-aqua-rgb, 95, 227, 212), 0.9), 0 0 3px #fff inset; background: radial-gradient(circle, rgba(255, 255, 255, 0.55), rgba(var(--tw-aqua-rgb, 95, 227, 212), 0.15) 70%); }
+.ba-mark span { position: absolute; left: 14px; top: -8px; font-size: calc(10.5 * var(--tw-u, 1px)); letter-spacing: 0.06em; white-space: nowrap; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); opacity: 0.9; }
+
+/* ---- breach */
+/* above Tidewater's own input-status pill at the bottom centre */
+.ba-breach { position: absolute; bottom: calc(150 * var(--tw-u, 1px)); left: 50%; transform: translateX(-50%); padding: 14px 26px 13px; text-align: center; opacity: 0; transition: opacity var(--tw-med, 240ms); min-width: 300px; }
+.ba-breach.is-on { opacity: 1; }
+.ba-breach .k { font-size: calc(10 * var(--tw-u, 1px)); letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.6; }
+.ba-breach .big { font-family: var(--tw-mono, ui-monospace, monospace); font-size: calc(40 * var(--tw-u, 1px)); font-weight: 300; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ba-breach .big small { font-size: 0.4em; opacity: 0.6; margin-left: 4px; }
+.ba-breach .cue { font-size: calc(13 * var(--tw-u, 1px)); opacity: 0.85; margin-top: 2px; }
+.ba-breach .meter { height: 4px; border-radius: 2px; background: rgba(170, 215, 235, 0.14); margin: 9px 0 3px; overflow: hidden; }
+.ba-breach .meter i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--tw-aqua, #5fe3d4), var(--tw-sun, #ffb86b)); transition: width 150ms linear; }
+.ba-breach[data-phase='result'] .big { color: var(--tw-aqua, #5fe3d4); }
+.ba-breach .best { font-size: calc(11 * var(--tw-u, 1px)); opacity: 0.6; }
+.ba-breach .best b { color: var(--tw-sun, #ffb86b); font-weight: 500; opacity: 1; }
+
+/* ---- modal cards: the ending, the field guide */
+/* modal cards sit above everything, including Tidewater's own status pill and rails */
+.ba-scrim { position: fixed; z-index: 6000; inset: 0; background: rgba(4, 8, 14, 0.42); opacity: 0; pointer-events: none; transition: opacity var(--tw-med, 240ms); display: grid; place-items: center; }
+.ba-scrim.is-on { opacity: 1; pointer-events: auto; }
+.ba-card { width: min(520px, 92vw); max-height: 88vh; overflow: auto; padding: 26px 28px 22px; transform: translateY(10px) scale(0.985); transition: transform var(--tw-slow, 420ms) var(--tw-ease, ease); }
+.ba-scrim.is-on .ba-card { transform: none; }
+.ba-card .k { font-size: calc(10 * var(--tw-u, 1px)); letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.55; }
+.ba-card h2 { margin: 6px 0 2px; font-weight: 300; font-size: calc(34 * var(--tw-u, 1px)); letter-spacing: 0.01em; }
+.ba-card h2 b { font-weight: 300; font-family: var(--tw-mono, ui-monospace, monospace); color: var(--tw-aqua, #5fe3d4); }
+.ba-card .sub { font-size: calc(12.5 * var(--tw-u, 1px)); opacity: 0.7; margin-bottom: 16px; }
+.ba-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; margin: 0 0 14px; }
+.ba-stat { padding: 10px 12px; border-radius: calc(10 * var(--tw-u, 1px)); background: rgba(170, 215, 235, 0.06); border: 1px solid rgba(170, 215, 235, 0.08); }
+.ba-stat .v { font-family: var(--tw-mono, ui-monospace, monospace); font-size: calc(19 * var(--tw-u, 1px)); font-variant-numeric: tabular-nums; }
+.ba-stat .l { font-size: calc(10.5 * var(--tw-u, 1px)); opacity: 0.6; margin-top: 1px; }
+.ba-records { margin: 0 0 14px; padding: 0; list-style: none; display: grid; gap: 4px; font-size: calc(12.5 * var(--tw-u, 1px)); }
+.ba-records li::before { content: '◆ '; color: var(--tw-sun, #ffb86b); }
+.ba-tide { padding: 14px 14px 12px; border-radius: calc(12 * var(--tw-u, 1px)); background: linear-gradient(180deg, rgba(var(--tw-aqua-rgb, 95, 227, 212), 0.1), rgba(var(--tw-aqua-rgb, 95, 227, 212), 0.03)); border: 1px solid rgba(var(--tw-aqua-rgb, 95, 227, 212), 0.2); margin-bottom: 16px; }
+.ba-tide .row { display: flex; justify-content: space-between; align-items: baseline; font-size: calc(12.5 * var(--tw-u, 1px)); }
+.ba-tide .row b { font-weight: 500; }
+.ba-tide .bar { position: relative; height: 8px; border-radius: 4px; background: rgba(170, 215, 235, 0.12); margin: 12px 0 18px; }
+.ba-tide .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, #2bb8c9, var(--tw-aqua, #5fe3d4)); min-width: 3px; }
+.ba-tide .bar u { position: absolute; top: -4px; bottom: -4px; width: 1.5px; background: rgba(238, 246, 248, 0.5); text-decoration: none; }
+.ba-tide .bar u span { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); font-size: calc(9.5 * var(--tw-u, 1px)); opacity: 0.6; white-space: nowrap; }
+.ba-tide .days { display: flex; gap: 6px; }
+.ba-tide .days span { flex: 1; text-align: center; font-size: calc(9.5 * var(--tw-u, 1px)); opacity: 0.45; padding-top: 12px; position: relative; }
+.ba-tide .days span::before { content: ''; position: absolute; top: 0; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: rgba(170, 215, 235, 0.18); }
+.ba-tide .days span.on { opacity: 0.9; }
+.ba-tide .days span.on::before { background: var(--tw-aqua, #5fe3d4); box-shadow: 0 0 6px rgba(var(--tw-aqua-rgb, 95, 227, 212), 0.8); }
+.ba-ask { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+.ba-ask .q { font-size: calc(11.5 * var(--tw-u, 1px)); opacity: 0.7; margin-bottom: 6px; }
+.ba-ask .opts { display: flex; gap: 5px; }
+.ba-ask .opts button { all: unset; cursor: pointer; flex: 1; text-align: center; padding: 6px 0; border-radius: 8px; background: rgba(170, 215, 235, 0.07); font-size: calc(11 * var(--tw-u, 1px)); }
+.ba-ask .opts button:hover { background: rgba(170, 215, 235, 0.16); }
+.ba-ask .opts button[aria-pressed='true'] { background: rgba(var(--tw-aqua-rgb, 95, 227, 212), 0.3); }
+.ba-actions { display: flex; gap: 10px; justify-content: flex-end; }
+.ba-actions button { all: unset; cursor: pointer; padding: 9px 18px; border-radius: calc(10 * var(--tw-u, 1px)); font-size: calc(13 * var(--tw-u, 1px)); background: rgba(170, 215, 235, 0.08); }
+.ba-actions button.primary { background: var(--tw-aqua, #5fe3d4); color: #06222a; font-weight: 500; }
+.ba-actions button:hover { filter: brightness(1.12); }
+.ba-guide { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 16px; }
+.ba-guide .p { padding: 11px 12px; border-radius: calc(10 * var(--tw-u, 1px)); background: rgba(170, 215, 235, 0.06); border: 1px solid rgba(170, 215, 235, 0.08); }
+.ba-guide .p .n { font-size: calc(13.5 * var(--tw-u, 1px)); }
+.ba-guide .p .b { font-size: calc(11 * var(--tw-u, 1px)); opacity: 0.62; line-height: 1.4; margin-top: 3px; }
+.ba-guide .p.unknown { opacity: 0.45; border-style: dashed; }
+.ba-guide .p .m { font-size: calc(10 * var(--tw-u, 1px)); opacity: 0.55; margin-top: 5px; font-family: var(--tw-mono, ui-monospace, monospace); }
+.ba-passages { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 5px; font-size: calc(12 * var(--tw-u, 1px)); }
+.ba-passages li { display: flex; justify-content: space-between; padding: 6px 10px; border-radius: 8px; background: rgba(170, 215, 235, 0.05); }
+.ba-passages li span:last-child { font-family: var(--tw-mono, ui-monospace, monospace); opacity: 0.8; }

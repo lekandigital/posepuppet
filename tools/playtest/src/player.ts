@@ -13,7 +13,9 @@ import { createChain } from './offline';
 const ENVELOPE = 'bodyarcade.body-input.v1';
 const W = window as unknown as Record<string, any>;
 
-interface Cmd { pose?: Record<string, number>; kick?: any; row?: any; march?: any; flap?: any; sway?: any; dropout?: boolean; note?: string; done?: boolean; tag?: string }
+interface Cmd { pose?: Record<string, number>; kick?: any; dip?: any; row?: any; march?: any; flap?: any; sway?: any; dropout?: boolean; note?: string; done?: boolean; tag?: string;
+  /** press one key (a menu choice a player would make with a hand: KeyB, KeyG, ...). Never a control key. */
+  key?: string }
 
 const st = {
   running: false, t0: 0, due: 0, stepMs: 1000 / 30, reactionMs: 220,
@@ -43,6 +45,12 @@ function tick(): void {
     let cmd: Cmd = {};
     try { cmd = (st.policy && delayed ? st.policy(delayed, t / 1000, st.mem, st.goal) : {}) || {}; } catch (e) { if (st.errors.length < 10) st.errors.push(`policy: ${String(e)}`); }
     if (cmd.note) st.notes.push({ t, note: cmd.note });
+    if (cmd.key) {
+      const init = { code: cmd.key, key: cmd.key.replace(/^Key/, '').toLowerCase(), bubbles: true };
+      window.dispatchEvent(new KeyboardEvent('keydown', init));
+      document.dispatchEvent(new KeyboardEvent('keydown', init));
+      setTimeout(() => { window.dispatchEvent(new KeyboardEvent('keyup', init)); document.dispatchEvent(new KeyboardEvent('keyup', init)); }, 60);
+    }
     if (cmd.done) st.done = true;
     const { frame, truth } = st.perf.step(st.stepMs / 1000, cmd);
     frame.tsMs = Math.round(t);
