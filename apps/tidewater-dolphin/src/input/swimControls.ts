@@ -119,6 +119,12 @@ export interface SwimControls {
   /** Arcade layer: how kick rhythm becomes swim effort. 'legacy' = rate / 2.4 (Checkpoint 10);
    *  'effort' = rate x depth against 1.5 kicks a second, and a sprint kick bursts. */
   setKickModel(m: 'legacy' | 'effort'): void;
+  /** Arcade layer: steer in SCREEN terms. The swim simulation's "right" (roll +, yaw +) is the
+   *  left of the screen in this engine's right-handed world (measured 2026-11-15: D turned the
+   *  dolphin left, A right, a right lean left). On: every source's turn input is mirrored at the
+   *  output, so D / stick right / a lean to the player's right bank and turn right on screen.
+   *  Off (default): the Checkpoint 10 behaviour, untouched. */
+  setScreenTurn(on: boolean): void;
   debug(): {
     lastTs: number; ageMs: number; gotBroadcast: boolean; gotMessage: boolean;
     axes: { leanX: number; leanY: number; crouch: number } | null;
@@ -300,6 +306,7 @@ export function createSwimControls(win: ControlsWindow = window, hooks: SwimCont
   // arcade layer (both default to the Checkpoint 10 behaviour)
   let bodyGate: (() => boolean) | null = null;
   let kickModel: 'legacy' | 'effort' = 'legacy';
+  let screenTurn = false;
   let sprintMs = 0;
   let sprintUntil = 0;
 
@@ -616,6 +623,7 @@ export function createSwimControls(win: ControlsWindow = window, hooks: SwimCont
       }
       lastSwimLevel = out.swim ?? 0;
       lastKickRate = out.kickRate;
+      if (screenTurn && out.roll !== 0) out = { ...out, roll: -out.roll };
       return out;
     },
     cameraInput(dtS: number): CameraInput {
@@ -649,6 +657,9 @@ export function createSwimControls(win: ControlsWindow = window, hooks: SwimCont
     },
     setBodyGate(fn: (() => boolean) | null): void {
       bodyGate = fn;
+    },
+    setScreenTurn(on: boolean): void {
+      screenTurn = on;
     },
     setKickModel(m: 'legacy' | 'effort'): void {
       kickModel = m;

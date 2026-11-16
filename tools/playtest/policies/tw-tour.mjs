@@ -58,7 +58,9 @@ export default {
     }
     if (dist < wp.r && Math.abs(depth - wp.depth) < wp.dr) { const n = `reached ${wp.name} in ${(t - mem.legStart).toFixed(1)} s`; finishLeg('reached'); return { tag: 'arrived', note: n, kick }; }
     let e = Math.atan2(dx, dz) - s.yaw; e = Math.atan2(Math.sin(e), Math.cos(e));
-    const leanX = clamp(e * 20, -12, 12);
+    // e > 0: the target is toward increasing sim yaw, which is the LEFT of the screen. With screen-sense
+    // steering (s.steer = -1) that means lean left; in the Checkpoint 10 sense (s.steer = +1) lean "right".
+    const leanX = clamp((s.steer ?? 1) * e * 20, -12, 12);
     let wantPitch = clamp(Math.atan2(wp.depth - depth, Math.max(dist, 8)) * 1.6, -0.6, 0.6);
     if (s.depthHere != null && s.depthHere - depth < 1.6 && wantPitch > 0) wantPitch = -0.1; // do not nose into the sand
     const leanY = clamp((wantPitch - s.pitch) * 25, -8, 10);

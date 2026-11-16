@@ -24,7 +24,7 @@ export default {
     // when the game says the water is too shallow, follow its deep-water mark (as a player would follow it on screen)
     let steer = 0;
     const mk = s.arcade.mark;
-    if (b.shallow && mk) { let e = Math.atan2(mk.x - s.x, mk.z - s.z) - s.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); steer = clamp(e * 20, -12, 12); mem.followed = (mem.followed || 0) + 1; }
+    if (b.shallow && mk) { let e = Math.atan2(mk.x - s.x, mk.z - s.z) - s.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); steer = clamp((s.steer ?? 1) * e * 20, -12, 12); mem.followed = (mem.followed || 0) + 1; }
     if (b.phase === 'rhythm') return { tag: b.shallow ? 'rhythm: heading for deep water' : 'rhythm', pose: { leanX: steer, leanY: level }, kick: { hz: 1.2, amp: 0.25 } };
     if (b.phase === 'sprint') {
       if (b.shallow) return { tag: 'sprint: back to deep water', pose: { leanX: steer, leanY: level }, kick: { hz: 1.6, amp: 0.25 } };

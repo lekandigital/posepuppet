@@ -132,3 +132,21 @@ TIDEWATER_URL=http://127.0.0.1:5198 node ../../tools/playtest/tests/tidewater-e2
 - Whether Breach is fun, and whether a real sprint kick reaches the burst that makes a high jump.
 - Whether the ending card reads well in ten seconds, and whether "active" matches how tired the player feels.
 - The ghost is a light with a label, not a second dolphin.
+
+## Found while preparing the boats — the dolphin steered mirrored on screen (fixed in this layer)
+
+**Measured 2026-11-15** (M5, three ways: the camera's right vector, the on-screen drift of a fixed point, and a
+screenshot checked against the projection). In the Checkpoint 10 dolphin, **D turned the dolphin to the left of the
+screen and A to the right; a lean to the player's right turned it left.** The swim simulation calls roll + / yaw +
+"right", but in this engine's right-handed world a positive yaw is a left turn, and the model banks to match, so the
+whole response is a mirror image. The simulation's own tests assert "D: yaw increased", which pins the mirrored sense.
+
+**Fix (input level, optional).** `swimControls.setScreenTurn(true)` mirrors the turn input of every source (keys,
+gamepad, body) at the output, so D / stick right / a right lean bank right and turn right on screen. The arcade layer
+switches it on; `?turn=legacy` (or `?noArcade`) keeps the Checkpoint 10 sense exactly. The simulation, its tests and
+its determinism digest are untouched.
+
+**Verified:** D now scrolls the scene left (a right turn) and A right; the impatient-player test passes with "a right
+lean then turns right on screen"; the tour still reaches 4 of 4 goals.
+
+**For Lekan to confirm:** that the mirrored sense was a defect and not something he had come to rely on.

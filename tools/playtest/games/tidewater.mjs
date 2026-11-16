@@ -27,7 +27,7 @@ export default {
     return { x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: s.pitch, roll: s.roll, speed: s.speed, kicks: s.kickCount,
       breaches: s.breachCount, phase: s.phase, tracking: s.tracking, source: s.source, swimLevel: s.swimLevel,
       gfps: s.fps, time: s.time, depthHere: s.depthHere, shore: s.shoreDist, wl: s.waterlineM, splashes: s.splashes,
-      anim: s.animation && s.animation.base, body: window.__ARCADE ? window.__ARCADE.state().body : null, arcade: window.__ARCADE ? (({ session, breach, passage, card, mark }) => ({ session, breach, passage, card, mark }))(window.__ARCADE.state()) : null }; }`,
+      anim: s.animation && s.animation.base, body: window.__ARCADE ? window.__ARCADE.state().body : null, steer: window.__ARCADE ? window.__ARCADE.steerSign : 1, arcade: window.__ARCADE ? (({ session, breach, passage, card, mark }) => ({ session, breach, passage, card, mark }))(window.__ARCADE.state()) : null }; }`,
   channels: {
     heading: (s) => s.yaw,
     rightSign: +1,

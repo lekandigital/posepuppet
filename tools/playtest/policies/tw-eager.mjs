@@ -23,8 +23,9 @@ export default {
       'game took "upright" at': L.calibratedAt === null ? 'never (no body layer in the page, or not calibrated)' : `${L.calibratedAt} s`,
       'dolphin turned while the player leaned before standing tall': deg(L.yawWhileEager),
       'kicks that reached the dolphin before standing tall': L.kicksWhileEager,
-      'dolphin turned right on the lean after standing tall': deg(L.yawAfter),
-      verdict: L.calibratedAt !== null && L.calibratedAt >= 6 && Math.abs(L.yawWhileEager) < 0.1 && L.yawAfter > 1 ? 'PASS: the lean was not taken as upright, and leaning works afterwards' : 'FAIL',
+      // a turn toward the right of the SCREEN is a decrease of the simulation's yaw
+      'dolphin turned toward screen-right on the right lean after standing tall': deg(-L.yawAfter),
+      verdict: L.calibratedAt !== null && L.calibratedAt >= 6 && Math.abs(L.yawWhileEager) < 0.1 && -L.yawAfter > 1 ? 'PASS: the lean was not taken as upright, and a right lean then turns right on screen' : 'FAIL',
     };
   },
 };

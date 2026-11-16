@@ -28,6 +28,7 @@ export interface ArcadeHost {
 		controls: {
 			setBodyGate?: (fn: (() => boolean) | null) => void;
 			setKickModel?: (m: 'legacy' | 'effort') => void;
+			setScreenTurn?: (on: boolean) => void;
 			hudState(): { kickRate: number };
 		};
 	} | null;
@@ -57,6 +58,8 @@ export class Arcade {
 	private lastActiveSec = 0;
 	private events: { t: number; type: string; detail: string }[] = [];
 	private t = 0;
+	/** sign that turns "angle toward increasing sim yaw" into a lean: -1 once steering is in screen terms */
+	steerSign = 1;
 	private deepMark: { x: number; y: number; z: number } | null = null;
 	private deepT = 0;
 
@@ -78,6 +81,9 @@ export class Arcade {
 		// nothing reaches the dolphin before the standing start has taken "upright"
 		if (app.dolphin && app.dolphin.controls.setBodyGate) app.dolphin.controls.setBodyGate(() => !this.body.gateClosed());
 		if (app.dolphin && app.dolphin.controls.setKickModel) app.dolphin.controls.setKickModel(this.body.legacyKick ? 'legacy' : 'effort');
+		// steering in screen terms (?turn=legacy keeps the Checkpoint 10 sense, where D and a right lean turn left on screen)
+		this.steerSign = qs.get('turn') === 'legacy' ? 1 : -1;
+		if (app.dolphin && app.dolphin.controls.setScreenTurn) app.dolphin.controls.setScreenTurn(this.steerSign < 0);
 
 		// ---- what the world remembers (browser storage only; ?noSave keeps a run from writing)
 		let store: Storage | null = null;
