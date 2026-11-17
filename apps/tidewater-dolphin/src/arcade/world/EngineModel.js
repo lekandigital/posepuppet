@@ -1,0 +1,219 @@
+// EngineModel — a binary glTF with its node tree kept (pivots, named parts), drawn through
+// Tidewater's engine: its glTF reader, its Textures and its scene Materials, so an imported
+// aircraft is lit, shadowed, fogged and motion-vectored like everything else. Used for the three
+// Schneider Trophy seaplanes, whose models are taken unchanged from the flight-playground
+// repository (propellers, control surfaces and canopies stay separate, on their own pivots).
+//
+// Supported: node TRS hierarchy, indexed triangles, POSITION / NORMAL / TEXCOORD_0, embedded
+// images, base colour texture + factors, OPAQUE and BLEND materials (BLEND is drawn in the late
+// pass), and the file's own animation clips (rotation / translation / scale channels, played by
+// pose()). Not needed here and not handled: skins, morph targets, extensions.
+//
+// `repair: true` applies the material corrections the flight-playground demo makes to these models
+// at run time (its rig-tools.js repairMaterials): sRGB colour textures with anisotropic filtering,
+// front faces only (both for transparent parts), index of refraction 1.5, specular intensity 0.25,
+// environment reflections at 0.35, metalness capped at 0.3, roughness no lower than 0.48.
+
+import {
+	Group, Mesh, BufferGeometry, BufferAttribute, Color,
+} from '../../../vendor/tidewater/src/engine/index.js';
+import { Texture } from '../../../vendor/tidewater/src/engine/gpu/Texture.js';
+import { generateMipmaps } from '../../../vendor/tidewater/src/engine/gpu/Mipmaps.js';
+import { loadGLB, decodeImage } from '../../../vendor/tidewater/src/engine/loaders/GLTF.js';
+import { commonModule } from '../../../vendor/tidewater/src/engine/render/wgsl/common.js';
+import { standard, physical } from '../../../vendor/tidewater/src/materials/Materials.js';
+import { Quaternion } from '../../../vendor/tidewater/src/engine/math/Quaternion.js';
+import { LAYERS } from '../../../vendor/tidewater/src/core/SceneRenderer.js';
+
+const NORM = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 };
+const _qa = new Quaternion(), _qb = new Quaternion();
+
+function toFloat( acc ) {
+
+	const a = acc.array;
+	if ( a instanceof Float32Array ) return a;
+	const out = new Float32Array( a.length );
+	const k = acc.normalized && NORM[ acc.componentType ] ? 1 / NORM[ acc.componentType ] : 1;
+	for ( let i = 0; i < a.length; i ++ ) out[ i ] = a[ i ] * k;
+	return out;
+
+}
+
+const SURFACE = /* wgsl */`
+#if HAS_ALBEDO
+	let ca = textureSample( texAlbedo, smpAnisoRepeat, in.uv );
+	s.albedo *= ca.rgb;
+	s.alpha *= ca.a;
+#endif
+`;
+
+export class EngineModel {
+
+	constructor( name ) {
+
+		this.name = name;
+		this.root = new Group();
+		this.root.name = name;
+		this.nodes = {}; // by glTF node name
+		this.materials = [];
+		this.textures = [];
+		this.triangles = 0;
+		this.clips = {}; // by clip name: { duration, channels: [ { group, path, times, values, step } ] }
+		this.skipped = []; // names of meshes left out by hideMeshes
+
+	}
+
+	// opts: { repair, roughness, metalness, hide: [ node names ], hideMeshes: RegExp, glass: { opacity } }
+	async load( url, opts = {} ) {
+
+		const g = await loadGLB( url );
+		const texCache = new Map();
+		const tex = async ( info ) => {
+
+			if ( ! info ) return null;
+			const src = g.textures[ info.index ].source;
+			if ( ! texCache.has( src ) ) {
+
+				const im = g.images[ src ];
+				const px = await decodeImage( im.bytes, im.mimeType );
+				const t = new Texture( { label: this.name + '_tex' + src, width: px.width, height: px.height, format: 'rgba8unorm-srgb', data: px.data, mips: true, usage: [ 'sample', 'copyDst' ], sampler: 'anisoRepeat' } );
+				t.getGPU();
+				generateMipmaps( t );
+				texCache.set( src, t );
+				this.textures.push( t );
+
+			}
+
+			return texCache.get( src );
+
+		};
+
+		const matCache = new Map();
+		const material = async ( index ) => {
+
+			if ( matCache.has( index ) ) return matCache.get( index );
+			const gm = g.materials[ index ] || {};
+			const pbr = gm.pbrMetallicRoughness || {};
+			const albedo = await tex( pbr.baseColorTexture );
+			const base = pbr.baseColorFactor || [ 1, 1, 1, 1 ];
+			const blend = gm.alphaMode === 'BLEND';
+			const rough = opts.roughness ?? pbr.roughnessFactor ?? 0.45, metal = opts.metalness ?? pbr.metallicFactor ?? 0;
+			const make = opts.repair ? physical : standard;
+			const m = make( {
+				name: this.name + '-' + ( gm.name || index ),
+				modules: [ commonModule ],
+				textures: albedo ? { texAlbedo: albedo } : {},
+				color: new Color( base[ 0 ], base[ 1 ], base[ 2 ] ),
+				roughness: opts.repair ? Math.max( rough, 0.48 ) : rough,
+				metalness: opts.repair ? Math.min( metal, 0.3 ) : metal,
+				...( opts.repair ? { ior: 1.5, specularIntensity: 0.25, envMapIntensity: 0.35 } : {} ),
+				opacity: base[ 3 ] * ( blend ? ( opts.glass?.opacity ?? 1 ) : 1 ),
+				surface: SURFACE,
+				side: gm.doubleSided || blend ? 'double' : 'front',
+				transparent: blend,
+				depthWrite: ! blend,
+				alphaTest: gm.alphaMode === 'MASK' ? ( gm.alphaCutoff ?? 0.5 ) : 0,
+				defines: { HAS_ALBEDO: albedo ? 1 : 0 },
+			} );
+			m.underwaterLighting = 'lite';
+			m.userData = { blend };
+			matCache.set( index, m );
+			this.materials.push( m );
+			return m;
+
+		};
+
+		const hide = new Set( opts.hide || [] );
+		const byIndex = new Map();
+		const build = async ( index ) => {
+
+			const n = g.nodes[ index ];
+			const grp = new Group();
+			byIndex.set( index, grp );
+			grp.name = n.name;
+			grp.position.set( n.t[ 0 ], n.t[ 1 ], n.t[ 2 ] );
+			grp.quaternion.set( n.r[ 0 ], n.r[ 1 ], n.r[ 2 ], n.r[ 3 ] );
+			grp.scale.set( n.s[ 0 ], n.s[ 1 ], n.s[ 2 ] );
+			if ( n.name ) this.nodes[ n.name ] = grp;
+			if ( hide.has( n.name ) ) grp.visible = false;
+			const left = n.mesh !== undefined && opts.hideMeshes && opts.hideMeshes.test( n.name );
+			if ( left ) this.skipped.push( n.name );
+			if ( n.mesh !== undefined && ! hide.has( n.name ) && ! left ) {
+
+				for ( const p of g.meshes[ n.mesh ] || [] ) {
+
+					const A = p.attributes;
+					if ( ! A.POSITION || ( p.mode ?? 4 ) !== 4 ) continue;
+					const geo = new BufferGeometry();
+					geo.setAttribute( 'position', new BufferAttribute( toFloat( A.POSITION ), 3 ) );
+					if ( A.NORMAL ) geo.setAttribute( 'normal', new BufferAttribute( toFloat( A.NORMAL ), 3 ) );
+					if ( A.TEXCOORD_0 ) geo.setAttribute( 'uv', new BufferAttribute( toFloat( A.TEXCOORD_0 ), 2 ) );
+					if ( p.indices ) geo.setIndex( new BufferAttribute( p.indices instanceof Uint8Array ? new Uint16Array( p.indices ) : p.indices, 1 ) );
+					if ( ! A.NORMAL ) geo.computeVertexNormals();
+					geo.computeBoundingBox();
+					geo.computeBoundingSphere();
+					const mat = await material( p.material ?? 0 );
+					const mesh = new Mesh( geo, mat );
+					mesh.name = n.name;
+					mesh.castShadow = ! mat.userData.blend;
+					mesh.receiveShadow = true;
+					if ( mat.userData.blend ) mesh.layers.set( LAYERS.TRANSPARENT );
+					grp.add( mesh );
+					this.triangles += Math.round( ( p.indices ? p.indices.length : A.POSITION.array.length / 3 ) / 3 );
+
+				}
+
+			}
+
+			for ( const c of n.children ) grp.add( await build( c ) );
+			return grp;
+
+		};
+
+		for ( const r of g.roots ) this.root.add( await build( r ) );
+		for ( const an of g.animations || [] ) {
+
+			const channels = an.channels.map( ( c ) => ( { group: byIndex.get( c.node ), path: c.path, times: c.times, values: c.values, step: c.step } ) ).filter( ( c ) => c.group );
+			this.clips[ an.name ] = { duration: an.duration, channels };
+
+		}
+
+		return this;
+
+	}
+
+	// put the nodes of a clip where they are at `time` seconds into it (looping)
+	pose( name, time ) {
+
+		const clip = this.clips[ name ];
+		if ( ! clip || ! ( clip.duration > 0 ) ) return;
+		const t = ( ( time % clip.duration ) + clip.duration ) % clip.duration;
+		for ( const c of clip.channels ) {
+
+			const T = c.times, V = c.values, n = T.length;
+			let k = 0;
+			while ( k < n - 2 && T[ k + 1 ] <= t ) k ++;
+			const span = T[ k + 1 ] - T[ k ];
+			const u = c.step || span <= 0 ? 0 : Math.min( Math.max( ( t - T[ k ] ) / span, 0 ), 1 );
+			if ( c.path === 'rotation' ) {
+
+				_qa.set( V[ k * 4 ], V[ k * 4 + 1 ], V[ k * 4 + 2 ], V[ k * 4 + 3 ] );
+				_qb.set( V[ k * 4 + 4 ], V[ k * 4 + 5 ], V[ k * 4 + 6 ], V[ k * 4 + 7 ] );
+				c.group.quaternion.copy( _qa ).slerp( _qb, u );
+
+			} else {
+
+				const o = c.path === 'translation' ? c.group.position : c.group.scale, a = k * 3, b = a + 3;
+				o.set( V[ a ] + ( V[ b ] - V[ a ] ) * u, V[ a + 1 ] + ( V[ b + 1 ] - V[ a + 1 ] ) * u, V[ a + 2 ] + ( V[ b + 2 ] - V[ a + 2 ] ) * u );
+
+			}
+
+		}
+
+	}
+
+	node( name ) { return this.nodes[ name ] || null; }
+
+	setVisible( name, v ) { const n = this.nodes[ name ]; if ( n ) n.visible = v; }
+
+}

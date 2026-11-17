@@ -1,0 +1,406 @@
+// Flight — the three Schneider Trophy seaplanes as physical aircraft. Pure numbers, unit-tested.
+//
+// Each aircraft is its own set of measured or derived quantities; nothing is shared "arcade"
+// performance. In the table below every figure is marked:
+//   [H]  historical — a published dimension, weight, power or speed record
+//   [D]  derived here from [H] figures by ordinary aircraft performance relations
+//   [E]  an engineering estimate where no figure was found (said so in the handover notes)
+//
+// Model. In the air: a point mass in wind axes with a lift curve that stalls, a parabolic drag
+// polar, a fixed-pitch propeller (thrust limited at low speed, power-limited at high speed), bank
+// dynamics with each aircraft's roll rate, engine torque at low speed, and wind. On the water:
+// the floats carry whatever weight the wing does not, water resistance follows the classic hump
+// (peaking before the hull is on the step), the rudder steers, torque swings the nose, and the
+// aircraft unsticks when the wing can carry it. Touchdowns are judged by sink rate and attitude.
+//
+// Frame: heading χ with forward f = (sin χ, cos χ); a turn to the right of the screen DEcreases χ.
+// Bank φ > 0 = right wing down. γ = climb angle. α = angle of attack.
+
+const RHO = 1.225;
+const G0 = 9.81;
+const clamp = (x: number, lo: number, hi: number): number => Math.min(Math.max(x, lo), hi);
+const sstep = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const DEG = Math.PI / 180;
+const WINDMILL = 0.08;
+
+export interface Airframe {
+  id: string;
+  name: string;
+  year: number;
+  /** take-off mass, kg [H] */
+  massKg: number;
+  /** wing area m², span m [H] */
+  wingArea: number;
+  span: number;
+  /** shaft power W [H] and propeller efficiency at speed [E] */
+  powerW: number;
+  propEff: number;
+  /** propeller radius, m [measured on the model, which agrees with the published diameters] */
+  propRadius: number;
+  /** static thrust, N [D/E]: actuator-disc ideal for the disc area, times a factor for a coarse fixed-pitch propeller */
+  thrustStatic: number;
+  /** zero-lift drag coefficient on wing area [D: fitted so the documented top speed is reached at the documented power] */
+  cd0: number;
+  /** Oswald efficiency [E] and maximum lift coefficient, no flaps [E] */
+  oswald: number;
+  clMax: number;
+  /** maximum roll rate, rad/s, at rollRef m/s [E] */
+  rollRate: number;
+  rollRef: number;
+  /** engine torque felt at low speed and high power: 0 none (contra-rotating) .. 1 violent [H: qualitative accounts] */
+  torque: number;
+  /** water: peak resistance as a share of the load on the floats [E, typical of float seaplanes], and the planing share */
+  humpRatio: number;
+  planeRatio: number;
+  /** documented figures this parameter set is checked against in the tests */
+  record: { topKmh: number; note: string };
+  propRpm: number;
+}
+
+function airframe(a: Omit<Airframe, 'thrustStatic'> & { staticFactor: number }): Airframe {
+  const disc = Math.PI * a.propRadius * a.propRadius;
+  const ideal = Math.cbrt(2 * RHO * disc * a.powerW * a.powerW);
+  return { ...a, thrustStatic: ideal * a.staticFactor };
+}
+
+export const M33 = airframe({
+  id: 'm33', name: 'Macchi M.33', year: 1925,
+  massKg: 1255, wingArea: 15, span: 9.74, // [H]
+  powerW: 378e3, propEff: 0.75, propRadius: 0.87, staticFactor: 0.5, // 507 hp Curtiss D-12A [H]; two-blade fixed pitch
+  cd0: 0.0335, oswald: 0.78, clMax: 1.4,
+  rollRate: 1.2, rollRef: 60, torque: 0.2,
+  humpRatio: 0.2, planeRatio: 0.12,
+  record: { topKmh: 350, note: 'Design maximum 350 km/h; third in the 1925 Schneider Trophy at 271 km/h on a worn engine' },
+  propRpm: 2500,
+});
+
+export const S6B = airframe({
+  id: 's6b', name: 'Supermarine S.6B', year: 1931,
+  massKg: 2760, wingArea: 13.5, span: 9.14, // 6,086 lb, 145 sq ft [H]
+  powerW: 1752e3, propEff: 0.82, propRadius: 1.4, staticFactor: 0.38, // Rolls-Royce R, 2,350 hp race rating [H]
+  cd0: 0.0318, oswald: 0.8, clMax: 1.35,
+  rollRate: 1.05, rollRef: 110, torque: 0.65, // one fixed-pitch propeller on 2,350 hp: the famous swing to port on take-off [H]
+  humpRatio: 0.22, planeRatio: 0.13,
+  record: { topKmh: 634, note: 'Race rating; the 655.8 km/h (407.5 mph) record of 29 Sep 1931 used a 2,600 hp sprint engine. Won the 1931 Trophy at 547.3 km/h round the course' },
+  propRpm: 2070,
+});
+
+export const MC72 = airframe({
+  id: 'mc72', name: 'Macchi-Castoldi M.C.72', year: 1934,
+  massKg: 2907, wingArea: 15, span: 9.48, // [H]
+  powerW: 2300e3, propEff: 0.84, propRadius: 1.38, staticFactor: 0.38, // Fiat AS.6, about 3,100 hp for the record [H]
+  cd0: 0.0275, oswald: 0.8, clMax: 1.35,
+  rollRate: 1.05, rollRef: 115, torque: 0, // contra-rotating propellers: adopted to cancel the torque [H]
+  humpRatio: 0.22, planeRatio: 0.13,
+  record: { topKmh: 709, note: '709.2 km/h, 23 Oct 1934, Francesco Agello: still the record for piston seaplanes' },
+  propRpm: 1780,
+});
+
+export const AIRFRAMES: Record<string, Airframe> = { m33: M33, s6b: S6B, mc72: MC72 };
+
+// ------------------------------------------------------------------ derived quantities
+
+export function aero(a: Airframe) {
+  const AR = (a.span * a.span) / a.wingArea;
+  const clAlpha = (2 * Math.PI * AR) / (AR + 2);
+  const k = 1 / (Math.PI * a.oswald * AR);
+  const alphaStall = a.clMax / clAlpha;
+  const W = a.massKg * G0;
+  const stall = Math.sqrt((2 * W) / (RHO * a.wingArea * a.clMax));
+  return { AR, clAlpha, k, alphaStall, W, stall };
+}
+
+/** lift coefficient against angle of attack (measured from zero lift), with a stall */
+export function liftCoef(a: Airframe, alpha: number): number {
+  const { clAlpha, alphaStall } = aero(a);
+  if (alpha <= alphaStall) return clAlpha * alpha;
+  // past the stall the wing lets go: lift falls away over the next few degrees
+  return a.clMax * Math.max(0.55, 1 - 2.2 * (alpha - alphaStall));
+}
+
+export function thrust(a: Airframe, airspeed: number, power: number): number {
+  const p = clamp(power, 0, 1);
+  const v = Math.max(airspeed, 1);
+  // a fixed-pitch propeller pitched for top speed: thrust-limited when slow, power-limited when fast
+  const drive = Math.min(a.thrustStatic * Math.pow(p, 2 / 3), (a.propEff * a.powerW * p) / v);
+  // throttle closed at speed: the airflow drives the propeller and it brakes the aircraft. [E] about
+  // 0.08 of the dynamic pressure on the disc (blade area of a two-blader, broadside), fading out by
+  // a quarter throttle. On these aircraft that is as much drag again as the whole airframe.
+  const brake = WINDMILL * (1 - clamp(p / 0.25, 0, 1)) * 0.5 * RHO * v * v * Math.PI * a.propRadius * a.propRadius;
+  return drive - brake;
+}
+
+// ------------------------------------------------------------------ state
+
+export interface FlightControls {
+  /** -1..1, + = nose up */
+  pitch: number;
+  /** -1..1 target bank as a share of 70°, + = right wing down */
+  roll: number;
+  /** -1..1, + = right rudder */
+  yaw: number;
+  /** 0..1 throttle lever */
+  throttle: number;
+  /** how many g the back-pressure a pilot adds in a turn may reach (default 1.6) */
+  turnG?: number;
+}
+
+export interface FlightState {
+  mode: 'water' | 'air';
+  x: number; y: number; z: number;
+  /** airspeed (air) / speed through the water (water), m/s */
+  v: number;
+  chi: number; gamma: number; phi: number; alpha: number;
+  p: number;
+  /** engine: running, and the power actually delivered 0..1 */
+  engine: boolean;
+  power: number;
+  startT: number;
+  /** read-outs */
+  lift: number; drag: number; thr: number; loadFactor: number; stalled: boolean;
+  airspeed: number; groundSpeed: number; vs: number;
+  pitchAttitude: number;
+  waterLoad: number; waterDrag: number;
+  /** events raised by the last step (cleared by the caller) */
+  events: string[];
+  distance: number;
+  airTime: number;
+}
+
+export function flightState(x = 0, z = 0, chi = 0, y = 0): FlightState {
+  return {
+    mode: 'water', x, y, z, v: 0, chi, gamma: 0, phi: 0, alpha: 3 * DEG, p: 0, engine: false, power: 0, startT: 0,
+    lift: 0, drag: 0, thr: 0, loadFactor: 0, stalled: false, airspeed: 0, groundSpeed: 0, vs: 0, pitchAttitude: 3 * DEG,
+    waterLoad: 0, waterDrag: 0, events: [], distance: 0, airTime: 0,
+  };
+}
+
+export interface FlightEnv {
+  /** wind the air moves with, m/s, world x / z */
+  wind: { x: number; z: number };
+  /** water surface height and ground height under the aircraft */
+  waterH: number;
+  groundH: number;
+  /** floats: how far the float keels sit below the aircraft's reference point when afloat */
+  floatDrop: number;
+}
+
+// idle: about 4 % of static thrust [E], less than the floats' resistance at rest, so closed throttle
+// lets her stop on the water; a touch of throttle taxis her
+const IDLE = 0.008;
+const MAX_BANK = 70 * DEG;
+
+export function flightStep(a: Airframe, s: FlightState, c: FlightControls, env: FlightEnv, dt: number): void {
+  const A = aero(a);
+  const m = a.massKg;
+  // ---- engine: a starter, then power follows the lever with the lag of a big supercharged engine
+  if (!s.engine && c.throttle > 0.02 && s.startT <= 0) { s.startT = 2.2; s.events.push('starter'); }
+  if (s.startT > 0) { s.startT -= dt; if (s.startT <= 0) { s.engine = true; s.events.push('engine-on'); } }
+  const want = s.engine ? IDLE + (1 - IDLE) * clamp(c.throttle, 0, 1) : 0;
+  s.power += (want - s.power) * (1 - Math.exp(-dt / (want > s.power ? 1.1 : 0.7)));
+
+  const fx = Math.sin(s.chi), fz = Math.cos(s.chi);
+  const headwind = -(env.wind.x * fx + env.wind.z * fz);
+  const rx = -Math.cos(s.chi), rz = Math.sin(s.chi);
+  const crossFromRight = -(env.wind.x * rx + env.wind.z * rz); // + = wind coming from the right
+
+  if (s.mode === 'water') {
+    // ============================================================ on the water
+    const va = Math.max(0, s.v + headwind); // air over the wing
+    const q = 0.5 * RHO * va * va;
+    // attitude on the water: nose-up through the hump, then on the step; the stick adds or takes off a few degrees
+    const liftOff = A.stall * 1.08;
+    const hump = 0.38 * liftOff;
+    const trim = (3 + 5.5 * Math.exp(-(((s.v - hump) / (0.45 * hump)) ** 2)) + (s.v > hump ? 0 : 0)) * DEG;
+    const alphaW = clamp(trim + c.pitch * 7 * DEG, 0, A.alphaStall * 0.97);
+    s.alpha += (alphaW - s.alpha) * (1 - Math.exp(-dt / 0.3));
+    const cl = liftCoef(a, s.alpha);
+    const L = q * a.wingArea * cl;
+    const Dair = q * a.wingArea * (a.cd0 + A.k * cl * cl);
+    const T = thrust(a, va, s.power);
+    const load = Math.max(0, A.W - L);
+    // water resistance per unit load: low at rest, the hump as the bow wave builds, then planing
+    const ratio = 0.03 + (a.humpRatio - 0.03) * Math.exp(-(((s.v - hump) / (0.55 * hump)) ** 2)) + a.planeRatio * sstep(hump, 1.7 * hump, s.v) * (1 - Math.exp(-(((s.v - hump) / (0.55 * hump)) ** 2)));
+    const R = load * ratio * Math.sign(s.v || 1) + 60 * s.v;
+    s.v += ((T - Dair - R) / (m * 1.08)) * dt;
+    if (s.v < 0) s.v = 0;
+    // steering: water rudders bite when slow, the air rudder as speed builds; the nose weathercocks
+    // into the wind; engine torque swings the nose to the left until there is airflow over the fin
+    const rudder = c.yaw * (0.55 / (1 + s.v / 14) + 0.25 * sstep(8, 40, va));
+    const swing = a.torque * 0.42 * clamp((s.power - 0.25) / 0.75, 0, 1) * Math.exp(-va / 26);
+    const cock = clamp(crossFromRight * 0.006, -0.05, 0.05) * Math.exp(-s.v / 20);
+    const turnRight = rudder - swing + cock;
+    s.chi -= turnRight * dt;
+    // the wings stay near level on the water; torque and a hard turn lean her a little
+    const phiW = clamp(c.roll * 4 * DEG - swing * 0.2 + turnRight * s.v * 0.004, -8 * DEG, 8 * DEG);
+    s.phi += (phiW - s.phi) * (1 - Math.exp(-dt / 0.5));
+    s.p = 0;
+    s.gamma = 0;
+    const f2x = Math.sin(s.chi), f2z = Math.cos(s.chi);
+    s.x += f2x * s.v * dt; s.z += f2z * s.v * dt;
+    s.y = env.waterH;
+    s.distance += s.v * dt;
+    s.lift = L; s.drag = Dair; s.thr = T; s.waterLoad = load; s.waterDrag = R;
+    s.loadFactor = L / A.W; s.stalled = false;
+    s.airspeed = va; s.groundSpeed = s.v; s.vs = 0;
+    s.pitchAttitude = s.alpha;
+    // unstick: the wing carries the aircraft and she is flying fast enough to keep doing so
+    if (L >= A.W && va > A.stall * 1.03) {
+      s.mode = 'air';
+      s.v = va; // airspeed from here on
+      s.gamma = 0.015;
+      s.events.push('unstick');
+    }
+    return;
+  }
+
+  // ================================================================ in the air
+  const V = Math.max(s.v, 5);
+  const q = 0.5 * RHO * V * V;
+  // trim: stick neutral holds one g wings-level at this speed (and, as a pilot does, a little more
+  // back-pressure in a turn, up to turnG); the stick adds or removes angle of attack
+  const clTrim = (A.W / (q * a.wingArea)) * Math.min(1 / Math.max(Math.cos(s.phi), 0.3), c.turnG ?? 1.6) * Math.cos(clamp(s.gamma, -1, 1));
+  // (a pilot carrying a turn does not pull the wing through its stall: that takes the stick)
+  const aTrim = Math.min(clTrim / A.clAlpha, 0.93 * A.alphaStall);
+  const aCmd = clamp(aTrim + c.pitch * (c.pitch > 0 ? 7 : 5) * DEG, -3 * DEG, A.alphaStall + 5 * DEG);
+  s.alpha += (aCmd - s.alpha) * (1 - Math.exp(-dt / 0.22));
+  const cl = liftCoef(a, s.alpha);
+  s.stalled = s.alpha > A.alphaStall;
+  const cd = a.cd0 + A.k * cl * cl + (s.stalled ? 0.9 * (s.alpha - A.alphaStall) + 0.02 : 0);
+  const L = q * a.wingArea * cl;
+  const D = q * a.wingArea * cd;
+  const T = thrust(a, V, s.power);
+
+  // roll: toward the bank asked for, at the aircraft's own rate (ailerons do less when slow)
+  const pMax = a.rollRate * clamp(V / a.rollRef, 0.25, 1.15);
+  let pCmd = clamp((clamp(c.roll, -1, 1) * MAX_BANK - s.phi) * 2.6, -pMax, pMax);
+  // torque at low speed and high power rolls her left; a stalled wing drops
+  pCmd -= a.torque * 0.5 * clamp((s.power - 0.3) / 0.7, 0, 1) * clamp(1 - V / (1.6 * A.stall), 0, 1);
+  if (s.stalled) pCmd += (s.phi >= 0 ? 1 : -1) * 0.9;
+  s.p += (pCmd - s.p) * (1 - Math.exp(-dt / 0.22));
+  s.phi = clamp(s.phi + s.p * dt, -1.45, 1.45);
+
+  const sg = Math.sin(s.gamma), cg = Math.cos(s.gamma);
+  s.v += ((T * Math.cos(s.alpha) - D) / m - G0 * sg) * dt;
+  s.gamma += ((L * Math.cos(s.phi) + T * Math.sin(s.alpha) - A.W * cg) / (m * V)) * dt;
+  s.gamma = clamp(s.gamma, -1.35, 1.35);
+  const turnRight = (L * Math.sin(s.phi)) / (m * V * Math.max(cg, 0.2)) + c.yaw * 0.12 * clamp(V / a.rollRef, 0.2, 1);
+  s.chi -= turnRight * dt;
+
+  const f2x = Math.sin(s.chi), f2z = Math.cos(s.chi);
+  const vx = f2x * cg * s.v + env.wind.x, vz = f2z * cg * s.v + env.wind.z, vy = s.v * sg;
+  s.x += vx * dt; s.z += vz * dt; s.y += vy * dt;
+  s.distance += Math.hypot(vx, vz) * dt;
+  s.airTime += dt;
+  s.lift = L; s.drag = D; s.thr = T; s.loadFactor = L / A.W; s.waterLoad = 0; s.waterDrag = 0;
+  s.airspeed = s.v; s.groundSpeed = Math.hypot(vx, vz); s.vs = vy;
+  s.pitchAttitude = s.gamma + s.alpha;
+
+  // ---- the surface
+  if (s.y <= env.groundH + env.floatDrop + 0.2 && env.groundH > env.waterH - 0.3) {
+    s.events.push('crash-land');
+    return;
+  }
+  if (s.y <= env.waterH && vy <= 0) {
+    const sink = -vy;
+    const bad = sink > 6 || Math.abs(s.phi) > 35 * DEG || s.pitchAttitude < -6 * DEG || s.v > 2.4 * A.stall;
+    if (bad) { s.events.push('crash-water'); return; }
+    const hard = sink > 2.6 || Math.abs(s.phi) > 12 * DEG || s.pitchAttitude < -1.5 * DEG || s.v > 1.7 * A.stall;
+    s.events.push(hard ? 'touchdown-hard' : 'touchdown');
+    s.mode = 'water';
+    s.y = env.waterH;
+    // the speed through the water is the ground speed along the heading; a hard arrival costs a lot of it
+    s.v = Math.max(0, f2x * vx + f2z * vz) * (hard ? 0.55 : 0.92);
+    s.gamma = 0;
+    s.p = 0;
+  }
+}
+
+// ------------------------------------------------------------------ the flying aid
+//
+// The flight-playground demo these aircraft come from flies by attitude: the stick asks for a bank
+// and a climb, and letting go levels the aircraft. That handling is kept, but through the physical
+// aircraft above: the aid moves the controls a pilot would (bank toward the angle asked for, hold
+// the climb angle asked for, carry the turn), and the aircraft still has its own speed, power,
+// weight and wing. What the aid adds beyond the demo, and why:
+//   climb-out  just off the water with power on, it holds a shallow climb (waves would catch the floats)
+//   hold-off   above alighting speed it holds her a few metres off the water until the speed is gone
+//   flare      near the water it eases the sink to an alighting rate
+//   margin     it never asks the wing for more than 95 % of its maximum lift, eases a climb off as the
+//              speed falls toward the stall, and banks no steeper than the speed in hand can carry
+//   settling   throttle closed near the water and no climb asked for: she is let down at the alighting rate
+// On the water there is no aid: the stick is the elevator and the rudder.
+
+export interface PilotStick {
+  /** -1..1, + = to the right of the screen */
+  x: number;
+  /** -1..1, + = climb (stick back) */
+  y: number;
+  /** 0..1 throttle lever */
+  lever: number;
+}
+
+export const BANK_FULL = 60 * DEG;
+export const CLIMB_FULL = 20 * DEG;
+export const DIVE_FULL = 15 * DEG;
+/** the aid lets her onto the water below this multiple of the stalling speed (a firm arrival is anything over 1.7) */
+export const ALIGHT_MAX = 1.5;
+const HOLD_OFF = 3.5;
+const ROUND_G = 0.6;
+
+export function assist(a: Airframe, s: FlightState, stick: PilotStick, height: number, out: FlightControls): FlightControls {
+  const A = aero(a);
+  const x = clamp(stick.x, -1, 1), y = clamp(stick.y, -1, 1);
+  out.throttle = clamp(stick.lever, 0, 1);
+  if (s.mode === 'water') {
+    out.pitch = y; out.yaw = x; out.roll = x * 0.5; out.turnG = 1.6;
+    return out;
+  }
+  const V = Math.max(s.v, 5), fast = V / A.stall;
+  // bank: no steeper than the speed in hand can carry in a level turn (with a margin)
+  const nHave = 0.85 * fast * fast;
+  const bankMax = nHave > 1.02 ? Math.acos(1 / nHave) : 0.2;
+  out.roll = clamp(x * BANK_FULL, -bankMax, bankMax) / MAX_BANK;
+  out.yaw = 0;
+  out.turnG = 3;
+  // climb: eased off as the speed falls toward the stall, so a held climb settles at what she can sustain
+  let want = y >= 0 ? y * CLIMB_FULL * sstep(1.12, 1.4, fast) : y * DIVE_FULL;
+  // the steepest descent from which she can still be rounded out, pulling ROUND_G extra, by height h0;
+  // while that limit is what holds her, the pull itself is fed forward (so she follows the curve)
+  const round = (h0: number): number => Math.sqrt(2 * G0 * ROUND_G * Math.max(height - h0, 0)) / V;
+  let pull = 0;
+  if (height < 5 && out.throttle > 0.5 && y > -0.15) want = Math.max(want, 4 * DEG);
+  else if (V > ALIGHT_MAX * A.stall) {
+    // hold-off: too fast to alight, she is held a few metres up until the speed comes off
+    const floor = height > HOLD_OFF ? -round(HOLD_OFF) : Math.min((HOLD_OFF - height) * 0.35 / V, 4 * DEG);
+    if (floor > want) { want = floor; pull = height > HOLD_OFF ? ROUND_G : 0; }
+  } else {
+    // flare: the last metres are let down gently
+    const gentle = (0.8 + 0.25 * Math.max(height, 0)) * DEG, curve = 0.8 * DEG + round(0);
+    const floor = -Math.min(gentle, curve);
+    if (floor > want) { want = floor; pull = curve < gentle ? ROUND_G : 0; }
+    // throttle closed near the water and no climb asked for: she is let down at the alighting rate
+    else if (out.throttle < 0.15 && height < 15 && y < 0.2) want = floor;
+  }
+  const q = 0.5 * RHO * V * V;
+  const aTrim = ((A.W / (q * a.wingArea)) / A.clAlpha) * Math.min(1 / Math.max(Math.cos(s.phi), 0.3), out.turnG) * Math.cos(clamp(s.gamma, -1, 1));
+  // no more than 1.5 g of manoeuvre from the stick, whatever the speed
+  const lim = clamp((1.5 * aTrim) / (7 * DEG), 0.08, 1);
+  let p = clamp((pull * aTrim) / (7 * DEG) + 4 * (want - s.gamma), -lim, lim);
+  p = Math.min(p, (0.95 * A.alphaStall - aTrim) / (7 * DEG));
+  out.pitch = clamp(p, -1, 1);
+  return out;
+}
+
+/** quantities for the handover notes and the tests: computed, not asserted */
+export function performance(a: Airframe) {
+  const A = aero(a);
+  // level top speed at full power: thrust = drag
+  let v = 60;
+  for (let i = 0; i < 4000; i++) {
+    const q = 0.5 * RHO * v * v, cl = A.W / (q * a.wingArea);
+    const D = q * a.wingArea * (a.cd0 + A.k * cl * cl);
+    v += (thrust(a, v, 1) - D) * 0.0004;
+  }
+  return { stallKmh: A.stall * 3.6, topKmh: v * 3.6, wingLoading: a.massKg / a.wingArea, aspect: A.AR, staticThrustToWeight: a.thrustStatic / A.W };
+}

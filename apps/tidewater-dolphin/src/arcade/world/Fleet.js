@@ -260,7 +260,10 @@ export class Fleet {
 		for ( const c of this.crafts ) {
 
 			const q = c.pose();
-			const d = Math.hypot( q.x - p.x, q.z - p.z );
+			// (a big craft is boarded at its own boarding point, not its middle: an aircraft by the tail)
+			let qx = q.x, qz = q.z;
+			if ( c.boardAt ) { c.boardAt( _v ); qx = _v.x; qz = _v.z; }
+			const d = Math.hypot( qx - p.x, qz - p.z );
 			if ( d < c.boardRadius + ( a.playerMode === 'dolphin' ? 2 : 0 ) && d < bd && Math.abs( p.y - q.y ) < 6 ) { bd = d; best = c; }
 
 		}
@@ -292,7 +295,10 @@ export class Fleet {
 		const near = Math.hypot( p.x - b.x, p.z - b.z ) < home || ( Math.abs( p.z - FLOAT.z ) < 9 && p.x > FLOAT.xWest - 6 && p.x < FLOAT.xEast + 3 );
 		const can = c.canLeave ? c.canLeave( this.ctx ) : { ok: true };
 		this.prompt = null;
-		if ( near && can.ok ) this.prompt = { key: '↵', text: `${ c.leaveText || 'Tie up and step off' } · Enter, or raise both arms` };
+		// the craft's own advice for the moment (how to start her, when to lift off), if it has any
+		const hint = c.hint ? c.hint( this.ctx ) : null;
+		if ( near && can.ok ) this.prompt = hint ? { key: hint.key, text: `${ hint.text } · Enter to step off` } : { key: '↵', text: `${ c.leaveText || 'Tie up and step off' } · Enter, or raise both arms` };
+		else if ( hint ) this.prompt = hint;
 		else if ( near && can.why ) this.prompt = { key: '…', text: can.why };
 		const gesture = c.kind === 'bird' ? false : this.armsUp( dt );
 		if ( near && can.ok && ( a.input.hit( 'Enter' ) || a.input.hit( 'NumpadEnter' ) || gesture ) ) this.leave();

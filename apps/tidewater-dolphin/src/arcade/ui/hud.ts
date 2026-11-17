@@ -39,6 +39,8 @@ export class ArcadeHud {
   private ghost: HTMLDivElement;
   private mark: HTMLDivElement;
   private breach: HTMLDivElement;
+  private inst: HTMLDivElement;
+  private instCells: { k: HTMLElement; v: HTMLElement }[] = [];
   private scrim: HTMLDivElement;
   private card: HTMLDivElement;
   private felt: number | undefined;
@@ -59,6 +61,7 @@ export class ArcadeHud {
       <div class="ba-run ba-glass"><div class="nm"></div><div class="t">0:00.0</div><div class="d"></div></div>
       <div class="ba-mark"><i></i><span>your best</span></div>
       <div class="ba-mark ba-mark2"><i></i><span></span></div>
+      <div class="ba-inst ba-glass"></div>
       <div class="ba-breach ba-glass"><div class="k"></div><div class="big"></div><div class="meter"><i></i></div><div class="cue"></div><div class="best"></div></div>
       <div class="ba-scrim"><div class="ba-card ba-glass"></div></div>`;
     while (el.firstChild) root.appendChild(el.firstChild);
@@ -73,6 +76,7 @@ export class ArcadeHud {
     this.ghost = root.querySelector('.ba-mark')!;
     this.mark = root.querySelector('.ba-mark2')!;
     this.breach = root.querySelector('.ba-breach')!;
+    this.inst = root.querySelector('.ba-inst')!;
     this.scrim = root.querySelector('.ba-scrim')!;
     this.card = root.querySelector('.ba-card')!;
     this.bar.querySelector('.finish')!.addEventListener('click', () => this.actions.onFinish());
@@ -150,6 +154,26 @@ export class ArcadeHud {
     if (span.textContent !== label) span.textContent = label;
     this.mark.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     this.mark.classList.add('is-on');
+  }
+
+  // ------------------------------------------------------------------ a craft's read-outs
+
+  /** label / value pairs for the craft in hand (speed, height, stroke rate ...), or null for none */
+  setReadout(rows: [string, string][] | null): void {
+    if (!rows || !rows.length) { this.inst.classList.remove('is-on'); return; }
+    while (this.instCells.length < rows.length) {
+      const c = document.createElement('div'); c.className = 'c';
+      const k = document.createElement('small'), v = document.createElement('b');
+      c.append(k, v); this.inst.append(c); this.instCells.push({ k, v });
+    }
+    this.instCells.forEach((c, i) => {
+      const r = rows[i];
+      (c.k.parentElement as HTMLElement).hidden = !r;
+      if (!r) return;
+      if (c.k.textContent !== r[0]) c.k.textContent = r[0];
+      if (c.v.textContent !== r[1]) c.v.textContent = r[1];
+    });
+    this.inst.classList.add('is-on');
   }
 
   // ------------------------------------------------------------------ breach
@@ -254,6 +278,7 @@ export class ArcadeHud {
     this.card.querySelector('.done')!.addEventListener('click', () => { const f = this.felt, e = this.effort; this.closeCard(false); this.actions.onDone(f, e); });
     this.cardOpen = 'ending';
     this.scrim.classList.add('is-on');
+    this.scrim.parentElement?.classList.add('is-modal');
   }
 
   // ------------------------------------------------------------------ the field guide
@@ -281,6 +306,7 @@ export class ArcadeHud {
     this.card.querySelector('.keep')!.addEventListener('click', () => this.closeCard(true));
     this.cardOpen = 'guide';
     this.scrim.classList.add('is-on');
+    this.scrim.parentElement?.classList.add('is-modal');
   }
 
   closeCard(notify: boolean): void {
@@ -288,6 +314,7 @@ export class ArcadeHud {
     const was = this.cardOpen;
     this.cardOpen = 'none';
     this.scrim.classList.remove('is-on');
+    this.scrim.parentElement?.classList.remove('is-modal');
     if (notify && was === 'ending') this.actions.onKeepGoing();
   }
 }

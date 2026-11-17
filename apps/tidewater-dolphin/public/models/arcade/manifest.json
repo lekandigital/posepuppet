@@ -1,0 +1,30 @@
+{
+ "source": "https://github.com/lekandigital/flight-playground",
+ "commit": "ca43087e629682ab47de15fbd72b24a8ffe1ce5b",
+ "path": "dist/models",
+ "version": "the demo's own (\"ChatGPT\") versions: prepareSeaplane + repairMaterials, not the Lab versions",
+ "notice": "Asset ownership and original terms remain with their respective rights holders (the demo's README). The three are conversions of FlightGear aircraft; FlightGear aircraft are normally GPL-2.0-or-later, and the demo's AIRCRAFT-NOTICE.md does not list these three. Licence to be confirmed before any public release.",
+ "models": {
+  "m33": {
+   "file": "m33.glb",
+   "name": "Macchi M.33",
+   "from": "dist/models/fg-macchi-m33-70f57d9d.glb",
+   "bytes": 4150416,
+   "sha256": "b9270266d47298e5208a0ed61937f9bafee19895230a4c6267caae0ec9dbe999"
+  },
+  "s6b": {
+   "file": "s6b.glb",
+   "name": "Supermarine S.6B",
+   "from": "dist/models/man-supermarine-s-6b-366f4f6d.glb",
+   "bytes": 4055624,
+   "sha256": "cc1155a3912a59ec2004165ba0ae9e0e4fdea8b20a78c736f5dd3074e7fcad3c"
+  },
+  "mc72": {
+   "file": "mc72.glb",
+   "name": "Macchi Castoldi M.C.72",
+   "from": "dist/models/man-macchi-castoldi-mc72-6fa2f786.glb",
+   "bytes": 2044204,
+   "sha256": "b994bd99ff9661670c8dd87d5628df0b3df9f715cdbb3801def92028e28e0398"
+  }
+ }
+}

@@ -59,6 +59,7 @@ interface VendorUI {
 	setPrompt(key: string | null, text?: string): void;
 	setBoatGauges(o: { visible: boolean; throttle?: number; rpm?: number; speedKnots?: number; heading?: number }): void;
 	setDepth(o: { visible: boolean; meters?: number }): void;
+	toast?(text: string, ms?: number): void;
 }
 
 export class Arcade {
@@ -204,6 +205,7 @@ export class Arcade {
 
 	/** Tidewater's own mode chip, prompt pill and boat gauges, filled by the active craft */
 	fillVendorUI(ui: VendorUI): void {
+		this.vendorUI = ui;
 		const c = this.fleet.active;
 		if (!c) return;
 		ui.setMode(`${c.name} · ${c.status()}`);
@@ -281,7 +283,11 @@ export class Arcade {
 			}
 		} else if (this.breach.active) this.breach.stop();
 		this.hud.setBreach(breachState);
-		this.hud.setMark(breachState && breachState.shallow ? this.deepMark : null, 'deep water', (x, y, z) => this.project(x, y, z));
+		this.hud.setReadout(a.playerMode === 'arcade' && this.fleet.active && this.fleet.active.readout && !this.modalOpen() ? (this.fleet.active.readout() as [string, string][]) : null);
+		// one mark on screen at a time: the way home for a craft a long way out, else Breach's deep water
+		const home = this.fleet.active && this.fleet.active.homeMark ? (this.fleet.active.homeMark() as { x: number; y: number; z: number; label: string } | null) : null;
+		if (home) this.hud.setMark(home, home.label, (x, y, z) => this.project(x, y, z));
+		else this.hud.setMark(breachState && breachState.shallow ? this.deepMark : null, 'deep water', (x, y, z) => this.project(x, y, z));
 
 		this.hud.setBar({
 			label: this.label(s.kind), activeSec: this.session.activeSec, activeNow: this.activeNowT > 0,
@@ -293,11 +299,13 @@ export class Arcade {
 	/** craft events (a stroke, a wing beat, a splash): hooks for sound and the session */
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	private craftListeners: ((e: any) => void)[] = [];
+	private vendorUI: VendorUI | null = null;
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	onCraft(cb: (e: any) => void): void { this.craftListeners.push(cb); }
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	private onCraftEvent(e: any): void {
 		if (e.type === 'flap') this.session.work('flap');
+		if (e.type === 'flight') { this.log('flight', e.what + (e.kmh ? ' ' + e.kmh : '')); if (e.say) this.vendorUI?.toast?.(e.say, 2600); }
 		for (const cb of this.craftListeners) cb(e);
 	}
 
@@ -378,7 +386,7 @@ export class Arcade {
 			week: this.progress.thisWeek(), tideWeeks: this.progress.tideWeeks(),
 			breach: this.breach.state(), passage: this.passages.run ? { id: this.passages.run.def.id, t: this.passages.run.t, best: this.passages.run.best } : null,
 			events: this.events.slice(-40), card: this.hud.cardOpen, mark: this.deepMark,
-			craft: this.fleet.active ? { id: this.fleet.active.id, ...this.fleet.active.pose(), speed: this.fleet.active.speed, status: this.fleet.active.status(), source: this.fleet.ctx.source, readout: this.fleet.active.readout ? this.fleet.active.readout() : [] } : null,
+			craft: this.fleet.active ? { id: this.fleet.active.id, ...this.fleet.active.pose(), speed: this.fleet.active.speed, status: this.fleet.active.status(), source: this.fleet.ctx.source, readout: this.fleet.active.readout ? this.fleet.active.readout() : [], ...(this.fleet.active.telemetry ? this.fleet.active.telemetry() : {}) } : null,
 			near: this.fleet.nearest ? this.fleet.nearest.id : null, prompt: this.fleet.prompt, mode: this.app.playerMode,
 			berths: this.fleet.world.berths, fleet: (this.fleet.crafts as { id: string }[]).map((c) => c.id),
 		};

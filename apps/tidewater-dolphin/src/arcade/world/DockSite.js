@@ -30,11 +30,13 @@ export const FLOAT = {
 	deck: 0.62,
 };
 
-// where each craft lies when nobody is using it: position, heading ψ (forward = (sin ψ, cos ψ))
+// where each craft lies when nobody is using it: position, heading ψ (forward = (sin ψ, cos ψ)).
+// The seaplanes lie in echelon, noses a little west of straight out to sea: clear of the pier, and
+// engine torque swings a single-propeller racer to the left (toward the pier) as the power comes on.
 export const BERTHS = {
-	m33: { x: 44, z: FLOAT.z + FLOAT.halfW + 6.4, psi: 0 },
-	mc72: { x: 32.5, z: FLOAT.z + FLOAT.halfW + 6.4, psi: 0 },
-	s6b: { x: 21, z: FLOAT.z + FLOAT.halfW + 6.6, psi: 0 },
+	m33: { x: 44, z: FLOAT.z + FLOAT.halfW + 6.4, psi: - 0.3 },
+	mc72: { x: 32.5, z: FLOAT.z + FLOAT.halfW + 6.4, psi: - 0.3 },
+	s6b: { x: 21, z: FLOAT.z + FLOAT.halfW + 6.6, psi: - 0.3 },
 	rowboat: { x: 41.5, z: FLOAT.z - FLOAT.halfW - 0.95, psi: - Math.PI / 2 },
 	scull: { x: 27, z: FLOAT.z - FLOAT.halfW - 0.5, psi: - Math.PI / 2 },
 	perch: { x: FLOAT.xWest - 0.1, z: FLOAT.z, psi: 0 },

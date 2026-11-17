@@ -27,6 +27,12 @@ export const ADDITIONS_NOTICE =
   '(all OpenGameArt.org); Wild Rooibos Bush, Shrub 03, Dry Branches Medium 01 and Bark Debris 01 by Poly Haven (polyhaven.com). ' +
   'Full list with source pages and checksums: models/additions/CREDITS.md.';
 
+/** The three Schneider Trophy seaplanes at the float (public/models/arcade/, CREDITS.md and manifest.json there). */
+export const SEAPLANES_NOTICE =
+  'Seaplanes at the float: Macchi M.33, Supermarine S.6B and Macchi-Castoldi M.C.72, the models of the Flight Playground demo ' +
+  '(https://github.com/lekandigital/flight-playground), files unchanged. FlightGear aircraft: M.33 and S.6B by Emmanuel Baranger ' +
+  '(S.6B flight model with Pierre Geoffroy); original terms remain with their rights holders. Details: models/arcade/CREDITS.md.';
+
 export const TIDEWATER_NOTICE =
   'Tidewater — island, ocean, sky, rendering engine and environment — by Daniel Greenheck / ' +
   'DRG Software Solutions LLC, MIT License (Copyright (c) 2026 DRG Software Solutions LLC), ' +
@@ -86,6 +92,10 @@ const CREDITS_HTML = `
 		— modified for BodyArcade (the Jump clip’s baked root translation is stripped at load; full licence at <code>models/dolphin/LICENSE-dolphin.txt</code>).<br>
 		<b>World:</b> <a href="https://github.com/dgreenheck/tidewater" target="_blank" rel="noopener noreferrer">Tidewater</a> by Daniel Greenheck / DRG Software Solutions LLC, MIT (© 2026), pinned 4811ba4 — island, ocean, sky, engine, wildlife, audio (CC0 Freesound), Poly Haven CC0 scans, Microsoft Rocketbox MIT characters.
 		<b>Dolphin gameplay:</b> BodyArcade (120 Hz swim sim, chase camera, PosePuppet body input).<br>
+		<b>Seaplanes at the float:</b> Macchi M.33, Supermarine S.6B and Macchi-Castoldi M.C.72, the models of the
+		<a href="https://github.com/lekandigital/flight-playground" target="_blank" rel="noopener noreferrer">Flight Playground</a> demo, files unchanged —
+		FlightGear aircraft (M.33 and S.6B by Emmanuel Baranger, S.6B flight model with Pierre Geoffroy); original terms remain with their rights holders
+		(<code>models/arcade/CREDITS.md</code>).<br>
 		<b>Scenery additions (Enhanced):</b> models from the user’s library — CC-BY 4.0, modified:
 		<a href="https://sketchfab.com/3d-models/74c400fd4d81469199268ac27451d03f" target="_blank" rel="noopener noreferrer">“Animated Kelp”</a> by JosephWPugsley,
 		<a href="https://sketchfab.com/3d-models/d1758bd85ec04eaab14fe50028108a10" target="_blank" rel="noopener noreferrer">“Kelp”</a> by Mazelya,
@@ -135,6 +145,7 @@ export function mountCreditsPage(): void {
     <p>${CREDITS_ATTRIBUTION}</p>
     <p>${TIDEWATER_NOTICE}</p>
     <p>${ADDITIONS_NOTICE}</p>
+    <p>${SEAPLANES_NOTICE}</p>
     <p><a style="color:#8fd4ff" href="./">← back to the game</a></p></div>`;
   document.body.appendChild(el);
 }
