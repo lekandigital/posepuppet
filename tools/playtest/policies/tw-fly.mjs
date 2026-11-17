@@ -1,5 +1,5 @@
 // A whole flight in one of the Schneider Trophy seaplanes, by body. The player starts as the
-// dolphin (standing start), swims to the aircraft's tail, raises both arms to board, spreads the
+// dolphin (standing start), swims to the aircraft's dock-facing float, raises both arms to board, spreads the
 // arms to open the throttle, holds her straight on the run by leaning, leans back at flying speed,
 // climbs, turns back, sits low to close the throttle, comes down, lets her settle onto the water,
 // taxis back to the float and raises both arms to step off.
@@ -24,8 +24,8 @@ export default {
     const ARMS_UP = { armsOut: 1, armsUp: 1 }, SPREAD = { armsOut: 1 }, LOW = { crouch: 0.85 };
 
     if (mem.stage === 'swim') {
-      // as the dolphin: to the aircraft's tail (the end that lies to the float)
-      const tx = berth.x - Math.sin(berth.psi) * 5.5, tz = berth.z - Math.cos(berth.psi) * 5.5;
+      // Approach the dock-facing side, where the player steps onto the float.
+      const tx = berth.x + Math.cos(berth.psi) * berth.boardSide, tz = berth.z - Math.sin(berth.psi) * berth.boardSide;
       const d = Math.hypot(tx - s.x, tz - s.z);
       if (A.near === goal.plane) { mem.stage = 'board'; mem.t1 = t; L.swimS = +(t - mem.t0).toFixed(1); return { tag: 'at the aircraft', note: `reached the ${goal.plane} after ${L.swimS} s of swimming; raising both arms to board` }; }
       if (t - mem.t0 > 100) return { tag: 'gave up swimming', done: true, note: 'could not reach the aircraft in 100 s' };
@@ -50,7 +50,14 @@ export default {
     // heading error to a point: + = the point is to the right of the nose (χ must fall)
     const toRight = (x, z) => -wrap(Math.atan2(x - c.x, z - c.z) - c.chi);
 
-    if (mem.stage === 'settle') { if (t - mem.t1 > 2.6) { mem.stage = 'start'; mem.t1 = t; mem.chi0 = c.chi; } return { tag: 'settling in the cockpit' }; }
+    if (mem.stage === 'settle') { if (t - mem.t1 > 2.6) { mem.stage = 'taxi-out'; mem.t1 = t; } return { tag: 'settling in the cockpit' }; }
+    if (mem.stage === 'taxi-out') {
+      // Alongside berths need a slow left turn toward open water before the take-off run.
+      const e = wrap(-0.3 - c.chi);
+      if (Math.abs(e) < 0.08 && c.z > berth.z + 12) { mem.stage = 'start'; mem.t1 = t; mem.chi0 = c.chi; return { tag: 'clear of the float' }; }
+      if (t - mem.t1 > 50) return { tag: 'could not taxi clear', done: true, note: 'still beside the float after 50 s' };
+      return { tag: 'taxiing left toward open water', pose: { ...(c.lever < 0.15 ? SPREAD : c.lever > 0.22 ? LOW : {}), ...stick(clamp(-e * 2.5, -1, 1), 0) } };
+    }
     if (mem.stage === 'start') {
       // arms spread: the throttle opens; the starter turns the engine
       if (c.lever > 0.97) { mem.stage = 'run'; mem.tRun = t; mem.run0 = { x: c.x, z: c.z }; L.throttleS = +(t - mem.t1).toFixed(1); return { tag: 'full throttle', note: `throttle fully open after ${L.throttleS} s of spread arms` }; }
@@ -96,8 +103,8 @@ export default {
       return { tag: 'running on', pose: stick(clamp(toRight(home.x, home.z) * 2, -1, 1), 0) };
     }
     if (mem.stage === 'taxi') {
-      // to a point off the tail of the berth, seaward of the float; a touch of throttle, closed well short
-      const tx = home.x + Math.sin(berth.psi) * 14, tz = home.z + Math.cos(berth.psi) * 14;
+      // Approach from open water on the seaward side of the alongside berth.
+      const tx = home.x + Math.cos(berth.psi) * 14, tz = home.z - Math.sin(berth.psi) * 14;
       const d = Math.hypot(tx - c.x, tz - c.z), e = toRight(tx, tz);
       if (d < 26 || (dHome < 30 && c.kmh < 9)) { mem.stage = 'stop'; mem.tStop = t; L.taxiS = +(t - mem.tTaxi).toFixed(1); return { tag: 'at the float', note: `taxied in for ${L.taxiS} s; closing the throttle to stop` }; }
       if (t - mem.tTaxi > 240) return { tag: 'never got back', done: true, note: `still ${Math.round(d)} m from the float after 240 s of taxiing` };

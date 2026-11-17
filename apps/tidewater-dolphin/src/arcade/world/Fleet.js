@@ -260,7 +260,7 @@ export class Fleet {
 		for ( const c of this.crafts ) {
 
 			const q = c.pose();
-			// (a big craft is boarded at its own boarding point, not its middle: an aircraft by the tail)
+			// A big craft supplies its own boarding point: the aircraft's dock-facing float.
 			let qx = q.x, qz = q.z;
 			if ( c.boardAt ) { c.boardAt( _v ); qx = _v.x; qz = _v.z; }
 			const d = Math.hypot( qx - p.x, qz - p.z );

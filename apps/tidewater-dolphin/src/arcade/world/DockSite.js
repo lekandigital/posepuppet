@@ -6,7 +6,7 @@
 // Layout (world metres; +z is out to sea, the pier runs along x = 55):
 //
 //      sea                                 ^ +z
-//      [S.6B]      [M.C.72]     [M.33]     |      noses to sea, tails to the float
+//    ← [S.6B]    ← [M.C.72]   ← [M.33]     |      alongside, bows west
 //   ===================================┐   |
 //   perch          float               │stair → pier walkway (x 53.7..56.3)
 //   ===================================┘
@@ -31,12 +31,13 @@ export const FLOAT = {
 };
 
 // where each craft lies when nobody is using it: position, heading ψ (forward = (sin ψ, cos ψ)).
-// The seaplanes lie in echelon, noses a little west of straight out to sea: clear of the pier, and
-// engine torque swings a single-propeller racer to the left (toward the pier) as the power comes on.
+// The seaplanes lie alongside, bows west, with their dock-side floats about half a metre off the
+// edge. The M.33's outriggers need more room than the racers' twin floats. `boardSide` is the
+// local x of that dock-facing float; wings pass above the low deck, between the guide piles.
 export const BERTHS = {
-	m33: { x: 44, z: FLOAT.z + FLOAT.halfW + 6.4, psi: - 0.3 },
-	mc72: { x: 32.5, z: FLOAT.z + FLOAT.halfW + 6.4, psi: - 0.3 },
-	s6b: { x: 21, z: FLOAT.z + FLOAT.halfW + 6.6, psi: - 0.3 },
+	m33: { x: 44, z: FLOAT.z + FLOAT.halfW + 3.7, psi: - Math.PI / 2, boardSide: - 3.17 },
+	mc72: { x: 32.5, z: FLOAT.z + FLOAT.halfW + 2.3, psi: - Math.PI / 2, boardSide: - 1.79 },
+	s6b: { x: 21, z: FLOAT.z + FLOAT.halfW + 2.1, psi: - Math.PI / 2, boardSide: - 1.58 },
 	rowboat: { x: 41.5, z: FLOAT.z - FLOAT.halfW - 0.95, psi: - Math.PI / 2 },
 	scull: { x: 27, z: FLOAT.z - FLOAT.halfW - 0.5, psi: - Math.PI / 2 },
 	perch: { x: FLOAT.xWest - 0.1, z: FLOAT.z, psi: 0 },
@@ -125,7 +126,7 @@ export function buildFloat( { terrain, colliders, mats } ) {
 	for ( const id of [ 'm33', 'mc72', 's6b' ] ) {
 
 		const b = BERTHS[ id ];
-		cleat( B, b.x, DK, Z + HW - 0.16, 0, R.next() );
+		for ( const dx of [ - 2.5, 2.5 ] ) cleat( B, b.x + dx, DK, Z + HW - 0.16, 0, R.next() );
 		cleats.push( { id, x: b.x, y: DK + 0.06, z: Z + HW - 0.16 } );
 
 	}
@@ -144,12 +145,13 @@ export function buildFloat( { terrain, colliders, mats } ) {
 	// a post with a life ring at the foot of the stair
 	B.box( 'wood', sxEnd - 0.7, DK + 0.6, Z + HW - 0.12, 0.09, 1.2, 0.09, { grain: 1, tint: tone(), data: wood() } );
 	lifeRing( B, sxEnd - 0.7, DK + 0.95, Z + HW - 0.2, Math.PI, R.next() );
-	// mooring buoys off the float for the three aircraft (their bow lines)
+	// outer bow moorings: ahead and on the seaward side, clear of the alongside aircraft's wings
 	const buoys = [];
 	for ( const id of [ 'm33', 'mc72', 's6b' ] ) {
 
 		const b = BERTHS[ id ];
-		const bx = b.x, bz = b.z + 9.5;
+		const bx = b.x + Math.sin( b.psi ) * 5.5 + Math.cos( b.psi ) * 7;
+		const bz = b.z + Math.cos( b.psi ) * 5.5 - Math.sin( b.psi ) * 7;
 		buoy( B, bx, - 0.07, bz, C.orange, C.white, 1, R.next(), { rz: R.range( - 0.08, 0.08 ) } );
 		buoys.push( { id, x: bx, z: bz } );
 

@@ -35,8 +35,8 @@ const TRAVEL = { aileron: 16, elevator: 12, rudder: 10 };
 
 // Per aircraft, in the craft frame. `keel` is the lowest point of the hull or floats in the model
 // (measured on the mesh); `draft` is how deep that sits at rest [E: from the weight and the size of
-// the floats]; `floats` are the points that throw spray (the steps), `tail` the end nearest the
-// float when moored, `tip` the half span.
+// the floats]; `floats` are the points that throw spray (the steps), `tail` the aft extent,
+// `tip` the half span.
 const SPECS = {
 	m33: { file: 'm33.glb', keel: - 1.33, draft: 0.45, floats: [ [ 0, 0.5 ] ], tail: - 3.7, tip: 4.95, eye: 1.5,
 		line: 'Flying boat, 1925. Curtiss D-12 of 507 hp, 1,255 kg (historical). Lifts off near 155 km/h, about 346 flat out (computed here).' },
@@ -130,11 +130,11 @@ export class Seaplane {
 
 	enter() { this.aboardT = 0; this.view = 0; }
 
-	// where a person steps aboard: the tail, the end that lies to the float
+	// Step onto the dock-facing float beside the aircraft, following her heading as she moves.
 	boardAt( out ) {
 
-		const s = this.s, t = this.spec.tail;
-		return out.set( s.x + Math.sin( s.chi ) * t, this.float.y, s.z + Math.cos( s.chi ) * t );
+		const s = this.s, side = this.berth.boardSide;
+		return out.set( s.x + Math.cos( s.chi ) * side, this.float.y, s.z - Math.sin( s.chi ) * side );
 
 	}
 
@@ -503,7 +503,7 @@ export class Seaplane {
 			if ( ! s.engine && s.startT <= 0 ) return { key: body ? '↔' : 'E', text: body ? 'Spread your arms to open the throttle and start her' : 'Hold E to open the throttle and start her' };
 			if ( s.power > 0.6 && s.airspeed > 1.18 * A.stall ) return { key: body ? '↑' : 'W', text: body ? 'Flying speed: lean back to lift off' : 'Flying speed: hold W to lift off' };
 			if ( s.power > 0.6 ) return { key: '…', text: `Hold her straight · lift off at ${ Math.round( A.stall * 1.3 * 3.6 ) } km/h` };
-			if ( s.engine && s.v < 4 && this.aboardT < 40 ) return { key: body ? '↔' : 'E', text: 'Taxi clear of the float, point at open water, then full throttle' };
+			if ( s.engine && s.v < 4 && this.aboardT < 40 ) return { key: body ? '↔' : 'A', text: 'Taxi left away from the float, point at open water, then full throttle' };
 			return null;
 
 		}
