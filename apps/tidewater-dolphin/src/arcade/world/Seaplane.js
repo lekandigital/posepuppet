@@ -38,11 +38,11 @@ const TRAVEL = { aileron: 16, elevator: 12, rudder: 10 };
 // the floats]; `floats` are the points that throw spray (the steps), `tail` the aft extent,
 // `tip` the half span.
 const SPECS = {
-	m33: { file: 'm33.glb', keel: - 1.33, draft: 0.45, floats: [ [ 0, 0.5 ] ], tail: - 3.7, tip: 4.95, eye: 1.5,
+	m33: { file: 'm33.glb', keel: - 1.33, draft: 0.45, floats: [ [ 0, 0.5 ] ], tail: - 3.7, tip: 4.95, eye: 1.5, boardSpan: 1,
 		line: 'Flying boat, 1925. Curtiss D-12 of 507 hp, 1,255 kg (historical). Lifts off near 155 km/h, about 346 flat out (computed here).' },
-	s6b: { file: 's6b.glb', keel: - 1.79, draft: 0.5, floats: [ [ 1.2, 0.6 ], [ - 1.2, 0.6 ] ], tail: - 3.6, tip: 4.56, eye: 1.9,
+	s6b: { file: 's6b.glb', keel: - 1.79, draft: 0.5, floats: [ [ 1.2, 0.6 ], [ - 1.2, 0.6 ] ], tail: - 3.6, tip: 4.56, eye: 1.9, boardSpan: 2.5,
 		line: 'Winner of the Trophy outright, 1931. Rolls-Royce R of 2,350 hp, 2,760 kg (historical). Lifts off near 245 km/h, about 630 flat out (computed here). Swings left as the power comes on: lean right.' },
-	mc72: { file: 'mc72.glb', keel: - 1.64, draft: 0.52, floats: [ [ 1.37, 0.9 ], [ - 1.37, 0.9 ] ], tail: - 3.9, tip: 4.73, eye: 1.9,
+	mc72: { file: 'mc72.glb', keel: - 1.64, draft: 0.52, floats: [ [ 1.37, 0.9 ], [ - 1.37, 0.9 ] ], tail: - 3.9, tip: 4.73, eye: 1.9, boardSpan: 2.5,
 		line: 'Fastest piston seaplane ever, 709 km/h in 1934. Fiat AS.6, two propellers turning opposite ways, 2,907 kg (historical). Lifts off near 240 km/h (computed here). Runs straight.' },
 };
 
@@ -58,6 +58,7 @@ export class Seaplane {
 		this.kind = 'fly';
 		this.world = world;
 		this.boardRadius = 7;
+		this.boardSpan = S.boardSpan; // half the length of the dock-side float
 		this.homeRadius = 34;
 		this.boardText = 'Board the ' + a.name;
 		this.leaveText = 'Make fast and step off';

@@ -7,6 +7,7 @@
 import { G } from '../../../vendor/tidewater/src/core/Globals.js';
 import { Vector3 } from './kit.js';
 import { FLOAT, BERTHS, ASHORE } from './DockSite.js';
+import { Boarding } from '../kernel/boarding';
 
 const clamp = ( x, a, b ) => Math.min( Math.max( x, a ), b );
 const _v = new Vector3(), _aim = new Vector3(), _vel = new Vector3();
@@ -24,8 +25,8 @@ export class Fleet {
 		this.nearest = null;
 		this.events = []; // drained by the arcade (sound, session)
 		this.cam = { x: 0, y: 3, z: 0, ready: false, yaw: 0 };
-		this.raise = 0; // seconds both arms have been held up (boarding / stepping off by body)
-		this.lastNear = null;
+		// which craft is on offer and what an arms-up hold boards (the rule and its tests: kernel/boarding.ts)
+		this.boarding = new Boarding();
 		this.viewer = { position: new Vector3(), mode: 'boat' };
 		this.ctx = {
 			keys: app.input, signal: null, frame: null, now: 0, source: 'keyboard', keyboardUntil: 0, events: this.events,
@@ -105,7 +106,7 @@ export class Fleet {
 		c.moor();
 		if ( c.enter ) c.enter( this.ctx );
 		this.cam.ready = false;
-		this.raise = 0;
+		this.boarding.reset();
 		// the wake follows this craft now (water craft only), at its own strength
 		if ( c.wakeScale && a.wake ) {
 
@@ -238,52 +239,56 @@ export class Fleet {
 
 	}
 
-	// both arms held up, or Enter: board the nearest craft / step off at the float
-	armsUp( dt ) {
+	// what the body is doing with its arms, for the boarding gesture
+	armsInput() {
 
 		const s = this.ctx.signal;
-		const up = !! s && s.axes.armsRaised > 0.7 && s.confidence > 0.5;
-		this.raise = up ? this.raise + dt : 0;
-		if ( this.raise > 0.8 ) { this.raise = - 1.5; return true; } // (then a pause before it can fire again)
-		return false;
+		return { up: !! s && s.axes.armsRaised > 0.7 && s.confidence > 0.5, raised: s ? s.axes.armsRaised : null };
 
 	}
 
+	// where the player is and which way they face (the dolphin's own heading; the walker's view)
+	playerFacing() {
+
+		const a = this.app, p = this.playerPos();
+		if ( a.playerMode === 'dolphin' ) p.heading = a.dolphin.state().yaw;
+		else { a.camera.getWorldDirection( _aim ); p.heading = Math.hypot( _aim.x, _aim.z ) > 0.2 ? Math.atan2( _aim.x, _aim.z ) : null; }
+		return p;
+
+	}
+
+	// a craft as the boarding rule sees it: its boarding point, the line of hull either side, its reach
+	candidate( c, swimming ) {
+
+		const q = c.pose();
+		let x = q.x, z = q.z;
+		// a big craft supplies its own boarding point: the aircraft's dock-facing float
+		if ( c.boardAt ) { c.boardAt( _v ); x = _v.x; z = _v.z; }
+		return { id: c.id, x, y: q.y, z, psi: q.psi, span: c.boardSpan ?? 0, radius: c.boardRadius + ( swimming ? 2 : 0 ) };
+
+	}
+
+	// Which craft is on offer, and boarding it. The rule is kernel/boarding.ts: the craft the player
+	// is alongside (then the one they face), held steady; Enter boards it; both arms up boards the
+	// craft the player was answering when they began to raise them (a swimmer glides on several
+	// metres meanwhile); N offers the next craft within reach.
 	lookForCraft( dt ) {
 
 		const a = this.app;
 		this.prompt = null;
 		this.nearest = null;
-		if ( a.freeCam || ( a.arcade && a.arcade.modalOpen() ) ) return;
-		const p = this.playerPos();
-		let best = null, bd = Infinity;
-		for ( const c of this.crafts ) {
-
-			const q = c.pose();
-			// A big craft supplies its own boarding point: the aircraft's dock-facing float.
-			let qx = q.x, qz = q.z;
-			if ( c.boardAt ) { c.boardAt( _v ); qx = _v.x; qz = _v.z; }
-			const d = Math.hypot( qx - p.x, qz - p.z );
-			if ( d < c.boardRadius + ( a.playerMode === 'dolphin' ? 2 : 0 ) && d < bd && Math.abs( p.y - q.y ) < 6 ) { bd = d; best = c; }
-
-		}
-
-		// a swimmer glides on past: the craft stays within reach for a few seconds after the first approach
-		if ( best ) this.lastNear = { c: best, until: this.ctx.now + 3.5 };
-		else if ( this.lastNear && this.ctx.now < this.lastNear.until ) {
-
-			const q = this.lastNear.c.pose();
-			if ( Math.hypot( q.x - p.x, q.z - p.z ) < this.lastNear.c.boardRadius + 12 ) best = this.lastNear.c;
-
-		}
-
-		// Tidewater's walker has its own E prompt (its boat, ladders, the stalls): never talk over it
-		if ( a.playerMode !== 'dolphin' && a.player.prompt ) best = null;
-		this.nearest = best;
-		const gesture = this.armsUp( dt );
-		if ( ! best ) return;
-		this.prompt = { key: '↵', text: `${ best.boardText || 'Board the ' + best.name.toLowerCase() } · Enter, or raise both arms` };
-		if ( a.input.hit( 'Enter' ) || a.input.hit( 'NumpadEnter' ) || gesture ) this.board( best );
+		if ( a.freeCam || ( a.arcade && a.arcade.modalOpen() ) ) { this.boarding.reset(); return; }
+		const swimming = a.playerMode === 'dolphin';
+		const out = this.boarding.update( dt, this.playerFacing(), this.crafts.map( ( c ) => this.candidate( c, swimming ) ), {
+			...this.armsInput(), next: a.input.hit( 'KeyN' ),
+			// Tidewater's walker has its own E prompt (its boat, ladders, the stalls): never talk over it
+			suppress: ! swimming && !! a.player.prompt,
+		} );
+		const target = out.target ? this.byId( out.target ) : null;
+		this.nearest = target;
+		if ( ! target ) return;
+		this.prompt = { key: '↵', text: `${ target.boardText || 'Board the ' + target.name.toLowerCase() } · Enter, or raise both arms${ out.several ? ' · N for the next craft' : '' }` };
+		if ( a.input.hit( 'Enter' ) || a.input.hit( 'NumpadEnter' ) || out.fired ) this.board( target );
 
 	}
 
@@ -300,7 +305,7 @@ export class Fleet {
 		if ( near && can.ok ) this.prompt = hint ? { key: hint.key, text: `${ hint.text } · Enter to step off` } : { key: '↵', text: `${ c.leaveText || 'Tie up and step off' } · Enter, or raise both arms` };
 		else if ( hint ) this.prompt = hint;
 		else if ( near && can.why ) this.prompt = { key: '…', text: can.why };
-		const gesture = c.kind === 'bird' ? false : this.armsUp( dt );
+		const gesture = c.kind === 'bird' ? false : this.boarding.aboard( dt, this.armsInput() ).fired;
 		if ( near && can.ok && ( a.input.hit( 'Enter' ) || a.input.hit( 'NumpadEnter' ) || gesture ) ) this.leave();
 		// Backspace: give the craft up wherever it is (it is brought back to its berth)
 		else if ( a.input.hit( 'Backspace' ) ) this.leave( true );

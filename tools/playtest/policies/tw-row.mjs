@@ -20,17 +20,30 @@ export default {
     const steerTo = (x, z, px, pz, psi, sense) => { let e = Math.atan2(x - px, z - pz) - psi; e = Math.atan2(Math.sin(e), Math.cos(e)); return { e, lean: clamp(sense * e * 22, -12, 12) }; };
 
     if (mem.stage === 'swim') {
-      // as the dolphin: to a point on the shore side of the boat, at the surface
-      const tx = berth.x, tz = berth.z - 4;
+      // As the dolphin: straight at the boat, at the surface, easing off on the way in. The boats lie
+      // behind the float in water the dolphin cannot enter (under 1.8 m is shore to the swim
+      // simulation, and its current holds a swimmer a few metres off the float's seaward edge), so
+      // the player comes in from the sea and is offered the boat when level with her across the
+      // float. (Until Dec 6 this aimed 4 m to the shore side of the boat, where a dolphin cannot swim.)
+      const tx = berth.x, tz = berth.z;
       const d = Math.hypot(tx - s.x, tz - s.z);
-      if (A.near === goal.boat) { mem.stage = 'board'; mem.t1 = t; L.swimS = +(t - mem.t0).toFixed(1); return { tag: 'at the boat', note: `reached the ${goal.boat} after ${L.swimS} s of swimming; raising both arms to board` }; }
-      if (t - mem.t0 > 90) return { tag: 'gave up swimming', done: true, note: 'could not reach the boat in 90 s' };
+      mem.offers = mem.offers || [];
+      if (A.near && mem.offers[mem.offers.length - 1] !== A.near) mem.offers.push(A.near);
+      if (A.near === goal.boat) { mem.stage = 'board'; mem.t1 = t; mem.tries = (mem.tries || 0) + 1; L.swimS = L.swimS ?? +(t - mem.t0).toFixed(1); L.offers = mem.offers.join(' > '); return { tag: 'at the boat', note: `offered the ${goal.boat} after ${(t - mem.t0).toFixed(1)} s of swimming (offers on the way in: ${L.offers}); raising both arms to board` }; }
+      if (t - mem.t0 > 90) return { tag: 'gave up swimming', done: true, note: `was never offered the ${goal.boat} in 90 s (offered: ${mem.offers.join(' > ') || 'nothing'})` };
       const st = steerTo(tx, tz, s.x, s.z, s.yaw, s.steer ?? 1);
       const depth = -s.y, wantPitch = clamp((1.2 - depth) * 0.25, -0.35, 0.35);
-      return { tag: 'swimming to the float', pose: { leanX: st.lean, leanY: clamp((wantPitch - s.pitch) * 25, -8, 10) }, kick: { hz: d > 12 ? 1.3 : 0.7, amp: 0.25 } };
+      const kick = d > 22 ? { hz: 1.3, amp: 0.25 } : { hz: 0.7, amp: 0.2 }; // easy kicks on the way in (a dolphin that stops kicking stops)
+      return { tag: 'swimming to the boat', pose: { leanX: st.lean, leanY: clamp((wantPitch - s.pitch) * 25, -8, 10) }, kick };
     }
     if (mem.stage === 'board') {
-      if (A.mode === 'arcade' && A.craft && A.craft.id === goal.boat) { const held = (t - mem.t1).toFixed(1); mem.stage = 'settle'; mem.t1 = t; return { tag: 'aboard', note: `aboard after holding the arms up for ${held} s` }; }
+      if (A.mode === 'arcade' && A.craft) {
+        const held = (t - mem.t1).toFixed(1);
+        // the craft that was on offer when the arms went up is the craft that must be boarded
+        if (A.craft.id !== goal.boat) { L.wrongCraft = A.craft.id; return { tag: 'wrong craft', done: true, note: `raised both arms while offered the ${goal.boat} and was put aboard the ${A.craft.id}` }; }
+        mem.stage = 'settle'; mem.t1 = t; L.boardHeldS = +held;
+        return { tag: 'aboard', note: `aboard the ${goal.boat} after holding the arms up for ${held} s` };
+      }
       if (t - mem.t1 > 12) return { tag: 'boarding failed', done: true, note: 'raised both arms for 12 s and was not taken aboard' };
       return { tag: 'both arms up (board)', pose: { armsOut: 1, armsUp: 1 } };
     }
@@ -88,7 +101,8 @@ export default {
     return {
       boat: L.boat, 'swim to the float (s)': L.swimS ?? 'not reached', 'out to the mark (s)': L.outS ?? 'not reached', 'top speed (m/s)': L.topSpeed ?? '-',
       'back to the float (s)': L.backS ?? 'not reached', 'stepped off at the end': ashore ? 'yes' : 'no', 'strokes the session counted': strokes, 'distance rowed (m)': Math.round(row),
-      verdict: L.outS && L.backS && ashore ? 'PASS: boarded, rowed out and back, and stepped off, by body' : 'FAIL',
+      'offers on the way in': L.offers ?? '-', 'arms held to board (s)': L.boardHeldS ?? '-',
+      verdict: L.wrongCraft ? `FAIL: put aboard the ${L.wrongCraft}` : L.outS && L.backS && ashore ? 'PASS: boarded, rowed out and back, and stepped off, by body' : 'FAIL',
     };
   },
 };

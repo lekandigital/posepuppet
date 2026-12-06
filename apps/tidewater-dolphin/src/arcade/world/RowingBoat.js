@@ -77,6 +77,7 @@ export class RowingCraft {
 		this.name = S.name;
 		this.kind = 'row';
 		this.boardRadius = id === 'scull' ? 6 : 5;
+		this.boardSpan = id === 'scull' ? 3 : 1.8; // metres of hull either side of amidships that can be come alongside
 		this.world = world;
 		const mats = world.mats;
 		this.h = S.hull;
