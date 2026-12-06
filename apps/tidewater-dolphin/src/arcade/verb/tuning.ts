@@ -60,7 +60,9 @@ export const VERB = {
   /** both arms thrown up at the burst add this much */
   REACH_BONUS: 0.1,
   REACH_ON: 0.5,
-  REACH_WINDOW_S: 0.35,
+  /** the arms may arrive this long after the burst (they go up through the stand; 0.35 s missed a
+   *  synthetic body's arms every time) */
+  REACH_WINDOW_S: 0.6,
   /** leaving the water on a rising swell adds up to this much speed, which is about a tenth more height (mastery; never taught) */
   SWELL_BONUS: 0.05,
   SWELL_RISE_MPS: 0.45,
@@ -142,6 +144,9 @@ export const TRIAL = {
     seated: { squat: 0.25, stand: 0.4 },
     kickDepth: 0.4, cadenceMin: 0.7, cadenceMax: 2.0, lean: 0.45, reach: 0.5, raise: 1.2,
   },
+  /** in raw mode (the trial's measuring squat) the legs block carries the rate in units of this many
+   *  raw units a second, so a fast stand does not hit the signal's limit of 4 */
+  RAW_RATE_UNIT: 2,
   /** the calibrated squat is this share of the deepest reached (a comfortable squat, not the limit) */
   SQUAT_SHARE: 0.95,
   /** re-estimation from play: step per sample, the percentile aimed for, the most one outing may move a value */

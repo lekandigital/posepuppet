@@ -1,9 +1,13 @@
-// The dolphin's leaps and the Breach side game (01 The Verb owns this file and play/Breach.ts).
-// Every jump is measured, in the game or out of it; Breach (the bar button, or B) is ten seconds to
-// find a rhythm, a sprint, one jump, scored in metres of air. The game adds no physics.
+// The Breach game (01 The Verb owns this file and play/Breach.ts). Breach (the bar button, or B) is
+// ten seconds to find a rhythm, then dive and burst, scored in metres of air. The game adds no
+// physics. With the verb on (verb/module.ts) it is played by squat and stand, a clean entry keeps
+// the round open for a chain, and the verb measures and publishes every leap; the same game is the
+// engine of the breach-line event (events/verb/). With ?verb=off it is the game at game-keel-v1,
+// and every jump is measured here.
 import { defineModule } from '../kernel';
 import type { Arcade } from '../index';
-import { Breach } from './Breach';
+import { Breach, type BreachVerbInput } from './Breach';
+import type { VerbApi } from '../verb/module';
 
 export default defineModule({
   id: 'play/breach',
@@ -50,6 +54,7 @@ export default defineModule({
       update(f) {
         if (app.input && app.input.hit('KeyB')) toggle();
         let st = null;
+        let vinLast: BreachVerbInput | undefined;
         if (app.playerMode === 'dolphin' && app.dolphin) {
           const d = app.dolphin.state();
           // every jump is measured: the rise above the mean waterline while airborne.
@@ -64,9 +69,17 @@ export default defineModule({
             if (h > 0.2) { arcade.session.breach(h); arcade.log('breach', `${h} m`); k.bus.emit('jump', { metres: h }); }
           }
           if (breach.active) {
+            // the verb, when it is on: the round is played by squat and stand, and it scores the leaps
+            const verb = (arcade as unknown as { verb?: VerbApi }).verb;
+            let vin: BreachVerbInput | undefined;
+            if (verb) {
+              const c = verb.core, l = c.lastLeap;
+              vin = { tier: c.surge.tier, coil: c.coil, diving: c.diving, leaps: c.leaps, last: l && l.clean !== null ? { metres: l.metres, clean: l.clean, burst: l.power > 0 } : null, chainLeft: c.chainLeft(), fold: verb.framing() !== 'full' };
+            }
+            vinLast = vin;
             st = breach.update(f.dt, {
-              phase: d.phase, y: d.y, waterline: d.waterlineM, speed: d.speed, depth: d.waterlineM - d.y,
-              kickRate: app.dolphin.controls.hudState().kickRate, kicks: d.kickCount, floor: d.depthHere,
+              phase: d.phase, y: d.y, waterline: verb ? 0 : d.waterlineM, speed: d.speed, depth: d.waterlineM - d.y,
+              kickRate: app.dolphin.controls.hudState().kickRate, kicks: verb ? verb.core.kicks : d.kickCount, floor: d.depthHere, verb: vin,
             });
             // too shallow to jump: mark the nearest water deep enough (looked for once a second)
             if (st.shallow) {
@@ -80,13 +93,14 @@ export default defineModule({
         if (!st || st.phase === 'idle') { deepMark = null; lastPhase = 'idle'; }
 
         // ---- the panel: one number, a meter, what to do now
-        if (!st || st.phase === 'idle') { if (k.hud.number.get('breach')) k.hud.number.set('breach', null); }
+        if (!st || st.phase === 'idle' || breach.external) { if (k.hud.number.get('breach')) k.hud.number.set('breach', null); }
         else {
           const foot = st.best > 0 ? `best {} · round ${st.rounds + (st.phase === 'result' ? 0 : 1)}` : '';
           const n = st.phase === 'rhythm' ? { label: 'Breach · find your rhythm', value: String(Math.ceil(st.left)), unit: 's', meter: Math.min(1, st.kickRate / 2.4) }
+            : st.phase === 'sprint' && vinLast ? { label: st.chain > 0 ? `Breach · a chain of ${st.chain}` : 'Breach · dive and burst', value: st.chain > 0 ? st.air.toFixed(1) : String(Math.ceil(st.left)), unit: st.chain > 0 ? 'm' : 's', meter: vinLast.coil }
             : st.phase === 'sprint' ? { label: 'Breach · sprint', value: st.speed.toFixed(1), unit: 'm/s', meter: Math.min(1, st.speed / 9) }
-            : st.phase === 'air' ? { label: 'Breach · in the air', value: st.height.toFixed(1), unit: 'm', meter: 1 }
-            : { label: st.isBest ? 'Breach · your highest yet' : 'Breach', value: st.result > 0 ? st.result.toFixed(1) : '—', unit: st.result > 0 ? 'm of air' : '', meter: 0 };
+            : st.phase === 'air' ? { label: st.chain > 0 ? `Breach · leap ${st.chain + 1}` : 'Breach · in the air', value: (st.air + st.height).toFixed(1), unit: 'm', meter: 1 }
+            : { label: st.isBest ? 'Breach · your highest yet' : st.chain > 1 ? `Breach · a chain of ${st.chain}` : 'Breach', value: st.result > 0 ? st.result.toFixed(1) : '—', unit: st.result > 0 ? 'm of air' : '', meter: 0 };
           k.hud.number.set('breach', { style: 'big', phase: st.phase, cue: st.cue, foot, footStrong: st.best > 0 ? `${st.best.toFixed(1)} m` : '', ...n });
         }
         // the way to deep water

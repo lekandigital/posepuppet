@@ -61,7 +61,7 @@ export function sanitizeCalibration(raw: unknown, framing: Framing): Calibration
     source: r.source === 'trial' || r.source === 'play' ? r.source : 'default',
     lean: { left: clamp(num(r.lean?.left, d.lean.left), TRIAL.FLOOR.lean, 1), right: clamp(num(r.lean?.right, d.lean.right), TRIAL.FLOOR.lean, 1) },
     kick: { depth: clamp(num(r.kick?.depth, d.kick.depth), TRIAL.FLOOR.kickDepth, 1), cadence: clamp(num(r.kick?.cadence, d.kick.cadence), TRIAL.FLOOR.cadenceMin, TRIAL.FLOOR.cadenceMax) },
-    squat: { depth: clamp(num(r.squat?.depth, d.squat.depth), fl.squat, 1), standSpeed: clamp(num(r.squat?.standSpeed, d.squat.standSpeed), fl.stand, 4) },
+    squat: { depth: clamp(num(r.squat?.depth, d.squat.depth), fl.squat, 1), standSpeed: clamp(num(r.squat?.standSpeed, d.squat.standSpeed), fl.stand, 8) },
     arms: { reach: clamp(num(r.arms?.reach, d.arms.reach), TRIAL.FLOOR.reach, 1), raiseSpeed: clamp(num(r.arms?.raiseSpeed, d.arms.raiseSpeed), TRIAL.FLOOR.raise, 6) },
     trials: Math.max(0, Math.floor(num(r.trials, 0))),
     extra: r.extra && typeof r.extra === 'object' ? r.extra : {},
@@ -78,7 +78,7 @@ export function legsConfigFor(cal: Calibration, assist: AssistMode, o: { raw?: b
     release: f.release,
     // raw mode (the sea trial's first squat): the signal carries the raw tuck and the raw rate
     squatDepth: o.raw ? 1 : cal.squat.depth,
-    standSpeed: o.raw ? 1 : cal.squat.standSpeed,
+    standSpeed: o.raw ? TRIAL.RAW_RATE_UNIT : cal.squat.standSpeed,
     raiseSpeed: cal.arms.raiseSpeed,
     kickDepth: cal.kick.depth,
     cadence: cal.kick.cadence,
@@ -229,7 +229,7 @@ export class SeaTrial {
       }
       case 'up-1':
       case 'up-2': {
-        const rateRaw = this.step === 'up-1' ? -s.rate : -s.rate * this.cal.squat.standSpeed;
+        const rateRaw = this.step === 'up-1' ? -s.rate * TRIAL.RAW_RATE_UNIT : -s.rate * this.cal.squat.standSpeed;
         const depthRaw = this.step === 'up-1' ? s.depth : s.depth * this.cal.squat.depth;
         if (rateRaw > this.peakRate) this.peakRate = rateRaw;
         const ref = this.step === 'up-1' ? this.squat1.depth : this.squat2.depth;
@@ -239,14 +239,14 @@ export class SeaTrial {
             this.squat1.rate = this.peakRate;
             // provisional: the second squat is played, and is the first breach
             this.cal.squat.depth = clamp(this.squat1.depth * TRIAL.SQUAT_SHARE, fl.squat, 1);
-            if (this.squat1.rate > 0) this.cal.squat.standSpeed = clamp(this.squat1.rate, fl.stand, 4);
+            if (this.squat1.rate > 0) this.cal.squat.standSpeed = clamp(this.squat1.rate, fl.stand, 8);
             this.go('squat-2');
           } else {
             this.squat2.rate = this.peakRate;
             // the calibrated squat is the deeper of the two; the calibrated stand the faster
             const depth = Math.max(this.squat1.depth, Math.min(this.squat2.depth, 1));
             this.cal.squat.depth = clamp(depth * TRIAL.SQUAT_SHARE, fl.squat, 1);
-            this.cal.squat.standSpeed = clamp(Math.max(this.squat1.rate, this.squat2.rate), fl.stand, 4);
+            this.cal.squat.standSpeed = clamp(Math.max(this.squat1.rate, this.squat2.rate), fl.stand, 8);
             this.go('arms');
           }
         } else if (this.t >= TRIAL.STEP_TIMEOUT_S) {
@@ -325,7 +325,7 @@ export class Adapter {
   /** one burst: its power (a multiple of the calibrated standing speed) */
   stand(power: number): void {
     const fl = TRIAL.FLOOR[this.cal.framing];
-    const v = this.move(this.cal.squat.standSpeed, this.start.stand, power >= TRIAL.ADAPT.at, fl.stand, 4);
+    const v = this.move(this.cal.squat.standSpeed, this.start.stand, power >= TRIAL.ADAPT.at, fl.stand, 8);
     this.mark(v, this.cal.squat.standSpeed);
     this.cal.squat.standSpeed = v;
   }

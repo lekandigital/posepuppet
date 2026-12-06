@@ -28,7 +28,7 @@ function runTrial(body: { lean: number; kickAmp: number; cadence: number; squat:
     depth += Math.max(-body.stand * DT, Math.min(body.stand * DT, want - depth));
     const rateRaw = (depth - prev) / DT;
     s.depth = trial.raw ? depth : Math.min(1, depth / cal.squat.depth);
-    s.rate = trial.raw ? rateRaw : rateRaw / cal.squat.standSpeed;
+    s.rate = trial.raw ? rateRaw / TRIAL.RAW_RATE_UNIT : rateRaw / cal.squat.standSpeed;
     const wantArms = st === 'arms' && does && trial.t < 1.5 ? body.reach : 0;
     arms += Math.max(-2.5 * DT, Math.min(2.5 * DT, wantArms - arms));
     s.armsRaised = arms;
@@ -84,7 +84,7 @@ function runTrial(body: { lean: number; kickAmp: number; cadence: number; squat:
   const cfg = legsConfigFor(w, 'standard') as Record<string, unknown>;
   ok('and the legs detector is told to read the fold and to accept the reach', cfg.source === 'fold' && cfg.release === 'either' && cfg.on === true && cfg.squatDepth === w.squat.depth);
   const raw = legsConfigFor(w, 'standard', { raw: true }) as Record<string, unknown>;
-  ok('raw mode hands the detector a unit calibration', raw.squatDepth === 1 && raw.standSpeed === 1);
+  ok('raw mode hands the detector a unit depth and a known rate unit', raw.squatDepth === 1 && raw.standSpeed === TRIAL.RAW_RATE_UNIT);
   const full = legsConfigFor(defaultCalibration('full'), 'full') as { kick: { bandWithin: number } };
   ok('full assist widens the kick\'s windows', full.kick.bandWithin > 0.25);
 }
