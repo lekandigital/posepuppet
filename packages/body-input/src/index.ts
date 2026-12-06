@@ -36,6 +36,8 @@ export { HoldToFire, ImpulseDetector } from './events';
 export { StrokeDetector } from './stroke';
 export { SwimV2, defaultSwimV2, resolveSwimV2 } from './swim';
 export type { SwimV2Config, SwimSource } from './swim';
+export { LegsDetector, defaultLegs, resolveLegs, foldTuck, FOLD_FULL_DEG } from './legs';
+export type { LegsConfig, LegsInput, LegsOutput } from './legs';
 export { GaitDetector } from './gait';
 export { OneEuro } from './oneEuro';
 export type { NeutralState } from './extract';

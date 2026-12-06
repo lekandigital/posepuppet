@@ -303,6 +303,9 @@ export interface BodyInputConfig {
   };
   /** gait (step) detector — marching legs + weight-shift sway banks */
   gait: GaitConfig;
+  /** OPT-IN legs detector (legs.ts): squat, burst, hops, kick quality. Absent or `on: false` = no
+   *  `legs` block and no `swim.quality` in the signal: every existing stream is byte-identical. */
+  legs?: Partial<import('./legs').LegsConfig>;
   /** confidence smoothing / decay time constants (ms) */
   confidenceTauMs: number;
   confidenceDecayTauMs: number;

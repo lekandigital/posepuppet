@@ -13,6 +13,8 @@ import { GaitDetector } from './gait';
 import { AxisShaper } from './stages';
 import { StrokeDetector } from './stroke';
 import { SwimV2, resolveSwimV2 } from './swim';
+import { LegsDetector, resolveLegs } from './legs';
+import { LM } from './lm';
 import type {
   AxisName, BodyEvent, BodyInputConfig, BodyInputFrame, BodySignal, DeepPartial,
 } from './types';
@@ -74,6 +76,10 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
   // Opt-in kick detector v2 (cfg.swim.v2; see swim.ts). Absent = the original path above, untouched.
   let swimV2: SwimV2 | null = cfg.swim.v2 ? new SwimV2(resolveSwimV2(cfg.swim.v2)) : null;
   let swimV2Key = cfg.swim.v2 ? JSON.stringify(cfg.swim.v2) : '';
+  // Opt-in legs detector (cfg.legs.on; see legs.ts): squat depth and rate, burst, hops, kick
+  // quality. Absent or off = no `legs` block and no `swim.quality`: every stream is as it was.
+  let legsDet: LegsDetector | null = cfg.legs?.on ? new LegsDetector(resolveLegs(cfg.legs)) : null;
+  let legsKey = cfg.legs?.on ? JSON.stringify(cfg.legs) : '';
   // Gait (steps): knee-lift alternation when legs are framed, lateral hip
   // sway when they aren't. One detector, one rhythm (see gait.ts).
   const gaitDet = new GaitDetector(cfg.gait);
@@ -277,6 +283,24 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
       gaitDet.step(frame.tsMs, marchSignal, swaySignal);
       const gait = gaitDet.snapshot(frame.tsMs);
 
+      // legs (opt-in): the squat that dives, the fast stand that bursts, hops, and the quality of
+      // the kick the swim detector just counted. Reads raw (unshaped) values; emits scalars only.
+      const legsOut = legsDet
+        ? legsDet.step(frame.tsMs, {
+            ok: m.ok && eventsOk,
+            crouch: raw.crouch,
+            legHeight: m.ok && m.hipsVisible && m.anklesVisible && frame.world
+              ? (frame.world[LM.leftAnkle].y + frame.world[LM.rightAnkle].y - frame.world[LM.leftHip].y - frame.world[LM.rightHip].y) / 2
+              : null,
+            up: m.ok ? m.basis.vy : null,
+            neutral: neutral ? neutral.basis : null,
+            hipsValid: m.hipsValid,
+            armsRaised: raw.armsRaised,
+            kickCount: swimV2Out ? swimV2Out.count : swim.count,
+            kickAmp: swimV2Out ? Math.min(swimV2Out.amp, 1) : Math.min(swim.ampL, 1),
+          })
+        : null;
+
       lastTs = frame.tsMs;
       return {
         v: 1,
@@ -314,6 +338,7 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
               rate: quantize(swimV2Out.rate),
               phase: quantize(swimV2Out.phase),
               amp: quantize(Math.min(swimV2Out.amp, 1)),
+              ...(legsOut ? { quality: legsOut.quality } : {}),
             }
           : {
               active: swim.active,
@@ -321,6 +346,7 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
               rate: quantize(swim.rate),
               phase: quantize(swim.phase),
               amp: quantize(Math.min(swim.ampL, 1)),
+              ...(legsOut ? { quality: legsOut.quality } : {}),
             },
         gait: {
           active: gait.active,
@@ -331,6 +357,7 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
           shift: quantize(gait.shift),
           source: gait.source,
         },
+        ...(legsOut ? { legs: legsOut.legs } : {}),
       };
     },
 
@@ -351,6 +378,7 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
       if (swimV2) swimV2.reset();
       gaitDet.reset();
       gaitSwayRef = null;
+      if (legsDet) legsDet.reset();
       neutral = null;
       seatedRef = null;
       neutralConfidence = 0;
@@ -377,6 +405,15 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
         swimV2 = cfg.swim.v2 ? new SwimV2(resolveSwimV2(cfg.swim.v2)) : null;
       }
       gaitDet.configure(cfg.gait);
+      // legs: a change of calibration re-configures the running detector (its hop count is kept);
+      // switching it off removes it
+      const kL = cfg.legs?.on ? JSON.stringify(cfg.legs) : '';
+      if (kL !== legsKey) {
+        legsKey = kL;
+        if (!cfg.legs?.on) legsDet = null;
+        else if (legsDet) legsDet.configure(resolveLegs(cfg.legs));
+        else legsDet = new LegsDetector(resolveLegs(cfg.legs));
+      }
     },
 
     getConfig(): BodyInputConfig {
