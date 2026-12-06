@@ -12,17 +12,17 @@
 // Two things are adapted to this world: the aircraft are drawn at their true size (the demo scales
 // every aircraft to a 12-unit span for its hangar), and they sit in real water.
 //
-// The flying is craft/FlightPhysics.ts: each aircraft's own weight, wing, power and drag, with the
+// The flying is ./FlightPhysics.ts: each aircraft's own weight, wing, power and drag, with the
 // demo's handling (the stick asks for a bank and a climb; letting go levels her) kept as a flying
 // aid over the physical aircraft.
 //
 // Craft frame (as Tidewater's boats): +z bow, +x port, y up from the waterline at rest.
 // Model frame (glTF): nose −x, +y up, +z port: turned a quarter turn about y.
 
-import { SPRAY } from '../../../vendor/tidewater/src/fx/Spray.js';
-import { Group, Vector3, setPose } from './kit.js';
+import { SPRAY } from '../../../../vendor/tidewater/src/fx/Spray.js';
+import { Group, Vector3, setPose } from '../../world/kit.js';
 import { EngineModel } from './EngineModel.js';
-import { AIRFRAMES, aero, flightState, flightStep, assist, ALIGHT_MAX } from '../craft/FlightPhysics';
+import { AIRFRAMES, aero, flightState, flightStep, assist, ALIGHT_MAX } from './FlightPhysics';
 
 const clamp = ( x, a, b ) => Math.min( Math.max( x, a ), b );
 const sstep = ( a, b, x ) => { const t = clamp( ( x - a ) / ( b - a ), 0, 1 ); return t * t * ( 3 - 2 * t ); };

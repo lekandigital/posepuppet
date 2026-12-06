@@ -30,23 +30,31 @@ export const FLOAT = {
 	deck: 0.62,
 };
 
-// where each craft lies when nobody is using it: position, heading ψ (forward = (sin ψ, cos ψ)).
-// The seaplanes lie alongside, bows west, with their dock-side floats about half a metre off the
-// edge. The M.33's outriggers need more room than the racers' twin floats. `boardSide` is the
-// local x of that dock-facing float; wings pass above the low deck, between the guide piles.
-export const BERTHS = {
-	m33: { x: 44, z: FLOAT.z + FLOAT.halfW + 3.7, psi: - Math.PI / 2, boardSide: - 3.17 },
-	mc72: { x: 32.5, z: FLOAT.z + FLOAT.halfW + 2.3, psi: - Math.PI / 2, boardSide: - 1.79 },
-	s6b: { x: 21, z: FLOAT.z + FLOAT.halfW + 2.1, psi: - Math.PI / 2, boardSide: - 1.58 },
-	rowboat: { x: 41.5, z: FLOAT.z - FLOAT.halfW - 0.95, psi: - Math.PI / 2 },
-	scull: { x: 27, z: FLOAT.z - FLOAT.halfW - 0.5, psi: - Math.PI / 2 },
-	perch: { x: FLOAT.xWest - 0.1, z: FLOAT.z, psi: 0 },
-};
+// Where each craft lies when nobody is using it is ITS OWNER'S to say: a berth is part of the
+// craft's registration (kernel/craft.ts: CraftDef.berth; see craft/row/module.ts and
+// craft/seaplane/module.ts), written in terms of FLOAT. The float grows its fittings from the
+// registered berths: two cleats for each, and an outer mooring buoy for each aircraft.
+//
+// The float's length is taken, bows west, by (x from, to): S.6B 16.5 to 25.5, scull 22.9 to 31.1
+// (shore side), M.C.72 28 to 37, rowboat 39.7 to 43.3 (shore side), M.33 39.5 to 48.5. The west end
+// (x 14 to 16) is free: PERCH is kept there for a bird. A new craft needs a stretch of its own;
+// ask in COORDINATION/REQUESTS.md if the float has to grow.
+export const PERCH = { x: FLOAT.xWest - 0.1, z: FLOAT.z, psi: 0, tie: 'none' };
+
+// which fittings a berth gets: said by the berth, else by which side of the float it is on
+const tieOf = ( b ) => b.tie ?? ( b.z > FLOAT.z ? 'aircraft' : 'boat' );
 
 // a spot on the float to stand when stepping off a craft
 export const ASHORE = { x: 36, z: FLOAT.z, yaw: Math.PI / 2 };
 
-export function buildFloat( { terrain, colliders, mats } ) {
+// `berths`: every registered craft's berth (whether or not ?crafts= leaves the craft itself out).
+// They are fitted east to west on each side, which is the order the float was first built in, so
+// the weathering of every plank is unchanged.
+export function buildFloat( { terrain, colliders, mats, berths = [] } ) {
+
+	const eastFirst = ( a, b ) => b.x - a.x;
+	const aircraft = berths.filter( ( b ) => tieOf( b ) === 'aircraft' ).sort( eastFirst );
+	const boats = berths.filter( ( b ) => tieOf( b ) === 'boat' ).sort( eastFirst );
 
 	const B = new Builder();
 	const R = rand( 0x5EA9 );
@@ -123,19 +131,17 @@ export function buildFloat( { terrain, colliders, mats } ) {
 
 	// ---- fittings: cleats where the craft tie up, fenders on the shore side, rope, a ring
 	const cleats = [];
-	for ( const id of [ 'm33', 'mc72', 's6b' ] ) {
+	for ( const b of aircraft ) {
 
-		const b = BERTHS[ id ];
 		for ( const dx of [ - 2.5, 2.5 ] ) cleat( B, b.x + dx, DK, Z + HW - 0.16, 0, R.next() );
-		cleats.push( { id, x: b.x, y: DK + 0.06, z: Z + HW - 0.16 } );
+		cleats.push( { x: b.x, y: DK + 0.06, z: Z + HW - 0.16 } );
 
 	}
 
-	for ( const id of [ 'rowboat', 'scull' ] ) {
+	for ( const b of boats ) {
 
-		const b = BERTHS[ id ];
 		for ( const dx of [ - 1.2, 1.2 ] ) cleat( B, b.x + dx, DK, Z - HW + 0.16, 0, R.next() );
-		cleats.push( { id, x: b.x, y: DK + 0.06, z: Z - HW + 0.16 } );
+		cleats.push( { x: b.x, y: DK + 0.06, z: Z - HW + 0.16 } );
 
 	}
 
@@ -147,13 +153,12 @@ export function buildFloat( { terrain, colliders, mats } ) {
 	lifeRing( B, sxEnd - 0.7, DK + 0.95, Z + HW - 0.2, Math.PI, R.next() );
 	// outer bow moorings: ahead and on the seaward side, clear of the alongside aircraft's wings
 	const buoys = [];
-	for ( const id of [ 'm33', 'mc72', 's6b' ] ) {
+	for ( const b of aircraft ) {
 
-		const b = BERTHS[ id ];
 		const bx = b.x + Math.sin( b.psi ) * 5.5 + Math.cos( b.psi ) * 7;
 		const bz = b.z + Math.cos( b.psi ) * 5.5 - Math.sin( b.psi ) * 7;
 		buoy( B, bx, - 0.07, bz, C.orange, C.white, 1, R.next(), { rz: R.range( - 0.08, 0.08 ) } );
-		buoys.push( { id, x: bx, z: bz } );
+		buoys.push( { x: bx, z: bz } );
 
 	}
 

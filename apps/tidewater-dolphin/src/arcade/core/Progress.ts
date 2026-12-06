@@ -6,6 +6,9 @@
 // and the bar is low. A week "holds the tide" with five active minutes; the two marks on the week's
 // bar, 75 and 150 active minutes, are where health guidelines put most of the benefit.
 
+import { dayKey, weekKey } from '../kernel/clock';
+
+export { dayKey, weekKey };
 export const TIDE_KEEP_SEC = 5 * 60;
 export const WEEK_MARKS_MIN = [75, 150] as const;
 const KEY = 'bodyarcade.tidewater.progress.v1';
@@ -38,22 +41,18 @@ export interface ProgressData {
   records: { breachM: number; breachGameM: number; topSpeed: Record<string, number>; passages: Record<string, PassageRecord>; longestActiveSec: number };
   places: Record<string, { first: string; visits: number }>;
   feelings: { date: string; felt: number; effort: number }[];
+  /** data other owners keep here through progress.section(name): one plain object per area */
+  sections?: Record<string, Record<string, unknown>>;
+}
+
+/** an owner's own corner of the progress document (progress.section) */
+export interface ProgressSection<T extends Record<string, unknown>> {
+  /** your data: change it in place, then save() */
+  data: T;
+  save(): void;
 }
 
 export interface StorageLike { getItem(k: string): string | null; setItem(k: string, v: string): void }
-
-const pad = (n: number): string => String(n).padStart(2, '0');
-export const dayKey = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-
-/** ISO-8601 week of a local date, e.g. '2026-W46' (weeks start on Monday) */
-export function weekKey(d: Date): string {
-  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-  const dow = t.getUTCDay() || 7;
-  t.setUTCDate(t.getUTCDate() + 4 - dow);
-  const yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
-  const week = Math.ceil(((t.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
-  return `${t.getUTCFullYear()}-W${pad(week)}`;
-}
 
 function emptyData(): ProgressData {
   return {
@@ -91,6 +90,23 @@ export class Progress {
     } catch {
       /* storage full or blocked: progress simply does not persist */
     }
+  }
+
+  /**
+   * A corner of the progress document for another owner: a namespaced plain object and a save call,
+   * so nobody edits this schema to remember something. `name` is your area ('verb', 'row', 'bird',
+   * 'bay', 'ui' …); `defaults` fills in what an older save does not have. The data must stay plain
+   * JSON. It is saved with everything else and travels with export and import.
+   *
+   *   const s = progress.section('row', { bestRun: 0, crossings: 0 });
+   *   s.data.crossings++; s.save();
+   */
+  section<T extends Record<string, unknown>>(name: string, defaults: T): ProgressSection<T> {
+    const all = this.data.sections ?? (this.data.sections = {});
+    const had = all[name];
+    const data = { ...defaults, ...(had && typeof had === 'object' ? had : {}) } as T;
+    all[name] = data;
+    return { data, save: () => this.save() };
   }
 
   // ------------------------------------------------------------------ the tide

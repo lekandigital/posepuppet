@@ -56,6 +56,14 @@ export interface BodyStroke {
   /** per-arm drive amplitude of the last counted stroke, arm-length units */
   ampL: number;
   ampR: number;
+  // ---- declared for the Tidewater game (prompt 00 Keel); filled by prompt 03 Oars. Optional:
+  // absent unless a profile switches them on, so every existing stream and tape is unchanged.
+  /** 0..1, length of the last counted stroke as a fraction of the player's calibrated reach */
+  length?: number;
+  /** 0..1, how much the hips and knees bent through the last stroke (a full stroke hinges; an arms-only one does not) */
+  hinge?: number;
+  /** 0..1, quality of the last counted stroke: its length and steadiness against the player's own */
+  quality?: number;
 }
 
 /** Torso-wave (dolphin-kick) periodic state — the same detector as stroke
@@ -73,6 +81,44 @@ export interface BodySwim {
   phase: number;
   /** extent excursion of the last counted kick, fraction of resting extent */
   amp: number;
+  // ---- declared for the Tidewater game (prompt 00 Keel); filled by prompt 01 The Verb. Optional.
+  /** 0..1, quality of the last counted kick: depth against the player's calibrated kick, steadiness, cadence band */
+  quality?: number;
+}
+
+/** Legs — schema v1 additive, optional (declared by prompt 00 Keel for the Tidewater game;
+ *  filled by prompt 01 The Verb's detector in legs.ts). The squat that dives and the fast stand
+ *  that bursts. Everything is relative to the player's own calibration, never absolute. */
+export interface BodyLegs {
+  /** how fast the crouch is changing, as a multiple of the player's calibrated standing speed:
+   *  + = sinking into a squat, − = standing up (−1 = standing up at their own calibrated speed) */
+  crouchRate: number;
+  /** 0..1 of the player's calibrated squat depth */
+  squatDepth: number;
+  /** a burst (a fast stand out of a coiled squat) fired on THIS frame: its power as a multiple of
+   *  the calibrated standing speed (about 0.5 to 1.2); 0 on every other frame */
+  burst: number;
+  /** completed hops (the quick shallow squat-and-stand of porpoising) since pipeline reset — monotonic */
+  hops: number;
+}
+
+/** Flap — schema v1 additive, optional (declared by prompt 00 Keel; filled by prompt 05 Bird's
+ *  detector in flap.ts). Wing beats with the arms, and the fold that begins a plunge. */
+export interface BodyFlap {
+  /** a steady beat is currently established (≥ 2 counted beats) */
+  active: boolean;
+  /** completed wing beats since pipeline reset — monotonic */
+  count: number;
+  /** beats per second (EMA; decays to 0) */
+  rate: number;
+  /** 0..1, how wide the arms are held, against the player's calibrated span (1 = fully spread: a glide) */
+  span: number;
+  /** 0..1, how alike the two arms are moving (1 = together) */
+  symmetry: number;
+  /** 0..1, arms folded back against the body (1 = tucked: the plunge) */
+  tuck: number;
+  /** 0..1, quality of the last counted beat */
+  quality: number;
 }
 
 /** Gait (walking) periodic state — schema v1 additive, optional. Steps
@@ -144,6 +190,10 @@ export interface BodySignal {
   swim?: BodySwim;
   /** optional gait state (additive, same contract as stroke) */
   gait?: BodyGait;
+  /** optional legs state: squat depth and rate, burst, hops (additive; see BodyLegs) */
+  legs?: BodyLegs;
+  /** optional wing-beat state (additive; see BodyFlap) */
+  flap?: BodyFlap;
 }
 
 export type AxisName = keyof BodyAxes;

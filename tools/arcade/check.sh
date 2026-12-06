@@ -2,7 +2,7 @@
 # check.sh — every check that needs no GPU, in one go. Run it before each commit.
 #
 #   tools/arcade/check.sh             the mechanical checks (about a minute)
-#   tools/arcade/check.sh --play      then the four body policies against this worktree's dev server
+#   tools/arcade/check.sh --play      then the body policies (tour, Breach, both rowing boats, the kernel seams) against this worktree's dev server
 #                                     (start it first: tools/arcade/dev-server.sh); each takes a play slot
 #
 # Exit 0 only when every check passed. None of them needs the box.
@@ -49,7 +49,7 @@ if [ "$PLAY" = 1 ]; then
   URL="${TIDEWATER_URL:-http://127.0.0.1:$(( 5200 + 10#${NN:-0} ))}"
   if ! curl -s -o /dev/null --max-time 5 "$URL/"; then FAILED=$(( FAILED + 1 )); row FAIL 'body policies' "no dev server at $URL (tools/arcade/dev-server.sh)"
   else
-    for pol in tw-tour tw-breach tw-row tw-row-boat; do
+    for pol in tw-tour tw-breach tw-row tw-row-boat tw-keel-seams; do
       log="$LOG/$pol.log"
       ( cd "$ROOT" && TIDEWATER_URL="$URL" node tools/playtest/play.mjs tidewater --policy="$pol" --inject --out="$LOG/$pol" ) > "$log" 2>&1
       verdict="$(grep -o '"verdict":"[^"]*"\|"goals reached":"[^"]*"' "$log" | tail -1)"

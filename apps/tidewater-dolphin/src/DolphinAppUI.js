@@ -423,7 +423,9 @@ export class DolphinAppUI {
 
 			const depth = ( app.cameraWaterHeight ?? 0 ) - app.camera.position.y;
 			ui.setDepth( { visible: p.mode === 'swim' && depth > 0.3, meters: depth } );
-			if ( app.arcade && app.arcade.fleet.prompt && ! p.prompt ) ui.setPrompt( app.arcade.fleet.prompt.key, app.arcade.fleet.prompt.text );
+			// arcade layer: its prompt (a craft on offer at the float) when Tidewater's walker has none of its own
+			const ap = app.arcade ? app.arcade.vendorPrompt() : null;
+			if ( ap && ! p.prompt ) ui.setPrompt( ap.key, ap.text );
 			return;
 
 		}
@@ -442,7 +444,8 @@ export class DolphinAppUI {
 		else if ( tr === 'live' ) ui.setPrompt( '●', 'Body input live' );
 		else if ( tr === 'gamepad' ) ui.setPrompt( 'RT', this.s.controlProfile === 'legacy' ? 'A kicks · B bursts · left stick steers' : 'RT or A swims · LB or B charges · LT brakes · left stick steers' );
 		else ui.setPrompt( null );
-		if ( app.arcade && app.arcade.fleet.prompt ) ui.setPrompt( app.arcade.fleet.prompt.key, app.arcade.fleet.prompt.text );
+		const ap = app.arcade ? app.arcade.vendorPrompt() : null;
+		if ( ap ) ui.setPrompt( ap.key, ap.text );
 
 		const depth = ( app.cameraWaterHeight ?? 0 ) - app.camera.position.y;
 		ui.setDepth( { visible: depth > 0.3, meters: depth } );

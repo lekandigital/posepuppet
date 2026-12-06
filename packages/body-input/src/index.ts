@@ -2,8 +2,8 @@
 // version and check BodySignal.v at runtime; see README for the schema.
 
 export type {
-  AxisName, AxisShapingConfig, BodyAxes, BodyEvent, BodyGait, BodyInputConfig, BodyInputFrame,
-  BodySignal, BodyStroke, BodySwim, BodyTracking, DeepPartial, EventConfig, ExtractionConfig,
+  AxisName, AxisShapingConfig, BodyAxes, BodyEvent, BodyFlap, BodyGait, BodyInputConfig, BodyInputFrame,
+  BodyLegs, BodySignal, BodyStroke, BodySwim, BodyTracking, DeepPartial, EventConfig, ExtractionConfig,
   GaitConfig, GaitSource, GaitSourceConfig, LandmarkPoint, StrokeConfig, TrackingState,
 } from './types';
 
@@ -13,7 +13,8 @@ export type { AxisDebug, BodyInputCore } from './pipeline';
 export { defaultConfig, mergeConfig, AXIS_NAMES } from './defaults';
 
 export {
-  SCHEMA_V, AXIS_KEYS, EVENT_NAMES, GAIT_KEYS, GAIT_SOURCES, STROKE_KEYS, SWIM_KEYS, TOP_KEYS,
+  SCHEMA_V, AXIS_KEYS, EVENT_NAMES, FLAP_KEYS, GAIT_KEYS, GAIT_SOURCES, LEGS_KEYS, STROKE_KEYS,
+  STROKE_OPTIONAL_KEYS, SWIM_KEYS, SWIM_OPTIONAL_KEYS, TOP_KEYS,
   assertSignalShape, canonicalSignalJSON, canonicalStreamJSON, quantize,
 } from './schema';
 

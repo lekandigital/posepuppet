@@ -16,14 +16,14 @@
 
 import {
 	Group, Mesh, BufferGeometry, BufferAttribute, Color,
-} from '../../../vendor/tidewater/src/engine/index.js';
-import { Texture } from '../../../vendor/tidewater/src/engine/gpu/Texture.js';
-import { generateMipmaps } from '../../../vendor/tidewater/src/engine/gpu/Mipmaps.js';
-import { loadGLB, decodeImage } from '../../../vendor/tidewater/src/engine/loaders/GLTF.js';
-import { commonModule } from '../../../vendor/tidewater/src/engine/render/wgsl/common.js';
-import { standard, physical } from '../../../vendor/tidewater/src/materials/Materials.js';
-import { Quaternion } from '../../../vendor/tidewater/src/engine/math/Quaternion.js';
-import { LAYERS } from '../../../vendor/tidewater/src/core/SceneRenderer.js';
+} from '../../../../vendor/tidewater/src/engine/index.js';
+import { Texture } from '../../../../vendor/tidewater/src/engine/gpu/Texture.js';
+import { generateMipmaps } from '../../../../vendor/tidewater/src/engine/gpu/Mipmaps.js';
+import { loadGLB, decodeImage } from '../../../../vendor/tidewater/src/engine/loaders/GLTF.js';
+import { commonModule } from '../../../../vendor/tidewater/src/engine/render/wgsl/common.js';
+import { standard, physical } from '../../../../vendor/tidewater/src/materials/Materials.js';
+import { Quaternion } from '../../../../vendor/tidewater/src/engine/math/Quaternion.js';
+import { LAYERS } from '../../../../vendor/tidewater/src/core/SceneRenderer.js';
 
 const NORM = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 };
 const _qa = new Quaternion(), _qb = new Quaternion();

@@ -1,165 +1,214 @@
-// The arcade layer's heads-up interface: the top bar, the place card, the passage timer and its
-// ghost marker, the breach panel, the ending card and the field guide. Plain DOM in Tidewater's
-// own tokens; the game keeps running behind the modal cards.
+// The default renderers of the interface slots (kernel/hud.ts) — plain DOM in Tidewater's own
+// tokens, made from the arcade layer's interface as it was before the slots existed, so that what
+// the player sees at game-keel-v1 is what they saw at 31a2e4e. 07 Glass owns this directory and
+// replaces these renderers (hud.<slot>.attach(...)) without touching the slots or their callers.
+//
+// One renderer per slot:
+//   bar + actions   the pill at the top: who you are, active time, buttons
+//   place           the arrival card
+//   number          'timer' → the small running time top right; 'big' → the panel bottom centre
+//   gauges          the craft's read-outs, bottom left
+//   card            'ending', 'guide', or any card from its `plain` part
+//   cue, ring       a plain line and a plain ring (nothing sets them at the tag)
+//   toast           Tidewater's own toast
+//   prompt          Tidewater's own prompt pill (the arcade hands hud.prompt to it)
+// and one for the screen kinds of marker (label, ghost): kernel/markers.ts.
 
-import type { Progress, SessionSummary } from '../core/Progress';
-import { WEEK_MARKS_MIN, TIDE_KEEP_SEC, dayKey } from '../core/Progress';
-import type { Place } from '../play/Places';
-import type { PassageDef, PassageRun } from '../play/Passages';
-import type { BreachState } from '../play/Breach';
+import type { Hud, BarAction, NumberData, CardData, GaugeRow, PlaceCardData, RingData, Projector } from '../kernel/hud';
+import type { Marker, Markers } from '../kernel/markers';
+import type { SessionSummary } from '../core/Progress';
+import { WEEK_MARKS_MIN, TIDE_KEEP_SEC } from '../core/Progress';
+import { dayKey } from '../kernel/clock';
 
 const esc = (s: string): string => s.replace(/[&<>]/g, (c) => (c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'));
 const mmss = (sec: number): string => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
-const fmtRun = (s: number): string => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 const metres = (m: number): string => (m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`);
+const setText = (el: Element, t: string): void => { if (el.textContent !== t) el.textContent = t; };
 
-export interface HudActions {
-  onFinish(): void;
-  onDone(felt: number | undefined, effort: number | undefined): void;
-  onKeepGoing(): void;
-  onBreach(): void;
-  onGuide(): void;
+/** what the 'ending' card is given (core/module.ts) */
+export interface EndingData { summary: SessionSummary; weekActiveSec: number; weekDays: string[]; tideWeeks: number; placeNames: Record<string, string>; now: Date }
+/** what the 'guide' card is given (play/places.module.ts) */
+export interface GuideData {
+  places: { name: string; text: string; found: { first: string; visits: number } | null }[];
+  found: number;
+  total: number;
+  sections: { title: string; rows: [string, string][] }[];
 }
 
-export interface Projector {
-  /** world point → CSS pixels, or null when behind the camera */
-  (x: number, y: number, z: number): { x: number; y: number; dist: number } | null;
-}
-
-export class ArcadeHud {
+export class DefaultHud {
   private bar: HTMLDivElement;
   private elLabel: HTMLSpanElement;
   private elActive: HTMLSpanElement;
   private elLive: HTMLSpanElement;
-  private btnPlaces: HTMLButtonElement;
-  private btnBreach: HTMLButtonElement;
+  private buttons = new Map<string, { el: HTMLButtonElement; action: BarAction }>();
   private place: HTMLDivElement;
   private placeTimer = 0;
-  private run: HTMLDivElement;
-  private ghost: HTMLDivElement;
-  private mark: HTMLDivElement;
-  private breach: HTMLDivElement;
+  private numbers = new Map<string, { el: HTMLDivElement; style: string }>();
+  private marks = new Map<string, HTMLDivElement>();
   private inst: HTMLDivElement;
   private instCells: { k: HTMLElement; v: HTMLElement }[] = [];
   private scrim: HTMLDivElement;
   private card: HTMLDivElement;
-  private felt: number | undefined;
-  private effort: number | undefined;
-  cardOpen: 'none' | 'ending' | 'guide' = 'none';
+  private cue: HTMLDivElement;
+  private ring: HTMLDivElement;
+  private lastBeat = -1;
 
-  constructor(root: HTMLElement, private actions: HudActions) {
+  constructor(private root: HTMLElement, private hud: Hud, markers: Markers, private toast: (text: string, ms: number) => void) {
     const el = document.createElement('div');
     el.innerHTML = `
       <div class="ba-bar ba-glass">
         <span class="seg"><span class="live"></span><span class="lbl"></span></span>
         <span class="seg"><small>active</small><span class="num act">0:00</span></span>
-        <button class="places" type="button"></button>
-        <button class="breach" type="button" aria-pressed="false">Breach</button>
-        <button class="finish" type="button">Finish</button>
       </div>
       <div class="ba-place ba-glass"><div class="k"></div><div class="n"></div><div class="b"></div></div>
-      <div class="ba-run ba-glass"><div class="nm"></div><div class="t">0:00.0</div><div class="d"></div></div>
-      <div class="ba-mark"><i></i><span>your best</span></div>
-      <div class="ba-mark ba-mark2"><i></i><span></span></div>
       <div class="ba-inst ba-glass"></div>
-      <div class="ba-breach ba-glass"><div class="k"></div><div class="big"></div><div class="meter"><i></i></div><div class="cue"></div><div class="best"></div></div>
+      <div class="ba-cue ba-glass"></div>
+      <div class="ba-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="bg" cx="50" cy="50" r="42" /><circle class="coil" cx="50" cy="50" r="42" stroke-dasharray="263.9" stroke-dashoffset="263.9" transform="rotate(-90 50 50)" /><circle class="beat" cx="50" cy="50" r="30" /></svg></div>
       <div class="ba-scrim"><div class="ba-card ba-glass"></div></div>`;
     while (el.firstChild) root.appendChild(el.firstChild);
     this.bar = root.querySelector('.ba-bar')!;
     this.elLabel = this.bar.querySelector('.lbl')!;
     this.elActive = this.bar.querySelector('.act')!;
     this.elLive = this.bar.querySelector('.live')!;
-    this.btnPlaces = this.bar.querySelector('.places')!;
-    this.btnBreach = this.bar.querySelector('.breach')!;
     this.place = root.querySelector('.ba-place')!;
-    this.run = root.querySelector('.ba-run')!;
-    this.ghost = root.querySelector('.ba-mark')!;
-    this.mark = root.querySelector('.ba-mark2')!;
-    this.breach = root.querySelector('.ba-breach')!;
     this.inst = root.querySelector('.ba-inst')!;
+    this.cue = root.querySelector('.ba-cue')!;
+    this.ring = root.querySelector('.ba-ring')!;
     this.scrim = root.querySelector('.ba-scrim')!;
     this.card = root.querySelector('.ba-card')!;
-    this.bar.querySelector('.finish')!.addEventListener('click', () => this.actions.onFinish());
-    this.btnPlaces.addEventListener('click', () => this.actions.onGuide());
-    this.btnBreach.addEventListener('click', () => this.actions.onBreach());
-    this.scrim.addEventListener('click', (e) => { if (e.target === this.scrim) this.closeCard(true); });
+    this.scrim.addEventListener('click', (e) => { if (e.target === this.scrim) hud.card.close(true); });
+
+    hud.bar.attach({ update: (b) => { if (b) { setText(this.elLabel, b.label); setText(this.elActive, mmss(b.activeSec)); this.elLive.classList.toggle('on', b.activeNow); } } });
+    hud.actions.attach({ update: (key, a) => this.setAction(key, a) });
+    hud.place.attach({ show: (p) => this.showPlace(p) });
+    hud.number.attach({ update: (key, n) => this.setNumber(key, n) });
+    hud.gauges.attach({ update: (rows) => this.setGauges(rows) });
+    hud.cue.attach({ update: (c) => { this.cue.classList.toggle('is-on', !!c); if (c) setText(this.cue, c.text); } });
+    hud.ring.attach({ update: (r) => this.setRing(r) });
+    hud.toast.attach({ show: (t) => this.toast(t.text, t.ms ?? 2600) });
+    hud.card.attach({ show: (c) => this.showCard(c), close: () => this.closeCard() });
+    markers.attach({ sync: (list) => this.syncMarks(list, hud.project) });
   }
 
-  // ------------------------------------------------------------------ the bar
+  // ------------------------------------------------------------------ the bar's buttons
 
-  setBar(o: { label: string; activeSec: number; activeNow: boolean; places: number; placesTotal: number; breachOn: boolean; breachAvailable: boolean }): void {
-    if (this.elLabel.textContent !== o.label) this.elLabel.textContent = o.label;
-    const t = mmss(o.activeSec);
-    if (this.elActive.textContent !== t) this.elActive.textContent = t;
-    this.elLive.classList.toggle('on', o.activeNow);
-    const p = `Places ${o.places}/${o.placesTotal}`;
-    if (this.btnPlaces.textContent !== p) this.btnPlaces.textContent = p;
-    this.btnBreach.style.display = o.breachAvailable ? '' : 'none';
-    this.btnBreach.setAttribute('aria-pressed', o.breachOn ? 'true' : 'false');
+  private setAction(key: string, a: BarAction | null): void {
+    let b = this.buttons.get(key);
+    if (!a) { if (b) { b.el.remove(); this.buttons.delete(key); } return; }
+    if (!b) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = key;
+      b = { el, action: a };
+      el.addEventListener('click', () => this.buttons.get(key)?.action.onPress());
+      this.buttons.set(key, b);
+    }
+    b.action = a;
+    setText(b.el, a.label);
+    b.el.style.display = a.visible === false ? 'none' : '';
+    if (a.pressed === undefined) b.el.removeAttribute('aria-pressed');
+    else b.el.setAttribute('aria-pressed', a.pressed ? 'true' : 'false');
+    b.el.dataset.order = String(a.order ?? 100);
+    // keep the buttons in order, after the two segments
+    const sorted = [...this.buttons.values()].sort((x, y) => Number(x.el.dataset.order) - Number(y.el.dataset.order));
+    let same = true;
+    const now = Array.from(this.bar.querySelectorAll('button'));
+    if (now.length !== sorted.length) same = false;
+    else for (let i = 0; i < now.length; i++) if (now[i] !== sorted[i].el) same = false;
+    if (!same) for (const s of sorted) this.bar.appendChild(s.el);
   }
 
   // ------------------------------------------------------------------ arriving
 
-  showPlace(p: Place, first: boolean, found: number, total: number): void {
-    this.place.querySelector('.k')!.innerHTML = first ? `<b>First visit</b> · ${found} of ${total} places` : 'You are at';
+  private showPlace(p: PlaceCardData): void {
+    this.place.querySelector('.k')!.innerHTML = p.first ? `<b>First visit</b> · ${p.found} of ${p.total} places` : 'You are at';
     this.place.querySelector('.n')!.textContent = p.name;
-    this.place.querySelector('.b')!.textContent = first ? p.blurb : '';
+    this.place.querySelector('.b')!.textContent = p.first ? p.text : '';
     this.place.classList.add('is-on');
     window.clearTimeout(this.placeTimer);
-    this.placeTimer = window.setTimeout(() => this.place.classList.remove('is-on'), first ? 6500 : 2600);
+    this.placeTimer = window.setTimeout(() => this.place.classList.remove('is-on'), p.first ? 6500 : 2600);
   }
 
-  // ------------------------------------------------------------------ passages
+  // ------------------------------------------------------------------ numbers: a running time, or the one big number
 
-  setRun(r: PassageRun | null, flash?: { def: PassageDef; seconds: number; best: boolean; prev: number | null }): void {
-    if (flash) {
-      this.run.querySelector('.nm')!.textContent = flash.def.name;
-      this.run.querySelector('.t')!.textContent = fmtRun(flash.seconds);
-      const d = this.run.querySelector('.d') as HTMLElement;
-      d.textContent = flash.best ? (flash.prev === null ? 'First time. That is the one to beat.' : `Your best, by ${(flash.prev - flash.seconds).toFixed(1)} s`) : `Your best is ${fmtRun(flash.prev ?? flash.seconds)}`;
-      d.className = 'd ' + (flash.best ? 'ahead' : '');
-      this.run.classList.add('is-on');
-      window.setTimeout(() => { if (!this.runLive) this.run.classList.remove('is-on'); }, 6000);
-      this.runLive = false;
-      return;
+  private setNumber(key: string, n: NumberData | null): void {
+    let e = this.numbers.get(key);
+    if (!n) { if (e) e.el.classList.remove('is-on'); return; }
+    if (!e || e.style !== n.style) {
+      if (e) e.el.remove();
+      const el = document.createElement('div');
+      if (n.style === 'timer') { el.className = 'ba-run ba-glass'; el.innerHTML = '<div class="nm"></div><div class="t">0:00.0</div><div class="d"></div>'; }
+      else { el.className = 'ba-breach ba-glass'; el.innerHTML = '<div class="k"></div><div class="big"></div><div class="meter"><i></i></div><div class="cue"></div><div class="best"></div>'; }
+      el.dataset.key = key;
+      this.root.insertBefore(el, this.scrim);
+      e = { el, style: n.style };
+      this.numbers.set(key, e);
+      void el.offsetWidth; // so the fade-in runs from the hidden state
     }
-    this.runLive = !!r;
-    if (!r) { this.run.classList.remove('is-on'); return; }
-    this.run.querySelector('.nm')!.textContent = r.def.name;
-    this.run.querySelector('.t')!.textContent = fmtRun(r.t);
-    const d = this.run.querySelector('.d') as HTMLElement;
-    d.textContent = r.best === null ? 'no time yet' : `best ${fmtRun(r.best)}`;
-    d.className = 'd';
-    this.run.classList.add('is-on');
+    const el = e.el;
+    const foot = n.foot ? esc(n.foot).replace('{}', `<b>${esc(n.footStrong ?? '')}</b>`) : '';
+    if (n.style === 'timer') {
+      setText(el.querySelector('.nm')!, n.label);
+      setText(el.querySelector('.t')!, n.value);
+      const d = el.querySelector('.d') as HTMLElement;
+      if (d.innerHTML !== foot) d.innerHTML = foot;
+      d.className = 'd ' + (n.tone ?? '');
+    } else {
+      el.dataset.phase = n.phase ?? '';
+      setText(el.querySelector('.k')!, n.label);
+      const big = `${esc(n.value)}${n.unit ? `<small>${esc(n.unit)}</small>` : ''}`;
+      const b = el.querySelector('.big')!;
+      if (b.innerHTML !== big) b.innerHTML = big;
+      (el.querySelector('.meter') as HTMLElement).style.display = n.meter === undefined ? 'none' : '';
+      (el.querySelector('.meter i') as HTMLElement).style.width = `${Math.round(Math.min(1, Math.max(0, n.meter ?? 0)) * 1000) / 10}%`;
+      setText(el.querySelector('.cue')!, n.cue ?? '');
+      const best = el.querySelector('.best')!;
+      if (best.innerHTML !== foot) best.innerHTML = foot;
+    }
+    el.classList.add('is-on');
   }
-  private runLive = false;
 
-  setGhost(at: { x: number; y: number; z: number } | null, project: Projector): void {
-    const p = at ? project(at.x, at.y, at.z) : null;
-    if (!p) { this.ghost.classList.remove('is-on'); return; }
-    const s = Math.max(0.5, Math.min(1.6, 14 / Math.max(p.dist, 1)));
-    this.ghost.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) scale(${s.toFixed(2)})`;
-    this.ghost.classList.add('is-on');
-  }
+  // ------------------------------------------------------------------ marks on the screen (kernel/markers: label, ghost)
 
-  /** a labelled point in the world (clamped to the screen edge when it is off to one side or behind) */
-  setMark(at: { x: number; y: number; z: number } | null, label: string, project: Projector): void {
-    if (!at) { this.mark.classList.remove('is-on'); return; }
-    const p = project(at.x, at.y, at.z);
-    const W = window.innerWidth, H = window.innerHeight;
-    let x: number, y: number;
-    if (p) { x = Math.min(W - 90, Math.max(30, p.x)); y = Math.min(H - 120, Math.max(90, p.y)); }
-    else { x = W / 2; y = H - 130; label = `${label} is behind you`; }
-    const span = this.mark.querySelector('span')!;
-    if (span.textContent !== label) span.textContent = label;
-    this.mark.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-    this.mark.classList.add('is-on');
+  private syncMarks(list: Marker[], project: Projector): void {
+    const seen = new Set<string>();
+    for (const m of list) {
+      if (m.kind !== 'label' && m.kind !== 'ghost') continue;
+      seen.add(m.id);
+      let el = this.marks.get(m.id);
+      if (!el) {
+        el = document.createElement('div');
+        el.className = m.kind === 'ghost' ? 'ba-mark' : 'ba-mark ba-mark2';
+        el.innerHTML = '<i></i><span></span>';
+        this.root.insertBefore(el, this.scrim);
+        this.marks.set(m.id, el);
+      }
+      const p = project(m.x, m.y, m.z);
+      const span = el.querySelector('span')!;
+      if (m.kind === 'ghost') {
+        if (!p) { el.classList.remove('is-on'); continue; }
+        setText(span, m.label ?? '');
+        const s = Math.max(0.5, Math.min(1.6, 14 / Math.max(p.dist, 1)));
+        el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) scale(${s.toFixed(2)})`;
+        el.classList.add('is-on');
+      } else {
+        // a labelled point, kept at the screen's edge when it is off to one side or behind
+        const W = window.innerWidth, H = window.innerHeight;
+        let x: number, y: number, label = m.label ?? '';
+        if (p) { x = m.clamp ? Math.min(W - 90, Math.max(30, p.x)) : p.x; y = m.clamp ? Math.min(H - 120, Math.max(90, p.y)) : p.y; }
+        else if (m.clamp) { x = W / 2; y = H - 130; label = `${label} is behind you`; }
+        else { el.classList.remove('is-on'); continue; }
+        setText(span, label);
+        el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+        el.classList.add('is-on');
+      }
+    }
+    for (const [id, el] of this.marks) if (!seen.has(id)) { el.remove(); this.marks.delete(id); }
   }
 
   // ------------------------------------------------------------------ a craft's read-outs
 
-  /** label / value pairs for the craft in hand (speed, height, stroke rate ...), or null for none */
-  setReadout(rows: [string, string][] | null): void {
+  private setGauges(rows: GaugeRow[] | null): void {
     if (!rows || !rows.length) { this.inst.classList.remove('is-on'); return; }
     while (this.instCells.length < rows.length) {
       const c = document.createElement('div'); c.className = 'c';
@@ -170,51 +219,81 @@ export class ArcadeHud {
       const r = rows[i];
       (c.k.parentElement as HTMLElement).hidden = !r;
       if (!r) return;
-      if (c.k.textContent !== r[0]) c.k.textContent = r[0];
-      if (c.v.textContent !== r[1]) c.v.textContent = r[1];
+      setText(c.k, r[0]);
+      setText(c.v, r[1]);
     });
     this.inst.classList.add('is-on');
   }
 
-  // ------------------------------------------------------------------ breach
+  // ------------------------------------------------------------------ the rhythm ring (plain: a beat that pulses, a coil that fills)
 
-  setBreach(b: BreachState | null): void {
-    if (!b || b.phase === 'idle') { this.breach.classList.remove('is-on'); return; }
-    this.breach.classList.add('is-on');
-    this.breach.dataset.phase = b.phase;
-    const k = this.breach.querySelector('.k')!;
-    const big = this.breach.querySelector('.big')!;
-    const meter = this.breach.querySelector('.meter i') as HTMLElement;
-    const best = this.breach.querySelector('.best')!;
-    if (b.phase === 'rhythm') {
-      k.textContent = 'Breach · find your rhythm';
-      big.innerHTML = `${Math.ceil(b.left)}<small>s</small>`;
-      meter.style.width = `${Math.min(100, (b.kickRate / 2.4) * 100)}%`;
-    } else if (b.phase === 'sprint') {
-      k.textContent = 'Breach · sprint';
-      big.innerHTML = `${b.speed.toFixed(1)}<small>m/s</small>`;
-      meter.style.width = `${Math.min(100, (b.speed / 9) * 100)}%`;
-    } else if (b.phase === 'air') {
-      k.textContent = 'Breach · in the air';
-      big.innerHTML = `${b.height.toFixed(1)}<small>m</small>`;
-      meter.style.width = '100%';
-    } else {
-      k.textContent = b.isBest ? 'Breach · your highest yet' : 'Breach';
-      big.innerHTML = b.result > 0 ? `${b.result.toFixed(1)}<small>m of air</small>` : '—';
-      meter.style.width = '0%';
+  private setRing(r: RingData | null): void {
+    this.ring.classList.toggle('is-on', !!r);
+    if (!r) return;
+    this.ring.dataset.tier = String(r.tier);
+    (this.ring.querySelector('.coil') as SVGCircleElement).style.strokeDashoffset = String(263.9 * (1 - Math.min(1, Math.max(0, r.coil))));
+    if (r.beat !== this.lastBeat) {
+      this.lastBeat = r.beat;
+      const b = this.ring.querySelector('.beat') as SVGCircleElement;
+      b.style.opacity = String(0.35 + 0.65 * Math.min(1, Math.max(0, r.quality)));
+      b.classList.remove('pulse');
+      void b.getBoundingClientRect();
+      b.classList.add('pulse');
     }
-    this.breach.querySelector('.cue')!.textContent = b.cue;
-    best.innerHTML = b.best > 0 ? `best <b>${b.best.toFixed(1)} m</b> · round ${b.rounds + (b.phase === 'result' ? 0 : 1)}` : '';
   }
 
-  // ------------------------------------------------------------------ the ending
+  // ------------------------------------------------------------------ cards
 
-  showEnding(s: SessionSummary, progress: Progress, placeNames: Record<string, string>, now = new Date()): void {
-    this.felt = undefined;
-    this.effort = undefined;
-    const week = progress.thisWeek();
-    const weekSec = week.activeSec;
-    const tide = progress.tideWeeks();
+  private showCard(c: CardData): void {
+    const got: Record<string, number | undefined> = {};
+    if (c.kind === 'ending' && c.data) this.card.innerHTML = this.endingHtml(c.data as EndingData);
+    else if (c.kind === 'guide' && c.data) this.card.innerHTML = this.guideHtml(c.data as GuideData);
+    else this.card.innerHTML = this.plainHtml(c);
+    // the buttons: the ones the card names, else one to close it
+    const actions = c.actions && c.actions.length ? c.actions : [{ id: 'close', label: 'Close', primary: true }];
+    const row = document.createElement('div');
+    row.className = 'ba-actions';
+    for (const a of actions) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `${a.primary ? 'primary ' : ''}${a.id}`;
+      b.textContent = a.label;
+      b.addEventListener('click', () => this.hud.card.act(a.id, got));
+      row.appendChild(b);
+    }
+    this.card.appendChild(row);
+    // the two taps of the ending, or any group of options a card carries
+    for (const grp of Array.from(this.card.querySelectorAll('.opts'))) {
+      grp.addEventListener('click', (e) => {
+        const b = (e.target as HTMLElement).closest('button');
+        if (!b) return;
+        for (const x of Array.from(grp.querySelectorAll('button'))) x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
+        got[(grp as HTMLElement).dataset.q ?? 'choice'] = Number(b.dataset.v);
+      });
+    }
+    this.scrim.classList.add('is-on');
+    this.scrim.parentElement?.classList.add('is-modal');
+  }
+
+  private closeCard(): void {
+    this.scrim.classList.remove('is-on');
+    this.scrim.parentElement?.classList.remove('is-modal');
+  }
+
+  private plainHtml(c: CardData): string {
+    const p = c.plain ?? { title: c.kind };
+    return `
+      ${p.kicker ? `<div class="k">${esc(p.kicker)}</div>` : ''}
+      <h2>${esc(p.title)}</h2>
+      ${p.sub ? `<div class="sub">${esc(p.sub)}</div>` : ''}
+      ${p.rows && p.rows.length ? `<div class="ba-stats">${p.rows.map(([v, l]) => `<div class="ba-stat"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join('')}</div>` : ''}
+      ${p.lines && p.lines.length ? `<ul class="ba-records">${p.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}`;
+  }
+
+  private endingHtml(d: EndingData): string {
+    const s = d.summary, now = d.now;
+    const weekSec = d.weekActiveSec;
+    const tide = d.tideWeeks;
     const activeMin = s.activeSec / 60;
     const dist = Object.entries(s.distanceM).filter(([, v]) => v > 5).sort((a, b) => b[1] - a[1]);
     const stats: [string, string][] = [];
@@ -233,20 +312,20 @@ export class ArcadeHud {
     const sub = s.activeSec >= 5
       ? `of ${mmss(s.playSec)} in the world. Active means your body was doing the work: kicking, rowing, stepping, flying.`
       : `${mmss(s.playSec)} in the world. Play with your body and the minutes you move are counted here.`;
-    const records = [...s.newPlaces.map((id) => `Found ${placeNames[id] ?? id}`), ...s.records];
+    const records = [...s.newPlaces.map((id) => `Found ${d.placeNames[id] ?? id}`), ...s.records];
     const maxMin = WEEK_MARKS_MIN[1] * 1.12;
     const pct = (m: number): number => Math.min(100, (m / maxMin) * 100);
     const kept = weekSec >= TIDE_KEEP_SEC;
     const dayNames = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
     const days = dayNames.map((n, i) => {
-      const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
-      return `<span class="${week.days.includes(dayKey(d)) ? 'on' : ''}">${n}</span>`;
+      const day = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+      return `<span class="${d.weekDays.includes(dayKey(day)) ? 'on' : ''}">${n}</span>`;
     }).join('');
     const tideLine = kept
       ? (tide > 1 ? `The tide is in: <b>${tide} weeks</b> running.` : 'The tide is in for this week.')
       : `Five active minutes this week keeps the tide in. <b>${mmss(Math.max(0, TIDE_KEEP_SEC - weekSec))}</b> to go.`;
-    this.card.innerHTML = `
+    return `
       <div class="k">Session · ${esc(now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}</div>
       <h2>${headline}</h2>
       <div class="sub">${esc(sub)}</div>
@@ -263,58 +342,20 @@ export class ArcadeHud {
       <div class="ba-ask">
         <div><div class="q">How did that feel?</div><div class="opts" data-q="felt">${['Bad', 'Meh', 'Fine', 'Good', 'Great'].map((t, i) => `<button type="button" data-v="${i + 1}" aria-pressed="false">${t}</button>`).join('')}</div></div>
         <div><div class="q">How hard was it?</div><div class="opts" data-q="effort">${['Easy', 'Light', 'Some', 'Hard', 'Max'].map((t, i) => `<button type="button" data-v="${i + 1}" aria-pressed="false">${t}</button>`).join('')}</div></div>
-      </div>
-      <div class="ba-actions"><button type="button" class="keep">Keep going</button><button type="button" class="primary done">Done for now</button></div>`;
-    for (const grp of Array.from(this.card.querySelectorAll('.opts'))) {
-      grp.addEventListener('click', (e) => {
-        const b = (e.target as HTMLElement).closest('button');
-        if (!b) return;
-        for (const x of Array.from(grp.querySelectorAll('button'))) x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
-        const v = Number(b.dataset.v);
-        if ((grp as HTMLElement).dataset.q === 'felt') this.felt = v; else this.effort = v;
-      });
-    }
-    this.card.querySelector('.keep')!.addEventListener('click', () => this.closeCard(true));
-    this.card.querySelector('.done')!.addEventListener('click', () => { const f = this.felt, e = this.effort; this.closeCard(false); this.actions.onDone(f, e); });
-    this.cardOpen = 'ending';
-    this.scrim.classList.add('is-on');
-    this.scrim.parentElement?.classList.add('is-modal');
+      </div>`;
   }
 
-  // ------------------------------------------------------------------ the field guide
-
-  showGuide(places: Place[], progress: Progress, passages: PassageDef[], kindLabel: string, kind: string): void {
-    const found = progress.data.places;
-    const cells = places.map((p) => {
-      const f = found[p.id];
-      return f
-        ? `<div class="p"><div class="n">${esc(p.name)}</div><div class="b">${esc(p.blurb)}</div><div class="m">first ${esc(f.first)} · ${f.visits} visit${f.visits === 1 ? '' : 's'}</div></div>`
-        : `<div class="p unknown"><div class="n">Not found yet</div><div class="b">Somewhere around the island.</div></div>`;
-    }).join('');
-    const rows = passages.map((d) => {
-      const r = progress.data.records.passages[`${kind}:${d.id}`];
-      return `<li><span>${esc(d.name)}</span><span>${r ? fmtRun(r.bestS) : '—'}</span></li>`;
-    }).join('');
-    this.card.innerHTML = `
+  private guideHtml(d: GuideData): string {
+    const cells = d.places.map((p) => (p.found
+      ? `<div class="p"><div class="n">${esc(p.name)}</div><div class="b">${esc(p.text)}</div><div class="m">first ${esc(p.found.first)} · ${p.found.visits} visit${p.found.visits === 1 ? '' : 's'}</div></div>`
+      : `<div class="p unknown"><div class="n">Not found yet</div><div class="b">Somewhere around the island.</div></div>`)).join('');
+    const sections = d.sections.map((sec) => `
+      <div class="k" style="margin-bottom:8px">${esc(sec.title)}</div>
+      <ul class="ba-passages">${sec.rows.map(([a, b]) => `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join('')}</ul>`).join('');
+    return `
       <div class="k">Field guide</div>
-      <h2><b>${Object.keys(found).filter((id) => places.some((p) => p.id === id)).length}</b> of ${places.length} places</h2>
+      <h2><b>${d.found}</b> of ${d.total} places</h2>
       <div class="sub">The world notices where you go. Nothing here needs unlocking: go and look.</div>
-      <div class="ba-guide">${cells}</div>
-      <div class="k" style="margin-bottom:8px">Passages · ${esc(kindLabel)}</div>
-      <ul class="ba-passages">${rows}</ul>
-      <div class="ba-actions"><button type="button" class="primary keep">Back to the water</button></div>`;
-    this.card.querySelector('.keep')!.addEventListener('click', () => this.closeCard(true));
-    this.cardOpen = 'guide';
-    this.scrim.classList.add('is-on');
-    this.scrim.parentElement?.classList.add('is-modal');
-  }
-
-  closeCard(notify: boolean): void {
-    if (this.cardOpen === 'none') return;
-    const was = this.cardOpen;
-    this.cardOpen = 'none';
-    this.scrim.classList.remove('is-on');
-    this.scrim.parentElement?.classList.remove('is-modal');
-    if (notify && was === 'ending') this.actions.onKeepGoing();
+      <div class="ba-guide">${cells}</div>${sections}`;
   }
 }

@@ -1,14 +1,14 @@
 // Rowing boats — the single scull and the rowboat. The hulls and oars are Tidewater's own
 // (world/Props.js rowboat() and oar(), the village's wood); the scull's shell is a lathe-turned
-// cedar spindle built with the same builder. The physics is craft/RowPhysics.ts: the oar blades
+// cedar spindle built with the same builder. The physics is ./RowPhysics.ts: the oar blades
 // drive the boat through the water, stroke by stroke.
 //
 // Model frame (as Tidewater's boats): +z bow, +x port, y up, origin on the keel amidships.
 
-import { rowboat, oar } from '../../../vendor/tidewater/src/world/Props.js';
-import { SPRAY } from '../../../vendor/tidewater/src/fx/Spray.js';
-import { Builder, WOOD, HARD, C, lin, Group, Vector3, meshesFrom, setPose, LayFigure, bend } from './kit.js';
-import { SCULL, ROWBOAT, rowState, rowStep, makeRower, rowerStep } from '../craft/RowPhysics';
+import { rowboat, oar } from '../../../../vendor/tidewater/src/world/Props.js';
+import { SPRAY } from '../../../../vendor/tidewater/src/fx/Spray.js';
+import { Builder, WOOD, HARD, C, lin, Group, Vector3, meshesFrom, setPose, LayFigure, bend } from '../../world/kit.js';
+import { SCULL, ROWBOAT, rowState, rowStep, makeRower, rowerStep } from './RowPhysics';
 
 const clamp = ( x, a, b ) => Math.min( Math.max( x, a ), b );
 const DEG = Math.PI / 180;

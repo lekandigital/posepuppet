@@ -2,7 +2,7 @@
 // and stops when you arrive at the other. Your best run is kept as a path (the ghost) and plays back beside you next time.
 // Records are per kind of travel (a seaplane does not compete with a dolphin).
 
-import type { Places, Pose3 } from './Places';
+import type { Places, Pose3 } from '../kernel/places';
 
 export interface PassageDef { id: string; from: string; to: string; name: string }
 

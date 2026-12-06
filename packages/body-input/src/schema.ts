@@ -2,7 +2,7 @@
 // provably absent — the key set is closed) and a canonical serializer with
 // fixed key order so identical streams compare byte-identical.
 
-import type { BodyAxes, BodyEvent, BodyGait, BodySignal, TrackingState } from './types';
+import type { BodyAxes, BodyEvent, BodyFlap, BodyGait, BodyLegs, BodySignal, TrackingState } from './types';
 
 /** v1-additive OPTIONAL top-level key: periodic-motion (stroke) state.
  *  Old signals and tapes without it stay valid. Key order is the
@@ -18,6 +18,17 @@ export const SWIM_KEYS = ['active', 'count', 'rate', 'phase', 'amp'] as const;
 export const GAIT_KEYS = ['active', 'count', 'cadence', 'phase', 'amp', 'shift', 'source'] as const;
 
 export const GAIT_SOURCES: readonly BodyGait['source'][] = ['legs', 'sway', 'none'] as const;
+
+// ---- v1-additive, declared for the Tidewater game (prompt 00 Keel). All optional: a stream that
+// does not carry them validates and serializes exactly as before.
+/** OPTIONAL keys inside `stroke`, in canonical order after the required ones (0..1 each) */
+export const STROKE_OPTIONAL_KEYS = ['length', 'hinge', 'quality'] as const;
+/** OPTIONAL key inside `swim` (0..1) */
+export const SWIM_OPTIONAL_KEYS = ['quality'] as const;
+/** OPTIONAL top-level key `legs`: canonical key order */
+export const LEGS_KEYS = ['crouchRate', 'squatDepth', 'burst', 'hops'] as const;
+/** OPTIONAL top-level key `flap`: canonical key order */
+export const FLAP_KEYS = ['active', 'count', 'rate', 'span', 'symmetry', 'tuck', 'quality'] as const;
 
 export const SCHEMA_V = 1 as const;
 
@@ -62,7 +73,7 @@ export function assertSignalShape(msg: unknown): asserts msg is BodySignal {
   if (typeof msg !== 'object' || msg === null || Array.isArray(msg)) fail('not a plain object');
   const o = msg as Record<string, unknown>;
   const keys = Object.keys(o)
-    .filter((k) => k !== 'tracking' && k !== 'stroke' && k !== 'swim' && k !== 'gait') // optional additive keys, validated below
+    .filter((k) => k !== 'tracking' && k !== 'stroke' && k !== 'swim' && k !== 'gait' && k !== 'legs' && k !== 'flap') // optional additive keys, validated below
     .sort();
   const want = [...TOP_KEYS].sort();
   if (keys.length !== want.length || keys.some((k, i) => k !== want[i])) {
@@ -85,7 +96,7 @@ export function assertSignalShape(msg: unknown): asserts msg is BodySignal {
   if (o.stroke !== undefined) {
     const st = o.stroke as Record<string, unknown>;
     if (typeof st !== 'object' || st === null || Array.isArray(st)) fail('stroke not an object');
-    const sKeys = Object.keys(st).sort();
+    const sKeys = Object.keys(st).filter((k) => !(STROKE_OPTIONAL_KEYS as readonly string[]).includes(k)).sort();
     const sWant = [...STROKE_KEYS].sort();
     if (sKeys.length !== sWant.length || sKeys.some((k, i) => k !== sWant[i])) {
       fail(`stroke keys [${sKeys.join(',')}] != schema [${sWant.join(',')}]`);
@@ -99,11 +110,15 @@ export function assertSignalShape(msg: unknown): asserts msg is BodySignal {
       const v = st[k];
       if (!isFiniteNumber(v) || v < 0 || v > 1) fail(`stroke.${k} out of [0,1]`);
     }
+    for (const k of STROKE_OPTIONAL_KEYS) {
+      const v = st[k];
+      if (v !== undefined && (!isFiniteNumber(v) || v < 0 || v > 1)) fail(`stroke.${k} out of [0,1]`);
+    }
   }
   if (o.swim !== undefined) {
     const sw = o.swim as Record<string, unknown>;
     if (typeof sw !== 'object' || sw === null || Array.isArray(sw)) fail('swim not an object');
-    const wKeys = Object.keys(sw).sort();
+    const wKeys = Object.keys(sw).filter((k) => !(SWIM_OPTIONAL_KEYS as readonly string[]).includes(k)).sort();
     const wWant = [...SWIM_KEYS].sort();
     if (wKeys.length !== wWant.length || wKeys.some((k, i) => k !== wWant[i])) {
       fail(`swim keys [${wKeys.join(',')}] != schema [${wWant.join(',')}]`);
@@ -116,6 +131,10 @@ export function assertSignalShape(msg: unknown): asserts msg is BodySignal {
     for (const k of ['phase', 'amp'] as const) {
       const v = sw[k];
       if (!isFiniteNumber(v) || v < 0 || v > 1) fail(`swim.${k} out of [0,1]`);
+    }
+    for (const k of SWIM_OPTIONAL_KEYS) {
+      const v = sw[k];
+      if (v !== undefined && (!isFiniteNumber(v) || v < 0 || v > 1)) fail(`swim.${k} out of [0,1]`);
     }
   }
   if (o.gait !== undefined) {
@@ -138,6 +157,35 @@ export function assertSignalShape(msg: unknown): asserts msg is BodySignal {
     if (!isFiniteNumber(g.shift) || g.shift < -1 || g.shift > 1) fail('gait.shift out of [-1,1]');
     if (!GAIT_SOURCES.includes(g.source as BodyGait['source'])) {
       fail(`gait.source=${String(g.source)} not in {${GAIT_SOURCES.join(',')}}`);
+    }
+  }
+  if (o.legs !== undefined) {
+    const lg = o.legs as Record<string, unknown>;
+    if (typeof lg !== 'object' || lg === null || Array.isArray(lg)) fail('legs not an object');
+    const lKeys = Object.keys(lg).sort();
+    const lWant = [...LEGS_KEYS].sort();
+    if (lKeys.length !== lWant.length || lKeys.some((k, i) => k !== lWant[i])) {
+      fail(`legs keys [${lKeys.join(',')}] != schema [${lWant.join(',')}]`);
+    }
+    if (!isFiniteNumber(lg.crouchRate) || lg.crouchRate < -4 || lg.crouchRate > 4) fail('legs.crouchRate out of [-4,4]');
+    if (!isFiniteNumber(lg.squatDepth) || lg.squatDepth < 0 || lg.squatDepth > 1) fail('legs.squatDepth out of [0,1]');
+    if (!isFiniteNumber(lg.burst) || lg.burst < 0 || lg.burst > 2) fail('legs.burst out of [0,2]');
+    if (!isFiniteNumber(lg.hops) || lg.hops < 0 || !Number.isInteger(lg.hops)) fail('legs.hops not a non-negative integer');
+  }
+  if (o.flap !== undefined) {
+    const fl = o.flap as Record<string, unknown>;
+    if (typeof fl !== 'object' || fl === null || Array.isArray(fl)) fail('flap not an object');
+    const fKeys = Object.keys(fl).sort();
+    const fWant = [...FLAP_KEYS].sort();
+    if (fKeys.length !== fWant.length || fKeys.some((k, i) => k !== fWant[i])) {
+      fail(`flap keys [${fKeys.join(',')}] != schema [${fWant.join(',')}]`);
+    }
+    if (typeof fl.active !== 'boolean') fail('flap.active not boolean');
+    if (!isFiniteNumber(fl.count) || fl.count < 0 || !Number.isInteger(fl.count)) fail('flap.count not a non-negative integer');
+    if (!isFiniteNumber(fl.rate) || fl.rate < 0 || fl.rate > 6) fail('flap.rate out of [0,6]');
+    for (const k of ['span', 'symmetry', 'tuck', 'quality'] as const) {
+      const v = fl[k];
+      if (!isFiniteNumber(v) || v < 0 || v > 1) fail(`flap.${k} out of [0,1]`);
     }
   }
   if (o.v !== SCHEMA_V) fail(`v=${String(o.v)} (expected ${SCHEMA_V})`);
@@ -185,8 +233,10 @@ function scanForLandmarks(v: unknown, path: string): void {
 }
 
 /** Canonical JSON — fixed key order, quantized-by-construction values.
- *  Optional blocks serialize last — tracking, stroke, swim, then gait —
- *  in their declared key orders. */
+ *  Optional blocks serialize last — tracking, stroke, swim, gait, then legs
+ *  and flap — in their declared key orders. Optional keys INSIDE stroke and
+ *  swim are written after the required ones, and only when present, so a
+ *  stream without them is byte-identical to what it was. */
 export function canonicalSignalJSON(s: BodySignal): string {
   const a: BodyAxes = s.axes;
   const tracking = s.tracking
@@ -196,13 +246,15 @@ export function canonicalSignalJSON(s: BodySignal): string {
   const stroke = st
     ? `,"stroke":{"active":${st.active},"count":${JSON.stringify(st.count)}` +
       `,"rate":${JSON.stringify(st.rate)},"phase":${JSON.stringify(st.phase)}` +
-      `,"ampL":${JSON.stringify(st.ampL)},"ampR":${JSON.stringify(st.ampR)}}`
+      `,"ampL":${JSON.stringify(st.ampL)},"ampR":${JSON.stringify(st.ampR)}` +
+      STROKE_OPTIONAL_KEYS.map((k) => (st[k] !== undefined ? `,"${k}":${JSON.stringify(st[k])}` : '')).join('') + '}'
     : '';
   const sw = s.swim;
   const swim = sw
     ? `,"swim":{"active":${sw.active},"count":${JSON.stringify(sw.count)}` +
       `,"rate":${JSON.stringify(sw.rate)},"phase":${JSON.stringify(sw.phase)}` +
-      `,"amp":${JSON.stringify(sw.amp)}}`
+      `,"amp":${JSON.stringify(sw.amp)}` +
+      SWIM_OPTIONAL_KEYS.map((k) => (sw[k] !== undefined ? `,"${k}":${JSON.stringify(sw[k])}` : '')).join('') + '}'
     : '';
   const g = s.gait;
   const gait = g
@@ -210,6 +262,17 @@ export function canonicalSignalJSON(s: BodySignal): string {
       `,"cadence":${JSON.stringify(g.cadence)},"phase":${JSON.stringify(g.phase)}` +
       `,"amp":${JSON.stringify(g.amp)},"shift":${JSON.stringify(g.shift)}` +
       `,"source":"${g.source}"}`
+    : '';
+  const lg: BodyLegs | undefined = s.legs;
+  const legs = lg
+    ? `,"legs":{"crouchRate":${JSON.stringify(lg.crouchRate)},"squatDepth":${JSON.stringify(lg.squatDepth)}` +
+      `,"burst":${JSON.stringify(lg.burst)},"hops":${JSON.stringify(lg.hops)}}`
+    : '';
+  const fl: BodyFlap | undefined = s.flap;
+  const flap = fl
+    ? `,"flap":{"active":${fl.active},"count":${JSON.stringify(fl.count)},"rate":${JSON.stringify(fl.rate)}` +
+      `,"span":${JSON.stringify(fl.span)},"symmetry":${JSON.stringify(fl.symmetry)}` +
+      `,"tuck":${JSON.stringify(fl.tuck)},"quality":${JSON.stringify(fl.quality)}}`
     : '';
   return (
     `{"v":${s.v},"ts":${JSON.stringify(s.ts)},"confidence":${JSON.stringify(s.confidence)}` +
@@ -219,7 +282,7 @@ export function canonicalSignalJSON(s: BodySignal): string {
     `,"crouch":${JSON.stringify(a.crouch)},"tallness":${JSON.stringify(a.tallness)}` +
     `,"armsOut":${JSON.stringify(a.armsOut)},"armsRaised":${JSON.stringify(a.armsRaised)}` +
     `,"handsForward":${JSON.stringify(a.handsForward)},"handPoint":${JSON.stringify(a.handPoint)}}` +
-    `,"events":[${s.events.map((e) => `"${e}"`).join(',')}]${tracking}${stroke}${swim}${gait}}`
+    `,"events":[${s.events.map((e) => `"${e}"`).join(',')}]${tracking}${stroke}${swim}${gait}${legs}${flap}}`
   );
 }
 

@@ -1,7 +1,9 @@
 // Tidewater Dolphin (apps/tidewater-dolphin) — BodyArcade's dolphin in Daniel Greenheck's
 // Tidewater. Server: `npm --prefix apps/tidewater-dolphin run dev` (127.0.0.1:5199).
-// Reads only the game's own eval handle window.__TIDEWATER_DOLPHIN; never calls its test.* hooks
-// during a body run (they would bypass the input path being tested).
+// Reads only the game's own eval handles, window.__TIDEWATER_DOLPHIN and window.__ARCADE.state();
+// never calls a test hook during a body run (it would bypass the input path being tested).
+//
+// Later prompts add state and policies WITHOUT editing this file: see samplerFor() below.
 //
 // Conventions (from src/dolphin/sim.ts and src/input/swimControls.ts): lean right → intent.roll +
 // → roll + → yaw + ("banking right (roll+) turns right", the same as the D key); lean toward the
@@ -12,7 +14,9 @@ export default {
   label: 'Tidewater Dolphin',
   defaultChoreo: 'dolphin',
   base: () => process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5199',
-  // noCamera: a playtest never offers the real camera; noSave: a playtest never writes the player's progress
+  // noCamera: a playtest never offers the real camera; noSave: a playtest never writes the player's progress.
+  // `flags` is the rest of the game's URL query: a policy's own (`flags: 'open&mood=calm'`), then
+  // --flags=, then --date=YYYY-MM-DD (which sets the game's clock: the daily seed, the week).
   url(base, flags = '') { return `${base}/?noAudio&noCamera&noSave${flags ? '&' + flags : ''}`; },
   readyExpr: '!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui)',
   readyTimeoutMs: 15 * 60 * 1000, // first load compiles several hundred shaders
@@ -23,11 +27,23 @@ export default {
     await page.waitForTimeout(500);
   },
   caption: (s) => (s.arcade && s.arcade.craft ? `${s.arcade.craft.id} · ${s.arcade.craft.speed.toFixed(1)} m/s · ${s.arcade.craft.status} · ${s.arcade.craft.source}` : `${s.speed.toFixed(1)} m/s · ${(-s.y).toFixed(1)} m deep · ${s.tracking}`),
-  sampler: `() => { const d = window.__TIDEWATER_DOLPHIN; if (!d) return null; const s = d.state();
+  // What a policy sees each step (and what samples.json keeps, 30 times a second). The dolphin's own
+  // state, plus blocks of the arcade layer's state: a default set, and whatever else the policy asks
+  // for by name (`state: ['verb', 'director']` on the policy). An owner registers a block in the game
+  // (kernel.registry.state.add) and names it in its policy: NOBODY EDITS THIS FILE to see new state.
+  // `bus` is the last events on the game's bus (seq, type, t, ms, data); `hud` is what the interface
+  // was told to show (prompt, cue, number, card …).
+  ARCADE_STATE: ['session', 'breach', 'passage', 'card', 'mark', 'craft', 'near', 'mode', 'berths'],
+  samplerFor(pol = {}) {
+    const keys = [...new Set([...this.ARCADE_STATE, ...(pol.state ?? [])])];
+    return `() => { const d = window.__TIDEWATER_DOLPHIN; if (!d) return null; const s = d.state(); const A = window.__ARCADE;
     return { x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: s.pitch, roll: s.roll, speed: s.speed, kicks: s.kickCount,
       breaches: s.breachCount, phase: s.phase, tracking: s.tracking, source: s.source, swimLevel: s.swimLevel,
       gfps: s.fps, time: s.time, depthHere: s.depthHere, shore: s.shoreDist, wl: s.waterlineM, splashes: s.splashes,
-      anim: s.animation && s.animation.base, body: window.__ARCADE ? window.__ARCADE.state().body : null, steer: window.__ARCADE ? window.__ARCADE.steerSign : 1, arcade: window.__ARCADE ? (({ session, breach, passage, card, mark, craft, near, mode, berths }) => ({ session, breach, passage, card, mark, craft, near, mode, berths }))(window.__ARCADE.state()) : null }; }`,
+      anim: s.animation && s.animation.base, body: A ? A.state(['body']).body : null, steer: A ? A.steerSign : 1,
+      arcade: A ? A.state(${JSON.stringify(keys)}) : null }; }`;
+  },
+  get sampler() { return this.samplerFor(); },
   channels: {
     heading: (s) => s.yaw,
     rightSign: +1,

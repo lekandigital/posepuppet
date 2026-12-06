@@ -1,12 +1,13 @@
 // The fleet — every craft that lies at the float, who is using which, and the handing over of the
 // input and the camera. One craft at a time is the player; the others lie at their berths, riding
-// the same water. Tidewater's own systems do the rest: the water query gives each hull the sea
+// the same water. The craft are whatever was registered (kernel/craft.ts); the interface they keep
+// is the Craft type there. Tidewater's own systems do the rest: the water query gives each hull the sea
 // under it, the wake simulation follows whichever boat is moving, the spray system takes the
 // splashes, and the walker / dolphin take the player back when they step off.
 
 import { G } from '../../../vendor/tidewater/src/core/Globals.js';
 import { Vector3 } from './kit.js';
-import { FLOAT, BERTHS, ASHORE } from './DockSite.js';
+import { FLOAT, ASHORE } from './DockSite.js';
 import { Boarding } from '../kernel/boarding';
 
 const clamp = ( x, a, b ) => Math.min( Math.max( x, a ), b );
@@ -14,10 +15,12 @@ const _v = new Vector3(), _aim = new Vector3(), _vel = new Vector3();
 
 export class Fleet {
 
-	constructor( app, world ) {
+	// `kernel`: the arcade's kernel (its bus is handed to every craft as ctx.bus)
+	constructor( app, world, kernel ) {
 
 		this.app = app;
 		this.world = world;
+		this.kernel = kernel;
 		this.crafts = world.crafts;
 		this.active = null;
 		this.cameFrom = 'dolphin';
@@ -29,7 +32,7 @@ export class Fleet {
 		this.boarding = new Boarding();
 		this.viewer = { position: new Vector3(), mode: 'boat' };
 		this.ctx = {
-			keys: app.input, signal: null, frame: null, now: 0, source: 'keyboard', keyboardUntil: 0, events: this.events,
+			keys: app.input, signal: null, frame: null, now: 0, source: 'keyboard', keyboardUntil: 0, events: this.events, bus: kernel ? kernel.bus : null,
 			terrain: ( x, z ) => app.terrainData.heightAt( x, z ), colliders: app.colliders, spray: app.spray,
 			wind: { x: 0, z: 0 }, waterH: 0,
 			water: ( craft ) => this.waterAt( craft ),
@@ -117,13 +120,14 @@ export class Fleet {
 
 		a.camera.fov = c.fov || 58;
 		a.camera.updateProjectionMatrix();
-		this.events.push( { type: 'board', craft: c.id } );
+		this.events.push( { type: 'board', craft: c.id, kind: c.kind, name: c.name } );
 		return true;
 
 	}
 
-	// put the active craft back on its berth and forget it (the player is handled by the caller)
-	release() {
+	// put the active craft back on its berth and forget it (the player is handled by the caller).
+	// `forced`: the craft was given up where it was (Backspace, a change of play mode), not tied up
+	release( forced = true ) {
 
 		const c = this.active, a = this.app;
 		if ( ! c ) return;
@@ -140,7 +144,7 @@ export class Fleet {
 
 		}
 
-		this.events.push( { type: 'leave', craft: c.id } );
+		this.events.push( { type: 'leave', craft: c.id, kind: c.kind, forced } );
 
 	}
 
@@ -152,13 +156,13 @@ export class Fleet {
 		if ( ! force ) {
 
 			const ok = c.canLeave ? c.canLeave( this.ctx ) : { ok: true };
-			if ( ! ok.ok ) { this.events.push( { type: 'refuse', why: ok.why } ); return false; }
+			if ( ! ok.ok ) { this.events.push( { type: 'refuse', craft: c.id, why: ok.why } ); return false; }
 
 		}
 
 		const p = c.pose();
 		const nearFloat = Math.abs( p.z - FLOAT.z ) < 16 && p.x > FLOAT.xWest - 14 && p.x < FLOAT.xEast + 6;
-		this.release();
+		this.release( force );
 		if ( this.cameFrom === 'walk' ) a.leaveArcade( 'walk', { x: ASHORE.x, z: ASHORE.z, yaw: ASHORE.yaw } );
 		else {
 
@@ -319,5 +323,3 @@ export class Fleet {
 	}
 
 }
-
-export { BERTHS };

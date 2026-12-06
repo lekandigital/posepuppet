@@ -1,19 +1,31 @@
 // BodyArcade arcade layer for Tidewater — the entry point. Everything under src/arcade/ is
 // additive: with ?noArcade the page is the Checkpoint 10 app exactly (nothing here is constructed).
 //
-// DolphinApp calls arcade.update(dt) once per frame; main.ts calls installArcade() after the UI exists.
+// DolphinApp calls arcade.drive(), arcade.queueQueries() and arcade.update(dt) once per frame;
+// main.ts calls installArcade() after the UI exists.
+//
+// This file is HOST WIRING: it owns the things every part shares (the kernel, the body layer, the
+// session and progress, the fleet) and runs the frame. It holds no feature. A feature lives in its
+// owner's directory and reaches the frame through a module (src/arcade/modules.ts):
+//
+//   craft        kernel.registry.craft     (craft/row, craft/seaplane)
+//   places       kernel.registry.places    (play/places.module.ts); arrival is detected below
+//   per frame    kernel.registry.systems   (passages, Breach, …)
+//   interface    kernel.hud slots          (ui/ draws them)
+//   events       kernel.bus                (sound, interface, progress and the harness listen)
+//   harness      kernel.registry.state     (window.__ARCADE.state())
+//
+// Frozen after game-keel-v1 (docs/arcade/CONTRACT.md): ask through COORDINATION/REQUESTS.md.
 
-import { WORLD } from '../../vendor/tidewater/src/world/WorldLayout.js';
 import type { BodySignal } from '@bodyarcade/body-input';
 import { BodyLayer } from './body/BodyLayer';
-import { BodyUI } from './ui/bodyUI';
-import { ArcadeHud } from './ui/hud';
 import { Progress } from './core/Progress';
 import { Session, type ActivitySample } from './core/Session';
-import { Places, tidewaterPlaces, type Place } from './play/Places';
-import { Passages, TIDEWATER_PASSAGES } from './play/Passages';
-import { Breach } from './play/Breach';
 import { Fleet } from './world/Fleet.js';
+import { installModules, pageKernel, registerModules } from './modules';
+import type { Craft, FrameInfo, Kernel, Place, PromptData } from './kernel';
+import type { Passages } from './play/Passages';
+import type { Breach } from './play/Breach';
 
 const ENVELOPE = 'bodyarcade.body-input.v1';
 
@@ -30,12 +42,13 @@ const DOLPHIN_HELP = {
 };
 
 interface V3 { x: number; y: number; z: number }
-interface DolphinEval { phase: 'swim' | 'air'; x: number; y: number; z: number; speed: number; kickCount: number; waterlineM: number; depthHere: number }
+interface DolphinEval { phase: 'swim' | 'air'; x: number; y: number; z: number; yaw: number; speed: number; kickCount: number; waterlineM: number; depthHere: number }
 
+/** the host app (DolphinApp), as far as the arcade layer uses it */
 export interface ArcadeHost {
 	qs: URLSearchParams;
 	playerMode: string;
-	camera: { matrixWorldInverse: { elements: ArrayLike<number> }; projectionMatrix: { elements: ArrayLike<number> } };
+	camera: { position: V3; matrixWorldInverse: { elements: ArrayLike<number> }; projectionMatrix: { elements: ArrayLike<number> } };
 	dolphin: {
 		state(): DolphinEval;
 		controls: {
@@ -49,9 +62,13 @@ export interface ArcadeHost {
 	boatCtl: { position: V3; speed: number };
 	additions?: { manifest(): unknown };
 	whale?: { group?: { position: V3 } } | null;
-	input?: { hit(code: string): boolean };
+	input?: { hit(code: string): boolean; down(code: string): boolean };
 	terrainData?: { heightAt(x: number, z: number): number };
-	arcadeWorld?: { crafts: unknown[] } | null;
+	arcadeWorld?: { crafts: unknown[]; berths: Record<string, unknown> } | null;
+	cameraWaterHeight?: number;
+	audio?: { muted?: boolean } | null;
+	/** DolphinAppUI; its .ui is Tidewater's own UI */
+	ui?: { ui?: { toast?(text: string, ms?: number): void } } | null;
 }
 
 interface VendorUI {
@@ -59,76 +76,88 @@ interface VendorUI {
 	setPrompt(key: string | null, text?: string): void;
 	setBoatGauges(o: { visible: boolean; throttle?: number; rpm?: number; speedKnots?: number; heading?: number }): void;
 	setDepth(o: { visible: boolean; meters?: number }): void;
-	toast?(text: string, ms?: number): void;
+}
+
+/** a page of the field guide, contributed by its owner (arcade.guide.set(id, fn)) */
+export interface GuideSection { title: string; rows: [string, string][] }
+
+interface FleetLike {
+	active: (Craft & { speed: number }) | null;
+	nearest: Craft | null;
+	prompt: PromptData | null;
+	crafts: Craft[];
+	events: Record<string, unknown>[];
+	world: { berths: Record<string, unknown> };
+	ctx: { source: string };
+	drive(dt: number, paused: boolean): void;
+	queueQueries(): void;
+	sample(): ActivitySample | null;
 }
 
 export class Arcade {
+	readonly kernel: Kernel;
 	readonly body: BodyLayer;
-	readonly bodyUI: BodyUI;
-	readonly hud: ArcadeHud;
 	readonly progress: Progress;
 	session: Session;
-	readonly places: Places;
-	readonly passages: Passages;
-	readonly breach: Breach;
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	readonly fleet: any;
-	private lastSignalAt = -Infinity;
-	private profileFor = 'dolphin';
+	readonly fleet: FleetLike;
+	/** sign that turns "angle toward increasing sim yaw" into a lean: -1 once steering is in screen terms */
+	steerSign = 1;
+	/** pages of the field guide, by owner */
+	readonly guide = new Map<string, () => GuideSection | null>();
+	/** true while the default prompt renderer is in use: Tidewater's own prompt pill shows hud.prompt */
+	promptInVendorPill = true;
 
+	// ---- set by the modules that own them (absent if that module is not in the build)
+	passages?: Passages;
+	breach?: Breach;
+	finish: () => void = () => {};
+	openGuide: () => void = () => {};
+	toggleBreach: () => void = () => {};
+
+	private lastSignalAt = -Infinity;
 	private lastSignalTs = -1;
-	private airborne = false;
-	private airPeak = 0;
+	private profileFor = 'dolphin';
 	private lastKind = '';
+	private lastMode = '';
 	private activeNowT = 0;
 	private lastActiveSec = 0;
 	private events: { t: number; type: string; detail: string }[] = [];
-	private t = 0;
-	/** sign that turns "angle toward increasing sim yaw" into a lean: -1 once steering is in screen terms */
-	steerSign = 1;
-	private deepMark: { x: number; y: number; z: number } | null = null;
-	private deepT = 0;
+	private fleetPrompt: PromptData | null = null;
+	private lastBodyPhase = 'off';
+	private everLost = false;
 
 	constructor(readonly app: ArcadeHost) {
 		const qs = app.qs;
+		const k = this.kernel = pageKernel();
+		registerModules(k); // (already done while the world was built; harmless to ask again)
+
 		this.body = new BodyLayer({ baseUrl: import.meta.env.BASE_URL, qs });
 		// the dolphin's kick: detector v2 unless ?kick=legacy
 		this.body.setProfile('dolphin', this.body.legacyKick ? {} : { swim: { v2: { source: 'either' } } });
-		// development and automated runs never offer the camera when told not to (?noCamera)
-		this.bodyUI = new BodyUI(this.body, { allowCamera: !qs.has('noCamera') });
-		this.bodyUI.setHelp(DOLPHIN_HELP.title, DOLPHIN_HELP.lines);
+		k.hud.help.set(DOLPHIN_HELP.title, DOLPHIN_HELP.lines);
 		// nothing reaches the dolphin before the standing start has taken "upright"
 		if (app.dolphin && app.dolphin.controls.setBodyGate) app.dolphin.controls.setBodyGate(() => !this.body.gateClosed());
 		if (app.dolphin && app.dolphin.controls.setKickModel) app.dolphin.controls.setKickModel(this.body.legacyKick ? 'legacy' : 'effort');
 		// steering in screen terms (?turn=legacy keeps the Checkpoint 10 sense, where D and a right lean turn left on screen)
-		this.steerSign = qs.get('turn') === 'legacy' ? 1 : -1;
+		this.steerSign = k.flags.get('turn') === 'legacy' ? 1 : -1;
 		if (app.dolphin && app.dolphin.controls.setScreenTurn) app.dolphin.controls.setScreenTurn(this.steerSign < 0);
+		// the standing start, as events
+		this.body.onState((s) => {
+			if (s.phase === this.lastBodyPhase) return;
+			if (s.phase === 'ready') { if (this.everLost) k.bus.emit('body:found', {}); k.bus.emit('body:calibrated', { calibrations: s.calibrations }); }
+			else if (s.phase === 'lost') { this.everLost = true; k.bus.emit('body:lost', {}); }
+			this.lastBodyPhase = s.phase;
+		});
 
 		// ---- what the world remembers (browser storage only; ?noSave keeps a run from writing)
 		let store: Storage | null = null;
-		try { store = qs.has('noSave') ? null : window.localStorage; } catch { store = null; }
-		this.progress = new Progress(store);
-		this.session = new Session(this.progress);
-		this.places = new Places(tidewaterPlaces({
-			additions: app.additions, whale: app.whale,
-			world: { boatDock: WORLD.boatDock.position, pier: WORLD.pier, start: WORLD.start.position },
-		}));
-		this.passages = new Passages(TIDEWATER_PASSAGES, this.places, (key) => this.progress.data.records.passages[key]);
-		this.breach = new Breach(this.progress.data.records.breachGameM, (h) => {
-			const best = h > this.progress.data.records.breachGameM;
-			if (best) { this.progress.data.records.breachGameM = h; this.progress.save(); }
-			return best;
-		});
-		this.hud = new ArcadeHud(this.bodyUI.root, {
-			onFinish: () => this.finish(),
-			onDone: (felt, effort) => { if (felt !== undefined && effort !== undefined) { this.progress.feeling(felt, effort); this.progress.save(); } },
-			onKeepGoing: () => {},
-			onBreach: () => this.toggleBreach(),
-			onGuide: () => this.openGuide(),
-		});
+		try { store = k.flags.has('noSave') ? null : window.localStorage; } catch { store = null; }
+		this.progress = new Progress(store, () => k.clock.now());
+		this.session = new Session(this.progress, k.clock.now());
 
-		// ---- the craft at the float (built during loading by world/preload.js)
-		this.fleet = new Fleet(app as never, (app.arcadeWorld ?? { crafts: [], berths: {} }) as never);
+		// ---- the craft at the float (built during loading by world/preload.js from the registry)
+		this.fleet = new Fleet(app as never, (app.arcadeWorld ?? { crafts: [], berths: {} }) as never, k) as unknown as FleetLike;
+		k.hud.project = (x, y, z) => this.project(x, y, z);
 
 		// every calibrated body signal that reaches this page (the body layer's own, or an external producer's)
 		window.addEventListener('message', (ev: MessageEvent) => {
@@ -138,16 +167,22 @@ export class Arcade {
 			this.lastSignalAt = performance.now();
 			this.session.onSignal(d.signal);
 		});
+
+		this.addState();
+		// ---- every owner's part: interface renderers, places, passages, Breach, the ending …
+		installModules(k, this);
+
 		// a recorded clip as the camera (end-to-end tests): ?bodyVideo=<same-origin url>
-		const clip = qs.get('bodyVideo');
+		const clip = k.flags.get('bodyVideo');
 		if (clip) void this.body.startVideo(clip);
 	}
 
 	// ------------------------------------------------------------------ who the player is right now
 
-	private sample(): ActivitySample {
+	/** who and where the player is (the dolphin, the walker, Tidewater's boat, or the craft in hand) */
+	sample(): ActivitySample {
 		const a = this.app;
-		const cs = this.fleet.sample() as ActivitySample | null;
+		const cs = this.fleet.sample();
 		if (a.playerMode === 'arcade' && cs) return cs;
 		if (a.playerMode === 'dolphin' && a.dolphin) {
 			const d = a.dolphin.state();
@@ -161,8 +196,9 @@ export class Arcade {
 		return { kind: 'walk', x: p.x, y: p.y, z: p.z, speed: a.player.velocity.length() };
 	}
 
-	private label(kind: string): string {
-		if (this.app.playerMode === 'arcade' && this.fleet.active) return this.fleet.active.name as string;
+	/** the player, in words: 'Dolphin', 'Single scull', 'On foot' */
+	label(kind: string): string {
+		if (this.app.playerMode === 'arcade' && this.fleet.active) return this.fleet.active.name;
 		return kind === 'swim' ? 'Dolphin' : kind === 'boat' ? 'Boat' : kind === 'walk' ? 'On foot' : kind;
 	}
 
@@ -171,45 +207,60 @@ export class Arcade {
 		return performance.now() - this.lastSignalAt;
 	}
 
+	/** a card is open (the fleet offers nothing while one is) */
 	modalOpen(): boolean {
-		return this.hud.cardOpen !== 'none';
+		return this.kernel.hud.card.open !== 'none';
 	}
 
-	/** before rendering: the craft (physics, floating, the active craft's camera) */
+	/** a fresh session (the ending starts one behind its card) */
+	startSession(): void {
+		this.session = new Session(this.progress, this.kernel.clock.now());
+		this.lastActiveSec = 0;
+	}
+
+	// ------------------------------------------------------------------ before rendering
+
+	/** the craft (physics, floating, the active craft's camera), then every system's drive() */
 	drive(dt: number, paused: boolean): void {
 		this.fleet.drive(dt, paused);
 		// the body profile and the help follow who the player is
-		const who = this.app.playerMode === 'arcade' && this.fleet.active ? (this.fleet.active.id as string) : 'dolphin';
+		const who = this.app.playerMode === 'arcade' && this.fleet.active ? this.fleet.active.id : 'dolphin';
 		if (who !== this.profileFor) {
 			this.profileFor = who;
 			const c = this.fleet.active;
-			if (who === 'dolphin') {
+			if (who === 'dolphin' || !c) {
 				this.body.setProfile('dolphin', this.body.legacyKick ? {} : { swim: { v2: { source: 'either' } } });
 				this.body.setModel('lite');
-				this.bodyUI.setHelp(DOLPHIN_HELP.title, DOLPHIN_HELP.lines);
+				this.kernel.hud.help.set(DOLPHIN_HELP.title, DOLPHIN_HELP.lines);
 			} else {
 				// rowing reads the hands' reach toward the camera: that needs the full pose model (the lite
 				// model's wrist depth collapses), and the default core configuration
 				this.body.setProfile(who, c.bodyConfig ? c.bodyConfig() : {});
 				this.body.setModel(c.kind === 'row' ? 'full' : 'lite');
 				const h = c.help();
-				this.bodyUI.setHelp(h.title, h.lines);
-				if (this.body.state().phase === 'ready') this.bodyUI.showHelp(9000);
+				this.kernel.hud.help.set(h.title, h.lines);
+				if (this.body.state().phase === 'ready') this.kernel.hud.help.show(9000);
 			}
 		}
+		for (const s of this.kernel.registry.systems.list()) s.drive?.(dt, paused);
 	}
 
 	queueQueries(): void {
 		this.fleet.queueQueries();
+		for (const s of this.kernel.registry.systems.list()) s.queueQueries?.();
+	}
+
+	/** what Tidewater's own prompt pill should show for the arcade layer (null: nothing, or another renderer draws prompts) */
+	vendorPrompt(): PromptData | null {
+		return this.promptInVendorPill ? this.kernel.hud.prompt.get() : null;
 	}
 
 	/** Tidewater's own mode chip, prompt pill and boat gauges, filled by the active craft */
 	fillVendorUI(ui: VendorUI): void {
-		this.vendorUI = ui;
 		const c = this.fleet.active;
 		if (!c) return;
 		ui.setMode(`${c.name} · ${c.status()}`);
-		const pr = this.fleet.prompt;
+		const pr = this.vendorPrompt();
 		if (pr) ui.setPrompt(pr.key, pr.text);
 		else if (this.body.state().phase === 'ready' && this.signalAgeMs() < 400) ui.setPrompt('●', 'Body input live');
 		else ui.setPrompt(null);
@@ -218,126 +269,94 @@ export class Arcade {
 		ui.setDepth({ visible: false });
 	}
 
-	// ------------------------------------------------------------------ per frame
+	// ------------------------------------------------------------------ per frame, after rendering
 
 	update(dt: number): void {
-		this.t += dt;
+		const k = this.kernel, a = this.app, hud = k.hud;
+		k.time.t += dt;
 		this.body.update(dt);
-		const a = this.app;
 		const s = this.sample();
-		const paused = this.hud.cardOpen === 'ending';
+		const paused = hud.card.pauses;
 		if (!paused) this.session.update(dt, s);
-		for (const e of this.fleet.events.splice(0)) {
-			if (e.type === 'board' || e.type === 'leave') this.log(e.type, e.craft);
-			this.onCraftEvent(e);
-		}
+		for (const e of this.fleet.events.splice(0)) this.onCraftEvent(e);
 		if (this.session.activeSec > this.lastActiveSec + 1e-6) this.activeNowT = 0.6;
 		this.lastActiveSec = this.session.activeSec;
 		this.activeNowT -= dt;
-
-		if (a.input) {
-			if (a.input.hit('KeyB')) this.toggleBreach();
-			if (a.input.hit('KeyG')) { if (this.hud.cardOpen === 'guide') this.hud.closeCard(true); else this.openGuide(); }
+		if (a.playerMode !== this.lastMode) {
+			if (this.lastMode) k.bus.emit('mode:change', { mode: a.playerMode, prev: this.lastMode });
+			this.lastMode = a.playerMode;
 		}
 
-		// ---- places and passages (a change of travel kind re-reads where we are without firing arrivals)
+		// ---- places: arrival is detected here, for everyone (a change of travel kind re-reads where
+		// we are without firing arrivals)
+		const places = k.registry.places;
 		if (s.kind !== this.lastKind) {
-			this.places.resync(s);
+			places.resync(s);
 			this.lastKind = s.kind;
 		}
-		const ev = this.places.update(s);
+		const ev = places.update(s);
 		for (const p of ev.arrived) this.arrive(p);
-		const pe = this.passages.update(dt, s, s.kind, ev);
-		if (pe.finished) {
-			const prev = pe.finished.run.best;
-			const best = this.session.passage(this.passages.key(pe.finished.run.def, s.kind), pe.finished.seconds, pe.finished.run.path, pe.finished.run.def.name);
-			this.progress.save();
-			this.hud.setRun(null, { def: pe.finished.run.def, seconds: pe.finished.seconds, best, prev });
-			this.log('passage', `${pe.finished.run.def.id} ${pe.finished.seconds}s${best ? ' best' : ''}`);
-		} else if (this.passages.run) this.hud.setRun(this.passages.run);
-		else if (pe.abandoned) this.hud.setRun(null);
-		this.hud.setGhost(this.passages.ghostAt(), (x, y, z) => this.project(x, y, z));
 
-		// ---- the dolphin's breaches: every jump is measured, in the game or out of it
-		let breachState = null;
-		if (a.playerMode === 'dolphin' && a.dolphin) {
-			const d = a.dolphin.state();
-			if (d.phase === 'air') {
-				if (!this.airborne) { this.airborne = true; this.airPeak = 0; }
-				this.airPeak = Math.max(this.airPeak, d.y - d.waterlineM);
-			} else if (this.airborne) {
-				this.airborne = false;
-				const h = Math.round(this.airPeak * 10) / 10;
-				if (h > 0.2) { this.session.breach(h); this.log('breach', `${h} m`); }
-			}
-			if (this.breach.active) {
-				breachState = this.breach.update(dt, {
-					phase: d.phase, y: d.y, waterline: d.waterlineM, speed: d.speed, depth: d.waterlineM - d.y,
-					kickRate: a.dolphin.controls.hudState().kickRate, kicks: d.kickCount, floor: d.depthHere,
-				});
-				// too shallow to jump: mark the nearest water deep enough (looked for once a second)
-				if (breachState.shallow) {
-					this.deepT -= dt;
-					if (this.deepT <= 0) { this.deepT = 1; this.deepMark = this.nearestDeep(d.x, d.z); }
-				} else this.deepMark = null;
-			}
-		} else if (this.breach.active) this.breach.stop();
-		this.hud.setBreach(breachState);
-		this.hud.setReadout(a.playerMode === 'arcade' && this.fleet.active && this.fleet.active.readout && !this.modalOpen() ? (this.fleet.active.readout() as [string, string][]) : null);
-		// one mark on screen at a time: the way home for a craft a long way out, else Breach's deep water
-		const home = this.fleet.active && this.fleet.active.homeMark ? (this.fleet.active.homeMark() as { x: number; y: number; z: number; label: string } | null) : null;
-		if (home) this.hud.setMark(home, home.label, (x, y, z) => this.project(x, y, z));
-		else this.hud.setMark(breachState && breachState.shallow ? this.deepMark : null, 'deep water', (x, y, z) => this.project(x, y, z));
+		// ---- every owner's per-frame logic
+		const f: FrameInfo = { dt, t: k.time.t, player: s, mode: a.playerMode, paused, places: ev };
+		for (const sys of k.registry.systems.list()) sys.update?.(f);
 
-		this.hud.setBar({
-			label: this.label(s.kind), activeSec: this.session.activeSec, activeNow: this.activeNowT > 0,
-			places: Object.keys(this.progress.data.places).filter((id) => this.places.byId(id)).length, placesTotal: this.places.list.length,
-			breachOn: this.breach.active, breachAvailable: s.kind === 'swim',
-		});
+		// ---- the craft in hand: its read-outs, the way home when it is a long way out, its prompt
+		const c = a.playerMode === 'arcade' ? this.fleet.active : null;
+		hud.gauges.set(c && c.readout && !this.modalOpen() ? (c.readout() as [string, string][]) : null);
+		const home = c && c.homeMark ? c.homeMark() : null;
+		if (home) k.markers.set({ id: 'fleet:home', kind: 'label', x: home.x, y: home.y, z: home.z, label: home.label, clamp: true });
+		else k.markers.clear('fleet:home');
+		const fp = this.fleet.prompt;
+		if ((fp ? `${fp.key}|${fp.text}` : '') !== (this.fleetPrompt ? `${this.fleetPrompt.key}|${this.fleetPrompt.text}` : '')) {
+			// (another owner's prompt is left alone when the fleet has nothing to say)
+			if (fp) { this.fleetPrompt = { key: fp.key, text: fp.text }; hud.prompt.set(this.fleetPrompt); }
+			else { if (hud.prompt.get() === this.fleetPrompt) hud.prompt.set(null); this.fleetPrompt = null; }
+		}
+
+		hud.bar.set({ label: this.label(s.kind), activeSec: this.session.activeSec, activeNow: this.activeNowT > 0 });
+		k.markers.sync();
+		const cam = a.camera.position, wh = a.cameraWaterHeight ?? 0;
+		k.sound.update(dt, { x: cam.x, y: cam.y, z: cam.z, underwater: cam.y < wh, depth: Math.max(0, wh - cam.y) });
 	}
 
-	/** craft events (a stroke, a wing beat, a splash): hooks for sound and the session */
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	private craftListeners: ((e: any) => void)[] = [];
-	private vendorUI: VendorUI | null = null;
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	onCraft(cb: (e: any) => void): void { this.craftListeners.push(cb); }
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	private onCraftEvent(e: any): void {
-		if (e.type === 'flap') this.session.work('flap');
-		if (e.type === 'flight') { this.log('flight', e.what + (e.kmh ? ' ' + e.kmh : '')); if (e.say) this.vendorUI?.toast?.(e.say, 2600); }
-		for (const cb of this.craftListeners) cb(e);
+	/** what the craft said this frame (the fleet's own list, and each craft's ctx.events), as bus events */
+	private onCraftEvent(e: Record<string, unknown>): void {
+		const bus = this.kernel.bus;
+		const craft = String(e.craft ?? (this.fleet.active ? this.fleet.active.id : ''));
+		switch (e.type) {
+			case 'board': this.log('board', craft); bus.emit('craft:board', { craft, kind: String(e.kind ?? ''), name: String(e.name ?? craft) }); break;
+			case 'leave': this.log('leave', craft); bus.emit('craft:leave', { craft, kind: String(e.kind ?? ''), forced: !!e.forced }); break;
+			case 'refuse': bus.emit('craft:refuse', { craft, why: String(e.why ?? '') }); break;
+			case 'stroke': bus.emit('stroke', { craft, force: Number(e.force) || 0 }); break;
+			case 'catch': bus.emit('row:catch', { craft }); break;
+			case 'flap': this.session.work('flap'); bus.emit('flap', { quality: Number(e.quality ?? 1) }); break;
+			case 'flight': {
+				const what = String(e.what);
+				this.log('flight', what + (e.kmh ? ' ' + e.kmh : ''));
+				if (e.say) this.kernel.hud.toast.show({ text: String(e.say), ms: 2600 });
+				if (what === 'starter') bus.emit('craft:engine', { craft, state: 'starting' });
+				else if (what === 'engine-on') bus.emit('craft:engine', { craft, state: 'on' });
+				else if (what === 'airborne') bus.emit('craft:takeoff', { craft });
+				else if (what === 'alighted' || what === 'alighted-hard') bus.emit('craft:alight', { craft, hard: what === 'alighted-hard', kmh: Number(e.kmh) || 0 });
+				else if (what === 'mishap') bus.emit('craft:mishap', { craft, say: String(e.say ?? '') });
+				else if (what === 'towed' || what === 'reset') bus.emit('craft:reset', { craft, why: what });
+				break;
+			}
+			default: break;
+		}
 	}
 
 	private arrive(p: Place): void {
+		const k = this.kernel;
 		const first = this.session.place(p.id);
 		this.progress.save();
-		const found = Object.keys(this.progress.data.places).filter((id) => this.places.byId(id)).length;
-		this.hud.showPlace(p, first, found, this.places.list.length);
+		const places = k.registry.places;
+		const found = Object.keys(this.progress.data.places).filter((id) => places.byId(id)).length;
+		k.hud.place.show({ name: p.name, text: p.text, first, found, total: places.list.length });
 		this.log('place', `${p.id}${first ? ' first' : ''}`);
-	}
-
-	// ------------------------------------------------------------------ actions
-
-	toggleBreach(): void {
-		if (this.breach.active) this.breach.stop();
-		else if (this.app.playerMode === 'dolphin') { this.breach.start(); this.log('breach-game', 'start'); }
-	}
-
-	openGuide(): void {
-		const kind = this.sample().kind;
-		this.hud.showGuide(this.places.list, this.progress, TIDEWATER_PASSAGES.filter((d) => this.places.byId(d.from) && this.places.byId(d.to)), this.label(kind), kind);
-	}
-
-	/** The ending: close the session into the record and show what it was. A new session starts behind the card. */
-	finish(): void {
-		const s = this.session.finish();
-		const names: Record<string, string> = {};
-		for (const p of this.places.list) names[p.id] = p.name;
-		this.hud.showEnding(s, this.progress, names);
-		this.log('finish', `${Math.round(s.activeSec)} active s`);
-		this.session = new Session(this.progress);
-		this.lastActiveSec = 0;
+		k.bus.emit('place:arrive', { place: p.id, name: p.name, first });
+		if (first) k.bus.emit('place:first', { place: p.id, name: p.name, found, total: places.list.length });
 	}
 
 	// ------------------------------------------------------------------ helpers
@@ -355,41 +374,41 @@ export class Arcade {
 		return { x: (cx / cw * 0.5 + 0.5) * window.innerWidth, y: (1 - (cy / cw * 0.5 + 0.5)) * window.innerHeight, dist: Math.hypot(vx, vy, vz) };
 	}
 
-	/** nearest point (rings out to 140 m) where the sea floor is at least 8 m down */
-	private nearestDeep(x: number, z: number): { x: number; y: number; z: number } | null {
-		const t = this.app.terrainData;
-		if (!t) return null;
-		for (let r = 15; r <= 140; r += 12.5) {
-			let best: { x: number; y: number; z: number } | null = null, bh = -8;
-			for (let k = 0; k < 16; k++) {
-				const a = (k / 16) * Math.PI * 2;
-				const px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
-				const h = t.heightAt(px, pz);
-				if (h < bh) { bh = h; best = { x: px, y: -1, z: pz }; }
-			}
-			if (best) return best;
-		}
-		return null;
-	}
-
-	private log(type: string, detail: string): void {
-		this.events.push({ t: Math.round(this.t * 10) / 10, type, detail });
+	/** one line in the arcade's own short log (window.__ARCADE.state().events); the bus is the fuller record */
+	log(type: string, detail: string): void {
+		this.events.push({ t: Math.round(this.kernel.time.t * 10) / 10, type, detail });
 		if (this.events.length > 200) this.events.shift();
 	}
 
-	/** eval / harness surface */
-	state(): unknown {
-		const s = this.session;
-		return {
-			body: this.body.state(),
-			session: { playSec: s.playSec, activeSec: s.activeSec, kicks: s.kicks, strokes: s.strokes, steps: s.steps, breaches: s.breaches, bestBreachM: s.bestBreachM, places: s.places, distanceM: s.distanceM },
-			week: this.progress.thisWeek(), tideWeeks: this.progress.tideWeeks(),
-			breach: this.breach.state(), passage: this.passages.run ? { id: this.passages.run.def.id, t: this.passages.run.t, best: this.passages.run.best } : null,
-			events: this.events.slice(-40), card: this.hud.cardOpen, mark: this.deepMark,
-			craft: this.fleet.active ? { id: this.fleet.active.id, ...this.fleet.active.pose(), speed: this.fleet.active.speed, status: this.fleet.active.status(), source: this.fleet.ctx.source, readout: this.fleet.active.readout ? this.fleet.active.readout() : [], ...(this.fleet.active.telemetry ? this.fleet.active.telemetry() : {}) } : null,
-			near: this.fleet.nearest ? this.fleet.nearest.id : null, prompt: this.fleet.prompt, mode: this.app.playerMode,
-			berths: this.fleet.world.berths, fleet: (this.fleet.crafts as { id: string }[]).map((c) => c.id),
-		};
+	// ------------------------------------------------------------------ what the harness reads
+
+	/** the blocks of state this file owns; every other owner adds its own (kernel.registry.state.add) */
+	private addState(): void {
+		const k = this.kernel, st = k.registry.state, fleet = this.fleet;
+		st.add('body', () => this.body.state());
+		st.add('session', () => { const s = this.session; return { playSec: s.playSec, activeSec: s.activeSec, kicks: s.kicks, strokes: s.strokes, steps: s.steps, breaches: s.breaches, bestBreachM: s.bestBreachM, places: s.places, distanceM: s.distanceM }; });
+		st.add('week', () => this.progress.thisWeek());
+		st.add('tideWeeks', () => this.progress.tideWeeks());
+		st.add('events', () => this.events.slice(-40));
+		st.add('card', () => k.hud.card.open);
+		st.add('craft', () => (fleet.active ? { id: fleet.active.id, ...fleet.active.pose(), speed: fleet.active.speed, status: fleet.active.status(), source: fleet.ctx.source, readout: fleet.active.readout ? fleet.active.readout() : [], ...(fleet.active.telemetry ? fleet.active.telemetry() : {}) } : null));
+		st.add('near', () => (fleet.nearest ? fleet.nearest.id : null));
+		st.add('prompt', () => fleet.prompt);
+		st.add('mode', () => this.app.playerMode);
+		st.add('berths', () => fleet.world.berths);
+		st.add('fleet', () => fleet.crafts.map((c) => c.id));
+		// ---- new at Keel: the last events on the bus, the clock, the flags in force, what the interface was told
+		st.add('bus', () => k.bus.recent(24));
+		st.add('clock', () => ({ date: k.clock.dayKey(), week: k.clock.weekKey(), seed: k.clock.seed(), set: k.clock.overridden, t: Math.round(k.time.t * 100) / 100 }));
+		st.add('flags', () => k.flags.active());
+		st.add('hud', () => k.hud.snapshot());
+		st.add('markers', () => k.markers.list().map((m) => ({ id: m.id, kind: m.kind, x: Math.round(m.x * 10) / 10, y: Math.round(m.y * 10) / 10, z: Math.round(m.z * 10) / 10, label: m.label ?? null })));
+	}
+
+	/** Eval / harness surface: every state block, or only the named ones (a playtest policy lists
+	 *  what it needs, so the 30 samples a second stay small). */
+	state(only?: string[]): Record<string, unknown> {
+		return this.kernel.registry.state.snapshot(only);
 	}
 }
 
