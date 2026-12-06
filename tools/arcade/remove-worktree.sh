@@ -6,7 +6,7 @@
 # Refuses when the worktree has uncommitted changes or untracked files. Removes only what the tools
 # made (the node_modules links, the Vite cache, the harness build); harness output in .local/ is
 # deleted only with --discard-output. --delete-branch deletes the branch only when it holds no
-# commits of its own. Run it from another worktree.
+# commits of its own (its tip is on another branch or under a tag). Run it from another worktree.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 while IFS='=' read -r k v; do [[ "$k" =~ ^[A-Z][A-Z0-9_]*$ ]] || continue; if eval "[ -z \"\${$k+x}\" ]"; then printf -v "$k" '%s' "$v"; fi; done < "$HERE/limits.env"
@@ -28,10 +28,12 @@ rm -rf "$DIR/apps/tidewater-dolphin/.vite" "$DIR/tools/playtest/.build"
 git -C "$TW_MAIN_REPO" worktree remove "$DIR"
 echo "removed worktree $DIR"
 if [ "$DELBR" = 1 ]; then
-  BASE="$(git -C "$TW_MAIN_REPO" merge-base "$BR" "$TW_KEEL_TAG" 2>/dev/null || true)"
-  if [ -n "$BASE" ] && [ "$(git -C "$TW_MAIN_REPO" rev-parse "$BR")" = "$BASE" ]; then
-    git -C "$TW_MAIN_REPO" branch -D "$BR" >/dev/null && echo "deleted branch $BR (it held no commits of its own)"
+  # only a branch with nothing of its own: its tip must be reachable from another branch or a tag
+  TIP="$(git -C "$TW_MAIN_REPO" rev-parse "$BR")"
+  ELSEWHERE="$(git -C "$TW_MAIN_REPO" for-each-ref --contains "$TIP" --format='%(refname)' refs/heads refs/tags | grep -v "^refs/heads/$BR\$" | head -1 || true)"
+  if [ -n "$ELSEWHERE" ]; then
+    git -C "$TW_MAIN_REPO" branch -D "$BR" >/dev/null && echo "deleted branch $BR (its commits are all in ${ELSEWHERE#refs/*/})"
   else
-    echo "branch $BR kept: it has commits of its own"
+    echo "branch $BR kept: it has commits of its own (bundle them: tools/arcade/bundle.sh)"
   fi
 fi
