@@ -6,8 +6,34 @@
 
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
+import { acquireMeasure, acquirePlaySlot, machineBusy } from '../../arcade/lib/locks.mjs';
+import { LIMITS } from '../../arcade/lib/limits.mjs';
+import { diskFreeGiB } from '../../arcade/lib/machine.mjs';
 
-export async function launch({ viewport = { width: 1280, height: 720 }, fakeCamera = null, software = !!process.env.PLAYTEST_SOFTWARE, headless = true } = {}) {
+// Every browser that runs a game takes one of the machine's two play slots (or, for a measurement,
+// the machine alone) before it starts, and gives it back when it closes. `slot`: 'play' (default),
+// 'measure', or 'none' for a browser that does not run a game (the caller says why).
+export async function launch({ viewport = { width: 1280, height: 720 }, fakeCamera = null, software = !!process.env.PLAYTEST_SOFTWARE, headless = true, slot = 'play', label = '' } = {}) {
+  const free = diskFreeGiB();
+  if (slot !== 'none' && free !== null && free < LIMITS.TW_MAC_RUN_GB) {
+    throw new Error(`game run refused: ${free} GiB free on ${LIMITS.TW_MAC_VOLUME}, the limit is ${LIMITS.TW_MAC_RUN_GB} GiB. Free space you generated (frames, videos, builds), or write to COORDINATION/LEKAN.md.`);
+  }
+  const what = label || process.argv.slice(1).join(' ').replace(/\S*\/(tools\/)/, '$1').slice(0, 100);
+  const lock = slot === 'measure' ? await acquireMeasure({ label: what }) : slot === 'play' ? await acquirePlaySlot({ label: what }) : null;
+  try {
+    const out = await launchBrowser({ viewport, fakeCamera, software, headless });
+    out.lock = lock;
+    /** other game runs and transfers on the machine right now (for the run's record) */
+    out.others = () => machineBusy(lock ? lock.file : null);
+    if (lock) out.browser.on('disconnected', () => lock.release());
+    return out;
+  } catch (e) {
+    if (lock) lock.release();
+    throw e;
+  }
+}
+
+async function launchBrowser({ viewport, fakeCamera, software, headless }) {
   const args = [
     '--ignore-gpu-blocklist', '--enable-unsafe-webgpu', '--disable-gpu-watchdog', '--disable-hang-monitor',
     '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling',

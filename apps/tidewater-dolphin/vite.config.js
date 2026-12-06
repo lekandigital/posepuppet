@@ -48,8 +48,14 @@ const MIME = {
 
 function staticRoots() {
 
+	let building = false;
 	return {
 		name: 'bodyarcade-static-roots',
+		configResolved( config ) {
+
+			building = config.command === 'build';
+
+		},
 		configureServer( server ) {
 
 			server.middlewares.use( ( req, res, next ) => {
@@ -88,6 +94,9 @@ function staticRoots() {
 		},
 		closeBundle() {
 
+			// only a real build fills dist/: the dev server also runs this hook when it closes or
+			// restarts, and used to leave a 100 MB copy of the public folders in every worktree
+			if ( ! building ) return;
 			// vendor first so app assets win on a path collision (there are none today)
 			for ( const root of [ VENDOR_PUBLIC, APP_PUBLIC ] ) if ( existsSync( root ) ) cpSync( root, DIST, { recursive: true } );
 			if ( POSE_PUBLIC ) {
@@ -106,6 +115,9 @@ function staticRoots() {
 export default defineConfig( {
 	base: './',
 	publicDir: false,
+	// each worktree keeps its own dependency cache: node_modules is a link shared by every worktree,
+	// and a shared cache made every dev server re-optimise its dependencies on start
+	cacheDir: resolve( APP, '.vite' ),
 	plugins: [ staticRoots() ],
 	resolve: {
 		alias: {

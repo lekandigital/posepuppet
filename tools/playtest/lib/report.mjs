@@ -73,8 +73,12 @@ export function markdown(run) {
   L.push(`# Playtest: ${run.game.label} · ${run.motion.name}`);
   L.push('');
   L.push(`- When: ${run.started} · machine: ${run.env.machine} · renderer: ${run.env.webgpu ? `WebGPU ${run.env.webgpu.vendor}/${run.env.webgpu.architecture}` : 'no WebGPU'} · WebGL: ${run.env.webgl}`);
-  L.push(`- Viewport ${run.env.size?.join('×')} · headless · capture ${run.capture ? 'on (CDP screencast; costs some fps)' : 'off'}`);
-  if (run.loadStart) L.push(`- Machine load (1/5/15 min) at start ${run.loadStart.join(' / ')}, at end ${run.loadEnd?.join(' / ')} on ${run.cores} cores${run.loadStart[0] > run.cores ? ' — **overloaded: frame times are not product numbers**' : ''}`);
+  L.push(`- Viewport ${run.env.size?.join('×')} · headless · capture ${run.capture ? `on (${run.captureStats?.fps ?? '?'} frames a second, ${run.captureStats?.frameMB ?? '?'} MB of frames, deleted; costs some fps)` : 'off'}`);
+  if (run.machine) {
+    const m = run.machine, pair = (x, y, u) => (x === null || x === undefined ? '?' : `${x}${u} → ${y}${u}`);
+    L.push(`- Machine: load ${m.start.load.join(' / ')} → ${m.end.load.join(' / ')} on ${m.start.cores} cores · memory free ${pair(m.start.memFreePct, m.end.memFreePct, '%')} · swap in use ${pair(m.start.swapUsedMB, m.end.swapUsedMB, ' MB')} · disk free ${pair(m.start.diskFreeGiB, m.end.diskFreeGiB, ' GiB')}`);
+    L.push(run.pressure?.length ? `- **Taken under pressure (${run.pressure.join(', ')}): frame times are not product numbers; repeat before relying on them**` : `- Machine quiet${run.measurement ? ' (a measurement: the machine alone, uncaptured)' : ''}: frame times can be used`);
+  } else if (run.loadStart) L.push(`- Machine load (1/5/15 min) at start ${run.loadStart.join(' / ')}, at end ${run.loadEnd?.join(' / ')} on ${run.cores} cores${run.loadStart[0] > run.cores ? ' — **overloaded: frame times are not product numbers**' : ''}`);
   L.push(`- Motion: ${run.motion.source} · ${run.motion.duration?.toFixed?.(1)} s · ${run.motion.signals} signals · PPC ${run.motion.ppc ? 'on' : 'off'}`);
   if (a.signalPosting) L.push(`- Signal posting lateness: p50 ${a.signalPosting.p50ms} ms, p95 ${a.signalPosting.p95ms} ms`);
   L.push('');

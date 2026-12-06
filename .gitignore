@@ -164,3 +164,11 @@ apps/tidewater-dolphin/eval/captures/
 !assets/future-games/**
 # the asset tools' node_modules may be a symlink into a scratch install (not a directory for git)
 apps/tidewater-dolphin/tools/assets/node_modules
+
+# ---- Tidewater game work (game/* branches)
+# worktrees link node_modules into the main checkout (two symlinks); never commit the links
+node_modules
+# each worktree's own Vite cache (vite.config.js cacheDir)
+.vite/
+# harness output and scratch
+.local/
