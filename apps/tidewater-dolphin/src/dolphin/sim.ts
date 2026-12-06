@@ -29,6 +29,20 @@
 //  - a tail-stroke tap may lunge TAP_OVERSHOOT above the cap, never further.
 //  - BRAKE_TAU 0.15 → 0.35 s (cruise → hover in ~0.8 s instead of 0.33 s).
 
+//
+// Prompt 01 The Verb (Tidewater game, 2026-12-06) — OPT-IN additions, in the manner of the kick
+// model: setVerb(). Until it is called nothing below runs, `step()` takes exactly the path it took,
+// and the replay digest is unchanged (test/arcade/verb/sim.ts asserts it). With it on:
+//  - launch(): on a burst the dolphin turns upward and climbs to the surface fast enough to break
+//    it about a second after the player stood, leaving the water with a set vertical speed;
+//  - hop(): a low skip out of the water that keeps and adds speed (porpoising);
+//  - in the air: a breath of slow time at the top of a high leap, a spin about the long axis from
+//    a lean, and a nose that follows the arc only as far as the player's form allows, so an entry
+//    is clean or flat;
+//  - the cruising speed rises with the surge tier; a dolphin left deep by a standing player floats
+//    back up toward cruising depth.
+// Every constant is in VERB_SIM. All of it is deterministic: no clock, no randomness.
+
 import type { WorldSampler } from './worldSampler';
 
 export type AssistMode = 'full' | 'standard' | 'expert';
@@ -141,6 +155,119 @@ export const SIM = {
   WEDGE_PROBE_OFFSET: 1.2,   // m fore/aft/lateral probe offsets [DERIVED ≈ body half-length, flagged]
 } as const;
 
+/** The verb's feel constants (opt-in path only). Speeds m/s, angles rad, times s. */
+export const VERB_SIM = {
+  // launch
+  LAUNCH_ANGLE: 1.19,        // nose above the horizon at the surface (68°): high, and still crossing the frame
+  LAUNCH_PITCH_RATE: 7.5,    // rad/s — the turn upward
+  LAUNCH_ACCEL: 45,          // m/s² toward the climb speed
+  LAUNCH_RISE_S: 0.7,        // from depth d the climb takes about this long whatever the tier: the surface breaks
+                             // about a second after the stand (0.55 measured 0.72 s by the synthetic player, 0.7 about 0.95 s)
+  LAUNCH_RISE_MIN: 3.5,      // the climb is never slower than this …
+  LAUNCH_RISE_MAX: 10,       // … or faster than this
+  LAUNCH_BLEND_M: 1.2,       // over the last metres the climb becomes the exit speed (the final drive)
+  LAUNCH_MIN_AIR_VY: 1.6,    // slower than this at the surface is a surfacing, not a leap
+  LAUNCH_TURN_FLOOR: 0.55,   // a launch too shallow to finish its turn keeps this share of its speed
+  LAUNCH_FULL_DEPTH: 2.0,    // m of water above the dolphin for a full launch; with none it has LAUNCH_SHALLOW of its speed
+  LAUNCH_SHALLOW: 0.5,
+  LAUNCH_MAX_S: 2.4,         // a launch that has not surfaced by now is abandoned
+  EXIT_VY_MAX: 9.8,          // m/s upward at the surface = 6.0 m of air: about the best a real bottlenose does
+  // air
+  HANG: 0.42,                // at the top of a high leap time runs this much slower …
+  HANG_VY: 1.7,              // … while the vertical speed is within about this of zero
+  HANG_MIN_VY0: 5.0,         // only leaps that left the water at least this fast get the breath
+  FORM_TAU: 0.2,             // s — the nose follows the player's form with this lag
+  FLAT_PITCH: 0.06,          // rad — where the nose sits when the form is gone: belly down
+  SPIN_RATE: 7.0,            // rad/s about the long axis at a full lean
+  SPIN_ON: 0.5,              // lean beyond this spins; below it the roll finishes its turn
+  // entry
+  CLEAN_NOSE: 0.44,          // rad (25°) — nose within this of the line of fall …
+  CLEAN_ROLL: 0.6,           // … and within this of a whole number of turns: a clean entry
+  CLEAN_KEEP: 0.9,           // speed kept through a clean entry
+  FLAT_KEEP: 0.35,           // … and through a flat one
+  // porpoising
+  HOP_VY: 3.6,               // m/s upward
+  HOP_GRAVITY: 10,           // a skip is quicker than a leap
+  HOP_MAX_DEPTH: 1.6,        // m below the resting ceiling: deeper than this there is no skip
+  HOP_OVER: 2.5,             // m/s a run of skips may carry above the cruising speed
+  HOP_HOLD_S: 1.3,           // the speed above cruise is held this long after a skip lands
+  // swimming
+  FLOAT_DEPTH: 0.9,          // m — the cruising depth a standing player's dolphin returns to
+  FLOAT_UP: 1.5,             // m/s at most
+  FLOAT_BAND: 1.5,           // m over which the float eases in
+  CRUISE_MAX: 9,             // the surge never raises cruise beyond the old burst cap
+} as const;
+
+export interface VerbLaunch {
+  /** vertical speed the dolphin is to leave the water with */
+  vy: number;
+  /** nose above the horizon at the surface */
+  angle: number;
+  /** climb speed (along the nose) while deep */
+  rise: number;
+  /** pitch when the launch began (the turn is measured from here) */
+  pitch0: number;
+  t: number;
+}
+
+export interface VerbAir {
+  on: boolean;
+  /** a skip (porpoising), not a leap */
+  hop: boolean;
+  t: number;
+  /** vertical speed leaving the water */
+  vy0: number;
+  /** highest point so far (world y) */
+  apexY: number;
+  apexed: boolean;
+  /** total rotation about the long axis, rad (signed) */
+  spin: number;
+  /** 0..1: how well the nose is following the arc (the player's form, lagged) */
+  form: number;
+}
+
+export interface VerbEntry {
+  /** counts up by one on every entry */
+  seq: number;
+  clean: boolean;
+  hop: boolean;
+  /** angle between the nose and the line of fall, rad */
+  nose: number;
+  /** roll away from a whole number of turns, rad */
+  rollOff: number;
+  /** highest point of the leap above y = 0, m */
+  apexM: number;
+  /** whole turns completed */
+  spins: number;
+  airS: number;
+  /** speed carried into the water, m/s */
+  speed: number;
+}
+
+/** What the game sets and reads on the opt-in path (sim.verb; null until setVerb(true)). */
+export interface VerbState {
+  /** cruising speed for the surge tier (MAX_SPEED..CRUISE_MAX) */
+  cruise: number;
+  /** 0..1 the player's form right now (tall and still = 1); read in the air */
+  formIn: number;
+  /** -1..1 lean that spins the dolphin in the air */
+  spinIn: number;
+  /** flat entries are forgiven (full assist): any entry not mid-spin is clean */
+  soft: boolean;
+  /** a standing player's dolphin floats back to cruising depth */
+  float: boolean;
+  launch: VerbLaunch | null;
+  air: VerbAir;
+  /** counts up when the dolphin leaves the water, and at the top of the arc */
+  airSeq: number;
+  apexSeq: number;
+  entry: VerbEntry;
+  /** seconds of speed-above-cruise still held after a skip */
+  hopHold: number;
+  launches: number;
+  hops: number;
+}
+
 export interface SimState {
   phase: Phase;
   x: number; y: number; z: number;
@@ -181,6 +308,9 @@ export class SwimSim {
   private inContact = false;
   private wedgeT = 0;
   private lastDispSpeed = 0;
+
+  /** Prompt 01 The Verb: null (the default) = every path below is the one it always was. */
+  verb: VerbState | null = null;
 
   constructor(readonly sampler: WorldSampler) {
     this.band = Math.min(SIM.SHORE_BAND, sampler.containmentBand ?? SIM.SHORE_BAND);
@@ -223,6 +353,206 @@ export class SwimSim {
     this.inContact = false;
     this.wedgeT = 0;
     this.lastDispSpeed = 0;
+    if (this.verb) this.verb = SwimSim.freshVerb();
+  }
+
+  // ------------------------------------------------------------------ the verb (opt-in)
+
+  private static freshVerb(): VerbState {
+    return {
+      cruise: SIM.MAX_SPEED, formIn: 1, spinIn: 0, soft: false, float: true,
+      launch: null,
+      air: { on: false, hop: false, t: 0, vy0: 0, apexY: 0, apexed: false, spin: 0, form: 1 },
+      airSeq: 0, apexSeq: 0,
+      entry: { seq: 0, clean: true, hop: false, nose: 0, rollOff: 0, apexM: 0, spins: 0, airS: 0, speed: 0 },
+      hopHold: 0, launches: 0, hops: 0,
+    };
+  }
+
+  /** Switch the verb's physics on or off. Off (the default) is the simulation exactly as it was. */
+  setVerb(on: boolean): void {
+    if (on && !this.verb) this.verb = SwimSim.freshVerb();
+    else if (!on) this.verb = null;
+  }
+
+  /** The cruising speed for the player's surge tier (clamped to MAX_SPEED..CRUISE_MAX). */
+  setVerbCruise(v: number): void {
+    if (this.verb) this.verb.cruise = clamp(v, SIM.MAX_SPEED, VERB_SIM.CRUISE_MAX);
+  }
+
+  /**
+   * A burst: turn upward and leave the water with vertical speed `vy` (clamped to what a real
+   * dolphin does). False when it cannot happen (not swimming, already launching, under a roof).
+   */
+  launch(vy: number): boolean {
+    const v = this.verb, s = this.state;
+    if (!v || s.phase !== 'swim' || v.launch) return false;
+    if (this.ceilAt && this.ceilAt(s.x, s.z) < 1e6) return false; // inside a cave: no leap
+    const depth = Math.max(0, SIM.SURFACE_Y - s.y);
+    const angle = VERB_SIM.LAUNCH_ANGLE;
+    // a leap needs water to build in: from the surface it is a small one
+    const room = VERB_SIM.LAUNCH_SHALLOW + (1 - VERB_SIM.LAUNCH_SHALLOW) * clamp(depth / VERB_SIM.LAUNCH_FULL_DEPTH, 0, 1);
+    v.launch = {
+      vy: clamp(vy * room, 0, VERB_SIM.EXIT_VY_MAX),
+      angle,
+      rise: clamp(depth / VERB_SIM.LAUNCH_RISE_S, VERB_SIM.LAUNCH_RISE_MIN, VERB_SIM.LAUNCH_RISE_MAX) / Math.sin(angle),
+      pitch0: s.pitch,
+      t: 0,
+    };
+    v.launches++;
+    return true;
+  }
+
+  /** A skip (porpoising): out of the water in a low arc, keeping its speed and adding `boost`. */
+  hop(boost: number): boolean {
+    const v = this.verb, s = this.state;
+    if (!v || s.phase !== 'swim' || v.launch) return false;
+    if (SIM.SURFACE_Y - s.y > VERB_SIM.HOP_MAX_DEPTH) return false;
+    if (this.ceilAt && this.ceilAt(s.x, s.z) < 1e6) return false;
+    s.speed = Math.min(s.speed + boost, Math.max(s.speed, v.cruise + VERB_SIM.HOP_OVER));
+    s.phase = 'air';
+    s.vx = Math.sin(s.yaw) * s.speed;
+    s.vz = Math.cos(s.yaw) * s.speed;
+    s.vy = VERB_SIM.HOP_VY;
+    s.y = Math.max(s.y, SIM.SURFACE_Y);
+    this.beginAir(true);
+    v.hops++;
+    return true;
+  }
+
+  /** Multiply the exit speed of the launch in progress (the reach, a rising swell), within the cap. */
+  boostLaunch(f: number): void {
+    const L = this.verb ? this.verb.launch : null;
+    if (L) L.vy = Math.min(L.vy * f, VERB_SIM.EXIT_VY_MAX);
+  }
+
+  private beginAir(hop: boolean): void {
+    const v = this.verb!, s = this.state;
+    v.air = { on: true, hop, t: 0, vy0: s.vy, apexY: s.y, apexed: s.vy <= 0, spin: 0, form: 1 };
+    v.airSeq++;
+  }
+
+  /** the climb of a launch: nose up, straight, fast; ballistic at the surface */
+  private stepLaunch(dt: number): void {
+    const s = this.state, v = this.verb!, L = v.launch!, V = VERB_SIM;
+    L.t += dt;
+    const target = -L.angle;
+    s.pitch += clamp(target - s.pitch, -V.LAUNCH_PITCH_RATE * dt, V.LAUNCH_PITCH_RATE * dt);
+    s.roll -= s.roll * Math.min(1, 6 * dt);
+    const depth = SIM.SURFACE_Y - s.y;
+    const exit = L.vy / Math.sin(L.angle);
+    const want = exit + (L.rise - exit) * clamp(depth / V.LAUNCH_BLEND_M, 0, 1);
+    s.speed += clamp(want - s.speed, -V.LAUNCH_ACCEL * dt, V.LAUNCH_ACCEL * dt);
+    const cp = Math.cos(s.pitch);
+    let vx = Math.sin(s.yaw) * cp * s.speed;
+    let vz = Math.cos(s.yaw) * cp * s.speed;
+    const vy = -Math.sin(s.pitch) * s.speed;
+    let nx = s.x + vx * dt, nz = s.z + vz * dt;
+    if (!this.inWater(nx, nz)) { nx = s.x; nz = s.z; vx = 0; vz = 0; } // against the shore the climb is straight up
+    s.wvx = vx; s.wvy = vy; s.wvz = vz;
+    const ny = s.y + vy * dt;
+    if (ny > SIM.SURFACE_Y) {
+      // the surface: a leap if it is going up fast enough, otherwise the dolphin has simply come up
+      const span = Math.abs(target - L.pitch0);
+      const turn = span > 1e-3 ? clamp(1 - Math.abs(target - s.pitch) / span, 0, 1) : 1;
+      const outVy = L.vy * (V.LAUNCH_TURN_FLOOR + (1 - V.LAUNCH_TURN_FLOOR) * turn);
+      v.launch = null;
+      s.x = nx; s.z = nz;
+      if (outVy >= V.LAUNCH_MIN_AIR_VY) {
+        const h = outVy / Math.tan(L.angle);
+        s.phase = 'air';
+        s.vx = Math.sin(s.yaw) * h;
+        s.vz = Math.cos(s.yaw) * h;
+        s.vy = outVy;
+        s.y = ny;
+        s.breachCount += 1;
+        this.beginAir(false);
+      } else {
+        s.y = SIM.SURFACE_Y;
+        s.speed = Math.min(s.speed, v.cruise);
+      }
+      return;
+    }
+    const floor = -this.depthAt(nx, nz) + SIM.SEABED_CLEAR;
+    s.x = nx; s.z = nz;
+    s.y = Math.max(ny, Math.min(floor, s.y));
+    if (L.t > V.LAUNCH_MAX_S) v.launch = null;
+  }
+
+  /** the air on the opt-in path: a breath at the top, a spin from a lean, a nose that follows the player's form */
+  private stepAirVerb(dt: number): void {
+    const s = this.state, v = this.verb!, V = VERB_SIM;
+    if (!v.air.on) this.beginAir(false); // a leap begun the old way (speed and a steep climb)
+    const A = v.air;
+    A.t += dt;
+    let d = dt;
+    if (!A.hop && A.vy0 >= V.HANG_MIN_VY0) d = dt * (1 - V.HANG * Math.exp(-((s.vy / V.HANG_VY) ** 2)));
+    s.vy -= (A.hop ? V.HOP_GRAVITY : SIM.BREACH_GRAVITY) * d;
+    s.x += s.vx * d;
+    s.y += s.vy * d;
+    s.z += s.vz * d;
+    if (s.y > A.apexY) A.apexY = s.y;
+    if (!A.apexed && s.vy <= 0) { A.apexed = true; v.apexSeq++; }
+
+    // the nose: on the arc going up; coming down it follows the arc as far as the player's form allows
+    const hSpeed = Math.hypot(s.vx, s.vz) || 1e-6;
+    const tangent = clamp(-Math.atan2(s.vy, hSpeed), -SIM.PITCH_MAX, SIM.PITCH_MAX);
+    const formIn = v.soft ? Math.max(v.formIn, Math.abs(v.spinIn) > 0.7 ? 0 : 1) : v.formIn;
+    A.form += (clamp(formIn, 0, 1) - A.form) * (1 - Math.exp(-dt / V.FORM_TAU));
+    s.pitch = s.vy > 0 || A.hop ? tangent : V.FLAT_PITCH + (tangent - V.FLAT_PITCH) * A.form;
+
+    // the spin: a lean turns the dolphin about its long axis; let go and it finishes the turn it is in
+    if (!A.hop) {
+      const TWO_PI = 2 * Math.PI;
+      if (Math.abs(v.spinIn) > V.SPIN_ON) {
+        const step = Math.sign(v.spinIn) * V.SPIN_RATE * dt;
+        s.roll += step;
+        A.spin += step;
+      } else {
+        const nearest = Math.round(s.roll / TWO_PI) * TWO_PI;
+        const step = clamp(nearest - s.roll, -V.SPIN_RATE * dt, V.SPIN_RATE * dt);
+        s.roll += step;
+        A.spin += step;
+      }
+    } else {
+      s.roll -= s.roll * 2 * dt;
+    }
+
+    if (s.y <= SIM.SURFACE_Y && s.vy < 0) {
+      const TWO_PI = 2 * Math.PI;
+      const rollOff = Math.abs(s.roll - Math.round(s.roll / TWO_PI) * TWO_PI);
+      const nose = Math.abs(tangent - s.pitch);
+      const clean = A.hop || (nose <= V.CLEAN_NOSE && rollOff <= V.CLEAN_ROLL);
+      const vIn = Math.hypot(s.vx, s.vy, s.vz);
+      v.entry = {
+        seq: v.entry.seq + 1, clean, hop: A.hop, nose, rollOff, apexM: A.apexY,
+        spins: Math.floor(Math.abs(A.spin) / TWO_PI + 0.12), airS: A.t, speed: vIn,
+      };
+      s.phase = 'swim';
+      s.yaw = Math.atan2(s.vx, s.vz);
+      s.splashed = true;
+      const h = Math.hypot(s.vx, s.vz) || 1e-6;
+      if (A.hop) {
+        // a skip lands as it left: all of its speed, along the surface
+        s.speed = h;
+        s.pitch = 0;
+        s.wvx = s.vx; s.wvy = 0; s.wvz = s.vz;
+        v.hopHold = V.HOP_HOLD_S;
+      } else {
+        s.speed = vIn * (clean ? V.CLEAN_KEEP : V.FLAT_KEEP);
+        s.breachCooldown = SIM.BREACH_COOLDOWN_S;
+        if (!clean) s.pitch = Math.min(s.pitch, 0.15);
+        s.wvx = (s.vx / h) * s.speed;
+        s.wvy = 0;
+        s.wvz = (s.vz / h) * s.speed;
+      }
+      s.roll = clamp(s.roll - Math.round(s.roll / TWO_PI) * TWO_PI, -SIM.ROLL_MAX, SIM.ROLL_MAX);
+      A.on = false;
+      if (!this.inWater(s.x, s.z)) {
+        s.x -= s.vx * 0.2;
+        s.z -= s.vz * 0.2;
+      }
+    }
   }
 
   /**
@@ -253,8 +583,14 @@ export class SwimSim {
     if (s.breachCooldown > 0) s.breachCooldown = Math.max(0, s.breachCooldown - dt);
 
     if (s.phase === 'air') {
-      this.stepAir(dt);
+      if (this.verb) this.stepAirVerb(dt);
+      else this.stepAir(dt);
       return;
+    }
+    const verb = this.verb;
+    if (verb) {
+      if (verb.hopHold > 0) verb.hopHold = Math.max(0, verb.hopHold - dt);
+      if (verb.launch) { this.stepLaunch(dt); return; }
     }
 
     // step-start position (cp05: actual-displacement speed for anti-wedge)
@@ -293,7 +629,9 @@ export class SwimSim {
     // Sustained speed is governed (cruise 5 / burst 9). Everything that ARRIVES at a cap does
     // so on a curve, and everything that finds itself above a cap (charge released, breach
     // re-entry, a tail-stroke lunge) bleeds back down — the speed never steps.
-    const cap = intent.burst ? SIM.BURST_MAX_SPEED : SIM.MAX_SPEED;
+    // (the verb: cruise rises with the surge tier, and a run of skips may hold speed above it)
+    const cruise = verb ? verb.cruise : SIM.MAX_SPEED;
+    const cap = Math.max(intent.burst ? SIM.BURST_MAX_SPEED : SIM.MAX_SPEED, cruise) + (verb && verb.hopHold > 0 ? VERB_SIM.HOP_OVER : 0);
     if (intent.kicks > 0) {
       const amp = SIM.KICK_AMP_FLOOR + (1 - SIM.KICK_AMP_FLOOR) * clamp(intent.kickAmp, 0, 1);
       s.surge += intent.kicks * SIM.KICK_IMPULSE * amp;
@@ -307,7 +645,7 @@ export class SwimSim {
     if (swim > 0 && !intent.brake) {
       // hold-to-swim: thrust toward the held target (analog: SWIM_MIN_FRAC..1 × cruise), fading
       // over the last SWIM_TAPER m/s so arrival at the target is a curve, not a clamp
-      const target = SIM.MAX_SPEED * (SIM.SWIM_MIN_FRAC + (1 - SIM.SWIM_MIN_FRAC) * swim);
+      const target = cruise * (SIM.SWIM_MIN_FRAC + (1 - SIM.SWIM_MIN_FRAC) * swim);
       const a = SIM.SWIM_ACCEL * (0.6 + 0.4 * swim);
       // the drag-balance term makes the equilibrium land ON the target (thrust = drag there)
       const headroom = clamp((target - s.speed) / SIM.SWIM_TAPER + target / (SIM.GLIDE_TAU * a), 0, 1);
@@ -323,13 +661,18 @@ export class SwimSim {
     } else if (this.assist === 'full' && !intent.autopilot && s.speed < SIM.DRIFT_SPEED) {
       s.speed += ((SIM.DRIFT_SPEED - s.speed) * dt) / SIM.DRIFT_TAU; // never strands
     }
-    s.speed = clamp(s.speed, 0, SIM.BURST_MAX_SPEED + SIM.TAP_OVERSHOOT);
+    s.speed = clamp(s.speed, 0, (verb ? Math.max(SIM.BURST_MAX_SPEED, cap) : SIM.BURST_MAX_SPEED) + SIM.TAP_OVERSHOOT);
 
     // --- velocity chases facing (Track E: body leads, velocity follows) ---
     const cp = Math.cos(s.pitch);
     const dx = Math.sin(s.yaw) * cp * s.speed;
     const dz = Math.cos(s.yaw) * cp * s.speed;
-    const dy = -Math.sin(s.pitch) * s.speed - intent.depthTrim * SIM.TRIM_SPEED;
+    let dy = -Math.sin(s.pitch) * s.speed - intent.depthTrim * SIM.TRIM_SPEED;
+    if (verb && verb.float && intent.depthTrim <= 0 && Math.abs(intent.pitch) < 0.15 && !intent.autopilot) {
+      // the verb: a standing player's dolphin drifts back up to cruising depth (never stranded deep)
+      const below = SIM.SURFACE_Y - VERB_SIM.FLOAT_DEPTH - s.y;
+      if (below > 0) dy += VERB_SIM.FLOAT_UP * Math.min(1, below / VERB_SIM.FLOAT_BAND);
+    }
     const dmag = Math.hypot(dx, dy, dz);
     const tau = velFollowTau(s.speed);
     const k = 1 - Math.exp(-dt / tau);
