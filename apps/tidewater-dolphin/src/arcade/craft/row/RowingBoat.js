@@ -76,7 +76,12 @@ export class RowingCraft {
 		this.id = id;
 		this.name = S.name;
 		this.kind = 'row';
-		this.boardRadius = id === 'scull' ? 6 : 5;
+		// Reach is measured to the hull, and the boats lie BEHIND the float, where the dolphin cannot go
+		// (water under 1.8 m is shore to the swim simulation; its current holds a swimmer three to five
+		// metres off the float's seaward edge and carries them along it). Ten metres (twelve for a
+		// swimmer) reaches a boat from as far off that edge as a seaplane's float is reached from.
+		// Which craft is offered is decided by who the player is alongside, not by this (kernel/boarding.ts).
+		this.boardRadius = 10;
 		this.boardSpan = id === 'scull' ? 3 : 1.8; // metres of hull either side of amidships that can be come alongside
 		this.world = world;
 		const mats = world.mats;

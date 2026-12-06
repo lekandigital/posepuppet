@@ -10,8 +10,8 @@ const WEST = -Math.PI / 2;
 const swim = 2; // a swimmer's extra reach
 const at = (id: string, x: number, z: number, span: number, radius: number): BoardCandidate => ({ id, x, y: 0, z, psi: WEST, span, radius });
 const FLEET = (extra = swim): BoardCandidate[] => [
-  at('rowboat', 41.5, -3.8, 1.8, 5 + extra),
-  at('scull', 27, -3.35, 3, 6 + extra),
+  at('rowboat', 41.5, -3.8, 1.8, 10 + extra),
+  at('scull', 27, -3.35, 3, 10 + extra),
   at('m33', 44, 0.18, 1, 7 + extra),
   at('mc72', 32.5, 0.16, 2.5, 7 + extra),
   at('s6b', 21, 0.17, 2.5, 7 + extra),
@@ -53,9 +53,9 @@ ok('with no heading known the nearer hull end wins', who(36, 1.5, null) === 'mc7
 
 // ---- reach
 ok('twenty metres off, nothing is offered', who(27, 20, SOUTH) === null);
-ok('at the edge of reach the craft on offer is held a little farther out, so the offer does not blink', who(41.5, 3.4, SOUTH) !== 'rowboat' && who(41.5, 3.4, SOUTH, 'rowboat') === 'rowboat' && who(41.5, 5, SOUTH, 'rowboat') !== 'rowboat', [who(41.5, 3.4, SOUTH), who(41.5, 3.4, SOUTH, 'rowboat'), who(41.5, 5, SOUTH, 'rowboat')]);
-ok('the scull is within a swimmer\'s reach from 4.5 m off the seaward edge, and not from 6 m', who(27, 4.5, SOUTH) === 'scull' && who(27, 6, SOUTH) !== 'scull', [who(27, 4.5, SOUTH), who(27, 6, SOUTH)]);
-ok('on foot the reach is shorter than for a swimmer', craftInReach({ x: 41.5, y: 0.6, z: 2.6, heading: null }, FLEET(0)).every((s) => s.id !== 'rowboat') && craftInReach({ x: 41.5, y: -1, z: 2.6, heading: null }, FLEET(2)).some((s) => s.id === 'rowboat'));
+ok('at the edge of reach the craft on offer is held a little farther out, so the offer does not blink', who(41.5, 8.4, SOUTH) !== 'rowboat' && who(41.5, 8.4, SOUTH, 'rowboat') === 'rowboat' && who(41.5, 10, SOUTH, 'rowboat') !== 'rowboat', [who(41.5, 8.4, SOUTH), who(41.5, 8.4, SOUTH, 'rowboat'), who(41.5, 10, SOUTH, 'rowboat')]);
+ok('the boats lie behind the float: a swimmer reaches the scull from eight metres off the seaward edge (as far as a seaplane\'s float is reached from), and not from ten', who(27, 7.6, SOUTH) === 'scull' && who(27, 10, SOUTH) !== 'scull' && who(21, 8.5, SOUTH) === 's6b' && who(21, 10, SOUTH) === null, [who(27, 7.6, SOUTH), who(27, 10, SOUTH), who(21, 8.5, SOUTH), who(21, 10, SOUTH)]);
+ok('on foot the reach is shorter than for a swimmer', craftInReach({ x: 41.5, y: 0.6, z: 7, heading: null }, FLEET(0)).every((s) => s.id !== 'rowboat') && craftInReach({ x: 41.5, y: -1, z: 7, heading: null }, FLEET(2)).some((s) => s.id === 'rowboat'));
 ok('a craft far above or below is not offered (an aircraft overhead)', chooseCraft({ x: 44, y: -1, z: 2, heading: SOUTH }, FLEET().map((c) => (c.id === 'm33' ? { ...c, y: 40 } : c)), null)?.id !== 'm33');
 ok('walking the float: level with the scull she is offered, level with the M.C.72\'s float it is', always(27, -1.6, 'scull', FLEET(0)) && always(32.5, -1.6, 'mc72', FLEET(0)) && always(41.5, -1.6, 'rowboat', FLEET(0)) && always(44, -1.6, 'm33', FLEET(0)));
 
@@ -183,7 +183,7 @@ ok('walking the float: level with the scull she is offered, level with the M.C.7
   ok('when the walker has a prompt of its own, nothing is offered', b.update(1 / 60, p, FLEET(), { ...idle, suppress: true }).target === null);
   const c = new Boarding();
   c.update(1 / 60, { x: 27, y: -1, z: 4.4, heading: NORTH }, FLEET(), idle);
-  const away = { x: 27, y: -1, z: 9, heading: NORTH };
+  const away = { x: 27, y: -1, z: 16, heading: NORTH };
   ok('gliding on out of reach, the craft stays on offer for a few seconds', c.update(1 / 60, away, FLEET(), idle).target === 'scull');
   let gone = false;
   for (let i = 0; i < 300; i++) gone = c.update(1 / 60, away, FLEET(), idle).target === null;
