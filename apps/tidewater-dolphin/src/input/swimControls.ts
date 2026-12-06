@@ -125,6 +125,10 @@ export interface SwimControls {
    *  output, so D / stick right / a lean to the player's right bank and turn right on screen.
    *  Off (default): the Checkpoint 10 behaviour, untouched. */
   setScreenTurn(on: boolean): void;
+  /** Arcade layer (prompt 01 The Verb): read the dive from the signal's `legs` block (the player's own
+   *  calibrated squat) instead of the absolute crouch axis, and scale the lean by the player's own
+   *  range. null (default) = the behaviour before, untouched. A signal without `legs` falls back to it. */
+  setVerbModel(m: VerbControlModel | null): void;
   debug(): {
     lastTs: number; ageMs: number; gotBroadcast: boolean; gotMessage: boolean;
     axes: { leanX: number; leanY: number; crouch: number } | null;
@@ -133,6 +137,16 @@ export interface SwimControls {
     keysHeld: string[];
   };
   dispose(): void;
+}
+
+/** How body input becomes swim intent under the verb (all fractions of the player's own calibration). */
+export interface VerbControlModel {
+  /** a squat past this depth sinks the dolphin; the sink is full at diveFull */
+  diveDepth: number;
+  diveFull: number;
+  /** the lean that is a full turn, each way (0..1 of the lean axis): steering follows the player's own range */
+  leanLeft: number;
+  leanRight: number;
 }
 
 export interface SwimControlHooks {
@@ -307,6 +321,7 @@ export function createSwimControls(win: ControlsWindow = window, hooks: SwimCont
   let bodyGate: (() => boolean) | null = null;
   let kickModel: 'legacy' | 'effort' = 'legacy';
   let screenTurn = false;
+  let verbModel: VerbControlModel | null = null;
   let sprintMs = 0;
   let sprintUntil = 0;
 
@@ -332,9 +347,16 @@ export function createSwimControls(win: ControlsWindow = window, hooks: SwimCont
     hudTracking = 'live';
     const sig = s!;
     const targetPitch = clampAxis(sig.axes.leanY);
-    const targetRoll = clampAxis(sig.axes.leanX);
+    let targetRoll = clampAxis(sig.axes.leanX);
     let targetTrim = 0;
-    if (sig.axes.crouch > CROUCH_ON) targetTrim = (sig.axes.crouch - CROUCH_ON) / (1 - CROUCH_ON);
+    if (verbModel && sig.legs) {
+      // the verb: the dive is the player's own squat (legs block), and a full turn is their own lean
+      const d = sig.legs.squatDepth;
+      if (d > verbModel.diveDepth) targetTrim = clamp((d - verbModel.diveDepth) / Math.max(verbModel.diveFull - verbModel.diveDepth, 1e-3), 0, 1);
+      else if (sig.axes.tallness > TALL_ON) targetTrim = -(sig.axes.tallness - TALL_ON) / (1 - TALL_ON);
+      const range = sig.axes.leanX >= 0 ? verbModel.leanRight : verbModel.leanLeft;
+      targetRoll = clampAxis(sig.axes.leanX / Math.max(range, 0.3));
+    } else if (sig.axes.crouch > CROUCH_ON) targetTrim = (sig.axes.crouch - CROUCH_ON) / (1 - CROUCH_ON);
     else if (sig.axes.tallness > TALL_ON) targetTrim = -(sig.axes.tallness - TALL_ON) / (1 - TALL_ON);
 
     if (wasLost) {
@@ -660,6 +682,9 @@ export function createSwimControls(win: ControlsWindow = window, hooks: SwimCont
     },
     setScreenTurn(on: boolean): void {
       screenTurn = on;
+    },
+    setVerbModel(m: VerbControlModel | null): void {
+      verbModel = m;
     },
     setKickModel(m: 'legacy' | 'effort'): void {
       kickModel = m;
