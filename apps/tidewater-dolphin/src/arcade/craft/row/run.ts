@@ -9,7 +9,7 @@
 //     a whole, steady stroke (quality about 1)            settles in the top tier
 //     full-length arms only, legs in view (about 0.7)     settles in the second
 //     half-length (about 0.4)                             never passes the first
-//   and stopping lets it drain in about nine seconds.
+//   and stopping lets it drain in about eight seconds.
 //
 //   THE POWER TEN is the release: ten strokes, each scored on its length, the boat given a little
 //   more of the rower's force for every one that is full length, and the boat's speed at the tenth
@@ -28,7 +28,7 @@ export const RUN = {
   gainDown: 0.3,
   /** drain per second: while rowing (between strokes), and when not */
   drainRowing: 0.012,
-  drainResting: 0.11,
+  drainResting: 0.08,
   /** the hull's forward resistance at full run (1 = no help) */
   dragAtFull: 0.86,
   ten: {

@@ -143,6 +143,8 @@ export class RowingCraft {
 	enter() {
 
 		this.pushOff = 1.8;
+		this.coxHeading = null;
+		this.coxTarget = null;
 		this.lastCount = null;
 		this.seen = 0;
 		this.strokes = 0;
@@ -174,7 +176,7 @@ export class RowingCraft {
 
 	// ------------------------------------------------------------------ what the player is asking for
 
-	readIntent( ctx ) {
+	readIntent( ctx, dt = 1 / 60 ) {
 
 		const k = ctx.keys;
 		const kb = k.down( 'KeyW' ) || k.down( 'KeyS' ) || k.down( 'KeyA' ) || k.down( 'KeyD' );
@@ -188,10 +190,12 @@ export class RowingCraft {
 			f.active = !! st && st.active && ! gesture;
 			f.phase = st ? st.phase : 0;
 			f.rate = st ? st.rate : 0;
-			f.steer = clamp( ax.leanX * 1.3, - 1, 1 );
+			// lean to steer (the default). Side-on to the camera a lean is toward or away from the lens,
+			// which a camera reads worst: there the boat holds her own course and a lean only nudges it
+			f.steer = this.stance() === 'side' ? this.cox( ax.leanX, dt ) : clamp( ax.leanX * 1.3, - 1, 1 );
 			// hold water: arms out wide (works seated), or, when not rowing, sitting down low
 			f.hold = ( ax.armsOut > 0.7 && ax.armsRaised < 0.35 ) || ( ! f.active && ax.crouch > 0.5 );
-			if ( st && this.lastCount !== null && st.count > this.lastCount ) this.counted( ctx, st.quality ?? 0.6, st.length ?? 0.6, st.hinge ?? 0, st.rate );
+			if ( st && this.lastCount !== null && st.count > this.lastCount ) this.counted( ctx, st.quality ?? 0.6, st.length ?? 0.6, st.hinge ?? 0, st.rate, ( st.ampL + st.ampR ) / 2 );
 			this.lastCount = st ? st.count : null;
 			f.effort = this.run.effort( this.strokes ? this.last.quality : 0.6, this.strokes ? this.last.length : 0.6 );
 			this.mode = 'body';
@@ -214,14 +218,30 @@ export class RowingCraft {
 
 	}
 
+	// the cox (side-on stance): steer for the event's mark when there is one (events/row sets
+	// coxTarget), else hold the heading she had, which a lean turns slowly
+	cox( lean, dt ) {
+
+		const s = this.s;
+		if ( this.coxHeading === undefined || this.coxHeading === null ) this.coxHeading = s.psi;
+		const t = this.coxTarget;
+		if ( t ) this.coxHeading = Math.atan2( t.x - s.x, t.z - s.z );
+		else this.coxHeading -= lean * 0.5 * dt; // a lean to the right turns her to the right (ψ falls)
+		let e = this.coxHeading - s.psi;
+		e = Math.atan2( Math.sin( e ), Math.cos( e ) );
+		return clamp( - e * 2.4 + lean * 0.5, - 1, 1 );
+
+	}
+
 	// a stroke has been counted (by the tracker, or a key stroke's finish): what it was worth
-	counted( ctx, quality, length, hinge, rate ) {
+	counted( ctx, quality, length, hinge, rate, amp = 0 ) {
 
 		const s = this.s;
 		this.strokes ++;
 		const metres = s.distance - this.distAtStroke;
 		this.distAtStroke = s.distance;
-		this.last = { quality, length, hinge, rate, metres, force: this.peakForce, t: ctx.now };
+		this.last = { quality, length, hinge, rate, metres, force: this.peakForce, t: ctx.now, amp };
+		if ( this.onStroke ) this.onStroke( this.last );
 		this.peakForce = 0;
 		const ch = this.run.stroke( { quality, length, rate, speed: this.speed } );
 		this.publish( ctx, ch );
@@ -249,7 +269,7 @@ export class RowingCraft {
 		if ( active ) {
 
 			this.seen += dt;
-			this.readIntent( ctx );
+			this.readIntent( ctx, dt );
 			const px = s.x, pz = s.z;
 			if ( this.pushOff > 0 ) {
 
@@ -589,6 +609,14 @@ export class RowingCraft {
 
 	// where a rower sits and holds, in the model frame (./boats.ts): published for prompt 12
 	anchors() { return anchorsOf( this.spec ); }
+
+	// what an event needs to know of the boat in hand (events/row/)
+	facts() {
+
+		const s = this.s;
+		return { id: this.id, x: s.x, z: s.z, psi: s.psi, speed: this.speed, strokes: this.strokes, length: this.last.length, quality: this.last.quality, rate: this.rower.rate, distance: s.distance, run: this.run, body: this.mode === 'body' };
+
+	}
 
 	wakeScale() { return this.spec.wake; }
 
