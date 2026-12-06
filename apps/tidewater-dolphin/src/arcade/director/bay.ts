@@ -1,0 +1,442 @@
+// The bay as the director sees it: a handful of named points in open water (anchors), the clear
+// straight lines between them, and the laying of an outing's route through them. Pure logic over a
+// small view of the water (is it water, how deep), so it is tested against a record of the real
+// bay's depths without a browser.
+//
+// The anchors are written here and CHECKED against the water when the game starts: one that turns
+// out to be on land or in the shallows (the bay changes; 08 adds to it) is simply dropped. Places
+// that lie in swimmable water become anchors too, so a route can pass the wreck or the temple.
+//
+// A route is laid for a composed outing (./compose.ts): for every segment a leg, a line of points
+// in the water. A leg before an event ends at that event's gate; an event that travels (a pod run)
+// has a course; the last leg ends at a finishing place chosen for the hour.
+
+import type { OutingPlan, Segment } from './compose';
+
+export interface Water {
+  inWater(x: number, z: number): boolean;
+  /** metres of water at (x, z), positive down */
+  depthAt(x: number, z: number): number;
+}
+
+export interface Pt { x: number; z: number }
+
+export interface AnchorDef {
+  id: string;
+  /** what it is called when the game has to say (a finishing place, an event's site) */
+  name: string;
+  x: number;
+  z: number;
+  /** a finishing place: the hours of the day (0..24) at which it is at its best, and which way to face on arriving (radians, forward = (sin, cos)) */
+  finish?: { hours: [number, number][]; face: number; line: string };
+}
+
+/** +z is out to sea, the island is to the north (−z); the pier runs along x = 55 */
+export const ANCHORS: AnchorDef[] = [
+  { id: 'home', name: 'the float', x: 26, z: 24, finish: { hours: [[0, 24]], face: Math.PI, line: 'Home water, off the float.' } },
+  { id: 'beach', name: 'the village beach', x: -12, z: 27, finish: { hours: [[16.5, 21]], face: Math.PI, line: 'The village beach, with the lamps coming on.' } },
+  { id: 'shallows', name: 'the west shallows', x: -40, z: 58 },
+  { id: 'pier', name: 'the pier head', x: 40, z: 60 },
+  { id: 'mid', name: 'the middle of the bay', x: 2, z: 78 },
+  { id: 'westshelf', name: 'the west shelf', x: -64, z: 104 },
+  { id: 'basin', name: 'the basin', x: 22, z: 104 },
+  { id: 'wall', name: 'the kelp wall', x: 60, z: 118, finish: { hours: [[9, 15.5]], face: -2.6, line: 'Over the kelp wall, with the light coming down through it.' } },
+  { id: 'eastshelf', name: 'the east shelf', x: 104, z: 112 },
+  { id: 'colonnade', name: 'the colonnade', x: 6, z: 148, finish: { hours: [[10, 16]], face: 0, line: 'Above the drowned temple.' } },
+  { id: 'westdeep', name: 'the west deep', x: -62, z: 150 },
+  { id: 'eastdeep', name: 'the east deep', x: 76, z: 164 },
+  { id: 'bowl', name: 'the deep bowl', x: 10, z: 212 },
+  { id: 'westmouth', name: 'the west head', x: -84, z: 218 },
+  { id: 'eastmouth', name: 'the east head', x: 104, z: 220 },
+  { id: 'mouth', name: 'the mouth of the bay', x: 8, z: 268, finish: { hours: [[15.5, 20]], face: Math.PI, line: 'The mouth of the bay, looking home across the whole of it.' } },
+  { id: 'outerwest', name: 'the western water', x: -112, z: 296, finish: { hours: [[16, 20.5]], face: -1.7, line: 'The western water, toward the last of the light.' } },
+  { id: 'outereast', name: 'under the point', x: 132, z: 292 },
+  { id: 'offing', name: 'the offing', x: 12, z: 336 },
+  { id: 'point', name: 'the lighthouse point', x: 186, z: 334, finish: { hours: [[6, 11], [19.5, 24]], face: -0.5, line: 'Off the point, under the lighthouse.' } },
+];
+
+export interface Anchor extends AnchorDef { depth: number }
+
+const EDGE_MAX = 150;
+const CLEAR_DEPTH = 2.6;
+const CLEAR_STEP = 4;
+
+export const dist = (a: Pt, b: Pt): number => Math.hypot(a.x - b.x, a.z - b.z);
+export const heading = (a: Pt, b: Pt): number => Math.atan2(b.x - a.x, b.z - a.z);
+
+/** total length of a line of points */
+export function lineLength(pts: Pt[]): number {
+  let s = 0;
+  for (let i = 1; i < pts.length; i++) s += dist(pts[i - 1], pts[i]);
+  return s;
+}
+
+/** the point `s` metres along a line (clamped to its ends), with the heading there */
+export function pointAlong(pts: Pt[], s: number): Pt & { psi: number; i: number } {
+  if (pts.length < 2) return { x: pts[0]?.x ?? 0, z: pts[0]?.z ?? 0, psi: 0, i: 0 };
+  let left = Math.max(0, s);
+  for (let i = 1; i < pts.length; i++) {
+    const d = dist(pts[i - 1], pts[i]);
+    if (left <= d || i === pts.length - 1) {
+      const k = d > 1e-6 ? Math.min(1, left / d) : 0;
+      return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k, z: pts[i - 1].z + (pts[i].z - pts[i - 1].z) * k, psi: heading(pts[i - 1], pts[i]), i: i - 1 };
+    }
+    left -= d;
+  }
+  const n = pts.length;
+  return { x: pts[n - 1].x, z: pts[n - 1].z, psi: heading(pts[n - 2], pts[n - 1]), i: n - 2 };
+}
+
+/** where a point lies along a line: how far along (metres), and how far to the side */
+export function project(pts: Pt[], p: Pt): { s: number; off: number } {
+  let best = { s: 0, off: Infinity }, acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
+    const k = d2 > 1e-9 ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / d2)) : 0;
+    const off = Math.hypot(p.x - (a.x + dx * k), p.z - (a.z + dz * k));
+    if (off < best.off) best = { s: acc + Math.sqrt(d2) * k, off };
+    acc += Math.sqrt(d2);
+  }
+  return best;
+}
+
+/** the first `len` metres of a line */
+export function trimLine(pts: Pt[], len: number): Pt[] {
+  const out: Pt[] = [pts[0]];
+  let left = len;
+  for (let i = 1; i < pts.length; i++) {
+    const d = dist(pts[i - 1], pts[i]);
+    if (left <= d) { const e = pointAlong([pts[i - 1], pts[i]], left); out.push({ x: e.x, z: e.z }); return out; }
+    out.push(pts[i]);
+    left -= d;
+  }
+  return out;
+}
+
+export class Bay {
+  readonly anchors: Anchor[] = [];
+  /** graph distance between anchors, by index (Infinity = no way through) */
+  private D: number[][] = [];
+  private next: number[][] = [];
+  private adj: number[][] = [];
+
+  constructor(readonly water: Water, extra: AnchorDef[] = [], defs: AnchorDef[] = ANCHORS) {
+    for (const a of [...defs, ...extra]) {
+      if (this.anchors.some((b) => b.id === a.id)) continue;
+      if (!water.inWater(a.x, a.z)) continue;
+      const depth = water.depthAt(a.x, a.z);
+      if (depth < CLEAR_DEPTH) continue;
+      this.anchors.push({ ...a, depth });
+    }
+    const n = this.anchors.length;
+    this.D = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 0 : Infinity)));
+    this.next = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? j : -1)));
+    this.adj = Array.from({ length: n }, () => []);
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const d = dist(this.anchors[i], this.anchors[j]);
+      if (d > EDGE_MAX || !this.clear(this.anchors[i], this.anchors[j])) continue;
+      this.D[i][j] = this.D[j][i] = d;
+      this.next[i][j] = j; this.next[j][i] = i;
+      this.adj[i].push(j); this.adj[j].push(i);
+    }
+    for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      if (this.D[i][k] + this.D[k][j] < this.D[i][j] - 1e-9) { this.D[i][j] = this.D[i][k] + this.D[k][j]; this.next[i][j] = this.next[i][k]; }
+    }
+  }
+
+  /** the straight line between two points stays in water deep enough to swim */
+  clear(a: Pt, b: Pt, minDepth = CLEAR_DEPTH): boolean {
+    const d = dist(a, b), n = Math.max(1, Math.ceil(d / CLEAR_STEP));
+    for (let i = 0; i <= n; i++) {
+      const x = a.x + ((b.x - a.x) * i) / n, z = a.z + ((b.z - a.z) * i) / n;
+      if (!this.water.inWater(x, z) || this.water.depthAt(x, z) < minDepth) return false;
+    }
+    return true;
+  }
+
+  index(id: string): number { return this.anchors.findIndex((a) => a.id === id); }
+  byId(id: string): Anchor | undefined { return this.anchors.find((a) => a.id === id); }
+
+  /** the anchor nearest a point that can be reached from it in a straight line (else simply the nearest) */
+  nearest(p: Pt): Anchor {
+    let best = this.anchors[0], bd = Infinity, bestAny = this.anchors[0], bda = Infinity;
+    for (const a of this.anchors) {
+      const d = dist(a, p);
+      if (d < bda) { bda = d; bestAny = a; }
+      if (d < bd && (d < 3 || this.clear(p, a))) { bd = d; best = a; }
+    }
+    return bd < Infinity ? best : bestAny;
+  }
+
+  graphDist(a: string, b: string): number {
+    const i = this.index(a), j = this.index(b);
+    return i < 0 || j < 0 ? Infinity : this.D[i][j];
+  }
+
+  /** the anchors along the shortest way from a to b (both included); [] if there is none */
+  path(a: string, b: string): Anchor[] {
+    let i = this.index(a);
+    const j = this.index(b);
+    if (i < 0 || j < 0 || this.next[i][j] < 0) return [];
+    const out = [this.anchors[i]];
+    while (i !== j) { i = this.next[i][j]; out.push(this.anchors[i]); }
+    return out;
+  }
+
+  neighbours(id: string): Anchor[] {
+    const i = this.index(id);
+    return i < 0 ? [] : this.adj[i].map((j) => this.anchors[j]);
+  }
+
+  /** A course of `len` metres starting at an anchor: it wanders on from anchor to anchor without
+   *  doubling straight back, keeping to water at least `minDepth` deep, and prefers the gentler turn.
+   *  Returns the line (ending mid-way between two anchors when `len` runs out) and the anchor it is
+   *  heading for at the end. Null if the bay offers no such course from there. */
+  course(from: string, len: number, minDepth: number, rnd: () => number, avoid: string[] = []): { pts: Pt[]; to: Anchor } | null {
+    const start = this.byId(from);
+    if (!start) return null;
+    const pts: Pt[] = [{ x: start.x, z: start.z }];
+    let cur = start, prev: Anchor | null = null, left = len, guard = 0;
+    const seen = new Set<string>([start.id]);
+    while (left > 0 && guard++ < 40) {
+      const cands = this.neighbours(cur.id).filter((n) => n.depth >= minDepth && (!prev || n.id !== prev.id) && this.clear(cur, n, minDepth));
+      if (!cands.length) return null;
+      let best = cands[0], bs = -Infinity;
+      for (const c of cands) {
+        const turn = prev ? Math.abs(Math.atan2(Math.sin(heading(cur, c) - heading(prev, cur)), Math.cos(heading(cur, c) - heading(prev, cur)))) : 0;
+        const s = -turn * 0.9 - (seen.has(c.id) ? 1.5 : 0) - (avoid.includes(c.id) ? 0.8 : 0) + rnd() * 1.2 + Math.min(dist(cur, c), 120) / 200;
+        if (s > bs) { bs = s; best = c; }
+      }
+      const d = dist(cur, best);
+      if (left <= d) { const e = pointAlong([cur, best], left); pts.push({ x: e.x, z: e.z }); return { pts, to: best }; }
+      pts.push({ x: best.x, z: best.z });
+      left -= d;
+      seen.add(best.id);
+      prev = cur; cur = best;
+    }
+    return left <= 0 ? { pts, to: cur } : null;
+  }
+}
+
+// ------------------------------------------------------------------ laying an outing's route
+
+/** what an event asks of the water (from its card's `needs`, and the framework's optional extras) */
+export interface CourseNeeds {
+  /** metres the event travels from its gate (0 or absent: it stays where it starts) */
+  room?: number;
+  /** least depth along it, metres */
+  depth?: number;
+  /** it must start at this anchor (a place: the wreck for a deep hold; the float for a row) */
+  at?: string;
+  /** its course is this fixed line of anchors (the lighthouse run: the same route every month) */
+  via?: string[];
+}
+
+export interface Leg {
+  /** the line to follow, in order */
+  pts: Pt[];
+  length: number;
+  /** the anchor this leg ends at or is heading for */
+  to: string;
+  /** for an event: where its gate stands and which way one passes through it */
+  gate?: { x: number; z: number; psi: number };
+  /** for an event that travels: its course is this leg's line */
+  course?: boolean;
+}
+
+export interface Route {
+  legs: Leg[];
+  finish: Anchor;
+  /** metres in all */
+  length: number;
+  /** anything that could not be honoured, in plain words */
+  notes: string[];
+}
+
+/** metres a second the route is laid for: an easy stretch, a steady one (scaled by the player's own pace) */
+export const PACE = { easy: 3.3, steady: 4.2, hard: 5.0 } as const;
+/** how far out an outing of each length goes: the largest z its sites may have */
+const REACH: Record<string, number> = { dip: 235, swim: 300, voyage: 400 };
+
+/** the finishing places that suit an hour, best first */
+export function finishesFor(bay: Bay, hour: number): Anchor[] {
+  const fits = (a: Anchor): number => (a.finish && a.finish.hours.some(([lo, hi]) => hour >= lo && hour <= hi) ? (a.finish.hours[0][1] - a.finish.hours[0][0] >= 24 ? 1 : 2) : 0);
+  return bay.anchors.filter((a) => a.finish).map((a) => ({ a, f: fits(a) })).filter((x) => x.f > 0).sort((x, y) => y.f - x.f).map((x) => x.a);
+}
+
+export interface LayInput {
+  plan: OutingPlan;
+  /** where the player is now */
+  start: Pt;
+  hour: number;
+  rnd: () => number;
+  /** what each event asks of the water, by event id */
+  needs: (eventId: string, seconds: number) => CourseNeeds;
+  /** finishing places used on the last few outings (so today's is another when it can be) */
+  recentFinishes?: string[];
+  /** the player's own easy pace as a multiple of the nominal one (1 = as written; a slow swimmer's legs are shorter) */
+  pace?: number;
+}
+
+/** Lays a composed outing through the bay one stretch at a time: the easy segments up to the next
+ *  gate share one way there, then the event's own course. The game lays each stretch when the
+ *  player reaches it (from where they really are, at the pace they are really swimming);
+ *  layRoute() below lays the whole outing at once, for the record and the tests. It never fails:
+ *  when the bay cannot give what an event asks it says so in `notes` and does the nearest thing. */
+export class RouteLayer {
+  readonly notes: string[] = [];
+  private used = new Set<string>();
+  private lastSite: Anchor | null = null;
+
+  constructor(readonly bay: Bay, readonly inp: LayInput) {}
+
+  /** the anchors from a point to an anchor, by the shortest way through the bay */
+  private way(from: Pt, to: Anchor): Pt[] {
+    const fromA = this.bay.nearest(from);
+    const chain = this.bay.path(fromA.id, to.id);
+    const pts: Pt[] = [{ x: from.x, z: from.z }];
+    for (const a of chain) if (dist(pts[pts.length - 1], a) > 2) pts.push({ x: a.x, z: a.z });
+    // do not swim to an anchor only to turn round: cut the corner when the next one is in clear reach
+    while (pts.length >= 3 && this.bay.clear(pts[0], pts[2])) pts.splice(1, 1);
+    if (pts.length < 2) pts.push({ x: to.x, z: to.z });
+    return pts;
+  }
+
+  private wayLen(from: Pt, to: Anchor): number {
+    return lineLength(this.way(from, to));
+  }
+
+  /** a way from a point to an anchor that is about `want` metres long: the shortest way, taken round by another anchor when it is much too short */
+  private wayOf(from: Pt, to: Anchor, want: number): Pt[] {
+    const direct = this.way(from, to);
+    const dl = lineLength(direct);
+    if (dl >= want * 0.8) return direct;
+    let best: Pt[] = direct, bs = Math.abs(dl - want);
+    for (const v of this.bay.anchors) {
+      if (v.id === to.id) continue;
+      if (v.z > REACH[this.inp.plan.length] || v.id === 'point') continue;
+      const a = this.way(from, v), b = this.way(v, to);
+      const len = lineLength(a) + lineLength(b);
+      const s = Math.abs(len - want) + (this.used.has(v.id) ? 25 : 0) + this.inp.rnd() * 30;
+      if (len <= want * 1.25 && s < bs) { bs = s; best = [...a, ...b.slice(1)]; }
+    }
+    return best;
+  }
+
+  /** where the next event's gate should stand */
+  private siteFor(ev: Segment, from: Pt, want: number): Anchor {
+    const need = this.inp.needs(ev.event!.id, ev.seconds);
+    const fixed = need.via && need.via.length ? this.bay.byId(need.via[0]) : need.at ? this.bay.byId(need.at) : null;
+    if (fixed) return fixed;
+    const minD = need.depth ?? CLEAR_DEPTH;
+    const reach = REACH[this.inp.plan.length];
+    const cands: { a: Anchor; w: number }[] = [];
+    for (const a of this.bay.anchors) {
+      if (a.depth < minD || a.z > reach || a.id === 'point') continue;
+      if (this.lastSite && a.id === this.lastSite.id) continue;
+      const d = this.wayLen(from, a);
+      if (!Number.isFinite(d) || d < 30 || d > want * 1.2 + 40) continue;
+      if ((need.room ?? 0) > 0 && !this.bay.neighbours(a.id).some((n) => n.depth >= minD && n.z <= reach + 60)) continue;
+      // nearer the wanted distance is better, a site not used yet today much better
+      const fit = 1 - Math.min(1, Math.abs(d - want * 0.85) / Math.max(want, 80));
+      cands.push({ a, w: (0.25 + fit) * (this.used.has(a.id) ? 0.2 : 1) });
+    }
+    if (!cands.length) { this.notes.push(`${ev.event!.id}: no site ${minD} m deep within reach; it starts at the nearest water`); return this.bay.nearest(from); }
+    let r = this.inp.rnd() * cands.reduce((s, c) => s + c.w, 0);
+    for (const c of cands) { r -= c.w; if (r <= 0) return c.a; }
+    return cands[cands.length - 1].a;
+  }
+
+  private finishFor(from: Pt, want: number): Anchor {
+    const fins = finishesFor(this.bay, this.inp.hour);
+    const recent = (this.inp.recentFinishes ?? []).slice(-2);
+    const pool = fins.filter((a) => !recent.includes(a.id));
+    const cands = (pool.length ? pool : fins.length ? fins : this.bay.anchors).filter((a) => a.z <= REACH[this.inp.plan.length] + 40 || a.id === 'home');
+    let best = cands[0] ?? this.bay.nearest(from), bs = Infinity;
+    for (const a of cands) {
+      const d = this.wayLen(from, a);
+      if (!Number.isFinite(d)) continue;
+      // a place that suits the hour and can be reached in about the time of the glide
+      const s = Math.max(0, d - want * 1.15) / Math.max(want, 60) * 3 + Math.max(0, want * 0.35 - d) / Math.max(want, 60) + this.inp.rnd() * 0.5;
+      if (s < bs) { bs = s; best = a; }
+    }
+    return best;
+  }
+
+  /** Lay the stretch that begins with segment `i` (an easy one): every easy segment up to the next
+   *  event, then that event's leg. Returns one leg per segment, in order. `from` is where the
+   *  player is; `pace` their easy pace against the nominal one. */
+  layStretch(i: number, from: Pt, pace = this.inp.pace ?? 1): Leg[] {
+    const segs = this.inp.plan.segments;
+    const run: Segment[] = [];
+    let j = i;
+    for (; j < segs.length && segs[j].kind !== 'event'; j++) run.push(segs[j]);
+    const ev = j < segs.length ? segs[j] : null;
+    const want = run.reduce((s, x) => s + x.seconds * PACE[x.effort === 'steady' ? 'steady' : 'easy'] * pace, 0);
+    const legs: Leg[] = [];
+    let end: Pt = { ...from };
+    let target: Anchor | null = null;
+    if (run.length) {
+      target = ev ? this.siteFor(ev, from, want) : this.finishFor(from, want);
+      const pts = this.wayOf(from, target, ev ? want : want * 0.9);
+      const total = lineLength(pts), runSec = run.reduce((s, x) => s + x.seconds, 0);
+      let atS = 0;
+      run.forEach((seg, k) => {
+        const share = k === run.length - 1 ? total - atS : total * (seg.seconds / Math.max(runSec, 1));
+        const a = pointAlong(pts, atS), b = pointAlong(pts, atS + share);
+        const lp: Pt[] = [{ x: a.x, z: a.z }];
+        for (let q = a.i + 1; q <= b.i; q++) if (dist(lp[lp.length - 1], pts[q]) > 0.5) lp.push(pts[q]);
+        if (dist(lp[lp.length - 1], b) > 0.5 || lp.length < 2) lp.push({ x: b.x, z: b.z });
+        legs.push({ pts: lp, length: lineLength(lp), to: target!.id });
+        atS += share;
+      });
+      end = pts[pts.length - 1];
+    }
+    if (ev) {
+      const need = this.inp.needs(ev.event!.id, ev.seconds);
+      const site = target ?? this.bay.nearest(from);
+      this.used.add(site.id);
+      this.lastSite = site;
+      const prev = legs.length ? legs[legs.length - 1].pts : [from, site];
+      const arriving = prev.length >= 2 && dist(prev[prev.length - 2], prev[prev.length - 1]) > 1 ? heading(prev[prev.length - 2], prev[prev.length - 1]) : 0;
+      let leg: Leg = { pts: [{ x: end.x, z: end.z }, { x: site.x, z: site.z }], length: 0, to: site.id, gate: { x: site.x, z: site.z, psi: arriving } };
+      const room = need.room ?? 0;
+      let c: { pts: Pt[]; to: Anchor } | null = null;
+      if (need.via && need.via.length > 1) {
+        const line = need.via.map((id) => this.bay.byId(id)).filter((a): a is Anchor => !!a);
+        if (line.length === need.via.length) c = { pts: line.map((a) => ({ x: a.x, z: a.z })), to: line[line.length - 1] };
+        else this.notes.push(`${ev.event!.id}: part of its fixed course is not in the water`);
+      } else if (room > 0) {
+        c = this.bay.course(site.id, room, need.depth ?? CLEAR_DEPTH, this.inp.rnd, [...this.used]);
+        if (!c) this.notes.push(`${ev.event!.id}: no course of ${Math.round(room)} m from ${site.id}; it stays where it starts`);
+      }
+      if (c) {
+        const first = pointAlong(c.pts, 0.01);
+        leg = { pts: c.pts, length: 0, to: c.to.id, gate: { x: c.pts[0].x, z: c.pts[0].z, psi: first.psi }, course: true };
+      }
+      leg.length = lineLength(leg.pts);
+      legs.push(leg);
+    }
+    return legs;
+  }
+}
+
+/** Lay a whole composed outing at once (the record, the tests, the timeline). */
+export function layRoute(bay: Bay, inp: LayInput): Route {
+  const layer = new RouteLayer(bay, inp);
+  const segs = inp.plan.segments;
+  const legs: Leg[] = [];
+  let at: Pt = { ...inp.start };
+  let i = 0;
+  while (i < segs.length) {
+    const part = layer.layStretch(i, at);
+    if (!part.length) break;
+    legs.push(...part);
+    i += part.length;
+    const last = part[part.length - 1];
+    at = last.pts[last.pts.length - 1];
+  }
+  const finish = bay.byId(legs[legs.length - 1]?.to ?? '') ?? bay.nearest(at);
+  return { legs, finish, length: legs.reduce((s, l) => s + l.length, 0), notes: layer.notes };
+}

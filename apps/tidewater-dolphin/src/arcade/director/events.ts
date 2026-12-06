@@ -1,0 +1,134 @@
+// The event framework — how the director runs the 30 to 120 second games inside an outing.
+//
+// An event is a card in the kernel's registry (kernel/registry.ts: EventCard): id, body, name,
+// effort, seconds, usesLegs, needs, unit, and begin(ctx) / update(dt) / number() / end(). Every
+// owner writes its own against that type and nothing more is required of it.
+//
+// The director also understands a few OPTIONAL extras on a card (OutingExtras below). A card that
+// has none of them still runs: it is given a gate at a site that meets its `needs`, runs for a time
+// inside its `seconds`, its number is shown and ticked for it, and its mark is the one end() returns.
+// And the context it is handed is the kernel's EventContext plus more (OutingContext): a card that
+// reads only random(), player() and calibration loses nothing.
+//
+// Who publishes what: if a card publishes its own event:tick / event:end, or sets its own big
+// number, the director sees that and stays quiet; otherwise the director does both.
+
+import type { EventCard, EventContext, Kernel } from '../kernel';
+import type { Better, Mark } from '../progress/marks';
+import type { CourseNeeds, Pt } from './bay';
+
+/** where the player is, in full (the kernel's EventContext.player() gives x, y, z, kind, speed) */
+export interface PlayerNow { x: number; y: number; z: number; kind: string; speed: number; yaw: number; depth: number; airborne: boolean }
+
+/** a swimmer the event may station (Luma, the pod) */
+export interface Companion {
+  /** put it here next frame, swimming this way at this speed (the director eases it there) */
+  station(x: number, z: number, yaw: number, speed: number, depth?: number): void;
+  /** hand it back to the director */
+  release(): void;
+  pose(): { x: number; y: number; z: number; yaw: number };
+}
+
+export interface OutingContext extends EventContext {
+  /** how long the director means the event to run, seconds */
+  seconds: number;
+  /** the gate: where it starts and which way */
+  site: { x: number; z: number; psi: number };
+  /** its course from the gate (two or more points; a single spot repeated when it does not travel) */
+  course: Pt[];
+  /** the player's par for this event (null: none yet) and the two thresholds above "finished" */
+  par: number | null;
+  marks: [number, number] | null;
+  /** the mark a number would earn now, against that par */
+  markFor(n: number): Mark;
+  /** the player's own easy cruising speed lately, metres a second */
+  pace: number;
+  now(): PlayerNow;
+  kernel: Kernel;
+  /** Luma and the pod, when the event wants company (null when they are not in this build) */
+  luma: Companion | null;
+  pod: Companion[];
+  /** the humpback, when she is about */
+  whale(): { x: number; y: number; z: number; yaw: number; speed: number } | null;
+  /** depth of water at a point, metres */
+  depthAt(x: number, z: number): number;
+}
+
+/** what a card MAY add for the director (all optional) */
+export interface OutingExtras {
+  /** which way is better for its number (default 'higher') */
+  better?: Better;
+  /** what it asks of the water, given how long it will run and the player's pace */
+  course?(seconds: number, pace: number): CourseNeeds;
+  /** it is over before its time is up (the last gate threaded, the line crossed) */
+  done?(): boolean;
+  /** one line while it runs, in the world's words */
+  cue?(): string | null;
+  /** a starting par from the player's calibration and pace, before they have results of their own */
+  par0?(seconds: number, pace: number): number | null;
+  /** what Luma does before its gate to show it */
+  demo?: 'pace' | 'dive' | 'leap' | 'weave' | 'none';
+  /** it may be an outing's peak (default: anything steady or hard) */
+  peak?: boolean;
+  /** offered only when asked for by name (the monthly lighthouse run) */
+  special?: boolean;
+  /** how it is accepted: through a gate (default), or by coming near something that moves */
+  accept?: 'gate' | 'near';
+  /** for accept 'near': where that thing is now (null: not about, the event is passed over) */
+  target?(): Pt | null;
+  /** it was left before the end (the player swam away): tidy up. end() is not called */
+  abandon?(): void;
+  /** a stand-in registered by the director until the event's owner lands its own card */
+  standIn?: boolean;
+  /** how the number reads: a formatter for the number slot (default: one decimal, or whole seconds) */
+  format?(n: number): string;
+  /** the finished run should be kept as a ghost (default true for events that travel) */
+  ghost?: boolean;
+}
+
+export type OutingEvent = EventCard & OutingExtras;
+
+export const better = (c: OutingEvent): Better => c.better ?? 'higher';
+
+/** what a card asks of the water: its own course() when it has one, else from its `needs` */
+export function courseNeeds(c: OutingEvent, seconds: number, pace: number): CourseNeeds {
+  if (c.course) return c.course(seconds, pace);
+  const n = c.needs ?? {};
+  return { room: n.room, depth: n.depth, at: n.place };
+}
+
+export function formatNumber(c: OutingEvent, n: number): string {
+  if (c.format) return c.format(n);
+  if (!Number.isFinite(n)) return '—';
+  return c.unit === 's' || c.unit === 'passes' || Math.abs(n) >= 100 ? String(Math.round(n)) : n.toFixed(1);
+}
+
+/** the lesser part of the registry's card that the composer needs */
+export function choiceOf(c: OutingEvent): { id: string; name: string; body: string; effort: 'easy' | 'steady' | 'hard'; seconds: [number, number]; usesLegs: boolean; unit: string; peak?: boolean; special?: boolean } {
+  return { id: c.id, name: c.name, body: c.body, effort: c.effort, seconds: c.seconds, usesLegs: c.usesLegs, unit: c.unit, peak: c.peak, special: c.special };
+}
+
+// ------------------------------------------------------------------ gates
+
+export interface Gate { x: number; z: number; psi: number; width: number }
+
+/** Which side of a gate's line a point is on (+ = beyond it, in the direction of travel), and how
+ *  far to the side of its middle. */
+export function gateFrame(g: Gate, p: Pt): { ahead: number; side: number } {
+  const fx = Math.sin(g.psi), fz = Math.cos(g.psi);
+  const dx = p.x - g.x, dz = p.z - g.z;
+  return { ahead: dx * fx + dz * fz, side: dx * fz - dz * fx };
+}
+
+export type Crossing = 'none' | 'through' | 'past';
+
+/** Did the player cross the gate's line between the last frame and this one: 'through' between
+ *  the posts, 'past' outside them (within `reach` metres of the gate), going forward. */
+export function crossing(g: Gate, prev: Pt, now: Pt, reach = 45): Crossing {
+  const a = gateFrame(g, prev), b = gateFrame(g, now);
+  if (!(a.ahead < 0 && b.ahead >= 0)) return 'none';
+  const k = a.ahead / (a.ahead - b.ahead);
+  const side = Math.abs(a.side + (b.side - a.side) * k);
+  if (side <= g.width / 2 + 0.6) return 'through';
+  return side <= reach ? 'past' : 'none';
+}

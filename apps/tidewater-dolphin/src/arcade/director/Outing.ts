@@ -1,0 +1,399 @@
+// An outing in play — the state machine that walks a composed plan (./compose.ts) through the bay
+// (./bay.ts). Pure logic: it is told where the player is each frame and says what the current is
+// doing; director/module.ts connects it to the game. So the rules that matter at run time are
+// tests, not hopes:
+//
+//   it leads and never pushes   leave the current and it waits where it was; come back and it
+//                               resumes. Nothing times out against the player.
+//   a gate, accepted or passed  an event begins by swimming THROUGH its gate and is declined by
+//                               swimming PAST it. A declined event costs nothing.
+//   a rest as long as its event the next gate does not open until the easy time since the last
+//                               event is at least as long as that event actually ran.
+//   the finish always succeeds  the glide home ends on arrival, and if the player never arrives the
+//                               ending comes to them where they are.
+//   bodies change at the float  an event for another body leads to the float; the player boards by
+//                               raising both arms (the fleet's own rule); the current carries on
+//                               from the boat, and brings her home afterwards.
+
+import { dist, lineLength, pointAlong, project, PACE, type Leg, type Pt, type RouteLayer } from './bay';
+import type { OutingPlan, Segment, SegmentKind, Effort } from './compose';
+import { crossing, gateFrame, type Gate, type OutingContext, type OutingEvent, type PlayerNow } from './events';
+import type { Mark } from '../progress/marks';
+
+export type OutingPhase = 'offered' | 'easy' | 'board' | 'gate' | 'event' | 'ashore' | 'ended';
+
+export interface ActualRow {
+  kind: SegmentKind | 'board' | 'ashore';
+  event: string | null;
+  peak: boolean;
+  effort: Effort;
+  /** seconds on the outing's clock when it began, and how long it really lasted */
+  at: number;
+  seconds: number;
+  planned: number;
+  outcome: 'done' | 'declined' | 'left' | 'skipped' | 'cut' | '';
+  number?: number;
+  mark?: Mark;
+  /** easy seconds between the previous event's end and this event's start (events only) */
+  restBefore?: number;
+  /** what that rest had to be at least */
+  restNeeded?: number;
+}
+
+export interface OutingHooks {
+  /** the card for an event id (null: not registered) */
+  card(id: string): OutingEvent | null;
+  /** everything a card is told when it begins */
+  context(ev: OutingEvent, seg: Segment, leg: Leg): OutingContext;
+  /** who the player is now: 'dolphin', or the id of the craft in hand */
+  body(): string;
+  /** where to come alongside to board a body, and where to bring a craft to step off */
+  alongside(body: string): Pt | null;
+  ashore(): Pt | null;
+  /** record a finished (or abandoned) event; returns the mark of record */
+  result(ev: OutingEvent, seg: Segment, number: number, mark: Mark, seconds: number, finished: boolean): Mark;
+  emit(type: string, data: Record<string, unknown>): void;
+  /** the outing is over (the module shows the ending) */
+  ended(finished: boolean): void;
+  /** the events the card itself published since it was last asked (so the director does not say them twice) */
+  cardSaid(type: 'event:tick' | 'event:end', id: string): boolean;
+}
+
+const GATE_WIDTH = 12;
+const REACHED_M = 7;
+
+export class Outing {
+  phase: OutingPhase = 'offered';
+  /** index of the segment in hand */
+  i = 0;
+  /** seconds on the outing's clock (runs from the start, not while a card holds the game) */
+  t = 0;
+  segT = 0;
+  /** metres made along the leg in hand, and how far off it the player is */
+  along = 0;
+  off = 0;
+  /** easy seconds since the last event ended (or since the start), and what the next gate needs */
+  restT = 0;
+  restNeed = 0;
+  gate: Gate | null = null;
+  gateOpen = false;
+  /** seconds spent near a gate that was not open yet (the longest single wait, and in all) */
+  waitT = 0;
+  waitMax = 0;
+  waitAll = 0;
+  declined = 0;
+  /** seconds the player has spent well off the current */
+  strayT = 0;
+  readonly legs: (Leg | undefined)[];
+  readonly actual: ActualRow[] = [];
+  readonly results: { id: string; name: string; number: number; unit: string; mark: Mark; seconds: number }[] = [];
+  /** the player's easy cruising speed, metres a second (learned as the outing goes) */
+  pace: number;
+  run: { ev: OutingEvent; ctx: OutingContext; seg: Segment; t: number; seconds: number; tickT: number; offT: number; restBefore: number; restNeeded: number } | null = null;
+  private prev: Pt | null = null;
+  private offeredAt = -1;
+  private early = false;
+  private row: ActualRow | null = null;
+  private boardT = 0;
+  private origin: Pt | null = null;
+
+  constructor(readonly plan: OutingPlan, readonly layer: RouteLayer, private hooks: OutingHooks, pace = 4.2) {
+    this.legs = new Array(plan.segments.length);
+    this.pace = pace;
+  }
+
+  get seg(): Segment { return this.plan.segments[Math.min(this.i, this.plan.segments.length - 1)]; }
+  get leg(): Leg | undefined { return this.legs[this.i]; }
+  get started(): boolean { return this.phase !== 'offered'; }
+  get over(): boolean { return this.phase === 'ended'; }
+  /** the player's easy pace against the pace the route is written for */
+  get paceFactor(): number { return Math.min(1.5, Math.max(0.7, (this.pace * 0.8) / PACE.easy)); }
+
+  private lay(i: number, from: Pt): void {
+    if (this.legs[i]) return;
+    const part = this.layer.layStretch(i, from, this.paceFactor);
+    part.forEach((l, k) => { this.legs[i + k] = l; });
+  }
+
+  /** lay the first stretch (the current is on the water before the player has moved) */
+  offer(at: Pt): void {
+    this.origin = { x: at.x, z: at.z };
+    this.lay(0, at);
+  }
+
+  /** the outing's clock starts */
+  begin(at: Pt): void {
+    if (this.started) return;
+    if (!this.legs[0]) this.offer(at);
+    this.phase = 'easy';
+    this.t = 0;
+    this.hooks.emit('outing:start', { length: this.plan.length, mood: this.plan.mood, seed: this.plan.seed, date: this.plan.date });
+    this.enterSegment(0, at);
+  }
+
+  private openRow(kind: ActualRow['kind'], seg: Segment | null): void {
+    this.closeRow('');
+    this.row = { kind, event: seg && seg.event ? seg.event.id : seg && seg.skill ? `skill:${seg.skill}` : null, peak: !!(seg && seg.peak), effort: seg ? seg.effort : 'easy', at: Math.round(this.t * 10) / 10, seconds: 0, planned: seg ? seg.seconds : 0, outcome: '' };
+    this.actual.push(this.row);
+  }
+
+  private closeRow(outcome: ActualRow['outcome']): void {
+    if (!this.row) return;
+    this.row.seconds = Math.round((this.t - this.row.at) * 10) / 10;
+    if (outcome) this.row.outcome = outcome;
+    else if (!this.row.outcome) this.row.outcome = 'done';
+    this.row = null;
+  }
+
+  private enterSegment(j: number, from: Pt): void {
+    const segs = this.plan.segments;
+    if (j >= segs.length) { this.end(true); return; }
+    this.i = j;
+    this.segT = 0;
+    this.along = 0;
+    this.gate = null; this.gateOpen = false; this.offeredAt = -1; this.early = false; this.waitT = 0;
+    const seg = segs[j];
+    this.lay(j, from);
+    if (seg.kind === 'event') { this.enterGate(from); return; }
+    this.phase = 'easy';
+    this.openRow(seg.kind, seg);
+    this.hooks.emit('outing:segment', { name: seg.kind, index: j });
+    if (seg.kind === 'glide') this.hooks.emit('outing:glide', { place: this.leg ? this.leg.to : undefined });
+  }
+
+  private enterGate(from: Pt): void {
+    const seg = this.seg;
+    const ev = this.hooks.card(seg.event!.id);
+    const leg = this.leg;
+    if (!ev || !leg) { this.skip(from, 'skipped'); return; }
+    // another body: to the float first
+    if (ev.body !== this.hooks.body() && ev.body !== 'any') {
+      this.phase = 'board';
+      this.boardT = 0;
+      this.openRow('board', seg);
+      this.hooks.emit('outing:segment', { name: 'board', index: this.i });
+      return;
+    }
+    this.phase = 'gate';
+    const g = leg.gate ?? { x: leg.pts[0].x, z: leg.pts[0].z, psi: 0 };
+    this.gate = { x: g.x, z: g.z, psi: g.psi, width: ev.body === 'dolphin' ? GATE_WIDTH : GATE_WIDTH + 6 };
+    this.prev = null;
+  }
+
+  private skip(from: Pt, outcome: ActualRow['outcome']): void {
+    const seg = this.seg;
+    this.closeRow('');
+    this.actual.push({ kind: 'event', event: seg.event ? seg.event.id : null, peak: !!seg.peak, effort: seg.effort, at: Math.round(this.t * 10) / 10, seconds: 0, planned: seg.seconds, outcome });
+    this.enterSegment(this.i + 1, from);
+  }
+
+  private accept(p: PlayerNow): void {
+    const seg = this.seg, leg = this.leg!;
+    const ev = this.hooks.card(seg.event!.id)!;
+    this.hooks.emit('event:accept', { event: ev.id });
+    const ctx = this.hooks.context(ev, seg, leg);
+    this.closeRow('');
+    this.openRow('event', seg);
+    this.row!.restBefore = Math.round(this.restT * 10) / 10;
+    this.row!.restNeeded = Math.round(this.restNeed * 10) / 10;
+    this.run = { ev, ctx, seg, t: 0, seconds: seg.seconds, tickT: 0, offT: 0, restBefore: this.restT, restNeeded: this.restNeed };
+    this.phase = 'event';
+    this.gate = null;
+    if (seg.peak) this.hooks.emit('outing:peak', { event: ev.id });
+    ev.begin(ctx);
+    void p;
+  }
+
+  private decline(p: PlayerNow): void {
+    const seg = this.seg;
+    this.hooks.emit('event:decline', { event: seg.event!.id });
+    this.declined++;
+    this.skip(p, 'declined');
+  }
+
+  private finishEvent(p: PlayerNow, finished: boolean): void {
+    const r = this.run;
+    if (!r) return;
+    this.run = null;
+    const number = r.ev.number();
+    let mark: Mark = 0;
+    if (finished) mark = r.ev.end();
+    else if (r.ev.abandon) r.ev.abandon();
+    else r.ev.end();
+    mark = this.hooks.result(r.ev, r.seg, number, finished ? mark : 0, r.t, finished);
+    if (!this.hooks.cardSaid('event:end', r.ev.id)) this.hooks.emit('event:end', { event: r.ev.id, number, unit: r.ev.unit, mark });
+    if (this.row) { this.row.number = number; this.row.mark = mark; }
+    this.closeRow(finished ? 'done' : 'left');
+    if (finished) this.results.push({ id: r.ev.id, name: r.ev.name, number, unit: r.ev.unit, mark, seconds: Math.round(r.t * 10) / 10 });
+    // a rest at least as long as the event actually ran
+    this.restNeed = r.t;
+    this.restT = 0;
+    // a craft goes home before the current carries on, unless the next event is hers too
+    const next = this.plan.segments.slice(this.i + 1).find((s) => s.kind === 'event');
+    const body = this.hooks.body();
+    if (body !== 'dolphin' && !(next && next.event!.body === body)) {
+      this.phase = 'ashore';
+      this.openRow('ashore', null);
+      this.hooks.emit('outing:segment', { name: 'ashore', index: this.i });
+      return;
+    }
+    this.enterSegment(this.i + 1, p);
+  }
+
+  /** Finish was pressed (it may be at any time): what is in hand is put down, and the ending comes */
+  finishNow(): void {
+    if (this.phase === 'ended' || this.phase === 'offered') { this.phase = 'ended'; return; }
+    if (this.run) { const r = this.run; this.run = null; if (r.ev.abandon) r.ev.abandon(); else r.ev.end(); this.closeRow('cut'); }
+    this.end(this.seg.kind === 'glide');
+  }
+
+  private end(finished: boolean): void {
+    if (this.phase === 'ended') return;
+    this.closeRow(finished ? 'done' : 'cut');
+    this.phase = 'ended';
+    this.gate = null;
+    this.hooks.ended(finished);
+  }
+
+  /** once a frame while the game is not held by a card */
+  update(dt: number, p: PlayerNow): void {
+    if (this.phase === 'ended' || dt <= 0) return;
+    const here: Pt = { x: p.x, z: p.z };
+    if (this.phase === 'offered') {
+      // the clock starts when the player sets off
+      if (this.origin && dist(this.origin, here) > 5) this.begin(here);
+      this.prev = here;
+      return;
+    }
+    this.t += dt;
+    this.segT += dt;
+    const seg = this.seg, leg = this.leg;
+    if (!p.airborne && p.speed > 1.5 && (this.phase === 'easy')) this.pace += (Math.min(p.speed, 8) - this.pace) * Math.min(1, dt / 20);
+
+    if (this.phase === 'easy' && leg) {
+      this.restT += dt;
+      const pr = project(leg.pts, here);
+      this.off = pr.off;
+      if (pr.off < 40) this.along = Math.max(this.along, pr.s);
+      this.strayT = pr.off > 40 ? this.strayT + dt : this.strayT;
+      const end = leg.pts[leg.pts.length - 1];
+      const reached = this.along >= leg.length - REACHED_M || dist(here, end) < 10;
+      const last = this.i + 1 >= this.plan.segments.length;
+      if (reached) { if (last) this.end(true); else this.enterSegment(this.i + 1, here); }
+      // the finish always succeeds: if the player never arrives, the ending comes to them
+      else if (seg.kind === 'glide' && this.segT > seg.seconds * 1.7 + 25) this.end(true);
+    } else if (this.phase === 'board') {
+      this.restT += dt;
+      this.boardT += dt;
+      const ev = this.hooks.card(seg.event!.id);
+      if (ev && this.hooks.body() === ev.body) {
+        // aboard: the current carries on from the boat
+        this.closeRow('done');
+        this.legs[this.i] = undefined;
+        // (the event's leg is laid again from where the boat lies: its gate stands off the float)
+        const part = this.layer.layStretch(this.i, here, this.paceFactor);
+        if (part.length) this.legs[this.i] = part[part.length - 1];
+        this.phase = 'gate';
+        const l = this.legs[this.i]!;
+        const g = l.gate ?? { x: l.pts[0].x, z: l.pts[0].z, psi: 0 };
+        this.gate = { x: g.x, z: g.z, psi: g.psi, width: GATE_WIDTH + 6 };
+        this.prev = null;
+      }
+    } else if (this.phase === 'ashore') {
+      this.restT += dt;
+      if (this.hooks.body() === 'dolphin') { this.closeRow('done'); this.enterSegment(this.i + 1, here); }
+    } else if (this.phase === 'gate' && this.gate) {
+      this.restT += dt;
+      const ev = this.hooks.card(seg.event!.id)!;
+      const near = ev.accept === 'near';
+      if (near) {
+        const tgt = ev.target ? ev.target() : null;
+        if (!tgt) { this.skip(here, 'skipped'); this.prev = here; return; }
+        this.gate.x = tgt.x; this.gate.z = tgt.z;
+      }
+      const wasOpen = this.gateOpen;
+      this.gateOpen = this.restT >= this.restNeed;
+      const d = dist(here, this.gate);
+      if (!this.gateOpen && d < 30) { this.waitT += dt; this.waitAll += dt; this.waitMax = Math.max(this.waitMax, this.waitT); }
+      if (this.gateOpen && !wasOpen) {
+        this.offeredAt = this.t;
+        this.hooks.emit('event:offer', { event: ev.id, body: ev.body, place: leg ? leg.to : undefined });
+      }
+      if (near) {
+        if (this.gateOpen && d < 21) this.accept(p);
+        // she has gone on her way and the player theirs: the current moves on without a word
+        else if (this.gateOpen && this.t - this.offeredAt > 80 && d > 70) this.decline(p);
+      } else {
+        const x = this.prev ? crossing(this.gate, this.prev, here) : 'none';
+        const f = gateFrame(this.gate, here);
+        if (x === 'through') { if (this.gateOpen) this.accept(p); else this.early = true; }
+        else if (x === 'past' && this.gateOpen) this.decline(p);
+        // came through a moment before it opened and is still just beyond it: that was a yes
+        else if (this.early && this.gateOpen && f.ahead >= 0 && f.ahead < 45 && Math.abs(f.side) < 30) this.accept(p);
+        // swam on down the bay beside it: that is a no
+        else if (this.gateOpen && f.ahead > 70 && Math.abs(f.side) < 90) this.decline(p);
+        if (!this.gateOpen && f.ahead > 60) this.early = false;
+      }
+    } else if (this.phase === 'event' && this.run) {
+      const r = this.run;
+      r.t += dt;
+      r.ev.update(dt);
+      r.tickT += dt;
+      if (r.tickT >= 0.5) {
+        r.tickT = 0;
+        if (!this.hooks.cardSaid('event:tick', r.ev.id)) this.hooks.emit('event:tick', { event: r.ev.id, number: r.ev.number(), unit: r.ev.unit });
+      }
+      // left it: well off its course for a while, or changed body
+      if (leg) {
+        const far = leg.course ? project(leg.pts, here).off > 75 : r.ev.accept === 'near' ? false : dist(here, leg.pts[leg.pts.length - 1]) > 140;
+        r.offT = far ? r.offT + dt : 0;
+      }
+      if (r.t >= r.seconds || (r.ev.done && r.ev.done())) this.finishEvent(p, true);
+      else if (r.offT > 8 || (r.ev.body !== 'any' && r.ev.body !== this.hooks.body())) this.finishEvent(p, false);
+    }
+    this.prev = here;
+  }
+
+  /** The current as a line on the water, from the player onward (null: there is nothing to follow
+   *  just now: a spot event, or the outing is over). What the ribbon draws and Luma leads along. */
+  line(p: Pt): Pt[] | null {
+    const leg = this.leg;
+    if (this.phase === 'ended' || !leg) return null;
+    const rest = (l: Leg, from: number): Pt[] => {
+      const a = pointAlong(l.pts, from);
+      const out: Pt[] = [{ x: a.x, z: a.z }];
+      for (let k = a.i + 1; k < l.pts.length; k++) out.push(l.pts[k]);
+      return out;
+    };
+    if (this.phase === 'offered') return rest(leg, 0);
+    if (this.phase === 'easy') return rest(leg, this.along);
+    if (this.phase === 'board') { const a = this.hooks.alongside(this.seg.event!.body); return a ? [p, a] : null; }
+    if (this.phase === 'ashore') { const a = this.hooks.ashore(); return a ? [p, a] : null; }
+    if (this.phase === 'gate' && this.gate) {
+      // up to the gate, then a little way through it
+      const g = this.gate;
+      return [p, { x: g.x, z: g.z }, { x: g.x + Math.sin(g.psi) * 14, z: g.z + Math.cos(g.psi) * 14 }];
+    }
+    if (this.phase === 'event' && this.run) {
+      if (leg.course) return rest(leg, Math.min(project(leg.pts, p).s, lineLength(leg.pts) - 1));
+      const t = this.run.ev.target ? this.run.ev.target() : null;
+      return t ? [p, t] : null;
+    }
+    return null;
+  }
+
+  /** what is planned and what has happened, small enough to read thirty times a second */
+  state(): Record<string, unknown> {
+    const seg = this.seg, r = this.run;
+    return {
+      phase: this.phase, i: this.i, kind: seg ? seg.kind : null, event: seg && seg.event ? seg.event.id : null, peak: !!(seg && seg.peak),
+      t: Math.round(this.t * 10) / 10, segT: Math.round(this.segT * 10) / 10, planned: seg ? seg.seconds : 0,
+      along: Math.round(this.along), legLength: this.leg ? Math.round(this.leg.length) : 0, off: Math.round(this.off),
+      gate: this.gate ? { x: Math.round(this.gate.x * 10) / 10, z: Math.round(this.gate.z * 10) / 10, psi: Math.round(this.gate.psi * 100) / 100, width: this.gate.width, open: this.gateOpen } : null,
+      restT: Math.round(this.restT * 10) / 10, restNeed: Math.round(this.restNeed * 10) / 10,
+      waitMax: Math.round(this.waitMax * 10) / 10, waitAll: Math.round(this.waitAll * 10) / 10, declined: this.declined, strayT: Math.round(this.strayT),
+      run: r ? { id: r.ev.id, t: Math.round(r.t * 10) / 10, seconds: r.seconds, number: r.ev.number() } : null,
+      pace: Math.round(this.pace * 100) / 100, results: this.results.length,
+    };
+  }
+}
