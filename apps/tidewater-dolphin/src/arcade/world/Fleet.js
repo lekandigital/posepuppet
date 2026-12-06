@@ -309,7 +309,8 @@ export class Fleet {
 		if ( near && can.ok ) this.prompt = hint ? { key: hint.key, text: `${ hint.text } · Enter to step off` } : { key: '↵', text: `${ c.leaveText || 'Tie up and step off' } · Enter, or raise both arms` };
 		else if ( hint ) this.prompt = hint;
 		else if ( near && can.why ) this.prompt = { key: '…', text: can.why };
-		const gesture = c.kind === 'bird' ? false : this.boarding.aboard( dt, this.armsInput() ).fired;
+		// (arms held up before she is near enough or slow enough: the hold waits, and steps off when she is)
+		const gesture = c.kind === 'bird' ? false : this.boarding.aboard( dt, this.armsInput(), near && can.ok ).fired;
 		if ( near && can.ok && ( a.input.hit( 'Enter' ) || a.input.hit( 'NumpadEnter' ) || gesture ) ) this.leave();
 		// Backspace: give the craft up wherever it is (it is brought back to its berth)
 		else if ( a.input.hit( 'Backspace' ) ) this.leave( true );

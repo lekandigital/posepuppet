@@ -149,6 +149,26 @@ ok('walking the float: level with the scull she is offered, level with the M.C.7
   for (let i = 0; i < 30; i++) b.aboard(1 / 60, { up: false, raised: 0 });
   for (let i = 0; i < 60; i++) if (b.aboard(1 / 60, { up: true, raised: 1 }).fired) off++;
   ok('arms down, then up again: steps off', off === 1);
+  // the rowboat playtest of 2026-12-06: arms raised while she was still running in, three seconds
+  // before she was near enough to step off
+  for (let i = 0; i < 30; i++) b.aboard(1 / 60, { up: false, raised: 0 });
+  let early = 0, at = -1;
+  for (let i = 0; i < 300; i++) { const allowed = i >= 180; if (b.aboard(1 / 60, { up: true, raised: 1 }, allowed).fired) { if (!allowed) early++; if (at < 0) at = i; } }
+  ok('arms held up before she is near enough to step off: nothing happens until she is, then it steps off at once', early === 0 && at === 180, { early, at });
+  let again = 0;
+  for (let i = 0; i < 300; i++) if (b.aboard(1 / 60, { up: true, raised: 1 }, true).fired) again++;
+  ok('and having stepped off, the arms still up do nothing more', again === 0);
+}
+{
+  // arms already up while swimming in from out of reach: boards when a craft comes within reach
+  const b = new Boarding();
+  let z = 16, boardedAt = -1, target: string | null = null;
+  for (let i = 0; i < 400 && boardedAt < 0; i++) {
+    z -= 2 / 60;
+    const o = b.update(1 / 60, { x: 44, y: -1, z, heading: SOUTH }, FLEET(), { up: true, raised: 1 });
+    if (o.fired) { boardedAt = z; target = o.target; }
+  }
+  ok('arms held up from out of reach: boarded on coming within reach of the M.33 (nine metres), not before', target === 'm33' && boardedAt < 9.2 && boardedAt > 8.8, { target, z: +boardedAt.toFixed(2) });
 }
 {
   // N pins the next craft; Tidewater's own prompt silences the offer; a swimmer gliding out of reach keeps the offer a moment

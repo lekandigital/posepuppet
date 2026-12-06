@@ -160,8 +160,10 @@ export class OfferHistory {
  *   started  the arms have just arrived up: the caller latches the craft the player was answering,
  *            `ago` seconds back (when the arms were last down, less a reaction time)
  *   fired    the hold is complete: the caller boards the latched craft (or steps off)
- * After it fires the arms must come down before it can fire again, so holding them up a little too
- * long never boards and then steps straight off. A dropout of a few frames does not restart the hold.
+ * After it fires AND IS ACTED ON the arms must come down before it can fire again, so holding them
+ * up a little too long never boards and then steps straight off. A hold that completes when there
+ * is nothing to do yet (not near enough to step off, nothing within reach) is kept: unfire() puts it
+ * back, and it fires on the first frame there is. A dropout of a few frames does not restart the hold.
  */
 export class ArmsUpGesture {
   static readonly HOLD_S = 0.8;
@@ -199,6 +201,14 @@ export class ArmsUpGesture {
     }
     const ago = this.downAt === null ? OfferHistory.ANSWER_S : Math.min(ArmsUpGesture.MAX_AGO_S, this.clock - this.downAt + ArmsUpGesture.REACTION_S);
     return { started, fired, progress: Math.min(1, this.held / ArmsUpGesture.HOLD_S), ago };
+  }
+
+  /** the hold completed but nothing could be done with it: keep it, so that it fires again on the
+   *  next frame (and so on, for as long as the arms stay up) */
+  unfire(): void {
+    this.armed = true;
+    this.held = ArmsUpGesture.HOLD_S;
+    this.active = true;
   }
 
   /** forget a hold in progress (the player changed craft some other way) */
@@ -278,13 +288,17 @@ export class Boarding {
       if (close(this.latch)) target = this.latch;
       else this.latch = null;
     }
-    if (g.fired) this.latch = null;
+    // arms held up with nothing to board yet: the hold waits, and boards as soon as there is
+    if (g.fired && target === null) this.arms.unfire();
+    else if (g.fired) this.latch = null;
     return { target, fired: g.fired && target !== null, several: reach.length > 1, progress: g.progress };
   }
 
-  /** while aboard a craft only the gesture runs (it steps off) */
-  aboard(dt: number, input: BoardingInput): { fired: boolean; progress: number } {
+  /** While aboard a craft only the gesture runs (it steps off). `allowed`: stepping off is possible
+   *  now (at the float, slow enough); a hold that completes before that waits for it. */
+  aboard(dt: number, input: BoardingInput, allowed = true): { fired: boolean; progress: number } {
     const g = this.arms.update(dt, input.up, input.raised);
+    if (g.fired && !allowed) { this.arms.unfire(); return { fired: false, progress: 1 }; }
     return { fired: g.fired, progress: g.progress };
   }
 
