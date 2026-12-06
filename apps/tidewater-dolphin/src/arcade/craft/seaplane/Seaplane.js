@@ -35,6 +35,7 @@ import { EngineModel } from './EngineModel.js';
 import { AIRFRAMES, aero, flightState, flightStep, engineStep, assist, predictAlight, ALIGHT_MAX, ROTATE_AT } from './FlightPhysics';
 import { pilotState, pilotStep, notchOf, NOTCHES, NOTCH_NAMES } from './Pilot';
 import { SEATS } from './seats';
+import { CAST, WARP, castPose, walkHomeStep } from './mooring';
 
 const clamp = ( x, a, b ) => Math.min( Math.max( x, a ), b );
 const sstep = ( a, b, x ) => { const t = clamp( ( x - a ) / ( b - a ), 0, 1 ); return t * t * ( 3 - 2 * t ); };
@@ -50,10 +51,6 @@ const TRAVEL = { aileron: 16, elevator: 12, rudder: 10 };
 // the middle of the bay's mouth (measured on the terrain: deep water between the two arms): where
 // the cast-off leaves her pointing
 export const BAY_MOUTH = { x: 20, z: 330 };
-// casting off: how far out from the berth she is let go, how far ahead, and how long it takes
-const CAST = { out: 17, ahead: 7, seconds: 7 };
-// warping in: how near the berth a stepped-off aircraft is walked back instead of put back, and how fast
-const WARP = { within: 90, speed: 2.6, stand: 12 };
 // alighting: where she should come to rest (the bay's mouth, on the line the cast-off points her down:
 // 250 m of taxi from the float), and the heading she comes in on (north, toward the float)
 export const ALIGHT_AT = { x: 22, z: 250 };
@@ -262,22 +259,6 @@ export class Seaplane {
 
 	}
 
-	// where the cast-off has her after `t` seconds: out from the float, a little ahead, bows swung to the bay's mouth
-	castPose( t, out ) {
-
-		const b = this.berth, u = clamp( t / CAST.seconds, 0, 1 );
-		const fx = Math.sin( b.psi ), fz = Math.cos( b.psi ); // ahead
-		const lx = Math.cos( b.psi ), lz = - Math.sin( b.psi ); // to port: away from the float
-		const so = sstep( 0, 0.8, u ) * CAST.out, sa = sstep( 0.2, 1, u ) * CAST.ahead;
-		const ex = b.x + lx * CAST.out + fx * CAST.ahead, ez = b.z + lz * CAST.out + fz * CAST.ahead;
-		const lane = Math.atan2( BAY_MOUTH.x - ex, BAY_MOUTH.z - ez );
-		out.x = b.x + lx * so + fx * sa;
-		out.z = b.z + lz * so + fz * sa;
-		out.chi = b.psi + wrap( lane - b.psi ) * sstep( 0.25, 1, u );
-		return out;
-
-	}
-
 	// ------------------------------------------------------------------ per frame
 
 	update( dt, ctx, active ) {
@@ -329,7 +310,7 @@ export class Seaplane {
 				if ( this.phase === 'casting' ) {
 
 					this.castT += dt;
-					this.castPose( this.castT, _cast );
+					castPose( this.berth, this.castT, BAY_MOUTH, _cast );
 					s.v = Math.hypot( _cast.x - px, _cast.z - pz ) / Math.max( dt, 1e-3 );
 					s.x = _cast.x; s.z = _cast.z; s.chi = _cast.chi;
 					s.waterLoad = A.W;
@@ -468,26 +449,18 @@ export class Seaplane {
 
 	}
 
-	// After a stepping-off: she is walked back onto her berth by her lines. First to a point straight
-	// off the berth while her bows come round, then in sideways, so no wing crosses the float's piles
-	// or another aircraft.
+	// After a stepping-off: she is walked back onto her berth by her lines (./mooring.ts): first to a
+	// point straight off the berth while her bows come round, then in sideways, so no wing crosses
+	// the float's piles or another aircraft.
 	walkHome( dt ) {
 
-		const s = this.s, b = this.berth, W = this.warp;
-		const lx = Math.cos( b.psi ), lz = - Math.sin( b.psi );
-		const off = ( s.x - b.x ) * lx + ( s.z - b.z ) * lz; // how far out from the berth she is
-		if ( W.leg === 0 && off < WARP.stand * 0.6 && Math.abs( wrap( s.chi - b.psi ) ) < 0.15 ) W.leg = 1;
-		const tx = W.leg === 0 ? b.x + lx * WARP.stand : b.x, tz = W.leg === 0 ? b.z + lz * WARP.stand : b.z;
-		const dx = tx - s.x, dz = tz - s.z, d = Math.hypot( dx, dz );
-		const step = Math.min( d, WARP.speed * dt * ( W.leg === 1 ? 0.5 : 1 ) );
-		if ( d > 1e-3 ) { s.x += dx / d * step; s.z += dz / d * step; }
-		const turn = wrap( b.psi - s.chi );
-		s.chi += clamp( turn, - 0.45 * dt, 0.45 * dt );
-		s.v = d > 0.05 ? step / Math.max( dt, 1e-3 ) : 0;
+		const s = this.s;
+		_cast.x = s.x; _cast.z = s.z; _cast.chi = s.chi;
+		const r = walkHomeStep( _cast, this.warp, this.berth, dt );
+		s.x = _cast.x; s.z = _cast.z; s.chi = _cast.chi; s.v = r.v;
 		s.mode = 'water'; s.engine = false; s.power = 0; s.startT = 0; s.gamma = 0; s.phi = 0; s.alpha = s.pitchAttitude = 3 * DEG; s.airspeed = 0; s.vs = 0;
 		this.pilot.lever = 0;
-		if ( W.leg === 0 && d < 0.6 && Math.abs( turn ) < 0.08 ) W.leg = 1;
-		else if ( W.leg === 1 && d < 0.15 && Math.abs( turn ) < 0.05 ) { this.warp = null; this.phase = 'moored'; s.x = b.x; s.z = b.z; s.chi = b.psi; s.v = 0; }
+		if ( r.arrived ) { this.warp = null; this.phase = 'moored'; }
 
 	}
 

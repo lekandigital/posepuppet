@@ -13,18 +13,20 @@
 // is full power.
 //
 // Why notches. The first version moved the lever for as long as the arms were out (0.4 a second) and
-// closed it for as long as the player sat low. Measured through the real body-input chain on
-// 2026-12-06: a body that reacts 0.22 s late overshoots a lever like that by a third of its travel,
-// and "sit low" stops reading after 1.5 s, because the tracker decides the player has sat down and
-// takes the new height as normal (its seated detection). A notch is a thing a body can hit and a
+// closed it for as long as the player sat low. Measured in play on 2026-12-06: a body that reacts
+// 0.22 s late overshoots a lever like that by a third of its travel and then hunts (the first
+// body-flown taxi pumped it between 0.17 and 0.37 for fifty seconds), and a tracker that decides
+// the player has sat down (body-input's seated state: a real chair, or a waist-up framing) takes
+// the new height as normal, after which "sit low" reads as nothing. A notch is a thing a body can hit and a
 // screen can name from three metres: TAXI, CRUISE, FULL. Flying is the rest in this game, so the
 // arms are out for two seconds at most, not for the flight.
 
 export const NOTCH_NAMES = ['closed', 'taxi', 'cruise', 'full'] as const;
 
 /** Where each notch puts the lever, per aircraft. Chosen from the physics (2026-12-06), not from
- *  taste: `taxi` is the lever that settles her at about 20 km/h on the water (in the air it will
- *  not hold her up: it is the power to come down on); `cruise` is the lever that holds about twice
+ *  taste: `taxi` is the lever that settles her at about 20 km/h on the water (in the air it is the
+ *  power to come down on for the racers; the light M.33 just holds her height on it at 137 km/h,
+ *  1.2 times her stalling speed, and the aid never lets either go slower); `cruise` is the lever that holds about twice
  *  her stalling speed in level flight (217 km/h in the M.33, about 340 in the racers), where a
  *  60° bank turns her inside the bay; `full` is everything. The racers' taxi notch is a twentieth
  *  of the lever because a twentieth of 2,350 hp is already more than the M.33's taxi power. */

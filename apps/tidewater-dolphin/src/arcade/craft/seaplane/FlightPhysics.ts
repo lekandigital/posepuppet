@@ -419,8 +419,12 @@ export const ALIGHT_MAX = 1.5;
 export const GLIDE_AT = 1.35;
 /** lift-off speed on the water with the stick held back, as a multiple of the stalling speed (the hull's planing attitude limits the wing) */
 export const ROTATE_AT = 1.2;
+/** with power on, below this multiple of the stalling speed the aid gives up height for speed */
+export const SLOW_AT = 1.25;
 const HOLD_OFF = 3.5;
 const ROUND_G = 0.6;
+const FLARE_REF = 40;
+const PATH_TAU = 1.5;
 
 export function assist(a: Airframe, s: FlightState, stick: PilotStick, height: number, out: FlightControls, level: AssistLevel = 'standard'): FlightControls {
   const A = aero(a), K = AID[level];
@@ -447,6 +451,9 @@ export function assist(a: Airframe, s: FlightState, stick: PilotStick, height: n
   let want = y >= 0 ? y * CLIMB_FULL * sstep(1.12, 1.4, fast) : y * DIVE_FULL;
   // throttle closed and the stick left alone: nose down to a safe gliding speed, and hold it
   if (K.glide && closed && Math.abs(y) < 0.2 && height > 12) want = clamp(-7 * DEG + 40 * DEG * (fast - GLIDE_AT), -14 * DEG, -1.5 * DEG);
+  // not enough power to hold this height (the taxi notch, in the air): she is let down rather than
+  // slowed, so that a low throttle is a descent at a safe speed and never a mush toward the stall
+  else if (K.glide && !closed && y > -0.2 && fast < SLOW_AT) want = Math.min(want, -30 * DEG * (SLOW_AT - fast));
   // the steepest descent from which she can still be rounded out, pulling ROUND_G extra, by height h0;
   // while that limit is what holds her, the pull itself is fed forward (so she follows the curve)
   const round = (h0: number): number => Math.sqrt(2 * G0 * ROUND_G * Math.max(height - h0, 0)) / V;
@@ -463,8 +470,10 @@ export function assist(a: Airframe, s: FlightState, stick: PilotStick, height: n
     const floor = height > HOLD_OFF ? -round(HOLD_OFF) : Math.min((HOLD_OFF - height) * 0.35 / V, 4 * DEG);
     if (floor > want) { want = floor; pull = height > HOLD_OFF ? ROUND_G : 0; }
   } else if (K.alight) {
-    // flare: the last metres are let down gently
-    const gentle = (0.8 + 0.25 * Math.max(height, 0)) * DEG, curve = 0.8 * DEG + round(0);
+    // flare: the last metres are let down gently. How early it begins goes with her speed (a
+    // quarter of a degree of descent for every metre of height at 40 m/s, less if she is faster),
+    // so that a racer coming down at 65 m/s has the same seconds to round out in as the M.33
+    const gentle = (0.8 + 0.25 * Math.min(1, FLARE_REF / V) * Math.max(height, 0)) * DEG, curve = 0.8 * DEG + round(0);
     const floor = -Math.min(gentle, curve);
     if (floor > want) { want = floor; pull = curve < gentle ? ROUND_G : 0; }
     // throttle closed near the water and no climb asked for: she is let down at the alighting rate
@@ -474,7 +483,11 @@ export function assist(a: Airframe, s: FlightState, stick: PilotStick, height: n
   const aTrim = ((A.W / (q * a.wingArea)) / A.clAlpha) * Math.min(1 / Math.max(Math.cos(s.phi), 0.3), out.turnG) * Math.cos(clamp(s.gamma, -1, 1));
   // no more than 1.5 g of manoeuvre from the stick, whatever the speed
   const lim = clamp((1.5 * aTrim) / (7 * DEG), 0.08, 1);
-  let p = clamp((pull * aTrim) / (7 * DEG) + 4 * (want - s.gamma), -lim, lim);
+  // how hard the path is held: a heavily loaded wing answers the stick more slowly (her path
+  // turns at lift over mass over speed), so the aid leads more, to keep her path's response under
+  // about a second and a half
+  const hold = Math.max(4, (2 * a.massKg) / (PATH_TAU * 7 * DEG * A.clAlpha * RHO * V * a.wingArea));
+  let p = clamp((pull * aTrim) / (7 * DEG) + hold * (want - s.gamma), -lim, lim);
   // (when the wing is already asked for more than the margin allows, this eases the nose down: she unloads and gains speed)
   p = Math.min(p, (K.alpha * A.alphaStall - aTrim) / (7 * DEG));
   out.pitch = clamp(p, -1, 1);
