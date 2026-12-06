@@ -1,5 +1,12 @@
 # BodyArcade arcade layer in Tidewater — implementation record
 
+> **This is the November record (milestones 1 to 6), kept as written.** It is continued in
+> `docs/arcade/`: `CONTRACT.md` is how the layer is organised since 2026-12-06 (the kernel, the
+> registries, who owns what), and `00-keel.md` has the record of milestone 7 (the seaplanes), which
+> was built and never written up here. File paths below are as they were in November: rowing is now
+> in `src/arcade/craft/row/`, the seaplanes in `src/arcade/craft/seaplane/`, the tests in
+> `test/arcade/<area>/`, and the dev-server port is 5200 plus the worktree's number.
+
 Everything under `src/arcade/` is an additive layer over the Checkpoint 10 app. `?noArcade` leaves it out
 entirely; Tidewater's vendored source (`vendor/tidewater/`) is never edited; Tiny Skies (`apps/flight`) is not
 touched. This file records, per milestone, what was built, how it was verified, and what still needs a person.
