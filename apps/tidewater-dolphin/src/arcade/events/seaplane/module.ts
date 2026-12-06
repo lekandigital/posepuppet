@@ -1,0 +1,281 @@
+// The seaplanes' course and events (04 Seaplanes owns this directory).
+//
+//   the pylon course   round the island, always there when a seaplane is in hand: a flying start
+//                      across the line south of the lighthouse, four pylons, a lap clock, the
+//                      player's best clean lap flown beside them as a ghost aircraft (Course.ts,
+//                      ghost.ts, GhostPlane.js)
+//   three event cards  for 02's director: the pylon lap (one card, registered for each aircraft),
+//                      the touch-and-go, and the scenic return
+//   unlocking          as data (unlocks.ts)
+//
+// Everything the player is told goes through the kernel's slots (number, toast, markers); every
+// fact goes on the bus (craft/seaplane/flyEvents.ts). Rival laps from 09 arrive through
+// `arcade.flyCourse.addRival(run)`.
+import { defineModule, type EventCard, type Kernel } from '../../kernel';
+import type { Arcade } from '../../index';
+import '../../craft/seaplane/flyEvents';
+import { ALIGHT_AT } from '../../craft/seaplane/Seaplane.js';
+import { flyProgress, type FlyProgress } from '../../craft/seaplane/flyProgress';
+import { ISLAND_COURSE, CourseRun, lapText, lapMark, LAP_MARKS, type LapEvent } from './Course';
+import { GhostRecorder, sampleGhost, type GhostRun, type GhostPose } from './ghost';
+import { GhostPlanes } from './GhostPlane.js';
+import { FLY_UNLOCKS, flyUnlocked } from './unlocks';
+
+/** what this module reads of a seaplane (Seaplane.js is plain JavaScript) */
+interface Plane {
+  id: string; kind: string; name: string; wreck: number; height: number;
+  s: { x: number; y: number; z: number; chi: number; v: number; mode: 'water' | 'air'; airspeed: number };
+  model: unknown; holder: unknown;
+}
+
+const course = ISLAND_COURSE;
+const key = (craft: string): string => `${course.id}:${craft}`;
+const km = (d: number): string => (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m');
+/** where a touch-and-go is aimed: on the line she comes home by, off the bay's mouth */
+export const TOUCH_AT = { x: ALIGHT_AT.x as number, z: 640 };
+
+// ---- what the three cards and the per-frame system share (set up in install)
+const H = {
+  k: null as Kernel | null,
+  arcade: null as Arcade | null,
+  fly: null as { data: FlyProgress; save(): void } | null,
+  run: new CourseRun(course),
+  rec: new GhostRecorder(),
+  ghosts: null as GhostPlanes | null,
+  /** the lap being raced against: the player's best, or a rival's */
+  against: null as { samples: number[]; seconds: number; splits: number[]; label: string } | null,
+  rivals: [] as { craft: string; name: string; run: GhostRun }[],
+  last: null as { craft: string; seconds: number; clean: boolean; best: boolean; mark: number } | null,
+  delta: '' as string,
+  /** the event card in play, if any */
+  event: null as null | { id: string; kind: 'lap' | 'touch' | 'return'; body: string; t: number; number: number | null; done: boolean; touched: boolean; flewOn: boolean },
+  shownFor: '' as string,
+};
+const plane = (): Plane | null => { const c = H.arcade?.fleet.active as unknown as Plane | null; return c && c.kind === 'fly' ? c : null; };
+const _pose: GhostPose = { x: 0, y: 0, z: 0, yaw: 0, bank: 0, pitch: 0, speed: 0 };
+
+// ------------------------------------------------------------------ the cards
+//
+// Each is the kernel's EventCard, plus the optional extras 02's director reads (better, done, cue,
+// format, demo, peak). All three are the rest and the view: easy, no legs.
+type Card = EventCard & { better?: 'higher' | 'lower'; done?(): boolean; cue?(): string; format?(n: number): string; demo?: string; peak?: boolean; abandon?(): void };
+
+const begin = (id: string, kind: 'lap' | 'touch' | 'return', body: string): void => { H.event = { id, kind, body, t: 0, number: null, done: false, touched: false, flewOn: false }; };
+const finish = (id: string, number: number, unit: string, mark: 0 | 1 | 2 | 3): 0 | 1 | 2 | 3 => {
+  if (H.event && H.event.id === id) H.event = null;
+  H.k?.bus.emit('event:end', { event: id, number, unit, mark });
+  H.k?.hud.number.set('fly:event', null);
+  H.k?.markers.clear('fly:touch');
+  return mark;
+};
+
+const lapCard = (body: string): Card => {
+  const id = body === 'm33' ? 'pylon-lap' : `pylon-lap:${body}`;
+  return {
+    id, body, name: 'The pylon lap', effort: 'easy', seconds: [90, 200], usesLegs: false, unit: 's',
+    needs: { room: course.lengthM, chapter: body === 'm33' ? 4 : 6 },
+    better: 'lower', demo: 'none', peak: false,
+    begin() { begin(id, 'lap', body); },
+    update(dt) { if (H.event) H.event.t += dt; },
+    number() { return H.event?.number ?? (H.run.state.running ? H.run.state.t : 0); },
+    done() { return !!H.event?.done; },
+    cue() {
+      const s = H.run.state;
+      if (!s.running) return 'Cross the line south of the lighthouse, flying east';
+      return s.next < course.pylons.length ? `Round pylon ${s.next + 1} on the outside, turning left` : 'Back to the line';
+    },
+    format: lapText,
+    end() { const n = H.event?.number ?? null; return finish(id, n ?? 0, 's', n === null ? 0 : lapMark(body, n, true)); },
+    abandon() { H.event = null; },
+  };
+};
+
+const touchCard: Card = {
+  id: 'touch-and-go', body: 'm33', name: 'Touch and go', effort: 'easy', seconds: [60, 150], usesLegs: false, unit: 'm',
+  needs: { room: 2500, chapter: 4 }, better: 'lower', demo: 'none', peak: false,
+  begin() { begin('touch-and-go', 'touch', 'm33'); },
+  update(dt) { if (H.event) H.event.t += dt; },
+  number() { return H.event?.number ?? 0; },
+  done() { return !!H.event?.done; },
+  cue() { const e = H.event; return !e || !e.touched ? 'Close the throttle so that she touches the water by the buoy' : e.flewOn ? 'Away again' : 'Arms out: full power, and fly on'; },
+  format: (n) => `${Math.round(n)} m`,
+  // a touch within 60 m of the buoy, and flown on: spring tide; within 150 m: high water; touched and flown on anywhere: low water
+  end() { const e = H.event, n = e?.number ?? null; return finish('touch-and-go', n ?? 0, 'm', n === null || !e?.flewOn ? 0 : n <= 60 ? 3 : n <= 150 ? 2 : 1); },
+  abandon() { H.event = null; },
+};
+
+const returnCard: Card = {
+  id: 'scenic-return', body: 'm33', name: 'The scenic return', effort: 'easy', seconds: [70, 200], usesLegs: false, unit: 'm',
+  needs: { room: 2500, chapter: 4 }, better: 'lower', demo: 'none', peak: false,
+  begin() { begin('scenic-return', 'return', 'm33'); },
+  update(dt) { if (H.event) H.event.t += dt; },
+  number() { return H.event?.number ?? 0; },
+  done() { return !!H.event?.done; },
+  cue() { const c = plane(); return c && c.s.mode === 'air' ? 'Bring her home: alight off the bay and let her run to rest by the mark' : 'Let her run to rest'; },
+  format: (n) => `${Math.round(n)} m`,
+  // at rest within 120 m of the mark: spring tide; within 300 m: high water; a clean alighting and at rest anywhere: low water
+  end() { const n = H.event?.number ?? null; return finish('scenic-return', n ?? 0, 'm', n === null ? 0 : n <= 120 ? 3 : n <= 300 ? 2 : 1); },
+  abandon() { H.event = null; },
+};
+
+// ------------------------------------------------------------------ laps
+function onLapEvent(e: LapEvent, c: Plane): void {
+  const k = H.k!, fly = H.fly!;
+  if (e.type === 'start') {
+    H.rec.reset();
+    H.delta = '';
+    const best = fly.data.laps[key(c.id)];
+    const rival = H.rivals.find((r) => r.craft === c.id && (!best || r.run.seconds < best.bestS));
+    H.against = best ? { samples: best.ghost, seconds: best.bestS, splits: best.splits ?? [], label: 'your best' } : rival ? { samples: rival.run.samples, seconds: rival.run.seconds, splits: [], label: rival.name } : null;
+    k.bus.emit('fly:lap:start', { craft: c.id, course: course.id, lap: e.lap, best: best ? best.bestS : null });
+    if (e.lap === 1) k.hud.toast.show({ text: best ? `The clock is running. Your best: ${lapText(best.bestS)}` : 'The clock is running: round the four pylons, turning left', ms: 3200 });
+  } else if (e.type === 'pylon') {
+    const ref = H.against?.splits[e.pylon];
+    const d = ref !== undefined ? e.seconds - ref : null;
+    H.delta = d === null ? '' : `${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(1)} s`;
+    k.bus.emit('fly:pylon', { craft: c.id, course: course.id, pylon: e.pylon + 1, clean: e.clean, seconds: e.seconds });
+    k.hud.toast.show({ text: e.clean ? `Pylon ${e.pylon + 1} · ${lapText(e.seconds)}${H.delta ? ' · ' + H.delta : ''}` : `Pylon ${e.pylon + 1} cut inside: this lap is timed but will not count`, ms: 2600 });
+    if (H.event?.kind === 'lap') k.bus.emit('event:tick', { event: H.event.id, number: e.seconds, unit: 's' });
+  } else if (e.type === 'lap') {
+    const prev = fly.data.laps[key(c.id)];
+    const best = e.clean && (!prev || e.seconds < prev.bestS);
+    if (e.clean) {
+      fly.data.cleanLaps[c.id] = (fly.data.cleanLaps[c.id] ?? 0) + 1;
+      if (best) fly.data.laps[key(c.id)] = { bestS: Math.round(e.seconds * 100) / 100, ghost: H.rec.samples.slice(), splits: e.splits.map((s) => Math.round(s * 100) / 100), date: k.clock.dayKey() };
+      fly.save();
+    }
+    const mark = lapMark(c.id, e.seconds, e.clean);
+    H.last = { craft: c.id, seconds: e.seconds, clean: e.clean, best, mark };
+    k.bus.emit('fly:lap', { craft: c.id, course: course.id, seconds: e.seconds, clean: e.clean, best, prev: prev ? prev.bestS : null });
+    k.hud.toast.show({ text: !e.clean ? `Lap ${lapText(e.seconds)}, but a pylon was cut: it does not count` : best ? `Lap ${lapText(e.seconds)}: your best${prev ? ` (by ${(prev.bestS - e.seconds).toFixed(1)} s)` : ''}` : `Lap ${lapText(e.seconds)} · best ${lapText(prev!.bestS)}`, ms: 4200 });
+    if (H.event?.kind === 'lap' && e.clean && (H.event.number === null || e.seconds < H.event.number)) { H.event.number = e.seconds; H.event.done = true; }
+  } else {
+    H.against = null; H.delta = '';
+    k.bus.emit('fly:lap:abandon', { craft: c.id, course: course.id, why: e.why });
+  }
+}
+
+export default defineModule({
+  id: 'events/seaplane',
+  order: 45,
+  register(k) {
+    for (const body of ['m33', 's6b', 'mc72']) k.registry.events.add(lapCard(body));
+    k.registry.events.add(touchCard);
+    k.registry.events.add(returnCard);
+  },
+  preload(_k, world) {
+    // the ghost aircraft: one translucent copy of each seaplane, hidden (compiled behind the loading screen)
+    const w = world as unknown as { scene: unknown; crafts: Plane[] };
+    H.ghosts = new GhostPlanes(w.scene, w.crafts.filter((c) => c.kind === 'fly'));
+  },
+  install(k, a) {
+    const arcade = a as Arcade;
+    H.k = k; H.arcade = arcade;
+    const fly = H.fly = arcade.progress.section<FlyProgress>('fly', flyProgress());
+    const open = (): boolean => k.flags.has('open') || k.flags.has('noSave');
+    // rivals (09) and anything else that wants the course: arcade.flyCourse
+    (arcade as unknown as { flyCourse: unknown }).flyCourse = {
+      course, marks: LAP_MARKS, unlocks: FLY_UNLOCKS,
+      /** a rival's lap in the shared ghost format: on = 'fly:island:<craft>' */
+      addRival(name: string, run: GhostRun): void { const craft = run.on.split(':')[2] ?? 'm33'; H.rivals.push({ craft, name, run }); H.rivals.sort((p, q) => q.run.seconds - p.run.seconds); },
+      best: (craft: string) => fly.data.laps[key(craft)] ?? null,
+      unlocked: (craft: string, chapter: number) => flyUnlocked(craft, { chapter, open: open() }, fly.data),
+    };
+
+    // ---- the touch-and-go and the scenic return listen to the craft's own events
+    k.bus.on('craft:alight', (d) => {
+      const e = H.event, c = plane();
+      if (!e || !c || d.craft !== c.id) return;
+      if (e.kind === 'touch' && !e.touched) {
+        e.touched = true;
+        e.number = Math.hypot(c.s.x - TOUCH_AT.x, c.s.z - TOUCH_AT.z);
+        fly.data.touches++; fly.save();
+        k.bus.emit('event:tick', { event: e.id, number: e.number, unit: 'm' });
+        k.hud.toast.show({ text: `Touched ${Math.round(e.number)} m from the buoy${d.hard ? ', hard' : ''}. Arms out, and fly on`, ms: 3200 });
+      }
+    });
+    k.bus.on('craft:takeoff', (d) => {
+      const e = H.event, c = plane();
+      if (!e || !c || d.craft !== c.id || e.kind !== 'touch' || !e.touched) return;
+      e.flewOn = true; e.done = true;
+      k.bus.emit('fly:touch', { craft: c.id, kmh: Math.round(c.s.airspeed * 3.6), clean: true, count: fly.data.touches });
+    });
+    k.bus.on('craft:mishap', () => { if (H.event && H.event.kind !== 'lap') H.event.done = true; });
+    k.bus.on('craft:leave', () => { H.run.reset(); H.against = null; H.last = null; });
+
+    k.registry.systems.add({
+      id: 'events/seaplane', order: 36,
+      update(f) {
+        const c = plane();
+        if (!c) {
+          if (H.shownFor) { H.shownFor = ''; k.markers.clearAll('fly:'); k.hud.number.set('fly:lap', null); H.ghosts?.show('', null); H.run.reset(); }
+          return;
+        }
+        // ---- the course is laid whenever a seaplane is in hand
+        if (H.shownFor !== c.id) {
+          H.shownFor = c.id;
+          course.pylons.forEach((p, i) => k.markers.set({ id: `fly:pylon:${i}`, kind: 'pylon', x: p.x, y: 0, z: p.z }));
+          // the line: a pylon at its island end and one every 400 m out along it
+          for (let i = 0; i <= 5; i++) k.markers.set({ id: `fly:line:${i}`, kind: 'pylon', x: course.line.a.x, y: 0, z: course.line.a.z + i * 400 });
+        }
+        const s = c.s, st = H.run.state;
+        if (!f.paused) for (const e of H.run.update(f.dt, s, s.mode === 'air', c.wreck <= 0)) onLapEvent(e, c);
+        // ---- on a lap: the clock, the next mark to steer by, the ghost
+        if (st.running) {
+          H.rec.add(st.t, s.x, s.y, s.z, s.chi);
+          const best = fly.data.laps[key(c.id)];
+          const inEvent = H.event?.kind === 'lap';
+          k.hud.number.set('fly:lap', {
+            style: inEvent ? 'big' : 'timer', label: `${course.name}${st.cuts ? ' · a pylon was cut' : ''}`, value: lapText(st.t), unit: inEvent ? '' : undefined,
+            cue: inEvent ? (st.next < course.pylons.length ? `pylon ${st.next + 1} of ${course.pylons.length}, on the outside` : 'back to the line') : undefined,
+            foot: best ? `best ${lapText(best.bestS)}` : 'no clean lap yet', footStrong: H.delta || undefined, tone: H.delta.startsWith('−') ? 'ahead' : H.delta ? 'behind' : '',
+            marks: LAP_MARKS[c.id], phase: 'lap',
+          });
+          const next = st.next < course.pylons.length ? course.pylons[st.next] : { x: course.line.a.x, z: Math.min(Math.max(s.z, course.line.a.z + 100), course.line.b.z - 100) };
+          const d = Math.hypot(next.x - s.x, next.z - s.z);
+          k.markers.set({ id: 'fly:next', kind: 'label', x: next.x, y: 6, z: next.z, label: `${st.next < course.pylons.length ? 'pylon ' + (st.next + 1) : 'the line'} · ${km(d)}`, clamp: true });
+          const g = H.against ? sampleGhost(H.against.samples, st.t, _pose) : null;
+          H.ghosts?.show(c.id, g);
+          if (g) k.markers.set({ id: 'fly:ghost', kind: 'ghost', x: g.x, y: g.y, z: g.z, label: H.against!.label });
+          else k.markers.clear('fly:ghost');
+        } else {
+          H.ghosts?.show(c.id, null);
+          k.markers.clear('fly:ghost');
+          // not on a lap: the last result stays up for a moment; in the air, the line is pointed out
+          if (H.last && H.last.craft === c.id && s.mode === 'air') k.hud.number.set('fly:lap', { style: 'timer', label: course.name, value: lapText(H.last.seconds), foot: H.last.clean ? (H.last.best ? 'your best' : 'clean') : 'a pylon was cut', phase: 'result' });
+          else k.hud.number.set('fly:lap', null);
+          const zl = Math.min(Math.max(s.z, course.line.a.z + 150), course.line.b.z - 150);
+          const dl = Math.hypot(course.line.a.x - s.x, zl - s.z);
+          if (s.mode === 'air' && (H.event?.kind === 'lap' || dl < 3000)) k.markers.set({ id: 'fly:next', kind: 'label', x: course.line.a.x, y: 6, z: zl, label: `the line: cross it flying east · ${km(dl)}`, clamp: true });
+          else k.markers.clear('fly:next');
+        }
+        // ---- the two gentler events
+        const e = H.event;
+        if (e && e.kind === 'touch') {
+          k.markers.set({ id: 'fly:touch', kind: 'buoy', x: TOUCH_AT.x, y: 0, z: TOUCH_AT.z });
+          if (!e.touched) k.markers.set({ id: 'fly:next', kind: 'label', x: TOUCH_AT.x, y: 3, z: TOUCH_AT.z, label: `touch here · ${km(Math.hypot(TOUCH_AT.x - s.x, TOUCH_AT.z - s.z))}`, clamp: true });
+          k.hud.number.set('fly:event', { style: 'big', label: 'Touch and go', value: e.number === null ? '—' : String(Math.round(e.number)), unit: 'm', cue: touchCard.cue!(), marks: [150, 60], phase: e.touched ? 'result' : 'air' });
+        } else if (e && e.kind === 'return') {
+          if (!e.done && s.mode === 'water' && s.v < 2.5 && c.wreck <= 0 && e.t > 3) {
+            e.number = Math.hypot(s.x - ALIGHT_AT.x, s.z - ALIGHT_AT.z); e.done = true;
+            k.bus.emit('event:tick', { event: e.id, number: e.number, unit: 'm' });
+          }
+          k.hud.number.set('fly:event', { style: 'big', label: 'The scenic return', value: e.number === null ? '—' : String(Math.round(e.number)), unit: 'm', cue: returnCard.cue!(), marks: [300, 120], phase: e.done ? 'result' : 'air' });
+        }
+      },
+    });
+
+    k.registry.state.add('flyCourse', () => {
+      const st = H.run.state, c = plane();
+      return {
+        course: course.id, running: st.running, t: Math.round(st.t * 100) / 100, next: st.next, cuts: st.cuts, laps: st.laps, splits: st.splits.map((x) => Math.round(x * 10) / 10),
+        best: c ? fly.data.laps[key(c.id)]?.bestS ?? null : null, last: H.last, ghost: !!H.against && st.running, against: H.against ? H.against.label : null,
+        cleanLaps: fly.data.cleanLaps, touches: fly.data.touches, event: H.event ? { id: H.event.id, number: H.event.number, done: H.event.done, touched: H.event.touched, flewOn: H.event.flewOn } : null,
+        unlocked: Object.fromEntries(FLY_UNLOCKS.map((u) => [u.craft, flyUnlocked(u.craft, { chapter: Number(k.flags.get('chapter') ?? 1), open: open() }, fly.data).open])),
+      };
+    });
+    // development: ?flyEvent=<card id> begins one of the cards as soon as a seaplane is boarded (the director is 02's)
+    const dev = k.flags.get('flyEvent');
+    if (dev) k.bus.on('craft:board', (d) => { const card = k.registry.events.get(dev); if (card && d.kind === 'fly' && (card.body === d.craft || dev === 'touch-and-go' || dev === 'scenic-return')) card.begin({ random: () => 0.5, player: () => ({ x: 0, y: 0, z: 0, kind: 'fly', speed: 0 }), calibration: null }); });
+  },
+});

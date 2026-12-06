@@ -35,7 +35,7 @@ import { EngineModel } from './EngineModel.js';
 import { AIRFRAMES, aero, flightState, flightStep, engineStep, assist, predictAlight, ALIGHT_MAX, ROTATE_AT } from './FlightPhysics';
 import { pilotState, pilotStep, notchOf, NOTCHES, NOTCH_NAMES } from './Pilot';
 import { SEATS } from './seats';
-import { CAST, WARP, castPose, walkHomeStep } from './mooring';
+import { CAST, WARP, castPose, castAim, castEnd, walkHomeStep } from './mooring';
 
 const clamp = ( x, a, b ) => Math.min( Math.max( x, a ), b );
 const sstep = ( a, b, x ) => { const t = clamp( ( x - a ) / ( b - a ), 0, 1 ); return t * t * ( 3 - 2 * t ); };
@@ -310,7 +310,7 @@ export class Seaplane {
 				if ( this.phase === 'casting' ) {
 
 					this.castT += dt;
-					castPose( this.berth, this.castT, BAY_MOUTH, _cast );
+					castPose( this.berth, this.castT, this.castTo || BAY_MOUTH, _cast );
 					s.v = Math.hypot( _cast.x - px, _cast.z - pz ) / Math.max( dt, 1e-3 );
 					s.x = _cast.x; s.z = _cast.z; s.chi = _cast.chi;
 					s.waterLoad = A.W;
@@ -362,7 +362,7 @@ export class Seaplane {
 
 			// on the water: heave follows the sea under her (a damped spring); she rises on her floats as
 			// they start to plane; at rest she rocks with the waves, on the step she skims over them
-			const up = sstep( 0.35, 1.0, s.v / ( 0.38 * 1.08 * A.stall ) );
+			const up = sstep( 0.35, 1.0, s.v / a.humpV );
 			const tgt = w.h + this.ride * up - ( this.wreck > 0 ? 0.5 : 0 );
 			const om = 3.4, z = 0.7, sub = Math.min( dt, 1 / 30 );
 			f.vy += ( om * om * ( tgt - f.y ) - 2 * z * om * f.vy ) * sub; f.y += f.vy * sub;
@@ -419,7 +419,11 @@ export class Seaplane {
 		const bearing = Math.abs( wrap( Math.atan2( dx, dz ) - s.chi ) ); // how far off the nose the resting place is
 		C.inbound = bearing < 0.45 && Math.cos( s.chi - INBOUND ) > 0.6;
 		const b = this.berth, home = Math.hypot( b.x - s.x, b.z - s.z );
-		C.away = home > 2500 && Math.abs( wrap( Math.atan2( b.x - s.x, b.z - s.z ) - s.chi ) ) > 1.2;
+		// far enough out to turn round and come in: what she needs to stop from here, the width of her
+		// turn at this speed (two radii at 60° of bank), and a kilometre to settle on the line
+		const room = p.stopM + 2 * s.v * s.v / ( 9.81 * 1.73 ) + 1000;
+		C.room = room;
+		C.away = home > Math.max( 2500, room ) && Math.abs( wrap( Math.atan2( b.x - s.x, b.z - s.z ) - s.chi ) ) > 1.2;
 		// closing now would bring her to rest within about 100 m short of, or 150 m past, the resting place
 		C.close = C.inbound && p.ok && p.stopM >= C.toStop - 100 && p.stopM <= C.toStop + 150;
 		// she would run on past it by more than the taxi-in: toward the float and the beach
@@ -477,7 +481,8 @@ export class Seaplane {
 		} else if ( e.startsWith( 'crash' ) ) this.mishap( ctx, e === 'crash-water' ? 'She went in' : 'She hit the shore' );
 		else {
 
-			if ( e === 'engine-on' && this.phase === 'aboard' ) { this.phase = 'casting'; this.castT = 0; }
+			// cast off: bows to the part of the bay's mouth that gives her run the most wind on the nose
+			if ( e === 'engine-on' && this.phase === 'aboard' ) { this.phase = 'casting'; this.castT = 0; this.castTo = castAim( castEnd( this.berth ), ctx.wind ); }
 			ctx.events.push( { type: 'flight', what: e, craft: this.id, say: e === 'starter' ? 'Starting' : e === 'engine-on' ? 'Casting off' : null } );
 
 		}
@@ -754,7 +759,7 @@ export class Seaplane {
 			lever: P.lever, notch: P.notch >= 0 ? P.notch : notchOf( P.lever, this.notches ), engine: s.engine, starting: s.startT > 0, power: s.power, rpm: Math.round( this.a.propRpm * ( s.engine ? 0.25 + 0.75 * s.power : 0 ) ),
 			stallKmh: this.A.stall * 3.6, wreck: this.wreck > 0, stats: this.stats, g: s.loadFactor, assist: this.assist, view: VIEWS[ this.view ], stalled: s.stalled,
 			// where she would stop if the throttle were closed now (in the air), how far the resting place is, and what the cue says
-			stopM: Math.round( this.cue.stopM ), touchM: Math.round( this.cue.touchM ), toStop: Math.round( this.cue.toStop ), cue: this.cue.close ? 'close' : this.cue.over ? 'over' : this.cue.away ? 'back' : '',
+			stopM: Math.round( this.cue.stopM ), touchM: Math.round( this.cue.touchM ), toStop: Math.round( this.cue.toStop ), room: Math.round( this.cue.room || 0 ), cue: this.cue.close ? 'close' : this.cue.over ? 'over' : this.cue.away ? 'back' : '',
 		};
 
 	}

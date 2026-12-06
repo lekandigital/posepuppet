@@ -32,6 +32,30 @@ export function castPose(b: BerthLike, t: number, aim: { x: number; z: number },
   return out;
 }
 
+/** the bay's mouth, as the cast-off sees it: deep water from its western side to its eastern, at this distance off the float */
+export const MOUTH = { z: 310, xWest: -80, xEast: 100, xMid: 20 };
+
+/** Where the cast-off leaves her pointing: the part of the bay's mouth that gives her take-off run
+ *  the most wind on the nose (or the least on the tail). In a calm, the middle. She cannot be
+ *  pointed into a wind that blows from the land, but twenty degrees is often the difference
+ *  between a tail wind and none, and the M.33 has little thrust to spare. `wind` is the way the
+ *  air is moving (m/s, world x and z); `from` is where the cast-off lets her go. */
+export function castAim(from: { x: number; z: number }, wind: { x: number; z: number }): { x: number; z: number } {
+  if (Math.hypot(wind.x, wind.z) < 1) return { x: MOUTH.xMid, z: MOUTH.z };
+  let best = MOUTH.xMid, most = -Infinity;
+  for (let x = MOUTH.xWest; x <= MOUTH.xEast + 1e-9; x += 20) {
+    const dx = x - from.x, dz = MOUTH.z - from.z, d = Math.hypot(dx, dz);
+    const head = -(wind.x * dx + wind.z * dz) / d;
+    if (head > most + 1e-9) { most = head; best = x; }
+  }
+  return { x: best, z: MOUTH.z };
+}
+
+/** where the cast-off lets her go (the end of castPose) */
+export function castEnd(b: BerthLike): { x: number; z: number } {
+  return { x: b.x + Math.cos(b.psi) * CAST.out + Math.sin(b.psi) * CAST.ahead, z: b.z - Math.sin(b.psi) * CAST.out + Math.cos(b.psi) * CAST.ahead };
+}
+
 /** One step of walking her home after the player has stepped off: to a point straight off the
  *  berth while her bows come round (leg 0), then in sideways (leg 1). Returns the speed she moved
  *  at, and whether she has arrived. Mutates `p` and `w`. */

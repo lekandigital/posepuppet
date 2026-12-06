@@ -24,16 +24,15 @@
 export const NOTCH_NAMES = ['closed', 'taxi', 'cruise', 'full'] as const;
 
 /** Where each notch puts the lever, per aircraft. Chosen from the physics (2026-12-06), not from
- *  taste: `taxi` is the lever that settles her at about 20 km/h on the water (in the air it is the
- *  power to come down on for the racers; the light M.33 just holds her height on it at 137 km/h,
- *  1.2 times her stalling speed, and the aid never lets either go slower); `cruise` is the lever that holds about twice
- *  her stalling speed in level flight (217 km/h in the M.33, about 340 in the racers), where a
- *  60° bank turns her inside the bay; `full` is everything. The racers' taxi notch is a twentieth
- *  of the lever because a twentieth of 2,350 hp is already more than the M.33's taxi power. */
+ *  taste: `taxi` is the lever that settles her at about 20 km/h on the water (in the air it is slow
+ *  flight: 1.2 to 1.5 times her stalling speed, and the aid never lets her go slower than 1.25 on
+ *  it); `cruise` is the lever that holds about twice her stalling speed in level flight (about
+ *  220 km/h in the M.33 and 350 in the racers), where a 60° bank turns the M.33 inside the bay;
+ *  `full` is everything. */
 export const NOTCHES: Record<string, readonly number[]> = {
-  m33: [0, 0.16, 0.3, 1],
-  s6b: [0, 0.05, 0.22, 1],
-  mc72: [0, 0.045, 0.17, 1],
+  m33: [0, 0.14, 0.38, 1],
+  s6b: [0, 0.16, 0.23, 1],
+  mc72: [0, 0.135, 0.175, 1],
 };
 export const DEFAULT_NOTCHES: readonly number[] = NOTCHES.m33;
 

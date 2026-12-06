@@ -38,6 +38,20 @@ import { ok, done } from '../_t';
   };
   const AIM = { x: 20, z: 330 };
 
+  // ---- where the cast-off points her: into what wind there is, within the bay's mouth
+  {
+    const from = M.castEnd(berth('m33'));
+    const head = (aim: { x: number; z: number }, w: { x: number; z: number }): number => { const dx = aim.x - from.x, dz = aim.z - from.z, d = Math.hypot(dx, dz); return -(w.x * dx + w.z * dz) / d; };
+    const mid = { x: M.MOUTH.xMid, z: M.MOUTH.z };
+    ok('in a calm she is pointed at the middle of the bay\'s mouth', M.castAim(from, { x: 0.3, z: 0.2 }).x === M.MOUTH.xMid);
+    // Tidewater's own breeze: 7 m/s, the air moving east and a little out to sea
+    const breeze = { x: 6.34, z: 2.96 }, a = M.castAim(from, breeze);
+    ok('in Tidewater\'s usual breeze she is pointed at the western side of the mouth: a 3 m/s tail wind down the middle becomes about 1 m/s', a.x === M.MOUTH.xWest && head(mid, breeze) < -2.5 && head(a, breeze) > -1.3, { aimX: a.x, tailDownTheMiddle: +(-head(mid, breeze)).toFixed(1), tailAsPointed: +(-head(a, breeze)).toFixed(1) });
+    const onshore = { x: 0, z: -6 }, b = M.castAim(from, onshore);
+    ok('with the wind blowing straight in from the sea, down the middle is already into it', Math.abs(b.x - from.x) <= 20 && head(b, onshore) > 5.9, { aimX: b.x });
+    const east = M.castAim(from, { x: -7, z: 0 });
+    ok('and with the air moving west she is pointed at the eastern side', east.x === M.MOUTH.xEast);
+  }
   for (const id of Object.keys(planes)) {
     const b = berth(id);
     // at rest, as Keel moored them
@@ -45,15 +59,15 @@ import { ok, done } from '../_t';
     ok(`${id}: lying at her berth she is clear of the piles and her neighbours`, rest.pile > 0.3 && rest.other > 1, { pileM: +rest.pile.toFixed(2), neighbourM: +rest.other.toFixed(2) });
     // the cast-off, every 20th of a second
     let pile = Infinity, other = Infinity, maxStep = 0, last = M.castPose(b, 0, AIM), turned = 0;
-    for (let t = 0; t <= M.CAST.seconds + 1e-9; t += 0.05) {
-      const p = M.castPose(b, t, AIM);
+    for (const aim of [AIM, { x: M.MOUTH.xWest, z: M.MOUTH.z }, { x: M.MOUTH.xEast, z: M.MOUTH.z }]) for (let t = 0; t <= M.CAST.seconds + 1e-9; t += 0.05) {
+      const p = M.castPose(b, t, aim);
       const c = clearance(id, p);
       pile = Math.min(pile, c.pile); other = Math.min(other, c.other);
       maxStep = Math.max(maxStep, Math.hypot(p.x - last.x, p.z - last.z) / 0.05);
-      turned = p.chi - b.psi;
-      last = { ...p };
+      if (aim === AIM) turned = p.chi - b.psi;
+      last = t + 0.05 > M.CAST.seconds ? M.castPose(b, 0, AIM) : { ...p };
     }
-    ok(`${id}: through the whole cast-off no part of her comes within 0.3 m of a pile or 1 m of a neighbour`, pile > 0.3 && other > 1, { pileM: +pile.toFixed(2), neighbourM: +other.toFixed(2) });
+    ok(`${id}: through the whole cast-off, wherever in the mouth she is pointed, no part of her comes within 0.3 m of a pile or 1 m of a neighbour`, pile > 0.3 && other > 1, { pileM: +pile.toFixed(2), neighbourM: +other.toFixed(2) });
     const end = M.castPose(b, M.CAST.seconds, AIM);
     const lane = Math.atan2(AIM.x - end.x, AIM.z - end.z);
     ok(`${id}: she is let go ${M.CAST.out} m off the float, bows on the bay's mouth, having swung left about a quarter turn`, Math.abs(end.z - b.z - M.CAST.out) < 0.01 && Math.abs(end.chi - lane) < 1e-6 && turned > 1.3 && turned < 1.8, { z: +end.z.toFixed(1), chiDeg: +(end.chi * 57.3).toFixed(1), turnedDeg: +(turned * 57.3).toFixed(0) });

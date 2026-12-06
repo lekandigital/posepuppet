@@ -168,10 +168,8 @@ import { ok, done } from '../_t';
     const T = airborne(a, 300, 2, 2); run(T, 'standard', 150, () => still);
     const cruise = T.s.airspeed / T.A.stall;
     const U = airborne(a, 300, 2, 1); run(U, 'standard', 150, () => still);
-    // in the air the taxi notch is the power to come down on for the racers; the light M.33 can just
-    // hold her height on it, at a safe 1.2 times her stalling speed (80 hp for 1,255 kg at 137 km/h)
-    const low = a.id === 'm33' ? Math.abs(U.s.y - 300) < 40 : U.s.y < 150;
-    ok(`${a.name}: the taxi notch settles at a taxi (15 to 26 km/h); in the air it ${a.id === 'm33' ? 'only just holds her up, slowly' : 'brings her down'}, never near the stall; the cruise notch holds about twice her stalling speed, level`, taxi > 15 && taxi < 26 && S.s.mode === 'water' && cruise > 1.8 && cruise < 2.15 && Math.abs(T.s.vs) < 0.5 && low && U.minFast > 1.15, { taxiKmh: Math.round(taxi), cruiseKmh: Math.round(T.s.airspeed * 3.6), cruiseOverStall: +cruise.toFixed(2), taxiNotchInTheAir: `${Math.round(U.s.y - 300)} m in two and a half minutes, never under ${U.minFast.toFixed(2)} of the stalling speed` });
+    // in the air the taxi notch is slow flight: she holds her height or sinks gently, and the aid keeps her off the stall
+    ok(`${a.name}: the taxi notch settles at a taxi (15 to 26 km/h); in the air it is slow flight, never under 1.15 times the stalling speed; the cruise notch holds about twice her stalling speed, level`, taxi > 15 && taxi < 26 && S.s.mode === 'water' && cruise > 1.8 && cruise < 2.15 && Math.abs(T.s.vs) < 0.5 && U.s.y < 345 && U.minFast > 1.15, { taxiKmh: Math.round(taxi), cruiseKmh: Math.round(T.s.airspeed * 3.6), cruiseOverStall: +cruise.toFixed(2), taxiNotchInTheAir: `${Math.round(U.s.y - 300)} m in two and a half minutes, never under ${U.minFast.toFixed(2)} of the stalling speed` });
     report[`${a.id}:notches`] = `taxi ${Math.round(taxi)} km/h · cruise ${Math.round(T.s.airspeed * 3.6)} km/h`;
   }
 
@@ -184,7 +182,7 @@ import { ok, done } from '../_t';
     };
     const m = q(F.M33), s = q(F.S6B), c = q(F.MC72);
     ok('the M.33 is the slow, light one: she stalls at under two thirds of the racers\' speed and turns in under half the room at cruise', m.stall < 0.66 * s.stall && m.stall < 0.66 * c.stall && m.cruiseTurnM < 0.5 * s.cruiseTurnM && m.cruiseTurnM < 0.5 * c.cruiseTurnM, { m33: `${Math.round(m.stall)} km/h, ${Math.round(m.cruiseTurnM)} m`, s6b: `${Math.round(s.stall)} km/h, ${Math.round(s.cruiseTurnM)} m`, mc72: `${Math.round(c.stall)} km/h, ${Math.round(c.cruiseTurnM)} m` });
-    ok('the M.C.72 is the fastest flat out, the S.6B next, the M.33 a long way behind', c.top > s.top + 40 && s.top > m.top + 200, { m33: Math.round(m.top), s6b: Math.round(s.top), mc72: Math.round(c.top) });
+    ok('the M.C.72 is the fastest flat out, the S.6B next, the M.33 a long way behind', c.top > s.top + 60 && s.top > m.top + 200, { m33: Math.round(m.top), s6b: Math.round(s.top), mc72: Math.round(c.top) });
     report.offS = { m33: Math.round(m.offS), s6b: Math.round(s.offS), mc72: Math.round(c.offS) };
   }
 

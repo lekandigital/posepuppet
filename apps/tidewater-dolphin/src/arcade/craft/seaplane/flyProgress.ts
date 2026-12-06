@@ -5,8 +5,10 @@ import type { AssistLevel } from './FlightPhysics';
 export interface FlyLapRecord {
   /** best clean lap, seconds */
   bestS: number;
-  /** that lap's path, for the ghost: flat [t, x, y, z, chi, phi, …] */
+  /** that lap's path, for the ghost: the shared ghost format's samples (t, x, y, z, yaw; four a second) */
   ghost: number[];
+  /** the time at each pylon on that lap */
+  splits: number[];
   /** when it was flown (ISO date) */
   date: string;
 }

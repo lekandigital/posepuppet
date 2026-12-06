@@ -1,10 +1,13 @@
 // Flight — the three Schneider Trophy seaplanes as physical aircraft. Pure numbers, unit-tested.
 //
 // Each aircraft is its own set of measured or derived quantities; nothing is shared "arcade"
-// performance. In the table below every figure is marked:
-//   [H]  historical — a published dimension, weight, power or speed record
+// performance. Every figure is marked:
+//   [H]  historical — a published dimension, weight, power, speed or pilot's account
 //   [D]  derived here from [H] figures by ordinary aircraft performance relations
-//   [E]  an engineering estimate where no figure was found (said so in the handover notes)
+//   [E]  an engineering estimate where no figure was found
+// The full record, with the source of every [H] and the reasoning of every [E], is ./figures.ts
+// (and docs/arcade/04-seaplanes.md prints it). The sources were read on 2026-12-06; where this file
+// and figures.ts disagree, a test fails (test/arcade/seaplane/figures.ts).
 //
 // Model. In the air: a point mass in wind axes with a lift curve that stalls, a parabolic drag
 // polar, a fixed-pitch propeller (thrust limited at low speed, power-limited at high speed), bank
@@ -21,7 +24,8 @@ const G0 = 9.81;
 const clamp = (x: number, lo: number, hi: number): number => Math.min(Math.max(x, lo), hi);
 const sstep = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const DEG = Math.PI / 180;
-const WINDMILL = 0.08;
+export const WINDMILL = 0.08;
+export const HP = 745.7;
 
 export interface Airframe {
   id: string;
@@ -32,28 +36,31 @@ export interface Airframe {
   /** wing area m², span m [H] */
   wingArea: number;
   span: number;
-  /** shaft power W [H] and propeller efficiency at speed [E] */
+  /** shaft power W [H] and propeller efficiency at speed [H for the S.6B, else E] */
   powerW: number;
   propEff: number;
-  /** propeller radius, m [measured on the model, which agrees with the published diameters] */
+  /** propeller radius, m [H: the published diameter. The models' own propellers are drawn a little differently: see figures.ts] */
   propRadius: number;
   /** static thrust, N [D/E]: actuator-disc ideal for the disc area, times a factor for a coarse fixed-pitch propeller */
   thrustStatic: number;
-  /** zero-lift drag coefficient on wing area [D: fitted so the documented top speed is reached at the documented power] */
+  /** zero-lift drag coefficient on wing area [D: fitted so the measured top speed is reached at the published power] */
   cd0: number;
-  /** Oswald efficiency [E] and maximum lift coefficient, no flaps [E] */
+  /** Oswald efficiency [E] and maximum lift coefficient, no flaps [H for the S.6B's family, else E] */
   oswald: number;
   clMax: number;
   /** maximum roll rate, rad/s, at rollRef m/s [E] */
   rollRate: number;
   rollRef: number;
-  /** engine torque felt at low speed and high power: 0 none (contra-rotating) .. 1 violent [H: qualitative accounts] */
+  /** engine torque felt at low speed and high power: 0 none (contra-rotating) .. 1 violent [H: pilots' accounts] */
   torque: number;
-  /** water: peak resistance as a share of the load on the floats [E, typical of float seaplanes], and the planing share */
+  /** water: the speed of greatest resistance, m/s [H for the S.6B's family, else E]; that resistance as a share of
+   *  the load on the floats [H for the S.6B's family, else E]; and the share when planing [E] */
+  humpV: number;
   humpRatio: number;
   planeRatio: number;
-  /** documented figures this parameter set is checked against in the tests */
+  /** the measured speed this parameter set is checked against in the tests */
   record: { topKmh: number; note: string };
+  /** propeller revolutions a minute at full power [H or D] */
   propRpm: number;
 }
 
@@ -63,37 +70,56 @@ function airframe(a: Omit<Airframe, 'thrustStatic'> & { staticFactor: number }):
   return { ...a, thrustStatic: ideal * a.staticFactor };
 }
 
+// Macchi M.33. Weights and wing from Weyl's 1932 tabulation (NACA TM 712) and Le Fana 1978; the
+// span from the general arrangement drawing in Flight, 8 Oct 1925. Her two second-hand Curtiss
+// D-12s never gave their rating: published figures run from 400 to 507 hp and no 1925 measurement
+// exists, so the middle published value (450 hp) is used. The speed she is fitted to is the one
+// she showed: about 320 km/h in Italian trials. The 350 km/h in most summaries was a design figure
+// that was never demonstrated; she raced at 271 km/h, eased for her engine and her wing.
 export const M33 = airframe({
   id: 'm33', name: 'Macchi M.33', year: 1925,
-  massKg: 1255, wingArea: 15, span: 9.74, // [H]
-  powerW: 378e3, propEff: 0.75, propRadius: 0.87, staticFactor: 0.5, // 507 hp Curtiss D-12A [H]; two-blade fixed pitch
-  cd0: 0.0335, oswald: 0.78, clMax: 1.4,
+  massKg: 1255, wingArea: 15, span: 9.74,
+  powerW: 450 * HP, propEff: 0.75, propRadius: 1.14, staticFactor: 0.5,
+  cd0: 0.0372, oswald: 0.78, clMax: 1.4,
   rollRate: 1.2, rollRef: 60, torque: 0.2,
-  humpRatio: 0.2, planeRatio: 0.12,
-  record: { topKmh: 350, note: 'Design maximum 350 km/h; third in the 1925 Schneider Trophy at 271 km/h on a worn engine' },
-  propRpm: 2500,
+  humpV: 12.6, humpRatio: 0.2, planeRatio: 0.12,
+  record: { topKmh: 320, note: 'About 320 km/h reached in trials in Italy (the 350 km/h often quoted was the design figure). Third in the 1925 Schneider Trophy at 271.08 km/h, not at full throttle' },
+  propRpm: 2200,
 });
 
+// Supermarine S.6B. Supermarine's own particulars of 2 Oct 1931 (Flight; NACA Aircraft Circular
+// 154): 5,995 lb in race trim, 145 sq ft, 30 ft span, 9 ft 1.5 in airscrew. The Rolls-Royce R gave
+// 2,350 bhp for an hour on the bench on 12 Aug 1931. With that engine S1596 averaged 379.05 mph
+// (610 km/h) over three kilometres on the afternoon of the race: the speed she is fitted to. The
+// 407.5 mph record of 29 Sep used a sprint engine of about 2,530 hp and is not this aircraft's trim.
+// Propeller efficiency 0.78 and the hump (a quarter of the weight at 34 km/h) are the S.6's, from
+// Weyl; maximum lift 1.37 is the S.5's, measured in flight.
 export const S6B = airframe({
   id: 's6b', name: 'Supermarine S.6B', year: 1931,
-  massKg: 2760, wingArea: 13.5, span: 9.14, // 6,086 lb, 145 sq ft [H]
-  powerW: 1752e3, propEff: 0.82, propRadius: 1.4, staticFactor: 0.38, // Rolls-Royce R, 2,350 hp race rating [H]
-  cd0: 0.0318, oswald: 0.8, clMax: 1.35,
-  rollRate: 1.05, rollRef: 110, torque: 0.65, // one fixed-pitch propeller on 2,350 hp: the famous swing to port on take-off [H]
-  humpRatio: 0.22, planeRatio: 0.13,
-  record: { topKmh: 634, note: 'Race rating; the 655.8 km/h (407.5 mph) record of 29 Sep 1931 used a 2,600 hp sprint engine. Won the 1931 Trophy at 547.3 km/h round the course' },
-  propRpm: 2070,
+  massKg: 2720, wingArea: 13.5, span: 9.14,
+  powerW: 2350 * HP, propEff: 0.78, propRadius: 1.39, staticFactor: 0.38,
+  cd0: 0.0332, oswald: 0.8, clMax: 1.37,
+  rollRate: 1.05, rollRef: 110, torque: 0.65, // one fixed-pitch propeller on 2,350 hp: "swung violently to port, even with full starboard rudder"
+  humpV: 9.4, humpRatio: 0.23, planeRatio: 0.13,
+  record: { topKmh: 610, note: '379.05 mph (610 km/h) over 3 km, S1596, race engine, 13 Sep 1931. Won the Trophy that day at 340.08 mph (547.3 km/h) round the course. The 407.5 mph (655.8 km/h) record of 29 Sep 1931 used a sprint engine' },
+  propRpm: 1770,
 });
 
+// Macchi-Castoldi M.C.72. 2,907 kg loaded, 15 m2, 9.48 m (Munson; the Italian Air Force, which
+// owns the survivor). Fiat's own engineer (Bona, NACA TM 944) says the engine of the record was
+// "capable of 3,000 horsepower at 3,300 revolutions per minute but not used to full capacity":
+// 3,000 hp is used, and the drag is fitted to the 709.209 km/h of 23 Oct 1934 at that power. The
+// only published propeller diameter is 8.5 ft (2.59 m). Nothing is published about her on the
+// water: her hump and lift are estimates from the British racers.
 export const MC72 = airframe({
   id: 'mc72', name: 'Macchi-Castoldi M.C.72', year: 1934,
-  massKg: 2907, wingArea: 15, span: 9.48, // [H]
-  powerW: 2300e3, propEff: 0.84, propRadius: 1.38, staticFactor: 0.38, // Fiat AS.6, about 3,100 hp for the record [H]
-  cd0: 0.0275, oswald: 0.8, clMax: 1.35,
-  rollRate: 1.05, rollRef: 115, torque: 0, // contra-rotating propellers: adopted to cancel the torque [H]
-  humpRatio: 0.22, planeRatio: 0.13,
-  record: { topKmh: 709, note: '709.2 km/h, 23 Oct 1934, Francesco Agello: still the record for piston seaplanes' },
-  propRpm: 1780,
+  massKg: 2907, wingArea: 15, span: 9.48,
+  powerW: 3000 * HP, propEff: 0.84, propRadius: 1.295, staticFactor: 0.38,
+  cd0: 0.0263, oswald: 0.8, clMax: 1.35,
+  rollRate: 1.05, rollRef: 115, torque: 0, // contra-rotating propellers: "the compensation for the reaction and gyroscopic couples"
+  humpV: 10, humpRatio: 0.23, planeRatio: 0.13,
+  record: { topKmh: 709, note: '709.209 km/h, 23 Oct 1934, Francesco Agello (FAI file 4497): still the record for piston seaplanes' },
+  propRpm: 1950,
 });
 
 export const AIRFRAMES: Record<string, Airframe> = { m33: M33, s6b: S6B, mc72: MC72 };
@@ -197,9 +223,11 @@ export interface FlightEnv {
 
 // idle: about 4 % of static thrust [E], less than the floats' resistance at rest, so closed throttle
 // lets her stop on the water; a touch of throttle taxis her
-const IDLE = 0.008;
+export const IDLE = 0.008;
 /** the bank a full roll command asks for (`FlightControls.roll` is a share of this) */
 export const MAX_BANK = 75 * DEG;
+/** how much angle of attack full stick adds on the water */
+export const STICK_WATER = 9.5 * DEG;
 
 /** the engine alone: a starter, then power follows the lever with the lag of a big supercharged engine
  *  (also used while the aircraft is being handled at her mooring and the rest of the physics is not running) */
@@ -225,10 +253,12 @@ export function flightStep(a: Airframe, s: FlightState, c: FlightControls, env: 
     const va = Math.max(0, s.v + headwind); // air over the wing
     const q = 0.5 * RHO * va * va;
     // attitude on the water: nose-up through the hump, then on the step; the stick adds or takes off a few degrees
-    const liftOff = A.stall * 1.08;
-    const hump = 0.38 * liftOff;
-    const trim = (3 + 5.5 * Math.exp(-(((s.v - hump) / (0.45 * hump)) ** 2)) + (s.v > hump ? 0 : 0)) * DEG;
-    const alphaW = clamp(trim + c.pitch * 7 * DEG, 0, A.alphaStall * 0.97);
+    const hump = a.humpV;
+    const trim = (3 + 5.5 * Math.exp(-(((s.v - hump) / (0.45 * hump)) ** 2))) * DEG;
+    // on the step the stick can bring the heels of the floats down a long way (STICK_WATER): with it
+    // held back she unsticks at about 1.15 times her stalling speed, "in the neighbourhood of
+    // 200 km/h" for the racers [H: Weyl, NACA TM 712]
+    const alphaW = clamp(trim + c.pitch * STICK_WATER, 0, A.alphaStall * 0.97);
     s.alpha += (alphaW - s.alpha) * (1 - Math.exp(-dt / 0.3));
     const cl = liftCoef(a, s.alpha);
     const L = q * a.wingArea * cl;
@@ -417,8 +447,8 @@ export const DIVE_FULL = 15 * DEG;
 export const ALIGHT_MAX = 1.5;
 /** the gliding speed the aid sets up with the throttle closed, as a multiple of the stalling speed */
 export const GLIDE_AT = 1.35;
-/** lift-off speed on the water with the stick held back, as a multiple of the stalling speed (the hull's planing attitude limits the wing) */
-export const ROTATE_AT = 1.2;
+/** flying speed on the water, as a multiple of the stalling speed: from here the stick held back lifts her off (at about 1.15) */
+export const ROTATE_AT = 1.1;
 /** with power on, below this multiple of the stalling speed the aid gives up height for speed */
 export const SLOW_AT = 1.25;
 const HOLD_OFF = 3.5;

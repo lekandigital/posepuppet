@@ -47,6 +47,26 @@ const SURFACE = /* wgsl */`
 #endif
 `;
 
+// the one material every lap ghost is drawn with: pale, translucent, a little self-lit so that it
+// reads against dark water and against the sky (made once, behind the loading screen)
+let _ghostMaterial = null;
+export function ghostMaterial() {
+
+	if ( ! _ghostMaterial ) {
+
+		_ghostMaterial = standard( {
+			name: 'arcade-ghost', modules: [ commonModule ], color: new Color( 0.62, 0.86, 1.0 ), roughness: 0.7, metalness: 0,
+			emissive: new Color( 0.35, 0.6, 0.85 ), emissiveIntensity: 0.55, opacity: 0.42, transparent: true, depthWrite: false, side: 'front',
+		} );
+		_ghostMaterial.underwaterLighting = 'lite';
+		_ghostMaterial.userData = { blend: true };
+
+	}
+
+	return _ghostMaterial;
+
+}
+
 export class EngineModel {
 
 	constructor( name ) {
@@ -209,6 +229,44 @@ export class EngineModel {
 			}
 
 		}
+
+	}
+
+	// A second copy of the model's node tree that shares its geometry and is drawn with ONE material
+	// (a lap ghost: translucent, unlit by textures). Nothing is uploaded twice; the copy's pivots are
+	// its own, so it can be posed separately. Transparent parts (glass) are left out.
+	ghost( material, name = this.name + '_ghost' ) {
+
+		const copy = ( src ) => {
+
+			const g = new Group();
+			g.name = src.name;
+			g.position.copy( src.position );
+			g.quaternion.copy( src.quaternion );
+			g.scale.copy( src.scale );
+			for ( const c of src.children ) {
+
+				if ( c.geometry ) {
+
+					if ( c.material && c.material.userData && c.material.userData.blend ) continue;
+					const m = new Mesh( c.geometry, material );
+					m.name = c.name;
+					m.castShadow = false;
+					m.receiveShadow = false;
+					m.layers.set( LAYERS.TRANSPARENT );
+					g.add( m );
+
+				} else g.add( copy( c ) );
+
+			}
+
+			return g;
+
+		};
+
+		const root = copy( this.root );
+		root.name = name;
+		return root;
 
 	}
 

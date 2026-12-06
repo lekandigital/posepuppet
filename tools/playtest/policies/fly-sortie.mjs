@@ -27,8 +27,8 @@ export default {
   describe: `A whole sortie in the ${NAMES[PLANE]} by body, as a ${PERSONA} player (flying aid: ${ASSIST}): board, start, cast off, take off, climb, turn back, alight, taxi back and step off.`,
   seconds: 660,
   flags: `assist=${ASSIST}&persona=${PERSONA}`,
-  state: ['fly', 'prompt'],
-  goal: { plane: PLANE, persona: PERSONA, assist: ASSIST, seed: SEED, climbTo: PLANE === 'm33' ? 80 : 120, outM: PLANE === 'm33' ? 1500 : 4200 },
+  state: ['fly', 'prompt', 'flyCourse'],
+  goal: { plane: PLANE, persona: PERSONA, assist: ASSIST, seed: SEED, climbTo: PLANE === 'm33' ? 80 : 120, outM: PLANE === 'm33' ? 1500 : 3000, laps: Number(process.env.FLY_LAPS ?? 0) },
   policy: function (s, t, mem, goal) {
     const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
     const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -180,27 +180,66 @@ export default {
       mem.swing = Math.max(mem.swing || 0, Math.abs(e));
       const pw = power(3);
       // a regular leans back when the prompt says she has flying speed; a newcomer at the full level is lifted off
-      const back = !newcomer && goal.assist !== 'full' && c.kmh > 1.2 * stall ? 0.85 : 0;
+      const back = !newcomer && goal.assist !== 'full' && c.kmh > 1.1 * stall ? 0.85 : 0;
       return out({ tag: back ? 'leaning back (lift off)' : 'holding her straight', pose: { ...(pw || {}), ...stick(steer(e, 5), back) } });
     }
 
     // ---------------------------------------------------------------- in the air
     if (c.mode === 'air' && (mem.stage === 'runout' || mem.stage === 'taxi' || mem.stage === 'stop')) go('out'); // (bounced back into the air, or opened up by mistake)
-    if (c.mode === 'water' && (mem.stage === 'climb' || mem.stage === 'out' || mem.stage === 'back' || mem.stage === 'goround')) {
+    if (c.mode === 'water' && (mem.stage === 'climb' || mem.stage === 'out' || mem.stage === 'back' || mem.stage === 'goround' || mem.stage === 'toLine' || mem.stage === 'lap')) {
       // back on the water without meaning to be (a mistake closed the throttle): taxi home from wherever she is
       go('runout'); mem.tWater = t; L.alightKmh = L.alightKmh ?? Math.round(c.kmh); L.alightAtM = L.alightAtM ?? Math.round(dHome); L.unplanned = true;
       return out({ tag: 'on the water (unplanned)', note: `alighted ${Math.round(dHome)} m from the float without meaning to` });
     }
     if (mem.stage === 'climb') {
       const need = newcomer ? 28 : goal.climbTo;
-      if (c.height > need) { go('out'); L.climbS = +since.toFixed(1); return out({ tag: 'levelling', note: `${Math.round(c.height)} m up ${L.climbS} s after leaving the water` }); }
+      if (c.height > (goal.laps ? Math.min(need, 45) : need)) { go(goal.laps ? 'toLine' : 'out'); L.climbS = +since.toFixed(1); return out({ tag: 'levelling', note: `${Math.round(c.height)} m up ${L.climbS} s after leaving the water${goal.laps ? '; turning left for the start line' : ''}` }); }
       if (since > 120) return stuck(`only ${Math.round(c.height)} m up after 120 s`);
       const pw = power(3);
       return out({ tag: newcomer ? 'letting her climb' : 'leaning back (climb)', pose: { ...(pw || {}), ...stick(steer(c.chi - mem.chi0, 2), newcomer ? 0 : 0.7) } });
     }
+    // ---------------------------------------------------------------- the pylon course (goal.laps)
+    if (mem.stage === 'toLine' || mem.stage === 'lap') {
+      const FC = A.flyCourse;
+      if (!FC) return stuck('no pylon course in this build');
+      const hold = clamp((goal.climbTo - c.height) * 0.02, -0.3, 0.5);
+      const pw = power(3);
+      if (mem.stage === 'toLine') {
+        // a left turn after take-off, to fly east across the line south of the lighthouse
+        if (FC.running) { go('lap'); mem.lapN = 1; mem.lapsSeen = FC.laps; L.laps = []; L.lineS = +since.toFixed(1); return out({ tag: 'across the line', note: `across the start line ${L.lineS} s after turning for it, at ${Math.round(c.kmh)} km/h and ${Math.round(c.height)} m: the clock is running` }); }
+        if (since > 150) return stuck('never crossed the start line');
+        // aim east; if she has drifted past the line's sea end, come back north-east
+        const e = c.z > 2250 ? -wrap(2.2 - c.chi) : -wrap(Math.PI / 2 - c.chi);
+        return out({ tag: 'turning for the line', pose: { ...(pw || {}), ...stick(steer(e), hold) } });
+      }
+      // a lap ended (the same crossing starts the next)
+      if (FC.last && FC.last.seconds !== mem.lastLapS && (FC.laps > mem.lapsSeen || !FC.running)) {
+        mem.lastLapS = FC.last.seconds; mem.lapsSeen = FC.laps;
+        L.laps.push({ seconds: +FC.last.seconds.toFixed(1), clean: FC.last.clean, best: FC.last.best, mark: FC.last.mark, ghost: !!mem.sawGhost, line: mem.lapN >= 2 ? 'early turns, close to the pylons' : 'wide, turning after each pylon' });
+        mem.sawGhost = false; mem.lapN++;
+        const done = L.laps.length >= goal.laps;
+        if (done) go('out');
+        return out({ tag: 'lap', note: `lap ${L.laps.length}: ${L.laps[L.laps.length - 1].seconds} s, ${FC.last.clean ? 'clean' : 'a pylon cut'}${FC.last.best ? ', the best so far' : ''}${done ? '; leaving the course' : ''}` });
+      }
+      if (!FC.running) { if (since > 30) return stuck('the lap was given up'); return out({ tag: 'off the clock', pose: stick(0, hold) }); }
+      if (FC.ghost) mem.sawGhost = true;
+      if (since > 420) return stuck('a lap took over seven minutes');
+      const PYL = [[950, 620], [950, -1300], [-870, -1300], [-870, 620]], MID = [40, -340];
+      const v = c.kmh / 3.6, R = (v * v) / (9.81 * 1.43); // her turn at 55° of bank
+      const tight = mem.lapN >= 2;
+      // how far outside each pylon she aims, and how early she begins the turn: on the second lap the
+      // turn is begun a radius early and cut as close as an arc of that radius allows
+      const margin = tight ? 0.41 * R + 90 : 380, lead = tight ? R * 1.05 : 0;
+      const corner = (k) => { if (k >= PYL.length) return { x: 330, z: tight ? 760 : 900 }; const dx = PYL[k][0] - MID[0], dz = PYL[k][1] - MID[1], d = Math.hypot(dx, dz); return { x: PYL[k][0] + (dx / d) * margin, z: PYL[k][1] + (dz / d) * margin }; };
+      let T = corner(FC.next);
+      if (FC.next < PYL.length && lead > 0 && Math.hypot(T.x - c.x, T.z - c.z) < lead) T = corner(FC.next + 1);
+      const e = toRight(T.x, T.z);
+      return out({ tag: `lap ${mem.lapN}: ${FC.next < PYL.length ? 'to pylon ' + (FC.next + 1) : 'to the line'}`, pose: { ...(pw || {}), ...stick(steer(e), hold) } });
+    }
     if (mem.stage === 'out') {
       // out to sea. A regular comes back to cruise power and turns for home at a set distance; a newcomer flies on until the prompt says to turn back
-      const turnBack = newcomer ? /turn back/i.test(prompt) : dHome > goal.outM && c.z > 600;
+      // (a regular turns when there is room to come round and stop: what the read-outs say she needs, plus the width of her turn)
+      const turnBack = newcomer ? /turn back/i.test(prompt) : dHome > Math.max(goal.outM, c.room || 0) && c.z > 600;
       if (turnBack) { go('back'); L.farthestM = Math.round(dHome); mem.turn = Math.sign(toRight(REST.x, REST.z)) || 1; return out({ tag: 'turning back', note: `${L.farthestM} m out at ${Math.round(c.kmh)} km/h and ${Math.round(c.height)} m: turning back` }); }
       if (since > 200) return stuck('never turned back');
       const pw = power(newcomer ? 3 : dHome > goal.outM * 0.5 ? 2 : 3);
@@ -209,7 +248,8 @@ export default {
     }
     if (mem.stage === 'back') {
       // round, and in along the lane to the resting place; the throttle is closed where the game says she will glide in from
-      const a = laneAim(c.z > REST.z + 1500 ? 900 : 500);
+      // a regular flies onto the line up the bay and along it; a newcomer just points her at the "alight here" mark
+      const a = newcomer ? REST : laneAim(c.z > REST.z + 1500 ? 900 : 500);
       let e = toRight(a.x, a.z);
       // keep turning the way the turn began until the lane is in the front half
       if (Math.abs(e) > 1.6) e = mem.turn * Math.abs(e);
@@ -229,7 +269,7 @@ export default {
       return out({ tag: 'going round', pose: { ...(pw || {}), ...stick(steer(e), newcomer || c.height > goal.climbTo ? 0 : 0.5) } });
     }
     if (mem.stage === 'down') {
-      const a = laneAim(400), e = toRight(a.x, a.z);
+      const a = newcomer ? REST : laneAim(400), e = toRight(a.x, a.z);
       if (c.mode === 'water') { go('runout'); mem.tWater = t; L.downS = +(t - mem.tDown).toFixed(1); L.alightKmh = Math.round(c.kmh); L.alightAtM = Math.round(dHome); return out({ tag: 'on the water', note: `alighted ${L.downS} s after closing the throttle, at ${L.alightKmh} km/h, ${L.alightAtM} m from the float` }); }
       if (c.cue === 'over' && c.height > 8 && c.notch === 0 && !newcomer) { go('goround'); L.goRounds++; return out({ tag: 'going round', note: `she will not stop in time (${c.stopM} m needed, ${c.toStop} m to the resting place): going round` }); }
       if (/go round/i.test(prompt) && newcomer && c.height > 8) { go('goround'); L.goRounds++; return out({ tag: 'going round', note: 'the prompt says to go round' }); }
@@ -284,8 +324,11 @@ export default {
     const sortie = !!L.runS && !!L.alightKmh && ashore;
     const clean = sortie && !L.mishaps && !L.unplanned;
     const erratic = L.persona === 'erratic';
+    const laps = L.laps || [];
+    const wantLaps = this.goal?.laps ?? 0;
+    const lapsOk = !wantLaps || (laps.length >= wantLaps && laps.every((l) => l.clean) && (laps.length < 2 || (laps[1].seconds < laps[0].seconds && laps[1].ghost)));
     // an erratic player passes by never being stuck: ashore at the end, whether by flying home or by a tow
-    const pass = !L.stuck && ashore && (erratic || clean);
+    const pass = !L.stuck && ashore && (erratic || clean) && lapsOk;
     return {
       aircraft: L.plane, player: L.persona, 'flying aid': L.assist,
       'swim to the aircraft (s)': L.swimS ?? 'not reached', 'engine running after (s)': L.startS ?? '-', 'cast off after (s)': L.castS ?? '-', 'full power after (s)': L.throttleS ?? '-',
@@ -294,12 +337,13 @@ export default {
       'farthest from the float (m)': L.farthestM ?? '-',
       'throttle closed': L.closedAtM ? `${L.closedAtM} m out, ${L.closedKmh} km/h, ${L.closedH} m up` : '-',
       alighting: L.alightKmh ? `${L.alightKmh} km/h, ${L.alightAtM} m from the float${L.unplanned ? ' (unplanned)' : ''}` : 'did not alight',
+      ...(wantLaps ? { laps: laps.map((l, i) => `lap ${i + 1}: ${l.seconds} s, ${l.clean ? 'clean' : 'pylon cut'}, mark ${l.mark}, ${l.line}${l.ghost ? ', flown against the ghost of the lap before' : ''}`).join(' · ') || 'none', 'a better line gave a better time': laps.length >= 2 ? (laps[1].seconds < laps[0].seconds ? `yes, by ${(laps[0].seconds - laps[1].seconds).toFixed(1)} s` : 'no') : '-' } : {}),
       'go-rounds': L.goRounds ?? 0, 'taxi back (s)': L.taxiS ?? '-', mishaps: L.mishaps ?? 0, 'tows back': L.tows ?? 0, 'times lost by the tracker': L.lost ?? 0,
       mistakes: (L.mistakes || []).length ? L.mistakes.join('; ') : 'none',
       stuck: L.stuck ?? 'never', 'stepped off at the end': ashore ? 'yes' : 'no', 'whole sortie (s)': L.totalS ?? '-',
       'distance in the aircraft (m)': Math.round(flew), 'active seconds counted in the whole run': Math.round(sess.activeSec ?? 0),
       'prompts the player was shown': (L.prompts || []).length,
-      verdict: pass ? (clean ? 'PASS: boarded, cast off, took off, flew out and back, alighted, taxied in and stepped off, by body, with no mishap' : `PASS (erratic): never stuck; ${L.mishaps} mishap(s), ${L.tows} tow(s), ashore at the end`) : `FAIL${L.stuck ? ': stuck in ' + L.stuck : !ashore ? ': not ashore at the end' : L.mishaps ? ': a mishap' : ''}`,
+      verdict: pass ? (wantLaps ? `PASS: a whole sortie with ${laps.length} clean laps of the island, the second on a better line and faster, flown beside the ghost of the first` : clean ? 'PASS: boarded, cast off, took off, flew out and back, alighted, taxied in and stepped off, by body, with no mishap' : `PASS (erratic): never stuck; ${L.mishaps} mishap(s), ${L.tows} tow(s), ashore at the end`) : `FAIL${L.stuck ? ': stuck in ' + L.stuck : !ashore ? ': not ashore at the end' : L.mishaps ? ': a mishap' : !lapsOk ? ': the laps' : ''}`,
     };
   },
 };
