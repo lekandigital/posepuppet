@@ -6,7 +6,9 @@
 // movement, never an energy or calorie figure (a camera cannot measure force; see the science brief).
 
 import type { BodySignal } from '@bodyarcade/body-input';
-import type { Progress, SessionSummary } from './Progress';
+import type { EventResult, Progress, SessionSummary } from './Progress';
+import type { TideCrossing } from '../progress/tide';
+import type { Mark } from '../progress/marks';
 import { dayKey } from './Progress';
 
 export interface ActivitySample {
@@ -37,7 +39,13 @@ export class Session {
   bestBreachM = 0;
   places: string[] = [];
   newPlaces: string[] = [];
-  passages: { id: string; seconds: number; best: boolean; name?: string }[] = [];
+  passages: { id: string; seconds: number; best: boolean; name?: string; mark?: Mark }[] = [];
+  /** events finished in this outing, in order (the director adds them) */
+  events: EventResult[] = [];
+  /** what the outing was (the director sets it) */
+  outing: SessionSummary['outing'];
+  /** marks of the week's bar passed since they were last read: 'kept', 'lighthouse', 'harbour' (the core module publishes them) */
+  crossings: TideCrossing[] = [];
 
   private last: { kind: string; x: number; y: number; z: number } | null = null;
   private lastCounts: { swim: number; stroke: number; gait: number } | null = null;
@@ -90,7 +98,7 @@ export class Session {
       this.activeHold -= dt;
       // the week's tide is fed as the session runs: closing the tab loses at most a few seconds
       if (this.flushAcc >= 5) {
-        this.progress.addActive(this.flushAcc);
+        this.crossings.push(...this.progress.addActive(this.flushAcc));
         this.flushAcc = 0;
         this.progress.save();
       }
@@ -109,10 +117,15 @@ export class Session {
     return first;
   }
 
-  passage(id: string, seconds: number, ghost?: number[], name?: string): boolean {
+  passage(id: string, seconds: number, ghost?: number[], name?: string, mark?: Mark): boolean {
     const best = this.progress.passage(id, seconds, ghost);
-    this.passages.push({ id, seconds, best, name });
+    this.passages.push({ id, seconds, best, name, mark });
     return best;
+  }
+
+  /** an event of the outing ended (the director calls this with the result it recorded) */
+  event(r: EventResult): void {
+    this.events.push(r);
   }
 
   summary(): SessionSummary {
@@ -132,13 +145,15 @@ export class Session {
       newPlaces: [...this.newPlaces],
       passages: [...this.passages],
       records: [],
+      events: [...this.events],
+      outing: this.outing ? { ...this.outing } : undefined,
     };
   }
 
   /** close the session: flush the tide, fold into totals; returns the summary with its record lines */
   finish(felt?: number, effort?: number): SessionSummary {
     if (this.flushAcc > 0) {
-      this.progress.addActive(this.flushAcc);
+      this.crossings.push(...this.progress.addActive(this.flushAcc));
       this.flushAcc = 0;
     }
     const s = this.summary();
