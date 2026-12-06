@@ -73,6 +73,19 @@
 // leaves character-relative steering pointing sideways; a hovering dolphin keeps
 // the look where the player put it.
 
+//
+// Prompt 01 The Verb (Tidewater game, 2026-12-06) — OPT-IN additions; nothing below runs until the
+// arcade layer calls them, and the chase camera above is unchanged:
+//  - the breach shot (beginBreachShot / endBreachShot): on a burst the view cuts to a still camera
+//    low on the water to one side of the leap, so the dolphin rises out of the sea and crosses the
+//    frame with the island behind it; it holds through the entry and cuts back to the chase view.
+//    The horizon stays level (no roll). The lens sits at the waterline on purpose: Tidewater's
+//    split waterline is the most beautiful thing in the engine. The chase rig keeps running
+//    underneath, so the cut back lands on a settled chase pose.
+//  - diveClose: the squat draws the chase camera in a little.
+//  - levelInAir: the chase camera does not roll with a spinning dolphin.
+// Constants in BREACH_CAM.
+
 import { Vector3, MathUtils } from '../../vendor/tidewater/src/engine/index.js';
 import type { SimState } from './sim';
 import { CameraCollision, type CameraCollisionLike } from './cameraCollision';
@@ -173,6 +186,71 @@ export const RIG = {
   COMPRESS_RELEASE_RATIO: 0.8, // [DERIVED hysteresis, flagged] release above 80 %…
   COMPRESS_RELEASE_S: 0.5,     // …sustained 0.5 s [DERIVED, flagged]
 } as const;
+
+/** The breach shot (opt-in). Metres, seconds, degrees where named. */
+export const BREACH_CAM = {
+  /** the lens above the water it is measured to be floating in: low enough that chop laps it */
+  EYE_ABOVE: 0.22,
+  /** the eye follows the water under it closely, like a float (a slow follow put the lens under a
+   *  passing swell for a second and a half at the top of a leap: measured 2026-12-06) */
+  EYE_TAU: 0.07,
+  /** after the cut the measured water height is still the old camera's for a few frames: take it as it comes */
+  EYE_SNAP_S: 0.12,
+  FOV: 50,
+  /** distance to the side of the leap: enough for the arc's height and its length, within these bounds */
+  DIST_MIN: 7,
+  DIST_MAX: 13.5,
+  DIST_PER_M: 1.25,          // per metre of expected height …
+  DIST_HEIGHT_PAD: 2.4,      // … plus this
+  DIST_PER_LEN: 0.62,        // per metre of expected length
+  DIST_LEN_PAD: 5.5,
+  /** the aim rises with the dolphin by this share of its height (the dolphin climbs the frame) */
+  AIM_RISE: 0.42,
+  AIM_UNDER: -0.6,           // lowest aim height, m (the dolphin is still coming up)
+  AIM_TAU: 0.28,
+  /** how far along the leap the aim sits: 0 = where it leaves the water, 1 = where it lands */
+  AIM_ALONG: 0.5,
+  /** the shot is held this long after the entry, then the view cuts back */
+  HOLD_S: 0.75,
+  /** a leap expected to be lower than this is not worth a cut */
+  MIN_APEX_M: 0.9,
+  /** if the dolphin is this far outside the frame for this long, give the view back */
+  LOST_DEG: 34,
+  LOST_S: 0.5,
+  MAX_S: 7,
+  /** gravity and launch angle used only to predict the arc for framing */
+  GRAVITY: 7.5,
+  HANG_STRETCH: 1.15,
+  /** the squat draws the chase camera in by up to this share of its distance */
+  DIVE_CLOSE: 0.22,
+} as const;
+
+export interface BreachShotPlan {
+  /** where the dolphin is now (the burst), its heading, and how deep it is */
+  x: number;
+  z: number;
+  yaw: number;
+  depthM: number;
+  /** vertical speed it will leave the water with, and the launch angle above the horizon */
+  vy: number;
+  angle: number;
+  /** look toward this point if there is a choice of side (the island) */
+  toward: { x: number; z: number } | null;
+}
+
+export interface BreachShotState {
+  active: boolean;
+  t: number;
+  /** +1: the camera is to the right of the dolphin's heading; -1: to the left */
+  side: number;
+  dist: number;
+  eye: { x: number; y: number; z: number };
+  /** the dolphin's angle off the lens axis, degrees */
+  offAxisDeg: number;
+  /** why the last shot ended: 'entry' | 'lost' | 'timeout' | 'cancel' | 'refused' | '' */
+  ended: string;
+  shots: number;
+}
 
 /** Vertical chase offset: deep water keeps HEIGHT 1.1; near the mean the eye drops toward the surface. */
 export function chaseHeight(bodyY: number, air: boolean, style: CameraStyle = 'follow'): number {
@@ -337,6 +415,20 @@ export class CameraRig {
   /** 0.7–1.4 follow-distance multiplier from the menu */
   distScale = 1;
 
+  // --- prompt 01 The Verb (opt-in; inert until the arcade layer sets them) ---
+  /** 0..1: the squat draws the chase camera in */
+  diveClose = 0;
+  /** the chase camera stays level while the dolphin is in the air (it may be spinning) */
+  levelInAir = false;
+  private shot: {
+    eye: Vector3; aim: Vector3; aimGoal: Vector3; flank: number; dist: number; t: number;
+    exit: Vector3; land: Vector3; ending: number; lostS: number; fovBefore: number; waterY: number; airborne: boolean;
+  } | null = null;
+  private shotWater: number | null = null;
+  private shotEnded = '';
+  private shotCount = 0;
+  private shotOffAxis = 0;
+
   // temporaries (no per-frame allocation)
   private readonly tmpDesired = new Vector3();
   private readonly tmpDolphin = new Vector3();
@@ -488,6 +580,7 @@ export class CameraRig {
     if (style === 'remote') distTarget *= 1.18;
     else if (style === 'scenic') distTarget *= 1.08;
     distTarget *= this.distScale;
+    if (this.diveClose > 0 && !air) distTarget *= 1 - BREACH_CAM.DIVE_CLOSE * Math.min(1, this.diveClose);
     if (this.interiorFollowScale) {
       distTarget *= this.interiorFollowScale(d.x, d.y, d.z);
     }
@@ -672,7 +765,7 @@ export class CameraRig {
     this.camera.position.copy(this.camPos);
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(this.aimPos);
-    this.rollRad = -s.roll * RIG.ROLL_COUPLE;
+    this.rollRad = this.levelInAir && air ? 0 : -s.roll * RIG.ROLL_COUPLE;
     this.camera.rotateZ(this.rollRad);
 
     // aim error: camera forward vs live desired aim direction
@@ -704,6 +797,129 @@ export class CameraRig {
     } else {
       this.stateTime += dt;
     }
+
+    // --- prompt 01: the breach shot takes the lens while it runs (the chase rig above keeps going)
+    if (this.shot) this.updateShot(s, dt);
+  }
+
+  // ------------------------------------------------------------------ the breach shot (opt-in)
+
+  /** the camera's own measured water height (App.cameraWaterHeight), handed in every frame while a shot may run */
+  setShotWater(y: number): void {
+    this.shotWater = Number.isFinite(y) ? y : null;
+  }
+
+  /**
+   * Cut to a still camera low on the water beside the leap that is about to happen. False (and
+   * the chase view stays) when the leap is too small to be worth it or no clear place can be found.
+   */
+  beginBreachShot(p: BreachShotPlan): boolean {
+    const B = BREACH_CAM;
+    const apex = (p.vy * p.vy) / (2 * B.GRAVITY) - 0.4;
+    if (apex < B.MIN_APEX_M) { this.shotEnded = 'refused'; return false; }
+    const hx = Math.sin(p.yaw), hz = Math.cos(p.yaw);
+    // where it will leave the water (the climb carries it forward a little) and where it will land
+    const climb = Math.max(0.6, p.depthM / Math.tan(p.angle) + 0.5);
+    const airS = ((2 * p.vy) / B.GRAVITY) * B.HANG_STRETCH;
+    const len = (p.vy / Math.tan(p.angle)) * airS;
+    const ex = p.x + hx * climb, ez = p.z + hz * climb;
+    const lx = ex + hx * len, lz = ez + hz * len;
+    const mx = ex + (lx - ex) * B.AIM_ALONG, mz = ez + (lz - ez) * B.AIM_ALONG;
+    const dist = MathUtils.clamp(Math.max(apex * B.DIST_PER_M + B.DIST_HEIGHT_PAD, len * B.DIST_PER_LEN + B.DIST_LEN_PAD), B.DIST_MIN, B.DIST_MAX);
+    // to one side, square to the leap; prefer the side that looks toward the island
+    const rx = hz, rz = -hx; // right of heading
+    let first = 1;
+    if (p.toward) {
+      const tx = p.toward.x - mx, tz = p.toward.z - mz;
+      // looking from the right side means looking toward −right: choose the side whose view points at the island
+      first = -(rx * tx + rz * tz) >= 0 ? 1 : -1;
+    }
+    const wy = this.shotWater ?? this.wl;
+    const target = this.tmpV.set(mx, wy + 0.5, mz);
+    let chosen: { x: number; z: number; flank: number; d: number } | null = null;
+    for (const side of [first, -first]) {
+      const cand = this.tmpDesired.set(mx + rx * side * dist, wy + B.EYE_ABOVE, mz + rz * side * dist);
+      const res = this.collision.resolve(target, cand);
+      const d = Math.hypot(res.pos.x - mx, res.pos.z - mz);
+      if (d >= B.DIST_MIN * 0.8 && (!chosen || d > chosen.d + 0.5)) chosen = { x: res.pos.x, z: res.pos.z, flank: side, d };
+      if (chosen && chosen.flank === first && d >= dist * 0.95) break;
+    }
+    if (!chosen) { this.shotEnded = 'refused'; return false; }
+    this.shot = {
+      eye: new Vector3(chosen.x, wy + B.EYE_ABOVE, chosen.z),
+      aim: new Vector3(mx, wy + B.AIM_UNDER, mz),
+      aimGoal: new Vector3(mx, wy + B.AIM_UNDER, mz),
+      flank: chosen.flank, dist: chosen.d, t: 0,
+      exit: new Vector3(ex, 0, ez), land: new Vector3(lx, 0, lz),
+      ending: -1, lostS: 0, fovBefore: this.camera.fov, waterY: wy, airborne: false,
+    };
+    this.shotCount++;
+    this.shotEnded = '';
+    return true;
+  }
+
+  /** the dolphin is back in the water: hold a moment (the splash), then give the view back */
+  endBreachShot(holdS: number = BREACH_CAM.HOLD_S): void {
+    if (this.shot && this.shot.ending < 0) this.shot.ending = holdS;
+  }
+
+  cancelBreachShot(why = 'cancel'): void {
+    if (!this.shot) return;
+    this.camera.fov = this.shot.fovBefore;
+    this.camera.updateProjectionMatrix();
+    this.shot = null;
+    this.shotEnded = why;
+  }
+
+  breachShot(): BreachShotState {
+    const sh = this.shot;
+    return {
+      active: !!sh, t: sh ? sh.t : 0, side: sh ? sh.flank : 0, dist: sh ? sh.dist : 0,
+      eye: sh ? { x: sh.eye.x, y: sh.eye.y, z: sh.eye.z } : { x: 0, y: 0, z: 0 },
+      offAxisDeg: this.shotOffAxis, ended: this.shotEnded, shots: this.shotCount,
+    };
+  }
+
+  private updateShot(s: SimState, dt: number): void {
+    const sh = this.shot!, B = BREACH_CAM;
+    sh.t += dt;
+    const air = s.phase === 'air';
+    // the lens floats: it follows the water it is measured to be in, slowly
+    if (this.shotWater !== null) sh.waterY += (this.shotWater - sh.waterY) * (sh.t <= B.EYE_SNAP_S ? 1 : 1 - Math.exp(-dt / B.EYE_TAU));
+    sh.eye.y = sh.waterY + B.EYE_ABOVE;
+    if (air && !sh.airborne) {
+      // it has left the water: the real arc is known now, so centre the frame on it
+      sh.airborne = true;
+      const tAir = ((2 * Math.max(0, s.vy)) / B.GRAVITY) * B.HANG_STRETCH;
+      sh.exit.set(s.x, 0, s.z);
+      sh.land.set(s.x + s.vx * tAir, 0, s.z + s.vz * tAir);
+    }
+    // aim: fixed along the leap (so the dolphin crosses the frame), rising with it by a share of its height
+    const ax = sh.exit.x + (sh.land.x - sh.exit.x) * B.AIM_ALONG;
+    const az = sh.exit.z + (sh.land.z - sh.exit.z) * B.AIM_ALONG;
+    const rel = s.y - sh.waterY;
+    sh.aimGoal.set(ax, sh.waterY + Math.max(B.AIM_UNDER, rel * B.AIM_RISE), az);
+    const k = 1 - Math.exp(-dt / B.AIM_TAU);
+    sh.aim.x += (sh.aimGoal.x - sh.aim.x) * k;
+    sh.aim.y += (sh.aimGoal.y - sh.aim.y) * k;
+    sh.aim.z += (sh.aimGoal.z - sh.aim.z) * k;
+
+    this.camera.position.copy(sh.eye);
+    this.camera.up.set(0, 1, 0);
+    if (this.camera.fov !== B.FOV) { this.camera.fov = B.FOV; this.camera.updateProjectionMatrix(); }
+    this.camera.lookAt(sh.aim); // level horizon: no roll is ever applied
+
+    // is the dolphin in the frame?
+    const fwd = this.tmpV.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    const to = this.tmpErr.set(s.x - sh.eye.x, s.y - sh.eye.y, s.z - sh.eye.z).normalize();
+    this.shotOffAxis = (Math.acos(MathUtils.clamp(fwd.dot(to), -1, 1)) * 180) / Math.PI;
+    sh.lostS = this.shotOffAxis > B.LOST_DEG ? sh.lostS + dt : 0;
+
+    if (sh.ending >= 0) {
+      sh.ending -= dt;
+      if (sh.ending <= 0) this.cancelBreachShot('entry');
+    } else if (sh.lostS > B.LOST_S) this.cancelBreachShot('lost');
+    else if (sh.t > B.MAX_S) this.cancelBreachShot('timeout');
   }
 
   evalState(dolphin?: { x: number; y: number; z: number }): CameraEvalState {
