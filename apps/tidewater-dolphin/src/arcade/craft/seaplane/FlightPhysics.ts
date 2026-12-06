@@ -130,12 +130,22 @@ export function thrust(a: Airframe, airspeed: number, power: number): number {
   return drive - brake;
 }
 
+/** on the water: the turn rate, rad/s, that full rudder gives (water rudders when slow, the air rudder as speed builds) */
+export function rudderAuthority(v: number, va: number): number {
+  return 0.55 / (1 + v / 14) + 0.25 * sstep(8, 40, va);
+}
+
+/** on the water: the rate, rad/s, at which engine torque swings the nose to the left (gone once there is airflow over the fin) */
+export function swingRate(a: Airframe, power: number, va: number): number {
+  return a.torque * 0.42 * clamp((power - 0.25) / 0.75, 0, 1) * Math.exp(-va / 26);
+}
+
 // ------------------------------------------------------------------ state
 
 export interface FlightControls {
   /** -1..1, + = nose up */
   pitch: number;
-  /** -1..1 target bank as a share of 70°, + = right wing down */
+  /** -1..1 target bank as a share of MAX_BANK, + = right wing down */
   roll: number;
   /** -1..1, + = right rudder */
   yaw: number;
@@ -188,16 +198,22 @@ export interface FlightEnv {
 // idle: about 4 % of static thrust [E], less than the floats' resistance at rest, so closed throttle
 // lets her stop on the water; a touch of throttle taxis her
 const IDLE = 0.008;
-const MAX_BANK = 70 * DEG;
+/** the bank a full roll command asks for (`FlightControls.roll` is a share of this) */
+export const MAX_BANK = 75 * DEG;
+
+/** the engine alone: a starter, then power follows the lever with the lag of a big supercharged engine
+ *  (also used while the aircraft is being handled at her mooring and the rest of the physics is not running) */
+export function engineStep(s: FlightState, throttle: number, dt: number): void {
+  if (!s.engine && throttle > 0.02 && s.startT <= 0) { s.startT = 2.2; s.events.push('starter'); }
+  if (s.startT > 0) { s.startT -= dt; if (s.startT <= 0) { s.engine = true; s.events.push('engine-on'); } }
+  const want = s.engine ? IDLE + (1 - IDLE) * clamp(throttle, 0, 1) : 0;
+  s.power += (want - s.power) * (1 - Math.exp(-dt / (want > s.power ? 1.1 : 0.7)));
+}
 
 export function flightStep(a: Airframe, s: FlightState, c: FlightControls, env: FlightEnv, dt: number): void {
   const A = aero(a);
   const m = a.massKg;
-  // ---- engine: a starter, then power follows the lever with the lag of a big supercharged engine
-  if (!s.engine && c.throttle > 0.02 && s.startT <= 0) { s.startT = 2.2; s.events.push('starter'); }
-  if (s.startT > 0) { s.startT -= dt; if (s.startT <= 0) { s.engine = true; s.events.push('engine-on'); } }
-  const want = s.engine ? IDLE + (1 - IDLE) * clamp(c.throttle, 0, 1) : 0;
-  s.power += (want - s.power) * (1 - Math.exp(-dt / (want > s.power ? 1.1 : 0.7)));
+  engineStep(s, c.throttle, dt);
 
   const fx = Math.sin(s.chi), fz = Math.cos(s.chi);
   const headwind = -(env.wind.x * fx + env.wind.z * fz);
@@ -226,8 +242,8 @@ export function flightStep(a: Airframe, s: FlightState, c: FlightControls, env: 
     if (s.v < 0) s.v = 0;
     // steering: water rudders bite when slow, the air rudder as speed builds; the nose weathercocks
     // into the wind; engine torque swings the nose to the left until there is airflow over the fin
-    const rudder = c.yaw * (0.55 / (1 + s.v / 14) + 0.25 * sstep(8, 40, va));
-    const swing = a.torque * 0.42 * clamp((s.power - 0.25) / 0.75, 0, 1) * Math.exp(-va / 26);
+    const rudder = c.yaw * rudderAuthority(s.v, va);
+    const swing = swingRate(a, s.power, va);
     const cock = clamp(crossFromRight * 0.006, -0.05, 0.05) * Math.exp(-s.v / 20);
     const turnRight = rudder - swing + cock;
     s.chi -= turnRight * dt;
@@ -322,14 +338,38 @@ export function flightStep(a: Airframe, s: FlightState, c: FlightControls, env: 
 // and a climb, and letting go levels the aircraft. That handling is kept, but through the physical
 // aircraft above: the aid moves the controls a pilot would (bank toward the angle asked for, hold
 // the climb angle asked for, carry the turn), and the aircraft still has its own speed, power,
-// weight and wing. What the aid adds beyond the demo, and why:
-//   climb-out  just off the water with power on, it holds a shallow climb (waves would catch the floats)
+// weight and wing. The aid never adds performance: it only decides what is asked of the airframe.
+//
+// A body cannot hold a stick still, lets a lean run on, and reacts a quarter of a second late, so
+// how much the aid does is a LEVEL (the game's three: full, standard, expert):
+//
+//                          full                       standard                expert
+//   take-off run           meets 70 % of the swing    meets 35 %              nothing: the lean is the rudder
+//   lift-off               she flies herself off      lean back to lift off   lean back to lift off
+//                          at flying speed
+//   after lift-off         climbs to 35 m by herself  climbs clear (5 m)      nothing
+//   bank at full lean      60°, gentle near centre    60°                     72° (3.2 g)
+//   bank at low speed      no steeper than the speed in hand carries level (15 % margin; expert 5 %)
+//   wing                   never past 95 % of its lift                        can be stalled
+//   leaning forward        not below 12 m with        the hold-off and        nothing
+//   too long               the power on               flare below
+//   throttle closed,       a glide at 1.35 × the stalling speed               nothing
+//   stick left alone
+//   hold-off, flare,       yes: too fast to alight, she is held a few         nothing: fly her on
+//   settling               metres up; the last metres are let down gently
+//
+// What each rule is for:
+//   climb-out  just off the water with power on, it holds a climb (waves would catch the floats)
 //   hold-off   above alighting speed it holds her a few metres off the water until the speed is gone
 //   flare      near the water it eases the sink to an alighting rate
 //   margin     it never asks the wing for more than 95 % of its maximum lift, eases a climb off as the
 //              speed falls toward the stall, and banks no steeper than the speed in hand can carry
 //   settling   throttle closed near the water and no climb asked for: she is let down at the alighting rate
-// On the water there is no aid: the stick is the elevator and the rudder.
+//   floor      (full) a lean forward that runs on levels out at 12 m instead of meeting the sea
+//   glide      (full, standard) with the throttle closed she is set up at a safe gliding speed, so
+//              closing the throttle at any height ends in an alighting, not a stall
+
+export type AssistLevel = 'full' | 'standard' | 'expert';
 
 export interface PilotStick {
   /** -1..1, + = to the right of the screen */
@@ -340,56 +380,133 @@ export interface PilotStick {
   lever: number;
 }
 
+interface AidRules {
+  /** bank at full stick, and the shape of the stick near centre (1 = straight line) */
+  bank: number; expo: number;
+  /** the g a carried turn may reach */
+  turnG: number;
+  /** share of the level-turn load the speed in hand is trusted for */
+  speed: number;
+  /** share of the stalling angle the wing may be asked for */
+  alpha: number;
+  /** share of the torque swing met on the take-off run */
+  run: number;
+  /** lifts off by herself at flying speed */
+  rotate: boolean;
+  /** with power on and no descent asked for, she climbs to this height, m */
+  climbTo: number;
+  /** with power on she is not let below this height, m (0 = no floor) */
+  floor: number;
+  /** throttle closed and the stick left alone: a glide at a safe speed */
+  glide: boolean;
+  /** hold-off, flare and settling near the water */
+  alight: boolean;
+}
+
+export const AID: Record<AssistLevel, AidRules> = {
+  full: { bank: 60 * DEG, expo: 1.5, turnG: 3, speed: 0.85, alpha: 0.95, run: 0.7, rotate: true, climbTo: 35, floor: 12, glide: true, alight: true },
+  standard: { bank: 60 * DEG, expo: 1, turnG: 3, speed: 0.85, alpha: 0.95, run: 0.35, rotate: false, climbTo: 5, floor: 0, glide: true, alight: true },
+  expert: { bank: 72 * DEG, expo: 1, turnG: 3.6, speed: 0.95, alpha: 1.03, run: 0, rotate: false, climbTo: 0, floor: 0, glide: false, alight: false },
+};
+
+/** the bank a full stick asks for at the standard level (kept for the tests and the read-outs) */
 export const BANK_FULL = 60 * DEG;
 export const CLIMB_FULL = 20 * DEG;
 export const DIVE_FULL = 15 * DEG;
 /** the aid lets her onto the water below this multiple of the stalling speed (a firm arrival is anything over 1.7) */
 export const ALIGHT_MAX = 1.5;
+/** the gliding speed the aid sets up with the throttle closed, as a multiple of the stalling speed */
+export const GLIDE_AT = 1.35;
+/** lift-off speed on the water with the stick held back, as a multiple of the stalling speed (the hull's planing attitude limits the wing) */
+export const ROTATE_AT = 1.2;
 const HOLD_OFF = 3.5;
 const ROUND_G = 0.6;
 
-export function assist(a: Airframe, s: FlightState, stick: PilotStick, height: number, out: FlightControls): FlightControls {
-  const A = aero(a);
+export function assist(a: Airframe, s: FlightState, stick: PilotStick, height: number, out: FlightControls, level: AssistLevel = 'standard'): FlightControls {
+  const A = aero(a), K = AID[level];
   const x = clamp(stick.x, -1, 1), y = clamp(stick.y, -1, 1);
   out.throttle = clamp(stick.lever, 0, 1);
   if (s.mode === 'water') {
-    out.pitch = y; out.yaw = x; out.roll = x * 0.5; out.turnG = 1.6;
+    out.pitch = y; out.roll = x * 0.5; out.turnG = 1.6;
+    // the take-off run: part of the swing is met for her; the rest is the player's to hold with a lean
+    out.yaw = clamp(x + (K.run * swingRate(a, s.power, s.airspeed)) / Math.max(rudderAuthority(s.v, s.airspeed), 0.05), -1, 1);
+    // flying speed with the power on: she is eased off the water
+    if (K.rotate && s.power > 0.55 && s.airspeed > ROTATE_AT * A.stall) out.pitch = Math.max(out.pitch, 0.8);
     return out;
   }
   const V = Math.max(s.v, 5), fast = V / A.stall;
   // bank: no steeper than the speed in hand can carry in a level turn (with a margin)
-  const nHave = 0.85 * fast * fast;
+  const nHave = K.speed * fast * fast;
   const bankMax = nHave > 1.02 ? Math.acos(1 / nHave) : 0.2;
-  out.roll = clamp(x * BANK_FULL, -bankMax, bankMax) / MAX_BANK;
+  const xs = Math.sign(x) * Math.pow(Math.abs(x), K.expo);
+  out.roll = clamp(xs * K.bank, -bankMax, bankMax) / MAX_BANK;
   out.yaw = 0;
-  out.turnG = 3;
+  out.turnG = K.turnG;
+  const closed = out.throttle < 0.15;
   // climb: eased off as the speed falls toward the stall, so a held climb settles at what she can sustain
   let want = y >= 0 ? y * CLIMB_FULL * sstep(1.12, 1.4, fast) : y * DIVE_FULL;
+  // throttle closed and the stick left alone: nose down to a safe gliding speed, and hold it
+  if (K.glide && closed && Math.abs(y) < 0.2 && height > 12) want = clamp(-7 * DEG + 40 * DEG * (fast - GLIDE_AT), -14 * DEG, -1.5 * DEG);
   // the steepest descent from which she can still be rounded out, pulling ROUND_G extra, by height h0;
   // while that limit is what holds her, the pull itself is fed forward (so she follows the curve)
   const round = (h0: number): number => Math.sqrt(2 * G0 * ROUND_G * Math.max(height - h0, 0)) / V;
   let pull = 0;
-  if (height < 5 && out.throttle > 0.5 && y > -0.15) want = Math.max(want, 4 * DEG);
-  else if (V > ALIGHT_MAX * A.stall) {
+  if (K.climbTo > 0 && height < K.climbTo && out.throttle > 0.5 && y > -0.15) {
+    // climb-out: power on, no descent asked for
+    want = Math.max(want, Math.min(5 * DEG, (K.climbTo - height + 5) * 0.5 * DEG));
+  } else if (K.floor > 0 && !closed && want < 0) {
+    // floor: with the power on, a descent levels out above the sea (to alight, close the throttle)
+    const floor = height > K.floor ? -round(K.floor) : Math.min(((K.floor - height) * 0.35) / V, 4 * DEG);
+    if (floor > want) { want = floor; pull = height > K.floor ? ROUND_G : 0; }
+  } else if (K.alight && V > ALIGHT_MAX * A.stall) {
     // hold-off: too fast to alight, she is held a few metres up until the speed comes off
     const floor = height > HOLD_OFF ? -round(HOLD_OFF) : Math.min((HOLD_OFF - height) * 0.35 / V, 4 * DEG);
     if (floor > want) { want = floor; pull = height > HOLD_OFF ? ROUND_G : 0; }
-  } else {
+  } else if (K.alight) {
     // flare: the last metres are let down gently
     const gentle = (0.8 + 0.25 * Math.max(height, 0)) * DEG, curve = 0.8 * DEG + round(0);
     const floor = -Math.min(gentle, curve);
     if (floor > want) { want = floor; pull = curve < gentle ? ROUND_G : 0; }
     // throttle closed near the water and no climb asked for: she is let down at the alighting rate
-    else if (out.throttle < 0.15 && height < 15 && y < 0.2) want = floor;
+    else if (closed && height < 15 && y < 0.2) want = floor;
   }
   const q = 0.5 * RHO * V * V;
   const aTrim = ((A.W / (q * a.wingArea)) / A.clAlpha) * Math.min(1 / Math.max(Math.cos(s.phi), 0.3), out.turnG) * Math.cos(clamp(s.gamma, -1, 1));
   // no more than 1.5 g of manoeuvre from the stick, whatever the speed
   const lim = clamp((1.5 * aTrim) / (7 * DEG), 0.08, 1);
   let p = clamp((pull * aTrim) / (7 * DEG) + 4 * (want - s.gamma), -lim, lim);
-  p = Math.min(p, (0.95 * A.alphaStall - aTrim) / (7 * DEG));
+  // (when the wing is already asked for more than the margin allows, this eases the nose down: she unloads and gains speed)
+  p = Math.min(p, (K.alpha * A.alphaStall - aTrim) / (7 * DEG));
   out.pitch = clamp(p, -1, 1);
   return out;
+}
+
+/** Where she would end up if the throttle were closed now and the stick left alone: a forward run
+ *  of the same physics and the same aid (coarser steps), to the touchdown and on until she has all
+ *  but stopped. For the "close the throttle now" cue and for the playtest policies: nothing is
+ *  guessed, the aircraft itself is asked. Distances are along the ground from where she is. */
+export function predictAlight(a: Airframe, from: FlightState, level: AssistLevel, env: FlightEnv, surface: number): { touchM: number; stopM: number; seconds: number; kmh: number; ok: boolean } {
+  const s: FlightState = { ...from, events: [] };
+  const c: FlightControls = { pitch: 0, roll: 0, yaw: 0, throttle: 0 };
+  const stick: PilotStick = { x: 0, y: 0, lever: 0 };
+  const e: FlightEnv = { wind: env.wind, waterH: env.waterH, groundH: -1e3, floatDrop: env.floatDrop };
+  const dt = 1 / 40, d0 = s.distance;
+  let t = 0, touchM = -1, kmh = 0, ok = true;
+  while (t < 240) {
+    assist(a, s, stick, s.y - surface, c, level === 'expert' ? 'standard' : level);
+    flightStep(a, s, c, e, dt);
+    t += dt;
+    if (s.events.length) {
+      for (const ev of s.events) {
+        if (ev.startsWith('crash')) ok = false;
+        if (ev.startsWith('touchdown') && touchM < 0) { touchM = s.distance - d0; kmh = s.v * 3.6; }
+      }
+      s.events.length = 0;
+      if (!ok) break;
+    }
+    if (s.mode === 'water' && touchM >= 0 && s.v < 3) break;
+  }
+  return { touchM: touchM < 0 ? s.distance - d0 : touchM, stopM: s.distance - d0, seconds: t, kmh, ok: ok && touchM >= 0 };
 }
 
 /** quantities for the handover notes and the tests: computed, not asserted */

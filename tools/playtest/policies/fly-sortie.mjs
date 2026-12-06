@@ -1,0 +1,305 @@
+// fly-sortie — a whole sortie in one of the Schneider seaplanes, by body: swim to the float, board
+// (both arms up), start (arms spread), be cast off, open the throttle, hold her straight on the run,
+// lift off, climb, fly out, turn back, close the throttle, glide in, alight, taxi back, close the
+// throttle at the float and step off (both arms up). No keys, no test hooks. (04 Seaplanes)
+//
+//   FLY_PLANE=m33|s6b|mc72  FLY_PERSONA=regular|newcomer|erratic  [FLY_ASSIST=full|standard|expert] [FLY_SEED=n]
+//   TIDEWATER_URL=http://127.0.0.1:5204 node tools/playtest/play.mjs tidewater --policy=fly-sortie --inject
+//
+// The three players (generated bodies, not people; see docs/arcade/design/GAMEPLAY_VALIDATION.md):
+//   regular    reference form. Uses what the read-outs show (speed, height, the game's own estimate
+//              of where she would stop). Flies at the standard level of the aid.
+//   newcomer   does only what the prompt on screen says, a second or two late, with leans of two
+//              thirds of full, never leans back or forward (nobody has told them to), and holds the
+//              arms out longer than needed. Flies at the full level.
+//   erratic    a regular who makes mistakes on a schedule: tracking drops out, they step out of
+//              frame, hold a lean too long, lean forward too long, spread their arms or sit down at
+//              the wrong moment. What is checked is that every mistake ends in a recovery, a tow
+//              back or a completed sortie, never a stuck state.
+const PLANE = process.env.FLY_PLANE ?? 'm33';
+const PERSONA = process.env.FLY_PERSONA ?? 'regular';
+const ASSIST = process.env.FLY_ASSIST ?? (PERSONA === 'regular' ? 'standard' : 'full');
+const SEED = Number(process.env.FLY_SEED ?? 1);
+const NAMES = { m33: 'Macchi M.33', s6b: 'Supermarine S.6B', mc72: 'Macchi-Castoldi M.C.72' };
+
+export default {
+  name: `fly-sortie-${PLANE}-${PERSONA}`,
+  describe: `A whole sortie in the ${NAMES[PLANE]} by body, as a ${PERSONA} player (flying aid: ${ASSIST}): board, start, cast off, take off, climb, turn back, alight, taxi back and step off.`,
+  seconds: 660,
+  flags: `assist=${ASSIST}&persona=${PERSONA}`,
+  state: ['fly', 'prompt'],
+  goal: { plane: PLANE, persona: PERSONA, assist: ASSIST, seed: SEED, climbTo: PLANE === 'm33' ? 80 : 120, outM: PLANE === 'm33' ? 1500 : 4200 },
+  policy: function (s, t, mem, goal) {
+    const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+    const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    const A = s.arcade;
+    if (!A) return { tag: 'no arcade layer', done: true };
+    const newcomer = goal.persona === 'newcomer', erratic = goal.persona === 'erratic';
+    if (mem.stage === undefined) {
+      mem.stage = 'swim'; mem.t0 = t; mem.ts = t;
+      mem.log = { plane: goal.plane, persona: goal.persona, assist: goal.assist, mishaps: 0, tows: 0, lost: 0, goRounds: 0, mistakes: [], prompts: [], stuck: null };
+      mem.rng = (goal.seed * 2654435761) >>> 0;
+      mem.next = 14; mem.err = null; mem.pw = null; mem.lean = 0;
+    }
+    const L = mem.log;
+    const go = (stage) => { mem.stage = stage; mem.ts = t; mem.pw = null; };
+    const since = t - mem.ts;
+    const rnd = () => { mem.rng = (Math.imul(mem.rng ^ (mem.rng >>> 15), mem.rng | 1) + 0x6d2b79f5) >>> 0; return ((mem.rng ^ (mem.rng >>> 14)) >>> 0) / 4294967296; };
+    // the stick, as a lean: x + = to the right of the screen, y + = back (climb). Full stick is about 11° / 8.5°.
+    const amp = newcomer ? 0.65 : 1;
+    const stick = (x, y) => ({ leanX: clamp(x, -1, 1) * 11 * amp, leanY: -clamp(y, -1, 1) * 8.5 });
+    const ARMS_UP = { armsOut: 1, armsUp: 1 }, SPREAD = { armsOut: 1 }, LOW = { crouch: 0.85 };
+    // steering toward an error e (rad, + = the target is to the right): a regular leans in proportion (never
+    // so little that the dead zones eat it); a newcomer leans, holds, and lets go late
+    const steer = (e, gain = 2.5, max = 1) => {
+      if (newcomer) {
+        if (Math.abs(e) > 0.2) mem.lean = Math.sign(e); else if (Math.abs(e) < 0.07) mem.lean = 0;
+        return mem.lean * max;
+      }
+      const x = clamp(e * gain, -max, max);
+      return Math.abs(e) > 0.035 && Math.abs(x) < 0.32 ? Math.sign(e) * 0.32 : x;
+    };
+
+    // ---------------------------------------------------------------- the standing start, and being lost
+    if (s.body && s.body.source !== 'none' && !s.body.calibrated) {
+      if (mem.stage !== 'swim' && !mem.wasLost) { mem.wasLost = true; L.lost++; }
+      // (an erratic player leans at the standing start for its first two seconds: upright must not be taken then)
+      return { tag: 'standing start', pose: erratic && t < 2 ? { leanX: 7 } : {} };
+    }
+    mem.wasLost = false;
+
+    const berth = A.berths ? A.berths[goal.plane] : null;
+    if (!berth) return { tag: `no ${goal.plane} in this world`, done: true };
+
+    // ---------------------------------------------------------------- getting aboard
+    if (mem.stage === 'swim') {
+      const tx = berth.x + Math.cos(berth.psi) * berth.boardSide, tz = berth.z - Math.sin(berth.psi) * berth.boardSide;
+      const d = Math.hypot(tx - s.x, tz - s.z);
+      if (A.near === goal.plane) { go('board'); L.swimS = +(t - mem.t0).toFixed(1); return { tag: 'at the aircraft', note: `reached the ${goal.plane} after ${L.swimS} s of swimming; raising both arms to board` }; }
+      if (since > 110) { L.stuck = 'swim'; return { tag: 'gave up swimming', done: true, note: 'could not reach the aircraft in 110 s' }; }
+      const e = wrap(Math.atan2(tx - s.x, tz - s.z) - s.yaw);
+      const depth = -s.y, wantPitch = clamp((1.2 - depth) * 0.25, -0.35, 0.35);
+      return { tag: 'swimming to the float', pose: { leanX: clamp((s.steer ?? 1) * e * 22, -12, 12), leanY: clamp((wantPitch - s.pitch) * 25, -8, 10) }, kick: { hz: d > 12 ? 1.3 : 0.7, amp: 0.25 } };
+    }
+    if (mem.stage === 'board') {
+      if (A.mode === 'arcade' && A.craft && A.craft.id === goal.plane) { const held = since.toFixed(1); go('settle'); return { tag: 'aboard', note: `aboard after holding the arms up for ${held} s` }; }
+      if (since > 16) { L.stuck = 'board'; return { tag: 'boarding failed', done: true, note: 'raised both arms for 16 s and was not taken aboard' }; }
+      return { tag: 'both arms up (board)', pose: ARMS_UP };
+    }
+    const c = A.craft;
+    if (!c) {
+      if (mem.stage === 'leave' || mem.stage === 'ashore') { const first = mem.stage !== 'ashore'; mem.stage = 'ashore'; L.totalS = L.totalS ?? +(t - mem.t0).toFixed(0); return first ? { tag: 'ashore', done: true, note: `stepped off at the float, ${L.totalS} s after starting` } : { tag: 'ashore', done: true }; }
+      L.stuck = L.stuck ?? 'lost the aircraft';
+      return { tag: 'lost the aircraft', done: true };
+    }
+    const prompt = A.prompt ? A.prompt.text : '';
+    if (prompt && L.prompts[L.prompts.length - 1] !== prompt && L.prompts.length < 60) L.prompts.push(prompt);
+    const stall = c.stallKmh;
+    const home = { x: berth.x, z: berth.z };
+    const dHome = Math.hypot(home.x - c.x, home.z - c.z);
+    // heading error to a point: + = the point is to the right of the nose (χ must fall)
+    const toRight = (x, z) => -wrap(Math.atan2(x - c.x, z - c.z) - c.chi);
+    // the lane she comes home on: north up the middle of the bay to where she should come to rest
+    const REST = { x: 22, z: 250 };
+    const laneAim = (ahead) => ({ x: REST.x, z: Math.max(c.z - ahead, REST.z - 120) });
+    mem.top = Math.max(mem.top || 0, c.height); mem.fast = Math.max(mem.fast || 0, c.kmh);
+    if (c.mode === 'air') { mem.bank = Math.max(mem.bank || 0, Math.abs(c.phi)); if ((mem.stage === 'out' || mem.stage === 'back') && c.height < (mem.low ?? 1e9)) mem.low = c.height; }
+
+    // ---------------------------------------------------------------- a mishap: she is towed back, and the player steps off
+    if (c.wreck) {
+      if (!mem.inWreck) { mem.inWreck = true; L.mishaps++; mem.pw = null; return { tag: 'mishap', note: `a mishap during "${mem.stage}": ${c.status}` }; }
+      return { tag: 'mishap' };
+    }
+    if (mem.inWreck) { mem.inWreck = false; L.tows++; go('leave'); return { tag: 'towed back', note: 'towed back to her mooring after the mishap; stepping off' }; }
+
+    // ---------------------------------------------------------------- the throttle, as a body works it
+    // reach a notch: arms out (held) to go up, a quick dip to come down one, a held dip to close it
+    const power = (want) => {
+      const P = mem.pw;
+      if (P && t < P.until) return P.pose;
+      mem.pw = null;
+      if (c.notch === want) return null;
+      if (c.notch < want) { mem.pw = { until: t + 0.25, pose: SPREAD }; return SPREAD; } // (re-armed every quarter second while more is wanted)
+      if (want === 0) { mem.pw = { until: t + 0.25, pose: LOW }; return LOW; }
+      // one notch down: down for 0.4 s, then up and wait to see what happened
+      if (!mem.dipAt || t - mem.dipAt > 1.6) { mem.dipAt = t; mem.pw = { until: t + 0.4, pose: LOW }; return LOW; }
+      return null;
+    };
+
+    // ---------------------------------------------------------------- an erratic player's mistakes
+    let mistake = null;
+    if (erratic && mem.stage !== 'leave' && mem.stage !== 'settle') {
+      if (mem.err && t >= mem.err.until) { mem.err = null; mem.next = t + 9 + rnd() * 12; }
+      if (!mem.err && t >= mem.next) {
+        const air = c.mode === 'air';
+        const kinds = air ? ['dropout', 'out of frame', 'lean held', 'lean forward', 'sat down', 'arms out'] : ['dropout', 'lean held', 'arms out', 'sat down', 'out of frame'];
+        const kind = kinds[Math.floor(rnd() * kinds.length)];
+        const dur = kind === 'dropout' ? 0.4 + rnd() * 0.9 : kind === 'out of frame' ? 3.4 : kind === 'lean held' ? 2.5 + rnd() * 1.5 : kind === 'lean forward' ? 4 : kind === 'sat down' ? 1.6 : 1.4;
+        mem.err = { kind, until: t + dur, side: rnd() < 0.5 ? -1 : 1 };
+        L.mistakes.push(`${kind} at ${t.toFixed(0)} s (${mem.stage})`);
+      }
+      if (mem.err) {
+        const k = mem.err.kind;
+        mistake = k === 'dropout' || k === 'out of frame' ? { tag: `mistake: ${k}`, dropout: true }
+          : k === 'lean held' ? { tag: 'mistake: a lean held too long', pose: stick(mem.err.side, 0) }
+          : k === 'lean forward' ? { tag: 'mistake: leaning forward too long', pose: stick(0, -1) }
+          : k === 'sat down' ? { tag: 'mistake: sat down', pose: LOW }
+          : { tag: 'mistake: arms out', pose: SPREAD };
+      }
+    }
+    const out = (cmd) => (mistake ? { ...mistake, note: cmd.note, done: cmd.done } : cmd);
+    const stuck = (why) => { L.stuck = `${mem.stage}: ${why}`; return { tag: 'stuck', done: true, note: `stuck in "${mem.stage}": ${why}` }; };
+    const wait = newcomer ? 1.6 : 0; // a newcomer reads the prompt first
+
+    // ---------------------------------------------------------------- at the float
+    if (mem.stage === 'settle') { if (since > 1.6) go('start'); return { tag: 'settling in the cockpit' }; }
+    if (mem.stage === 'start') {
+      if (c.phase === 'casting' || c.phase === 'free') { go('cast'); L.startS = +since.toFixed(1); return out({ tag: 'engine running', note: `engine running ${L.startS} s after spreading the arms; being cast off` }); }
+      if (since > 30) return stuck('spread the arms for 30 s and the engine did not start');
+      if (since < wait) return out({ tag: 'reading the prompt' });
+      // arms out until the starter turns; a newcomer keeps them out
+      return out({ tag: 'arms spread (start)', pose: c.starting && !newcomer ? {} : SPREAD });
+    }
+    if (mem.stage === 'cast') {
+      if (c.phase === 'free') { go('open'); mem.chi0 = c.chi; L.castS = +since.toFixed(1); return out({ tag: 'cast off', note: `cast off after ${L.castS} s, ${Math.round(dHome)} m from the berth, heading ${(c.chi * 57.3).toFixed(0)}°` }); }
+      if (since > 30) return stuck('not cast off after 30 s');
+      return out({ tag: 'being cast off', pose: newcomer ? SPREAD : {} });
+    }
+    if (mem.stage === 'open') {
+      // arms out until the lever is at full; hold her on the heading the cast-off left her on
+      const e = c.chi - mem.chi0;
+      if (c.notch === 3) { go('run'); mem.run0 = { x: c.x, z: c.z }; L.throttleS = +since.toFixed(1); return out({ tag: 'full throttle', note: `full power ${L.throttleS} s after being cast off` }); }
+      if (since > 30) return stuck(`the throttle only reached notch ${c.notch}`);
+      if (since < wait) return out({ tag: 'reading the prompt' });
+      return out({ tag: 'arms spread (power)', pose: { ...SPREAD, ...stick(steer(e, 5), 0) } });
+    }
+    if (mem.stage === 'run') {
+      const e = c.chi - mem.chi0; // + = swung left: lean right
+      if (c.mode === 'air') { go('climb'); L.runS = +since.toFixed(1); L.runM = Math.round(Math.hypot(c.x - mem.run0.x, c.z - mem.run0.z)); L.unstickKmh = Math.round(c.kmh); L.swingDeg = +((mem.swing || 0) * 57.3).toFixed(0); return out({ tag: 'airborne', note: `off the water after a ${L.runS} s run of ${L.runM} m, at ${L.unstickKmh} km/h (most she swung: ${L.swingDeg}°)` }); }
+      if (since > 170) return stuck(`still on the water after 170 s at ${Math.round(c.kmh)} km/h`);
+      mem.swing = Math.max(mem.swing || 0, Math.abs(e));
+      const pw = power(3);
+      // a regular leans back when the prompt says she has flying speed; a newcomer at the full level is lifted off
+      const back = !newcomer && goal.assist !== 'full' && c.kmh > 1.2 * stall ? 0.85 : 0;
+      return out({ tag: back ? 'leaning back (lift off)' : 'holding her straight', pose: { ...(pw || {}), ...stick(steer(e, 5), back) } });
+    }
+
+    // ---------------------------------------------------------------- in the air
+    if (c.mode === 'air' && (mem.stage === 'runout' || mem.stage === 'taxi' || mem.stage === 'stop')) go('out'); // (bounced back into the air, or opened up by mistake)
+    if (c.mode === 'water' && (mem.stage === 'climb' || mem.stage === 'out' || mem.stage === 'back' || mem.stage === 'goround')) {
+      // back on the water without meaning to be (a mistake closed the throttle): taxi home from wherever she is
+      go('runout'); mem.tWater = t; L.alightKmh = L.alightKmh ?? Math.round(c.kmh); L.alightAtM = L.alightAtM ?? Math.round(dHome); L.unplanned = true;
+      return out({ tag: 'on the water (unplanned)', note: `alighted ${Math.round(dHome)} m from the float without meaning to` });
+    }
+    if (mem.stage === 'climb') {
+      const need = newcomer ? 28 : goal.climbTo;
+      if (c.height > need) { go('out'); L.climbS = +since.toFixed(1); return out({ tag: 'levelling', note: `${Math.round(c.height)} m up ${L.climbS} s after leaving the water` }); }
+      if (since > 120) return stuck(`only ${Math.round(c.height)} m up after 120 s`);
+      const pw = power(3);
+      return out({ tag: newcomer ? 'letting her climb' : 'leaning back (climb)', pose: { ...(pw || {}), ...stick(steer(c.chi - mem.chi0, 2), newcomer ? 0 : 0.7) } });
+    }
+    if (mem.stage === 'out') {
+      // out to sea. A regular comes back to cruise power and turns for home at a set distance; a newcomer flies on until the prompt says to turn back
+      const turnBack = newcomer ? /turn back/i.test(prompt) : dHome > goal.outM && c.z > 600;
+      if (turnBack) { go('back'); L.farthestM = Math.round(dHome); mem.turn = Math.sign(toRight(REST.x, REST.z)) || 1; return out({ tag: 'turning back', note: `${L.farthestM} m out at ${Math.round(c.kmh)} km/h and ${Math.round(c.height)} m: turning back` }); }
+      if (since > 200) return stuck('never turned back');
+      const pw = power(newcomer ? 3 : dHome > goal.outM * 0.5 ? 2 : 3);
+      // straight out, away from the island (south)
+      return out({ tag: 'flying out', pose: { ...(pw || {}), ...stick(steer(wrap(c.chi - 0), 2, 0.7), newcomer ? 0 : clamp((goal.climbTo - c.height) * 0.02, -0.3, 0.4)) } });
+    }
+    if (mem.stage === 'back') {
+      // round, and in along the lane to the resting place; the throttle is closed where the game says she will glide in from
+      const a = laneAim(c.z > REST.z + 1500 ? 900 : 500);
+      let e = toRight(a.x, a.z);
+      // keep turning the way the turn began until the lane is in the front half
+      if (Math.abs(e) > 1.6) e = mem.turn * Math.abs(e);
+      const close = newcomer ? /Dip and stay down to close/i.test(prompt) : c.cue === 'close' || (c.toStop < c.stopM + 40 && c.toStop > c.stopM - 190 && Math.abs(toRight(REST.x, REST.z)) < 0.45 && Math.cos(c.chi - Math.PI) > 0.6);
+      if (close && since > wait) { go('down'); mem.tDown = t; L.closedAtM = Math.round(dHome); L.closedKmh = Math.round(c.kmh); L.closedH = Math.round(c.height); return out({ tag: 'closing the throttle', note: `${L.closedAtM} m out at ${L.closedKmh} km/h and ${L.closedH} m: closing the throttle (the game says she will stop ${c.stopM} m on; the resting place is ${c.toStop} m away)` }); }
+      if (c.cue === 'over' && c.toStop < 900 && Math.abs(e) < 0.5) { go('goround'); L.goRounds++; return out({ tag: 'going round', note: `too close to alight (${c.toStop} m to the resting place, she needs ${c.stopM} m): going round` }); }
+      if (since > 260) return stuck('never got into position to alight');
+      const pw = power(newcomer ? 3 : 2);
+      return out({ tag: Math.abs(e) > 0.5 ? 'banking round' : 'flying home', pose: { ...(pw || {}), ...stick(steer(e), newcomer ? 0 : clamp((goal.climbTo - c.height) * 0.02, -0.3, 0.4)) } });
+    }
+    if (mem.stage === 'goround') {
+      // away to the south-west (clear of the island), then out again
+      const e = -wrap(0.5 - c.chi);
+      if (Math.abs(e) < 0.3 && c.z > 700) { go('out'); return out({ tag: 'round again' }); }
+      if (since > 120) return stuck('could not go round');
+      const pw = power(3);
+      return out({ tag: 'going round', pose: { ...(pw || {}), ...stick(steer(e), newcomer || c.height > goal.climbTo ? 0 : 0.5) } });
+    }
+    if (mem.stage === 'down') {
+      const a = laneAim(400), e = toRight(a.x, a.z);
+      if (c.mode === 'water') { go('runout'); mem.tWater = t; L.downS = +(t - mem.tDown).toFixed(1); L.alightKmh = Math.round(c.kmh); L.alightAtM = Math.round(dHome); return out({ tag: 'on the water', note: `alighted ${L.downS} s after closing the throttle, at ${L.alightKmh} km/h, ${L.alightAtM} m from the float` }); }
+      if (c.cue === 'over' && c.height > 8 && c.notch === 0 && !newcomer) { go('goround'); L.goRounds++; return out({ tag: 'going round', note: `she will not stop in time (${c.stopM} m needed, ${c.toStop} m to the resting place): going round` }); }
+      if (/go round/i.test(prompt) && newcomer && c.height > 8) { go('goround'); L.goRounds++; return out({ tag: 'going round', note: 'the prompt says to go round' }); }
+      if (since > 200) return stuck(`still ${Math.round(c.height)} m up 200 s after closing the throttle`);
+      // stay down until the lever is closed, then stand and let her glide; small corrections toward the lane
+      const pw = power(0);
+      return out({ tag: pw ? 'staying down (throttle)' : c.height > 15 ? 'gliding in' : 'wings level (settling)', pose: { ...(pw || {}), ...stick(steer(e, 2, 0.5), 0) } });
+    }
+
+    // ---------------------------------------------------------------- on the water again
+    const B = { x: home.x, z: home.z + 20 }; // twenty metres straight off the berth
+    const dB = Math.hypot(B.x - c.x, B.z - c.z);
+    if (mem.stage === 'runout') {
+      const a = dHome > 400 ? laneAim(300) : B;
+      if (c.kmh < 30) { go('taxi'); mem.tTaxi = t; return out({ tag: 'running on' }); }
+      if (since > 120) return stuck('still running on after 120 s');
+      return out({ tag: 'running on', pose: stick(steer(toRight(a.x, a.z), 2, 0.6), 0) });
+    }
+    if (mem.stage === 'taxi') {
+      const a = dHome > 300 ? laneAim(200) : B;
+      const e = toRight(a.x, a.z);
+      if (dB < (c.notch >= 2 ? 70 : 34) || (dHome < 32 && c.kmh < 12)) { go('stop'); L.taxiS = +(t - mem.tTaxi).toFixed(1); return out({ tag: 'at the float', note: `taxied in for ${L.taxiS} s; closing the throttle to stop` }); }
+      if (since > 420) return stuck(`still ${Math.round(dB)} m from the float after 420 s of taxiing`);
+      if (since < wait) return out({ tag: 'reading the prompt' });
+      // a long way: cruise power (a fast taxi, off the step); the last 200 m at taxi power
+      const pw = power(dB > 220 && !newcomer ? 2 : 1);
+      return out({ tag: pw ? 'taxiing in (throttle)' : 'taxiing in', pose: { ...(pw || {}), ...stick(steer(e, 2.2), 0) } });
+    }
+    if (mem.stage === 'stop') {
+      const pw = power(0);
+      if (!pw && c.notch === 0 && c.kmh < 8) {
+        // stopped short or drifted past: the step-off prompt only appears near the float
+        if (dHome > 33 && c.kmh < 3) { go('taxi'); mem.tTaxi = mem.tTaxi ?? t; return out({ tag: 'short of the float', note: `stopped ${Math.round(dHome)} m from the berth: taxiing closer` }); }
+        if (dHome <= 33) { go('leave'); return out({ tag: 'stopped at the float' }); }
+      }
+      if (since > 90) return stuck(`could not stop at the float (${Math.round(dHome)} m away, ${Math.round(c.kmh)} km/h, notch ${c.notch})`);
+      return out({ tag: pw ? 'staying down (throttle)' : 'letting her stop', pose: { ...(pw || {}), ...stick(steer(toRight(B.x, B.z), 2, 0.5), 0) } });
+    }
+    if (mem.stage === 'leave') {
+      if (since > 25) return stuck(`raised both arms for 25 s and was not put ashore (${Math.round(dHome)} m from the berth, ${Math.round(c.kmh)} km/h, ${c.phase})`);
+      if (since < 1) return { tag: 'arms down' };
+      return { tag: 'both arms up (step off)', pose: ARMS_UP };
+    }
+    return { tag: mem.stage };
+  },
+  score({ mem, samples }) {
+    const L = mem.log || {};
+    const last = samples.at(-1)?.s?.arcade;
+    const ashore = !!last && last.mode !== 'arcade';
+    const sess = last?.session ?? {};
+    const flew = sess.distanceM?.fly ?? 0;
+    const sortie = !!L.runS && !!L.alightKmh && ashore;
+    const clean = sortie && !L.mishaps && !L.unplanned;
+    const erratic = L.persona === 'erratic';
+    // an erratic player passes by never being stuck: ashore at the end, whether by flying home or by a tow
+    const pass = !L.stuck && ashore && (erratic || clean);
+    return {
+      aircraft: L.plane, player: L.persona, 'flying aid': L.assist,
+      'swim to the aircraft (s)': L.swimS ?? 'not reached', 'engine running after (s)': L.startS ?? '-', 'cast off after (s)': L.castS ?? '-', 'full power after (s)': L.throttleS ?? '-',
+      'take-off run': L.runS ? `${L.runS} s, ${L.runM} m, off at ${L.unstickKmh} km/h, swung ${L.swingDeg}° at most` : 'did not leave the water',
+      'top height (m)': Math.round(mem.top || 0), 'top speed (km/h)': Math.round(mem.fast || 0), 'steepest bank (deg)': Math.round((mem.bank || 0) * 57.3), 'lowest in cruise (m)': mem.low === undefined ? '-' : Math.round(mem.low),
+      'farthest from the float (m)': L.farthestM ?? '-',
+      'throttle closed': L.closedAtM ? `${L.closedAtM} m out, ${L.closedKmh} km/h, ${L.closedH} m up` : '-',
+      alighting: L.alightKmh ? `${L.alightKmh} km/h, ${L.alightAtM} m from the float${L.unplanned ? ' (unplanned)' : ''}` : 'did not alight',
+      'go-rounds': L.goRounds ?? 0, 'taxi back (s)': L.taxiS ?? '-', mishaps: L.mishaps ?? 0, 'tows back': L.tows ?? 0, 'times lost by the tracker': L.lost ?? 0,
+      mistakes: (L.mistakes || []).length ? L.mistakes.join('; ') : 'none',
+      stuck: L.stuck ?? 'never', 'stepped off at the end': ashore ? 'yes' : 'no', 'whole sortie (s)': L.totalS ?? '-',
+      'distance in the aircraft (m)': Math.round(flew), 'active seconds counted in the whole run': Math.round(sess.activeSec ?? 0),
+      'prompts the player was shown': (L.prompts || []).length,
+      verdict: pass ? (clean ? 'PASS: boarded, cast off, took off, flew out and back, alighted, taxied in and stepped off, by body, with no mishap' : `PASS (erratic): never stuck; ${L.mishaps} mishap(s), ${L.tows} tow(s), ashore at the end`) : `FAIL${L.stuck ? ': stuck in ' + L.stuck : !ashore ? ': not ashore at the end' : L.mishaps ? ': a mishap' : ''}`,
+    };
+  },
+};

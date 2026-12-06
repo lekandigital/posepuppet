@@ -2,10 +2,17 @@
 // They lie alongside the float's seaward edge, bows west, their dock-side floats about half a metre
 // off it. The M.33's outriggers need more room than the racers' twin floats. `boardSide` is the
 // local x of that dock-facing float; wings pass above the low deck, between the guide piles.
+//
+// Besides registering the craft, this module decides how much the flying aid does (the game's
+// `assist` flag, else by how many sorties the player has brought home), runs the cockpit view, and
+// says once that flying is a rest. The pylon course and the events are src/arcade/events/seaplane/.
 import { defineModule } from '../../kernel';
+import type { Arcade } from '../../index';
 import { FLOAT } from '../../world/DockSite.js';
-import { Seaplane } from './Seaplane.js';
-import { AIRFRAMES } from './FlightPhysics';
+import { Seaplane, VIEWS } from './Seaplane.js';
+import { AIRFRAMES, type AssistLevel } from './FlightPhysics';
+import { flyProgress, assistFor, type FlyProgress } from './flyProgress';
+import './flyEvents';
 
 const WEST = -Math.PI / 2;
 const BERTHS: Record<string, { x: number; off: number; boardSide: number }> = {
@@ -14,6 +21,13 @@ const BERTHS: Record<string, { x: number; off: number; boardSide: number }> = {
   s6b: { x: 21, off: 2.1, boardSide: -1.58 },
 };
 
+/** what this module needs of a seaplane (Seaplane.js is plain JavaScript) */
+interface Plane {
+  id: string; kind: string; assist: AssistLevel; view: number; phase: string;
+  cockpitCamera(cam: unknown): void;
+  telemetry(): Record<string, unknown>;
+}
+
 export default defineModule({
   id: 'craft/seaplane',
   order: 40,
@@ -21,10 +35,57 @@ export default defineModule({
     ['m33', 'mc72', 's6b'].forEach((id, i) => {
       const b = BERTHS[id];
       k.registry.craft.add({
-        id, kind: 'fly', name: AIRFRAMES[id].name, chapter: 4, order: 20 + i, loadingText: 'Mooring the seaplanes…',
+        // chapter: the M.33 opens with the log's fourth chapter; the racers are earned on the course
+        // (events/seaplane/unlocks.ts says how). 02 The Current owns what a chapter means.
+        id, kind: 'fly', name: AIRFRAMES[id].name, chapter: id === 'm33' ? 4 : 6, order: 20 + i, loadingText: 'Mooring the seaplanes…',
         berth: { x: b.x, z: FLOAT.z + FLOAT.halfW + b.off, psi: WEST, boardSide: b.boardSide, tie: 'aircraft' },
         create: (world) => new Seaplane(id, world).load(world.baseUrl + 'models/arcade/'),
       });
     });
+  },
+  install(k, a) {
+    const arcade = a as Arcade;
+    const planes = (arcade.fleet.crafts as unknown as Plane[]).filter((c) => c.kind === 'fly');
+    if (!planes.length) return;
+    const fly = arcade.progress.section<FlyProgress>('fly', flyProgress());
+    const flag = k.flags.get('assist');
+    const level = (): AssistLevel => assistFor(flag, fly.data);
+    const apply = (): void => { const l = level(); for (const p of planes) p.assist = l; };
+    apply();
+
+    // ---- a sortie brought home: off the water, back onto it without a mishap, stepped off at the float
+    let flown = false, spoiled = false;
+    k.bus.on('craft:board', (d) => { if (d.kind === 'fly') { flown = false; spoiled = false; apply(); } });
+    k.bus.on('craft:mishap', () => { spoiled = true; });
+    k.bus.on('craft:takeoff', () => {
+      flown = true;
+      // honesty, once and lightly: flying is the rest of an outing and counts no active minutes
+      if (!fly.data.toldRest) {
+        fly.data.toldRest = true;
+        fly.save();
+        k.hud.toast.show({ text: 'Flying is a rest: no active minutes are counted up here. Enjoy the view.', ms: 6000 });
+      }
+    });
+    k.bus.on('craft:leave', (d) => {
+      if (d.kind !== 'fly') return;
+      if (flown && !d.forced) {
+        fly.data.sorties++;
+        if (!spoiled) fly.data.cleanSorties++;
+        fly.save();
+      }
+      flown = false;
+    });
+
+    // ---- the cockpit view: after the fleet's chase camera has run, before rendering
+    k.registry.systems.add({
+      id: 'craft/seaplane', order: 35,
+      drive(_dt, paused) {
+        const c = arcade.fleet.active as unknown as Plane | null;
+        if (!c || c.kind !== 'fly' || paused) return;
+        if (VIEWS[c.view] === 'cockpit') c.cockpitCamera(arcade.app.camera);
+      },
+    });
+
+    k.registry.state.add('fly', () => ({ assist: level(), sorties: fly.data.sorties, cleanSorties: fly.data.cleanSorties, toldRest: fly.data.toldRest }));
   },
 });
