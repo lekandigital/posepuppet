@@ -51,8 +51,9 @@ try {
   if (bench) {
     await page.evaluate(async (n) => {
       const a = window.__app;
-      for (let i = 0; i < n; i++) { a.frame(1 / 60); if (i % 8 === 7) await a.gpu.queue.onSubmittedWorkDone(); }
-      await a.gpu.queue.onSubmittedWorkDone();
+      // wait for the GPU after every frame: read-backs (the water under each hull) then arrive on the same
+      // frame in every run, which is what makes two builds comparable pixel for pixel
+      for (let i = 0; i < n; i++) { a.frame(1 / 60); await a.gpu.queue.onSubmittedWorkDone(); await new Promise((r) => setTimeout(r, 0)); }
     }, Number(opt('frames', '120')));
   } else await page.waitForTimeout(Number(opt('wait', '4')) * 1000);
   await page.screenshot({ path: resolve(out), type: out.endsWith('.png') ? 'png' : 'jpeg', ...(out.endsWith('.png') ? {} : { quality: 88 }) });
