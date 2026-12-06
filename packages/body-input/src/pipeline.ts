@@ -11,10 +11,11 @@ import { quantize } from './schema';
 import { SeatedDetector, seatedCondition } from './seated';
 import { GaitDetector } from './gait';
 import { AxisShaper } from './stages';
-import { StrokeDetector } from './stroke';
+import { StrokeDetector, StrokeV2, resolveStrokeV2 } from './stroke';
+import type { StrokeV2Config } from './stroke';
 import { SwimV2, resolveSwimV2 } from './swim';
 import type {
-  AxisName, BodyEvent, BodyInputConfig, BodyInputFrame, BodySignal, DeepPartial,
+  AxisName, BodyEvent, BodyInputConfig, BodyInputFrame, BodySignal, BodyStroke, DeepPartial, StrokeConfig,
 } from './types';
 import { v3 } from './vec';
 
@@ -66,6 +67,10 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
   const recenterMachine = new HoldToFire(cfg.events.recenter.holdMs, cfg.events.recenter.refractoryMs);
   const actionMachine = new ImpulseDetector(cfg.events.action);
   const strokeDet = new StrokeDetector(cfg.stroke);
+  // Opt-in stroke detector v2 (cfg.stroke.v2; see stroke.ts). Absent = the original path, untouched.
+  const strokeV2Cfg = (): Partial<StrokeV2Config> | undefined => (cfg.stroke as StrokeConfig & { v2?: Partial<StrokeV2Config> }).v2;
+  let strokeV2: StrokeV2 | null = strokeV2Cfg() ? new StrokeV2(resolveStrokeV2(strokeV2Cfg())) : null;
+  let strokeV2Key = strokeV2Cfg() ? JSON.stringify(strokeV2Cfg()) : '';
   // Torso-wave (swim kick): the same detector on a different measured
   // scalar — vertical chest–hip extent in image space, self-normalized by
   // its own slow EMA (see defaults.swim for the measured floors).
@@ -211,6 +216,12 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
         strokeOk && m.left.visOk ? (m.left.rLocal.z - m.left.oLocal.z) / strokeArmLen : null,
       );
       const stroke = strokeDet.snapshot(frame.tsMs);
+      // v2 (opt-in): the same gate; the mirrored landmarks, metric and in the picture
+      let strokeV2Out: BodyStroke | null = null;
+      if (strokeV2) {
+        strokeV2.step(frame.tsMs, strokeOk ? frame.world : null, frame.norm, seatedStep.seated);
+        strokeV2Out = strokeV2.snapshot();
+      }
 
       // swim: torso-wave oscillation of the vertical chest–hip extent
       // (image space). Two defenses against non-kick motion, both
@@ -299,14 +310,26 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
         // per-limb continuity states pass straight through when the host
         // tracking layer provides them (additive, optional)
         ...(frame.tracking ? { tracking: frame.tracking } : {}),
-        stroke: {
-          active: stroke.active,
-          count: stroke.count,
-          rate: quantize(stroke.rate),
-          phase: quantize(stroke.phase),
-          ampL: quantize(stroke.ampL),
-          ampR: quantize(stroke.ampR),
-        },
+        stroke: strokeV2Out
+          ? {
+              active: strokeV2Out.active,
+              count: strokeV2Out.count,
+              rate: quantize(strokeV2Out.rate),
+              phase: quantize(strokeV2Out.phase),
+              ampL: quantize(strokeV2Out.ampL),
+              ampR: quantize(strokeV2Out.ampR),
+              length: quantize(strokeV2Out.length ?? 0),
+              hinge: quantize(strokeV2Out.hinge ?? 0),
+              quality: quantize(strokeV2Out.quality ?? 0),
+            }
+          : {
+              active: stroke.active,
+              count: stroke.count,
+              rate: quantize(stroke.rate),
+              phase: quantize(stroke.phase),
+              ampL: quantize(stroke.ampL),
+              ampR: quantize(stroke.ampR),
+            },
         swim: swimV2Out
           ? {
               active: swimV2Out.active,
@@ -346,6 +369,7 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
       recenterMachine.reset();
       actionMachine.reset();
       strokeDet.reset();
+      if (strokeV2) strokeV2 = new StrokeV2(resolveStrokeV2(strokeV2Cfg()));
       swimDet.reset();
       swimRef = null;
       if (swimV2) swimV2.reset();
@@ -370,6 +394,11 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
       recenterMachine.configure(cfg.events.recenter.holdMs, cfg.events.recenter.refractoryMs);
       actionMachine.configure(cfg.events.action);
       strokeDet.configure(cfg.stroke);
+      const sk2 = strokeV2Cfg() ? JSON.stringify(strokeV2Cfg()) : '';
+      if (sk2 !== strokeV2Key) {
+        strokeV2Key = sk2;
+        strokeV2 = strokeV2Cfg() ? new StrokeV2(resolveStrokeV2(strokeV2Cfg())) : null;
+      }
       swimDet.configure(cfg.swim);
       const k2 = cfg.swim.v2 ? JSON.stringify(cfg.swim.v2) : '';
       if (k2 !== swimV2Key) {
