@@ -103,7 +103,7 @@ export interface LegsConfig {
 export const FOLD_FULL_DEG = 60;
 /** hips this fraction of the way down to the ankles reads as tuck 1.0 on the 'legs' source */
 export const LEG_FULL = 0.45;
-/** the standing leg height: seeded from the median of this long, quick to rise, slow to fall */
+/** the standing leg height: seeded from the upper part of this long, quick to rise, slow to fall */
 const LEG_REF = { seedMs: 400, riseTauMs: 300, fallTauMs: 30000 };
 
 export function defaultLegs(): LegsConfig {
@@ -299,8 +299,10 @@ export class LegsDetector {
       if (this.legSeedTs === null) this.legSeedTs = tsMs;
       this.legSeed.push(h);
       if (tsMs - this.legSeedTs < LEG_REF.seedMs || this.legSeed.length < 6) return null;
+      // standing is the tallest the legs get: seed from the upper part of the window, so a player who is
+      // already on the way down when upright is captured does not become the reference
       const srt = [...this.legSeed].sort((a, b) => a - b);
-      this.legRef = srt[Math.floor(srt.length / 2)];
+      this.legRef = srt[Math.min(srt.length - 1, Math.floor(srt.length * 0.85))];
       this.legSeed = [];
     } else {
       const tau = h > this.legRef ? LEG_REF.riseTauMs : LEG_REF.fallTauMs;

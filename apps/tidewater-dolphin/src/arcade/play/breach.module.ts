@@ -52,8 +52,10 @@ export default defineModule({
         let st = null;
         if (app.playerMode === 'dolphin' && app.dolphin) {
           const d = app.dolphin.state();
-          // every jump is measured: the rise above the mean waterline while airborne
-          if (d.phase === 'air') {
+          // every jump is measured: the rise above the mean waterline while airborne.
+          // (With the verb on, verb/module.ts measures and publishes every leap itself.)
+          if ((arcade as unknown as { verb?: unknown }).verb) { airborne = false; }
+          else if (d.phase === 'air') {
             if (!airborne) { airborne = true; airPeak = 0; }
             airPeak = Math.max(airPeak, d.y - d.waterlineM);
           } else if (airborne) {

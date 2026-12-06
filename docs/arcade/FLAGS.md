@@ -21,14 +21,19 @@ Add them to the page URL: `http://127.0.0.1:5201/?open&date=2026-12-25`. The pla
 | `soundLog` | nothing (present or absent) | 00-keel | Log every bus event the sound seam hears, with its lateness, to the console (development). |
 | `turn` | legacy | 00-keel | turn=legacy keeps the Checkpoint 10 steering sense (D and a right lean turn left on screen). |
 | `assist` | full | standard | expert | 01-verb | The assist level for this visit. |
+| `breachCam` | off | 01-verb | breachCam=off keeps the chase camera through a leap (no cut to the waterline view). |
+| `event` | breach-line | deep-hold | porpoise-sprint | 01-verb | Start one of the verb's events as soon as the player is calibrated (development, until 02 The Current schedules them). |
 | `framing` | full | waist | seated | 01-verb | Force the framing instead of detecting it. |
+| `trial` | skip | force | 01-verb | The sea trial (calibration inside play): skip it and use the stored or the generic calibration, or force it even if one is stored. |
+| `verb` | off | 01-verb | verb=off leaves the verb out: swimming and Breach exactly as they were at game-keel-v1 (to compare). |
+| `verbDebug` | nothing (present or absent) | 01-verb | Show the verb's numbers (surge, coil, squat depth, last leap) in the cue line (development). |
 | `length` | dip | swim | voyage | 02-current | The length of the outing: 4, 10 or 18 minutes. |
 | `mood` | calm | steady | lively | 02-current | The mood of the outing (event length and count). |
 | `open` | nothing (present or absent) | 02-current | Open bay: every body, place and event available at once, whatever chapter the player has reached (demonstrations). |
 | `persona` | newcomer | regular | chaser | lazy | seated | tired | erratic | 09-lab | The synthetic player the harness is running as (recorded with the run; the game may show it in development). |
 | `noAudio` | nothing (present or absent) | host | No sound at all: Tidewater's soundscape is not created, and the sound seam stays silent. |
 
-19 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`.
+24 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/verb/verb.flags.ts`.
 
 The Checkpoint 10 app has flags of its own that are not the arcade layer's (`noDolphin`, `noClouds`, `fly`, `scale`,
 `bench`, …); they are in `apps/tidewater-dolphin/README.md`.

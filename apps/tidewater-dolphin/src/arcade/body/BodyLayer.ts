@@ -25,6 +25,11 @@
 //
 // Signals are delivered to consumers with the same window message envelope the game already accepts
 // from an external PosePuppet tab, so the dolphin's controls need no new transport.
+//
+//   THE VERB (prompt 01). The legs detector (the squat, the burst, hops, kick quality) is switched on
+//   through setVerbConfig() with the player's calibration, and only while the dolphin's profile is
+//   active: aboard a craft it is off, so nothing else changes. framingSeen() says what the camera can
+//   see of the player (the whole body, or from the waist up), from landmark visibility alone.
 
 import {
   createBodyInputCore,
@@ -111,6 +116,8 @@ export class BodyLayer {
   private lastPhaseEmitted: string = '';
   private wantRecenter = false;
   private model: 'lite' | 'full' = 'lite';
+  /** prompt 01: the legs detector's configuration (the player's calibration), or null = off */
+  private verbConfig: Record<string, unknown> | null = null;
 
   /** legacy switch: ?kick=legacy keeps the original kick detector */
   readonly legacyKick: boolean;
@@ -179,6 +186,26 @@ export class BodyLayer {
     if (!c) return;
     c.setConfig(BASE_CONFIG);
     c.setConfig(this.profileConfig);
+    // the legs detector runs for the dolphin only (aboard a craft the signal is as it always was)
+    const legs = this.profileName === 'dolphin' && this.verbConfig ? this.verbConfig : { on: false };
+    c.setConfig({ legs } as DeepPartial<BodyInputConfig>);
+  }
+
+  /** Prompt 01 The Verb: switch the legs detector on with this configuration (the player's
+   *  calibration; see verb/calibration.ts legsConfigFor), or off with null. */
+  setVerbConfig(cfg: Record<string, unknown> | null): void {
+    this.verbConfig = cfg;
+    this.applyConfig();
+  }
+
+  /** What the camera can see of the player right now, from landmark visibility: the whole body
+   *  ('full': both ankles in view), from the waist up ('waist'), or not enough to say (null). */
+  framingSeen(): 'full' | 'waist' | null {
+    const w = this.lastFrame?.world;
+    if (!w || w.length < 29) return null;
+    const vis = (i: number): number => w[i].visibility ?? 0;
+    if (Math.min(vis(11), vis(12)) < 0.5) return null;
+    return Math.min(vis(27), vis(28)) >= 0.5 && Math.min(vis(25), vis(26)) >= 0.5 ? 'full' : 'waist';
   }
 
   /** which pose model the camera pipeline runs ('full' reads wrist depth, needed for rowing; 'lite' is cheaper) */

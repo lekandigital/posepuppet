@@ -1,0 +1,37 @@
+// Events the verb adds to the bus beyond the ones Keel declared (kernel/events.ts), by declaration
+// merging (CONTRACT.md 4.2). Recorded in COORDINATION/DECISIONS.md.
+//
+// The verb's whole vocabulary, in the order a move goes:
+//
+//   kick           every counted kick: { rate, quality, amp, count }. quality < VERB.WEAK_Q is a weak kick
+//   surge:tier     the tier changed: { tier, direction }
+//   dive:start     the squat has begun (the cue; within a frame of the signal): { depth, coil }
+//   coil:full      the coil is full: { depth, coil }
+//   dive:end       the player is up again: { burst, coil }                                    (new)
+//   burst          the fast stand: { power, tier, coil, reach }
+//   air:start      the dolphin left the water: { tier, vy, hop }                              (new)
+//   air:apex       the top of the leap: { metres, spins }
+//   entry          back in the water: { kind: 'clean' | 'flat', chain }
+//   verb:run       a chain reached a multiple of three: { runs, chain }                       (new)
+//   chain:end      the chain was lost (the window ran out, or a flat entry): { length }       (new)
+//   porpoise       one skip: { count, speed }
+//   body:framing   which framing the player is in: { framing }
+//   body:calibrated (with `summary`) the calibration changed: the sea trial ended, or it was loaded
+//   trial:step     the sea trial moved on: { step, index, of, cue }                           (new)
+//   trial:done     the sea trial ended: { summary }                                           (new)
+//
+// Taken over from Keel: `jump` is still published at landing (same payload) so anything written
+// against it keeps working; `air:apex` and `entry` are the events to use.
+
+declare module '../kernel/events' {
+  interface ArcadeEvents {
+    'dive:end': { burst: boolean; coil: number };
+    'air:start': { tier: number; vy: number; hop: boolean };
+    'verb:run': { runs: number; chain: number };
+    'chain:end': { length: number };
+    'trial:step': { step: string; index: number; of: number; cue: string };
+    'trial:done': { summary: unknown };
+  }
+}
+
+export {};
