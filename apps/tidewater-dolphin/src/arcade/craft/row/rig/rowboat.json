@@ -1,0 +1,179 @@
+{
+ "id": "rowboat",
+ "source": "wooden-rowboat-with-oars--f9128bdf",
+ "frame": "+Z bow, +X port, +Y up; origin on the keel amidships; metres",
+ "triangles": 8560,
+ "hull": {
+  "lengthM": 4.0644,
+  "beamM": 1.2891,
+  "heightM": 0.8029,
+  "bowZ": 2.0322,
+  "sternZ": -2.0322,
+  "sheerY": 0.8029
+ },
+ "anchors": {
+  "rower_seat": [
+   0,
+   0.3588,
+   0.4174
+  ],
+  "stern_passenger": [
+   -0.0042,
+   0.5551,
+   -1.7278
+  ],
+  "feet": [
+   0,
+   0.1563,
+   -0.1294
+  ],
+  "entry_dock": [
+   0.5468,
+   0.3588,
+   0.4174
+  ],
+  "entry_stern_water": [
+   0,
+   0,
+   -2.0322
+  ]
+ },
+ "oars": [
+  {
+   "name": "oar_port_forward",
+   "side": 1,
+   "station": "forward",
+   "lock": [
+    0.5842,
+    0.562,
+    0.2375
+   ],
+   "moored": [
+    0.1367,
+    0.4018,
+    0.2375
+   ],
+   "mooredSweepDeg": 90,
+   "grip": [
+    -0.672,
+    0.0044,
+    0.0013
+   ],
+   "blade": [
+    1.7521,
+    0.0044,
+    0.0013
+   ],
+   "inboardM": 0.672,
+   "outboardM": 1.7521,
+   "lengthM": 2.4241,
+   "bladeHeightM": 0.0198,
+   "bladeWidthM": 0.2158
+  },
+  {
+   "name": "oar_starboard_forward",
+   "side": -1,
+   "station": "forward",
+   "lock": [
+    -0.5842,
+    0.562,
+    0.2375
+   ],
+   "moored": [
+    -0.1367,
+    0.4018,
+    0.2375
+   ],
+   "mooredSweepDeg": -90,
+   "grip": [
+    0.672,
+    0.0044,
+    0.0013
+   ],
+   "blade": [
+    -1.7521,
+    0.0044,
+    0.0013
+   ],
+   "inboardM": 0.672,
+   "outboardM": 1.7521,
+   "lengthM": 2.4241,
+   "bladeHeightM": 0.0198,
+   "bladeWidthM": 0.2158
+  },
+  {
+   "name": "oar_port_aft",
+   "side": 1,
+   "station": "aft",
+   "lock": [
+    0.5668,
+    0.5517,
+    -0.773
+   ],
+   "moored": [
+    0.1367,
+    0.4018,
+    -0.773
+   ],
+   "mooredSweepDeg": -90,
+   "grip": [
+    -0.7729,
+    0.0053,
+    0.0011
+   ],
+   "blade": [
+    1.6373,
+    0.0053,
+    0.0011
+   ],
+   "inboardM": 0.7729,
+   "outboardM": 1.6373,
+   "lengthM": 2.4102,
+   "bladeHeightM": 0.0196,
+   "bladeWidthM": 0.2145
+  },
+  {
+   "name": "oar_starboard_aft",
+   "side": -1,
+   "station": "aft",
+   "lock": [
+    -0.5668,
+    0.5517,
+    -0.773
+   ],
+   "moored": [
+    -0.1367,
+    0.4018,
+    -0.773
+   ],
+   "mooredSweepDeg": 90,
+   "grip": [
+    0.7729,
+    0.0053,
+    0.0011
+   ],
+   "blade": [
+    -1.6373,
+    0.0053,
+    0.0011
+   ],
+   "inboardM": 0.7729,
+   "outboardM": 1.6373,
+   "lengthM": 2.4102,
+   "bladeHeightM": 0.0196,
+   "bladeWidthM": 0.2145
+  }
+ ],
+ "slide": null,
+ "mask": {
+  "triangles": 1156,
+  "inset": 0.012
+ },
+ "file": {
+  "name": "rowboat.glb",
+  "bytes": 891336,
+  "drawCalls": 5,
+  "materials": 1,
+  "textures": 3
+ }
+}

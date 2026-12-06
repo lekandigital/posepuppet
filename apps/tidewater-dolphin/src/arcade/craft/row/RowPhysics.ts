@@ -17,9 +17,18 @@
 //   that rises steeply as the hull approaches its hull speed (1.25 √LWL m/s); sideways resistance
 //   and yaw damping from the keel / skeg; added mass.
 //     single scull: k ≈ 3.5 N s²/m² (the range rowing biomechanics reports for a 1x: about 3.0–3.8),
-//       8.2 m, 14 kg + rower; sculls 2.88 m, inboard 0.88 m, span 1.60 m, blade ≈ 0.081 m².
-//     rowboat (Tidewater's own 4.1 m skiff): k ≈ 9 [ESTIMATE from wetted area], hull speed ≈ 2.4 m/s.
+//       8.05 m, 14 kg + rower; sculls 2.91 m, inboard 0.885 m, span 1.57 m, blade ≈ 0.081 m².
+//     rowboat (a 4.06 m wooden rowing boat): k ≈ 9 [ESTIMATE from wetted area], hull speed ≈ 2.4 m/s.
+//   Since prompt 03 Oars the oar geometry (length, inboard, oarlock spread and station) is MEASURED
+//   from the two boat models the game draws (./rig/scull.json, ./rig/rowboat.json), so that the
+//   blades the physics moves are the blades on screen. The differences from the stand-ins are small
+//   (scull spread 0.80 → 0.785; rowboat spread 0.66 → 0.584, inboard 0.62 → 0.672) and every check
+//   in test/arcade/row/physics.ts holds unchanged.
 //   The 75 kg rower is a fixed assumption; nothing here claims the player's watts or calories.
+//
+//   TWO ROWERS. rowerStep() runs a stroke cycle at a given rate (the keyboard, and the checks).
+//   rowerFollow() puts the blades where the player's hands are (the body: the tracker's measured
+//   stroke phase), so a slow pull is a slow blade, half a pull is half an arc, and a pause is a pause.
 //
 // Frame: heading ψ, forward f = (sin ψ, cos ψ) in (x, z). Screen-right is r = (−cos ψ, sin ψ); a turn
 // to the right of the screen DEcreases ψ. `u` = speed along f, `v` = speed along r, `w` = turn rate
@@ -63,16 +72,16 @@ export interface RowHull {
 }
 
 export const SCULL: RowHull = {
-  id: 'scull', lengthM: 8.2, massKg: 14 + 3 + 75, addedMass: 0.08,
+  id: 'scull', lengthM: 8.05, massKg: 14 + 3 + 75, addedMass: 0.08,
   dragK: 3.5, hullSpeed: 1.25 * Math.sqrt(7.9), waveK: 2.5, lateralK: 260, yawInertia: 190, yawDamp: [260, 420],
-  oar: { inboard: 0.88, outboard: 2.0, spread: 0.8, lockZ: 0.15, bladeArea: 0.081, catchDeg: -58, finishDeg: 40 },
+  oar: { inboard: 0.885, outboard: 2.02, spread: 0.785, lockZ: -0.2, bladeArea: 0.081, catchDeg: -58, finishDeg: 40 },
   maxBladeForce: 300,
 };
 
 export const ROWBOAT: RowHull = {
-  id: 'rowboat', lengthM: 4.1, massKg: 95 + 6 + 75, addedMass: 0.14,
+  id: 'rowboat', lengthM: 4.06, massKg: 95 + 6 + 75, addedMass: 0.14,
   dragK: 9, hullSpeed: 1.25 * Math.sqrt(3.7), waveK: 60, lateralK: 420, yawInertia: 150, yawDamp: [210, 320],
-  oar: { inboard: 0.62, outboard: 1.78, spread: 0.66, lockZ: 0.23, bladeArea: 0.062, catchDeg: -42, finishDeg: 34 },
+  oar: { inboard: 0.672, outboard: 1.752, spread: 0.584, lockZ: 0.2375, bladeArea: 0.062, catchDeg: -42, finishDeg: 34 },
   maxBladeForce: 300,
 };
 
@@ -99,10 +108,13 @@ export interface RowState {
   thrust: number;
   boatPower: number;
   distance: number;
+  /** multiplies the hull's forward resistance (1 = the hull as it is). The run a rower has built
+   *  lets the boat carry further between strokes: craft/row/run.ts sets it a little under 1 */
+  dragScale: number;
 }
 
 export function rowState(x = 0, z = 0, psi = 0): RowState {
-  return { x, z, psi, u: 0, v: 0, w: 0, bladeForce: [0, 0], bladeSlip: [0, 0], thrust: 0, boatPower: 0, distance: 0 };
+  return { x, z, psi, u: 0, v: 0, w: 0, bladeForce: [0, 0], bladeSlip: [0, 0], thrust: 0, boatPower: 0, distance: 0, dragScale: 1 };
 }
 
 /**
@@ -152,7 +164,7 @@ export function rowStep(h: RowHull, s: RowState, oars: [OarCommand, OarCommand],
   // hull resistance
   const au = Math.abs(s.u);
   const over = Math.max(0, au - 0.75 * h.hullSpeed);
-  Fz -= Math.sign(s.u) * (h.dragK * au * au + h.waveK * over * over * over);
+  Fz -= Math.sign(s.u) * (h.dragK * s.dragScale * au * au + h.waveK * over * over * over);
   Fx -= h.lateralK * s.v * Math.abs(s.v) + 40 * s.v;
   T -= h.yawDamp[0] * s.w + h.yawDamp[1] * s.w * Math.abs(s.w);
   // a moving hull tracks: the keel resists yaw more with speed
@@ -311,4 +323,132 @@ export function rowerStep(h: RowHull, r: Rower, it: RowIntent, dt: number): void
     if (bias < -0.25 && inDrive) o.depth *= 1 + bias * 0.9; // the inside blade rides light, or not at all
   }
   r.feather += clamp((inDrive ? 0 : 1) - r.feather, -dt / 0.12, dt / 0.12);
+}
+
+// ------------------------------------------------------------------ the rower who follows the body
+
+/** What a body is doing, as the tracker's stroke detector v2 reports it (packages/body-input/src/stroke.ts). */
+export interface FollowIntent {
+  /** the player is rowing (a reach or a pull was seen within a little over a stroke) */
+  active: boolean;
+  /** where the hands are: 0 at the catch, rising to 0.5 × the stroke's length through the pull,
+   *  0.5 to 1 through the recovery */
+  phase: number;
+  /** strokes per second, for the read-outs */
+  rate: number;
+  /** 0..1: how much of a person's force the blades are given. A camera cannot see force, so it is
+   *  what the stroke looked like: its quality (length against the player's own reach, the hinge,
+   *  steadiness). Above 1 only in a power ten */
+  effort: number;
+  steer: number;
+  hold: boolean;
+  /** the boat's speed ahead, m/s: a blade that no longer outruns the water is taken out */
+  u: number;
+}
+
+/** extra state the following rower keeps (made by makeFollower) */
+export interface Follower {
+  /** the last phase seen, and for how long it has not advanced (s) */
+  phase: number;
+  stall: number;
+  /** blades in the water */
+  driving: boolean;
+  /** how far through the arc this pull has gone, 0..1 */
+  progress: number;
+  /** the oar angle at which the last pull ended (the recovery starts from there) */
+  endAngle: number;
+  /** the blade has been taken out in this pull (it does not go back in until the next catch) */
+  released: boolean;
+  /** for how long the blade has not been outrunning the water (s) */
+  slip: number;
+}
+
+export function makeFollower(): Follower {
+  return { phase: 0, stall: 0, driving: false, progress: 0, endAngle: 0, released: false, slip: 0 };
+}
+
+/** the blade is taken out when the hands have not advanced for this long (s): a pause is not a brake */
+const STALL_S = 0.16;
+/** the fastest an oar is swung, rad/s (a full scull arc in a quarter of a second) */
+const MAX_SWEEP = 7;
+/** the oar follows the hands as a critically damped spring of this natural frequency (rad/s): the
+ *  tracker speaks thirty times a second and the boat is stepped at 120, and a blade's force goes
+ *  with the square of its speed, so its speed has to be smooth. It trails the hands by about 0.08 s */
+const FOLLOW_W = 24;
+/** the blade comes out when it has not outrun the water for this long (s) */
+const SLIP_S = 0.07;
+
+/**
+ * The blades follow the hands. During the pull the oar's angle is the hands' own progress along the
+ * player's reach, so the blade's speed through the water is the speed of the pull; a pull of half
+ * the reach sweeps half the arc. The blade is in the water only while it is doing work: it goes in
+ * at the catch and comes out when the hands stop, or as soon as it no longer outruns the water
+ * going by (the end of every pull, where the hands slow: a rower feels the pressure go and takes
+ * the blade out). Without that the blade left in at the finish is a brake: measured in the first
+ * body run of this rower, 480 N on the outside blade for a third of a second, which undid three
+ * quarters of every turn. Through the recovery the oar returns, feathered, as the hands go forward.
+ * Not rowing, or holding water: as rowerStep().
+ */
+export function rowerFollow(h: RowHull, r: Rower, f: Follower, it: FollowIntent, dt: number): void {
+  if (!it.active || it.hold) {
+    f.driving = false;
+    f.phase = 0;
+    f.progress = 0;
+    rowerStep(h, r, { rate: 0, ampL: 1, ampR: 1, steer: it.steer, hold: it.hold, finishNow: false }, dt);
+    return;
+  }
+  const catchA = h.oar.catchDeg * DEG, finishA = h.oar.finishDeg * DEG;
+  r.catchNow = false;
+  r.releaseNow = false;
+  r.rowing = true;
+  r.rate += (it.rate - r.rate) * (1 - Math.exp(-dt / 0.35));
+
+  const ph = clamp(it.phase, 0, 0.999);
+  const inPull = ph > 0 && ph <= 0.5;
+  const advanced = inPull && ph > f.phase + 1e-4;
+  // a catch: the phase falls back to the start of a pull
+  if (inPull && (f.phase > 0.5 || f.phase === 0 || ph < f.phase - 0.2)) { f.progress = 0; f.stall = 0; f.released = false; f.slip = 0; }
+  f.stall = advanced ? 0 : f.stall + dt;
+  f.phase = ph;
+
+  const wasDriving = f.driving;
+  let target: number;
+  if (inPull) {
+    f.progress = Math.max(f.progress, ph / 0.5);
+    target = catchA + (finishA - catchA) * f.progress;
+  } else {
+    // recovery: from where the pull ended, back to the catch
+    const q = clamp((ph - 0.5) / 0.5, 0, 1);
+    target = f.endAngle + (catchA - f.endAngle) * smooth(q);
+  }
+  // does the blade outrun the water? (its sweep at the blade against the boat's way past it;
+  // the first eighth of the arc is the catch itself, where the oar is still gathering speed)
+  const o0 = r.oars[0];
+  const fast = f.progress < 0.125 || o0.rate * h.oar.outboard >= 0.9 * Math.max(it.u, 0) * Math.cos(o0.angle);
+  f.slip = fast ? 0 : f.slip + dt;
+  const outruns = f.slip < SLIP_S;
+  // and the oar has to be where the hands are, going their way: a pull that begins with the oar
+  // somewhere else (the first pull from rest) swings it to the catch in the air, not through the water
+  const placed = Math.abs(target - o0.angle) < 0.4 && o0.rate > -0.25;
+  f.driving = inPull && !f.released && f.stall < STALL_S && outruns && (wasDriving || placed);
+  if (wasDriving && !f.driving) f.released = true;
+  if (f.driving && !wasDriving) r.catchNow = true;
+  if (!f.driving && wasDriving) {
+    r.releaseNow = true;
+    if (f.progress > 0.25) r.strokes++;
+  }
+  if (inPull) f.endAngle = r.oars[0].angle * 0.5 + r.oars[1].angle * 0.5;
+
+  for (let i = 0; i < 2; i++) {
+    const o = r.oars[i];
+    o.rate = clamp(o.rate + (FOLLOW_W * FOLLOW_W * (target - o.angle) - 2 * FOLLOW_W * o.rate) * dt, -MAX_SWEEP, MAX_SWEEP);
+    o.angle += o.rate * dt;
+    o.depth += clamp((f.driving ? 1 : 0) - o.depth, -dt / 0.06, dt / 0.06);
+    const bias = i === 0 ? it.steer : -it.steer;
+    o.effort = clamp(it.effort * (1 + 0.6 * bias), 0, 1.5);
+    if (bias < -0.25 && f.driving) o.depth *= 1 + bias * 0.9;
+  }
+  r.feather += clamp((f.driving ? 0 : 1) - r.feather, -dt / 0.12, dt / 0.12);
+  // (for whoever draws a figure: the cycle's phase in rowerStep's terms, drive 0..0.4, recovery 0.4..1)
+  r.phase = inPull ? 0.4 * f.progress : 0.4 + 0.6 * clamp((ph - 0.5) / 0.5, 0, 1);
 }

@@ -1,0 +1,129 @@
+{
+ "id": "scull",
+ "source": "narrow-rowing-shell-model-downloads--d68f2260",
+ "frame": "+Z bow, +X port, +Y up; origin on the keel amidships; metres",
+ "triangles": 43324,
+ "hull": {
+  "lengthM": 8.05,
+  "beamM": 0.3221,
+  "heightM": 0.2872,
+  "bowZ": 4.025,
+  "sternZ": -4.025,
+  "sheerY": 0.2872
+ },
+ "anchors": {
+  "feet": [
+   0,
+   0.0681,
+   -0.4062
+  ],
+  "entry_dock": [
+   0.1611,
+   0.2872,
+   0.0806
+  ],
+  "entry_water": [
+   0,
+   0.2872,
+   -0.9056
+  ],
+  "eye": [
+   0,
+   0.8535,
+   0.0806
+  ],
+  "rower_seat": [
+   0,
+   0.146,
+   0
+  ]
+ },
+ "oars": [
+  {
+   "name": "oar_port_forward",
+   "side": 1,
+   "station": "forward",
+   "lock": [
+    0.7849,
+    0.4781,
+    -0.2013
+   ],
+   "moored": [
+    0.3924,
+    0.4781,
+    -0.2013
+   ],
+   "mooredSweepDeg": 90,
+   "grip": [
+    -0.8854,
+    0,
+    0
+   ],
+   "blade": [
+    2.0204,
+    0,
+    0
+   ],
+   "inboardM": 0.8854,
+   "outboardM": 2.0204,
+   "lengthM": 2.9058,
+   "bladeHeightM": 0.0737,
+   "bladeWidthM": 0.2056
+  },
+  {
+   "name": "oar_starboard_forward",
+   "side": -1,
+   "station": "forward",
+   "lock": [
+    -0.7849,
+    0.4781,
+    -0.2013
+   ],
+   "moored": [
+    -0.3924,
+    0.4781,
+    -0.2013
+   ],
+   "mooredSweepDeg": -90,
+   "grip": [
+    0.8856,
+    0,
+    0
+   ],
+   "blade": [
+    -2.0197,
+    0,
+    0
+   ],
+   "inboardM": 0.8856,
+   "outboardM": 2.0197,
+   "lengthM": 2.9053,
+   "bladeHeightM": 0.0715,
+   "bladeWidthM": 0.2054
+  }
+ ],
+ "slide": {
+  "base": [
+   0,
+   0,
+   -0.0806
+  ],
+  "travelM": 0.655,
+  "seatTop": [
+   0,
+   0.146,
+   0.0806
+  ]
+ },
+ "mask": {
+  "triangles": 1144,
+  "inset": 0.008
+ },
+ "file": {
+  "name": "scull.glb",
+  "bytes": 919268,
+  "drawCalls": 12,
+  "materials": 5,
+  "textures": 0
+ }
+}
