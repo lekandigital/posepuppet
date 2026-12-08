@@ -146,7 +146,10 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   let cueText = '', cueUntil = -1;
   let standInsDone = false;
   let timeSet = false, worldOwnsTime = false;
-  k.bus.on('world:time', () => { worldOwnsTime = true; });
+  let worldHour: number | null = null;
+  k.bus.on('world:time', (d) => { worldOwnsTime = true; worldHour = d.hour; });
+  /** outings composed on this visit (the welcome back is the first of them only) */
+  let composed = 0;
 
   const eventPar = (ev: OutingEvent, seconds: number, pace: number): number | null => {
     const rec = arcade.progress.data.par[`event:${ev.id}`];
@@ -156,12 +159,15 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   /** the very first current (a run that saves nothing is never "first" unless ?first asks: whole outings have to be testable) */
   const isFirst = (): boolean => nth === 0 && (k.flags.has('first') || (book.first && !k.flags.has('noSave')));
 
+  /** five or more days away: the first current of this visit is the welcome back */
+  const isWelcome = (): boolean => composed === 0 && (book.welcomeBack || k.flags.has('welcome'));
+
   /** the events that could be offered now: registered, their body at the float, their chapter open */
   const usable = (length: Length, rnd: () => number): EventChoice[] => {
     const only = (k.flags.get('events') ?? '').split(',').filter(Boolean);
     const fleet = new Set(arcade.fleet.crafts.map((c) => c.id));
     // another body in an outing now and then, never in a dip
-    const gentle = isFirst() || book.welcomeBack || k.flags.has('welcome');
+    const gentle = isFirst() || isWelcome();
     const bodies = gentle ? false : length === 'voyage' ? rnd() < 0.75 : length === 'swim' ? rnd() < 0.35 : false;
     const out: EventChoice[] = [];
     for (const c of k.registry.events.list() as OutingEvent[]) {
@@ -183,19 +189,20 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     const length = today.suggested.length, mood = today.suggested.mood;
     const rnd = mulberry32((k.clock.seed() ^ (nth * 0x9e3779b1)) >>> 0);
     const events = usable(length, rnd);
-    const gentle = isFirst() || book.welcomeBack || k.flags.has('welcome');
+    const gentle = isFirst() || isWelcome();
     const monthlyOk = !gentle && book.monthlyDue() && length !== 'dip' && events.some((e) => e.id === 'lighthouse-run');
     const recent = arcade.progress.data.outings.slice(-2).flatMap((o) => o.events.map((e) => e.id));
     plan = compose({
       date: k.clock.dayKey(), nth, length, mood, events, ratings: book.ratings(), recent,
       newPlayer: book.newPlayer(), allOut: k.flags.has('allout') || !!arcade.progress.data.settings.allOut,
-      welcomeBack: book.welcomeBack || k.flags.has('welcome'), first: isFirst(),
+      welcomeBack: isWelcome(), first: isFirst(),
       monthly: monthlyOk ? 'lighthouse-run' : null, features: book.sources().features,
     });
     const p = now();
     const pace = mine.data.pace;
     const layer = new RouteLayer(bay, {
-      plan, start: p, hour: book.conditions().hour, rnd: mulberry32((plan.seed ^ 0x5bd1e995) >>> 0),
+      // (the finishing place is chosen for the hour the world is actually showing)
+      plan, start: p, hour: worldHour ?? Math.min(book.conditions().hour, LAST_READABLE_HOUR), rnd: mulberry32((plan.seed ^ 0x5bd1e995) >>> 0),
       needs: (id, seconds) => { const c = card(id); return c ? courseNeeds(c, seconds, pace) : {}; },
       recentFinishes: mine.data.finishes,
     });
@@ -222,7 +229,8 @@ function startDirector(k: Kernel, arcade: Arcade): void {
       },
       ashore: () => ({ x: 30, z: FLOAT.z + FLOAT.halfW + 4 }),
       result(ev, seg, number, mark, seconds, finished) {
-        const done = finished && !(ev.better === 'lower' && mark === 0);
+        // a card that hands back no mark did not finish (a sprint that never reached its line, a crossing with no strokes in it)
+        const done = finished && mark > 0;
         const pc = outing ? outing.pace : pace;
         const out = arcade.progress.result(`event:${ev.id}`, number, { better: better(ev), finished: done, seedPar: ev.par0 ? ev.par0(seg.seconds, pc) : null, unit: ev.unit, mark: mark > 0 ? mark : undefined });
         const m = out.mark;
@@ -254,6 +262,7 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     }, pace);
     outing.facing = p.yaw;
     outing.offer(p);
+    composed++;
     postcard.reset();
     mine.data.day = k.clock.dayKey();
     mine.data.nth = nth;
