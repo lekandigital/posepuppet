@@ -15,8 +15,9 @@ import type { Arcade } from '../index';
 import { getBook } from '../core/book';
 import { showEnding } from '../core/ending';
 import { parOf, thresholds, markFor, MARK_NAMES } from '../progress/marks';
-import { GhostRecorder, sampleGhost, type GhostRun } from '../progress/ghost';
-import { monthKey, lastMonthKey } from '../progress/calendar';
+import { GhostRecorder, sampleGhost } from '../progress/ghost';
+import { stage } from './stage';
+import { LAST_READABLE_HOUR, monthKey, lastMonthKey } from '../progress/calendar';
 import { Bay, RouteLayer, dist, pointAlong, type Pt, type Water } from './bay';
 import { compose, timeline, type EventChoice, type Length, type OutingPlan } from './compose';
 import { Outing } from './Outing';
@@ -118,7 +119,6 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     release() { podAt[i] = null; },
     pose: () => b.pose(),
   }));
-  let ghostRun: { run: GhostRun; t: number } | null = null;
 
   // ---- leaps and strokes, counted from the bus (what the stand-in events read)
   let airTotal = 0, strokeTotal = 0;
@@ -235,7 +235,7 @@ function startDirector(k: Kernel, arcade: Arcade): void {
           if (ev.ghost && recorder) arcade.progress.keepGhost(`event:${ev.id}:${ev.id === 'lighthouse-run' ? monthKey(k.clock.now()) : 'best'}`, recorder.finish({ on: `event:${ev.id}`, kind: 'swim', seconds, number, unit: ev.unit, date: k.clock.dayKey(), by: 'you' }));
           arcade.log('event', `${ev.id} ${number} ${ev.unit} mark ${m}`);
         } else arcade.log('event', `${ev.id} left`);
-        recorder = null; ghostRun = null;
+        if (recorder) { recorder = null; stage.own = null; }
         arcade.progress.save();
         // the result stays up for a few seconds
         if (done) {
@@ -334,7 +334,7 @@ function startDirector(k: Kernel, arcade: Arcade): void {
         newOuting();
       }
       // ---- the hour of the day (a stand-in: 08 The Bay owns how the world looks, and takes over by publishing world:time)
-      if (!timeSet && !worldOwnsTime && app.settings) { timeSet = true; app.settings.timeOfDay = book.conditions().hour; }
+      if (!timeSet && !worldOwnsTime && app.settings) { timeSet = true; app.settings.timeOfDay = Math.min(book.conditions().hour, LAST_READABLE_HOUR); }
       if (!paused && outing) {
         if (outing.phase === 'offered') {
           // the clock starts when the player sets off: with the body, once the standing start has taken "upright"
@@ -352,10 +352,10 @@ function startDirector(k: Kernel, arcade: Arcade): void {
           recorder = new GhostRecorder();
           const key = run.ev.id === 'lighthouse-run' ? `event:lighthouse-run:${lastMonthKey(k.clock.now())}` : `event:${run.ev.id}:best`;
           const g = arcade.progress.data.ghosts[key];
-          ghostRun = g ? { run: g, t: 0 } : null;
+          stage.own = g ? { run: g, t: 0, label: run.ev.id === 'lighthouse-run' ? 'last month' : 'your best' } : null;
         }
         recorder.add(run.t, p.x, p.y, p.z, p.yaw);
-        if (ghostRun) ghostRun.t = run.t;
+        if (stage.own) stage.own.t = run.t;
       }
       // ---- Luma and the other swimmers
       if (swimmers && !freeCam) {
@@ -369,9 +369,11 @@ function startDirector(k: Kernel, arcade: Arcade): void {
           if (tgt) { b.chase(dt, tgt.x + Math.sin(tgt.yaw) * 2, tgt.z + Math.cos(tgt.yaw) * 2, Math.hypot(tgt.x - b.x, tgt.z - b.z) > 6 ? Math.max(tgt.speed * 1.6, 5.5) : tgt.speed + 0.4, tgt.depth, heights[0], canGo); S.visible = true; S.apply(dt, b.pose()); }
           else S.visible = false;
         });
-        const G = swimmers.get('ghost');
-        if (G) {
-          const gp = ghostRun ? sampleGhost(ghostRun.run, ghostRun.t) : null;
+        // the ghosts on the stage (a best run, a rival's): translucent swimmers, when the run was swum
+        for (const [id, st] of [['ghost', stage.own], ['rival', stage.rival]] as const) {
+          const G = swimmers.get(id);
+          if (!G) continue;
+          const gp = st && st.run.kind === 'swim' ? sampleGhost(st.run, st.t) : null;
           G.visible = !!gp;
           if (gp) G.apply(dt, { x: gp.x, y: gp.y, z: gp.z, yaw: gp.yaw, pitch: gp.pitch, roll: 0, speed: gp.speed, airborne: gp.y > 0.4, kickRate: Math.min(2, gp.speed / 3.2) });
         }
@@ -481,13 +483,14 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   let airPeak = 0, airPrev = -1, airTaken = false, firstSeen = '', shown = false;
   k.bus.on('place:first', (d) => { firstSeen = d.name; });
 
-  // ---- what the harness reads
+  // ---- what the harness reads. `current` is sampled thirty times a second by a playtest and is
+  // kept small; `outing` (the plan, and what the last outing actually was) is read when wanted.
   k.registry.state.add('current', () => {
     const o = outing;
     const lp = luma.body;
     return {
       ...(o ? o.state() : { phase: 'none' }),
-      plan: plan ? { date: plan.date, nth: plan.nth, length: plan.length, mood: plan.mood, totalSec: plan.totalSec, eased: plan.eased, welcomeBack: plan.welcomeBack, first: plan.first, offer: plan.offer, skill: plan.skill ? plan.skill.id : null, events: plan.segments.filter((s) => s.kind === 'event').map((s) => s.event!.id), notes: plan.notes } : null,
+      length: plan ? plan.length : null, skill: plan && plan.skill ? plan.skill.id : null,
       to: o && o.leg ? o.leg.to : null,
       // the next point to steer for: the gate, or a little way up the current
       aim: (() => { if (!o) return null; const q = now(); const l = o.line({ x: q.x, z: q.z }); if (!l || l.length < 2) return null; const t = l[1]; const far = dist(l[0], t) < 14 && l.length > 2 ? l[2] : t; return { x: Math.round(far.x * 10) / 10, z: Math.round(far.z * 10) / 10 }; })(),
@@ -495,11 +498,18 @@ function startDirector(k: Kernel, arcade: Arcade): void {
       // what an event that is taken by coming near something is near (the humpback), with her heading
       target: (() => { const e2 = o && o.seg && o.seg.event ? card(o.seg.event.id) : null; if (!o || !e2 || e2.accept !== 'near' || (o.phase !== 'gate' && o.phase !== 'event')) return null; const w = whale(); return w ? { x: Math.round(w.x * 10) / 10, y: Math.round(w.y * 10) / 10, z: Math.round(w.z * 10) / 10, yaw: Math.round(w.yaw * 100) / 100, speed: Math.round(w.speed * 10) / 10 } : null; })(),
       cue: cueText, body: body(), motes: lights ? lights.n : 0,
-      hour: app.settings ? app.settings.timeOfDay : null,
-      moment: postcard.best ? { what: postcard.best.what, number: postcard.best.number, unit: postcard.best.unit, kind: postcard.best.kind, image: !!postcard.best.image } : null,
-      last: lastOuting,
+      moment: postcard.best ? postcard.best.kind : null,
     };
   });
+  k.registry.state.add('outing', () => ({
+    plan: plan ? { date: plan.date, nth: plan.nth, length: plan.length, mood: plan.mood, totalSec: plan.totalSec, eased: plan.eased, welcomeBack: plan.welcomeBack, first: plan.first, offer: plan.offer, skill: plan.skill ? plan.skill.id : null, events: plan.segments.filter((s) => s.kind === 'event').map((s) => s.event!.id), notes: plan.notes, timeline: timeline(plan) } : null,
+    actual: outing ? outing.actual : null,
+    hour: app.settings ? app.settings.timeOfDay : null,
+    conditions: book.conditions(),
+    moment: postcard.best ? { what: postcard.best.what, number: postcard.best.number, unit: postcard.best.unit, kind: postcard.best.kind, image: !!postcard.best.image } : null,
+    anchors: bay.anchors.length,
+    last: lastOuting,
+  }));
   // for looking, and for a policy that plays a week: move the date on and take up the new day's current
   (arcade as unknown as { current: unknown }).current = {
     get outing() { return outing; }, get plan() { return plan; }, luma, bay, lights, postcard,

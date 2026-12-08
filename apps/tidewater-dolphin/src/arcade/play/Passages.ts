@@ -4,13 +4,14 @@
 
 import type { Places, Pose3 } from '../kernel/places';
 
-export interface PassageDef { id: string; from: string; to: string; name: string }
+export interface PassageDef { id: string; from: string; to: string; name: string; /** the chapter of the log in which it is listed (default: the first) */ chapter?: number }
 
 export const TIDEWATER_PASSAGES: PassageDef[] = [
   { id: 'pier-wreck', from: 'pier', to: 'wreck', name: 'Out to the wall' },
   { id: 'wreck-temple', from: 'wreck', to: 'temple', name: 'The colonnade run' },
   { id: 'temple-pier', from: 'temple', to: 'pier', name: 'Home to the pier' },
-  { id: 'pier-lighthouse', from: 'pier', to: 'lighthouse', name: 'Round the point' },
+  // (the lighthouse stands inland on the point: no swimmer reaches it. It is a flight, with the first seaplane)
+  { id: 'pier-lighthouse', from: 'pier', to: 'lighthouse', name: 'Round the point', chapter: 4 },
 ];
 
 export interface PassageRun {

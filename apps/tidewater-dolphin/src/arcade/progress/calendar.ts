@@ -109,13 +109,18 @@ export interface DayConditions {
   words: string;
 }
 
+/** The hours a day can have. They stop at 17.4: measured on 2026-12-06, the world as it stands is
+ *  readable under water up to about 17.5 and black from 18 on (a fine sunset above, nothing below),
+ *  and its night is black everywhere. Later hours and the moonlit night belong to 08 The Bay, which
+ *  owns how the world is lit; `DayConditions.moonlit` still says when the night should be one. */
+export const LAST_READABLE_HOUR = 17.4;
 const HOURS: { hour: number; sky: Sky; words: string; w: number }[] = [
   { hour: 8.6, sky: 'haze', words: 'Early, with haze on the water', w: 2 },
   { hour: 10.8, sky: 'clear', words: 'A clear morning', w: 3 },
   { hour: 13.0, sky: 'clear', words: 'High clear noon', w: 2 },
-  { hour: 15.4, sky: 'haze', words: 'A soft afternoon', w: 3 },
-  { hour: 16.9, sky: 'gold', words: 'Late light, turning gold', w: 3 },
-  { hour: 18.3, sky: 'gold', words: 'Gold evening', w: 3 },
+  { hour: 15.2, sky: 'haze', words: 'A soft afternoon', w: 3 },
+  { hour: 16.4, sky: 'gold', words: 'Late light, turning gold', w: 3 },
+  { hour: 17.4, sky: 'gold', words: 'Gold evening', w: 3 },
   { hour: 12.2, sky: 'overcast', words: 'Overcast and still', w: 1 },
 ];
 

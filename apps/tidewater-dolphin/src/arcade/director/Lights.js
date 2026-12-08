@@ -56,15 +56,17 @@ export class Lights {
 			surface: /* wgsl */`
 	let r = length( in.uv - 0.5 ) * 2.0;
 	if ( r >= 1.0 ) { discard; }
-	// a bright heart and a soft skirt; the skirt is thinned by a noise that changes every frame
-	let fall = pow( 1.0 - r, 1.5 );
+	// a bright heart and a wide soft skirt; the skirt is thinned by a noise that changes every frame
+	// (the temporal resolve turns that into a glow), so the mote stays in the opaque pass
+	let fall = pow( 1.0 - r, 1.25 );
 	let px = in.pixel + f32( frame.frameIndex % 16u ) * vec2f( 5.588238, 3.453171 );
 	let n = fract( 52.9829189 * fract( dot( px, vec2f( 0.06711056, 0.00583715 ) ) ) );
-	if ( fall * in.vs.vTint.a < n * 0.85 + 0.02 ) { discard; }
-	// bright against whatever the day is: the light it stands in, and a floor so that it still shows at night
+	if ( fall * in.vs.vTint.a < n * 0.6 + 0.015 ) { discard; }
+	// LIGHT, not paint: several times brighter than the daylight it stands in (the bloom does the
+	// rest), with a floor so that it still shows when the day is nearly gone
 	let ambient = frame.sunColor * 0.22 + frame.skyIrradiance;
 	let lum = dot( ambient, vec3f( 0.2126, 0.7152, 0.0722 ) );
-	s.albedo = in.vs.vTint.rgb * mat.level * ( lum * 2.6 + 0.12 ) * ( 0.55 + 2.2 * fall * fall );
+	s.albedo = in.vs.vTint.rgb * mat.level * ( lum * 9.0 + 0.35 ) * ( 0.35 + 3.0 * fall * fall );
 	s.emissive = vec3f( 0.0 );
 	s.alpha = 1.0;
 `,

@@ -22,7 +22,8 @@ export default {
   name: 'cur-outing',
   describe: 'Play a whole outing by body: follow the current and Luma, take every event, rest in the rests, glide home, close the ending by raising both arms.',
   seconds: 1500,
-  state: ['current', 'hud', 'ending', 'tide', 'log', 'marks', 'today', 'markers', 'clock'],
+  // (only what is needed every step is sampled; the ending, the tide and the log are read once, when the ending is up)
+  state: ['current', 'markers', 'clock', 'prompt'],
   goal: { decline: 'none', wander: false, days: 1 },
   policy: function (s, t, mem, goal) {
     const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
@@ -60,8 +61,10 @@ export default {
     if (A.card === 'ending') {
       if (mem.endAt === undefined) {
         mem.endAt = t;
-        const E = A.ending || {}, last = C.last || {};
-        mem.outings.push({ day: A.clock ? A.clock.date : '', seconds: +(t - mem.outStart).toFixed(1), ending: E, last, tide: A.tide, log: A.log, marks: A.marks, today: A.today });
+        // read what the game says of the outing, once (this is the game's own report, not a hook into it)
+        const R = window.__ARCADE.state(['ending', 'outing', 'tide', 'log', 'marks', 'today', 'sealegs']);
+        const E = R.ending || {}, last = (R.outing && R.outing.last) || {};
+        mem.outings.push({ day: A.clock ? A.clock.date : '', seconds: +(t - mem.outStart).toFixed(1), ending: E, last, tide: R.tide, log: R.log, marks: R.marks, today: R.today, sealegs: R.sealegs, hour: R.outing ? R.outing.hour : null, conditions: R.outing ? R.outing.conditions : null });
         return { tag: 'the ending', note: `the ending is up after ${(t - mem.outStart).toFixed(0)} s: ${E.title || '?'}; ${(last.results || []).length} events finished, ${last.declined || 0} declined` };
       }
       // arms down for a moment (reading it), then both up
@@ -246,14 +249,14 @@ export default {
       const st = steer(aim.x, aim.z, 1.7);
       const rest = C.kind === 'rest' || C.kind === 'glide';
       // the day's skill, when it is the leap or the dive: do as Luma does, once or twice
-      if (C.kind === 'skill' && C.plan && (C.plan.skill === 'breach' || C.plan.skill === 'clean-entry' || C.plan.skill === 'dive') && C.segT > 6 && s.depthHere > 6.5) {
+      if (C.kind === 'skill' && (C.skill === 'breach' || C.skill === 'clean-entry' || C.skill === 'dive') && C.segT > 6 && s.depthHere > 6.5) {
         const depth = -s.y;
         if (mem.sk === undefined || s.breaches > (mem.skN ?? -1) && mem.sk === 'climb') { mem.sk = 'dive'; mem.skT = t; mem.skN = s.breaches; mem.skTries = (mem.skTries || 0) + 1; }
         if ((mem.skTries || 0) <= 2) {
           if (mem.sk === 'dive' && (depth > 5 || t - mem.skT > 6)) { mem.sk = 'climb'; mem.skT = t; }
           if (mem.sk === 'climb' && t - mem.skT > 8) { mem.sk = 'dive'; mem.skT = t; mem.skTries++; }
           if (mem.sk === 'dive') return { tag: 'skill: down with Luma', pose: { leanX: st.leanX * 0.4, leanY: clamp((0.7 - s.pitch) * 25, -8, 10) }, kick: kickAt(P.hz) };
-          if (C.plan.skill !== 'dive') return { tag: 'skill: up to the light', pose: { leanX: st.leanX * 0.3, leanY: clamp((-0.9 - s.pitch) * 25, -8, 10), handsFwd: 1 }, kick: kickAt(P.hz) };
+          if (C.skill !== 'dive') return { tag: 'skill: up to the light', pose: { leanX: st.leanX * 0.3, leanY: clamp((-0.9 - s.pitch) * 25, -8, 10), handsFwd: 1 }, kick: kickAt(P.hz) };
         }
       } else if (C.kind !== 'skill') { mem.sk = undefined; mem.skTries = 0; }
       return { tag: C.kind || 'following', pose: { leanX: st.leanX, leanY: st.leanY }, kick: kickAt(rest ? P.easy : C.kind === 'steady' ? P.hz : P.hz * 0.95) };
