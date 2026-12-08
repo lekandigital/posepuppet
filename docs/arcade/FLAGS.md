@@ -26,10 +26,11 @@ Add them to the page URL: `http://127.0.0.1:5201/?open&date=2026-12-25`. The pla
 | `mood` | calm | steady | lively | 02-current | The mood of the outing (event length and count). |
 | `open` | nothing (present or absent) | 02-current | Open bay: every body, place and event available at once, whatever chapter the player has reached (demonstrations). |
 | `flyEvent` | pylon-lap | touch-and-go | scenic-return | 04-seaplanes | Begin one of the seaplane event cards as soon as a seaplane is boarded (development: the director that offers events is 02's). |
+| `flyWetHull` | nothing (present or absent) | 04-seaplanes | Leave out the volume that keeps the sea from being drawn inside the M.33's hull (development: to see the fault it cures). |
 | `persona` | newcomer | regular | chaser | lazy | seated | tired | erratic | 09-lab | The synthetic player the harness is running as (recorded with the run; the game may show it in development). |
 | `noAudio` | nothing (present or absent) | host | No sound at all: Tidewater's soundscape is not created, and the sound seam stays silent. |
 
-20 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/events/seaplane/fly.flags.ts`.
+21 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/events/seaplane/fly.flags.ts`.
 
 The Checkpoint 10 app has flags of its own that are not the arcade layer's (`noDolphin`, `noClouds`, `fly`, `scale`,
 `bench`, …); they are in `apps/tidewater-dolphin/README.md`.

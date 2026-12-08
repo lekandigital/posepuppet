@@ -31,6 +31,7 @@
 
 import { SPRAY } from '../../../../vendor/tidewater/src/fx/Spray.js';
 import { Group, Vector3, setPose } from '../../world/kit.js';
+import { BufferGeometry, BufferAttribute } from '../../../../vendor/tidewater/src/engine/index.js';
 import { EngineModel } from './EngineModel.js';
 import { AIRFRAMES, aero, flightState, flightStep, engineStep, assist, predictAlight, ALIGHT_MAX, ROTATE_AT } from './FlightPhysics';
 import { pilotState, pilotStep, notchOf, NOTCHES, NOTCH_NAMES } from './Pilot';
@@ -65,7 +66,11 @@ export const VIEWS = [ 'chase', 'close', 'cockpit' ];
 // the floats]; `floats` are the points that throw spray (the steps), `tail` the aft extent,
 // `tip` the half span.
 const SPECS = {
+	// `dry`: the inside of the hull under the open cockpit, in the model's frame (nose −x, y up): the
+	// sea is not drawn inside it (see dryHull below). Only the flying boat needs one: her cockpit sole is
+	// below the waterline. The racers' floats are closed and their cockpits are two metres up.
 	m33: { file: 'm33.glb', keel: - 1.33, draft: 0.45, floats: [ [ 0, 0.5 ] ], tail: - 3.7, tip: 4.99, eye: 1.5, boardSpan: 1,
+		dry: { x: [ - 1.05, 1.35 ], y: [ - 1.27, - 0.24 ], z: [ - 0.4, 0.4 ] },
 		line: 'Flying boat, 1925. Curtiss D-12 of about 450 hp, 1,255 kg. Slow, light on her wing and kind: the one to learn in.' },
 	s6b: { file: 's6b.glb', keel: - 1.79, draft: 0.5, floats: [ [ 1.2, 0.6 ], [ - 1.2, 0.6 ] ], tail: - 3.6, tip: 4.56, eye: 1.9, boardSpan: 2.5,
 		line: 'Winner of the Trophy outright, 1931. Rolls-Royce R of 2,350 hp, 2,760 kg. Swings left as the power comes on: lean right. Needs a long run and a lot of sky.' },
@@ -153,7 +158,31 @@ export class Seaplane {
 
 		m.pose( 'spin', 0 );
 		this.root.updateMatrixWorld( true );
+		this.dryHull();
 		return this;
+
+	}
+
+	// No sea inside the hull. Tidewater draws its ocean as one surface, so where a hull's inside is
+	// below the waterline and open to view (the M.33's cockpit), the sea shows inside it: "the plane's
+	// bottom is leaking water". The engine already has the cure for its own boat: a closed volume that
+	// follows the hull, behind whose nearest face the sea is not drawn (SceneRenderer.addHullMask).
+	// The volume here is a box inside the hull under the cockpit, well within the hull's own outline
+	// from every side, so it can never cut a hole in the sea outside her. ?flyWetHull leaves it out
+	// (to see the fault it cures).
+	dryHull() {
+
+		const d = this.spec.dry, app = this.world.app;
+		const off = app && app.qs && app.qs.has && app.qs.has( 'flyWetHull' );
+		if ( ! d || off || ! app || ! app.sceneRenderer || ! app.sceneRenderer.addHullMask ) return;
+		const [ x0, x1 ] = d.x, [ y0, y1 ] = d.y, [ z0, z1 ] = d.z;
+		const P = [ x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1 ];
+		const I = [ 0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5 ];
+		const g = new BufferGeometry();
+		g.setAttribute( 'position', new BufferAttribute( new Float32Array( P ), 3 ) );
+		g.setAttribute( 'normal', new BufferAttribute( new Float32Array( P.length ).fill( 0 ).map( ( _, i ) => ( i % 3 === 1 ? 1 : 0 ) ), 3 ) );
+		g.setIndex( new BufferAttribute( new Uint16Array( I ), 1 ) );
+		this.dry = app.sceneRenderer.addHullMask( g, this.model.root );
 
 	}
 
