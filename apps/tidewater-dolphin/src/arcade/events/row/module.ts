@@ -7,7 +7,7 @@
 //   - THE DAY GATE: aboard a rowing boat, a gate stands off the west end of the float. Rowing
 //     through it begins the day's event (they take turns by the date; ?rowEvent= names one);
 //   - the bar carries a button for each (and 1, 2, 3 on the keyboard); 0 ends one;
-//   - ?rowEvent=<kind> also begins it a few seconds after boarding (tests, demonstrations).
+//   - ?rowBegin begins the day's event a few seconds after boarding (tests, demonstrations).
 // The runner stands down when the arcade has a director (`arcade.director`): the cards stay.
 //
 // What a playtest reads: window.__ARCADE.state(['rowEvents']).
@@ -113,7 +113,7 @@ export default defineModule({
             else if (app.input.hit('Digit2')) begin('powerten');
             else if (app.input.hit('Digit3')) begin('regatta');
           }
-          if (!active && want && !flagged && aboardT > 3 && want !== 'gate') { flagged = true; begin(today()); }
+          if (!active && k.flags.has('rowBegin') && !flagged && aboardT > 3) { flagged = true; begin(today()); }
         }
         if (active && app.input && app.input.hit('Digit0')) finishNow();
 

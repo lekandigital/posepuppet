@@ -25,13 +25,14 @@ Add them to the page URL: `http://127.0.0.1:5201/?open&date=2026-12-25`. The pla
 | `length` | dip | swim | voyage | 02-current | The length of the outing: 4, 10 or 18 minutes. |
 | `mood` | calm | steady | lively | 02-current | The mood of the outing (event length and count). |
 | `open` | nothing (present or absent) | 02-current | Open bay: every body, place and event available at once, whatever chapter the player has reached (demonstrations). |
-| `rowEvent` | crossing | powerten | regatta | landing | 03-oars | Begin this rowing event a few seconds after boarding a rowing boat (tests and demonstrations; in play events are offered). |
+| `rowBegin` | nothing (present or absent) | 03-oars | Begin today's rowing event a few seconds after boarding a rowing boat, without rowing to the gate (tests and demonstrations). |
+| `rowEvent` | crossing | powerten | regatta | 03-oars | Which rowing event is "today's": the one the gate off the float begins when a boat is rowed through it (otherwise they take turns by the date). |
 | `rowReach` | arm lengths, e.g. 0.9 | 03-oars | Set the player's calibrated rowing reach instead of learning it from their strokes (tests). |
 | `rowStance` | facing | side | 03-oars | How the rowing stroke is read: facing the camera (the default: lean to steer), or side-on to it (the reach is across the picture; the boat holds her own course toward the next mark and a lean nudges it). |
 | `persona` | newcomer | regular | chaser | lazy | seated | tired | erratic | 09-lab | The synthetic player the harness is running as (recorded with the run; the game may show it in development). |
 | `noAudio` | nothing (present or absent) | host | No sound at all: Tidewater's soundscape is not created, and the sound seam stays silent. |
 
-22 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/craft/row/row.flags.ts`.
+23 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/craft/row/row.flags.ts`.
 
 The Checkpoint 10 app has flags of its own that are not the arcade layer's (`noDolphin`, `noClouds`, `fly`, `scale`,
 `bench`, …); they are in `apps/tidewater-dolphin/README.md`.
