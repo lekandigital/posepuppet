@@ -51,7 +51,9 @@ export const LIGHT = {
 };
 
 const SPACING = 2.2;
-const UNDER_SPACING = 4.4;
+const UNDER_SPACING = 5;
+/** half the width of the lane of light under the water, metres */
+const LANE = 2.6;
 
 const lineLen = (pts: Pt[]): number => { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); return s; };
 
@@ -87,11 +89,14 @@ export function ribbon(inp: RibbonInput, out: MoteSink): number {
       const b = gain * (0.6 + 1.3 * pulse * pulse) * near * far;
       out(x, h + 0.42 + 0.06 * Math.sin(a * 1.7 + inp.t * 2.1), z, size, c[0] * b, c[1] * b, c[2] * b, 0.95);
     });
+    // under the water: a lane, a line of light either side of the way. (One line down the middle sat
+    // exactly behind the player's own dolphin in the chase camera, and behind Luma.)
     each(UNDER_SPACING, 1.1, (s, a) => {
       const at = pointAlong(line, s);
       const pulse = Math.max(0, Math.sin((a - inp.t * speed * dir) * 0.11));
       const b = gain * (0.5 + 0.9 * pulse) * Math.min(1, (s - 5) / 9) * Math.min(1, (len - s) / 14 + 0.25);
-      out(at.x, inp.sea - 2.0 - 0.5 * Math.sin(a * 0.13), at.z, 0.8 + 0.5 * pulse, LIGHT.under[0] * b, LIGHT.under[1] * b, LIGHT.under[2] * b, 0.9);
+      const y = inp.sea - 2.3 - 0.4 * Math.sin(a * 0.13);
+      for (const side of [-1, 1]) out(at.x + Math.cos(at.psi) * LANE * side, y, at.z - Math.sin(at.psi) * LANE * side, 0.7 + 0.45 * pulse, LIGHT.under[0] * b, LIGHT.under[1] * b, LIGHT.under[2] * b, 0.9);
     });
   }
   const g = inp.gate;
@@ -102,6 +107,8 @@ export function ribbon(inp: RibbonInput, out: MoteSink): number {
     // light climbing the two posts (as it gathers, higher)
     const tall = g.open ? 4.4 : 1.2 + 3.0 * g.gather;
     for (const side of [-1, 1]) {
+      // (below the surface as well: from under water the part of a post above it cannot be seen)
+      for (let j = 0; j < 3; j++) out(g.x + ax * half * side, inp.sea - 0.9 - j * 1.1, g.z + az * half * side, 0.75, c[0] * (g.open ? 1.2 : 0.55) * beat, c[1] * (g.open ? 1.2 : 0.55) * beat, c[2] * (g.open ? 1.2 : 0.55) * beat, 0.9);
       for (let j = 0; j < 7; j++) {
         const y = 0.5 + ((j + ((inp.t * 0.9) % 1)) / 7) * tall;
         const b = (g.open ? 1.5 : 0.7) * beat * (1 - (y - 0.5) / (tall + 0.6));

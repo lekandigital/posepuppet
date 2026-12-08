@@ -201,7 +201,10 @@ export function compose(inp: ComposeInput): OutingPlan {
   const cap = (e: EventChoice): Effort => (noHard && e.effort === 'hard' ? 'steady' : e.effort);
   const recent = new Set(inp.recent ?? []);
   const used = new Set<string>();
-  const weight = (e: EventChoice): number => (used.has(e.id) ? 0.05 : 1) * (recent.has(e.id) ? 0.35 : 1);
+  const twice = new Set<string>();
+  // (an event comes round again in one outing only when there is little else, and never a third time)
+  const weight = (e: EventChoice): number => (twice.has(e.id) ? 0 : used.has(e.id) ? 0.05 : 1) * (recent.has(e.id) ? 0.35 : 1);
+  const take = (e: EventChoice): void => { if (used.has(e.id)) twice.add(e.id); used.add(e.id); };
   const pick = (cands: EventChoice[]): EventChoice | null => {
     const w = cands.map(weight);
     const total = w.reduce((a, b) => a + b, 0);
@@ -222,7 +225,7 @@ export function compose(inp: ComposeInput): OutingPlan {
   }
   const peakSec = peakEv ? round5(clamp(S.peak * evK, peakEv.seconds[0], Math.max(peakEv.seconds[0], peakEv.seconds[1]))) : 0;
   const peakEffort: Effort = peakEv ? cap(peakEv) : 'easy';
-  if (peakEv) used.add(peakEv.id);
+  if (peakEv) take(peakEv);
 
   // the others: none harder than the peak, none longer, no two hard leg events in a row
   const evSec = (e: EventChoice): number => round5(clamp(S.event * evK, e.seconds[0], Math.min(e.seconds[1], Math.max(e.seconds[0], peakSec - 5))));
@@ -244,10 +247,10 @@ export function compose(inp: ComposeInput): OutingPlan {
     const e = pick(cands);
     if (!e) break;
     chosen.push(e);
-    used.add(e.id);
+    take(e);
   }
   const afterEv = S.after && peakEv && !inp.welcomeBack ? pick(others.filter((e) => cap(e) === 'easy' && fits(e, S.event * evK * 0.9))) : null;
-  if (afterEv) used.add(afterEv.id);
+  if (afterEv) take(afterEv);
 
   // ---- the day's skill
   let skill: Skill | null = null;

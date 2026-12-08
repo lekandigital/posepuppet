@@ -82,7 +82,7 @@ export interface OutingExtras {
   standIn?: boolean;
   /** how the number reads: a formatter for the number slot (default: one decimal, or whole seconds) */
   format?(n: number): string;
-  /** the finished run should be kept as a ghost (default true for events that travel) */
+  /** the finished run is kept to swim beside next time. Only for a course that is the same every time (the monthly lighthouse run): the day's other events are laid afresh each day, and a ghost from another day would swim somewhere else */
   ghost?: boolean;
 }
 

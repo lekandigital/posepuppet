@@ -74,8 +74,9 @@ export function markFor(result: number, par: number | null, better: Better, fini
   const t = thresholds(par, better);
   if (!t) return 1;
   const tol = Math.abs(t[0]) * PAR_TOLERANCE;
-  if (better === 'higher') return result >= t[1] ? 3 : result >= t[0] - tol ? 2 : 1;
-  return result <= t[1] ? 3 : result <= t[0] + tol ? 2 : 1;
+  const eps = Math.abs(t[1]) * 1e-9;
+  if (better === 'higher') return result >= t[1] - eps ? 3 : result >= t[0] - tol ? 2 : 1;
+  return result <= t[1] + eps ? 3 : result <= t[0] + tol ? 2 : 1;
 }
 
 export interface ResultOutcome {

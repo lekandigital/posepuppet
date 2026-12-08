@@ -229,7 +229,7 @@ export class Bay {
       let best = cands[0], bs = -Infinity;
       for (const c of cands) {
         const turn = came !== null ? Math.abs(wrapAngle(heading(cur, c) - came)) : 0;
-        const s = -turn * 0.9 - (seen.has(c.id) ? 1.5 : 0) - (avoid.includes(c.id) ? 0.8 : 0) + rnd() * 1.2 + Math.min(dist(cur, c), 120) / 200;
+        const s = -turn * 0.9 - (turn > 1.75 ? 3 : 0) - (seen.has(c.id) ? 1.5 : 0) - (avoid.includes(c.id) ? 0.8 : 0) + rnd() * 1.2 + Math.min(dist(cur, c), 120) / 200;
         if (s > bs) { bs = s; best = c; }
       }
       const d = dist(cur, best);
@@ -262,7 +262,7 @@ export class Bay {
       for (const c of cands) {
         const d = dist(cur, c);
         const turn = came !== null ? Math.abs(wrapAngle(heading(cur, c) - came)) : 0;
-        let sc = -turn * 1.0 - (seen.has(c.id) ? 2.2 : 0) - (avoid.includes(c.id) ? 0.7 : 0) + o.rnd() * 1.1 - Math.abs(d - Math.min(Math.max(left, 40), 115)) / 115 + (o.draw && !seen.has(c.id) ? o.draw(c) : 0);
+        let sc = -turn * 1.0 - (turn > 1.75 && hop > 0 ? 3 : 0) - (seen.has(c.id) ? 2.2 : 0) - (avoid.includes(c.id) ? 0.7 : 0) + o.rnd() * 1.1 - Math.abs(d - Math.min(Math.max(left, 40), 115)) / 115 + (o.draw && !seen.has(c.id) ? o.draw(c) : 0);
         // the hop that ends the wander has to end somewhere that will do
         if (total + d >= want * 0.8 && !o.ok(c)) sc -= 3;
         if (total + d > want * 1.35) sc -= 2.5;

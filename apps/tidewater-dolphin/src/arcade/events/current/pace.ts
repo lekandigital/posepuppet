@@ -25,7 +25,8 @@ export function podRun(): OutingEvent {
     id: 'pod-run', body: 'dolphin', name: 'Pod run', effort: 'steady', seconds: [40, 75], usesLegs: true, unit: 's',
     needs: { depth: 3, room: 180 }, better: 'higher', demo: 'pace', ghost: false,
     course: (seconds, pace) => ({ room: seconds * clamp(pace, 3, 5.4) + 24, depth: 3 }),
-    par0: (seconds) => Math.round(seconds * 0.6),
+    // (a swimmer who holds the pod's rhythm is in it for most of the run)
+    par0: (seconds) => Math.round(seconds * 0.85),
     begin(ctx) {
       c = asOuting(ctx);
       inPod = 0; len = lineLength(c.course);
@@ -39,7 +40,9 @@ export function podRun(): OutingEvent {
     update(dt) {
       if (!c) return;
       const p = c.now();
-      mine = projectNear(c.course, p, mine, 30, 70).s;
+      // (looking no more than ten metres on from where they last were: near a tight turn the way out and
+      // the way back are both close by, and a longer look would put them on the wrong one)
+      mine = projectNear(c.course, p, mine, 30, 10).s;
       gap = s - mine;
       // the pod holds its pace, eases when the player has dropped well back, and never runs away
       const speed = gap > 26 ? v * 0.5 : gap > 15 ? v * 0.82 : gap < 1.5 ? v * 1.15 : v;
@@ -93,7 +96,7 @@ export function againstTheTide(): OutingEvent {
       if (!c) return;
       t += dt;
       // (made good ALONG the course, from where they last were on it: no credit for a course that comes back beside itself)
-      made = Math.max(made, projectNear(c.course, c.now(), s0 + made).s - s0);
+      made = Math.max(made, projectNear(c.course, c.now(), s0 + made, 20, 10).s - s0);
       // Luma swims the player's par beside them: a partner a little better than their usual
       if (c.luma && c.par) {
         const at = pointAlong(c.course, Math.min(len, s0 + (c.par * 1.05 * t) / Math.max(c.seconds, 1)));

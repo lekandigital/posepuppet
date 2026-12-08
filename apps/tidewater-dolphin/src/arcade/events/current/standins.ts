@@ -25,7 +25,7 @@ export function breachLineStandIn(air: () => number): OutingEvent {
     needs: { depth: 8, room: 110 }, better: 'higher', demo: 'leap', standIn: true, ghost: false,
     course: () => ({ room: 120, depth: 8 }),
     // (about one leap of the game's present height every fifteen seconds)
-    par0: (seconds) => Math.round(seconds * 1.3) / 10,
+    par0: (seconds) => Math.round(seconds * 1.5) / 10,
     begin(ctx) {
       c = asOuting(ctx);
       a0 = air();
@@ -80,7 +80,7 @@ export function porpoiseSprintStandIn(): OutingEvent {
     update(dt) {
       if (!c || finished) return;
       t += dt;
-      along = Math.max(along, projectNear(c.course, c.now(), along).s);
+      along = Math.max(along, projectNear(c.course, c.now(), along, 20, 10).s);
       if (along >= len - 2) finished = true;
     },
     number: () => Math.round(t * 10) / 10,
@@ -113,7 +113,7 @@ export function crossingStandIn(body: string, strokes: () => number): OutingEven
     },
     update() {
       if (!c || finished) return;
-      made = Math.max(made, projectNear(c.course, c.now(), s0 + made).s - s0);
+      made = Math.max(made, projectNear(c.course, c.now(), s0 + made, 20, 10).s - s0);
       if (made >= len - s0 - 8) finished = true;
     },
     number: () => { const n = strokes() - n0; return n > 0 ? Math.round((made / n) * 10) / 10 : 0; },

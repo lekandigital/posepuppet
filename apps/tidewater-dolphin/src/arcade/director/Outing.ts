@@ -15,7 +15,7 @@
 //                               raising both arms (the fleet's own rule); the current carries on
 //                               from the boat, and brings her home afterwards.
 
-import { dist, lineLength, pointAlong, projectNear, PACE, type Leg, type Pt, type RouteLayer } from './bay';
+import { dist, lineLength, pointAlong, project, projectNear, PACE, type Leg, type Pt, type RouteLayer } from './bay';
 import type { OutingPlan, Segment, SegmentKind, Effort } from './compose';
 import { crossing, gateFrame, type Gate, type OutingContext, type OutingEvent, type PlayerNow } from './events';
 import type { Mark } from '../progress/marks';
@@ -107,7 +107,9 @@ export class Outing {
   get started(): boolean { return this.phase !== 'offered'; }
   get over(): boolean { return this.phase === 'ended'; }
   /** the player's easy pace against the pace the route is written for */
-  get paceFactor(): number { return Math.min(1.5, Math.max(0.7, (this.pace * 0.8) / PACE.easy)); }
+  // (laid for their whole pace, not four-fifths of it: a player who does not ease in a rest then reaches the gate as it
+  // opens instead of waiting at it; one who does ease simply has a longer rest)
+  get paceFactor(): number { return Math.min(1.9, Math.max(0.7, this.pace / PACE.easy)); }
 
   /** set by line(): where the line it last gave begins on its leg, metres; and whether it is a line to something (fixed by its end) */
   lineS0 = 0;
@@ -283,7 +285,9 @@ export class Outing {
       this.restT += dt;
       // (followed near where the player last was on it: a leg that comes back beside itself must not
       // carry them from the way out to the way back, nor end because its end lies near its beginning)
-      const pr = projectNear(leg.pts, here, this.along);
+      let pr = projectNear(leg.pts, here, this.along, 20, 15);
+      // (a player who comes back to the current further up it than where they left it has rejoined it there)
+      if (pr.off > 25) { const g = project(leg.pts, here); if (g.off < 10 && g.s > this.along) pr = g; }
       this.off = pr.off;
       if (pr.off < 40) this.along = Math.max(this.along, pr.s);
       this.strayT = pr.off > 40 ? this.strayT + dt : this.strayT;
@@ -357,7 +361,7 @@ export class Outing {
       // left it: well off its course for a while, or changed body
       if (leg) {
         let far: boolean;
-        if (leg.course) { const pr = projectNear(leg.pts, here, this.along); far = pr.off > 75; if (!far) this.along = Math.max(this.along, pr.s); }
+        if (leg.course) { const pr = projectNear(leg.pts, here, this.along, 20, 15); far = pr.off > 75; if (!far) this.along = Math.max(this.along, pr.s); }
         else far = r.ev.accept === 'near' ? false : dist(here, leg.pts[leg.pts.length - 1]) > 140;
         r.offT = far ? r.offT + dt : 0;
       }

@@ -259,7 +259,10 @@ export default {
           if (C.skill !== 'dive') return { tag: 'skill: up to the light', pose: { leanX: st.leanX * 0.3, leanY: clamp((-0.9 - s.pitch) * 25, -8, 10), handsFwd: 1 }, kick: kickAt(P.hz) };
         }
       } else if (C.kind !== 'skill') { mem.sk = undefined; mem.skTries = 0; }
-      return { tag: C.kind || 'following', pose: { leanX: st.leanX, leanY: st.leanY }, kick: kickAt(rest ? P.easy : C.kind === 'steady' ? P.hz : P.hz * 0.95) };
+      // In an easy stretch the player follows Luma and does not pass her: close up behind her, they let it run.
+      const ahead = C.luma ? Math.sin(s.yaw) * (C.luma.x - s.x) + Math.cos(s.yaw) * (C.luma.z - s.z) : 99;
+      const closing = C.kind !== 'steady' && C.luma && lumaD < 6.5 && ahead > 0;
+      return { tag: closing ? `${C.kind}: easing behind Luma` : C.kind || 'following', pose: { leanX: st.leanX, leanY: st.leanY }, kick: closing ? undefined : kickAt(rest ? P.easy : C.kind === 'steady' ? P.hz : P.hz * 0.95) };
     }
     return { tag: 'no light to follow', pose: { leanX: 2 }, kick: kickAt(P.easy) };
   },

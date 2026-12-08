@@ -58,7 +58,7 @@ export default defineModule({
     try {
       const s = await loadSwimmers(`${world.baseUrl}models/dolphin/dolphin.glb`, world.scene, [
         // Luma: a little smaller and paler than the player's dolphin, with a faint light of her own
-        { id: 'luma', scale: 0.9, tint: [1.22, 1.25, 1.3], glow: [0.012, 0.03, 0.036], ghost: 1 },
+        { id: 'luma', scale: 0.9, tint: [1.3, 1.34, 1.4], glow: [0.03, 0.075, 0.09], ghost: 1 },
         { id: 'pod1', scale: 0.96, tint: [0.92, 0.95, 1.0], glow: [0, 0, 0], ghost: 1 },
         { id: 'pod2', scale: 0.86, tint: [1.02, 1.0, 0.96], glow: [0, 0, 0], ghost: 1 },
         // ghosts: see-through, lit from within (your best run; a rival's)
@@ -393,13 +393,15 @@ function startDirector(k: Kernel, arcade: Arcade): void {
       // ---- Luma and the other swimmers
       if (swimmers && !freeCam) {
         const resting = !!o && o.phase === 'easy' && (o.seg.kind === 'rest' || o.seg.kind === 'glide');
+        // she keeps to one side of the way for a whole stretch, and changes with the next
+        if (o) luma.sideSign = o.i % 2 === 0 ? 1 : -1;
         luma.update({ dt: k.hud.card.pauses ? 0 : dt, player: p, line, waterH: slot >= 0 && Math.abs(heights[0] - sea()) < 3 ? heights[0] : sea(), canGo, resting, holdAtEnd: !!o && o.phase === 'gate' && !o.gateOpen });
         const L = swimmers.get('luma');
         if (L) { L.visible = true; L.apply(dt, luma.body.pose()); }
         pods.forEach((b, i) => {
           const S = swimmers.get(`pod${i + 1}`), tgt = podAt[i];
           if (!S) return;
-          if (tgt) { b.chase(dt, tgt.x + Math.sin(tgt.yaw) * 2, tgt.z + Math.cos(tgt.yaw) * 2, Math.hypot(tgt.x - b.x, tgt.z - b.z) > 6 ? Math.max(tgt.speed * 1.6, 5.5) : tgt.speed + 0.4, tgt.depth, heights[0], canGo); S.visible = true; S.apply(dt, b.pose()); }
+          if (tgt) { b.chase(dt, tgt.x + Math.sin(tgt.yaw) * 2, tgt.z + Math.cos(tgt.yaw) * 2, Math.hypot(tgt.x - b.x, tgt.z - b.z) > 6 ? Math.max(tgt.speed * 1.6, 5.5) : tgt.speed + 0.4 + Math.hypot(tgt.x - b.x, tgt.z - b.z) * 0.27, tgt.depth, heights[0], canGo); S.visible = true; S.apply(dt, b.pose()); }
           else S.visible = false;
         });
         // the ghosts on the stage (a best run, a rival's): translucent swimmers, when the run was swum

@@ -41,7 +41,8 @@ export class SwimBody {
     if (this.airborne) return;
     this.airborne = true;
     this.vy = Math.sqrt(2 * 7.5 * Math.max(0.4, height + Math.max(0, -this.y)));
-    this.speed = Math.max(this.speed, 4.5);
+    // (a leap needs way on; a breath at the surface does not)
+    if (height >= 1) this.speed = Math.max(this.speed, 4.5);
   }
 
   /** swim toward a point at up to `want` m/s, at `depth` metres under the surface */
@@ -95,6 +96,10 @@ export interface LumaInput {
 
 export class Luma {
   readonly body = new SwimBody();
+  /** Her own top speed. She has to be able to lead a player at full stretch: the dolphin holds 9 m/s in
+   *  a burst, and a body that tops out at the shared 7.5 m/s is left behind without limit (measured:
+   *  53 m astern after a minute beside a player at 8 m/s, 130 m at 9). */
+  static readonly TOP_SPEED = 11;
   mode: LumaMode = 'idle';
   /** the player's recent pace, m/s (what "ten percent ahead" is ten percent of) */
   pace = 3.6;
@@ -107,7 +112,11 @@ export class Luma {
   private demoQ: { kind: 'leap' | 'dive'; t: number }[] = [];
   private lastAir = false;
   /** how far ahead of the player she likes to be, metres */
-  lead = 12;
+  lead = 8.5;
+  /** which side of the current she keeps to (+1 right of the way, −1 left): set by the director, so that she is not squarely ahead */
+  sideSign = 1;
+
+  constructor() { this.body.maxSpeed = Luma.TOP_SPEED; }
 
   place(x: number, z: number, yaw: number): void { this.body.place(x, z, yaw); this.sL = 0; }
 
@@ -125,7 +134,7 @@ export class Luma {
     if (p.airborne && !this.lastAir && !b.airborne && Math.hypot(p.x - b.x, p.z - b.z) < 60) b.leap(1.6 + Math.max(0, p.y) * 0.5);
     this.lastAir = p.airborne;
     this.weave += dt;
-    let depth = 1.3 + 0.5 * Math.sin(this.weave * 0.7);
+    let depth = 0.95 + 0.35 * Math.sin(this.weave * 0.7);
     // a breath at the surface now and then (a low arc), more often when there is nothing else going on
     this.breathT -= dt;
     if (this.breathT <= 0 && !b.airborne && this.mode !== 'station') { b.leap(0.5); this.breathT = 9 + ((this.weave * 7.3) % 7); }
@@ -141,8 +150,10 @@ export class Luma {
       this.mode = 'station';
       const s = this.stationT;
       const d = Math.hypot(s.x - b.x, s.z - b.z);
-      // ahead of the spot by a touch so that she arrives moving, not stopped
-      b.chase(dt, s.x + Math.sin(s.yaw) * 2, s.z + Math.cos(s.yaw) * 2, d > 6 ? Math.max(s.speed * 1.6, 5.5) : s.speed + 0.4, s.depth, i.waterH, i.canGo);
+      // ahead of the spot by a touch so that she arrives moving, not stopped. Inside six metres she closes
+      // the faster the further she still is (with a flat 0.4 m/s to spare she took a quarter of a minute
+      // over the last few metres to a station moving at 4 m/s, and was 4 m off it after ten seconds).
+      b.chase(dt, s.x + Math.sin(s.yaw) * 2, s.z + Math.cos(s.yaw) * 2, d > 6 ? Math.max(s.speed * 1.6, 5.5) : s.speed + 0.4 + d * 0.27, s.depth, i.waterH, i.canGo);
       return;
     }
     const dP = Math.hypot(p.x - b.x, p.z - b.z);
@@ -157,21 +168,31 @@ export class Luma {
     // the player has left the current, or is going the other way: come back for them
     const strayed = pr.off > 34;
     this.awayT = strayed ? this.awayT + dt : Math.max(0, this.awayT - dt * 2);
-    if (this.awayT > 3.5 || (this.mode === 'return' && dP > 13)) {
+    if (this.awayT > 3.5) {
+      // The player has left the current. She comes to them, and then keeps them company on the side
+      // the current lies, until they come back to it. (As first written she led off again as soon
+      // as she reached them, and so went to and fro between a player who stayed away and the current.)
       this.mode = 'return';
-      b.chase(dt, p.x, p.z, Math.max(5.5, this.pace * 1.3), depth, i.waterH, i.canGo);
-      if (dP <= 13) { this.mode = 'lead'; this.awayT = 0; this.sL = project(i.line, b).s; }
+      const near = pointAlong(i.line, pr.s);
+      const dx = near.x - p.x, dz = near.z - p.z, d = Math.hypot(dx, dz) || 1;
+      const tx = p.x + (dx / d) * 8, tz = p.z + (dz / d) * 8;
+      b.chase(dt, tx, tz, Math.hypot(tx - b.x, tz - b.z) > 10 ? Math.max(5.5, this.pace * 1.3) : Math.max(p.speed, 1.2), depth, i.waterH, i.canGo);
+      this.sL = pr.s;
       return;
     }
+    if (this.mode === 'return') { this.mode = 'lead'; this.sL = Math.max(pr.s, project(i.line, b).s); }
     // lead: about `lead` metres up the current from the player, moving a tenth faster than their pace
     if (this.mode !== 'lead' && this.mode !== 'wait') this.sL = Math.max(pr.s, project(i.line, b).s);
-    const want = clamp(pr.s + this.lead, 0, len);
+    // (her body trails the point she is making for by about 0.7 s of swimming: the point is set that much further on,
+    // so that she is `lead` metres ahead at a gentle pace and at a burst alike)
+    const lead = this.lead + clamp(p.speed, 0, 10) * 0.72;
+    const want = clamp(pr.s + lead, 0, len);
     const ahead = this.sL - pr.s;
     const easy = i.resting ? 0.85 : 1;
-    const v = ahead < this.lead ? Math.max(this.pace * 1.1 * easy, 2.4) : ahead < this.lead + 8 ? Math.max(p.speed, 0.6) : 0.4;
+    const v = ahead < lead ? Math.max(this.pace * 1.1 * easy, 2.4) : ahead < lead + 8 ? Math.max(p.speed, 0.6) : 0.4;
     this.sL = clamp(this.sL + v * dt, Math.min(this.sL, pr.s - 4), Math.max(want, this.sL));
     if (this.sL < pr.s - 4) this.sL = pr.s - 4;
-    const waiting = p.speed < 0.9 || ahead > this.lead + 8;
+    const waiting = p.speed < 0.9 || ahead > lead + 8;
     this.mode = waiting ? 'wait' : 'lead';
     const at = pointAlong(i.line, this.sL);
     const atEnd = this.sL >= len - 1.5;
@@ -185,7 +206,7 @@ export class Luma {
     }
     this.playT = 0;
     // a little to one side of the line, so she is never squarely in front of the camera
-    const side = 2.2 + 1.2 * Math.sin(this.weave * 0.5);
+    const side = this.sideSign * (3.4 + 0.7 * Math.sin(this.weave * 0.5));
     const tx = at.x + Math.cos(at.psi) * side, tz = at.z - Math.sin(at.psi) * side;
     if (waiting && Math.hypot(tx - b.x, tz - b.z) < 3) {
       // idle where she is, turned back toward the player
