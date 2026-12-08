@@ -290,7 +290,88 @@ Reported under the four headings of `design/GAMEPLAY_VALIDATION.md`. Nothing her
 pleasure or that the three feel different in the hands: no person has flown them.
 
 <!-- evidence:begin -->
-(being gathered: see the run record's PROGRESS.md)
+**Read this first.** On 2026-12-08 the Mac had 2 to 5 GiB free (a staged macOS update holds 43 GB
+and swap 17 GB), under the 8 GiB the contract requires for any game run. So the browser evidence
+below stops at 2026-12-06 13:45, before the figures were corrected, the course was built and the
+craft was split into `Sortie.ts` and a shell. Everything since is proven only without a screen.
+`tools/playtest/policies/fly-evidence.sh` runs every missing browser run in one command.
+
+### 1. Mechanical correctness
+
+`tools/arcade/check.sh`: all pass. Types; unit 101; controls 99; arcade 425 checks in 18 files;
+golden signals 23 of 23 byte-identical; kick v2; local assets; 21 flags. The seaplanes' own are 246
+checks in seven files:
+
+| File | Checks | What it establishes |
+|---|---|---|
+| `physics.ts` | 25 | Each airframe reaches the speed it is fitted to, gets off the water, climbs, turns the right way under about 2 g, stalls and sinks; the S.6B swings and the M.C.72 does not; a headwind shortens the run |
+| `figures.ts` | 24 | Every number the physics uses is in the record with the same value; every historical figure names its publication; the printed copies in the credits and in this file are current; the notice and the licence statement are there |
+| `pilot.ts` | 40 | Arms spread gives one notch after 0.35 s and one more every 0.85 s; both arms up never moves the lever; a quick dip is one notch, a held dip closes; through the real tracker a 0.75 s spread is exactly one notch, a 0.4 s dip exactly one, and arms out while leaning does not re-zero the lean |
+| `circuits.ts` | 89 | Each airframe flies a circuit at the full and standard levels and alights cleanly; a full lean held for a minute is a level turn; a lean forward held 45 s levels out; the throttle closed anywhere ends in a clean alighting; the tracker losing the player in a turn levels the wings; the expert can stall her and recover; the estimate of where she would stop is within 3 % of where she does; a touch-and-go in each aircraft |
+| `mooring.ts` | 28 | Through the cast-off, wherever in the bay's mouth she is pointed, and through the walk home from four places, no wing, nose or tail comes within 0.3 m of a pile or 1 m of a neighbour (least clearances 1.97 m and 2.56 m); the cast-off points her into what wind there is |
+| `course.ts` | 20 | Flying start, pylons in order, a cut is called and spoils the lap, the wrong way round counts nothing, the water gives the lap up, the clock is right to a tenth; the ghost is where the aircraft was and banks as the path turns |
+| `sorties.ts` | 20 | Below |
+
+**Whole sorties without a screen** (`sorties.ts`, `_headless.ts`). The same policies the harness
+runs in the browser move the same synthetic body, read by the real tracker chain (continuity,
+body-input, the standing start) and flown by the real craft logic over the bay's terrain as the
+game reports it, in Tidewater's 7 m/s breeze. Not in them: the swim to the float, the fleet's
+boarding rule, colliders, waves, anything drawn. 48 sorties take 13 seconds.
+
+| Player | M.33 | S.6B | M.C.72 |
+|---|---|---|---|
+| Regular, standard aid | 231 s, clean. Run 24.7 s, 541 m, off at 133 km/h. Throttle closed 1.9 km out, alighted at 111 km/h | 238 s, clean. Run 23.5 s, 726 m, off at 208 km/h, swung 6°. Closed 3.4 km out, alighted at 187 km/h | 257 s, clean. Run 20.8 s, 620 m, off at 207 km/h. Closed 3.9 km out, alighted at 192 km/h |
+| Newcomer, full aid (does only what the prompt says, leans two thirds, never leans back or forward) | 302 s, clean | 367 s, clean | 370 s, clean |
+| Erratic, full aid, three seeds each | never stuck | never stuck | never stuck (one mishap, towed back) |
+| Regular, ten in a row, each in a different wind (calm to 7 m/s from every side) | ten clean, 231 to 258 s | ten clean | ten clean |
+| Two laps of the island | 128.7 s wide, 98.2 s with the turns begun early | 82.0 s, 74.7 s | 132.9 s, 98.1 s (at cruise power) |
+
+The erratic player made 154 mistakes in nine sorties and was lost by the tracker 19 times. The
+newcomer was carried by fifteen prompts and nothing else. Three faults were found by flying these
+and fixed: the cue to close the throttle came too late for a body (it now comes three seconds
+early); a newcomer at full power in a racer turned on a four-kilometre radius (the game now
+suggests cruise power once she is up); and the newcomer policy read "arms out to go round again" in
+the glide prompt as an order.
+
+### 2. Automated play in the browser, through the body layer (`--inject`)
+
+Synthetic player, 220 ms reaction, the real continuity filter and body-input, no keys. Apple M5,
+headless Chrome, WebGPU, 1280×720. Every run below was taken with three other game sessions on the
+machine (pressure: shared, load, swapping), so its frame rate (50 fps) is not a product number.
+
+| Run, 2026-12-06 | Commit | Result |
+|---|---|---|
+| `tw-fly` as Keel left it | `c60ac9e` | FAIL: aboard in 1.5 s, "still beside the float after 50 s" |
+| `fly-sortie`, M.33, regular | `c392c89` | **PASS, 251 s, no mishap.** Swim 17.4 s, aboard 1.5 s, engine 3.1 s, cast off, full power 1.7 s, run 68.5 s and 2,300 m (a 3 m/s tail wind and the old thrust figure), 80 m up, turned back 2.9 km out, throttle closed 2,155 m out, alighted at 108 km/h 503 m from the float, taxied 43.6 s, stepped off |
+| `fly-sortie`, S.6B, regular | `cb2c8c4` | **PASS, 234 s, no mishap.** Run 29.4 s and 1,100 m, off at 230 km/h, swung 8°; closed 3.1 km out; alighted at 115 km/h 621 m from the float |
+| `fly-sortie`, M.C.72, regular | `cb2c8c4` | FAIL: took off (22.8 s, 808 m, 224 km/h), then went round seven times ("too close to alight") until time ran out. She was turning back with no room to stop; the room she needs is now computed (`telemetry().room`) and used. Fixed since; flown only without a screen |
+| `fly-sortie`, M.33, newcomer | `cb2c8c4` | FAIL: off after 71.6 s, turned back, never got into position (the policy chased a line a 31° bank cannot hold). Fixed since; flown only without a screen |
+
+**Not yet run in the browser:** anything at or after `3cccbbe`: the corrected figures and notches,
+the cast-off into the wind, the cues, the pylon course and ghost, the event cards, the dry hull,
+and the craft as `Sortie.ts` plus a shell. Also `check.sh --play` (the rowing boats boarded past
+the moored aircraft: the berths, reach and boarding span are unchanged, so nothing should differ,
+but it has not been run since). Why: the disk. The command: `tools/playtest/policies/fly-evidence.sh`.
+
+### 3. Looked at
+
+**Nothing of this prompt's work has been looked at.** The only stills taken were three of the
+island from the air, to size the course. Not seen by anyone: the cast-off and the walk home, the
+take-off run and the spray, the bank round a pylon with the island behind, an alighting, the M.33's
+hull with and without its dry volume, the shadow with an engine running, the cockpit view in each
+aircraft, the ghost aircraft and its material, the pylons and labels from the air, the notch
+toasts. Each was built from reading the engine's code and the model files, and each may be wrong in
+ways only a picture shows. `fly-look.mjs` takes the stills; `fly-evidence.sh capture` makes the
+contact sheets and clips.
+
+### 4. What a person must judge
+
+In `COORDINATION/HUMAN_TEST_ADDITIONS.md` (04-seaplanes, four groups): whether a sortie can be
+flown from the prompts alone; whether the notches can be hit and the dip is easy on the knees;
+whether leaning back to lift off strains; whether a held turn is comfortable with the horizon
+level; whether flying is restful and the note about active minutes reads as honest; whether the
+three feel different in the hands; whether the course is the right size and the ghost helps;
+whether the two gentler events are worth keeping.
 <!-- evidence:end -->
 
 ## What the other prompts need
@@ -314,4 +395,18 @@ pleasure or that the three feel different in the hands: no person has flown them
 
 ## What is left
 
-See the end of the evidence section.
+1. **The browser evidence and the looking** (above). One command when the Mac has 8 GiB free (12
+   for the captured runs): `tools/playtest/policies/fly-evidence.sh`. Expect to fix what the stills
+   show: the dry hull's box is placed from the model's numbers, the ghost's material and the
+   cockpit eye points have never been seen, and a four-metre pylon may need more than a label.
+2. **Lap marks** (`LAP_MARKS`) come from the policy's laps without a screen; confirm them in play.
+3. **The M.C.72 on the course.** At the standard level she is flown round at cruise power (her
+   full-power turn at 60° is 2.7 km wide). Only the expert level lets her use her speed. A person
+   should say whether that is character or a fault.
+4. **A newcomer stops short.** Following the cue, the newcomer alights 0.6 km (M.33) to 1 km (the
+   racers) from the float and taxis for 70 seconds. The cue's lead (three seconds) could be less.
+5. **Not done:** the craft's chase camera is still not kept out of the float and the pier (Keel's
+   handed-on limit); no cockpit instruments; no sound (06); rival laps (09); evening light for the
+   scenic return (08); the director that offers the cards (02).
+6. **The gentler events** are built and work mechanically (a touch-and-go within 60 m of the buoy
+   in each aircraft), but whether they play well is unknown: they have not been played.
