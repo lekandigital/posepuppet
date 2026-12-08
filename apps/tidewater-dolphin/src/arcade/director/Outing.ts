@@ -15,7 +15,7 @@
 //                               raising both arms (the fleet's own rule); the current carries on
 //                               from the boat, and brings her home afterwards.
 
-import { dist, lineLength, pointAlong, project, PACE, type Leg, type Pt, type RouteLayer } from './bay';
+import { dist, lineLength, pointAlong, projectNear, PACE, type Leg, type Pt, type RouteLayer } from './bay';
 import type { OutingPlan, Segment, SegmentKind, Effort } from './compose';
 import { crossing, gateFrame, type Gate, type OutingContext, type OutingEvent, type PlayerNow } from './events';
 import type { Mark } from '../progress/marks';
@@ -111,6 +111,8 @@ export class Outing {
 
   /** the way the player is heading (the current sets off that way when it can) */
   facing: number | null = null;
+  /** something else has the player's attention (the sea trial): no gate opens while this is true */
+  hold = false;
 
   private lay(i: number, from: Pt): void {
     if (this.legs[i]) return;
@@ -276,12 +278,14 @@ export class Outing {
 
     if (this.phase === 'easy' && leg) {
       this.restT += dt;
-      const pr = project(leg.pts, here);
+      // (followed near where the player last was on it: a leg that comes back beside itself must not
+      // carry them from the way out to the way back, nor end because its end lies near its beginning)
+      const pr = projectNear(leg.pts, here, this.along);
       this.off = pr.off;
       if (pr.off < 40) this.along = Math.max(this.along, pr.s);
       this.strayT = pr.off > 40 ? this.strayT + dt : this.strayT;
       const end = leg.pts[leg.pts.length - 1];
-      const reached = this.along >= leg.length - REACHED_M || dist(here, end) < 10;
+      const reached = this.along >= leg.length - REACHED_M || (dist(here, end) < 10 && this.along >= leg.length - 40);
       const last = this.i + 1 >= this.plan.segments.length;
       if (reached) { if (last) this.end(true); else this.enterSegment(this.i + 1, here); }
       // the finish always succeeds: if the player never arrives, the ending comes to them
@@ -316,7 +320,7 @@ export class Outing {
         this.gate.x = tgt.x; this.gate.z = tgt.z;
       }
       const wasOpen = this.gateOpen;
-      this.gateOpen = this.restT >= this.restNeed;
+      this.gateOpen = this.restT >= this.restNeed && !this.hold;
       const d = dist(here, this.gate);
       if (!this.gateOpen && d < 30) { this.waitT += dt; this.waitAll += dt; this.waitMax = Math.max(this.waitMax, this.waitT); }
       if (this.gateOpen && !wasOpen) {
@@ -349,7 +353,9 @@ export class Outing {
       }
       // left it: well off its course for a while, or changed body
       if (leg) {
-        const far = leg.course ? project(leg.pts, here).off > 75 : r.ev.accept === 'near' ? false : dist(here, leg.pts[leg.pts.length - 1]) > 140;
+        let far: boolean;
+        if (leg.course) { const pr = projectNear(leg.pts, here, this.along); far = pr.off > 75; if (!far) this.along = Math.max(this.along, pr.s); }
+        else far = r.ev.accept === 'near' ? false : dist(here, leg.pts[leg.pts.length - 1]) > 140;
         r.offT = far ? r.offT + dt : 0;
       }
       if (r.t >= r.seconds || (r.ev.done && r.ev.done())) this.finishEvent(p, true);
@@ -379,7 +385,7 @@ export class Outing {
       return [p, { x: g.x, z: g.z }, { x: g.x + Math.sin(g.psi) * 14, z: g.z + Math.cos(g.psi) * 14 }];
     }
     if (this.phase === 'event' && this.run) {
-      if (leg.course) return rest(leg, Math.min(project(leg.pts, p).s, lineLength(leg.pts) - 1));
+      if (leg.course) return rest(leg, Math.min(this.along, lineLength(leg.pts) - 1));
       const t = this.run.ev.target ? this.run.ev.target() : null;
       return t ? [p, t] : null;
     }

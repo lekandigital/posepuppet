@@ -101,6 +101,27 @@ export function project(pts: Pt[], p: Pt): { s: number; off: number } {
   return best;
 }
 
+/** Where a point lies along a line, looking only near where it was last known to be: from `back`
+ *  metres behind `around` to `ahead` metres past it. A route that comes back beside itself (out to
+ *  a turn and home again) has two stretches near any point between them; project() takes whichever
+ *  is nearer, and so can carry a player from the way out straight to the way back. Progress along
+ *  a route is therefore followed with this. */
+export function projectNear(pts: Pt[], p: Pt, around: number, back = 20, ahead = 70): { s: number; off: number } {
+  const lo = Math.max(0, around - back), hi = around + ahead;
+  let best = { s: Math.max(0, around), off: Infinity }, acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
+    const s0 = acc;
+    acc += d;
+    if (acc < lo || s0 > hi || d < 1e-9) continue;
+    const k = Math.min(Math.min(1, (hi - s0) / d), Math.max(Math.max(0, (lo - s0) / d), ((p.x - a.x) * dx + (p.z - a.z) * dz) / (d * d)));
+    const off = Math.hypot(p.x - (a.x + dx * k), p.z - (a.z + dz * k));
+    if (off < best.off) best = { s: s0 + d * k, off };
+  }
+  return best;
+}
+
 /** the first `len` metres of a line */
 export function trimLine(pts: Pt[], len: number): Pt[] {
   const out: Pt[] = [pts[0]];
@@ -495,6 +516,9 @@ export class RouteLayer {
       const site = target ?? this.bay.nearest(from);
       this.used.add(site.id);
       this.lastSite = site;
+      // with no easy way before it (an event laid again from the float), the player comes to its gate
+      // straight from where they are: that is the way they arrive
+      if (!run.length && dist(from, site) > 2) arriving = heading(from, site);
       let leg: Leg = { pts: [{ x: end.x, z: end.z }, { x: site.x, z: site.z }], length: 0, to: site.id, gate: { x: site.x, z: site.z, psi: arriving ?? 0 } };
       const room = need.room ?? 0;
       let c: { pts: Pt[]; to: Anchor } | null = null;
@@ -503,13 +527,33 @@ export class RouteLayer {
         if (line.length === need.via.length) c = { pts: line.map((a) => ({ x: a.x, z: a.z })), to: line[line.length - 1] };
         else this.notes.push(`${ev.event!.id}: part of its fixed course is not in the water`);
       } else if (room > 0) {
-        c = this.bay.course(site.id, room, need.depth ?? CLEAR_DEPTH, this.inp.rnd, [...this.used], { heading: arriving, maxZ: reach + 60 });
-        if (c) c = { pts: this.bay.smooth(c.pts, need.depth ?? CLEAR_DEPTH), to: c.to };
-        else this.notes.push(`${ev.event!.id}: no course of ${Math.round(room)} m from ${site.id}; it stays where it starts`);
+        // Rounding a line's corners shortens it (by up to 23 %, measured over two months of routes), and an
+        // event is owed the room it asked for: the course is laid three-tenths longer, rounded, and its
+        // first `room` metres kept.
+        const minD = need.depth ?? CLEAR_DEPTH, o = { heading: arriving, maxZ: reach + 60 };
+        const raw = this.bay.course(site.id, room * 1.3, minD, this.inp.rnd, [...this.used], o) ?? this.bay.course(site.id, room, minD, this.inp.rnd, [...this.used], o);
+        if (raw) {
+          const round = this.bay.smooth(raw.pts, minD);
+          const cut = lineLength(round) > room;
+          // (the anchor it is heading for where it now ends: the first one of the unrounded line at or past that share of it)
+          let to = raw.to;
+          if (cut) {
+            const share = (room / lineLength(round)) * lineLength(raw.pts);
+            let acc = 0;
+            for (let q = 1; q < raw.pts.length - 1; q++) { acc += dist(raw.pts[q - 1], raw.pts[q]); if (acc >= share) { to = this.bay.nearest(raw.pts[q]); break; } }
+          }
+          c = { pts: cut ? trimLine(round, room) : round, to };
+        } else this.notes.push(`${ev.event!.id}: no course of ${Math.round(room)} m from ${site.id}; it stays where it starts`);
       }
       if (c) {
         const first = pointAlong(c.pts, 0.01);
-        leg = { pts: c.pts, length: 0, to: c.to.id, gate: { x: c.pts[0].x, z: c.pts[0].z, psi: first.psi }, course: true };
+        // A gate is passed THROUGH, the way the player is going. Where the course sets off well to one
+        // side of the way they arrive (more than an eighth of a turn), a gate facing down the course
+        // would stand edge-on or with its back to them: a player following the current would pass
+        // outside its post, or reach it from its far side, and be taken to have declined (or be
+        // stuck beyond it). So such a gate faces the way they arrive, and the course turns behind it.
+        const psi = arriving !== null && Math.abs(wrapAngle(first.psi - arriving)) > Math.PI / 4 ? arriving : first.psi;
+        leg = { pts: c.pts, length: 0, to: c.to.id, gate: { x: c.pts[0].x, z: c.pts[0].z, psi }, course: true };
       }
       leg.length = lineLength(leg.pts);
       legs.push(leg);

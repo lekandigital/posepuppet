@@ -65,3 +65,61 @@ export function firstDiff(a: unknown, b: unknown, path = ''): string | null {
 export function says(text: string, words: string[]): string[] {
   return words.filter((w) => new RegExp(`(^|[^a-z])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i').test(text));
 }
+
+// ------------------------------------------------------------------ the director's tests (H2)
+
+import type { CourseNeeds, Water } from '../../../../src/arcade/director/bay';
+import type { EventChoice } from '../../../../src/arcade/director/compose';
+
+interface BayFixture { x0: number; z0: number; step: number; nx: number; nz: number; depth: number[][]; water: string[] }
+
+/** the real bay's water, from its depths as recorded on an 8 m grid (bay-depth-8m.json): the nearest cell */
+export function bayWater(): Water {
+  const F = JSON.parse(readFileSync(join(HERE, 'bay-depth-8m.json'), 'utf8')) as BayFixture;
+  const cell = (x: number, z: number): { i: number; j: number } | null => {
+    const i = Math.round((x - F.x0) / F.step), j = Math.round((z - F.z0) / F.step);
+    return i < 0 || j < 0 || i >= F.nx || j >= F.nz ? null : { i, j };
+  };
+  return {
+    inWater: (x, z) => { const c = cell(x, z); return !!c && F.water[c.j][c.i] === '1'; },
+    depthAt: (x, z) => { const c = cell(x, z); return c ? F.depth[c.j][c.i] : 0; },
+  };
+}
+
+/** the events a dolphin can be offered (the pace events and the stand-ins), as the composer sees them */
+export const DOLPHIN_EVENTS: EventChoice[] = [
+  { id: 'pod-run', name: 'Pod run', body: 'dolphin', effort: 'steady', seconds: [40, 75], usesLegs: true, unit: 's' },
+  { id: 'against-the-tide', name: 'Against the tide', body: 'dolphin', effort: 'hard', seconds: [40, 60], usesLegs: true, unit: 'm' },
+  { id: 'escort', name: 'The escort', body: 'dolphin', effort: 'easy', seconds: [35, 90], usesLegs: false, unit: 's', peak: false },
+  { id: 'narrows', name: 'The narrows', body: 'dolphin', effort: 'easy', seconds: [35, 70], usesLegs: false, unit: 'passes', peak: false },
+  { id: 'breach-line', name: 'Breach line', body: 'dolphin', effort: 'hard', seconds: [40, 75], usesLegs: true, unit: 'm' },
+  { id: 'deep-hold', name: 'Deep hold', body: 'dolphin', effort: 'steady', seconds: [30, 60], usesLegs: true, unit: 's' },
+  { id: 'porpoise-sprint', name: 'Porpoise sprint', body: 'dolphin', effort: 'hard', seconds: [25, 60], usesLegs: true, unit: 's' },
+];
+/** and with a rowing event at the float */
+export const ALL_EVENTS: EventChoice[] = [
+  ...DOLPHIN_EVENTS,
+  { id: 'crossing', name: 'The crossing', body: 'scull', effort: 'steady', seconds: [50, 110], usesLegs: true, unit: 'm a stroke', peak: false },
+];
+/** the monthly run: offered only when asked for by name */
+export const LIGHTHOUSE: EventChoice = { id: 'lighthouse-run', name: 'The lighthouse run', body: 'dolphin', effort: 'steady', seconds: [70, 170], usesLegs: true, unit: 's', peak: true, special: true };
+
+/** what each of those asks of the water (as their cards do) */
+export function needsOf(id: string, sec: number): CourseNeeds {
+  if (id === 'pod-run') return { room: sec * 4.2 + 24, depth: 3 };
+  if (id === 'against-the-tide') return { room: sec * 6.4 + 30, depth: 3 };
+  if (id === 'narrows') return { room: 150, depth: 3 };
+  if (id === 'breach-line') return { room: 120, depth: 8 };
+  if (id === 'porpoise-sprint') return { room: 150, depth: 4 };
+  if (id === 'deep-hold') return { depth: 10 };
+  if (id === 'lighthouse-run') return { via: ['pier', 'basin', 'eastdeep', 'eastmouth', 'point'], depth: 3 };
+  return {};
+}
+
+const pad2 = (n: number): string => String(n).padStart(2, '0');
+/** every date of a year (or of the given months, 0 = January), as 'YYYY-MM-DD' */
+export function datesOf(year: number, months: number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]): string[] {
+  const out: string[] = [];
+  for (const m of months) for (let d = 1; d <= 31; d++) { const x = new Date(year, m, d, 12); if (x.getMonth() === m) out.push(`${year}-${pad2(m + 1)}-${pad2(d)}`); }
+  return out;
+}

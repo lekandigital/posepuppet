@@ -8,7 +8,7 @@
 // does this on the first frame, after every module has installed), so the owner's card always wins
 // and nothing is ever registered twice.
 
-import { lineLength, pointAlong, project } from '../../director/bay';
+import { lineLength, pointAlong, projectNear } from '../../director/bay';
 import type { OutingContext, OutingEvent } from '../../director/events';
 import type { EventContext } from '../../kernel';
 
@@ -24,7 +24,8 @@ export function breachLineStandIn(air: () => number): OutingEvent {
     id: 'breach-line', body: 'dolphin', name: 'Breach line', effort: 'hard', seconds: [40, 75], usesLegs: true, unit: 'm',
     needs: { depth: 8, room: 110 }, better: 'higher', demo: 'leap', standIn: true, ghost: false,
     course: () => ({ room: 120, depth: 8 }),
-    par0: () => 2.5,
+    // (about one leap of the game's present height every fifteen seconds)
+    par0: (seconds) => Math.round(seconds * 1.3) / 10,
     begin(ctx) {
       c = asOuting(ctx);
       a0 = air();
@@ -63,7 +64,7 @@ export function deepHoldStandIn(): OutingEvent {
 /** A short straight course against the clock. The number is the time. */
 export function porpoiseSprintStandIn(): OutingEvent {
   let c: OutingContext | null = null;
-  let t = 0, finished = false, len = 0;
+  let t = 0, finished = false, len = 0, along = 0;
   const clear = (): void => { c?.kernel.markers.clearAll('cur:sprint:'); };
   return {
     id: 'porpoise-sprint', body: 'dolphin', name: 'Porpoise sprint', effort: 'hard', seconds: [25, 60], usesLegs: true, unit: 's',
@@ -72,14 +73,15 @@ export function porpoiseSprintStandIn(): OutingEvent {
     format: (n) => n.toFixed(1),
     begin(ctx) {
       c = asOuting(ctx);
-      t = 0; finished = false; len = lineLength(c.course);
+      t = 0; finished = false; len = lineLength(c.course); along = 0;
       const end = pointAlong(c.course, len);
       c.kernel.markers.set({ id: 'cur:sprint:end', kind: 'gate', x: end.x, y: 0, z: end.z, psi: end.psi, width: 10 });
     },
     update(dt) {
       if (!c || finished) return;
       t += dt;
-      if (project(c.course, c.now()).s >= len - 2) finished = true;
+      along = Math.max(along, projectNear(c.course, c.now(), along).s);
+      if (along >= len - 2) finished = true;
     },
     number: () => Math.round(t * 10) / 10,
     done: () => finished,
@@ -104,14 +106,14 @@ export function crossingStandIn(body: string, strokes: () => number): OutingEven
     begin(ctx) {
       c = asOuting(ctx);
       n0 = strokes(); len = lineLength(c.course); made = 0; finished = false;
-      s0 = project(c.course, c.now()).s;
+      s0 = projectNear(c.course, c.now(), 0, 0, 40).s;
       const end = pointAlong(c.course, len);
       c.kernel.markers.set({ id: 'cur:crossing:end', kind: 'buoy', x: end.x, y: 0, z: end.z });
       c.kernel.markers.set({ id: 'cur:crossing:lbl', kind: 'label', x: end.x, y: 2.6, z: end.z, label: 'the far mark', clamp: true });
     },
     update() {
       if (!c || finished) return;
-      made = Math.max(made, project(c.course, c.now()).s - s0);
+      made = Math.max(made, projectNear(c.course, c.now(), s0 + made).s - s0);
       if (made >= len - s0 - 8) finished = true;
     },
     number: () => { const n = strokes() - n0; return n > 0 ? Math.round((made / n) * 10) / 10 : 0; },

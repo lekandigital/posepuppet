@@ -1,0 +1,441 @@
+// An outing in play (src/arcade/director/Outing.ts), driven by a simulated player on the real
+// bay's recorded depths: gates accepted and passed, a rest as long as its event, a current that
+// waits, a finish that always comes, bodies changed at the float.
+//   npx tsx test/arcade/current/outing.ts
+import { ok, done } from '../_t';
+import { Bay, RouteLayer, dist, heading, type Leg, type Pt } from '../../../src/arcade/director/bay';
+import { compose, type EventChoice, type Length, type OutingPlan, type Segment } from '../../../src/arcade/director/compose';
+import { Outing, type OutingHooks, type OutingPhase } from '../../../src/arcade/director/Outing';
+import { choiceOf, courseNeeds, type OutingContext, type OutingEvent, type PlayerNow } from '../../../src/arcade/director/events';
+import { againstTheTide, escort, narrows, podRun } from '../../../src/arcade/events/current/pace';
+import { breachLineStandIn, deepHoldStandIn, porpoiseSprintStandIn } from '../../../src/arcade/events/current/standins';
+import { Markers } from '../../../src/arcade/kernel/markers';
+import { mulberry32 } from '../../../src/arcade/kernel/clock';
+import type { Kernel } from '../../../src/arcade/kernel';
+import type { Mark } from '../../../src/arcade/progress/marks';
+import { bayWater } from './fixtures/_h';
+
+const water = bayWater();
+const bay = new Bay(water);
+const DT = 0.1;
+const SPAWN: Pt = { x: 0, z: 66 };
+
+interface Sim {
+  outing: Outing;
+  plan: OutingPlan;
+  P: PlayerNow;
+  emitted: { type: string; data: Record<string, unknown>; t: number }[];
+  ended: boolean[];
+  results: { id: string; number: number; mark: Mark; seconds: number; finished: boolean }[];
+  body: { is: string };
+  whale: { at: Pt | null };
+  said: Set<string>;
+  air: { total: number };
+  t: number;
+  phases: Set<OutingPhase>;
+  linesNull: Set<string>;
+}
+
+/** a card that runs for its time and counts the calls made to it */
+function fake(id: string, o: Partial<OutingEvent> = {}): OutingEvent & { calls: { begin: number; end: number; abandon: number; update: number } } {
+  const calls = { begin: 0, end: 0, abandon: 0, update: 0 };
+  let t = 0;
+  return {
+    id, body: 'dolphin', name: id, effort: 'steady', seconds: [20, 60], usesLegs: true, unit: 's',
+    begin() { calls.begin++; t = 0; }, update(dt) { calls.update++; t += dt; }, number: () => Math.floor(t), end() { calls.end++; return 2; }, abandon() { calls.abandon++; },
+    ...o, calls,
+  };
+}
+
+/** the real cards (fresh ones for each outing), with a humpback that stays where she is put */
+function realCards(sim: { whale: { at: Pt | null }; air: { total: number } }): Record<string, OutingEvent> {
+  const e = escort() as OutingEvent & { bind(fn: () => Pt | null): void };
+  e.bind(() => sim.whale.at);
+  const list: OutingEvent[] = [podRun(), againstTheTide(), e, narrows(), breachLineStandIn(() => sim.air.total), deepHoldStandIn(), porpoiseSprintStandIn()];
+  return Object.fromEntries(list.map((c) => [c.id, c]));
+}
+
+function makeSim(plan: OutingPlan, cards: Record<string, OutingEvent>, o: { pace?: number; shared?: Partial<Sim> } = {}): Sim {
+  const sim = {
+    plan, P: { x: SPAWN.x, y: -1.5, z: SPAWN.z, kind: 'swim', speed: 0, yaw: Math.PI, depth: 1.5, airborne: false } as PlayerNow,
+    emitted: [], ended: [], results: [], body: { is: 'dolphin' }, whale: { at: { x: 20, z: 150 } as Pt | null }, said: new Set<string>(), air: { total: 0 }, t: 0,
+    phases: new Set<OutingPhase>(), linesNull: new Set<string>(), ...(o.shared ?? {}),
+  } as unknown as Sim;
+  const kernel = { markers: new Markers() } as unknown as Kernel;
+  const layer = new RouteLayer(bay, { plan, start: SPAWN, hour: 16.4, rnd: mulberry32((plan.seed ^ 0x77) >>> 0), needs: (id, sec) => { const c = cards[id]; return c ? courseNeeds(c, sec, 4.2) : {}; } });
+  const hooks: OutingHooks = {
+    card: (id) => cards[id] ?? null,
+    context(ev: OutingEvent, seg: Segment, leg: Leg): OutingContext {
+      const site = leg.gate ?? { x: leg.pts[0].x, z: leg.pts[0].z, psi: 0 };
+      return {
+        random: mulberry32(1), player: () => ({ x: sim.P.x, y: sim.P.y, z: sim.P.z, kind: sim.P.kind, speed: sim.P.speed }), calibration: null,
+        seconds: seg.seconds, site, course: leg.course ? leg.pts : [{ x: site.x, z: site.z }, { x: site.x + Math.sin(site.psi), z: site.z + Math.cos(site.psi) }],
+        par: null, marks: null, markFor: () => 1, pace: 4.2, now: () => sim.P, kernel, luma: null, pod: [],
+        whale: () => (sim.whale.at ? { x: sim.whale.at.x, y: -3, z: sim.whale.at.z, yaw: 0, speed: 0 } : null), depthAt: water.depthAt,
+      };
+    },
+    body: () => sim.body.is,
+    alongside: () => ({ x: 27, z: 5 }),
+    ashore: () => ({ x: 30, z: 5 }),
+    result(ev, _seg, number, mark, seconds, finished) { const m = (finished ? Math.max(1, mark) : 0) as Mark; sim.results.push({ id: ev.id, number, mark: m, seconds, finished }); return m; },
+    emit: (type, data) => { sim.emitted.push({ type, data, t: sim.t }); },
+    ended: (finished) => { sim.ended.push(finished); },
+    cardSaid: (type, id) => sim.said.has(`${type}|${id}`),
+  };
+  sim.outing = new Outing(plan, layer, hooks, o.pace ?? 4.2);
+  sim.outing.facing = Math.PI;
+  sim.outing.offer(SPAWN);
+  return sim;
+}
+
+type Steer = (sim: Sim) => Pt | null | 'default';
+
+/** where a player who follows the current steers */
+function follow(sim: Sim, waitAtGate = true): Pt | null {
+  const o = sim.outing, here: Pt = { x: sim.P.x, z: sim.P.z };
+  if (o.phase === 'gate' && o.gate) {
+    const g = o.gate, fx = Math.sin(g.psi), fz = Math.cos(g.psi);
+    const ahead = (here.x - g.x) * fx + (here.z - g.z) * fz;
+    const card = sim.outing.plan.segments[o.i].event!;
+    const near = (sim as unknown as { cards: Record<string, OutingEvent> }).cards?.[card.id]?.accept === 'near';
+    if (near) return { x: g.x, z: g.z };
+    // wait a few metres short of a gate that is not open yet; then through its middle and on
+    if (!o.gateOpen && waitAtGate) { const stop = { x: g.x - fx * 7, z: g.z - fz * 7 }; return dist(here, stop) < 0.6 ? null : stop; }
+    if (ahead < -1.5) { const mid = { x: g.x - fx * 1.5, z: g.z - fz * 1.5 }; return Math.abs((here.x - g.x) * fz - (here.z - g.z) * fx) > 2 ? mid : { x: g.x + fx * 25, z: g.z + fz * 25 }; }
+    return { x: g.x + fx * 25, z: g.z + fz * 25 };
+  }
+  const line = o.line(here);
+  if (!line || line.length < 2) return null;
+  return dist(here, line[1]) < 1 && line.length > 2 ? line[2] : line[1];
+}
+
+/** step the outing with a player who swims at `speed` (toward where `steer` says, or follows the current) */
+function run(sim: Sim, speed: number, o: { maxT?: number; steer?: Steer; until?: (s: Sim) => boolean; each?: (s: Sim) => void } = {}): Sim {
+  const out = sim.outing;
+  if (!out.started) out.begin({ x: sim.P.x, z: sim.P.z });
+  const maxT = sim.t + (o.maxT ?? 6000);
+  while (!out.over && sim.t < maxT) {
+    if (o.until && o.until(sim)) break;
+    const custom = o.steer ? o.steer(sim) : 'default';
+    const target = custom === 'default' ? follow(sim) : custom;
+    const P = sim.P;
+    let moved = 0;
+    if (target) {
+      const d = dist(P, target);
+      if (d > 1e-6) { const step = Math.min(d, speed * DT); P.yaw = heading(P, target); P.x += ((target.x - P.x) / d) * step; P.z += ((target.z - P.z) / d) * step; moved = step; }
+    }
+    P.speed = moved / DT;
+    // what the body does in the events that ask something of it
+    const r = out.run;
+    P.depth = r && r.ev.id === 'deep-hold' ? 6.5 : 1.5; P.y = -P.depth;
+    if (r && r.ev.id === 'breach-line') sim.air.total += 0.012;
+    sim.phases.add(out.phase);
+    if (out.line({ x: P.x, z: P.z }) === null) sim.linesNull.add(out.phase + (r ? `:${r.ev.id}` : ''));
+    out.update(DT, P);
+    sim.t += DT;
+    if (o.each) o.each(sim);
+  }
+  return sim;
+}
+
+const planOf = (date: string, length: Length, events: EventChoice[], extra: Partial<Parameters<typeof compose>[0]> = {}): OutingPlan => compose({ date, length, mood: 'steady', events, allOut: true, ...extra });
+const simOf = (date: string, length: Length, o: { pace?: number } = {}): Sim => {
+  const holder = { whale: { at: { x: 20, z: 150 } as Pt | null }, air: { total: 0 } };
+  const cards = realCards(holder);
+  const sim = makeSim(planOf(date, length, Object.values(cards).map(choiceOf)), cards, { pace: o.pace, shared: holder });
+  (sim as unknown as { cards: unknown }).cards = cards;
+  return sim;
+};
+const evRows = (s: Sim) => s.outing.actual.filter((r) => r.kind === 'event');
+const restsHeld = (s: Sim): boolean => evRows(s).filter((r) => r.outcome === 'done').every((r) => (r.restBefore ?? 0) >= (r.restNeeded ?? 0) - 0.11);
+const types = (s: Sim): string[] => s.emitted.map((e) => e.type);
+
+/** a plan written by hand: warm, then the events given with a rest after each, the last rest a glide */
+function handPlan(events: OutingEvent[], seconds = 20, peak = 0): OutingPlan {
+  const segments: Segment[] = [{ kind: 'warm', seconds: 15, effort: 'easy' }];
+  let peakIndex = -1;
+  events.forEach((c, i) => {
+    if (i === peak) peakIndex = segments.length;
+    segments.push({ kind: 'event', seconds, effort: c.effort, event: choiceOf(c), peak: i === peak || undefined });
+    segments.push({ kind: i === events.length - 1 ? 'glide' : 'rest', seconds: 25, effort: 'easy' });
+  });
+  if (!events.length) segments.push({ kind: 'glide', seconds: 25, effort: 'easy' });
+  return { date: '2027-05-05', nth: 0, seed: 12345, length: 'dip', mood: 'steady', segments, peakIndex, totalSec: segments.reduce((s, x) => s + x.seconds, 0), eased: 0, welcomeBack: false, first: false, offer: null, skill: null, notes: [] };
+}
+const cardsOf = (list: OutingEvent[]): Record<string, OutingEvent> => Object.fromEntries(list.map((c) => [c.id, c]));
+
+// ------------------------------------------------------------------ starting
+{
+  const sim = simOf('2027-01-09', 'dip');
+  ok('before the player sets off the current is laid and waiting, and its clock has not started', sim.outing.phase === 'offered' && !sim.outing.started && !!sim.outing.legs[0] && sim.outing.t === 0 && (sim.outing.line(SPAWN)?.length ?? 0) >= 2);
+  sim.outing.begin(SPAWN);
+  ok('setting off says so: outing:start, then the first segment (the warm-up)', types(sim).join() === 'outing:start,outing:segment' && sim.emitted[0].data.length === 'dip' && sim.emitted[0].data.date === '2027-01-09' && sim.emitted[1].data.name === 'warm' && sim.emitted[1].data.index === 0, sim.emitted);
+  sim.outing.begin(SPAWN);
+  ok('setting off twice is setting off once', types(sim).filter((t) => t === 'outing:start').length === 1);
+  const auto = simOf('2027-01-09', 'dip');
+  auto.P.z -= 6; auto.outing.update(DT, auto.P);
+  ok('without being told, the clock starts when the player has moved five metres', auto.outing.started && types(auto)[0] === 'outing:start');
+}
+
+// ------------------------------------------------------------------ a player who follows the current: three lengths, several days
+{
+  const bad: string[] = [];
+  const times: Record<string, number[]> = { dip: [], swim: [], voyage: [] };
+  let outings = 0, eventsDone = 0, waits = 0;
+  for (const date of ['2027-01-09', '2027-03-21', '2027-06-02', '2027-08-15', '2027-10-30', '2027-12-06']) for (const length of ['dip', 'swim', 'voyage'] as Length[]) {
+    const sim = run(simOf(date, length), 4.2);
+    outings++;
+    const tag = `${date} ${length}`;
+    const planned = sim.plan.segments.filter((s) => s.kind === 'event').length;
+    const rows = evRows(sim), last = sim.outing.actual[sim.outing.actual.length - 1];
+    if (sim.outing.phase !== 'ended' || sim.ended.join() !== 'true') bad.push(`${tag}: phase ${sim.outing.phase} at ${Math.round(sim.t)} s, ended ${sim.ended.join()} (segment ${sim.outing.i}, ${sim.outing.seg.kind}${sim.outing.seg.event ? ' ' + sim.outing.seg.event.id : ''})`);
+    else {
+      if (rows.length !== planned || rows.some((r) => !['done', 'skipped'].includes(r.outcome))) bad.push(`${tag}: ${rows.map((r) => `${r.event} ${r.outcome}`).join(', ')} for ${planned} planned`);
+      if (!last || last.kind !== 'glide' || last.outcome !== 'done') bad.push(`${tag}: the last row is ${last?.kind} ${last?.outcome}`);
+      if (!restsHeld(sim)) bad.push(`${tag}: a rest shorter than its event: ${rows.map((r) => `${r.restBefore}/${r.restNeeded}`).join(' ')}`);
+      if (sim.results.length !== rows.filter((r) => r.outcome === 'done').length || sim.outing.results.length !== sim.results.length) bad.push(`${tag}: ${sim.results.length} results for ${rows.length} events`);
+      if (sim.linesNull.has('easy') || sim.linesNull.has('gate')) bad.push(`${tag}: nothing to follow in ${[...sim.linesNull].join(', ')}`);
+    }
+    eventsDone += rows.filter((r) => r.outcome === 'done').length;
+    waits = Math.max(waits, sim.outing.waitMax);
+    times[length].push(Math.round(sim.outing.t));
+  }
+  ok(`a player who follows the current reaches the ending of every outing (${outings} outings: six days, three lengths), every event taken, the glide home last, every rest as long as its event`, bad.length === 0, bad.slice(0, 5));
+  ok('and the events were really played', eventsDone >= outings * 2, { eventsDone, longestWaitAtAGate: Math.round(waits * 10) / 10, seconds: Object.fromEntries(Object.entries(times).map(([k, v]) => [k, [Math.min(...v), Math.max(...v)]])) });
+  const sim = run(simOf('2027-03-21', 'swim'), 4.2);
+  const seq = types(sim);
+  const offers = seq.filter((t) => t === 'event:offer').length, accepts = seq.filter((t) => t === 'event:accept').length, ends = sim.emitted.filter((e) => e.type === 'event:end');
+  ok('every event is offered, accepted and ended once, in that order, and the peak and the glide are announced', offers === accepts && accepts === ends.length && accepts === evRows(sim).length && seq.filter((t) => t === 'outing:peak').length === 1 && seq.filter((t) => t === 'outing:glide').length === 1 && seq.indexOf('event:offer') < seq.indexOf('event:accept') && seq.indexOf('event:accept') < seq.indexOf('event:end'), { offers, accepts, ends: ends.length });
+  ok('an event that runs is ticked twice a second', sim.emitted.filter((e) => e.type === 'event:tick').length >= evRows(sim).reduce((s, r) => s + r.seconds, 0) * 1.7);
+  ok('the end of an event carries its number and a mark of at least low water', ends.every((e) => typeof e.data.number === 'number' && (e.data.mark as number) >= 1 && typeof e.data.unit === 'string'), ends.map((e) => e.data));
+  const again = run(simOf('2027-03-21', 'swim'), 4.2);
+  ok('the same day played the same way is the same outing, to the tenth of a second', JSON.stringify(again.outing.actual) === JSON.stringify(sim.outing.actual));
+  ok('what happened is kept as rows that follow one another in time', sim.outing.actual.every((r, i, a) => i === 0 || r.at >= a[i - 1].at) && Math.abs(sim.outing.actual.reduce((s, r) => s + r.seconds, 0) - sim.outing.t) < 1.5, { rows: sim.outing.actual.length, sum: Math.round(sim.outing.actual.reduce((s, r) => s + r.seconds, 0)), t: Math.round(sim.outing.t) });
+  ok('while there is a current there is something to follow: in easy water, at a gate, and on a course', ['easy', 'gate', 'event'].every((p) => sim.phases.has(p as OutingPhase)) && !sim.linesNull.has('easy') && !sim.linesNull.has('gate') && !sim.linesNull.has('event:pod-run') && !sim.linesNull.has('event:against-the-tide') && !sim.linesNull.has('event:narrows'), [...sim.linesNull]);
+  ok('and nothing once it is over', sim.outing.line({ x: sim.P.x, z: sim.P.z }) === null && sim.outing.over);
+}
+
+// ------------------------------------------------------------------ fast and slow
+{
+  const fastBad: string[] = [], slowBad: string[] = [], eagerBad: string[] = [];
+  let waited = 0, early = 0;
+  for (const date of ['2027-01-09', '2027-06-02', '2027-10-30']) for (const length of ['dip', 'swim', 'voyage'] as Length[]) {
+    const fast = run(simOf(date, length), 8);
+    if (fast.ended.join() !== 'true' || !restsHeld(fast)) fastBad.push(`${date} ${length}: ended ${fast.ended.join()} rests ${evRows(fast).map((r) => `${r.restBefore}/${r.restNeeded}`).join(' ')}`);
+    waited += fast.outing.waitAll;
+    // through a gate before it opens (not waiting short of it): still no event before its rest is up
+    const eager = run(simOf(date, length), 8, { steer: (s) => follow(s, false) });
+    if (!restsHeld(eager)) fastBad.push(`${date} ${length}: an eager player began an event early`);
+    if (eager.ended.join() === 'true') early++;
+    else eagerBad.push(`${date} ${length}: in ${eager.outing.phase} at segment ${eager.outing.i} (${eager.outing.seg.event?.id}), gate open ${eager.outing.gateOpen}, rest ${Math.round(eager.outing.restT)}/${Math.round(eager.outing.restNeed)}, ${eager.outing.gate ? `${Math.round(dist(eager.P, eager.outing.gate))} m from the gate` : 'no gate'}, t ${Math.round(eager.t)}`);
+    const slow = run(simOf(date, length), 1.5, { maxT: 9000 });
+    if (slow.ended.join() !== 'true' || !restsHeld(slow)) slowBad.push(`${date} ${length}: ended ${slow.ended.join()} after ${Math.round(slow.t)} s in ${slow.outing.phase}`);
+  }
+  ok('a fast swimmer (8 m/s) reaches gates before they open, waits, and never begins an event before its rest is up', fastBad.length === 0 && waited > 0, { fastBad: fastBad.slice(0, 3), secondsWaitedInAll: Math.round(waited), eagerOutingsEnded: early });
+  ok('one who swims through a gate before it opens, and stays just beyond it, is taken to have said yes when it does', eagerBad.length === 0, eagerBad);
+  ok('a slow swimmer (1.5 m/s) still reaches every ending', slowBad.length === 0, slowBad.slice(0, 3));
+  const quick = run(simOf('2027-06-02', 'swim'), 6.5), gentle = run(simOf('2027-06-02', 'swim'), 2.5);
+  ok('the pace it learns moves toward the player\'s own (from 4.2: up for a quick one, down for a gentle one)', quick.outing.pace > 4.6 && quick.outing.pace <= 6.5 && gentle.outing.pace < 3.8 && gentle.outing.pace >= 2.5 && quick.outing.paceFactor > gentle.outing.paceFactor, { quick: +quick.outing.pace.toFixed(2), gentle: +gentle.outing.pace.toFixed(2) });
+}
+
+// ------------------------------------------------------------------ a gate passed by
+{
+  const past: Steer = (s) => {
+    const o = s.outing;
+    if (o.phase !== 'gate' || !o.gate || !o.gateOpen) return 'default';
+    const g = o.gate, fx = Math.sin(g.psi), fz = Math.cos(g.psi), side = g.width / 2 + 14;
+    const ahead = (s.P.x - g.x) * fx + (s.P.z - g.z) * fz, lat = (s.P.x - g.x) * fz - (s.P.z - g.z) * fx;
+    // out to fourteen metres beyond the post first, then on past the gate
+    const a = lat < side - 1 ? Math.min(ahead, -3) : 40;
+    return { x: g.x + fz * side + fx * a, z: g.z - fx * side + fz * a };
+  };
+  const cards = cardsOf([fake('one'), fake('two'), fake('three')]);
+  const sim = run(makeSim(handPlan(Object.values(cards)), cards), 4.2, { steer: past });
+  const rows = evRows(sim);
+  ok('swimming past a gate declines its event: said on the bus, counted, and the outing carries on to its ending', rows.length === 3 && rows.every((r) => r.outcome === 'declined' && r.seconds === 0) && sim.outing.declined === 3 && types(sim).filter((t) => t === 'event:decline').length === 3 && !types(sim).includes('event:accept') && sim.ended.join() === 'true', { rows: rows.map((r) => r.outcome), declined: sim.outing.declined, ended: sim.ended });
+  ok('a declined event is never begun, costs nothing and records nothing', Object.values(cards).every((c) => (c as ReturnType<typeof fake>).calls.begin === 0 && (c as ReturnType<typeof fake>).calls.end === 0) && sim.results.length === 0);
+  // decline the first, take the others
+  const cards2 = cardsOf([fake('one'), fake('two'), fake('three')]);
+  let n = 0, seen = -1;
+  const sim2 = run(makeSim(handPlan(Object.values(cards2)), cards2), 4.2, { steer: (s) => { if (s.outing.phase === 'gate' && s.outing.i !== seen) { seen = s.outing.i; n++; } return n === 1 ? past(s) : 'default'; } });
+  ok('one event let go and the next ones taken', evRows(sim2).map((r) => r.outcome).join() === 'declined,done,done' && sim2.ended.join() === 'true' && restsHeld(sim2), evRows(sim2).map((r) => r.outcome));
+  // swimming on down the bay beside the gate, far out to the side
+  const wide: Steer = (s) => { const o = s.outing; if (o.phase !== 'gate' || !o.gate || !o.gateOpen) return 'default'; const g = o.gate, fx = Math.sin(g.psi), fz = Math.cos(g.psi); const ahead = (s.P.x - g.x) * fx + (s.P.z - g.z) * fz, lat = (s.P.x - g.x) * fz - (s.P.z - g.z) * fx; const a = lat < 59 ? Math.min(ahead, -3) : 200; return { x: g.x + fz * 60 + fx * a, z: g.z - fx * 60 + fz * a }; };
+  const cards3 = cardsOf([fake('one')]);
+  const sim3 = run(makeSim(handPlan(Object.values(cards3)), cards3), 4.2, { steer: wide });
+  ok('swimming on well wide of a gate is also a no, once it lies seventy metres behind', evRows(sim3)[0].outcome === 'declined' && sim3.ended.join() === 'true');
+}
+
+// ------------------------------------------------------------------ the current waits
+{
+  const cards = cardsOf([fake('one'), fake('two')]);
+  const sim = makeSim(handPlan(Object.values(cards), 20), cards);
+  run(sim, 4.2, { until: (s) => s.outing.phase === 'easy' && s.outing.seg.kind === 'rest' && s.outing.segT > 3 });
+  const i0 = sim.outing.i, along0 = sim.outing.along, home = { x: sim.P.x, z: sim.P.z };
+  const leg = sim.outing.leg!;
+  const side = { x: home.x + Math.cos(heading(leg.pts[0], leg.pts[1])) * 60, z: home.z - Math.sin(heading(leg.pts[0], leg.pts[1])) * 60 };
+  let moved = false, back = false, minAlong = Infinity, maxOff = 0;
+  const t0 = sim.t;
+  run(sim, 4.2, { until: (s) => s.t - t0 >= 30, steer: () => side, each: (s) => { if (s.outing.i !== i0) moved = true; if (s.outing.along < along0 - 1e-9) back = true; minAlong = Math.min(minAlong, s.outing.along); maxOff = Math.max(maxOff, s.outing.off); } });
+  ok('a player who swims sixty metres off the current for half a minute: the outing does not move on without them', !moved && sim.outing.i === i0 && sim.outing.phase === 'easy' && !sim.outing.over, { segment: sim.outing.i, phase: sim.outing.phase, off: Math.round(maxOff) });
+  ok('and what they had made along it is kept', !back && minAlong >= along0 - 1e-9 && sim.outing.strayT > 5, { along0: Math.round(along0), minAlong: Math.round(minAlong), strayT: sim.outing.strayT });
+  ok('the line still leads from where they left it', (() => { const l = sim.outing.line({ x: sim.P.x, z: sim.P.z }); return !!l && l.length >= 2 && dist(l[0], home) < 6; })());
+  run(sim, 4.2);
+  ok('when they come back it resumes, and reaches its ending', sim.ended.join() === 'true' && evRows(sim).every((r) => r.outcome === 'done') && restsHeld(sim), { ended: sim.ended, rows: evRows(sim).map((r) => r.outcome) });
+  // a player who simply stops: nothing times out against them
+  const cards2 = cardsOf([fake('one')]);
+  const still = makeSim(handPlan(Object.values(cards2)), cards2);
+  run(still, 4.2, { until: (s) => s.outing.t > 4 });
+  run(still, 4.2, { maxT: 900, steer: () => null });
+  ok('a player who stops in the warm-up for a quarter of an hour is still in the warm-up', still.outing.phase === 'easy' && still.outing.seg.kind === 'warm' && !still.outing.over && still.emitted.every((e) => e.type !== 'event:decline'));
+  const gateWait = makeSim(handPlan(Object.values(cardsOf([fake('one')]))), cardsOf([fake('one')]));
+  run(gateWait, 4.2, { until: (s) => s.outing.phase === 'gate' });
+  run(gateWait, 4.2, { maxT: 900, steer: () => null });
+  ok('and one who stops short of an open gate for a quarter of an hour is still being offered it', gateWait.outing.phase === 'gate' && gateWait.outing.gateOpen && !gateWait.outing.over && !types(gateWait).includes('event:decline'));
+}
+
+// ------------------------------------------------------------------ the finish always succeeds
+{
+  const cards = cardsOf([fake('one')]);
+  const sim = makeSim(handPlan(Object.values(cards)), cards);
+  run(sim, 4.2, { until: (s) => s.outing.phase === 'easy' && s.outing.seg.kind === 'glide' && s.outing.segT > 2 });
+  const glide = sim.outing.seg.seconds;
+  run(sim, 4.2, { steer: () => null, maxT: 2000 });
+  const lastRow = sim.outing.actual[sim.outing.actual.length - 1];
+  ok('a player who stops in the glide home is brought the ending where they are, after the glide\'s time and two-thirds again and 25 s', sim.ended.join() === 'true' && lastRow.kind === 'glide' && lastRow.seconds >= glide * 1.7 + 25 - 0.2 && lastRow.seconds <= glide * 1.7 + 25 + 0.5, { glide, waited: lastRow.seconds, ended: sim.ended });
+  // Finish in the middle of an event
+  const c2 = fake('one');
+  const s2 = makeSim(handPlan([c2]), cardsOf([c2]));
+  run(s2, 4.2, { until: (s) => s.outing.phase === 'event' && s.outing.run!.t > 5 });
+  s2.outing.finishNow();
+  ok('Finish in the middle of an event puts it down once, with no mark, and ends the outing unfinished', s2.outing.over && s2.ended.join() === 'false' && c2.calls.abandon + c2.calls.end === 1 && c2.calls.abandon === 1 && !s2.emitted.some((e) => e.type === 'event:end' && (e.data.mark as number) > 0) && s2.results.length === 0 && evRows(s2)[0].outcome === 'cut', { calls: c2.calls, ended: s2.ended, row: evRows(s2)[0] });
+  s2.outing.finishNow(); s2.outing.update(DT, s2.P);
+  ok('Finish twice, or a frame after the end, changes nothing', s2.ended.length === 1 && c2.calls.abandon === 1);
+  // a card with no abandon(): end() is called instead, and its mark is not recorded
+  const c3 = fake('one', { abandon: undefined });
+  const s3 = makeSim(handPlan([c3]), cardsOf([c3]));
+  run(s3, 4.2, { until: (s) => s.outing.phase === 'event' && s.outing.run!.t > 5 });
+  s3.outing.finishNow();
+  ok('a card that cannot be abandoned is ended instead, once, and its mark is not recorded', c3.calls.end === 1 && s3.results.length === 0 && s3.ended.join() === 'false');
+  // Finish during the glide
+  const s4 = makeSim(handPlan([fake('one')]), cardsOf([fake('one')]));
+  run(s4, 4.2, { until: (s) => s.outing.phase === 'easy' && s.outing.seg.kind === 'glide' && s.outing.segT > 2 });
+  s4.outing.finishNow();
+  ok('Finish during the glide home counts as finished', s4.ended.join() === 'true' && s4.outing.over);
+  const s5 = makeSim(handPlan([fake('one')]), cardsOf([fake('one')]));
+  s5.outing.finishNow();
+  ok('Finish before setting off ends it without an ending to show', s5.outing.over && s5.ended.length === 0);
+  const s6 = makeSim(handPlan([fake('one')]), cardsOf([fake('one')]));
+  run(s6, 4.2, { until: (s) => s.outing.t > 3 });
+  s6.outing.finishNow();
+  ok('Finish in the warm-up ends it unfinished', s6.ended.join() === 'false');
+  const none = run(makeSim(handPlan([]), {}), 4.2);
+  ok('an outing with no event at all is a swim out and home, and it ends', none.ended.join() === 'true' && none.outing.actual.map((r) => r.kind).join() === 'warm,glide');
+  // an event whose card is not in the registry is passed over
+  const ghost = fake('gone');
+  const s7 = run(makeSim(handPlan([ghost, fake('one')]), cardsOf([fake('one')])), 4.2);
+  ok('an event whose card is not registered is passed over, and the outing goes on', evRows(s7).map((r) => `${r.event} ${r.outcome}`).join() === 'gone skipped,one done' && s7.ended.join() === 'true', evRows(s7).map((r) => `${r.event} ${r.outcome}`));
+}
+
+// ------------------------------------------------------------------ left in the middle
+{
+  const c = fake('one', { seconds: [20, 200] });
+  const sim = makeSim(handPlan([c], 120), cardsOf([c]));
+  run(sim, 4.2, { until: (s) => s.outing.phase === 'event' && s.outing.run!.t > 3 });
+  const from = { x: sim.P.x, z: sim.P.z };
+  run(sim, 6, { steer: (s) => (s.outing.phase === 'event' ? { x: from.x - 400, z: from.z } : 'default'), until: (s) => s.outing.phase !== 'event' });
+  const row = evRows(sim)[0];
+  ok('a player who swims well away from an event for eight seconds has left it: no mark, nothing recorded as finished', row.outcome === 'left' && c.calls.abandon === 1 && c.calls.end === 0 && sim.results.length === 1 && sim.results[0].mark === 0 && !sim.results[0].finished && row.seconds < 60, { row, calls: c.calls });
+  ok('leaving is said as an end with no mark, and the outing goes on to its ending', sim.emitted.some((e) => e.type === 'event:end' && e.data.mark === 0) && run(sim, 4.2).ended.join() === 'true');
+  ok('the rest after an event that was left is still as long as the time it ran', sim.outing.restNeed >= row.seconds - 0.2 && sim.outing.restNeed <= row.seconds + 0.2, { restNeed: sim.outing.restNeed, ran: row.seconds });
+}
+
+// ------------------------------------------------------------------ an event taken by coming near something that moves
+{
+  const holder = { whale: { at: { x: 20, z: 150 } as Pt | null }, air: { total: 0 } };
+  const e = escort() as OutingEvent & { bind(fn: () => Pt | null): void };
+  e.bind(() => holder.whale.at);
+  const sim = makeSim(handPlan([e], 35), cardsOf([e]), { shared: holder });
+  (sim as unknown as { cards: unknown }).cards = cardsOf([e]);
+  run(sim, 4.2, { until: (s) => s.outing.phase === 'gate' });
+  let far = Infinity;
+  run(sim, 4.2, { until: (s) => s.outing.phase === 'event', each: (s) => { if (s.outing.phase === 'gate') far = Math.min(far, dist(s.P, holder.whale.at!)); } });
+  ok('the escort is taken by coming within 21 m of the humpback (no gate to pass)', sim.outing.phase === 'event' && sim.outing.run!.ev.id === 'escort' && dist(sim.P, holder.whale.at!) < 21.5 && far >= 20 && types(sim).includes('event:accept'), { at: Math.round(dist(sim.P, holder.whale.at!) * 10) / 10, nearestWhileOffered: Math.round(far * 10) / 10 });
+  run(sim, 4.2);
+  ok('and it runs its time beside her and ends', evRows(sim)[0].outcome === 'done' && (evRows(sim)[0].number ?? 0) >= 25 && sim.ended.join() === 'true', evRows(sim)[0]);
+  // she is not about
+  const holder2 = { whale: { at: null as Pt | null }, air: { total: 0 } };
+  const e2 = escort() as OutingEvent & { bind(fn: () => Pt | null): void };
+  e2.bind(() => holder2.whale.at);
+  const sim2 = run(makeSim(handPlan([e2], 35), cardsOf([e2]), { shared: holder2 }), 4.2);
+  ok('when she is not about the escort is passed over without a word', evRows(sim2)[0].outcome === 'skipped' && !types(sim2).includes('event:offer') && !types(sim2).includes('event:decline') && sim2.ended.join() === 'true', evRows(sim2)[0]);
+  // she is about, and the player goes their own way: after eighty seconds the current moves on
+  const holder3 = { whale: { at: { x: 20, z: 150 } as Pt | null }, air: { total: 0 } };
+  const e3 = escort() as OutingEvent & { bind(fn: () => Pt | null): void };
+  e3.bind(() => holder3.whale.at);
+  const sim3 = makeSim(handPlan([e3], 35), cardsOf([e3]), { shared: holder3 });
+  run(sim3, 4.2, { until: (s) => s.outing.phase === 'gate' });
+  const t0 = sim3.t;
+  // (straight away from her)
+  run(sim3, 4.2, { steer: (s) => { if (s.outing.phase !== 'gate') return 'default'; const w = holder3.whale.at!, d = dist(s.P, w) || 1; return { x: s.P.x + ((s.P.x - w.x) / d) * 50, z: s.P.z + ((s.P.z - w.z) / d) * 50 }; }, until: (s) => s.outing.phase !== 'gate' });
+  ok('when the player goes their own way the offer stands for eighty seconds, then the current moves on', evRows(sim3)[0]?.outcome === 'declined' && sim3.t - t0 >= 79 && sim3.t - t0 < 120, { waited: Math.round(sim3.t - t0), row: evRows(sim3)[0] });
+}
+
+// ------------------------------------------------------------------ bodies change at the float
+{
+  const row = fake('crossing', { body: 'scull' }), swim = fake('pod');
+  const sim = makeSim(handPlan([row, swim], 20, 1), cardsOf([row, swim]));
+  run(sim, 4.2, { until: (s) => s.outing.phase === 'board' });
+  ok('an event for another body leads to the float first: the outing waits to be boarded', sim.outing.phase === 'board' && sim.emitted.some((e) => e.type === 'outing:segment' && e.data.name === 'board') && !types(sim).includes('event:offer'));
+  const l = sim.outing.line({ x: sim.P.x, z: sim.P.z });
+  ok('and the current leads to where she lies', !!l && l.length === 2 && l[1].x === 27 && l[1].z === 5, l);
+  run(sim, 4.2, { maxT: 600, steer: () => null });
+  ok('it waits there as long as it takes (ten minutes): nothing times out', sim.outing.phase === 'board' && !sim.outing.over && row.calls.begin === 0);
+  sim.body.is = 'scull';
+  sim.outing.update(DT, sim.P);
+  ok('once aboard the current carries on from the boat: a gate for her event, wider than a swimmer\'s', sim.outing.phase === 'gate' && !!sim.outing.gate && sim.outing.gate.width === 18, sim.outing.gate);
+  run(sim, 3, { until: (s) => s.outing.phase === 'event' });
+  ok('through the gate her event begins', sim.outing.phase === 'event' && row.calls.begin === 1);
+  run(sim, 3, { until: (s) => s.outing.phase !== 'event' });
+  ok('after it she is brought home: the outing waits for the player to step off', sim.outing.phase === 'ashore' && row.calls.end === 1 && sim.emitted.some((e) => e.type === 'outing:segment' && e.data.name === 'ashore'), sim.outing.phase);
+  const la = sim.outing.line({ x: sim.P.x, z: sim.P.z });
+  ok('and the current leads back to the float', !!la && la.length === 2 && la[1].x === 30 && la[1].z === 5);
+  run(sim, 3, { maxT: 300, steer: () => null });
+  ok('it waits there too', sim.outing.phase === 'ashore' && !sim.outing.over);
+  sim.body.is = 'dolphin';
+  run(sim, 4.2);
+  ok('ashore again, the outing carries on as a dolphin to its ending', sim.ended.join() === 'true' && swim.calls.begin === 1 && swim.calls.end === 1 && sim.outing.actual.map((r) => r.kind).join() === 'warm,board,event,ashore,rest,event,glide', sim.outing.actual.map((r) => r.kind));
+  ok('the rest before the dolphin\'s event was at least as long as the boat\'s event', restsHeld(sim), evRows(sim).map((r) => `${r.restBefore}/${r.restNeeded}`));
+  // two events for the same boat in a row: she is not brought home between them
+  const a = fake('crossing', { body: 'scull' }), b = fake('power-ten', { body: 'scull' });
+  const two = makeSim(handPlan([a, b], 20, 1), cardsOf([a, b]));
+  two.body.is = 'scull';
+  run(two, 3, { until: (s) => s.outing.phase === 'ashore' });
+  ok('two events for the same boat run one after the other without going home between', a.calls.end === 1 && b.calls.end === 1 && two.outing.actual.filter((r) => r.kind === 'ashore').length === 1 && two.outing.actual.filter((r) => r.kind === 'board').length === 0, two.outing.actual.map((r) => r.kind));
+  // changing body in the middle of an event leaves it
+  const c = fake('pod');
+  const mid = makeSim(handPlan([c], 60), cardsOf([c]));
+  run(mid, 4.2, { until: (s) => s.outing.phase === 'event' && s.outing.run!.t > 3 });
+  mid.body.is = 'scull';
+  mid.outing.update(DT, mid.P);
+  ok('changing body in the middle of an event leaves it', evRows(mid)[0].outcome === 'left' && c.calls.abandon === 1 && mid.outing.phase === 'ashore');
+  // an event for anybody
+  const any = fake('any-body', { body: 'any' });
+  const anySim = makeSim(handPlan([any]), cardsOf([any]));
+  anySim.body.is = 'scull';
+  run(anySim, 3, { until: (s) => s.outing.phase === 'event' || s.outing.over });
+  ok('an event whose body is "any" is offered to whoever the player is', anySim.outing.phase === 'event' && !anySim.phases.has('board'));
+}
+
+// ------------------------------------------------------------------ who says what
+{
+  const c = fake('one');
+  const sim = makeSim(handPlan([c]), cardsOf([c]));
+  sim.said.add('event:end|one'); sim.said.add('event:tick|one');
+  run(sim, 4.2);
+  ok('a card that says its own ticks and its own end is not spoken over', !types(sim).includes('event:end') && !types(sim).includes('event:tick') && types(sim).includes('event:accept') && sim.results.length === 1);
+  const st = sim.outing.state();
+  ok('the state it gives the harness is small and plain', JSON.stringify(st).length < 700 && st.phase === 'ended' && typeof st.t === 'number' && st.results === 1, JSON.stringify(st).length);
+}
+
+done();

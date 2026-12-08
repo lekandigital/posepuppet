@@ -7,7 +7,7 @@
 // director/events.ts). They hold no DOM, no engine and no storage: marks and par come to them
 // through the context.
 
-import { lineLength, pointAlong, project, type Pt } from '../../director/bay';
+import { lineLength, pointAlong, project, projectNear, type Pt } from '../../director/bay';
 import { crossing, type Gate, type OutingContext, type OutingEvent } from '../../director/events';
 import type { EventContext } from '../../kernel';
 
@@ -19,7 +19,7 @@ const asOuting = (c: EventContext): OutingContext => c as OutingContext;
 /** Hold a rhythm to stay with the pod. The number is the seconds spent in it. */
 export function podRun(): OutingEvent {
   let c: OutingContext | null = null;
-  let inPod = 0, s = 0, v = 4, len = 0, gap = 0;
+  let inPod = 0, s = 0, v = 4, len = 0, gap = 0, mine = 0;
   const release = (): void => { c?.luma?.release(); for (const p of c?.pod ?? []) p.release(); };
   return {
     id: 'pod-run', body: 'dolphin', name: 'Pod run', effort: 'steady', seconds: [40, 75], usesLegs: true, unit: 's',
@@ -31,12 +31,15 @@ export function podRun(): OutingEvent {
       inPod = 0; len = lineLength(c.course);
       // the pod swims at the player's own easy pace: staying with it is steadiness, not speed
       v = clamp(c.pace, 3.0, 5.4);
-      s = Math.min(len, project(c.course, c.now()).s + 7);
+      // (where the player is along it is followed from the gate on: a course that comes back beside
+      // itself must not put them on its way home)
+      mine = projectNear(c.course, c.now(), 0, 0, 40).s;
+      s = Math.min(len, mine + 7);
     },
     update(dt) {
       if (!c) return;
       const p = c.now();
-      const mine = project(c.course, p).s;
+      mine = projectNear(c.course, p, mine, 30, 70).s;
       gap = s - mine;
       // the pod holds its pace, eases when the player has dropped well back, and never runs away
       const speed = gap > 26 ? v * 0.5 : gap > 15 ? v * 0.82 : gap < 1.5 ? v * 1.15 : v;
@@ -69,11 +72,12 @@ export function againstTheTide(): OutingEvent {
     needs: { depth: 3, room: 240 }, better: 'higher', demo: 'pace',
     // room for a strong swimmer to keep going for the whole of it
     course: (seconds) => ({ room: seconds * 6.4 + 30, depth: 3 }),
-    par0: (seconds, pace) => Math.round(seconds * clamp(pace, 2.8, 5.2) * 0.95),
+    // (a held hard rhythm makes about a quarter more way than the player's easy pace)
+    par0: (seconds, pace) => Math.round(seconds * clamp(pace, 2.8, 5.2) * 1.25),
     begin(ctx) {
       c = asOuting(ctx);
       len = lineLength(c.course); t = 0; made = 0;
-      s0 = project(c.course, c.now()).s;
+      s0 = projectNear(c.course, c.now(), 0, 0, 40).s;
       // the player's own usual, and what would clearly beat it, as buoys on the water
       if (c.marks) {
         const names = ['high water', 'spring tide'];
@@ -88,7 +92,8 @@ export function againstTheTide(): OutingEvent {
     update(dt) {
       if (!c) return;
       t += dt;
-      made = Math.max(made, project(c.course, c.now()).s - s0);
+      // (made good ALONG the course, from where they last were on it: no credit for a course that comes back beside itself)
+      made = Math.max(made, projectNear(c.course, c.now(), s0 + made).s - s0);
       // Luma swims the player's par beside them: a partner a little better than their usual
       if (c.luma && c.par) {
         const at = pointAlong(c.course, Math.min(len, s0 + (c.par * 1.05 * t) / Math.max(c.seconds, 1)));

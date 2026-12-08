@@ -42,8 +42,8 @@ export const LIGHT = {
   racing: [0.95, 1.0, 0.8] as const,
 };
 
-const SPACING = 2.7;
-const UNDER_SPACING = 5.4;
+const SPACING = 2.2;
+const UNDER_SPACING = 4.4;
 
 const lineLen = (pts: Pt[]): number => { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); return s; };
 
@@ -72,9 +72,9 @@ export function ribbon(inp: RibbonInput, out: MoteSink): number {
       // a pulse of light running up the current, away from the player
       const pulse = Math.max(0, Math.sin((s - inp.t * 11 * dir) * 0.11));
       const near = Math.min(1, (s - 5) / 9), far = Math.min(1, (len - s) / 14 + 0.25);
-      const size = (0.36 + 0.5 * pulse * pulse * pulse) * (0.6 + 0.4 * near) * far;
-      const b = gain * (0.55 + 1.3 * pulse * pulse) * near * far;
-      out(x, h + 0.2 + 0.05 * Math.sin(s * 1.7 + inp.t * 2.1), z, size, c[0] * b, c[1] * b, c[2] * b, 0.95);
+      const size = (0.95 + 0.85 * pulse * pulse * pulse) * (0.55 + 0.45 * near) * far;
+      const b = gain * (0.6 + 1.3 * pulse * pulse) * near * far;
+      out(x, h + 0.42 + 0.06 * Math.sin(s * 1.7 + inp.t * 2.1), z, size, c[0] * b, c[1] * b, c[2] * b, 0.95);
     }
     const nu = Math.floor(len / UNDER_SPACING);
     for (let k = 0; k <= nu; k++) {
@@ -83,7 +83,7 @@ export function ribbon(inp: RibbonInput, out: MoteSink): number {
       const at = pointAlong(line, s);
       const pulse = Math.max(0, Math.sin((s - inp.t * 11 * dir) * 0.11));
       const b = gain * (0.5 + 0.9 * pulse) * Math.min(1, (len - s) / 14 + 0.25);
-      out(at.x, inp.sea - 2.0 - 0.5 * Math.sin(s * 0.13 + inp.t * 0.4), at.z, 0.34 + 0.3 * pulse, LIGHT.under[0] * b, LIGHT.under[1] * b, LIGHT.under[2] * b, 0.9);
+      out(at.x, inp.sea - 2.0 - 0.5 * Math.sin(s * 0.13 + inp.t * 0.4), at.z, 0.8 + 0.5 * pulse, LIGHT.under[0] * b, LIGHT.under[1] * b, LIGHT.under[2] * b, 0.9);
     }
   }
   const g = inp.gate;
@@ -97,7 +97,7 @@ export function ribbon(inp: RibbonInput, out: MoteSink): number {
       for (let j = 0; j < 7; j++) {
         const y = 0.5 + ((j + ((inp.t * 0.9) % 1)) / 7) * tall;
         const b = (g.open ? 1.5 : 0.7) * beat * (1 - (y - 0.5) / (tall + 0.6));
-        out(g.x + ax * half * side, inp.sea + y, g.z + az * half * side, 0.42, c[0] * b, c[1] * b, c[2] * b, 0.95);
+        out(g.x + ax * half * side, inp.sea + y, g.z + az * half * side, 0.9, c[0] * b, c[1] * b, c[2] * b, 0.95);
       }
     }
     // and across the water between them, once it is open
@@ -105,7 +105,7 @@ export function ribbon(inp: RibbonInput, out: MoteSink): number {
     for (let j = 0; j < across; j++) {
       const f = (j + 0.5) / 9 - 0.5;
       const b = (g.open ? 1.25 : 0.55) * beat;
-      out(g.x + ax * g.width * f, inp.sea + 0.28, g.z + az * g.width * f, 0.36, c[0] * b, c[1] * b, c[2] * b, 0.9);
+      out(g.x + ax * g.width * f, inp.sea + 0.45, g.z + az * g.width * f, 0.8, c[0] * b, c[1] * b, c[2] * b, 0.9);
     }
   }
   return measured;
