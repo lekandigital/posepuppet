@@ -145,7 +145,8 @@ export function rowStep(h: RowHull, s: RowState, oars: [OarCommand, OarCommand],
     const sweep = h.oar.outboard * o.rate; // along the normal
     const vn = vbx * nx + vbz * nz + sweep;
     let F = 0;
-    if (o.depth > 0.02) {
+    // (a blade barely touching the water still drags: a trailed blade steers by how deep it rides)
+    if (o.depth > 0.001) {
       F = kBlade * o.depth * vn * Math.abs(vn);
       const cap = h.maxBladeForce * (vn > 0 ? Math.max(0.15, o.effort) : 1.6);
       F = clamp(F, -cap, cap);
@@ -252,7 +253,10 @@ export function rowerStep(h: RowHull, r: Rower, it: RowIntent, dt: number): void
       const na = o.angle + clamp(target - o.angle, -2.5 * dt, 2.5 * dt);
       o.rate = (na - o.angle) / dt;
       o.angle = na;
-      o.depth = Math.min(1, o.depth + dt / 0.25);
+      // the blade is swung square to the middle of its arc in the AIR and then put in: buried on
+      // the way there it would row (from the catch) or back her (from the finish). Found by the
+      // headless body run: an arms-out moment while raising both arms moved the boat 1.3 m
+      o.depth = Math.abs(target - na) < 0.06 ? Math.min(1, o.depth + dt / 0.25) : Math.max(0, o.depth - dt / 0.1);
       o.effort = 1;
     }
     r.feather = Math.max(0, r.feather - dt / 0.2);
@@ -307,7 +311,9 @@ export function rowerStep(h: RowHull, r: Rower, it: RowIntent, dt: number): void
     const mid = (catchA + finishA) / 2, half = ((finishA - catchA) / 2) * span;
     const a0 = mid - half, a1 = mid + half;
     let target: number;
-    if (!r.rowing) target = 0.25;
+    // (easy: the oars go to rest, but not through the water: a blade still wet stays where it is
+    // until it is out, or coming off a hold it would give her a push)
+    if (!r.rowing) target = o.depth > 0.001 ? o.angle : 0.25;
     else if (p < DRIVE) target = a0 + (a1 - a0) * smooth(p / DRIVE);
     else target = a1 + (a0 - a1) * smooth((p - DRIVE) / (1 - DRIVE));
     const maxStep = 6 * dt;
@@ -377,6 +383,17 @@ const MAX_SWEEP = 7;
 const FOLLOW_W = 24;
 /** the blade comes out when it has not outrun the water for this long (s) */
 const SLIP_S = 0.07;
+/** Steering by body. On the pull the inside blade rides lighter the harder the lean; and between
+ *  pulls the inside blade is TRAILED, as deep as the lean is hard, which is how a sculler brings a
+ *  boat round: it drags, she slows a little and swings toward it. More pressure on the outside
+ *  blade (what rowerStep does) changes nothing at speed, because the blades are then nowhere near
+ *  the limit of the rower's force.
+ *    trailDepth  how deep the inside blade rides between pulls at a full lean (0 = out, 1 = buried)
+ *    trailFrom   the lean at which it first touches the water
+ *    light       how much lighter the inside blade rides on the pull at a full lean
+ *  Measured (test/arcade/row/follow.ts), regular rower, scull at 3 m/s: without the trailed blade a
+ *  full lean turned her 5 degrees a second (a circle of 35 m: she could not round a mark 70 m off). */
+export const STEER = { trailDepth: 0.024, trailFrom: 0.08, light: 0.9 };
 
 /**
  * The blades follow the hands. During the pull the oar's angle is the hands' own progress along the
@@ -443,10 +460,15 @@ export function rowerFollow(h: RowHull, r: Rower, f: Follower, it: FollowIntent,
     const o = r.oars[i];
     o.rate = clamp(o.rate + (FOLLOW_W * FOLLOW_W * (target - o.angle) - 2 * FOLLOW_W * o.rate) * dt, -MAX_SWEEP, MAX_SWEEP);
     o.angle += o.rate * dt;
-    o.depth += clamp((f.driving ? 1 : 0) - o.depth, -dt / 0.06, dt / 0.06);
     const bias = i === 0 ? it.steer : -it.steer;
+    // between pulls the inside blade trails, as deep as the lean is hard
+    const trail = !f.driving && bias < -STEER.trailFrom ? clamp((-bias - STEER.trailFrom) / (1 - STEER.trailFrom), 0, 1) * STEER.trailDepth : 0;
+    o.depth += clamp((f.driving ? 1 : trail) - o.depth, -dt / 0.06, dt / 0.06);
     o.effort = clamp(it.effort * (1 + 0.6 * bias), 0, 1.5);
-    if (bias < -0.25 && f.driving) o.depth *= 1 + bias * 0.9;
+    // on the pull the inside blade rides lighter the harder the lean (from the first degree of it:
+    // at speed the blades are not at the limit of the rower's force, so more pressure outside
+    // changes nothing and it is the lighter inside blade that turns her)
+    if (bias < 0 && f.driving) o.depth *= 1 + bias * STEER.light;
   }
   r.feather += clamp((f.driving ? 0 : 1) - r.feather, -dt / 0.12, dt / 0.12);
   // (for whoever draws a figure: the cycle's phase in rowerStep's terms, drive 0..0.4, recovery 0.4..1)

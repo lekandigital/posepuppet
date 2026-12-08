@@ -54,11 +54,15 @@ const r3 = (x: number): number => Math.round(x * 1000) / 1000;
   ok('reaching the top tier arms a power ten', up.includes('armed') && run.armed && !run.ten);
   const steady = row(run, 4, 1, 24);
   ok('rowing on at the same rate does not begin it', !steady.includes('ten') && !run.ten && run.armed);
+  const nudge = row(run, 1, 1, 26);
+  ok('one stroke a little quicker (26 after 24) does not', !nudge.includes('ten') && !run.ten);
   const lift = row(run, 1, 1, 28);
-  ok('lifting the rate by a tenth begins it', lift.includes('ten') && !!run.ten);
+  ok('a second quicker stroke does (two strokes averaging a tenth over the settled rate), and that stroke is the first of the ten', lift.includes('ten') && !!run.ten && run.ten!.strokes.length === 1, run.ten && run.ten.strokes.length);
+  const sharp = new Run(); row(sharp, 12, 1, 24);
+  ok('one stroke a fifth quicker begins it at once', row(sharp, 1, 1, 29).includes('ten') && sharp.ten!.strokes.length === 1);
   ok('full-length strokes in a ten are given more of the rower\'s force; short ones are not', run.effort(1, 1) > 1.15 && Math.abs(run.effort(0.6, 0.6) - new Run().effort(0.6, 0.6)) < 1e-9, [r3(run.effort(1, 1)), r3(run.effort(0.6, 0.6))]);
   let doneAt = -1;
-  for (let i = 1; i <= 12 && doneAt < 0; i++) { const c = run.stroke({ quality: 1, length: i === 4 ? 0.7 : 1, rate: 30 / 60, speed: 3 + i * 0.12 }); run.update(2, true); if (c.tenDone) doneAt = i; }
+  for (let i = 2; i <= 12 && doneAt < 0; i++) { const c = run.stroke({ quality: 1, length: i === 4 ? 0.7 : 1, rate: 30 / 60, speed: 3 + i * 0.12 }); run.update(2, true); if (c.tenDone) doneAt = i; }
   ok('it is ten strokes long', doneAt === 10, doneAt);
   ok('its number is the boat\'s speed at the tenth, and each stroke was scored on its length (nine of ten full)', !!run.lastTen && Math.abs(run.lastTen.speed - 4.2) < 1e-9 && run.lastTen.full === 9 && run.lastTen.strokes.length === 10, run.lastTen && { speed: run.lastTen.speed, full: run.lastTen.full });
   ok('afterwards the run is spent (the first tier at most) and another cannot be armed at once', run.tier <= 1 && !run.armed && run.cooldown > 10, { tier: run.tier, cooldown: run.cooldown });

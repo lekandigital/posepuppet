@@ -272,6 +272,7 @@ export class PowerTenEvent extends RowEvent {
       if (ten.strokes.length !== this.n) { this.n = ten.strokes.length; this.env.emit('event:tick', { event: this.id, number: ten.strokes[this.n - 1].speed, unit: this.unit }); }
     } else if (b.run.lastTen && b.run.lastTen !== this.before) {
       this.result = b.run.lastTen; this.n = 10;
+      this.env.emit('event:tick', { event: this.id, number: this.result.speed, unit: this.unit }); // the tenth
       this.finish(true);
     } else this.finish(true); // abandoned: no stroke for too long
     if (this.active && this.t > this.seconds[1]) this.finish(true);

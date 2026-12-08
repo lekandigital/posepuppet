@@ -228,13 +228,16 @@ export class RowingCraft {
 	counted( ctx, quality, length, hinge, rate, amp = 0 ) {
 
 		const s = this.s;
+		// this stroke's own rate: one over the time since the stroke before
+		const gap = ctx.now - this.last.t;
+		const inst = this.strokes > 0 && gap > 0.6 && gap < 4 ? 1 / gap : undefined;
 		this.strokes ++;
 		const metres = s.distance - this.distAtStroke;
 		this.distAtStroke = s.distance;
 		this.last = { quality, length, hinge, rate, metres, force: this.peakForce, t: ctx.now, amp };
 		if ( this.onStroke ) this.onStroke( this.last );
 		this.peakForce = 0;
-		const ch = this.run.stroke( { quality, length, rate, speed: this.speed } );
+		const ch = this.run.stroke( { quality, length, rate, inst, speed: this.speed } );
 		this.publish( ctx, ch );
 		if ( ctx.bus ) ctx.bus.emit( 'stroke', { craft: this.id, force: this.last.force, quality, rate, tier: this.run.tier, length } );
 

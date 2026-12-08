@@ -58,6 +58,20 @@ const r2 = (x: number): number => Math.round(x * 100) / 100;
   const right = row(SCULL, { spm: 26, effort: 0.54, steer: 0.9, seconds: 12, rest: 0.3 });
   const left = row(SCULL, { spm: 26, effort: 0.54, steer: -0.9, seconds: 12, rest: 0.3 });
   ok('leaning right turns her right, left turns her left: over 40 degrees in twelve seconds, resting at the finish or not', right.s.psi < -0.7 && left.s.psi > 0.7, [right.s.psi, left.s.psi].map((x) => Math.round((x * 180) / Math.PI)));
+  // under way: how far a lean of each size turns her, and what it costs
+  const turn = (h: RowHull, steer: number): { rate: number; kept: number } => {
+    const s = rowState(), r = makeRower(), f = makeFollower(); let ph = 0;
+    const step = (t: number, st: number): void => { if (Math.round(t * 120) % 4 === 0) ph = phaseAt(t, 26); rowerFollow(h, r, f, { active: true, phase: ph, rate: 26 / 60, effort: 0.54, steer: st, hold: false, u: s.u }, 1 / 120); rowStep(h, s, r.oars, 1 / 120); };
+    for (let i = 0; i < 30 * 120; i++) step(i / 120, 0);
+    const u0 = Math.hypot(s.u, s.v), psi0 = s.psi; let sum = 0;
+    for (let i = 30 * 120; i < 42 * 120; i++) { step(i / 120, steer); sum += Math.hypot(s.u, s.v); }
+    return { rate: ((psi0 - s.psi) * 180) / Math.PI / 12, kept: sum / (12 * 120) / u0 };
+  };
+  const t3 = turn(SCULL, 0.3), t6 = turn(SCULL, 0.6), t9 = turn(SCULL, 0.9);
+  ok('the scull at 3 m/s answers a lean in proportion: a third of a lean 2 to 5 degrees a second, two thirds 6 to 10, a full lean 10 to 15 (a circle of about 13 m)', t3.rate > 2 && t3.rate < 5 && t6.rate > 6 && t6.rate < 10 && t9.rate > 10 && t9.rate < 15, [t3.rate, t6.rate, t9.rate].map(r2));
+  ok('and a full lean costs her under a fifth of her speed (the trailed blade drags)', t9.kept > 0.8 && t9.kept < 1, r2(t9.kept));
+  const b9 = turn(ROWBOAT, 0.9);
+  ok('the rowboat comes round at 7 to 11 degrees a second under a full lean', b9.rate > 7 && b9.rate < 11, r2(b9.rate));
   const straight = row(SCULL, { spm: 26, seconds: 30 });
   ok('a straight pull keeps her straight', Math.abs(straight.s.psi) < 0.02, straight.s.psi);
 }

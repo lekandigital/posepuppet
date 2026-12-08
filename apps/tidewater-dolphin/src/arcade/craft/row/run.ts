@@ -36,8 +36,11 @@ export const RUN = {
     /** a stroke of at least this length is "full" and is given the extra force */
     fullLength: 0.85,
     boost: 1.22,
-    /** lifting the rate by this much over the settled rate begins an armed ten */
+    /** lifting the rate begins an armed ten: two strokes running that average this much over the
+     *  settled rate, or one stroke this much over it (liftOne). The stroke that shows the lift is
+     *  the first of the ten */
     lift: 1.1,
+    liftOne: 1.18,
     /** no stroke for this long abandons it (s) */
     abandonS: 4.5,
     /** what is left of the run afterwards, and how long before another can be armed (s) */
@@ -48,7 +51,13 @@ export const RUN = {
 
 export type Tier = 0 | 1 | 2 | 3;
 
-export interface StrokeFact { quality: number; length: number; rate: number; speed: number }
+export interface StrokeFact {
+  quality: number; length: number; speed: number;
+  /** the tracker's stroke rate, strokes a second (smoothed over the last few strokes) */
+  rate: number;
+  /** this stroke's own rate: one over the time since the stroke before (absent: the smoothed rate is used) */
+  inst?: number;
+}
 export interface TenStroke { n: number; quality: number; length: number; speed: number; full: boolean }
 export interface TenResult { speed: number; meanLength: number; full: number; strokes: TenStroke[]; seconds: number }
 
@@ -68,8 +77,13 @@ export class Run {
   /** the top tier has been reached: a power ten is there for the taking */
   armed = false;
   cooldown = 0;
-  /** the settled stroke rate (strokes a second) the lift is measured against */
+  /** the settled stroke rate (strokes a second) */
   baseRate = 0;
+  /** the settled rate when the ten was armed: the lift is measured against this, not against a
+   *  rate that follows the rower up (measured headless: nine seconds from lifting the rate to the
+   *  first stroke of the ten, with a base that kept following) */
+  armRate = 0;
+  private prevInst = 0;
   ten: { strokes: TenStroke[]; t: number; idle: number } | null = null;
   lastTen: TenResult | null = null;
   /** when true, reaching the top tier does not arm a ten (an event that wants steady rowing) */
@@ -108,6 +122,11 @@ export class Run {
     this.retier();
     if (this.tier !== before) out.tier = { tier: this.tier, direction: this.tier > before ? 'up' : 'down' };
 
+    // an armed ten is begun by lifting the rate; the stroke that shows the lift is its first
+    const inst = s.inst && s.inst > 0 ? s.inst : s.rate;
+    if (!this.ten && this.armed && this.armRate > 0 && (inst >= this.armRate * RUN.ten.liftOne || (this.prevInst > 0 && (inst + this.prevInst) / 2 >= this.armRate * RUN.ten.lift))) Object.assign(out, this.beginTen());
+    this.prevInst = inst;
+
     if (this.ten) {
       const t = this.ten;
       t.idle = 0;
@@ -129,13 +148,9 @@ export class Run {
       return out;
     }
 
-    // not in a ten: the settled rate follows the strokes; a lift over it begins an armed ten
-    if (this.armed && this.baseRate > 0 && s.rate >= this.baseRate * RUN.ten.lift) {
-      Object.assign(out, this.beginTen());
-      return out;
-    }
+    // not in a ten: the settled rate follows the strokes
     this.baseRate = this.baseRate > 0 ? this.baseRate + (s.rate - this.baseRate) * 0.3 : s.rate;
-    if (this.tier === 3 && !this.armed && this.cooldown <= 0 && !this.noTen) { this.armed = true; out.armed = true; }
+    if (this.tier === 3 && !this.armed && this.cooldown <= 0 && !this.noTen) { this.armed = true; this.armRate = this.baseRate; out.armed = true; }
     return out;
   }
 
@@ -158,7 +173,7 @@ export class Run {
   }
 
   reset(): void {
-    this.run = 0; this.tier = 0; this.armed = false; this.cooldown = 0; this.baseRate = 0; this.ten = null;
+    this.run = 0; this.tier = 0; this.armed = false; this.cooldown = 0; this.baseRate = 0; this.armRate = 0; this.prevInst = 0; this.ten = null;
   }
 
   private retier(force = false): void {
