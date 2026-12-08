@@ -71,6 +71,8 @@ const PAD_LOOK_RAD_PER_S = 1.8;
 /** keys that COUNT as control input (own the dolphin); utility keys never do */
 export const MODERN_CONTROL_KEYS: readonly string[] = ['w', 'a', 's', 'd', ' ', 'shift', 'x'];
 export const LEGACY_CONTROL_KEYS: readonly string[] = ['w', 'a', 's', 'd', ' ', 'shift', 'x', 'q', 'e'];
+/** modern keys plus C (hold to dive and wind the coil, let go to burst): only while the verb's model is set */
+export const VERB_CONTROL_KEYS: readonly string[] = [...MODERN_CONTROL_KEYS, 'c'];
 const UTILITY_KEYS: readonly string[] = ['r', 'v'];
 
 /** standard-mapping gamepad buttons (W3C Gamepad API) */
@@ -225,7 +227,8 @@ export function createSwimControls(win: ControlsWindow = window, hooks: SwimCont
   let dragX: number | null = null;
   let dragY: number | null = null;
 
-  const controlKeys = (): readonly string[] => (prefs.profile === 'legacy' ? LEGACY_CONTROL_KEYS : MODERN_CONTROL_KEYS);
+  // (the verb adds one key to the modern profile, and only while its model is set: C dives)
+  const controlKeys = (): readonly string[] => (prefs.profile === 'legacy' ? LEGACY_CONTROL_KEYS : verbModel ? VERB_CONTROL_KEYS : MODERN_CONTROL_KEYS);
   const anyControlHeld = (): boolean => controlKeys().some((k) => keys.has(k));
 
   const typing = (e: KeyboardEvent): boolean => {
@@ -243,6 +246,7 @@ export function createSwimControls(win: ControlsWindow = window, hooks: SwimCont
       case 'KeyQ': return 'q';
       case 'KeyE': return 'e';
       case 'KeyX': return 'x';
+      case 'KeyC': return 'c';
       case 'KeyR': return 'r';
       case 'KeyV': return 'v';
       default: return (e.key || '').toLowerCase();
@@ -462,7 +466,7 @@ export function createSwimControls(win: ControlsWindow = window, hooks: SwimCont
       burst: keys.has('shift'),
       brake: keys.has('x'),
       swim: swimming ? 1 : 0,
-      depthTrim: 0,
+      depthTrim: verbModel && keys.has('c') ? 1 : 0, // the verb: C is the squat
       autopilot: false,
     };
   }

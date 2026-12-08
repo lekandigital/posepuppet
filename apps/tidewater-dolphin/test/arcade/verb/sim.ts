@@ -115,7 +115,12 @@ const leap = (vy: number, depth = 4, form = 1, spin = 0): { rise: number; apex: 
   run(s, 1.2, { swim: 1 });
   ok('it lands within a second, clean, with more speed than it had', s.state.phase === 'swim' && s.verb!.entry.hop && s.verb!.entry.clean && s.state.speed > before + 0.1, { before: +before.toFixed(2), after: +s.state.speed.toFixed(2) });
   for (let i = 0; i < 6; i++) { s.hop(0.7); run(s, 1.0, { swim: 1 }); }
-  ok('a run of hops travels faster than swimming at the same tier, within its cap', s.state.speed > 6.5 + 1.0 && s.state.speed <= 6.5 + VERB_SIM.HOP_OVER + SIM.TAP_OVERSHOOT + 1e-6, +s.state.speed.toFixed(2));
+  ok('a run of hops travels faster than swimming at the same tier, within its cap', s.state.speed > 6.5 + 1.0 && s.state.speed <= 6.5 + VERB_SIM.HOP_OVER + 1e-6, +s.state.speed.toFixed(2));
+  const top = mk(); top.setVerbCruise(9);
+  run(top, 5, { swim: 1 });
+  let fastest = 0;
+  for (let i = 0; i < 10; i++) { top.hop(0.7); run(top, 1.0, { swim: 1 }, () => { fastest = Math.max(fastest, top.state.speed, Math.hypot(top.state.vx, top.state.vz)); }); }
+  ok('at the top tier skipping tops out at about the fastest a real dolphin goes', fastest > 9.5 && fastest <= VERB_SIM.HOP_MAX_SPEED + 1e-6, +fastest.toFixed(2));
   run(s, 4, { swim: 1 });
   ok('stop hopping and the speed comes back to cruise', Math.abs(s.state.speed - 6.5) < 0.3, +s.state.speed.toFixed(2));
   const deep = mk(); deep.state.y = -4;

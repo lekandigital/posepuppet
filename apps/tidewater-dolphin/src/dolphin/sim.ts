@@ -189,7 +189,8 @@ export const VERB_SIM = {
   HOP_VY: 3.6,               // m/s upward
   HOP_GRAVITY: 10,           // a skip is quicker than a leap
   HOP_MAX_DEPTH: 1.6,        // m below the resting ceiling: deeper than this there is no skip
-  HOP_OVER: 2.5,             // m/s a run of skips may carry above the cruising speed
+  HOP_OVER: 2.5,             // m/s a run of skips may carry above the cruising speed …
+  HOP_MAX_SPEED: 10.5,       // … but never beyond this (about the fastest a bottlenose dolphin goes; 11.5 was measured without it)
   HOP_HOLD_S: 1.3,           // the speed above cruise is held this long after a skip lands
   // swimming
   FLOAT_DEPTH: 0.9,          // m — the cruising depth a standing player's dolphin returns to
@@ -409,7 +410,7 @@ export class SwimSim {
     if (!v || s.phase !== 'swim' || v.launch) return false;
     if (SIM.SURFACE_Y - s.y > VERB_SIM.HOP_MAX_DEPTH) return false;
     if (this.ceilAt && this.ceilAt(s.x, s.z) < 1e6) return false;
-    s.speed = Math.min(s.speed + boost, Math.max(s.speed, v.cruise + VERB_SIM.HOP_OVER));
+    s.speed = Math.min(s.speed + boost, Math.max(s.speed, Math.min(v.cruise + VERB_SIM.HOP_OVER, VERB_SIM.HOP_MAX_SPEED)));
     s.phase = 'air';
     s.vx = Math.sin(s.yaw) * s.speed;
     s.vz = Math.cos(s.yaw) * s.speed;
@@ -631,7 +632,7 @@ export class SwimSim {
     // re-entry, a tail-stroke lunge) bleeds back down — the speed never steps.
     // (the verb: cruise rises with the surge tier, and a run of skips may hold speed above it)
     const cruise = verb ? verb.cruise : SIM.MAX_SPEED;
-    const cap = Math.max(intent.burst ? SIM.BURST_MAX_SPEED : SIM.MAX_SPEED, cruise) + (verb && verb.hopHold > 0 ? VERB_SIM.HOP_OVER : 0);
+    const cap = Math.max(intent.burst ? SIM.BURST_MAX_SPEED : SIM.MAX_SPEED, cruise) + (verb && verb.hopHold > 0 ? Math.max(0, Math.min(VERB_SIM.HOP_OVER, VERB_SIM.HOP_MAX_SPEED - cruise)) : 0);
     if (intent.kicks > 0) {
       const amp = SIM.KICK_AMP_FLOOR + (1 - SIM.KICK_AMP_FLOOR) * clamp(intent.kickAmp, 0, 1);
       s.surge += intent.kicks * SIM.KICK_IMPULSE * amp;
@@ -661,7 +662,7 @@ export class SwimSim {
     } else if (this.assist === 'full' && !intent.autopilot && s.speed < SIM.DRIFT_SPEED) {
       s.speed += ((SIM.DRIFT_SPEED - s.speed) * dt) / SIM.DRIFT_TAU; // never strands
     }
-    s.speed = clamp(s.speed, 0, (verb ? Math.max(SIM.BURST_MAX_SPEED, cap) : SIM.BURST_MAX_SPEED) + SIM.TAP_OVERSHOOT);
+    s.speed = clamp(s.speed, 0, verb ? Math.max(SIM.BURST_MAX_SPEED + SIM.TAP_OVERSHOOT, cap) : SIM.BURST_MAX_SPEED + SIM.TAP_OVERSHOOT);
 
     // --- velocity chases facing (Track E: body leads, velocity follows) ---
     const cp = Math.cos(s.pitch);
