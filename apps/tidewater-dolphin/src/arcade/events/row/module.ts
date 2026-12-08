@@ -8,18 +8,34 @@
 //     through it begins the day's event (they take turns by the date; ?rowEvent= names one);
 //   - the bar carries a button for each (and 1, 2, 3 on the keyboard); 0 ends one;
 //   - ?rowBegin begins the day's event a few seconds after boarding (tests, demonstrations).
-// The runner stands down when the arcade has a director (`arcade.director`): the cards stay.
+// The runner stands down when the arcade has a director (`arcade.director`): the cards stay, under
+// the ids the director's composer knows (`crossing`, `power-ten`, `regatta`, and `…:rowboat`).
+//
+// RIVALS, for 09 Playtest Lab: `arcade.rowCourse.addRival(boat, name, run)` hands in a crew's row
+// of the regatta in 02's ghost format (five numbers a sample: t, x, y, z, yaw); up to three are
+// raced instead of the stand-in crews. `arcade.rowCourse.course(boat)` is the lane, `.best(boat)`
+// the player's best time, `.par(boat)` the boat's par.
 //
 // What a playtest reads: window.__ARCADE.state(['rowEvents']).
 import { defineModule, hashString } from '../../kernel';
 import type { Arcade } from '../../index';
 import type { Run } from '../../craft/row/run';
-import { DAY_GATE, type P2 } from './course';
+import { DAY_GATE, PAR, REGATTA, crewFromRun, type GhostRun, type Lane, type P2 } from './course';
 import { makeRowEvents, Regatta, ROW_EVENT_KINDS, type RowBoat, type RowEnv, type RowEvent, type RowEventKind } from './events';
 
 interface RowCraftLike { kind: string; id: string; facts(): RowBoat & { body: boolean }; run: Run; coxTarget?: P2 | null }
 
 const LABEL: Record<RowEventKind, string> = { crossing: 'The crossing', powerten: 'The power ten', regatta: 'The regatta' };
+/** the card's id for a kind and a boat (the scull's are the plain names the director's composer knows) */
+const cardId = (kind: RowEventKind, boat: string): string => `${kind === 'powerten' ? 'power-ten' : kind}${boat === 'scull' ? '' : ':' + boat}`;
+
+export interface RowCourseApi {
+  course(boat: 'scull' | 'rowboat'): Lane;
+  par(boat: 'scull' | 'rowboat'): number;
+  best(boat: 'scull' | 'rowboat'): number | null;
+  /** a rival crew's row of the regatta; false when the run is not a row of this course */
+  addRival(boat: 'scull' | 'rowboat', name: string, run: GhostRun): boolean;
+}
 const RESULT_S = 7;
 const REARM_S = 18;
 
@@ -27,7 +43,7 @@ export default defineModule({
   id: 'events/row',
   order: 62,
   install(k, a) {
-    const arcade = a as Arcade & { director?: unknown };
+    const arcade = a as Arcade & { director?: unknown; rowCourse?: RowCourseApi };
     const app = arcade.app;
     const store = arcade.progress.section('row', { best: {} as Record<string, number> });
     const craft = (): RowCraftLike | null => {
@@ -51,6 +67,20 @@ export default defineModule({
     };
     const events = makeRowEvents(env);
     for (const e of events) k.registry.events.add(e);
+    const regattaOf = (boat: string): Regatta => events.find((x) => x.id === cardId('regatta', boat)) as Regatta;
+    arcade.rowCourse = {
+      course: (boat) => REGATTA[boat],
+      par: (boat) => PAR[boat].regatta,
+      best: (boat) => env.best(cardId('regatta', boat)),
+      addRival: (boat, name, run) => {
+        const reg = regattaOf(boat);
+        const crew = crewFromRun(REGATTA[boat], name, reg.rivals.length, run);
+        if (!crew) return false;
+        reg.rivals.push(crew);
+        reg.rivals.sort((x, y) => y.time - x.time); // gentlest first
+        return true;
+      },
+    };
 
     // ---- the stand-in director
     let active: RowEvent | null = null;
@@ -61,6 +91,14 @@ export default defineModule({
     let gateD: number | null = null;
     let last: Record<string, unknown> | null = null;
     let shown = '';
+    // the cue slot is shared: say a line once when it changes, take down only this module's own
+    let myCue: { text: string; glyph?: string } | null = null;
+    const sayCue = (text: string | null): void => {
+      if (text === (myCue ? myCue.text : null)) return;
+      if (!text) { if (k.hud.cue.get() === myCue) k.hud.cue.set(null); myCue = null; return; }
+      myCue = { text, glyph: 'row' };
+      k.hud.cue.set(myCue);
+    };
     const want = k.flags.get('rowEvent');
     const today = (): RowEventKind => {
       if (want && (ROW_EVENT_KINDS as readonly string[]).includes(want)) return want as RowEventKind;
@@ -71,7 +109,7 @@ export default defineModule({
     const begin = (kind: RowEventKind): void => {
       const c = craft();
       if (!c || active) return;
-      const e = events.find((x) => x.id === `${kind}:${c.id}`);
+      const e = events.find((x) => x.id === cardId(kind, c.id));
       if (!e) return;
       active = e;
       resultT = 0;
@@ -84,8 +122,8 @@ export default defineModule({
       last = { id: active.id, number: Math.round(active.number() * 100) / 100, unit: active.unit, mark: active.mark, best: active.best, refused: active.refused, seconds: Math.round(active.t * 10) / 10, ...(active instanceof Regatta ? { time: Math.round(active.time * 10) / 10, place: active.place } : {}) };
       active = null;
       k.hud.number.set('row:event', null);
-      k.hud.cue.set(null);
-      k.markers.clearAll('row:crossing'); k.markers.clearAll('row:powerten'); k.markers.clearAll('row:regatta');
+      sayCue(null);
+      k.markers.clearAll('row:crossing'); k.markers.clearAll('row:power-ten'); k.markers.clearAll('row:regatta');
       const c = craft();
       if (c) c.coxTarget = null;
       rearm = REARM_S;
@@ -132,8 +170,7 @@ export default defineModule({
         if (active) {
           if (active.active && !f.paused) active.update(f.dt);
           k.hud.number.set('row:event', active.view());
-          const cue = active.cue();
-          k.hud.cue.set(cue ? { text: cue, glyph: 'row' } : null);
+          sayCue(active.cue() || null);
           const tgt = (active as RowEvent & { target?(): P2 | null }).target?.() ?? null;
           c.coxTarget = active.active ? tgt : null;
           if (active.finished) { resultT += f.dt; if (resultT > RESULT_S) clear(); }
@@ -158,7 +195,7 @@ export default defineModule({
         active: e ? e.id : null, phase: e ? e.phase : 'idle', number: e ? Math.round(e.number() * 100) / 100 : null, mark: e ? e.mark : null,
         t: e ? Math.round(e.t * 10) / 10 : 0, refused: e ? e.refused : null, cue: e ? e.cue() : null,
         target: e ? (e as RowEvent & { target?(): P2 | null }).target?.() ?? null : null,
-        regatta: reg ? { clock: Math.round(reg.clock * 10) / 10, place: reg.place, time: Math.round(reg.time * 10) / 10, crews: reg.crews.map((g) => ({ name: g.name, lane: g.lane, time: Math.round(g.time * 10) / 10 })), course: reg.course } : null,
+        regatta: reg ? { clock: Math.round(reg.clock * 10) / 10, place: reg.place, time: Math.round(reg.time * 10) / 10, crews: reg.crews.map((g) => ({ name: g.name, lane: g.lane, time: Math.round(g.time * 10) / 10 })), course: reg.lane } : null,
         last, best: store.data.best,
         cards: events.map((x) => x.id),
       };

@@ -2,7 +2,7 @@
 // terrain, the ghost crews, and each event run from begin to end with a boat that is moved by hand.
 //   npx tsx test/arcade/row/events.ts
 import { ok, done } from '../_t';
-import { REGATTA, DAY_GATE, PAR, along, pointOn, clearWater, farMark, ghostCrews, ghostAt, placeOf, markFor, markForPlace } from '../../../src/arcade/events/row/course';
+import { REGATTA, DAY_GATE, PAR, along, pointOn, clearWater, farMark, ghostCrews, ghostAt, placeOf, markFor, markForPlace, crewFromRun } from '../../../src/arcade/events/row/course';
 import { Crossing, PowerTenEvent, Regatta, makeRowEvents, type RowBoat, type RowEnv } from '../../../src/arcade/events/row/events';
 import { Run } from '../../../src/arcade/craft/row/run';
 import type { Marker } from '../../../src/arcade/kernel/markers';
@@ -89,12 +89,12 @@ function rowTo(s: Sim, e: { update(dt: number): void; finished: boolean }, to: (
   const s = sim('scull');
   const e = new Crossing('scull', s.env);
   e.begin();
-  ok('a crossing begins with a buoy on a far mark, and keeps the run from arming a power ten', e.phase === 'live' && s.markers.has('row:crossing:scull:buoy') && s.boat.run.noTen);
+  ok('a crossing begins with a buoy on a far mark, and keeps the run from arming a power ten', e.phase === 'live' && s.markers.has('row:crossing:buoy') && s.boat.run.noTen);
   const t = rowTo(s, e, () => e.target(), 3.2, 2.5, 200);
   ok('rowed at 3.2 m/s and 24 a minute it ends at the mark with eight metres to the stroke, marked by the scull\'s own thresholds', e.finished && Math.abs(e.number() - 8) < 0.4 && e.mark === markFor(8, PAR.scull.crossing) && e.mark >= 1, { t: r2(t), number: r2(e.number()), mark: e.mark });
   ok('it said so on the bus once, tidied its markers, and gave the run back', s.out.filter((o) => o.type === 'event:end').length === 1 && s.out.at(-1)!.data.mark === e.mark && s.markers.size === 0 && !s.boat.run.noTen, s.out.at(-1));
   ok('ticks carried the number on every stroke', s.out.filter((o) => o.type === 'event:tick').length > 20);
-  ok('a best is kept, and a second crossing shows it', s.best['crossing:scull'] > 7 && (() => { const e2 = new Crossing('scull', s.env); e2.begin(); return (e2.view()!.footStrong ?? '').startsWith('best'); })());
+  ok('a best is kept, and a second crossing shows it', s.best['crossing'] > 7 && (() => { const e2 = new Crossing('scull', s.env); e2.begin(); return (e2.view()!.footStrong ?? '').startsWith('best'); })());
   // short quick strokes get there too, for less
   const q = sim('scull'); const eq = new Crossing('scull', q.env); eq.begin();
   rowTo(q, eq, () => eq.target(), 3.2, 1.4, 200, 0.5);
@@ -126,17 +126,17 @@ function rowTo(s: Sim, e: { update(dt: number): void; finished: boolean }, to: (
   const s = sim('scull', 5, 20);
   const e = new Regatta('scull', s.env);
   e.begin();
-  ok('a regatta sets its gates and the edges of the player\'s lane, within the marker pool', e.phase === 'approach' && s.markers.has('row:regatta:scull:start') && s.markers.has('row:regatta:scull:finish') && (() => { const d = poolDemand([...s.markers.values()]); return d.pylon <= 8 && d.float <= MARKER_POOL.float && d.float >= 30; })(), poolDemand([...s.markers.values()]));
+  ok('a regatta sets its gates and the edges of the player\'s lane, within the marker pool', e.phase === 'approach' && s.markers.has('row:regatta:start') && s.markers.has('row:regatta:finish') && (() => { const d = poolDemand([...s.markers.values()]); return d.pylon <= 8 && d.float <= MARKER_POOL.float && d.float >= 30; })(), poolDemand([...s.markers.values()]));
   ok('with no best on record the crews are set against the boat\'s par', e.crews[1].time === PAR.scull.regatta, e.crews.map((g) => [g.name, g.time]));
   rowTo(s, e, () => e.target(), 3.6, 2.3, 10);
-  ok('the clock does not run before the start line', e.phase === 'approach' && e.clock === 0 && along(e.course, s.boat).d < 0, { d: r2(along(e.course, s.boat).d) });
+  ok('the clock does not run before the start line', e.phase === 'approach' && e.clock === 0 && along(e.lane, s.boat).d < 0, { d: r2(along(e.lane, s.boat).d) });
   rowTo(s, e, () => e.target(), 3.6, 2.3, 3);
-  ok('it starts as she crosses it', e.phase === 'live' && e.clock > 0 && Math.abs(e.clock - along(e.course, s.boat).d / 3.6) < 0.05, { clock: r2(e.clock), d: r2(along(e.course, s.boat).d) });
-  ok('the crews are drawn in their own lanes as she goes', ['Kestrel', 'Heron', 'Tern'].every((n) => s.markers.has(`row:regatta:scull:ghost:${n}`)) && Math.abs(along(e.course, s.markers.get('row:regatta:scull:ghost:Tern')!).off - 28) < 1e-6);
+  ok('it starts as she crosses it', e.phase === 'live' && e.clock > 0 && Math.abs(e.clock - along(e.lane, s.boat).d / 3.6) < 0.05, { clock: r2(e.clock), d: r2(along(e.lane, s.boat).d) });
+  ok('the crews are drawn in their own lanes as she goes', ['Kestrel', 'Heron', 'Tern'].every((n) => s.markers.has(`row:regatta:ghost:${n}`)) && Math.abs(along(e.lane, s.markers.get('row:regatta:ghost:Tern')!).off - 28) < 1e-6);
   rowTo(s, e, () => e.target(), 3.6, 2.3, 300);
   ok('500 m at 3.6 m/s takes 139 s: ahead of two crews, behind the quickest (second: two marks)', e.finished && Math.abs(e.time - 500 / 3.6) < 0.6 && e.place === 2 && e.mark === 2, { time: r2(e.time), place: e.place, mark: e.mark });
-  ok('the time is kept as her best, and the next regatta races it by name', Math.abs(s.best['regatta:scull'] - e.time) < 0.06 && (() => { const e2 = new Regatta('scull', s.env); e2.begin(); return e2.crews[1].name === 'Your best' && Math.abs(e2.crews[1].time - s.best['regatta:scull']) < 1e-9; })());
-  ok('everything it placed is gone', s.markers.size === 0 || [...s.markers.keys()].every((k) => !k.startsWith('row:regatta:scull:ghost')));
+  ok('the time is kept as her best, and the next regatta races it by name', Math.abs(s.best['regatta'] - e.time) < 0.06 && (() => { const e2 = new Regatta('scull', s.env); e2.begin(); return e2.crews[1].name === 'Your best' && Math.abs(e2.crews[1].time - s.best['regatta']) < 1e-9; })());
+  ok('everything it placed is gone', s.markers.size === 0 || [...s.markers.keys()].every((k) => !k.startsWith('row:regatta:ghost')));
   // a slow row
   const w = sim('rowboat', 5, 20); const ew = new Regatta('rowboat', w.env); ew.begin();
   rowTo(w, ew, () => ew.target(), 1.6, 2.4, 400);
@@ -147,14 +147,48 @@ function rowTo(s: Sim, e: { update(dt: number): void; finished: boolean }, to: (
   ok('a boat that never comes to the start is let off after two and a half minutes', en.finished && en.mark === 0 && en.place === 0);
   // starting beyond the line: she has to come back behind it
   const b = sim('scull', 5, 90); const eb = new Regatta('scull', b.env); eb.begin();
-  ok('begun beyond the start line, the cue sends her back behind it', eb.cue().includes('behind the start line') && along(eb.course, eb.target()!).d < -20);
+  ok('begun beyond the start line, the cue sends her back behind it', eb.cue().includes('behind the start line') && along(eb.lane, eb.target()!).d < -20);
   rowTo(b, eb, () => eb.target(), 3, 2.3, 60);
-  ok('and from there she is sent through the gate: the race starts', eb.phase === 'live' && eb.clock > 0, { phase: eb.phase, d: r2(along(eb.course, b.boat).d) });
+  ok('and from there she is sent through the gate: the race starts', eb.phase === 'live' && eb.clock > 0, { phase: eb.phase, d: r2(along(eb.lane, b.boat).d) });
 }
 {
   const s = sim('scull');
   const all = makeRowEvents(s.env);
   ok('six cards: three events for each of the two boats, each with a unit, a length in seconds and an effort', all.length === 6 && new Set(all.map((e) => e.id)).size === 6 && all.every((e) => e.unit && e.seconds[0] > 0 && e.seconds[1] >= e.seconds[0] && ['easy', 'steady', 'hard'].includes(e.effort)), all.map((e) => e.id));
+  ok('the scull\'s cards carry the plain ids the director\'s composer knows (its stand-in `crossing` gives way to this one)', ['crossing', 'power-ten', 'regatta', 'crossing:rowboat', 'power-ten:rowboat', 'regatta:rowboat'].every((id) => all.some((e) => e.id === id)));
+  ok('each card says what it asks of the water, shows nothing by Luma, and the regatta\'s number (a place) is better lower', all.every((e) => { const c = (e as unknown as { course(s: number, p: number): { room: number; depth: number } }).course(90, 3); return c.room >= 60 && c.depth >= 1.5 && e.demo === 'none'; }) && all.find((e) => e.id === 'regatta')!.better === 'lower' && all.find((e) => e.id === 'crossing')!.better === 'higher' && all.find((e) => e.id === 'regatta')!.format(2) === '2nd');
+}
+{
+  // begun by the director: its own gate and course
+  const s = sim('scull', 5, 40);
+  const e = new Crossing('scull', s.env);
+  e.begin({ site: { x: 5, z: 40, psi: 0 }, course: [{ x: 5, z: 40 }, { x: 30, z: 150 }, { x: 60, z: 260 }] } as never);
+  ok('handed the director\'s course, a crossing rows to its end', e.phase === 'live' && Math.abs(e.target()!.x - 60) < 1e-9 && Math.abs(e.target()!.z - 260) < 1e-9, e.target());
+  e.abandon();
+  ok('abandoned (she rowed away), it tidies up and publishes nothing', e.finished && e.mark === 0 && s.markers.size === 0 && s.out.filter((o) => o.type === 'event:end').length === 0 && !s.boat.run.noTen);
+  const r = sim('scull', 5, 61);
+  const er = new Regatta('scull', r.env);
+  er.begin({ site: { x: 5, z: 60, psi: 0 } } as never);
+  ok('begun at the director\'s gate on open water, the regatta is rowed straight on from it and the clock starts at once', er.phase === 'live' && Math.abs(er.lane.start.z - 60) < 1e-9 && er.lane.lengthM === 500);
+  const blocked = sim('scull', 5, -20);
+  const eb = new Regatta('scull', blocked.env);
+  eb.begin({ site: { x: 5, z: -20, psi: Math.PI } } as never); // a gate pointing at the beach
+  ok('a gate whose line runs ashore is not raced: the bay course is used, and she is sent to its start', eb.phase === 'approach' && eb.lane.start.z === 60 && eb.lane.finish.z === 560);
+}
+{
+  // rivals in 02's ghost format: five numbers a sample (t, x, y, z, yaw), four samples a second
+  const c = REGATTA.scull;
+  const run = (v: number): { seconds: number; samples: number[] } => { const samples: number[] = []; for (let t = 0; t <= 520 / v + 6; t += 0.25) { const p = pointOn(c, -20 + v * t, 0); samples.push(t, p.x, 0, p.z, 0); } return { seconds: 520 / v + 6, samples }; };
+  const crew = crewFromRun(c, 'Osprey', 0, run(4));
+  ok('a rival\'s recorded row becomes a crew: its time is from the start line to the finish line', !!crew && Math.abs(crew.time - 125) < 0.3, crew && r2(crew.time));
+  ok('and it is where the recording was, second by second', !!crew && Math.abs(ghostAt(crew, 500, 50) - 200) < 1.5 && Math.abs(ghostAt(crew, 500, 100) - 400) < 1.5, crew && [r2(ghostAt(crew, 500, 50)), r2(ghostAt(crew, 500, 100))]);
+  ok('a run that is not a row of this course is refused', crewFromRun(c, 'Lost', 0, { seconds: 60, samples: [0, 300, 0, 300, 0, 10, 320, 0, 300, 0, 20, 340, 0, 300, 0] }) === null);
+  const s = sim('scull', 5, 20); const e = new Regatta('scull', s.env);
+  e.rivals.push(crew!);
+  e.begin();
+  ok('rivals handed in are raced instead of the stand-in crews', e.crews.length === 1 && e.crews[0].name === 'Osprey' && e.crews[0].lane === -1);
+  rowTo(s, e, () => e.target(), 3.6, 2.3, 300);
+  ok('and a place is given against them (3.6 m/s against a rival at 4: second of two)', e.finished && e.place === 2, { place: e.place, time: r2(e.time) });
 }
 
 done();

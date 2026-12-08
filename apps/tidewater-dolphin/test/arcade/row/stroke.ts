@@ -18,8 +18,9 @@ import { synthesize } from '../../../../../tools/playtest/lib/synth.mjs';
 import type { BodySignal } from '@bodyarcade/body-input';
 
 const TAPES = process.env.PLAYTEST_TAPES ?? '/Users/lekan/Dev/posepuppet-playtest/.local/playtest/tapes';
-/** the rowing profile's core configuration (as craft/row sets it): stroke v2 on, no kicks counted */
-const ROW = { stroke: { v2: {} }, swim: { v2: { source: 'torso', torso: { reversalHys: 9, minAmp: 9 }, legs: { reversalHys: 9, minAmp: 9 } } } } as never;
+import { rowBodyConfig } from '../../../src/arcade/craft/row/boats';
+/** the rowing profile's core configuration, exactly as the craft sets it when the player boards */
+const ROW = rowBodyConfig() as never;
 
 interface Counted { t: number; spm: number; length: number; hinge: number; quality: number }
 function strokes(signals: BodySignal[]): Counted[] {
@@ -56,7 +57,9 @@ function tape(name: string): BodySignal[] | null {
     const hold = sig.filter((s) => s.ts > 9000 && s.ts < 13800);
     ok('performer tape: nothing is counted while she holds her hands forward and leans', hold.at(-1)!.stroke!.count === hold[0].stroke!.count);
     ok('performer tape: raising both arms at the end is not a stroke', sig.at(-1)!.stroke!.count === 6 && !sig.at(-1)!.stroke!.active);
-    ok('performer tape: no kicks are counted while rowing', sig.at(-1)!.swim!.count === 0, sig.at(-1)!.swim!.count);
+    // the dolphin's profile (knee dips on) is what stays in force unless the rowing profile turns it off
+    const asDolphin = landmarksToSignals((JSON.parse(readFileSync(`${TAPES}/row-performer-full.json`, 'utf8')) as { frames: { tsMs: number; world: never; norm: never }[] }).frames, { mirror: true, ppc: true, config: { swim: { v2: { source: 'either' } } } as never }).signals.at(-1)!.swim!.count;
+    ok('performer tape: the knee-dip kick source is off while rowing (2 kicks from the trunk are still counted in 21 s; a request to 01 and 02)', sig.at(-1)!.swim!.count <= 2 && sig.at(-1)!.swim!.count <= asDolphin, { rowing: sig.at(-1)!.swim!.count, withKneeDips: asDolphin });
     const legacy = landmarksToSignals((JSON.parse(readFileSync(`${TAPES}/row-performer-full.json`, 'utf8')) as { frames: { tsMs: number; world: never; norm: never }[] }).frames, { mirror: true, ppc: true }).signals;
     ok('performer tape: with v2 off the original detector is what it was (ten, no length)', legacy.at(-1)!.stroke!.count === 10 && legacy.at(-1)!.stroke!.length === undefined, legacy.at(-1)!.stroke);
   }
@@ -71,7 +74,7 @@ function tape(name: string): BodySignal[] | null {
     ok('fast tape: the rate settles at what he rows, 44 to 56 a minute', settled.every((s) => s.spm >= 44 && s.spm <= 56), [Math.round(Math.min(...settled.map((s) => s.spm))), Math.round(Math.max(...settled.map((s) => s.spm)))]);
     ok('fast tape: the first counted stroke already carries a rate', st[0].spm > 15, Math.round(st[0].spm));
     ok('fast tape: his legs are out of the picture, so no hinge is asked for; his short quick strokes (fists to the chest) average 0.8 to 0.95', mean(settled.map((s) => s.quality)) >= 0.8 && mean(settled.map((s) => s.quality)) <= 0.95 && settled.every((s) => s.hinge === 0), r2(mean(settled.map((s) => s.quality))));
-    ok('fast tape: no kicks are counted while rowing', sig.at(-1)!.swim!.count === 0, sig.at(-1)!.swim!.count);
+    ok('fast tape: with the knee-dip source off, at most 4 kicks from the trunk in 33 s (the tape that counted 18 with it on)', sig.at(-1)!.swim!.count <= 4, sig.at(-1)!.swim!.count);
   }
 }
 
@@ -149,7 +152,7 @@ for (const spm of [18, 22, 26, 30, 36]) {
 }
 {
   // side-on to the camera: forward reach is across the picture
-  const side = { stroke: { v2: { stance: 'side' } }, swim: (ROW as { swim: unknown }).swim };
+  const side = rowBodyConfig('side');
   const st = strokes(run([{ label: 'turn', dur: 3, pose: { yaw: 85 } }, { label: 'row', dur: 30, pose: { yaw: 85 }, row: { spm: 24, amp: 1 } }], {}, side)).slice(2);
   ok('side-on, a steady 24 a minute is read from the picture alone', st.length >= 9 && st.every((s) => Math.abs(s.spm - 24) <= 2.5) && mean(st.map((s) => s.length)) > 0.85, [st.length, Math.round(mean(st.map((s) => s.spm))), r2(mean(st.map((s) => s.length)))]);
   ok('side-on, the trunk\'s swing is in the picture and is credited as a hinge', mean(st.map((s) => s.hinge)) > 0.4, r2(mean(st.map((s) => s.hinge))));

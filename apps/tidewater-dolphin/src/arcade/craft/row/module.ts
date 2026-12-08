@@ -47,7 +47,15 @@ export default defineModule({
     });
   },
   install(k, a) {
-    const arcade = a as Arcade & { calibration?: { row?: Partial<RowCalibration> } };
+    // 01 The Verb's calibration object, when that branch is in the build: rowing's part is `extra.row`
+    // (01's decision of 2026-12-06, "The calibration object, and how 03 and 05 add to it")
+    const arcade = a as Arcade & { verb?: { calibration?(): { extra?: { row?: Partial<RowCalibration> & { strokeLength?: number } } } | null } };
+    const fromVerb = (): Partial<RowCalibration> => {
+      const r = arcade.verb?.calibration?.()?.extra?.row;
+      if (!r) return {};
+      const reach = r.reach ?? r.strokeLength;
+      return { ...(reach ? { reach, strokes: Math.max(r.strokes ?? 0, 12) } : {}), ...(r.rate ? { rate: r.rate } : {}) };
+    };
     const app = arcade.app;
     const rowCraft = (): RowCraftLike[] => (arcade.fleet.crafts as unknown as RowCraftLike[]).filter((c) => c.kind === 'row');
     const aboard = (): RowCraftLike | null => {
@@ -58,7 +66,7 @@ export default defineModule({
     // ---- calibration: the player's reach and rate, learnt from play, kept with their progress
     const store = arcade.progress.section('row', { calibration: { amps: [] as number[], rates: [] as number[], strokes: 0 } });
     const cal = new RowCalibrator(store.data.calibration);
-    const calibration = (): RowCalibration => ({ ...DEFAULT_ROW_CALIBRATION, ...cal.result(), ...(arcade.calibration?.row ?? {}) });
+    const calibration = (): RowCalibration => ({ ...DEFAULT_ROW_CALIBRATION, ...cal.result(), ...fromVerb() });
     const forced = k.flags.number('rowReach', 0);
     const giveReach = (): void => { for (const c of rowCraft()) c.calibratedReach = forced > 0 ? forced : reachFor(calibration()); };
     let unsaved = 0;
@@ -71,31 +79,40 @@ export default defineModule({
     let lit = false;
     let tenShownT = 0;
     let lastTenSeen: unknown = null;
+    // the cue slot is shared (the director, the verb's teaching lines): say a line once when it
+    // changes, and take down only a line that is still this module's own
+    let myCue: { text: string; glyph?: string } | null = null;
+    const cue = (text: string | null): void => {
+      if (text === (myCue ? myCue.text : null)) return;
+      if (!text) { if (k.hud.cue.get() === myCue) k.hud.cue.set(null); myCue = null; return; }
+      myCue = { text, glyph: 'row' };
+      k.hud.cue.set(myCue);
+    };
     k.registry.systems.add({
       id: 'craft/row', order: 36,
       update(f) {
         const c = aboard();
         if (!c) {
-          if (lit) { lit = false; k.hud.ring.set(null); k.hud.number.set('row:ten', null); k.hud.cue.set(null); }
+          if (lit) { lit = false; k.hud.ring.set(null); k.hud.number.set('row:ten', null); cue(null); }
           return;
         }
         lit = true;
         const run = c.run, ten = run.ten;
         k.hud.ring.set({ beat: c.strokes, quality: c.last.quality, tier: run.tier, coil: ten ? ten.strokes.length / 10 : run.armed ? 1 : 0 });
         // an event in hand speaks for itself (events/row sets its own number and cue)
-        if (k.hud.number.get('row:event')) { k.hud.number.set('row:ten', null); lastTenSeen = run.lastTen; tenShownT = 0; return; }
+        if (k.hud.number.get('row:event')) { k.hud.number.set('row:ten', null); cue(null); lastTenSeen = run.lastTen; tenShownT = 0; return; }
         if (ten) {
           k.hud.number.set('row:ten', { style: 'big', label: 'Power ten', phase: 'sprint', value: String(ten.strokes.length), unit: 'of 10', meter: ten.strokes.length / 10, cue: 'Reach, and pull right through', foot: `${c.speed.toFixed(1)} m/s`, footStrong: '' });
-          k.hud.cue.set({ text: `Power ten: ${ten.strokes.length} of 10`, glyph: 'row' });
+          cue(`Power ten: ${ten.strokes.length} of 10`);
         } else if (run.lastTen && run.lastTen !== lastTenSeen) {
           // the result stays up for a few seconds
           tenShownT += f.dt;
           k.hud.number.set('row:ten', { style: 'big', label: 'Power ten', phase: 'result', value: run.lastTen.speed.toFixed(1), unit: 'm/s at the tenth', meter: 0, cue: `${run.lastTen.full} of ten were full length`, foot: '', footStrong: '' });
-          k.hud.cue.set(null);
+          cue(null);
           if (tenShownT > 6) { lastTenSeen = run.lastTen; tenShownT = 0; k.hud.number.set('row:ten', null); }
         } else {
           k.hud.number.set('row:ten', null);
-          k.hud.cue.set(run.armed ? { text: 'Full run. Lift the rate for a power ten', glyph: 'row' } : null);
+          cue(run.armed ? 'Full run. Lift the rate for a power ten' : null);
         }
       },
     });

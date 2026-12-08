@@ -79,6 +79,9 @@ export interface GhostCrew {
   shape: [number, number];
   /** one line about it, for the result */
   says: string;
+  /** a recorded row instead of a shape: metres along the course at each time, as pairs (t, d) in order
+   *  (a rival's run in 02's ghost format becomes one through trackOf) */
+  track?: number[];
 }
 
 /**
@@ -100,6 +103,14 @@ export function ghostCrews(base: number, hasBest: boolean): GhostCrew[] {
 export function ghostAt(g: GhostCrew, lengthM: number, t: number): number {
   if (t <= 0) return 0;
   if (t >= g.time) return lengthM;
+  if (g.track && g.track.length >= 4) {
+    const k = g.track;
+    let i = 0;
+    while (i + 2 < k.length - 2 && k[i + 2] <= t) i += 2;
+    const span = k[i + 2] - k[i];
+    const u = span > 0 ? clamp((t - k[i]) / span, 0, 1) : 0;
+    return clamp(k[i + 1] + (k[i + 3] - k[i + 1]) * u, 0, lengthM);
+  }
   const v = lengthM / g.time, u = t / g.time;
   // ∫ v (a + (b − a) u) dt
   return v * g.time * (g.shape[0] * u + ((g.shape[1] - g.shape[0]) * u * u) / 2);
@@ -169,4 +180,32 @@ export function farMark(terrain: Terrain, from: P2, psi: number, opts: { near?: 
     }
   }
   return null;
+}
+
+// ------------------------------------------------------------------ rivals (prompt 09), in 02's ghost format
+
+/** a run in 02 The Current's ghost format, as far as rowing reads it: five numbers to a sample
+ *  (t, x, y, z, yaw), in order of time */
+export interface GhostRun { seconds: number; samples: number[]; by?: string }
+
+/** A recorded row over a course as a crew: how far along the course it was at each sample, and its
+ *  time (the moment it crossed the finish line, else the run's own length). Null when the run never
+ *  reaches the last tenth of the course (it is a row of something else). */
+export function crewFromRun(c: Lane, name: string, lane_: number, run: GhostRun): GhostCrew | null {
+  const track: number[] = [];
+  let time = run.seconds, far = 0, t0: number | null = null;
+  for (let i = 0; i + 4 < run.samples.length + 1; i += 5) {
+    const t = run.samples[i], d = along(c, { x: run.samples[i + 1], z: run.samples[i + 3] }).d;
+    if (d < 0) continue; // before the start line
+    if (t0 === null) t0 = t;
+    const tt = t - t0;
+    if (track.length >= 2) {
+      const pd = track[track.length - 1], pt = track[track.length - 2];
+      if (pd < c.lengthM && d >= c.lengthM && d > pd) time = pt + ((c.lengthM - pd) / (d - pd)) * (tt - pt);
+    }
+    track.push(tt, Math.min(Math.max(d, far), c.lengthM));
+    far = Math.max(far, d);
+  }
+  if (far < 0.9 * c.lengthM || track.length < 8) return null;
+  return { name, lane: lane_, time, shape: [1, 1], says: 'a rival\'s row here', track };
 }

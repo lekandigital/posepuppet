@@ -158,3 +158,17 @@ export function anchorsOf(b: BoatSpec): Record<string, unknown> {
     passenger: b.rig.anchors.stern_passenger ?? null,
   };
 }
+
+/**
+ * The body-input core while rowing: stroke detector v2 on (packages/body-input/src/stroke.ts), and
+ * the kick detector's knee-dip source off (it counted 18 kicks on one rowing tape; with it off the
+ * two real rowing tapes still count 2 and 4 from the trunk: there is no way to switch the kick
+ * detector off from a profile, and the session counts kicks whoever the player is. Asked of 01 and
+ * 02 in COORDINATION/REQUESTS.md).
+ * Only keys that the dolphin's own profile sets back are changed: the core's configuration is
+ * merged, never reset, when the activity changes, so anything else set here would follow the
+ * player back into the water.
+ */
+export function rowBodyConfig(stance: 'facing' | 'side' = 'facing', reach = 0): Record<string, unknown> {
+  return { stroke: { v2: { stance, reach } }, swim: { v2: { source: 'torso' } } };
+}

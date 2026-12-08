@@ -9,12 +9,20 @@
 // `event:end` itself and says what to show through view(). No DOM, no engine: what it knows of the
 // boat and the bay comes through RowEnv, so the logic is tested in Node (test/arcade/row/events.ts).
 // Strokes, metres, seconds: no watts, no calories.
+//
+// FOR THE DIRECTOR (02's decision of 2026-12-06, "How the director runs an event card"): the ids
+// are `crossing`, `power-ten`, `regatta` for the scull and `crossing:rowboat`, `power-ten:rowboat`,
+// `regatta:rowboat` for the rowboat (02's stand-in is `crossing`: this one takes its place). Each
+// card carries the optional extras the director understands (better, done, cue, course, demo, peak,
+// abandon, format, ghost), and when begin() is handed the director's context it rows the
+// director's own course: the crossing to the end of `ctx.course`, the regatta down a lane from
+// `ctx.site` when that line is open water.
 
 import type { EventCard, EventContext } from '../../kernel/registry';
 import type { Marker } from '../../kernel/markers';
 import type { NumberData } from '../../kernel/hud';
 import type { Run, TenResult } from '../../craft/row/run';
-import { PAR, REGATTA, along, farMark, ghostAt, ghostCrews, markFor, markForPlace, placeOf, pointOn, type GhostCrew, type Lane, type P2, type Terrain } from './course';
+import { PAR, REGATTA, along, clearWater, farMark, ghostAt, ghostCrews, lane, markFor, markForPlace, placeOf, pointOn, type GhostCrew, type Lane, type P2, type Terrain } from './course';
 
 export type BoatId = 'scull' | 'rowboat';
 
@@ -40,6 +48,13 @@ export interface RowEnv {
   emit(type: 'event:tick' | 'event:end', data: { event: string; number: number; unit?: string; mark?: 0 | 1 | 2 | 3 }): void;
   setMarker(m: Marker): void;
   clearMarkers(prefix: string): void;
+}
+
+/** what 02's director adds to the kernel's EventContext, as far as rowing reads it */
+export interface DirectorContext extends Partial<EventContext> {
+  seconds?: number;
+  site?: { x: number; z: number; psi: number };
+  course?: P2[];
 }
 
 export type Phase = 'idle' | 'approach' | 'ready' | 'live' | 'result';
@@ -69,11 +84,30 @@ export abstract class RowEvent implements EventCard {
   get active(): boolean { return this.phase !== 'idle' && this.phase !== 'result'; }
   get finished(): boolean { return this.phase === 'result'; }
 
-  begin(_ctx?: EventContext): void {
+  // ---- the optional extras 02's director understands (director/events.ts: OutingExtras)
+  better: 'higher' | 'lower' = 'higher';
+  /** Luma does not row: nothing is shown before the gate */
+  readonly demo = 'none' as const;
+  /** it is over before its time is up (the mark reached, the ten taken, the line crossed) */
+  done(): boolean { return this.finished; }
+  /** how the number reads in the number slot */
+  format(n: number): string { return Number.isFinite(n) ? n.toFixed(1) : '—'; }
+  /** it was left before the end (she was given up, or rowed away): tidy up, publish nothing */
+  abandon(): void {
+    if (!this.active) return;
+    this.settle(false);
+    this.mark = 0;
+    this.phase = 'result';
+    this.env.clearMarkers(`row:${this.id}:`);
+    const b = this.env.boat();
+    if (b) b.run.noTen = false;
+  }
+
+  begin(ctx?: EventContext): void {
     this.t = 0; this.mark = 0; this.best = false; this.refused = null;
     const b = this.env.boat();
     if (!b || b.id !== this.body) { this.refused = `Board the ${BOAT_NAME[this.body]} first`; this.phase = 'result'; return; }
-    this.start(b);
+    this.start(b, (ctx ?? {}) as DirectorContext);
   }
 
   update(dt: number): void {
@@ -95,7 +129,7 @@ export abstract class RowEvent implements EventCard {
   abstract view(): NumberData | null;
   /** one line of instruction in world terms */
   abstract cue(): string;
-  protected abstract start(b: RowBoat): void;
+  protected abstract start(b: RowBoat, ctx: DirectorContext): void;
   protected abstract step(dt: number, b: RowBoat): void;
   /** work out the mark and tidy up; `complete` = the event ran to its own end */
   protected abstract settle(complete: boolean): void;
@@ -127,15 +161,28 @@ export class Crossing extends RowEvent {
   private toGo = 0;
   private arrived = false;
 
+  readonly ghost = true;
+
   constructor(body: BoatId, env: RowEnv) {
     super(body, env);
-    this.id = `crossing:${body}`;
+    this.id = body === 'scull' ? 'crossing' : `crossing:${body}`;
     this.seconds = body === 'scull' ? [60, 170] : [70, 190];
   }
 
-  protected start(b: RowBoat): void {
+  /** what it asks of the water (the director lays a course of this length from its gate) */
+  course(seconds: number): { room: number; depth: number } {
+    const v = this.body === 'scull' ? 3.2 : 2.1;
+    return { room: Math.round(Math.min(Math.max(seconds * v, 140), this.body === 'scull' ? 340 : 230)), depth: 1.5 };
+  }
+
+  protected start(b: RowBoat, ctx: DirectorContext): void {
     const scull = this.body === 'scull';
-    this.target_ = farMark(this.env.terrain, { x: b.x, z: b.z }, b.psi, { near: scull ? 220 : 140, far: scull ? 340 : 230, places: this.env.places() });
+    // the director's own course, when it gives one that is far enough to be a crossing; else a far
+    // mark found in open water ahead of her
+    const end = ctx.course && ctx.course.length >= 2 ? ctx.course[ctx.course.length - 1] : null;
+    const endD = end ? Math.hypot(end.x - b.x, end.z - b.z) : 0;
+    this.target_ = end && endD >= 100 ? { x: end.x, z: end.z, name: 'the far mark', distance: endD }
+      : farMark(this.env.terrain, { x: b.x, z: b.z }, b.psi, { near: scull ? 220 : 140, far: scull ? 340 : 230, places: this.env.places() });
     if (!this.target_) { this.refused = 'No open water ahead for a crossing: row out into the bay first'; this.phase = 'result'; return; }
     this.d0 = this.toGo = Math.hypot(this.target_.x - b.x, this.target_.z - b.z);
     this.strokes0 = b.strokes;
@@ -201,8 +248,11 @@ export class PowerTenEvent extends RowEvent {
 
   constructor(body: BoatId, env: RowEnv) {
     super(body, env);
-    this.id = `powerten:${body}`;
+    this.id = body === 'scull' ? 'power-ten' : `power-ten:${body}`;
   }
+
+  /** ten strokes need about a hundred metres of open water ahead */
+  course(): { room: number; depth: number } { return { room: this.body === 'scull' ? 110 : 70, depth: 1.5 }; }
 
   protected start(b: RowBoat): void {
     this.before = b.run.lastTen;
@@ -258,7 +308,13 @@ export class Regatta extends RowEvent {
   readonly effort = 'hard' as const;
   readonly seconds: [number, number];
   readonly unit = 'place';
-  readonly course: Lane;
+  /** the number is her place: lower is better */
+  better: 'higher' | 'lower' = 'lower';
+  readonly ghost = true;
+  /** the lane this race is rowed down (the bay course, or the director's own line when it is open water) */
+  lane: Lane;
+  /** rival crews handed in by 09 (events/row/module.ts: arcade.rowCourse.addRival), raced instead of the stand-ins */
+  rivals: GhostCrew[] = [];
   crews: GhostCrew[] = [];
   private base = 0;
   private prevD = -1;
@@ -275,17 +331,31 @@ export class Regatta extends RowEvent {
 
   constructor(body: BoatId, env: RowEnv) {
     super(body, env);
-    this.id = `regatta:${body}`;
-    this.course = REGATTA[body];
-    this.name = `The regatta · ${Math.round(this.course.lengthM)} m`;
+    this.id = body === 'scull' ? 'regatta' : `regatta:${body}`;
+    this.lane = REGATTA[body];
+    this.name = `The regatta · ${Math.round(this.lane.lengthM)} m`;
     this.seconds = body === 'scull' ? [110, 330] : [90, 300];
   }
 
-  protected start(b: RowBoat): void {
-    const c = this.course;
+  /** what it asks of the water */
+  course(): { room: number; depth: number } { return { room: Math.round(REGATTA[this.body].lengthM), depth: 2 }; }
+  format(n: number): string { return ['—', '1st', '2nd', '3rd', '4th'][Math.round(n)] ?? '—'; }
+
+  protected start(b: RowBoat, ctx: DirectorContext): void {
+    // the bay course; or, begun by the director at its own gate, a lane straight on from that gate
+    // when four lanes of it are open water
+    this.lane = REGATTA[this.body];
+    let flying = false;
+    if (ctx.site) {
+      const L = REGATTA[this.body].lengthM;
+      const own = lane({ x: ctx.site.x, z: ctx.site.z }, { x: ctx.site.x + Math.sin(ctx.site.psi) * L, z: ctx.site.z + Math.cos(ctx.site.psi) * L }, REGATTA[this.body].laneM);
+      if (clearWater(this.env.terrain, pointOn(own, -10), pointOn(own, L + 40), 1.5, own.laneM * 2.5, 8)) { this.lane = own; flying = Math.abs(along(own, b).d) < 14; }
+    }
+    const c = this.lane;
     const pb = this.env.best(this.id);
     this.base = pb ?? PAR[this.body].regatta;
-    this.crews = ghostCrews(this.base, pb !== null);
+    // rivals when there are any (three at most, gentlest first), else the three stand-in crews
+    this.crews = this.rivals.length ? this.rivals.slice(0, 3).map((g, i) => ({ ...g, lane: [-1, 1, 2][i] })) : ghostCrews(this.base, pb !== null);
     this.clock = 0; this.time = 0; this.place = 0; this.completed = false; this.lastTick = -1;
     const p = along(c, b);
     this.prevD = p.d; this.d = p.d; this.off = p.off;
@@ -297,11 +367,13 @@ export class Regatta extends RowEvent {
       const a = pointOn(c, 12, (side * c.laneM) / 2), e = pointOn(c, c.lengthM - 12, (side * c.laneM) / 2);
       this.env.setMarker({ id: `row:${this.id}:edge${side}`, kind: 'ribbon', x: a.x, y: 0, z: a.z, points: [a, e], spacing: 25 });
     }
-    this.phase = 'approach';
+    // begun at the director's gate she is already on the line: the clock starts now
+    this.phase = flying ? 'live' : 'approach';
+    if (flying) this.prevD = Math.max(p.d, 0);
   }
 
   protected step(dt: number, b: RowBoat): void {
-    const c = this.course;
+    const c = this.lane;
     const p = along(c, b);
     this.d = p.d; this.off = p.off;
     if (this.phase === 'approach') {
@@ -346,7 +418,7 @@ export class Regatta extends RowEvent {
   /** where to row now: to a point behind the start line and through it, then down her own lane */
   target(): P2 | null {
     if (!this.active) return null;
-    const c = this.course;
+    const c = this.lane;
     if (this.phase === 'approach') {
       // beyond the line, or on top of it: back to a point well behind; off to one side: onto her
       // lane's centre line a little ahead of where she is; lined up: through the gate
@@ -367,7 +439,7 @@ export class Regatta extends RowEvent {
   private nearest(): { name: string; gap: number } | null {
     let best: { name: string; gap: number } | null = null;
     for (const g of this.crews) {
-      const gap = ghostAt(g, this.course.lengthM, this.clock) - this.d;
+      const gap = ghostAt(g, this.lane.lengthM, this.clock) - this.d;
       if (!best || Math.abs(gap) < Math.abs(best.gap)) best = { name: g.name, gap };
     }
     return best;
@@ -376,7 +448,7 @@ export class Regatta extends RowEvent {
   cue(): string {
     if (this.refused) return this.refused;
     if (this.phase === 'approach') return this.back ? 'Come back behind the start line' : 'Row through the start gate: the clock starts as you cross';
-    if (this.phase === 'live') return Math.abs(this.off) > this.course.laneM * 0.6 ? `Your lane is to the ${this.off > 0 ? 'left' : 'right'}` : `${Math.max(0, Math.round(this.course.lengthM - this.d))} m to the line`;
+    if (this.phase === 'live') return Math.abs(this.off) > this.lane.laneM * 0.6 ? `Your lane is to the ${this.off > 0 ? 'left' : 'right'}` : `${Math.max(0, Math.round(this.lane.lengthM - this.d))} m to the line`;
     if (!this.completed) return 'The race was left unfinished';
     const beat = this.crews.filter((g) => g.time > this.time).map((g) => g.name);
     return beat.length === this.crews.length ? 'First home' : beat.length ? `Ahead of ${beat.join(' and ')}` : 'All three were home first';
@@ -384,7 +456,7 @@ export class Regatta extends RowEvent {
 
   view(): NumberData | null {
     if (this.phase === 'idle') return null;
-    const L = Math.round(this.course.lengthM);
+    const L = Math.round(this.lane.lengthM);
     const ord = ['', '1st', '2nd', '3rd', '4th'];
     if (this.finished) {
       return { style: 'big', label: this.best ? `Regatta · ${L} m · your best time` : `Regatta · ${L} m`, phase: 'result', value: this.completed ? mmss(this.time) : '—', unit: this.completed ? `${ord[this.place]} of 4` : '', meter: 0, cue: this.cue(), foot: '', footStrong: '', tone: this.place === 1 ? 'ahead' : '' };
@@ -392,7 +464,7 @@ export class Regatta extends RowEvent {
     if (this.phase === 'approach') return { style: 'big', label: `Regatta · ${L} m`, phase: 'rhythm', value: String(L), unit: 'm', meter: 0, cue: this.cue(), foot: `three crews: {}`, footStrong: this.crews.map((g) => g.name).join(', ') };
     const n = this.nearest();
     return {
-      style: 'big', label: `Regatta · ${L} m`, phase: 'sprint', value: mmss(this.clock), unit: `${ord[this.place]} of 4`, meter: Math.min(1, Math.max(0, this.d / this.course.lengthM)), cue: this.cue(),
+      style: 'big', label: `Regatta · ${L} m`, phase: 'sprint', value: mmss(this.clock), unit: `${ord[this.place]} of 4`, meter: Math.min(1, Math.max(0, this.d / this.lane.lengthM)), cue: this.cue(),
       foot: n ? `${n.name} {}` : '', footStrong: n ? `${Math.abs(n.gap).toFixed(0)} m ${n.gap > 0 ? 'ahead' : 'behind'}` : '', tone: n && n.gap <= 0 ? 'ahead' : 'behind',
     };
   }

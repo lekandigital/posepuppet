@@ -18,22 +18,13 @@
 import { SPRAY } from '../../../../vendor/tidewater/src/fx/Spray.js';
 import { Group, Vector3, setPose, LayFigure, bend } from '../../world/kit.js';
 import { rowState, rowStep, makeRower, rowerStep, makeFollower, rowerFollow } from './RowPhysics';
-import { BOATS, workingOars, spareOars, seatOf, anchorsOf } from './boats';
+import { BOATS, workingOars, spareOars, seatOf, anchorsOf, rowBodyConfig } from './boats';
 import { RowModel } from './RowModel.js';
 import { Run } from './run';
 
 const clamp = ( x, a, b ) => Math.min( Math.max( x, a ), b );
 const DEG = Math.PI / 180;
 const _v = new Vector3(), _w = new Vector3(), _g = new Vector3();
-
-// The body-input core while rowing: stroke detector v2, and the kick detector's knee-dip source off
-// (it counted 18 kicks on one rowing tape). Only keys that the dolphin's own profile sets back are
-// changed here: the core's configuration is merged, never reset, when the activity changes.
-export function rowBodyConfig( stance = 'facing', reach = 0 ) {
-
-	return { stroke: { v2: { stance, reach } }, swim: { v2: { source: 'torso' } } };
-
-}
 
 export class RowingCraft {
 
