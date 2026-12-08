@@ -26,6 +26,8 @@ interface Plane {
   id: string; kind: string; name: string; wreck: number; height: number;
   s: { x: number; y: number; z: number; chi: number; v: number; mode: 'water' | 'air'; airspeed: number };
   model: unknown; holder: unknown;
+  /** the sortie (Sortie.ts): told when a lap is being timed, so that it does not advise easing the throttle */
+  core: { racing: boolean };
 }
 
 const course = ISLAND_COURSE;
@@ -220,6 +222,7 @@ export default defineModule({
         }
         const s = c.s, st = H.run.state;
         if (!f.paused) for (const e of H.run.update(f.dt, s, s.mode === 'air', c.wreck <= 0)) onLapEvent(e, c);
+        c.core.racing = st.running;
         // ---- on a lap: the clock, the next mark to steer by, the ghost
         if (st.running) {
           H.rec.add(st.t, s.x, s.y, s.z, s.chi);

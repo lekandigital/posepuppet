@@ -158,14 +158,23 @@ export function lapText(seconds: number): string {
 
 // ------------------------------------------------------------------ marks
 //
-// What a clean lap earns, per aircraft. Low water (1) is a clean lap; the other two are times a
-// player can see coming: they are the lap each aircraft flies at the standard level of the aid on a
-// good line (2), and a lap that needs the turns begun early and the power kept on (3). Measured with
-// the playtest policies on 2026-12-06 (docs/arcade/04-seaplanes.md has the laps they came from).
+// What a clean lap earns, per aircraft: low water (1) is any clean lap; the other two are times a
+// player can see coming. They come from laps flown by the playtest policy's regular player
+// (test/arcade/seaplane/sorties.ts, 2026-12-08; standard level of the aid unless said):
+//
+//   M.33     full power     wide line 128.7 s    turns begun early 98.2 s    (expert level: 94.7 s)
+//   S.6B     full power     wide line  82.0 s    turns begun early 74.7 s    (expert level, wide: 76 s; her 72° turns then allow about 53 s)
+//   M.C.72   cruise power   wide line 132.9 s    turns begun early 98.1 s    (expert level at full power, wide: 68.7 s)
+//
+// So high water (2) is a lap on a fair line, and spring tide (3) is a lap that needs the turns begun
+// early, in the M.33; in the racers it needs the tighter turn only the expert level allows. The
+// M.C.72 is the hardest to get round: at 700 km/h and the standard level's 60° of bank she turns on
+// a radius of 2.7 km, wider than the course, so by the standard aid she is flown round at cruise
+// power. She set her record in a straight line and never raced.
 export const LAP_MARKS: Record<string, [number, number]> = {
   m33: [118, 104],
   s6b: [84, 72],
-  mc72: [80, 68],
+  mc72: [104, 72],
 };
 
 export function lapMark(craft: string, seconds: number, clean: boolean): 0 | 1 | 2 | 3 {

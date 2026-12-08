@@ -203,7 +203,9 @@ export default {
       const FC = A.flyCourse;
       if (!FC) return stuck('no pylon course in this build');
       const hold = clamp((goal.climbTo - c.height) * 0.02, -0.3, 0.5);
-      const pw = power(3);
+      // the power for the course: full, except where her full-power turn at this level of the aid is wider
+      // than the course itself (the M.C.72 at 700 km/h and 60° of bank turns on a radius of 2.7 km)
+      const pw = power(goal.lapNotch ?? (goal.plane === 'mc72' ? 2 : 3));
       if (mem.stage === 'toLine') {
         // a left turn after take-off, to fly east across the line south of the lighthouse
         if (FC.running) { go('lap'); mem.lapN = 1; mem.lapsSeen = FC.laps; L.laps = []; L.lineS = +since.toFixed(1); return out({ tag: 'across the line', note: `across the start line ${L.lineS} s after turning for it, at ${Math.round(c.kmh)} km/h and ${Math.round(c.height)} m: the clock is running` }); }
@@ -242,7 +244,9 @@ export default {
       const turnBack = newcomer ? /turn back/i.test(prompt) : dHome > Math.max(goal.outM, c.room || 0) && c.z > 600;
       if (turnBack) { go('back'); L.farthestM = Math.round(dHome); mem.turn = Math.sign(toRight(REST.x, REST.z)) || 1; return out({ tag: 'turning back', note: `${L.farthestM} m out at ${Math.round(c.kmh)} km/h and ${Math.round(c.height)} m: turning back` }); }
       if (since > 200) return stuck('never turned back');
-      const pw = power(newcomer ? 3 : dHome > goal.outM * 0.5 ? 2 : 3);
+      // (a newcomer eases to cruise power when the prompt suggests it, and not before)
+      if (newcomer && /cruise power/i.test(prompt)) mem.cruise = true;
+      const pw = power(newcomer ? (mem.cruise ? 2 : 3) : dHome > goal.outM * 0.5 ? 2 : 3);
       // straight out, away from the island (south)
       return out({ tag: 'flying out', pose: { ...(pw || {}), ...stick(steer(wrap(c.chi - 0), 2, 0.7), newcomer ? 0 : clamp((goal.climbTo - c.height) * 0.02, -0.3, 0.4)) } });
     }
@@ -253,11 +257,14 @@ export default {
       let e = toRight(a.x, a.z);
       // keep turning the way the turn began until the lane is in the front half
       if (Math.abs(e) > 1.6) e = mem.turn * Math.abs(e);
-      const close = newcomer ? /Dip and stay down to close/i.test(prompt) : c.cue === 'close' || (c.toStop < c.stopM + 40 && c.toStop > c.stopM - 190 && Math.abs(toRight(REST.x, REST.z)) < 0.45 && Math.cos(c.chi - Math.PI) > 0.6);
+      // a newcomer closes when the prompt says to (it comes a body's reaction time early); a regular reads the
+      // game's own estimate of where she would stop and closes when that reaches the resting place
+      const close = newcomer ? /Dip and stay down to close/i.test(prompt) : c.toStop < c.stopM + 40 && c.toStop > c.stopM - 190 && Math.abs(toRight(REST.x, REST.z)) < 0.45 && Math.cos(c.chi - Math.PI) > 0.6;
       if (close && since > wait) { go('down'); mem.tDown = t; L.closedAtM = Math.round(dHome); L.closedKmh = Math.round(c.kmh); L.closedH = Math.round(c.height); return out({ tag: 'closing the throttle', note: `${L.closedAtM} m out at ${L.closedKmh} km/h and ${L.closedH} m: closing the throttle (the game says she will stop ${c.stopM} m on; the resting place is ${c.toStop} m away)` }); }
       if (c.cue === 'over' && c.toStop < 900 && Math.abs(e) < 0.5) { go('goround'); L.goRounds++; return out({ tag: 'going round', note: `too close to alight (${c.toStop} m to the resting place, she needs ${c.stopM} m): going round` }); }
       if (since > 260) return stuck('never got into position to alight');
-      const pw = power(newcomer ? 3 : 2);
+      if (newcomer && /cruise power/i.test(prompt)) mem.cruise = true;
+      const pw = power(newcomer ? (mem.cruise ? 2 : 3) : 2);
       return out({ tag: Math.abs(e) > 0.5 ? 'banking round' : 'flying home', pose: { ...(pw || {}), ...stick(steer(e), newcomer ? 0 : clamp((goal.climbTo - c.height) * 0.02, -0.3, 0.4)) } });
     }
     if (mem.stage === 'goround') {
@@ -272,7 +279,7 @@ export default {
       const a = newcomer ? REST : laneAim(400), e = toRight(a.x, a.z);
       if (c.mode === 'water') { go('runout'); mem.tWater = t; L.downS = +(t - mem.tDown).toFixed(1); L.alightKmh = Math.round(c.kmh); L.alightAtM = Math.round(dHome); return out({ tag: 'on the water', note: `alighted ${L.downS} s after closing the throttle, at ${L.alightKmh} km/h, ${L.alightAtM} m from the float` }); }
       if (c.cue === 'over' && c.height > 8 && c.notch === 0 && !newcomer) { go('goround'); L.goRounds++; return out({ tag: 'going round', note: `she will not stop in time (${c.stopM} m needed, ${c.toStop} m to the resting place): going round` }); }
-      if (/go round/i.test(prompt) && newcomer && c.height > 8) { go('goround'); L.goRounds++; return out({ tag: 'going round', note: 'the prompt says to go round' }); }
+      if (/will not stop/i.test(prompt) && newcomer && c.height > 8) { go('goround'); L.goRounds++; return out({ tag: 'going round', note: 'the prompt says she will not stop before the float: going round' }); }
       if (since > 200) return stuck(`still ${Math.round(c.height)} m up 200 s after closing the throttle`);
       // stay down until the lever is closed, then stand and let her glide; small corrections toward the lane
       const pw = power(0);
