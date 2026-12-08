@@ -83,7 +83,7 @@ export class EngineModel {
 
 	}
 
-	// opts: { repair, roughness, metalness, hide: [ node names ], hideMeshes: RegExp, glass: { opacity } }
+	// opts: { repair, roughness, metalness, hide: [ node names ], hideMeshes: RegExp, glass: { opacity }, double }
 	async load( url, opts = {} ) {
 
 		const g = await loadGLB( url );
@@ -129,7 +129,8 @@ export class EngineModel {
 				...( opts.repair ? { ior: 1.5, specularIntensity: 0.25, envMapIntensity: 0.35 } : {} ),
 				opacity: base[ 3 ] * ( blend ? ( opts.glass?.opacity ?? 1 ) : 1 ),
 				surface: SURFACE,
-				side: gm.doubleSided || blend ? 'double' : 'front',
+				// `double`: draw the inside faces too (a hull with an open cockpit and no interior of its own)
+				side: opts.double || gm.doubleSided || blend ? 'double' : 'front',
 				transparent: blend,
 				depthWrite: ! blend,
 				alphaTest: gm.alphaMode === 'MASK' ? ( gm.alphaCutoff ?? 0.5 ) : 0,

@@ -275,7 +275,7 @@ export default defineModule({
         course: course.id, running: st.running, t: Math.round(st.t * 100) / 100, next: st.next, cuts: st.cuts, laps: st.laps, splits: st.splits.map((x) => Math.round(x * 10) / 10),
         best: c ? fly.data.laps[key(c.id)]?.bestS ?? null : null, last: H.last, ghost: !!H.against && st.running, against: H.against ? H.against.label : null,
         cleanLaps: fly.data.cleanLaps, touches: fly.data.touches, event: H.event ? { id: H.event.id, number: H.event.number, done: H.event.done, touched: H.event.touched, flewOn: H.event.flewOn } : null,
-        unlocked: Object.fromEntries(FLY_UNLOCKS.map((u) => [u.craft, flyUnlocked(u.craft, { chapter: Number(k.flags.get('chapter') ?? 1), open: open() }, fly.data).open])),
+        unlocked: Object.fromEntries(FLY_UNLOCKS.map((u) => [u.craft, flyUnlocked(u.craft, { chapter: Number(arcade.app.qs.get('chapter') ?? 1), open: open() }, fly.data).open])),
       };
     });
     // development: ?flyEvent=<card id> begins one of the cards as soon as a seaplane is boarded (the director is 02's)

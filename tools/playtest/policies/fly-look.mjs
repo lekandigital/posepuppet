@@ -26,46 +26,65 @@ try {
   await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 90000 }).catch(() => {});
   await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
   await page.waitForTimeout(1500);
-  const free = (x, y, z, yaw, pitch) => page.evaluate(([x, y, z, yaw, pitch]) => { const a = window.__app; a.setFreeCam(true); a.fly.setPose(a.camera.position.clone().set(x, y, z), (yaw * Math.PI) / 180, (pitch * Math.PI) / 180); }, [x, y, z, yaw, pitch]);
+  // the free camera at `from`, looking at `to` (the free camera's yaw 0 looks toward −z, and turns toward −x as it grows)
+  const look = (from, to) => page.evaluate(([f, t]) => {
+    const a = window.__app, dx = t[0] - f[0], dy = t[1] - f[1], dz = t[2] - f[2];
+    a.setFreeCam(true);
+    a.fly.setPose(a.camera.position.clone().set(f[0], f[1], f[2]), Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)));
+  }, [from, to]);
   const wait = (ms) => page.waitForTimeout(ms);
   const berth = await page.evaluate(() => window.__ARCADE.state(['berths']).berths);
-  // ---- 1. each aircraft at her berth: from the sea, and looking down into the hull and floats
+  // where each pilot's eyes are in the world when she lies at her berth, bows west (craft +z is the bow, +x is port)
+  const eyes = await page.evaluate(() => Object.fromEntries(window.__ARCADE.fleet.crafts.filter((c) => c.kind === 'fly').map((c) => { const b = c.berth, e = c.seat.eye; return [c.id, [b.x - e[2], e[1], b.z + e[0]]]; })));
+  // ---- 1. each aircraft at her berth: from the sea, down into her hull or cockpit, and along the waterline
   for (const id of ['m33', 's6b', 'mc72']) {
-    const b = berth[id];
-    await free(b.x - 9, 3.2, b.z + 13, 215, -10); await wait(1800); await shot(page, `${id}-moored`);
-    await free(b.x + 0.5, 5.5, b.z + 2.5, 180, -68); await wait(1500); await shot(page, `${id}-hull-from-above`);
-    await free(b.x - 3.5, 1.0, b.z + 6.5, 205, -4); await wait(1500); await shot(page, `${id}-waterline`);
+    const b = berth[id], e = eyes[id];
+    await look([b.x - 10, 3.4, b.z + 15], [b.x, 1.2, b.z]); await wait(1800); await shot(page, `${id}-moored`);
+    await look([e[0] + 0.6, e[1] + 3.2, e[2] + 1.6], [e[0], e[1] - 0.6, e[2]]); await wait(1500); await shot(page, `${id}-hull-from-above`);
+    await look([e[0] + 1.2, e[1] + 0.9, e[2] + 2.4], [e[0], e[1] - 0.5, e[2]]); await wait(1200); await shot(page, `${id}-cockpit-from-outside`);
+    await look([b.x - 6, 0.9, b.z + 9], [b.x, 0.3, b.z]); await wait(1500); await shot(page, `${id}-waterline`);
   }
-  // ---- 2. engine running at the berth (the shadow under and beside her)
+  // ---- 2. engine running at the berth (the shadow under and beside her), and the two views from aboard
   await page.evaluate(() => { const a = window.__app; a.setFreeCam(false); });
   for (const id of ['m33', 's6b', 'mc72']) {
     await page.evaluate((id) => { const A = window.__ARCADE; if (A.fleet.active) A.fleet.leave(true); A.fleet.board(id); const c = A.fleet.active; c.aboardT = 5; c.pilot.notch = 1; c.pilot.source = 'body'; }, id);
     await wait(700);
     // hold her at the berth with the engine running: stay in the 'aboard' phase
-    await page.evaluate(() => { const c = window.__ARCADE.fleet.active; c.s.engine = true; c.s.startT = 0; c.s.power = 0.2; c.phase = 'aboard'; c.pilot.lever = 0.14; });
+    await page.evaluate(() => { const c = window.__ARCADE.fleet.active; c.s.engine = true; c.s.startT = 0; c.s.power = 0.2; c.phase = 'aboard'; c.pilot.lever = c.notches[1]; });
     const b = berth[id];
-    await free(b.x - 8, 6, b.z + 10, 218, -24); await wait(2500); await shot(page, `${id}-engine-on-shadow`);
-    await free(b.x - 12, 1.6, b.z - 0.5, 268, -2); await wait(1500); await shot(page, `${id}-engine-on-along-float`);
+    await look([b.x - 9, 7, b.z + 11], [b.x, 0.5, b.z]); await wait(2500); await shot(page, `${id}-engine-on-shadow`);
+    await look([b.x - 13, 1.7, b.z + 1.5], [b.x, 1.2, b.z]); await wait(1500); await shot(page, `${id}-engine-on-from-ahead`);
     await page.evaluate(() => window.__app.setFreeCam(false));
-    await wait(300); await shot(page, `${id}-chase-at-berth`);
+    await wait(400); await shot(page, `${id}-chase-at-berth`);
     await page.evaluate(() => { const c = window.__ARCADE.fleet.active; c.view = 2; });
     await wait(600); await shot(page, `${id}-cockpit-at-berth`);
     await page.evaluate(() => { const c = window.__ARCADE.fleet.active; c.view = 0; });
   }
-  // ---- 3. in the air by the first pylon: chase, cockpit, and the pylon from outside
-  for (const id of ['m33', 's6b']) {
+  // ---- 3. in the air by the first pylon, banked to the left as on the course: chase, cockpit, and from outside the turn
+  for (const id of ['m33', 's6b', 'mc72']) {
     await page.evaluate((id) => {
       const A = window.__ARCADE; if (A.fleet.active) A.fleet.leave(true); A.fleet.board(id);
       const c = A.fleet.active; c.aboardT = 5; c.phase = 'free'; const s = c.s;
-      s.mode = 'air'; s.engine = true; s.power = 1; s.x = 700; s.z = 820; s.y = 70; s.chi = Math.PI / 2 + 0.25; s.v = 2.4 * c.A.stall; s.gamma = 0; s.phi = -0.9; c.pilot.notch = 3; c.pilot.lever = 1; c.pilot.source = 'body'; c.view = 0;
+      s.mode = 'air'; s.engine = true; s.power = 1; s.x = 760; s.z = 860; s.y = 70; s.chi = Math.PI / 2 + 0.25; s.v = 2.4 * c.A.stall; s.gamma = 0; s.phi = -0.9; c.pilot.notch = 3; c.pilot.lever = 1; c.pilot.source = 'body'; c.view = 0;
     }, id);
     await wait(900); await shot(page, `${id}-air-chase`);
     await page.evaluate(() => { const c = window.__ARCADE.fleet.active; c.view = 2; });
     await wait(500); await shot(page, `${id}-air-cockpit`);
     await page.evaluate(() => { const c = window.__ARCADE.fleet.active; c.view = 0; });
   }
-  await free(1010, 14, 700, 300, -6); await wait(2000); await shot(page, 'pylon-1-from-outside');
-  await free(250, 60, 300, 180, -14); await wait(2000); await shot(page, 'start-line-from-the-lighthouse');
+  // ---- 4. the course from the air and the pylon close to, and a lap ghost beside the aircraft
+  await look([1010, 9, 690], [950, 2, 620]); await wait(2000); await shot(page, 'pylon-1-close');
+  await look([1300, 120, 1100], [950, 0, 620]); await wait(2000); await shot(page, 'pylon-1-from-the-air-with-the-island-behind');
+  await look([250, 90, 1500], [250, 0, 400]); await wait(2000); await shot(page, 'start-line-looking-north-to-the-lighthouse');
+  await page.evaluate(() => {
+    // the M.33 on a lap, with a ghost twenty metres off her port bow (the ghost is the lap's own path, shifted)
+    const A = window.__ARCADE; if (A.fleet.active) A.fleet.leave(true); A.fleet.board('m33');
+    const c = A.fleet.active; c.aboardT = 5; c.phase = 'free'; const s = c.s;
+    s.mode = 'air'; s.engine = true; s.power = 1; s.x = 200; s.z = 700; s.y = 60; s.chi = Math.PI / 2; s.v = 80; s.gamma = 0; s.phi = 0; c.pilot.notch = 3; c.pilot.lever = 1; c.pilot.source = 'body'; c.view = 0;
+    const samples = []; for (let i = 0; i < 400; i++) { const t = i / 4; samples.push(t, 250 + 82 * t + 30, 62, 700 - 18, 1.57); }
+    A.progress.section('fly', {}).data.laps['island:m33'] = { bestS: 99, ghost: samples, splits: [12, 40, 66, 90], date: '2026-12-08' };
+  });
+  await wait(2600); await shot(page, 'm33-on-a-lap-with-her-ghost');
   console.log(JSON.stringify(await page.evaluate(() => window.__ARCADE.state(['flyCourse', 'markers', 'fly']))).slice(0, 1500));
   if (errors.length) console.log('page errors:', [...new Set(errors)].slice(0, 8));
 } finally { await browser.close().catch(() => {}); }

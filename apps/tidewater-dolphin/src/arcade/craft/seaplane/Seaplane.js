@@ -25,6 +25,7 @@ import { Group, Vector3, setPose } from '../../world/kit.js';
 import { BufferGeometry, BufferAttribute } from '../../../../vendor/tidewater/src/engine/index.js';
 import { EngineModel } from './EngineModel.js';
 import { Sortie, VIEWS, ALIGHT_AT, BAY_MOUTH, HOME_RADIUS } from './Sortie';
+import { CAST } from './mooring';
 import { SEATS } from './seats';
 
 export { VIEWS, ALIGHT_AT, BAY_MOUTH };
@@ -44,11 +45,15 @@ const TRAVEL = { aileron: 16, elevator: 12, rudder: 10 };
 // the floats]; `floats` are the points that throw spray (the steps), `tail` the aft extent,
 // `tip` the half span.
 const SPECS = {
-	// `dry`: the inside of the hull under the open cockpit, in the model's frame (nose −x, y up): the
-	// sea is not drawn inside it (see dryHull below). Only the flying boat needs one: her cockpit sole is
-	// below the waterline. The racers' floats are closed and their cockpits are two metres up.
+	// The M.33's hull is a shell with an open cockpit and nothing inside it. Looked at on 2026-12-08:
+	// with only its outer faces drawn (as the demo draws it) you look down through the cockpit and
+	// through the hull's bottom at the sea bed: "the plane's bottom is leaking water". Two things cure
+	// it together. `inside`: her faces are drawn from both sides, so the hull has an inside to see.
+	// `dry`: the inside of the hull under the cockpit, in the model's frame (nose −x, y up), where the
+	// sea is not drawn (see dryHull below), since her cockpit sole is below the waterline. The racers'
+	// floats are closed and their cockpits are two metres up: they need neither.
 	m33: { file: 'm33.glb', keel: - 1.33, draft: 0.45, floats: [ [ 0, 0.5 ] ], tail: - 3.7, tip: 4.99, eye: 1.5, boardSpan: 1,
-		dry: { x: [ - 1.05, 1.35 ], y: [ - 1.27, - 0.24 ], z: [ - 0.4, 0.4 ] },
+		inside: true, dry: { x: [ - 1.05, 1.35 ], y: [ - 1.27, - 0.24 ], z: [ - 0.4, 0.4 ] },
 		line: 'Flying boat, 1925. Curtiss D-12 of about 450 hp, 1,255 kg. Slow, light on her wing and kind: the one to learn in.' },
 	s6b: { file: 's6b.glb', keel: - 1.79, draft: 0.5, floats: [ [ 1.2, 0.6 ], [ - 1.2, 0.6 ] ], tail: - 3.6, tip: 4.56, eye: 1.9, boardSpan: 2.5,
 		line: 'Winner of the Trophy outright, 1931. Rolls-Royce R of 2,350 hp, 2,760 kg. Swings left as the power comes on: lean right. Needs a long run and a lot of sky.' },
@@ -119,7 +124,10 @@ export class Seaplane {
 	async load( base ) {
 
 		const m = this.model;
-		await m.load( base + this.spec.file, { repair: true, hideMeshes: /propblur|propdisc/i } );
+		await m.load( base + this.spec.file, { repair: true, hideMeshes: /propblur|propdisc/i, double: !! this.spec.inside } );
+		// the windscreen and canopy glass (hidden while the view is from the pilot's seat: see glass())
+		this.panes = Object.keys( m.nodes ).filter( ( n ) => /vitre/i.test( n ) ).map( ( n ) => m.nodes[ n ] );
+		this.glassOn = true;
 		this.holder.add( m.root );
 		for ( const name of Object.keys( m.nodes ) ) {
 
@@ -284,6 +292,7 @@ export class Seaplane {
 		this.root.updateMatrixWorld( true );
 
 		if ( active && this.wreck <= 0 && s.mode === 'water' && this.phase !== 'aboard' ) this.spray( ctx, dt, w );
+		this.glass( ! ( active && VIEWS[ this.view ] === 'cockpit' ) );
 
 	}
 
@@ -357,6 +366,38 @@ export class Seaplane {
 			dist: close ? 11 : 15 + 8 * air, height: close ? 3.2 : 4.6 + 2.4 * air, lookAhead: close ? 12 : 24,
 			lookUp: this.spec.eye * 0.5 + ( s.mode === 'air' ? clamp( s.pitchAttitude, - 0.4, 0.4 ) * 14 : 0 ), stiff: 3.2, follow: 5,
 		};
+
+	}
+
+	// The windscreen's glass is drawn dark and stippled from behind (looked at 2026-12-08: from the
+	// M.C.72's seat it hid most of the view), so it is not drawn while the view is the pilot's own.
+	glass( on ) {
+
+		if ( on === this.glassOn || ! this.panes ) return;
+		this.glassOn = on;
+		for ( const p of this.panes ) p.visible = on;
+
+	}
+
+	// The view while she is at her berth and being cast off: from off her port quarter, out on the
+	// water, looking back at her with the float and the village behind. (The chase view starts
+	// fifteen metres astern of her, which at the M.33's berth is on the far side of the pier, looking
+	// through its piles: looked at 2026-12-08.) Over the last three seconds of the cast-off it moves to
+	// where the chase view is, so the hand-over is not a cut. Called by the seaplane module after the
+	// fleet's chase has placed the camera.
+	quayCamera( cam ) {
+
+		const b = this.berth, s = this.s, core = this.core;
+		const k = core.phase === 'casting' ? sstep( CAST.seconds - 3, CAST.seconds, core.castT ) : 0;
+		const fx = Math.sin( b.psi ), fz = Math.cos( b.psi ), lx = Math.cos( b.psi ), lz = - Math.sin( b.psi );
+		const qx = b.x - fx * 4 + lx * 24, qy = 4.6, qz = b.z - fz * 4 + lz * 24;
+		const K = this.camera();
+		const ax = s.x + Math.sin( s.chi ) * K.lookAhead, ay = this.float.y + ( K.lookUp ?? 0.6 ), az = s.z + Math.cos( s.chi ) * K.lookAhead;
+		cam.position.set( qx + ( cam.position.x - qx ) * k, qy + ( cam.position.y - qy ) * k, qz + ( cam.position.z - qz ) * k );
+		cam.up.set( 0, 1, 0 );
+		_w.set( s.x + ( ax - s.x ) * k, 1.3 + ( ay - 1.3 ) * k, s.z + ( az - s.z ) * k );
+		cam.lookAt( _w );
+		cam.updateMatrixWorld( true );
 
 	}
 

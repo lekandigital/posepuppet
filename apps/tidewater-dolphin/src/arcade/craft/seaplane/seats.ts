@@ -33,8 +33,8 @@ const seat = (eyeModel: [number, number, number], lift: number, lookUpDeg: numbe
 
 export const SEATS: Record<string, Seat> = {
   // hull keel 1.33 below the origin, drawing 0.45: origin 0.88 above the water
-  m33: seat([0.22, 0.05, 0], 0.88, 1, 'open',
-    'Open cockpit in the hull behind the wing: rim x -0.26 to 0.56, y -0.47 to -0.20; windscreen top y -0.10; wing trailing edge at x 0.08. Eyes just above the screen, looking forward under the wing and the engine. Eye height is judgement (no pilot figure in the model).'),
+  m33: seat([0.22, -0.15, 0], 0.88, -2, 'open',
+    'Open cockpit in the hull behind the wing: rim x -0.26 to 0.56, y -0.47 to -0.20; windscreen y -0.35 to -0.10; wing x -2.04 to 0.08, y -0.08 to 0.23. Eyes behind the screen and just below the wing: the pilot looks forward UNDER the wing and the engine, over the hull. (Tried first at y 0.05, inside the height of the wing: the wing filled the middle of the view. Looked at 2026-12-08.) Eye height is judgement: there is no pilot figure in the model.'),
   // float keels 1.79 below the origin, drawing 0.50: origin 1.29 above the water
   s6b: seat([0.55, 0.80, 0], 1.29, 3, 'faired',
     'Windscreen frame x -0.14 to 0.37, y 0.59 to 0.75; fuselage top y 0.80. Eyes just behind and level with the top of the screen. The nose and cylinder banks hide the view ahead, as they did: look slightly up and to the side.'),

@@ -25,6 +25,7 @@ const BERTHS: Record<string, { x: number; off: number; boardSide: number }> = {
 interface Plane {
   id: string; kind: string; assist: AssistLevel; view: number; phase: string;
   cockpitCamera(cam: unknown): void;
+  quayCamera(cam: unknown): void;
   telemetry(): Record<string, unknown>;
 }
 
@@ -76,13 +77,15 @@ export default defineModule({
       flown = false;
     });
 
-    // ---- the cockpit view: after the fleet's chase camera has run, before rendering
+    // ---- the cockpit view and the view at the berth: after the fleet's chase camera has run, before rendering
     k.registry.systems.add({
       id: 'craft/seaplane', order: 35,
       drive(_dt, paused) {
         const c = arcade.fleet.active as unknown as Plane | null;
         if (!c || c.kind !== 'fly' || paused) return;
         if (VIEWS[c.view] === 'cockpit') c.cockpitCamera(arcade.app.camera);
+        // at the berth and while she is cast off: the view from the water, not from behind the pier
+        else if (c.phase === 'aboard' || c.phase === 'casting') c.quayCamera(arcade.app.camera);
       },
     });
 
