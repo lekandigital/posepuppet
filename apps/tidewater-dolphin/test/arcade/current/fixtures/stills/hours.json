@@ -1,0 +1,15 @@
+[
+ {"name":"h0860-above","eval":"window.__app.settings.timeOfDay=8.6","cam":[-14,3.2,52,150,-8],"wait":3},
+ {"name":"h1080-above","eval":"window.__app.settings.timeOfDay=10.8","wait":2.5},
+ {"name":"h1300-above","eval":"window.__app.settings.timeOfDay=13.0","wait":2.5},
+ {"name":"h1540-above","eval":"window.__app.settings.timeOfDay=15.4","wait":2.5},
+ {"name":"h1620-above","eval":"window.__app.settings.timeOfDay=16.2","wait":2.5},
+ {"name":"h1690-above","eval":"window.__app.settings.timeOfDay=16.9","wait":2.5},
+ {"name":"h1830-above","eval":"window.__app.settings.timeOfDay=18.3","wait":2.5},
+ {"name":"h1940-above","eval":"window.__app.settings.timeOfDay=19.4","wait":2.5},
+ {"name":"h2160-above","eval":"window.__app.settings.timeOfDay=21.6","wait":2.5},
+ {"name":"h1620-chase","eval":"window.__app.settings.timeOfDay=16.2","cam":null,"wait":3},
+ {"name":"h1300-chase","eval":"window.__app.settings.timeOfDay=13.0","wait":2.5},
+ {"name":"h1830-chase","eval":"window.__app.settings.timeOfDay=18.3","wait":2.5},
+ {"name":"h1080-chase","eval":"window.__app.settings.timeOfDay=10.8","wait":2.5}
+]

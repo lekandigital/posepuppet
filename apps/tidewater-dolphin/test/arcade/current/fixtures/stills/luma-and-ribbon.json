@@ -1,0 +1,7 @@
+[
+ {"name":"a-luma-side","eval":"(()=>{const a=window.__app; a.settings.timeOfDay=14.5; window.__TIDEWATER_DOLPHIN.test.setIntent({swim:0.7}); })()","cam":null,"wait":5},
+ {"name":"b-luma-near","eval":"(()=>{const a=window.__app,b=window.__ARCADE.current.luma.body; window.__TIDEWATER_DOLPHIN.test.setIntent({swim:0}); a.setFreeCam(true); const cx=b.x+6, cz=b.z+3, cy=b.y+0.6; const yaw=Math.atan2(-(b.x-cx), -(b.z-cz)); a.fly.setPose(a.camera.position.clone().set(cx,cy,cz), yaw, -0.1); window.__dbg={luma:[b.x,b.y,b.z], cam:[cx,cy,cz], yaw};})()","wait":2.5,"state":["current"]},
+ {"name":"c-luma-near2","eval":"(()=>{const a=window.__app,b=window.__ARCADE.current.luma.body; const cx=b.x-5, cz=b.z-5, cy=b.y+1.2; const yaw=Math.atan2(-(b.x-cx), -(b.z-cz)); a.fly.setPose(a.camera.position.clone().set(cx,cy,cz), yaw, -0.2);})()","wait":1.5},
+ {"name":"d-ribbon-above","eval":"(()=>{const a=window.__app,s=window.__TIDEWATER_DOLPHIN.state(); const A=window.__ARCADE.state(['current']).current.aim; const dx=A.x-s.x, dz=A.z-s.z, d=Math.hypot(dx,dz)||1; const cx=s.x-dx/d*8, cz=s.z-dz/d*8; const yaw=Math.atan2(-dx,-dz); a.fly.setPose(a.camera.position.clone().set(cx,2.6,cz), yaw, -0.2);})()","wait":2},
+ {"name":"e-ribbon-under","eval":"(()=>{const a=window.__app,s=window.__TIDEWATER_DOLPHIN.state(); const A=window.__ARCADE.state(['current']).current.aim; const dx=A.x-s.x, dz=A.z-s.z, d=Math.hypot(dx,dz)||1; const cx=s.x-dx/d*8, cz=s.z-dz/d*8; const yaw=Math.atan2(-dx,-dz); a.fly.setPose(a.camera.position.clone().set(cx,-2.4,cz), yaw, 0.12);})()","wait":2}
+]

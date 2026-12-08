@@ -1,0 +1,12 @@
+[
+ {"name":"a-chase-1540-t3","eval":"window.__app.settings.timeOfDay=15.4; window.__TIDEWATER_DOLPHIN.test.setIntent({swim:0.8})","cam":null,"wait":4,"state":["current"]},
+ {"name":"b-chase-1540-t9","wait":5},
+ {"name":"c-chase-1720","eval":"window.__app.settings.timeOfDay=17.2","wait":3},
+ {"name":"d-chase-1750","eval":"window.__app.settings.timeOfDay=17.5","wait":3},
+ {"name":"e-chase-1780","eval":"window.__app.settings.timeOfDay=17.8","wait":3},
+ {"name":"f-above-1750","eval":"(()=>{const s=window.__TIDEWATER_DOLPHIN.state(); window.__look=[s.x - Math.sin(s.yaw)*14, 3.4, s.z - Math.cos(s.yaw)*14, s.yaw]; window.__app.settings.timeOfDay=17.5; window.__TIDEWATER_DOLPHIN.test.setIntent({swim:0})})()","wait":0.2},
+ {"name":"g-above-1540","eval":"(()=>{const a=window.__app,L=window.__look; a.setFreeCam(true); a.fly.setPose(a.camera.position.clone().set(L[0],L[1],L[2]), L[3], -0.16); a.settings.timeOfDay=15.4;})()","wait":3,"state":["current"]},
+ {"name":"h-above-1080","eval":"window.__app.settings.timeOfDay=10.8","wait":3},
+ {"name":"i-above-1750","eval":"window.__app.settings.timeOfDay=17.5","wait":3},
+ {"name":"j-under-1540","eval":"(()=>{const a=window.__app,L=window.__look; a.fly.setPose(a.camera.position.clone().set(L[0],-2.2,L[2]), L[3], 0.05); a.settings.timeOfDay=15.4;})()","wait":3}
+]
