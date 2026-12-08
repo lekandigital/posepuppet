@@ -154,6 +154,17 @@ export class SeaTrial {
     return this.step === 'squat-1' || this.step === 'up-1';
   }
 
+  /** the surge is held through the trial's squats and stands: the first breach keeps the tier the swim earned */
+  get holdsSurge(): boolean {
+    return this.step === 'squat-1' || this.step === 'up-1' || this.step === 'squat-2' || this.step === 'up-2';
+  }
+
+  /** the least a counted kick is worth right now: until the swim step has measured the player's own
+   *  kick, there is nothing to call a kick weak against */
+  get kickFloor(): number {
+    return this.step === 'lean-a' || this.step === 'lean-b' || this.step === 'swim' ? TRIAL.KICK_FLOOR_Q : 0;
+  }
+
   /** a burst may launch the dolphin (the second stand is the player's first breach) */
   get burstAllowed(): boolean {
     return this.step === 'up-2' || this.step === 'arms' || this.step === 'done';
@@ -203,8 +214,8 @@ export class SeaTrial {
         if (this.t >= TRIAL.LEAN_S) {
           if (this.step === 'lean-b') {
             // a side the player never leaned to keeps its starting value
-            if (this.leanMax.left > TRIAL.FLOOR.lean) this.cal.lean.left = clamp(this.leanMax.left, TRIAL.FLOOR.lean, 1);
-            if (this.leanMax.right > TRIAL.FLOOR.lean) this.cal.lean.right = clamp(this.leanMax.right, TRIAL.FLOOR.lean, 1);
+            if (this.leanMax.left >= TRIAL.LEAN_SEEN) this.cal.lean.left = clamp(this.leanMax.left, TRIAL.FLOOR.lean, 1);
+            if (this.leanMax.right >= TRIAL.LEAN_SEEN) this.cal.lean.right = clamp(this.leanMax.right, TRIAL.FLOOR.lean, 1);
             this.go('swim');
           } else this.go('lean-b');
         }

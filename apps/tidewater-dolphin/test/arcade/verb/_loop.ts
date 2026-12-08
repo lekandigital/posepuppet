@@ -1,0 +1,344 @@
+// The verb played offline, end to end, with no browser and no renderer (prompt 01 The Verb).
+//
+//   a synthetic body (the playtest harness's performer, rate-limited like a person)
+//     → the game's own BodyLayer: Predictive Pose Continuity, the body-input core with the legs
+//       detector, the standing start
+//     → the dolphin's own controls (createSwimControls, body intent) → the swim simulation (120 Hz)
+//     → the verb's state machine, calibration and sea trial → the launch, the air, the entry
+//     → the chase rig and the breach shot (the real CameraRig on the engine's CPU camera)
+//
+// It is driven by the SAME policies the browser harness uses (tools/playtest/policies/verb-*.mjs),
+// which see the game 220 ms late and may only move the body. What is not here: the page, Tidewater's
+// renderer, the frame rate, the interface, sound. The glue below mirrors src/arcade/verb/module.ts
+// (which cannot be imported outside the page); if the two ever disagree, the game is right and this
+// file is to be brought back in line.
+//
+// Time is a counter, not the wall clock: a run is byte-for-byte repeatable and takes about a second.
+// This is why it exists: on 2026-12-06 four agents shared the machine and nothing measured in the
+// browser was a usable number; and on 2026-12-08 the disk was too full to run the game at all.
+
+// CPU-only stubs for the vendored engine (as test/unit.ts)
+(globalThis as unknown as { GPUBufferUsage: unknown }).GPUBufferUsage = { STORAGE: 1, COPY_DST: 2, COPY_SRC: 4, VERTEX: 8, INDEX: 16, INDIRECT: 32, UNIFORM: 64 };
+
+import type { BodySignal } from '@bodyarcade/body-input';
+import { BodyLayer } from '../../../src/arcade/body/BodyLayer';
+import { SwimSim, SIM, VERB_SIM, type SwimIntent } from '../../../src/dolphin/sim';
+import { CameraRig } from '../../../src/dolphin/cameraRig';
+import { createSwimControls, type ControlsWindow } from '../../../src/input/swimControls';
+import { PerspectiveCamera, Vector3 } from '../../../vendor/tidewater/src/engine/index.js';
+import { VerbCore, type Leap, type VerbSignal, type VerbSimView } from '../../../src/arcade/verb/core';
+import { Adapter, SeaTrial, calibrationSummary, defaultCalibration, legsConfigFor, thresholdsFor, type Calibration } from '../../../src/arcade/verb/calibration';
+import { LEGS, VERB, type AssistMode, type Framing } from '../../../src/arcade/verb/tuning';
+// @ts-expect-error plain JS module shared with the playtest harness
+import { createPerformer } from '../../../../../tools/playtest/lib/performer.mjs';
+
+// ---------------------------------------------------------------- a clock that is a counter
+let nowMs = 0;
+(globalThis.performance as unknown as { now: () => number }).now = () => nowMs;
+
+const ENVELOPE = 'bodyarcade.body-input.v1';
+const FRAME = 1 / 60;
+type Listener = (e: unknown) => void;
+function fakeWindow() {
+  const ls = new Map<string, Set<Listener>>();
+  return {
+    navigator: { getGamepads: () => [] as (Gamepad | null)[] },
+    addEventListener(type: string, cb: Listener) { if (!ls.has(type)) ls.set(type, new Set()); ls.get(type)!.add(cb); },
+    removeEventListener(type: string, cb: Listener) { ls.get(type)?.delete(cb); },
+    dispatch(type: string, e: Record<string, unknown> = {}) { for (const cb of [...(ls.get(type) ?? [])]) cb(e); },
+  };
+}
+
+export interface Policy {
+  name: string;
+  seconds?: number;
+  flags?: string;
+  performer?: Record<string, unknown>;
+  policy(s: unknown, t: number, mem: Record<string, unknown>): Record<string, unknown> | undefined;
+  score?(o: { mem: Record<string, unknown>; samples: { t: number; s: Sample }[] }): Record<string, unknown>;
+}
+export interface BusEvent { seq: number; type: string; t: number; ms: number; data: Record<string, unknown> }
+export interface Sample {
+  x: number; y: number; z: number; yaw: number; pitch: number; roll: number; speed: number; phase: 'swim' | 'air';
+  depthHere: number; wl: number; steer: number; body: { calibrated: boolean; phase: string };
+  arcade: { verb: Record<string, unknown>; bus: BusEvent[] };
+}
+export interface ShotCheck { airFrames: number; inFrame: number; lensAbove: number; level: number; shots: number; refused: number; worstOffAxisDeg: number }
+export interface RunResult {
+  policy: string;
+  seconds: number;
+  score: Record<string, unknown>;
+  verdict: string;
+  mem: Record<string, unknown>;
+  events: BusEvent[];
+  leaps: Leap[];
+  cal: Calibration;
+  framing: Framing;
+  shot: ShotCheck;
+  samples: { t: number; s: Sample }[];
+  /** a digest of everything that happened (for the replay check) */
+  digest: string;
+}
+
+const flag = (flags: string, name: string): string | null => new URLSearchParams(flags).get(name);
+
+/** Play one policy offline. `o.flags` adds to the policy's own (as play.mjs --flags does). */
+export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; swellM?: number; floorM?: number } = {}): RunResult {
+  nowMs = 0;
+  const flags = [pol.flags ?? '', o.flags ?? ''].filter(Boolean).join('&');
+  // the page's query, for policies that read it (verb-probe's `probe=`)
+  (globalThis as unknown as { location: { search: string } }).location = { search: `?${flags}` };
+  const assistFlag = flag(flags, 'assist');
+  const assist: AssistMode = assistFlag === 'standard' || assistFlag === 'expert' ? assistFlag : 'full';
+  const trialFlag = flag(flags, 'trial');
+  const swellM = o.swellM ?? 0.3;
+  const floorM = o.floorM ?? 7;
+  const seconds = o.seconds ?? pol.seconds ?? 120;
+
+  // ---- the sea: flat-bottomed open water with a travelling swell (height only; the simulation's sea is flat)
+  const wave = (x: number, z: number, t: number): number => swellM * Math.sin(0.18 * x + 0.11 * z - 1.25 * t);
+  const world = { inWater: () => true, shoreDistance: () => 500, depthAt: () => floorM, containmentBand: 12 };
+  const collision = { resolve: (_f: unknown, to: Vector3) => ({ pos: to.clone(), obstructed: false }), clampPoint: (p: Vector3) => p, losClear: () => true };
+
+  // ---- the game's own parts
+  const w = fakeWindow();
+  const controls = createSwimControls(w as unknown as ControlsWindow, {});
+  const sim = new SwimSim(world as never);
+  sim.state.x = 0; sim.state.z = 66; sim.state.y = -2.5; sim.state.yaw = Math.PI;
+  sim.state.wvx = Math.sin(sim.state.yaw) * sim.state.speed; sim.state.wvz = Math.cos(sim.state.yaw) * sim.state.speed;
+  sim.assist = assist;
+  sim.setVerb(true);
+  const camera = new PerspectiveCamera(55, 16 / 9, 0.1, 60000);
+  let t = 0;
+  let wlDolphin = 0;
+  const rig = new CameraRig(camera as never, collision as never, { terrainCompression: true, waterlineAt: () => wlDolphin });
+  rig.levelInAir = true;
+  const body = new BodyLayer({ baseUrl: '', qs: new URLSearchParams('') });
+  body.setProfile('dolphin', { swim: { v2: { source: 'either' } } });
+  controls.setBodyGate(() => !body.gateClosed());
+  controls.setKickModel('effort');
+  controls.setScreenTurn(true);
+  const steerSign = -1;
+
+  // ---- the verb's wiring (mirrors src/arcade/verb/module.ts)
+  const events: BusEvent[] = [];
+  const emit = (type: string, data: unknown): void => { events.push({ seq: events.length + 1, type, t, ms: nowMs, data: data as Record<string, unknown> }); };
+  const ff = flag(flags, 'framing');
+  const forced: Framing | null = ff === 'waist' || ff === 'seated' || ff === 'full' ? ff : null;
+  let framing: Framing = forced ?? 'full';
+  let votes = { full: 0, waist: 0, seated: 0, n: 0 };
+  let framingSettled = false;
+  let cal: Calibration = defaultCalibration(framing);
+  let adapter = new Adapter(cal);
+  let trial: SeaTrial | null = null;
+  let trialRaw = false;
+  let lastQ = 0;
+  const leaps: Leap[] = [];
+  const shot: ShotCheck = { airFrames: 0, inFrame: 0, lensAbove: 0, level: 0, shots: 0, refused: 0, worstOffAxisDeg: 0 };
+  // eslint-disable-next-line prefer-const
+  let core: VerbCore;
+  const applyCalibration = (): void => {
+    const c = trial && !trial.done ? trial.current() : cal;
+    body.setVerbConfig(legsConfigFor(c, assist, { raw: trialRaw, bandShift: 1, overrides: LEGS }));
+    const th = thresholdsFor(c);
+    controls.setVerbModel({ diveDepth: th.dive, diveFull: Math.max(VERB.DIVE_FULL, th.dive + 0.15), leanLeft: c.lean.left, leanRight: c.lean.right });
+    if (core) { core.cueDepth = th.cue; core.cueEarlyDepth = th.cueEarly; core.diveDepth = th.dive; core.reachBonus = c.framing === 'full' ? VERB.REACH_BONUS : 0; }
+  };
+  core = new VerbCore(assist, (type, data) => emit(type, data), {
+    launch(vy) {
+      const s = sim.state;
+      const ok = sim.launch(vy);
+      if (ok) {
+        const began = rig.beginBreachShot({ x: s.x, z: s.z, yaw: s.yaw, depthM: Math.max(0, wlDolphin - s.y), vy: Math.min(vy, VERB_SIM.EXIT_VY_MAX), angle: VERB_SIM.LAUNCH_ANGLE, toward: { x: 0, z: 0 } });
+        if (began) shot.shots++; else shot.refused++;
+      }
+      return ok;
+    },
+    hop: (boost) => sim.hop(boost),
+    boostLaunch: (f) => sim.boostLaunch(f),
+  }, {
+    burstAllowed: () => !trial || trial.burstAllowed,
+    holdSurge: () => !!trial && trial.holdsSurge,
+    kickFloor: () => (trial ? trial.kickFloor : 0),
+    onKick: (amp, rate, q) => { lastQ = q; if (!trial) adapter.kick(amp, rate, q); },
+    onSquat: (peak) => { if (!trial) adapter.squat(peak); },
+    onStand: (p) => { if (!trial) adapter.stand(p); },
+    onLeap: (leap) => { leaps.push({ ...leap }); },
+  });
+  const publishCalibration = (): void => emit('body:calibrated', { calibrations: body.state().calibrations, summary: calibrationSummary(cal) });
+  const startTrial = (): void => {
+    trial = new SeaTrial(framing, defaultCalibration(framing));
+    trialRaw = false;
+    applyCalibration();
+    emit('trial:step', { step: trial.step, index: 0, of: 8, cue: trial.cue()?.text ?? '' });
+  };
+  const setFraming = (f: Framing): void => {
+    if (f !== framing) { framing = f; cal = defaultCalibration(f); adapter = new Adapter(cal); }
+    emit('body:framing', { framing });
+    applyCalibration();
+    if (trial || trialFlag === 'skip') publishCalibration();
+    else startTrial();
+  };
+  const onTrialProgress = (): void => {
+    if (!trial) return;
+    for (const step of trial.drain()) {
+      const raw = trial.raw;
+      if (raw !== trialRaw || step === 'squat-2' || step === 'done') { trialRaw = raw; applyCalibration(); }
+      if (step === 'done') {
+        cal = trial.current();
+        adapter = new Adapter(cal);
+        trial = null;
+        trialRaw = false;
+        applyCalibration();
+        emit('trial:done', { summary: calibrationSummary(cal) });
+        publishCalibration();
+        return;
+      }
+      emit('trial:step', { step, index: trial.index, of: 8, cue: trial.cue()?.text ?? '' });
+    }
+  };
+  let lastSigTs = -1;
+  body.onSignal((s: BodySignal) => {
+    // the dolphin's controls hear the signal as they do in the page (the window message envelope)
+    w.dispatch('message', { data: { t: ENVELOPE, signal: s } });
+    const dt = lastSigTs < 0 ? 1 / 30 : Math.min(0.25, Math.max(0, (s.ts - lastSigTs) / 1000));
+    lastSigTs = s.ts;
+    const v: VerbSignal = {
+      leanX: s.axes.leanX, leanY: s.axes.leanY, armsRaised: s.axes.armsRaised,
+      depth: s.legs ? s.legs.squatDepth : 0, rate: s.legs ? s.legs.crouchRate : 0, burst: s.legs ? s.legs.burst : 0, hops: s.legs ? s.legs.hops : 0,
+      kickCount: s.swim ? s.swim.count : 0, kickAmp: s.swim ? s.swim.amp : 0, kickRate: s.swim ? s.swim.rate : 0,
+      kickQuality: s.swim && s.swim.quality !== undefined ? s.swim.quality : 0.6,
+    };
+    if (!framingSettled) {
+      const seen = s.seated ? 'seated' : body.framingSeen();
+      if (seen) { votes[seen]++; votes.n++; }
+      if (votes.n >= 24) {
+        framingSettled = true;
+        setFraming(votes.seated > votes.n * 0.5 ? 'seated' : votes.waist > votes.full ? 'waist' : 'full');
+      }
+    }
+    if (trial && !trial.done) {
+      trial.onSample({ leanX: v.leanX, armsRaised: v.armsRaised, depth: v.depth, rate: v.rate, kickCount: v.kickCount, kickAmp: v.kickAmp, kickRate: v.kickRate, burst: v.burst }, dt);
+      onTrialProgress();
+    }
+    core.onSignal(v);
+  });
+  let lastBodyPhase = 'off';
+  body.onState((st) => {
+    if (st.phase === lastBodyPhase) return;
+    lastBodyPhase = st.phase;
+    if (st.phase === 'ready') {
+      emit('body:calibrated', { calibrations: st.calibrations });
+      if (forced) { framingSettled = true; setFraming(forced); } else { framingSettled = false; votes = { full: 0, waist: 0, seated: 0, n: 0 }; }
+    }
+  });
+  applyCalibration();
+
+  // ---- the player: the policy, seeing the game 220 ms late, moving a rate-limited body 30 times a second
+  const perf = createPerformer(pol.performer ?? {});
+  const mem: Record<string, unknown> = {};
+  const seen: { t: number; s: Sample }[] = [];
+  const samples: { t: number; s: Sample }[] = [];
+  const REACTION_MS = 220;
+  const sample = (): Sample => {
+    const s = sim.state, vb = sim.verb!;
+    return {
+      x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: s.pitch, roll: s.roll, speed: s.speed, phase: s.phase,
+      depthHere: floorM, wl: wlDolphin, steer: steerSign, body: { calibrated: body.state().calibrated, phase: body.state().phase },
+      arcade: {
+        verb: {
+          assist, framing, surge: Math.round(core.surge.s * 100) / 100, tier: core.surge.tier, coil: Math.round(core.coil * 100) / 100,
+          squat: core.depth(), squatting: core.squatting, diving: core.diving, launching: !!vb.launch, inAir: core.inAir,
+          chain: core.chain, runs: core.runs, hops: core.hopsTotal, leaps: core.leaps, q: lastQ,
+          trial: trial ? { step: trial.step, index: trial.index, t: Math.round(trial.t * 100) / 100, cue: trial.cue()?.text ?? '' } : null,
+        },
+        bus: events.slice(-24),
+      },
+    };
+  };
+
+  // ---- the loop: 60 frames a second; the body 30 times a second
+  let acc = 0, frameNo = 0, done = false, doneAt = Infinity;
+  let wlPrev = 0, swell = 0, lastEntrySeq = 0;
+  const cmdNow: { v: Record<string, unknown> } = { v: {} };
+  const fwd = new Vector3(), to = new Vector3(), right = new Vector3();
+  while (t < seconds && t < doneAt + 2.5) {
+    // the body (every other frame), as tools/playtest/src/player.ts does
+    if (frameNo % 2 === 0) {
+      const s = sample();
+      seen.push({ t: nowMs, s });
+      while (seen.length > 2 && seen[1].t <= nowMs - REACTION_MS) seen.shift();
+      const cmd = pol.policy(seen[0].s, t, mem) ?? {};
+      if (cmd.done && !done) { done = true; doneAt = t; }
+      cmdNow.v = cmd;
+      const { frame } = perf.step(1 / 30, cmd) as { frame: { tsMs: number; world: unknown; norm: unknown } };
+      frame.tsMs = Math.round(t * 1000);
+      body.inject(frame as never);
+    }
+    // the game frame (DolphinPlayer.update, distilled): controls → fixed-step sim → camera
+    nowMs += FRAME * 1000;
+    t += FRAME;
+    frameNo++;
+    body.update(FRAME);
+    const intent: SwimIntent = controls.intent(FRAME * 1000);
+    controls.cameraInput(FRAME);
+    acc += FRAME;
+    let kicks = intent.kicks;
+    while (acc >= SIM.DT - 1e-9) { sim.step({ ...intent, kicks }); kicks = 0; acc -= SIM.DT; }
+    const st = sim.state, vb = sim.verb!;
+    wlDolphin = wave(st.x, st.z, t);
+    rig.update(st, FRAME, { bodyY: st.y, steer: Math.max(Math.abs(intent.pitch), Math.abs(intent.roll)) });
+
+    // the verb's drive() and update(), as in module.ts
+    const inp = core.simInputs();
+    vb.formIn = inp.formIn; vb.spinIn = inp.spinIn * steerSign; vb.soft = inp.soft; vb.float = inp.float;
+    sim.setVerbCruise(inp.cruise);
+    const camWl = wave(camera.position.x, camera.position.z, t);
+    rig.setShotWater(camWl);
+    rig.diveClose += ((core.diving ? 1 : 0) - rig.diveClose) * Math.min(1, FRAME * 3);
+    const rate = (wlDolphin - wlPrev) / FRAME;
+    wlPrev = wlDolphin;
+    swell += (rate - swell) * Math.min(1, FRAME * 6);
+    const view: VerbSimView = {
+      phase: st.phase, depthM: Math.max(0, wlDolphin - st.y), floorM, speed: st.speed,
+      launching: !!vb.launch, airSeq: vb.airSeq, apexSeq: vb.apexSeq, airHop: vb.air.hop,
+      apexM: vb.air.apexY, spins: Math.floor(Math.abs(vb.air.spin) / (2 * Math.PI) + 0.12), vy0: vb.air.vy0,
+      entry: { seq: vb.entry.seq, clean: vb.entry.clean, hop: vb.entry.hop, apexM: vb.entry.apexM, spins: vb.entry.spins, airS: vb.entry.airS, nose: vb.entry.nose, rollOff: vb.entry.rollOff },
+      swellRate: swell,
+    };
+    core.update(FRAME, view);
+    if (vb.entry.seq !== lastEntrySeq) { lastEntrySeq = vb.entry.seq; if (!vb.entry.hop) rig.endBreachShot(); }
+    if (rig.breachShot().active && st.phase === 'swim' && !vb.launch && core.leap && core.leap.riseS === -1) rig.cancelBreachShot('no-leap');
+
+    // was the moment on screen? (the breach shot, every airborne frame)
+    if (rig.breachShot().active && st.phase === 'air') {
+      shot.airFrames++;
+      const q = camera.quaternion as unknown as { x: number; y: number; z: number; w: number };
+      fwd.set(0, 0, -1).applyQuaternion(q as never);
+      right.set(1, 0, 0).applyQuaternion(q as never);
+      to.set(st.x - camera.position.x, st.y - camera.position.y, st.z - camera.position.z);
+      // angles off the lens axis, against the lens's half field of view (50° tall, 16:9)
+      const depth = to.dot(fwd);
+      const x = to.dot(right);
+      const upv = new Vector3().crossVectors(right, fwd);
+      const y = to.dot(upv);
+      const halfV = Math.tan((camera.fov * Math.PI) / 360), halfH = halfV * (16 / 9);
+      const nx = depth > 0 ? x / (depth * halfH) : 9, ny = depth > 0 ? y / (depth * halfV) : 9;
+      if (Math.abs(nx) < 0.92 && Math.abs(ny) < 0.92) shot.inFrame++;
+      if (camera.position.y > camWl) shot.lensAbove++;
+      if (Math.abs(right.y) < 1e-6) shot.level++;
+      shot.worstOffAxisDeg = Math.max(shot.worstOffAxisDeg, rig.breachShot().offAxisDeg);
+    }
+    samples.push({ t: nowMs, s: sample() });
+  }
+  controls.dispose(); // (its broadcast channel would keep the process alive)
+  const score = pol.score ? pol.score({ mem, samples }) : {};
+  const digest = events.map((e) => `${e.type}@${e.ms.toFixed(1)}:${JSON.stringify(e.data)}`).join('|') + `|${sim.state.x.toFixed(6)},${sim.state.y.toFixed(6)},${sim.state.z.toFixed(6)}`;
+  return { policy: pol.name, seconds: t, score, verdict: String(score.verdict ?? ''), mem, events, leaps, cal, framing, shot, samples, digest };
+}
+
+/** load a policy from tools/playtest/policies by name */
+export async function loadPolicy(name: string): Promise<Policy> {
+  const m = await import(`../../../../../tools/playtest/policies/${name}.mjs`);
+  return m.default as Policy;
+}

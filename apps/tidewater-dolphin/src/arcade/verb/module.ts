@@ -144,7 +144,11 @@ export default defineModule({
       arcade.body.setVerbConfig(legsConfigFor(c, assistOf(), { raw: trialRaw, bandShift, overrides: LEGS }));
       const th = thresholdsFor(c);
       dol.controls.setVerbModel?.({ diveDepth: th.dive, diveFull: Math.max(VERB.DIVE_FULL, th.dive + 0.15), leanLeft: c.lean.left, leanRight: c.lean.right });
-      if (coreRef) { coreRef.cueDepth = th.cue; coreRef.cueEarlyDepth = th.cueEarly; coreRef.diveDepth = th.dive; }
+      if (coreRef) {
+        coreRef.cueDepth = th.cue; coreRef.cueEarlyDepth = th.cueEarly; coreRef.diveDepth = th.dive;
+        // waist-up and seated: the reach is the release, not a bonus on top of it
+        coreRef.reachBonus = c.framing === 'full' ? VERB.REACH_BONUS : 0;
+      }
     };
     const publishCalibration = (): void => {
       k.bus.emit('body:calibrated', { calibrations: arcade.body.state().calibrations, summary: calibrationSummary(cal) });
@@ -170,6 +174,8 @@ export default defineModule({
       boostLaunch: (f) => sim.boostLaunch(f),
     }, {
       burstAllowed: () => !trial || trial.burstAllowed,
+      holdSurge: () => !!trial && trial.holdsSurge,
+      kickFloor: () => (trial ? trial.kickFloor : 0),
       onKick: (amp, rate, q) => { lastQ = q; if (!trial) adapter.kick(amp, rate, q); },
       onSquat: (peak) => { if (!trial) adapter.squat(peak); },
       onStand: (p) => { if (!trial) adapter.stand(p); },

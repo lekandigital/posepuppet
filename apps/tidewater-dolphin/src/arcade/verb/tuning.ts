@@ -90,6 +90,10 @@ export const VERB = {
   SPIN_STEP: 0.1,
   /** a chain of this many is a run */
   RUN: 3,
+  /** a clean leap lower than this is not a link: it neither extends the chain nor ends it (the window
+   *  runs on). Without it a chain could be kept alive with 0.7 m hops, by anyone (measured offline
+   *  2026-12-08: a chain of eight, the last three 0.74 m). 1.2 m is a ripple leap stood up smartly */
+  CHAIN_MIN_M: 1.2,
 
   // ------------------------------------------------------------------ porpoising
   /** skips need this tier or better, and the dolphin near the surface */
@@ -152,6 +156,13 @@ export const TRIAL = {
   /** in raw mode (the trial's measuring squat) the legs block carries the rate in units of this many
    *  raw units a second, so a fast stand does not hit the signal's limit of 4 */
   RAW_RATE_UNIT: 2,
+  /** until the swim step has measured the player's own kick there is nothing to judge a kick against:
+   *  every counted kick is worth at least this. (Judged against the generic body, a newcomer's 13 s
+   *  of kicking earned no tier and their first breach was 0.45 m: measured offline 2026-12-08) */
+  KICK_FLOOR_Q: 0.75,
+  /** a lean at least this big was a lean (a smaller one keeps the starting range; a real but small
+   *  one is taken, at the floor if need be) */
+  LEAN_SEEN: 0.25,
   /** the calibrated squat is this share of the deepest reached (a comfortable squat, not the limit) */
   SQUAT_SHARE: 0.95,
   /** re-estimation from play: step per sample, the percentile aimed for, the most one outing may move a value */

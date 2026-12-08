@@ -161,8 +161,9 @@ export const VERB_SIM = {
   LAUNCH_ANGLE: 1.19,        // nose above the horizon at the surface (68°): high, and still crossing the frame
   LAUNCH_PITCH_RATE: 7.5,    // rad/s — the turn upward
   LAUNCH_ACCEL: 45,          // m/s² toward the climb speed
-  LAUNCH_RISE_S: 0.7,        // from depth d the climb takes about this long whatever the tier: the surface breaks
-                             // about a second after the stand (0.55 measured 0.72 s by the synthetic player, 0.7 about 0.95 s)
+  LAUNCH_RISE_S: 0.85,       // from depth d the climb takes about this long whatever the tier: the surface breaks
+                             // about a second after the stand (measured from the stand by the synthetic player, whose
+                             // burst fires 0.1 s after it starts to stand: 0.55 gave 0.72 s, 0.7 gave 0.85 to 0.95 s)
   LAUNCH_RISE_MIN: 3.5,      // the climb is never slower than this …
   LAUNCH_RISE_MAX: 10,       // … or faster than this
   LAUNCH_BLEND_M: 1.2,       // over the last metres the climb becomes the exit speed (the final drive)

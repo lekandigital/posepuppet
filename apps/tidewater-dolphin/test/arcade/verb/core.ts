@@ -201,6 +201,38 @@ class World {
   ok('expert narrows it', e.core.chain === 1);
 }
 
+// ---- a link is a real leap; the reach; the sea trial's hold and floor
+{
+  // a clean leap too small to be a link (tier 0: 0.8 m) neither extends the chain nor ends it
+  const w = new World();
+  w.swim(22); w.leap();
+  ok('a top-tier leap starts a chain', w.core.chain === 1);
+  w.core.surge.s = 0; w.core.surge.tier = 0;
+  w.leap();
+  ok('a clean hop of 0.8 m right after it is not a link: the chain is as it was, and the hop is not labelled as part of it', w.core.chain === 1 && w.core.lastLeap!.chain === 0 && w.core.lastLeap!.clean === true && w.core.leaps === 2, { chain: w.core.chain, m: +w.core.lastLeap!.metres.toFixed(2) });
+  w.swim(ASSIST.standard.chainWindowS);
+  ok('…and the window ran from the real leap, not from the hop', w.core.chain === 0);
+  const hops = new World();
+  for (let i = 0; i < 4; i++) { hops.leap(); hops.run(0.5); }
+  ok('squat-and-stand with no surge never makes a chain or a run, however clean', hops.core.chain === 0 && hops.core.runs === 0 && hops.core.leaps === 4, { leaps: hops.core.leaps });
+}
+{
+  const seated = new World(); seated.core.reachBonus = 0; seated.swim(22); seated.sig.armsRaised = 0.9; seated.leap();
+  ok('waist-up and seated: the reach is the release, not a bonus on top (the launch is V_MAX, not a tenth more)', Math.abs(seated.launches[0] - VERB.V_MAX) < 1e-6 && seated.boosts.length === 0, seated.launches[0]);
+}
+{
+  let hold = true;
+  const w = new World('standard', { holdSurge: () => hold, kickFloor: () => (hold ? 0.75 : 0) });
+  w.swim(8, 1.2, 0.2);
+  ok('while the sea trial has not measured the kick, every counted kick is worth the floor (ripple in 8 s, even from kicks the generic body would call weak)', w.core.surge.tier >= 1 && w.last('kick')!.quality === 0.75, w.core.surge.s);
+  const s0 = w.core.surge.s;
+  w.run(6);
+  ok('and the surge is held through the trial\'s squats', w.core.surge.s === s0);
+  hold = false;
+  w.run(4);
+  ok('afterwards it drains as it always does', w.core.surge.s < s0 - 0.8, w.core.surge.s);
+}
+
 // ---- porpoising
 {
   const w = new World();

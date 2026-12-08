@@ -112,6 +112,16 @@ function runTrial(body: { lean: number; kickAmp: number; cadence: number; squat:
   ok('the legs detector is given the same hop depth', cfg.hop.minDepth === td.hopMin);
 }
 
+{
+  // a timid leaner: a real but small lean is taken (at the floor), not thrown away
+  const timid = runTrial({ lean: 0.4, kickAmp: 0.8, cadence: 1.2, squat: 0.57, stand: 2.4, reach: 0.9 }).trial.current();
+  ok('a small lean (0.4) is the player\'s own range, taken at the floor: steering is not left at the generic 0.8', timid.lean.left === TRIAL.FLOOR.lean && timid.lean.right === TRIAL.FLOOR.lean, timid.lean);
+  const t = new SeaTrial('full', defaultCalibration('full'));
+  const floors: string[] = [];
+  for (const st of ['lean-a', 'lean-b', 'swim', 'squat-1', 'up-1', 'squat-2', 'up-2', 'arms'] as const) { (t as unknown as { step: string }).step = st; floors.push(`${t.kickFloor > 0 ? 'floor' : '-'}/${t.holdsSurge ? 'hold' : '-'}`); }
+  ok('kicks have a floor until the swim has measured them; the surge is held through the two squats and stands', floors.join() === 'floor/-,floor/-,floor/-,-/hold,-/hold,-/hold,-/hold,-/-', floors);
+}
+
 // ---- following the player
 {
   const cal = defaultCalibration('full');

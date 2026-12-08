@@ -102,6 +102,10 @@ export interface VerbHooks {
   onStand?(power: number): void;
   /** a leap was scored at its entry */
   onLeap?(leap: Leap): void;
+  /** the surge is held for another reason (the sea trial's squats: the first breach keeps the tier the swim earned) */
+  holdSurge?(): boolean;
+  /** the least a counted kick is worth right now (the sea trial, before the player's own kick is known) */
+  kickFloor?(): number;
 }
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(Math.max(v, lo), hi);
@@ -193,6 +197,10 @@ export class VerbCore {
 
   /** the depths (fractions of the player's own squat) at which the squat is announced and the dolphin
    *  dives: the tuned values unless the player's own kick would reach them (calibration.thresholdsFor) */
+  /** what both arms thrown up at the burst add. Zero for waist-up and seated players: there the reach
+   *  is the release itself, not something on top of it (with it they leapt a fifth higher than a
+   *  standing player at the same tier: 6.0 m against 5.0, measured offline 2026-12-08) */
+  reachBonus: number = VERB.REACH_BONUS;
   cueDepth: number = VERB.CUE_DEPTH;
   cueEarlyDepth: number = VERB.CUE_EARLY_DEPTH;
   diveDepth: number = VERB.DIVE_DEPTH;
@@ -228,10 +236,11 @@ export class VerbCore {
       for (let i = 0; i < n; i++) {
         this.kicks++;
         const before = this.surge.tier;
-        const up = this.surge.kick(s.kickQuality);
-        this.emit('kick', { rate: s.kickRate, quality: s.kickQuality, amp: s.kickAmp, count: s.kickCount });
+        const q = Math.max(s.kickQuality, this.hooks.kickFloor ? this.hooks.kickFloor() : 0);
+        const up = this.surge.kick(q);
+        this.emit('kick', { rate: s.kickRate, quality: q, amp: s.kickAmp, count: s.kickCount });
         if (up !== null && up > before) this.emit('surge:tier', { tier: up as 0 | 1 | 2 | 3, direction: 'up' });
-        this.hooks.onKick?.(s.kickAmp, s.kickRate, s.kickQuality);
+        this.hooks.onKick?.(s.kickAmp, s.kickRate, q);
       }
     }
     this.lastKickCount = s.kickCount;
@@ -259,7 +268,7 @@ export class VerbCore {
     if (this.reachLeft > 0 && s.armsRaised >= VERB.REACH_ON && this.leap && this.leap.reach === 0) {
       this.leap.reach = 1;
       this.reachLeft = 0;
-      this.act.boostLaunch(1 + VERB.REACH_BONUS);
+      if (this.reachBonus > 0) this.act.boostLaunch(1 + this.reachBonus);
     }
 
     // ---- hops (porpoising)
@@ -282,7 +291,7 @@ export class VerbCore {
     const tier = this.surge.tier;
     const coil = this.coil;
     const reach = s.armsRaised >= VERB.REACH_ON ? 1 : 0;
-    const vy = VERB.V_MAX * VERB.TIER_FACTOR[tier] * coil * power * (1 + VERB.REACH_BONUS * reach);
+    const vy = VERB.V_MAX * VERB.TIER_FACTOR[tier] * coil * power * (1 + this.reachBonus * reach);
     const continues = this.chain > 0 && this.t - this.lastCleanT <= ASSIST[this.assist].chainWindowS;
     if (!continues && this.chain > 0) { this.emit('chain:end', { length: this.chain }); this.chain = 0; }
     this.act.launch(vy);
@@ -318,7 +327,7 @@ export class VerbCore {
     if (!fresh && this.squatting) this.endSquat();
 
     // ---- the surge: held through a dive, a launch and the air; falls when the rhythm stops
-    const held = (this.diving && fresh) || sim.launching || sim.phase === 'air';
+    const held = (this.diving && fresh) || sim.launching || sim.phase === 'air' || (this.hooks.holdSurge ? this.hooks.holdSurge() : false);
     const before = this.surge.tier;
     const fell = this.surge.update(dt, held, a.holdS);
     if (fell !== null && fell < before) this.emit('surge:tier', { tier: fell as 0 | 1 | 2 | 3, direction: 'down' });
@@ -405,13 +414,18 @@ export class VerbCore {
     leap.clean = e.clean;
     const scored = leap.metres >= VERB.LEAP_MIN_M;
     const before = this.surge.tier;
+    let link = false;
     if (scored) {
       this.leaps++;
       if (leap.metres > this.bestM) this.bestM = leap.metres;
       if (e.clean) {
-        this.chain = leap.continues ? this.chain + 1 : 1;
-        this.lastCleanT = this.t;
         this.cleanEntries++;
+        // a link is a real leap; a clean one too small to be a link leaves the chain as it was
+        if (leap.metres >= VERB.CHAIN_MIN_M) {
+          link = true;
+          this.chain = leap.continues ? this.chain + 1 : 1;
+          this.lastCleanT = this.t;
+        }
       } else {
         if (this.chain > 0) this.emit('chain:end', { length: this.chain });
         this.chain = 0;
@@ -420,11 +434,11 @@ export class VerbCore {
       const fell = this.surge.spend(e.clean);
       if (fell !== null && fell < before) this.emit('surge:tier', { tier: fell as 0 | 1 | 2 | 3, direction: 'down' });
     }
-    leap.chain = this.chain;
-    leap.score = leap.metres * (1 + VERB.SPIN_STEP * leap.spins) * (1 + VERB.FLOW_STEP * Math.max(0, this.chain - 1));
+    leap.chain = link ? this.chain : 0;
+    leap.score = leap.metres * (1 + VERB.SPIN_STEP * leap.spins) * (1 + VERB.FLOW_STEP * Math.max(0, leap.chain - 1));
     this.lastLeap = leap;
     this.emit('entry', { kind: e.clean ? 'clean' : 'flat', chain: this.chain });
-    if (scored && e.clean && this.chain > 0 && this.chain % VERB.RUN === 0) {
+    if (link && this.chain % VERB.RUN === 0) {
       this.runs++;
       this.emit('verb:run', { runs: this.runs, chain: this.chain });
     }

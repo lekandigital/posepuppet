@@ -9,7 +9,7 @@ export default {
   flags: 'assist=standard&persona=chaser',
   state: ['verb', 'bus'],
   performer: PERSONAS.chaser.performer,
-  policy: policyFor('chaser', { mode: 'leaps', leaps: 8, tier: 3, chain: true, chainKick: 3.8, seconds: 160 }),
+  policy: policyFor('chaser', { mode: 'leaps', leaps: 8, tier: 3, chain: true, chainKick: 5.2, seconds: 160 }),
   score({ mem }) {
     const r = summary(mem);
     const chain = r['longest chain'];
