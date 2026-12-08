@@ -66,19 +66,17 @@ export class Book {
   private ready = false;
   private srcCache: LogSources | null = null;
   private srcAt = -1;
-  readonly welcomeBack: boolean;
-  readonly daysAway: number | null;
-  readonly first: boolean;
+  /** five or more days away (set on arriving: a page load, or the clock moved on to another day) */
+  welcomeBack = false;
+  daysAway: number | null = null;
+  first = false;
   /** passages as the log lists them (set by the passages module) */
   passageDefs: { id: string; name: string; chapter?: number }[] = [];
   private lastLevel: number;
 
   constructor(readonly k: Kernel, readonly arcade: Arcade) {
     const p = arcade.progress;
-    this.daysAway = p.daysAway();
-    this.first = p.data.totals.outings === 0 && p.data.totals.sessions === 0;
-    const today = k.clock.dayKey();
-    this.welcomeBack = this.daysAway !== null && this.daysAway >= WELCOME_BACK_DAYS && p.data.welcomed !== today;
+    this.read();
     this.lastLevel = p.seaLegs().level;
     const bus = k.bus;
     bus.on('place:first', (d) => this.note(`place:${d.place}`));
@@ -152,10 +150,26 @@ export class Book {
     this.k.bus.emit('log:entry', { entry: def.id, chapter: def.chapter });
   }
 
+  /** who is arriving: how long they have been away, whether this is a first visit */
+  private read(): void {
+    const p = this.arcade.progress;
+    this.daysAway = p.daysAway();
+    this.first = p.data.totals.outings === 0 && p.data.totals.sessions === 0;
+    this.welcomeBack = this.daysAway !== null && this.daysAway >= WELCOME_BACK_DAYS && p.data.welcomed !== this.k.clock.dayKey();
+  }
+
   /** once, when every module has installed: open the chapters the kept weeks have earned */
   start(): void {
     if (this.ready) return;
     this.ready = true;
+    this.arrive();
+  }
+
+  /** Arriving on a day: at a page load, and again whenever the game's date is moved on while the
+   *  page is open (a playtest living a week). Chapters the kept weeks have earned are opened, a
+   *  return after a gap is welcomed, and what the week has already lit is said again. */
+  arrive(): void {
+    this.read();
     const p = this.arcade.progress, k = this.k;
     const before = Object.keys(p.data.log.opened).length;
     const opened = openChapters(p.data.log, this.chapter(), k.clock.dayKey(), this.sources());

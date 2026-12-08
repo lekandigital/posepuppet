@@ -449,8 +449,12 @@ function startDirector(k: Kernel, arcade: Arcade): void {
         k.markers.set({ id: 'cur:home', kind: 'label', x: end.x, y: 2, z: end.z, label: fin ? fin.name : 'home', clamp: true });
       } else k.markers.clear('cur:home');
 
-      // ---- one line of cue
-      if (o.phase === 'easy') {
+      // ---- one line of cue (while 01's sea trial is running the slot is the trial's, and no gate opens)
+      const verb = (arcade as unknown as { verb?: { trialActive?(): boolean } }).verb;
+      const trial = !!(verb && verb.trialActive && verb.trialActive());
+      o.hold = trial;
+      if (trial) { if (cueText) { cueText = ''; } }
+      else if (o.phase === 'easy') {
         if (o.segT < 0.5) {
           if (seg.kind === 'warm') say(plan && plan.welcomeBack ? CUES.welcome : CUES.warm, 9);
           else if (seg.kind === 'skill') { say(plan && plan.skill ? plan.skill.cue : CUES.warm, 14); if (plan && plan.skill) { if (plan.skill.demo === 'leap') luma.show('leap'); else if (plan.skill.demo === 'dive') luma.show('dive'); } }
@@ -522,14 +526,18 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     last: lastOuting,
   }));
   // for looking, and for a policy that plays a week: move the date on and take up the new day's current
-  (arcade as unknown as { current: unknown }).current = {
+  const api = {
     get outing() { return outing; }, get plan() { return plan; }, luma, bay, lights, postcard,
     /** the still as a data URL (the ending card is given it too) */
     still: () => (postcard.best ? postcard.best.image : null),
     /** the next day's (or a later day's) current, as if the page had been opened then */
-    nextDay(days = 1) { k.clock.advance(days); nth = 0; timeSet = false; newOuting(); return k.clock.dayKey(); },
+    nextDay(days = 1) { k.clock.advance(days); book.arrive(); nth = 0; composed = 0; timeSet = false; newOuting(); return k.clock.dayKey(); },
     again() { nth++; newOuting(); },
   };
+  // the director, on the arcade: `arcade.director` (what other owners' stand-in runners look for: they
+  // stand down when it is there) and `arcade.current` (the same object)
+  (arcade as unknown as { current: unknown; director: unknown }).current = api;
+  (arcade as unknown as { director: unknown }).director = api;
 }
 
 interface HostApp {
