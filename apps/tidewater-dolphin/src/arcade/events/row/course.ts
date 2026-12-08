@@ -123,20 +123,29 @@ export function placeOf(time: number, crews: GhostCrew[]): number {
 
 // ------------------------------------------------------------------ pars and marks
 
-/** what each boat is expected to do, from the physics (test/arcade/row/follow.ts) and the personas' rows */
+/**
+ * What each boat is expected to do. SET FROM THE OFFLINE MODEL (the follow rower and the run, driven
+ * by an idealised body signal: docs/arcade/03-oars.md has the table), not yet from body runs in the
+ * page: re-set them from the first row-* policy runs.
+ *
+ *   scull, m/s at 20 / 24 / 28 a minute:   whole strokes 3.4 / 3.9 / 4.3   arms and trunk 3.2 / 3.5 / 3.6   half-length about 2
+ *   rowboat, at 22 / 26 / 30:              whole 2.0 / 2.3 / 2.5           arms and trunk 2.0 / 2.2 / 2.3   half-length about 1.3
+ */
 export const PAR = {
   scull: {
-    /** seconds for the 500 m: about 3.5 m/s, a steady arms-and-trunk 26 a minute */
+    /** seconds for the 500 m from a flying start: a steady arms-and-trunk rower at 28 a minute takes
+     *  about 147, a whole-stroke rower about 125. The three crews finish at 150, 143 and 136 */
     regatta: 143,
-    /** metres made good for every stroke on a crossing: one, two and three marks */
-    crossing: [5.5, 7, 8.4],
-    /** boat speed at the tenth stroke of a power ten, m/s */
-    ten: [3.5, 4.1, 4.6],
+    /** metres made good for every stroke on a crossing: one, two and three marks. Whole strokes at
+     *  24 a minute make 9.4; arms and trunk 8.4 at 24 and 9.3 at an unhurried 20; half-length under 5 */
+    crossing: [6, 7.8, 9.2],
+    /** boat speed at the tenth stroke of a power ten, m/s: whole strokes reach 4.6, arms and trunk 3.9, half-length 2 */
+    ten: [3.4, 4, 4.4],
   },
   rowboat: {
-    regatta: 118, // 250 m at about 2.1 m/s
-    crossing: [3.2, 4.1, 5],
-    ten: [1.95, 2.25, 2.45],
+    regatta: 118, // 250 m: arms and trunk at 28 a minute about 117 s, whole strokes about 108
+    crossing: [3.4, 4.5, 5.3],
+    ten: [2, 2.5, 2.6],
   },
 } as const;
 

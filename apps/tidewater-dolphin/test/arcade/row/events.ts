@@ -50,7 +50,7 @@ ok('a boat can be rowed from the berths round the west end of the float to the g
   ok('the one that goes out hard leads at 30 s and is last home; the one that comes through late is the other way about', ghostAt(crews[0], 500, 30) > ghostAt(crews[1], 500, 30) && ghostAt(crews[2], 500, 30) < ghostAt(crews[1], 500, 30) && crews[2].time < crews[0].time, crews.map((g) => r2(ghostAt(g, 500, 30))));
   ok('places: quicker than all three is first, slower than all three fourth', placeOf(140, crews) === 1 && placeOf(146, crews) === 2 && placeOf(155, crews) === 3 && placeOf(170, crews) === 4);
   ok('with a best on record the middle crew is that row, by name', ghostCrews(141, true)[1].name === 'Your best' && ghostCrews(141, true)[1].time === 141);
-  ok('marks: three for first, none for fourth; and by thresholds for the others', markForPlace(1) === 3 && markForPlace(4) === 0 && markFor(8.5, PAR.scull.crossing) === 3 && markFor(6, PAR.scull.crossing) === 1 && markFor(2, PAR.scull.crossing) === 0);
+  ok('marks: three for first, none for fourth; and by thresholds for the others', markForPlace(1) === 3 && markForPlace(4) === 0 && markFor(9.5, PAR.scull.crossing) === 3 && markFor(8, PAR.scull.crossing) === 2 && markFor(6.5, PAR.scull.crossing) === 1 && markFor(2, PAR.scull.crossing) === 0);
 }
 
 // ------------------------------------------------------------------ the events, begin to end
