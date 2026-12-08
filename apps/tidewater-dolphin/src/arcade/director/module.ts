@@ -1,0 +1,526 @@
+// The director in the running game (02 The Current): today's current on the water, Luma at its
+// head, gates and events, the hand-over at the float, and the ending when the outing is done.
+//
+//   compose.ts   what the outing is made of         Outing.ts   the outing in play (a state machine)
+//   bay.ts       where it goes                       Luma.ts     how Luma and the other swimmers move
+//   events.ts    how an event card is run            ribbon.ts   where the light goes
+//   Swimmers.js  Luma, the pod, the ghosts (engine)  Lights.js   the light itself (engine)
+//
+// This file only connects them to the game: it reads where the player is, feeds the state machine,
+// poses the swimmers, places the light, says the cue and the number through the interface slots,
+// publishes what happened on the bus, and hands the ending its data. With ?noCurrent none of it is
+// constructed.
+import { defineModule, mulberry32, type Kernel } from '../kernel';
+import type { Arcade } from '../index';
+import { getBook } from '../core/book';
+import { showEnding } from '../core/ending';
+import { parOf, thresholds, markFor, MARK_NAMES } from '../progress/marks';
+import { GhostRecorder, sampleGhost, type GhostRun } from '../progress/ghost';
+import { monthKey, lastMonthKey } from '../progress/calendar';
+import { Bay, RouteLayer, dist, pointAlong, type Pt, type Water } from './bay';
+import { compose, timeline, type EventChoice, type Length, type OutingPlan } from './compose';
+import { Outing } from './Outing';
+import { Luma, SwimBody } from './Luma';
+import { better, choiceOf, courseNeeds, formatNumber, type Companion, type OutingContext, type OutingEvent, type PlayerNow } from './events';
+import { ribbon } from './ribbon';
+import { Postcard } from './postcard';
+import { Lights } from './Lights.js';
+import { loadSwimmers } from './Swimmers.js';
+import { breachLineStandIn, crossingStandIn, deepHoldStandIn, porpoiseSprintStandIn } from '../events/current/standins';
+import { FLOAT } from '../world/DockSite.js';
+
+interface SwimmerView { visible: boolean; apply(dt: number, pose: unknown, lift?: number): void; look(o: { tint?: number[]; glow?: number[]; ghost?: number }): void }
+const built: { lights: InstanceType<typeof Lights> | null; swimmers: Map<string, SwimmerView> | null } = { lights: null, swimmers: null };
+
+/** Water-query slots. Tidewater has 64 in all, shared by everyone, so this takes few: one under
+ *  Luma, and eight along the ribbon (the motes between them take a height filled in from those). */
+const Q_SWIM = 1, Q_MOTES = 8;
+/** where along the current the ribbon's eight heights are read: the first, and the spacing, metres */
+const Q_FIRST = 6, Q_STEP = 15;
+
+const CUES = {
+  offered: 'Luma is waiting. The light on the water is today\'s current.',
+  welcome: 'Luma is here. An easy one today.',
+  warm: 'Easy water first. Follow Luma out.',
+  rest: ['Easy now. Let the water carry you.', 'Drift with her. The bay is yours for a minute.', 'Slow water. Look about you.'],
+  steady: 'A pace you could hold all day.',
+  gathering: 'The water ahead is gathering. Stay with Luma.',
+  ashore: 'Bring her home to the float, and raise both arms to step off.',
+};
+
+export default defineModule({
+  id: 'director',
+  order: 80,
+  async preload(k, world) {
+    if (k.flags.has('noCurrent')) return;
+    built.lights = new Lights(world as never);
+    try {
+      const s = await loadSwimmers(`${world.baseUrl}models/dolphin/dolphin.glb`, world.scene, [
+        // Luma: a little smaller and paler than the player's dolphin, with a faint light of her own
+        { id: 'luma', scale: 0.9, tint: [1.22, 1.25, 1.3], glow: [0.012, 0.03, 0.036], ghost: 1 },
+        { id: 'pod1', scale: 0.96, tint: [0.92, 0.95, 1.0], glow: [0, 0, 0], ghost: 1 },
+        { id: 'pod2', scale: 0.86, tint: [1.02, 1.0, 0.96], glow: [0, 0, 0], ghost: 1 },
+        // ghosts: see-through, lit from within (your best run; a rival's)
+        { id: 'ghost', scale: 1.0, tint: [0.75, 1.0, 1.1], glow: [0.05, 0.12, 0.13], ghost: 0.42 },
+        { id: 'rival', scale: 1.0, tint: [1.15, 1.0, 0.8], glow: [0.13, 0.09, 0.04], ghost: 0.42 },
+      ]);
+      built.swimmers = s.byId as Map<string, SwimmerView>;
+    } catch (e) {
+      console.warn('[arcade director] companions not loaded (the current still runs, without Luma)', e);
+    }
+  },
+  install(k, a) {
+    // (a fault here must never take the rest of the arcade layer down with it)
+    try { startDirector(k, a as Arcade); } catch (e) { console.error('[arcade director] not started: the game runs without today\'s current', e); }
+  },
+});
+
+function startDirector(k: Kernel, arcade: Arcade): void {
+  const book = getBook();
+  const app = arcade.app as unknown as HostApp;
+  if (k.flags.has('noCurrent') || !book || !app.dolphin) return;
+  const D = app.dolphin;
+  const water: Water = { inWater: (x, z) => D.sampler.inWater(x, z), depthAt: (x, z) => D.sampler.depthAt(x, z) };
+  const bay = new Bay(water);
+  const mine = arcade.progress.section('current', { pace: 4.2, finishes: [] as string[], day: '', nth: 0 });
+  const lights = built.lights, swimmers = built.swimmers;
+  let slot = -1;
+  // (if the pool is full the current still runs: its light then sits at the mean level of the sea)
+  try { slot = app.query ? app.query.allocate('current', Q_SWIM + Q_MOTES) : -1; } catch { slot = -1; console.warn('[arcade director] no water-query slots left: the current rides at mean sea level'); }
+  const heights = new Float32Array(Q_SWIM + Q_MOTES);
+  const qpts = new Float32Array((Q_SWIM + Q_MOTES) * 2);
+  const sea = (): number => app.cameraWaterHeight ?? 0;
+  const canGo = (x: number, z: number): boolean => water.inWater(x, z);
+
+  // ---- who and where the player is
+  const body = (): string => (app.playerMode === 'arcade' && arcade.fleet.active ? arcade.fleet.active.id : app.playerMode === 'dolphin' ? 'dolphin' : 'ashore');
+  const now = (): PlayerNow => {
+    if (app.playerMode === 'dolphin') { const s = D.state(); return { x: s.x, y: s.y, z: s.z, kind: 'swim', speed: s.speed, yaw: s.yaw, depth: Math.max(0, s.waterlineM - s.y), airborne: s.phase === 'air' }; }
+    const s = arcade.sample(), c = arcade.fleet.active;
+    return { x: s.x, y: s.y, z: s.z, kind: s.kind, speed: s.speed, yaw: c ? c.pose().psi : 0, depth: 0, airborne: false };
+  };
+  const whale = (): { x: number; y: number; z: number; yaw: number; speed: number } | null => {
+    const w = app.whale;
+    if (!w || !w.group) return null;
+    const p = w.group.position;
+    return { x: p.x, y: p.y, z: p.z, yaw: w.brain ? w.brain.yaw : 0, speed: w.brain ? w.brain.speed : 0 };
+  };
+
+  // ---- the swimmers: Luma, the pod (only out while an event has stationed them), the ghost
+  const luma = new Luma();
+  const start0 = now();
+  luma.place(start0.x + 9, start0.z - 6, Math.PI);
+  const pods = [new SwimBody(), new SwimBody()];
+  const podAt: ({ x: number; z: number; yaw: number; speed: number; depth: number } | null)[] = [null, null];
+  const lumaCompanion: Companion = { station: (x, z, yaw, speed, depth) => luma.station(x, z, yaw, speed, depth), release: () => luma.release(), pose: () => luma.body.pose() };
+  const podCompanions: Companion[] = pods.map((b, i) => ({
+    station(x, z, yaw, speed, depth = 1.6) { if (!podAt[i]) b.place(x - Math.sin(yaw) * 22, z - Math.cos(yaw) * 22, yaw, depth); podAt[i] = { x, z, yaw, speed, depth }; },
+    release() { podAt[i] = null; },
+    pose: () => b.pose(),
+  }));
+  let ghostRun: { run: GhostRun; t: number } | null = null;
+
+  // ---- leaps and strokes, counted from the bus (what the stand-in events read)
+  let airTotal = 0, strokeTotal = 0;
+  k.bus.on('jump', (d) => { airTotal += d.metres; });
+  k.bus.on('air:apex', (d) => { airTotal += d.metres; });
+  k.bus.on('stroke', () => { strokeTotal++; });
+  // what a card says for itself (so the director does not say it twice)
+  const said = new Set<string>();
+  let speaking = false;
+  k.bus.on('event:tick', (d) => { if (!speaking) said.add(`event:tick|${d.event}`); });
+  k.bus.on('event:end', (d) => { if (!speaking) said.add(`event:end|${d.event}`); });
+  const emit = (type: string, data: Record<string, unknown>): void => { speaking = true; try { k.bus.emit(type as never, data as never); } finally { speaking = false; } };
+
+  const card = (id: string): OutingEvent | null => (k.registry.events.get(id) as OutingEvent | undefined) ?? null;
+  const escortCard = card('escort') as (OutingEvent & { bind?(fn: () => Pt | null): void }) | null;
+  if (escortCard && escortCard.bind) escortCard.bind(() => { const w = whale(); return w ? { x: w.x, z: w.z } : null; });
+
+  const postcard = new Postcard(() => (app.engine ? app.engine.domElement : null));
+  let outing: Outing | null = null;
+  let plan: OutingPlan | null = null;
+  let nth = Math.max(0, Math.floor(k.flags.number('nth', mine.data.day === k.clock.dayKey() ? mine.data.nth : 0)));
+  let pendingEnd: boolean | null = null;
+  let resultUntil = -1;
+  let recorder: GhostRecorder | null = null;
+  let cueText = '', cueUntil = -1;
+  let standInsDone = false;
+  let timeSet = false, worldOwnsTime = false;
+  k.bus.on('world:time', () => { worldOwnsTime = true; });
+
+  const eventPar = (ev: OutingEvent, seconds: number, pace: number): number | null => {
+    const rec = arcade.progress.data.par[`event:${ev.id}`];
+    return parOf(rec ? rec.results : [], better(ev), ev.par0 ? ev.par0(seconds, pace) : null);
+  };
+
+  /** the very first current (a run that saves nothing is never "first" unless ?first asks: whole outings have to be testable) */
+  const isFirst = (): boolean => nth === 0 && (k.flags.has('first') || (book.first && !k.flags.has('noSave')));
+
+  /** the events that could be offered now: registered, their body at the float, their chapter open */
+  const usable = (length: Length, rnd: () => number): EventChoice[] => {
+    const only = (k.flags.get('events') ?? '').split(',').filter(Boolean);
+    const fleet = new Set(arcade.fleet.crafts.map((c) => c.id));
+    // another body in an outing now and then, never in a dip
+    const gentle = isFirst() || book.welcomeBack || k.flags.has('welcome');
+    const bodies = gentle ? false : length === 'voyage' ? rnd() < 0.75 : length === 'swim' ? rnd() < 0.35 : false;
+    const out: EventChoice[] = [];
+    for (const c of k.registry.events.list() as OutingEvent[]) {
+      if (only.length && !only.includes(c.id)) continue;
+      if (!book.available(c.needs?.chapter)) continue;
+      if (c.body !== 'dolphin') {
+        const def = k.registry.craft.get(c.body);
+        if (!fleet.has(c.body) || !def || !book.available(def.chapter)) continue;
+        if (!bodies && !only.length) continue;
+      }
+      if (c.accept === 'near' && !(c.target && c.target())) continue;
+      out.push(choiceOf(c));
+    }
+    return out;
+  };
+
+  const newOuting = (): void => {
+    const today = book.today();
+    const length = today.suggested.length, mood = today.suggested.mood;
+    const rnd = mulberry32((k.clock.seed() ^ (nth * 0x9e3779b1)) >>> 0);
+    const events = usable(length, rnd);
+    const gentle = isFirst() || book.welcomeBack || k.flags.has('welcome');
+    const monthlyOk = !gentle && book.monthlyDue() && length !== 'dip' && events.some((e) => e.id === 'lighthouse-run');
+    const recent = arcade.progress.data.outings.slice(-2).flatMap((o) => o.events.map((e) => e.id));
+    plan = compose({
+      date: k.clock.dayKey(), nth, length, mood, events, ratings: book.ratings(), recent,
+      newPlayer: book.newPlayer(), allOut: k.flags.has('allout') || !!arcade.progress.data.settings.allOut,
+      welcomeBack: book.welcomeBack || k.flags.has('welcome'), first: isFirst(),
+      monthly: monthlyOk ? 'lighthouse-run' : null, features: book.sources().features,
+    });
+    const p = now();
+    const pace = mine.data.pace;
+    const layer = new RouteLayer(bay, {
+      plan, start: p, hour: book.conditions().hour, rnd: mulberry32((plan.seed ^ 0x5bd1e995) >>> 0),
+      needs: (id, seconds) => { const c = card(id); return c ? courseNeeds(c, seconds, pace) : {}; },
+      recentFinishes: mine.data.finishes,
+    });
+    outing = new Outing(plan, layer, {
+      card,
+      context(ev, seg, leg): OutingContext {
+        const seconds = seg.seconds, pc = outing ? outing.pace : pace;
+        const par = eventPar(ev, seconds, pc);
+        const site = leg.gate ?? { x: leg.pts[0].x, z: leg.pts[0].z, psi: 0 };
+        return {
+          random: k.clock.stream(`event:${ev.id}:${nth}`),
+          player: () => { const q = now(); return { x: q.x, y: q.y, z: q.z, kind: q.kind, speed: q.speed }; },
+          calibration: arcade.progress.data.calibration,
+          seconds, site, course: leg.course ? leg.pts : [{ x: site.x, z: site.z }, { x: site.x + Math.sin(site.psi), z: site.z + Math.cos(site.psi) }],
+          par, marks: thresholds(par, better(ev)), markFor: (n) => markFor(n, par, better(ev)),
+          pace: pc, now, kernel: k, luma: swimmers ? lumaCompanion : null, pod: swimmers ? podCompanions : [], whale, depthAt: water.depthAt,
+        };
+      },
+      body,
+      alongside(id) {
+        const b = arcade.fleet.world.berths[id] as { x: number } | undefined;
+        // level with her along the float, a few metres off its seaward edge (the dolphin cannot come nearer)
+        return b ? { x: b.x, z: FLOAT.z + FLOAT.halfW + 5 } : null;
+      },
+      ashore: () => ({ x: 30, z: FLOAT.z + FLOAT.halfW + 4 }),
+      result(ev, seg, number, mark, seconds, finished) {
+        const done = finished && !(ev.better === 'lower' && mark === 0);
+        const pc = outing ? outing.pace : pace;
+        const out = arcade.progress.result(`event:${ev.id}`, number, { better: better(ev), finished: done, seedPar: ev.par0 ? ev.par0(seg.seconds, pc) : null, unit: ev.unit, mark: mark > 0 ? mark : undefined });
+        const m = out.mark;
+        if (done) {
+          arcade.session.event({ id: ev.id, name: ev.name, number, unit: ev.unit, mark: m, seconds: Math.round(seconds * 10) / 10, record: out.record, newMark: out.newMark });
+          book.mark(`event:${ev.id}`, ev.name, m, out.newMark);
+          postcard.offer(3 + m, `${MARK_NAMES[m]} on ${ev.name.toLowerCase()}`, number, ev.unit, 'event');
+          if (ev.id === 'lighthouse-run') arcade.progress.data.monthly[monthKey(k.clock.now())] = { seconds: number, date: k.clock.dayKey() };
+          // a run over a course that is the same every time is kept to swim beside (the monthly run: last month's)
+          if (ev.ghost && recorder) arcade.progress.keepGhost(`event:${ev.id}:${ev.id === 'lighthouse-run' ? monthKey(k.clock.now()) : 'best'}`, recorder.finish({ on: `event:${ev.id}`, kind: 'swim', seconds, number, unit: ev.unit, date: k.clock.dayKey(), by: 'you' }));
+          arcade.log('event', `${ev.id} ${number} ${ev.unit} mark ${m}`);
+        } else arcade.log('event', `${ev.id} left`);
+        recorder = null; ghostRun = null;
+        arcade.progress.save();
+        // the result stays up for a few seconds
+        if (done) {
+          k.hud.number.set('event', {
+            style: 'big', phase: 'result', label: `${ev.name} · ${MARK_NAMES[m]}`, value: formatNumber(ev, number), unit: ev.unit, meter: 1,
+            cue: m === 3 ? 'Better than you could before.' : m === 2 ? 'Your usual best.' : out.first ? 'That is the one to beat.' : 'Done.',
+            foot: out.record ? 'a bay record' : out.par !== null ? 'your usual {}' : '', footStrong: out.par !== null ? `${formatNumber(ev, out.par)} ${ev.unit}` : '', tone: m >= 2 ? 'ahead' : '',
+          });
+          resultUntil = k.time.t + 5.5;
+        } else { k.hud.number.set('event', null); resultUntil = -1; }
+        return m;
+      },
+      emit,
+      ended(finished) { pendingEnd = finished; },
+      cardSaid(type, id) { const key = `${type}|${id}`; const had = said.has(key); said.delete(key); return had; },
+    }, pace);
+    outing.facing = p.yaw;
+    outing.offer(p);
+    postcard.reset();
+    mine.data.day = k.clock.dayKey();
+    mine.data.nth = nth;
+    const c = book.conditions();
+    emit('current:day', { date: c.date, hour: c.hour, sky: c.sky, swell: c.swell, moonlit: c.moonlit, whale: c.whale, words: c.words });
+    say(plan.welcomeBack ? CUES.welcome : CUES.offered, 12);
+    arcade.log('outing', `${plan.length} ${plan.mood} ${plan.segments.filter((s) => s.kind === 'event').map((s) => s.event!.id).join(',')}`);
+  };
+
+  const say = (text: string, hold = 7): void => {
+    if (text === cueText && cueUntil > k.time.t) return;
+    cueText = text;
+    cueUntil = hold > 0 ? k.time.t + hold : Infinity;
+    k.hud.cue.set(text ? { text } : null);
+  };
+
+  const endOuting = (finished: boolean): void => {
+    const o = outing, pl = plan;
+    if (!o || !pl) return;
+    const finish = o.legs[o.legs.length - 1] ? bay.byId(o.legs[o.legs.length - 1]!.to) : null;
+    if (finished) {
+      book.note('creature:luma');
+      const s = arcade.session;
+      postcard.offer(4, finish && finish.finish ? finish.finish.line : 'The end of the current', Math.round((s.activeSec / 60) * 10) / 10, 'active minutes', 'finish');
+      if (finish) { mine.data.finishes.push(finish.id); if (mine.data.finishes.length > 6) mine.data.finishes.shift(); }
+    }
+    mine.data.pace = Math.round(o.pace * 100) / 100;
+    k.markers.clearAll('cur:');
+    k.hud.cue.set(null); cueText = '';
+    k.hud.number.set('event', null);
+    const moment = postcard.moment();
+    if (moment) emit('postcard:taken', { what: moment.what, number: moment.number, unit: moment.unit });
+    outing = null;
+    showEnding(k, arcade, book, {
+      outing: { length: pl.length, mood: pl.mood, finished, declined: o.declined, finishPlace: finish ? finish.id : undefined },
+      moment, plan: timeline(pl), actual: o.actual,
+      onChoice(id) {
+        arcade.progress.save();
+        if (id === 'again') { nth++; newOuting(); }
+        // 'keep' and 'done': the bay is still there to swim in, and Luma keeps company
+      },
+    });
+    // the plan and what happened stay readable after the ending (the harness reads them)
+    lastOuting = { plan: timeline(pl), actual: o.actual, results: o.results, finished, declined: o.declined, waitMax: o.waitMax, waitAll: o.waitAll, finish: finish ? finish.id : null, notes: [...pl.notes, ...o.layer.notes], length: pl.length, mood: pl.mood, date: pl.date, nth: pl.nth };
+  };
+  let lastOuting: Record<string, unknown> | null = null;
+
+  // Finish, on the bar: with a current in hand it is put down, and the ending comes all the same
+  const plainFinish = arcade.finish;
+  arcade.finish = () => { if (outing && outing.started && !outing.over) outing.finishNow(); else plainFinish(); };
+
+  // both arms up is "yes" to the ending (after it has been up a moment, and the arms have been down)
+  let armsT = 0, armsWereDown = false, cardSince = -1;
+
+  k.registry.systems.add({
+    id: 'director', order: 60,
+    queueQueries() {
+      if (slot < 0 || !app.query) return;
+      for (let i = 0; i < Q_SWIM + Q_MOTES; i++) app.query.setPoint(slot + i, qpts[i * 2], qpts[i * 2 + 1]);
+    },
+    drive(dt, freeCam) {
+      // ---- water heights asked for last frame
+      if (slot >= 0 && app.query && app.query.cpuValid) {
+        for (let i = 0; i < Q_SWIM + Q_MOTES; i++) { const h = app.query.cpu[(slot + i) * 4]; if (Number.isFinite(h)) heights[i] = h; }
+      }
+      const paused = freeCam || k.hud.card.pauses;
+      const p = now();
+      const here: Pt = { x: p.x, z: p.z };
+      if (!standInsDone) {
+        // (every module has installed by the first frame: an owner's own card always wins)
+        standInsDone = true;
+        const ev = k.registry.events;
+        if (!ev.get('breach-line')) ev.add(breachLineStandIn(() => airTotal));
+        if (!ev.get('deep-hold')) ev.add(deepHoldStandIn());
+        if (!ev.get('porpoise-sprint')) ev.add(porpoiseSprintStandIn());
+        const boat = arcade.fleet.crafts.find((c) => c.kind === 'row');
+        if (!ev.get('crossing') && boat) ev.add(crossingStandIn(boat.id, () => strokeTotal));
+        newOuting();
+      }
+      // ---- the hour of the day (a stand-in: 08 The Bay owns how the world looks, and takes over by publishing world:time)
+      if (!timeSet && !worldOwnsTime && app.settings) { timeSet = true; app.settings.timeOfDay = book.conditions().hour; }
+      if (!paused && outing) {
+        if (outing.phase === 'offered') {
+          // the clock starts when the player sets off: with the body, once the standing start has taken "upright"
+          const bodyOn = arcade.body.active();
+          const origin = outing.legs[0] ? outing.legs[0]!.pts[0] : here;
+          if (bodyOn ? arcade.body.state().calibrated : dist(origin, here) > 5 && p.speed > 1.2) outing.begin(here);
+        } else outing.update(dt, p);
+      }
+      const o = outing;
+      const line = o ? o.line(here) : null;
+      const run = o ? o.run : null;
+      // a run over a fixed course is recorded, and the last one swims it again beside the player
+      if (run && run.ev.ghost) {
+        if (!recorder) {
+          recorder = new GhostRecorder();
+          const key = run.ev.id === 'lighthouse-run' ? `event:lighthouse-run:${lastMonthKey(k.clock.now())}` : `event:${run.ev.id}:best`;
+          const g = arcade.progress.data.ghosts[key];
+          ghostRun = g ? { run: g, t: 0 } : null;
+        }
+        recorder.add(run.t, p.x, p.y, p.z, p.yaw);
+        if (ghostRun) ghostRun.t = run.t;
+      }
+      // ---- Luma and the other swimmers
+      if (swimmers && !freeCam) {
+        const resting = !!o && o.phase === 'easy' && (o.seg.kind === 'rest' || o.seg.kind === 'glide');
+        luma.update({ dt: k.hud.card.pauses ? 0 : dt, player: p, line, waterH: slot >= 0 && Math.abs(heights[0] - sea()) < 3 ? heights[0] : sea(), canGo, resting, holdAtEnd: !!o && o.phase === 'gate' && !o.gateOpen });
+        const L = swimmers.get('luma');
+        if (L) { L.visible = true; L.apply(dt, luma.body.pose()); }
+        pods.forEach((b, i) => {
+          const S = swimmers.get(`pod${i + 1}`), tgt = podAt[i];
+          if (!S) return;
+          if (tgt) { b.chase(dt, tgt.x + Math.sin(tgt.yaw) * 2, tgt.z + Math.cos(tgt.yaw) * 2, Math.hypot(tgt.x - b.x, tgt.z - b.z) > 6 ? Math.max(tgt.speed * 1.6, 5.5) : tgt.speed + 0.4, tgt.depth, heights[0], canGo); S.visible = true; S.apply(dt, b.pose()); }
+          else S.visible = false;
+        });
+        const G = swimmers.get('ghost');
+        if (G) {
+          const gp = ghostRun ? sampleGhost(ghostRun.run, ghostRun.t) : null;
+          G.visible = !!gp;
+          if (gp) G.apply(dt, { x: gp.x, y: gp.y, z: gp.z, yaw: gp.yaw, pitch: gp.pitch, roll: 0, speed: gp.speed, airborne: gp.y > 0.4, kickRate: Math.min(2, gp.speed / 3.2) });
+        }
+        // where her water height is asked for next
+        qpts[0] = luma.body.x; qpts[1] = luma.body.z;
+      }
+      // ---- the light
+      if (lights) {
+        lights.begin();
+        if (o && !o.over && k.flags.get('ribbon') !== 'off') {
+          const gate = o.gate && o.phase === 'gate' && !(card(o.seg.event!.id)?.accept === 'near') ? { ...o.gate, open: o.gateOpen, gather: o.restNeed > 0 ? Math.min(1, o.restT / o.restNeed) : 1 } : null;
+          const ev = run ? run.ev : null;
+          // the water's height at eight points up the current, asked for now and read a frame or two on
+          if (line && line.length >= 2) for (let j = 0; j < Q_MOTES; j++) { const at = pointAlong(line, Q_FIRST + j * Q_STEP); qpts[(Q_SWIM + j) * 2] = at.x; qpts[(Q_SWIM + j) * 2 + 1] = at.z; }
+          const level = sea();
+          const hAt = (j: number): number => { const h = heights[Q_SWIM + j]; return slot >= 0 && Math.abs(h - level) < 3 ? h : level; };
+          ribbon({
+            line, t: k.time.t, sea: level, gate,
+            height: (s) => { const f = Math.min(Q_MOTES - 1, Math.max(0, (s - Q_FIRST) / Q_STEP)); const j = Math.min(Q_MOTES - 2, Math.floor(f)); return hAt(j) + (hAt(j + 1) - hAt(j)) * (f - j); },
+            flow: ev && ev.id === 'against-the-tide' ? -1 : 1, resting: o.phase === 'easy' && o.seg.kind === 'rest', racing: !!run,
+          }, (x, y, z, size, r, g, b, soft) => lights.mote(x, y, z, size, r, g, b, soft));
+        }
+        lights.end();
+      }
+    },
+    update(f) {
+      const o = outing;
+      // ---- the still: the top of a leap is the best there is
+      if (app.playerMode === 'dolphin' && !f.paused) {
+        const s = D.state();
+        if (s.phase === 'air') {
+          const h = s.y - s.waterlineM;
+          if (h < airPrev - 0.02 && !airTaken && airPeak > 0.6) { airTaken = true; postcard.offer(10 + airPeak, 'The top of your highest leap', Math.round(airPeak * 10) / 10, 'm', 'leap'); }
+          airPeak = Math.max(airPeak, h); airPrev = h;
+        } else { airPeak = 0; airPrev = -1; airTaken = false; }
+      }
+      if (firstSeen) { postcard.offer(5, `First sight of ${firstSeen.toLowerCase()}`, Object.keys(arcade.progress.data.places).length, 'places found', 'place'); firstSeen = ''; }
+      // End, on the keyboard, is Finish (the button on the bar is the same thing)
+      if (app.input && app.input.hit('End')) arcade.finish();
+      // ---- the ending (after this frame is drawn, so that the arrival is the still when nothing beat it)
+      if (pendingEnd !== null) { const fin = pendingEnd; pendingEnd = null; endOuting(fin); }
+      // ---- both arms up closes the ending
+      if (k.hud.card.open === 'ending') {
+        if (cardSince < 0) { cardSince = performance.now(); armsT = 0; armsWereDown = false; }
+        const sig = arcade.body.latestSignal();
+        const up = !!sig && sig.axes.armsRaised > 0.7 && sig.confidence > 0.5;
+        if (sig && sig.axes.armsRaised < 0.3) armsWereDown = true;
+        armsT = up && armsWereDown ? armsT + f.dt : 0;
+        if (armsT > 0.8 && performance.now() - cardSince > 3500) k.hud.card.act('done', {});
+      } else cardSince = -1;
+      if (!o) { if (resultUntil >= 0 && f.t > resultUntil) { resultUntil = -1; k.hud.number.set('event', null); } return; }
+
+      // ---- markers: the gate, where it is, and the way home
+      const seg = o.seg;
+      const ev = seg && seg.event ? card(seg.event.id) : null;
+      if (o.phase === 'gate' && o.gate && ev && ev.accept !== 'near') {
+        k.markers.set({ id: 'cur:gate', kind: 'gate', x: o.gate.x, y: 0, z: o.gate.z, psi: o.gate.psi, width: o.gate.width });
+        k.markers.set({ id: 'cur:gate:l', kind: 'label', x: o.gate.x, y: 5.2, z: o.gate.z, label: o.gateOpen ? ev.name : 'gathering', clamp: true });
+      } else { k.markers.clear('cur:gate'); k.markers.clear('cur:gate:l'); }
+      if (o.phase === 'easy' && seg.kind === 'glide' && o.leg) {
+        const end = o.leg.pts[o.leg.pts.length - 1], fin = bay.byId(o.leg.to);
+        k.markers.set({ id: 'cur:home', kind: 'label', x: end.x, y: 2, z: end.z, label: fin ? fin.name : 'home', clamp: true });
+      } else k.markers.clear('cur:home');
+
+      // ---- one line of cue
+      if (o.phase === 'easy') {
+        if (o.segT < 0.5) {
+          if (seg.kind === 'warm') say(plan && plan.welcomeBack ? CUES.welcome : CUES.warm, 9);
+          else if (seg.kind === 'skill') { say(plan && plan.skill ? plan.skill.cue : CUES.warm, 14); if (plan && plan.skill) { if (plan.skill.demo === 'leap') luma.show('leap'); else if (plan.skill.demo === 'dive') luma.show('dive'); } }
+          else if (seg.kind === 'rest') say(CUES.rest[o.i % CUES.rest.length], 7);
+          else if (seg.kind === 'steady') say(CUES.steady, 8);
+          else if (seg.kind === 'glide') { const fin = o.leg ? bay.byId(o.leg.to) : null; say(fin && fin.finish ? `The way home. ${fin.finish.line}` : 'The way home.', 10); }
+        }
+        // Luma shows the day's skill again part of the way through
+        if (seg.kind === 'skill' && plan && plan.skill && Math.abs(o.segT - seg.seconds * 0.45) < f.dt * 0.6) { if (plan.skill.demo === 'leap') luma.show('leap'); else if (plan.skill.demo === 'dive') luma.show('dive'); }
+      } else if (o.phase === 'gate' && ev) {
+        if (!o.gateOpen) say(CUES.gathering, 0);
+        else if (ev.accept === 'near') say('The humpback is close. Come up beside her, or let her pass.', 0);
+        else say(`${ev.name}. Through the gate to take it; swim by to leave it.`, 0);
+        // she shows the move as the gate opens
+        if (o.gateOpen && !shown && ev.demo) { shown = true; if (ev.demo === 'leap') luma.show('leap'); else if (ev.demo === 'dive') luma.show('dive'); }
+        if (!o.gateOpen) shown = false;
+      } else if (o.phase === 'board' && ev) {
+        const def = k.registry.craft.get(ev.body);
+        say(`The ${def ? def.name.toLowerCase() : 'boat'} lies at the float. Come alongside and raise both arms.`, 0);
+      } else if (o.phase === 'ashore') say(CUES.ashore, 0);
+      else if (o.phase === 'event') { if (cueText) { cueText = ''; k.hud.cue.set(null); } shown = false; }
+      if (cueText && cueUntil !== Infinity && f.t > cueUntil) { cueText = ''; k.hud.cue.set(null); }
+
+      // ---- the one number
+      const r = o.run;
+      if (r) {
+        // (a card that draws its own number is left to it)
+        const own = k.hud.number.entries().some(([key, n]) => key !== 'event' && key !== 'passage' && n.style === 'big');
+        if (!own) {
+          const par = r.ctx.par;
+          k.hud.number.set('event', {
+            style: 'big', phase: 'event', label: r.seg.peak ? `${r.ev.name} · the peak` : r.ev.name, value: formatNumber(r.ev, r.ev.number()), unit: r.ev.unit,
+            meter: Math.min(1, r.t / Math.max(r.seconds, 1)), cue: r.ev.cue ? r.ev.cue() ?? '' : '', marks: r.ctx.marks ?? undefined,
+            foot: par !== null ? 'your usual {}' : '', footStrong: par !== null ? `${formatNumber(r.ev, par)} ${r.ev.unit}` : '',
+          });
+        }
+        resultUntil = -1;
+      } else if (resultUntil >= 0 && f.t > resultUntil) { resultUntil = -1; k.hud.number.set('event', null); }
+    },
+  });
+  let airPeak = 0, airPrev = -1, airTaken = false, firstSeen = '', shown = false;
+  k.bus.on('place:first', (d) => { firstSeen = d.name; });
+
+  // ---- what the harness reads
+  k.registry.state.add('current', () => {
+    const o = outing;
+    const lp = luma.body;
+    return {
+      ...(o ? o.state() : { phase: 'none' }),
+      plan: plan ? { date: plan.date, nth: plan.nth, length: plan.length, mood: plan.mood, totalSec: plan.totalSec, eased: plan.eased, welcomeBack: plan.welcomeBack, first: plan.first, offer: plan.offer, skill: plan.skill ? plan.skill.id : null, events: plan.segments.filter((s) => s.kind === 'event').map((s) => s.event!.id), notes: plan.notes } : null,
+      to: o && o.leg ? o.leg.to : null,
+      // the next point to steer for: the gate, or a little way up the current
+      aim: (() => { if (!o) return null; const q = now(); const l = o.line({ x: q.x, z: q.z }); if (!l || l.length < 2) return null; const t = l[1]; const far = dist(l[0], t) < 14 && l.length > 2 ? l[2] : t; return { x: Math.round(far.x * 10) / 10, z: Math.round(far.z * 10) / 10 }; })(),
+      luma: { x: Math.round(lp.x * 10) / 10, y: Math.round(lp.y * 10) / 10, z: Math.round(lp.z * 10) / 10, mode: luma.mode, airborne: lp.airborne, pace: Math.round(luma.pace * 100) / 100 },
+      // what an event that is taken by coming near something is near (the humpback), with her heading
+      target: (() => { const e2 = o && o.seg && o.seg.event ? card(o.seg.event.id) : null; if (!o || !e2 || e2.accept !== 'near' || (o.phase !== 'gate' && o.phase !== 'event')) return null; const w = whale(); return w ? { x: Math.round(w.x * 10) / 10, y: Math.round(w.y * 10) / 10, z: Math.round(w.z * 10) / 10, yaw: Math.round(w.yaw * 100) / 100, speed: Math.round(w.speed * 10) / 10 } : null; })(),
+      cue: cueText, body: body(), motes: lights ? lights.n : 0,
+      hour: app.settings ? app.settings.timeOfDay : null,
+      moment: postcard.best ? { what: postcard.best.what, number: postcard.best.number, unit: postcard.best.unit, kind: postcard.best.kind, image: !!postcard.best.image } : null,
+      last: lastOuting,
+    };
+  });
+  // for looking, and for a policy that plays a week: move the date on and take up the new day's current
+  (arcade as unknown as { current: unknown }).current = {
+    get outing() { return outing; }, get plan() { return plan; }, luma, bay, lights, postcard,
+    /** the still as a data URL (the ending card is given it too) */
+    still: () => (postcard.best ? postcard.best.image : null),
+    /** the next day's (or a later day's) current, as if the page had been opened then */
+    nextDay(days = 1) { k.clock.advance(days); nth = 0; timeSet = false; newOuting(); return k.clock.dayKey(); },
+    again() { nth++; newOuting(); },
+  };
+}
+
+interface HostApp {
+  playerMode: string;
+  input?: { hit(code: string): boolean };
+  cameraWaterHeight?: number;
+  settings?: { timeOfDay: number };
+  engine?: { domElement: HTMLCanvasElement };
+  query?: { allocate(name: string, n: number): number; setPoint(i: number, x: number, z: number): void; cpu: Float32Array; cpuValid: boolean };
+  whale?: { group?: { position: { x: number; y: number; z: number } }; brain?: { yaw: number; speed: number } } | null;
+  dolphin: {
+    sampler: { inWater(x: number, z: number): boolean; depthAt(x: number, z: number): number };
+    state(): { x: number; y: number; z: number; yaw: number; speed: number; phase: 'swim' | 'air'; waterlineM: number };
+  } | null;
+}

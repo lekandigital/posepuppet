@@ -190,21 +190,24 @@ export class Bay {
   }
 
   /** A course of `len` metres starting at an anchor: it wanders on from anchor to anchor without
-   *  doubling straight back, keeping to water at least `minDepth` deep, and prefers the gentler turn.
-   *  Returns the line (ending mid-way between two anchors when `len` runs out) and the anchor it is
-   *  heading for at the end. Null if the bay offers no such course from there. */
-  course(from: string, len: number, minDepth: number, rnd: () => number, avoid: string[] = []): { pts: Pt[]; to: Anchor } | null {
+   *  doubling straight back, keeping to water at least `minDepth` deep, and prefers the gentler turn
+   *  (from `o.heading`, the way the player arrives, for the first of them). Returns the line (ending
+   *  mid-way between two anchors when `len` runs out) and the anchor it is heading for at the end.
+   *  Null if the bay offers no such course from there. */
+  course(from: string, len: number, minDepth: number, rnd: () => number, avoid: string[] = [], o: { heading?: number | null; maxZ?: number } = {}): { pts: Pt[]; to: Anchor } | null {
     const start = this.byId(from);
     if (!start) return null;
+    const maxZ = o.maxZ ?? Infinity;
     const pts: Pt[] = [{ x: start.x, z: start.z }];
     let cur = start, prev: Anchor | null = null, left = len, guard = 0;
+    let came: number | null = o.heading ?? null;
     const seen = new Set<string>([start.id]);
     while (left > 0 && guard++ < 40) {
-      const cands = this.neighbours(cur.id).filter((n) => n.depth >= minDepth && (!prev || n.id !== prev.id) && this.clear(cur, n, minDepth));
+      const cands = this.neighbours(cur.id).filter((n) => n.depth >= minDepth && n.z <= maxZ && (!prev || n.id !== prev.id) && this.clear(cur, n, minDepth));
       if (!cands.length) return null;
       let best = cands[0], bs = -Infinity;
       for (const c of cands) {
-        const turn = prev ? Math.abs(Math.atan2(Math.sin(heading(cur, c) - heading(prev, cur)), Math.cos(heading(cur, c) - heading(prev, cur)))) : 0;
+        const turn = came !== null ? Math.abs(wrapAngle(heading(cur, c) - came)) : 0;
         const s = -turn * 0.9 - (seen.has(c.id) ? 1.5 : 0) - (avoid.includes(c.id) ? 0.8 : 0) + rnd() * 1.2 + Math.min(dist(cur, c), 120) / 200;
         if (s > bs) { bs = s; best = c; }
       }
@@ -213,11 +216,82 @@ export class Bay {
       pts.push({ x: best.x, z: best.z });
       left -= d;
       seen.add(best.id);
+      came = heading(cur, best);
       prev = cur; cur = best;
     }
     return left <= 0 ? { pts, to: cur } : null;
   }
+
+  /** A wander of about `want` metres from a point in open water, through anchors, to an anchor that
+   *  will do as a site (`ok`). It sets off the way the player is facing when it can, turns wide, keeps
+   *  inside `maxZ`, and prefers water it has not been through. The easy stretches of an outing are
+   *  these: a way to somewhere, not a straight line at it. */
+  tour(from: Pt, want: number, o: { heading?: number | null; maxZ?: number; ok(a: Anchor): boolean; rnd(): number; avoid?: string[] }): { pts: Pt[]; to: Anchor } | null {
+    const maxZ = o.maxZ ?? Infinity, avoid = o.avoid ?? [];
+    const pts: Pt[] = [{ x: from.x, z: from.z }];
+    const seen = new Set<string>();
+    let cur: Pt = from, curA: Anchor | null = null, came: number | null = o.heading ?? null, total = 0;
+    const allowed = (a: Anchor): boolean => a.z <= maxZ && a.id !== 'point';
+    for (let hop = 0; hop < 9; hop++) {
+      const pool: Anchor[] = curA ? this.neighbours(curA.id) : this.anchors.filter((a) => dist(from, a) > 12 && dist(from, a) < 170 && this.clear(from, a));
+      const cands = pool.filter(allowed);
+      if (!cands.length) break;
+      const left = want - total;
+      let best: Anchor | null = null, bs = -Infinity;
+      for (const c of cands) {
+        const d = dist(cur, c);
+        const turn = came !== null ? Math.abs(wrapAngle(heading(cur, c) - came)) : 0;
+        let sc = -turn * 1.0 - (seen.has(c.id) ? 2.2 : 0) - (avoid.includes(c.id) ? 0.7 : 0) + o.rnd() * 1.1 - Math.abs(d - Math.min(Math.max(left, 40), 115)) / 115;
+        // the hop that ends the wander has to end somewhere that will do
+        if (total + d >= want * 0.8 && !o.ok(c)) sc -= 3;
+        if (total + d > want * 1.35) sc -= 2.5;
+        if (sc > bs) { bs = sc; best = c; }
+      }
+      if (!best) break;
+      const d = dist(cur, best);
+      pts.push({ x: best.x, z: best.z });
+      total += d;
+      came = heading(cur, best);
+      cur = best; curA = best;
+      seen.add(best.id);
+      if (total >= want * 0.8 && o.ok(best)) break;
+    }
+    if (!curA) return null;
+    if (!o.ok(curA)) {
+      // on to the nearest place that will do
+      let target: Anchor | null = null, bd = Infinity;
+      for (const a of this.anchors) { if (!allowed(a) || !o.ok(a)) continue; const d = this.graphDist(curA.id, a.id); if (d < bd) { bd = d; target = a; } }
+      if (!target) return null;
+      for (const a of this.path(curA.id, target.id).slice(1)) pts.push({ x: a.x, z: a.z });
+      curA = target;
+    }
+    return { pts, to: curA };
+  }
+
+  /** Round the corners of a line (twice cut, ends kept), so that a route turns wide instead of at a
+   *  point. Each rounding is kept only if it still lies in clear water. */
+  smooth(pts: Pt[], minDepth = CLEAR_DEPTH): Pt[] {
+    let cur = pts;
+    for (let pass = 0; pass < 2; pass++) {
+      const n = cur.length - 1;
+      if (n < 2) break;
+      const out: Pt[] = [cur[0]];
+      for (let i = 0; i < n; i++) {
+        const a = cur[i], b = cur[i + 1];
+        if (i > 0) out.push({ x: a.x * 0.75 + b.x * 0.25, z: a.z * 0.75 + b.z * 0.25 });
+        if (i < n - 1) out.push({ x: a.x * 0.25 + b.x * 0.75, z: a.z * 0.25 + b.z * 0.75 });
+      }
+      out.push(cur[n]);
+      let fine = true;
+      for (let i = 1; i < out.length && fine; i++) fine = this.clear(out[i - 1], out[i], minDepth);
+      if (!fine) break;
+      cur = out;
+    }
+    return cur;
+  }
 }
+
+const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 // ------------------------------------------------------------------ laying an outing's route
 
@@ -364,43 +438,64 @@ export class RouteLayer {
     return best;
   }
 
+  /** will this anchor do as the site of an event that asks `need` of the water */
+  private okSite(a: Anchor, need: CourseNeeds, reach: number): boolean {
+    const minD = need.depth ?? CLEAR_DEPTH;
+    if (a.depth < minD || a.z > reach || a.id === 'point') return false;
+    if (this.lastSite && a.id === this.lastSite.id) return false;
+    return !((need.room ?? 0) > 0) || this.bay.neighbours(a.id).some((n) => n.depth >= minD && n.z <= reach + 60);
+  }
+
   /** Lay the stretch that begins with segment `i` (an easy one): every easy segment up to the next
    *  event, then that event's leg. Returns one leg per segment, in order. `from` is where the
-   *  player is; `pace` their easy pace against the nominal one. */
-  layStretch(i: number, from: Pt, pace = this.inp.pace ?? 1): Leg[] {
+   *  player is, `pace` their easy pace against the nominal one, `facing` the way they are heading
+   *  (the current sets off that way when it can). */
+  layStretch(i: number, from: Pt, pace = this.inp.pace ?? 1, facing: number | null = null): Leg[] {
     const segs = this.inp.plan.segments;
     const run: Segment[] = [];
     let j = i;
     for (; j < segs.length && segs[j].kind !== 'event'; j++) run.push(segs[j]);
     const ev = j < segs.length ? segs[j] : null;
     const want = run.reduce((s, x) => s + x.seconds * PACE[x.effort === 'steady' ? 'steady' : 'easy'] * pace, 0);
+    const reach = REACH[this.inp.plan.length];
     const legs: Leg[] = [];
     let end: Pt = { ...from };
     let target: Anchor | null = null;
+    let arriving: number | null = facing;
     if (run.length) {
-      target = ev ? this.siteFor(ev, from, want) : this.finishFor(from, want);
-      const pts = this.wayOf(from, target, ev ? want : want * 0.9);
+      let pts: Pt[] | null = null;
+      const need = ev ? this.inp.needs(ev.event!.id, ev.seconds) : null;
+      const fixed = need ? (need.via && need.via.length ? this.bay.byId(need.via[0]) : need.at ? this.bay.byId(need.at) : null) : null;
+      if (ev && need && !fixed) {
+        // a wander to somewhere that will do for the event
+        const t = this.bay.tour(from, want, { heading: facing, maxZ: reach, ok: (a) => this.okSite(a, need, reach), rnd: this.inp.rnd, avoid: [...this.used] });
+        if (t) { pts = t.pts; target = t.to; }
+      }
+      if (!pts) {
+        target = fixed ?? (ev ? this.siteFor(ev, from, want) : this.finishFor(from, want));
+        pts = this.wayOf(from, target, ev ? want : want * 0.9);
+      }
+      pts = this.bay.smooth(pts);
       const total = lineLength(pts), runSec = run.reduce((s, x) => s + x.seconds, 0);
       let atS = 0;
       run.forEach((seg, k) => {
         const share = k === run.length - 1 ? total - atS : total * (seg.seconds / Math.max(runSec, 1));
-        const a = pointAlong(pts, atS), b = pointAlong(pts, atS + share);
+        const a = pointAlong(pts!, atS), b = pointAlong(pts!, atS + share);
         const lp: Pt[] = [{ x: a.x, z: a.z }];
-        for (let q = a.i + 1; q <= b.i; q++) if (dist(lp[lp.length - 1], pts[q]) > 0.5) lp.push(pts[q]);
+        for (let q = a.i + 1; q <= b.i; q++) if (dist(lp[lp.length - 1], pts![q]) > 0.5) lp.push(pts![q]);
         if (dist(lp[lp.length - 1], b) > 0.5 || lp.length < 2) lp.push({ x: b.x, z: b.z });
         legs.push({ pts: lp, length: lineLength(lp), to: target!.id });
         atS += share;
       });
       end = pts[pts.length - 1];
+      if (pts.length >= 2 && dist(pts[pts.length - 2], pts[pts.length - 1]) > 0.5) arriving = heading(pts[pts.length - 2], pts[pts.length - 1]);
     }
     if (ev) {
       const need = this.inp.needs(ev.event!.id, ev.seconds);
       const site = target ?? this.bay.nearest(from);
       this.used.add(site.id);
       this.lastSite = site;
-      const prev = legs.length ? legs[legs.length - 1].pts : [from, site];
-      const arriving = prev.length >= 2 && dist(prev[prev.length - 2], prev[prev.length - 1]) > 1 ? heading(prev[prev.length - 2], prev[prev.length - 1]) : 0;
-      let leg: Leg = { pts: [{ x: end.x, z: end.z }, { x: site.x, z: site.z }], length: 0, to: site.id, gate: { x: site.x, z: site.z, psi: arriving } };
+      let leg: Leg = { pts: [{ x: end.x, z: end.z }, { x: site.x, z: site.z }], length: 0, to: site.id, gate: { x: site.x, z: site.z, psi: arriving ?? 0 } };
       const room = need.room ?? 0;
       let c: { pts: Pt[]; to: Anchor } | null = null;
       if (need.via && need.via.length > 1) {
@@ -408,8 +503,9 @@ export class RouteLayer {
         if (line.length === need.via.length) c = { pts: line.map((a) => ({ x: a.x, z: a.z })), to: line[line.length - 1] };
         else this.notes.push(`${ev.event!.id}: part of its fixed course is not in the water`);
       } else if (room > 0) {
-        c = this.bay.course(site.id, room, need.depth ?? CLEAR_DEPTH, this.inp.rnd, [...this.used]);
-        if (!c) this.notes.push(`${ev.event!.id}: no course of ${Math.round(room)} m from ${site.id}; it stays where it starts`);
+        c = this.bay.course(site.id, room, need.depth ?? CLEAR_DEPTH, this.inp.rnd, [...this.used], { heading: arriving, maxZ: reach + 60 });
+        if (c) c = { pts: this.bay.smooth(c.pts, need.depth ?? CLEAR_DEPTH), to: c.to };
+        else this.notes.push(`${ev.event!.id}: no course of ${Math.round(room)} m from ${site.id}; it stays where it starts`);
       }
       if (c) {
         const first = pointAlong(c.pts, 0.01);

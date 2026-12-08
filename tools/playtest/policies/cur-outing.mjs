@@ -1,0 +1,289 @@
+// A whole outing, by body, from the standing start to the ending: the player follows today's
+// current (the light on the water, with Luma at its head), goes through every gate it is offered,
+// does what each event asks, takes the rests as rests, glides home, and raises both arms to close
+// the ending. No key is pressed.
+//
+// The player sees only what a person sees: where the light leads next (the game says where the
+// ribbon's next turn is), the gate, the one line of cue, Luma. It is given no map.
+//
+//   --flags=length=dip|swim|voyage        which outing (default: swim)
+//   --flags=persona=newcomer|regular|tired|chaser   who is playing (default: regular)
+//   --flags=events=narrows,escort         offer only these events
+//   --date=2026-12-25                      which day's current
+//
+// Personas (docs/arcade/design/GAMEPLAY_VALIDATION.md): Newcomer kicks shallow, slow and unevenly
+// and hesitates at every gate; Regular is the reference form at a steady 1.2 a second; Tired is
+// Regular for five minutes, then a third slower and shallower, and lets the hard events go by;
+// Chaser kicks deep and fast. (09 Playtest Lab owns the personas proper; these are the same limits,
+// applied inside this policy until its own arrive.)
+//
+// cur-decline.mjs, cur-wander.mjs and cur-week.mjs are this policy with a different `goal`.
+export default {
+  name: 'cur-outing',
+  describe: 'Play a whole outing by body: follow the current and Luma, take every event, rest in the rests, glide home, close the ending by raising both arms.',
+  seconds: 1500,
+  state: ['current', 'hud', 'ending', 'tide', 'log', 'marks', 'today', 'markers', 'clock'],
+  goal: { decline: 'none', wander: false, days: 1 },
+  policy: function (s, t, mem, goal) {
+    const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+    const A = s.arcade;
+    if (!A) return { tag: 'no arcade layer', done: true };
+    const C = A.current;
+    if (!C) return { tag: 'no director in this build', done: true };
+    if (mem.init === undefined) {
+      mem.init = true;
+      const q = new URLSearchParams(location.search);
+      mem.persona = q.get('persona') || goal.persona || 'regular';
+      mem.outings = []; mem.day = 0; mem.notes = 0; mem.maxWait = 0; mem.noLight = 0; mem.noLightMax = 0; mem.dead = 0; mem.deadMax = 0;
+      mem.lastT = t; mem.offers = 0; mem.accepted = 0; mem.declinedByMe = 0; mem.strayed = 0; mem.cues = []; mem.lumaModes = {}; mem.lumaFar = 0; mem.lumaAhead = 0; mem.lumaSamples = 0;
+      mem.gateSeen = -1; mem.gateAt = 0; mem.declineThis = false; mem.wanderDone = false; mem.dropDone = false; mem.finishKey = false;
+    }
+    const dt = Math.max(0, t - mem.lastT); mem.lastT = t;
+    // ---- who is playing
+    const P = {
+      newcomer: { hz: 0.95, amp: 0.16, jitter: 0.25, easy: 0.8, hard: 1.15, hesitate: 1.6, gain: 15 },
+      regular: { hz: 1.2, amp: 0.25, jitter: 0, easy: 0.95, hard: 1.5, hesitate: 0.3, gain: 20 },
+      tired: { hz: 1.2, amp: 0.25, jitter: 0.05, easy: 0.95, hard: 1.5, hesitate: 0.5, gain: 20 },
+      chaser: { hz: 1.45, amp: 0.3, jitter: 0, easy: 1.0, hard: 1.9, hesitate: 0.2, gain: 22 },
+    }[mem.persona] || { hz: 1.2, amp: 0.25, jitter: 0, easy: 0.95, hard: 1.5, hesitate: 0.3, gain: 20 };
+    const played = mem.outStart !== undefined ? t - mem.outStart : 0;
+    const spent = mem.persona === 'tired' && played > 300;
+    const fade = spent ? 0.67 : 1;
+    const wobble = 1 + P.jitter * Math.sin(t * 0.83) * Math.sin(t * 0.31 + 1);
+    const kickAt = (hz) => ({ hz: clamp(hz * fade * wobble, 0.5, 2.4), amp: P.amp * fade });
+
+    // ---- the standing start
+    if (s.body && s.body.source !== 'none' && !s.body.calibrated) return { tag: `standing start (${s.body.phase})` };
+    if (mem.outStart === undefined) { mem.outStart = t; return { tag: 'ready', note: `the game took "upright" after ${t.toFixed(1)} s; persona ${mem.persona}` }; }
+
+    // ---- the ending: read it, then both arms up
+    if (A.card === 'ending') {
+      if (mem.endAt === undefined) {
+        mem.endAt = t;
+        const E = A.ending || {}, last = C.last || {};
+        mem.outings.push({ day: A.clock ? A.clock.date : '', seconds: +(t - mem.outStart).toFixed(1), ending: E, last, tide: A.tide, log: A.log, marks: A.marks, today: A.today });
+        return { tag: 'the ending', note: `the ending is up after ${(t - mem.outStart).toFixed(0)} s: ${E.title || '?'}; ${(last.results || []).length} events finished, ${last.declined || 0} declined` };
+      }
+      // arms down for a moment (reading it), then both up
+      if (t - mem.endAt < 4.5) return { tag: 'reading the ending' };
+      return { tag: 'both arms up (close the ending)', pose: { armsOut: 1, armsUp: 1 } };
+    }
+    if (mem.endAt !== undefined) {
+      // the card has closed
+      mem.closedBy = 'arms';
+      mem.endAt = undefined;
+      mem.day++;
+      if (mem.day >= (goal.days || 1)) return { tag: 'done', done: true, note: `the ending closed when both arms were raised; ${mem.outings.length} outing(s) played` };
+      // a week: the next day's current (the game's clock is moved on; nothing else is touched)
+      const gap = goal.gaps && goal.gaps[mem.day] ? goal.gaps[mem.day] : 1;
+      const cur = window.__ARCADE && window.__ARCADE.current;
+      const date = cur ? cur.nextDay(gap) : '';
+      mem.outStart = t; mem.gateSeen = -1;
+      return { tag: 'next day', note: `the clock moved on ${gap} day(s) to ${date}` };
+    }
+
+    // ---- what the player can see, kept for the report
+    if (C.cue && mem.cues[mem.cues.length - 1] !== C.cue) mem.cues.push(C.cue);
+    if (C.gate && !C.gate.open && Math.hypot(C.gate.x - s.x, C.gate.z - s.z) < 30) mem.maxWait = Math.max(mem.maxWait, C.waitMax || 0);
+    const lit = (C.motes || 0) > 0 || C.phase === 'event';
+    mem.noLight = lit ? 0 : mem.noLight + dt; mem.noLightMax = Math.max(mem.noLightMax, mem.noLight);
+    // "nothing to do or look at": no light to follow, no event, no cue, and Luma nowhere near
+    const lumaD = C.luma ? Math.hypot(C.luma.x - s.x, C.luma.z - s.z) : 999;
+    const something = lit || !!C.cue || lumaD < 40;
+    mem.dead = something ? 0 : mem.dead + dt; mem.deadMax = Math.max(mem.deadMax, mem.dead);
+    if (C.luma) { mem.lumaModes[C.luma.mode] = (mem.lumaModes[C.luma.mode] || 0) + dt; mem.lumaSamples++; if (lumaD > 45) mem.lumaFar += dt; }
+
+    // ---- steering toward a point, at a depth
+    const steer = (x, z, wantDepth) => {
+      let e = Math.atan2(x - s.x, z - s.z) - s.yaw; e = Math.atan2(Math.sin(e), Math.cos(e));
+      const depth = -s.y;
+      let wantPitch = clamp((wantDepth - depth) * 0.22, -0.55, 0.55);
+      if (s.depthHere != null && s.depthHere - depth < 1.5 && wantPitch > 0) wantPitch = -0.1; // never nose into the sand
+      return { leanX: clamp((s.steer ?? 1) * e * P.gain, -12, 12), leanY: clamp((wantPitch - s.pitch) * 25, -8, 10), e };
+    };
+    const aim = C.aim;
+    const phase = C.phase;
+    if (phase === 'none') {
+      // free swim after an ending that was not closed by this policy
+      return { tag: 'no current', pose: { leanX: 2 }, kick: kickAt(P.easy) };
+    }
+
+    // ---- a wander (cur-wander): leave the current during a rest, and come back
+    if (goal.wander && phase === 'easy' && C.kind === 'rest' && !mem.wanderDone) {
+      if (mem.wanderAt === undefined) { mem.wanderAt = t; mem.wanderAlong = C.along; mem.wanderYaw = s.yaw + 1.6; return { tag: 'wandering off', note: `leaving the current in a rest (it had led ${C.along} m of ${C.legLength})` }; }
+      if (t - mem.wanderAt < 16) {
+        mem.strayed = Math.max(mem.strayed, C.off || 0);
+        if (C.luma && C.luma.mode === 'return') mem.lumaReturned = true;
+        const x = s.x + Math.sin(mem.wanderYaw) * 30, z = s.z + Math.cos(mem.wanderYaw) * 30;
+        const st = steer(x, z, 1.6);
+        return { tag: 'wandering off', pose: { leanX: st.leanX, leanY: st.leanY }, kick: kickAt(P.hz) };
+      }
+      mem.wanderDone = true;
+      mem.waited = C.along >= mem.wanderAlong - 1 && C.kind === 'rest';
+      return { tag: 'coming back', note: `wandered ${mem.strayed} m off the current for 16 s; it ${mem.waited ? 'waited where it was' : 'did NOT wait'}; Luma ${mem.lumaReturned ? 'came back for the player' : 'did not come back'}` };
+    }
+    // (cur-wander) the camera loses the player for three seconds, once, in the middle of an event
+    if (goal.wander && phase === 'event' && !mem.dropDone && C.run && C.run.t > 6) {
+      if (mem.dropAt === undefined) { mem.dropAt = t; return { tag: 'tracking lost', note: 'the camera loses the player for 3 s during an event', dropout: true }; }
+      if (t - mem.dropAt < 3) return { tag: 'tracking lost', dropout: true };
+      mem.dropDone = true;
+    }
+    // (cur-wander) Finish, pressed in the middle of things (the button on the bar; End is its key)
+    if (goal.finishAt && !mem.finishKey && played > goal.finishAt) { mem.finishKey = true; return { tag: 'Finish', key: 'End', note: `pressed Finish ${played.toFixed(0)} s in, during ${phase}${C.event ? ' (' + C.event + ')' : ''}` }; }
+
+    if (phase === 'offered') return { tag: 'waiting for the current', kick: kickAt(P.easy) };
+
+    // ---- the gate: through it, or (cur-decline) past it
+    if (phase === 'gate' && C.gate) {
+      const g = C.gate;
+      if (mem.gateSeen !== C.i) {
+        mem.gateSeen = C.i; mem.gateAt = -1; mem.offers++;
+        const n = mem.offers;
+        mem.declineThis = goal.decline === 'all' || (goal.decline === 'odd' && n % 2 === 1) || (spent && (C.event === 'against-the-tide' || C.event === 'breach-line' || C.event === 'porpoise-sprint'));
+      }
+      if (C.target) {
+        // the humpback: come up beside her (or, declining, swim on)
+        if (mem.declineThis) { const st = steer(s.x + Math.sin(s.yaw + 0.6) * 40, s.z + Math.cos(s.yaw + 0.6) * 40, 1.6); return { tag: 'letting her pass', pose: { leanX: st.leanX, leanY: st.leanY }, kick: kickAt(P.easy) }; }
+        const st = steer(C.target.x, C.target.z, clamp(-C.target.y, 1.5, 9));
+        return { tag: 'to the humpback', pose: { leanX: st.leanX, leanY: st.leanY }, kick: kickAt(P.hz) };
+      }
+      if (!g.open) {
+        // wait where Luma is playing: ease toward the gate and idle short of it
+        const d = Math.hypot(g.x - s.x, g.z - s.z);
+        const st = steer(g.x - Math.sin(g.psi) * 12, g.z - Math.cos(g.psi) * 12, 1.6);
+        return { tag: 'waiting for the gate', pose: { leanX: st.leanX, leanY: st.leanY }, kick: d > 22 ? kickAt(P.easy) : undefined };
+      }
+      if (mem.gateAt < 0) { mem.gateAt = t; return { tag: 'the gate is open', note: `${C.event} is offered (rest so far ${C.restT} s, needed ${C.restNeed} s)` }; }
+      // a newcomer looks at it for a moment first
+      if (t - mem.gateAt < P.hesitate) return { tag: 'looking at the gate', kick: kickAt(P.easy) };
+      if (mem.declineThis) {
+        // swim by: a boat's length outside the post
+        const side = 13;
+        const px = g.x + Math.cos(g.psi) * side + Math.sin(g.psi) * 30, pz = g.z - Math.sin(g.psi) * side + Math.cos(g.psi) * 30;
+        const st = steer(px, pz, 1.6);
+        return { tag: `swimming past ${C.event}`, pose: { leanX: st.leanX, leanY: st.leanY }, kick: kickAt(P.hz) };
+      }
+      // through the middle, and on
+      const d = Math.hypot(g.x - s.x, g.z - s.z);
+      const tx = d > 9 ? g.x : g.x + Math.sin(g.psi) * 20, tz = d > 9 ? g.z : g.z + Math.cos(g.psi) * 20;
+      const st = steer(tx, tz, 1.6);
+      return { tag: `through the gate (${C.event})`, pose: { leanX: st.leanX, leanY: st.leanY }, kick: kickAt(P.hz) };
+    }
+
+    // ---- at the float: board, or step off, with both arms
+    if (phase === 'board') {
+      if (A.mode === 'arcade') return { tag: 'aboard' };
+      const want = C.event ? (A.near || '') : '';
+      if (aim && Math.hypot(aim.x - s.x, aim.z - s.z) > 6 && !mem.armsUpAt) { const st = steer(aim.x, aim.z, 1.2); return { tag: 'to the float', pose: { leanX: st.leanX, leanY: st.leanY }, kick: Math.hypot(aim.x - s.x, aim.z - s.z) > 22 ? kickAt(P.hz) : { hz: 0.7, amp: 0.2 } }; }
+      if (A.near) { if (!mem.armsUpAt) mem.armsUpAt = t; return { tag: `both arms up (board the ${want})`, pose: { armsOut: 1, armsUp: 1 } }; }
+      mem.armsUpAt = 0;
+      return { tag: 'alongside, looking for the boat', kick: { hz: 0.7, amp: 0.2 } };
+    }
+    mem.armsUpAt = 0;
+    const boat = A.mode === 'arcade' ? A.craft : null;
+    if (boat) {
+      // rowing: reach-and-pull strokes, leaning to steer (the boat turns the way the lean goes)
+      const bs = (x, z) => { let e = Math.atan2(x - boat.x, z - boat.z) - boat.psi; e = Math.atan2(Math.sin(e), Math.cos(e)); return clamp(e * 22, -12, 12); };
+      if (phase === 'ashore') {
+        const d = aim ? Math.hypot(aim.x - boat.x, aim.z - boat.z) : 99;
+        if (d < 9 || (A.prompt && /step off/i.test(A.prompt.text || ''))) {
+          if (boat.speed > 0.7) return { tag: 'letting her run down' };
+          return { tag: 'both arms up (step off)', pose: { armsOut: 1, armsUp: 1 } };
+        }
+        return { tag: 'rowing home', pose: { leanX: aim ? bs(aim.x, aim.z) : 0 }, row: { spm: 24, amp: 1 } };
+      }
+      const tx = phase === 'gate' && C.gate ? C.gate.x + Math.sin(C.gate.psi) * 10 : aim ? aim.x : boat.x, tz = phase === 'gate' && C.gate ? C.gate.z + Math.cos(C.gate.psi) * 10 : aim ? aim.z : boat.z;
+      return { tag: phase === 'event' ? `rowing (${C.event})` : 'rowing', pose: { leanX: bs(tx, tz) }, row: { spm: phase === 'event' ? 26 : 22, amp: 1 } };
+    }
+
+    // ---- an event
+    if (phase === 'event' && C.run) {
+      const id = C.run.id;
+      mem.accepted = Math.max(mem.accepted, 0);
+      if (id === 'deep-hold') {
+        // down, and stay down: a squat sinks the dolphin; circle slowly over the place
+        return { tag: 'deep hold', pose: { crouch: 0.85, leanX: 3, leanY: clamp((0.25 - s.pitch) * 25, -8, 10) }, kick: kickAt(P.easy) };
+      }
+      if (id === 'breach-line') {
+        // dive, then climb fast: the leap that the game already has
+        if (mem.br !== 'climb' && mem.br !== 'dive') { mem.br = 'dive'; mem.brT = t; mem.brN = s.breaches; }
+        const depth = -s.y;
+        if (s.breaches > mem.brN) { mem.br = 'dive'; mem.brT = t; mem.brN = s.breaches; }
+        if (mem.br === 'dive' && (depth > 5.2 || t - mem.brT > 7)) { mem.br = 'climb'; mem.brT = t; }
+        if (mem.br === 'climb' && t - mem.brT > 9) { mem.br = 'dive'; mem.brT = t; }
+        const st = aim ? steer(aim.x, aim.z, 3) : { leanX: 0 };
+        if (mem.br === 'dive') return { tag: 'breach line: dive', pose: { leanX: st.leanX * 0.5, leanY: clamp((0.7 - s.pitch) * 25, -8, 10) }, kick: kickAt(P.hard) };
+        return { tag: 'breach line: climb', pose: { leanX: st.leanX * 0.3, leanY: clamp((-0.9 - s.pitch) * 25, -8, 10), handsFwd: 1 }, kick: kickAt(P.hard) };
+      }
+      mem.br = undefined;
+      if (id === 'escort' && C.target) {
+        // beside her, a little ahead of her flank, at her depth and her pace
+        const w = C.target, side = 9;
+        const d = Math.hypot(w.x - s.x, w.z - s.z);
+        const tx = w.x + Math.sin(w.yaw) * 10 + Math.cos(w.yaw) * side, tz = w.z + Math.cos(w.yaw) * 10 - Math.sin(w.yaw) * side;
+        const st = steer(tx, tz, clamp(-w.y - 1, 1.5, 9));
+        return { tag: 'escort', pose: { leanX: st.leanX, leanY: st.leanY }, kick: d > 16 ? kickAt(P.hz) : { hz: 0.75, amp: P.amp * fade } };
+      }
+      if (id === 'narrows') {
+        // the next gate of the line (the nearest one standing ahead)
+        const gs = (A.markers || []).filter((m) => m.id.indexOf('cur:narrows:') === 0).sort((a, b) => Number(a.id.split(':')[2]) - Number(b.id.split(':')[2]));
+        const g = gs[0];
+        if (g) { const st = steer(g.x, g.z, 1.4); return { tag: 'narrows', pose: { leanX: st.leanX, leanY: st.leanY }, kick: kickAt(P.easy + 0.1) }; }
+      }
+      if (id === 'pod-run' && C.luma) {
+        // stay with them: quicker when they draw ahead, easier when alongside
+        const d = Math.hypot(C.luma.x - s.x, C.luma.z - s.z);
+        const st = aim ? steer(aim.x, aim.z, 1.5) : { leanX: 0, leanY: 0 };
+        return { tag: 'pod run', pose: { leanX: st.leanX, leanY: st.leanY }, kick: kickAt(d > 13 ? P.hz * 1.25 : d < 5 ? P.easy : P.hz) };
+      }
+      const hard = id === 'against-the-tide' || id === 'porpoise-sprint';
+      if (aim) { const st = steer(aim.x, aim.z, 1.5); return { tag: id, pose: { leanX: st.leanX, leanY: st.leanY }, kick: kickAt(hard ? P.hard : P.hz) }; }
+      return { tag: id, pose: { leanX: 3 }, kick: kickAt(P.hz) };
+    }
+
+    // ---- an easy stretch: follow the light, at the pace the stretch asks
+    if (aim) {
+      const st = steer(aim.x, aim.z, 1.7);
+      const rest = C.kind === 'rest' || C.kind === 'glide';
+      // the day's skill, when it is the leap or the dive: do as Luma does, once or twice
+      if (C.kind === 'skill' && C.plan && (C.plan.skill === 'breach' || C.plan.skill === 'clean-entry' || C.plan.skill === 'dive') && C.segT > 6 && s.depthHere > 6.5) {
+        const depth = -s.y;
+        if (mem.sk === undefined || s.breaches > (mem.skN ?? -1) && mem.sk === 'climb') { mem.sk = 'dive'; mem.skT = t; mem.skN = s.breaches; mem.skTries = (mem.skTries || 0) + 1; }
+        if ((mem.skTries || 0) <= 2) {
+          if (mem.sk === 'dive' && (depth > 5 || t - mem.skT > 6)) { mem.sk = 'climb'; mem.skT = t; }
+          if (mem.sk === 'climb' && t - mem.skT > 8) { mem.sk = 'dive'; mem.skT = t; mem.skTries++; }
+          if (mem.sk === 'dive') return { tag: 'skill: down with Luma', pose: { leanX: st.leanX * 0.4, leanY: clamp((0.7 - s.pitch) * 25, -8, 10) }, kick: kickAt(P.hz) };
+          if (C.plan.skill !== 'dive') return { tag: 'skill: up to the light', pose: { leanX: st.leanX * 0.3, leanY: clamp((-0.9 - s.pitch) * 25, -8, 10), handsFwd: 1 }, kick: kickAt(P.hz) };
+        }
+      } else if (C.kind !== 'skill') { mem.sk = undefined; mem.skTries = 0; }
+      return { tag: C.kind || 'following', pose: { leanX: st.leanX, leanY: st.leanY }, kick: kickAt(rest ? P.easy : C.kind === 'steady' ? P.hz : P.hz * 0.95) };
+    }
+    return { tag: 'no light to follow', pose: { leanX: 2 }, kick: kickAt(P.easy) };
+  },
+  score({ mem }) {
+    const outs = mem.outings ?? [];
+    const out = { persona: mem.persona, 'outings played': outs.length, 'closed by': mem.closedBy ?? 'not closed', 'longest wait at a closed gate (s)': +(mem.maxWait ?? 0).toFixed(1), 'longest stretch with no light and no event (s)': +(mem.noLightMax ?? 0).toFixed(1), 'longest stretch with nothing to do or look at (s)': +(mem.deadMax ?? 0).toFixed(1) };
+    const fails = [];
+    outs.forEach((o, n) => {
+      const L = o.last || {}, E = o.ending || {};
+      const plan = L.plan || [], act = L.actual || [];
+      const evs = act.filter((r) => r.kind === 'event');
+      const done = evs.filter((r) => r.outcome === 'done');
+      const shortRest = done.filter((r) => r.restBefore + 0.05 < r.restNeeded);
+      const total = act.reduce((a, r) => a + r.seconds, 0);
+      const peak = act.find((r) => r.kind === 'event' && r.peak && r.outcome === 'done');
+      const peakAt = peak && total > 0 ? (peak.at + peak.seconds / 2) / total : null;
+      const tag = outs.length > 1 ? `day ${n + 1} (${o.day})` : `${L.length || '?'} on ${o.day}`;
+      out[`${tag}: length`] = `${L.length} · ${L.mood} · planned ${plan.reduce((a, r) => a + r.seconds, 0)} s, played ${Math.round(total)} s`;
+      out[`${tag}: events`] = evs.map((r) => `${r.event}${r.peak ? '*' : ''} ${r.outcome}${r.outcome === 'done' ? ` ${r.number} (mark ${r.mark}, ${r.seconds} s, rest before ${r.restBefore} s of ${r.restNeeded} needed)` : ''}`).join(' | ') || 'none';
+      out[`${tag}: peak at`] = peakAt === null ? 'no peak finished' : `${Math.round(peakAt * 100)} % of the outing`;
+      out[`${tag}: finish`] = `${L.finished ? 'reached' : 'not reached'} ${L.finish ?? ''} · ending "${E.title ?? 'none'}" · best moment: ${E.moment ? `${E.moment.what} (${E.moment.number} ${E.moment.unit})${E.moment.image ? ' with its still' : ' NO STILL'}` : 'none'}`;
+      out[`${tag}: after`] = `tide ${o.tide ? `${o.tide.weeks} wk, ${o.tide.state}, ${Math.round(o.tide.weekSec / 60)} min this week` : '?'} · log chapter ${o.log ? o.log.chapter : '?'} ${o.log ? `${o.log.found}/${o.log.total}` : ''} · marks ${o.marks ? `${o.marks.low} low, ${o.marks.high} high, ${o.marks.spring} spring` : '?'}`;
+      if (!E.title) fails.push(`${tag}: no ending card`);
+      if (shortRest.length) fails.push(`${tag}: ${shortRest.length} rest(s) shorter than the event before`);
+    });
+    if (!outs.length) fails.push('no outing reached its ending');
+    out.verdict = fails.length ? `FAIL: ${fails.join('; ')}` : `PASS: ${outs.length} outing(s) from the standing start to the ending by body, every rest at least as long as its event`;
+    return out;
+  },
+};

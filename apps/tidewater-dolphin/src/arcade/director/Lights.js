@@ -11,7 +11,7 @@
 // 08 The Bay may restyle the current by replacing this renderer: director/module.ts exposes it as
 // arcade.current.lights (an object with begin(), mote(x, y, z, size, r, g, b) and end()).
 
-import { PlaneGeometry, InstancedBufferGeometry, InstancedBufferAttribute, Mesh, DynamicDrawUsage, Vector3 } from '../../../vendor/tidewater/src/engine/index.js';
+import { PlaneGeometry, InstancedBufferGeometry, InstancedBufferAttribute, Mesh, DynamicDrawUsage } from '../../../vendor/tidewater/src/engine/index.js';
 import { Material } from '../../../vendor/tidewater/src/engine/webgpu.js';
 import { LAYERS } from '../../../vendor/tidewater/src/core/SceneRenderer.js';
 
@@ -27,10 +27,10 @@ export class Lights {
 		geo.index = quad.index;
 		geo.setAttribute( 'position', quad.getAttribute( 'position' ) );
 		geo.setAttribute( 'uv', quad.getAttribute( 'uv' ) );
-		this.mote = new Float32Array( count * 4 ); // x, y, z, size (0 = not drawn)
-		this.tint = new Float32Array( count * 4 ); // r, g, b (linear, times brightness), softness
-		this.aMote = new InstancedBufferAttribute( this.mote, 4 ).setUsage( DynamicDrawUsage );
-		this.aTint = new InstancedBufferAttribute( this.tint, 4 ).setUsage( DynamicDrawUsage );
+		this.moteData = new Float32Array( count * 4 ); // x, y, z, size (0 = not drawn)
+		this.tintData = new Float32Array( count * 4 ); // r, g, b (linear, times brightness), softness
+		this.aMote = new InstancedBufferAttribute( this.moteData, 4 ).setUsage( DynamicDrawUsage );
+		this.aTint = new InstancedBufferAttribute( this.tintData, 4 ).setUsage( DynamicDrawUsage );
 		geo.setAttribute( 'aMote', this.aMote );
 		geo.setAttribute( 'aTint', this.aTint );
 		geo.instanceCount = count;
@@ -39,7 +39,7 @@ export class Lights {
 			name: 'ArcadeCurrentLight',
 			lit: false,
 			side: 'double',
-			uniforms: { level: [ 'f32', 1 ], camRight: [ 'vec3f', new Vector3( 1, 0, 0 ) ], camUp: [ 'vec3f', new Vector3( 0, 1, 0 ) ] },
+			uniforms: { level: [ 'f32', 1 ] },
 			attributes: { aMote: 'vec4f', aTint: 'vec4f' },
 			varyings: { vTint: 'vec4f' },
 			vertex: /* wgsl */`
@@ -93,8 +93,8 @@ export class Lights {
 
 		if ( this.n >= this.count || ! ( size > 0 ) ) return;
 		const k = this.n * 4;
-		this.mote[ k ] = x; this.mote[ k + 1 ] = y; this.mote[ k + 2 ] = z; this.mote[ k + 3 ] = size;
-		this.tint[ k ] = r; this.tint[ k + 1 ] = g; this.tint[ k + 2 ] = b; this.tint[ k + 3 ] = soft;
+		this.moteData[ k ] = x; this.moteData[ k + 1 ] = y; this.moteData[ k + 2 ] = z; this.moteData[ k + 3 ] = size;
+		this.tintData[ k ] = r; this.tintData[ k + 1 ] = g; this.tintData[ k + 2 ] = b; this.tintData[ k + 3 ] = soft;
 		this.n ++;
 
 	}
@@ -102,7 +102,7 @@ export class Lights {
 	end() {
 
 		// what was drawn last frame and is not drawn now is put away (size 0)
-		for ( let i = this.n; i < this.drawn; i ++ ) this.mote[ i * 4 + 3 ] = 0;
+		for ( let i = this.n; i < this.drawn; i ++ ) this.moteData[ i * 4 + 3 ] = 0;
 		const any = this.n > 0 || this.drawn > 0;
 		this.drawn = this.n;
 		this.mesh.visible = this.n > 0;

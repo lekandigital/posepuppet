@@ -109,9 +109,12 @@ export class Outing {
   /** the player's easy pace against the pace the route is written for */
   get paceFactor(): number { return Math.min(1.5, Math.max(0.7, (this.pace * 0.8) / PACE.easy)); }
 
+  /** the way the player is heading (the current sets off that way when it can) */
+  facing: number | null = null;
+
   private lay(i: number, from: Pt): void {
     if (this.legs[i]) return;
-    const part = this.layer.layStretch(i, from, this.paceFactor);
+    const part = this.layer.layStretch(i, from, this.paceFactor, this.facing);
     part.forEach((l, k) => { this.legs[i + k] = l; });
   }
 
@@ -259,6 +262,7 @@ export class Outing {
   update(dt: number, p: PlayerNow): void {
     if (this.phase === 'ended' || dt <= 0) return;
     const here: Pt = { x: p.x, z: p.z };
+    this.facing = p.yaw;
     if (this.phase === 'offered') {
       // the clock starts when the player sets off
       if (this.origin && dist(this.origin, here) > 5) this.begin(here);
@@ -291,7 +295,7 @@ export class Outing {
         this.closeRow('done');
         this.legs[this.i] = undefined;
         // (the event's leg is laid again from where the boat lies: its gate stands off the float)
-        const part = this.layer.layStretch(this.i, here, this.paceFactor);
+        const part = this.layer.layStretch(this.i, here, this.paceFactor, this.facing);
         if (part.length) this.legs[this.i] = part[part.length - 1];
         this.phase = 'gate';
         const l = this.legs[this.i]!;

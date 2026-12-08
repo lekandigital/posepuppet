@@ -180,7 +180,8 @@ export function compose(inp: ComposeInput): OutingPlan {
   let mood = inp.mood;
   // welcome back, and the very first current: short and easy, whatever was asked for
   if (inp.welcomeBack) { length = 'dip'; mood = 'calm'; eased = Math.max(eased, 1) as 0 | 1 | 2; notes.push('welcome back: a short easy current'); }
-  if (inp.first) { length = length === 'voyage' ? 'swim' : length; notes.push('first current: nothing all-out, the breach is the skill'); }
+  // the first current of all: about five minutes, the breach as its skill, one easy event and a small peak
+  if (inp.first) { length = 'dip'; notes.push('first current: about five minutes, nothing all-out, the breach is the skill'); }
   if (eased) notes.push(eased === 2 ? 'the last outing was rated bad or very hard: shorter events, longer rests, nothing all-out' : 'the last outing was rated a little hard: events a little shorter');
   const S = SHAPES[length];
 

@@ -22,13 +22,22 @@ Add them to the page URL: `http://127.0.0.1:5201/?open&date=2026-12-25`. The pla
 | `turn` | legacy | 00-keel | turn=legacy keeps the Checkpoint 10 steering sense (D and a right lean turn left on screen). |
 | `assist` | full | standard | expert | 01-verb | The assist level for this visit. |
 | `framing` | full | waist | seated | 01-verb | Force the framing instead of detecting it. |
+| `allout` | nothing (present or absent) | 02-current | Allow all-out events in a new player's first two weeks. |
+| `chapter` | 1 to 6 | 02-current | Pretend the log has reached this chapter (for looking at later chapters). |
+| `events` | ids, comma separated | 02-current | Offer only these events today, e.g. events=narrows,escort (tests and looking at one event). |
+| `first` | nothing (present or absent) | 02-current | Treat this visit as the very first current (a run that saves nothing is otherwise never "first", so that whole outings can be tested). |
+| `journey` | nothing (present or absent) | 02-current | Keep the log's chapters in force in a run that saves nothing (a ?noSave run is otherwise open bay). |
 | `length` | dip | swim | voyage | 02-current | The length of the outing: 4, 10 or 18 minutes. |
 | `mood` | calm | steady | lively | 02-current | The mood of the outing (event length and count). |
+| `noCurrent` | nothing (present or absent) | 02-current | No director: no current, no Luma, no events. Free swim as at game-keel-v1 (the ending still has its four beats). |
+| `nth` | a number | 02-current | Start with the day's nth outing (0 is the first): the second and later outings of a date are different. |
 | `open` | nothing (present or absent) | 02-current | Open bay: every body, place and event available at once, whatever chapter the player has reached (demonstrations). |
+| `ribbon` | off | 02-current | ribbon=off hides the current's light (to compare a frame with and without it). |
+| `welcome` | nothing (present or absent) | 02-current | Treat this visit as a return after a gap: the welcome back (tests). |
 | `persona` | newcomer | regular | chaser | lazy | seated | tired | erratic | 09-lab | The synthetic player the harness is running as (recorded with the run; the game may show it in development). |
 | `noAudio` | nothing (present or absent) | host | No sound at all: Tidewater's soundscape is not created, and the sound seam stays silent. |
 
-19 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`.
+28 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/director/current.flags.ts`.
 
 The Checkpoint 10 app has flags of its own that are not the arcade layer's (`noDolphin`, `noClouds`, `fly`, `scale`,
 `bench`, …); they are in `apps/tidewater-dolphin/README.md`.
