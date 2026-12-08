@@ -281,6 +281,8 @@ function startDirector(k: Kernel, arcade: Arcade): void {
       if (finish) { mine.data.finishes.push(finish.id); if (mine.data.finishes.length > 6) mine.data.finishes.shift(); }
     }
     mine.data.pace = Math.round(o.pace * 100) / 100;
+    // today's current has been swum: opening the page again today finds the day's next one (the same for everyone, like the first)
+    if (finished) { mine.data.day = pl.date; mine.data.nth = pl.nth + 1; }
     k.markers.clearAll('cur:');
     k.hud.cue.set(null); cueText = '';
     k.hud.number.set('event', null);
