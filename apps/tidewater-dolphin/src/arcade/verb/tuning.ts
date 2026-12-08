@@ -126,6 +126,11 @@ export const ASSIST: Record<AssistMode, {
   expert: { softEntry: false, chainWindowS: 6.5, holdS: 1.2, coilRate: 1, kickWindow: 0.8, float: false },
 };
 
+/** Finding the framing: signals (about 30 a second) voted on after upright is captured; then how many
+ *  in a row must disagree before it changes mid-play (sitting down is believed sooner than a change
+ *  in what the camera can see, which a deep squat can cause for a moment). */
+export const FRAMING_WATCH = { votes: 24, seatedSwitch: 30, viewSwitch: 90 } as const;
+
 /** How each framing is read (the legs detector's source and release). */
 export const FRAMING: Record<Framing, { source: 'legs' | 'crouch' | 'fold'; release: 'stand' | 'reach' | 'either' }> = {
   full: { source: 'legs', release: 'stand' },

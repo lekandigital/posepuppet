@@ -2,7 +2,7 @@
 // 01 The Verb's area.
 //   npx tsx test/arcade/verb/calibration.ts
 import { ok, done } from '../_t';
-import { Adapter, SeaTrial, defaultCalibration, legsConfigFor, sanitizeCalibration, thresholdsFor, type TrialSample } from '../../../src/arcade/verb/calibration';
+import { FramingWatch, Adapter, SeaTrial, defaultCalibration, legsConfigFor, sanitizeCalibration, thresholdsFor, type TrialSample } from '../../../src/arcade/verb/calibration';
 import { TRIAL, VERB } from '../../../src/arcade/verb/tuning';
 
 const DT = 1 / 30;
@@ -120,6 +120,35 @@ function runTrial(body: { lean: number; kickAmp: number; cadence: number; squat:
   const floors: string[] = [];
   for (const st of ['lean-a', 'lean-b', 'swim', 'squat-1', 'up-1', 'squat-2', 'up-2', 'arms'] as const) { (t as unknown as { step: string }).step = st; floors.push(`${t.kickFloor > 0 ? 'floor' : '-'}/${t.holdsSurge ? 'hold' : '-'}`); }
   ok('kicks have a floor until the swim has measured them; the surge is held through the two squats and stands', floors.join() === 'floor/-,floor/-,floor/-,-/hold,-/hold,-/hold,-/hold,-/-', floors);
+}
+
+// ---- which framing
+{
+  const w = new FramingWatch(null);
+  let got: string | null = null;
+  for (let i = 0; i < 23; i++) got = w.see('full', false);
+  ok('the framing is not decided on the first frames', got === null && !w.settled);
+  ok('after about a second of signals it is: the whole body in view is full', w.see('full', false) === 'full' && w.settled);
+  for (let i = 0; i < 60; i++) got = w.see('waist', true);
+  ok('legs dropping out of view during a squat do not change it', got === null && w.framing === 'full');
+  for (let i = 0; i < 89; i++) got = w.see('waist', false);
+  ok('…nor does a moment out of view', got === null && w.framing === 'full');
+  ok('three seconds of it does: the player has stepped in close', w.see('waist', false) === 'waist' && w.framing === 'waist');
+  const sit = new FramingWatch(null);
+  for (let i = 0; i < 24; i++) sit.see('full', false);
+  for (let i = 0; i < 29; i++) got = sit.see('seated', true);
+  ok('sitting down mid-play is believed after a second, even though it reads as a squat (it would otherwise hold the dolphin under)', got === null && sit.see('seated', true) === 'seated');
+  for (let i = 0; i < 30; i++) got = sit.see('full', false);
+  ok('…and standing up again is believed as quickly', got === 'full' && sit.framing === 'full');
+  const forced = new FramingWatch('seated');
+  ok('a forced framing is the framing, whatever is seen', forced.restart() === 'seated' && forced.see('full', false) === null && forced.framing === 'seated');
+  const again = new FramingWatch(null);
+  for (let i = 0; i < 24; i++) again.see('waist', false);
+  again.restart();
+  ok('a new standing start looks afresh', !again.settled && again.restart() === null);
+  const mixed = new FramingWatch(null);
+  for (let i = 0; i < 24; i++) got = mixed.see(i % 3 === 0 ? 'full' : 'waist', false);
+  ok('a mixed first second goes with the majority', got === 'waist');
 }
 
 // ---- following the player

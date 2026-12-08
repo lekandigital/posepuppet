@@ -12,7 +12,7 @@
 //
 // Pure logic: no DOM, no engine. Tested in test/arcade/verb/calibration.ts.
 
-import { ASSIST, FRAMING, TRIAL, VERB, type AssistMode, type Framing } from './tuning';
+import { ASSIST, FRAMING, FRAMING_WATCH, TRIAL, VERB, type AssistMode, type Framing } from './tuning';
 
 export interface Calibration {
   v: 1;
@@ -98,6 +98,57 @@ export function legsConfigFor(cal: Calibration, assist: AssistMode, o: { raw?: b
     hop: { minDepth: thresholdsFor(cal).hopMin },
     ...(o.overrides ?? {}),
   };
+}
+
+// ------------------------------------------------------------------ which framing
+
+/** Which framing the player is in. Voted over the first second after upright is captured; then
+ *  followed if it changes for good: a player who sits down mid-play (in full view a seated body
+ *  reads as a squat held for ever, and the dolphin would stay down), or who steps back into view. */
+export class FramingWatch {
+  framing: Framing;
+  settled = false;
+  private votes = { full: 0, waist: 0, seated: 0, n: 0 };
+  private other: Framing | null = null;
+  private otherN = 0;
+
+  constructor(private forced: Framing | null, start: Framing = 'full') {
+    this.framing = forced ?? start;
+  }
+
+  /** upright was captured again: look afresh. Returns the framing at once when it is forced */
+  restart(): Framing | null {
+    this.other = null;
+    this.otherN = 0;
+    if (this.forced) { this.settled = true; return this.forced; }
+    this.settled = false;
+    this.votes = { full: 0, waist: 0, seated: 0, n: 0 };
+    return null;
+  }
+
+  /** One signal: what the camera sees of the player now ('seated' when body-input says so), and
+   *  whether a squat is under way. Returns the framing when it is first settled or has changed. */
+  see(seen: Framing | null, squatting: boolean): Framing | null {
+    if (this.forced || !seen) return null;
+    if (!this.settled) {
+      this.votes[seen]++;
+      this.votes.n++;
+      if (this.votes.n < FRAMING_WATCH.votes) return null;
+      this.settled = true;
+      this.framing = this.votes.seated > this.votes.n * 0.5 ? 'seated' : this.votes.waist > this.votes.full ? 'waist' : 'full';
+      return this.framing;
+    }
+    if (seen === this.framing) { this.other = null; this.otherN = 0; return null; }
+    // a change in what the camera can see is not believed during a squat (folded legs can drop out of view)
+    const bySeat = seen === 'seated' || this.framing === 'seated';
+    if (!bySeat && squatting) { this.other = null; this.otherN = 0; return null; }
+    if (seen !== this.other) { this.other = seen; this.otherN = 0; }
+    if (++this.otherN < (bySeat ? FRAMING_WATCH.seatedSwitch : FRAMING_WATCH.viewSwitch)) return null;
+    this.framing = seen;
+    this.other = null;
+    this.otherN = 0;
+    return seen;
+  }
 }
 
 // ------------------------------------------------------------------ the sea trial

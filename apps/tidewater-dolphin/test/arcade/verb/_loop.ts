@@ -27,7 +27,7 @@ import { CameraRig } from '../../../src/dolphin/cameraRig';
 import { createSwimControls, type ControlsWindow } from '../../../src/input/swimControls';
 import { PerspectiveCamera, Vector3 } from '../../../vendor/tidewater/src/engine/index.js';
 import { VerbCore, type Leap, type VerbSignal, type VerbSimView } from '../../../src/arcade/verb/core';
-import { Adapter, SeaTrial, calibrationSummary, defaultCalibration, legsConfigFor, thresholdsFor, type Calibration } from '../../../src/arcade/verb/calibration';
+import { Adapter, FramingWatch, SeaTrial, calibrationSummary, defaultCalibration, legsConfigFor, thresholdsFor, type Calibration } from '../../../src/arcade/verb/calibration';
 import { LEGS, VERB, type AssistMode, type Framing } from '../../../src/arcade/verb/tuning';
 // @ts-expect-error plain JS module shared with the playtest harness
 import { createPerformer } from '../../../../../tools/playtest/lib/performer.mjs';
@@ -64,6 +64,18 @@ export interface Sample {
   arcade: { verb: Record<string, unknown>; bus: BusEvent[] };
 }
 export interface ShotCheck { airFrames: number; inFrame: number; lensAbove: number; level: number; shots: number; refused: number; worstOffAxisDeg: number }
+/** one breach shot's composition, in frame coordinates: x −1 (left edge) to +1 (right), y −1 (bottom) to +1 (top) */
+export interface ShotFrame {
+  apexM: number;
+  /** where the dolphin was in the frame when it left the water, at the top, and at the entry */
+  exit: [number, number]; top: [number, number]; entry: [number, number];
+  /** the horizon's height in the frame at the top of the leap */
+  horizonY: number;
+  /** the dolphin's length as a share of the frame's width, at the top */
+  size: number;
+  /** metres from the lens to the dolphin at the top, and seconds from the cut to the surface breaking */
+  dist: number; lead: number;
+}
 export interface RunResult {
   policy: string;
   seconds: number;
@@ -75,6 +87,7 @@ export interface RunResult {
   cal: Calibration;
   framing: Framing;
   shot: ShotCheck;
+  shots: ShotFrame[];
   samples: { t: number; s: Sample }[];
   /** a digest of everything that happened (for the replay check) */
   digest: string;
@@ -126,8 +139,7 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
   const ff = flag(flags, 'framing');
   const forced: Framing | null = ff === 'waist' || ff === 'seated' || ff === 'full' ? ff : null;
   let framing: Framing = forced ?? 'full';
-  let votes = { full: 0, waist: 0, seated: 0, n: 0 };
-  let framingSettled = false;
+  const watch = new FramingWatch(forced, framing);
   let cal: Calibration = defaultCalibration(framing);
   let adapter = new Adapter(cal);
   let trial: SeaTrial | null = null;
@@ -135,6 +147,8 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
   let lastQ = 0;
   const leaps: Leap[] = [];
   const shot: ShotCheck = { airFrames: 0, inFrame: 0, lensAbove: 0, level: 0, shots: 0, refused: 0, worstOffAxisDeg: 0 };
+  const shots: ShotFrame[] = [];
+  let cur: (ShotFrame & { began: number; topY: number; seen: boolean }) | null = null;
   // eslint-disable-next-line prefer-const
   let core: VerbCore;
   const applyCalibration = (): void => {
@@ -172,11 +186,11 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
     applyCalibration();
     emit('trial:step', { step: trial.step, index: 0, of: 8, cue: trial.cue()?.text ?? '' });
   };
-  const setFraming = (f: Framing): void => {
-    if (f !== framing) { framing = f; cal = defaultCalibration(f); adapter = new Adapter(cal); }
+  const setFraming = (f: Framing, start: boolean): void => {
+    if (f !== framing) { framing = f; cal = defaultCalibration(f); adapter = new Adapter(cal); if (trial) { trial = null; trialRaw = false; } }
     emit('body:framing', { framing });
     applyCalibration();
-    if (trial || trialFlag === 'skip') publishCalibration();
+    if (!start || trial || trialFlag === 'skip') publishCalibration();
     else startTrial();
   };
   const onTrialProgress = (): void => {
@@ -209,14 +223,9 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
       kickCount: s.swim ? s.swim.count : 0, kickAmp: s.swim ? s.swim.amp : 0, kickRate: s.swim ? s.swim.rate : 0,
       kickQuality: s.swim && s.swim.quality !== undefined ? s.swim.quality : 0.6,
     };
-    if (!framingSettled) {
-      const seen = s.seated ? 'seated' : body.framingSeen();
-      if (seen) { votes[seen]++; votes.n++; }
-      if (votes.n >= 24) {
-        framingSettled = true;
-        setFraming(votes.seated > votes.n * 0.5 ? 'seated' : votes.waist > votes.full ? 'waist' : 'full');
-      }
-    }
+    const first = !watch.settled;
+    const f = watch.see(s.seated ? 'seated' : body.framingSeen(), core.squatting);
+    if (f) setFraming(f, first);
     if (trial && !trial.done) {
       trial.onSample({ leanX: v.leanX, armsRaised: v.armsRaised, depth: v.depth, rate: v.rate, kickCount: v.kickCount, kickAmp: v.kickAmp, kickRate: v.kickRate, burst: v.burst }, dt);
       onTrialProgress();
@@ -229,7 +238,8 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
     lastBodyPhase = st.phase;
     if (st.phase === 'ready') {
       emit('body:calibrated', { calibrations: st.calibrations });
-      if (forced) { framingSettled = true; setFraming(forced); } else { framingSettled = false; votes = { full: 0, waist: 0, seated: 0, n: 0 }; }
+      const f = watch.restart();
+      if (f) setFraming(f, true);
     }
   });
   applyCalibration();
@@ -325,16 +335,25 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
       const halfV = Math.tan((camera.fov * Math.PI) / 360), halfH = halfV * (16 / 9);
       const nx = depth > 0 ? x / (depth * halfH) : 9, ny = depth > 0 ? y / (depth * halfV) : 9;
       if (Math.abs(nx) < 0.92 && Math.abs(ny) < 0.92) shot.inFrame++;
+      // the composition of this shot
+      if (!cur) cur = { apexM: 0, exit: [nx, ny], top: [nx, ny], entry: [nx, ny], horizonY: 0, size: 0, dist: 0, lead: rig.breachShot().t, began: t, topY: -9, seen: true };
+      cur.entry = [nx, ny];
+      if (st.y > cur.topY) {
+        cur.topY = st.y; cur.top = [nx, ny]; cur.apexM = st.y; cur.dist = to.length();
+        cur.horizonY = fwd.y / Math.max(1e-6, Math.hypot(fwd.x, fwd.z)) / -halfV; // the horizon sits below the centre by the lens's upward tilt
+        cur.size = 2.86 / (Math.max(depth, 0.1) * 2 * halfH);
+      }
       if (camera.position.y > camWl) shot.lensAbove++;
       if (Math.abs(right.y) < 1e-6) shot.level++;
       shot.worstOffAxisDeg = Math.max(shot.worstOffAxisDeg, rig.breachShot().offAxisDeg);
     }
+    if (cur && st.phase !== 'air') { const r3 = (v: number): number => Math.round(v * 1000) / 1000; shots.push({ apexM: r3(cur.apexM), exit: [r3(cur.exit[0]), r3(cur.exit[1])], top: [r3(cur.top[0]), r3(cur.top[1])], entry: [r3(cur.entry[0]), r3(cur.entry[1])], horizonY: r3(cur.horizonY), size: r3(cur.size), dist: r3(cur.dist), lead: r3(cur.lead) }); cur = null; }
     samples.push({ t: nowMs, s: sample() });
   }
   controls.dispose(); // (its broadcast channel would keep the process alive)
   const score = pol.score ? pol.score({ mem, samples }) : {};
   const digest = events.map((e) => `${e.type}@${e.ms.toFixed(1)}:${JSON.stringify(e.data)}`).join('|') + `|${sim.state.x.toFixed(6)},${sim.state.y.toFixed(6)},${sim.state.z.toFixed(6)}`;
-  return { policy: pol.name, seconds: t, score, verdict: String(score.verdict ?? ''), mem, events, leaps, cal, framing, shot, samples, digest };
+  return { policy: pol.name, seconds: t, score, verdict: String(score.verdict ?? ''), mem, events, leaps, cal, framing, shot, shots, samples, digest };
 }
 
 /** load a policy from tools/playtest/policies by name */

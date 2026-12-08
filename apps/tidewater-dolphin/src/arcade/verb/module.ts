@@ -25,7 +25,7 @@ import type { CameraRig } from '../../dolphin/cameraRig';
 import type { VerbControlModel } from '../../input/swimControls';
 import { VerbCore, type Leap, type VerbSignal, type VerbSimView } from './core';
 import {
-  Adapter, SeaTrial, calibrationSummary, defaultCalibration, legsConfigFor, sanitizeCalibration, thresholdsFor, type Calibration,
+  Adapter, FramingWatch, SeaTrial, calibrationSummary, defaultCalibration, legsConfigFor, sanitizeCalibration, thresholdsFor, type Calibration,
 } from './calibration';
 import { ASSIST, LEGS, VERB, type AssistMode, type Framing } from './tuning';
 import './events';
@@ -125,8 +125,7 @@ export default defineModule({
     const ff = k.flags.get('framing');
     const forced: Framing | null = ff === 'waist' || ff === 'seated' || ff === 'full' ? ff : null;
     let framing: Framing = forced ?? 'full';
-    let framingVotes = { full: 0, waist: 0, seated: 0, n: 0 };
-    let framingSettled = false;
+    const watch = new FramingWatch(forced, framing);
 
     let cal: Calibration = sanitizeCalibration(store.data.calibration[framing], framing);
     let adapter = new Adapter(cal);
@@ -205,16 +204,11 @@ export default defineModule({
       lastSigTs = s.ts;
       if (app.playerMode !== 'dolphin') return;
       const v = toVerb(s);
-      // framing: what the camera sees of the player, voted over the first second
-      if (!framingSettled) {
-        const seen = s.seated ? 'seated' : arcade.body.framingSeen();
-        if (seen) { framingVotes[seen]++; framingVotes.n++; }
-        if (framingVotes.n >= 24) {
-          const f: Framing = framingVotes.seated > framingVotes.n * 0.5 ? 'seated' : framingVotes.waist > framingVotes.full ? 'waist' : 'full';
-          framingSettled = true;
-          setFraming(f);
-        }
-      }
+      // framing: what the camera sees of the player, voted over the first second, then followed
+      // if it changes for good (a player who sits down, or steps back into view)
+      const first = !watch.settled;
+      const f = watch.see(s.seated ? 'seated' : arcade.body.framingSeen(), core.squatting);
+      if (f) setFraming(f, first);
       if (trial && !trial.done) {
         trial.onSample({ leanX: v.leanX, armsRaised: v.armsRaised, depth: v.depth, rate: v.rate, kickCount: v.kickCount, kickAmp: v.kickAmp, kickRate: v.kickRate, burst: v.burst }, dt);
         onTrialProgress();
@@ -247,17 +241,26 @@ export default defineModule({
     };
 
     // ---- framing
-    function setFraming(f: Framing): void {
+    /** `start`: straight after a standing start (a sea trial may begin); otherwise a change mid-play */
+    function setFraming(f: Framing, start: boolean): void {
       const changed = f !== framing;
       framing = f;
       if (changed) {
+        // each framing has its own calibration; a trial under way was for the other one
         cal = sanitizeCalibration(store.data.calibration[framing], framing);
         adapter = new Adapter(cal);
+        if (trial) { trial = null; trialRaw = false; }
       }
       k.bus.emit('body:framing', { framing });
       k.hud.help.set((f === 'full' ? HELP : HELP_FOLD).title, (f === 'full' ? HELP : HELP_FOLD).lines);
       applyCalibration();
-      maybeStartTrial();
+      if (start) maybeStartTrial();
+      else {
+        // mid-play (the player sat down, or stood back up): no trial is sprung on them. One is due if
+        // this framing has never been measured; the generic or stored values serve until then
+        if (cal.source === 'default' && trialFlag !== 'skip') trialDue = true;
+        publishCalibration();
+      }
     }
 
     // ---- the sea trial
@@ -300,8 +303,8 @@ export default defineModule({
     // the standing start: every time upright is (re)captured the framing is looked at again
     k.bus.on('body:calibrated', (d) => {
       if (d.summary !== undefined) return; // our own publication
-      if (forced) { framingSettled = true; setFraming(forced); }
-      else { framingSettled = false; framingVotes = { full: 0, waist: 0, seated: 0, n: 0 }; }
+      const f = watch.restart();
+      if (f) setFraming(f, true);
     });
     applyCalibration();
 
