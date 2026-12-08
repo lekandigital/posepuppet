@@ -66,7 +66,9 @@ export class Lights {
 	// rest), with a floor so that it still shows when the day is nearly gone
 	let ambient = frame.sunColor * 0.22 + frame.skyIrradiance;
 	let lum = dot( ambient, vec3f( 0.2126, 0.7152, 0.0722 ) );
-	s.albedo = in.vs.vTint.rgb * mat.level * ( lum * 9.0 + 0.35 ) * ( 0.35 + 3.0 * fall * fall );
+	// (bright enough to bloom, not so bright that it burns to white: at nine times daylight the ribbon read
+	// as a line of foam, with no colour left in it)
+	s.albedo = in.vs.vTint.rgb * mat.level * ( lum * 3.6 + 0.3 ) * ( 0.3 + 1.9 * fall * fall );
 	s.emissive = vec3f( 0.0 );
 	s.alpha = 1.0;
 `,

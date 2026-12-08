@@ -141,7 +141,8 @@ interface Shape { warm: number; skill: number; before: number; steady: number; p
 const SHAPES: Record<Length, Shape> = {
   dip: { warm: 45, skill: 0, before: 1, steady: 0, peak: 50, after: 0, glide: 70, event: 35, rest: 40 },
   swim: { warm: 90, skill: 90, before: 3, steady: 0, peak: 60, after: 0, glide: 120, event: 40, rest: 40 },
-  voyage: { warm: 120, skill: 90, before: 3, steady: 150, peak: 80, after: 1, glide: 150, event: 48, rest: 54 },
+  // (as first written a voyage came to 16:35: its events and its steady middle are a little longer, for eighteen minutes)
+  voyage: { warm: 120, skill: 90, before: 3, steady: 165, peak: 85, after: 1, glide: 150, event: 55, rest: 60 },
 };
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(Math.max(v, lo), hi);

@@ -109,6 +109,9 @@ export class Outing {
   /** the player's easy pace against the pace the route is written for */
   get paceFactor(): number { return Math.min(1.5, Math.max(0.7, (this.pace * 0.8) / PACE.easy)); }
 
+  /** set by line(): where the line it last gave begins on its leg, metres; and whether it is a line to something (fixed by its end) */
+  lineS0 = 0;
+  lineFromEnd = false;
   /** the way the player is heading (the current sets off that way when it can) */
   facing: number | null = null;
   /** something else has the player's attention (the sea trial): no gate opens while this is true */
@@ -368,6 +371,7 @@ export class Outing {
    *  just now: a spot event, or the outing is over). What the ribbon draws and Luma leads along. */
   line(p: Pt): Pt[] | null {
     const leg = this.leg;
+    this.lineS0 = 0; this.lineFromEnd = false;
     if (this.phase === 'ended' || !leg) return null;
     const rest = (l: Leg, from: number): Pt[] => {
       const a = pointAlong(l.pts, from);
@@ -376,7 +380,9 @@ export class Outing {
       return out;
     };
     if (this.phase === 'offered') return rest(leg, 0);
-    if (this.phase === 'easy') return rest(leg, this.along);
+    if (this.phase === 'easy') { this.lineS0 = this.along; return rest(leg, this.along); }
+    // (the rest are drawn from the player to something: their light is fixed by its distance from that)
+    this.lineFromEnd = true;
     if (this.phase === 'board') { const a = this.hooks.alongside(this.seg.event!.body); return a ? [p, a] : null; }
     if (this.phase === 'ashore') { const a = this.hooks.ashore(); return a ? [p, a] : null; }
     if (this.phase === 'gate' && this.gate) {
@@ -385,7 +391,7 @@ export class Outing {
       return [p, { x: g.x, z: g.z }, { x: g.x + Math.sin(g.psi) * 14, z: g.z + Math.cos(g.psi) * 14 }];
     }
     if (this.phase === 'event' && this.run) {
-      if (leg.course) return rest(leg, Math.min(this.along, lineLength(leg.pts) - 1));
+      if (leg.course) { const a = Math.min(this.along, lineLength(leg.pts) - 1); this.lineFromEnd = false; this.lineS0 = a; return rest(leg, a); }
       const t = this.run.ev.target ? this.run.ev.target() : null;
       return t ? [p, t] : null;
     }

@@ -107,6 +107,19 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     return { x: p.x, y: p.y, z: p.z, yaw: w.brain ? w.brain.yaw : 0, speed: w.brain ? w.brain.speed : 0 };
   };
 
+  /** where the humpback will be in `sec` seconds, along her own route (null: she is not about) */
+  const whaleAhead = (sec: number): Pt | null => {
+    const w = app.whale;
+    if (!w || !w.group) return null;
+    const b = w.brain;
+    if (b && typeof b.routeAt === 'function' && Number.isFinite(b.u)) {
+      const out = { x: 0, z: 0, set(x: number, _y: number, z: number) { this.x = x; this.z = z; return this; } };
+      b.routeAt(b.u + Math.max(b.speed, 1.5) * sec, out);
+      return { x: out.x, z: out.z };
+    }
+    return { x: w.group.position.x, z: w.group.position.z };
+  };
+
   // ---- the swimmers: Luma, the pod (only out while an event has stationed them), the ghost
   const luma = new Luma();
   const start0 = now();
@@ -203,8 +216,17 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     const layer = new RouteLayer(bay, {
       // (the finishing place is chosen for the hour the world is actually showing)
       plan, start: p, hour: worldHour ?? Math.min(book.conditions().hour, LAST_READABLE_HOUR), rnd: mulberry32((plan.seed ^ 0x5bd1e995) >>> 0),
-      needs: (id, seconds) => { const c = card(id); return c ? courseNeeds(c, seconds, pace) : {}; },
+      needs: (id, seconds) => {
+        const c = card(id);
+        if (!c) return {};
+        const n = courseNeeds(c, seconds, pace);
+        // something that moves (the humpback): about where she will be when the way there has been swum
+        return c.accept === 'near' ? { ...n, near: whaleAhead(45) ?? undefined } : n;
+      },
       recentFinishes: mine.data.finishes,
+      // places not found yet draw the way toward them: a little on any day, strongly on a welcome back
+      prefer: k.registry.places.list.filter((pl) => !arcade.progress.data.places[pl.id] && !pl.follow && water.inWater(pl.x, pl.z)).map((pl) => ({ x: pl.x, z: pl.z })),
+      preferWeight: plan.welcomeBack ? 2 : 0.5,
     });
     outing = new Outing(plan, layer, {
       card,
@@ -402,7 +424,7 @@ function startDirector(k: Kernel, arcade: Arcade): void {
           const level = sea();
           const hAt = (j: number): number => { const h = heights[Q_SWIM + j]; return slot >= 0 && Math.abs(h - level) < 3 ? h : level; };
           ribbon({
-            line, t: k.time.t, sea: level, gate,
+            line, t: k.time.t, sea: level, gate, s0: o.lineS0, fromEnd: o.lineFromEnd,
             height: (s) => { const f = Math.min(Q_MOTES - 1, Math.max(0, (s - Q_FIRST) / Q_STEP)); const j = Math.min(Q_MOTES - 2, Math.floor(f)); return hAt(j) + (hAt(j + 1) - hAt(j)) * (f - j); },
             flow: ev && ev.id === 'against-the-tide' ? -1 : 1, resting: o.phase === 'easy' && o.seg.kind === 'rest', racing: !!run,
           }, (x, y, z, size, r, g, b, soft) => lights.mote(x, y, z, size, r, g, b, soft));
@@ -547,7 +569,7 @@ interface HostApp {
   settings?: { timeOfDay: number };
   engine?: { domElement: HTMLCanvasElement };
   query?: { allocate(name: string, n: number): number; setPoint(i: number, x: number, z: number): void; cpu: Float32Array; cpuValid: boolean };
-  whale?: { group?: { position: { x: number; y: number; z: number } }; brain?: { yaw: number; speed: number } } | null;
+  whale?: { group?: { position: { x: number; y: number; z: number } }; brain?: { yaw: number; speed: number; u: number; routeAt?(u: number, out: { set(x: number, y: number, z: number): unknown }): unknown } } | null;
   dolphin: {
     sampler: { inWater(x: number, z: number): boolean; depthAt(x: number, z: number): number };
     state(): { x: number; y: number; z: number; yaw: number; speed: number; phase: 'swim' | 'air'; waterlineM: number };

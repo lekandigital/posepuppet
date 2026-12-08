@@ -247,7 +247,7 @@ export class Bay {
    *  will do as a site (`ok`). It sets off the way the player is facing when it can, turns wide, keeps
    *  inside `maxZ`, and prefers water it has not been through. The easy stretches of an outing are
    *  these: a way to somewhere, not a straight line at it. */
-  tour(from: Pt, want: number, o: { heading?: number | null; maxZ?: number; ok(a: Anchor): boolean; rnd(): number; avoid?: string[] }): { pts: Pt[]; to: Anchor } | null {
+  tour(from: Pt, want: number, o: { heading?: number | null; maxZ?: number; ok(a: Anchor): boolean; rnd(): number; avoid?: string[]; draw?(a: Anchor): number }): { pts: Pt[]; to: Anchor } | null {
     const maxZ = o.maxZ ?? Infinity, avoid = o.avoid ?? [];
     const pts: Pt[] = [{ x: from.x, z: from.z }];
     const seen = new Set<string>();
@@ -262,7 +262,7 @@ export class Bay {
       for (const c of cands) {
         const d = dist(cur, c);
         const turn = came !== null ? Math.abs(wrapAngle(heading(cur, c) - came)) : 0;
-        let sc = -turn * 1.0 - (seen.has(c.id) ? 2.2 : 0) - (avoid.includes(c.id) ? 0.7 : 0) + o.rnd() * 1.1 - Math.abs(d - Math.min(Math.max(left, 40), 115)) / 115;
+        let sc = -turn * 1.0 - (seen.has(c.id) ? 2.2 : 0) - (avoid.includes(c.id) ? 0.7 : 0) + o.rnd() * 1.1 - Math.abs(d - Math.min(Math.max(left, 40), 115)) / 115 + (o.draw && !seen.has(c.id) ? o.draw(c) : 0);
         // the hop that ends the wander has to end somewhere that will do
         if (total + d >= want * 0.8 && !o.ok(c)) sc -= 3;
         if (total + d > want * 1.35) sc -= 2.5;
@@ -326,6 +326,8 @@ export interface CourseNeeds {
   at?: string;
   /** its course is this fixed line of anchors (the lighthouse run: the same route every month) */
   via?: string[];
+  /** it happens beside something that moves (the humpback): about where that will be. The way there ends at the nearest good water to it */
+  near?: Pt;
 }
 
 export interface Leg {
@@ -372,6 +374,9 @@ export interface LayInput {
   recentFinishes?: string[];
   /** the player's own easy pace as a multiple of the nominal one (1 = as written; a slow swimmer's legs are shorter) */
   pace?: number;
+  /** things worth passing (places the player has not found yet), and how much they draw the way toward them (0 none … 2 strongly: a welcome back passes one thing the player has not seen) */
+  prefer?: Pt[];
+  preferWeight?: number;
 }
 
 /** Lays a composed outing through the bay one stretch at a time: the easy segments up to the next
@@ -486,10 +491,17 @@ export class RouteLayer {
     if (run.length) {
       let pts: Pt[] | null = null;
       const need = ev ? this.inp.needs(ev.event!.id, ev.seconds) : null;
-      const fixed = need ? (need.via && need.via.length ? this.bay.byId(need.via[0]) : need.at ? this.bay.byId(need.at) : null) : null;
+      let fixed = need ? (need.via && need.via.length ? this.bay.byId(need.via[0]) : need.at ? this.bay.byId(need.at) : null) : null;
+      if (need && !fixed && need.near) {
+        // beside something that moves: the good water nearest to where it will be
+        let bd = Infinity;
+        for (const a of this.bay.anchors) { if (!this.okSite(a, need, reach + 80)) continue; const d = dist(a, need.near); if (d < bd) { bd = d; fixed = a; } }
+      }
+      const prefer = this.inp.prefer ?? [], pw = this.inp.preferWeight ?? 0;
+      const draw = prefer.length && pw > 0 ? (a: Anchor): number => (prefer.some((q) => dist(a, q) < 45) ? pw : 0) : undefined;
       if (ev && need && !fixed) {
         // a wander to somewhere that will do for the event
-        const t = this.bay.tour(from, want, { heading: facing, maxZ: reach, ok: (a) => this.okSite(a, need, reach), rnd: this.inp.rnd, avoid: [...this.used] });
+        const t = this.bay.tour(from, want, { heading: facing, maxZ: reach, ok: (a) => this.okSite(a, need, reach), rnd: this.inp.rnd, avoid: [...this.used], draw });
         if (t) { pts = t.pts; target = t.to; }
       }
       if (!pts) {

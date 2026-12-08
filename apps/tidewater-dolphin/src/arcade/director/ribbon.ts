@@ -31,12 +31,20 @@ export interface RibbonInput {
   gate?: (Gate & { open: boolean; gather: number }) | null;
   /** how far ahead the ribbon is drawn, metres */
   reach?: number;
+  /** Where the line's first point lies on the leg it is cut from, metres (0 when it is not cut from
+   *  one). The motes are FIXED IN THE WORLD at even steps of that measure: the player swims past
+   *  them. (Motes that slid along with the player smeared into streaks in the temporal resolve, and
+   *  a light that keeps its distance from you is not a way to go.) The direction is a pulse of
+   *  brightness that runs along them. */
+  s0?: number;
+  /** the line is drawn from the player to something (a gate, the float): its motes are fixed by their distance from its END */
+  fromEnd?: boolean;
 }
 
 /** the current's colours (linear rgb): on the water, under it, a gate that is open, one still gathering */
 export const LIGHT = {
-  surface: [0.62, 1.0, 0.86] as const,
-  under: [0.3, 0.82, 1.0] as const,
+  surface: [0.42, 1.0, 0.78] as const,
+  under: [0.2, 0.75, 1.0] as const,
   gate: [1.0, 0.93, 0.62] as const,
   gathering: [0.5, 0.78, 0.9] as const,
   racing: [0.95, 1.0, 0.8] as const,
@@ -53,38 +61,38 @@ export function ribbon(inp: RibbonInput, out: MoteSink): number {
   let measured = 0;
   const line = inp.line;
   if (line && line.length >= 2) {
-    const len = Math.min(lineLen(line), reach);
+    const full = lineLen(line);
+    const len = Math.min(full, reach);
     const dir = inp.flow ?? 1;
-    const speed = inp.resting ? 1.6 : inp.racing ? 4.2 : 2.6;
-    const phase = (((inp.t * speed * dir) / SPACING) % 1 + 1) % 1;
     const c = inp.racing ? LIGHT.racing : LIGHT.surface;
     const gain = inp.resting ? 0.7 : 1;
-    const n = Math.floor(len / SPACING);
-    for (let k = 0; k <= n; k++) {
-      const s = (k + phase) * SPACING;
-      if (s < 5 || s > len) continue;
+    const speed = inp.resting ? 7 : inp.racing ? 15 : 11;
+    const s0 = inp.s0 ?? 0;
+    // the place of mote k: `a` is its measure along the leg (what makes it a fixed place), `s` how far up the line from the player
+    const each = (step: number, first: number, fn: (s: number, a: number) => void): void => {
+      if (inp.fromEnd) { for (let k = 0; ; k++) { const u = first + k * step; const s = full - u; if (s < 5) break; if (s <= len) fn(s, -u); } }
+      else { for (let k = Math.ceil((s0 + 5 - first) / step); ; k++) { const a = first + k * step; const s = a - s0; if (s > len) break; if (s >= 5) fn(s, a); } }
+    };
+    each(SPACING, 0, (s, a) => {
       const at = pointAlong(line, s);
-      // a slow sideways wander, so that it is a ribbon and not a ruled line
-      const w = Math.sin(s * 0.21 + inp.t * 0.6) * 0.55;
+      // a slow sideways wander, fixed in the world, so that it is a ribbon and not a ruled line
+      const w = Math.sin(a * 0.21) * 0.55;
       const x = at.x + Math.cos(at.psi) * w, z = at.z - Math.sin(at.psi) * w;
       const h = inp.height(s);
       measured++;
-      // a pulse of light running up the current, away from the player
-      const pulse = Math.max(0, Math.sin((s - inp.t * 11 * dir) * 0.11));
+      // a pulse of light running up the current, away from the player (toward them, against the tide)
+      const pulse = Math.max(0, Math.sin((a - inp.t * speed * dir) * 0.11));
       const near = Math.min(1, (s - 5) / 9), far = Math.min(1, (len - s) / 14 + 0.25);
       const size = (0.95 + 0.85 * pulse * pulse * pulse) * (0.55 + 0.45 * near) * far;
       const b = gain * (0.6 + 1.3 * pulse * pulse) * near * far;
-      out(x, h + 0.42 + 0.06 * Math.sin(s * 1.7 + inp.t * 2.1), z, size, c[0] * b, c[1] * b, c[2] * b, 0.95);
-    }
-    const nu = Math.floor(len / UNDER_SPACING);
-    for (let k = 0; k <= nu; k++) {
-      const s = (k + phase * 0.5) * UNDER_SPACING + 2;
-      if (s < 7 || s > len) continue;
+      out(x, h + 0.42 + 0.06 * Math.sin(a * 1.7 + inp.t * 2.1), z, size, c[0] * b, c[1] * b, c[2] * b, 0.95);
+    });
+    each(UNDER_SPACING, 1.1, (s, a) => {
       const at = pointAlong(line, s);
-      const pulse = Math.max(0, Math.sin((s - inp.t * 11 * dir) * 0.11));
-      const b = gain * (0.5 + 0.9 * pulse) * Math.min(1, (len - s) / 14 + 0.25);
-      out(at.x, inp.sea - 2.0 - 0.5 * Math.sin(s * 0.13 + inp.t * 0.4), at.z, 0.8 + 0.5 * pulse, LIGHT.under[0] * b, LIGHT.under[1] * b, LIGHT.under[2] * b, 0.9);
-    }
+      const pulse = Math.max(0, Math.sin((a - inp.t * speed * dir) * 0.11));
+      const b = gain * (0.5 + 0.9 * pulse) * Math.min(1, (s - 5) / 9) * Math.min(1, (len - s) / 14 + 0.25);
+      out(at.x, inp.sea - 2.0 - 0.5 * Math.sin(a * 0.13), at.z, 0.8 + 0.5 * pulse, LIGHT.under[0] * b, LIGHT.under[1] * b, LIGHT.under[2] * b, 0.9);
+    });
   }
   const g = inp.gate;
   if (g) {
