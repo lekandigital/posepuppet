@@ -28,6 +28,16 @@ export class CraftRegistry {
     return this.defs.get(id);
   }
 
+  /** Which craft may be boarded yet. Set by 02 The Current from the log (a craft's `chapter`
+   *  reached, or open bay); with no gate set every craft is open, as at game-keel-v1. The fleet
+   *  offers only open craft (world/Fleet.js); a craft that is not open still lies at its berth. */
+  gate: ((def: CraftDef) => boolean) | null = null;
+
+  isOpen(id: string): boolean {
+    const d = this.defs.get(id);
+    return !d || !this.gate || this.gate(d);
+  }
+
   /** in building order (order, then the order registered) */
   list(): CraftDef[] {
     return [...this.defs.values()].map((d, i) => ({ d, i })).sort((a, b) => (a.d.order ?? 100) - (b.d.order ?? 100) || a.i - b.i).map((x) => x.d);

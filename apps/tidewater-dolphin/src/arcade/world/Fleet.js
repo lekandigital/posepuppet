@@ -283,7 +283,9 @@ export class Fleet {
 		this.nearest = null;
 		if ( a.freeCam || ( a.arcade && a.arcade.modalOpen() ) ) { this.boarding.reset(); return; }
 		const swimming = a.playerMode === 'dolphin';
-		const out = this.boarding.update( dt, this.playerFacing(), this.crafts.map( ( c ) => this.candidate( c, swimming ) ), {
+		// only craft that are open to the player yet are on offer (the log's chapters: kernel.registry.craft.gate)
+		const open = this.kernel ? this.crafts.filter( ( c ) => this.kernel.registry.craft.isOpen( c.id ) ) : this.crafts;
+		const out = this.boarding.update( dt, this.playerFacing(), open.map( ( c ) => this.candidate( c, swimming ) ), {
 			...this.armsInput(), next: a.input.hit( 'KeyN' ),
 			// Tidewater's walker has its own E prompt (its boat, ladders, the stalls): never talk over it
 			suppress: ! swimming && !! a.player.prompt,
