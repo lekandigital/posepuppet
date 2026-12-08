@@ -83,10 +83,11 @@ const PLAYER = function (s, t, mem, P, G) {
   // after the trial (or with none) a persona may play differently from how it calibrated (lazy)
   const Q = !V.trial && P.after ? Object.assign({}, P, P.after) : P;
   const squatPose = fold ? { leanY: Q.fold } : { crouch: Q.squat };
-  // a slow circle over the deep water south of the pier (what a guide would lead; the game has none yet)
-  const cx = 0, cz = 85, far = Math.hypot(s.x - cx, s.z - cz);
+  // a wide circle over the deep water south of the pier (what a guide would lead; the game has none yet).
+  // A chain at surge speed covers about 65 m a leap: it needs the room.
+  const cx = -10, cz = 125, far = Math.hypot(s.x - cx, s.z - cz);
   let steer = 0;
-  if (far > 40) { let e = Math.atan2(cx - s.x, cz - s.z) - s.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); steer = clamp((s.steer ?? 1) * e * 14, -7, 7); }
+  if (far > 55) { let e = Math.atan2(cx - s.x, cz - s.z) - s.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); steer = clamp((s.steer ?? 1) * e * 14, -7, 7); }
   const level = fold ? 0 : clamp((0 - s.pitch) * 25, -8, 8);
   const hz = Q.kick.hz * (1 + (Q.kick.jitter || 0) * Math.sin(t * 1.7 + 0.6 * Math.sin(t * 0.37)));
   const kick = { hz, amp: Q.kick.amp };
@@ -124,7 +125,7 @@ const PLAYER = function (s, t, mem, P, G) {
     return swim('swim');
   }
   if (G.mode === 'hold') {
-    if (mem.stage === 'kick') { if (t - mem.stageAt > 4 && far <= 45 && s.depthHere > 5) { mem.stage = 'hold'; mem.stageAt = t; } return swim('swim out'); }
+    if (mem.stage === 'kick') { if (t - mem.stageAt > 4 && far <= 65 && s.depthHere > 5) { mem.stage = 'hold'; mem.stageAt = t; } return swim('swim out'); }
     if (mem.stage === 'hold') { if (t - mem.stageAt > G.seconds) { mem.stage = 'up'; mem.stageAt = t; } return { tag: 'hold the dive', pose: squatPose }; }
     if (t - mem.stageAt > 4 && !G.event) return finish(`held a dive ${G.seconds} s`);
     return t - mem.stageAt > 4 ? swim('rest') : { tag: 'up' };
@@ -132,7 +133,7 @@ const PLAYER = function (s, t, mem, P, G) {
   if (G.mode === 'skip') {
     if (mem.stage === 'kick') {
       mem.swimSpeed = Math.max(mem.swimSpeed, s.speed);
-      if (V.tier >= (G.tier ?? 1) && t - mem.stageAt > 6 && far <= 45) { mem.stage = 'skip'; mem.stageAt = t; }
+      if (V.tier >= (G.tier ?? 1) && t - mem.stageAt > 6 && far <= 65) { mem.stage = 'skip'; mem.stageAt = t; }
       return swim('build the surge');
     }
     if (t - mem.stageAt > G.seconds && !G.event) return finish(`${mem.hops} skips, top speed ${mem.skipSpeed.toFixed(1)} m/s (swimming ${mem.swimSpeed.toFixed(1)})`);
@@ -147,7 +148,9 @@ const PLAYER = function (s, t, mem, P, G) {
     const chaining = G.chain && V.chain > 0;
     const tierOk = chaining ? true : G.tier === undefined ? kicked >= (Q.kickTime || 6) : V.tier >= G.tier || kicked > 40;
     const chainOk = chaining ? kicked >= (G.chainKick ?? 3.6) : true;
-    if (tierOk && chainOk && gateOk && kicked >= (G.minKick ?? 1.2) && far <= 45 && Math.abs(steer) < 2.5 && s.depthHere > 5 && s.phase === 'swim') {
+    // (with a chain in hand the dive does not wait for a straight heading)
+    const placed = chaining ? far <= 90 : far <= 65 && Math.abs(steer) < 2.5;
+    if (tierOk && chainOk && gateOk && kicked >= (G.minKick ?? 1.2) && placed && s.depthHere > 5 && s.phase === 'swim') {
       mem.stage = 'squat'; mem.stageAt = t; mem.squatMs = now;
       return { tag: 'squat', pose: squatPose };
     }

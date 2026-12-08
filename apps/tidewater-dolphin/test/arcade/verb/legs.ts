@@ -115,6 +115,29 @@ const rates = (crouch: number) => ({ rates: { ...HUMAN_RATES, crouch } });
 {
   const drop = play([{ dur: 5 }, { dur: 1.2, cmd: { pose: { crouch: 0.6 } } }, { dur: 1.0, cmd: { pose: { crouch: 0.6 }, dropout: true } }, { dur: 2 }], ON);
   ok('losing the player mid-squat fires nothing', bursts(drop).filter((x) => x.seg === 2).length === 0);
+  // frames lost while the player stands (a stalled page, a dropped camera frame): nothing fires across the hole
+  {
+    const p2 = createPerformer({ seed: 1 });
+    const core = createBodyInputCore(ON as never);
+    const cont = new PoseContinuity(); cont.enabled = true;
+    let fired = 0, i = 0, rec = false;
+    const feed = (cmd: Record<string, unknown>, skip = false): void => {
+      const t = i / 30; i++;
+      const { frame } = p2.step(1 / 30, cmd); frame.tsMs = Math.round(t * 1000);
+      if (skip) return; // the body moved, the frame never arrived
+      const c = cont.apply(frame.world, frame.norm, frame.tsMs);
+      const tracking: Record<string, string> = {};
+      for (const st of cont.states()) tracking[st.name] = st.state.toLowerCase();
+      const sig = core.push({ tsMs: frame.tsMs, world: c ? c.world : null, norm: c ? c.norm : null, tracking: tracking as never });
+      if (!rec && t > 3) { core.recenter(); rec = true; }
+      if (sig.legs && sig.legs.burst > 0) fired++;
+    };
+    for (let k = 0; k < 150; k++) feed({});
+    for (let k = 0; k < 45; k++) feed({ pose: { crouch: 0.6 } });
+    for (let k = 0; k < 9; k++) feed({}, true); // 0.3 s of frames lost: the whole stand
+    for (let k = 0; k < 40; k++) feed({});
+    ok('a stand that happened inside a hole in the frames is not a burst (it cannot be timed)', fired === 0, fired);
+  }
   const still = play([{ dur: 12 }], ON, { noise: 0.004 });
   ok('standing still with four times the usual jitter: no squat, no burst, no hop', Math.max(...still.filter((x) => x.t > 4).map((x) => x.sig.legs!.squatDepth)) < 0.1 && bursts(still).length === 0 && lastLegs(still).hops === 0);
   const a = play([{ dur: 5 }, { dur: 1.5, cmd: { pose: { crouch: 0.6 } } }, { dur: 2 }, { dur: 4, cmd: { dip: { hz: 1, depth: 0.4 } } }], ON);

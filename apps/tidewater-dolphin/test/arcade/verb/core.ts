@@ -134,6 +134,18 @@ class World {
   ok('full assist fills the coil a little faster', fa.core.coil === 1);
 }
 
+{
+  // thresholds moved up for a player whose kick reaches the tuned ones
+  const w = new World();
+  w.core.cueDepth = 0.26; w.core.cueEarlyDepth = 0.23; w.core.diveDepth = 0.4;
+  w.sig.depth = 0.2; w.sig.rate = 0.5; w.run(0.3);
+  ok('with raised thresholds a kick-sized dip is not announced as a squat', w.count('dive:start') === 0 && !w.core.diving);
+  w.sig.depth = 0.38; w.run(0.3);
+  ok('…a deeper one is, and does not dive until past the dive threshold', w.count('dive:start') === 1 && !w.core.diving && w.core.coil === 0);
+  w.sig.depth = 0.9; w.run(1.5);
+  ok('…and a real squat coils fully', w.core.diving && w.core.coil === 1);
+}
+
 // ---- the burst and the launch
 {
   const w = new World();

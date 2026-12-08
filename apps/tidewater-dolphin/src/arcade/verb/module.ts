@@ -25,7 +25,7 @@ import type { CameraRig } from '../../dolphin/cameraRig';
 import type { VerbControlModel } from '../../input/swimControls';
 import { VerbCore, type Leap, type VerbSignal, type VerbSimView } from './core';
 import {
-  Adapter, SeaTrial, calibrationSummary, defaultCalibration, legsConfigFor, sanitizeCalibration, type Calibration,
+  Adapter, SeaTrial, calibrationSummary, defaultCalibration, legsConfigFor, sanitizeCalibration, thresholdsFor, type Calibration,
 } from './calibration';
 import { ASSIST, LEGS, VERB, type AssistMode, type Framing } from './tuning';
 import './events';
@@ -50,6 +50,12 @@ export interface VerbApi {
   trialActive(): boolean;
   /** run the sea trial again (the gear sheet) */
   recalibrate(): void;
+  /** hold the sea trial back (true) until released (false): the director may want it inside its
+   *  warm-up, led by Luma, instead of straight after the standing start. A trial that was due starts
+   *  when it is released */
+  holdTrial(on: boolean): void;
+  /** the sea trial is due (a new player in this framing) but has not started */
+  trialDue(): boolean;
   /** called with every scored leap */
   onLeap(cb: (leap: Leap) => void): () => void;
   /** called with every skip */
@@ -68,6 +74,7 @@ const HELP = {
     { move: 'Stand up fast', does: 'Burst out of the sea. Arms up adds a little.' },
     { move: 'Stand tall and still', does: 'A clean entry. Clean entries chain.' },
     { move: 'Quick shallow dips', does: 'Skip along the surface, faster than swimming.' },
+    { move: 'At a keyboard', does: 'Tap Space to kick, hold C to dive, let go to burst.' },
   ],
 };
 const HELP_FOLD = {
@@ -128,13 +135,16 @@ export default defineModule({
     let trialRaw = false;
     let lastQ = 0;
 
+    let coreRef: VerbCore | null = null;
     const leapSubs = new Set<(l: Leap) => void>();
     const hopSubs = new Set<(count: number, speed: number) => void>();
 
     const applyCalibration = (): void => {
       const c = trial && !trial.done ? trial.current() : cal;
       arcade.body.setVerbConfig(legsConfigFor(c, assistOf(), { raw: trialRaw, bandShift, overrides: LEGS }));
-      dol.controls.setVerbModel?.({ diveDepth: VERB.DIVE_DEPTH, diveFull: VERB.DIVE_FULL, leanLeft: c.lean.left, leanRight: c.lean.right });
+      const th = thresholdsFor(c);
+      dol.controls.setVerbModel?.({ diveDepth: th.dive, diveFull: Math.max(VERB.DIVE_FULL, th.dive + 0.15), leanLeft: c.lean.left, leanRight: c.lean.right });
+      if (coreRef) { coreRef.cueDepth = th.cue; coreRef.cueEarlyDepth = th.cueEarly; coreRef.diveDepth = th.dive; }
     };
     const publishCalibration = (): void => {
       k.bus.emit('body:calibrated', { calibrations: arcade.body.state().calibrations, summary: calibrationSummary(cal) });
@@ -174,6 +184,7 @@ export default defineModule({
       },
     });
 
+    coreRef = core;
     // ---- body signals, as they arrive (the cue rule: nothing waits for the next frame)
     let lastSigTs = -1;
     const toVerb = (s: BodySignal): VerbSignal => ({
@@ -211,6 +222,24 @@ export default defineModule({
       if (d && d.t === 'bodyarcade.body-input.v1' && d.signal && !arcade.body.active()) onSignal(d.signal);
     });
 
+    // ---- the keyboard, so the verb can be tried at a desk (the body is the instrument; this is not):
+    // each tap of Space is a kick of middling quality, C held is a full squat, letting go is a burst
+    // at the player's own speed. Only while the keyboard is what is driving the dolphin.
+    let keyC = false, keyBurst = false;
+    const typing = (e: KeyboardEvent): boolean => { const t = e.target as HTMLElement | null; return !!t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable === true); };
+    window.addEventListener('keydown', (e) => { if (e.code === 'KeyC' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) keyC = true; });
+    window.addEventListener('keyup', (e) => { if (e.code === 'KeyC') { if (keyC) keyBurst = true; keyC = false; } });
+    window.addEventListener('blur', () => { keyC = false; keyBurst = false; });
+    let lastSource = '';
+    const keyboardSignal = (): VerbSignal | null => {
+      const src = dol.controls.hudState().source;
+      if (src !== lastSource) { lastSource = src; core.resync(); }
+      if (app.playerMode !== 'dolphin' || src !== 'keyboard') { keyBurst = false; return null; }
+      const burst = keyBurst ? 1 : 0;
+      keyBurst = false;
+      return { leanX: 0, leanY: 0, armsRaised: 0, depth: keyC ? 1 : 0, rate: keyC ? 0.5 : burst ? -1 : 0, burst, hops: 0, kickCount: sim.state.kickCount, kickAmp: 0.8, kickRate: 1.2, kickQuality: 0.7 };
+    };
+
     // ---- framing
     function setFraming(f: Framing): void {
       const changed = f !== framing;
@@ -227,12 +256,15 @@ export default defineModule({
 
     // ---- the sea trial
     const trialFlag = k.flags.get('trial');
+    let trialHeld = false, trialDue = false;
     function maybeStartTrial(): void {
       if (trial || trialFlag === 'skip') { publishCalibration(); return; }
       if (cal.source !== 'default' && trialFlag !== 'force') { publishCalibration(); return; }
+      if (trialHeld) { trialDue = true; publishCalibration(); return; }
       startTrial();
     }
     function startTrial(): void {
+      trialDue = false;
       trial = new SeaTrial(framing, defaultCalibration(framing));
       trialRaw = false;
       applyCalibration();
@@ -347,7 +379,11 @@ export default defineModule({
           entry: { seq: vb.entry.seq, clean: vb.entry.clean, hop: vb.entry.hop, apexM: vb.entry.apexM, spins: vb.entry.spins, airS: vb.entry.airS, nose: vb.entry.nose, rollOff: vb.entry.rollOff },
           swellRate: swell,
         };
-        if (dolphinMode && !f.paused) core.update(f.dt, view);
+        if (dolphinMode && !f.paused) {
+          const ks = keyboardSignal();
+          if (ks) core.onSignal(ks);
+          core.update(f.dt, view);
+        }
 
         // ---- the entry: the splash, the camera's cut back, the number in the world
         if (vb.entry.seq !== lastEntrySeq) {
@@ -468,6 +504,8 @@ export default defineModule({
       setBandShift(v) { if (v !== bandShift) { bandShift = v; applyCalibration(); } },
       trialActive: () => !!trial,
       recalibrate() { trial = null; startTrial(); },
+      holdTrial(on) { trialHeld = on; if (!on && trialDue && !trial) startTrial(); },
+      trialDue: () => trialDue,
       onLeap(cb) { leapSubs.add(cb); return () => leapSubs.delete(cb); },
       onHop(cb) { hopSubs.add(cb); return () => hopSubs.delete(cb); },
       view: () => view,

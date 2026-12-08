@@ -37,6 +37,11 @@ export const VERB = {
   CUE_DEPTH: 0.14,
   CUE_EARLY_DEPTH: 0.08,
   CUE_EARLY_RATE: 0.22,
+  /** the cue and the dive thresholds are never closer than this multiple of how far the player's own
+   *  kick moves the squat measure (a body-wave kick is a small fold; knee-dip kicks are small squats),
+   *  and a hop is never shallower than HOP_CLEAR times it */
+  KICK_CLEAR: 1.6,
+  HOP_CLEAR: 1.35,
   /** a squat past this pitches the dolphin down and sinks it; the sink is full at DIVE_FULL */
   DIVE_DEPTH: 0.35,
   DIVE_FULL: 0.7,

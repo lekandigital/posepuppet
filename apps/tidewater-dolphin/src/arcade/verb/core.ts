@@ -191,6 +191,12 @@ export class VerbCore {
   flatEntries = 0;
   kicks = 0;
 
+  /** the depths (fractions of the player's own squat) at which the squat is announced and the dolphin
+   *  dives: the tuned values unless the player's own kick would reach them (calibration.thresholdsFor) */
+  cueDepth: number = VERB.CUE_DEPTH;
+  cueEarlyDepth: number = VERB.CUE_EARLY_DEPTH;
+  diveDepth: number = VERB.DIVE_DEPTH;
+
   private sig: VerbSignal | null = null;
   private sigAge = Infinity;
   private lastKickCount: number | null = null;
@@ -198,6 +204,13 @@ export class VerbCore {
 
   constructor(assist: AssistMode, private emit: Emit, private act: VerbActions, private hooks: VerbHooks = {}) {
     this.assist = assist;
+  }
+
+  /** the source of signals changed (the body took over from the keyboard, or back): their running
+   *  counts are not comparable, so start counting again from the next signal */
+  resync(): void {
+    this.lastKickCount = null;
+    this.lastHops = null;
   }
 
   // ------------------------------------------------------------------ signals (as they arrive)
@@ -225,7 +238,7 @@ export class VerbCore {
 
     // ---- the squat begins: the cue, at once, before the dolphin has answered
     if (!this.squatting) {
-      const begun = s.depth >= VERB.CUE_DEPTH || (s.depth >= VERB.CUE_EARLY_DEPTH && s.rate >= VERB.CUE_EARLY_RATE);
+      const begun = s.depth >= this.cueDepth || (s.depth >= this.cueEarlyDepth && s.rate >= VERB.CUE_EARLY_RATE);
       if (begun && swimming) {
         this.squatting = true;
         this.squatPeak = s.depth;
@@ -235,9 +248,9 @@ export class VerbCore {
       }
     } else {
       if (s.depth > this.squatPeak) this.squatPeak = s.depth;
-      if (s.depth < VERB.CUE_EARLY_DEPTH) this.endSquat();
+      if (s.depth < this.cueEarlyDepth * 0.8) this.endSquat();
     }
-    this.diving = this.squatting && s.depth >= VERB.DIVE_DEPTH;
+    this.diving = this.squatting && s.depth >= this.diveDepth;
 
     // ---- the burst
     if (s.burst > 0) this.onBurst(s.burst, s);
@@ -259,7 +272,7 @@ export class VerbCore {
     this.squatting = false;
     this.diving = false;
     this.emit('dive:end', { burst: this.squatBurst, coil: this.coil });
-    if (this.squatPeak >= VERB.DIVE_DEPTH) this.hooks.onSquat?.(Math.min(1, this.squatPeak));
+    if (this.squatPeak >= this.diveDepth) this.hooks.onSquat?.(Math.min(1, this.squatPeak));
   }
 
   private onBurst(power: number, s: VerbSignal): void {
@@ -311,10 +324,10 @@ export class VerbCore {
     if (fell !== null && fell < before) this.emit('surge:tier', { tier: fell as 0 | 1 | 2 | 3, direction: 'down' });
 
     // ---- the coil: fills while the squat is past the dive threshold, faster and further the deeper it is
-    if (fresh && depth >= VERB.DIVE_DEPTH && sim.phase === 'swim' && !sim.launching) {
-      const span = VERB.COIL_FULL_DEPTH - VERB.DIVE_DEPTH;
-      const f = clamp((depth - VERB.DIVE_DEPTH) / span, 0, 1);
-      const fPeak = clamp((this.squatPeak - VERB.DIVE_DEPTH) / span, 0, 1);
+    if (fresh && depth >= this.diveDepth && sim.phase === 'swim' && !sim.launching) {
+      const span = Math.max(0.05, VERB.COIL_FULL_DEPTH - this.diveDepth);
+      const f = clamp((depth - this.diveDepth) / span, 0, 1);
+      const fPeak = clamp((this.squatPeak - this.diveDepth) / span, 0, 1);
       const cap = VERB.COIL_CAP_SHALLOW + (1 - VERB.COIL_CAP_SHALLOW) * fPeak;
       const rate = ((VERB.COIL_SLOW + (1 - VERB.COIL_SLOW) * f) / VERB.COIL_S) * a.coilRate;
       this.coil = Math.max(this.coil, Math.min(cap, this.coil + rate * dt));

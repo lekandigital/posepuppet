@@ -2,14 +2,14 @@
 // 01 The Verb's area.
 //   npx tsx test/arcade/verb/calibration.ts
 import { ok, done } from '../_t';
-import { Adapter, SeaTrial, defaultCalibration, legsConfigFor, sanitizeCalibration, type TrialSample } from '../../../src/arcade/verb/calibration';
-import { TRIAL } from '../../../src/arcade/verb/tuning';
+import { Adapter, SeaTrial, defaultCalibration, legsConfigFor, sanitizeCalibration, thresholdsFor, type TrialSample } from '../../../src/arcade/verb/calibration';
+import { TRIAL, VERB } from '../../../src/arcade/verb/tuning';
 
 const DT = 1 / 30;
 const still: TrialSample = { leanX: 0, armsRaised: 0, depth: 0, rate: 0, kickCount: 0, kickAmp: 0, kickRate: 0, burst: 0 };
 
 /** a body that does what each step asks, with its own sizes */
-function runTrial(body: { lean: number; kickAmp: number; cadence: number; squat: number; stand: number; reach: number; obeys?: (step: string) => boolean }, framing: 'full' | 'waist' = 'full'): { trial: SeaTrial; steps: string[]; seconds: number } {
+function runTrial(body: { lean: number; kickAmp: number; cadence: number; squat: number; stand: number; reach: number; kickTuck?: number; obeys?: (step: string) => boolean }, framing: 'full' | 'waist' = 'full'): { trial: SeaTrial; steps: string[]; seconds: number } {
   const trial = new SeaTrial(framing, defaultCalibration(framing));
   const steps: string[] = [trial.step];
   let kicks = 0, nextKick = 0, depth = 0, arms = 0, t = 0;
@@ -27,7 +27,9 @@ function runTrial(body: { lean: number; kickAmp: number; cadence: number; squat:
     const prev = depth;
     depth += Math.max(-body.stand * DT, Math.min(body.stand * DT, want - depth));
     const rateRaw = (depth - prev) / DT;
-    s.depth = trial.raw ? depth : Math.min(1, depth / cal.squat.depth);
+    // a kick that moves the squat measure (a body wave is a small fold; knee dips are small squats)
+    const wob = st === 'swim' && does && body.kickTuck ? body.kickTuck * (0.5 - 0.5 * Math.cos(2 * Math.PI * body.cadence * trial.t)) : 0;
+    s.depth = trial.raw ? depth : Math.min(1, (depth + wob) / cal.squat.depth);
     s.rate = trial.raw ? rateRaw / TRIAL.RAW_RATE_UNIT : rateRaw / cal.squat.standSpeed;
     const wantArms = st === 'arms' && does && trial.t < 1.5 ? body.reach : 0;
     arms += Math.max(-2.5 * DT, Math.min(2.5 * DT, wantArms - arms));
@@ -92,6 +94,22 @@ function runTrial(body: { lean: number; kickAmp: number; cadence: number; squat:
   ok('a stored calibration that is missing or absurd falls back safely', sanitizeCalibration(null, 'full').source === 'default' && sanitizeCalibration({ squat: { depth: 0.01, standSpeed: 99 }, kick: { depth: 'x' } }, 'full').squat.depth === TRIAL.FLOOR.full.squat);
   const stored = sanitizeCalibration(JSON.parse(JSON.stringify(runTrial({ lean: 0.9, kickAmp: 0.7, cadence: 1.4, squat: 0.62, stand: 2.6, reach: 0.95 }).trial.current())), 'full');
   ok('a measured calibration survives being stored and read back', stored.source === 'trial' && Math.abs(stored.squat.standSpeed - 2.6) < 0.15);
+}
+
+// ---- thresholds that clear the player's own kick
+{
+  const quiet = runTrial({ lean: 0.8, kickAmp: 0.8, cadence: 1.2, squat: 0.57, stand: 2.4, reach: 0.9 }).trial.current();
+  const tq = thresholdsFor(quiet);
+  ok('a kick that does not move the squat measure leaves the tuned thresholds alone', quiet.kick.tuck < 0.01 && tq.cue === VERB.CUE_DEPTH && tq.dive === VERB.DIVE_DEPTH && tq.hopMin === 0.3, { tuck: quiet.kick.tuck, tq });
+  const wavy = runTrial({ lean: 0.8, kickAmp: 0.8, cadence: 1.2, squat: 0.5, stand: 0.7, reach: 0.9, kickTuck: 0.07 }, 'waist').trial.current();
+  const tw = thresholdsFor(wavy);
+  ok('a body-wave kick that folds the trunk a little is measured in the trial', Math.abs(wavy.kick.tuck - 0.07) < 0.012, wavy.kick.tuck);
+  ok('…and the squat is then announced only well past it (no dive cue on every kick)', tw.cue > 1.5 * (wavy.kick.tuck / wavy.squat.depth) && tw.cueEarly > wavy.kick.tuck / wavy.squat.depth && tw.cue > VERB.CUE_DEPTH && tw.dive >= tw.cue, tw);
+  const dips = runTrial({ lean: 0.8, kickAmp: 0.8, cadence: 1.5, squat: 0.57, stand: 2.4, reach: 0.9, kickTuck: 0.13 }).trial.current();
+  const td = thresholdsFor(dips);
+  ok('a knee-dip kicker dives and hops only with a dip clearly deeper than the kick', td.dive > VERB.DIVE_DEPTH && td.hopMin > 0.3 && td.hopMin <= 0.45 && td.dive <= 0.6, td);
+  const cfg = legsConfigFor(dips, 'standard') as { hop: { minDepth: number } };
+  ok('the legs detector is given the same hop depth', cfg.hop.minDepth === td.hopMin);
 }
 
 // ---- following the player

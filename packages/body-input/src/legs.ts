@@ -85,6 +85,9 @@ export interface LegsConfig {
   hop: { minDepth: number; minMs: number; maxMs: number; minRate: number };
   /** the reach release: armsRaised crossing `on` while rising at `minRate` (× raiseSpeed) or faster, tucked within `graceMs` */
   reach: { on: number; minRate: number; graceMs: number };
+  /** frames further apart than this are a gap (dropped frames, a stalled page): the stand cannot be
+   *  timed across it, so nothing fires on that frame and the timing starts again */
+  maxGapMs: number;
   /** kick quality: a kick at `zeroDepth` of the calibrated depth is worth nothing, at `fullDepth` everything */
   kick: {
     zeroDepth: number; fullDepth: number; depthExp: number;
@@ -133,6 +136,7 @@ export function defaultLegs(): LegsConfig {
     maxPower: 1.2,
     hop: { minDepth: 0.3, minMs: 140, maxMs: 950, minRate: 0.25 },
     reach: { on: 0.5, minRate: 0.45, graceMs: 350 },
+    maxGapMs: 140,
     kick: {
       zeroDepth: 0.4, fullDepth: 0.85, depthExp: 1.4,
       steadyWithin: 0.2, unsteadyAt: 0.5, steadyFloor: 0.4,
@@ -314,8 +318,16 @@ export class LegsDetector {
   step(tsMs: number, inp: LegsInput): LegsOutput {
     const c = this.cfg;
     const dtMs = this.lastTs === null ? 33 : clamp(tsMs - this.lastTs, 0.1, 250);
+    const gap = this.lastTs !== null && tsMs - this.lastTs > c.maxGapMs;
     this.lastTs = tsMs;
     let burst = 0;
+    if (gap) {
+      // frames were lost: a rate measured across the hole is not the player's
+      this.hist = [];
+      this.armHist = [];
+      this.riseTs = null;
+      this.peakRate = 0;
+    }
 
     // ---- the tuck, raw
     let tuck: number | null = null;
@@ -373,7 +385,10 @@ export class LegsDetector {
         }
         const coiled = this.peak >= c.coilDepth && this.coiledMs >= c.coilMinMs;
         const standing = c.release !== 'reach';
-        if (coiled && standing && this.riseTs !== null && depth <= this.peak * (1 - c.fireDrop)) {
+        if (gap) {
+          // (wait for the next frame: nothing fires on the frame after a hole)
+          if (depth < c.upDepth) this.state = 'up';
+        } else if (coiled && standing && this.riseTs !== null && depth <= this.peak * (1 - c.fireDrop)) {
           const power = this.peakRate / Math.pow(clamp(this.peak, c.coilDepth, 1), c.depthNorm);
           if (tsMs - this.riseTs <= c.riseMaxMs && power >= c.slowPower) {
             burst = clamp(power, c.minPower, c.maxPower);
@@ -414,7 +429,7 @@ export class LegsDetector {
       while (this.armHist.length > 2 && this.armHist[0].ts < tsMs - c.rateWindowMs) this.armHist.shift();
       const armRate = slope(this.armHist) / Math.max(c.raiseSpeed, 1e-3);
       if (a < c.reach.on * 0.6) this.armsWereLow = true;
-      if (c.release !== 'stand' && burst === 0 && this.armsWereLow && a >= c.reach.on && armRate >= c.reach.minRate) {
+      if (c.release !== 'stand' && !gap && burst === 0 && this.armsWereLow && a >= c.reach.on && armRate >= c.reach.minRate) {
         this.armsWereLow = false;
         const tucked = this.state === 'down' && this.peak >= c.coilDepth && this.coiledMs >= c.coilMinMs;
         const justTucked = tsMs - this.lastCoiledTs <= c.reach.graceMs && this.state !== 'fired';

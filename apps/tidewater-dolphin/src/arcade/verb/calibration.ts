@@ -12,7 +12,7 @@
 //
 // Pure logic: no DOM, no engine. Tested in test/arcade/verb/calibration.ts.
 
-import { ASSIST, FRAMING, TRIAL, type AssistMode, type Framing } from './tuning';
+import { ASSIST, FRAMING, TRIAL, VERB, type AssistMode, type Framing } from './tuning';
 
 export interface Calibration {
   v: 1;
@@ -21,8 +21,9 @@ export interface Calibration {
   source: 'default' | 'trial' | 'play';
   /** how far the player leans in a wide turn, 0..1 of the lean axis, each way */
   lean: { left: number; right: number };
-  /** the player's own kick: swim.amp of a comfortable kick, and its cadence in kicks a second */
-  kick: { depth: number; cadence: number };
+  /** the player's own kick: swim.amp of a comfortable kick, its cadence in kicks a second, and how far
+   *  it moves the squat measure (raw units, like squat.depth: 0 for a kick that does not move it) */
+  kick: { depth: number; cadence: number; tuck: number };
   /** the player's own squat (or fold): the tuck reached, and the peak rate of standing, raw units of the legs detector */
   squat: { depth: number; standSpeed: number };
   /** both arms up: how high (0..1 of armsRaised) and how fast (per second) */
@@ -39,7 +40,7 @@ export function defaultCalibration(framing: Framing): Calibration {
   return {
     v: 1, framing, source: 'default',
     lean: { left: 0.8, right: 0.8 },
-    kick: { depth: 0.85, cadence: 1.2 },
+    kick: { depth: 0.85, cadence: 1.2, tuck: 0 },
     squat,
     arms: { reach: 0.9, raiseSpeed: 2.2 },
     trials: 0,
@@ -60,12 +61,22 @@ export function sanitizeCalibration(raw: unknown, framing: Framing): Calibration
     v: 1, framing,
     source: r.source === 'trial' || r.source === 'play' ? r.source : 'default',
     lean: { left: clamp(num(r.lean?.left, d.lean.left), TRIAL.FLOOR.lean, 1), right: clamp(num(r.lean?.right, d.lean.right), TRIAL.FLOOR.lean, 1) },
-    kick: { depth: clamp(num(r.kick?.depth, d.kick.depth), TRIAL.FLOOR.kickDepth, 1), cadence: clamp(num(r.kick?.cadence, d.kick.cadence), TRIAL.FLOOR.cadenceMin, TRIAL.FLOOR.cadenceMax) },
+    kick: { depth: clamp(num(r.kick?.depth, d.kick.depth), TRIAL.FLOOR.kickDepth, 1), cadence: clamp(num(r.kick?.cadence, d.kick.cadence), TRIAL.FLOOR.cadenceMin, TRIAL.FLOOR.cadenceMax), tuck: clamp(num(r.kick?.tuck, 0), 0, 0.5) },
     squat: { depth: clamp(num(r.squat?.depth, d.squat.depth), fl.squat, 1), standSpeed: clamp(num(r.squat?.standSpeed, d.squat.standSpeed), fl.stand, 8) },
     arms: { reach: clamp(num(r.arms?.reach, d.arms.reach), TRIAL.FLOOR.reach, 1), raiseSpeed: clamp(num(r.arms?.raiseSpeed, d.arms.raiseSpeed), TRIAL.FLOOR.raise, 6) },
     trials: Math.max(0, Math.floor(num(r.trials, 0))),
     extra: r.extra && typeof r.extra === 'object' ? r.extra : {},
   };
+}
+
+/** The depths (fractions of the player's own squat) at which the squat is announced, the dolphin
+ *  dives and a hop counts: the tuned values, moved up where the player's own kick would reach them. */
+export function thresholdsFor(cal: Calibration): { cue: number; cueEarly: number; dive: number; hopMin: number } {
+  const kick = cal.kick.tuck / Math.max(cal.squat.depth, 1e-3);
+  const cue = clamp(Math.max(VERB.CUE_DEPTH, VERB.KICK_CLEAR * kick), VERB.CUE_DEPTH, 0.55);
+  const dive = clamp(Math.max(VERB.DIVE_DEPTH, cue + 0.04), VERB.DIVE_DEPTH, 0.6);
+  // the early cue (a shallower depth while sinking fast) must clear the top of the kick too
+  return { cue, cueEarly: Math.max(VERB.CUE_EARLY_DEPTH, 1.15 * kick), dive, hopMin: clamp(Math.max(0.3, VERB.HOP_CLEAR * kick), 0.3, 0.45) };
 }
 
 /** The legs detector's configuration for a calibration (merged into the dolphin's body profile). */
@@ -84,6 +95,7 @@ export function legsConfigFor(cal: Calibration, assist: AssistMode, o: { raw?: b
     cadence: cal.kick.cadence,
     bandShift: o.bandShift ?? 1,
     kick: { steadyWithin: 0.2 * a.kickWindow, bandWithin: 0.25 * a.kickWindow },
+    hop: { minDepth: thresholdsFor(cal).hopMin },
     ...(o.overrides ?? {}),
   };
 }
@@ -121,6 +133,7 @@ export class SeaTrial {
   private cal: Calibration;
   private leanMax = { left: 0, right: 0 };
   private kicks: { amp: number; rate: number }[] = [];
+  private kickDepths: number[] = [];
   private lastKickCount: number | null = null;
   private peak = 0;       // deepest raw tuck of the current squat
   private heldS = 0;      // seconds held near that depth
@@ -133,7 +146,7 @@ export class SeaTrial {
   private changed: TrialStep[] = [];
 
   constructor(readonly framing: Framing, base: Calibration) {
-    this.cal = { ...base, lean: { ...base.lean }, kick: { ...base.kick }, squat: { ...base.squat }, arms: { ...base.arms } };
+    this.cal = { ...base, lean: { ...base.lean }, kick: { ...base.kick, tuck: 0 }, squat: { ...base.squat }, arms: { ...base.arms } };
   }
 
   /** the legs detector must run raw (uncalibrated) during these steps */
@@ -200,6 +213,8 @@ export class SeaTrial {
       case 'swim': {
         if (this.lastKickCount !== null && s.kickCount > this.lastKickCount) this.kicks.push({ amp: s.kickAmp, rate: s.kickRate });
         this.lastKickCount = s.kickCount;
+        // how far the kick itself moves the squat measure (it is read through the starting calibration here)
+        if (this.t > 2) this.kickDepths.push(s.depth * this.cal.squat.depth);
         if (this.t >= TRIAL.SWIM_S || (this.kicks.length >= TRIAL.MIN_KICKS + 6 && this.t >= TRIAL.SWIM_S * 0.6)) {
           if (this.kicks.length >= 4) {
             // the first kicks of a bout are finding the rhythm: use the rest
@@ -207,6 +222,10 @@ export class SeaTrial {
             this.cal.kick.depth = clamp(median(k.map((x) => x.amp)), TRIAL.FLOOR.kickDepth, 1);
             const rates = k.map((x) => x.rate).filter((r) => r > 0.3);
             if (rates.length >= 2) this.cal.kick.cadence = clamp(median(rates), TRIAL.FLOOR.cadenceMin, TRIAL.FLOOR.cadenceMax);
+            if (this.kickDepths.length >= 20) {
+              const srt = [...this.kickDepths].sort((x, y) => x - y);
+              this.cal.kick.tuck = clamp(srt[Math.floor(srt.length * 0.95)], 0, 0.5);
+            }
           }
           this.go('squat-1');
         }
@@ -350,7 +369,7 @@ export function calibrationSummary(cal: Calibration): Record<string, unknown> {
   return {
     framing: cal.framing, source: cal.source, trials: cal.trials,
     lean: { left: r(cal.lean.left), right: r(cal.lean.right) },
-    kick: { depth: r(cal.kick.depth), cadence: r(cal.kick.cadence) },
+    kick: { depth: r(cal.kick.depth), cadence: r(cal.kick.cadence), tuck: r(cal.kick.tuck) },
     squat: { depth: r(cal.squat.depth), standSpeed: r(cal.squat.standSpeed) },
     arms: { reach: r(cal.arms.reach), raiseSpeed: r(cal.arms.raiseSpeed) },
     extra: cal.extra,

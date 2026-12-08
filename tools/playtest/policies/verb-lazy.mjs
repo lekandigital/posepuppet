@@ -16,7 +16,7 @@ export default {
     const r = summary(mem);
     const after = (mem.leaps ?? []).filter((l) => mem.trialDoneT !== undefined && l.t > mem.trialDoneT + 0.5);
     // the surge after the trial has drained away (10 s after it ends), from the game's own state
-    const t0 = samples.find((x) => x.s.arcade && x.s.arcade.verb && !x.s.arcade.verb.trial && x.s.body && x.s.body.calibrated)?.t ?? 0;
+    const t0 = mem.trialDoneT !== undefined ? mem.trialDoneT * 1000 : Infinity;
     const late = samples.filter((x) => x.t > t0 + 10000 && x.s.arcade && x.s.arcade.verb);
     const tier = late.length ? Math.max(...late.map((x) => x.s.arcade.verb.tier)) : -1;
     const surge = late.length ? Math.max(...late.map((x) => x.s.arcade.verb.surge)) : -1;
