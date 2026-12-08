@@ -20,6 +20,9 @@ import { ISLAND_COURSE, CourseRun, lapText, lapMark, LAP_MARKS, type LapEvent } 
 import { GhostRecorder, sampleGhost, type GhostRun, type GhostPose } from './ghost';
 import { GhostPlanes } from './GhostPlane.js';
 import { FLY_UNLOCKS, flyUnlocked } from './unlocks';
+import { TOUCH_AT, TOUCH_MARKS, RETURN_MARKS, touchMark, returnMark } from './cards';
+
+export { TOUCH_AT };
 
 /** what this module reads of a seaplane (Seaplane.js is plain JavaScript) */
 interface Plane {
@@ -33,8 +36,6 @@ interface Plane {
 const course = ISLAND_COURSE;
 const key = (craft: string): string => `${course.id}:${craft}`;
 const km = (d: number): string => (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m');
-/** where a touch-and-go is aimed: on the line she comes home by, off the bay's mouth */
-export const TOUCH_AT = { x: ALIGHT_AT.x as number, z: 640 };
 
 // ---- what the three cards and the per-frame system share (set up in install)
 const H = {
@@ -102,7 +103,7 @@ const touchCard: Card = {
   cue() { const e = H.event; return !e || !e.touched ? 'Close the throttle so that she touches the water by the buoy' : e.flewOn ? 'Away again' : 'Arms out: full power, and fly on'; },
   format: (n) => `${Math.round(n)} m`,
   // a touch within 60 m of the buoy, and flown on: spring tide; within 150 m: high water; touched and flown on anywhere: low water
-  end() { const e = H.event, n = e?.number ?? null; return finish('touch-and-go', n ?? 0, 'm', n === null || !e?.flewOn ? 0 : n <= 60 ? 3 : n <= 150 ? 2 : 1); },
+  end() { const e = H.event, n = e?.number ?? null; return finish('touch-and-go', n ?? 0, 'm', touchMark(n, !!e?.flewOn)); },
   abandon() { H.event = null; },
 };
 
@@ -116,7 +117,7 @@ const returnCard: Card = {
   cue() { const c = plane(); return c && c.s.mode === 'air' ? 'Bring her home: alight off the bay and let her run to rest by the mark' : 'Let her run to rest'; },
   format: (n) => `${Math.round(n)} m`,
   // at rest within 120 m of the mark: spring tide; within 300 m: high water; a clean alighting and at rest anywhere: low water
-  end() { const n = H.event?.number ?? null; return finish('scenic-return', n ?? 0, 'm', n === null ? 0 : n <= 120 ? 3 : n <= 300 ? 2 : 1); },
+  end() { const n = H.event?.number ?? null; return finish('scenic-return', n ?? 0, 'm', returnMark(n)); },
   abandon() { H.event = null; },
 };
 
@@ -257,13 +258,13 @@ export default defineModule({
         if (e && e.kind === 'touch') {
           k.markers.set({ id: 'fly:touch', kind: 'buoy', x: TOUCH_AT.x, y: 0, z: TOUCH_AT.z });
           if (!e.touched) k.markers.set({ id: 'fly:next', kind: 'label', x: TOUCH_AT.x, y: 3, z: TOUCH_AT.z, label: `touch here · ${km(Math.hypot(TOUCH_AT.x - s.x, TOUCH_AT.z - s.z))}`, clamp: true });
-          k.hud.number.set('fly:event', { style: 'big', label: 'Touch and go', value: e.number === null ? '—' : String(Math.round(e.number)), unit: 'm', cue: touchCard.cue!(), marks: [150, 60], phase: e.touched ? 'result' : 'air' });
+          k.hud.number.set('fly:event', { style: 'big', label: 'Touch and go', value: e.number === null ? '—' : String(Math.round(e.number)), unit: 'm', cue: touchCard.cue!(), marks: TOUCH_MARKS, phase: e.touched ? 'result' : 'air' });
         } else if (e && e.kind === 'return') {
           if (!e.done && s.mode === 'water' && s.v < 2.5 && c.wreck <= 0 && e.t > 3) {
             e.number = Math.hypot(s.x - ALIGHT_AT.x, s.z - ALIGHT_AT.z); e.done = true;
             k.bus.emit('event:tick', { event: e.id, number: e.number, unit: 'm' });
           }
-          k.hud.number.set('fly:event', { style: 'big', label: 'The scenic return', value: e.number === null ? '—' : String(Math.round(e.number)), unit: 'm', cue: returnCard.cue!(), marks: [300, 120], phase: e.done ? 'result' : 'air' });
+          k.hud.number.set('fly:event', { style: 'big', label: 'The scenic return', value: e.number === null ? '—' : String(Math.round(e.number)), unit: 'm', cue: returnCard.cue!(), marks: RETURN_MARKS, phase: e.done ? 'result' : 'air' });
         }
       },
     });

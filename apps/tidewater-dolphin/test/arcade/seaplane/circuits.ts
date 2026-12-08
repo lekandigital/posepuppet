@@ -195,6 +195,42 @@ import { ok, done } from '../_t';
     ok(`${a.name}, ${level} aid: "she would stop ${Math.round(pre.stopM)} m on" is within 12 % of where a body closing the throttle then does stop`, pre.ok && Math.abs(pre.stopM / real - 1) < 0.12, { predictedM: Math.round(pre.stopM), flownM: Math.round(real), touchM: Math.round(pre.touchM), seconds: Math.round(pre.seconds) });
   }
 
+  // ================================================================ the two gentler events, on the sortie itself
+  {
+    const { Sortie, ALIGHT_AT } = await import('../../../src/arcade/craft/seaplane/Sortie');
+    const K = await import('../../../src/arcade/events/seaplane/cards');
+    const { ground, BERTHS } = await import('./_headless');
+    const spec: Record<string, { draft: number; ride: number }> = { m33: { draft: 0.45, ride: 0.38 }, s6b: { draft: 0.5, ride: 0.43 }, mc72: { draft: 0.52, ride: 0.44 } };
+    for (const id of ['m33', 's6b', 'mc72']) for (const level of ['full', 'standard'] as Level[]) {
+      // coming home up the bay's line at cruise power, 110 m up, six kilometres out
+      const S = new Sortie(id, BERTHS[id], spec[id]);
+      S.assist = level; S.phase = 'free'; S.aboardT = 5;
+      const s = S.s; s.mode = 'air'; s.engine = true; s.x = K.TOUCH_AT.x; s.z = K.TOUCH_AT.z + 6000; s.y = 110; s.chi = Math.PI; s.v = 2 * S.A.stall;
+      S.pilot.notch = 2; S.pilot.lever = S.notches[2]; S.pilot.source = 'body'; s.power = S.pilot.lever;
+      const input = { body: { ...still, seated: false }, keys: P.NO_KEYS, wind: { x: 0, z: 0 }, waterH: 0, ground };
+      const seen: string[] = [];
+      let t = 0, touchM: number | null = null, touchKmh = 0, slowest = 1e9, flewOn = false, closedAt = -1, stage = 'in';
+      while (t < 400 && !flewOn && !S.wreck) {
+        const toBuoy = Math.hypot(s.x - K.TOUCH_AT.x, s.z - K.TOUCH_AT.z);
+        // close the throttle when she would touch by the buoy (a second and a half early, for the dip); arms out as soon as she is down; lean back at flying speed unless the aid lifts her
+        if (stage === 'in' && S.cue.touchM > 0 && S.cue.touchM + S.s.v * 1.5 >= toBuoy) { stage = 'closing'; closedAt = t; }
+        input.body.crouch = stage === 'closing' && t - closedAt < 1.4 ? 0.9 : 0;
+        input.body.armsOut = stage === 'down' && S.pilot.notch < 3 ? 1 : 0;
+        input.body.leanY = stage === 'down' && level !== 'full' && s.airspeed > F.ROTATE_AT * S.A.stall ? -0.55 : 0;
+        for (const e of S.step(1 / 60, input, true).events) {
+          seen.push(e.what);
+          if ((e.what === 'alighted' || e.what === 'alighted-hard') && touchM === null) { touchM = Math.hypot(s.x - K.TOUCH_AT.x, s.z - K.TOUCH_AT.z); touchKmh = e.kmh ?? 0; stage = 'down'; }
+          if (e.what === 'airborne' && touchM !== null) flewOn = true;
+        }
+        if (stage === 'down') slowest = Math.min(slowest, s.v);
+        t += 1 / 60;
+      }
+      const mark = K.touchMark(touchM, flewOn);
+      ok(`${S.a.name}, ${level} aid: a touch-and-go by body axes: she touches within 150 m of the buoy, the arms go out, and she is flying again without having stopped`, touchM !== null && touchM < 150 && flewOn && !S.wreck && slowest > 8 && mark >= 2 && seen.includes('alighted'), { fromBuoyM: touchM === null ? null : Math.round(touchM), touchKmh, slowestOnTheWaterKmh: Math.round(slowest * 3.6), mark, seconds: Math.round(t) });
+    }
+    ok('marks: a touch that is not flown on from earns none; the scenic return is marked by where she comes to rest', K.touchMark(20, false) === 0 && K.touchMark(20, true) === 3 && K.touchMark(100, true) === 2 && K.touchMark(400, true) === 1 && K.returnMark(null) === 0 && K.returnMark(90) === 3 && K.returnMark(250) === 2 && K.returnMark(900) === 1 && K.TOUCH_AT.z > ALIGHT_AT.z + 300);
+  }
+
   console.log('     circuits (computed):', JSON.stringify(report));
 }
 
