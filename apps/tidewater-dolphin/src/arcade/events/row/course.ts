@@ -143,8 +143,8 @@ export const PAR = {
     ten: [3.4, 4, 4.4],
   },
   rowboat: {
-    regatta: 118, // 250 m: arms and trunk at 28 a minute about 117 s, whole strokes about 108
-    crossing: [3.4, 4.5, 5.3],
+    regatta: 110, // 250 m: arms and trunk at 28 a minute about 111 s through the real input chain, whole strokes about 105
+    crossing: [3.6, 4.8, 5.8],
     ten: [2, 2.5, 2.6],
   },
 } as const;

@@ -285,7 +285,7 @@ for (const [id, persona, spm] of [['scull', 'regular', 22], ['scull', 'lazy', 26
 }
 ok('the crossing, regular rower in the scull at 22 a minute: reaches the far mark, 7 to 10 m made good for every stroke, two marks or three', (() => { const x = events['crossing:scull:regular']; return x.finished === true && (x.number as number) > 7 && (x.number as number) < 10 && (x.mark as number) >= 2 && String(x.cue).startsWith('There in'); })(), events['crossing:scull:regular']);
 ok('the crossing, lazy rower: fewer metres for every stroke, no mark', (() => { const x = events['crossing:scull:lazy'], reg = events['crossing:scull:regular']; return (x.number as number) < (reg.number as number) - 2 && x.mark === 0; })(), events['crossing:scull:lazy']);
-ok('the crossing in the rowboat: reached, with her own marks', (() => { const x = events['crossing:rowboat:regular']; return x.finished === true && String(x.cue).startsWith('There in') && (x.mark as number) >= 1; })(), events['crossing:rowboat:regular']);
+ok('the crossing in the rowboat: reached, with her own marks (a regular rower: two)', (() => { const x = events['crossing:rowboat:regular']; return x.finished === true && String(x.cue).startsWith('There in') && x.mark === 2; })(), events['crossing:rowboat:regular']);
 
 for (const [id, persona] of [['scull', 'regular'], ['scull', 'whole'], ['scull', 'seated'], ['rowboat', 'regular']] as [Boat, Persona][]) {
   const r = aboard(id, persona, '', { x: 5, z: 40, psi: 0 });
@@ -318,7 +318,7 @@ const reg = (k: string): Record<string, unknown> => events[`regatta:${k}`];
 ok('the regatta by body, regular rower in the scull: through the start gate, 500 m down her own lane (never more than half a lane off it) against three crews, a place and a time', reg('scull:regular').finished === true && (reg('scull:regular').place as number) >= 1 && (reg('scull:regular').place as number) <= 4 && (reg('scull:regular').time as number) > 110 && (reg('scull:regular').time as number) < 175 && (reg('scull:regular').offLane as number) < 7 && reg('scull:regular').ghosts === 3, reg('scull:regular'));
 ok('a whole-stroke rower is home sooner than a regular one, and places at least as well', (reg('scull:whole').time as number) < (reg('scull:regular').time as number) && (reg('scull:whole').place as number) <= (reg('scull:regular').place as number), [reg('scull:regular'), reg('scull:whole')]);
 ok('seated, the regatta is finished with a mark in reach (third or better)', reg('scull:seated').finished === true && (reg('scull:seated').place as number) <= 3 && (reg('scull:seated').mark as number) >= 1, reg('scull:seated'));
-ok('the rowboat races her 250 m to a place and a time', reg('rowboat:regular').finished === true && (reg('rowboat:regular').place as number) >= 1 && (reg('rowboat:regular').time as number) > 95 && (reg('rowboat:regular').time as number) < 160, reg('rowboat:regular'));
+ok('the rowboat races her 250 m to a place and a time; a regular rower is in the middle of the fleet, not at the front of it', reg('rowboat:regular').finished === true && (reg('rowboat:regular').place as number) >= 2 && (reg('rowboat:regular').place as number) <= 3 && (reg('rowboat:regular').time as number) > 95 && (reg('rowboat:regular').time as number) < 160, reg('rowboat:regular'));
 
 // ------------------------------------------------------------------ side-on: the cox holds her course
 {
