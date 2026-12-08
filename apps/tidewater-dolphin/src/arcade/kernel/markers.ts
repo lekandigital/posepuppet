@@ -36,6 +36,10 @@ export interface Marker {
   psi?: number;
   /** gate: metres between the two pylons (default 8) */
   width?: number;
+  /** buoy, pylon, gate: how many times its plain size it is drawn (default 1: a pylon is 4 m tall). A mark
+   *  that has to be seen from the air needs more: a pylon at 8 stands 32 m, as the contests' pylons did.
+   *  (Added for 04 Seaplanes after game-keel-v1: COORDINATION/REQUESTS.md, 2026-12-08.) */
+  scale?: number;
   /** ribbon: the line the floats follow (x, z); they are spaced `spacing` metres apart (default 4) */
   points?: { x: number; z: number }[];
   spacing?: number;

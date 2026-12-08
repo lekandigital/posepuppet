@@ -73,15 +73,17 @@ export class MarkerKit {
 
 		const used = { buoy: 0, pylon: 0, float: 0 };
 		let short = false;
-		const place = ( kind, x, z, psi = 0 ) => {
+		// `scale`: how many times its plain size the piece is drawn (a marker's own `scale`; ribbons are always 1)
+		const place = ( kind, x, z, psi = 0, scale = 1 ) => {
 
 			const g = this.pool[ kind ][ used[ kind ] ];
 			if ( ! g ) { short = true; return; }
 			used[ kind ] ++;
-			if ( g.position.x !== x || g.position.z !== z || g.position.y !== waterH || g.rotation.y !== psi || ! g.visible ) {
+			if ( g.position.x !== x || g.position.z !== z || g.position.y !== waterH || g.rotation.y !== psi || g.scale.x !== scale || ! g.visible ) {
 
 				g.position.set( x, waterH, z );
 				g.rotation.y = psi;
+				g.scale.setScalar( scale );
 				g.visible = true;
 				g.updateMatrixWorld( true );
 
@@ -91,9 +93,9 @@ export class MarkerKit {
 
 		for ( const m of list ) {
 
-			if ( m.kind === 'buoy' ) place( 'buoy', m.x, m.z, m.psi ?? 0 );
-			else if ( m.kind === 'pylon' ) place( 'pylon', m.x, m.z, m.psi ?? 0 );
-			else if ( m.kind === 'gate' ) for ( const p of gatePosts( m ) ) place( 'pylon', p.x, p.z, m.psi ?? 0 );
+			if ( m.kind === 'buoy' ) place( 'buoy', m.x, m.z, m.psi ?? 0, m.scale ?? 1 );
+			else if ( m.kind === 'pylon' ) place( 'pylon', m.x, m.z, m.psi ?? 0, m.scale ?? 1 );
+			else if ( m.kind === 'gate' ) for ( const p of gatePosts( m ) ) place( 'pylon', p.x, p.z, m.psi ?? 0, m.scale ?? 1 );
 			else if ( m.kind === 'ribbon' ) for ( const p of ribbonPoints( m ) ) place( 'float', p.x, p.z );
 
 		}
