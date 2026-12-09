@@ -41,6 +41,9 @@ async function launchBrowser({ viewport, fakeCamera, software, headless }) {
   ];
   if (software) args.push('--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-webgpu-adapter=swiftshader');
   else if (process.platform === 'darwin') args.push('--use-angle=metal');
+  // extra Chrome arguments for a machine this file does not know (the Linux box's own GPU needs Vulkan
+  // switched on): PLAYTEST_CHROME_ARGS="--enable-features=Vulkan --use-angle=vulkan"
+  if (process.env.PLAYTEST_CHROME_ARGS) args.push(...process.env.PLAYTEST_CHROME_ARGS.split(/\s+/).filter(Boolean));
   if (fakeCamera) {
     args.push('--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${fakeCamera}`);
   } else {
