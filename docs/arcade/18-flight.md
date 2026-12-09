@@ -253,7 +253,9 @@ engine torque is felt in Realistic (the mission editor's Realistic block has it 
 call it essential to the S.6B, and War Thunder's Instructor is documented as compensating it, which
 this one does); camera shake is the same in both presets; what counts as a crash on the water is
 04's rule in both presets (the water is not changed), so Arcade is kinder only in what a hard
-arrival costs; the wider view toward top speed is this game's own and can be set to nothing.
+arrival costs; in Arcade the Instructor may ask 1.2 times what her structure is given for, because
+there nothing a manoeuvre does can break her (no separate limiter holds her inside it); the wider
+view toward top speed is this game's own and can be set to nothing.
 
 ## The airborne physics
 

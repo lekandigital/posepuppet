@@ -120,6 +120,22 @@ for (const id of ['m33', 's6b', 'mc72']) {
     ok(`${name}: engine stopped at 350 m: she glides down and alights (04's rule: not a crash)`, r.events.some((e) => e.startsWith('alighted')) && !r.events.includes('mishap') && r.sortie.s.power < 0.05, { arrival: r.events.filter((e) => e.startsWith('alighted')), power: r2(r.sortie.s.power) });
   }
 
+  // ---- the research's other aim steps and turns (mouseaim.ts flies 5 degrees and 90): 2 and 10 degree steps, 45 and 135 degree turns
+  {
+    const step = (deg: number): { t: number; bank: number; left: number } => {
+      const r = rig(id, 'realistic'); airborne(r); fly(r, 6);
+      aim(r, r.aimPsi - deg * DEG, 0); let t = -1, bank = 0; const t0 = r.t;
+      fly(r, 40, (q) => { bank = Math.max(bank, Math.abs(q.flyer.air.phi)); if (t < 0 && q.t - t0 > 0.3 && offAim(q) < Math.max(0.4, deg * 0.04) && Math.abs(q.flyer.air.phi) < 5 * DEG) t = q.t - t0; return t > 0 && q.t - t0 > t + 3; });
+      return { t, bank: bank / DEG, left: offAim(r) };
+    };
+    const s2 = step(2), s10 = step(10), t45 = step(45), t135 = step(135);
+    // (in the 45 degree turn she banks past ninety for a moment near the end: her nose has risen in the pull and the aim
+    // is then below her lift, so she rolls her lift down onto it. That is the same rule as everything else, not a special case)
+    ok(`${name}, Mouse Aim: a 2 and a 10 degree step and a 45 and a 135 degree turn each end with her nose on the aim and her wings level; a small step is a shallow bank, a turn a steep one, and a longer turn takes longer`,
+      [s2, s10, t45, t135].every((x) => x.t > 0 && x.left < 1) && s2.bank < s10.bank && s10.bank < t45.bank && s2.bank < 15 && t135.bank > 60 && t135.t > t45.t,
+      { '2': { s: r1(s2.t), bankDeg: r1(s2.bank) }, '10': { s: r1(s10.t), bankDeg: r1(s10.bank) }, '45': { s: r1(t45.t), bankDeg: r1(t45.bank) }, '135': { s: r1(t135.t), bankDeg: r1(t135.bank) } });
+  }
+
   // ---- Mouse Aim from her back: she rolls the right way up onto the aim
   {
     const r = rig(id, 'realistic'); airborne(r, { height: 1200, fast: 2.4, throttle: 0.8 });
