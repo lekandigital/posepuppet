@@ -9,12 +9,13 @@ What every other prompt needs from this one is in `COORDINATION/DECISIONS.md` (e
 `02-current` dated 2026-12-06, 2026-12-08 and 2026-12-09) and `REQUESTS.md`. This file is the
 record: what was built, what each level of evidence shows, what is left.
 
-**Read this first.** The code is complete and its rules are tests (1,032 checks, also run on the
-box). What is thin is play and looking: the Mac ran out of memory or disk on 2026-12-06, on the
-morning and again on the evening of 2026-12-08, each time with four sessions playing, and every
-game run stopped. The section "Automated play" says exactly which outings have been played by body
-and which have not; "Looked at" says what has been seen and what has not been seen since it was
-last changed. Nothing below claims more than that.
+**Read this first.** The code is complete and its rules are tests (1,091 checks, also run on the
+box). Every outing the prompt asks for has been played by a synthetic body from the standing start
+to the ending, in the original bay and in the Moanara Isles, and looked at four times in stills.
+The Mac ran out of memory or disk on each of the three days of work (2026-12-06, 12-08, 12-09) with
+several sessions playing, so from the morning of 2026-12-09 the play was moved to the box's AMD card with 04's tools. **No person has
+played any of it.** "Automated play" says exactly what was played and what each verdict means;
+"Looked at" says what has been seen; "What is left" is short. Nothing below claims more than that.
 
 ## What was built
 
@@ -31,16 +32,16 @@ last changed. Nothing below claims more than that.
 | The ending in four beats, with its still | `core/ending.ts`, `director/postcard.ts` | data done; played; the default card draws only two of the four beats (request to 07) |
 | Composing an outing: the template, the rules, the day's seed, adaptation to the last rating | `director/compose.ts` | done, tested |
 | The bay as anchors; laying a route one stretch at a time | `director/bay.ts` | done, tested against the recorded depths of the original bay and of the Moanara Isles |
-| The outing in play: gates, accept and decline, rest as long as its event, hand-over, the finish, set aside for free flight | `director/Outing.ts` | done, tested; played by body |
-| Luma and the plain swimming body | `director/Luma.ts`, `Swimmers.js` | done, tested; renders and leaps; seen in the chase camera once, before her place was changed |
-| The current as light | `director/ribbon.ts`, `Lights.js` | built; looked at twice and changed each time (see "Looked at") |
-| The event framework | `director/events.ts` | done, tested |
+| The outing in play: gates in sight from 75 m, accept and decline, rest as long as its event, the hand-over at the float and home again, the finish, set aside for free flight | `director/Outing.ts` | done, tested; played by body in both worlds |
+| Luma and the plain swimming body | `director/Luma.ts`, `Swimmers.js` | done, tested; renders and leaps; seen leading in the chase camera at her corrected distance (the fourth look) |
+| The current as light | `director/ribbon.ts`, `Lights.js` | built; looked at four times and changed after three of them (see "Looked at") |
+| The event framework; a card may ask for a calm sea | `director/events.ts` | done, tested (the calm rule waits for 08's `world:weather`) |
 | Pod run, against the tide, the escort, the narrows, the monthly lighthouse run | `events/current/pace.ts` | done, tested; see "Automated play" for which have been played |
 | Stand-ins: breach line, deep hold, porpoise sprint, the crossing | `events/current/standins.ts` | done, tested; see "Automated play" |
-| Passages: marks, the ghost as a swimmer, rivals with a buoy | `play/Passages.ts`, `passages.module.ts` | done; not played |
+| Passages: marks, the ghost as a swimmer, rivals with a buoy | `play/Passages.ts`, `passages.module.ts` | done; one passage played three times (the rival runs); the ghost and rival swimmers not looked at |
 | Chapters open bodies; a body of chapter 0 is open from the first minute | `kernel/registry.ts`, `world/Fleet.js` (a kernel request, `f175f4c`), `core/gate.ts`, `core/module.ts` | done, tested |
 | Free flight asks nothing (version 3) | `director/Outing.ts` (`aside`), `director/module.ts`, `director/Luma.ts` (`bide`), `director/standin-flyer.ts` (`?standin=flyer`) | done, tested; see "Automated play" |
-| Policies | `tools/playtest/policies/cur-outing.mjs` (personas by `?persona=`), `cur-decline`, `cur-wander`, `cur-week`, `cur-rival`, `cur-freeflight`; tools `cur-rivals-export.mjs`, `cur-scenarios.sh` (every scenario, one at a time), `cur-snapshot-server.sh` | see "Automated play" |
+| Policies | `tools/playtest/policies/cur-outing.mjs` (personas by `?persona=`), `cur-decline`, `cur-wander`, `cur-week`, `cur-rival`, `cur-freeflight`, `cur-outing-look` (for a captured run); tools `cur-rivals-export.mjs`, `cur-scenarios.sh` (every scenario, one at a time), `cur-report.mjs`, `cur-snapshot-server.sh`; and 04's `fly-box.sh` and `fly-mirror.mjs`, unchanged copies, for playing on the box | see "Automated play" |
 
 ## How it works, in a page
 
@@ -59,10 +60,14 @@ metres and a slow one's shorter.
 
 **In play.** `Outing` is told where the player is each frame. It leads and never pushes: it only
 advances when the player reaches the end of a stretch; nothing times out except the glide home,
-which ends on arrival or, failing that, brings the ending to the player. A gate opens when the easy
-time since the last event is at least as long as that event actually ran. Through the gate accepts;
-past it declines; an event left behind is put down without a word. An event for another body leads
-to the float and waits for the fleet's own boarding (both arms); afterwards it leads the boat home.
+which ends on arrival or, failing that, brings the ending to the player. The next event's gate is
+shown where it will stand, lit and named, from the last 75 m of the way to it, and opens when the
+easy time since the last event is at least as long as that event actually ran. Between the posts
+accepts, from either side; by the outside of a post, going on, declines; an event left behind is put
+down without a word. An event for another body leads to the float, says which craft it wants and
+waits for the fleet's own boarding (both arms); her gate stands out along the event's own course,
+at least 70 m from where she lay and facing down it; and after the event, however it went, the way
+leads her home and waits there for the player to step off.
 
 **What the player sees.** Motes of light lying on the water along the way, fixed in the world, with
 a pulse of brightness running the way it leads, and under water a lane of fainter light either side
@@ -97,30 +102,31 @@ that the current feels like a guide, or that the ending makes anyone want to ret
 
 ### 1. Mechanical correctness
 
-`tools/arcade/check.sh` passes on `game/02-current` at `14195ec` (2026-12-09): type-check; unit 101
-checks; controls 99; **arcade 1,032 checks in 27 files, of which 861 in 18 files are this prompt's**
+`tools/arcade/check.sh` passes on `game/02-current` at `64aa8a4` (2026-12-09): type-check; unit 101
+checks; controls 99; **arcade 1,091 checks in 28 files, of which 920 in 19 files are this prompt's**
 (`test/arcade/current/`); golden signals 23 of 23 streams byte-identical; kick v2; local assets
-only; the flag list (29 flags); every tool parses. The same tests were run on the box's CPU at
-`878bf19` from a disposable copy in the store (`store.sh box-run`, Node 22.23.1): type-check and
-1,013 of 1,013 arcade checks passed there (842 of them this prompt's; the 19 Moanara checks were
-written after that run).
+only; the flag list (29 flags); every tool parses. The same tests pass on the box's CPU from a
+disposable copy in the store (Node 22.23.1; last at `64aa8a4`: type-check, 920 of 920 and 1,091 of
+1,091), and in the trial merge with the Moanara Isles branch (type-check and 1,058 of 1,058 at
+`924e76e` with `aa4cfad`).
 
 | File | Checks | What it holds |
 |---|---|---|
 | `progress.ts` | 109 | Version 1 documents written by version 1's own code migrate without loss (two fixtures, 595 and 15,537 bytes), the version 1 string is left in place byte for byte, an unreadable version 2 falls back to it; export and import round-trip; `?noSave` writes nothing |
 | `tide.ts` | 37 | A week is kept at five active minutes; one quiet week between kept weeks is absorbed, two in a row let the run rest and the best run is kept; the marks at 75 and 150 minutes fire once; 1 January 2027 belongs to 2026-W53 |
-| `marks.ts` | 47 | Par is the player's own 60th percentile of the last ten results, from three results on; low water, high water, spring tide; an unfinished result makes no record |
-| `calendar.ts` | 52 | The moon (a mean moon: the fullest night falls within a day of the real full moons of December 2026 and January 2027; a moon night is the full moon and two nights either side), the whale's weekend, two two-day swells a month, the monthly run, hours that stop at 17.4, what is coming |
+| `marks.ts` | 48 | Par is the player's own 60th percentile of the last ten results, from three results on; low water, high water, and spring tide only against a par of the player's own; an unfinished result makes no record |
+| `calendar.ts` | 54 | The moon (a mean moon: the fullest night falls within a day of the real full moons of December 2026 and January 2027; a moon night is the full moon and two nights either side), the whale's weekend, two two-day swells a month, the monthly run, hours that stop at 17.4, what is coming |
 | `log.ts`, `sealegs.ts`, `ghosts.ts` | 36, 34, 61 | Chapters open one kept week after another; entries done early are entered when their chapter opens; sea legs by active minutes with eight looks; the ghost format, twenty malformed runs refused, version 1 paths converted |
 | `week.ts` | 35 | A simulated fortnight on the real document, session, book, ending and composer: the week kept at five minutes, said once; the second chapter found waiting the week after; the lighthouse at 75 minutes; a quiet week absorbed; thirteen days away welcomed with an easy current and no word about absence (38 lines of toasts and endings checked for "missed", "streak", "lost" and their kin: none); two quiet weeks rest the run without calling it broken |
 | `director.ts` | 37 | Every plan of 2027 (3,285: every date, three lengths, three moods) obeys the rules: the easy time after an event at least as long as the event; no two hard leg events in a row; one peak, nothing harder after it; a warm-up first and a glide home last; no event under its least time. The peak falls at 60 to 64 % of a dip, 71 to 77 % of a swim, 67 to 74 % of a voyage. The same date gives the same outing; seven days never give the same events seven times (at least six different events and five different orders in every week); a rating of bad or very hard eases the next outing and only the next; the first current is a five-minute dip with the breach as its skill; the monthly run is offered only when the month asks |
-| `bay.ts` | 60 | On the original bay's recorded depths: all twenty anchors swimmable, 97 clear lines, every anchor reachable; 600 wanders all clear, 100 % setting off the way the player faces; 186 whole routes with a leg for every segment, every stretch clear, every one of 467 event courses the length asked to the metre and nowhere half a metre too shallow; route lengths dip 0.51 to 1.12 km, swim 1.39 to 2.11, voyage 2.48 to 3.35 |
-| `moanara.ts` | 19 | The same over the Moanara Isles' depths (see "Two worlds" above and `DECISIONS.md`): all twenty original anchors swimmable there, no clear line lost, the point moved to (240, 262), 186 routes laid with nothing to note, 467 courses right |
-| `outing.ts` | 79 | The state machine with a simulated player on the real bay: a follower reaches the ending of 18 outings with every event taken and every rest long enough (longest wait at a closed gate 13.8 s); a fast swimmer waits at gates and never begins early; a slow one still finishes; past a gate declines and costs nothing; sixty metres off the current for half a minute and it waits where it was; a quarter of an hour stopped anywhere changes nothing; the glide brings the ending to a player who never arrives; Finish at any moment ends it once; the hand-over at the float in both directions; and seventeen checks that free flight asks nothing |
-| `events.ts` | 125 | Each of the four pace events, the monthly run and the four stand-ins through begin, update, number, end and abandon, with their first pars |
-| `luma.ts` | 55 | The swimming body's limits; she holds her lead at any pace, waits, comes back for a player who leaves and keeps them company on the current's side, leaps when they leap, shows a move; bides where the water was left while the player is in the air, and is leading again within twelve seconds of their return |
+| `bay.ts` | 69 | On the original bay's recorded depths: all twenty anchors swimmable, 97 clear lines, every anchor reachable; 600 wanders all clear, 100 % setting off the way the player faces; 186 whole routes with a leg for every segment, every stretch clear, every one of 467 event courses the length asked to the metre and nowhere half a metre too shallow; route lengths dip 0.51 to 1.12 km, swim 1.39 to 2.11, voyage 2.48 to 3.35; a craft's gate stood off from her berth: seventy metres from where she lies, at the start of a course still as long as was asked, facing down it, and ahead of a boat at her berth or rounding the float's end |
+| `moanara.ts` | 21 | The same over the Moanara Isles' depths (see "Two worlds" above and `DECISIONS.md`): all twenty original anchors swimmable there, no clear line lost, the point moved to (240, 262), 186 routes laid with nothing to note, 467 courses right |
+| `outing.ts` | 97 | The state machine with a simulated player on the real bay: a follower reaches the ending of 18 outings with every event taken and every rest long enough (longest wait at a closed gate 13.8 s); a fast swimmer waits at gates and never begins early; a slow one still finishes; past a gate declines and costs nothing; sixty metres off the current for half a minute and it waits where it was; a quarter of an hour stopped anywhere changes nothing; the glide brings the ending to a player who never arrives; Finish at any moment ends it once; the hand-over at the float in both directions, with the craft brought home after an event that was finished, left, declined or passed by; a gate in sight from 75 m and come to by any way; and seventeen checks that free flight asks nothing |
+| `events.ts` | 134 | Each of the four pace events, the monthly run and the four stand-ins through begin, update, number, end and abandon, with their first pars; crossing a gate's line (through from either side, past only close by the post); a card that asks for a calm sea |
+| `luma.ts` | 60 | The swimming body's limits; she holds her lead at any pace, waits, comes back for a player who leaves and keeps them company on the current's side, leaps when they leap, shows a move; bides where the water was left while the player is in the air, and is leading again within twelve seconds of their return |
 | `freebody.ts` | 31 | A craft of chapter 0 on a saving profile at chapter one: open, offered by the fleet, boarded by both arms, never said to be "for a later page"; its page and its events belong to chapter three; the stand-in flyer |
-| `ribbon.ts`, `session.ts`, `passages.ts` | 23, 15, 6 | Where the motes go and which way the pulse runs; active time is counted only from rhythm the tracker counted, and kicks only while swimming; passage marks |
+| `ribbon.ts`, `session.ts`, `passages.ts` | 25, 15, 6 | Where the motes go and which way the pulse runs; active time is counted only from rhythm the tracker counted, and kicks only while swimming; passage marks |
+| `whale.ts` | 11 | The humpback's place is her brain's, never her group's; where she will be along her route; and two facts read from the vendored engine's own source that this rests on (it sets `brain.position` every frame and never moves `group`), so a new engine that moves her some other way fails here |
 
 What these do not show: that any of it is seen, understood or enjoyed. A rule that holds in a test
 is a rule that holds, nothing more.
@@ -129,82 +135,154 @@ is a rule that holds, nothing more.
 
 Every run is `tools/playtest/play.mjs tidewater --policy=cur-… --inject`: a synthetic body moves in
 front of the game's own tracker input, at a person's rates, seeing the game a reaction time late;
-no key is pressed unless the line says so. Runs are played one at a time against a frozen copy of
-the game (`cur-snapshot-server.sh`), uncaptured unless it says otherwise. The Mac was shared with
-other sessions' play in every one of them, so the frame rates here are not measurements.
+no key is pressed unless the line says so. Runs are played against a frozen copy of the game
+(`cur-snapshot-server.sh` on the Mac, `fly-box.sh serve` on the box), uncaptured unless it says
+otherwise. Both machines were shared with other sessions' play in every run, so no frame rate here
+is a measurement (50.7 to 60 a second on the Mac; 38 to 48 on the box's AMD card with two games on it).
 
-Twenty-six runs were played to a report on 2026-12-09 between 04:30 and 09:15 EST (228 minutes of
-play; 22 with the policy's own PASS, four failures described below; two more were lost when the page
-could not hand its samples back), in three rounds: play everything; fix what it shows; play again. The reports, a row per run and each outing as composed
-beside as played are in the run record (`Context Dumps/2026-12-06/Tidewater 02 The Current run
-(2026-12-06)/evidence/played by body (2026-12-09)/`); `cur-report.mjs` makes those two files from
-the runs. The table is the LATEST run of each outing.
+**Where and when.** On the Mac, 2026-12-09 from 04:30 to 09:15 EST: 26 runs to a report (228 minutes
+of play), in two rounds (play everything; fix what it shows; play the standard set again); two more
+were lost when the page could not hand its samples back. The Mac then stayed under the 8 GiB a run
+needs, and from 09:45 everything was played **on the box** with 04's tools unchanged (`fly-box.sh`,
+the frame mirror; the AMD card, never the RTX): round three, the hand-over seven times, Keel's own
+five policies three times in all, the Moanara Isles, recorded runs; and then, after two faults were found
+at noon, **everything again** (12:22 to 14:31: the standard set and the hand-over in both worlds, the personas, decline, wander, the fortnight and free flight, 21 runs, and three more recordings). The reports, a row per run and each outing as composed
+beside as played, are in the run record (`Context Dumps/2026-12-06/Tidewater 02 The Current run
+(2026-12-06)/evidence/played by body (2026-12-09)/`); `cur-report.mjs` makes those files from the runs.
 
-| Outing | Played of planned | Events, in order (number, mark) | Peak at | The policy's verdict |
+**What the policy's PASS means**: the outing went from the standing start to the ending by body, was
+closed by raising both arms, and every rest was at least as long as the event before it. It does NOT
+mean every event was taken (three hand-over plays "passed" with the boat's event passed by), and it
+does NOT mean an event was about what its name says:
+
+**Two faults that passing runs hid, found at noon on 2026-12-09.** (1) *The escort was never swum
+beside the humpback.* Tidewater poses her meshes itself and leaves her `group` at the world's
+origin; the director read the group, led every player to (0, 0, 0) in the shallows off the float,
+and counted seconds near that point. It "passed" with high water in a dozen runs, in both worlds.
+It was found because the Moanara Isles gave lower numbers, by sampling her place beside the
+player's in one run. (2) *A boat's event began with its far mark behind her*: see "Looked at".
+Both are fixed in `2518f92`. **Every run in the tables below was played after that**; every escort
+number, and every hand-over, recorded before it is void and is kept in the record only as what
+was played.
+
+**The original island** (`2518f92`, on the box, 12:30 to 13:34 EST):
+
+| Outing | Played of planned | Events, in order (number, mark) | Peak at | Verdict |
 |---|---|---|---|---|
-| Swim, Regular, 2026-12-20 (hour 12.2) | 10:13 of 10:00 | narrows 5, high water; the escort 39 s, high water; deep hold 15 s, low water; against the tide (the peak) 337 m, low water | 80 % | PASS |
-| Swim, Regular, 2026-12-21 (hour 8.6), all-out allowed | 8:21 of 9:25 | the escort 23 s, high water; deep hold 10 s, low water; narrows 4, high water; porpoise sprint (the peak) 28.4 s, low water | 77 % | PASS |
-| Swim, Regular, 2026-12-22 (hour 15.2) | 9:53 of 10:10 | porpoise sprint 28.4 s, low water; the escort 39 s, high water; breach line 6.4 m, low water; against the tide (the peak) 319 m, low water | 81 % | PASS |
-| Dip, Regular, 2026-12-21 | 3:34 of 3:50 | the escort 30 s, high water; porpoise sprint (the peak) 26.2 s, low water | 63 % | PASS |
-| Voyage, Regular, 2026-12-22, all-out allowed | 16:56 of 17:20 | deep hold 24 s, high water; the escort 49 s, high water; narrows 7, high water; against the tide (the peak) 336 m, low water; narrows 7, high water | 75 % | PASS |
-| Swim, Newcomer, 2026-12-20 | 10:32 of 10:00 | narrows 5, high water; the escort 39 s, high water; deep hold 19 s, high water; against the tide (the peak) 308 m, low water | 82 % | PASS |
+| Swim, Regular, 2026-12-20 (hour 12.2) | 9:13 of 10:20 | narrows 5, high water; the escort 39 s, high water; against the tide (the peak) 335 m, low water; narrows 5, high water | 60 % | PASS |
+| Swim, Regular, 2026-12-21 (hour 8.6), all-out allowed | 7:51 of 9:25 | the escort 26 s, high water; deep hold 12 s, low water; porpoise sprint (the peak) 26.5 s, low water; narrows 4, high water | 65 % | PASS |
+| Swim, Regular, 2026-12-22 (hour 15.2) | 9:16 of 10:20 | porpoise sprint 28.5 s, low water; the escort 38 s, high water; against the tide (the peak) 328 m, low water; narrows 5, high water | 60 % | PASS |
+| Dip, Regular, 2026-12-21 | 3:31 of 3:50 | the escort 31 s, high water; porpoise sprint (the peak) 25.8 s, low water | 61 % | PASS |
+| Voyage, Regular, 2026-12-22, all-out allowed | 16:05 of 17:20 | deep hold 24 s, high water; the escort 44 s, high water; narrows 7, high water; against the tide (the peak) 335 m, low water; narrows 7, high water | 76 % | PASS |
+| **The hand-over at the float** (a swim with a row in it, 2026-12-22), ninth play | 11:55 of 10:40 | the crossing (rowboat) 4.9 m a stroke, high water; narrows 5, high water; pod run (the peak) 52, high water; narrows 5, high water | 80 % | **PASS, every event taken** |
+
+**The Moanara Isles** (this branch at `2518f92` merged with `bodyarcade-tidewater-archipelago` at
+`aa4cfad` in a disposable copy on the box, `fly-box.sh trial`; nothing merged or committed anywhere;
+type-check and every no-browser check passed in the merge first). The same six, 12:22 to 13:27:
+
+| Outing | Played of planned | Events, in order (number, mark) | Peak at | Verdict |
+|---|---|---|---|---|
+| Swim, Regular, 2026-12-20 | 8:59 of 10:20 | narrows 5, high water; the escort 39 s, high water; against the tide (the peak) 337 m, low water; narrows 5, high water | 61 % | PASS |
+| Swim, Regular, 2026-12-21, all-out allowed | 7:56 of 9:25 | the escort 29 s, high water; deep hold 11 s, low water; porpoise sprint (the peak) 27 s, low water; narrows 4, high water | 65 % | PASS |
+| Swim, Regular, 2026-12-22 | 8:58 of 10:20 | porpoise sprint 28.5 s, low water; the escort 38 s, high water; against the tide (the peak) 339 m, low water; narrows 5, high water | 60 % | PASS |
+| Dip, Regular, 2026-12-21 | 3:34 of 3:50 | the escort 29 s, high water; porpoise sprint (the peak) 26.3 s, low water | 60 % | PASS |
+| Voyage, Regular, 2026-12-22, all-out allowed | 16:06 of 17:20 | deep hold 26 s, high water; the escort 47 s, high water; narrows 7, high water; against the tide (the peak) 339 m, low water; narrows 7, high water | 73 % | PASS |
+| The hand-over at the float, 2026-12-22 | 11:53 of 10:40 | the crossing (rowboat) 4.6 m a stroke, high water; narrows 5, high water; pod run (the peak) 57, high water; narrows 5, high water | 79 % | **PASS, every event taken** |
+
+The two worlds now agree to within a few seconds and a few metres in every row. No route had
+anything to note in either (no stretch laid twice, no course cut short). In these twelve runs the
+player was never more than 2.7 s without the light or an event to follow, and the longest wait at a
+gate that was still gathering was 7.1 s.
+
+**What the true escort did to the clock.** The swims now play 83 to 90 % of their planned time
+(7:51 to 9:16), where the same swims had played 89 to 100 % in round three: about a minute of each
+had been the swim to the world's origin. The dip and the voyage play 92 and 93 %. Most of what is
+left is a FIRST outing's: its first stretches are laid for a nominal 4.2 m/s, the Regular swims
+5.2, and every run in these tables starts from nothing (`?noSave`). In the simulated fortnight
+below, where the player's own pace is carried from one outing to the next as it is for anyone who
+saves, the first dip played 91 % of its plan and the five after it 98 to 107 %. The rest is the
+narrows, which ends when its last gate is threaded, ten seconds inside its forty.
+
+**Other players, and players who do not follow** (original island, `2518f92`, on the box, 13:38 to
+14:31):
+
+| Outing | Played of planned | Events, in order (number, mark) | Peak at | Verdict |
+|---|---|---|---|---|
+| Swim, Newcomer, 2026-12-20 | 9:46 of 10:20 | narrows 5, high water; the escort 38 s, high water; against the tide (the peak) 306 m, low water; narrows 5, high water | 61 % | PASS |
 | Dip, Newcomer, 2026-12-22 | 3:59 of 4:00 | porpoise sprint 29.6 s, low water; against the tide (the peak) 261 m, low water | 65 % | PASS |
-| Voyage, Tired, 2026-12-21, all-out allowed | 15:35 of 15:45 | the escort 21 s, high water; deep hold 11 s, low water; narrows 4, high water; porpoise sprint (the peak) 32.9 s, low water; narrows 4, high water | 75 % | PASS |
+| Voyage, Tired, 2026-12-21, all-out allowed | 14:44 of 15:45 | the escort 31 s, high water; deep hold 10 s, low water; narrows 4, high water; porpoise sprint (the peak) LEFT, as that persona leaves the hard ones once tired; narrows 4, high water | none taken | PASS |
 | Dip, Tired, 2026-12-20 | 3:43 of 4:00 | narrows 4, high water; against the tide (the peak) 278 m, low water | 62 % | PASS |
-| Swim, Regular, leaving every other gate (`cur-decline`), 2026-12-21 | 8:12 of 9:25 | the escort LEFT; deep hold 9 s, low water; narrows LEFT by swimming wide of its post; porpoise sprint (the peak) 26 s, low water | 78 % | PASS (two left, the rest taken, the ending reached) |
+| Swim, Regular, leaving every other offer (`cur-decline`), 2026-12-21 | 8:20 of 9:25 | the escort LEFT (she was let pass); deep hold 9 s, low water; porpoise sprint (the peak) LEFT by swimming wide of its post; narrows 4, high water | none taken | PASS (two left, the rest taken, the ending reached) |
 
-Every one of these ran from the standing start to the ending, was closed by raising both arms, and
-kept the rule that a rest is at least as long as the event before it. In no run was the player
-more than 2.8 s without the light or an event to follow; the longest wait at a gate that was still
-gathering, over all twenty-six runs, was 11.1 s. Frame rates were 50.7 to 60 a second with other
-sessions' games on the same Mac (not measurements).
-
-| Scenario | Result |
+| Scenario | Result (all on the box after `2518f92`, original island) |
 |---|---|
-| A simulated fortnight (`cur-week`): six dips in one page, the game's clock moved on between them, `?journey` | PASS. The week was kept on the second day (6.9 active minutes); the second chapter was found on the Monday after and not before; after six days away the sixth outing was a welcome back (a dip of two events, nothing all-out) and no toast or ending mentioned the days away; the tide then read two weeks running. Marks at the end: 3 low water, 4 high water, no spring tide |
-| Free flight (`cur-freeflight`, `?journey` at chapter one, the stand-in flyer) | PASS on the fourth play. 158 s in the air before setting off (141 m away, 31 s of it over land, 48 wing beats) and 95 s from the middle of a rest: nothing was asked either time; the current stayed "offered", then set aside with its clock stopped (41.5 s before and after); Luma bided within 8 m of where the water was left; 56.5 active seconds in 63 s of beating and 1.1 s more in 95 s of gliding; no kicks counted; then the dip to its ending |
-| Wander (`cur-wander`) | PASS on the second play: 53 m off the way for 16 s in a rest, the current waited where it was, Luma came back for the player; the camera lost the player for 3 s in an event and play carried on; Finish pressed at 210 s gave the ending |
-| Rival runs (`cur-rival` as Newcomer, Regular, Chaser, the wreck-to-temple passage) | Three runs kept (7.7, 7.2 and 7.0 s) and written to `progress/rivals.data.ts` as Wren, Tamsin and Odo. They are close together: the passage is short and the personas differ little over it. 09 makes proper ladders |
-| The hand-over at the float (a swim with a row in it) | **NOT passed.** Played twice. Both times the way led to the float and both arms boarded a craft; the first time the test policy then steered the dolphin it had left, the second it had boarded the seaplane moored beside the rowboat. Both were faults of the policy and are fixed (the outing now also names the craft it is waiting for, and says so to a player aboard the wrong one); a third play was queued when the Mac ran short of disk. The hand-over's rules hold in `outing.ts` (twelve checks); by body it is unproven |
-| Keel's own body policies with the director present (`check.sh --play`) | **NOT run**: refused by the harness for want of disk (6 GiB free at 09:15) |
+| A simulated fortnight (`cur-week`): six dips in one page, the game's clock moved on between them, `?journey` | PASS. The week was kept on the second day (8 active minutes by then); the second chapter was found on the Monday after and not before; after six days away the sixth outing was a welcome back (a dip of two events, calm) and no toast or ending mentioned the days away; the tide then read two weeks running. Twelve events, all taken (the escort twice: 31 and 33 s beside her). Marks at the end: 4 low water, 3 high water, no spring tide. Played of planned: 209 of 230 s on the first day, then 258 of 245, 252 of 245, 251 of 255, 257 of 240, 243 of 235 |
+| Free flight (`cur-freeflight`, `?journey` at chapter one, the stand-in flyer) | PASS. 158 s in the air before setting off (140 m away, 31 s of it over land, 48 wing beats) and 100 s from the middle of a rest (367 m away): nothing was asked either time; the current stayed "offered", then set aside with its clock stopped (50.7 s before and after); Luma bided all the while, within 8 and 10 m of where the water was left; 56.3 active seconds in 63 s of beating and 1.1 s more while gliding; no kicks counted; then the dip to its ending (narrows, pod run) |
+| Wander (`cur-wander`) | PASS on its second play here: 72 m off the way for 20 s in a rest, the current waited where it was, Luma came back for the player; the camera lost the player for 3 s in an event and play carried on; Finish pressed at 210 s gave the ending. (The first play's verdict said Luma had not come back: she had, half a second after the test stopped looking. The test's window, `c337cbb`.) |
+| Rival runs (`cur-rival` as Newcomer, Regular, Chaser, the wreck-to-temple passage; Mac, morning) | Three runs kept (7.7, 7.2 and 7.0 s) and written to `progress/rivals.data.ts` as Wren, Tamsin and Odo. They are close together: the passage is short and the personas differ little over it. 09 makes proper ladders |
+| Keel's own body policies with the director present (`check.sh --play`: the tour, Breach, the scull, the rowboat, the kernel seams) | **All five PASS**, three times on the box: at `a4c924d`, at `9cf07a8` and at `64aa8a4`, the last code (tour 4 of 4; at least two real jumps in three rounds; boarded, rowed out and back and stepped off by body in both boats; every seam read from outside) |
 
-**What the rounds changed.** Round one (the whole set, 05:00 to 07:27): a first try earned spring
-tide; the Regular's swims took 8:21 to 9:35 of 10:00 and the voyage 13:12 of 17:25; the porpoise
-sprint was composed as a minute's peak and over in 26 s; the fortnight ended on "Come after dark";
-a persona that meant to leave a gate was through it two seconds after it was shown. Each was fixed
-(see "Decisions"). Round two (the five standard outings again, 08:00 to 09:15): 89 to 102 % of
-planned time where round one was 75 to 96 %, the voyage 16:56 of 17:20. It left one thing: the
-peak of a swim at 77 to 81 % of the outing. Round three changes the swim's shape for that
-(`a235482`: two events, the peak, one easy event after) and has NOT been played: its three swims
-are queued behind the same shortage of disk.
 
-Three of the first-round failures were the test policy's own (it cut inside a gate's post when it
-meant to pass; it turned from its own heading and strayed 14 m; it steered a dolphin it had
-left). They are in the record, with their reports, as failures of the test.
+**What the rounds changed.** Round one (the whole set, on the Mac, 05:00 to 07:27): a first try
+earned spring tide; the Regular's swims took 8:21 to 9:35 of 10:00 and the voyage 13:12 of 17:25;
+the porpoise sprint was composed as a minute's peak and over in 26 s; the fortnight ended on "Come
+after dark"; a persona that meant to leave a gate was through it two seconds after it was shown.
+Each was fixed (see "Decisions"). Round two (the five standard outings again, 08:00 to 09:15): the
+voyage 16:56 of 17:20; it left the peak of a swim at 77 to 81 % of the outing. Round three (on the
+box, the swim's new shape: two events, the peak, one easy event): the swims' peaks at 62 to 65 %.
+Round four (after noon's two faults): the tables above.
+
+**The hand-over, play by play** (it took nine, and a recording). One and two (Mac): the policy
+steered the dolphin it had left; then boarded the seaplane moored beside the rowboat (the outing now
+says which craft it wants, and tells a player aboard another). Three: the policy leaned the wrong way
+and rowed at the float. Four to six: the whole hand-over by body, but the boat's own event passed by
+each time, and that found three faults of the GAME: a craft was not brought home after an event that
+was passed by, and the outing then "waited for a dolphin" with the player aboard (`144143f`); the
+gate's line lay behind a boat leaving the float (`3dc52a3`, since replaced); and passing a gate was
+judged up to 45 m from it, so a boat rounding the end of the float had "passed" a gate she had not
+yet turned toward (`637237f`: through is from either side, past is close by the post). The policy's
+rowing was rewritten after Keel's own (`tw-row.mjs`). Seven (both worlds): every event taken, 1.3
+and 1.9 m a stroke. Then the recording showed what those numbers meant: she had gone through the
+gate toward the pier and spent the event turning round. Eight (recorded) and nine, with the gate out
+along her course (`2518f92`): 4.9 and 4.6 m a stroke, and the way home twice as long.
+
+**Faults of the test, kept as such.** Six failures were the synthetic player's own and are in the
+record with their reports: it cut inside a gate's post when it meant to pass; it turned from its own
+heading and strayed 14 m; the three hand-over faults above; and, coming to a gate from one side, it
+aimed on past the gate from nine metres off and crossed the line outside the post, which read as
+"declined" on 2026-12-20 in both worlds three times (fixed in the policy at `36fc796`: it steers
+between the posts until it is on the gate's axis). That last one first looked like the game's, and
+two changes were made to the game while finding it (a wide crossing counts only for a player off
+the way; the crossing rule above); both stand on their own tests.
 
 What these do not show: whether a person finds the way, wants the events, or feels led rather than
-pulled. The synthetic player is told where the light's next turn is; a person has to see it.
+pulled. The synthetic player is told where the light's next turn is; a person has to see it. A
+synthetic rower who gets through a gate says nothing about whether a person can. And the synthetic
+swimmer cannot swim as slowly as the humpback: it stays "beside her" by circling her.
 
 ### 3. Looked at
 
-Three looks so far. Each found faults, and each fault was changed; the pictures are in the run
-record (`Context Dumps/2026-12-06/Tidewater 02 The Current run (2026-12-06)/`), in dated folders,
-each with a README that says what its pictures show.
+Five looks so far. Each found faults, and each fault was changed; the pictures are in the run record
+(`Context Dumps/2026-12-06/Tidewater 02 The Current run (2026-12-06)/`), in dated folders, each
+with a README that says what its pictures show.
 
 | When | What was looked at | What it showed | What was changed |
 |---|---|---|---|
 | 2026-12-06 | Stills at nine hours of the day, above and under water; Luma; the light as first built; a contact sheet of the first dip | The world is black under water from 18.0 and everywhere at night; the light was a few dots of a few pixels; Luma renders and leaps; every frame of the dip was black (hour 18.3) | The stand-in hour stops at 17.4; motes about a metre across and brighter |
 | 2026-12-08 | Sixteen frames of a captured dip in daylight (hour 15.2), three stills from it, one from 22 m up | The way could be followed from the chase camera as a row of soft orbs; the gate's name and "gathering" read; the number panel reads; from above the light burned to white; Luma was hidden behind the player's own dolphin or lost in the haze; under water one line of light sat behind the dolphin; the cue line was half covered by Tidewater's own pill | Toned down (3.6 times daylight, not 9); motes fixed in the world with a pulse for direction (moving ones smeared); Luma 8.5 m ahead and 3.4 m to one side; a lane of light either side under water; gate posts lit below the surface; the cue mirrored into the pill |
-| 2026-12-09 | 27 stills in three sets (hour 14.5): the chase camera, Luma from six metres, the light from above, a gate from the chase camera and from above, and the chase camera while a test hook steered the dolphin along the way through a gate and the narrows | From above the water the light reads as a line and is not burnt out; a gate reads as a gate from above and, under water, as a lit corridor to two lit posts; the cue reads in the pill. Faults: a lane light at the camera burnt out a sixth of the frame; the lane's near end was faded away; **Luma was not in frame at all** (she was 43 m ahead, by a fault in her leading that had been there since she was written); two clocks at once in an event; "your usual" on a first try | A light about to touch the camera shrinks away; the lane is closer-set, nearer a dolphin's depth, at half strength from five metres; Luma's place is a place in the world and she holds 7.5 to 9 m; one number at a time; "your usual" only when it is |
+| 2026-12-09, morning | 27 stills in three sets (hour 14.5): the chase camera, Luma from six metres, the light from above, a gate from the chase camera and from above, and the chase camera while a test hook steered the dolphin along the way through a gate and the narrows | From above the water the light reads as a line and is not burnt out; a gate reads as a gate from above and, under water, as a lit corridor to two lit posts; the cue reads in the pill. Faults: a lane light at the camera burnt out a sixth of the frame; the lane's near end was faded away; **Luma was not in frame at all** (she was 43 m ahead, by a fault in her leading that had been there since she was written); two clocks at once in an event; "your usual" on a first try | A light about to touch the camera shrinks away; the lane is closer-set, nearer a dolphin's depth, at half strength from five metres; Luma's place is a place in the world and she holds 7.5 to 9 m; one number at a time; "your usual" only when it is |
+| 2026-12-09, 11:00 (on the box) | 25 stills, one every eleven seconds, of a whole dip under the chase camera (hour 14.5; a test hook steers the dolphin along the way, so this is what a player who follows would see) | Luma in frame, eight or nine metres ahead; a gate named, lit and explained in the pill from 45 m; the pod run with no "your usual" on a first try; a gate's posts lit below the surface; the peak's panel; the ending as the default card draws it. A place card can open over a gate's name, and the event's panel sits over the water just behind the player's dolphin (both the default interface's) | Nothing of mine |
+| 2026-12-09, 12:00 (on the box) | **The hand-over at the float, recorded** (two captured runs of its first 400 s, 39 stills cut from them), and one run sampled for where the humpback was | The way to the float and its cue read. Then three faults the passing runs had hidden: the boat's gate was behind her as she rounded the float, she came back in to it, went through it toward the pier, and **the crossing began with its far mark behind her**; a rower was told to "swim by"; beside the float the fleet's prompt covered the middle of the cue line. And by measuring: **the humpback read at the world's origin**, so the escort had been swum round a point in the shallows | A craft's gate stands out along her course and faces down it (the second recording shows it: the gate ahead in the bay, through it, 4.3 m a stroke ten seconds in, the far mark ahead); the humpback's place is her brain's (a third recording, of a dip, has the first pictures of the escort: the humpback the length of the frame with the player's dolphin at her flipper, 25 s counted; and frames where the synthetic swimmer, circling her, has her out of view); the cue's words for a rower; the cue line taken away while another prompt covers it |
 
-The third set (after the lane's change) shows the lane reading as two converging strings of light
-either side of the dolphin. **Luma leading at her new distance has not been looked at**, nor anything
-since `dccb2dc`.
+Everything changed at noon has been looked at since: the gate, the crossing, the escort, and the
+one line beside the float (that last in the Moanara Isles, the only pictures of this prompt's work
+in that world).
 
-Not looked at, by anyone or anything: each event in play other than the pod run, the breach line and
-against the tide (frames of those three exist); the hand-over at the float; the ghost and rival
-swimmers; the ending card as 07 will draw it (the default card draws two of the four beats); the
-bay at any hour but 14.5 to 15.4; anything in the Moanara Isles.
+Not looked at, by anyone or anything: each event in play other than the pod run, the breach line,
+against the tide, the escort and the rowboat's crossing; the ghost and rival swimmers; the ending card as 07
+will draw it (the default card draws two of the four beats); the bay at any hour but 14.5 to 15.4;
+anything in the Moanara Isles (played there, by numbers only); a hand-over in any craft but the
+rowboat.
 
 ### 4. What a person must judge
 
@@ -226,9 +304,9 @@ forward to or as being told to wait.
 | "Use the kernel's marker kit" for the ribbon | Gates, buoys and labels use the kit; the ribbon is a renderer of its own (`Lights.js`) | The kit's ribbon is a line of wands. The contract says "02 draws its own current". 08 can replace the renderer (`arcade.current.lights`) |
 | The hour of day and the weather from the date | The hour is set (a stand-in); the weather is only words and a number (`current:day`) | 08 owns how the world looks. And the world cannot yet show an evening or a night under water (measured: `DECISIONS.md`) |
 | "The humpback's first weekend" | A date in the calendar and a line in the log; she swims the bay every day | Her route is in the vendored engine; rarity is 08's to arrange |
-| Rival runs "made with the existing closed-loop player" | The policy and the exporter are written; see "Automated play" for whether the runs exist | The Mac had no room for game runs on three days of four |
+| Rival runs "made with the existing closed-loop player" | Three runs on one passage (the wreck to the temple), made with `cur-rival` and written to `rivals.data.ts` | The other passages and proper ladders are 09's |
 | (version 3) "a scenario ... with a stand-in craft of `chapter: 0`" | `?standin=flyer`: a glider with no model, flown by leaning and by the arms | 05 has not started; the rule had to be playable by body now |
-| (version 3) run the director's tests on the box | Done through `store.sh box-run` from a copy in `work/02-current/checkout/`, at each milestone; the Mac runs them too before every commit | Both: the box is the record the note asks for, the Mac is the quick check |
+| (version 3) run the director's tests on the box; scenario runs move there once 04 has proven browser play on it | Both done: the tests from a copy in `work/02-current/checkout/` at each milestone (the Mac runs them too before every commit), and from 09:45 on 2026-12-09 every scenario run, with 04's `fly-box.sh` | The Mac had no room; 04's entry of 05:05 says how |
 | The escort, "accepted by swimming through its gate" | Accepted by coming within 21 m of her | She moves |
 
 ## Decisions, with reasons
@@ -251,23 +329,48 @@ forward to or as being told to wait.
 | Spring tide needs the player's own par (three results); "your usual" and the bar's marks are shown only then | A first try earned spring tide twice in the first whole swim |
 | In the Moanara Isles only the lighthouse point moves, to (240, 262), with no new anchor | An added anchor between the mouth and the point was offered as an event site, and the water east of it is too shallow to lay a course from |
 | Policies keep one state sample in ten and read markers, the prompt and the clock on demand | Two long runs were lost when the page could not hand back a sample for every frame |
+| Easy stretches are laid as long as asked (a wander ends at 96 % of its length, a tenth more is asked for rounding, the way home goes by two places when one leaves it short) | The first voyage ran 13:12 of 17:25 |
+| A gate is in sight, lit and named, from the last 75 m of the way to it | It first appeared seven metres short of itself: nobody could look at it and choose |
+| A swim is two events, the peak, one easy event, the glide | Its peak fell at 77 to 81 % of the outing in play; now 62 to 65 % |
+| The stand-ins take the times of the cards they stand in for | A sprint composed as a minute's peak was over in 26 s |
+| The ending's last line promises a night, the whale or a swell only once the world publishes its own time | "Come after dark" in a build whose night is black |
+| The hand-over says which craft it wants, and tells a player aboard another one | Both arms board whichever craft is on offer when they rise; the test boarded a seaplane |
+| A craft taken for an event is always brought home when what comes next is not hers, however the event went | An event passed by left the player aboard with the way leading to a swimmer's gate |
+| A craft's gate, come to from the float, is the first point of the event's course at least 70 m from where she lay (at most 60 m along it), faces down the course, is 18 m wide, and the course from it is still the length asked | At the course's start it was behind a boat's shoulder as she rounded the float: in the recording she came back in to it, went through it toward the pier, and the event began with its far mark behind her |
+| The humpback's place is her brain's (`app.whale.brain.position`), never her group's | Tidewater poses her meshes itself and leaves her `group` at the world's origin: the escort had been led to (0, 0, 0) and "passed" a dozen plays there |
+| The cue line is taken away while another owner's prompt is in Tidewater's pill | The pill lies over the middle of the line: beside the float neither could be read |
+| Through a gate counts from either side; past it counts only going on, within twelve metres of a post | A rowed boat turns wide; and at 45 m a boat rounding the float had "passed" a gate she had not turned toward |
+| A card may ask for a calm sea (`conditions: 'calm'`), and is held back only when the world has SAID the sea is not calm | 03's request. Until 08 publishes the sea the director knows nothing true about it |
+| Play moved to the box (04's tools, the AMD card), and the Moanara Isles were played in a disposable merge there | The Mac stayed under the 8 GiB a run needs; nothing may be merged without Lekan |
 
 ## What is left
 
-Queued on 2026-12-09 behind a Mac that had 6 GiB free (every run needs 8), and to be played as soon
-as there is room; each waits for it:
+Nothing is queued. What the play and the looks leave open, most important first:
 
-1. **The hand-over at the float, a third time**: `rm -rf .local/playtest/scenarios/handover-swim-1222*; tools/playtest/policies/cur-scenarios.sh handover`. Unproven by body until it passes.
-2. **Keel's own body policies with the director present**: `TIDEWATER_URL=http://127.0.0.1:5302 tools/arcade/check.sh --play` (tour, Breach, both rowing boats, the kernel seams).
-3. **Round three by body**: the three swims with the new shape (`cur-scenarios.sh standard` after deleting the three `swim-regular-*` folders). Expect the peak near 65 to 70 % of the outing.
-4. **A look at what changed last**: `fixtures/stills/a-whole-dip-every-eleven-seconds.json` follows a whole dip with a still every eleven seconds (Luma leading at 7.5 to 9 m; a gate in sight from 75 m; the pod run and against the tide; the glide home; the ending card). Nothing has been looked at since `dccb2dc`.
+1. **A person.** Everything under "What a person must judge", with the four items added at 12:35
+   on 2026-12-09 in `HUMAN_TEST_ADDITIONS.md` (the boat's gate, rowing through it, the one line
+   beside the float, the escort beside her). No part of this prompt has been played by one.
+2. **A first outing plays short** (a swim 83 to 90 % of its planned time, about a minute; later
+   outings 98 to 107 %): see "What the true escort did to the clock". A first-time player's pace is
+   not known when the first stretches are laid. If a person's first swim feels short, the remedy is
+   to carry each stretch's unspent seconds into the next easy one; it is untried, and it changes
+   every route's length, so it wants a round of play of its own.
+3. **The hand-over outing runs over** (11:55 of 10:40): two minutes of rowing home after a
+   fifty-second crossing. The composer plans a boat's event as if it began and ended at the float;
+   it could plan the way out and the way home. And only the rowboat's hand-over has been played or
+   looked at: the scull's and the seaplanes' get their gates by the same rule.
+4. **The synthetic swimmer circles the humpback.** The escort counts a player within 19 m of her;
+   whether a person can hold her pace (1.5 m/s at the surface, 2.6 below) at the dolphin's speeds
+   is the verb's and a person's to say. If they cannot, the escort wants a rule about staying with
+   her that does not need matching her speed.
+5. **In the Moanara Isles** everything has been played by numbers and nothing looked at. When that
+   world is merged (First Light's), `cur-scenarios.sh standard` and `handover` once more in the
+   merged build, and one look.
+6. Rivals are three runs 0.7 s apart on one short passage: placeholders for 09's ladders.
 
-Not queued:
-
-5. **In the Moanara Isles** nothing has been swum. When that world is merged, play `cur-scenarios.sh standard` once in each world.
-6. **A person.** Everything under "What a person must judge". No part of this prompt has been played by one.
-
-Known and not mine to fix: the default interface draws the event's panel over the dolphin's tail and
-two of the ending's four beats (07); a place card can open over a gate's name (07); the cue is
-readable only because it is mirrored into Tidewater's pill (07 replaces that); the world cannot show
-an evening or a night under water (08).
+Known and not mine to fix: the default interface draws the event's panel over the water just behind
+the player's dolphin, two of the ending's four beats, and a place card over a gate's name (07); the
+cue line lies under Tidewater's pill and is readable only because it is mirrored into the pill, and
+is taken away while another owner's prompt is there (07 places it properly); the world cannot show
+an evening or a night under water, and does not yet say what its sea is doing (08); the harness
+keeps a state sample for every frame unless a policy asks otherwise (09).
