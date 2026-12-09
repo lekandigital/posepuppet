@@ -29,7 +29,17 @@ export class ArchipelagoReef extends Reef {
 
 		}
 
-		this.terrain = { seagrass: sg, res: VIEW, origin: VIEW_ORIGIN, heightAt: ( x, z ) => real.heightAt( x, z ) };
+		// the view: the three fields the mask lookup reads; everything else is the real terrain's
+		const over = { seagrass: sg, res: VIEW, origin: VIEW_ORIGIN };
+		this.terrain = new Proxy( real, {
+			get( t, k ) {
+
+				if ( k in over ) return over[ k ];
+				const v = t[ k ];
+				return typeof v === 'function' ? v.bind( t ) : v;
+
+			},
+		} );
 		try {
 
 			return super.placeMeadows( rng, stats );
