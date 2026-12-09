@@ -1,0 +1,45 @@
+--- vendor/tidewater/src/world/Vegetation.js	2026-12-08 21:48:18
++++ src/archipelago/ArchipelagoVegetation.js	2026-12-09 01:26:58
+@@ -1,19 +1,23 @@
+-import * as THREE from '../engine/index.js';
+-import { G } from '../core/Globals.js';
+-import { VegSite, scatterVegetation, buildGrassMask, RULES } from './vegetation/Scatter.js';
+-import { VegType, LodLevel } from './vegetation/InstanceLOD.js';
+-import { GrassField } from './vegetation/GrassField.js';
+-import { uCamPos, uGustOffset, UNDER_FERN_FADE } from './vegetation/VegNodes.js';
++// ArchipelagoVegetation — Tidewater's world/Vegetation.js (vendored, pinned 4811ba4, never edited)
++// with one difference: plants are placed by ArchipelagoScatter.js instead of vegetation/Scatter.js
++// (the original imports its scatter by name, so it cannot be handed another one). Every geometry,
++// material, LOD level and the grass field are the engine's own, imported in place.
++import * as THREE from '../../vendor/tidewater/src/engine/index.js';
++import { G } from '../../vendor/tidewater/src/core/Globals.js';
++import { VegSite, scatterVegetation, buildGrassMask, RULES } from './ArchipelagoScatter.js';
++import { VegType, LodLevel } from '../../vendor/tidewater/src/world/vegetation/InstanceLOD.js';
++import { GrassField } from '../../vendor/tidewater/src/world/vegetation/GrassField.js';
++import { uCamPos, uGustOffset, UNDER_FERN_FADE } from '../../vendor/tidewater/src/world/vegetation/VegNodes.js';
+ 
+ // WGSL variant index of an instance (VegNodes.vegVariantOf)
+ const variantOf = ( seed, isShrub ) => `vegVariantOf( ${ seed }, ${ isShrub } )`;
+ import {
+ 	buildPalmNear, buildPalmFar, buildUnderstory, buildCanopyNear, buildTreeNear, buildShrubNear,
+ 	lobeVariantGeometry, LOBE_TABLE, TREE_VARIANTS, SHRUB_VARIANTS, UNDERSTORY, buildBroadleaf, BROADLEAF, buildMonsteraMesh, buildBananas,
+-} from './vegetation/PlantGeometry.js';
+-import { createPlantLeafMaterial, createCanopyMaterial, createCanopyBakeMaterials, impostorColor, uCanopyNear } from './vegetation/VegMaterials.js';
+-import { ImpostorAtlas, buildImpostorQuad } from './vegetation/Impostors.js';
+-import { LeafAtlas } from './vegetation/LeafTextures.js';
++} from '../../vendor/tidewater/src/world/vegetation/PlantGeometry.js';
++import { createPlantLeafMaterial, createCanopyMaterial, createCanopyBakeMaterials, impostorColor, uCanopyNear } from '../../vendor/tidewater/src/world/vegetation/VegMaterials.js';
++import { ImpostorAtlas, buildImpostorQuad } from '../../vendor/tidewater/src/world/vegetation/Impostors.js';
++import { LeafAtlas } from '../../vendor/tidewater/src/world/vegetation/LeafTextures.js';
+ 
+ // Island vegetation: coconut palms along the back of the beach (leaning to the sea), a closed
+ // rainforest canopy on the hillsides and gullies thinning into scattered trees and shrub
+@@ -91,7 +95,7 @@
+ const BANANA_FADE = [ 100, 120 ];
+ const CANOPY_FAR = [ 2600, 2800 ];
+ 
+-export class Vegetation {
++export class ArchipelagoVegetation {
+ 
+ 	constructor( { scene, terrain, village = null } ) {
+ 

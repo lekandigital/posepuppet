@@ -139,6 +139,28 @@ export class DolphinAppUI {
 
 		} } );
 		dol.addButton( { label: 'Recenter chase camera (R)', icon: 'camera', onClick: () => app.dolphin && app.dolphin.rig.recenter() } );
+		// ARCHIPELAGO: which world this page built. It is chosen at load (the terrain, the shore field
+		// and everything planted on them are built once), so the other one is a reload away.
+		{
+
+			const w = { world: app.world };
+			const wf = play.addFolder( 'World', { icon: 'layers', open: false } );
+			wf.addSelect( {
+				label: 'Islands', object: w, key: 'world', segmented: true,
+				tooltip: 'Moanara Isles: Moanara Nui and Moanara Iti, the two-island archipelago in 8 km of sea. Original island: Tidewater\'s own island exactly as it shipped. Changing it reloads the page.',
+				options: [ { label: 'Moanara Isles', value: 'archipelago' }, { label: 'Original island', value: 'legacy' } ],
+				onChange: ( v ) => {
+
+					const u = new URL( location.href );
+					u.searchParams.delete( 'legacy' );
+					if ( v === 'legacy' ) u.searchParams.set( 'world', 'legacy' ); else u.searchParams.delete( 'world' );
+					location.href = u.toString();
+
+				},
+			} );
+
+		}
+
 		if ( app.additions ) {
 
 			const add = play.addFolder( 'Scenery additions', { icon: 'layers' } );

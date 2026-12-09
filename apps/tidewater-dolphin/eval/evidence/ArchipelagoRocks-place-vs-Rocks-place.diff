@@ -1,0 +1,49 @@
+--- vendor/tidewater/src/world/Rocks.js (Rocks._place)
++++ src/archipelago/ArchipelagoRocks.js (_place)
+@@ -137,14 +137,16 @@
+ 		}
+ 
+ 		// ---- grid scan: shore boulders, talus, hillside outcrops, headland scatter
++		// MOANARA: the land's bounding box (Tidewater: z -880 .. 330, x -640 .. 640)
++		const lb = T.landBounds;
+ 		const step = 2.2;
+-		for ( let z = - 880; z < 330; z += step ) {
++		for ( let z = lb.z0 - 40; z < lb.z1 + 40; z += step ) {
+ 
+-			for ( let x = - 640; x < 640; x += step ) {
++			for ( let x = lb.x0 - 40; x < lb.x1 + 40; x += step ) {
+ 
+ 				const jx = x + ( rand() - 0.5 ) * step, jz = z + ( rand() - 0.5 ) * step;
+ 				const h = T.heightAt( jx, jz );
+-				if ( h < - 7 || h > 250 ) continue;
++				if ( h < - 7 || h > 600 ) continue; // (MOANARA: outcrops up to the summits; Tidewater: 250)
+ 				const r = rockAt( jx, jz );
+ 				const u = rand();
+ 
+@@ -193,8 +195,9 @@
+ 			const seeds = [];
+ 			for ( let k = 0; k < 400 && seeds.length < 3; k ++ ) {
+ 
+-				const x = side < 0 ? - 195 + rand() * 60 : 145 + rand() * 60;
+-				const z = - 70 + rand() * 90;
++				// MOANARA: the ends of the home cove's beach (Tidewater: x -195 .. -135 / 145 .. 205, z -70 .. 20)
++				const x = side < 0 ? - 165 + rand() * 60 : 95 + rand() * 60;
++				const z = - 60 + rand() * 100;
+ 				const h = T.heightAt( x, z );
+ 				if ( h < - 1.5 || h > 2.5 || rockAt( x, z ) < 0.25 ) continue;
+ 				if ( seeds.some( ( q ) => Math.hypot( q[ 0 ] - x, q[ 1 ] - z ) < 14 ) ) continue;
+@@ -224,10 +227,12 @@
+ 		if ( T.rubble ) {
+ 
+ 			const res = T.res;
+-			for ( let z = - 120; z < 360; z += 3 ) for ( let x = - 420; x < 420; x += 3 ) {
++			// MOANARA: every shallow shelf round both islands (Tidewater: z -120 .. 360, x -420 .. 420), and
++			// the rubble mask is indexed by the terrain's texel (the original assumes 1 m)
++			for ( let z = lb.z0 - 260; z < lb.z1 + 260; z += 3 ) for ( let x = lb.x0 - 260; x < lb.x1 + 260; x += 3 ) {
+ 
+ 				const jx = x + ( rand() - 0.5 ) * 3, jz = z + ( rand() - 0.5 ) * 3;
+-				const i = Math.floor( jx - T.origin ), j = Math.floor( jz - T.origin );
++				const i = Math.floor( ( jx - T.origin ) / T.texel ), j = Math.floor( ( jz - T.origin ) / T.texel );
+ 				if ( i < 0 || j < 0 || i >= res || j >= res ) continue;
+ 				if ( T.rubble[ j * res + i ] < 170 || rand() > 0.12 ) continue;
+ 				const h = T.heightAt( jx, jz );

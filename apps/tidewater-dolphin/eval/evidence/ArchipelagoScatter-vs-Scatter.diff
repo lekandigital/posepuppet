@@ -1,0 +1,160 @@
+--- vendor/tidewater/src/world/vegetation/Scatter.js	2026-12-08 21:48:18
++++ src/archipelago/ArchipelagoScatter.js	2026-12-09 01:26:58
+@@ -1,7 +1,21 @@
+-import * as THREE from '../../engine/index.js';
+-import { Noise2D, mulberry32, smoothstep, clamp } from '../../util/Noise.js';
+-import { WORLD } from '../WorldLayout.js';
+-import { getDetailTexture } from '../terrain/DetailTextures.js';
++// ArchipelagoScatter — vegetation placement for the Moanara Isles.
++//
++// A derived copy of Tidewater's world/vegetation/Scatter.js (vendored, pinned 4811ba4, never edited):
++// the same land cover, the same exclusion rules, the same per-type scattering and grass mask. The
++// original scatters over a fixed rectangle around its one island (x -660..660, z -900..320) and
++// knows one beach (the bay); those are constants inside its functions, so they cannot be reached
++// from outside. What differs here (each marked `MOANARA:`):
++//
++//   1. the scatter covers the land's bounding box (terrain.landBounds) and skips the sea early
++//   2. "the headlands south of the bay line" (wind-shaped scattered trees instead of closed forest)
++//      became a test of the place itself: near a cliffed shore, or high on the massif
++//   3. every low sandy shore gets what the bay's beach has: a fringe of coconut palms behind the
++//      strand (the Sound, the west beach, the lagoon and the ponds), dune grass, sea oats, creeper
++//   4. the grass mask is built over the land rows, not z -950..0
++import * as THREE from '../../vendor/tidewater/src/engine/index.js';
++import { Noise2D, mulberry32, smoothstep, clamp } from '../../vendor/tidewater/src/util/Noise.js';
++import { WORLD } from '../../vendor/tidewater/src/world/WorldLayout.js';
++import { getDetailTexture } from '../../vendor/tidewater/src/world/terrain/DetailTextures.js';
+ 
+ // CPU-side vegetation placement: land cover, exclusion zones and per-type scattering.
+ //
+@@ -171,6 +185,36 @@
+ 	inBay( x, z ) {
+ 
+ 		return Math.abs( x - 10 ) < 235 && z > - 245 && z < - 30;
++
++	}
++
++	// MOANARA: signed coast distance (m; < 0 on land) from the terrain's coast field
++	coast( x, z ) {
++
++		return this.terrain.coastDistance( x, z ).d;
++
++	}
++
++	// MOANARA: the back of a low sandy shore other than the home bay's (the Sound's long beach, the
++	// west beach, the lagoon, the ponds): within `reach` m of the water where the shore is soft
++	strand( x, z, reach = 95 ) {
++
++		const t = this.terrain;
++		if ( ! t.softShore ) return 0;
++		const d = this.coast( x, z );
++		if ( d > 0 || d < - reach ) return 0;
++		return this._mask( t.softShore, x, z, 1 / 255 ) * ( 1 - smoothstep( reach * 0.75, reach, - d ) );
++
++	}
++
++	// MOANARA: wind-shaped ground (scattered trees and clumps, not a closed forest): behind a
++	// cliffed shore, and on the high ridges and summits. Tidewater: "z > Z1", its two headlands.
++	windward( x, z, c ) {
++
++		if ( c.h > 300 ) return true;
++		const d = this.coast( x, z );
++		if ( d < - 130 ) return c.h > 230 && c.gully < 0.3;
++		return this.strand( x, z, 130 ) < 0.35 && ! this.inBay( x, z );
+ 
+ 	}
+ 
+@@ -294,13 +338,17 @@
+ const KIND = { PALM: 1, TREE: 2, BANANA: 3, SHRUB: 4, YOUNG: 5, FERN: 6, BROAD: 7 };
+ 
+ // Jittered-grid dart throwing over a rectangle.
++// (MOANARA: nine tenths of the land's bounding box is sea: those samples stop here)
+ function scatter( rand, x0, z0, x1, z1, step, fn ) {
+ 
++	const T = _site.terrain;
+ 	for ( let z = z0; z < z1; z += step ) {
+ 
+ 		for ( let x = x0; x < x1; x += step ) {
+ 
+-			fn( x + rand() * step, z + rand() * step );
++			const px = x + rand() * step, pz = z + rand() * step;
++			if ( T.heightAt( px, pz ) < 1.5 ) continue;
++			fn( px, pz );
+ 
+ 		}
+ 
+@@ -340,9 +388,10 @@
+ 	const TAU = Math.PI * 2;
+ 	const c = {};
+ 
+-	// island bounds (land lies roughly within these); the headlands either side of the bay reach
+-	// south to z ~ +320 (HZ1)
+-	const X0 = - 660, X1 = 660, Z0 = - 900, Z1 = - 20, HZ1 = 320;
++	// MOANARA: the land's bounding box (Tidewater: X0 = -660, X1 = 660, Z0 = -900, Z1 = -20 and
++	// HZ1 = 320 for the headlands; here the windward test replaces the Z1 line)
++	const lb = site.terrain.landBounds;
++	const X0 = lb.x0 - 8, X1 = lb.x1 + 8, Z0 = lb.z0 - 8, Z1 = lb.z1 + 8, HZ1 = Z1;
+ 
+ 	// --- broadleaf trees: a closed canopy on the forest ground (hillsides, gullies), thinning at
+ 	// the forest edge into scattered trees; a few lone trees on the meadow ----------------------
+@@ -353,7 +402,7 @@
+ 		const clump = N.fbm( x / 60, z / 60, 3 ) * 0.6 + N2.fbm( x / 17, z / 17, 2 ) * 0.4;
+ 		let p = c.forest > 0.5 ? 0.9 : smoothstep( 0.15, 0.5, c.forest ) * 0.38 * smoothstep( - 0.25, 0.2, clump ) + 0.008;
+ 		// headlands (south of the bay line): wind-shaped scattered trees and clumps, not a closed forest
+-		if ( z > Z1 ) p = c.forest > 0.5 ? 0.45 * smoothstep( - 0.2, 0.2, clump ) : p;
++		if ( site.windward( x, z, c ) ) p = c.forest > 0.5 ? 0.45 * smoothstep( - 0.2, 0.2, clump ) : p;
+ 		if ( c.forest <= 0.5 ) p += headland( x, z, c ) * ( 0.9 * smoothstep( - 0.2, 0.2, clump ) + 0.1 );
+ 		if ( rand() > p ) return;
+ 		// crowns must not overhang the houses: trunks >= 7 m from footprints / boardwalks
+@@ -402,6 +451,25 @@
+ 
+ 	} );
+ 
++	// MOANARA: the same fringe behind every other low sandy shore — the long beach of the Sound,
++	// the west beach, the east coast, the lagoon and the ponds (a little thinner than the bay's)
++	scatter( rand, X0, Z0, X1, Z1, 3.8, ( x, z ) => {
++
++		if ( site.inBay( x, z ) ) return;
++		const st = site.strand( x, z, 110 );
++		if ( st < 0.3 ) return;
++		site.cover( x, z, c );
++		const grove = N.fbm( x / 48, z / 48, 3 ) + 0.4 * N2.fbm( x / 17, z / 17, 2 );
++		const band = smoothstep( 1.95, 2.35, c.h ) * ( 1 - smoothstep( 5.6, 8.0, c.h ) );
++		const p = 0.36 * st * smoothstep( - 0.28, 0.22, grove ) * band;
++		if ( rand() > p ) return;
++		if ( ! site.allowed( x, z, c, { minH: 2.0, maxBare: 0.2, clear: 3, big: true, maxSand: 1.01, maxPath: 0.5 } ) || c.ny < 0.9 ) return;
++		if ( ! occ.free( x, z, 1.95, 1 ) || ! occT.free( x, z, 1.5, 1 ) ) return;
++		occ.add( x, z, 1.95, KIND.PALM );
++		out.palms.push( beachPalm( x, z, c.h ) );
++
++	} );
++
+ 	// --- a few palms inside the village radius: between the houses and along the beach edge,
+ 	// clear of buildings, boardwalks and the pier path --------------------------------------
+ 	const vc = [];
+@@ -648,11 +716,14 @@
+ 	const data = new Uint8Array( res * res * 4 );
+ 	const N = site.noise, N2 = site.noise2;
+ 	const c = {};
++	const lb = t.landBounds;
++	const iLo = Math.max( 1, Math.floor( ( lb.x0 - 4 - t.origin ) / texel ) ), iHi = Math.min( res - 2, Math.ceil( ( lb.x1 + 4 - t.origin ) / texel ) );
+ 	for ( let j = 1; j < res - 1; j ++ ) {
+ 
+ 		const z = t.origin + ( j + 0.5 ) * texel;
+-		if ( z > 0 || z < - 950 ) continue;
+-		for ( let i = 1; i < res - 1; i ++ ) {
++		// MOANARA: the land rows and columns (Tidewater: z -950 .. 0)
++		if ( z > lb.z1 + 4 || z < lb.z0 - 4 ) continue;
++		for ( let i = iLo; i <= iHi; i ++ ) {
+ 
+ 			const k = j * res + i;
+ 			const x = t.origin + ( i + 0.5 ) * texel;
+@@ -667,7 +738,8 @@
+ 			if ( od < RULES.obstacleClear + 1 ) continue;
+ 			const keep = smoothstep( RULES.spawnClear + 2, RULES.spawnClear + 4, sd ) * smoothstep( RULES.obstacleClear + 1, RULES.obstacleClear + 3.5, od )
+ 				* ( 1 - smoothstep( 0.2, 0.5, c.path ) ) * ( 1 - smoothstep( 0.25, 0.45, c.bare ) );
+-			const bay = site.inBay( x, z );
++			// MOANARA: the backshore flora of the bay grows behind every low sandy shore
++			const bay = site.inBay( x, z ) || site.strand( x, z ) > 0.4;
+ 			const clump = N.noise( x / 7.5, z / 7.5 ) * 0.65 + N2.noise( x / 19, z / 19 ) * 0.35;
+ 
+ 			// tall meadow grass on the open ground, thinning into the forest; trodden near houses
