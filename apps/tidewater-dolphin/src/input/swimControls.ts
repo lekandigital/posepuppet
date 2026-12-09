@@ -350,7 +350,7 @@ export function createSwimControls(win: ControlsWindow = window, hooks: SwimCont
 
     hudTracking = 'live';
     const sig = s!;
-    const targetPitch = clampAxis(sig.axes.leanY);
+    let targetPitch = clampAxis(sig.axes.leanY);
     let targetRoll = clampAxis(sig.axes.leanX);
     let targetTrim = 0;
     if (verbModel && sig.legs) {
@@ -360,6 +360,10 @@ export function createSwimControls(win: ControlsWindow = window, hooks: SwimCont
       else if (sig.axes.tallness > TALL_ON) targetTrim = -(sig.axes.tallness - TALL_ON) / (1 - TALL_ON);
       const range = sig.axes.leanX >= 0 ? verbModel.leanRight : verbModel.leanLeft;
       targetRoll = clampAxis(sig.axes.leanX / Math.max(range, 0.3));
+      // A squat tips the trunk forward, and for a waist-up or seated player the forward fold *is* the squat. That
+      // lean is part of the squat, not a second order to point the nose down: it fades out as the squat reaches the
+      // dive's depth, so the dive is the squat's own sink (which stops about six metres down) and nothing more.
+      if (targetPitch > 0) targetPitch *= 1 - clamp(d / Math.max(verbModel.diveDepth, 1e-3), 0, 1);
     } else if (sig.axes.crouch > CROUCH_ON) targetTrim = (sig.axes.crouch - CROUCH_ON) / (1 - CROUCH_ON);
     else if (sig.axes.tallness > TALL_ON) targetTrim = -(sig.axes.tallness - TALL_ON) / (1 - TALL_ON);
 

@@ -112,6 +112,28 @@ const shotOk = (r: RunResult): boolean => r.shot.airFrames > 0 && r.shot.inFrame
     ok('a newcomer\'s first breach is seen from the waterline there too', first.shots.length >= 1 && first.shots[0].apexM > 1, first.shots[0]);
   }
 
+  // ---- the trunk tipped forward is part of the squat (found 2026-12-09: the waist-up player's fold was also read
+  // as "nose down", so in the bay's deep water it dived to 10 m, once to the sea bed, and surfaced 1.5 to 1.8 s late)
+  {
+    const r = playOffline(await loadPolicy('verb-seated'), { floorM: 14 });
+    const deepest = Math.max(...r.samples.map((x) => -x.s.y));
+    ok('waist-up in 14 m of water: the fold parks the dolphin about six metres down too', deepest < 6.8 && deepest > 4, +deepest.toFixed(2));
+    const rise = list(r.score['stand to surface (ms)']);
+    ok('and sitting tall breaks the surface within 1.4 s', rise.length >= 3 && rise.every((x) => x <= 1400), rise);
+    const top = leapsOf(r).filter((l) => l.tier === 3);
+    ok('the top tier is worth the same there', top.length >= 2 && top.every((l) => l.m > 4.4 && l.m < 5.6), top.map((l) => l.m));
+    ok('every leap keeps its breach shot', r.shots.length === leapsOf(r).filter((l) => l.m >= 1.2).length && shotOk(r), r.shots.length);
+
+    const h = playOffline(await loadPolicy('verb-hinge'), { floorM: 14 });
+    const deepH = Math.max(...h.samples.map((x) => -x.s.y));
+    ok('a standing squat with the trunk tipped 25° forward: the same six metres, not a nose-down dive', deepH < 6.8 && deepH > 4, +deepH.toFixed(2));
+    const riseH = list(h.score['stand to surface (ms)']);
+    ok('stand to surface within 1.4 s', riseH.length >= 4 && riseH.every((x) => x <= 1400), riseH);
+    const after = leapsOf(h).filter((l) => l.t > num(h.mem.trialDoneT));
+    ok('and the leaps are an upright squat\'s: clean, 2.5 m or more', after.length >= 4 && after.every((l) => l.m >= 2.5 && l.entry === 'clean'), after.map((l) => `${l.m.toFixed(2)} ${l.entry}`));
+    ok('each one keeps its breach shot', h.shots.length === leapsOf(h).filter((l) => l.m >= 1.2).length && shotOk(h), h.shots.length);
+  }
+
   // ---- the composition of the breach shot, at the top tier
   {
     const r = playOffline(await loadPolicy('verb-probe'), { flags: 'probe=3,3' });

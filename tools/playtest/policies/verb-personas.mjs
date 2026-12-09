@@ -34,6 +34,8 @@ export const PERSONAS = {
   lazy: { name: 'lazy', performer: { seed: 7, rates: R }, kick: { hz: 1.2, amp: 0.25, jitter: 0 }, squat: 0.6, hold: 1.5, hesitate: 0.3, lean: 9, startLean: 0, reach: false, kickTime: 0,
     // after the trial: half of everything
     after: { kick: { hz: 1.0, amp: 0.125, jitter: 0 }, squat: 0.42, hold: 0.8, standS: 0.55, dipScale: 0.6 } },
+  // a standing player whose squat tips the trunk forward, as most people's does (the others squat with a plumb trunk)
+  hinge: { name: 'hinge', performer: { seed: 1, rates: { ...R, leanY: 90 } }, kick: { hz: 1.2, amp: 0.25, jitter: 0 }, squat: 0.6, hinge: 25, hold: 1.5, hesitate: 0.3, lean: 9, startLean: 0, reach: false, kickTime: 0 },
   seated: { name: 'seated', performer: { seed: 3, framing: 'upper', rates: { ...R, leanY: 60 } }, kick: { hz: 1.2, amp: 0.25, jitter: 0 }, fold: 30, hold: 1.5, hesitate: 0.3, lean: 9, startLean: 0, reach: true, kickTime: 0 },
 };
 
@@ -82,7 +84,7 @@ const PLAYER = function (s, t, mem, P, G) {
   if (mem.calT !== undefined && t - mem.calT < 1.3 && !V.trial) return { tag: 'settling' };
   // after the trial (or with none) a persona may play differently from how it calibrated (lazy)
   const Q = !V.trial && P.after ? Object.assign({}, P, P.after) : P;
-  const squatPose = fold ? { leanY: Q.fold } : { crouch: Q.squat };
+  const squatPose = fold ? { leanY: Q.fold } : Q.hinge ? { crouch: Q.squat, leanY: Q.hinge } : { crouch: Q.squat };
   // a wide circle over the deep water south of the pier (what a guide would lead; the game has none yet).
   // A chain at surge speed covers about 65 m a leap: it needs the room.
   const cx = -10, cz = 125, far = Math.hypot(s.x - cx, s.z - cz);
