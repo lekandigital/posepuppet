@@ -28,7 +28,10 @@
 
 import { OneEuro } from './oneEuro';
 
-export type SwimSource = 'torso' | 'legs' | 'either';
+/** 'none' switches the kick detector off (aboard a craft, where a rower's trunk would otherwise be
+ *  counted as kicking): nothing is counted, and the rate and `active` read as at rest. Added for
+ *  prompt 03's request of 2026-12-08; every other value behaves exactly as before. */
+export type SwimSource = 'torso' | 'legs' | 'either' | 'none';
 
 export interface SwimV2Config {
   source: SwimSource;
@@ -174,6 +177,16 @@ class DipDetector {
     this.active = false;
     this.strength = 0;
     this.lastKickTs = -Infinity;
+  }
+
+  /** the detector is switched off: no rhythm, no dip in progress (the count is kept) */
+  quiet(): void {
+    this.dir = 'rest';
+    this.hasTop = false;
+    this.rate = 0;
+    this.active = false;
+    this.periodMs = null;
+    this.lastFinishTs = null;
   }
 
   /** Advance one frame. `x` null = unavailable this frame (rhythm decays, state holds). Returns true when a kick completed. */
@@ -327,6 +340,12 @@ export class SwimV2 {
       }
     }
     const src = this.cfg.source;
+    if (src === 'none') {
+      // off: the references above keep following the body (so switching back on needs no settling), nothing is counted
+      this.torso.quiet();
+      this.legs.quiet();
+      return;
+    }
     const tKick = this.torso.step(tsMs, src === 'legs' ? null : torsoSig);
     const lKick = this.legs.step(tsMs, src === 'torso' ? null : legsSig);
     if (src === 'torso') {

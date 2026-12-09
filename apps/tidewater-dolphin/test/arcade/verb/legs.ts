@@ -111,6 +111,15 @@ const rates = (crouch: number) => ({ rates: { ...HUMAN_RATES, crouch } });
   ok('waist-up: a torso-ripple kick is not read as a fold', peakDepth(kick, 1) < 0.3 && bursts(kick).length === 0, peakDepth(kick, 1));
 }
 
+// ---- the kick detector can be switched off (aboard a craft: prompt 03's request)
+{
+  const OFF = { swim: { v2: { source: 'none' } }, legs: { on: true } };
+  const off = play([{ dur: 5 }, { dur: 8, cmd: { kick: { hz: 1.2, amp: 0.25 } } }], OFF);
+  ok('swim.v2.source \'none\': no kick is counted, and the rhythm reads as at rest', off.at(-1)!.sig.swim!.count === 0 && off.at(-1)!.sig.swim!.rate === 0 && off.at(-1)!.sig.swim!.active === false, off.at(-1)!.sig.swim);
+  const on = play([{ dur: 5 }, { dur: 8, cmd: { kick: { hz: 1.2, amp: 0.25 } } }], ON);
+  ok('(with it on the same body is counted: about nine kicks)', on.at(-1)!.sig.swim!.count >= 8, on.at(-1)!.sig.swim!.count);
+}
+
 // ---- failure modes
 {
   const drop = play([{ dur: 5 }, { dur: 1.2, cmd: { pose: { crouch: 0.6 } } }, { dur: 1.0, cmd: { pose: { crouch: 0.6 }, dropout: true } }, { dur: 2 }], ON);
