@@ -111,10 +111,12 @@ export interface RowState {
   /** multiplies the hull's forward resistance (1 = the hull as it is). The run a rower has built
    *  lets the boat carry further between strokes: craft/row/run.ts sets it a little under 1 */
   dragScale: number;
+  /** 0..1: the rower is resting with both blades lying on the water (the craft sets it; 0 for the bare physics) */
+  restDrag: number;
 }
 
 export function rowState(x = 0, z = 0, psi = 0): RowState {
-  return { x, z, psi, u: 0, v: 0, w: 0, bladeForce: [0, 0], bladeSlip: [0, 0], thrust: 0, boatPower: 0, distance: 0, dragScale: 1 };
+  return { x, z, psi, u: 0, v: 0, w: 0, bladeForce: [0, 0], bladeSlip: [0, 0], thrust: 0, boatPower: 0, distance: 0, dragScale: 1, restDrag: 0 };
 }
 
 /**
@@ -167,6 +169,9 @@ export function rowStep(h: RowHull, s: RowState, oars: [OarCommand, OarCommand],
   const over = Math.max(0, au - 0.75 * h.hullSpeed);
   Fz -= Math.sign(s.u) * (h.dragK * s.dragScale * au * au + h.waveK * over * over * over);
   Fx -= h.lateralK * s.v * Math.abs(s.v) + 40 * s.v;
+  // resting on her blades (0..1, set by the craft when her rower has stopped and she has run down):
+  // two blades lying on the water hold a boat against a breeze as nothing else about her does
+  if (s.restDrag > 0) { Fz -= s.restDrag * (26 * s.u + 30 * s.u * au); Fx -= s.restDrag * 60 * s.v; }
   T -= h.yawDamp[0] * s.w + h.yawDamp[1] * s.w * Math.abs(s.w);
   // a moving hull tracks: the keel resists yaw more with speed
   T -= 60 * au * s.w;

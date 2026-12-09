@@ -46,7 +46,8 @@ export default {
         const ph = mem.sPh;
         return { tag, pose: ph < 0.36 ? { ...base, handsFwd: 0, crouch: 0, leanY: -4 } : { ...base, handsFwd: 1, crouch: 0.5, leanY: 10 } };
       }
-      return { tag, pose: base, row: { spm, amp: goal.persona === 'lazy' ? 0.5 : easy ? 0.6 : 1 } };
+      // (easy: shorter strokes with the arms; for a rower whose reach was learnt from whole strokes a full arm stroke is already an easy one)
+      return { tag, pose: base, row: { spm, amp: goal.persona === 'lazy' ? 0.5 : easy ? (goal.persona === 'whole' ? 1 : 0.6) : 1 } };
     };
     // hold water: sit down low (standing), or both arms out wide (seated)
     const hold = (tag) => ({ tag, pose: seated ? { armsOut: 1 } : { crouch: 0.7 } });

@@ -106,6 +106,8 @@ export class RowingCraft {
 		this.shipAcc = 0;
 		this.rough = 0.05;
 		this.workAcc = [ 0, 0 ];
+		this.windLow = { x: 0, z: 0 };
+		this.restT = 0; this.restOn = 0;
 		this.dipNow = [ null, null ]; // each working oar's dip as last set against the sea (dipLive)
 		this.acc = 0;
 		this.speed = 0;
@@ -345,6 +347,17 @@ export class RowingCraft {
 			}
 
 			s.dragScale = this.run.dragScale();
+			// The wind she feels is the wind at the water in the lee of an island, about half of what
+			// Tidewater blows at 10 m (a quarter of the force). The whole of it sailed a resting shell
+			// off at over a metre a second and blew a rower who was paddling gently in away from the
+			// float (row-outing-whole, 2026-12-09).
+			this.windLow.x = ctx.wind.x * 0.5; this.windLow.z = ctx.wind.z * 0.5;
+			// Resting on her blades: when her rower has stopped and she has run down, the blades are
+			// laid on the water, as a sculler does to sit steady, and they hold her against the breeze
+			const idle = ! this.rower.rowing && this.rower.oars[ 0 ].depth < 0.01 && this.rower.oars[ 1 ].depth < 0.01;
+			this.restT = idle ? this.restT + dt : 0;
+			this.restOn += ( ( idle && this.restT > 1.2 && this.speed < 1.2 ? 1 : 0 ) - this.restOn ) * Math.min( 1, dt / 0.6 );
+			s.restDrag = this.restOn;
 			this.acc += Math.min( dt, 0.1 );
 			const hstep = 1 / 120;
 			let catchNow = false, releaseNow = false;
@@ -352,7 +365,7 @@ export class RowingCraft {
 
 				if ( this.mode === 'body' ) { this.follow.u = s.u; rowerFollow( h, this.rower, this.follower, this.follow, hstep ); }
 				else { rowerStep( h, this.rower, this.intent, hstep ); this.intent.finishNow = false; }
-				rowStep( h, s, this.rower.oars, hstep, ctx.wind );
+				rowStep( h, s, this.rower.oars, hstep, this.windLow );
 				this.peakForce = Math.max( this.peakForce, Math.abs( s.bladeForce[ 0 ] ), Math.abs( s.bladeForce[ 1 ] ) );
 				catchNow = catchNow || this.rower.catchNow;
 				releaseNow = releaseNow || this.rower.releaseNow;
@@ -517,7 +530,9 @@ export class RowingCraft {
 		// the blades). So she does what a rower does in a chop: buries the blades deeper and carries
 		// them higher on the way back, the rougher it is
 		const more = clamp( ( this.rough - 0.03 ) * 1.6, 0, 0.14 );
-		const want = - ( S.blade.buried + more ) * c.depth + ( S.blade.clear + more * 0.6 ) * ( 1 - c.depth ); // the blade's middle above the sea
+		// (resting on her blades, they lie on the water: just proud of it)
+		const clear = ( S.blade.clear + more * 0.6 ) * ( 1 - this.restOn ) + 0.02 * this.restOn;
+		const want = - ( S.blade.buried + more ) * c.depth + clear * ( 1 - c.depth ); // the blade's tip above the sea
 		o.blade.getWorldPosition( _g );
 		const err = ( _g.y - this.sea.h ) - want; // above 0: the blade is too high
 		return ( this.dipNow[ i ] = clamp( this.dipNow[ i ] + clamp( err / S.blade.mid, - 0.2, 0.2 ), - 0.6, 0.95 ) );

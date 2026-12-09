@@ -73,6 +73,8 @@ interface Rig {
   run(seconds: number, drive: (t: number) => Record<string, unknown> | null): void;
   signal(): BodySignal | null;
   t: number;
+  /** the wind over the water, m/s (world x, z): calm unless a check sets it */
+  wind: { x: number; z: number };
 }
 
 /** a player aboard a boat: performer → continuity → body-input (rowing profile, upright taken as the standing start does) → craft */
@@ -103,11 +105,12 @@ function aboard(id: Boat, persona: Persona, qs = '', at?: { x: number; z: number
   core.recenter();
   core.setConfig({ events: { recenter: { armsOutMin: 2 } } });
   core.setConfig(craft.bodyConfig());
-  const rig: Rig = { craft, bus, heard, hosted, splashes: 0, t: 0, signal: () => sig, run: () => {} };
+  const wind = { x: 0, z: 0 };
+  const rig: Rig = { craft, bus, heard, hosted, splashes: 0, t: 0, signal: () => sig, run: () => {}, wind };
   const ctx = {
     keys: { down: () => false, hit: () => false }, signal: null as BodySignal | null, frame: null, now: 0, source: 'body', keyboardUntil: 0,
     events: [] as Record<string, unknown>[], bus, terrain, colliders: { resolveCapsule() {} },
-    spray: { emit() { rig.splashes++; } }, wind: { x: 0, z: 0 }, waterH: 0, water: () => ({ h: 0, nx: 0, ny: 1, nz: 0 }),
+    spray: { emit() { rig.splashes++; } }, wind, waterH: 0, water: () => ({ h: 0, nx: 0, ny: 1, nz: 0 }),
   };
   craft.moor();
   craft.enter(ctx);
@@ -287,9 +290,30 @@ for (const id of ['scull', 'rowboat'] as Boat[]) {
   // heeled 6 degrees and riding 10 cm high over a trough, the sea amidships 0.3 m up a swell
   c.sea.h = 0.3; c.float.y = 0.3 - c.spec.draft + 0.1; c.float.roll = 0.105; c.float.pitch = 0.03;
   setPose(c.root, c.s.x, c.float.y, c.s.z, c.s.psi, c.float.pitch, c.float.roll);
+  c.restOn = 0;
   const design = blades(1, false), buried = blades(1, true), clear = blades(0, true);
+  c.restOn = 1;
+  const resting = blades(0, true);
+  c.restOn = 0;
   const B = c.spec.blade;
-  ok(`${id}, heeled and riding high in a sea: both blades are put ${Math.round(B.buried * 100)} cm under the water for the pull and ${Math.round(B.clear * 100)} cm clear of it for the recovery (by the design angles one rowed the air)`, buried.every((y) => Math.abs(y + B.buried) < 0.03) && clear.every((y) => Math.abs(y - B.clear) < 0.03) && Math.max(...design) > 0.05, { 'by the design angles': design, buried, clear });
+  ok(`${id}, heeled and riding high in a sea: both blades are put ${Math.round(B.buried * 100)} cm under the water for the pull and ${Math.round(B.clear * 100)} cm clear of it for the recovery (by the design angles one rowed the air); at rest they lie on the water`, buried.every((y) => Math.abs(y + B.buried) < 0.03) && clear.every((y) => Math.abs(y - B.clear) < 0.03) && resting.every((y) => Math.abs(y - 0.02) < 0.03) && Math.max(...design) > 0.05, { 'by the design angles': design, buried, clear, resting });
+}
+
+// ------------------------------------------------------------------ a breeze: she is not sailed away, and her run is her own
+// In the page a rower paddling gently in to the float was blown away from it (row-outing-whole,
+// 2026-12-09): Tidewater's default breeze is 7 m/s, and the whole of it on a shell that slips
+// through the water as she does sailed her off at over a metre a second.
+{
+  const r = aboard('scull', 'regular', '', { x: 5, z: 60, psi: 0 });
+  r.wind.z = 7; // on her stern: she heads +z, and a shell runs before the wind as before nothing else
+  r.run(40, () => ({}));
+  const drift = r.craft.s.u, lying = r.craft.restOn;
+  r.wind.z = 0;
+  r.run(25, (t) => stroke('regular', t, 24));
+  const u0 = r.craft.speed;
+  r.run(1.5, () => ({}));
+  const u1 = r.craft.speed;
+  ok('at rest in a 7 m/s breeze dead astern she lies on her blades and is carried at under a quarter of a metre a second; after her last stroke she runs on as before (the blades are laid on the water only when she has run down)', drift > 0 && drift < 0.25 && lying > 0.95 && u0 > 3 && u1 > 0.78 * u0, { 'drift, m/s': r2(drift), 'on her blades': r2(lying), 'at the last stroke': r2(u0), '1.5 s later': r2(u1) });
 }
 
 // ------------------------------------------------------------------ the free camera: a boat in hand is not sent home
