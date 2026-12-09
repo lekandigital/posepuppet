@@ -112,7 +112,7 @@ export class RowingCraft {
 		this.shipAcc = 0;
 		this.rough = 0.05;
 		this.workAcc = [ 0, 0 ];
-		this.camRise = 0; this.endsSeen = false; this.seaAtCam = 0; this.seaCamRate = 0;
+		this.camRise = 0; this.endsSeen = false; this.seaAtCam = 0; this.seaCamRate = 0; this.camDt = 1 / 60;
 		this.windLow = { x: 0, z: 0 };
 		this.restT = 0; this.restOn = 0;
 		this.dipNow = [ null, null ]; // each working oar's dip as last set against the sea (dipLive)
@@ -463,7 +463,7 @@ export class RowingCraft {
 		// for the camera (camera()): the sea where the camera is, and how fast it is rising there
 		const seaCam = Number.isFinite( ctx.waterH ) ? ctx.waterH : w.h;
 		this.seaCamRate += ( clamp( ( seaCam - this.seaAtCam ) / Math.max( dt, 1 / 240 ), - 3, 3 ) - this.seaCamRate ) * Math.min( 1, dt / 0.15 );
-		this.endsSeen = !! ends; this.seaAtCam = seaCam;
+		this.endsSeen = !! ends; this.seaAtCam = seaCam; this.camDt = Math.min( dt, 0.1 );
 		const f = this.float, om = S.freq, z = 0.55;
 		const fx = Math.sin( s.psi ), fz = Math.cos( s.psi );
 		const ny = Math.max( w.ny, 0.3 );
@@ -816,7 +816,12 @@ export class RowingCraft {
 		}
 
 		const want = clamp( need - ( yb + height ), 0, 3.5 );
-		this.camRise += ( want - this.camRise ) * ( want > this.camRise ? 0.35 : 0.03 ); // up at once, down gently
+		// Up at once; down over about four seconds. The next crest is a few seconds behind this one, and
+		// a camera that came straight back down was caught by it (a third recording: still lost her in
+		// six frames of 48 and went under in two). Held up, it rides above the sea it is in: about half
+		// a metre higher than on calm water in the inner bay, a metre and a half in the open sea.
+		const dt = this.camDt;
+		this.camRise += ( want - this.camRise ) * ( want > this.camRise ? 1 - Math.exp( - dt / 0.06 ) : 1 - Math.exp( - dt / 4 ) );
 		return { dist, height, rise: this.camRise, lookAhead: c.lookAhead + 1.2 * k, lookUp: c.lookUp, stiff: 2.2, follow: 3.4 + 2.6 * home };
 
 	}

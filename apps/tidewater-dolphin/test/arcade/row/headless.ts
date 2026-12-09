@@ -346,8 +346,10 @@ for (const id of ['scull', 'rowboat'] as Boat[]) {
   frames(-0.4);
   const rise = r.craft.camera().rise, over = eye() - 0.6;
   r.sea.h = 0; r.camSea = 0;
-  frames(0, 600);
-  ok('the chase camera is kept well above the highest sea round her: with her in a trough and the sea 60 cm up where the camera is, it lifts by about half a metre and looks down at her from 60 cm above that sea; on flat water nothing changes', flat < 0.05 && rise > 0.4 && rise < 2.5 && over > 0.58 && r.craft.camera().rise < 0.1, { 'on flat water': r2(flat), 'in the trough': r2(rise), 'the camera above the sea where it is, m': r2(over), after: r2(r.craft.camera().rise) });
+  frames(0, 60);
+  const held = r.craft.camera().rise;
+  frames(0, 1200);
+  ok('the chase camera is kept well above the highest sea round her: with her in a trough and the sea 60 cm up where the camera is, it lifts by about half a metre and looks down at her from 60 cm above that sea; it stays up for the next crest (most of the lift still there a second later) and is back down in twenty seconds of flat water', flat < 0.05 && rise > 0.4 && rise < 2.5 && over > 0.58 && held > 0.6 * rise && r.craft.camera().rise < 0.1, { 'on flat water': r2(flat), 'in the trough': r2(rise), 'the camera above the sea where it is, m': r2(over), 'a second after the sea goes flat': r2(held), 'twenty seconds after': r2(r.craft.camera().rise) });
   // a crest at her stern point, between the camera and her: the camera's line to her deck must clear it
   r.sea.h = -0.6; r.camSea = -0.5;
   for (let i = 0; i < 240; i++) { q.version++; q.cpu[9 * 4] = -0.6; q.cpu[10 * 4] = 0.5; r.run(1 / 60, () => ({})); r.craft.camera(); }
