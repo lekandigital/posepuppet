@@ -24,6 +24,7 @@ const BERTHS: Record<string, { x: number; off: number; boardSide: number }> = {
 /** what this module needs of a seaplane (Seaplane.js is plain JavaScript) */
 interface Plane {
   id: string; kind: string; assist: AssistLevel; view: number; phase: string;
+  s: { mode: 'water' | 'air' };
   cockpitCamera(cam: unknown): void;
   quayCamera(cam: unknown): void;
   telemetry(): Record<string, unknown>;
@@ -82,7 +83,20 @@ export default defineModule({
       id: 'craft/seaplane', order: 35,
       drive(_dt, paused) {
         const c = arcade.fleet.active as unknown as Plane | null;
-        if (!c || c.kind !== 'fly' || paused) return;
+        if (!c || c.kind !== 'fly') return;
+        // A flying aircraft is not a boat. The fleet points Tidewater's boat-wake simulation at the craft in hand and
+        // scales the wake's height and foam by her wakeScale() (0 in the air). But the simulation also churns and
+        // aerates the water under "the boat" in proportion to its speed, whatever that scale is: under an aircraft
+        // at 70 to 190 m/s it drew a pale, foam-flecked patch on the sea beneath her (stills of 2026-12-09, held
+        // low over the shallows), and in flight a trail. So while she is off the water the simulation is told what
+        // is true: nothing is moving through the water here. Nothing of the water or the fleet is changed; the wake
+        // she makes afloat, on the step and alighting is as it was.
+        if (c.s.mode === 'air') {
+          const proxy = (arcade.fleet as unknown as { wakeProxy?: { velocity: { set(x: number, y: number, z: number): unknown }; driven: boolean } }).wakeProxy;
+          const wake = (arcade.app as unknown as { wake?: { boat?: unknown } }).wake;
+          if (proxy && wake && wake.boat === proxy) { proxy.velocity.set(0, 0, 0); proxy.driven = false; }
+        }
+        if (paused) return;
         if (VIEWS[c.view] === 'cockpit') c.cockpitCamera(arcade.app.camera);
         // at the berth and while she is cast off: the view from the water, not from behind the pier
         else if (c.phase === 'aboard' || c.phase === 'casting') c.quayCamera(arcade.app.camera);

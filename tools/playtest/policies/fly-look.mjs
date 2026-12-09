@@ -58,9 +58,19 @@ try {
       // a pinned aircraft: held where the still wants her, engine and all, by writing her state back every frame
       const P = window.__PIN, pc = P && window.__ARCADE.fleet.active;
       if (pc) { Object.assign(pc.s, P.s); pc.phase = 'free'; pc.aboardT = 5; pc.pilot.source = 'body'; pc.pilot.notch = P.notch; pc.pilot.lever = pc.notches[P.notch]; }
-      const L = window.__LOOK; if (!L) return; const c = a.camera; c.position.set(L.from[0], L.from[1], L.from[2]); c.up.set(0, 1, 0); c.lookAt(c.position.clone().set(L.to[0], L.to[1], L.to[2])); c.updateMatrixWorld(true); } });
+      const L = window.__LOOK; if (!L) return;
+      if (L.local) {
+        // a camera carried by the aircraft: both points are in her model's own frame (nose -x, y up) and follow her
+        const m = window.__ARCADE.fleet.active && window.__ARCADE.fleet.active.model.root;
+        if (!m) return;
+        const c = a.camera, f = m.localToWorld(c.position.clone().set(L.from[0], L.from[1], L.from[2])), t = m.localToWorld(c.position.clone().set(L.to[0], L.to[1], L.to[2]));
+        c.position.copy(f); c.up.set(0, 1, 0); c.lookAt(t); c.updateMatrixWorld(true);
+        return;
+      } const c = a.camera; c.position.set(L.from[0], L.from[1], L.from[2]); c.up.set(0, 1, 0); c.lookAt(c.position.clone().set(L.to[0], L.to[1], L.to[2])); c.updateMatrixWorld(true); } });
   });
-  const hold = (from, to) => page.evaluate(([f, t]) => { window.__LOOK = f ? { from: f, to: t } : null; }, [from, to]);
+  const hold = (from, to, local = false) => page.evaluate(([f, t, local]) => { window.__LOOK = f ? { from: f, to: t, local } : null; }, [from, to, local]);
+  // where each needle stands, in degrees from its rest (read back from the parts themselves)
+  const needles = () => page.evaluate(() => Object.fromEntries((window.__ARCADE.fleet.active.hands || []).map((x) => { const q = x.h.node && window.__ARCADE.fleet.active.model.nodes[x.h.node].quaternion; return [x.h.node.replace(/^cockpit_/, ''), Math.round(2 * Math.acos(Math.min(1, Math.abs(q.w))) * 57.2958)]; })));
   for (const id of ['m33', 's6b', 'mc72']) {
     await page.evaluate((id) => { const A = window.__ARCADE; if (A.fleet.active) A.fleet.leave(true); A.fleet.board(id); const c = A.fleet.active; c.aboardT = 5; }, id);
     await wait(900); await shot(page, `${id}-aboard-engine-stopped`);
@@ -77,12 +87,12 @@ try {
     // the instrument panel close to, ticking over and then at full power (held at the berth): the needles should have moved
     {
       const P = { m33: [-0.202, -0.418, 0], s6b: [-0.117, 0.54, 0], mc72: [0.296, 0.703, 0] }[id];   // the panel's middle in the model's frame (nose -x)
-      const lift = await page.evaluate(() => window.__ARCADE.fleet.active.seat.lift);
-      const at = [b.x + P[0], P[1] + lift, b.z + P[2]];
-      await hold([at[0] + 0.5, at[1] + 0.12, at[2]], at); await wait(1300); await shot(page, `${id}-panel-ticking-over`);
+      const eye = [P[0] + (id === 'm33' ? 0.36 : 0.42), P[1] + (id === 'm33' ? 0.17 : 0.07), 0];
+      await hold(eye, P, true); await wait(1300); await shot(page, `${id}-panel-ticking-over`);
+      console.log('   ', id, 'needles ticking over (degrees from rest):', JSON.stringify(await needles()));
       await page.evaluate(() => { const c = window.__ARCADE.fleet.active; window.__PIN = { notch: 3, s: { mode: 'water', engine: true, startT: 0, power: 1, x: c.s.x, z: c.s.z, chi: c.s.chi, v: 0, gamma: 0, phi: 0 } }; });
       await wait(3200); await shot(page, `${id}-panel-at-full-power`);
-      console.log('   ', id, 'at full power:', JSON.stringify(await page.evaluate(() => { const t = window.__ARCADE.fleet.active.telemetry(); return { rpm: t.rpm, engineRpm: t.engineRpm, rev: +t.rev.toFixed(2), load: +t.load.toFixed(2) }; })));
+      console.log('   ', id, 'at full power:', JSON.stringify(await page.evaluate(() => { const t = window.__ARCADE.fleet.active.telemetry(); return { rpm: t.rpm, engineRpm: t.engineRpm, rev: +t.rev.toFixed(2), load: +t.load.toFixed(2) }; })), 'needles:', JSON.stringify(await needles()));
       await page.evaluate(() => { window.__PIN = null; const c = window.__ARCADE.fleet.active; c.phase = 'aboard'; c.s.power = 0.2; c.s.v = 0; c.pilot.notch = 1; c.pilot.lever = c.notches[1]; });
       await hold(null, null); await wait(600);
     }
@@ -101,6 +111,7 @@ try {
     await wait(900); await shot(page, `${id}-air-chase`);
     await page.evaluate(() => { const c = window.__ARCADE.fleet.active; c.view = 2; });
     await wait(500); await shot(page, `${id}-air-cockpit`);
+    console.log('   ', id, 'needles in the air at full power:', JSON.stringify(await needles()));
     await page.evaluate(() => { const c = window.__ARCADE.fleet.active; c.view = 0; });
   }
   // ---- 4. the course from the air and the pylon close to, and a lap ghost beside the aircraft
@@ -140,17 +151,21 @@ try {
     return { ground, stall: c.A.stall };
   }, [id, st, notch]);
   const unpin = () => page.evaluate(() => { window.__PIN = null; window.__LOOK = null; });
+  // (near midday, so that a shadow falls close under her and is in the picture: at the default hour the sun is low
+  // and the shadow of an aircraft twelve metres up lies thirty metres off)
+  await page.evaluate(() => { window.__app.settings.timeOfDay = 12.4; });
+  await wait(1500);
   for (const id of ['m33', 's6b', 'mc72']) {
     // over the beach, heading west along it, 12 m up: seen from above and behind, so that her shadow on the sand is in the picture
     let g = await pin(id, { mode: 'air', x: 10, z: -52, h: 12, chi: -Math.PI / 2, k: 1.5 });
-    await hold([10 + 16, g.ground + 12 + 13, -52 + 15], [10 - 3, g.ground + 3, -52 - 2]); await wait(1500); await shot(page, `${id}-low-over-the-beach-shadow-on-land`);
+    await hold([10 + 20, g.ground + 12 + 20, -52 + 19], [10 - 2, g.ground + 2, -52 - 2]); await wait(1800); await shot(page, `${id}-low-over-the-beach-shadow-on-land`);
     // over the shallows off the float, 7 m up, heading east: from the sun's side, low
     await pin(id, { mode: 'air', x: 0, z: 62, h: 7, chi: Math.PI / 2, k: 1.5 });
-    await hold([0 + 15, 9, 62 + 17], [0, 4, 62]); await wait(1500); await shot(page, `${id}-low-over-the-shallows-shadow-on-water`);
+    await hold([0 + 15, 13, 62 + 19], [0, 2, 62]); await wait(4500); await shot(page, `${id}-low-over-the-shallows-shadow-on-water`);
     await hold([0 + 13, 7.6, 62 - 1.5], [0, 7.2, 62]); await wait(1000); await shot(page, `${id}-propeller-at-full-power-from-ahead`);
     // on the step, heading down the bay: spray and wake, from the front quarter and from the side
     await pin(id, { mode: 'water', x: 20, z: 150, chi: 0, k: 0.86 });
-    await hold([20 - 13, 3.2, 150 + 19], [20, 1.2, 150]); await wait(2200); await shot(page, `${id}-on-the-step-spray-from-ahead`);
+    await hold([20 - 13, 3.2, 150 + 19], [20, 1.2, 150]); await wait(5000); await shot(page, `${id}-on-the-step-spray-from-ahead`);
     await hold([20 - 20, 2.4, 150 - 2], [20, 1.4, 150 + 1]); await wait(1000); await shot(page, `${id}-on-the-step-from-the-side`);
     await unpin();
   }
