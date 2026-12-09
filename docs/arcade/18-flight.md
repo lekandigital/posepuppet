@@ -5,8 +5,8 @@ with a Virtual Instructor, War Thunder's keys, its camera, then Arcade and Reali
 response and simple damage, in two phases, without changing the water. Not one of the numbered
 prompts; it took the next free number. Run by Claude Fable 5.2 from the MacBook M5, with every
 test, every browser flight and every picture made on the box (its AMD card; the RTX 3090 Ti was
-never asked). Two helpers (Claude Fable 5.2, reading only) digested nine of the eleven research
-reports. Branch `game/18-flight`, made from `game/04-seaplanes` at `3fae9e1`, with 04's later
+never asked). Three helpers (Claude Fable 5.2, reading only): two digested nine of the eleven
+research reports, one checked every recommendation against the code for the coverage table. Branch `game/18-flight`, made from `game/04-seaplanes` at `3fae9e1`, with 04's later
 commits merged (`a9576f6`, up to `d3ddd77`).
 
 The rules everyone works to are in `CONTRACT.md`. This file is the record: what was built, why it
@@ -60,7 +60,7 @@ set and `?flyBody=classic`, the flyer runs those same two calls for a body.
   WITH in the air is a choice (below, "A body flies the same aircraft"): the rigid aircraft by
   default, or 04's point mass exactly as it was with `?flyBody=classic`.
 - **The interface.** No new HUD, no instruments. Two small marks and one settings sheet (below).
-- **The kernel and the fleet.** Nothing in `kernel/`, `world/Fleet.js` or `index.ts` is edited.
+- **The kernel and the fleet.** This work edits nothing in `kernel/`, `world/Fleet.js` or `index.ts`.
 
 ## Why there is a second airborne model
 
@@ -92,14 +92,14 @@ not numbers. This is built to that description:
 | The aircraft turns only as fast as her aerodynamics allow; she lags the aim | The lag is the model's: roll inertia, wing loading, control power. A racer at 400 km/h takes 6.6 s round a right angle; the M.33 4.2 s |
 | She rolls, pulls, and rolls level as she arrives (the patent's worked example) | The turn asked for is turned into the force her wing must make (the turn's acceleration plus one g upward); she rolls her lift onto it and pulls to its size. As the nose arrives the only force left is one g up: the wings level themselves |
 | Keeps the wing short of critical angle of attack; prevents and recovers spins | A share of the stalling angle (`rules.alpha`); past it the stick goes forward whatever is asked. A spin that has begun: ailerons central, opposite rudder, stick forward |
-| Slows the build-up of g near the structure's limit | `rules.gMax`, `gMin` |
+| Slows the build-up of g near the structure's limit | The load it will ask for is a share of what her structure is given for (`gShare`: nine tenths in Realistic), less what damage has taken |
 | Compensates engine torque | The torque's roll is met with aileron |
 | Optional restriction of control near the ground | `groundAssist` (a switch): a sink limit that falls with height, bank limited within a few spans of the surface |
 | A key held with Mouse Aim on takes that axis; the aim is kept; releasing returns to it | `cmd.manual`: a held channel is the player's; released, it is handed back over 0.18 s without a jump |
 | Opposite keys on one axis cancel to zero (since 21 April 2026) | They do, and still hold the axis |
 | Mouse Aim aligns the aiming reticle, not the zero-lift line | The nose that is brought onto the aim is the fuselage's, the one that is drawn and marked |
 
-Two things are this game's own and are said so in the sheet:
+Two things are this game's own:
 
 - **Small corrections downward are pushed for, large ones rolled over and pulled for.** Under 24
   degrees she pushes (to no more than `rules.pushG`); beyond, she rolls onto her back and pulls.
@@ -140,8 +140,9 @@ Not bound because the aircraft do not have them: landing gear (G), flaps (F), ai
 F, T, L, M, G, B and N already do other things in the game and are left alone.
 
 **Profiles.** *Mouse Aim*: above. *Direct controls*: keys or a pad move the stick and the rudder
-themselves, with the Instructor only guarding the stall and the spin (War Thunder's "Simplified");
-the guard can be switched off. *Mouse joystick*: the mouse is the stick. *Gamepad*: left stick the
+themselves, with the Instructor only guarding the stall and the spin and meeting the swing of the
+take-off run (War Thunder's "Simplified"); the guard can be switched off, and then nothing is done
+to the player's stick at all. *Mouse joystick*: the mouse is the stick. *Gamepad*: left stick the
 stick, right stick the rudder, triggers the throttle, right bumper zoom, left bumper and right stick
 to look; under Mouse Aim a moved stick takes its axis exactly as a key does. *Classic*
 (`?flyControls=classic`, or "Use the old keys"): 04's keys, exactly as they were, with 04's camera
@@ -174,7 +175,8 @@ and 0.1 degree of each other.
 Every figure in `CAMERA` is this project's choice inside the research's starting ranges (it found
 no published War Thunder camera constant and measured none), and is data so that it can be fitted to
 recordings later. One figure is outside the research's range on purpose: the distance is 2.4 spans
-(its range was 1.2 to 2), because at 2 spans the aircraft fills a third of the picture's width.
+(its range was 1.2 to 2), because at 2 spans the aircraft fills over a quarter of the picture's
+width and at 1.2 nearly half; at 2.4 she is a little under a quarter.
 
 ## The marks and the sheet
 

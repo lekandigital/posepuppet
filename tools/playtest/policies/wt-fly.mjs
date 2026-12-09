@@ -11,6 +11,8 @@
 //   classic  04's own keys and chase camera (?flyControls=classic), for stills to set beside the others
 //   stall    Realistic or Arcade: up by Mouse Aim, then the stick held right back by hand with the guard off (a stall,
 //            and in Realistic a dropped wing), then the Instructor given her back to recover
+//   lock     no harness hook at all: a real click on the picture takes the pointer (Pointer Lock), real mouse movement
+//            moves the aim, and unlocking gives it back
 //   dive     up by Mouse Aim, ground assistance off, then straight down at full power: past her never-exceed speed
 //            (in Realistic she flutters and breaks up, falls, and is towed home; in Arcade she does not)
 //
@@ -64,7 +66,7 @@ if (video) {
 
 let result = { plane, preset, piece, profile, ok: false };
 try {
-  await page.goto(`${base}/?noAudio&noCamera&noSave&flyHarness${opt('nodebug') ? '' : '&flyDebug'}&flyMode=${preset}&flyProfile=${profile}${piece === 'classic' ? '&flyControls=classic' : ''}${opt('flags') ? '&' + opt('flags') : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.goto(`${base}/?noAudio&noCamera&noSave${piece === 'lock' ? '' : '&flyHarness'}${opt('nodebug') ? '' : '&flyDebug'}&flyMode=${preset}&flyProfile=${profile}${piece === 'classic' ? '&flyControls=classic' : ''}${opt('flags') ? '&' + opt('flags') : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction('!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui && window.__ARCADE && window.__FLIGHT)', null, { timeout: 15 * 60 * 1000, polling: 500 });
   await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 90000 }).catch(() => {});
   await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
@@ -103,6 +105,23 @@ try {
   await key.down('KeyW'); await wait(1700); await key.up('KeyW');
   s = await until((x) => x.c.phase === 'free', 60, 'cast off');
   if (!s) throw new Error('never cast off');
+  if (piece === 'lock') {
+    // the real thing: a click on the picture, then the mouse itself
+    await key.down('KeyS'); await wait(1800); await key.up('KeyS');
+    const before = await st();
+    await page.mouse.move(640, 300); await page.mouse.down(); await wait(80); await page.mouse.up(); await wait(600);
+    const lockedEl = await page.evaluate(() => !!document.pointerLockElement && document.pointerLockElement.tagName);
+    let x = 640; for (let i = 0; i < 20; i++) { x += 6; await page.mouse.move(x, 300); await wait(30); }
+    await wait(300);
+    const after = await st();
+    await page.evaluate(() => document.exitPointerLock()); await wait(400);
+    const released = await page.evaluate(() => !document.pointerLockElement);
+    const moved = (before.f.aim.psi - after.f.aim.psi) / DEG;
+    note(`pointer lock: before click locked=${before.f.locked}; after click element=${lockedEl}, state locked=${after.f.locked}; 120 px of mouse moved the aim ${moved.toFixed(1)} degrees to the right; released=${released}`);
+    await shot('pointer-locked');
+    result = { ...result, ok: errors.length === 0 && !before.f.locked && !!lockedEl && after.f.locked && moved > 5 && released, lock: { lockedBeforeClick: before.f.locked, element: lockedEl, lockedAfterClick: after.f.locked, aimMovedDeg: Math.round(moved * 10) / 10, released }, errors, missing, notes };
+    throw Object.assign(new Error('done'), { done: true });
+  }
   note(`cast off: throttle ${s.f.throttle}, camera mine=${s.f.camera}`);
   await wait(800);
   await shot('cast-off-chase');
