@@ -89,6 +89,12 @@ if [ "$WHAT" = all ] || [ "$WHAT" = play ]; then
   TIDEWATER_URL="$URL" tools/arcade/check.sh --play > "$OUT/check-play.log" 2>&1
   say "## tools/arcade/check.sh --play"; say ""; tail -8 "$OUT/check-play.log" | sed 's/^/    /' | tee -a "$SUM" > /dev/null; say ""
 fi
+if [ "$WHAT" = return ]; then
+  FLY_EVENT=scenic-return run fly-sortie m33 regular
+fi
+if [ "$WHAT" = erratic ]; then
+  for plane in m33 s6b mc72; do run fly-sortie "$plane" erratic; done
+fi
 if [ "$WHAT" = confirm ]; then
   # a short confirming set after a change that should not have changed the flying: about half an hour
   for plane in m33 s6b mc72; do run fly-sortie "$plane" regular; done

@@ -39,7 +39,7 @@ each level of evidence shows, what is left for a person, and what the other prom
 | A second course, for the Moanara Isles, chosen by the world the app built | `events/seaplane/Course.ts` (`MOANARA_COURSE`, `worldOf`, `courseForWorld`) |
 | A frozen copy of the game for playtests (Mac) | `tools/playtest/policies/fly-snapshot-server.sh` |
 | Play and pictures on the box | `tools/playtest/policies/fly-box.sh`, `fly-mirror.mjs`; `fly-evidence.sh`, `fly-look.mjs` run there |
-| Tests | `test/arcade/seaplane/{physics,pilot,circuits,mooring,course,figures,sorties,telemetry}.ts` (318 checks) |
+| Tests | `test/arcade/seaplane/{physics,pilot,circuits,mooring,course,figures,sorties,telemetry}.ts` (312 checks) |
 | Credits, licence statement, authors' notice | `public/models/arcade/CREDITS.md`, `NOTICE.md` |
 
 ## Why the first body flight never left the float
@@ -306,6 +306,11 @@ Open bay opens all three. Nothing here hides a craft: that is 02's.
 
 Both were looked at: see "Looked at" below.
 
+The volume must lie inside the hull from every side: the engine leaves the sea out wherever it is
+further away than the volume's nearest face, so any part of the volume that stands proud of the
+hull cuts a hole in the sea beyond it. The first volume was a box and did (see "Looked at"); it is
+a prism fitted to the hull's measured section now (`SPECS.m33.dry`).
+
 The hull mask has to be asked for after the app has made its renderer, and a craft is built before
 that (03 found the scull's cockpit full of sea for this reason). The M.33 asks again from
 `update()` until it is there, and her telemetry carries `dryHull` (true once the sea is kept out),
@@ -435,123 +440,258 @@ Reported under the four headings of `design/GAMEPLAY_VALIDATION.md`. Nothing her
 pleasure or that the three feel different in the hands: no person has flown them.
 
 <!-- evidence:begin -->
-**Read this first.** On 2026-12-08 the Mac had 2 to 5 GiB free (a staged macOS update holds 43 GB
-and swap 17 GB), under the 8 GiB the contract requires for any game run. So the browser evidence
-below stops at 2026-12-06 13:45, before the figures were corrected, the course was built and the
-craft was split into `Sortie.ts` and a shell. Everything since is proven only without a screen.
-`tools/playtest/policies/fly-evidence.sh` runs every missing browser run in one command.
+**Read this first.** Until 2026-12-08 the browser evidence stopped at 2026-12-06 (the Mac's disk).
+From 2026-12-09 the game is played and photographed on the box's AMD card ("Playing and
+photographing on the box" above), and everything below under headings 2 and 3 was done there on
+the commits named, with Codex's refinished aircraft. Frame rates there are not product numbers.
+The Mac's own pass is at the end of heading 2.
 
 ### 1. Mechanical correctness
 
-`tools/arcade/check.sh`: all pass. Types; unit 101; controls 99; arcade 425 checks in 18 files;
-golden signals 23 of 23 byte-identical; kick v2; local assets; 21 flags. The seaplanes' own are 246
-checks in seven files:
+`tools/arcade/check.sh`: all pass (Mac, and on the box). Types; unit 101; controls 99; arcade 491
+checks in 19 files; golden signals 23 of 23 byte-identical (18 on the box: the five real tapes
+live on the Mac); kick v2; local assets; 21 flags. The seaplanes' own are 312 checks in eight files:
 
 | File | Checks | What it establishes |
 |---|---|---|
 | `physics.ts` | 25 | Each airframe reaches the speed it is fitted to, gets off the water, climbs, turns the right way under about 2 g, stalls and sinks; the S.6B swings and the M.C.72 does not; a headwind shortens the run |
 | `figures.ts` | 24 | Every number the physics uses is in the record with the same value; every historical figure names its publication; the printed copies in the credits and in this file are current; the notice and the licence statement are there |
 | `pilot.ts` | 40 | Arms spread gives one notch after 0.35 s and one more every 0.85 s; both arms up never moves the lever; a quick dip is one notch, a held dip closes; through the real tracker a 0.75 s spread is exactly one notch, a 0.4 s dip exactly one, and arms out while leaning does not re-zero the lean |
-| `circuits.ts` | 89 | Each airframe flies a circuit at the full and standard levels and alights cleanly; a full lean held for a minute is a level turn; a lean forward held 45 s levels out; the throttle closed anywhere ends in a clean alighting; the tracker losing the player in a turn levels the wings; the expert can stall her and recover; the estimate of where she would stop is within 3 % of where she does; a touch-and-go in each aircraft |
-| `mooring.ts` | 28 | Through the cast-off, wherever in the bay's mouth she is pointed, and through the walk home from four places, no wing, nose or tail comes within 0.3 m of a pile or 1 m of a neighbour (least clearances 1.97 m and 2.56 m); the cast-off points her into what wind there is |
-| `course.ts` | 20 | Flying start, pylons in order, a cut is called and spoils the lap, the wrong way round counts nothing, the water gives the lap up, the clock is right to a tenth; the ghost is where the aircraft was and banks as the path turns |
-| `sorties.ts` | 20 | Below |
+| `circuits.ts` | 89 | Each airframe flies a circuit at the full and standard levels and alights cleanly; a full lean held for a minute is a level turn; a lean forward held 45 s levels out; the throttle closed anywhere ends in a clean alighting; the tracker losing the player in a turn levels the wings; the expert can stall her and recover; the estimate of where she would stop is within 3 % of where she does; a touch-and-go within 60 m of the buoy in each aircraft |
+| `mooring.ts` | 29 | Through the cast-off, wherever in the bay's mouth she is pointed, and through the walk home from four places, no wing, nose or tail comes within 0.3 m of a pile or 1 m of a neighbour; the cast-off points her into what wind there is |
+| `course.ts` | 32 | Flying start, pylons in order, a cut is called and spoils the lap, the wrong way round counts nothing, the water gives the lap up, the clock is right to a tenth; the ghost is where the aircraft was and banks as the path turns. **The Moanara course against that world's terrain**: pylons over deep water 600 m or more from land, legs 450 m or more off it, no turn over 100 degrees, the line in open water; which world gets which course; marks per course; unlocking across both |
+| `sorties.ts` | 32 | Whole sorties without a screen, in both worlds: below |
+| `telemetry.ts` | 41 | What the sound can read: one propeller speed for drawing, read-out and telemetry; the engine's stop announced once (stepping off, a mishap, an abandoned start); load near 1 on the run and lower at speed; planing and spray on the water only; the air she feels. The cockpit's needles stand where their dials have the reading |
 
 **Whole sorties without a screen** (`sorties.ts`, `_headless.ts`). The same policies the harness
 runs in the browser move the same synthetic body, read by the real tracker chain (continuity,
-body-input, the standing start) and flown by the real craft logic over the bay's terrain as the
-game reports it, in Tidewater's 7 m/s breeze. Not in them: the swim to the float, the fleet's
-boarding rule, colliders, waves, anything drawn. 48 sorties take 13 seconds.
+body-input, the standing start) and flown by the real craft logic over the terrain as the game
+reports it, in Tidewater's 7 m/s breeze. Not in them: the swim to the float, the fleet's boarding
+rule, colliders, waves, anything drawn. 60 sorties take 39 seconds.
 
 | Player | M.33 | S.6B | M.C.72 |
 |---|---|---|---|
-| Regular, standard aid | 231 s, clean. Run 24.7 s, 541 m, off at 133 km/h. Throttle closed 1.9 km out, alighted at 111 km/h | 238 s, clean. Run 23.5 s, 726 m, off at 208 km/h, swung 6°. Closed 3.4 km out, alighted at 187 km/h | 257 s, clean. Run 20.8 s, 620 m, off at 207 km/h. Closed 3.9 km out, alighted at 192 km/h |
-| Newcomer, full aid (does only what the prompt says, leans two thirds, never leans back or forward) | 302 s, clean | 367 s, clean | 370 s, clean |
-| Erratic, full aid, three seeds each | never stuck | never stuck | never stuck (one mishap, towed back) |
-| Regular, ten in a row, each in a different wind (calm to 7 m/s from every side) | ten clean, 231 to 258 s | ten clean | ten clean |
-| Two laps of the island | 128.7 s wide, 98.2 s with the turns begun early | 82.0 s, 74.7 s | 132.9 s, 98.1 s (at cruise power) |
+| Regular, standard aid | 238 s, clean. Run 29.6 s, 736 m, off at 133 km/h. Throttle closed 1.8 km out, alighted at 102 km/h | 248 s, clean. Run 25.7 s, 855 m, off at 209 km/h, swung 7°. Closed 3.2 km out, alighted at 177 km/h | 254 s, clean. Run 22.6 s, 724 m, off at 206 km/h. Closed 3.6 km out, alighted at 182 km/h |
+| Newcomer, full aid (does only what the prompt says, leans two thirds, never leans back or forward) | 309 s, clean | 370 s, clean | 376 s, clean |
+| Erratic, full aid, three seeds each (twelve mistakes a sortie) | never stuck: 233 to 284 s | never stuck: 253 to 394 s, one go-round | never stuck: 261 to 422 s, one go-round |
+| Regular, ten in a row, each in a different wind (calm to 7 m/s from every side) | ten clean, 207 to 240 s | ten clean, 226 to 250 s | ten clean, 237 to 265 s |
+| Two laps of the original island | 127.1 s wide, 102.3 s with the turns begun early | 85.9 s, 70.3 s | 131.4 s, 100.3 s (at cruise power) |
+| **Moanara** (that world's terrain and course): regular, newcomer, erratic | 238, 309, 233 s, all clean | 248, 370, 394 s, all clean | 254, 376, 422 s, all clean |
+| **Moanara**: two laps round both islands, full power | 224.1 s wide, 200.0 s with the turns begun early | 130.8 s, 119.7 s | 118.5 s, 113.2 s |
 
-The erratic player made 154 mistakes in nine sorties and was lost by the tracker 19 times. The
-newcomer was carried by fifteen prompts and nothing else. Three faults were found by flying these
-and fixed: the cue to close the throttle came too late for a body (it now comes three seconds
-early); a newcomer at full power in a racer turned on a four-kilometre radius (the game now
-suggests cruise power once she is up); and the newcomer policy read "arms out to go round again" in
-the glide prompt as an order.
+Faults found by flying these and fixed: the cue to close the throttle came too late for a body
+(it now comes three seconds early); a newcomer at full power in a racer turned on a
+four-kilometre radius (the game now suggests cruise power once she is up); the newcomer policy
+read "arms out to go round again" in the glide prompt as an order; and, on Moanara, the first
+course laid there (and the one the world's own record suggested) let a late-turning racer miss
+the line and fly into the island.
 
 ### 2. Automated play in the browser, through the body layer (`--inject`)
 
-Synthetic player, 220 ms reaction, the real continuity filter and body-input, no keys. Apple M5,
-headless Chrome, WebGPU, 1280×720. Every run below was taken with three other game sessions on the
-machine (pressure: shared, load, swapping), so its frame rate (50 fps) is not a product number.
+Synthetic player, 220 ms reaction, the real continuity filter and body-input, no keys, no test
+hooks. Headless Chrome 149, WebGPU on the box's AMD Radeon (`amd/gcn-4`), 1280 × 720. A run marked
+"alone" had the card to itself and ran at 60 frames a second; "shared" ran beside one or two
+other games at 38 to 56.
 
-| Run, 2026-12-06 | Commit | Result |
+**The original island, commit `3fae9e1`** (the refinished aircraft, the corrected physics, the
+refactored craft; the commits after it change no flying). `box-20261209T040112`:
+
+| Run | Result |
+|---|---|
+| M.33, regular, standard aid (alone) | **PASS, 251 s, no mishap.** Swim 17.4 s, aboard 1.5 s, engine 3.1 s, cast off 8.5 s, full power 1.8 s; run 28.5 s and 690 m, off at 131 km/h, swung 3°; turned back 3.7 km out; throttle closed 1,836 m out at 219 km/h and 94 m; alighted at 100 km/h 374 m from the float; taxied 30 s; stepped off |
+| S.6B, regular (alone) | **PASS, 256 s.** Run 25.0 s and 814 m, off at 204 km/h, swung 7°; closed 3.3 km out; alighted at 177 km/h 680 m from the float |
+| M.C.72, regular (alone) | **PASS, 274 s.** Run 22.0 s and 687 m, off at 201 km/h, swung 3°; closed 3.7 km out; alighted at 181 km/h 771 m from the float |
+| M.33, newcomer, full aid (alone) | **PASS, 325 s.** Fifteen prompts and nothing else; alighted 598 m from the float, taxied 73 s |
+| S.6B, newcomer (alone) | **PASS, 389 s.** Alighted at 182 km/h 1,012 m out, taxied 80 s |
+| M.C.72, newcomer (alone) | **PASS, 390 s.** Alighted at 185 km/h 1,048 m out, taxied 77 s |
+| M.33, erratic, full aid (alone) | **PASS, 244 s.** Swung 47° on the run under a held lean; home with no mishap |
+| S.6B, erratic (shared, 43 fps) | **FAIL: not home in eleven minutes.** Four go-rounds, no mishap, never stuck: a new mistake (the policy made one every twenty seconds for ever) spoiled each 35-second approach. The persona now makes twelve mistakes a sortie; rerun below |
+| M.C.72, erratic (shared, 41 fps) | **FAIL: not boarded.** The dolphin glided past her place along the float while the arms came up; nothing was on offer and the policy held its arms up for sixteen seconds. The policy now swims back and tries again; rerun below |
+| M.33, two laps (shared, 38 fps) | **PASS, 510 s.** 128.1 s wide, then 99.2 s with the turns begun early, beside the ghost of the first; both clean |
+| S.6B, two laps (shared, 49 fps) | **PASS, 450 s.** 89.3 s wide, then 75.6 s beside the ghost; both clean |
+| M.C.72, two laps at cruise power (shared, 48 fps) | **PASS, 532 s.** 132.4 s wide, then 97.3 s beside the ghost; both clean |
+| Keel's five policies (`check.sh --play`) | **All pass** with the seaplanes at their berths: the tour (4 of 4), Breach, the scull and the rowboat each boarded past the moored aircraft, rowed out and back and stepped off by body, and the seams |
+| The erratic player again, on `3c5c547` (twelve mistakes a sortie; shared, 31 to 41 fps). `box-20261209T054531` | **All three PASS, no mishap, no go-round, never stuck:** M.33 253 s, S.6B 312 s (alighted at 198 km/h 1,144 m from the float), M.C.72 301 s. The M.C.72 was boarded at the first try |
+
+In every sortie the session counted 16 to 23 active seconds: the swim to the float. The flight
+counted none, as it should.
+
+**The Moanara Isles** (a trial merge of this branch at `d3ddd77` with the world branch at
+`aa4cfad`, built on the box; nothing merged). The game chose the Moanara course by itself.
+`box-20261209T050258`:
+
+| Run | Result |
+|---|---|
+| M.33, regular (shared, 38 fps) | **PASS, 258 s, no mishap.** Run 28.8 s and 691 m, off at 131 km/h; closed 1.8 km out; alighted at 105 km/h 428 m from the float |
+| S.6B, regular (shared, 47 fps) | **PASS, 261 s.** Run 25.0 s and 812 m, off at 204 km/h; closed 3.3 km out; alighted at 177 km/h 702 m from the float |
+| M.C.72, regular (shared, 39 fps) | **PASS, 279 s.** Run 22.1 s and 685 m, off at 200 km/h; closed 3.7 km out; alighted at 183 km/h 797 m from the float |
+| S.6B, two laps round both islands (shared, 47 fps) | **PASS, 535 s.** 131.2 s wide, then 123.1 s beside the ghost; both clean, both inside her second mark (2:14) |
+| M.33, the scenic return card (shared, 44 fps) | The sortie **passed** (256 s) but **the card never got its number**: a fault. A card's clock is run by 02's director; begun by `?flyEvent` nobody ran it, and had it run, the card would have finished at the berth before take-off. Fixed in `65cc137` (she must have flown since the card began; the flag runs its own clock). Rerun on the original island at `bd8ce73` (`box-20261209T065339`): **PASS, and the card ended with its number: at rest 220 m from the mark** |
+
+**Captured runs** (through the frame mirror; the card shared throughout, so the picture can
+trail the read-outs by up to two seconds). All six pass, and each left a whole video, a contact
+sheet, and a short clip cut by `fly-clips.mjs` at the moments its own log names (the engine
+starting and the cast-off at the float, on the step and off the water, the first pylon or the
+turn back, the alighting, stepping off at the float):
+
+| Run | World, commit | Result |
 |---|---|---|
-| `tw-fly` as Keel left it | `c60ac9e` | FAIL: aboard in 1.5 s, "still beside the float after 50 s" |
-| `fly-sortie`, M.33, regular | `c392c89` | **PASS, 251 s, no mishap.** Swim 17.4 s, aboard 1.5 s, engine 3.1 s, cast off, full power 1.7 s, run 68.5 s and 2,300 m (a 3 m/s tail wind and the old thrust figure), 80 m up, turned back 2.9 km out, throttle closed 2,155 m out, alighted at 108 km/h 503 m from the float, taxied 43.6 s, stepped off |
-| `fly-sortie`, S.6B, regular | `cb2c8c4` | **PASS, 234 s, no mishap.** Run 29.4 s and 1,100 m, off at 230 km/h, swung 8°; closed 3.1 km out; alighted at 115 km/h 621 m from the float |
-| `fly-sortie`, M.C.72, regular | `cb2c8c4` | FAIL: took off (22.8 s, 808 m, 224 km/h), then went round seven times ("too close to alight") until time ran out. She was turning back with no room to stop; the room she needs is now computed (`telemetry().room`) and used. Fixed since; flown only without a screen |
-| `fly-sortie`, M.33, newcomer | `cb2c8c4` | FAIL: off after 71.6 s, turned back, never got into position (the policy chased a line a 31° bank cannot hold). Fixed since; flown only without a screen |
+| M.33 sortie | original island, `6dff7b9` | PASS |
+| S.6B, two laps | original island, `6dff7b9` | PASS: 89.4 s wide, 75.6 s beside the ghost |
+| M.C.72 sortie | original island, `6dff7b9` | PASS |
+| M.33 sortie | Moanara trial build, `72976b6` | PASS |
+| S.6B, two laps | Moanara trial build, `72976b6` | PASS: 131.2 s wide, 123.2 s beside the ghost |
+| M.C.72 sortie | Moanara trial build, `72976b6` | PASS |
 
-**Not yet run in the browser:** anything at or after `3cccbbe`: the corrected figures and notches,
-the cast-off into the wind, the cues, the pylon course and ghost, the event cards, the dry hull,
-and the craft as `Sortie.ts` plus a shell. Also `check.sh --play` (the rowing boats boarded past
-the moored aircraft: the berths, reach and boarding span are unchanged, so nothing should differ,
-but it has not been run since). Why: the disk. The command: `tools/playtest/policies/fly-evidence.sh`.
+The contact sheets were looked at frame by frame: the dolphin under the float with the hulls
+above her, the help card on boarding, the three aircraft at the float as one is cast off, the
+wake and spray on the run, "Flying is a rest: no active minutes are counted up here", the lap
+clock and the ghost, the islands ahead on the way home, the taxi in beside the pier. The videos
+are in the store (`evidence/04-seaplanes/fly-2026-12-09-<world>-<run>-by-body.mp4`, 110 MB in
+all); the sheets and three of the clips are in the run's record folder in Context Dumps.
+
+**On the Mac (Metal), for compatibility** (`9e055ff`, 2026-12-09 05:22, one play slot, beside
+another session's game: 40 to 56 fps): the M.33, regular player: **PASS, 251 s, no mishap**, with
+the box's numbers to the metre (run 28.6 s and 692 m, off at 131 km/h, alighted at 100 km/h 373 m
+from the float). And 28 stills with `FLY_LOOK=short` (`.local/evidence/mac-20261209T052138/`):
+the three aircraft at the float, the M.33's dry cockpit and her panel with the tachometer hands at
+2,200, the S.6B in the air from behind and from her seat, the M.C.72's shadow on the beach and on
+the sea bed and her spray on the step. They match the box's pictures; nothing is specific to one
+machine.
+
+Browser runs of 2026-12-06 on the Mac (old models, old physics), for the history: `tw-fly` as
+Keel left it failed ("still beside the float after 50 s"); the M.33 (251 s) and the S.6B (234 s)
+passed; the M.C.72 went round seven times and the newcomer never got into position, both fixed
+since and passing above.
 
 ### 3. Looked at
 
-**Nothing of this prompt's work has been looked at.** The only stills taken were three of the
-island from the air, to size the course. Not seen by anyone: the cast-off and the walk home, the
-take-off run and the spray, the bank round a pylon with the island behind, an alighting, the M.33's
-hull with and without its dry volume, the shadow with an engine running, the cockpit view in each
-aircraft, the ghost aircraft and its material, the pylons and labels from the air, the notch
-toasts. Each was built from reading the engine's code and the model files, and each may be wrong in
-ways only a picture shows. `fly-look.mjs` takes the stills; `fly-evidence.sh capture` makes the
-contact sheets and clips.
+Stills taken by `fly-look.mjs` on the box through the frame mirror and looked at one by one:
+43 on the original island at `3fae9e1` (`.local/evidence/mirror-test/`), 83 in the Moanara trial
+build at `7c382ce` and again at `d3ddd77`; then, waiting for a fresh frame before each, 83 in
+the Moanara build at `72976b6`, 82 on the original island at `67eac89` (each set taken again
+without the M.33's dry volume), and a last 31 at `cf75346` with the card to itself. Earlier, on 2026-12-08 on
+the Mac with the old models: 43 stills, from which five faults were fixed (a see-through M.33
+hull, dark cockpit glass in the M.C.72, the M.33's eye point inside her wing, a chase camera
+behind the pier at the berth, pylons too small to see).
+
+What the pictures of 2026-12-09 show, with the refinished aircraft:
+
+- **Liveries and materials.** The M.33 in duck-egg blue and silver with her 7, the S.6B in blue
+  and silver, the M.C.72 red with brass radiator fields: each reads as paint and metal in
+  morning, midday and evening light, with highlights that move with the sun. Nothing is
+  self-lit or chalky. The M.C.72's instrument surround is a grey mottled surface: it is so in
+  Codex's own Blender render, so it is the model, not the game.
+- **Glass.** The windscreens are clear from outside and from the seat.
+- **Cockpits and needles.** Panels, seats, sticks and pedals are there. The tachometer hands
+  stand differently ticking over and at full power, in the pictures and read back from the parts
+  (S.6B 36° then 150° from rest; M.33 slow hand 22° then 79°; M.C.72 both at 72° then 108°), and
+  the airspeed and altimeter hands move in the air.
+- **Propellers.** Blades can be counted ticking over; at power a pale sweep takes their place.
+- **Shadows.** At the float each aircraft's shadow lies on the sea bed under her. Held twelve
+  metres up over the beach near midday with the engine at full power, each casts a sharp shadow
+  of her own shape on the sand (wings, hull or floats, tail) and no disc from the propeller.
+  Held seven metres over the shallows, her shadow lies on the sea bed.
+- **A fault found and fixed: a pale, foam-flecked patch on the sea under a low-flying aircraft.**
+  The kernel points Tidewater's boat-wake simulation at the craft in hand and scales only its
+  height and foam to nothing in the air; the simulation still churned and aerated the water
+  under "the boat" in proportion to its speed. The seaplanes now tell it nothing is moving
+  through the water while she is off it (`craft/seaplane/module.ts`; no file of the water or the
+  fleet was touched). The patch is gone in the next set of stills; her wake afloat is unchanged.
+- **Water in the hull.** The M.33's cockpit is dry from above in the calm, the choppy and the
+  storm sea, and `dryHull` reads true.
+- **A fault found and fixed: a pale strip in the sea along the M.33's side, from above.** It
+  showed only once her dry volume was registered every time, and only beside the picture taken
+  without it: the volume was a box 0.8 m wide up to 0.64 m above her waterline, where her
+  rounded hull is 0.45 m wide, so the engine left the sea out behind the part that stood proud of
+  her. It is now a six-sided prism the length of the refinished cockpit tub, inside the hull's
+  measured half-widths. Looked at from above, from the float's side, from astern and from ahead:
+  the sea beside her is whole, and her cockpit is still dry.
+- **A fault found and fixed: her after hull awash at the mooring.** The sea's slope is read at
+  one point under each craft, and a moored aircraft followed it as it came. Measured in the page
+  over 25 s in each sea: she pitched up to 7° in the bay's ordinary breeze, 12° to 18° in the
+  choppy sea and 26° in a storm, and rolled up to 30°. At rest the slope is now taken through
+  0.9 s and may add at most 3.5° of pitch and 5° of roll; on the step she answers at once, as
+  before. Measured again: pitch −2° to +5°, roll within 5°, in all three seas. Only how she is
+  drawn afloat changed; her heave still follows the sea (about half a metre either way in the
+  ordinary breeze at the float).
+- **On the step.** Spray leaves the hull and the float steps and a wake trails each aircraft.
+- **Berth, cast-off, cameras.** The quay camera shows her against the village; the cast-off
+  clears the float; the chase camera behind her in the air shows her small at speed (the camera
+  is 18's now); the cockpit view sits behind the screen with the panel below.
+- **The course.** The pylons at 32 m read as marks at 600 m; in the Moanara build the first
+  pylon stands off the east head with Nui behind it and the line's marks run out to sea.
+- **Two things the pictures taught about the pictures.** Two labelled marks lay on top of each
+  other when both were behind the camera (the default interface draws every such mark in one
+  place: asked of 07 and the kernel; ours no longer meet). And with the box's card shared, the
+  frame mirror delivered its picture up to a second late, so stills taken half a second after a
+  change of view showed the view before; the mirror now waits for a fresh frame, and a probe
+  confirmed the game itself was right.
+
+Not looked at: an alighting and a walk home in motion, the ghost aircraft's material beside a
+real one in play, the notch toasts in sequence. Those are in the captured runs.
 
 ### 4. What a person must judge
 
-In `COORDINATION/HUMAN_TEST_ADDITIONS.md` (04-seaplanes, four groups): whether a sortie can be
+In `COORDINATION/HUMAN_TEST_ADDITIONS.md` (04-seaplanes, six groups): whether a sortie can be
 flown from the prompts alone; whether the notches can be hit and the dip is easy on the knees;
 whether leaning back to lift off strains; whether a held turn is comfortable with the horizon
 level; whether flying is restful and the note about active minutes reads as honest; whether the
 three feel different in the hands; whether the course is the right size and the ghost helps;
-whether the two gentler events are worth keeping.
+whether the two gentler events are worth keeping; and, added on 2026-12-09, whether the
+refinished paint, glass, needles, propeller sweeps and shadows look right to an eye that knows
+the aircraft, and whether sixteen kilometres round the Moanara Isles is a lap worth flying.
 <!-- evidence:end -->
 
 ## What the other prompts need
 
 - **02 The Current:** the cards above; `needs.chapter` 4 (M.33 cards) and 6 (racers);
   `arcade.flyCourse.unlocked(craft, chapter)`; the scenic return is meant for the end of an outing.
-- **06 Sound:** `craft:engine`, `craft:takeoff`, `craft:alight`, `craft:mishap`, `fly:throttle`,
-  `fly:castoff`, `fly:pylon`, `fly:lap`; every frame, `fleet.active.telemetry()` gives `power`
-  (0..1), `rpm` (propeller), `notch`, `mode`, `kmh`; `figures.ts` `ENGINES` says what each engine
-  was and how fast it turned.
+  The pylon-lap card's `seconds` and `needs.room` follow the course of the world in play.
+- **06 Sound:** "What the sound can read" above, and `DECISIONS.md` (04, 2026-12-09). `figures.ts`
+  `ENGINES` says what each engine was and how fast it turned.
 - **07 Glass:** the gear-sheet option (`progress.section('fly').assist`); number slot key
   `fly:lap` (`timer` in free flight, `big` in the event) and `fly:event`; the notch name is in the
-  gauges row `power`; labels `fly:next`, `fleet:home`; ghost marker `fly:ghost`.
-- **08 The Bay:** the pylon look; an evening for the scenic return; one of these aircraft low
-  across the bay is `Seaplane` with `assist` and a scripted stick, or simply a ghost run.
-- **09 Playtest Lab:** `fly-sortie.mjs` (`FLY_PLANE`, `FLY_PERSONA`, `FLY_SEED`) and `fly-lap.mjs`;
-  the personas in it are 04's own stand-ins for yours; rival laps as above.
-- **12 Crew:** `seats.ts`.
-- **First Light:** `docs/arcade/FLAGS.md` is regenerated on this branch (two flags added);
-  `fly-snapshot-server.sh` may belong in `tools/arcade/`.
+  gauges row `power`; the read-out's rpm bar is now the propeller's speed; labels `fly:next`,
+  `fleet:home`; ghost marker `fly:ghost`. Asked of you: marks behind the player are all drawn in
+  one place (`REQUESTS.md`, 2026-12-09).
+- **08 The Bay:** the pylon look (the kit's pylon at `scale` 8, the line's marks at 5); an
+  evening for the scenic return; one of these aircraft low across the bay is `Seaplane` with
+  `assist` and a scripted stick, or simply a ghost run.
+- **09 Playtest Lab:** `fly-sortie.mjs` (`FLY_PLANE`, `FLY_PERSONA`, `FLY_SEED`, `FLY_EVENT`) and
+  `fly-lap.mjs`; the personas in it are 04's own stand-ins for yours; rival laps as above, per
+  course. `fly-box.sh` and `fly-mirror.mjs` are the harness on the box until you make it one
+  command; the line in `tools/playtest/lib/browser.mjs` (`43cc261`) is a change to your file.
+- **12 Crew:** `seats.ts`; the refinished files have seats of their own to fit pilots to.
+- **18 Flight:** `docs/arcade/18-flight.md`. From here: the tests in `test/arcade/seaplane/` pin
+  what a body flies with; `Sortie.rev`, `load()`, `planing()`, `sprayAmount()` and `air()` read
+  only `s.power`, `s.airspeed`, `s.v`, `s.mode`, `s.waterLoad` and `s.waterDrag`; the system in
+  `craft/seaplane/module.ts` zeroes the fleet's wake proxy while `s.mode` is `'air'`.
+- **First Light:** `REQUESTS.md` (04, 2026-12-09): two model files over 5 MB; three kernel or
+  harness commits made here (`4cee166`, `43cc261`, `3ba73c7`); the Moanara world needs nothing
+  reconciled in 04's directories. `docs/arcade/FLAGS.md` is regenerated on this branch (two flags
+  added); `fly-snapshot-server.sh` and `fly-box.sh` may belong in `tools/arcade/`.
 
 ## What is left
 
-1. **The browser evidence and the looking** (above). One command when the Mac has 8 GiB free (12
-   for the captured runs): `tools/playtest/policies/fly-evidence.sh`. Expect to fix what the stills
-   show: the dry hull's box is placed from the model's numbers, the ghost's material and the
-   cockpit eye points have never been seen, and a four-metre pylon may need more than a label.
-2. **Lap marks** (`LAP_MARKS`) come from the policy's laps without a screen; confirm them in play.
-3. **The M.C.72 on the course.** At the standard level she is flown round at cruise power (her
-   full-power turn at 60° is 2.7 km wide). Only the expert level lets her use her speed. A person
-   should say whether that is character or a fault.
+1. **A person.** Everything under "What a person must judge". No person has flown these.
+2. **The Mac** has had a compatibility pass (one sortie, 28 stills), not the full set, and no
+   frame-rate, memory or loading measurement of the seaplanes alone: every Mac run so far shared
+   the machine.
+3. **The erratic player in the racers** is the least certain thing here: see the two failures
+   and their reruns under heading 2. Twelve mistakes a sortie is this record's definition of
+   erratic; a player who never stops making them does not get an S.6B down in eleven minutes.
 4. **A newcomer stops short.** Following the cue, the newcomer alights 0.6 km (M.33) to 1 km (the
-   racers) from the float and taxis for 70 seconds. The cue's lead (three seconds) could be less.
-5. **Not done:** the craft's chase camera is still not kept out of the float and the pier (Keel's
-   handed-on limit); no cockpit instruments; no sound (06); rival laps (09); evening light for the
-   scenic return (08); the director that offers the cards (02).
-6. **The gentler events** are built and work mechanically (a touch-and-go within 60 m of the buoy
-   in each aircraft), but whether they play well is unknown: they have not been played.
+   racers) from the float and taxis for 75 seconds. The cue's lead (three seconds) could be less.
+5. **The M.C.72 on the original island's course** is flown round at cruise power at the standard
+   level (her full-power turn at 60° is 2.7 km wide). On Moanara she races at full power.
+6. **Still not done, on purpose or by ownership:** the chase camera is not kept out of the float
+   and the pier, and how the aircraft feel in the air and on the stick is 18's now; no sound
+   (06); rival laps (09); evening light for the scenic return (08); the director that offers the
+   cards (02); the S.6B's throttle lever, the cockpit covers and the gauges the game does not
+   model are still.
+7. **The two gentler events** work mechanically (a touch-and-go within 60 m of the buoy in each
+   aircraft without a screen; the scenic return flown in a page, above). The touch-and-go has not
+   been played in a page, and whether either plays well is a person's to say.
+8. **The world merge** is First Light's. When it lands: fly `fly-lap` once in each world, and
+   look at the Moanara course's stills again with the real merge.

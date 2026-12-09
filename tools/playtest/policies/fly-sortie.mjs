@@ -12,7 +12,7 @@
 //   newcomer   does only what the prompt on screen says, a second or two late, with leans of two
 //              thirds of full, never leans back or forward (nobody has told them to), and holds the
 //              arms out longer than needed. Flies at the full level.
-//   erratic    a regular who makes mistakes on a schedule: tracking drops out, they step out of
+//   erratic    a regular who makes mistakes on a schedule (twelve in a sortie): tracking drops out, they step out of
 //              frame, hold a lean too long, lean forward too long, spread their arms or sit down at
 //              the wrong moment. What is checked is that every mistake ends in a recovery, a tow
 //              back or a completed sortie, never a stuck state.
@@ -86,7 +86,10 @@ export default {
     }
     if (mem.stage === 'board') {
       if (A.mode === 'arcade' && A.craft && A.craft.id === goal.plane) { const held = since.toFixed(1); go('settle'); return { tag: 'aboard', note: `aboard after holding the arms up for ${held} s` }; }
-      if (since > 16) { L.stuck = 'board'; return { tag: 'boarding failed', done: true, note: 'raised both arms for 16 s and was not taken aboard' }; }
+      // the dolphin glides on while the arms come up, and the offer is by where she is along the float: if the
+      // prompt no longer names this aircraft, a player lowers the arms and swims back to her (three tries)
+      if (since > 3 && A.near !== goal.plane && (mem.boardTries = (mem.boardTries || 0) + 1) <= 3) { go('swim'); return { tag: 'drifted past her', note: `arms up for ${since.toFixed(0)} s and the prompt no longer offers the ${goal.plane}: swimming back to her (try ${mem.boardTries + 1})` }; }
+      if (since > 16) { L.stuck = 'board'; return { tag: 'boarding failed', done: true, note: `raised both arms for 16 s and was not taken aboard (the game offers: ${A.near || 'nothing'})` }; }
       return { tag: 'both arms up (board)', pose: ARMS_UP };
     }
     const c = A.craft;
@@ -133,7 +136,9 @@ export default {
     let mistake = null;
     if (erratic && mem.stage !== 'leave' && mem.stage !== 'settle') {
       if (mem.err && t >= mem.err.until) { mem.err = null; mem.next = t + 9 + rnd() * 12; }
-      if (!mem.err && t >= mem.next) {
+      // (a player who never stops making mistakes never lands a racer: her approach is 35 s long and a go-round costs
+      // two and a half minutes. Twelve mistakes in a sortie is erratic; one every twenty seconds for ever is not a player.)
+      if (!mem.err && t >= mem.next && L.mistakes.length < (goal.mistakes ?? 12)) {
         const air = c.mode === 'air';
         const kinds = air ? ['dropout', 'out of frame', 'lean held', 'lean forward', 'sat down', 'arms out'] : ['dropout', 'lean held', 'arms out', 'sat down', 'out of frame'];
         const kind = kinds[Math.floor(rnd() * kinds.length)];
