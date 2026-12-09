@@ -9,7 +9,7 @@ Fable 5.2, no helpers. Worked 2026-12-06 07:39 to 13:55 EST, 2026-12-08 09:00 to
 off) in the scull, in the rowboat, seated, with whole strokes and with half strokes; the crossing;
 the power ten for a regular rower and for a whole-stroke one; the regatta in the scull, in the
 rowboat and seated; the crossing in half strokes (no mark, as it should be). All twelve `row-*`
-policies, and the contract's `tw-row` and `tw-row-boat` at the last code. **Looked at, three rounds:** both boats at rest, aboard, under way, turning, in the
+policies, and the contract's `tw-row` and `tw-row-boat` at the last code. **Looked at, five rounds:** both boats at rest, aboard, under way, turning, in the
 outer bay's sea, holding water and coming in, from the chase camera and from above, abeam and
 ahead: 260 staged stills in five sets, and where a picture could not settle a question, a measurement in the
 page. What the looking found is in "Level 3". **Still owed:**
