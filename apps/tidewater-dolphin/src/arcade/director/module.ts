@@ -562,7 +562,11 @@ function startDirector(k: Kernel, arcade: Arcade): void {
         if (!o.gateOpen) shown = false;
       } else if (o.phase === 'board' && ev) {
         const def = k.registry.craft.get(ev.body);
-        say(`The ${def ? def.name.toLowerCase() : 'boat'} lies at the float. Come alongside and raise both arms.`, 0);
+        const name = def ? def.name.toLowerCase() : 'boat';
+        // (aboard something else: the float's craft lie side by side, and both arms board whichever is on
+        // offer when they go up. The first hand-over played by body boarded a seaplane and sat in her.)
+        const other = app.playerMode === 'arcade' && arcade.fleet.active && arcade.fleet.active.id !== ev.body ? arcade.fleet.active : null;
+        say(other ? `This is the ${other.name.toLowerCase()}. The current is waiting for the ${name}: step off, and come alongside her.` : `The ${name} lies at the float. Come alongside and raise both arms.`, 0);
       } else if (o.phase === 'ashore') say(CUES.ashore, 0);
       else if (o.phase === 'event') { if (cueText) { cueText = ''; k.hud.cue.set(null); } shown = false; }
       if (cueText && cueUntil !== Infinity && f.t > cueUntil) { cueText = ''; k.hud.cue.set(null); }
@@ -606,6 +610,8 @@ function startDirector(k: Kernel, arcade: Arcade): void {
       cue: cueText, body: body(), motes: lights ? lights.n : 0,
       // a body that asks nothing (chapter 0), and whether the player is out of the water (Luma bides where they left it)
       free: freeBody(), out: !!leftAt,
+      // the body the current is waiting for the player to board (while it leads to the float)
+      want: o && o.phase === 'board' && o.seg.event ? (card(o.seg.event.id)?.body ?? null) : null,
       // the gate of the next event, once it can be seen from the easy stretch before it
       sight: (() => { const g = o ? o.sight : null; return g ? { x: Math.round(g.gate.x * 10) / 10, z: Math.round(g.gate.z * 10) / 10, psi: Math.round(g.gate.psi * 100) / 100, width: g.gate.width, open: g.open, event: g.event } : null; })(),
       moment: postcard.best ? postcard.best.kind : null,

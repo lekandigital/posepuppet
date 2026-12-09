@@ -282,12 +282,17 @@ export default {
 
     // ---- at the float: board, or step off, with both arms
     if (phase === 'board') {
-      if (A.mode === 'arcade') return { tag: 'aboard' };
-      const want = C.event ? (A.near || '') : '';
+      // (aboard the wrong craft: give her up where she lies, as Backspace does, and come again)
+      if (A.mode === 'arcade') { if (C.want && A.craft && A.craft.id !== C.want) return { tag: `aboard the wrong craft (${A.craft.id}): giving her up`, key: 'Backspace', note: `boarded the ${A.craft.id}, the current is waiting for the ${C.want}` }; return { tag: 'aboard' }; }
       if (aim && Math.hypot(aim.x - s.x, aim.z - s.z) > 6 && !mem.armsUpAt) { const st = steer(aim.x, aim.z, 1.2); return { tag: 'to the float', pose: { leanX: st.leanX, leanY: st.leanY }, kick: Math.hypot(aim.x - s.x, aim.z - s.z) > 22 ? kickAt(P.hz) : { hz: 0.7, amp: 0.2 } }; }
-      if (A.near) { if (!mem.armsUpAt) mem.armsUpAt = t; return { tag: `both arms up (board the ${want})`, pose: { armsOut: 1, armsUp: 1 } }; }
+      // Both arms go up only when the craft on offer is the one the current is waiting for: the
+      // float's craft lie side by side, and the arms board whichever was on offer when they rose
+      // (the first hand-over runs boarded a seaplane that was on offer a second before the rowboat).
+      if (A.near && (!C.want || A.near === C.want)) { if (!mem.armsUpAt) mem.armsUpAt = t; return { tag: `both arms up (board the ${A.near})`, pose: { armsOut: 1, armsUp: 1 } }; }
       mem.armsUpAt = 0;
-      return { tag: 'alongside, looking for the boat', kick: { hz: 0.7, amp: 0.2 } };
+      // level with her along the float: ease to the place the current marks, and wait for her to be the one on offer
+      if (aim && Math.hypot(aim.x - s.x, aim.z - s.z) > 2.5) { const st = steer(aim.x, aim.z, 1.2); return { tag: `alongside, easing level with the ${C.want || 'boat'}${A.near ? ` (the ${A.near} is on offer)` : ''}`, pose: { leanX: st.leanX, leanY: st.leanY }, kick: { hz: 0.7, amp: 0.2 } }; }
+      return { tag: `alongside, waiting for the ${C.want || 'boat'} to be on offer${A.near ? ` (the ${A.near} is)` : ''}`, kick: { hz: 0.6, amp: 0.15 } };
     }
     mem.armsUpAt = 0;
     const boat = A.mode === 'arcade' ? A.craft : null;
