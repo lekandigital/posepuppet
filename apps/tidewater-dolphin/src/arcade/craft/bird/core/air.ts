@@ -65,7 +65,8 @@ export function thermalAt(th: Thermal, x: number, y: number, z: number, groundH:
   // strongest a little under a quarter of the way up, gone nine tenths of the way (Lenschow's shape, normalised to 1)
   const shape = Math.cbrt(f) * (1 - 1.1 * f) / 0.458;
   if (shape <= 0) return;
-  const w0 = th.strength * Math.pow(sun, 0.7);
+  // (warm ground goes on giving off its heat through the afternoon: a thermal weakens slowly as the sun sinks)
+  const w0 = th.strength * Math.pow(sun, 0.4);
   // the column leans downwind as it rises
   const lean = Math.min(h / Math.max(2.5 * w0, 1), 30) * 0.5;
   const dx = x - (th.x + wind.x * lean), dz = z - (th.z + wind.z * lean);

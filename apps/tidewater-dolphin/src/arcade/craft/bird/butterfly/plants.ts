@@ -20,9 +20,17 @@ const KINDS: Record<string, Kind> = {
   youngPalms: { r: 1.2, h: 2.2, stop: 0.5, crownR: 1.4, crownH: 1.0 },
   trees: { r: 0.5, h: 3.0, stop: 0.35, crownR: 4.0, crownH: 2.6 }, // the trunk; the crown is overhead
   palms: { r: 0.3, h: 4.0, stop: 0.2, crownR: 2.6, crownH: 5.0 },
+  // a building (the village's footprints: `s` is its radius): nothing blows through it
+  houses: { r: 1.0, h: 5.0, stop: 0.95, crownR: 0, crownH: 0 },
+};
+/** how much ground each kind covers, as a radius at scale 1, and how tall it stands, for the canopy */
+const CANOPY: Record<string, { r: number; h: number }> = {
+  shrubs: { r: 1.3, h: 1.8 }, ferns: { r: 0.6, h: 0.7 }, monsteras: { r: 0.8, h: 1.0 }, elephantEars: { r: 0.9, h: 1.3 },
+  heliconias: { r: 1.0, h: 2.2 }, strelitzias: { r: 0.7, h: 1.3 }, bananas: { r: 1.8, h: 3.4 }, youngPalms: { r: 1.4, h: 2.4 },
+  trees: { r: 4.0, h: 8.0 }, palms: { r: 2.6, h: 8.0 }, houses: { r: 1.0, h: 5.0 },
 };
 
-interface Plant { x: number; z: number; y: number; r: number; h: number; stop: number; crownR: number; crownH: number }
+interface Plant { x: number; z: number; y: number; r: number; h: number; stop: number; crownR: number; crownH: number; /** for the canopy: ground covered (m²) and height */ area: number; top: number }
 
 export class Plants {
   private readonly cell = 8;
@@ -33,7 +41,8 @@ export class Plants {
     if (!records) return;
     for (const [name, k] of Object.entries(KINDS)) for (const r of records[name] ?? []) {
       const s = r.s || 1;
-      const p: Plant = { x: r.x, z: r.z, y: r.y, r: k.r * s, h: k.h * s, stop: k.stop, crownR: k.crownR * s, crownH: k.crownH * s };
+      const cn = CANOPY[name] ?? { r: k.r, h: k.h };
+      const p: Plant = { x: r.x, z: r.z, y: r.y, r: k.r * s, h: k.h * s, stop: k.stop, crownR: k.crownR * s, crownH: k.crownH * s, area: Math.PI * (cn.r * s) * (cn.r * s), top: name === 'houses' ? cn.h : cn.h * s };
       const key = `${Math.floor(p.x / this.cell)},${Math.floor(p.z / this.cell)}`;
       const a = this.grid.get(key); if (a) a.push(p); else this.grid.set(key, [p]);
       this.count++;
@@ -67,6 +76,36 @@ export class Plants {
       pass *= 1 - p.stop * fade * edge * tall;
     });
     return 1 - pass;
+  }
+
+  private readonly covers = new Map<string, { c: number; h: number }>();
+
+  /**
+   * The canopy round a point: how much of the ground within twelve metres is under plants or buildings
+   * (0..1), and how tall they stand on average. Kept by three-metre cells: the plants do not move.
+   */
+  cover(x: number, z: number): { c: number; h: number } {
+    const key = `${Math.floor(x / 3)},${Math.floor(z / 3)}`;
+    let v = this.covers.get(key);
+    if (!v) {
+      const cx = (Math.floor(x / 3) + 0.5) * 3, cz = (Math.floor(z / 3) + 0.5) * 3, R = 12;
+      let area = 0, hw = 0;
+      this.near(cx, cz, R + 4, (p) => { if (Math.hypot(p.x - cx, p.z - cz) < R) { area += p.area; hw += p.area * p.top; } });
+      v = { c: Math.min(1, (1.5 * area) / (Math.PI * R * R)), h: area > 0 ? Math.min(7, Math.max(1.5, hw / area)) : 2 };
+      this.covers.set(key, v);
+    }
+    return v;
+  }
+
+  /**
+   * 0..1 of the wind kept off a point by the canopy it is in: among plants and houses the wind dies
+   * away below their tops (it falls off exponentially down through a canopy; in the open it does not).
+   * `agl`: height above the ground.
+   */
+  canopy(x: number, z: number, agl: number): number {
+    const v = this.cover(x, z);
+    if (v.c <= 0.02 || agl >= v.h) return 0;
+    return v.c * (1 - Math.exp(2.5 * (Math.max(agl, 0) / v.h - 1)));
   }
 
   /** 0..1 shade at a point: under a crown */

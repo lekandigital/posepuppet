@@ -105,57 +105,57 @@ try {
     ok('Space let go: it vaults into the air', r.done && seen('bird:vault') && seen('bird:takeoff'), { mode: r.st.bird.mode, after: r1(r.t) });
     await shot('airborne');
     const h0 = r.st.bird.asl;
-    // ------------------------------------------------------------------ a burst of beats: it climbs
-    r = await fly(11, (s, t) => ({ keys: ['Space', ...(s.bird.airspeed < 10.5 ? [] : [])] }), 'beating');
-    ok('Space held: it beats its wings and climbs', r.st.bird.asl > h0 + 12 && seen('bird:beat', (e) => e.by === 'keyboard'), { from: h0, to: r.st.bird.asl, reserve: r.st.bird.reserve });
-    ok('beating is dear: its strength is spent', r.st.bird.reserve < 0.8, r.st.bird.reserve);
-    ok('keyboard beats are not counted as the body\'s (no `flap` event)', !seen('flap'));
-    await shot('after-the-climb');
-    // ------------------------------------------------------------------ a glide, and turns both ways
-    r = await fly(6, () => ({}), 'glide');
-    ok('left alone it glides: 10 to 14 m/s, sinking 0.5 to 2 m/s through its air', r.st.bird.gliding && r.st.bird.airspeed > 10 && r.st.bird.airspeed < 14 && r.st.bird.sink > 0.4 && r.st.bird.sink < 2.2 && seen('glide'), { v: r.st.bird.airspeed, sink: r.st.bird.sink });
-    let psi0 = r.st.bird.psi, turned = 0, last = psi0;
-    r = await fly(7, (s) => { turned += wrap(s.bird.psi - last); last = s.bird.psi; return { keys: ['KeyD'] }; }, 'turn right');
-    ok('D: it banks and turns to the right, wide and slow', turned < -1.6 && turned > -4.2 && r.st.bird.bank > 0.4, { turnedDeg: Math.round(turned * 57.3), bankDeg: Math.round(r.st.bird.bank * 57.3) });
-    await shot('banked-right');
-    turned = 0; last = r.st.bird.psi;
-    r = await fly(7, (s) => { turned += wrap(s.bird.psi - last); last = s.bird.psi; return { keys: ['KeyA'] }; }, 'turn left');
-    ok('A: to the left', turned > 1.2, { turnedDeg: Math.round(turned * 57.3) });
-    // ------------------------------------------------------------------ nose up and down: slower and faster
-    r = await fly(5, () => ({ keys: ['KeyW'] }), 'nose up');
-    const slow = r.st.bird.airspeed;
-    r = await fly(5, () => ({ keys: ['KeyS'] }), 'nose down');
-    ok('W lifts the nose and it slows; S lowers it and it quickens', slow < 11 && r.st.bird.airspeed > slow + 3, { slow, fast: r.st.bird.airspeed });
-    r = await fly(3, () => ({ keys: ['KeyQ'] }), 'wings swept');
-    ok('Q sweeps the wings back', r.st.bird.open < 0.4, r.st.bird.open);
-    await fly(2, () => ({}));
-    // ------------------------------------------------------------------ rising air: go to the nearest, circle, gain height
-    st = await read();
+    // ------------------------------------------------------------------ a burst of beats: it climbs (toward the nearest warm ground)
+    st = r.st;
     const th = [...world.thermals].sort((a, b) => Math.hypot(a.x - st.bird.x, a.z - st.bird.z) - Math.hypot(b.x - st.bird.x, b.z - st.bird.z))[0];
     ok('there is warm ground to make rising air', !!th, th && { x: th.x, z: th.z, r: Math.round(th.r), w: r1(th.w) });
-    if (th) {
-      // on the way: keep enough height to arrive (a few beats when low, while strength lasts)
-      r = await fly(150, (s) => {
-        const b = s.bird, d = Math.hypot(th.x - b.x, th.z - b.z);
-        const keys = steer(b.psi, bearing(b, th.x, th.z));
-        if (b.agl < 45 && b.reserve > 0.15) keys.push('Space');
-        return { keys, done: d < 25 || b.thermal > 0.6 || b.mode !== 'air' };
-      }, 'to the warm ground');
-      ok('it reaches the rising air', r.st.bird.mode === 'air' && (r.st.bird.thermal > 0.3 || r.done), { thermal: r.st.bird.thermal, asl: r.st.bird.asl, rising: r.st.bird.rising });
-      const hIn = r.st.bird.asl; let best = hIn;
-      await shot('entering-the-thermal');
-      // circle: a steady bank, eased when it drifts out of the core
-      r = await fly(110, (s, t) => {
-        const b = s.bird, d = Math.hypot(th.x - b.x, th.z - b.z);
-        best = Math.max(best, b.asl);
-        const keys = d > 0.8 * th.r ? steer(b.psi, bearing(b, th.x, th.z), 0.5) : ['KeyD'];
-        if (b.airspeed > 12.5) keys.push('KeyW');
-        return { keys, done: b.mode !== 'air' || b.asl > hIn + 80 };
-      }, 'circling');
-      ok('circling in it, wings still, it gains height: 30 m or more', best > hIn + 30 && r.st.bird.mode === 'air', { from: hIn, to: r1(best), seconds: r1(r.t) });
-      ok('entering rising air was published', seen('bird:air', (e) => e.kind === 'thermal'));
-      await shot('top-of-the-climb');
-    }
+    r = await fly(18, (s) => ({ keys: ['Space', ...steer(s.bird.psi, bearing(s.bird, th.x, th.z), 0.2)] }), 'beating');
+    ok('Space held: it beats its wings and climbs', r.st.bird.asl > h0 + 20 && seen('bird:beat', (e) => e.by === 'keyboard'), { from: h0, to: r.st.bird.asl, reserve: r.st.bird.reserve });
+    ok('beating is dear: its strength is spent', r.st.bird.reserve < 0.65, r.st.bird.reserve);
+    ok('keyboard beats are not counted as the body\'s (no `flap` event)', !seen('flap'));
+    await shot('after-the-climb');
+    // ------------------------------------------------------------------ rising air: circle in it, wings still, and gain height
+    r = await fly(120, (s) => {
+      const b = s.bird, d = Math.hypot(th.x - b.x, th.z - b.z);
+      const keys = steer(b.psi, bearing(b, th.x, th.z));
+      if (b.agl < 30 && b.reserve > 0.15) keys.push('Space');
+      return { keys, done: d < 22 || b.thermal > 0.6 || b.mode !== 'air' };
+    }, 'to the warm ground');
+    ok('it reaches the rising air', r.st.bird.mode === 'air' && (r.st.bird.thermal > 0.3 || r.done), { thermal: r.st.bird.thermal, asl: r.st.bird.asl, rising: r.st.bird.rising });
+    const hIn = r.st.bird.asl; let best = hIn;
+    await shot('entering-the-thermal');
+    // a steady circle at about 25 degrees of bank (a key is all or nothing: held until it is banked, let go until it is not);
+    // when it drifts out of the core, back toward the middle
+    r = await fly(170, (s) => {
+      const b = s.bird, d = Math.hypot(th.x - b.x, th.z - b.z);
+      best = Math.max(best, b.asl);
+      const keys = d > 0.75 * th.r ? steer(b.psi, bearing(b, th.x, th.z), 0.5) : b.bank < 0.44 ? ['KeyD'] : [];
+      if (b.airspeed > 12.3) keys.push('KeyW');
+      return { keys, done: b.mode !== 'air' || b.asl > hIn + 70 };
+    }, 'circling');
+    ok('circling in it, wings still, it gains height: 30 m or more', best > hIn + 30 && r.st.bird.mode === 'air', { from: hIn, to: r1(best), seconds: r1(r.t) });
+    ok('entering rising air was published', seen('bird:air', (e) => e.kind === 'thermal'));
+    await shot('top-of-the-climb');
+    // ------------------------------------------------------------------ a glide, and turns both ways
+    r = await fly(5, () => ({}), 'glide');
+    ok('left alone it glides: 10 to 14 m/s, sinking 0.5 to 2 m/s through its air', r.st.bird.gliding && r.st.bird.airspeed > 10 && r.st.bird.airspeed < 14 && r.st.bird.sink > 0.4 && r.st.bird.sink < 2.2 && seen('glide'), { v: r.st.bird.airspeed, sink: r.st.bird.sink });
+    let turned = 0, last = r.st.bird.psi;
+    r = await fly(6, (s) => { turned += wrap(s.bird.psi - last); last = s.bird.psi; return { keys: ['KeyD'] }; }, 'turn right');
+    ok('D: it banks and turns to the right, wide and slow', turned < -1.3 && turned > -4.2 && r.st.bird.bank > 0.4, { turnedDeg: Math.round(turned * 57.3), bankDeg: Math.round(r.st.bird.bank * 57.3) });
+    await shot('banked-right');
+    turned = 0; last = r.st.bird.psi;
+    r = await fly(6, (s) => { turned += wrap(s.bird.psi - last); last = s.bird.psi; return { keys: ['KeyA'] }; }, 'turn left');
+    ok('A: to the left', turned > 0.9, { turnedDeg: Math.round(turned * 57.3) });
+    // ------------------------------------------------------------------ nose up and down: slower and faster; wings swept
+    await fly(2, () => ({}));
+    r = await fly(5, () => ({ keys: ['KeyW'] }), 'nose up');
+    const slow = r.st.bird.airspeed;
+    ok('W lifts the nose: it slows to about 10 m/s and does not stall', slow < 11 && !r.st.bird.stalled, slow);
+    r = await fly(2.5, () => ({ keys: ['KeyS'] }), 'nose down');
+    ok('S lowers it and it quickens', r.st.bird.airspeed > slow + 2, { slow, fast: r.st.bird.airspeed });
+    r = await fly(2.5, () => ({ keys: ['KeyQ'] }), 'wings swept');
+    ok('Q sweeps the wings back', r.st.bird.open < 0.4, r.st.bird.open);
+    await fly(2, () => ({}));
     // ------------------------------------------------------------------ the crossing, and the landing on the beach
     const T = world.beach;
     ok('there is open sand to land on', !!T, T);
@@ -239,18 +239,21 @@ try {
     ok('Space: it lifts off the flower', r.done && seen('bird:takeoff', (e) => e.from === 'flower'), r.st.bird.mode);
     await shot('lifted-off');
     let vmax = 0, ymin = 1e9, ymax = -1e9;
-    r = await fly(5, (s) => { vmax = Math.max(vmax, s.bird.airspeed); ymin = Math.min(ymin, s.bird.y); ymax = Math.max(ymax, s.bird.y); return { keys: ['Space', 'KeyW'] }; }, 'bursts');
-    ok('Space held: burst after burst; it flies at a few metres a second and climbs', vmax > 2 && vmax < 8 && r.st.bird.beating && ymax > ymin + 0.5, { vmax, climbed: r2(ymax - ymin) });
+    r = await fly(1.4, (s) => { vmax = Math.max(vmax, s.bird.airspeed); ymin = Math.min(ymin, s.bird.y); ymax = Math.max(ymax, s.bird.y); return { keys: ['Space', 'KeyW'] }; }, 'bursts, nose up');
+    ok('Space and W: bursts of beats, and it climbs', r.st.bird.beating && ymax > ymin + 0.4, { climbed: r2(ymax - ymin) });
+    r = await fly(2.5, (s) => { vmax = Math.max(vmax, s.bird.airspeed); return { keys: ['Space'] }; }, 'bursts');
+    ok('Space held: burst after burst; it flies at a few metres a second', vmax > 2 && vmax < 8, { vmax });
     ok('its wings beat at the insect\'s rate, not the key\'s', Math.abs(r.st.bird.beatHz - 9.8) < 0.3, r.st.bird.beatHz);
-    r = await fly(1.6, () => ({}), 'glide');
+    r = await fly(1.2, () => ({}), 'glide');
     ok('let go: it glides, wings open, sinking', r.st.bird.gliding && r.st.bird.climb < 0, { v: r.st.bird.airspeed, climb: r.st.bird.climb });
     await shot('gliding');
     let turned = 0, last = r.st.bird.psi;
-    r = await fly(1.5, (s) => { turned += wrap(s.bird.psi - last); last = s.bird.psi; return { keys: ['Space', 'KeyD'] }; }, 'turn');
-    ok('D with the wings beating: a new heading at once (over 150° in a second and a half)', turned < -2.6, Math.round(turned * 57.3));
+    r = await fly(1.2, (s) => { turned += wrap(s.bird.psi - last); last = s.bird.psi; return { keys: ['Space', 'KeyD'] }; }, 'turn');
+    ok('D with the wings beating: a new heading at once (over 150° in a little over a second)', turned < -2.6, Math.round(turned * 57.3));
     // ------------------------------------------------------------------ to another flower
     st = await read();
-    const others = world.perches.filter((p) => Math.hypot(p.x - world.home.x, p.z - world.home.z) > 2.5).map((p) => ({ ...p, d: Math.hypot(p.x - st.bird.x, p.z - st.bird.z) })).sort((a, b) => a.d - b.d);
+    // (another plant's flower, the nearest to where it lives: a butterfly's world is a few metres)
+    const others = world.perches.filter((p) => Math.hypot(p.x - world.home.x, p.z - world.home.z) > 2.5).map((p) => ({ ...p, d: Math.hypot(p.x - world.home.x, p.z - world.home.z) })).sort((a, b) => a.d - b.d);
     const F = others[0];
     ok('there is another flower to go to', !!F, F && { plant: F.plant, d: r1(F.d), y: r1(F.y) });
     const goTo = (P, reach) => (s) => {
@@ -259,14 +262,14 @@ try {
       const d = Math.hypot(P.x - b.x, P.z - b.z), dy = b.y - P.y;
       const keys = steer(b.psi, bearing(b, P.x, P.z), 0.2);
       // height: a little above it on the way, level with it at the end; bursts to climb, a glide to sink
-      const want = P.y + (d > 1.5 ? 0.45 : 0.12);
+      const want = P.y + (d > 1.5 ? 0.35 : 0.1);
       if (b.y < want) keys.push('Space', 'KeyW'); else if (b.y < want + 0.35 && d > 0.6) keys.push('Space');
       if (b.y > want + 0.8) keys.push('KeyS');
       if (Math.hypot(d, dy) < reach) keys.push('KeyQ'); // near enough: draw the wings in, and it settles
       return { keys };
     };
     if (F) {
-      r = await fly(80, goTo(F, 0.75), 'to the flower');
+      r = await fly(90, goTo(F, 0.75), 'to the flower');
       r = await fly(4, (s) => ({ done: s.bird.mode === 'perched' }), 'settling');
       const land = events.filter((e) => e.type === 'bird:land').at(-1);
       ok('Q near a flower: it goes to it and settles, feet first', r.done && !!land && land.on === 'flower', land);

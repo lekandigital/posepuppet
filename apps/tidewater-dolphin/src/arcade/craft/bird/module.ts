@@ -24,6 +24,7 @@ import { PteranodonCraft } from './pteranodon/Pteranodon';
 import { SCALE as PTERANODON_SCALE } from './pteranodon/species';
 import { FlyingAnimal, defaultSettings, type AnimalHost, type BirdSettings, type Home } from './shared/FlyingAnimal';
 import { findLedge, findPatch } from './shared/home';
+import { animals } from './shared/roster';
 import './shared/events';
 
 const SEAWARD = 0; // heading: out to sea (+z)
@@ -35,7 +36,6 @@ const CHOOSE: Record<string, { x: number; z: number }> = {
   butterfly: { x: FLOAT.xWest - 7.0, z: FLOAT.z + 2.0 },
 };
 
-const animals: FlyingAnimal[] = [];
 let thermals: Thermal[] | null = null;
 
 /** thermals stand over the warmest ground near the home bay: the same for every animal */
@@ -73,7 +73,10 @@ async function makeButterfly(world: CraftWorld): Promise<ButterflyCraft> {
   const g = (x: number, z: number) => host.terrainData.heightAt(x, z);
   const rec = host.vegetation?.records ?? {};
   const perches = new Perches(rec.heliconias ?? [], rec.strelitzias ?? []);
-  const plants = new Plants(rec as never);
+  // (the village's buildings keep the wind off as well: its footprints, as the plant scatter knows them)
+  const site = host.vegetation?.site as unknown as { footprints?: { x: number; z: number; r: number }[] } | undefined;
+  const houses = (site?.footprints ?? []).map((f) => ({ x: f.x, y: g(f.x, f.z), z: f.z, s: f.r }));
+  const plants = new Plants({ ...(rec as Record<string, never>), houses } as never);
   const village = WORLD.village.center as { x: number; z: number };
   // its home: the flower with the most flowers round it, near the village
   const patch = findPatch(perches.all, village, { maxR: 170, patch: 12 });

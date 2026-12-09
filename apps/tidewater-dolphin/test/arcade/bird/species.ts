@@ -55,6 +55,24 @@ import { aloft, beatsAt, fly, mean, r2, r3 } from './_fly';
   ok('a full turn takes 10 to 16 s (wide and slow)', (2 * Math.PI) / rate > 10 && (2 * Math.PI) / rate < 16, r2((2 * Math.PI) / rate));
   const tr = fly(sp, aloft(sp, 300), 3, () => ({ turn: 1 }));
   ok('it answers late: under 20° of bank a second after the lean, over 30° after three', Math.abs(tr.rows[60].psi) < 0.2 && tr.s.bank > 0.52, { bankAfter3s: r2(tr.s.bank * 57.3) });
+  // the vault: off flat ground at 8.5 m/s, forty degrees up. With its burst of beats that is a flight; without, a hop
+  const vault = (beats: boolean) => {
+    const s = aloft(sp, 1.1), v = 8.5, up = 40 * Math.PI / 180;
+    s.vz = v * Math.cos(up); s.vy = v * Math.sin(up); s.theta = 0.3; s.open = 0.5; s.camber = 0.6;
+    if (beats) { s.beatsLeft = 2; s.beatStrength = 1; }
+    let top = 0, downAt = -1;
+    const run = fly(sp, s, 10, beats ? beatsAt(1.5) : () => ({}));
+    for (const x of run.rows) { top = Math.max(top, x.y); if (downAt < 0 && x.t > 0.3 && x.y < 0.8) downAt = x.t; }
+    return { top, downAt, end: run.s.y };
+  };
+  const hop = vault(false), off = vault(true);
+  ok('a vault alone is a hop: under 3.5 m up, and down again within three seconds', hop.top < 3.5 && hop.downAt > 0.5 && hop.downAt < 3, { top: r2(hop.top), down: r2(hop.downAt) });
+  ok('a vault and its burst of beats is a flight: it never comes back down, and is 10 m up ten seconds on', off.downAt < 0 && off.end > 10, { end: r2(off.end) });
+  // the slowest it flies: a full lean back does not stall it; the flare lets it fly slower still
+  const back = fly(sp, aloft(sp, 300), 12, () => ({ pitch: 1 }));
+  ok('a full lean back is its slowest clean flight, 9.7 to 10.5 m/s, and it does not stall', !back.s.stalled && back.s.airspeed > 9.7 && back.s.airspeed < 10.5 && Math.max(...back.rows.slice(120).map((x) => x.v)) < 12, r2(back.s.airspeed));
+  const flared = fly(sp, aloft(sp, 300), 12, () => ({ pitch: 1, flare: 1 }));
+  ok('flared and leaning back it flies at 8 to 9 m/s, sinking about a metre a second: the landing', !flared.s.stalled && flared.s.airspeed > 8 && flared.s.airspeed < 9 && flared.s.sink < 1.4, { v: r2(flared.s.airspeed), sink: r2(flared.s.sink) });
   // rough air troubles it more than it would a heavily loaded wing: a 3 m/s up-gust is a big share of its weight
   const dn = 0.5 * 1.2 * p.bestV * 3 * sp.aero.slope * sp.wingAreaM2 / (sp.massKg * G0);
   ok('a 3 m/s gust changes the load on its wing by more than half its weight', dn > 0.5, r2(dn));

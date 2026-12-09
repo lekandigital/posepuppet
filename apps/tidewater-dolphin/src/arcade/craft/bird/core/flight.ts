@@ -94,9 +94,14 @@ function step(sp: Species, s: Flight, c: Intent, newBeats: number, air: AirSampl
 
   // ---- attitude: held about the trimmed glide; in a bank the wing is asked for the extra a turn needs
   const pull = (1 / Math.max(Math.cos(s.bank), 0.5) - 1) * Math.max(tr.cl - sp.aero.cl0, 0) / sp.aero.slope;
-  let thetaWant = tr.theta + pull + (c.pitch >= 0 ? c.pitch * C.pitchUpRad : c.pitch * C.pitchDownRad);
-  // a working wing lifts the nose: what the beat gives goes into height at the speed it was flying
-  if (beating) thetaWant += B.pitchRad * s.beatStrength * s.vigor * (B.burstW > 0 ? 0.25 + 0.75 * smooth(0, 0.12, s.reserve) : 1);
+  // (the nose may be raised to just short of the stall for the wing as held: further with the wing cambered)
+  let thetaWant = tr.theta + pull + (c.pitch >= 0 ? c.pitch * (C.pitchUpRad + sp.camber.pitchRad * s.camber) : c.pitch * C.pitchDownRad) + 0.25 * sp.camber.pitchRad * s.camber;
+  // a working wing lifts the nose: what the beat gives goes into height at the speed it was flying. Slower
+  // than its glide it stands on its wingbeats: the body steepens (a launch, a hover) so that they hold it up
+  if (beating) {
+    const slowness = B.burstW > 0 ? clamp(1 - V / tr.v, 0, 1) : 0;
+    thetaWant += B.pitchRad * (1 + 2.2 * slowness) * s.beatStrength * s.vigor * (B.burstW > 0 ? 0.25 + 0.75 * smooth(0, 0.12, s.reserve) : 1);
+  }
   // a stalled wing weathercocks: the nose falls toward the air coming at it until the wing flies again
   if (s.stall > 0) thetaWant += (gamma + 0.6 * tr.alpha - thetaWant) * s.stall;
   s.theta += (thetaWant - s.theta) * (1 - Math.exp(-dt / Math.max(C.pitchLag, 1e-3)));
@@ -150,7 +155,11 @@ function step(sp: Species, s: Flight, c: Intent, newBeats: number, air: AirSampl
     // muscle power: flat out while the reserve lasts, then only what can be kept up
     if (B.burstW > 0) {
       const P = (B.aerobicW + (B.burstW - B.aerobicW) * smooth(0, 0.12, s.reserve)) * a;
-      T = P / Math.max(V, 0.6 * tr.v);
+      // thrust from power, as for anything that pushes air back: T = P / (V + the speed it gives the air).
+      // At a standstill that is the hover's induced velocity for its weight and wing disc, so that a big
+      // wing beating flat out can stand on the air for a moment: how a vault becomes a flight
+      const vHover = Math.sqrt(W / (2 * RHO * Math.PI * (w.span / 2) * (w.span / 2)));
+      T = P / (V + 1.7 * vHover);
       if (Number.isFinite(B.reserveS)) s.reserve = Math.max(0, s.reserve - (a * dt) / B.reserveS);
       const pulse = 1 + 0.5 * Math.sin(2 * Math.PI * s.phase); // the downstroke does most of it
       // along the body: ahead and up by its attitude

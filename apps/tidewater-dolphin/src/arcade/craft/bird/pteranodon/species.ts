@@ -53,7 +53,7 @@ export const PTERANODON: Species = {
   // the wing finger swept back: a narrower, faster wing (a membrane cannot be furled away in flight)
   fold: { span: 0.6, area: 0.66, seconds: 1.2 },
   // the pteroid lowered and the membrane slackened: a deep section for flying slowly and for the flare
-  camber: { clMax: 0.5, cdProfile: 0.07, seconds: 0.9 },
+  camber: { clMax: 0.5, cdProfile: 0.07, seconds: 0.9, pitchRad: 0.1 },
   control: {
     turn: 'bank',
     bankMaxRad: 0.61, // 35 degrees: wide, slow circles
@@ -61,7 +61,7 @@ export const PTERANODON: Species = {
     rollLag: 0.9, // it answers late
     yawRate: 0.5,
     slipSeconds: Infinity,
-    pitchUpRad: 0.22,
+    pitchUpRad: 0.09, // a full lean back is its slowest flight, just short of the stall
     pitchDownRad: 0.3,
     pitchLag: 0.7,
   },
@@ -69,7 +69,7 @@ export const PTERANODON: Species = {
     hz: 2.0,
     perGesture: 1,
     holdBeats: 1,
-    burstW: 1000,
+    burstW: 1300,
     aerobicW: 150,
     reserveS: 35,
     recoverS: 90,
@@ -93,7 +93,7 @@ export const FIGURES: Record<string, Figure> = {
   kInduced: { value: 1.1, unit: '', grade: 'modelled', source: 'Goto et al. 2022' },
   bodyDrag: { value: 0.01, unit: '× wing area', grade: 'modelled', source: 'Goto et al. 2022' },
   beatHz: { value: 2.0, unit: 'Hz', grade: 'reconstruction', source: 'seabird scaling (Sato et al. 2009) gives 2.0 to 2.5 Hz at this mass, and its use for pterosaurs is disputed; the model\'s own clip is 2 a second' },
-  burstW: { value: 1000, unit: 'W', grade: 'invention', source: 'no published muscle power for Pteranodon; sized so that flat-out beating climbs about 3 m/s' },
+  burstW: { value: 1300, unit: 'W', grade: 'invention', source: 'no published muscle power for Pteranodon; sized so that flat-out beating climbs 2 to 3 m/s in flight and can hold it up for a moment at a standstill (a launch)' },
   aerobicW: { value: 150, unit: 'W', grade: 'reconstruction', source: 'Brower 1983: sustained power "not enough for continuous level flapping"; set at three quarters of the least power level flight needs' },
   reserveS: { value: 35, unit: 's', grade: 'modelled', source: 'Witton & Habib 2010: anaerobic burst flapping of 30 to 60 s (for Quetzalcoatlus)' },
   bankMax: { value: 35, unit: '°', grade: 'invention', source: 'a limit for play; Goto et al. 2022 compute circling to 40°' },

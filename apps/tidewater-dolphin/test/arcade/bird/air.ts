@@ -38,7 +38,7 @@ ok('over the sea it keeps more of its strength low down', windProfile(1, false) 
   ok('weaker near the ground and near its top; nothing above it', at(0, 4) < 0.5 * at(0, 115) && at(0, 420) < 0.5 * at(0, 115) && at(0, 520) === 0, { low: r2(at(0, 4)), high: r2(at(0, 420)) });
   ok('a ring of sinking air round it', at(100, 115) < -0.05, r2(at(100, 115)));
   ok('nothing far from it', at(400, 115) === 0);
-  ok('a low sun makes a weak thermal; night none', at(0, 115, 0.3) < 0.5 * at(0, 115) && at(0, 115, 0) === 0, r2(at(0, 115, 0.3)));
+  ok('a low sun makes a weaker thermal (the afternoon\'s still carries); night none', at(0, 115, 0.5) > 0.7 * at(0, 115) && at(0, 115, 0.1) < 0.45 * at(0, 115) && at(0, 115, 0) === 0, { half: r2(at(0, 115, 0.5)), low: r2(at(0, 115, 0.1)) });
   ok('it leans downwind as it rises', (() => { thermalAt(th, 0, 300, 300, 0, { x: 6, z: 0 }, 1, o); const a = o.up; thermalAt(th, 80, 300, 300, 0, { x: 6, z: 0 }, 1, o); return o.up > a; })());
   const air = new Air(world({ ground: () => 2, thermals: [th], wind: () => calm }), { gustScaleM: 55, slopeScaleM: 24, seed: 1 });
   air.realism = 0;

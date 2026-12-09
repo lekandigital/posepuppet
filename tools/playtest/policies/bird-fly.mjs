@@ -1,0 +1,328 @@
+// bird-fly.mjs — the flying animals flown BY BODY: the player every bird-* policy is. A synthetic
+// body's landmarks go through the real body-input chain (the flap detector included) into the game;
+// no key is pressed and nothing is set from outside once the animal is in hand. (05 Bird.)
+//
+//   node tools/playtest/play.mjs tidewater --policy=bird-fly --inject [--capture]
+//
+// One policy function, told what to fly by `goal`:
+//   goal.animal    'pteranodon' | 'butterfly'
+//   goal.persona   'regular' (full beats, standing) | 'lazy' (a third of a beat) | 'seated' (framed from the waist up)
+//   goal.plan      'flight' (the whole of it: lift off, every manoeuvre, a landing, leaving)
+//                  'event'  (the animal's event, begun by ?birdEvent=)
+//                  'free'   (free flight for goal.minutes, watching that nothing is asked)
+//   goal.choose    'flag' (?animal= has chosen it) | 'menu' (the policy calls the fleet's board(id), as 07's menu will)
+// The function runs in the page (the harness sends its source), so everything it uses is inside it.
+// It reads where the warm ground and the flowers are from window.__BIRD (?birdDebug): what a player
+// learns by looking; it steers by them with the body only.
+
+export function policy(s, t, mem, goal) {
+  const A = s.arcade;
+  if (!A) return { tag: 'no arcade layer', done: true };
+  const G = goal || {}, who = G.animal || 'pteranodon', persona = G.persona || 'regular', plan = G.plan || 'flight';
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
+  const r1 = (x) => Math.round(x * 10) / 10;
+  if (!mem.init) {
+    mem.init = true; mem.phase = 'start'; mem.tp = t; mem.ev = {}; mem.seq = 0; mem.log = []; mem.f = {}; mem.asked = []; mem.askT = 0; mem.tries = 0;
+    mem.amp = persona === 'lazy' ? 0.17 : 0.5;
+  }
+  // ---- what the game published (kept by kind)
+  for (const e of A.bus || []) if (e.seq > mem.seq) {
+    mem.seq = e.seq;
+    if (/^bird:|^event:|^craft:|^mode:/.test(e.type) || e.type === 'glide' || e.type === 'flap') (mem.ev[e.type] = mem.ev[e.type] || []).push(Object.assign({ t: r1(t) }, e.data));
+  }
+  if (s.body && s.body.source !== 'none' && !s.body.calibrated) return { tag: 'standing start' };
+  const b = A.bird, F = mem.f, dtp = t - mem.tp;
+  const go = (p) => { mem.phase = p; mem.tp = t; mem.log.push([r1(t), p, b ? b.mode : A.mode, b ? b.asl : null]); };
+  const seen = (type, pred) => (mem.ev[type] || []).some(pred || (() => true));
+  // lean (degrees, + = to the player's right) that brings the heading to `want`: a right turn lowers the heading
+  const leanTo = (want, gain, max) => clamp(-wrap(want - b.psi) * (gain || 14), -(max || 12), max || 12);
+  const bearing = (x, z) => Math.atan2(x - b.x, z - b.z);
+  const OUT = { armsOut: 1 };                         // wings spread: a glide
+  const beat = (amp, hz) => ({ hz: hz || 1.3, amp: amp || mem.amp });
+  // ---- once a second while flying outside an event: is anything being asked? (read on demand: it is too much to sample)
+  if (b && b.mode === 'air' && t - mem.askT > 1 && plan !== 'event') {
+    mem.askT = t;
+    const h = window.__ARCADE.state(['hud', 'markers']), hud = h.hud || {}, said = [];
+    if (hud.cue && hud.cue.text) said.push('cue: ' + hud.cue.text);
+    if (hud.number && Object.keys(hud.number).length) said.push('number: ' + Object.keys(hud.number).join(','));
+    if (hud.card && hud.card.open && hud.card.open !== 'none') said.push('card: ' + hud.card.open);
+    if (hud.prompt && hud.prompt.text && !/Body input live/.test(hud.prompt.text) && !/settle first/.test(hud.prompt.text)) said.push('prompt: ' + hud.prompt.text);
+    for (const m of h.markers || []) if (!/^fleet:/.test(m.id)) said.push('marker: ' + m.id);
+    for (const x of said) if (mem.asked.indexOf(x) < 0) mem.asked.push(x);
+    F.airSeconds = (F.airSeconds || 0) + 1;
+  }
+
+  // ------------------------------------------------------------------ choosing it
+  if (mem.phase === 'start') {
+    if (b && b.species === who) { F.chosenAt = r1(t); F.home = { x: b.x, y: b.y, z: b.z, on: b.on, plant: b.plant }; go(plan === 'free' ? 'idle' : who === 'pteranodon' ? 'gather' : 'bask'); return { tag: 'chosen' }; }
+    if (G.choose === 'menu' && dtp > 1.5 && !mem.asked0) { mem.asked0 = true; F.boarded = window.__ARCADE.fleet.board(who); }
+    if (dtp > 25) return { tag: 'never became the animal', done: true };
+    return { tag: 'waiting to become it' };
+  }
+  if (!b) {
+    // the player is no longer the animal
+    if (mem.phase === 'leave' || mem.phase === 'left') { if (mem.phase !== 'left') { F.left = r1(t); go('left'); } return { tag: 'left', done: dtp > 1.5 }; }
+    return { tag: 'not the animal', done: dtp > 3 };
+  }
+  if (mem.phase === 'idle') { if (dtp > 2) go(who === 'pteranodon' ? 'gather' : 'lift'); return { tag: 'at rest' }; }
+  const W = window.__BIRD;
+  const thermals = () => (W && W.thermals() ? W.thermals() : []);
+
+  // ================================================================== the Pteranodon
+  if (who === 'pteranodon') {
+    switch (mem.phase) {
+      case 'gather': {
+        // seated: no legs to squat with; the push is a full beat of the arms (the forelimbs do the launching)
+        if (persona === 'seated') { if (b.mode === 'air') { F.vaultBy = 'arms'; go('climb'); } if (dtp > 14) { F.failed = 'no vault'; return { tag: 'no vault', done: true }; } return { tag: 'arm vault', flap: beat(0.5, 1) }; }
+        if (dtp > 1.0) go('push');
+        return { tag: 'squat', pose: { crouch: 0.65 } };
+      }
+      case 'push': {
+        if (b.mode === 'air' || b.mode === 'launch') { F.vaultBy = 'legs'; F.h0 = b.asl; go('climb'); return { tag: 'vaulted', pose: OUT }; }
+        if (dtp > 2.5) { if (++mem.tries > 3) { F.failed = 'no vault'; return { tag: 'no vault', done: true }; } go('gather'); }
+        return { tag: 'stand fast', pose: OUT };
+      }
+      case 'climb': {
+        if (F.h0 === undefined) F.h0 = b.asl;
+        F.hClimb = Math.max(F.hClimb || 0, b.asl - F.h0); F.resAfterClimb = b.reserve;
+        if (b.mode !== 'air' && b.mode !== 'launch') { F.downAt = r1(t); go(plan === 'flight' && persona !== 'lazy' ? 'ground' : 'over'); return {}; }
+        if (persona === 'lazy') {
+          // a lazy flier keeps beating a third of a beat: can it hold its height?
+          F.lazyStart = F.lazyStart === undefined ? b.asl : F.lazyStart; F.lazyEnd = b.asl; F.lazyT = dtp;
+          if (dtp > 45) go('over');
+          return { tag: 'lazy beats', pose: OUT, flap: beat(0.17, 1.4) };
+        }
+        if (dtp > 12 || b.reserve < 0.5) { F.hAfterClimb = b.asl; go(plan === 'flight' ? 'glide' : 'toThermal'); }
+        return { tag: 'beating', pose: { leanX: leanTo(F.home ? 0 : 0, 8, 6) }, flap: beat() };
+      }
+      case 'glide': {
+        if (dtp > 6) { F.glide = { v: b.airspeed, sink: b.sink, gliding: b.gliding }; mem.psi0 = b.psi; mem.turned = 0; mem.last = b.psi; go('turnR'); }
+        return { tag: 'glide', pose: OUT };
+      }
+      case 'turnR': {
+        mem.turned += wrap(b.psi - mem.last); mem.last = b.psi; F.bankR = Math.max(F.bankR || 0, b.bank);
+        if (dtp > 7) { F.turnR = Math.round(mem.turned * 57.3); mem.turned = 0; go('turnL'); }
+        return { tag: 'lean right', pose: { armsOut: 1, leanX: 12 } };
+      }
+      case 'turnL': {
+        mem.turned += wrap(b.psi - mem.last); mem.last = b.psi;
+        if (dtp > 7) { F.turnL = Math.round(mem.turned * 57.3); go('slow'); }
+        return { tag: 'lean left', pose: { armsOut: 1, leanX: -12 } };
+      }
+      case 'slow': { if (dtp > 5) { F.slow = b.airspeed; go('fast'); } return { tag: 'lean back', pose: { armsOut: 1, leanY: -10 } }; }
+      case 'fast': { if (dtp > 5) { F.fast = b.airspeed; go('swept'); } return { tag: 'lean forward', pose: { armsOut: 1, leanY: 10 } }; }
+      case 'swept': { F.swept = Math.min(F.swept === undefined ? 1 : F.swept, b.open); if (dtp > 3) go('toThermal'); return { tag: 'arms down', pose: {} }; }
+      case 'toThermal': {
+        if (b.mode !== 'air') { F.downAt = r1(t); go('ground'); return {}; }
+        if (!mem.th) { const T = thermals().slice().sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0]; mem.th = T ? { x: T.x, z: T.z, r: T.radius } : null; if (!mem.th) { go('cross'); return {}; } }
+        const d = Math.hypot(mem.th.x - b.x, mem.th.z - b.z);
+        if (d < 25 || b.thermal > 0.6) { F.hIn = b.asl; F.hBest = b.asl; go('circle'); }
+        if (dtp > 170) { F.thermalMissed = true; go('cross'); }
+        const cmd = { tag: 'to the warm ground', pose: { armsOut: 1, leanX: leanTo(bearing(mem.th.x, mem.th.z)) } };
+        if (b.agl < 45 && b.reserve > 0.15) cmd.flap = beat();
+        return cmd;
+      }
+      case 'circle': {
+        if (b.mode !== 'air') { F.downAt = r1(t); go('ground'); return {}; }
+        F.hBest = Math.max(F.hBest, b.asl);
+        const d = Math.hypot(mem.th.x - b.x, mem.th.z - b.z);
+        if (b.asl > F.hIn + (G.climbTo || 45) || dtp > (G.circleFor || 120)) { F.circled = r1(dtp); go(plan === 'event' ? 'eventWait' : 'cross'); }
+        // a steady lean keeps it circling; drifting out of the core, it turns back in
+        return { tag: 'circling', pose: { armsOut: 1, leanX: d > 0.8 * mem.th.r ? leanTo(bearing(mem.th.x, mem.th.z), 20, 12) : 11, leanY: b.airspeed > 12.5 ? -6 : 0 } };
+      }
+      case 'eventWait': { if (b.mode !== 'air' || dtp > 200 || (A.birdEvent && !A.birdEvent.running)) go('over'); return { tag: 'soaring on', pose: { armsOut: 1, leanX: 11 } }; }
+      case 'cross': {
+        if (b.mode !== 'air') { F.downAt = r1(t); go('ground'); return {}; }
+        if (!mem.beach) {
+          const g = (x, z) => window.__app.terrainData.heightAt(x, z);
+          for (let z = -20; z > -90 && !mem.beach; z -= 2) for (const x of [-40, -70, -20, -100, 10]) { const h = g(x, z); if (h > 1.0 && h < 2.2 && Math.abs(g(x + 6, z) - h) < 0.6 && Math.abs(g(x, z - 6) - h) < 1.2) { mem.beach = { x, z, y: h }; break; } }
+          if (!mem.beach) mem.beach = { x: -40, z: -52, y: 1.5 };
+        }
+        const gate = { x: mem.beach.x, z: mem.beach.z + 170 }, d = Math.hypot(gate.x - b.x, gate.z - b.z);
+        if (d < 45 && b.asl < 40) { F.crossed = r1(dtp); go('approach'); }
+        if (dtp > 260) { F.crossTimedOut = true; go('approach'); }
+        const cmd = { tag: 'the crossing', pose: { armsOut: 1, leanX: leanTo(bearing(gate.x, gate.z)) } };
+        if (b.asl > 30 + d * 0.1) cmd.pose = { armsOut: 0.45, leanX: cmd.pose.leanX, leanY: 9 };   // far too high: wings half swept, nose down
+        else if (b.asl < 14 && b.reserve > 0.1) cmd.flap = beat();
+        return cmd;
+      }
+      case 'approach': {
+        if (b.mode !== 'air') { F.downAt = r1(t); go('ground'); return {}; }
+        const T = mem.beach, d = Math.hypot(T.x - b.x, T.z - b.z), want = Math.min(40, 1.2 + d * 0.11);
+        const lx = leanTo(bearing(T.x, T.z), 16, 10);
+        if (dtp > 150) { F.approachTimedOut = true; go('over'); }
+        // the flare: arms wide and high, held; and a lean back to put it on its feet
+        if (d < 40 || b.agl < 3.2) { mem.flared = true; return { tag: 'flare', pose: { armsOut: 1, armsUp: 0.72, leanX: lx, leanY: b.agl < 2.2 ? -9 : b.agl > want + 2 ? 8 : 0 } }; }
+        if (b.agl < want - 1.5) return { tag: 'low: beats', pose: { leanX: lx, leanY: -5 }, flap: b.reserve > 0.05 ? beat() : undefined };
+        if (b.agl > want + 4) return { tag: 'high: swept', pose: { armsOut: 0.45, leanX: lx, leanY: 9 } };
+        return { tag: 'approach', pose: { armsOut: 1, leanX: lx } };
+      }
+      case 'ground': {
+        // on the ground or the sea: stand a moment, then leave it
+        F.endMode = b.mode; F.endOn = b.on;
+        if (b.mode === 'landing') return { tag: 'coming to a stand' };
+        if (dtp > 3) go('leave');
+        return { tag: 'at rest' };
+      }
+      case 'over': { F.endMode = b.mode; F.endAsl = b.asl; go('leave'); return {}; }
+      case 'leave': {
+        // at rest: both arms straight up, held. In the air there is no leaving by body: the run ends here
+        if (!b || (b.mode !== 'stand' && b.mode !== 'water')) return { tag: 'ended in the air', done: true, pose: OUT };
+        if (dtp < 1.2) return { tag: 'arms down first' };
+        if (dtp > 9) return { tag: 'could not leave by body', done: true };
+        return { tag: 'both arms up to leave', pose: { armsUp: 1 } };
+      }
+      default: return { tag: mem.phase, done: true };
+    }
+  }
+
+  // ================================================================== the butterfly
+  const perches = () => (W ? W.animals.find((c) => c.id === 'butterfly').perches.all : []);
+  // toward a point, by body: lean for the heading, bursts to climb, a glide to sink; arms down when near enough
+  const toPoint = (P, reach, tag) => {
+    const d = Math.hypot(P.x - b.x, P.z - b.z), dy = b.y - P.y;
+    const lx = leanTo(bearing(P.x, P.z), 10, 12);
+    if (Math.hypot(d, dy) < reach) return { tag: tag + ': arms down', pose: { leanX: lx } };
+    const want = P.y + (d > 1.5 ? 0.45 : 0.12);
+    if (b.y < want) return { tag: tag + ': burst, climbing', pose: { leanX: lx, leanY: -8 }, flap: beat(mem.amp, 1.6) };
+    if (b.y < want + 0.35 && d > 0.6) return { tag: tag + ': burst', pose: { leanX: lx }, flap: beat(mem.amp, 1.2) };
+    return { tag: tag + ': glide', pose: { armsOut: 1, leanX: lx, leanY: b.y > want + 0.8 ? 8 : 0 } };
+  };
+  switch (mem.phase) {
+    case 'bask': {
+      F.openBest = Math.max(F.openBest || 0, A.craft ? A.craft.wingsOpen : 0);
+      if (dtp > 3.5) go('close');
+      return { tag: 'arms wide: wings open to the sun', pose: OUT };
+    }
+    case 'close': { if (dtp > 1.5) { F.closed = A.craft ? A.craft.wingsOpen : 1; go('lift'); } return { tag: 'arms down: wings closed' }; }
+    case 'lift': {
+      if (b.mode === 'air' || b.mode === 'takeoff') { F.liftedFrom = F.home && F.home.on; go(plan === 'free' ? 'wander' : 'bursts'); return { tag: 'away', pose: OUT }; }
+      if (dtp > 12) { F.failed = 'never lifted off'; return { tag: 'never lifted off', done: true }; }
+      return { tag: 'lift the arms and let them fall', flap: beat(mem.amp, 1) };
+    }
+    case 'bursts': {
+      if (b.mode !== 'air') { if (b.mode === 'perched') { F.downEarly = b.on; go('lift'); } return { tag: 'not flying', pose: OUT }; }
+      F.vmax = Math.max(F.vmax || 0, b.airspeed); F.beatHz = b.beatHz || F.beatHz; F.y0 = F.y0 === undefined ? b.y : F.y0; F.yBursts = b.y;
+      if (persona === 'lazy') { F.lazyStart = F.lazyStart === undefined ? b.agl : F.lazyStart; F.lazyEnd = b.agl; if (dtp > 20) go('over'); return { tag: 'lazy lifts', pose: { leanY: -6 }, flap: beat(0.17, 1.4) }; }
+      if (dtp > 6) go('glide');
+      return { tag: 'bursts', pose: { leanY: -6 }, flap: beat(mem.amp, 1.4) };
+    }
+    case 'glide': { if (b.mode !== 'air') { go('lift'); return {}; } if (dtp > 1.6) { F.glide = { v: b.airspeed, climb: b.climb, gliding: b.gliding }; mem.turned = 0; mem.last = b.psi; go('turn'); } return { tag: 'arms wide: a glide', pose: OUT }; }
+    case 'turn': {
+      if (b.mode !== 'air') { go('lift'); return {}; }
+      mem.turned += wrap(b.psi - mem.last); mem.last = b.psi;
+      if (dtp > 2.2) { F.turned = Math.round(mem.turned * 57.3); go(plan === 'event' ? 'round' : 'toFlower'); }
+      return { tag: 'lean: a new heading', pose: { leanX: 12 }, flap: beat(mem.amp, 1.4) };
+    }
+    case 'toFlower': {
+      if (b.mode === 'perched') { F.landedOn = { on: b.on, plant: b.plant, off: mem.fl ? Math.round(Math.hypot(b.x - mem.fl.x, b.z - mem.fl.z) * 100) / 100 : null, after: r1(dtp) }; go('rest'); return { tag: 'settled' }; }
+      if (b.mode === 'landing') return { tag: 'settling' };
+      if (!mem.fl) { const all = perches().filter((p) => Math.hypot(p.x - F.home.x, p.z - F.home.z) > 2.5).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z)); mem.fl = all[0] ? { x: all[0].x, y: all[0].y, z: all[0].z, plant: all[0].plant } : null; if (!mem.fl) { go('toGround'); return {}; } }
+      if (dtp > 110) { F.flowerMissed = true; go('toGround'); }
+      return toPoint(mem.fl, 0.75, 'to the flower');
+    }
+    case 'rest': {
+      F.restWings = A.craft ? A.craft.wingsOpen : null;
+      if (dtp > 2.5) go('bask2');
+      return { tag: 'arms down: resting on the flower' };
+    }
+    case 'bask2': { F.open2 = Math.max(F.open2 || 0, A.craft ? A.craft.wingsOpen : 0); if (dtp > 3) go('close2'); return { tag: 'arms wide: basking', pose: OUT }; }
+    case 'close2': { if (dtp > 1.5) go('lift2'); return { tag: 'arms down' }; }
+    case 'lift2': {
+      if (b.mode === 'air' || b.mode === 'takeoff') { mem.G = { x: (b.x + F.home.x) / 2 + 1.5, z: (b.z + F.home.z) / 2 + 1.5 }; go('toGround'); return { tag: 'away', pose: OUT }; }
+      if (dtp > 12) { F.failed = 'never lifted off the second flower'; return { tag: 'stuck', done: true }; }
+      return { tag: 'lift off again', flap: beat(mem.amp, 1) };
+    }
+    case 'toGround': {
+      if (b.mode === 'perched') { F.groundOn = b.on; go('leave'); return { tag: 'down' }; }
+      if (b.mode === 'landing') return { tag: 'settling' };
+      if (!mem.G) mem.G = { x: b.x + 2, z: b.z + 2 };
+      if (dtp > 60) { F.groundMissed = true; go('over'); }
+      const d = Math.hypot(mem.G.x - b.x, mem.G.z - b.z), lx = leanTo(bearing(mem.G.x, mem.G.z), 10, 12);
+      if (d < 1.2 && b.agl < 0.5) return { tag: 'low over the ground: arms down', pose: { leanX: lx } };
+      if (d > 1.2 && b.agl < 0.7) return { tag: 'burst', pose: { leanX: lx, leanY: -6 }, flap: beat(mem.amp, 1.4) };
+      if (d > 1.2 && b.agl < 1.3) return { tag: 'burst', pose: { leanX: lx }, flap: beat(mem.amp, 1.1) };
+      return { tag: 'glide down', pose: { armsOut: 1, leanX: lx } };
+    }
+    case 'round': {
+      // the event: flower after flower for as long as it runs
+      const E = A.birdEvent;
+      if (E && !E.running && E.mark >= 0) { F.eventNumber = E.number; F.eventMark = E.mark; go('over'); return { tag: 'event over' }; }
+      if (dtp > 220) go('over');
+      if (b.mode === 'perched') { mem.visited = mem.visited || []; if (mem.fl && mem.visited.indexOf(mem.flKey) < 0) mem.visited.push(mem.flKey); mem.fl = null; if (t - (mem.satAt || (mem.satAt = t)) > 1.2) { mem.satAt = 0; return { tag: 'lift off', flap: beat(mem.amp, 1) }; } return { tag: 'on a flower' }; }
+      mem.satAt = 0;
+      if (b.mode !== 'air') return { tag: b.mode, pose: OUT };
+      if (!mem.fl) {
+        const key = (p) => p.plant + ':' + Math.round(p.x * 5) + ':' + Math.round(p.z * 5);
+        const all = perches().filter((p) => (mem.visited || []).indexOf(key(p)) < 0 && Math.hypot(p.x - b.x, p.z - b.z) > 0.6).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z));
+        if (!all[0]) return { tag: 'no more flowers', pose: OUT };
+        mem.fl = { x: all[0].x, y: all[0].y, z: all[0].z, plant: all[0].plant }; mem.flKey = key(all[0]);
+      }
+      return toPoint(mem.fl, 0.75, 'to a flower');
+    }
+    case 'wander': {
+      // free flight: bursts and glides wherever, turning now and then, coming down on a flower when one is near, lifting off again
+      const minutes = G.minutes || 3;
+      F.freeFor = r1(t - (F.chosenAt || 0));
+      if (t - F.chosenAt > minutes * 60) { go('over'); return {}; }
+      if (b.mode === 'perched') { F.perched = (F.perched || 0) + 1 / 30; return dtp % 9 < 5 ? { tag: 'resting' } : { tag: 'lift off', flap: beat(mem.amp, 1) }; }
+      if (b.mode !== 'air') return { tag: b.mode, pose: OUT };
+      const leanW = 9 * Math.sin(t / 7) + (Math.hypot(b.x - F.home.x, b.z - F.home.z) > 25 ? leanTo(bearing(F.home.x, F.home.z), 8, 10) : 0);
+      const near = A.craft && A.craft.flower;
+      if (near && near.d < 0.8 && Math.floor(t / 23) % 2 === 0) return { tag: 'arms down by a flower' };
+      if (b.agl < 0.8) return { tag: 'burst', pose: { leanX: leanW, leanY: -6 }, flap: beat(mem.amp, 1.4) };
+      if (b.agl < 2.2 && Math.floor(t / 2.5) % 2 === 0) return { tag: 'burst', pose: { leanX: leanW }, flap: beat(mem.amp, 1.2) };
+      return { tag: 'glide', pose: { armsOut: 1, leanX: leanW } };
+    }
+    case 'over': { F.endMode = b.mode; go('leave'); return {}; }
+    case 'leave': {
+      if (b.mode !== 'perched') return { tag: 'ended in the air', done: true, pose: OUT };
+      if (dtp < 1.2) return { tag: 'arms down first' };
+      if (dtp > 9) return { tag: 'could not leave by body', done: true };
+      return { tag: 'both arms up to leave', pose: { armsUp: 1 } };
+    }
+    default: return { tag: mem.phase, done: true };
+  }
+}
+
+/** the checks a whole flight must meet, by animal and persona */
+export function score({ mem }) {
+  const F = mem.f || {}, ev = mem.ev || {}, G = mem.goalSeen || {};
+  const n = (k) => (ev[k] || []).length, has = (k, p) => (ev[k] || []).some(p || (() => true));
+  const out = { phases: (mem.log || []).map((x) => `${x[0]}:${x[1]}`).join(' '), flight: F };
+  const fails = [];
+  const need = (cond, what) => { if (!cond) fails.push(what); };
+  need(F.chosenAt !== undefined, 'never became the animal');
+  need(!F.failed, F.failed);
+  need((mem.asked || []).length === 0, `asked in free flight: ${(mem.asked || []).join(' | ')}`);
+  out.events = Object.fromEntries(Object.entries(ev).map(([k, v]) => [k, v.length]));
+  out.asked = mem.asked || [];
+  out.failsList = fails;
+  return { out, fails, F, ev, n, has, need };
+}
+
+export default {
+  name: 'bird-fly',
+  describe: 'The Pteranodon by body, a regular player standing: vault by a squat and a stand, climb on beats, glide, turn both ways, slow and fast, circle up in rising air, cross the bay, flare and land on its feet, leave it with both arms up.',
+  seconds: 900,
+  flags: 'animal=pteranodon&birdDebug',
+  state: ['bird', 'bus', 'birdEvent'],
+  goal: { animal: 'pteranodon', persona: 'regular', plan: 'flight' },
+  policy,
+  score(o) {
+    const { out, fails, F, n, has, need } = score(o);
+    need(F.vaultBy === 'legs' && has('bird:vault'), 'no vault by a squat and a stand');
+    need(F.hClimb > 12, `beating did not climb it (${F.hClimb} m)`);
+    need(n('flap') >= 5, `the body\'s beats were not counted (${n('flap')})`);
+    need(F.glide && F.glide.gliding && F.glide.sink > 0.4 && F.glide.sink < 2.2, 'no steady glide');
+    need(F.turnR < -90 && F.turnL > 70, `did not turn both ways (${F.turnR}, ${F.turnL})`);
+    need(F.slow < F.fast - 2, `lean back / forward did not slow and quicken it (${F.slow}, ${F.fast})`);
+    need(F.swept < 0.5, 'arms down did not sweep the wings');
+    need(F.hBest - F.hIn >= 30, `did not gain 30 m circling in rising air (${Math.round((F.hBest || 0) - (F.hIn || 0))} m)`);
+    need(has('bird:land', (e) => e.on === 'ground' && e.clean), 'no clean landing on its feet');
+    need(F.left !== undefined, 'could not leave it by body');
+    out.verdict = fails.length ? `FAIL: ${fails.join('; ')}` : `PASS: vaulted by body, climbed ${Math.round(F.hClimb)} m on beats, glided, turned ${F.turnR}° and ${F.turnL}°, gained ${Math.round(F.hBest - F.hIn)} m circling in rising air, crossed, flared and landed on its feet, left by both arms`;
+    return out;
+  },
+};

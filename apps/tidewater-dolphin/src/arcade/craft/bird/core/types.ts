@@ -39,8 +39,9 @@ export interface Species {
   };
   /** the wing drawn in: at `open` = 0 the span and area are these shares of full */
   fold: { span: number; area: number; seconds: number };
-  /** slow-flight camber (a membrane wing can deepen its section): what full camber adds */
-  camber: { clMax: number; cdProfile: number; seconds: number };
+  /** slow-flight camber (a membrane wing can deepen its section): what full camber adds to the wing, and how
+   *  much further the nose may be raised with it (rad): the flare */
+  camber: { clMax: number; cdProfile: number; seconds: number; pitchRad: number };
   // ---- how it is steered
   control: {
     /** 'bank': it turns by rolling and letting the lift pull it round. 'yaw': it turns its body and the air follows */

@@ -84,7 +84,12 @@ export class ButterflyCraft extends FlyingAnimal {
 
   private homePerch: Perch | null = null;
 
-  protected shelterAt(x: number, y: number, z: number, wx: number, wz: number): number { return this.plants ? this.plants.shelter(x, y, z, wx, wz) : 0; }
+  /** what keeps the wind off it: the lee of a single plant, and the canopy it is flying in (the two together) */
+  protected shelterAt(x: number, y: number, z: number, wx: number, wz: number): number {
+    if (!this.plants) return 0;
+    const lee = this.plants.shelter(x, y, z, wx, wz), can = this.plants.canopy(x, z, y - Math.max(this.ground(x, z), 0));
+    return 1 - (1 - lee) * (1 - can);
+  }
   protected shadeAt(x: number, y: number, z: number): number { return this.plants ? this.plants.shade(x, y, z) : 0; }
 
   protected atHome(): void {

@@ -29,7 +29,7 @@ export const MONARCH: Species = {
   },
   // wings closed over the back: almost nothing left to fly on
   fold: { span: 0.12, area: 0.06, seconds: 0.18 },
-  camber: { clMax: 0, cdProfile: 0, seconds: 0.2 },
+  camber: { clMax: 0, cdProfile: 0, seconds: 0.2, pitchRad: 0 },
   control: {
     turn: 'yaw',
     bankMaxRad: 0.35,
@@ -37,7 +37,7 @@ export const MONARCH: Species = {
     rollLag: 0.08,
     yawRate: 3.2, // about 185 degrees a second
     slipSeconds: 0.16,
-    pitchUpRad: 0.5,
+    pitchUpRad: 0.3,
     pitchDownRad: 0.5,
     pitchLag: 0.08,
   },
