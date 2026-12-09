@@ -652,7 +652,12 @@ export class RowingCraft {
 		// steep sea comes over: the sea there is carried on from each end point along its own slope
 		const S = this.spec, f = this.float, deck = S.rig.hull.sheerY, half = this.h.lengthM / 2, on = half - ends.arm;
 		const fx0 = Math.sin( this.s.psi ), fz0 = Math.cos( this.s.psi ), rise = Math.sin( f.pitch ) * half;
-		const tipB = ends.bow + ( ends.gb[ 0 ] * fx0 + ends.gb[ 1 ] * fz0 ) * on, tipS = ends.stern - ( ends.gs[ 0 ] * fx0 + ends.gs[ 1 ] * fz0 ) * on;
+		// (the slope carried on: mostly the surface's own at the end point, which a ripple can stand on
+		// end, with a part of the trend from amidships to that end; never more than 27 degrees. Unbounded, one
+		// steep ripple once put the sea "133 cm over her deck" for a frame: row-crossing-lazy, 2026-12-09)
+		const out = ( local, trend ) => clamp( 0.75 * local + 0.25 * trend, - 0.5, 0.5 ) * on;
+		const tipB = ends.bow + out( ends.gb[ 0 ] * fx0 + ends.gb[ 1 ] * fz0, ( ends.bow - this.sea.h ) / ends.arm );
+		const tipS = ends.stern + out( - ( ends.gs[ 0 ] * fx0 + ends.gs[ 1 ] * fz0 ), ( ends.stern - this.sea.h ) / ends.arm );
 		const overB = tipB - ( f.y + rise ) - deck, overS = tipS - ( f.y - rise ) - deck;
 		this.deckSea = Math.max( overB, overS );
 		if ( ! ctx.spray || this.deckSea < - 0.02 ) { this.shipAcc = 0; return; }
