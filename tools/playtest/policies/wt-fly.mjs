@@ -129,11 +129,13 @@ try {
       await page.evaluate(() => window.__FLIGHT.set({ profile: 'direct', directGuard: false, spinGuard: false }));
       await key.down('KeyS'); await wait(1800); await key.up('KeyS');
       await key.down('ArrowDown');
-      let dropped = false, alphaMax = 0;
-      for (let i = 0; i < 28; i++) { await wait(500); const x = await st(); alphaMax = Math.max(alphaMax, x.f.alpha || 0); if (Math.abs(x.f.nose.phi) > 0.8) dropped = true; if (i === 5) await shot('stick-held-back'); if (i === 12) await shot('stalled'); if (i === 22) await shot('stalled-later'); }
+      // (a wing drop is a quick thing: sixty degrees of bank within eight seconds of the stick coming back. A slow lean
+      // over a longer time is only an aircraft with nobody holding her wings level)
+      let dropped = false, alphaMax = 0, bank8 = 0, bankAll = 0;
+      for (let i = 0; i < 28; i++) { await wait(500); const x = await st(); alphaMax = Math.max(alphaMax, x.f.alpha || 0); const b = Math.abs(x.f.nose.phi); bankAll = Math.max(bankAll, b); if (i < 16) bank8 = Math.max(bank8, b); if (i < 16 && b > 60 * DEG) dropped = true; if (i === 5) await shot('stick-held-back'); if (i === 12) await shot('stalled'); if (i === 22) await shot('stalled-later'); }
       s = await st();
-      note(`stick held back 14 s, guard off: angle of attack reached ${(alphaMax / DEG).toFixed(1)} degrees, wing dropped=${dropped}, height ${Math.round(s.c.height)} m, ${Math.round(s.c.kmh)} km/h`);
-      result.stall = { alphaMaxDeg: Math.round((alphaMax / DEG) * 10) / 10, wingDropped: dropped };
+      note(`stick held back 14 s, guard off: angle of attack reached ${(alphaMax / DEG).toFixed(1)} degrees, wing dropped=${dropped} (bank reached ${Math.round(bank8 / DEG)} degrees in 8 s, ${Math.round(bankAll / DEG)} in 14), height ${Math.round(s.c.height)} m, ${Math.round(s.c.kmh)} km/h`);
+      result.stall = { alphaMaxDeg: Math.round((alphaMax / DEG) * 10) / 10, wingDropped: dropped, bankIn8sDeg: Math.round(bank8 / DEG), bankIn14sDeg: Math.round(bankAll / DEG) };
       await key.up('ArrowDown');
       // the Instructor is given her back, with its guards: it recovers her onto the aim
       await page.evaluate(() => window.__FLIGHT.set({ profile: 'mouseAim', directGuard: true, spinGuard: true }));

@@ -39,7 +39,8 @@ report asked for and what became of it is `18-flight-coverage.md`.
 
 One edit to a file of another owner: in 04's `Sortie.ts`, the fixed step of the `free` phase calls
 `this.flyer.substep(this, h)` when a flyer is set, in place of its two lines `assist(); flightStep();`
-(five lines, labelled `18-flight`). With no flyer, or for a body, those two lines run exactly as before.
+(five lines, labelled `18-flight`). With no flyer set those two lines run exactly as before; with one
+set and `?flyBody=classic`, the flyer runs those same two calls for a body.
 
 ## What is not changed
 
@@ -143,7 +144,9 @@ themselves, with the Instructor only guarding the stall and the spin (War Thunde
 the guard can be switched off. *Mouse joystick*: the mouse is the stick. *Gamepad*: left stick the
 stick, right stick the rudder, triggers the throttle, right bumper zoom, left bumper and right stick
 to look; under Mouse Aim a moved stick takes its axis exactly as a key does. *Classic*
-(`?flyControls=classic`, or "Use the old keys"): 04's keys, exactly as they were; this layer does nothing.
+(`?flyControls=classic`, or "Use the old keys"): 04's keys, exactly as they were, with 04's camera
+and no marks. What 04's keys and a body fly in the air is a separate choice (`?flyBody`): with
+`?flyControls=classic&flyBody=classic` the aircraft are 04's exactly, and this layer does nothing.
 
 **Pointer Lock.** A click on the picture while aboard locks the pointer, with
 `unadjustedMovement: true` where the browser has it (raw counts, no system acceleration) and the

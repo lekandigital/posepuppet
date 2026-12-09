@@ -9,8 +9,10 @@
 //     the rigid body's attitude (04's setPose has no roll past upright or pitch past vertical);
 //   · 04's Sortie is given a `flyer` (its one hook, in Sortie.step);
 //   · a system that runs after 04's (order 37) places the camera and the two marks.
-// With ?flyControls=classic, or "Use the old keys" in the sheet, none of it acts: the aircraft
-// are 04's exactly. A body always flies through 04's own controls.
+// A body always flies through 04's own controls (Pilot.ts, assist()). With ?flyControls=classic, or
+// "Use the old keys" in the sheet, the keys are 04's again and this layer's controls, camera and
+// marks do not act. What those controls fly in the air is a separate choice (?flyBody, or the sheet):
+// the rigid aircraft, or 04's point mass. With both set to classic the aircraft are 04's exactly.
 
 import { defineModule } from '../kernel';
 import type { Arcade } from '../index';
