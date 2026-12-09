@@ -593,6 +593,23 @@ const cardsOf = (list: OutingEvent[]): Record<string, OutingEvent> => Object.fro
   sim.body.is = 'dolphin';
   run(sim, 4.2);
   ok('ashore, it carries on as a dolphin to its ending, the swimmer\'s event taken', sim.ended.join() === 'true' && swim.calls.end === 1 && sim.outing.actual.map((r) => `${r.kind}${r.outcome === 'declined' ? ':declined' : ''}`).join() === 'warm,board,event:declined,ashore,rest,event,glide', sim.outing.actual.map((r) => r.kind));
+  // a boat that cannot row straight to her gate (the float is in the way): thirty metres out to one side first, then to its middle and on
+  const r2 = fake('crossing', { body: 'scull' }), s2 = fake('pod');
+  const round = makeSim(handPlan([r2, s2], 20, 1), cardsOf([r2, s2]));
+  run(round, 4.2, { until: (q) => q.outing.phase === 'board' });
+  // (she lies at a berth some way from where the dolphin came alongside, the float between her and the bay)
+  round.P.x = 60; round.P.z = -10;
+  round.body.is = 'scull';
+  round.outing.update(DT, round.P);
+  const g2 = { ...round.outing.gate! }, from = { x: round.P.x, z: round.P.z };
+  ok('a craft\'s gate faces the way she comes to it from where she lies', dist(from, g2) > 12 && Math.abs(Math.atan2(Math.sin(g2.psi - heading(from, g2)), Math.cos(g2.psi - heading(from, g2)))) < 1e-9, { psi: +g2.psi.toFixed(2), metres: Math.round(dist(from, g2)) });
+  const side = { x: from.x + Math.cos(g2.psi) * 30, z: from.z - Math.sin(g2.psi) * 30 };
+  const row2 = (to: Pt, until: () => boolean): void => { for (let k = 0; k < 2000 && !until(); k++) { const d = dist(round.P, to); if (d < 0.5) break; round.P.x += ((to.x - round.P.x) / d) * 0.3; round.P.z += ((to.z - round.P.z) / d) * 0.3; round.P.speed = 3; round.outing.update(DT, round.P); round.t += DT; } };
+  row2(side, () => round.outing.phase !== 'gate');
+  ok('rowing off to one side first (round the end of a float) is not passing her gate by', round.outing.phase === 'gate' && round.outing.declined === 0, { phase: round.outing.phase, declined: round.outing.declined });
+  row2({ x: g2.x, z: g2.z }, () => round.outing.phase !== 'gate');
+  row2({ x: g2.x + Math.sin(g2.psi) * 20, z: g2.z + Math.cos(g2.psi) * 20 }, () => round.outing.phase !== 'gate');
+  ok('and coming to its middle from there she goes through it: the event is taken', round.outing.phase === 'event' && r2.calls.begin === 1 && round.outing.declined === 0, { phase: round.outing.phase, declined: round.outing.declined });
   // a swimmer's gate come to in a boat the player took on their own
   const c = fake('pod');
   const own = makeSim(handPlan([c]), cardsOf([c]));

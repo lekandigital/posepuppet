@@ -18,7 +18,7 @@
 //                               flying animal) who has taken no event on is left alone: the outing is
 //                               set aside, with its clock stopped, and resumes when they are back.
 
-import { dist, lineLength, pointAlong, project, projectNear, PACE, type Leg, type Pt, type RouteLayer } from './bay';
+import { dist, heading, lineLength, pointAlong, project, projectNear, PACE, type Leg, type Pt, type RouteLayer } from './bay';
 import type { OutingPlan, Segment, SegmentKind, Effort } from './compose';
 import { crossing, gateFrame, type Gate, type OutingContext, type OutingEvent, type PlayerNow } from './events';
 import type { Mark } from '../progress/marks';
@@ -359,7 +359,13 @@ export class Outing {
         this.phase = 'gate';
         const l = this.legs[this.i]!;
         const g = l.gate ?? { x: l.pts[0].x, z: l.pts[0].z, psi: 0 };
-        this.gate = { x: g.x, z: g.z, psi: g.psi, width: GATE_WIDTH + 6 };
+        // A craft's gate faces the way she comes to it from where she lies, not the way its course
+        // runs on. (A boat boarded behind the float has to row round the float's end to reach a gate
+        // off its seaward side: facing down the course, the gate's own line ran through the water
+        // she rounds the float in, thirty metres wide of the post, and she had "passed it by" before
+        // she had turned toward it; reaching its middle from there she was edge-on to it and could not
+        // go through. Worked out from the fourth and fifth hand-over plays, 2026-12-09.)
+        this.gate = { x: g.x, z: g.z, psi: dist(here, g) > 12 ? heading(here, g) : g.psi, width: GATE_WIDTH + 6 };
         this.prev = null;
       }
     } else if (this.phase === 'ashore') {
