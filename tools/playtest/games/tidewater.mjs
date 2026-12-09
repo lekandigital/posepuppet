@@ -64,11 +64,11 @@ export default {
    */
   responses: {
     squat: [
-      { name: 'the cue (the dive is recognised)', events: ['dive:start'], warnMs: 150, when: (s) => !s.arcade || s.arcade.mode !== 'arcade' },
+      { name: 'the cue (the dive is recognised)', events: ['dive:start'], family: ['burst', 'air:start', 'dive:end', 'coil:full', 'trial:step', 'surge:tier'], warnMs: 150, when: (s) => !s.arcade || s.arcade.mode !== 'arcade' },
       { name: 'the dolphin dives (0.35 m deeper, or nose down)', sample: (s, s0) => s.phase !== 'air' && ((-s.y) - (-s0.y) > 0.35 || s.pitch - s0.pitch > 0.12), warnMs: 600, when: (s) => (!s.arcade || s.arcade.mode !== 'arcade') && s.phase !== 'air' && (s.depthHere ?? 9) > 2.5 },
     ],
     stand: [
-      { name: 'the cue (the burst is recognised)', events: ['burst'], warnMs: 150, when: (s) => !s.arcade || s.arcade.mode !== 'arcade' },
+      { name: 'the cue (the burst is recognised)', events: ['burst'], family: ['dive:start', 'air:start', 'dive:end', 'coil:full', 'trial:step', 'surge:tier'], warnMs: 150, when: (s) => !s.arcade || s.arcade.mode !== 'arcade' },
       { name: 'the dolphin is in the air', events: ['air:start'], sample: (s) => s.phase === 'air', warnMs: 1500, when: (s) => (!s.arcade || s.arcade.mode !== 'arcade') && -s.y > 1 },
     ],
     'arms up': [

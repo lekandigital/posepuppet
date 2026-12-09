@@ -89,7 +89,7 @@ export function bodyMoves(log) {
 // ---------------------------------------------------------------- responses
 /**
  * For each move, each answer the game adapter expects of it: how long from the body's move.
- *   adapter.responses = { <move>: [ { name, events?: [types], sample?: (s, s0) => bool, warnMs?, windowMs?, when?: (s0) => bool } ] }
+ *   adapter.responses = { <move>: [ { name, events?: [types], family?: [types], sample?: (s, s0) => bool, warnMs?, windowMs?, when?: (s0) => bool } ] }
  * An answer is looked for on the bus first (exact to a millisecond), then in the sampled state.
  * Returns { rows, unanswered, unmeasurable }.
  */
@@ -107,7 +107,11 @@ export function responseTimes({ moves, events, samples, responses = {} }) {
       const lat = [], missed = [];
       let considered = 0;
       const haveEvent = (ans.events ?? []).some((t) => seenTypes.has(t));
-      if (!haveEvent && !ans.sample) { if (mine.length) unmeasurable.push({ move, answer: ans.name, why: `this build never published ${(ans.events ?? []).map((t) => `\`${t}\``).join(' or ')}` }); continue; }
+      // an answer this build never publishes: not measurable (the Keel tag has no verb) — unless the build publishes
+      // the rest of that answer's family (`family`: events that only exist where this one should), in which case
+      // every such move went unanswered and that is a fault
+      const orphan = !haveEvent && !ans.sample && (ans.family ?? []).some((t) => seenTypes.has(t));
+      if (!haveEvent && !ans.sample && !orphan) { if (mine.length) unmeasurable.push({ move, answer: ans.name, why: `this build never published ${(ans.events ?? []).map((t) => `\`${t}\``).join(' or ')}` }); continue; }
       for (const m of mine) {
         const i0 = sampleAt(m.t);
         const s0 = i0 >= 0 ? samples[i0].s : null;

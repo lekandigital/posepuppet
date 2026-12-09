@@ -97,6 +97,17 @@ const has = (lab, id) => lab.warnings.some((w) => w.id.startsWith(id));
   ok('PLANTED a move with no cue → flagged (two of four squats unanswered)', has(lab, 'unanswered:squat') && lab.responses.unanswered.find((u) => u.move === 'squat').atS.length === 2, lab.warnings.map((w) => w.text));
 }
 {
+  // 1b. the cue is never published at all, in a build that publishes the rest of the verb (the planted fault of
+  // tests/planted-faults.sh `cue`): every squat went unanswered. At the Keel tag (no verb at all) the same absence
+  // is "not measurable", not a fault.
+  const rec = record(); rec.events = rec.events.filter((e) => e.type !== 'dive:start');
+  const lab = J(rec);
+  ok('PLANTED the cue is never published, though the rest of the verb is → every squat flagged as unanswered', has(lab, 'unanswered:squat:the cue') && lab.responses.unanswered.find((u) => u.answer.startsWith('the cue (the dive')).atS.length === 4, lab.warnings.map((w) => w.text));
+  const keel = record(); keel.events = keel.events.filter((e) => !['dive:start', 'burst', 'air:start', 'air:apex', 'entry'].includes(e.type));
+  const labK = J(keel);
+  ok('a build with no verb at all: the cue is "not measurable here", and no warning is raised for it', !has(labK, 'unanswered:squat:the cue') && labK.responses.unmeasurable.some((u) => u.move === 'squat'), labK.responses.unmeasurable);
+}
+{
   // 2. a late cue: 400 ms
   const lab = J(record({ game: { cueMs: 400 } }));
   ok('PLANTED a cue 400 ms after the squat → flagged as over 150 ms', has(lab, 'slow:squat') && has(lab, 'slow:stand'), lab.warnings.map((w) => w.text));
