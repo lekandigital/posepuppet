@@ -505,7 +505,7 @@ refactored craft; the commits after it change no flying). `box-20261209T040112`:
 | M.33, two laps (shared, 38 fps) | **PASS, 510 s.** 128.1 s wide, then 99.2 s with the turns begun early, beside the ghost of the first; both clean |
 | S.6B, two laps (shared, 49 fps) | **PASS, 450 s.** 89.3 s wide, then 75.6 s beside the ghost; both clean |
 | M.C.72, two laps at cruise power (shared, 48 fps) | **PASS, 532 s.** 132.4 s wide, then 97.3 s beside the ghost; both clean |
-| Keel's five policies (`check.sh --play`) | PENDING-CHECK-PLAY |
+| Keel's five policies (`check.sh --play`) | **All pass** with the seaplanes at their berths: the tour (4 of 4), Breach, the scull and the rowboat each boarded past the moored aircraft, rowed out and back and stepped off by body, and the seams |
 | The erratic player again, on `b359a2b` | PENDING-ERRATIC |
 
 In every sortie the session counted 16 to 23 active seconds: the swim to the float. The flight
