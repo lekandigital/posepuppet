@@ -315,3 +315,52 @@ on the model in Blender by someone who can look at it, and it is in `COORDINATIO
 
 **What a player sees of it** is under "Looked at" below, with pictures. The game file has the
 author's poses, unchanged.
+
+## What the first flights showed
+
+Nothing below was found by a test that existed beforehand. Each came from flying the animal in a
+real page on the box, by keys or by a synthetic body, and reading what happened.
+
+1. **A wing-beat was never counted** in the first body flight. The detector was written and tested;
+   the craft did not turn it on (`bodyConfig()` was missing). It does now, and only while an animal
+   is the player.
+2. **Full nose-up stalled the Pteranodon, over and over.** Its range of attitude reached past the
+   stall. A full lean back is now its slowest clean flight (10 m/s) and no more; the flare adds
+   camber and a further 1.5 m/s.
+3. **It could not leave flat ground or the sea.** A vault and a burst of beats sank back. Thrust is
+   now muscle power over airspeed, with the induced speed of a hover in the divisor so that it is
+   finite at a standstill, and the body steepens when slow so that the beats hold it up. Tested: a
+   vault alone is a hop of 2.4 m; a vault with its burst of beats is ten metres up ten seconds on.
+4. **Rising air stood upright in a seven-metre wind** and could not be circled in: the first sortie
+   was carried 1.7 km out to sea. Plumes now slant with the wind they rise through; the island has
+   a wake; the lee side of a slope sinks less than the windward side rises; thermals are broad
+   enough to hold a 19 m circle. Offline, on the real terrain, a sortie now gains 145 m and comes
+   home; in the page the keyboard flight gained 90 m and the body flight 60 m.
+5. **The chase camera fell behind** (a metre behind a butterfly that should have been a quarter of
+   a metre ahead of it). It now carries its smoothed animal along at a smoothed velocity.
+6. **The flying clips carry the body a metre and a half above the standing clips.** The model is
+   held by a body joint.
+7. **Sea drops on the lens** on top of a cliff: the dolphin's wet lens came with the player. Held
+   dry for a second and a half after becoming an animal.
+8. **The butterfly could not land on a flower.** Five keyboard flights and three body flights went
+   to the flower nearest its home, 2.6 m away, and none settled on it in ninety seconds. The first
+   guess was wind; a probe of the page (`bird-probe.mjs`) showed the home garden is nearly still
+   (0.3 m/s at flower height: it lies in the island's wake, among plants). The second was its
+   turning circle while gliding, wider than the 1.1 m within which drawn-in wings settled it:
+   true, and not all of it. The recorded track of the fifth flight (`track.json`) showed the rest:
+   for 80 % of the ninety seconds it was within 2.5 m of the flower, and for a quarter of them
+   directly over it, a metre too high. It cannot slow down without rising, so every pass ended
+   above the flower and beyond it. Two changes: in the game, drawn-in wings now settle it on a
+   flower it is beside, over, or flying at from under three metres (the last of the way is the
+   animal's own); and the test player holds the flower's height and goes round again after passing
+   it, with no fine control of speed, which is what a person would do. An earlier commit message
+   (`b9388aa`) blames the open breeze for this; that was wrong, and is corrected here.
+9. **Fifty-eight stalls and seventy-one gusts in three minutes** were published for the butterfly.
+   A stall is news only for a wing that soars; a gust is told when it arrives, at most every four
+   seconds.
+10. **A policy counted a hint on the water as something asked in the air**, because it read the
+    prompt a reaction time after it read the animal. Fixed in the policy; the game says nothing
+    in the air.
+
+The offline tests now hold each of these: `species.ts` (2, 3), `soar.ts` and `air.ts` (4),
+`approach.ts` and `flowers.ts` (8).
