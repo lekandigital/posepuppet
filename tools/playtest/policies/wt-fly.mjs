@@ -96,10 +96,13 @@ try {
     // (it follows the system's colour scheme: the same thing in the dark)
     await page.emulateMedia({ colorScheme: 'dark' }); await wait(300); await shot('sheet-top-dark');
     await page.emulateMedia({ colorScheme: 'light' }); await wait(200);
-    const rows = await page.evaluate(() => { const e = document.querySelector('.fly-sheet'); return e ? { buttons: e.querySelectorAll('button').length, inputs: e.querySelectorAll('input, select').length, keyRows: e.querySelectorAll('tr').length, tall: e.scrollHeight, shown: e.clientHeight } : null; });
+    const rows = await page.evaluate(() => { const e = document.querySelector('.fly-sheet'); const body = e && e.querySelector('.body'); return e ? { buttons: e.querySelectorAll('button').length, inputs: e.querySelectorAll('input, select').length, keyRows: e.querySelectorAll('tr').length, tall: body ? body.scrollHeight : 0, shown: body ? body.clientHeight : 0, hasCameraDistance: !![...e.querySelectorAll('label')].find((l) => /Camera distance/.test(l.textContent || '')) } : null; });
     await page.evaluate(() => window.__FLIGHT.set({ preset: 'realistic', profile: 'direct' })); await wait(300);
     await shot('sheet-realistic-direct');
-    await page.evaluate(() => { const e = document.querySelector('.fly-sheet'); if (e) e.scrollTop = e.scrollHeight; }); await wait(300);
+    // (the sheet's own body is what scrolls: half way down is the Instructor and the camera, the bottom is the keys)
+    await page.evaluate(() => { const e = document.querySelector('.fly-sheet .body'); if (e) e.scrollTop = (e.scrollHeight - e.clientHeight) * 0.5; }); await wait(300);
+    await shot('sheet-instructor-and-camera');
+    await page.evaluate(() => { const e = document.querySelector('.fly-sheet .body'); if (e) e.scrollTop = e.scrollHeight; }); await wait(300);
     await shot('sheet-keys');
     await key.tap('KeyK'); await wait(400);
     const closed = !(await open());
