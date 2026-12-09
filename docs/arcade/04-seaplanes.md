@@ -520,8 +520,8 @@ counted none, as it should.
 | M.33, regular (shared, 38 fps) | **PASS, 258 s, no mishap.** Run 28.8 s and 691 m, off at 131 km/h; closed 1.8 km out; alighted at 105 km/h 428 m from the float |
 | S.6B, regular (shared, 47 fps) | **PASS, 261 s.** Run 25.0 s and 812 m, off at 204 km/h; closed 3.3 km out; alighted at 177 km/h 702 m from the float |
 | M.C.72, regular (shared, 39 fps) | **PASS, 279 s.** Run 22.1 s and 685 m, off at 200 km/h; closed 3.7 km out; alighted at 183 km/h 797 m from the float |
-| S.6B, two laps round both islands | PENDING-T-LAP |
-| M.33, the scenic return card | PENDING-T-RETURN |
+| S.6B, two laps round both islands (shared, 47 fps) | **PASS, 535 s.** 131.2 s wide, then 123.1 s beside the ghost; both clean, both inside her second mark (2:14) |
+| M.33, the scenic return card (shared, 44 fps) | The sortie **passed** (256 s) but **the card never got its number**: a fault. A card's clock is run by 02's director; begun by `?flyEvent` nobody ran it, and had it run, the card would have finished at the berth before take-off. Fixed in `65cc137` (she must have flown since the card began; the flag runs its own clock). PENDING-RETURN-RERUN |
 
 **Captured runs** (through the frame mirror): PENDING-CAPTURE
 
