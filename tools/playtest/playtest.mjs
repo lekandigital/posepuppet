@@ -11,8 +11,8 @@
 //   --signals    a BodySignal tape (JSON array or {signals}) — played as-is
 //   --landmarks  a landmark tape from lib/extract.mjs (real MediaPipe on a clip) → PPC → body-input
 //   --choreo     a synthetic performer routine from lib/choreo.mjs (default: the game's own)
-// Outputs (default .local/playtest/<game>-<choreo>-<stamp>/): run.json, report.md, frames/,
-// video.mp4, contact.jpg, highlight-N.mp4.
+// Outputs (default .local/playtest/<game>-<choreo>-<stamp>/): run.json, report.md, signals.json, samples.json,
+// and for a captured run contact.jpg, distance-480.jpg, best.mp4, highlight-N.mp4 (the whole video.mp4 only with --keep-video).
 
 import { mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { resolve, basename } from 'node:path';
@@ -24,7 +24,8 @@ import { launch, injectAgent, environment } from './lib/browser.mjs';
 import { captureAllowed, startCapture } from './lib/capture.mjs';
 import { machineState, machineLine, pressure } from '../arcade/lib/machine.mjs';
 import { analyze } from './lib/analyze.mjs';
-import { makeVideo, contactSheet, cutClip, markdown } from './lib/report.mjs';
+import { cutClip, markdown } from './lib/report.mjs';
+import { makePack } from './lib/pack.mjs';
 import { resheet } from './lib/resheet.mjs';
 
 const argv = process.argv.slice(2);
@@ -135,20 +136,21 @@ try {
 const machineEnd = machineState();
 run.machine = { start: machineStart, end: machineEnd, others: [...othersSeen.values()] };
 run.pressure = pressure(machineStart, machineEnd, { captured: capture, others: run.machine.others });
-const capFrames = cap ? cap.frames : [];
-if (cap) run.captureStats = cap.stats();
-
 // ---------------------------------------------------------------- outputs
 run.errors = errors;
-if (capFrames.length) {
-  capFrames.sort((a, b) => a.t - b.t);
-  const kept = capFrames.filter((f) => f.t >= -500);
-  makeVideo(outDir, kept);
-  run.videoStartMs = kept[0]?.t ?? 0;
-  const items = tape.segments.map((s) => ({ t: (s.start + 0.8 * (s.end - s.start)) * 1000, label: s.label }));
-  await contactSheet(outDir, kept, items);
-  run.analysis.highlights.forEach((h, i) => { h.clip = basename(cutClip(outDir, `highlight-${i + 1}`, h.fromS, h.toS, kept[0].t) ?? ''); });
-  run.capturedFrames = kept.length;
+let video = null;
+if (cap) {
+  // (09: the frames were encoded in rolling pieces as the run played; here the pieces are joined)
+  const v = await cap.finish();
+  run.captureStats = cap.stats();
+  if (v.video) {
+    video = v.video;
+    run.videoStartMs = v.firstT;
+    const items = tape.segments.map((s) => ({ t: (s.start + 0.8 * (s.end - s.start)) * 1000, label: s.label }));
+    run.pack = await makePack({ outDir, video: v.video, firstT: v.firstT, items, best: run.analysis.highlights[0] ?? null });
+    run.analysis.highlights.forEach((h, i) => { h.clip = basename(cutClip(outDir, `highlight-${i + 1}`, h.fromS, h.toS, v.firstT) ?? ''); });
+    run.capturedFrames = run.captureStats.frames;
+  }
 }
 if (typeof run.blockedRequests === 'function') run.blockedRequests = run.blockedRequests();
 run.loadEnd = machineEnd.load;
@@ -156,8 +158,9 @@ if (run.pressure.length) console.log(`[playtest] WARNING: taken under pressure (
 writeFileSync(resolve(outDir, 'run.json'), JSON.stringify(run, null, 1));
 writeFileSync(resolve(outDir, 'report.md'), markdown(run));
 // real-footage tapes have one segment: rebuild the sheet at even intervals from the video, captioned with game state
-if (capFrames.length && tape.segments.length < 4) await resheet(outDir).catch((e) => console.log('[playtest] resheet failed', String(e)));
+if (video && tape.segments.length < 4) await resheet(outDir).catch((e) => console.log('[playtest] resheet failed', String(e)));
 if (cap) cap.cleanup();
+if (video && !flag('keep-video') && !process.env.PLAYTEST_KEEP_VIDEO) rmSync(video, { force: true }); // the pack and the clips are kept
 rmSync(resolve(outDir, '_sheet.html'), { force: true });
 const a = run.analysis;
 console.log(`[playtest] ${a.checks.filter((c) => c.ok).length}/${a.checks.length} checks · ${a.frame?.fps} fps (p95 ${a.frame?.p95ms} ms) · report ${resolve(outDir, 'report.md')}`);

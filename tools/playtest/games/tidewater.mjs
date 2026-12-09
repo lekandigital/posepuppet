@@ -53,6 +53,91 @@ export default {
     tracking: (s) => s.tracking,
     source: (s) => s.source,
   },
+  // ------------------------------------------------------------------ 09 Playtest Lab
+  /** where the player is, whatever they are (the dolphin, or the craft in hand) */
+  position(s) { const c = s.arcade && s.arcade.mode === 'arcade' ? s.arcade.craft : null; return c && Number.isFinite(c.x) ? { x: c.x, y: c.y ?? 0, z: c.z } : { x: s.x, y: s.y, z: s.z }; },
+  /**
+   * What the game should answer to each of the body's moves, and how soon (lib/judge.mjs times them).
+   * An answer is found on the game's bus when the build publishes the event, else in the sampled
+   * state. `when` says in which situation the move means this. Limits are GAMEPLAY_VALIDATION.md's:
+   * a cue within 150 ms, the dive within 0.6 s, from the stand to the surface within 1.5 s.
+   * "The dolphin dives" is taken as: a quarter of a metre deeper, or the nose five degrees further down, than
+   * when the body began to squat: the first moment the dive could be seen on screen. A squat or a stand made
+   * while the game is running its own trial (01's sea trial) is not timed: the trial's steps answer differently.
+   */
+  responses: {
+    squat: [
+      { name: 'the cue (the dive is recognised)', events: ['dive:start'], family: ['burst', 'air:start', 'dive:end', 'coil:full', 'trial:step', 'surge:tier'], warnMs: 150, when: (s) => (!s.arcade || s.arcade.mode !== 'arcade') && !(s.arcade && s.arcade.verb && s.arcade.verb.trial) },
+      { name: 'the dolphin dives (0.25 m deeper, or the nose 5 degrees down)', sample: (s, s0) => s.phase !== 'air' && ((-s.y) - (-s0.y) > 0.25 || s.pitch - s0.pitch > 0.087), warnMs: 600, when: (s) => (!s.arcade || s.arcade.mode !== 'arcade') && s.phase !== 'air' && (s.depthHere ?? 9) > 2.5 && !(s.arcade && s.arcade.verb && s.arcade.verb.trial) },
+    ],
+    stand: [
+      { name: 'the cue (the burst is recognised)', events: ['burst'], family: ['dive:start', 'air:start', 'dive:end', 'coil:full', 'trial:step', 'surge:tier'], warnMs: 150, when: (s) => (!s.arcade || s.arcade.mode !== 'arcade') && !(s.arcade && s.arcade.verb && s.arcade.verb.trial) },
+      { name: 'the dolphin is in the air', events: ['air:start'], family: ['burst', 'dive:start', 'dive:end', 'coil:full', 'trial:step', 'surge:tier'], needsFamily: true, sample: (s) => s.phase === 'air', warnMs: 1500, when: (s) => (!s.arcade || s.arcade.mode !== 'arcade') && -s.y > 1 && !(s.arcade && s.arcade.verb && s.arcade.verb.trial) },
+    ],
+    'arms up': [
+      { name: 'boarded, or stepped off', events: ['craft:board', 'craft:leave'], windowMs: 4500, when: (s) => !!(s.arcade && (s.arcade.near || s.arcade.mode === 'arcade')) },
+    ],
+    kick: [
+      // (no limit: a kick, a stroke or a wing beat cannot be counted before one has been made; the time is reported, not judged)
+      { name: 'the first kick is counted', events: ['kick'], sample: (s, s0) => s.kicks > s0.kicks, windowMs: 4000, when: (s) => (!s.arcade || s.arcade.mode !== 'arcade') && !!(s.body && s.body.calibrated) },
+    ],
+    row: [
+      { name: 'the first stroke is counted', events: ['stroke', 'row:catch'], windowMs: 8000, when: (s) => !!(s.arcade && s.arcade.mode === 'arcade') },
+    ],
+    flap: [
+      { name: 'the first wing beat is counted', events: ['flap'], windowMs: 5000 },
+    ],
+  },
+  /**
+   * A keyboard player's hands: the keys that do what a body command asks, in the situation the
+   * player is in (runs in the page, sent as source: it must close over nothing). Leans are held
+   * for a share of each 0.3 s in proportion to their size, as a hand taps a key. What has no key
+   * is listed in `unmapped`. Keys are the ones the game's own help names at the Keel tag:
+   *   dolphin   Space swim · W dive / S climb · A / D turn · Shift charge
+   *   rowing    W row · Shift sprint · A / D turn · S hold water
+   *   seaplane  E / Q throttle · W climb / S descend · A / D turn        (04's keys; 18 Flight's are its own policy's)
+   *   anywhere  Enter boards the craft on offer and steps off (both arms up, by body)
+   */
+  keymap: function (cmd, s) {
+    const keys = [], unmapped = [];
+    const p = cmd.pose || {};
+    const A = s && s.arcade, craft = A && A.mode === 'arcade' ? A.craft : null;
+    const kind = craft ? (/scull|rowboat|row/.test(craft.id) ? 'row' : 'fly') : 'swim';
+    const tap = (size, full) => (performance.now() % 300) < 300 * Math.min(1, Math.abs(size) / full);
+    const mem = (window.__LAB_KEYS = window.__LAB_KEYS || { armsWere: false, enterUntil: 0 });
+    // both arms up: Enter, once for each raise
+    const arms = (p.armsUp || 0) >= 0.8;
+    if (arms && !mem.armsWere) mem.enterUntil = performance.now() + 120;
+    mem.armsWere = arms;
+    if (performance.now() < mem.enterUntil) keys.push('Enter');
+    const lx = p.leanX || 0, ly = p.leanY || 0;
+    if (lx > 1 && tap(lx, 8)) keys.push('KeyD');
+    if (lx < -1 && tap(lx, 8)) keys.push('KeyA');
+    if (kind === 'swim') {
+      if (cmd.kick || cmd.dip) keys.push('Space');
+      if (ly > 1 && tap(ly, 7)) keys.push('KeyW');
+      if (ly < -1 && tap(ly, 7)) keys.push('KeyS');
+      if ((p.crouch || 0) >= 0.3) { keys.push('KeyW'); keys.push('ShiftLeft'); }
+      if (cmd.row) unmapped.push('row (not in a boat)');
+    } else if (kind === 'row') {
+      if (cmd.row && (cmd.row.spm || 0) > 0) { keys.push('KeyW'); if (cmd.row.spm >= 30) keys.push('ShiftLeft'); }
+      if ((p.crouch || 0) >= 0.5 || (p.armsOut || 0) >= 0.8) keys.push('KeyS');
+      if ((p.handsFwd || 0) > 0.5) unmapped.push('a stroke made from pose targets');
+    } else {
+      if ((p.armsOut || 0) >= 0.8) keys.push('KeyE');
+      if ((p.crouch || 0) >= 0.3) keys.push('KeyQ');
+      if (ly < -1 && tap(ly, 6)) keys.push('KeyW');
+      if (ly > 1 && tap(ly, 6)) keys.push('KeyS');
+    }
+    if (cmd.flap || cmd.wing) unmapped.push('wing beats (05 Bird gives its animals their own keys)');
+    return { keys, unmapped };
+  },
+  /** read once at the end of a run, in the page: what there is in this build (event cards, craft) */
+  finalSrc: `() => { const A = window.__ARCADE; if (!A || !A.kernel) return null; const R = A.kernel.registry; const safe = (f) => { try { return f(); } catch { return null; } };
+    return { cards: safe(() => R.events.list().map((c) => ({ id: c.id, body: c.body, name: c.name, effort: c.effort, usesLegs: !!c.usesLegs, seconds: c.seconds, unit: c.unit ?? null }))) || [],
+      crafts: safe(() => R.craft.list().map((c) => ({ id: c.id, kind: c.kind, name: c.name, chapter: c.chapter ?? null }))) || [],
+      places: safe(() => R.places.list().length), flags: safe(() => A.state(['flags']).flags), clock: safe(() => A.state(['clock']).clock) }; }`,
+
   /** per-sample "worth replaying" score and tags */
   highlight(s, prev) {
     let score = 0;

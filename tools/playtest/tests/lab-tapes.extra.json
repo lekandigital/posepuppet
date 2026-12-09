@@ -1,0 +1,18 @@
+[
+ {
+  "tape": "still-still-1-21-lite",
+  "profile": "dolphin",
+  "what": "kicks",
+  "target": 0,
+  "tolerance": 0,
+  "known": 0
+ },
+ {
+  "tape": "still-still-1-21-lite",
+  "profile": "rowing",
+  "what": "strokes",
+  "target": 0,
+  "tolerance": 0,
+  "known": 0
+ }
+]
