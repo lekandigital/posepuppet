@@ -203,7 +203,9 @@ export default {
 
     // ---- a wander (cur-wander): leave the current during a rest, and come back
     if (goal.wander && phase === 'easy' && C.kind === 'rest' && !mem.wanderDone) {
-      if (mem.wanderAt === undefined) { mem.wanderAt = t; mem.wanderAlong = C.along; mem.wanderYaw = s.yaw + 1.6; return { tag: 'wandering off', note: `leaving the current in a rest (it had led ${C.along} m of ${C.legLength})` }; }
+      // (at right angles to the way the current leads, not to the way the player happens to face: the
+      // first wander run turned from its own heading, which ran along the new stretch, and got 14 m off)
+      if (mem.wanderAt === undefined) { mem.wanderAt = t; mem.wanderAlong = C.along; mem.wanderYaw = (aim ? Math.atan2(aim.x - s.x, aim.z - s.z) : s.yaw) + 1.6; return { tag: 'wandering off', note: `leaving the current in a rest (it had led ${C.along} m of ${C.legLength})` }; }
       if (t - mem.wanderAt < 16) {
         mem.strayed = Math.max(mem.strayed, C.off || 0);
         if (C.luma && C.luma.mode === 'return') mem.lumaReturned = true;
