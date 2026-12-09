@@ -1,14 +1,20 @@
 # 03 Oars: rowing made whole
 
-Prompt 03 of the Tidewater game package (v2). Claude Fable 5.2, no helpers, on the MacBook M5.
-Worked 2026-12-06 07:39 to 13:55 EST and 2026-12-08 09:00 EST onward. Branch `game/03-oars`,
-from `game-keel-v1`. Nothing pushed.
+Prompt 03 of the Tidewater game package (v2; continued under v3's note of 2026-12-09). Claude
+Fable 5.2, no helpers. Worked 2026-12-06 07:39 to 13:55 EST, 2026-12-08 09:00 to 09:20 and 18:00 to
+20:55, and 2026-12-09 from 03:55. Branch `game/03-oars`, from `game-keel-v1`. I pushed nothing.
 
-**Read this first.** The code, the models and 183 mechanical checks are done. **Almost none of it
-has been played or looked at in the page since it was written**, because the Mac's free disk fell
-under the harness's floor (4 GiB free on 8 December; a game run needs 8, a recorded one 12). One
-body run and four stills exist, from 6 December. What that one run proved, what it found, and the
-exact runs that are owed are in "Evidence" and "What is left".
+**Read this first.** The code, the models and 235 mechanical checks of rowing's own are done.
+**Played by body in the page and passing:** boarding, an outing round a mark and back, landing and
+stepping off, in the scull, in the rowboat and seated (three `row-*` policies and the contract's
+two, `tw-row` and `tw-row-boat`). **Proven without a page, not yet in one:** the three events, the
+whole-stroke and half-stroke rowers, the power ten: a closed loop in Node drives the real tracker
+chain, the real boats and the real events with a synthetic body (`test/arcade/row/headless.ts`).
+**Looked at:** both boats at rest only. **Still owed:** the events and the other rowers in the
+page, every picture of a boat under way, contact sheets, clips, and the three rounds of looking.
+The Mac has been the limit throughout: it fell under the harness's floor of free disk on 6
+December, on the morning and the evening of 8 December, and was at 9 GiB and falling again on
+9 December after three runs. What is owed, and where to run it, is in "What is left".
 
 ## What was built
 
@@ -29,7 +35,20 @@ exact runs that are owed are in "Evidence" and "What is left".
   maps (the seaplanes' loader reads base colour only: a request to 04 is filed).
 - **No water inside the hull.** Tidewater's renderer already discards the sea behind the nearest
   face of any registered closed volume (`SceneRenderer.addHullMask`): it is how the lobster boat
-  stays dry. The stand-ins never registered one. Each boat now hands its hull volume to it.
+  stays dry. The stand-ins never registered one. Each boat hands its hull volume to it.
+  **Until `91eada8` this did not happen in a page:** the craft are built while the page loads,
+  before the host has made its renderer, so the volume was never handed over and the sea was drawn
+  in the scull's cockpit (the rowboat's floorboards sit above the waterline, which is why the first
+  stills looked dry). The first outing by body found it: the boat's own telemetry said `dry: false`.
+  The volume is now handed over on the first frame that finds a renderer, and a check builds a
+  craft in the host's order.
+- **The shell floats along her length.** The fleet gives each craft the sea at one point. On that
+  point's slope an 8 m shell with 16 cm of freeboard pitched like a cork and her deck ends went
+  under in the harbour's chop. She now takes her height and trim from three places (amidships, and
+  two water-query points of her own toward bow and stern). The rowboat needs none. Rowing takes 2
+  of the query's 64 points in all.
+- **Empty at her berth a boat rides light** (scull 5 cm of keel under, rowboat 10) and settles to
+  her laden draft (13 and 15) as the rower steps in.
 - Berths: both lie 0.95 m off the float's shore edge (the scull's riggers reach 0.79 m). The rowboat
   takes x 39.5 to 43.5 (the stand-in took 39.7 to 43.3).
 - The rower is still the lay figure, hidden when nobody is aboard. It was not polished.
@@ -77,6 +96,16 @@ taken per stroke made, and the blade is in the water only while it outruns the w
 keeps the stroke cycle, and every existing physics check holds unchanged. Oar geometry in the
 physics is now measured from the two models (differences of a few centimetres).
 
+What the closed loop found and changed (8 December):
+
+- **Steering.** More pressure on the outside blade does almost nothing at speed (5 degrees a
+  second under a full lean). A lean now lightens the inside blade in proportion, and between pulls
+  a lean trails the inside blade: 3, 8 and 12 degrees a second at a lean of 0.3, 0.6 and 0.9.
+- **Hold water** swung a buried blade to its place and rowed her 1.26 m; the blades now swing in
+  the air and are then buried. A wet blade is held where it is until it is out.
+- **The blades' release is published** (`row:release { craft, speed }`), for sound: by body a
+  stroke is counted about 0.4 s after the blades come out, when the tracker is sure of the finish.
+
 ### 4. The grammar: run, and the power ten (`run.ts`)
 
 - **Run** is one number, 0..1, in three tiers, published as `row:run { craft, tier }`. Each counted
@@ -86,17 +115,19 @@ physics is now measured from the two models (differences of a few centimetres).
   resistance is 86 % of its own: she carries further between strokes.
 - A stroke's quality also sets how much of a person's force the blades are given: a whole stroke
   all of it, arms-only about half, half-length a fifth.
-- **The power ten** is armed by the top tier and begun by lifting the rate a tenth (or by its event,
-  or the button). Ten strokes, each scored on its length, full-length ones given 22 % more force;
-  the number is her speed at the tenth, published stroke by stroke as `row:powerten`. It spends the
-  run.
+- **The power ten** is armed by the top tier and begun by lifting the rate (or by its event, or
+  the button): one stroke at 1.18 times the rate she was armed at, or two averaging 1.1 times; the
+  stroke that lifts it is the first of the ten. (Measured against a rate that kept following the
+  player it began nine seconds late.) Ten strokes, each scored on its length, full-length ones
+  given 22 % more force; the number is her speed at the tenth, published stroke by stroke as
+  `row:powerten`. It spends the run.
 - Every counted stroke is published as `stroke { craft, force, quality, rate, tier, length }`.
 
 ### 5. Three events, and how they start (`src/arcade/events/row/`)
 
 | Event | Number | Marks (scull / rowboat) |
 |---|---|---|
-| **The crossing**: long steady strokes to a far mark found in open water ahead (a named place when one is in reach) | metres made good for every stroke | 6, 7.8, 9.2 / 3.4, 4.5, 5.3 |
+| **The crossing**: long steady strokes to a far mark found in open water ahead (a named place when one is in reach) | metres made good for every stroke | 6, 7.8, 9.2 / 3.6, 4.8, 5.8 |
 | **The power ten** | her speed at the tenth stroke, m/s | 3.4, 4.0, 4.4 / 2.0, 2.5, 2.6 |
 | **The regatta**: 500 m (scull) or 250 m (rowboat) in lanes, a flying start, three ghost crews | place, and time | first three marks, second two, third one |
 
@@ -113,7 +144,8 @@ physics is now measured from the two models (differences of a few centimetres).
 - Ghost crews: one goes out hard and fades, one holds the base time (the player's own best once
   there is one, by name), one comes through late. `arcade.rowCourse.addRival(boat, name, run)`
   takes 09's rivals in 02's ghost format.
-- The pars are **set from the offline model**, not yet from body runs (table below).
+- The pars are **set from the closed loop in Node** (table below), not yet from runs in the page:
+  a regular rower earns one or two marks, a whole-stroke rower three, a seated one three.
 
 ### 6. Calibration (`craft/row/calibration.ts`)
 
@@ -144,7 +176,8 @@ The chase camera under way is low and close (scull 6.4 m back, 1.25 m up; nearer
 speed; field of view 62) with a soft follow, so the hull is seen to pull away on the drive. Near the
 float it rises to 2.7 m and 7.5 m back, because the fleet's camera is not kept out of the float.
 A bow wave peels off the stem above 1.4 m/s; each release leaves a puddle. **None of this has been
-looked at.**
+looked at.** A rowing boat counts as home within 23 m of her berth (the fleet's default is 16): let
+run down on the sea side of the float she stops 17 to 20 m from a berth on its shore side.
 
 ### 10. Side-on
 
@@ -164,61 +197,99 @@ lean-to-steer are the default, as asked.
 
 ### Level 1: mechanical correctness
 
-`tools/arcade/check.sh`: all pass (types, unit 101, controls 99, arcade 375 in 17 files, golden
-signals 23 of 23, kick v2, local assets, 23 flags). Rowing's own are 183 in six files:
+`tools/arcade/check.sh`: all pass at `91eada8`. On the Mac: types, unit 101, controls 99, arcade
+427 in 18 files, golden signals 23 of 23, kick v2, local assets, 23 flags. On the box (where the
+checks now run first, in a copy of the worktree in the store's work area): the same, with 413
+arcade checks and 18 of 18 golden streams, because the private real tapes stay on the Mac; the
+three tape-reading tests are then run on the Mac alone. Rowing's own are 235 in seven files:
 
 | File | Checks | What it shows |
 |---|---|---|
 | `test/arcade/row/stroke.ts` | 37 | Both real tapes (skipped when absent) and synthetic bodies: 18 to 36 a minute, half-length 0.59, a flick is nothing, the hinge seen with knees bending and not without, waist-up framing, side-on, dropouts, a hesitation, a two-stage pull, arms up, leaning, squats |
 | `test/arcade/row/physics.ts` | 12 | Keel's checks, unchanged: 2.92, 4.03, 4.74 m/s at 20, 28, 36 a minute |
-| `test/arcade/row/follow.ts` | 17 | By body 3.31, 4.17, 4.46 m/s; a surge of 1.25 m/s within each stroke; a rest at the finish is not a brake; 84 degrees of turn in 12 s; one whole stroke from rest gives 2.81 m/s, arms-only 1.73, half-length 0.60, a quarter 0.31 |
-| `test/arcade/row/run.ts` | 22 | The tiers, the drain, the power ten |
+| `test/arcade/row/follow.ts` | 20 | By body 3.31, 4.17, 4.46 m/s; a surge within each stroke; a rest at the finish is not a brake; the turn under a lean and under a trailed blade; hold water does not row her |
+| `test/arcade/row/run.ts` | 24 | The tiers, the drain, the power ten and what begins it |
 | `test/arcade/row/events.ts` | 55 | The courses against the real terrain, the far mark, ghost crews, each event from begin to end, the director's context, rivals |
 | `test/arcade/row/boats.ts` | 40 | The files the engine can read, real scale, closed hull volumes inside the skin, the physics told about the drawn oars, seats and grips, calibration |
+| `test/arcade/row/headless.ts` | 47 | **The closed loop:** a synthetic body, through the harness's performer, the tracker's continuity filter and the real body-input chain under the rowing profile, drives the real craft class and the real event classes on the real terrain, with no renderer. Each kind of rower; steering to a mark; hold water; each event from its gate to its end; the three moments of a stroke; the host's build order; floating on three points |
 
-The offline model of each kind of rower (the follow rower and the run, driven by an idealised body
-signal), which the pars are set from:
+**The closed loop's numbers** (these are what the pars are set from):
 
-| Scull | 20 a minute | 24 | 28 | 500 m at 28 | Tenth stroke of a ten |
+| 75 s of straight rowing | Speed, m/s | Tier | Strokes counted of made | Quality | Metres a stroke |
 |---|---|---|---|---|---|
-| Whole strokes | 3.36 m/s, 9.8 m a stroke | 3.88, 9.4 | 4.25, 8.7 | 125 s | 4.58 m/s |
-| Arms and trunk, legs in view | 3.21, 9.3 | 3.48, 8.4 | 3.59, 7.4 | 147 s | 3.89 |
-| Half-length | 0.5 | 1.97, 4.8 | 2.03, 4.2 | not in time | 1.99 |
+| Scull, regular (arms and trunk, legs in view) | 3.45 | 2 | 32 of 33 | 0.70 | 7.6 |
+| Scull, whole strokes | 3.90 | 3, a ten armed | 29 of 30 | 1.00 | 9.0 |
+| Scull, half-length ("lazy") | 2.01 | 1 | 32 of 33 | 0.42 | 4.4 |
+| Scull, seated (waist up) | 3.87 | 3, a ten armed | 30 of 30 | 1.00 | 9.2 |
+| Rowboat, regular | 2.21 | 2 | 32 of 33 | 0.70 | 4.8 |
+| Rowboat, whole strokes | 2.41 | 3, a ten armed | 29 of 30 | 1.00 | 5.6 |
 
-### Level 2: automated play
+| Event, by body, in the closed loop | Result | Marks |
+|---|---|---|
+| Crossing, scull, regular | 8.87 m a stroke, there in 100.7 s | 2 |
+| Crossing, scull, half-length | 4.62 m a stroke, 164.5 s | 0 |
+| Crossing, rowboat, regular | 5.59 m a stroke, 106.1 s | 2 |
+| Power ten, scull: regular / whole / seated | 3.76 / 4.64 / 4.43 m/s at the tenth, ten of ten full-length | 1 / 3 / 3 |
+| Power ten, rowboat, regular | 2.39 m/s | 1 |
+| Regatta, scull 500 m: regular / whole / seated | 143.7 s, third / 125.3 s, first / 121.1 s, first (crews at 150.2, 143.0, 135.9) | 1 / 3 / 3 |
+| Regatta, rowboat 250 m, regular | 111.2 s, third (crews at 115.5, 110.0, 104.5) | 1 |
 
-**One run, before two fixes.** `tw-row` on 6 December at 13:21 EST, with four sessions playing
-(30 frames a second, swap 16.6 GB: not a product number):
+Never more than half a lane off the lane in any regatta; three ghost crews drawn as markers in each.
 
-- Boarded the scull by raising both arms, 15.6 s after starting to swim. Passed.
-- Strokes made at 26 a minute were read as 26 a minute, full length, quality 0.70, second tier:
-  as designed for arms and trunk with straight legs in view. 66 strokes counted, 441 m rowed.
-- **Failed:** she never reached the mark 70 m off. Under a full lean she turned 2 degrees a second.
-  The run's samples showed why: the buried blade, no longer outrunning the water as the hands
-  slowed and rested at the finish, braked on the outside (about 480 N for a third of a second) and
-  swung her back three quarters of every turn. It also cost speed (2.9 m/s where the model gives
-  3.5). Fixed in `rowerFollow` (the blade comes out when it stops outrunning the water) and shown
-  offline (`follow.ts`: 84 degrees in 12 s, no loss from a rest at the finish).
+### Level 2: automated play, in the page
 
-**Not run since:** `tw-row` and `tw-row-boat` on this branch (the contract's standing checks),
-every `row-*` policy, every persona. The fix above, the events, the day gate, the run tiers in
-play, seated play and both boats' outings are unproven by body.
+All by a synthetic body through the real tracker chain (`--inject`), no key pressed, no test hook,
+uncaptured, on the MacBook M5 (WebGPU, Metal). Every one was taken with other sessions playing and
+the machine swapping, so **none of the frame rates is a product number.**
+
+| Policy | When | Result |
+|---|---|---|
+| `tw-row` (Keel's) | 12-06 13:21 | **FAIL**: boarded, stroke read right, could not steer (below) |
+| `tw-row` | 12-08 18:10 | **FAIL**: rounded the mark in 28.9 s, stopped 17.4 m from her berth and was not offered the step off (below) |
+| `tw-row` | 12-08 18:15 | PASS: out in 29 s, back in 37.2 s, stepped off, 4.15 m/s at best, 27 strokes |
+| `tw-row-boat` (Keel's) | 12-08 18:17 | PASS: out in 45.1 s, back in 42 s, 2.54 m/s, 34 strokes |
+| `row-outing` (regular, scull) | 12-08 18:19 | PASS, but **the boat said her hull mask was off** (below) |
+| `row-outing` | 12-09 04:01, at `91eada8` | PASS: hull mask on; 26 strokes counted by the boat and by the session; no kick counted aboard; length 0.94 of the reach, quality 0.65, second tier; 4.22 m/s at best; out 28.8 s, back 36.2 s; 148 m; never aground; stepped off |
+| `row-outing-boat` (regular, rowboat) | 12-09 04:03 | PASS: hull mask on; 33 strokes both counts; length 0.89, quality 0.62, second tier; 2.53 m/s; out 45 s, back 40 s; stepped off |
+| `row-seated` (waist up, scull) | 12-09 04:06 | PASS: hull mask on; 22 strokes both counts; length 0.92, quality 0.91, **top tier, a ten armed**; 4.72 m/s; out 25.9 s, back 32.2 s; stepped off |
+
+What the failures were, and what was done:
+
+- **12-06, could not steer.** Under a full lean she turned 2 degrees a second. The run's samples
+  showed the buried blade, no longer outrunning the water as the hands slowed at the finish,
+  braking on the outside (about 480 N for a third of a second). Fixed in `rowerFollow`: the blade
+  comes out when it stops outrunning the water.
+- **12-08, could not step off.** Easy strokes now move her little, so she was no longer carried in
+  to her berth; she stopped outside the fleet's 16 m and the wind then took her away. A rowing boat
+  is now home within 23 m.
+- **12-08, the hull mask off.** See "Two real boats, dry".
+
+**Not yet run in the page:** `row-outing-whole`, `row-outing-lazy`, `row-crossing`,
+`row-crossing-lazy`, `row-powerten`, `row-powerten-whole`, `row-regatta`, `row-regatta-boat`,
+`row-regatta-seated`; `tw-row` and `tw-row-boat` again at `91eada8` (`check.sh --play`). So in
+the page the day gate, the events' markers and lanes, the ghost crews, the interface slots during
+an event and the power ten are unproven; in the closed loop they pass.
 
 ### Level 3: looked at
 
-Four stills of the first render, 6 December, both boats at the berth (in the run record):
+- 6 December, first render, both boats at the berth from the shore side and from above: a planked
+  wooden boat and a white shell with riggers and blue-bladed sculls, sitting in Tidewater's light.
+  The rowboat was dry. **I called the scull's cockpit dry then and it was not:** her hull volume
+  was not registered in that render, her cockpit floor lies at and below her waterline, and the
+  same still, looked at again beside the new one, shows the sea in the foot well.
+- 8 December evening, the scull from above with the hull volume registered: cockpit dry, but about
+  a metre and a half of her deck awash at one end, at rest.
+- 9 December, the same view at `91eada8`: cockpit dry, the deck clear from stem to stern, the
+  oars shipped alongside, nobody aboard. (`scull-at-rest-from-above-2026-12-09.jpg` in the run
+  record, with the 8 December one beside it.)
+- Seen wrong on 6 December, changed, and seen right in the 9 December still: the lay figure sat in
+  both unmanned boats (now hidden until someone boards). Changed and not looked at again: the
+  rowboat's spare oars poked through her bow (now shipped along the thwarts, blades aft).
 
-- Rowboat from the shore side and from above: a planked wooden boat sitting in Tidewater's light,
-  its shadow on the sand under clear water; **no water inside from either view**.
-- Scull from the shore side and from above: a white shell with riggers and blue-bladed sculls;
-  the cockpit dry from above.
-- Seen wrong, changed since, not looked at again: the rowboat's spare oars poked through her bow
-  (now shipped along the thwarts, blades aft); the lay figure sat in both unmanned boats (now
-  hidden until someone boards).
-
-Not looked at: either boat under way, turning, landing or in a swell; the oars meeting the water;
-the camera; the bow wave and puddles; the events' gates, lanes and ghosts; the interface slots;
-`?noArcade`; light and dark; Safari. No contact sheets or clips exist.
+Not looked at: either boat under way, turning, landing or in a swell; the hull mask from the chase
+camera with a rower aboard; the oars meeting the water; the camera; the bow wave and puddles; the
+events' gates, lanes and ghosts; the interface slots; `?noArcade`; light and dark; Safari. **No
+contact sheets or clips exist.** The three rounds of looking the prompt asks for have not begun.
 
 ### Level 4: for a person
 
@@ -236,32 +307,44 @@ Lines are in `COORDINATION/HUMAN_TEST_ADDITIONS.md` (03-oars).
 | Events start at a gate rowed through | A start made by the body, and the regatta needs a start line anyway |
 | Hold water moved to "arms out wide" (sitting down low kept) | A seated rower cannot sit down lower |
 | The kick detector's knee-dip source is switched off while rowing, and nothing else in the kick configuration | The body core's configuration is merged, never reset, when the activity changes: anything else set would follow the player back into the water. Two real tapes still count 2 and 4 kicks from the trunk (a request is filed) |
+| A lean lightens or trails the inside blade instead of pressing the outside one | Measured in the closed loop: pressing the outside blade turned her 5 degrees a second at speed, however hard the lean |
+| The power ten is begun against the rate the boat was armed at, and the stroke that lifts the rate is its first | Against a rate that follows the player, the lift was absorbed and the ten began nine seconds late |
+| Rowing takes two water-query points, for the scull only | The query has 64 for the whole game. The shell needs her ends on the water; the rowboat, with 40 cm of freeboard, does not |
+| An empty boat rides light | A 14 kg shell drawing 13 cm with nobody in her looked half sunk at the berth |
+| A rowing boat is home within 23 m of her berth | The fleet's 16 m left a boat that had stopped on the sea side of the float with no way to step off |
+| The tests run on the box first; the real tapes do not go there | Lekan's instruction of 2026-12-08 (box first). The tapes are private landmark recordings of real people and stay on the Mac; the three tests that read them are run there |
 
 ## What is left
 
-1. **The runs that are owed, once the Mac has 8 GiB free (12 to record).** In this order:
+1. **Runs in the page that are owed** (each about two minutes; one play slot at a time):
 
    ```
    cd /Users/lekan/Dev/tidewater-game/03-oars && tools/arcade/store.sh preflight run --local
-   tools/arcade/dev-server.sh &          # if port 5203 is not already serving
+   tools/arcade/dev-server.sh &          # stop it again when the runs are done
    U=http://127.0.0.1:5203
-   TIDEWATER_URL=$U node tools/playtest/play.mjs tidewater --policy=tw-row --inject
-   TIDEWATER_URL=$U node tools/playtest/play.mjs tidewater --policy=tw-row-boat --inject
-   for p in row-outing row-outing-boat row-outing-whole row-outing-lazy row-seated \
-            row-crossing row-crossing-lazy row-powerten row-powerten-whole \
-            row-regatta row-regatta-boat row-regatta-seated; do
+   for p in row-outing-whole row-outing-lazy row-crossing row-crossing-lazy \
+            row-powerten row-powerten-whole row-regatta row-regatta-boat row-regatta-seated; do
      TIDEWATER_URL=$U node tools/playtest/play.mjs tidewater --policy=$p --inject; done
+   tools/arcade/check.sh --play          # Keel's five policies, tw-row and tw-row-boat among them
    ```
 
-   Then the same outing and regatta with `--capture` for contact sheets and clips, and stills with
-   `tools/arcade/shot.mjs` of each boat at rest, under way, turning, landing and in a swell, from
-   the chase camera and from above.
-2. **Re-set the pars** (`events/row/course.ts` `PAR`) from those runs.
-3. **Look**, and iterate three rounds: oars meeting the water, the dip angles, the camera, the bow
-   wave and puddles, the spare oars, materials beside the pristine build.
-4. Things known and not done: the craft's chase camera is still not kept out of the float or other
-   craft (it is raised near home instead); the rowboat still lies hidden behind the M.33 (a layout
-   question for Lekan from Keel); no real tape of a rower who hinges, or of one side-on, exists.
+   **Where:** on the box, on its AMD card, as soon as the session running prompt 04 has recorded
+   in `COORDINATION/DECISIONS.md` how the harness and capture are run there (it was doing so on
+   9 December at 04:08 and had not yet written it). A copy of this worktree is already in
+   `box:~/tidewater-store/work/03-oars/checkout/` with its packages installed (506 MB; refresh it
+   with the two `rsync` lines of the package's `STORAGE.md`, "Box first"). Until then on the Mac,
+   when it has room: a run takes about 1 GiB of swap from a machine that is already short.
+2. **Pictures.** The outing and the regatta with `--capture` for contact sheets and at most three
+   clips, and stills with `tools/arcade/shot.mjs` of each boat at rest, under way, turning, landing
+   and in a swell, from the chase camera and from above. Then **look, three rounds**: the hull mask
+   with a rower aboard and in a swell, the oars meeting the water, the dip angles, the camera, the
+   bow wave and puddles, the spare oars, materials beside the pristine build, `?noArcade`.
+3. **Re-set the pars** (`events/row/course.ts` `PAR`) if the page runs differ from the closed loop.
+4. Known and not done: the craft's chase camera is still not kept out of the float or other craft
+   (it is raised near home instead; a request to the kernel is filed); the rowboat still lies
+   hidden behind the M.33 (a layout question for Lekan from Keel); a resting scull is carried by
+   the wind at up to about 1 m/s (as a real one is; whether it is pleasant is for a person); no
+   real tape of a rower who hinges, or of one side-on, exists.
 
 ## For First Light
 
@@ -270,6 +353,12 @@ Lines are in `COORDINATION/HUMAN_TEST_ADDITIONS.md` (03-oars).
 - The stand-in `crossing` card in 02's director gives way to this branch's (same id).
 - `events/row/module.ts` stands down when `arcade.director` is truthy: set it, or tell me the name.
 - New flags: `rowStance`, `rowEvent`, `rowBegin`, `rowReach`. New state blocks: `row`, `rowEvents`.
+- One new bus name, `row:release { craft, speed }`, declared by module augmentation in
+  `craft/row/module.ts`: fold it into `kernel/events.ts`. The craft telemetry gained `wet`.
+- Two water-query points, slot name `arcade:row:scull`.
+- A craft is built before `app.sceneRenderer` and `app.query` exist (`preloadArcade` runs first in
+  `DolphinApp.js`). Rowing asks for both on its first frame. If First Light moves the preload, the
+  check "built before the host has a renderer" in `test/arcade/row/headless.ts` still holds.
 - Requests filed in `COORDINATION/REQUESTS.md`: 01 / 02 (kicks counted while aboard a craft), 04
   (normal and roughness maps in `EngineModel`), 09 (a synthetic stroke with knees, a seated body),
   the kernel (a craft's chase camera and the float).
