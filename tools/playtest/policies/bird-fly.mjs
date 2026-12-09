@@ -43,12 +43,13 @@ export function policy(s, t, mem, goal) {
   // ---- once a second while flying outside an event: is anything being asked? (read on demand: it is too much to sample)
   if (b && b.mode === 'air' && t - mem.askT > 1 && plan !== 'event') {
     mem.askT = t;
-    const h = window.__ARCADE.state(['hud', 'markers']), hud = h.hud || {}, said = [];
+    // (read with the animal's state of the same moment: what the policy sees is a reaction time old, and a hint at rest is not an ask in the air)
+    const h = window.__ARCADE.state(['hud', 'markers', 'bird']), hud = h.bird && h.bird.mode === 'air' ? h.hud || {} : {}, said = [];
     if (hud.cue && hud.cue.text) said.push('cue: ' + hud.cue.text);
     if (hud.number && Object.keys(hud.number).length) said.push('number: ' + Object.keys(hud.number).join(','));
     if (hud.card && hud.card.open && hud.card.open !== 'none') said.push('card: ' + hud.card.open);
     if (hud.prompt && hud.prompt.text && !/Body input live/.test(hud.prompt.text) && !/settle first/.test(hud.prompt.text)) said.push('prompt: ' + hud.prompt.text);
-    for (const m of h.markers || []) if (!/^fleet:/.test(m.id)) said.push('marker: ' + m.id);
+    if (h.bird && h.bird.mode === 'air') for (const m of h.markers || []) if (!/^fleet:/.test(m.id)) said.push('marker: ' + m.id);
     for (const x of said) if (mem.asked.indexOf(x) < 0) mem.asked.push(x);
     F.airSeconds = (F.airSeconds || 0) + 1;
   }
