@@ -4,7 +4,7 @@ Prompt 03 of the Tidewater game package (v2; continued under v3's note of 2026-1
 Fable 5.2, no helpers. Worked 2026-12-06 07:39 to 13:55 EST, 2026-12-08 09:00 to 09:20 and 18:00 to
 20:55, and 2026-12-09 from 03:55. Branch `game/03-oars`, from `game-keel-v1`. I pushed nothing.
 
-**Read this first.** The code, the models and 245 mechanical checks of rowing's own are done.
+**Read this first.** The code, the models and 247 mechanical checks of rowing's own are done.
 **Played by body in the page and passing:** an outing (board, row round a mark, come home, step
 off) in the scull, in the rowboat, seated, with whole strokes and with half strokes; the crossing;
 the power ten for a regular rower and for a whole-stroke one; the regatta in the scull, in the
@@ -235,11 +235,11 @@ lean-to-steer are the default, as asked.
 
 ### Level 1: mechanical correctness
 
-`tools/arcade/check.sh`: all pass at `4e13f3a`. On the Mac: types, unit 101, controls 99, arcade
-437 in 18 files, golden signals 23 of 23, kick v2, local assets, 23 flags. On the box (where the
-checks now run first, in a copy of the worktree in the store's work area): the same, with 423
+`tools/arcade/check.sh`: all pass at `46560ee`. On the Mac: types, unit 101, controls 99, arcade
+439 in 18 files, golden signals 23 of 23, kick v2, local assets, 23 flags. On the box (where the
+checks now run first, in a copy of the worktree in the store's work area): the same, with 425
 arcade checks and 18 of 18 golden streams, because the private real tapes stay on the Mac; the
-three tape-reading tests are then run on the Mac alone. Rowing's own are 245 in seven files:
+three tape-reading tests are then run on the Mac alone. Rowing's own are 247 in seven files:
 
 | File | Checks | What it shows |
 |---|---|---|
@@ -249,7 +249,7 @@ three tape-reading tests are then run on the Mac alone. Rowing's own are 245 in 
 | `test/arcade/row/run.ts` | 24 | The tiers, the drain, the power ten and what begins it |
 | `test/arcade/row/events.ts` | 55 | The courses against the real terrain, the far mark, ghost crews, each event from begin to end, the director's context, rivals |
 | `test/arcade/row/boats.ts` | 40 | The files the engine can read, real scale, closed hull volumes inside the skin, the physics told about the drawn oars, seats and grips, calibration |
-| `test/arcade/row/headless.ts` | 57 | **The closed loop:** a synthetic body, through the harness's performer, the tracker's continuity filter and the real body-input chain under the rowing profile, drives the real craft class and the real event classes on the real terrain, with no renderer. Each kind of rower; steering to a mark; hold water; each event from its gate to its end; the three moments of a stroke; the host's build order; **Tidewater's own recorded sea under both boats**; both blades reaching the water heeled and riding high; the breeze; the free camera |
+| `test/arcade/row/headless.ts` | 59 | **The closed loop:** a synthetic body, through the harness's performer, the tracker's continuity filter and the real body-input chain under the rowing profile, drives the real craft class and the real event classes on the real terrain, with no renderer. Each kind of rower; steering to a mark; hold water; each event from its gate to its end; the three moments of a stroke; the host's build order; **Tidewater's own recorded sea under both boats**; both blades reaching the water heeled and riding high, and each under its own sea when the sea differs from side to side; the two water points taking turns; the breeze; the free camera |
 
 **The closed loop's numbers** (these are what the pars are set from):
 
