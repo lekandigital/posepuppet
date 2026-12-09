@@ -1,0 +1,312 @@
+# 05 Bird: a Pteranodon and a butterfly, flown by body (record)
+
+Prompt 05 of the Tidewater game package (v3), run by Claude Fable 5.2 on 2026-12-09 from the
+MacBook, with all play and pictures on the box's AMD card. Branch `game/05-bird`, from tag
+`game-keel-v1`. One helper was used: a research helper (Claude Fable 5.2, web research only),
+which compiled the published figures for the two animals; they are in the species files and in
+"The species record" below.
+
+**What Lekan changed on 2026-12-09, on top of the prompt.** The Pteranodon and the butterfly
+first, fully playable, on the models he chose and had rigged. The common murre is left out if its
+rig will not do; he will mend the bird himself later, and it must not hold up the other two.
+Everything else in the prompt stands. The murre's rig will not do (the scan's wings cannot open:
+`src/arcade/craft/bird/murre/README.md`), so **there are two animals here, not three**, and the
+dive through the surface, which was the murre's, is not built.
+
+The rules everyone works to are in `CONTRACT.md`. This file is the record: what was built, the
+species and where each figure comes from, what each level of evidence shows, what is left for a
+person, and what the other prompts need from it.
+
+## What was built
+
+| | Where |
+|---|---|
+| Wing beats made with the arms, counted from the camera | `packages/body-input/src/flap.ts`; wired by the commit labelled `kernel(request)`, `154c4fd` |
+| One flight for every winged animal: a body with mass in moving air, a wing that is held, beaten, cambered or drawn in | `src/arcade/craft/bird/core/flight.ts`, `types.ts`, `polar.ts` |
+| The air: the game's own wind with height, gusts, the island's wake, slope lift, rising air over warm ground, the shelter of plants | `core/air.ts`; `butterfly/plants.ts` |
+| Body or keyboard turned into what the player is asking | `core/intent.ts` |
+| The craft every animal is; the model; the chase camera; where they live; what they publish | `shared/FlyingAnimal.ts`, `AnimalModel.js`, `camera.ts`, `home.ts`, `events.ts` |
+| The Pteranodon: its figures, the vault, the flare, the walk, the sea | `pteranodon/species.ts`, `Pteranodon.ts` |
+| The butterfly: its figures, flowers to settle on, warmth, plants that shelter and shade | `butterfly/species.ts`, `Butterfly.ts`, `flowers.ts`, `plants.ts` |
+| Registration (`chapter: 0`), choosing, settings, the `bird` state block | `craft/bird/module.ts`, `bird.flags.ts` |
+| Two events | `src/arcade/events/bird/cards.ts`, `module.ts` |
+| The models, reduced; how they were made; the membrane audit | `public/models/arcade/bird/`; `tools/assets/bird/` |
+| Tests (186 checks in 8 files) | `test/arcade/bird/{flap,species,air,flowers,intent,home,approach,soar}.ts` |
+| Policies | `tools/playtest/policies/bird-*.mjs` (listed under "Evidence") |
+| Credits | `public/models/arcade/bird/CREDITS.md` |
+
+A species is a definition (`species.ts`: mass, span, wing area, how lift and drag change with the
+wing's shape, what a beat does, how it turns) and a class for what is truly its own: how it leaves
+the ground and meets it. A fourth animal is those two files and a model. There is no second
+integrator and no flight code in either animal's class.
+
+## How each is flown
+
+The same key and the same gesture do the same thing in both. What the animal makes of it differs.
+
+| The body | The keys | Pteranodon | Butterfly |
+|---|---|---|---|
+| Lean sideways, or tilt the arms like wings | A / D, ← / → | Banks: a wide turn that answers late (a full circle takes about eleven seconds) | A new heading at once (about 180° a second while the wings work) |
+| Lean back / forward | W / S, ↑ / ↓ | Nose up: slower, down to its slowest clean flight / nose down: faster | Climb / dip |
+| Beat the arms: out to the sides, up and down together | Space (tap, or hold) | One deep stroke for each beat. Dear: it has about 35 seconds of them and gets them back slowly | A burst of five wingbeats for each beat. Its wings beat 9.8 times a second whatever the arms do: the player sets when and how hard |
+| Arms held wide | (nothing held) | Soars | Glides between bursts |
+| Arms down at the sides | Q, held | Wings swept back: faster, sinking | Wings drawn in: near a flower or the ground it settles; in the open it falls until they open again |
+| Arms wide and high, held | Shift, held | The flare: cambered wings, slow, for landing on its feet | At rest: opens its wings to the sun |
+| On the ground: squat, then stand fast; or one beat | Space (hold to gather, let go) | The vault from all fours | Lifts off |
+| Both arms straight up, held 1.2 s, at rest | Enter at rest; Backspace anywhere | Leave it: a dolphin again | The same |
+| | C, R | Change the view; go home | The same |
+
+On the ground the Pteranodon also walks (W) and turns (A / D).
+
+**Framings.** A beat is read from the arms alone and a lean from the shoulders, so nothing needs
+legs in the picture: a player framed from the waist up, or sitting, launches with a beat instead of
+a squat and flies everything else the same way. The `seated` policies fly it that way.
+
+**A setting, not a difficulty.** `progress.section('bird')` holds `{ realism, armSteer, view }`
+for 07's gear sheet. With `realism` off (`?birdRealism=off`) the wings stay spread when the arms
+rest and the air is gentled to under half its lumps. Nothing else changes; nothing is scored.
+
+**Choosing one.** `fleet.board('pteranodon' | 'butterfly')`, from anywhere and at any chapter: what
+07's menu will call. The player becomes the animal where it lives. Until there is a menu, two spots
+on the water off the float's west end carry the fleet's own boarding prompt, and `?animal=<id>`
+does it from the address bar. (`?fly=` could not be used: Tidewater's free camera answers to it.)
+
+**Free flight asks nothing.** Outside an event no cue, number, card, timer, target or ending is
+put up. The read-out bar (height, airspeed, climb, the air, strength; for the butterfly the breeze
+and its warmth) is information. Coming down is the player's business: both animals can rest for
+as long as they like and nothing happens.
+
+## The two are not one animal
+
+From the tests (`test/arcade/bird/species.ts`), on the same core:
+
+| | Pteranodon | Monarch |
+|---|---|---|
+| Mass, span, wing area | 26.4 kg, 6.0 m, 2.85 m² | 0.57 g, 9.9 cm, 31 cm² |
+| Wing loading | 91 N/m² | 1.8 N/m² (a fiftieth) |
+| Glides at | 10 to 12 m/s, 12 to 1, sinking 0.8 m/s | 2.6 m/s, 3.4 to 1, sinking 0.7 m/s |
+| Slowest clean flight | 9.7 m/s (8.5 m/s flared) | it has none to speak of: it hangs on its wingbeats |
+| Flat out | 14 m/s nose down | 4 to 5 m/s under steady beating; never more than a few |
+| A full turn | 11 s, 19 m radius at 30° of bank | about two seconds |
+| A beat | muscle power: thrust that buys speed and height, 2 m/s of climb, for 35 s | its own lift and push: 1.2 weights up, 0.75 forward, bobbing 5 mm a beat |
+| Level flight by flapping | cannot be held (150 W sustained; 214 W needed) | is how it flies |
+| A 2 m/s gust for a second | moves it a centimetre | carries it two metres |
+| Rising air | its living: 2 m/s of lift carries it up at over 1 m/s | rides it too, when it finds it |
+| Wind | a 3 m/s gust changes its wing's load by a whole weight | a breeze as fast as it flies: it keeps low and among plants |
+
+## The species record
+
+Each figure and each behaviour carries a grade and a source, in the species files as data
+(`FIGURES`, `BEHAVIOUR`: the log and the menu can show them) and here.
+
+- **measured**: a number someone measured on the animal, or for the Pteranodon on its bones or on
+  a model of its wing in a tunnel.
+- **modelled**: computed by published work from measurements, or by this game from such figures.
+- **reconstruction**: an informed account of something no one can measure.
+- **invention**: this game's own, chosen for play. Said plainly.
+
+### Pteranodon (*Pteranodon longiceps*, a large male)
+
+| Figure | Value | Grade | Source |
+|---|---|---|---|
+| Wingspan | 6.0 m | measured | large males 6 to 7 m from bones; Witton 2008's large morph is 5.96 m. The model file is 5.43 m and is drawn at 1.105 |
+| Mass | 26.4 kg | modelled | Henderson 2010: 18.6 kg at 5.34 m (as used by Goto et al. 2022), scaled to 6.0 m. The published range for an animal this size is about 14 to 37 kg |
+| Wing area | 2.85 m² | modelled | Henderson 2010: 2.26 m² at 5.34 m, aspect ratio 12.6, scaled |
+| Greatest lift coefficient | 1.6; 2.1 with full camber | modelled | Palmer 2011: wing sections reached about 2.0 in the tunnel |
+| Profile drag coefficient | 0.05 | measured | Palmer 2011, wind-tunnel sections with the bone faired (0.077 unfaired), as used by Goto et al. 2022 |
+| Induced drag factor | 1.1 | modelled | Goto et al. 2022 |
+| Body drag | 0.01 of the wing's area | modelled | Goto et al. 2022 |
+| Wing beat | 2 a second | reconstruction | seabird scaling (Sato et al. 2009) gives 2.0 to 2.5 Hz at this mass, and its use for pterosaurs is disputed; the model's own clip is 2 a second |
+| Burst power | 1300 W | invention | no muscle power is published for Pteranodon; sized so that flat-out beating climbs 2 to 3 m/s and can hold it for a moment at a standstill |
+| Sustained power | 150 W | reconstruction | Brower 1983: sustained power "not enough for continuous level flapping"; set at three quarters of what level flight needs |
+| How long a burst lasts | 35 s | modelled | Witton & Habib 2010: anaerobic burst flapping of 30 to 60 s (computed for *Quetzalcoatlus*) |
+| Greatest bank | 35° | invention | a limit for play; Goto et al. 2022 compute circling to 40° |
+
+| Behaviour | Grade | Why |
+|---|---|---|
+| Soars: gains height in rising air, spends it gliding | modelled | Palmer 2011: a slow soarer in thermals and along slopes |
+| Sinks about 0.8 m/s at 10 m/s; glides about 12 to 1 | modelled | the glide relations with Palmer's drag and Henderson's mass (published for this drag: 11.6 to 1, least sink 0.90 m/s) |
+| Beats its wings only in bursts; cannot hold level by flapping | reconstruction | Brower 1983; Witton & Habib 2010 |
+| Launches by a vault from all fours | reconstruction | Habib 2008, from bone strength. No kinematics are published: the vault's speed and angle here are invented |
+| Lands slowly with deeply cambered wings, stalling onto its feet | reconstruction | Palmer 2011; a trackway of a small pterodactyloid landing feet first (Mazin et al. 2009) |
+| Rough air and strong wind trouble it | modelled | Palmer 2011: "extreme vulnerability to strong winds and turbulence"; here it follows from its light wing loading |
+| Dips its head to the surface for a fish | reconstruction | fish in the gut of specimens (measured); how it took them is not known; skimming is ruled out (Humphries et al. 2007) |
+| Can leave the water again with a push, at a cost | modelled | water launch is modelled as feasible for a small pterosaur (Pittman et al. 2022); for an animal this size it is this game's decision |
+| Does not rest afloat for long | modelled | Hone & Henderson 2014: it floats low with the head near the water |
+| Circles at 35° of bank at most, answers slowly | invention | chosen for play, within what its wing allows |
+| It is silent | invention | its voice is unknown; none is given |
+
+### Monarch (*Danaus plexippus*)
+
+| Figure | Value | Grade | Source |
+|---|---|---|---|
+| Mass | 0.57 g | measured | Gibo & Pallett 1979: 566 ± 81 mg, 18 migrants |
+| Wingspan | 9.9 cm | measured | COSEWIC 2016: 9.3 to 10.5 cm; the model is fitted to 9.9 |
+| Wing area | 31 cm² | measured | from Gibo & Pallett's wing loading, 0.018 g/cm² |
+| Wing beat | 9.8 a second | measured | Kang et al. 2018: 75 climbing flights of 9 monarchs, "fairly constant" |
+| Bob of the body | 4.9 mm a beat | measured | Kang et al. 2018; here it follows from the beat's own lift (tested) |
+| Glide | 3.5 to 1 at 2.7 m/s | measured | Gibo & Pallett 1979: 3.5 to 4 to 1 on dried specimens at 2.6 m/s; 3.0 m/s assumed alive |
+| Cruise | 4.5 m/s | measured | Urquhart 1960 (18 km/h, paced by car); Knight et al. 2019 (about 4.1 m/s airspeed) |
+| Turning | 185° a second | measured | Jantzen & Eisner 2008, on *Pieris rapae*: taken as the order of size for a butterfly |
+| A beat's lift | 1.2 weights | invention | set so that a fresh, warm monarch climbs about 1 m/s and bobs 5 mm a beat |
+| A beat's push | 0.75 weights | modelled | this wing's drag at 4 to 5 m/s is about 0.6 of its weight, and part of the push holds the nose up; at take-off the measured thrust is a ninth of the lift (Johansson & Henningsson 2021, on a fritillary) |
+| Flies well warm | thorax about 30 °C | measured | flies well in the upper 20s and 30s (Kammer 1970; Masters et al. 1988: bare flight from 12.7 to 16 °C) |
+
+| Behaviour | Grade | Why |
+|---|---|---|
+| Beats its wings 9.8 times a second whatever the player's arms do | measured | Kang et al. 2018 |
+| Rises and falls with every beat; flies in bursts with glides between | measured | Kang et al. 2018 (the bob); monarchs glide and soar (Gibo & Pallett 1979) |
+| Changes heading quickly, banks little | measured | Jantzen & Eisner 2008 |
+| Wanders: every beat throws the path about | reconstruction | erratic flight is measured; its size here is chosen |
+| A breeze carries it; it keeps low and in the lee of plants | measured | Gibo & Pallett: in headwinds, flapping within a metre of the ground, or grounded |
+| Among plants the breeze is slack: about a third of the open wind at their tops, less below | modelled | the lifted wind profile over vegetation (displacement 0.7 of its height, roughness 0.1 of it) and the exponential profile inside it (Cionco 1965); the bay's plants are not a measured canopy |
+| Rides rising air | measured | Gibo & Pallett; Gibo 1981: soaring to 300 m and more |
+| Flies better warm: basks with wings open, cools in shade | measured | Masters et al. 1988; Kammer 1970. How much it matters by the hour is this game's: in the tropics by day, little |
+| Lands feet first on flowers and on the ground; rests with wings closed | measured | ordinary behaviour; the time on a flower is not from a measured source |
+| Cannot settle on water: it touches and lifts away | invention | a gentle rule for play; a real one would be lost |
+| It makes no sound | measured | inaudible at any ordinary distance |
+
+### References
+
+Brower 1983, *J. Vertebrate Paleontology* 3(2) (Pteranodon as a glider and soarer; sustained power).
+Cionco 1965, *J. Applied Meteorology* 4 (wind inside a plant canopy).
+COSEWIC 2016, assessment of the monarch (size).
+Gibo & Pallett 1979, *Canadian J. Zoology* 57 (monarch mass, wing loading, glide; soaring and flight in headwinds). Gibo 1981 (soaring height).
+Goto, Yoda, Weimerskirch & Sato 2022, *PNAS Nexus* 1 (soaring performance of extinct giants; uses Henderson's and Palmer's figures).
+Habib 2008, *Zitteliana* B28 (the quadrupedal launch).
+Henderson 2010, *J. Vertebrate Paleontology* 30 (pterosaur body mass from three-dimensional models).
+Hone & Henderson 2014, *Palaeogeography, Palaeoclimatology, Palaeoecology* 394 (floating posture).
+Humphries, Bonser, Witton & Martill 2007, *PLoS Biology* 5 (skimming ruled out).
+Jantzen & Eisner 2008, *PNAS* 105 (turning rates of a butterfly).
+Johansson & Henningsson 2021, *J. Royal Society Interface* 18 (take-off forces of a butterfly).
+Kammer 1970, *Zeitschrift für vergleichende Physiologie* 68; Masters, Malcolm & Brower 1988, *Ecology* 69 (thoracic temperature and flight).
+Kang, Cranford, Sridhar, Kodali, Landrum & Slegers 2018, *Bioinspiration & Biomimetics* 13 (monarch wing beat and body motion).
+Knight, Pitman, Flockhart & Norris 2019, *Biology Letters* 15 (airspeed of migrating monarchs). Urquhart 1960, *The Monarch Butterfly*.
+Mazin, Billon-Bruyat & Padian 2009, *Proc. Royal Society B* 276 (a pterosaur landing track).
+Palmer 2011, *Proc. Royal Society B* 278 (wind-tunnel tests of pterosaur wing sections; slow soaring, flared landing).
+Pittman et al. 2022, *Scientific Reports* 12 (water launch of a small pterosaur).
+Sato et al. 2009, *PLoS ONE* 4 (wing-beat scaling in seabirds).
+Witton 2008, *Zitteliana* B28; Witton & Habib 2010, *PLoS ONE* 5 (size, mass and burst flapping of giant pterosaurs).
+
+The figures were compiled by the research helper from these papers' texts and abstracts on
+2026-12-09. Where only an abstract or a secondary quotation could be read, the figure is the one
+quoted there; none was measured by this work.
+
+## The air
+
+The animals fly in the wind the waves have (`fleet.ctx.wind`, read and never written; by default
+7 m/s at ten metres, blowing off the land). `core/air.ts` makes of it what a flier meets:
+
+- **Height.** The log law: three quarters of the ten-metre wind at two metres over land.
+- **Gusts.** Travelling lumps, a fifth of the wind over land, less over the sea, more in the lee.
+- **The island's wake.** Behind ground that stands above the flier, upwind, the wind falls to a
+  third. The home bay lies in the island's wake for the default wind.
+- **Slope lift.** The wind's speed up the ground's slope; on the lee side the air sinks less than
+  it rose on the other.
+- **Rising air over warm ground.** Found once from the ground cover (sand, the village, open
+  grass are warm; forest is cool): 14 plumes in the home bay, each 100 to 160 m across, rising up
+  to 3 to 6 m/s in the afternoon, slanting with the wind they rise through.
+- **Plants.** For the butterfly: the lee of each plant upwind, and the canopy it flies in or over.
+  Over plants the wind's profile is lifted (about a third of the ten-metre wind at their tops),
+  and it dies away down through them.
+
+All of it is modelled or invented (the grades are in `core/air.ts`'s header); none of it is a
+measurement of this bay, which has no weather to measure. **Rising air cannot be seen yet.** A
+player finds it by the read-out (`AIR rising 2.6`) and by being lifted. A real soarer reads
+clouds, birds and the ground; a request to 08 asks for a sign in the world.
+
+**The water is untouched.** No file of the water, the waves, the wake or the vendored engine was
+edited. An animal asks the water one thing, as every craft does: how high it is at a point.
+
+## The Moanara Isles, and 18's flying
+
+Neither is duplicated. The homes, the thermals and the flower perches are found from whatever
+world the app built (`findLedge`, `findThermals`, the vegetation's own records), not from
+coordinates of the home bay. 18's layer wraps craft of kind `fly` (aircraft); these are kind
+`bird` and use none of its controls, cameras or physics. What the trial merges on the box showed
+is under "Evidence".
+
+## The models
+
+Both were made for the engine by `tools/assets/bird/pack-animal.mjs`, run on the box
+(`box-pack.sh`), from the lab's packages, which were read and never changed. The engine draws one
+skinned mesh with embedded buffers and no morph targets, so every skinned mesh is joined into one
+on the one skeleton; tangents and spare texture coordinates are dropped; textures are reduced;
+clips are renamed, and keys that add nothing are thinned. Shape, weights and poses are the
+authors'. The numbers are in each `*.pack-report.json` and in `CREDITS.md`.
+
+| | Was | Is |
+|---|---|---|
+| Pteranodon | 35.3 MB, textures to 4096 px | 3.86 MB, 69,542 triangles, 69 joints, four textures (2048, 1024, 1024, 256 px), seven clips |
+| Monarch | 16.4 MB | 2.36 MB, 35,528 triangles, 60 joints, five 1024 px textures, eight clips |
+
+The lab's flying clips carry the body about a metre and a half higher than its standing clips, so
+the model is held by a body joint (`notarium`, `thorax`), not by its origin.
+
+**The butterfly is a matter of data.** `MODELS` in `butterfly/Butterfly.ts` maps one model's file,
+clip names, body joint and span; `ulysses` or another of Lekan's butterflies is one more entry and
+a pack file. The monarch's figures are a monarch's: another species wants its own `species.ts`.
+
+### The folded membrane (not mended: for Lekan)
+
+The Pteranodon's wing membrane passes through itself. The lab found it; its bone offsets did not
+cure it. The prompt set a bounded repair: weights or keying, on copies, on the box, the lab's own
+audit before and after, and if that fails, a write-up. It failed. What was done:
+
+**The lab's audit, made a script** (`tools/assets/bird/membrane-audit.py`, `box-audit.sh`; Blender
+4.5 on the box's processor; the lab's method: wing triangles only, pairs that are not neighbours,
+a crossing is an edge through another triangle with a chord over 10 micrometres). On the lab's
+file it gives the lab's counts exactly. On the game's file:
+
+| Pose | Crossings | Over 1 cm | Over 3 cm | Largest |
+|---|---|---|---|---|
+| `glide` (four frames) | 13 to 14 | 3 | 1 to 2 | 3.1 cm |
+| `flap` (four frames) | 18 to 59 | 3 to 10 | 0 to 2 | 3.1 cm |
+| `landing`, still flying (frame 73) | 17 | 3 | 0 | 2.3 cm |
+| `stand` | 711 to 715 | 128 | 11 to 16 | 10.1 cm |
+| `walk` | 748 to 759 | 143 to 146 | 14 to 15 | 9.9 cm |
+| `launch`, crouched | 713 to 772 | 128 to 130 | 14 | 10.0 cm |
+| `landing`, folded again (frame 97) | 791 | 141 | 14 | 10.0 cm |
+
+Of 6,684 wing triangles. In flight the crossings are few and small. Folded, there are hundreds,
+and over half of them are at one place: the membrane behind the first wing-finger joint
+(`wing_phalanx_1`, about 200 on each wing), where the finger is keyed folded back through 118°
+and the skin between finger and arm has nowhere to go.
+
+**Repair 1: the weights at the knuckle** (`membrane-probe.py`, on a copy). Pairing coincident
+vertices, smoothing the weights across the fold, widening the band, sharpening it:
+
+| Variant | Folded (launch) | Flap | Glide |
+|---|---|---|---|
+| as it is | 768 | 55 | 13 |
+| pair coincident vertices | 772 | 56 | 14 |
+| smooth (3 passes; 8 passes) | 832; 862 | 117; 157 | 112; 114 |
+| widen and smooth | 881 to 907 | 178 to 213 | 171 to 212 |
+| sharpen | 1000 to 1083 | 353 to 403 | 118 |
+
+Every variant is worse, and the ones that reduce the largest crossing (to 4 to 6 cm) spoil the
+flying poses, which are the ones a player looks at longest.
+
+**Repair 2: the keying of the fold** (`membrane-unfold-probe.py`, on a copy): the finger's fold
+eased to a share of what is keyed.
+
+| Fold kept | Crossings | Over 1 cm | Largest |
+|---|---|---|---|
+| all of it (118°) | 768 | 132 | 10.5 cm |
+| 0.9 | 714 | 128 | 6.6 cm |
+| 0.8 | 690 | 112 | 4.0 cm |
+| 0.7 | 621 | 99 | 4.6 cm |
+| 0.6 | 501 | 83 | 3.9 cm |
+| 0.5 | 444 | 60 | 3.3 cm |
+| 0.5, and the metacarpal too | 388 | 59 | 3.3 cm |
+
+Half the fold removes four crossings in ten, and by then the finger is folded through 59° where
+the author keyed 118°: a wing held half open on the ground (reasoned from the angle; that pose was
+not rendered). The
+target was no crossing a player can see; an order of magnitude was the least worth keeping.
+Neither repair comes near it. **The membrane needs modelling, not weighting:** folded skin that is
+gathered into pleats in the mesh, or a second, folded wing swapped in on the ground. That is work
+on the model in Blender by someone who can look at it, and it is in `COORDINATION/LEKAN.md`.
+
+**What a player sees of it** is under "Looked at" below, with pictures. The game file has the
+author's poses, unchanged.

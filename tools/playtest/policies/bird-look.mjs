@@ -4,7 +4,7 @@
 // body can fly one. (05 Bird, after 04's fly-look.mjs. Takes a play slot like every game run.)
 //
 //   node tools/playtest/policies/bird-look.mjs <out dir> [url] [plan] [flags]
-//   plans: clips (default) · homes · air · all
+//   plans: clips (default) · clip:<animal>:<clip>:<n>[:<from>:<to>] · wing · homes · air · survey · all
 // On the box run it through fly-box.sh (FLY_MIRROR is set there: see fly-mirror.mjs).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { launch } from '../lib/browser.mjs';
@@ -103,6 +103,34 @@ try {
       await shot(page, `${id}-${clip}-${String(i).padStart(2, '0')}-t${t.toFixed(2)}`);
     }
     await stage(id, null);
+  }
+
+  if (plan === 'wing') {
+    // ---- the Pteranodon's wing membrane, folded and in flight: from where the player's camera is, and close to the
+    // knuckle where the lab's audit puts the crossings (wing_phalanx_1), on the side the sun is on
+    const a = A.pteranodon, h = a.home, at = [h.x, h.y + 3.2, h.z];
+    const sun = await page.evaluate(() => { const d = window.__app.atmosphere.sunDir.value; return [d.x, d.y, d.z]; });
+    const sh = Math.hypot(sun[0], sun[2]) || 1, sx = sun[0] / sh, sz = sun[2] / sh;
+    const fx = Math.sin(h.psi), fz = Math.cos(h.psi);
+    const joint = (name) => page.evaluate(([name]) => {
+      const c = window.__BIRD.animals.find((x) => x.id === 'pteranodon'), v = window.__app.camera.position.clone();
+      const q = c.model.nodeWorld(c.model.node(name), v); return q ? [q.x, q.y, q.z] : null;
+    }, [name]);
+    for (const [clip, t, air] of [['stand', 0, 0], ['walk', 0.3, 0], ['launch', 0.3, 0], ['landing', 4.0, 0], ['flap', 0.29, 1], ['glide', 0, 1]]) {
+      await stage('pteranodon', { clips: { [clip]: 1 }, time: { [clip]: t }, x: at[0], y: at[1], z: at[2], psi: h.psi });
+      await wait(350);
+      // where the chase camera is: 1.25 spans behind on the ground, 1.5 in the air (Pteranodon.camSpec)
+      const d = air ? 9 : 7.5, up = air ? 2.3 : 3.0;
+      await look([at[0] - fx * d, at[1] + up, at[2] - fz * d], [at[0] + fx * 2, at[1] + 0.9, at[2] + fz * 2]); await wait(450); await shot(page, `wing-${clip}-0-as-played`);
+      const L = await joint('wing_phalanx_1.L_15'), R = await joint('wing_phalanx_1.R_29');
+      if (!L || !R) { notes.push('wing joints not found'); continue; }
+      const k = L[0] * sx + L[2] * sz >= R[0] * sx + R[2] * sz ? L : R;
+      for (const r of [2.2, 1.1]) {
+        await look([k[0] + sx * r * 0.85 - fx * r * 0.4, k[1] + r * 0.3, k[2] + sz * r * 0.85 - fz * r * 0.4], k, 0.05); await wait(450);
+        await shot(page, `wing-${clip}-${r > 2 ? '1-from-2m' : '2-from-1m'}`);
+      }
+    }
+    await stage('pteranodon', null);
   }
 
   if (plan === 'survey') {
