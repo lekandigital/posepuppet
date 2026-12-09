@@ -296,7 +296,7 @@ for (const id of ['scull', 'rowboat'] as Boat[]) {
   const resting = blades(0, true);
   c.restOn = 0;
   const B = c.spec.blade;
-  ok(`${id}, heeled and riding high in a sea: both blades are put ${Math.round(B.buried * 100)} cm under the water for the pull and ${Math.round(B.clear * 100)} cm clear of it for the recovery (by the design angles one rowed the air); at rest they lie on the water`, buried.every((y) => Math.abs(y + B.buried) < 0.03) && clear.every((y) => Math.abs(y - B.clear) < 0.03) && resting.every((y) => Math.abs(y - 0.02) < 0.03) && Math.max(...design) > 0.05, { 'by the design angles': design, buried, clear, resting });
+  ok(`${id}, heeled and riding high in a sea: both blade tips are put ${Math.round(B.buried * 100)} cm under the water for the pull (a squared blade just covered) and ${Math.round(B.clear * 100)} cm clear of it for the recovery (by the design angles one rowed the air); at rest they lie on the water`, buried.every((y) => Math.abs(y + B.buried) < 0.03) && clear.every((y) => Math.abs(y - B.clear) < 0.03) && resting.every((y) => Math.abs(y) < 0.03) && Math.max(...design) > 0.05, { 'by the design angles': design, buried, clear, resting });
 }
 
 // ------------------------------------------------------------------ a breeze: she is not sailed away, and her run is her own

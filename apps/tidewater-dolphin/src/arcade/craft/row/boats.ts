@@ -65,8 +65,11 @@ export interface BoatSpec {
    *  each frame from `blade` instead, so that the blade meets the water where the water is */
   dipIn: number;
   dipOut: number;
-  /** the blade's middle: how far under the water when buried, how far clear of it on the recovery,
-   *  and how far out from the oarlock it is (m) */
+  /** the blade, by its TIP (the outboard end of the oar, where the model's blade node is): how far
+   *  under the sea the tip goes for the pull, how far clear of it on the recovery, and how far out
+   *  from the oarlock the blade's middle is (m). The oar slopes down to its tip and a squared blade
+   *  stands 10 cm above its own axis, so a tip 26 cm under is a blade just covered; a tip 14 cm
+   *  under (the first setting) left half of it in the air */
   blade: { buried: number; clear: number; mid: number };
   /** how much of the sea's slope she takes as trim and as heel (1: she lies on it). Trim is only
    *  for a boat on one point (with end points she lies along them). A rower keeps a boat on her
@@ -96,12 +99,12 @@ const oarPair = (rig: BoatRig): OarRig[] => {
 /** the middle of a working blade, out from its oarlock (m) */
 function bladeMidOf(rig: BoatRig): number { return oarPair(rig)[0].outboardM - 0.22; }
 
-/** the dip that puts the blade's middle `depth` m under the water (negative: that far above it) */
-function dipFor(rig: BoatRig, draft: number, depth: number): number {
+/** the dip that puts the blade's TIP `depth` m under the water (negative: that far above it): the
+ *  design angle for a boat lying level at her laden draft on flat water, and what the craft's own
+ *  setting of the blade against the sea comes to there */
+function dipForTip(rig: BoatRig, draft: number, depth: number): number {
   const o = oarPair(rig)[0];
-  const lockAboveWater = o.lock[1] - draft;
-  const bladeMid = bladeMidOf(rig);
-  return Math.asin(Math.min(Math.max((lockAboveWater + depth) / bladeMid, -0.9), 0.9));
+  return Math.asin(Math.min(Math.max((o.lock[1] - draft + depth) / o.outboardM, -0.9), 0.9));
 }
 
 // 11 cm of keel under with her rower aboard: about what 92 kg asks of a shell this fine, and it
@@ -116,8 +119,8 @@ export const BOATS: Record<'scull' | 'rowboat', BoatSpec> = {
     seat: [0, (scullRig as BoatRig).slide!.base[1] + (scullRig as BoatRig).slide!.seatTop[1], (scullRig as BoatRig).slide!.base[2] + (scullRig as BoatRig).slide!.seatTop[2] + (scullRig as BoatRig).slide!.travelM / 2],
     feet: (scullRig as BoatRig).anchors.feet,
     slide: (scullRig as BoatRig).slide!.travelM,
-    dipIn: dipFor(scullRig as BoatRig, SCULL_DRAFT, 0.07), dipOut: dipFor(scullRig as BoatRig, SCULL_DRAFT, -0.14),
-    blade: { buried: 0.1, clear: 0.16, mid: bladeMidOf(scullRig as BoatRig) }, pitchGain: 0.35, rollGain: 0.3, rollGainEmpty: 0.5,
+    dipIn: dipForTip(scullRig as BoatRig, SCULL_DRAFT, 0.26), dipOut: dipForTip(scullRig as BoatRig, SCULL_DRAFT, -0.16),
+    blade: { buried: 0.26, clear: 0.16, mid: bladeMidOf(scullRig as BoatRig) }, pitchGain: 0.35, rollGain: 0.3, rollGainEmpty: 0.5,
     squareTurn: Math.PI / 2, halfBeam: 0.2, boardSpan: 3, wake: 0.06, freq: 5.5,
     cam: { dist: 6.4, height: 1.25, lookAhead: 3.2, lookUp: 0.45 },
     // an untextured model: flat colours, given the finish of a racing shell (gel coat, anodised riggers)
@@ -128,8 +131,8 @@ export const BOATS: Record<'scull' | 'rowboat', BoatSpec> = {
     seat: (rowboatRig as BoatRig).anchors.rower_seat,
     feet: (rowboatRig as BoatRig).anchors.feet,
     slide: 0,
-    dipIn: dipFor(rowboatRig as BoatRig, ROWBOAT_DRAFT, 0.09), dipOut: dipFor(rowboatRig as BoatRig, ROWBOAT_DRAFT, -0.16),
-    blade: { buried: 0.11, clear: 0.17, mid: bladeMidOf(rowboatRig as BoatRig) }, pitchGain: 0.6, rollGain: 0.45, rollGainEmpty: 0.6,
+    dipIn: dipForTip(rowboatRig as BoatRig, ROWBOAT_DRAFT, 0.25), dipOut: dipForTip(rowboatRig as BoatRig, ROWBOAT_DRAFT, -0.17),
+    blade: { buried: 0.25, clear: 0.17, mid: bladeMidOf(rowboatRig as BoatRig) }, pitchGain: 0.6, rollGain: 0.45, rollGainEmpty: 0.6,
     squareTurn: Math.PI / 2, halfBeam: 0.6, boardSpan: 2, wake: 0.12, freq: 4.2,
     cam: { dist: 5.2, height: 1.45, lookAhead: 2.4, lookUp: 0.5 },
     // the model's own maps carry the wood; its metal map is not used (weathered paint and timber, no metal)

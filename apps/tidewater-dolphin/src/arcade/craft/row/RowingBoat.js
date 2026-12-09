@@ -531,8 +531,8 @@ export class RowingCraft {
 		// them higher on the way back, the rougher it is
 		const more = clamp( ( this.rough - 0.03 ) * 1.6, 0, 0.14 );
 		// (resting on her blades, they lie on the water: just proud of it)
-		const clear = ( S.blade.clear + more * 0.6 ) * ( 1 - this.restOn ) + 0.02 * this.restOn;
-		const want = - ( S.blade.buried + more ) * c.depth + clear * ( 1 - c.depth ); // the blade's tip above the sea
+		const clear = ( S.blade.clear + more * 0.6 ) * ( 1 - this.restOn ) + 0 * this.restOn;
+		const want = - ( S.blade.buried + more * 0.6 ) * c.depth + clear * ( 1 - c.depth ); // the blade's tip above the sea
 		o.blade.getWorldPosition( _g );
 		const err = ( _g.y - this.sea.h ) - want; // above 0: the blade is too high
 		return ( this.dipNow[ i ] = clamp( this.dipNow[ i ] + clamp( err / S.blade.mid, - 0.2, 0.2 ), - 0.6, 0.95 ) );

@@ -55,7 +55,8 @@ for (const id of ['rowboat', 'scull'] as const) {
 
   // the blades meet the water where the water is
   const inY = bladeAt(S, 1, 0, S.dipIn)[1], outY = bladeAt(S, 1, 0, S.dipOut)[1];
-  ok(`${id}: buried, the blade's middle is 5 to 12 cm under the waterline; on the recovery it is 10 to 20 cm clear of it`, S.draft - inY > 0.05 && S.draft - inY < 0.12 && outY - S.draft > 0.1 && outY - S.draft < 0.2, { under: r3(S.draft - inY), clear: r3(outY - S.draft) });
+  // (a squared blade stands 10 cm above its own axis: with its middle 13 cm or more under, the whole blade is covered)
+  ok(`${id}: buried, the blade's middle is 13 to 24 cm under the waterline (a squared blade just covered); on the recovery it is 10 to 25 cm clear of it`, S.draft - inY > 0.13 && S.draft - inY < 0.24 && outY - S.draft > 0.1 && outY - S.draft < 0.25, { under: r3(S.draft - inY), clear: r3(outY - S.draft) });
 
   // the hull volume that keeps the sea out
   const mask = d.nodes.find((n) => n.name === 'water_mask')!;
