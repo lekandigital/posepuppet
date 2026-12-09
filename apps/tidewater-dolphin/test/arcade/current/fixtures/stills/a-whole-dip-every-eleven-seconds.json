@@ -1,0 +1,209 @@
+[
+ {
+  "name": "t008",
+  "eval": "(()=>{const a=window.__app,T=window.__TIDEWATER_DOLPHIN; a.settings.timeOfDay=14.5; T.test.setIntent({swim:0.62}); window.__follow=setInterval(()=>{const s=T.state(), c=window.__ARCADE.state(['current']).current; if(!c) return; const tgt=c.target||c.aim; if(!tgt) return; const want=Math.atan2(tgt.x-s.x, tgt.z-s.z); let e=want-s.yaw; e=Math.atan2(Math.sin(e),Math.cos(e)); T.test.setYaw(s.yaw+Math.max(-0.06,Math.min(0.06,e)));},50);})()",
+  "cam": null,
+  "wait": 8,
+  "state": [
+   "current"
+  ]
+ },
+ {
+  "name": "t019",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t030",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t041",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t052",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t063",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t074",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t085",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t096",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t107",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t118",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t129",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t140",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t151",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t162",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t173",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t184",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t195",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t206",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t217",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t228",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t239",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t250",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "t261",
+  "wait": 11,
+  "state": [
+   "current",
+   "card"
+  ]
+ },
+ {
+  "name": "ending-data",
+  "eval": "(()=>{clearInterval(window.__follow);})()",
+  "wait": 1,
+  "state": [
+   "current",
+   "ending",
+   "outing",
+   "tide",
+   "log",
+   "marks",
+   "today"
+  ]
+ }
+]
