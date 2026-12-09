@@ -24,11 +24,12 @@ export function selectedWorld( search = typeof location !== 'undefined' ? locati
 // The original values of the WORLD fields the Moanara layout touches (to describe the difference).
 export const LEGACY_LAYOUT = { terrainSize: 2048, terrainRes: 2048, reef: { x: - 78, z: 58 } };
 
-// Moanara: the home cove is narrower than the original bay (its west flank comes within 45 m of the
-// old reef site), so the reef platform lies 60 m further out, in the same depth of water and the
-// same distance from the dolphin's spawn and the pier head.
+// Moanara: the home cove is two thirds the width of the original bay and its west flank comes within
+// 45 m of the old reef site, so the reef platform lies 17 m further out and along: the same depth
+// of water under it (about 5.5 m of sand), 85 m from the dolphin's spawn (was 78) and clear of the
+// float, the pier and the sites on the cove floor.
 export const MOANARA_LAYOUT = {
-	reef: { x: - 70, z: 110 },
+	reef: { x: - 84, z: 74 },
 	// shore-wave field: 4 m cells, as on the original island (512 over 2048 m)
 	shoreFieldCell: 4,
 };
