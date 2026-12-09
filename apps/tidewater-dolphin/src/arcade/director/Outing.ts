@@ -338,9 +338,9 @@ export class Outing {
       // the end of the stretch: nothing was declined and the current waited behind them.)
       // (Only for a player who has LEFT the way. The way itself may cross the gate's line off to one
       // side before it comes round to the gate: a swimmer following the light was "declined" there, in
-      // both worlds on the same date, in the third round. And only close by: 30 m either side.)
+      // both worlds on the same date, in the third round. And only close by: see crossing().)
       const sg = reached || pr.off <= OFF_THE_WAY_M ? null : this.sight;
-      const came = sg && this.prev ? crossing(sg.gate, this.prev, here, 30) : 'none';
+      const came = sg && this.prev ? crossing(sg.gate, this.prev, here) : 'none';
       if (reached) { if (last) this.end(true); else this.enterSegment(this.i + 1, here); }
       else if (came !== 'none') {
         const was = this.prev;

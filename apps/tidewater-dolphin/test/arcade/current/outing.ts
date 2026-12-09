@@ -243,7 +243,7 @@ const cardsOf = (list: OutingEvent[]): Record<string, OutingEvent> => Object.fro
   const past: Steer = (s) => {
     const o = s.outing;
     if (o.phase !== 'gate' || !o.gate || !o.gateOpen) return 'default';
-    const g = o.gate, fx = Math.sin(g.psi), fz = Math.cos(g.psi), side = g.width / 2 + 14;
+    const g = o.gate, fx = Math.sin(g.psi), fz = Math.cos(g.psi), side = g.width / 2 + 8; // (close by its post: further off than twelve metres from it is not passing the gate)
     const ahead = (s.P.x - g.x) * fx + (s.P.z - g.z) * fz, lat = (s.P.x - g.x) * fz - (s.P.z - g.z) * fx;
     // out to fourteen metres beyond the post first, then on past the gate
     const a = lat < side - 1 ? Math.min(ahead, -3) : 40;
@@ -450,7 +450,9 @@ const cardsOf = (list: OutingEvent[]): Record<string, OutingEvent> => Object.fro
   const wide = (s: Sim): Pt => {
     const fx = Math.sin(g0.psi), fz = Math.cos(g0.psi), rx = Math.cos(g0.psi), rz = -Math.sin(g0.psi);
     const ahead = (s.P.x - g0.x) * fx + (s.P.z - g0.z) * fz, across = (s.P.x - g0.x) * rx + (s.P.z - g0.z) * rz;
-    return ahead > -2 || Math.abs(across) > 9.5 ? { x: g0.x + rx * 13 + fx * 90, z: g0.z + rz * 13 + fz * 90 } : { x: g0.x + rx * 13 - fx, z: g0.z + rz * 13 - fz };
+    // (abreast of the gate and 13 m to one side of its middle first, then on)
+    const k = across < 0 ? -13 : 13, near = Math.abs(Math.abs(across) - 13) < 2.5;
+    return ahead > -2 || (near && ahead > -6) ? { x: g0.x + rx * k + fx * 90, z: g0.z + rz * k + fz * 90 } : { x: g0.x + rx * k - fx * 3, z: g0.z + rz * k - fz * 3 };
   };
   // (the first gate is in sight from the start of this short warm-up; the way to it winds, and the player cuts straight across to pass wide of it)
   run(by, 4.2, { maxT: 60, steer: (s) => (s.outing.i <= 1 ? wide(s) : 'default'), until: (s) => s.outing.i > 1 });

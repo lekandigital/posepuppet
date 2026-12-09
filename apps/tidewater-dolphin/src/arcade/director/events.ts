@@ -133,13 +133,18 @@ export function gateFrame(g: Gate, p: Pt): { ahead: number; side: number } {
 
 export type Crossing = 'none' | 'through' | 'past';
 
-/** Did the player cross the gate's line between the last frame and this one: 'through' between
- *  the posts, 'past' outside them (within `reach` metres of the gate), going forward. */
-export function crossing(g: Gate, prev: Pt, now: Pt, reach = 45): Crossing {
+/** Did the player cross the gate's line between the last frame and this one. 'through': between the
+ *  posts, in either direction (a rowed boat turns in a wide arc and may come to her gate from beyond
+ *  it). 'past': outside them going forward, and close by: within `reach` metres of the gate's middle
+ *  (by default twelve metres beyond the post). Further off than that it is not passing the gate, it is
+ *  moving about: at 45 m, as first written, a boat rounding the end of the float had "passed" a gate
+ *  she had not yet turned toward, and a way that crossed a gate's line off to one side "declined" it
+ *  for a swimmer who was following the light (both played 2026-12-09). */
+export function crossing(g: Gate, prev: Pt, now: Pt, reach = g.width / 2 + 12): Crossing {
   const a = gateFrame(g, prev), b = gateFrame(g, now);
-  if (!(a.ahead < 0 && b.ahead >= 0)) return 'none';
+  if ((a.ahead < 0) === (b.ahead < 0)) return 'none';
   const k = a.ahead / (a.ahead - b.ahead);
   const side = Math.abs(a.side + (b.side - a.side) * k);
   if (side <= g.width / 2 + 0.6) return 'through';
-  return side <= reach ? 'past' : 'none';
+  return a.ahead < 0 && side <= reach ? 'past' : 'none';
 }
