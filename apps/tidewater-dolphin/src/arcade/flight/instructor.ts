@@ -76,6 +76,45 @@ export function instructorState(): InstructorState {
   return { pushing: false, mRoll: 0, mPitch: 0, mYaw: 0, hRoll: 0, hPitch: 0, hYaw: 0, recovering: false, err: 0, nCmd: 1, rollErr: 0, ground: 0, limiter: '' };
 }
 
+/**
+ * The Instructor's own gains, in one place. Every one is this project's [E]: the research (DR-WT-02) found no
+ * published War Thunder value for any of them and measured none, and gives starting ranges for only a few. They
+ * were set by flying test/arcade/flight/mouseaim.ts until each manoeuvre came out clean in all three aircraft in
+ * both presets. That test is their only standing: change one and run it. The two that a preset owns (how eagerly
+ * the nose is brought onto the aim, and the share of the stalling angle asked of the wing) are in modes.ts.
+ * The loops are written in the aircraft's own terms (a rate asked for, turned into a surface through her inertia
+ * and the surface's power at this speed), so the same numbers serve all three aircraft at every speed.
+ */
+export const GAINS = {
+  /** an error in angle of attack becomes a pitch rate: rad/s per rad */
+  alpha: 5,
+  /** an error in pitch rate becomes a pitch acceleration: rad/s2 per rad/s */
+  pitchRate: 7,
+  /** an error in bank becomes a roll rate: rad/s per rad (limited to 95 % of the rate she can hold) */
+  bank: 4,
+  /** an error in roll rate becomes a roll acceleration: rad/s2 per rad/s */
+  rollRate: 6,
+  /** sideslip met with rudder, as a share of the sideslip full rudder holds */
+  slip: 1.3,
+  /** an error in yaw rate (against the rate a balanced turn has) becomes a yaw acceleration: rad/s2 per rad/s */
+  yawRate: 3,
+  /** for a small error, this share of the turn asked for is pointed for with rudder; it fades out between the two angles */
+  point: 0.6, pointUnder: [4 * DEG, 14 * DEG] as const,
+  /** aileron fed to the rudder, against the yaw ailerons bring */
+  ari: 0.15,
+  /** for a small error only this share of a sideways correction is asked of the wing (the rest is the rudder's
+   *  pointing); it is all asked of the wing from `bankFull` on */
+  lateralSmall: 0.3, bankFrom: 4 * DEG, bankFull: 22 * DEG,
+  /** nearly weightless there is no direction to roll toward: the roll asked for fades in between these loads, g */
+  weightless: [0.08, 0.35] as const,
+  /** the load kept, g, while she rolls toward a force that is beside or behind her lift */
+  unload: 0.12,
+  /** past the angle-of-attack limit the stick is moved forward by this much of the excess */
+  guard: 4,
+  /** a body's flying aid: 04's own gain from bank error to roll rate (FlightPhysics.ts, flightStep) */
+  aidBank: 2.6,
+};
+
 /** seconds over which a channel goes back to the Instructor after the player lets go (DR-WT-02: "bumpless", 0.05 to 0.30 s) */
 export const HAND_BACK_S = 0.18;
 /** the sink, m/s, the ground assistance lets her meet the water with (04 calls an arrival firm above 2.6) */
@@ -120,7 +159,7 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
   // A small correction sideways is mostly pointed for with rudder (below) and only partly banked for:
   // the share of the sideways acceleration that is asked of the wing grows with the error
   const want = R.eager * err;
-  const lateral = 0.3 + 0.7 * sstep(4 * DEG, 22 * DEG, err);
+  const lateral = GAINS.lateralSmall + (1 - GAINS.lateralSmall) * sstep(GAINS.bankFrom, GAINS.bankFull, err);
   let aUp = V * want * uy, aRight = V * want * -ux * lateral;
 
   // ---- 1. the sea and the ground. At every height there is a sink she can still be stopped from, using
@@ -156,6 +195,13 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
     // close to the surface the bank is limited (a wingtip is half a span away); a few spans up it is not
     const k = sstep(0.6 * surf.span, 5 * surf.span, surf.height);
     bankMax = k >= 1 ? Math.PI : (12 + 68 * k) * DEG;
+    if (bankMax < 80 * DEG && Math.abs(s.theta) < 60 * DEG) {
+      // ...and with it the turn that is asked for: no more sideways than a level turn at that bank gives. Without
+      // this the pull meant for a steep turn is made with the wings nearly level, and she climbs away instead of turning
+      const gh = Math.max(Math.hypot(_g.x, _g.y), 0.2), wu = _g.y / gh, wr = -_g.x / gh;
+      const aV = aUp * wu + aRight * wr, aH = clamp(-aUp * wr + aRight * wu, -G0 * Math.tan(bankMax), G0 * Math.tan(bankMax));
+      aUp = aV * wu - aH * wr; aRight = aV * wr + aH * wu;
+    }
   }
   st.ground = ground;
   const fUp = aUp + G0 * _g.y, fRight = aRight + G0 * -_g.x;
@@ -169,7 +215,7 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
   else if (Math.abs(rollErr) > 120 * DEG && err < PUSH_UNDER && ground < 0.5 && _g.y > 0.25) st.pushing = true; // (only the right way up: on her back the answer is to roll level)
   if (st.pushing) rollErr = wrapPi(rollErr - Math.PI);
   // nearly weightless there is no direction to roll toward: leave the wings where they are
-  rollErr *= sstep(0.08 * G0, 0.35 * G0, fMag);
+  rollErr *= sstep(GAINS.weightless[0] * G0, GAINS.weightless[1] * G0, fMag);
   // near the surface: no steeper than the limit
   if (bankMax < Math.PI && Math.abs(s.theta) < 60 * DEG) rollErr = clamp(s.phi + rollErr, -bankMax, bankMax) - s.phi;
   st.rollErr = rollErr;
@@ -179,7 +225,7 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
   const nAeroMax = (qS * A.clAlpha * aLim) / A.W, nAeroMin = -(qS * A.clAlpha * aLim * NEG_STALL) / A.W;
   let n = fUp / G0;
   // while she is rolling toward a force that is beside or behind her lift, she waits unloaded
-  if (!st.pushing) n = Math.max(n, 0.12);
+  if (!st.pushing) n = Math.max(n, GAINS.unload);
   const nHi = Math.min(R.gMax, nAeroMax), nLo = Math.max(R.gMin, nAeroMin, st.pushing ? R.pushG : -99);
   if (n > nHi) { st.limiter = st.limiter || (R.gMax < nAeroMax ? 'g' : 'alpha'); n = nHi; }
   if (n < nLo) n = nLo;
@@ -188,20 +234,20 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
 
   // ---- pitch: the elevator that trims at that angle, plus the pitch rate the turn needs, plus damping
   const qPath = ((n - _g.y) * G0) / V;
-  const qCmd = 5 * (aCmd - s.alpha) + qPath;
+  const qCmd = GAINS.alpha * (aCmd - s.alpha) + qPath;
   const Ipitch = m * H.kPitch * H.kPitch;
   let de = (aCmd - s.trim) / ((aCmd >= s.trim ? H.elevUp : H.elevDown) * stiff * T.control);
-  de += (Ipitch * 7 * (qCmd - s.qRate)) / (qS * c * -H.cmAlpha * H.elevUp * stiff * T.control);
+  de += (Ipitch * GAINS.pitchRate * (qCmd - s.qRate)) / (qS * c * -H.cmAlpha * H.elevUp * stiff * T.control);
   // the guard itself: past the limit the stick goes forward whatever else is asked
-  if (s.alpha > aLim) { de -= (4 * (s.alpha - aLim)) / H.elevUp; st.limiter = 'alpha'; }
-  else if (s.alpha < -aLim * NEG_STALL) de += (4 * (-aLim * NEG_STALL - s.alpha)) / H.elevDown;
+  if (s.alpha > aLim) { de -= (GAINS.guard * (s.alpha - aLim)) / H.elevUp; st.limiter = 'alpha'; }
+  else if (s.alpha < -aLim * NEG_STALL) de += (GAINS.guard * (-aLim * NEG_STALL - s.alpha)) / H.elevDown;
 
   // ---- roll: the rate that closes the bank error, as the aileron that holds that rate, plus damping
   const helix = ((a.rollRate * b) / (2 * a.rollRef)) * Math.min(1, (1.15 * a.rollRef) / V) * T.control;
   const pFull = Math.max((helix * 2 * V) / b, 0.05);
-  const pCmd = clamp(4 * rollErr, -0.95 * pFull, 0.95 * pFull);
+  const pCmd = clamp(GAINS.bank * rollErr, -0.95 * pFull, 0.95 * pFull);
   const Iroll = m * H.kRoll * H.kRoll, clDa = -H.clp * helix;
-  let da = pCmd / pFull + (Iroll * 6 * (pCmd - s.pRate)) / (qS * b * clDa);
+  let da = pCmd / pFull + (Iroll * GAINS.rollRate * (pCmd - s.pRate)) / (qS * b * clDa);
   // the engine's torque, met for her (the Instructor "compensates propeller reaction torque")
   da += (a.torque * T.torque * 0.5 * clamp((power - 0.3) / 0.7, 0, 1) * clamp(1 - V / (1.6 * A.stall), 0, 1)) / pFull;
   da *= 1 - 0.7 * s.stall;
@@ -209,9 +255,9 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
   // ---- 5. yaw: rudder against sideslip, toward the yaw rate a balanced turn has, and pointing for small corrections
   const Iyaw = m * H.kYaw * H.kYaw;
   const cnDr = H.cnBeta * H.rudderBeta * Math.min(1, ((1.4 * H.stiffAt * A.stall) / V) ** 2) * T.control;
-  const small = 1 - sstep(4 * DEG, 14 * DEG, err);
-  const rCmd = (G0 * _g.x) / V + 0.6 * small * want * -ux;
-  let dr = (1.3 * s.beta) / H.rudderBeta + (Iyaw * 3 * (rCmd - s.rRate)) / (qS * b * cnDr) + 0.15 * da;
+  const small = 1 - sstep(GAINS.pointUnder[0], GAINS.pointUnder[1], err);
+  const rCmd = (G0 * _g.x) / V + GAINS.point * small * want * -ux;
+  let dr = (GAINS.slip * s.beta) / H.rudderBeta + (Iyaw * GAINS.yawRate * (rCmd - s.rRate)) / (qS * b * cnDr) + GAINS.ari * da;
   dr *= 1 - 0.6 * s.stall;
 
   // ---- 2. a spin that has begun: ailerons central, rudder against the turn, stick forward, until she flies again
@@ -252,7 +298,7 @@ export function guardDirect(a: Airframe, H: Handling, R: InstructorRules, st: In
     // the stick is the elevator, and the elevator is an angle of attack: no more back stick than the limit allows
     const room = (aLim - s.trim) / H.elevUp;
     if (de > room) { de = Math.max(room, de - 6 * Math.max(0, s.alpha - (aLim - 2 * DEG))); st.limiter = 'alpha'; }
-    if (s.alpha > aLim) { de = Math.min(de, room - (4 * (s.alpha - aLim)) / H.elevUp); st.limiter = 'alpha'; }
+    if (s.alpha > aLim) { de = Math.min(de, room - (GAINS.guard * (s.alpha - aLim)) / H.elevUp); st.limiter = 'alpha'; }
     if (R.spinGuard) {
       if (!st.recovering && s.stalled && Math.abs(s.rRate) > 0.7 && Math.abs(s.alpha) > A.alphaStall * 1.15) st.recovering = true;
       else if (st.recovering && Math.abs(s.alpha) < 0.75 * A.alphaStall && Math.abs(s.rRate) < 0.35) st.recovering = false;
@@ -283,18 +329,18 @@ export function followAid(a: Airframe, H: Handling, T: Tune, st: InstructorState
   const bankWant = clamp(c.roll, -1, 1) * MAX_BANK;
   // ---- pitch: the elevator that trims at that angle, the pitch rate that path needs, and damping
   const n = (aCmd * qS * A.clAlpha) / A.W;
-  const qCmd = 5 * (aCmd - s.alpha) + ((n - _g.y) * G0) / V;
+  const qCmd = GAINS.alpha * (aCmd - s.alpha) + ((n - _g.y) * G0) / V;
   let de = (aCmd - s.trim) / ((aCmd >= s.trim ? H.elevUp : H.elevDown) * stiff * T.control);
-  de += (m * H.kPitch * H.kPitch * 7 * (qCmd - s.qRate)) / (qS * cbar * -H.cmAlpha * H.elevUp * stiff * T.control);
+  de += (m * H.kPitch * H.kPitch * GAINS.pitchRate * (qCmd - s.qRate)) / (qS * cbar * -H.cmAlpha * H.elevUp * stiff * T.control);
   // ---- roll: toward the bank asked for (04's gain), at no more than her own rate
   const helix = ((a.rollRate * b) / (2 * a.rollRef)) * Math.min(1, (1.15 * a.rollRef) / V) * T.control;
   const pFull = Math.max((helix * 2 * V) / b, 0.05);
-  const pCmd = clamp(2.6 * wrapPi(bankWant - s.phi), -0.95 * pFull, 0.95 * pFull);
-  let da = pCmd / pFull + (m * H.kRoll * H.kRoll * 6 * (pCmd - s.pRate)) / (qS * b * -H.clp * helix);
+  const pCmd = clamp(GAINS.aidBank * wrapPi(bankWant - s.phi), -0.95 * pFull, 0.95 * pFull);
+  let da = pCmd / pFull + (m * H.kRoll * H.kRoll * GAINS.rollRate * (pCmd - s.pRate)) / (qS * b * -H.clp * helix);
   da *= 1 - 0.7 * s.stall;
   // ---- yaw: the ball in the middle
   const cnDr = H.cnBeta * H.rudderBeta * Math.min(1, ((1.4 * H.stiffAt * A.stall) / V) ** 2) * T.control;
-  let dr = (1.3 * s.beta) / H.rudderBeta + (m * H.kYaw * H.kYaw * 3 * ((G0 * _g.x) / V - s.rRate)) / (qS * b * cnDr) + 0.15 * da + clamp(c.yaw, -1, 1) * 0.5;
+  let dr = (GAINS.slip * s.beta) / H.rudderBeta + (m * H.kYaw * H.kYaw * GAINS.yawRate * ((G0 * _g.x) / V - s.rRate)) / (qS * b * cnDr) + GAINS.ari * da + clamp(c.yaw, -1, 1) * 0.5;
   dr *= 1 - 0.6 * s.stall;
   st.limiter = ''; st.err = 0; st.nCmd = n; st.rollErr = wrapPi(bankWant - s.phi); st.ground = 0; st.mRoll = st.mPitch = st.mYaw = 0;
   out.aileron = clamp(da, -1, 1); out.elevator = clamp(de, -1, 1); out.rudder = clamp(dr, -1, 1);

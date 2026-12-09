@@ -101,6 +101,7 @@ export function buildSheet(settings: FlightSettings, onChange: () => void, doc: 
     seg(body, (Object.keys(PROFILE_NAMES) as Profile[]).map((p) => [p, PROFILE_NAMES[p]] as [Profile, string]), () => S.profile, (v) => { S.profile = v; S.scheme = 'wt'; });
     body.appendChild(el('p', S.profile === 'mouseAim' ? 'The ring is where you want to go; the Instructor flies her there. Keys held take over their own axis.' : S.profile === 'direct' ? 'Keys or a pad move the stick and the rudder themselves.' : 'The mouse is the stick: move it and hold it there.', 'note'));
     check(body, 'Use the old keys instead', 'A D W S for the stick, E Q for the throttle, Shift for full power: exactly as before, with no Mouse Aim', () => classic, (v) => { S.scheme = v ? 'classic' : 'wt'; });
+    check(body, 'My body may take her', 'On: when a body is in view and the mouse and keys are idle, the body flies. Off: it never does', () => S.bodyFlies, (v) => { S.bodyFlies = v; });
     check(body, 'My body flies the same aircraft', 'On: Arcade or Realistic, stalls and damage apply to a body-flown flight too. Off: by body she flies exactly as she did before any of this', () => S.bodyModel === 'rigid', (v) => { S.bodyModel = v ? 'rigid' : 'classic'; });
     body.appendChild(el('p', 'Your body\'s own controls (lean, arms out, dip) are the same whichever of these is chosen.', 'note'));
 
@@ -126,6 +127,10 @@ export function buildSheet(settings: FlightSettings, onChange: () => void, doc: 
     range(body, 'Wider view at speed', 'degrees, toward her top speed', 0, 8, 0.5, () => S.speedFov, (v) => { S.speedFov = v; }, (v) => v.toFixed(1));
     check(body, 'Cockpit view banks with her', 'Off: the horizon stays level, as it does when a body flies', () => S.cockpitRoll, (v) => { S.cockpitRoll = v; });
     check(body, 'Gamepad', 'Left stick is the stick, right stick the rudder, triggers the throttle', () => S.gamepad, (v) => { S.gamepad = v; });
+    if (S.gamepad) {
+      range(body, 'Gamepad dead zone', '', 0, 0.4, 0.01, () => S.deadzone, (v) => { S.deadzone = v; });
+      range(body, 'Gamepad curve', '1 is straight; more makes small movements finer', 1, 3, 0.1, () => S.padCurve, (v) => { S.padCurve = v; }, (v) => v.toFixed(1));
+    }
 
     body.appendChild(el('h3', 'Keys'));
     const table = el('table');

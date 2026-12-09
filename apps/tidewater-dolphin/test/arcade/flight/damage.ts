@@ -46,6 +46,14 @@ const r2 = (x: number): number => Math.round(x * 100) / 100;
   ok('at the mooring she is mended', h1.airframe === 0 && h1.engine === 0 && !h1.failed);
   ok('a fixed-pitch propeller: about 0.62 of its speed at full power standing still, 1 at top speed, over 1 in a dive, and still turning with the throttle closed at speed',
     Math.abs(revInAir(a, 1, 0) - 0.62) < 0.01 && Math.abs(revInAir(a, 1, a.record.topKmh / 3.6) - 1) < 0.01 && revInAir(a, 1, (a.record.topKmh / 3.6) * 1.3) > 1.1 && revInAir(a, 0.008, 100) > 0.15, { static: r2(revInAir(a, 1, 0)), dive: r2(revInAir(a, 1, (a.record.topKmh / 3.6) * 1.3)), windmilling: r2(revInAir(a, 0.008, 100)) });
+  {
+    const hot = damageState(), cold = damageState(), ee: DamageEvent[] = [];
+    for (let i = 0; i < 120 * 5; i++) { damageAir(a, S, DAMAGE_RULES.realistic, hot, 1, 150, 1.2, 1 / 120, ee); damageAir(a, S, DAMAGE_RULES.arcade, cold, 1, 150, 1.2, 1 / 120, ee); }
+    ok('a propeller driven a fifth past its full speed for five seconds hurts the engine in Realistic and not in Arcade', hot.engine > 0.3 && cold.engine === 0 && ee.some((e) => e.what === 'damage' && e.part === 'engine'), { realistic: r2(hot.engine), arcade: cold.engine });
+    const one = damageState(), two = damageState(), e1: DamageEvent[] = [], e2b: DamageEvent[] = [];
+    for (let i = 0; i < 2000; i++) { const n = 1 + 9 * Math.abs(Math.sin(i * 0.013)), V = 120 + 80 * Math.sin(i * 0.004); damageAir(a, S, DAMAGE_RULES.realistic, one, n, V, 1, 1 / 120, e1); damageAir(a, S, DAMAGE_RULES.realistic, two, n, V, 1, 1 / 120, e2b); }
+    ok('the same loads and speeds give the same damage, to the last digit', JSON.stringify(one) === JSON.stringify(two) && JSON.stringify(e1) === JSON.stringify(e2b));
+  }
   ok('ground effect: the drag due to lift left at one span, a quarter and a tenth of a span is within 0.05 of the published figures (0.986, 0.765, 0.524)',
     Math.abs(groundEffect(1) - 0.986) < 0.05 && Math.abs(groundEffect(0.25) - 0.765) < 0.05 && Math.abs(groundEffect(0.1) - 0.524) < 0.05, { one: r2(groundEffect(1)), quarter: r2(groundEffect(0.25)), tenth: r2(groundEffect(0.1)) });
   void STRESS; void aero;
@@ -74,7 +82,7 @@ for (const id of ['m33', 's6b', 'mc72']) {
     return { failed: r.flyer.damage.failed, gMax, t, mishap: r.events.includes('mishap'), said: [...new Set(said)], airframe };
   };
   const real = haul('realistic'), arc = haul('arcade');
-  ok(`${name} Realistic, direct controls unguarded: the stick hauled right back out of a fast dive takes her past what her structure is given for (${S.gLimit} g): she strains and is left weaker, or breaks up and falls (04's mishap, then the tow home)`, real.gMax > S.gLimit && real.said.includes('strain') && (real.airframe >= 0.3 || real.failed) && (!real.failed || real.mishap), { gMax: r1(real.gMax), strained: real.said.includes('strain'), airframeLeftDamaged: r2(real.airframe), brokeUp: real.failed, brokeAfterS: r1(real.t), endedInMishap: real.mishap });
+  ok(`${name} Realistic, direct controls unguarded: the stick hauled right back out of a fast dive takes her past what her structure is given for (${S.gLimit} g): she strains and says so; if the load lasts she breaks up and falls (04's mishap, then the tow home), and if it does not it leaves no mark`, real.gMax > S.gLimit && real.said.includes('strain') && (real.failed ? real.mishap : real.airframe === 0), { gMax: r1(real.gMax), strained: real.said.includes('strain'), brokeUp: real.failed, brokeAfterS: r1(real.t), endedInMishap: real.mishap, markLeft: r2(real.airframe) });
   ok(`${name} Arcade: the same haul does not break her`, !arc.failed && arc.gMax > 2, { gMax: r1(arc.gMax), said: arc.said });
   // a dive past the never-exceed speed
   {

@@ -6,7 +6,7 @@
 // than Realistic. No part comes off, nothing is deformed, nothing leaks: two numbers and two
 // short-lived ones.
 //
-//   airframe  0 sound .. 1 broken   what collisions, hard arrivals, flutter and overstress leave behind.
+//   airframe  0 sound .. 1 broken   what collisions, hard arrivals and flutter leave behind.
 //                                   Controls do less, she drags more, and her structure takes less
 //   engine    0 sound .. 1 dead     what a hard arrival or over-revving in a dive leaves behind.
 //                                   It gives less power
@@ -82,7 +82,7 @@ export function damageState(): DamageState {
 
 /** the build-up: the further over the limit, the faster (the research's form, exponent 1.5 to 4), reaching 1 in about
  *  three seconds at 15 % over and in under one at 35 % over; and the half-life with which it goes when she eases off (0.1 to 2 s) */
-export const STRESS = { k: 6, p: 2, halfLife: 0.6, warn: 0.35, strain: 0.7 };
+export const STRESS = { k: 6, p: 2, halfLife: 0.6, warn: 0.35 };
 export const FLUTTER = { k: 4, p: 2, halfLife: 0.8, warn: 0.3 };
 
 export type DamageEvent =
@@ -126,8 +126,8 @@ export function damageAir(a: Airframe, S: Structure, R: DamageRules, d: DamageSt
   if (R.overstress) {
     if (!d.warnedStress && d.stress > STRESS.warn) { d.warnedStress = true; events.push({ what: 'strain', on: true }); }
     else if (d.warnedStress && d.stress < STRESS.warn * 0.4) { d.warnedStress = false; events.push({ what: 'strain', on: false }); }
-    // strained hard once, something has given: what is left takes less
-    if (d.stress > STRESS.strain && d.airframe < 0.3) hurt(d, 'airframe', 0.3 - d.airframe, 'overstress', events);
+    // (it leaves no mark: War Thunder's rule is that the overload "does not accumulate during the flight and is
+    // reset when normal overloads are reached". Held, it breaks her)
     if (d.stress >= 1) return fail(d, 'overstress', 'She broke up under the load', events);
   }
   // ---- speed above the limit, while it lasts: flutter, which leaves its mark sooner than load does

@@ -141,7 +141,11 @@ try {
   await shot('climb');
 
   if (piece === 'stall' || piece === 'dive') {
-    s = await until((x) => x.c.height > (piece === 'dive' ? 1100 : 600), 120, 'height for the piece');
+    // (a dive needs room: to reach her never-exceed speed, and to come out again when nothing breaks)
+    await key.down('KeyW'); await wait(400); await key.up('KeyW');
+    if (piece === 'dive') await drag(0, 12, 0.4);
+    s = await until((x) => x.c.height > (piece === 'dive' ? (plane === 'm33' ? 1700 : 2800) : 600), 240, 'height for the piece');
+    if (piece === 'dive') await drag(0, -12, 0.4);
     await drag(0, -9, 0.4); await wait(2500);
     if (piece === 'stall') {
       await shot('before-the-stall');
@@ -175,12 +179,12 @@ try {
         if (i === 6) await shot('diving');
         if (x.c.wreck || x.c.mode === 'water' || x.c.phase !== 'free') break;
         // (in Arcade nothing breaks: pull out before the sea)
-        if (!failed && x.c.height < 420) { await drag(0, 85, 0.3); await page.evaluate(() => window.__FLIGHT.set({ groundAssist: true })); break; }
+        if (!failed && x.c.height < (plane === 'm33' ? 800 : 1300)) { await key.down('KeyS'); await drag(0, 85, 0.3); await page.evaluate(() => window.__FLIGHT.set({ groundAssist: true })); await wait(1500); await key.up('KeyS'); break; }
       }
       note(`dive: top ${Math.round(top)} km/h, fluttered=${fluttered}, broke up=${failed}`);
       result.dive = { topKmh: Math.round(top), fluttered, brokeUp: failed };
       if (failed) { await until((x) => x.c.wreck || x.c.phase !== 'free', 60, 'met the sea'); await shot('in-the-sea'); s = await until((x) => x.c.phase === 'aboard' && !x.c.wreck, 20, 'towed home'); await wait(800); await shot('towed-home'); result.dive.towedHome = !!s; }
-      else { await wait(5000); await shot('pulled-out'); s = await st(); result.dive.pulledOutAtM = Math.round(s.c.height); }
+      else { await wait(6000); await shot('pulled-out'); s = await st(); result.dive.afterPullOut = { heightM: Math.round(s.c.height), mode: s.c.mode, phase: s.c.phase }; }
     }
     s = await st();
     const logP = await page.evaluate(() => window.__WT);

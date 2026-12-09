@@ -22,12 +22,12 @@
 //
 // Nothing here knows about keys or the mouse: controls.ts fills `cmd` once a frame.
 
-import { assist, flightStep, engineStep, swingRate, rudderAuthority, type Airframe, type AssistLevel, type FlightControls, type FlightEnv, type FlightState, type PilotStick } from '../craft/seaplane/FlightPhysics';
+import { assist, flightStep, engineStep, swingRate, rudderAuthority, aero, type Airframe, type AssistLevel, type FlightControls, type FlightEnv, type FlightState, type PilotStick } from '../craft/seaplane/FlightPhysics';
 import { airState, airStep, airFromPath, HANDLING, type AirState, type Handling, type Surfaces, type Tune } from './model6';
 import { instructorAir, instructorWater, guardDirect, followAid, instructorState, type InstructorState, type InstructorRules, type Manual } from './instructor';
 import { PRESETS, type Preset } from './modes';
 import { STRUCTURE, DAMAGE_RULES, damageState, damageAir, damageHardArrival, capability, mend, revInAir, type Capability, type DamageEvent, type DamageState, type Structure } from './damage';
-import { type V3, v3, clamp } from './vec';
+import { type V3, v3, clamp, sstep } from './vec';
 
 /** what the player is asking for this frame (controls.ts writes it; a test can write it directly) */
 export interface FlightCommand {
@@ -180,6 +180,10 @@ export class Flyer {
     R.groundAssist = P.rules.groundAssist && this.groundAssist;
     R.spinGuard = P.rules.spinGuard && this.spinGuard;
     R.gMax = cap.gLimit * P.gShare; R.gMin = this.S.gNeg * P.gShare;
+    // Arcade's help with the engine: more when she is slow than at her top speed, and brought in over her first
+    // three seconds off the water (on the water she is 04's and unhelped: it must not arrive as a kick at lift-off)
+    const B = P.boost ? P.boost[this.id] : undefined;
+    if (B) T.thrust *= 1 + (B.slow + (B.fast - B.slow) * sstep(1.5 * aero(a).stall, a.record.topKmh / 3.6, air.V) - 1) * sstep(0, 3, air.t);
     T.control *= cap.control; T.drag *= cap.drag; T.thrust *= cap.power; T.lift = 1; T.asym = 0;
     // a structure that has failed does not glide home: most of her lift is gone, unevenly, her engine with it, and
     // nothing answers. She falls, and what ends the flight is 04's own rule for meeting the sea

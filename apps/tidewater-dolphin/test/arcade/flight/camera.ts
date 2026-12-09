@@ -35,6 +35,19 @@ const toward = (o: CamPose, p: V3): V3 => { const d = v3(p.x - o.pos.x, p.y - o.
     { aimY: r2(a.y), aircraftY: r2(p.y), spans: r2(dist / I.span), fov: o.fov });
 }
 
+// ---- any shape of picture: the marks are directions, so the aim sits in the same place across a wide screen and a tall one
+{
+  const cam = new FlightCamera(), I = input();
+  const o = run(cam, I, 2);
+  const at = (aspect: number): { x: number; y: number } => { const m = project(o, I.aim!, aspect, sp); return { x: m.x, y: m.y }; };
+  const wide = at(21 / 9), std = at(16 / 9), tall = at(4 / 3);
+  // a direction 20 degrees to the right: further from the centre, in screen terms, the narrower the picture
+  const side = v3(Math.sin(-20 * DEG), 0, Math.cos(-20 * DEG));
+  const sx = (aspect: number): number => project(o, side, aspect, sp).x;
+  ok('at 21:9, 16:9 and 4:3 the aim is drawn at the same height and on the centre line, and a direction off to the side is placed by its angle (nearer the edge on a narrower picture)',
+    Math.abs(wide.y - std.y) < 1e-9 && Math.abs(tall.y - std.y) < 1e-9 && Math.abs(wide.x) < 0.01 && Math.abs(tall.x) < 0.01 && sx(21 / 9) < sx(16 / 9) && sx(16 / 9) < sx(4 / 3) && sx(4 / 3) < 1, { aimY: r2(std.y), side: [r2(sx(21 / 9)), r2(sx(16 / 9)), r2(sx(4 / 3))] });
+}
+
 // ---- the view follows the AIM, not the nose: swing the aim and the camera orbits the aircraft
 {
   const cam = new FlightCamera(), I = input();
@@ -197,8 +210,8 @@ const toward = (o: CamPose, p: V3): V3 => { const d = v3(p.x - o.pos.x, p.y - o.
   const a = fly(30), b = fly(60), c = fly(120);
   const ang = (x: CamPose, y: CamPose): number => Math.acos(Math.min(1, dot(x.fwd, y.fwd))) / DEG;
   const gap = (x: CamPose, y: CamPose): number => Math.hypot(x.pos.x - y.pos.x, x.pos.y - y.pos.y, x.pos.z - y.pos.z);
-  ok('ten seconds of the same flying at 30, 60 and 120 frames a second end with the camera in the same place (within 10 cm), looking the same way (within a quarter of a degree)',
-    ang(a.o, c.o) < 0.25 && ang(b.o, c.o) < 0.25 && gap(a.o, c.o) < 0.1 && gap(b.o, c.o) < 0.1, { deg30v120: r2(ang(a.o, c.o)), deg60v120: r2(ang(b.o, c.o)), m30v120: r2(gap(a.o, c.o)), m60v120: r2(gap(b.o, c.o)) });
+  ok('ten seconds of the same flying at 30, 60 and 120 frames a second end with the camera in the same place (30 against 120: within 6 cm; 60 against 120: within 2 cm), looking the same way (within a quarter of a degree)',
+    ang(a.o, c.o) < 0.25 && ang(b.o, c.o) < 0.25 && gap(a.o, c.o) < 0.06 && gap(b.o, c.o) < 0.02, { deg30v120: r2(ang(a.o, c.o)), deg60v120: r2(ang(b.o, c.o)), m30v120: r2(gap(a.o, c.o)), m60v120: r2(gap(b.o, c.o)) });
 }
 
 // ---- shake comes only from what is happening to her

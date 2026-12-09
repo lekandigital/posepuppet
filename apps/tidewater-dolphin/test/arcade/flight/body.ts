@@ -51,7 +51,8 @@ for (const p of ['arcade', 'realistic'] as const) {
     ok(`${NAMES[plane]}, ${p}, regular player by body through the rigid aircraft: the whole sortie with no mishap`, clean(r) && r.seconds < 340 && rigidSteps > 600, { ...brief(r), classicSeconds: Math.round(ref[plane].seconds), framesFlownRigid: rigidSteps });
     const n = flySortie(pol, { plane, persona: 'newcomer' });
     line(`${plane} newcomer ${p}`, n);
-    ok(`${NAMES[plane]}, ${p}, newcomer (full aid, only what the prompt says): the whole sortie with no mishap`, clean(n) && n.seconds < 440, brief(n));
+    // (a newcomer closes the throttle when told and no sooner, so a faster aircraft alights further out and taxis longer: the time allowed is this test's own)
+    ok(`${NAMES[plane]}, ${p}, newcomer (full aid, only what the prompt says): the whole sortie with no mishap`, clean(n) && n.seconds < 500, brief(n));
   }
   // every mistake still ends somewhere
   {

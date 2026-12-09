@@ -79,6 +79,10 @@ export interface FlightSettings {
   shake: number; horizonRoll: number; cockpitRoll: boolean;
   /** camera: degrees the external view widens as she nears her top speed (0 = never) */
   speedFov: number;
+  /** a body in view may take the aircraft when the mouse and keys are idle (Tidewater's way). Off: it never does */
+  bodyFlies: boolean;
+  /** the pad's sticks: 1 is straight; more makes small movements finer */
+  padCurve: number;
   /** what a body flies in the air: 'rigid', the same aircraft a mouse flies (presets and damage apply), or 'classic', 04's point mass exactly as before */
   bodyModel: 'rigid' | 'classic';
   /** free look: 1 = the same as the aim */
@@ -95,8 +99,8 @@ export function defaultSettings(): FlightSettings {
     sensitivity: 1, invertY: false, curve: 1, smoothing: 0,
     stickSensitivity: 1, stickCentre: 0,
     groundAssist: true, spinGuard: true, directGuard: true,
-    shake: 1, horizonRoll: 0.1, cockpitRoll: true, lookSensitivity: 1, speedFov: 4, bodyModel: 'rigid',
-    gamepad: true, deadzone: 0.12, bindings,
+    shake: 1, horizonRoll: 0.1, cockpitRoll: true, lookSensitivity: 1, speedFov: 4, bodyModel: 'rigid', bodyFlies: true,
+    gamepad: true, deadzone: 0.12, padCurve: 1.5, bindings,
   };
 }
 
@@ -113,7 +117,7 @@ export function sanitize(raw: unknown): FlightSettings {
     stickSensitivity: num('stickSensitivity', 0.1, 5), stickCentre: num('stickCentre', 0, 4),
     groundAssist: bool('groundAssist'), spinGuard: bool('spinGuard'), directGuard: bool('directGuard'),
     shake: num('shake', 0, 2), horizonRoll: num('horizonRoll', 0, 0.35), cockpitRoll: bool('cockpitRoll'), lookSensitivity: num('lookSensitivity', 0.1, 5),
-    speedFov: num('speedFov', 0, 8), bodyModel: r.bodyModel === 'classic' ? 'classic' : 'rigid',
+    speedFov: num('speedFov', 0, 8), bodyModel: r.bodyModel === 'classic' ? 'classic' : 'rigid', bodyFlies: bool('bodyFlies'), padCurve: num('padCurve', 1, 3),
     gamepad: bool('gamepad'), deadzone: num('deadzone', 0, 0.5), bindings: d.bindings,
   };
   const b = r.bindings as Record<string, unknown> | undefined;
@@ -225,7 +229,9 @@ export class Controls {
     const used = rollHeld || pitchHeld || yawHeld || up || dn || !!padRoll || !!padPitch || !!padYaw || padThr !== 0 || this.hit(raw, 'engine');
     if (used) this.holdT = HOLD_S; else this.holdT = Math.max(0, this.holdT - dt);
     const was = this.conventional;
-    this.conventional = !raw.body || raw.locked || this.holdT > 0;
+    // (a body that is lost in flight is simply no body: this layer has her at once, with the aim on her nose and
+    // the lever where it was, so she holds her course until the body is back or a hand takes her)
+    this.conventional = !S.bodyFlies || !raw.body || raw.locked || this.holdT > 0;
     if (!this.conventional) { cmd.source = 'body'; this.freeLook = this.lookBack = this.zoom = false; this.seeded = false; return; }
     if (!was) { this.throttle = clamp(ctx.lever, 0, 1); this.seeded = false; }
 
@@ -303,8 +309,8 @@ export class Controls {
 }
 
 /** a standard-mapping gamepad as flight input (module.ts reads navigator.getGamepads and hands the first one here) */
-export function padInput(axes: readonly number[], buttons: readonly { pressed: boolean; value: number }[], deadzone: number): PadInput {
-  const dz = (v: number): number => (Math.abs(v) <= deadzone ? 0 : (Math.sign(v) * (Math.abs(v) - deadzone)) / (1 - deadzone));
+export function padInput(axes: readonly number[], buttons: readonly { pressed: boolean; value: number }[], deadzone: number, curve = 1): PadInput {
+  const dz = (v: number): number => (Math.abs(v) <= deadzone ? 0 : Math.sign(v) * Math.pow((Math.abs(v) - deadzone) / (1 - deadzone), curve));
   const b = (i: number): { pressed: boolean; value: number } => buttons[i] ?? { pressed: false, value: 0 };
   const look = b(4).pressed;
   return {

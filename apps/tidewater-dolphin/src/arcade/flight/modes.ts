@@ -31,6 +31,10 @@ export interface Preset {
   rules: InstructorRules;
   /** rough air: the share of the wind's own gustiness she feels (flyer.ts) */
   rough: number;
+  /** Arcade's help with the engine, per aircraft: how much more thrust when slow (climbing, turning) and at her top
+   *  speed. Not one multiplier: War Thunder's own stat cards show the two modes differ by aircraft and by regime
+   *  (a floatplane gains 7 per cent in speed and a third in climb; a fast fighter 17 per cent and far more) */
+  boost?: Record<string, { slow: number; fast: number }>;
   /** the share of what her structure is given for (damage.ts) that the Instructor will ask of her. Realistic: it
    *  keeps her inside it, as War Thunder's "slows the increase in G" near the limit. Arcade: a manoeuvre cannot
    *  break her, so it may ask for more */
@@ -51,9 +55,13 @@ export const PRESETS: Record<PresetId, Preset> = {
   // is not infinite lift) but does not let go or drop, so she cannot spin; no torque.
   arcade: {
     id: 'arcade', name: 'Arcade',
-    tune: { thrust: 1.3, drag: 1, induced: 1, control: 1.2, stallDrop: 0, departure: 0, torque: 0, thrustPitch: 0.3 },
+    tune: { thrust: 1, drag: 1, induced: 1, control: 1.2, stallDrop: 0, departure: 0, torque: 0, thrustPitch: 0.3 },
     rules: { alpha: 0.95, gMax: 9, gMin: -3.5, pushG: -1.2, spinGuard: true, groundAssist: true, eager: 2.8 },
     gShare: 1.2, rough: 0.5,
+    // The M.33 is put in the class the research suggests for her, War Thunder's He 51 floatplane (Arcade over
+    // Realistic: 1.07 in speed, 1.3 in climb, 1.07 round a turn). Nothing in War Thunder is a float racer; the two
+    // racers get a floatplane's modest gain in speed and the same help when slow.
+    boost: { m33: { slow: 1.32, fast: 1.21 }, s6b: { slow: 1.32, fast: 1.26 }, mc72: { slow: 1.32, fast: 1.26 } },
   },
 };
 

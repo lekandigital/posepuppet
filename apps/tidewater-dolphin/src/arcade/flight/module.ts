@@ -128,7 +128,7 @@ export default defineModule({
     const readPad = (): void => {
       raw.pad = null;
       if (!settings.gamepad || typeof navigator === 'undefined' || !navigator.getGamepads) return;
-      for (const g of navigator.getGamepads()) if (g && g.connected && g.mapping === 'standard') { raw.pad = padInput(g.axes, g.buttons, settings.deadzone); return; }
+      for (const g of navigator.getGamepads()) if (g && g.connected && g.mapping === 'standard') { raw.pad = padInput(g.axes, g.buttons, settings.deadzone, settings.padCurve); return; }
     };
 
     // ---- scratch
@@ -165,6 +165,14 @@ export default defineModule({
       const now = shownRev.get(p) ?? core.rev, to = f.rev;
       const next = now + (to - now) * (1 - Math.exp(-dt / (to > now ? 0.5 : 1.2)));
       shownRev.set(p, next); core.rev = next;
+    };
+    /** her control surfaces where the rigid body's are, on 04's pivots through 04's travel */
+    const surfacesOf = (p: Plane, f: Flyer): void => {
+      const air = f.air;
+      for (const o of p.surfaces.left) o.quaternion.setFromAxisAngle(AXIS_Z, -air.da * TRAVEL.aileron * DEG);
+      for (const o of p.surfaces.right) o.quaternion.setFromAxisAngle(AXIS_Z, air.da * TRAVEL.aileron * DEG);
+      for (const o of p.surfaces.elevator) o.quaternion.setFromAxisAngle(AXIS_Z, air.de * TRAVEL.elevator * DEG);
+      for (const o of p.surfaces.rudder) o.quaternion.setFromAxisAngle(AXIS_Y, air.dr * TRAVEL.rudder * DEG);
     };
     /** her fuselage's attitude as it is drawn: the rigid body's when it has her, else 04's heading, pitch and bank */
     const drawn = (p: Plane, f: Flyer): Quat => {
@@ -207,7 +215,8 @@ export default defineModule({
         cam.T.roll = settings.horizonRoll;
         const by = conv ? 'conventional' : 'body';
         if (by !== state.lastBy) { state.lastBy = by; k.bus.emit('flight:control', { craft: p.id, by, profile: settings.profile, preset: settings.preset }); }
-        if (!conv) { update(dt, ctx, true); airRev(p, f, dt); report(p, f); return; }
+        // (a body on the rigid aircraft: 04 draws her, at the attitude the rigid body gives it; her surfaces are shown where the rigid body's are)
+        if (!conv) { update(dt, ctx, true); if (f.rigid && core.wreck <= 0) { surfacesOf(p, f); p.root.updateMatrixWorld(true); } airRev(p, f, dt); report(p, f); return; }
 
         // this layer has her: the lever is ours, and 04's own flight keys are not seen
         core.pilot.lever = f.cmd.throttle; core.pilot.notch = -1;
@@ -225,11 +234,7 @@ export default defineModule({
           const q = drawn(p, f);
           p.root.position.set(s.x, s.y, s.z);
           p.root.quaternion.set(q.x, q.y, q.z, q.w);
-          const air = f.air;
-          for (const o of p.surfaces.left) o.quaternion.setFromAxisAngle(AXIS_Z, -air.da * TRAVEL.aileron * DEG);
-          for (const o of p.surfaces.right) o.quaternion.setFromAxisAngle(AXIS_Z, air.da * TRAVEL.aileron * DEG);
-          for (const o of p.surfaces.elevator) o.quaternion.setFromAxisAngle(AXIS_Z, air.de * TRAVEL.elevator * DEG);
-          for (const o of p.surfaces.rudder) o.quaternion.setFromAxisAngle(AXIS_Y, air.dr * TRAVEL.rudder * DEG);
+          surfacesOf(p, f);
           p.root.updateMatrixWorld(true);
         }
       };
@@ -310,7 +315,9 @@ export default defineModule({
         // shake only from what is happening to her: the engine, buffet as the wing nears its stall, a firm arrival
         ci.engine = s.engine ? clamp(s.power * (0.5 + 0.5 * f.rev), 0, 1) : 0;
         // (buffet as the wing nears its stall, scaled by the air's force on her; flutter and strain shake her too)
-        ci.buffet = f.rigid ? Math.max(sstep(0.8, 1, Math.abs(air.alpha) / A.alphaStall) * clamp(Math.sqrt(air.qbar / (0.5 * 1.225 * (1.3 * A.stall) ** 2)), 0.4, 1.6), 1.4 * f.damage.flutter, 0.7 * f.damage.stress) : 0;
+        // (and the load itself is felt from seven tenths of what her structure is given for, in either preset)
+        ci.buffet = f.rigid ? Math.max(sstep(0.8, 1, Math.abs(air.alpha) / A.alphaStall) * clamp(Math.sqrt(air.qbar / (0.5 * 1.225 * (1.3 * A.stall) ** 2)), 0.4, 1.6), 1.4 * f.damage.flutter, 0.7 * f.damage.stress, 0.3 * sstep(0.7, 1, f.damage.gShare)) : 0;
+        ci.rev = f.rigid ? f.rev : (core as unknown as { rev?: number }).rev ?? 1;
         ci.widen = f.rigid ? settings.speedFov * sstep(0.6, 1.05, air.V / (core.a.record.topKmh / 3.6)) : 0;
         ci.jolt = state.jolt; state.jolt = 0;
         ci.shake = settings.shake; ci.cockpitRoll = settings.cockpitRoll ? 1 : 0;

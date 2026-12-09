@@ -46,6 +46,20 @@ const psi = (c: Controls): number => Math.atan2(c.cmd.aim.x, c.cmd.aim.z) / DEG,
   ok('with the old keys chosen this layer never takes the aircraft', !e.conventional && e.cmd.source === 'body' && e.cmd.throttle === 0);
 }
 
+// ---- a body lost in flight, and a body kept out
+{
+  const c = make(); raw.body = true; ctx.lever = 0.38; ctx.nose = v3(0.6, 0.1, 0.8);
+  step(c, 1);
+  const byBody = !c.conventional;
+  raw.body = false; step(c, 0.05);
+  const n = Math.hypot(0.6, 0.1, 0.8);
+  ok('the body is lost in flight (the tracker has no fresh signal): this layer has her at once, with the aim on her nose and the lever where the body left it, so she holds her course; the body back, it flies again',
+    byBody && c.conventional && c.cmd.source === 'mouseAim' && Math.abs(c.cmd.aim.x - 0.6 / n) < 1e-9 && Math.abs(c.cmd.aim.y - 0.1 / n) < 1e-9 && Math.abs(c.cmd.throttle - 0.38) < 1e-9 && (raw.body = true, step(c, 0.1), !c.conventional));
+  const d = make(); d.settings.bodyFlies = false; raw.body = true; step(d, 3);
+  ok('with "my body may take her" off, a body in view never takes the aircraft', d.conventional && d.cmd.source === 'mouseAim');
+  ctx.nose = v3(0, 0, 1);
+}
+
 // ---- the throttle and the engine key
 {
   const c = make();
@@ -141,6 +155,8 @@ const psi = (c: Controls): number => Math.atan2(c.cmd.aim.x, c.cmd.aim.z) / DEG,
 {
   const p = padInput([0.05, -0.9, 0.5, 0], [0, 0, 0, 0, 0, 1, 0, 0.6].map((v) => ({ pressed: v > 0.5, value: v })), 0.12);
   ok('pad: a dead zone, stick back is positive pitch, the triggers are the throttle, the right bumper zooms', p.roll === 0 && p.pitch < -0.8 && p.yaw > 0.4 && Math.abs(p.throttleUp - 0.6) < 1e-9 && p.zoom && !p.freeLook, p as unknown as Record<string, unknown>);
+  const straight = padInput([0.5, 0, 0, 0], [], 0.1, 1).roll, curved = padInput([0.5, 0, 0, 0], [], 0.1, 2).roll, full = padInput([1, 0, 0, 0], [], 0.1, 2).roll;
+  ok('pad: a curve makes small movements finer and leaves full travel full', Math.abs(straight - 0.4444) < 1e-3 && Math.abs(curved - straight * straight) < 1e-9 && full === 1, { straight, curved, full });
   const c = make(); raw.pad = padInput([0.8, 0, 0, 0], [], 0.12); raw.body = true; step(c, 0.1);
   ok('a moved pad stick takes the aircraft from the body and its channel from the Instructor', c.conventional && (c.cmd.manual.roll as number) > 0.7);
 }
@@ -151,7 +167,8 @@ const psi = (c: Controls): number => Math.atan2(c.cmd.aim.x, c.cmd.aim.z) / DEG,
   ok('saved settings are made whole: out-of-range and wrong-typed values fall back, good ones are kept', s.sensitivity === 5 && s.profile === 'mouseAim' && s.preset === 'realistic' && s.invertY === false && s.bindings.engine[0] === 'KeyP' && s.bindings.rollLeft[0] === 'KeyA' && s.bindings.view[0] === 'KeyV');
   const c = make(); c.settings = s; press('KeyP'); c.update(1 / 60, raw, ctx);
   ok('a rebound key works and the old one no longer does', c.engineCut && (hits.clear(), press('KeyI'), c.update(1 / 60, raw, ctx), c.engineCut));
-  ok('nothing saved at all gives the defaults (Mouse Aim, Arcade, War Thunder keys)', JSON.stringify(sanitize(null)) === JSON.stringify(defaultSettings()));
+  const sorted = (o: object): string => JSON.stringify(Object.entries(o).sort(([x], [y]) => (x < y ? -1 : 1)));
+  ok('nothing saved at all gives the defaults (Mouse Aim, Arcade, War Thunder keys, the body on the same aircraft)', sorted(sanitize(null)) === sorted(defaultSettings()) && sanitize(null).bodyModel === 'rigid' && sanitize(null).bodyFlies === true);
 }
 
 done();

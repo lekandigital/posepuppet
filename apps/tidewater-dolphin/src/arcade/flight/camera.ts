@@ -77,6 +77,8 @@ export interface CamInput {
   lookDx: number; lookDy: number;
   /** 0..1: engine vibration, buffet; and a jolt this frame (a firm arrival), 0..1 */
   engine: number; buffet: number; jolt: number;
+  /** the propeller's speed as a share of its full speed (the engine's shake quickens with it) */
+  rev?: number;
   /** how much shake the player wants (0 none, 1 as designed) */
   shake: number;
   /** degrees to widen the external view by (her speed's share of this is the caller's: 0 at cruise, all of it at top speed) */
@@ -107,7 +109,7 @@ export class FlightCamera {
   private readonly lag = v3(); private readonly lagV = v3();
   private readonly lastVel = v3();
   private readonly accel = v3();
-  private t = 0; private joltE = 0;
+  private t = 0; private joltE = 0; private eph = 0;
   private ready = false;
   /** change of view: the pose it began from, and how far through */
   private readonly from: CamPose = { pos: v3(), right: v3(), up: v3(), fwd: v3(), fov: 55 };
@@ -197,8 +199,10 @@ export class FlightCamera {
     this.joltE = Math.max(this.joltE * Math.pow(0.5, dt / 0.09), clamp(I.jolt, 0, 1));
     const t = this.t, sh = clamp(I.shake, 0, 2);
     const e = clamp(I.engine, 0, 1) * 0.035, bf = clamp(I.buffet, 0, 1) * 0.42, j = this.joltE * 1.1;
-    const shP = (sh * DEG) * (e * Math.sin(t * 143.1) + bf * (0.6 * Math.sin(t * 61.7) + 0.4 * Math.sin(t * 87.3 + 1.3)) + j * Math.sin(t * 47 + 0.4));
-    const shY = (sh * DEG) * (e * Math.sin(t * 131.7 + 2) + bf * (0.5 * Math.sin(t * 53.9 + 0.7) + 0.3 * Math.sin(t * 97.1)) + j * 0.5 * Math.sin(t * 39 + 2.1));
+    // (the engine's shake runs at a rate that follows the propeller: about 6 turns a second ticking over, 24 flat out)
+    this.eph += dt * (38 + 112 * clamp(I.rev ?? 1, 0, 1.3));
+    const shP = (sh * DEG) * (e * Math.sin(this.eph) + bf * (0.6 * Math.sin(t * 61.7) + 0.4 * Math.sin(t * 87.3 + 1.3)) + j * Math.sin(t * 47 + 0.4));
+    const shY = (sh * DEG) * (e * Math.sin(this.eph * 0.93 + 2) + bf * (0.5 * Math.sin(t * 53.9 + 0.7) + 0.3 * Math.sin(t * 97.1)) + j * 0.5 * Math.sin(t * 39 + 2.1));
     const shR = (sh * DEG) * (bf * 0.8 * Math.sin(t * 44.3 + 0.9) + j * 0.7 * Math.sin(t * 33 + 1.2));
 
     if (I.view === 'cockpit') this.cockpit(I, z, shP, shY, shR);
