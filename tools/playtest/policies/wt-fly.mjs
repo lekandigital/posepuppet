@@ -4,7 +4,11 @@
 // moments, samples the aircraft ten times a second, and with --video keeps a film of it.
 // Takes a play slot like every game run. On the box: tools/playtest/policies/fly-box.sh run …
 //
-//   node tools/playtest/policies/wt-fly.mjs <out dir> [url] [m33|s6b|mc72] [arcade|realistic] [smoke|sortie|camera] [--video] [--profile=direct]
+//   node tools/playtest/policies/wt-fly.mjs <out dir> [url] [m33|s6b|mc72] [arcade|realistic] [smoke|sortie|classic] [--video] [--profile=direct|mouseJoystick]
+//
+//   smoke    off the water, a ninety degree turn, back onto it
+//   sortie   that, and the camera (free look, look back, zoom, close, cockpit), a reversal, a loop, a held roll key
+//   classic  04's own keys and chase camera (?flyControls=classic), for stills to set beside the others
 //
 // What it is evidence of: that the controls, the Instructor, the camera and the marks work in the
 // real page, drawn by the real engine. What it is not: a measurement against War Thunder (none was
@@ -56,7 +60,7 @@ if (video) {
 
 let result = { plane, preset, piece, profile, ok: false };
 try {
-  await page.goto(`${base}/?noAudio&noCamera&noSave&flyHarness&flyDebug&flyMode=${preset}&flyProfile=${profile}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.goto(`${base}/?noAudio&noCamera&noSave&flyHarness${opt('nodebug') ? '' : '&flyDebug'}&flyMode=${preset}&flyProfile=${profile}${piece === 'classic' ? '&flyControls=classic' : ''}${opt('flags') ? '&' + opt('flags') : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction('!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui && window.__ARCADE && window.__FLIGHT)', null, { timeout: 15 * 60 * 1000, polling: 500 });
   await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 90000 }).catch(() => {});
   await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
@@ -72,6 +76,26 @@ try {
   await shot('aboard');
   let s = await st();
   note(`aboard ${plane}: controls on=${s.f.on} scheme=${s.f.scheme} profile=${s.f.profile} preset=${s.f.preset}`);
+  if (piece === 'classic') {
+    // 04's keys: E opens the throttle (and starts her), Shift is full power, W is stick back, A and D bank
+    await key.down('KeyE'); await wait(900); await key.up('KeyE');
+    s = await until((x) => x.c.phase === 'free', 60, 'cast off');
+    if (!s) throw new Error('never cast off');
+    await wait(800); await shot('classic-cast-off');
+    await key.down('ShiftLeft');
+    const stall0 = s.c.stallKmh;
+    await until((x) => x.c.kmh > stall0 * 1.12, 90, 'flying speed');
+    await key.down('KeyW');
+    s = await until((x) => x.c.mode === 'air' && x.c.height > 60, 60, 'off the water and up');
+    await key.up('KeyW'); await key.up('ShiftLeft');
+    await wait(2500); await shot('classic-level');
+    await key.down('KeyD'); await wait(2200); await shot('classic-banked-right'); await wait(2500); await key.up('KeyD');
+    await wait(2500); await shot('classic-rolled-out');
+    s = await st();
+    const log0 = await page.evaluate(() => window.__WT);
+    result = { ...result, ok: errors.length === 0, end: { mode: s.c.mode, kmh: s.c.kmh, height: s.c.height }, samples: log0.length, errors, notes };
+    throw Object.assign(new Error('done'), { done: true });
+  }
   await key.down('KeyW'); await wait(1700); await key.up('KeyW');
   s = await until((x) => x.c.phase === 'free', 60, 'cast off');
   if (!s) throw new Error('never cast off');
@@ -165,9 +189,11 @@ try {
     mishaps: bus.filter((e) => e.includes('mishap')).length, busTail: bus.slice(-12), errors, missing, notes };
   writeFileSync(`${out}/samples.json`, JSON.stringify(log));
 } catch (e) {
-  result.error = String(e && e.message ? e.message : e);
-  result.errors = errors; result.notes = notes;
-  try { await shot('failed'); } catch { /* no page */ }
+  if (!(e && e.done)) {
+    result.error = String(e && e.message ? e.message : e);
+    result.errors = errors; result.notes = notes;
+    try { await shot('failed'); } catch { /* no page */ }
+  }
 } finally {
   if (filming) clearInterval(filming);
   await wait(300).catch(() => {});

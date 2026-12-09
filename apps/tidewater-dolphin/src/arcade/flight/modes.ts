@@ -43,8 +43,8 @@ export const PRESETS: Record<PresetId, Preset> = {
   // is not infinite lift) but does not let go or drop, so she cannot spin; no torque.
   arcade: {
     id: 'arcade', name: 'Arcade',
-    tune: { thrust: 1.15, drag: 1, induced: 0.9, control: 1.2, stallDrop: 0, departure: 0, torque: 0, thrustPitch: 0.3 },
-    rules: { alpha: 0.98, gMax: 9, gMin: -3.5, pushG: -1.2, spinGuard: true, groundAssist: true, eager: 2.8 },
+    tune: { thrust: 1.3, drag: 1, induced: 1, control: 1.2, stallDrop: 0, departure: 0, torque: 0, thrustPitch: 0.3 },
+    rules: { alpha: 0.95, gMax: 9, gMin: -3.5, pushG: -1.2, spinGuard: true, groundAssist: true, eager: 2.8 },
   },
 };
 

@@ -49,7 +49,7 @@ interface Plane {
   help(): { title: string; lines: { move: string; does: string }[] };
 }
 interface HostCamera { position: { set(x: number, y: number, z: number): void }; quaternion: { set(x: number, y: number, z: number, w: number): void }; fov: number; aspect: number; updateProjectionMatrix(): void; updateMatrixWorld(force: boolean): void }
-interface Host { camera: HostCamera; input: Keys & { dom: HTMLCanvasElement; mouseDown: boolean; rightDown: boolean }; terrainData: { heightAt(x: number, z: number): number }; cameraWaterHeight?: number; freeCam?: boolean }
+interface Host { camera: HostCamera; input: Keys & { dom: HTMLCanvasElement; mouseDown: boolean; rightDown: boolean }; terrainData: { heightAt(x: number, z: number): number }; cameraWaterHeight?: number; freeCam?: boolean; colliders?: { resolveCapsule(p: unknown, radius: number, height: number, step?: number): unknown } }
 
 declare module '../kernel/events' {
   interface ArcadeEvents {
@@ -264,6 +264,8 @@ export default defineModule({
         ci.shake = settings.shake; ci.cockpitRoll = settings.cockpitRoll ? 1 : 0;
         ci.waterH = app.cameraWaterHeight ?? 0;
         const o = cam.update(ci);
+        // solid things near the water (the float, its piles, the pier): the camera is pushed out of them sideways, as a walker is
+        if (app.colliders && core.height < 60 && ci.view !== 'cockpit') { _e.set(o.pos.x, o.pos.y - 0.3, o.pos.z); app.colliders.resolveCapsule(_e, 0.5, 0.6, 0); o.pos.x = _e.x; o.pos.z = _e.z; }
         const hc = app.camera;
         hc.position.set(o.pos.x, o.pos.y, o.pos.z);
         camQuat(o, _q); hc.quaternion.set(_q.x, _q.y, _q.z, _q.w);

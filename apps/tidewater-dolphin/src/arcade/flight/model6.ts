@@ -203,7 +203,8 @@ export function airStep(a: Airframe, H: Handling, T: Tune, s: AirState, u: Surfa
   const clpNow = H.clp * (1 - 1.7 * dep);
   // engine torque at low speed and high power rolls her left (04's figure, as the roll rate it would hold against the damping)
   const torqueRate = a.torque * T.torque * 0.5 * clamp((power - 0.3) / 0.7, 0, 1) * clamp(1 - V / (1.6 * A.stall), 0, 1);
-  const Lr = qS * b * (clDa * s.da * (1 - 0.6 * stall) + clpNow * ph + H.clBeta * beta + H.clr * (1 + 4 * dep) * rh + H.clp * ((torqueRate * b) / (2 * Vs)));
+  // (no two wings let go together: a stalled aircraft that can depart leans one way, the way her propeller's wash takes her [E])
+  const Lr = qS * b * (clDa * s.da * (1 - 0.6 * stall) + clpNow * ph + H.clBeta * beta + H.clr * (1 + 4 * dep) * rh + H.clp * ((torqueRate * b) / (2 * Vs)) - 0.008 * dep);
   // pitch: the elevator moves the angle she trims at; the trim follows one g slowly; the thrust line pushes the nose down
   const cmDe = -H.cmAlpha * (s.de >= 0 ? H.elevUp : H.elevDown) * stiff * T.control;
   // (the trim takes a steady thrust out within a couple of seconds: what is felt is a CHANGE of power)
