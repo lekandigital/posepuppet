@@ -282,6 +282,35 @@ const cut = (s: Sim, len = 2000): Pt[] => [{ x: 0, z: s.P.z }, { x: 0, z: len }]
   ok('no time passing changes nothing', JSON.stringify(a.luma.body.pose()) === before);
 }
 
+// ------------------------------------------------------------------ the point she makes for is a place
+// (the director cuts the line afresh from the player every frame; found by measuring her in a simulated
+// warm-up on 2026-12-09: she kept 43 m ahead of a swimmer for the whole of it, out of sight)
+{
+  // a way that winds back beside its own beginning: out 80 m, across 12, and back past the start
+  const wind = (zP: number): Pt[] => [{ x: 0, z: zP }, { x: 0, z: 80 }, { x: 12, z: 80 }, { x: 12, z: -60 }];
+  const s = sim();
+  s.luma.place(9, -6, Math.PI); // where she lies when an outing is laid: beside the player, and beside the way BACK
+  for (let t = 0; t < 4; t += DT) step(s, {}, wind(s.P.z));
+  const upTheWay = (q: Sim): number => (Math.abs(q.luma.body.x) < 6 ? q.luma.body.z - q.P.z : 999);
+  ok('lying beside a way that winds back past its start, she takes her place a few metres up it, not on the limb that comes back (170 m on)', Math.hypot(s.luma.body.x - s.P.x, s.luma.body.z - s.P.z) < 14 && s.luma.body.z > -8, { x: r1(s.luma.body.x), z: r1(s.luma.body.z) });
+  let far = 0, near = 99, lead = 0, n = 0;
+  for (let t = 0; t < 18; t += DT) { step(s, { vz: 3.6 }, wind(s.P.z)); if (t > 5) { const d = upTheWay(s); far = Math.max(far, d); near = Math.min(near, d); n++; if (s.luma.mode === 'lead') lead++; } }
+  ok('and leads a swimmer along it from seven to thirteen metres ahead, in sight, all the way', far < 13 && near > 6 && lead / n > 0.95, { nearest: r1(near), farthest: r1(far), leading: Math.round((100 * lead) / n) });
+  // begun well ahead (an event left her forty metres up the way): the swimmer comes up to her, and then she leads
+  const a = sim();
+  a.luma.place(0, 40, 0);
+  const gaps: number[] = [];
+  for (let k = 0; k < 24 * 30; k++) { step(a, { vz: 3.6 }, cut(a)); if (k % 120 === 119) gaps.push(r1(a.luma.body.z - a.P.z)); }
+  ok('begun forty metres ahead, she comes back to meet the swimmer: under twenty metres ahead within eight seconds, and at her lead from then on', gaps.length === 6 && gaps[1] < 20 && gaps.slice(2).every((g) => g < 13.5 && g > 6), gaps);
+  ok('she never falls behind doing it', Math.min(...gaps) > 5, Math.min(...gaps));
+  // the player stops: she stops too, at her lead, and does not creep away
+  const b = sim();
+  for (let t = 0; t < 12; t += DT) step(b, { vz: 3.6 }, cut(b));
+  const g0 = b.luma.body.z - b.P.z;
+  for (let t = 0; t < 40; t += DT) step(b, {}, cut(b));
+  ok('when the swimmer stops for forty seconds she stays where she was, a little ahead, and does not creep away up the current', Math.abs(b.luma.body.z - b.P.z - g0) < 5 && b.luma.mode === 'wait', { before: r1(g0), after: r1(b.luma.body.z - b.P.z) });
+}
+
 // ------------------------------------------------------------------ a player who is not in the water
 // (in the air as a flying animal, or over land as a butterfly: she bides where they left it)
 {

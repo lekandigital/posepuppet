@@ -14,7 +14,7 @@
 // She does not speak, and she is never in the way: she keeps ahead and to one side of the line the
 // camera looks down.
 
-import { pointAlong, project, type Pt } from './bay';
+import { pointAlong, project, projectNear, type Pt } from './bay';
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(Math.max(v, lo), hi);
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
@@ -113,6 +113,8 @@ export class Luma {
   private awayT = 0;
   private playT = 0;
   private bideT = 0;
+  /** the place she is making for (in the world), while she leads or waits */
+  private making: Pt | null = null;
   private weave = 0;
   private demoQ: { kind: 'leap' | 'dive'; t: number }[] = [];
   private lastAir = false;
@@ -198,23 +200,34 @@ export class Luma {
       this.sL = pr.s;
       return;
     }
-    if (this.mode === 'return') { this.mode = 'lead'; this.sL = Math.max(pr.s, project(i.line, b).s); }
-    // lead: about `lead` metres up the current from the player, moving a tenth faster than their pace
-    if (this.mode !== 'lead' && this.mode !== 'wait') this.sL = Math.max(pr.s, project(i.line, b).s);
     // (her body trails the point she is making for by about 0.7 s of swimming: the point is set that much further on,
     // so that she is `lead` metres ahead at a gentle pace and at a burst alike)
     const lead = this.lead + clamp(p.speed, 0, 10) * 0.72;
-    const want = clamp(pr.s + lead, 0, len);
+    // The line is cut afresh from the player every frame, so "so many metres up it" names a different
+    // place each time. The point she is making for is a PLACE: it is found again on today's line (near
+    // where it was, for a way that winds back beside itself). Coming to the line from elsewhere (the
+    // start, a station, a return), it is where she is if that is about where she should be, and
+    // otherwise where she should be. As first written the measure was simply kept, which carried the
+    // point forward with the player: a Luma who began well ahead stayed 43 m ahead for the whole of a
+    // warm-up, out of sight (measured 2026-12-09), and her first place was taken from the nearest part
+    // of the whole line, which on a winding way could be 50 m up it.
+    const fresh = this.mode !== 'lead' && this.mode !== 'wait';
+    if (fresh || !this.making) this.sL = clamp(projectNear(i.line, b, pr.s + lead, lead + 6, lead + 8).s, pr.s, pr.s + lead + 8);
+    else this.sL = projectNear(i.line, this.making, this.sL, 14, 14).s;
     const ahead = this.sL - pr.s;
     const easy = i.resting ? 0.85 : 1;
-    // (short of her lead she makes it up in about three seconds, not at a tenth of the player's pace:
-    // measured, she took 28 s to draw level with a swimmer who came back to the water 22 m up the current)
-    const v = ahead < lead ? Math.max(this.pace * 1.1 * easy, p.speed + (lead - ahead) * (i.resting ? 0.15 : 0.35), 2.4) : ahead < lead + 8 ? Math.max(p.speed, 0.6) : 0.4;
-    this.sL = clamp(this.sL + v * dt, Math.min(this.sL, pr.s - 4), Math.max(want, this.sL));
-    if (this.sL < pr.s - 4) this.sL = pr.s - 4;
-    const waiting = p.speed < 0.9 || ahead > lead + 8;
-    this.mode = waiting ? 'wait' : 'lead';
+    const stopped = p.speed < 0.9;
+    // How fast that place moves up the current. Short of her lead: faster than the player (a tenth
+    // faster than their pace at least, and enough to make the lead up in about three seconds: she took
+    // 28 s to draw level with a swimmer who came back to the water 22 m up the current). A little
+    // beyond her lead: a little slower than they swim, so that it eases back to it. Well beyond it:
+    // hardly at all, so that they come up to her.
+    const v = ahead < lead ? Math.max(this.pace * 1.1 * easy, p.speed + (lead - ahead) * (i.resting ? 0.15 : 0.35), 2.4) : stopped ? 0 : ahead < lead + 8 ? p.speed * (1 - 0.25 * ((ahead - lead) / 8)) : 0.4;
+    this.sL = clamp(this.sL + v * dt, pr.s - 4, len);
+    this.mode = stopped || ahead > lead + 8 ? 'wait' : 'lead';
+    const waiting = this.mode === 'wait';
     const at = pointAlong(i.line, this.sL);
+    this.making = { x: at.x, z: at.z };
     const atEnd = this.sL >= len - 1.5;
     if (atEnd && i.holdAtEnd) {
       // the gate is not open yet: she circles it and plays, so there is something to watch
