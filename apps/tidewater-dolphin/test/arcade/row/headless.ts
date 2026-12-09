@@ -77,6 +77,8 @@ interface Rig {
   wind: { x: number; z: number };
   /** the sea amidships as the fleet gives it: flat unless a check sets it */
   sea: { h: number; nx: number; ny: number; nz: number };
+  /** the sea where the camera is, as the fleet gives it (ctx.waterH) */
+  camSea: number;
 }
 
 /** a player aboard a boat: performer → continuity → body-input (rowing profile, upright taken as the standing start does) → craft */
@@ -108,11 +110,11 @@ function aboard(id: Boat, persona: Persona, qs = '', at?: { x: number; z: number
   core.setConfig({ events: { recenter: { armsOutMin: 2 } } });
   core.setConfig(craft.bodyConfig());
   const wind = { x: 0, z: 0 }, seaMid = { h: 0, nx: 0, ny: 1, nz: 0 };
-  const rig: Rig = { craft, bus, heard, hosted, splashes: 0, t: 0, signal: () => sig, run: () => {}, wind, sea: seaMid };
+  const rig: Rig = { craft, bus, heard, hosted, splashes: 0, t: 0, signal: () => sig, run: () => {}, wind, sea: seaMid, camSea: 0 };
   const ctx = {
     keys: { down: () => false, hit: () => false }, signal: null as BodySignal | null, frame: null, now: 0, source: 'body', keyboardUntil: 0,
     events: [] as Record<string, unknown>[], bus, terrain, colliders: { resolveCapsule() {} },
-    spray: { emit() { rig.splashes++; } }, wind, waterH: 0, water: () => seaMid,
+    spray: { emit() { rig.splashes++; } }, wind, get waterH() { return rig.camSea; }, water: () => seaMid,
   };
   craft.moor();
   craft.enter(ctx);
@@ -325,6 +327,27 @@ for (const id of ['scull', 'rowboat'] as Boat[]) {
   const pull = settle(1), back = settle(0);
   const B = c.spec.blade, far = [...new Set(q.asked)].filter((d) => d > 1).sort((a, b) => a - b);
   ok(`${id}: rowing takes one pair of points ("arcade:row") and asks them of the sea at her two blades${id === 'scull' ? ' and toward her two ends, turn about' : ''}; each blade is then put ${Math.round(B.buried * 100)} cm under ITS OWN sea for the pull and ${Math.round(B.clear * 100)} clear of it for the recovery, with the sea 20 cm up on one side of her and 20 down on the other`, q.names.join() === 'arcade:row' && c.bladesKnown() === true && pull.every((y) => Math.abs(y + B.buried) < 0.04) && back.every((y) => Math.abs(y - B.clear) < 0.04) && (id === 'scull' ? far.length >= 2 : far.length >= 1), { names: q.names, pull, back, 'points asked, m from amidships': far });
+}
+
+// ------------------------------------------------------------------ the camera keeps her in sight over the sea
+// The first recording of the regatta showed a frame of open sea with a number on it: from a trough,
+// a wave nearer the camera than the shell hid her.
+{
+  const q = { cpu: new Float32Array(64 * 4), resultInputs: new Float32Array(64 * 4), cpuValid: true, version: 0, latency: 0.05, count: 9,
+    allocate(_n: string, n: number) { const at = this.count; this.count += n; return at; },
+    setPoint(i: number, x: number, z: number) { this.resultInputs[i * 4] = x; this.resultInputs[i * 4 + 1] = z; } };
+  const r = aboard('scull', 'regular', '', { x: 5, z: 300, psi: 0 }, { query: q });
+  const frames = (ends: number, n = 240): void => { for (let i = 0; i < n; i++) { q.version++; q.cpu[9 * 4] = ends; q.cpu[10 * 4] = ends; r.run(1 / 60, () => ({})); r.craft.camera(); } };
+  const eye = (): number => { const k = r.craft.camera(); return r.craft.float.y + k.height + k.rise; };
+  frames(0);
+  const flat = r.craft.camera().rise;
+  // she lies in a trough, 40 cm down; where the camera is, the sea stands 60 cm up
+  r.sea.h = -0.4; r.camSea = 0.6;
+  frames(-0.4);
+  const rise = r.craft.camera().rise, over = eye() - 0.6;
+  r.sea.h = 0; r.camSea = 0;
+  frames(0, 600);
+  ok('the chase camera is kept well above the highest sea round her: with her in a trough and the sea 60 cm up where the camera is, it lifts by half a metre and looks down at her; on flat water nothing changes', flat < 0.05 && rise > 0.4 && rise < 2 && over > 0.55 && r.craft.camera().rise < 0.1, { 'on flat water': r2(flat), 'in the trough': r2(rise), 'the camera above the sea where it is, m': r2(over), after: r2(r.craft.camera().rise) });
 }
 
 // ------------------------------------------------------------------ a breeze: she is not sailed away, and her run is her own

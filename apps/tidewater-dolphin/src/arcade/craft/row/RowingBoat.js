@@ -112,6 +112,7 @@ export class RowingCraft {
 		this.shipAcc = 0;
 		this.rough = 0.05;
 		this.workAcc = [ 0, 0 ];
+		this.camRise = 0; this.endsSeen = false; this.seaAtCam = 0;
 		this.windLow = { x: 0, z: 0 };
 		this.restT = 0; this.restOn = 0;
 		this.dipNow = [ null, null ]; // each working oar's dip as last set against the sea (dipLive)
@@ -459,6 +460,7 @@ export class RowingCraft {
 		// three places along her (amidships, and toward each end), not from the slope at one point,
 		// which pitched an 8 m shell like a cork and put her deck ends under in the harbour's chop
 		const w = ctx.water( this ), ends = this.waterAtEnds();
+		this.endsSeen = !! ends; this.seaAtCam = Number.isFinite( ctx.waterH ) ? ctx.waterH : w.h; // for the camera (camera())
 		const f = this.float, om = S.freq, z = 0.55;
 		const fx = Math.sin( s.psi ), fz = Math.cos( s.psi );
 		const ny = Math.max( w.ny, 0.3 );
@@ -786,8 +788,20 @@ export class RowingCraft {
 		const S = this.spec, b = this.berth;
 		const home = clamp( 1 - ( Math.hypot( this.s.x - b.x, this.s.z - b.z ) - 10 ) / 14, 0, 1 );
 		const c = S.cam, k = clamp( this.speed / 4, 0, 1 );
-		const dist = c.dist - 0.5 * k, height = c.height - 0.15 * k;
-		return { dist: dist + ( 7.5 - dist ) * home, height: height + ( 2.7 - height ) * home, lookAhead: c.lookAhead + 1.2 * k, lookUp: c.lookUp, stiff: 2.2, follow: 3.4 + 2.6 * home };
+		const dist0 = c.dist - 0.5 * k, height0 = c.height - 0.15 * k;
+		const dist = dist0 + ( 7.5 - dist0 ) * home, height = height0 + ( 2.7 - height0 ) * home;
+		// Keep her in sight. The camera is low, and in the outer bay the sea stands a metre either way:
+		// from a trough the wave between hid the whole boat (seen in the first recording of the regatta:
+		// a frame of open sea with a number on it). She herself rides on the sea at her end points, so
+		// what hides her is a crest nearer the camera. The camera is kept above the highest sea known
+		// round her (where the camera is, at her stern point, amidships) by 55 cm, and by more the
+		// rougher it is (about 70 cm in the inner bay, 80 further out): on calm water nothing changes. The fleet adds `rise` to the height and still looks at her, so she stays in the
+		// middle of the picture and the horizon stays level.
+		const yb = this.float.y;
+		const top = Math.max( this.seaAtCam, this.sea.h, this.endsSeen ? this.ends.stern : - 1e9 );
+		const want = clamp( top + 0.55 + 2 * this.rough - ( yb + height ), 0, 3 );
+		this.camRise += ( want - this.camRise ) * ( want > this.camRise ? 0.12 : 0.03 ); // up smartly, down gently
+		return { dist, height, rise: this.camRise, lookAhead: c.lookAhead + 1.2 * k, lookUp: c.lookUp, stiff: 2.2, follow: 3.4 + 2.6 * home };
 
 	}
 
