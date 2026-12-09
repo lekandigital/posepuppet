@@ -35,6 +35,10 @@ try {
   await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 90000 }).catch(() => {});
   await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
   await page.waitForTimeout(800);
+  // On the box the headless browser presents nothing: 04's mirror paints the engine's finished frame
+  // on a canvas over the game's (tools/playtest/policies/fly-mirror.mjs; FLY_MIRROR is set by fly-box.sh)
+  let mirror = null;
+  if (process.env.FLY_MIRROR) { mirror = await import(resolve(wt, 'tools/playtest/policies/fly-mirror.mjs')); console.log('mirror:', JSON.stringify(await page.evaluate(mirror.installMirror, { fps: 30 }))); }
   const states = {};
   for (const s of spec) {
     if (s.eval) await page.evaluate(s.eval);
@@ -42,6 +46,7 @@ try {
       await page.evaluate(([x, y, z, yaw, pitch]) => { const a = window.__app; a.setFreeCam(true); a.fly.setPose(a.camera.position.clone().set(x, y, z), (yaw * Math.PI) / 180, (pitch * Math.PI) / 180); }, s.cam);
     } else if (s.cam === null) await page.evaluate(() => window.__app.setFreeCam(false));
     await page.waitForTimeout((s.wait ?? 2) * 1000);
+    if (mirror) await page.evaluate(mirror.mirrorFresh);
     await page.screenshot({ path: resolve(outDir, `${s.name}.jpg`), type: 'jpeg', quality: 86 });
     if (s.state) states[s.name] = await page.evaluate((k) => window.__ARCADE.state(k), s.state);
     console.log('shot', s.name);

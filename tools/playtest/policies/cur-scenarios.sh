@@ -16,7 +16,14 @@
 #
 # Runs go one at a time (each takes a play slot and waits for one) against the frozen snapshot on
 # port 5302 (tools/playtest/policies/cur-snapshot-server.sh sync, then serve), so that an edit made
-# meanwhile cannot kill a run. Nothing is captured: these are for the numbers. Each run leaves
+# meanwhile cannot kill a run.
+#
+# On the box (the package's "Box first"; 04's fly-box.sh, DECISIONS.md 2026-12-09 05:05):
+#   tools/playtest/policies/fly-box.sh sync && tools/playtest/policies/fly-box.sh serve
+#   tools/playtest/policies/fly-box.sh run 'tools/playtest/policies/cur-scenarios.sh <set> "$W/out/scenarios"'
+#   tools/playtest/policies/fly-box.sh run 'node tools/playtest/policies/cur-report.mjs "$W/out/scenarios"'
+#   tools/playtest/policies/fly-box.sh fetch scenarios       (reports, run.json, SUMMARY.md, TIMELINES.md)
+# TIDEWATER_URL and the disk the limits are read against come from fly-box.sh's environment. Nothing is captured: these are for the numbers. Each run leaves
 # run.json, report.md and player.json in <out dir>/<name>; the 30-a-second samples are deleted (they
 # are large and the report has already been made from them). One line per run goes to <out dir>/RESULTS.txt.
 #
@@ -40,7 +47,8 @@ DOLPHIN="events=pod-run,narrows,against-the-tide,escort,breach-line,deep-hold,po
 NEED_GB="$(sed -n 's/^TW_MAC_RUN_GB=//p' "$ROOT/tools/arcade/limits.env")"; NEED_GB="${TW_MAC_RUN_GB:-${NEED_GB:-8}}"
 VOLUME="$(sed -n 's/^TW_MAC_VOLUME=//p' "$ROOT/tools/arcade/limits.env")"; VOLUME="${TW_MAC_VOLUME:-${VOLUME:-/}}"
 WAIT_MIN="${CUR_WAIT_MIN:-45}"
-free_gb() { df -g "$VOLUME" | awk 'END { print $4 }'; }
+# (whole GiB free; `df -k` and POSIX output, so that it reads the same on the Mac and on the box)
+free_gb() { df -Pk "$VOLUME" | awk 'END { printf "%d", $4 / 1048576 }'; }
 room() { # wait for the disk to have room for a game run; 1 if it never did
   local waited=0
   while [ "$(free_gb)" -lt "$NEED_GB" ]; do
