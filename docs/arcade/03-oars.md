@@ -72,10 +72,12 @@ the limit throughout; the checks now run on the box.
   the blades set by the sea amidships some of a squared blade showed in 21 to 44 % of the pull
   (measured in the page). The water query has no points to spare, so rowing's one pair is shared
   in time (`craft/row/water.js`): toward the shell's bow and stern, and at the two blades of
-  whichever boat is being rowed, each getting every other answer. Measured in the page after it:
-  the depth of a pulling blade's tip under its own sea went from 0.32 m give or take 0.3 to 0.28
-  give or take 0.07, and on the recovery no blade touched the water. If the query is full, the
-  blades go by the sea amidships and are buried deeper the rougher it is.
+  whichever boat is being rowed, each getting every other answer. **Measured in the page at the
+  last commit**, rowing both boats in the inner bay with the sea asked for at each blade: the tip
+  33 to 36 cm under its own sea, give or take 6; a squared blade's upper edge 4 to 7 cm under on
+  average; some of the blade showing in 11 to 15 % of the pull and more than 5 cm of it in 0 to
+  3 % (it was 18 to 35 % by the sea amidships); on the recovery no blade touched the water. If
+  the query is full, the blades go by the sea amidships and are buried deeper the rougher it is.
 - **A resting rower lays the blades on the water**, and they hold her: 0.13 m/s of drift in a
   7 m/s breeze dead astern. The wind a rowing boat feels is half of Tidewater's (the wind at the
   water in the lee of the island). With the whole of it a rower paddling gently in was blown away
