@@ -66,8 +66,14 @@ the limit throughout; the checks now run on the box.
   (the first stills of her under way). Each blade is now set every frame against the sea amidships,
   by its tip: 26 cm under for the pull (the oar slopes down to its tip and a squared blade stands
   10 cm above its own axis, so that is a blade just covered), 16 cm clear for the recovery, both
-  more the rougher the sea is. On the recovery a blade touches the water 1 to 5 % of the time
-  (measured in the page).
+  more the rougher the sea is. Measured in the page, rowing both boats in the inner bay's chop
+  with the sea asked for AT each blade: the tip is under in all but a frame or two of the pull;
+  the whole squared blade is covered in 56 to 79 % of it, and more than 5 cm of its upper edge
+  shows in 18 to 35 %; on the recovery a blade touches the water 0 to 4 % of the time. That is
+  the limit of setting a blade by the sea amidships: the sea at a blade 2.7 m out differs from
+  it by 9 cm rms there (and 15 to 24 further out). To make it exact the blades would need the
+  water query, which has no points left; the shell's two could be shared in time between her
+  ends and the blades of whichever boat is being rowed. Not done.
 - **A resting rower lays the blades on the water**, and they hold her: 0.13 m/s of drift in a
   7 m/s breeze dead astern. The wind a rowing boat feels is half of Tidewater's (the wind at the
   water in the lee of the island). With the whole of it a rower paddling gently in was blown away
@@ -358,8 +364,8 @@ full size. The third set's sheets are in the run record.
   down to its tip and a squared blade stands 10 cm above its own axis: with the tip 14 cm under,
   about half the blade is in the air. The pull is now set 26 cm under at the tip (25 in the
   rowboat), and the design angles are worked out the same way, so the handles the rig predicts for
-  prompt 12 are the handles drawn. **Not looked at since** (the fix is checked in the closed loop
-  only: both tips at their depth, heeled and riding high).
+  prompt 12 are the handles drawn. **Not looked at since**; measured instead (see "The blades meet
+  the water where the water is").
 - From the chase camera under way: a splash and a little white water at each blade; not too much.
 
 **What a still cannot tell** and no clip exists to tell: the surge on each stroke, the water
