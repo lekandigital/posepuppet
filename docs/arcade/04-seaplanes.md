@@ -525,7 +525,14 @@ counted none, as it should.
 
 **Captured runs** (through the frame mirror): PENDING-CAPTURE
 
-**On the Mac (Metal), for compatibility:** PENDING-MAC
+**On the Mac (Metal), for compatibility** (`9e055ff`, 2026-12-09 05:22, one play slot, beside
+another session's game: 40 to 56 fps): the M.33, regular player: **PASS, 251 s, no mishap**, with
+the box's numbers to the metre (run 28.6 s and 692 m, off at 131 km/h, alighted at 100 km/h 373 m
+from the float). And 28 stills with `FLY_LOOK=short` (`.local/evidence/mac-20261209T052138/`):
+the three aircraft at the float, the M.33's dry cockpit and her panel with the tachometer hands at
+2,200, the S.6B in the air from behind and from her seat, the M.C.72's shadow on the beach and on
+the sea bed and her spray on the step. They match the box's pictures; nothing is specific to one
+machine.
 
 Browser runs of 2026-12-06 on the Mac (old models, old physics), for the history: `tw-fly` as
 Keel left it failed ("still beside the float after 50 s"); the M.33 (251 s) and the S.6B (234 s)
@@ -626,7 +633,9 @@ the aircraft, and whether sixteen kilometres round the Moanara Isles is a lap wo
 ## What is left
 
 1. **A person.** Everything under "What a person must judge". No person has flown these.
-2. **The Mac.** PENDING-MAC-LEFT
+2. **The Mac** has had a compatibility pass (one sortie, 28 stills), not the full set, and no
+   frame-rate, memory or loading measurement of the seaplanes alone: every Mac run so far shared
+   the machine.
 3. **The erratic player in the racers** is the least certain thing here: see the two failures
    and their reruns under heading 2. Twelve mistakes a sortie is this record's definition of
    erratic; a player who never stops making them does not get an S.6B down in eleven minutes.

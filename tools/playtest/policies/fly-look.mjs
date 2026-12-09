@@ -206,6 +206,6 @@ try {
   // is the sea kept out of the M.33's hull (the mask is registered late: see Seaplane.dryHull)?
   console.log('dry hull:', JSON.stringify(await page.evaluate(() => Object.fromEntries(window.__ARCADE.fleet.crafts.filter((c) => c.kind === 'fly').map((c) => [c.id, c.telemetry().dryHull])))));
   console.log(JSON.stringify(await page.evaluate(() => window.__ARCADE.state(['flyCourse', 'markers', 'fly']))).slice(0, 1500));
-  if (worstLag >= 0) console.log(`mirror: the latest a picture arrived was ${worstLag} ms after it was asked for`);
+  if (process.env.FLY_MIRROR) console.log(`mirror: the latest a picture arrived was ${worstLag} ms after it was asked for`);
   if (errors.length) console.log('page errors:', [...new Set(errors)].slice(0, 8));
 } finally { await browser.close().catch(() => {}); }
