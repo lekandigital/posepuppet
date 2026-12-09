@@ -8,8 +8,9 @@
 //                 dip (4 min)    swim (10 min)      voyage (18 min)
 //   warm          0:45           1:30               2:00
 //   skill         —              1:30               1:30
-//   events        1 + the peak   3 + the peak       3, a steady middle, the peak, 1 easy one after
-//   peak          the 2nd event  at about 70 %      at about 65 %
+//   events        1 + the peak   2, the peak,       3, a steady middle, the peak, 1 easy one after
+//                                1 easy one after
+//   peak          the 2nd event  composed at about 60 %, played at about 65 to 70 %      at about 65 %
 //   glide home    1:10           2:00               2:30
 //
 // THE RULES (each is a test in test/arcade/current/director.ts, over a year of dates):
@@ -140,7 +141,9 @@ interface Shape { warm: number; skill: number; before: number; steady: number; p
 /** seconds, as planned for a steady mood with nothing eased */
 const SHAPES: Record<Length, Shape> = {
   dip: { warm: 45, skill: 0, before: 1, steady: 0, peak: 50, after: 0, glide: 70, event: 35, rest: 40 },
-  swim: { warm: 90, skill: 90, before: 3, steady: 0, peak: 60, after: 0, glide: 120, event: 40, rest: 40 },
+  // (as first written a swim's peak was the last of four events: played by body it fell at 77 to 82 % of the
+  // outing, not near 70. Two events lead to it and one easy one follows, as in a voyage)
+  swim: { warm: 90, skill: 90, before: 2, steady: 0, peak: 60, after: 1, glide: 120, event: 40, rest: 40 },
   // (as first written a voyage came to 16:35: its events and its steady middle are a little longer, for eighteen minutes)
   voyage: { warm: 120, skill: 90, before: 3, steady: 165, peak: 85, after: 1, glide: 150, event: 55, rest: 60 },
 };
