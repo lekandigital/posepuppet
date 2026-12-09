@@ -81,6 +81,11 @@ export class AnimalModel extends SkinnedModel {
 		this.mix = new Map();
 		// ( local, model ) => void: move bones after the clips are blended (local[ node ] = { t, r, s })
 		this.hook = null;
+		// The joint the model is HELD BY (node index; - 1: the file's origin). The lab's clips each carry the
+		// body at a height of their own (the flying clips a metre and a half above the standing ones), so
+		// the craft says which joint is "where the animal is" and place() puts that joint at the place given,
+		// whatever the clips are doing. It also means a bank or a pitch turns the animal about its body.
+		this.anchor = - 1;
 		this._names = new Map( gltf.nodes.map( ( n, i ) => [ n.name, i ] ) );
 
 	}
@@ -178,6 +183,13 @@ export class AnimalModel extends SkinnedModel {
 	// where it is and how it sits in the air: heading ψ (forward = sin ψ, cos ψ), attitude θ (nose up), bank φ (right wing down)
 	place( x, y, z, psi, theta = 0, bank = 0 ) {
 
+		if ( this.anchor >= 0 ) {
+
+			const W = this.world, i = this.anchor * 16, s = this.scale;
+			this.group.position.set( - W[ i + 12 ] * s, - W[ i + 13 ] * s, - W[ i + 14 ] * s );
+
+		}
+
 		this.root.position.set( x, y, z );
 		_qy.setFromAxisAngle( _Y, psi );
 		_qx.setFromAxisAngle( _X, - theta );
@@ -188,6 +200,14 @@ export class AnimalModel extends SkinnedModel {
 	}
 
 	node( name ) { return this._names.has( name ) ? this._names.get( name ) : - 1; }
+
+	// a joint's place in the model's own frame this pose (file units), as [ x, y, z ]
+	nodeLocal( index ) {
+
+		const W = this.world;
+		return index < 0 ? [ 0, 0, 0 ] : [ W[ index * 16 + 12 ], W[ index * 16 + 13 ], W[ index * 16 + 14 ] ];
+
+	}
 
 	// a joint's place in the world this frame (by node index), or null
 	nodeWorld( index, out ) {

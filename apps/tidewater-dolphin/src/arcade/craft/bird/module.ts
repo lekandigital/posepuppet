@@ -42,9 +42,10 @@ function thermalsOf(host: AnimalHost): Thermal[] {
     if (!site) return 0.5;
     try { site.cover(x, z, c); } catch { return 0.5; }
     // open sand, rock and trodden ground heat fastest; forest hardly at all
-    return Math.min(1, Math.max(0, 0.3 + 0.5 * (c.sand ?? 0) + 0.45 * Math.max(c.rock ?? 0, 0.6 * (c.bare ?? 0)) + 0.3 * (c.path ?? 0) - 0.6 * (c.forest ?? 0)));
+    // (under the canopy the air still rises a little: a forest is not cold, only slow)
+    return Math.min(1, Math.max(0.14, 0.3 + 0.5 * (c.sand ?? 0) + 0.45 * Math.max(c.rock ?? 0, 0.6 * (c.bare ?? 0)) + 0.3 * (c.path ?? 0) - 0.45 * (c.forest ?? 0)));
   };
-  thermals = findThermals(g, warmth, { x0: -900, x1: 900, z0: -1100, z1: 350 });
+  thermals = findThermals(g, warmth, { x0: -900, x1: 900, z0: -1100, z1: 350 }, { spacing: 220 });
   return thermals;
 }
 

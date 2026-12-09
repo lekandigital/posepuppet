@@ -32,6 +32,8 @@ export interface Model {
   tick(dt: number): void;
   place(x: number, y: number, z: number, psi: number, theta?: number, bank?: number): void;
   node(name: string): number;
+  nodeLocal(index: number): number[];
+  anchor: number;
   nodeWorld(index: number, out: Vec3Like): Vec3Like | null;
   bounds(step?: number): { min: number[]; max: number[] };
   clipDuration(name: string): number;
@@ -175,8 +177,8 @@ export abstract class FlyingAnimal implements Craft {
       const g = this.stage, m = this.model;
       for (const name in g.clips) { const l = m.layer(name); l.auto = !!g.run; if (g.time && name in g.time) l.time = g.time[name]; }
       m.blend(g.clips, 1, 0);
-      m.place(g.x, g.y, g.z, g.psi, g.theta ?? 0, g.bank ?? 0);
       m.tick(g.run ? dt : 0);
+      m.place(g.x, g.y, g.z, g.psi, g.theta ?? 0, g.bank ?? 0);
       return;
     }
     this.wind = ctx.wind;
@@ -204,9 +206,10 @@ export abstract class FlyingAnimal implements Craft {
     // (aboard and not active: the free camera is out; it hangs where it is)
     const frozen = this.aboard && !active;
     this.animate(frozen ? 0 : dt);
+    // (posed first: the model is held by a body joint, and where that joint is depends on the pose)
     const d = this.draw;
-    this.model.place(d.x, d.y, d.z, d.psi, d.theta, d.bank);
     this.model.tick(frozen ? 0 : dt);
+    this.model.place(d.x, d.y, d.z, d.psi, d.theta, d.bank);
     this.speed = this.mode === 'air' ? Math.hypot(this.s.vx, this.s.vy, this.s.vz) : this.groundSpeed();
   }
 

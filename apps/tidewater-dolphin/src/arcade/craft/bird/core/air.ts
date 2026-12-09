@@ -169,7 +169,7 @@ export function findThermals(
     let s = 0;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) s += ground(x + i * step, z + j * step) > minH ? warmth(x + i * step, z + j * step) : 0;
     s /= 9;
-    if (s > 0.18) cand.push({ x, z, s, h });
+    if (s > 0.1) cand.push({ x, z, s, h });
   }
   cand.sort((a, b) => b.s - a.s || a.x - b.x || a.z - b.z);
   const out: Thermal[] = [];

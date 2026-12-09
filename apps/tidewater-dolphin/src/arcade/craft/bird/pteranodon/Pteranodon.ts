@@ -28,15 +28,17 @@ import { PTERANODON, SCALE } from './species';
 
 /** timings inside the model's own launch clip (seconds of clip), read off stills of it in the engine */
 export const LAUNCH = {
-  /** where the clip is held while the player is crouched */
-  crouchAt: 0.9,
-  /** the frame the hands leave the ground */
-  pushAt: 1.55,
-  /** by here the clip is flying: hand over to the flap and glide clips */
-  flyAt: 2.6,
+  /** where the clip is held while the player is crouched (it gathers itself from 0.5 to 1.0 s) */
+  crouchAt: 0.85,
+  /** the frame the hands leave the ground (the forelimbs are at full stretch at 1.25 s; by 1.5 the wings are opening) */
+  pushAt: 1.32,
+  /** by here the clip is flying (two a second from 1.5 s on): hand over to the flap and glide clips */
+  flyAt: 2.3,
   /** seconds from the player's push to leaving the ground */
-  windUp: 0.28,
+  windUp: 0.25,
 };
+/** in the landing clip (the launch reversed): the reach for the ground, the touch, and standing folded */
+export const LANDING = { reachAt: 2.85, touchAt: 3.05, end: 4.5 };
 
 const DEG = Math.PI / 180;
 
@@ -53,7 +55,7 @@ export class PteranodonCraft extends FlyingAnimal {
   private wingAct = 0;
   private biteT = 1e9;
   private dipCool = 0;
-  /** model: metres below the body's origin to the soles when standing; clip facts */
+  /** metres from the soles to the body joint the model is held by, standing; clip facts */
   private readonly footY: number;
   private readonly beatPeriod = 0.5;
   private beatTop = 0;
@@ -62,10 +64,12 @@ export class PteranodonCraft extends FlyingAnimal {
     super(id, 'Pteranodon', PTERANODON, model, host, home, 0x97e2a);
     this.boardRadius = 9;
     this.homeRadius = 30;
-    // how far below its origin its feet are, standing (from the stand clip's first frame)
+    // the model is held by its shoulder girdle: that joint is where "the animal" is, in every clip
+    model.anchor = model.node('notarium_40');
+    // how high that joint stands above the soles (from the stand clip's first frame)
     model.layer('stand').weight = 1;
     model.tick(0);
-    this.footY = -model.bounds(2).min[1] * model.scale;
+    this.footY = (model.nodeLocal(model.anchor)[1] - model.bounds(2).min[1]) * model.scale;
     this.beatTop = this.findBeatTop();
     for (const n of ['stand', 'walk', 'launch', 'flap', 'glide', 'landing', 'bite']) model.layer(n).weight = 0;
     model.layer('stand').weight = 1;
@@ -78,13 +82,11 @@ export class PteranodonCraft extends FlyingAnimal {
     if (tip < 0 || !m.has('flap')) return 0;
     const l = m.layer('flap'), st = m.layer('stand');
     const keep = st.weight; st.weight = 0; l.weight = 1; l.auto = false;
-    const v = { x: 0, y: 0, z: 0, set(x: number, y: number, z: number) { this.x = x; this.y = y; this.z = z; return this; }, applyMatrix4() { return this; } };
     let best = 0, bestY = -1e9;
-    m.place(0, 0, 0, 0);
     for (let i = 0; i < 24; i++) {
       l.time = (i / 24) * this.beatPeriod; m.tick(0);
-      m.nodeWorld(tip, v as never);
-      if (v.y > bestY) { bestY = v.y; best = i / 24; }
+      const y = m.nodeLocal(tip)[1] - m.nodeLocal(m.anchor)[1];
+      if (y > bestY) { bestY = y; best = i / 24; }
     }
     l.weight = 0; st.weight = keep;
     return best;
@@ -152,7 +154,7 @@ export class PteranodonCraft extends FlyingAnimal {
         // it lies on the sea, low, and goes where the wind takes it, slowly
         const w = this.airNow;
         s.x += w.x * 0.03 * dt; s.z += w.z * 0.03 * dt;
-        s.y = this.seaH + 0.18 * SCALE;
+        s.y = this.seaH + 0.22 * SCALE;
         s.psi = wrapPi(s.psi - it.turn * 0.5 * dt);
         s.reserve = Math.min(1, s.reserve + (0.5 * dt) / sp.beat.recoverS);
         this.crouch += (it.crouch - this.crouch) * (1 - Math.exp(-dt / 0.12));
@@ -190,7 +192,7 @@ export class PteranodonCraft extends FlyingAnimal {
         if (this.ground(nx, nz) > this.seaH + 0.1) { s.x = nx; s.z = nz; }
         s.y = Math.max(this.ground(s.x, s.z), this.seaH) + this.footY;
         s.bank *= k; s.theta *= k;
-        if (this.landT > (this.landClean ? 1.4 : 2.8)) { this.mode = 'stand'; this.crouch = 0; this.walk = 0; }
+        if (this.landT > (this.landClean ? LANDING.end - LANDING.touchAt : 2.6)) { this.mode = 'stand'; this.crouch = 0; this.walk = 0; }
         break;
       }
       default: this.mode = 'stand';
@@ -213,19 +215,20 @@ export class PteranodonCraft extends FlyingAnimal {
       this.emit('bird:dip', { species: sp.id, craft: this.id, speed: Math.round(s.airspeed * 10) / 10 });
     }
     // ---- the surface
-    const feet = 0.5 * SCALE;
+    const feet = 0.75 * this.footY;
     if (h <= feet && s.vy <= 0.2) {
       const vh = Math.hypot(s.vx, s.vz), sinkNow = -s.vy;
       const slow = wingOf(sp, 1, 1), vFlare = Math.sqrt((2 * sp.massKg * G0) / (1.2 * slow.area * slow.clMax));
       const clean = vh < 1.35 * vFlare && sinkNow < 2.6;
       if (surf.water) {
         this.mode = 'water'; this.waterT = 0; this.on = 'water';
-        s.vx *= 0.2; s.vz *= 0.2; s.vy = 0; s.y = this.seaH + 0.18 * SCALE; s.bank = 0; s.theta = 0; s.beatsLeft = 0;
+        s.vx *= 0.2; s.vz *= 0.2; s.vy = 0; s.y = this.seaH + 0.22 * SCALE; s.bank = 0; s.theta = 0; s.beatsLeft = 0;
         this.emit('bird:land', { species: sp.id, craft: this.id, on: 'water', clean, speed: Math.round(Math.hypot(vh, sinkNow) * 10) / 10 });
       } else {
         this.mode = 'landing'; this.landT = 0; this.landClean = clean; this.on = 'ground';
         s.y = surf.h + this.footY; s.vy = 0; s.beatsLeft = 0;
-        this.model.restart('landing').time = clean ? Math.max(0, this.model.clipDuration('landing') - 1.4) : Math.max(0, this.model.clipDuration('landing') - 0.9);
+        // the landing clip from the touch: onto its feet and down on all fours (a tumble plays it slowly: it picks itself up)
+        const l = this.model.restart('landing'); l.time = LANDING.touchAt; l.speed = clean ? 1 : (LANDING.end - LANDING.touchAt) / 2.6;
         this.emit('bird:land', { species: sp.id, craft: this.id, on: 'ground', clean, speed: Math.round(Math.hypot(vh, sinkNow) * 10) / 10 });
       }
     }
@@ -246,7 +249,7 @@ export class PteranodonCraft extends FlyingAnimal {
       want.launch = c; want.walk = (1 - c) * smooth(0.05, 0.6, this.walk); want.stand = 1 - want.launch - want.walk;
       tau = 0.15;
     } else if (this.mode === 'water') {
-      want.stand = 1; d.y = this.seaH - 0.45 * this.footY; // low in the water: the body awash
+      want.stand = 1; // low in the water: the body awash, the folded wings and the legs under
     } else if (this.mode === 'launch' && !flying) {
       m.layer('launch').auto = true; want.launch = 1; tau = 0.06;
     } else if (this.mode === 'landing') {
@@ -262,10 +265,14 @@ export class PteranodonCraft extends FlyingAnimal {
       // the bite, over the top of whatever the wings are doing
       let bite = 0;
       if (this.biteT < 1e8) { this.biteT += dt; const T = m.clipDuration('bite'); bite = this.biteT < T ? Math.sin(Math.PI * clamp(this.biteT / T, 0, 1)) * 0.85 : 0; if (this.biteT >= T) this.biteT = 1e9; }
+      // the flare: the landing clip held where it reaches for the ground (wings raised and cupped, feet down), by how far the wing is cambered
+      const flare = 0.85 * smooth(0.1, 0.9, s.camber) * (1 - launch) * (1 - bite) * (1 - this.wingAct);
+      if (flare > 0.01) { const fl2 = m.layer('landing'); fl2.auto = false; fl2.time = LANDING.reachAt; }
+      want.landing = flare;
       want.launch = launch * (1 - bite);
       want.bite = bite;
       want.flap = (1 - launch) * (1 - bite) * this.wingAct;
-      want.glide = (1 - launch) * (1 - bite) * (1 - this.wingAct);
+      want.glide = (1 - launch) * (1 - bite) * (1 - this.wingAct) - flare;
       d.theta = s.theta; d.bank = s.bank;
       tau = 0.12;
     }

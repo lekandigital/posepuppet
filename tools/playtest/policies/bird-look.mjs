@@ -84,6 +84,27 @@ try {
     }
   }
 
+  if (plan.startsWith('clip:')) {
+    // ---- one clip of one animal at n evenly spaced times (or over a stretch of it): clip:<animal>:<clip>:<n>[:<from>:<to>]
+    // seen from the side the sun is on, a little ahead of abeam, and near enough to read
+    const [, id, clip, nS, fromS, toS] = plan.split(':');
+    const a = A[id], h = a.home, big = a.span > 1, n = Number(nS) || 8;
+    const dur = a.clips.find(([c]) => c === clip)[1];
+    const t0 = fromS !== undefined ? Number(fromS) : 0, t1 = toS !== undefined ? Number(toS) : dur * 0.999;
+    const sun = await page.evaluate(() => { const d = window.__app.atmosphere.sunDir.value; return [d.x, d.y, d.z]; });
+    const fx = Math.sin(h.psi), fz = Math.cos(h.psi), lx = Math.cos(h.psi), lz = -Math.sin(h.psi);
+    const side = lx * sun[0] + lz * sun[2] >= 0 ? 1 : -1;
+    const r = big ? a.span * 0.95 : 0.2, near = big ? 0.1 : 0.01, lift = big ? 3.2 : 0.25;
+    const at = [h.x, h.y + lift, h.z];
+    for (let i = 0; i < n; i++) {
+      const t = n === 1 ? t0 : t0 + (i / (n - 1)) * (t1 - t0);
+      await stage(id, { clips: { [clip]: 1 }, time: { [clip]: t }, x: at[0], y: at[1], z: at[2], psi: h.psi });
+      await look([at[0] + side * lx * r + fx * r * 0.35, at[1] + (big ? 0.8 : 0.03), at[2] + side * lz * r + fz * r * 0.35], [at[0], at[1] - (big ? 0.3 : 0), at[2]], near); await wait(450);
+      await shot(page, `${id}-${clip}-${String(i).padStart(2, '0')}-t${t.toFixed(2)}`);
+    }
+    await stage(id, null);
+  }
+
   if (plan === 'homes' || plan === 'all') {
     // ---- where each lives: from afar, from near, and what is round it
     for (const a of info.animals) {

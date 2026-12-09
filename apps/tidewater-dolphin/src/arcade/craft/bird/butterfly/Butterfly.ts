@@ -34,6 +34,8 @@ export interface ButterflyModel {
   /** metres of world to a metre of file */
   scale: number;
   clips: { beat: string; glide: string; takeoff: string; land: string; rest: string; idle: string; spread: string };
+  /** the joint the model is held by (the thorax) */
+  body: string;
   credit: string;
 }
 
@@ -41,6 +43,7 @@ export const MODELS: Record<string, ButterflyModel> = {
   monarch: {
     id: 'monarch', file: 'models/arcade/bird/butterfly/monarch.glb', scale: 1,
     clips: { beat: 'flutter', glide: 'glide', takeoff: 'takeoff', land: 'land', rest: 'rest', idle: 'perched', spread: 'spread' },
+    body: 'thorax_56',
     credit: 'Monarch Butterfly (Danaus plexippus) - Animated, by Animal Animator',
   },
 };
@@ -68,10 +71,12 @@ export class ButterflyCraft extends FlyingAnimal {
     this.C = look.clips;
     this.boardRadius = 6;
     this.homeRadius = 6;
-    // how far below its origin its feet are when it sits (from the resting clip's first frame)
+    // the model is held by its thorax: that is where "the butterfly" is, whatever the wings and legs do
+    model.anchor = model.node(look.body);
+    // how high the thorax sits above the feet (from the resting clip's first frame)
     model.layer(this.C.rest).weight = 1;
     model.tick(0);
-    this.footY = Math.max(0, -model.bounds(1).min[1] * model.scale);
+    this.footY = Math.max(0, (model.nodeLocal(model.anchor)[1] - model.bounds(1).min[1]) * model.scale);
     for (const n of Object.values(this.C)) model.layer(n).weight = 0;
     model.layer(this.C.rest).weight = 1;
     this.homePerch = homePerch;
