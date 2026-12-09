@@ -11,8 +11,9 @@ original and their rows are numbered C- and D-.
 The table was first made at `f3f7a02`. The 59 rows that commits `012f39e` and `580d468` touch were
 checked again against the code and are brought up to date; the others stand as they were. Three
 later commits (to `a46fb2e`: a refused pointer lock is not an error, the record's check counts, a
-`--headed` option in `wt-fly.mjs`) change no row. The rows about browser evidence (A-015, C-009,
-C-065) still describe the record's "Flown in the browser" part as a placeholder, which it still is.
+`--headed` option in `wt-fly.mjs`) change no row. The rows about browser evidence (A-015, C-009, C-065) and the rows the last changes touch
+(the camera's distance, the ground assistance: D-006, A-082, C-022, C-056) were brought up to date by
+hand on 2026-12-09 at `43582b2`, after the final browser flights; the counts below include them.
 
 **Status** is one of:
 
@@ -54,7 +55,7 @@ deferred list (290 to 307).
 
 | Report | Rows | Built | Partly | Not done | Already there (04) | Deferred (Phase 3) | Excluded by Lekan | Not applicable | Needs War Thunder |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| DR-WT-01 | 50 | 19 | 14 | 1 | 6 | 2 | 3 | 3 | 2 |
+| DR-WT-01 | 50 | 20 | 13 | 1 | 6 | 2 | 3 | 3 | 2 |
 | DR-WT-02 | 67 | 45 | 9 | 0 | 0 | 5 | 0 | 3 | 5 |
 | DR-WT-03 | 54 | 28 | 8 | 1 | 2 | 4 | 4 | 1 | 6 |
 | DR-WT-04 | 33 | 15 | 12 | 0 | 1 | 5 | 0 | 0 | 0 |
@@ -65,7 +66,7 @@ deferred list (290 to 307).
 | DR-WT-09 | 30 | 9 | 7 | 0 | 3 | 3 | 7 | 0 | 1 |
 | DR-WT-10 | 21 | 1 | 0 | 0 | 0 | 19 | 0 | 0 | 1 |
 | Follow-up | 14 | 4 | 2 | 0 | 0 | 2 | 1 | 0 | 5 |
-| **All** | **379** | **148** | **73** | **3** | **24** | **61** | **35** | **11** | **24** |
+| **All** | **379** | **149** | **72** | **3** | **24** | **61** | **35** | **11** | **24** |
 
 A `Partly` row is not always something owed: where the part that is missing is itself deferred,
 excluded, a stated choice or a War Thunder measurement, the Note says so. The three `Not done`
@@ -82,7 +83,7 @@ rows are an optional curve (A-063) and two choices the record now states (D-015,
 | A-006 | Per-step order: input, control scheme, Instructor or direct, actuators, mode parameters, solver, integrator, damage | Built | `flyer.ts` substep | In the air: what damage leaves her, Instructor or direct guard, engine, gusts, `airStep` (surface rates, forces, integration), `damageAir`, then 04's state is brought in step. |
 | A-007 | Body tracking gives a normalised pilot command; it never writes pose or coefficients | Already there (04) | 04 `Pilot.ts` pilotStep; `instructor.ts` followAid | 04's stick and lever are kept. With the rigid model a body's stick goes through 04's `assist()` and then `followAid()` to the surfaces. |
 | A-008 | A change of control profile must not alter aerodynamic coefficients; only the preset may | Built | `flyer.ts` substep | `Tune` comes from the preset and from damage only. One exception by choice: `bodyModel: classic` gives a body 04's point mass. |
-| A-015 | Audit before coding (branch, commit, files); afterwards a report of the tests actually run | Partly | `docs/arcade/18-flight.md` | The record names the branch, the base commit, the files and the Node tests with counts. Its "Flown in the browser" part is still a placeholder: no browser result is written down there. |
+| A-015 | Audit before coding (branch, commit, files); afterwards a report of the tests actually run | Built | `docs/arcade/18-flight.md` (Evidence; Commits, and how to merge) | The record names the branch, the base commit, the files, the Node tests with counts and every browser run with its result, the failed ones and the wrongly passed ones among them. |
 | A-016 | Arcade mission code (`src/arcade/`) must not own the aerodynamic Arcade mode | Not applicable | | The report guessed at the layout. Here `src/arcade/` is the whole game layer; the preset is its own file, `flight/modes.ts`. |
 | A-017 | Rigid-body equations of motion in body axes | Built | `model6.ts` airStep | Forces are integrated in world axes (the same thing), moments in body axes with the coupling terms of a diagonal inertia. No product of inertia. |
 | A-038 | Keep aerodynamic damping physical; put extra settling in the control loops; Arcade damping only if measured | Built | `model6.ts` airStep (`clp`, `cmq`, `cnr`); `instructor.ts` instructorAir | Damping derivatives are the same in both presets. The Instructor adds rate feedback on all three axes. |
@@ -141,7 +142,7 @@ Tidewater itself; C-060 to C-063 are its measurements against War Thunder.
 | C-006 | Three separate directions: the aim, the nose, the velocity | Built | `flyer.ts` (`cmd.aim`, `air.q`, `air.v`); `module.ts` state `flight` | The state block gives the aim, the nose and the path's climb angle. Only the aim and the nose are drawn. |
 | C-007 | The aim is matched by the aiming reference, not the zero-lift or body axis | Built | `instructor.ts` NOSE_DATUM | These racers have no gunsight. The fuselage axis as drawn (2 degrees below the zero-lift line) is brought onto the aim and marked. |
 | C-008 | The aim as a cursor state: integrated, filtered, radially limited, cast through the camera | Partly | `controls.ts` update | The mouse turns the aim directly about the camera's up and right. There is no screen cursor and no radius limit: the view follows the aim, so the ring stays near the centre and the aim can be carried anywhere. The report says the usable radius must be measured. |
-| C-009 | Pointer Lock with relative movement; raw (unadjusted) movement where the browser has it, with a fallback | Built | `module.ts` (mousedown, mousemove); `wt-fly.mjs` piece `lock` | In the code. The Node tests and the other browser pieces use the harness in place of the lock; the `lock` piece clicks for a real one. Its result is not in the record. |
+| C-009 | Pointer Lock with relative movement; raw (unadjusted) movement where the browser has it, with a fallback | Built | `module.ts` (mousedown, mousemove); `wt-fly.mjs` piece `lock` | In the code. The Node tests and the other browser pieces use the harness in place of the lock; the `lock` piece clicks for a real one, and in a real window on the box it took the pointer, moved the aim and gave it back (`f4-lock-headed-m33`, in the record). Headless Chrome refuses it. |
 | C-010 | Sensitivity, response curve and smoothing applied by the game, not by the system | Built | `controls.ts` update; `sheet.ts`; `test/controls.ts` | Sensitivity and inversion are tested. The curve (exponent 0.6 to 2 in the sheet) and smoothing (0 to 0.1 s) have no test. Both are near the report's starting ranges (0.8 to 2.0; 0 to 0.10 s). |
 | C-011 | Large changes and reversals: the aim may flip at once, the aircraft follows by roll, lift and control power | Built | `test/mouseaim.ts` (90 degree turn, reversal) | The lag is asserted: more than 40 degrees off the aim one second after a 90 degree swing. |
 | C-012 | Guidance by vectors and quaternions, so inverted flight is not ambiguous | Built | `instructor.ts` instructorAir; `test/mouseaim.ts`, `test/handling.ts` | The error is taken in her own axes from the quaternion. Tested over the top of a loop, through a roll onto her back, and from a start on her back. |
@@ -197,7 +198,7 @@ Tidewater itself; C-060 to C-063 are its measurements against War Thunder.
 | C-062 | Acceptance against War Thunder traces (response times and rates within 10 %, bank and pitch within 3 degrees, surface signs) | Needs War Thunder | | No trace exists. |
 | C-063 | Blind comparison by experienced War Thunder Mouse Aim players | Needs War Thunder | | No person has flown it. |
 | C-064 | Table of starting ranges for the tuning parameters | Not applicable | | Ranges to search, not features. Where a value here lies in its range is said in the rows above. |
-| C-065 | Final report: files changed, reasons, parameters with units, test output, open uncertainty, a War Thunder calibration checklist | Partly | `docs/arcade/18-flight.md` | Files, reasons, the tests and what is not known are there. Browser results are a placeholder. The calibration step is one row of the Phase 3 plan, not a checklist. |
+| C-065 | Final report: files changed, reasons, parameters with units, test output, open uncertainty, a War Thunder calibration checklist | Partly | `docs/arcade/18-flight.md` | Files, reasons, the tests, the browser results and what is not known are there. The calibration step is one row of the Phase 3 plan, not a checklist. |
 | C-066 | No War Thunder code, assets or audio; open-source references studied, not copied | Built | `instructor.ts` header | The header says the behaviour is from published descriptions and the mathematics is ordinary. Nothing in the files read looks taken from elsewhere. |
 | C-067 | File plan (`Pilot.ts` as coordinator, new files under `flight/`) | Not applicable | | Written without sight of the repository. As done: new files in `src/arcade/flight/` and one hook in 04's `Sortie.ts`; `Pilot.ts`, `FlightPhysics.ts`, `Seaplane.js` and the kernel are not edited. |
 

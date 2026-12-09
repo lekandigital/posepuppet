@@ -35,7 +35,7 @@ report asked for and what became of it is `18-flight-coverage.md`.
 | The page: wraps each `fly` craft, places the camera, state block, harness hook | `flight/module.ts` |
 | URL flags | `flight/flight.flags.ts`: `flyControls`, `flyProfile`, `flyMode`, `flyBody`, `flyHarness`, `flyDebug` |
 | A flight by mouse and keys in the browser: stills, samples, a film | `tools/playtest/policies/wt-fly.mjs` |
-| Tests | `test/arcade/flight/{mouseaim,controls,camera,modes,damage,energy,body,handling}.ts` and `_fly.ts` (a real `Sortie` with a flyer, no screen): 254 checks |
+| Tests | `test/arcade/flight/{mouseaim,controls,camera,modes,damage,energy,body,handling}.ts` and `_fly.ts` (a real `Sortie` with a flyer, no screen): 279 checks |
 
 One edit to a file of another owner: in 04's `Sortie.ts`, the fixed step of the `free` phase calls
 `this.flyer.substep(this, h)` when a flyer is set, in place of its two lines `assist(); flightStep();`
@@ -222,7 +222,10 @@ they sit behind a renderer seam (`reticle.attach(renderer)`), so Glass replaces 
 touching this layer. The shapes are this game's own.
 
 The sheet (K) holds the preset, the profile, whether a body may take her and what it flies, the
-mouse, the pad, the Instructor's switches, the camera and every key. It opens whoever is flying. It is one file with no dependencies, light and dark from the system's colour scheme.
+mouse, the pad, the Instructor's switches, the camera (its distance, how far the horizon follows
+her bank, the wider view at speed, shake) and every key. It opens whoever is flying, and stands
+above the game's rail and prompt. It is one file with no dependencies, light and dark from the
+system's colour scheme (both photographed in the page: `f4-sheet-m33`).
 Settings are saved with the player's progress (`progress.section('flight')`).
 
 ## Arcade and Realistic
@@ -380,32 +383,37 @@ unchanged, and `telemetry().rev` and `.rpm` carry the propeller's speed in the a
 
 ## Evidence
 
-**1. Proven without a screen (Node, on the box).** `tools/arcade/check.sh`: all pass, 745 arcade
-checks in 27 files; 254 of them, in 8 files, are this layer's, and 04's own are unchanged. (On the
+**1. Proven without a screen (Node, on the box).** `tools/arcade/check.sh`: all pass, 770 arcade
+checks in 27 files (on `ef0e19a`, and the same on its trial merge with the Moanara world); 279 of them, in 8 files, are this layer's, and 04's own are unchanged. (On the
 box the golden-signals check compares 18 streams, not the Mac's 23: the others need tapes that are
 kept on the Mac only. It was not run on the Mac.) In a trial merge with the Moanara world
-(`fly-box.sh trial`, 04's tool): the flight and seaplane checks and the archipelago's own 18 pass.
+(`fly-box.sh trial`, 04's tool) the whole of `check.sh` passes too, the archipelago's own checks among them.
 
-- `flight/mouseaim.ts` (63): each aircraft, Arcade and Realistic, through 04's real `Sortie`: off
+- `flight/mouseaim.ts` (84): each aircraft, Arcade and Realistic, through 04's real `Sortie`: off
   the water under Mouse Aim; settles on the aim wings level; a 5 degree step; a 90 degree turn
   (banks, pulls, lags, rolls out level); a reversal (ailerons over at once, unloaded through level);
   6 degrees down pushed, 70 degrees down rolled over and pulled; over the top of a loop; a held roll
   key and its hand-back; the approach to the stall; a dive at the sea with and without ground
-  assistance; an alighting judged by 04's rule.
-- `flight/controls.ts` (33): the defaults and where they come from; who is flying; the throttle and
+  assistance; and alightings judged by 04's rule: throttle closed at 300 m with the ring left 8 and
+  4 degrees under the horizon, on it, 10 and 25 above it, and in a wind (every one an arrival 04
+  does not call hard, 0.2 to 1.2 m/s); with power left on (held off the water, then let down when
+  the throttle is closed); and with the assistance off (hard or worse).
+- `flight/controls.ts` (36): the defaults and where they come from; who is flying; the throttle and
   the engine key; the mouse as aim, as view and as stick; keys over the Instructor; opposing keys;
   the pad; saved settings made whole.
-- `flight/camera.ts` (19): framing; the view follows the aim; the horizon's share of her bank; no
+- `flight/camera.ts` (24): framing (her wings about a third of the picture's width, the ring clear of her
+  fin; further back when set so); a swell read a quarter of a second late, which puts a fixed
+  clearance under the surface and does not put this camera there; the view follows the aim; the horizon's share of her bank; no
   flip over the top; a steady hand goes right round; free look, look back, zoom, cockpit, eased
   changes; inertia; the sea and the ground; 30 / 60 / 120 frames a second; shake only from real causes.
 - `flight/modes.ts` (20): the table above. `flight/energy.ts` (20): the physics list above.
-- `flight/damage.ts` (25): the rule (time above the limit; gone when eased; Arcade unbreakable;
+- `flight/damage.ts` (27): the rule (time above the limit; gone when eased; Arcade unbreakable;
   flutter; hard arrivals; mending), and in flight: the Instructor's hardest turn stays inside her
   structure; the stick hauled back out of a fast dive strains or breaks her in Realistic and not in
   Arcade; a power dive past her never-exceed speed; hurt, she rolls and flies more slowly and still
   answers the aim.
 - `flight/body.ts` (21): 04's body sorties on the rigid aircraft, both presets.
-- `flight/handling.ts` (44): by hand with no Instructor (a roll at 04's rate, a loop held at three
+- `flight/handling.ts` (47): by hand with no Instructor (a roll at 04's rate, a loop held at three
   and a half g, inverted flight, a steady sideslip); a spin and the Instructor's recovery from it in
   four to five seconds, and no spin in Arcade; an accelerated stall; level acceleration; the
   throttle; a glide and an alighting with the engine stopped; Mouse Aim from her back, with the
@@ -422,46 +430,63 @@ tables raised a page error.
 
 The set piece (`sortie`): board, start, cast off, off the water under Mouse Aim, level, a 90 degree
 turn, free look, look back, zoom, the close and cockpit views, a reversal, a loop, a held roll key,
-down again, and an alighting judged by 04's rule. Every one below flew all of it and alighted with
-no mishap, and has a film.
+down again with the throttle closed, and an alighting judged by 04's rule.
 
-| Run | Code | Aircraft | In the air | Top speed | Top height | Load |
+**The final set** (code `07d504c`: the camera at 1.5 spans, the ground assistance as it is now).
+Every one flew all of it, with no mishap and an arrival 04 does not call hard:
+
+| Run | Aircraft | In the air | Top speed | Top height | Load | Arrival |
 |---|---|---|---|---|---|---|
-| `p1-m33-arcade` | `0b23c25` | M.33 Arcade | 135 s | 330 km/h | 478 m | -0.8 to 5.8 g |
-| `p1-s6b-realistic` | `0b23c25` | S.6B Realistic | 164 s | 501 km/h | 1003 m | -0.7 to 6.1 g |
-| `p1-mc72-arcade` | `0b23c25` | M.C.72 Arcade | 172 s | 605 km/h | 1149 m | -1.1 to 8.2 g |
-| `f-sortie-m33-realistic` | `012f39e` | M.33 Realistic | 150 s | 328 km/h | 406 m | -0.4 to 4.5 g |
-| `f-sortie-s6b-arcade` | `012f39e` | S.6B Arcade | 325 s | 537 km/h | 1492 m | -1.2 to 8.2 g |
-| `f-sortie-mc72-arcade` | `012f39e` | M.C.72 Arcade | 180 s | 602 km/h | 1077 m | -1.1 to 8.3 g |
-PENDING-SORTIES
+| `f3-sortie-m33-arcade` | M.33 Arcade | 192 s | 326 km/h | 472 m | -0.9 to 5.6 g | 0.4 m/s at 135 km/h |
+| `f3-sortie-m33-realistic` | M.33 Realistic | 152 s | 295 km/h | 445 m | -0.5 to 4.5 g | 0.7 m/s at 133 km/h |
+| `f3-sortie-s6b-realistic` | S.6B Realistic | 156 s | 501 km/h | 969 m | -0.7 to 6.5 g | 1.8 m/s at 219 km/h |
+| `f3-sortie-mc72-arcade` | M.C.72 Arcade | 196 s | 604 km/h | 1163 m | -1.1 to 8.2 g | 0.3 m/s at 209 km/h |
+| `f3-moanara-m33-arcade` | M.33 Arcade, in the Moanara world | 156 s | 330 km/h | 479 m | -0.9 to 5.5 g | 0.3 m/s at 128 km/h |
+| `f3-moanara-s6b-arcade` | S.6B Arcade, in the Moanara world | 158 s | 540 km/h | 1000 m | -1.1 to 8.2 g | 1.0 m/s at 208 km/h |
+| `f4-sortie-mc72-realistic` (code `ef0e19a`) | M.C.72 Realistic | 298 s | 549 km/h | 1135 m | -0.7 to 6.3 g | 0.7 m/s at 207 km/h |
+| `f4-moanara-m33-realistic` (code `ef0e19a`; the short piece: off the water, a 90 degree turn, back onto it) | M.33 Realistic, in the Moanara world | 45 s | 262 km/h | 76 m | -0.4 to 3.8 g | 1.4 m/s at 162 km/h |
 
-In each, the 90 degree turn ended 89 to 93 degrees round with the nose within about a degree of
-the aim, and she came out of the loop wings level. (The S.6B Arcade's descent from 1500 m outlasted
-one of the script's waits; she alighted cleanly all the same.)
+In each, the 90 degree turn ended 91 to 94 degrees round with the nose within about a degree of the
+aim, and she came out of the loop wings level. The six-minute sorties have films, but for the S.6B's in the Moanara world.
+
+**In the Moanara world** means a trial merge with `bodyarcade-tidewater-archipelago` at `aa4cfad`,
+made on the box by 04's `fly-box.sh trial` (nothing was merged or committed anywhere). The merge
+type-checks and passes `check.sh` whole (770 arcade checks), and the three flights above took off from
+its bay, flew over its sea and came back to it.
 
 The other pieces:
 
 | Piece | Run | What happened |
 |---|---|---|
-| Direct controls, keys only | `f-direct-s6b-realistic` | The S.6B in Realistic off the water at 213 km/h against her swing (the guard meets it), banked 75 degrees right, then left, levelled by hand |
-| The mouse as a stick | `f-joystick-m33-arcade` | The M.33 off the water, banked each way, held |
-| A stall by hand | `p2-stall-m33-realistic` | M.33 Realistic, guard off, stick held back 14 s: angle of attack 20.1 degrees, a wing dropped; given back to the Instructor she was on the aim, wings level, 6 s later and 100 m lower. Film |
-PENDING-STALL
+| A power dive, Realistic | `f3-dive-mc72-realistic` | M.C.72 from 3600 m at full power: 948 km/h (her never-exceed speed here is 822). She fluttered, the engine and airframe were hurt and said so, she shook herself apart, went in, and was towed back to her mooring. Film. `f2-dive-m33-realistic`: the M.33 the same at 465 km/h (hers is 390) |
 | A power dive, Arcade | `f-dive-m33-arcade` | M.33 from 1700 m: 512 km/h (her level top speed is 342), no flutter, nothing broke, pulled out |
-PENDING-DIVE
+| The camera in a high sea | `f2-opensea-moanara-before`, `f3-opensea-moanara-after` | A slow taxi 1.5 km off Moanara, 24 stills a second and a half apart. Before the change: in 2 of 24 she is all but hidden behind a crest with the camera at the surface (and one still of an earlier run is from under it). After: in all 24 she is in the picture and the camera is above the sea |
 | A body, no keys | `p2-body-m33-arcade`, `p2-body-s6b-realistic` | 04's own `fly-sortie.mjs` (a synthetic body through the real body-input chain) on the rigid aircraft: PASS both, "boarded, cast off, took off, flew out and back, alighted, taxied in and stepped off, by body, with no mishap" |
 | 04's keys and camera | `p2-classic-m33` | `?flyControls=classic`: stills to set beside the new camera's |
-| Pointer Lock | `f-lock-headed-m33` | A real window (under `xvfb-run`): a click on the picture took the pointer, 120 pixels of mouse moved the aim 15.5 degrees, unlocking gave it back. Headless Chrome refuses the lock (`f-lock-m33`: "WrongDocumentError"); the page takes a refusal quietly |
-PENDING-OTHER
+| A stall by hand, Realistic | `f4-stall-m33-realistic`, `f4-stall-s6b-realistic` | Slowed under the Instructor to near her stalling speed in level flight, then the stick held right back by hand for 12 s with the guards off. M.33: 25.2 degrees of angle of attack, and a wing dropped to 80 degrees of bank at 124 km/h; given back to the Instructor she was on the aim, wings level, 8 s later and 75 m lower (film). S.6B: 24.6 degrees, a wing dropped to 139 degrees at 191 km/h; recovered 8 s later, 270 m lower |
+| The same hands, Arcade | `f4-stall-m33-arcade`, `f4-stall-s6b-arcade` | M.33: held at 27.5 degrees down to 95 km/h (her stalling speed is 111): she mushes with her wings within 2 degrees of level. S.6B: 26.4 degrees, 149 km/h, within 14 degrees. No wing drops |
+| After breaking up | `f4-dive-mc72-realistic` | The same dive on the last code (948 km/h, fluttered, broke up): towed home with the lever closed and the engine stopped. (Before `a6a97f8` she started her engine again at her mooring, the lever having been left open.) Film |
+| Direct controls, keys only | `f4-direct-s6b-realistic` | The S.6B in Realistic off the water at 216 km/h against her swing (the guard meets it), banked 81 degrees right, then left, levelled by hand |
+| The mouse as a stick | `f4-joystick-m33-arcade` | The M.33 off the water at 170 km/h, banked 30 degrees each way, held |
+| Pointer Lock | `f4-lock-headed-m33` | A real window (under `xvfb-run`): a click on the picture took the pointer, 120 pixels of mouse moved the aim 15.5 degrees, unlocking gave it back. Headless Chrome refuses the lock (`f-lock-m33`: "WrongDocumentError"); the page takes a refusal quietly |
+| The flight sheet | `f5-sheet-m33` | K opens it at the berth, above the game's rail and prompt, in the light scheme and the dark; a preset and a profile chosen in it are kept; K closes it. 21 buttons, 19 sliders and switches ("Camera distance" among them), 14 keys |
 
-**In the Moanara world** (a trial merge with `bodyarcade-tidewater-archipelago` at `aa4cfad`, made on
-the box by 04's `fly-box.sh trial`; nothing was merged or committed anywhere): PENDING-MOANARA
+**Earlier sets, kept, and what is wrong with them.** `p1-m33-arcade`, `p1-s6b-realistic`,
+`p1-mc72-arcade` (code `0b23c25`, the Phase 1 checkpoint) and `f-sortie-m33-realistic`,
+`f-sortie-s6b-arcade`, `f-sortie-mc72-arcade`, `f2-moanara-m33` (`012f39e`, `f604b25`) flew the
+same set piece with the same figures in the air, the camera at 2.4 spans. **Their arrivals were
+hard**: 3.2 to 5.6 m/s, where 04 calls anything over 2.6 hard. The script left the ring above the
+horizon with the throttle closed, and the Instructor of the time held her at the edge of her stall
+all the way down. No mishap was counted, so each result said `mishaps: 0` and was read as a clean
+flight; from `104def8` on, each also carries two `flight:damage` events that say otherwise. The
+ground assistance was reworked for it (`07d504c`), the test flies the approach seven ways, and the
+script now records the arrival and fails on a hard one.
 
 **Runs that failed, and why** (their folders are kept):
 
 - `p2-direct-s6b-realistic`, `p2-joystick-m33-arcade`: "never left the water". Real faults, found
   by these runs and fixed (`e4bbd5e`: direct controls did not meet the take-off swing; `fd63d27`: the
-  mouse stick sprang back to its centre and could not hold a pull), and flown again above.
+  mouse stick sprang back to its centre and could not hold a pull), and flown again.
 - `p2-dive-m33-arcade`, `p2-dive-mc72-realistic`: flew into the sea. The script's fault (too little
   height to pull out); it climbs higher now.
 - `f-dive-mc72-realistic`: pulled out at 816 km/h, six short of her never-exceed speed, so it showed
@@ -470,12 +495,22 @@ the box by 04's `fly-box.sh trial`; nothing was merged or committed anywhere): P
   fixed 1.7 s; the page was busy, the lever reached 30 % and she taxied out to sea for four minutes.
   Probed by itself the lever went to full and she ran to 147 km/h on the water. The script now holds
   the key until the lever is open. (Its last still is how the camera fault in a high sea was seen.)
+- `p2-stall-…`, `f3-stall-…`: these said `ok` and should not have. The stall piece took the stick at
+  cruising speed and hauled it back, which is a pull-up into a loop, and read the top of the loop
+  as a dropped wing: the S.6B in Arcade "dropped a wing" to 178 degrees with her wings level
+  throughout. (The M.33 in Realistic did depart in hers: a flick out of the pull-up at 5 g, and
+  later a real drop at 100 km/h.) The piece now slows her to her stalling speed in level flight
+  first, and counts a wing drop only with the nose near the horizon: the `f4-stall-…` rows above.
 - `smoke-m33` (the first run of all): flew, but the page asked for one file that was not there (a
   404 the script now sets apart from errors of the game).
 
 **3. Looked at.** Stills and contact sheets of every stage of the set piece. Found by looking, and
 fixed: a steady pull did not carry the aim over the top (the camera re-levelled under the hand); an
-on-water hint named 04's key.
+on-water hint named 04's key; the camera at the surface of a high sea; the game's rail and prompt
+drawn across the flight sheet; and, towed home after breaking up, she started her engine again by
+herself (the lever had been left open). Seen by Lekan in the stills and changed: the aircraft too
+far from the camera. Found only by reading the samples, not by looking: the hard arrivals, and a
+"stall" that was a loop.
 
 **4. Not done by anyone.** No person has flown it. Nothing was measured against War Thunder: the
 research measured nothing and neither did this work, so no figure here is claimed as War Thunder's.
@@ -505,7 +540,7 @@ branch, or deployed. It is built on `game/04-seaplanes` and contains it up to `4
 | Phase 1 checkpoint | tag `flight-phase1` = `0b23c25` |
 | Phase 2 | `ab386fb` to `012f39e` |
 | After the browser flights | `d218d8c` (a refused pointer lock), `38159c6` (the camera and a high sea), `07d504c` (the camera closer; the ground assistance reworked), `16523df` (the sheet above the rail) |
-| Tip | COMMITS-TIP |
+| Tip of the code | `a6a97f8`; the browser script after it to `43582b2`; then the record |
 
 - **What it touches outside its own folders:** five lines of 04's `Sortie.ts` (the `flyer` seam).
   Everything else is new files under `src/arcade/flight/`, `test/arcade/flight/`,
@@ -516,8 +551,8 @@ branch, or deployed. It is built on `game/04-seaplanes` and contains it up to `4
   this work's: `tools/playtest/lib/browser.mjs`, where 04's copy is the one to keep (04's entry in
   `DECISIONS.md`). No file of the world, the terrain or the water is touched, and nothing here
   assumes a place: the camera asks the terrain its height and the page the sea's, wherever she is.
-- **To check after merging:** `tools/arcade/check.sh` (748 arcade checks before this work's last
-  additions; COMMITS-CHECK), then on the box `tools/playtest/policies/fly-box.sh sync`, `serve`, and
+- **To check after merging:** `tools/arcade/check.sh` (770 arcade checks in 27 files on
+  this branch by itself), then on the box `tools/playtest/policies/fly-box.sh sync`, `serve`, and
   `fly-box.sh run 'node tools/playtest/policies/wt-fly.mjs "$W/out/after-merge" http://127.0.0.1:<port> m33 arcade sortie'`:
   `result.json` must say `ok: true` with `arrival.hard: false`.
 - **To have the aircraft exactly as 04 left them:** `?flyControls=classic&flyBody=classic` (or the
