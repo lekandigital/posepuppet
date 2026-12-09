@@ -11,10 +11,10 @@ the power ten for a regular rower and for a whole-stroke one; the regatta in the
 rowboat and seated. Eleven of the twelve `row-*` policies, and the contract's `tw-row` and
 `tw-row-boat`. **Looked at, three rounds:** both boats at rest, aboard, under way, turning, in the
 outer bay's sea, holding water and coming in, from the chase camera and from above, abeam and
-ahead: 148 staged stills, and where a picture could not settle a question, a measurement in the
+ahead: 204 staged stills in four sets, and where a picture could not settle a question, a measurement in the
 page. What the looking found is in "Level 3". **Still owed:** one policy (`row-crossing-lazy`),
 Keel's five policies at the last commit (`check.sh --play`), a last look at two things added after
-the third set of stills (white water at a working blade, blades laid on the water at rest), and
+the last stills (the blade's depth on the pull was corrected after the fourth set), and
 every clip: a recorded run needs 12 GiB free on the Mac and it had 8 to 10 all day. The Mac was
 the limit throughout; the checks now run on the box.
 
@@ -64,9 +64,10 @@ the limit throughout; the checks now run on the box.
 - **The blades meet the water where the water is.** The dip angles were right only for a boat
   lying level at her design draft: under way in a sea one blade rowed the air and the other dug
   (the first stills of her under way). Each blade is now set every frame against the sea amidships,
-  deeper for the pull and higher for the recovery the rougher the sea is. Measured rowing in the
-  page: the blade's tip 18 to 24 cm under the true sea at the blade during the pull, the whole
-  blade never out; on the recovery a blade touches the water 1 to 5 % of the time.
+  by its tip: 26 cm under for the pull (the oar slopes down to its tip and a squared blade stands
+  10 cm above its own axis, so that is a blade just covered), 16 cm clear for the recovery, both
+  more the rougher the sea is. On the recovery a blade touches the water 1 to 5 % of the time
+  (measured in the page).
 - **A resting rower lays the blades on the water**, and they hold her: 0.13 m/s of drift in a
   7 m/s breeze dead astern. The wind a rowing boat feels is half of Tidewater's (the wind at the
   water in the lee of the island). With the whole of it a rower paddling gently in was blown away
@@ -200,8 +201,7 @@ The chase camera under way is low and close (scull 6.4 m back, 1.25 m up; nearer
 speed; field of view 62) with a soft follow, so the hull is seen to pull away on the drive. Near the
 float it rises to 2.7 m and 7.5 m back, because the fleet's camera is not kept out of the float.
 A bow wave peels off the stem above 1.4 m/s; each catch throws a splash, each release leaves a
-puddle, and white water is left where a pulling blade's loom enters the sea (Tidewater's water is
-so clear that a blade 19 cm under looked dry in every still). Splashes are put at the sea's own
+puddle, and white water is left where a pulling blade's loom enters the sea. Splashes are put at the sea's own
 height where they are: `ctx.waterH` is the sea at the camera, up to a metre off in this sea.
 Looked at in stills: the scull from astern reads as a boat being rowed, hull and rower centred,
 horizon level. Speed itself cannot be judged from stills. A rowing boat counts as home within
@@ -325,9 +325,9 @@ nothing they exercise was changed since except the wind and the home radius).
 at the float, under way in the inner bay (blades in, blades out), turning, in the outer bay's sea,
 holding water and coming in, each from the chase camera and from a free camera above, into the
 cockpit, abeam, at a blade, on the quarter and ahead. It rows by keyboard and puts the boat
-somewhere by hand: it shows how she looks, never that a body can row her. Three sets on
-9 December (42, 50 and 56 stills), each looked at as contact sheets and the doubtful ones at full
-size. The third set's sheets are in the run record.
+somewhere by hand: it shows how she looks, never that a body can row her. Four sets on
+9 December (42, 50, 56 and 56 stills), each looked at as contact sheets and the doubtful ones at
+full size. The third set's sheets are in the run record.
 
 **Round 1 (04:56), found:**
 - Under way, seen from above, one oar was buried to its neck and the other's blade was in the air;
@@ -346,13 +346,21 @@ size. The third set's sheets are in the run record.
   boat being rowed. The kernel's stand-in cards cover the water just astern of her (07's to redo).
 - In the abeam close-up the buried blade looked as if it hung in the air above the water.
 
-**Round 3 (05:06), found:**
-- The same blade again, in both boats. Measured in the page instead: rowing, the blade's tip was
-  18 to 24 cm under the true sea at the blade; with the free camera out, between 34 cm under and
-  level with it. **It was in the water and looked dry**: the water is that clear, and nothing marked where the loom
-  went in. White water is now left there while a blade pulls. (Added after the third set: not yet
-  looked at.)
+**Round 3 (05:06), found, and got wrong:**
+- The same blade again, in both boats. I measured in the page instead and read the measurement
+  wrongly: the blade's TIP was 2 to 34 cm under the sea at the blade, and I concluded the blade
+  was in the water and only looked dry because the water is clear. I added white water where a
+  pulling blade's loom enters the sea, which is worth having in any case.
 - In the outer bay's sea from above and into the cockpit: the whole deck white, no sea inside.
+
+**Round 4 (06:00), found:**
+- The blade still hung over the water in the close-up. The stills had been right. The oar slopes
+  down to its tip and a squared blade stands 10 cm above its own axis: with the tip 14 cm under,
+  about half the blade is in the air. The pull is now set 26 cm under at the tip (25 in the
+  rowboat), and the design angles are worked out the same way, so the handles the rig predicts for
+  prompt 12 are the handles drawn. **Not looked at since** (the fix is checked in the closed loop
+  only: both tips at their depth, heeled and riding high).
+- From the chase camera under way: a splash and a little white water at each blade; not too much.
 
 **What a still cannot tell** and no clip exists to tell: the surge on each stroke, the water
 going by, the row of puddles astern, the camera's follow, whether the froth at the blade is too
@@ -390,7 +398,8 @@ Lines are in `COORDINATION/HUMAN_TEST_ADDITIONS.md` (03-oars).
 | The shell rides the higher of the sea amidships and the sea at her ends | A straight hull cannot follow a sea that curves under her and the renderer does not let her part it. Of the two ways to be wrong, bridging a trough (her middle a little clear) reads as a boat; her deck through a crest reads as a fault. Chosen against the recorded sea: the mean of three points put her deck under 16 to 51 % of the time in the outer bay, the envelope 3 to 29 % |
 | Each blade is set against the sea amidships, not against the hull | The design angles rowed the air on one side. The sea amidships is a better guide to the sea at a blade than amidships plus the slope there (recorded: 9 cm against 20), and there are no query points for the blades themselves |
 | A rowing boat feels half the wind, and a resting rower lays the blades on the water | The whole of a 7 m/s breeze sails a shell with 3.5 N of drag at 1 m/s off at over a metre a second and beat a rower paddling in. Half is the wind at the water in the lee of the island; blades on the water are what a sculler does to sit still |
-| White water where a pulling blade's loom enters the sea | Tidewater's water is clear enough that a blade 19 cm under looks dry. Without something at the surface nobody can see that she is rowing the water |
+| White water where a pulling blade's loom enters the sea | So that the pull can be seen from the chase camera, 6 m astern, where the blades are a few pixels |
+| The pull's depth is given by the blade's tip, 26 cm under | A depth given for the blade's middle on its axis leaves the upper half of a squared blade in the air on a sloping oar. I mistook that for clear water for an hour; the stills were right |
 | A boat in hand stays where she is while the free camera is out | The fleet passes "not active" for its craft in hand then; taken as "nobody aboard" it sent her home |
 | The tests run on the box first; the real tapes do not go there | Lekan's instruction of 2026-12-08 (box first). The tapes are private landmark recordings of real people and stay on the Mac; the three tests that read them are run there |
 
