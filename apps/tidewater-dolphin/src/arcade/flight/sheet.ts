@@ -110,6 +110,10 @@ export function buildSheet(settings: FlightSettings, onChange: () => void, doc: 
     range(body, 'Response curve', '1 is straight; more makes a fast hand count for more', 0.6, 2, 0.05, () => S.curve, (v) => { S.curve = v; });
     range(body, 'Smoothing', 'seconds', 0, 0.1, 0.005, () => S.smoothing, (v) => { S.smoothing = v; }, (v) => v.toFixed(3));
     range(body, 'Free look sensitivity', '', 0.2, 3, 0.05, () => S.lookSensitivity, (v) => { S.lookSensitivity = v; });
+    if (S.profile === 'mouseJoystick') {
+      range(body, 'Stick travel', 'mouse joystick: how far the stick moves for the same hand', 0.2, 3, 0.05, () => S.stickSensitivity, (v) => { S.stickSensitivity = v; });
+      range(body, 'Stick comes back to centre', 'per second; 0 leaves it where your hand left it', 0, 3, 0.1, () => S.stickCentre, (v) => { S.stickCentre = v; }, (v) => v.toFixed(1));
+    }
 
     body.appendChild(el('h3', 'The Instructor'));
     check(body, 'Keeps her out of the sea and the ground', 'Limits bank near the surface, pulls out of a dive that would not clear, and lets her down gently to alight', () => S.groundAssist, (v) => { S.groundAssist = v; });

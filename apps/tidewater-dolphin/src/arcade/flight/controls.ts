@@ -68,7 +68,8 @@ export interface FlightSettings {
   preset: 'arcade' | 'realistic';
   /** Mouse Aim: 1 = 0.126 degrees of aim for each count the mouse moves; the response curve's exponent (1 = straight); smoothing, seconds */
   sensitivity: number; invertY: boolean; curve: number; smoothing: number;
-  /** mouse joystick: stick travel per count, and how fast it comes back to centre, per second (0 = it stays) */
+  /** mouse joystick: stick travel per count, and how fast it comes back to centre, per second (0 = it stays where the
+   *  hand left it, as a stick held by a hand does; found in the browser: with any centring a pull cannot be held) */
   stickSensitivity: number; stickCentre: number;
   /** the Instructor's switches */
   groundAssist: boolean; spinGuard: boolean;
@@ -92,7 +93,7 @@ export function defaultSettings(): FlightSettings {
   return {
     scheme: 'wt', profile: 'mouseAim', preset: 'arcade',
     sensitivity: 1, invertY: false, curve: 1, smoothing: 0,
-    stickSensitivity: 1, stickCentre: 0.6,
+    stickSensitivity: 1, stickCentre: 0,
     groundAssist: true, spinGuard: true, directGuard: true,
     shake: 1, horizonRoll: 0.1, cockpitRoll: true, lookSensitivity: 1, speedFov: 4, bodyModel: 'rigid',
     gamepad: true, deadzone: 0.12, bindings,

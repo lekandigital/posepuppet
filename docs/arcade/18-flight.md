@@ -12,9 +12,11 @@ commits merged (`a9576f6`, up to `d3ddd77`).
 The rules everyone works to are in `CONTRACT.md`. This file is the record: what was built, why it
 is built that way, what each level of evidence shows, and what is left.
 
-**Status: Phase 1 (controls, camera, the flying itself) is built and flown in the browser; Phase 2
-(Arcade and Realistic flight, engine, feedback, damage) is next.** The sections marked *Phase 2*
-below say what exists so far and are completed as that work lands.
+**Status: Phase 1 (controls, camera, the flying itself) and Phase 2 (Arcade and Realistic flight,
+engine and feedback, simple damage) are built, tested without a screen and flown in the browser on
+the box. No person has flown it, and nothing was measured against War Thunder.** Phase 3 is a plan
+only (at the end). The Phase 1 checkpoint is tag `flight-phase1` (`0b23c25`). What each research
+report asked for and what became of it is `18-flight-coverage.md`.
 
 ## What was built
 
@@ -23,16 +25,17 @@ below say what exists so far and are completed as that work lands.
 | Vectors and quaternions, exact springs and decays (no engine) | `src/arcade/flight/vec.ts` |
 | The airborne aircraft as a rigid body, on 04's airframes | `flight/model6.ts` |
 | The Virtual Instructor: an aim in, three control surfaces out | `flight/instructor.ts` |
-| Simulation presets: Arcade, Realistic (provisional until Phase 2) | `flight/modes.ts` |
+| Simulation presets: Arcade, Realistic | `flight/modes.ts` |
+| Simple damage; a fixed-pitch propeller's speed in the air | `flight/damage.ts` |
 | Who flies her and with which model; the hand-overs to and from 04's water model | `flight/flyer.ts` |
 | Keys, mouse, pad; profiles; settings; who has the aircraft | `flight/controls.ts` |
 | The camera | `flight/camera.ts` |
 | The two marks (the aim's ring, her nose's cross), behind a renderer seam | `flight/reticle.ts` |
 | The flight controls sheet (K) | `flight/sheet.ts` |
 | The page: wraps each `fly` craft, places the camera, state block, harness hook | `flight/module.ts` |
-| URL flags | `flight/flight.flags.ts`: `flyControls`, `flyProfile`, `flyMode`, `flyHarness`, `flyDebug` |
+| URL flags | `flight/flight.flags.ts`: `flyControls`, `flyProfile`, `flyMode`, `flyBody`, `flyHarness`, `flyDebug` |
 | A flight by mouse and keys in the browser: stills, samples, a film | `tools/playtest/policies/wt-fly.mjs` |
-| Tests | `test/arcade/flight/{mouseaim,controls,camera}.ts` and `_fly.ts` (a real `Sortie` with a flyer, no screen) |
+| Tests | `test/arcade/flight/{mouseaim,controls,camera,modes,damage,energy,body}.ts` and `_fly.ts` (a real `Sortie` with a flyer, no screen): 204 checks |
 
 One edit to a file of another owner: in 04's `Sortie.ts`, the fixed step of the `free` phase calls
 `this.flyer.substep(this, h)` when a flyer is set, in place of its two lines `assist(); flightStep();`
@@ -50,8 +53,11 @@ One edit to a file of another owner: in 04's `Sortie.ts`, the fixed step of the 
 - **The aircraft.** Files, liveries, materials, cockpits, windscreens, propellers, pivots and clips
   are as Codex and 04 left them. Nothing was rigged or rebuilt. The surfaces move on 04's own pivots
   through 04's own travel.
-- **The body.** A body flies through `Pilot.ts` and `assist()` and 04's point-mass model, as before.
-  04's 318 seaplane checks pass unchanged on this branch.
+- **The body's controls.** A body still flies through `Pilot.ts` and 04's flying aid (`assist()`):
+  the lean, the notches, the hold-off, the flare and every margin are 04's, untouched, and 04's own
+  seaplane checks pass unchanged on this branch. What the aid's bank and angle of attack are flown
+  WITH in the air is a choice (below, "A body flies the same aircraft"): the rigid aircraft by
+  default, or 04's point mass exactly as it was with `?flyBody=classic`.
 - **The interface.** No new HUD, no instruments. Two small marks and one settings sheet (below).
 - **The kernel and the fleet.** Nothing in `kernel/`, `world/Fleet.js` or `index.ts` is edited.
 
@@ -180,10 +186,147 @@ The sheet (K) holds the preset, the profile, the mouse, the Instructor's switche
 every key. It is one file with no dependencies, light and dark from the system's colour scheme.
 Settings are saved with the player's progress (`progress.section('flight')`).
 
+## Arcade and Realistic
+
+A preset says how the air treats the aircraft and how much the Instructor may ask of her. It is not
+a control method: Mouse Aim, direct controls, the mouse as a stick, a pad and a body all fly in
+either (`flyer.ts` takes the preset; `controls.ts` takes the profile; neither knows the other).
+
+What War Thunder publishes about its two modes is which switches differ (its mission editor's
+difficulty block: Arcade has its boost on, stalls and spins off, flutter off, helpers on, and a
+structure a manoeuvre cannot break; Realistic the reverse), and no multiplier at all. The only
+numbers the research found are the game's own stat cards for six aircraft: Arcade over Realistic is
+1.07 to 1.20 in top speed, 1.3 to 3.3 in rate of climb, 1.07 to 1.18 quicker round a turn. So the
+presets were set by measurement against those ranges (`test/arcade/flight/modes.ts` flies each
+aircraft in both and fails if a ratio leaves its range), and nothing here is claimed as a War
+Thunder figure.
+
+| | Realistic | Arcade |
+|---|---|---|
+| Engine | as 04 fitted it to the record | 1.3 times the thrust |
+| Controls | her own | 1.2 times the power and the rate |
+| The wing past its stalling angle | lets go (lift falls to about 0.6 of its maximum), and a wing drops | saturates at the same angle and speed, does not let go, does not drop: she sinks, she cannot be spun |
+| Engine torque, the thrust line's push | felt (the Instructor meets the torque under Mouse Aim) | not felt |
+| The Instructor asks of the wing | nine tenths of its stalling angle | 95 hundredths |
+| The Instructor asks of the structure | nine tenths of what it is given for | 1.2 times (it cannot be broken) |
+| How eagerly the nose is brought onto the aim | 2.2 per second | 2.8 per second |
+| Rough air | as the wind makes it | half |
+| Overstress, flutter, over-revving | on | off |
+| A hard arrival, a bump | costs what it costs | half |
+
+Measured (`modes.ts`, on the box; km/h, m/s, seconds for a full circle at full power):
+
+| | Top speed | Best climb | Sustained turn | Stall (one g) |
+|---|---|---|---|---|
+| M.33 Realistic | 320 (04's figure: 320) | 15.7 | 12.6 s at 222 km/h, 3.2 g | 110 (04: 111), a wing drops |
+| M.33 Arcade | 351 (1.10) | 21.7 (1.38) | 11.1 s (1.13 quicker) | 110, no wing drop |
+| S.6B Realistic | 610 (04: 610) | 39.5 | 16.0 s at 405 km/h, 4.5 g | 173 (04: 175), a wing drops |
+| S.6B Arcade | 667 (1.09) | 54.6 (1.38) | 14.2 s (1.13) | 174, no wing drop |
+| M.C.72 Realistic | 709 (04: 709) | 50.6 | 14.4 s at 442 km/h, 5.4 g | 172 (04: 173), a wing drops |
+| M.C.72 Arcade | 775 (1.09) | 69.2 (1.37) | 12.7 s (1.13) | 173, no wing drop |
+
+The three keep their order in both presets (top speed, climb, turn), and Realistic's top speeds are
+04's record figures to the kilometre, because the airframes, drag and power are 04's.
+
+## The airborne physics
+
+What the rigid body adds to 04's aircraft, each checked by `test/arcade/flight/energy.ts`:
+
+- **Momentum and inertia.** Mass and three moments of inertia; a roll takes time to start and to
+  stop (roll time constant about a quarter of a second at speed), the nose has a short-period
+  motion of 0.6 to 0.8 Hz. Energy changes only by what thrust and drag did (within half a per cent
+  through a zoom and a dive).
+- **Lift and drag.** 04's lift slope, maximum lift, drag polar and windmilling propeller; a lift
+  curve over the whole circle; drag rising past the stall and with sideslip; ground effect on the
+  drag due to lift (within 0.05 of the published figures). Power off she glides at 6.3 to 7.5 to 1.
+- **Her own handling.** `HANDLING` in `model6.ts`, each figure marked [E]: the M.33 is light in
+  roll and has a high thrust line (a change of power pitches her until the trim catches it); the
+  racers carry their floats two metres down and are heavy in roll. Full aileron rolls at 04's
+  figure for each (68, 57 and 59 degrees a second against 69, 60 and 60).
+- **Controls that depend on speed.** Their power goes with the air's force on them, so she is
+  sluggish near the stall; above about three times her stalling speed they stiffen, and what full
+  back stick can ask for levels off at some four tenths more than her structure is given for.
+- **Turns cost speed.** Eight seconds straight at part throttle keep it; the same eight seconds
+  pulled round at 4 to 5 g spend 8 to 16 per cent of it.
+- **Stalls.** In Realistic the wing lets go and one wing drops; held, she departs; released, she
+  flies again. The Instructor (and the guard on direct controls) keeps her short of it.
+- **Wind.** She flies in the air and the air moves: a 10 m/s wind from the side carries her at 10
+  m/s with no sideslip. Rough air: each gust component wanders with a spread of a tenth of the
+  wind's speed (none in a calm), from a generator of the flyer's own, so a flight repeats exactly.
+
+**A body flies the same aircraft.** 04's flying aid still decides what is asked, a bank and an
+angle of attack, exactly as it always did; with `bodyRigid` (the default) the rigid body is flown
+to them (`followAid`), so a body-flown flight has the same preset, the same stall and the same
+damage as a mouse-flown one. The proof is 04's own: `test/arcade/flight/body.ts` runs 04's sortie
+policies through 04's headless harness with the rigid aircraft underneath, in both presets
+(regular, newcomer, erratic three times, ten winds, three aircraft), to 04's own pass mark. One
+erratic sortie in nine can end in a dead band of the policy's taxi-in (reported to 04 in
+`REQUESTS.md`); the test names it. `?flyBody=classic`, or the sheet, gives 04's point mass back.
+
+## Engine and feedback
+
+- **Throttle.** W and S move the lever while held (closed to full in 1.6 s; War Thunder's rate is
+  not published). The engine's own response is 04's `engineStep`, unchanged (2.2 s to start, power
+  following the lever in about a second).
+- **The propeller's speed.** A fixed-pitch propeller follows the air as well as the engine: about
+  0.62 of its full speed at full power standing still, 1 at top speed, over 1 in a dive, and still
+  turning with the throttle closed at speed (`revInAir`, [E]). While the rigid body has her, 04's
+  one number `rev` (its drawn propeller, its cockpit needles, its telemetry and so the sound) is
+  brought to that, with a heavy airscrew's lag. On the water it is 04's own.
+- **What is felt.** Camera shake from the engine (with its power and speed), buffet as the wing
+  nears its stall (from eight tenths of the stalling angle, scaled by the air's force), flutter and
+  strain when they happen, a jolt on a firm arrival or when something breaks; never from speed
+  alone. The aircraft moves in the frame under acceleration. The view widens up to 4 degrees toward
+  her top speed (a setting). Rough air moves her.
+
+## Simple damage
+
+Lekan asked for much less than the research proposes. Two lasting numbers and two that last only
+while their cause does (`damage.ts`):
+
+| | What causes it | What it does |
+|---|---|---|
+| `stress` (0 to 1, goes away) | Load above what her structure is given for, while it lasts. It builds faster the further over (six seconds at 15 per cent over, about one at 35), and is gone within a second or two of easing off | At 0.7 something gives (airframe 0.3). At 1 she breaks up |
+| `flutter` (0 to 1, goes away) | Speed above her never-exceed speed, while it lasts | Shake; past 0.6 it marks the airframe; at 1 she breaks up |
+| `airframe` (0 to 1, lasts) | Overstress, flutter, a hard arrival (0.3), a bump on the water | Controls do less (to a third), more drag, a lower load limit |
+| `engine` (0 to 1, lasts) | A hard arrival (0.15), over-revving in a dive | Less power (to a third) |
+
+The rule for load is War Thunder's published one (update 2.37, July 2024): a wing fails after time
+above the limit, and the overload "does not accumulate during the flight and is reset when normal
+overloads are reached". The limits themselves are this project's [E] (M.33 5.5 g, the racers 7.5 g;
+never-exceed speed 1.16 to 1.22 times the level top speed): the research found none and says they
+"must remain unknown". In Arcade no manoeuvre and no speed breaks her and impacts cost half, as
+War Thunder's Arcade is described. When she breaks up she is not reset: she falls, what ends the
+flight is 04's own rule for meeting the sea, and 04's mishap and tow bring her home, where she is
+mended. Nothing comes off, nothing is deformed, nothing leaks.
+
+## What the sound and the interface can read
+
+Numbers and events only (06's rule). In `window.__ARCADE.state(['flight']).flight`:
+
+| | |
+|---|---|
+| `on`, `scheme`, `profile`, `preset`, `body` | this layer has her; `wt` or `classic`; `mouseAim`, `direct`, `mouseJoystick`; `arcade`, `realistic`; `rigid` or `classic` |
+| `rigid`, `locked`, `camera`, `view`, `fov` | the rigid body has her; the pointer is locked; this layer has the camera; `chase`, `close`, `cockpit`; degrees |
+| `throttle`, `rev` | the lever 0 to 1; the propeller's speed as a share of its full speed, with the air's effect |
+| `alpha`, `beta`, `g`, `side`, `gamma`, `rates` | angle of attack, sideslip, load along her up axis, sideways, climb angle of her path (radians, g); roll, pitch, yaw rates, rad/s |
+| `aim`, `nose`, `off` | the aim and her nose as heading and elevation (and bank), radians; the angle between them |
+| `surfaces` | aileron, elevator, rudder, each -1 to 1, where they are |
+| `limiter`, `pushing`, `ground` | what is limiting her (`alpha`, `g`, `ground`, `spin`); pushing instead of rolling over; the ground assistance's share |
+| `stall`, `buffet` | 0 flying to 1 fully stalled; 0 to 1 as the wing nears its stall |
+| `speedOverLimit`, `loadOverLimit` | her speed over her never-exceed speed; her load over her limit |
+| `damage` | `airframe`, `engine`, `stress`, `flutter`, `failed`, and what is left: `power`, `control` |
+
+Events: `flight:control { craft, by, profile, preset }` when the body or the conventional controls
+take her; `flight:strain { craft, on }`; `flight:flutter { craft, on }`; `flight:damage { craft,
+part, level, cause }`; `flight:failure { craft, cause }`. 04's own events and `telemetry()` are
+unchanged, and `telemetry().rev` and `.rpm` carry the propeller's speed in the air.
+
 ## Evidence
 
-**1. Proven without a screen (Node, on the box).** `tools/arcade/check.sh`: all pass, 606 arcade
-checks in 22 files, of which 115 are this layer's.
+**1. Proven without a screen (Node, on the box).** `tools/arcade/check.sh`: all pass, 672 arcade
+checks in 25 files, of which 204 are this layer's. In a trial merge with the Moanara world
+(`fly-box.sh trial`, 04's tool): the flight and seaplane checks and the archipelago's own 18 pass.
 
 - `flight/mouseaim.ts` (63): each aircraft, Arcade and Realistic, through 04's real `Sortie`: off
   the water under Mouse Aim; settles on the aim wings level; a 5 degree step; a 90 degree turn
@@ -197,6 +340,13 @@ checks in 22 files, of which 115 are this layer's.
 - `flight/camera.ts` (19): framing; the view follows the aim; the horizon's share of her bank; no
   flip over the top; a steady hand goes right round; free look, look back, zoom, cockpit, eased
   changes; inertia; the sea and the ground; 30 / 60 / 120 frames a second; shake only from real causes.
+- `flight/modes.ts` (20): the table above. `flight/energy.ts` (20): the physics list above.
+- `flight/damage.ts` (25): the rule (time above the limit; gone when eased; Arcade unbreakable;
+  flutter; hard arrivals; mending), and in flight: the Instructor's hardest turn stays inside her
+  structure; the stick hauled back out of a fast dive strains or breaks her in Realistic and not in
+  Arcade; a power dive past her never-exceed speed; hurt, she rolls and flies more slowly and still
+  answers the aim.
+- `flight/body.ts` (21): 04's body sorties on the rigid aircraft, both presets.
 
 **2. Flown in the browser (the box, headless Chrome 149 on the AMD card, hardware WebGPU, 60 frames
 a second with the frame mirror).** `wt-fly.mjs` with real key events and mouse counts:
@@ -222,3 +372,26 @@ research measured nothing and neither did this work, so no figure here is claime
   moves the mouse in counts; keys are ordinary key events; `window.__FLIGHT.aim(psi, elev)` puts the
   aim somewhere exactly. `wt-fly.mjs` is a worked example.
 - **10 First Light.** Merge after 04. The only shared file touched is `Sortie.ts` (five lines).
+
+## Phase 3: what is deferred, and how it would be built (a plan; nothing below exists)
+
+Lekan asked for this phase to be written down and not built. Each item says what it would take
+here, given what now exists; the research reports named are where its detail is.
+
+| | What it is | How it would be built on this | Report |
+|---|---|---|---|
+| 1 | **Measurement against War Thunder** (not on Lekan's list; it is what turns every [E] here into a fitted value, so it comes first) | The game serves its own aircraft's state on `127.0.0.1:8111` (`/state`, `/indicators`). Fly the research's set pieces (aim steps, 45/90/135 degree turns, a reversal, a loop, free look and its return, zoom) in a proxy aircraft, record state and screen together, and fit `CAMERA`, `PRESETS`, the Instructor's gains and `HANDLING` to it. The same set pieces are already flown here by `wt-fly.mjs` and sampled ten times a second | 02, 03, 05 |
+| 2 | **Replay and telemetry** | The flyer is already deterministic (a fixed 120 Hz step; gusts from its own generator). Record `FlightCommand` and the preset per step, replay it, and write samples under War Thunder's own field names so the two can be laid side by side | 02, 10 |
+| 3 | **Advanced direct controls and manual trim** | Three trim axes in `model6` in place of the one automatic trim state (`s.trim`); per-device axis shaping as War Thunder's axis guide names it (dead zone, nonlinearity, multiplier, relative control); a stick and throttle beyond the standard pad | 02 |
+| 4 | **Full Simulator mode** | A third preset: no Instructor (direct profiles only), torque and gyroscopic effects on (`Tune.torque` exists; the gyroscopic and slipstream terms do not), manual trim (item 3), and a view policy that offers the cockpit only. Body flying in it needs thought: 04's flying aid is itself an Instructor | 01, 03 |
+| 5 | **More sophisticated aerodynamics** | A left and a right wing element in `model6` (asymmetric stall and damage then make their own moments, and the built-in lean of a stalled wing goes); slipstream over the tail; a propeller's P-factor. Compressibility is not needed at these speeds | 04, 05 |
+| 6 | **Engine thermodynamics** | Coolant and oil temperatures and a time limit on the highest ratings (the Rolls-Royce R's sprint rating, 2,530 hp against the race engine's 2,350, is the natural emergency power); a shaft speed from torque balance with a thrust and power coefficient propeller, replacing both `revInAir` here and 04's windmilling term (never both) | 06 |
+| 7 | **Fuel and mechanical systems** | Fuel as mass that burns off (these racers carried minutes of it), fuel in the floats, starting and stopping as a procedure | 06 |
+| 8 | **Component damage** | Wings, tail, floats, engine and controls as separate parts, each with its own consequence, above the two numbers of `damage.ts` (its `capability()` is the seam: it already hands the model what is left of power, control, drag and lift). Anything that shows needs model work, which this phase did not do | 08 |
+| 9 | **Aircraft inspection** | A page that shows an aircraft with her figures and where each comes from. The data exists (04's `figures.ts`; `HANDLING`, `STRUCTURE` and `PRESETS` here, each marked historical, derived or estimate) | 10 |
+| 10 | **Test-flight configuration** | Start in the air at a chosen speed, height, preset and wind. The tests' `airborne()` is that without a page; the page needs a card and a way back | 10 |
+| 11 | **Other aircraft flown by the game** | The Instructor is an autopilot that is given a direction. A guidance layer that writes `cmd.aim` (round the pylon course, in formation, as a ghost) flies an aircraft with the same physics and the same limits as the player's | 10 |
+
+Also left, smaller: a camera kept out of other aircraft and moored boats (it is kept out of the
+sea, the ground, the float and the pier); the sheet rehoused by 07 Glass; the gamepad and the
+mouse joystick tried by a person (their logic is tested; no pad was plugged in).
