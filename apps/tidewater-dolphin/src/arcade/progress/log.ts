@@ -9,8 +9,8 @@
 //
 // Most entries are not written here. They come from what is registered in the game: every place
 // carries its chapter (kernel/places.ts), every craft (kernel/craft.ts) and every event card
-// (needs.chapter). So when 08 adds a sea stack or 05 a bird, the log grows without this file
-// changing. What is written here is what nothing else registers: creatures, skills, days.
+// (needs.chapter). So when 08 adds a sea stack or 05 its flying animals, the log grows without this
+// file changing. What is written here is what nothing else registers: creatures, skills, days.
 //
 // Open bay (a setting, or ?open) lets every body and place be used at once. The log still fills in
 // its own order: something done early is remembered with its date, and is entered when its chapter
@@ -23,12 +23,29 @@ export interface ChapterDef { n: number; name: string; /** what it brings, for t
 export const CHAPTERS: ChapterDef[] = [
   { n: 1, name: 'First water', brings: 'the bay, the pod and Luma' },
   { n: 2, name: 'The float', brings: 'the scull and the rowboat at the float' },
-  { n: 3, name: 'The stack', brings: 'wings, and the sea stack' },
+  { n: 3, name: 'The stack', brings: 'things to do on the wing, with their marks and their pages here, and the sea stack' },
   { n: 4, name: 'The course', brings: 'the first seaplane, and the humpback\'s weekend' },
   { n: 5, name: 'Night tides', brings: 'the bay by moonlight' },
   { n: 6, name: 'The cup', brings: 'the racing seaplanes and the lighthouse run' },
 ];
 export const LAST_CHAPTER = CHAPTERS.length;
+
+/** A body registered with `chapter: 0` is open to every player from the first minute, whatever the
+ *  log says (the flying animals: Lekan, 2026-12-08, "freely selectable"). What a chapter opens for
+ *  such a body is not the body but what there is to DO in it: its events, their marks, and its pages
+ *  of the log. That chapter is the third. Flying one before then is remembered with its date, like
+ *  anything else done early, and is entered when the chapter opens. */
+export const FREE_BODY_PAGES_CHAPTER = 3;
+
+/** the chapter of the log a craft's own page is in */
+export function bodyPageChapter(craftChapter: number | undefined): number {
+  return craftChapter === 0 ? FREE_BODY_PAGES_CHAPTER : Math.min(LAST_CHAPTER, Math.max(1, craftChapter ?? 1));
+}
+
+/** the chapter an event opens in: what its card asks for, else its body's page */
+export function eventChapterOf(needsChapter: number | undefined, bodyChapter: number | undefined): number {
+  return needsChapter !== undefined ? Math.min(LAST_CHAPTER, Math.max(1, needsChapter)) : bodyPageChapter(bodyChapter);
+}
 
 /** the chapter reached with this many kept weeks before the current one */
 export function chapterFor(keptBefore: number): number {
@@ -83,7 +100,8 @@ export function allEntries(src: LogSources): EntryDef[] {
   const ch = (c: number | undefined): number => Math.min(LAST_CHAPTER, Math.max(1, c ?? 1));
   const out: EntryDef[] = [
     ...src.places.map((p): EntryDef => ({ id: `place:${p.id}`, chapter: ch(p.chapter), kind: 'place', name: p.name, text: p.text })),
-    ...src.craft.map((c): EntryDef => ({ id: `body:${c.id}`, chapter: ch(c.chapter), kind: 'body', name: c.name })),
+    // (a body open from the start has its page in chapter three: see FREE_BODY_PAGES_CHAPTER)
+    ...src.craft.map((c): EntryDef => ({ id: `body:${c.id}`, chapter: bodyPageChapter(c.chapter), kind: 'body', name: c.name })),
     ...src.events.map((e): EntryDef => ({ id: `event:${e.id}`, chapter: ch(e.chapter), kind: 'event', name: e.name })),
     ...src.passages.map((p): EntryDef => ({ id: `passage:${p.id}`, chapter: ch(p.chapter), kind: 'passage', name: p.name })),
     ...AUTHORED.filter((e) => !e.feature || src.features.includes(e.feature)),

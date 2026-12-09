@@ -8,7 +8,7 @@ import type { Arcade } from '../index';
 import { Book, setBook } from './book';
 import { lastEnding, showEnding } from './ending';
 import { marksTally } from '../progress/marks';
-import { CHAPTERS } from '../progress/log';
+import { lockedLine, lockedNear } from './gate';
 
 export default defineModule({
   id: 'core',
@@ -28,16 +28,10 @@ export default defineModule({
     // ---- bodies open with the log's chapters (or at once, in open bay). A craft that is not open
     // yet still lies at the float to be seen; coming alongside her says when she opens, and nothing more.
     k.registry.craft.gate = (def) => book.available(def.chapter);
+    // (a craft of chapter 0 is always open, so nothing is ever said beside one: core/gate.ts)
     let lockedPrompt: { key: string; text: string } | null = null;
-    const lockedNear = (x: number, z: number): { name: string; chapter: number } | null => {
-      for (const c of arcade.fleet.crafts) {
-        if (k.registry.craft.isOpen(c.id)) continue;
-        const b = arcade.fleet.world.berths[c.id] as { x: number; z: number } | undefined;
-        const def = k.registry.craft.get(c.id);
-        if (b && def && Math.abs(b.x - x) < 5 && Math.abs(b.z - z) < 13) return { name: def.name, chapter: def.chapter ?? 1 };
-      }
-      return null;
-    };
+    const alongsideLocked = (x: number, z: number): { name: string; chapter?: number } | null =>
+      lockedNear(k.registry.craft.list(), arcade.fleet.world.berths as Record<string, { x: number; z: number } | undefined>, (id) => !arcade.fleet.crafts.some((c) => c.id === id) || k.registry.craft.isOpen(id), x, z);
 
     // ---- the progress document as a file (07 Glass gives these a place in the gear sheet)
     (arcade as unknown as { progressFile: unknown }).progressFile = {
@@ -56,9 +50,9 @@ export default defineModule({
         if (!started) { started = true; book.start(); }
         book.frame();
         // alongside a craft whose chapter has not opened
-        const near = f.mode === 'dolphin' && !arcade.fleet.prompt ? lockedNear(f.player.x, f.player.z) : null;
+        const near = f.mode === 'dolphin' && !arcade.fleet.prompt ? alongsideLocked(f.player.x, f.player.z) : null;
         if (near) {
-          const text = `The ${near.name.toLowerCase()} is for a later page of the log: "${CHAPTERS[Math.min(near.chapter, CHAPTERS.length) - 1].name}". Keep the week's tide and it opens.`;
+          const text = lockedLine(near);
           if (!lockedPrompt || lockedPrompt.text !== text) { lockedPrompt = { key: '·', text }; k.hud.prompt.set(lockedPrompt); }
         } else if (lockedPrompt) { if (k.hud.prompt.get() === lockedPrompt) k.hud.prompt.set(null); lockedPrompt = null; }
       },

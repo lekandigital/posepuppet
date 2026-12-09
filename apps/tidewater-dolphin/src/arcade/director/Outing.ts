@@ -14,6 +14,9 @@
 //   bodies change at the float  an event for another body leads to the float; the player boards by
 //                               raising both arms (the fleet's own rule); the current carries on
 //                               from the boat, and brings her home afterwards.
+//   free flight asks nothing    a player in a body that is open to everyone from the first minute (a
+//                               flying animal) who has taken no event on is left alone: the outing is
+//                               set aside, with its clock stopped, and resumes when they are back.
 
 import { dist, lineLength, pointAlong, project, projectNear, PACE, type Leg, type Pt, type RouteLayer } from './bay';
 import type { OutingPlan, Segment, SegmentKind, Effort } from './compose';
@@ -118,6 +121,13 @@ export class Outing {
   facing: number | null = null;
   /** something else has the player's attention (the sea trial): no gate opens while this is true */
   hold = false;
+  /** The player is in a body that asks nothing (PlayerNow.free) and has taken nothing on, so the
+   *  outing is set aside: it keeps its place, its clock is stopped, nothing is measured, counted or
+   *  offered, and no ending comes. Being set aside is not leaving, declining or failing, and it lasts
+   *  as long as the player likes. */
+  aside = false;
+  /** seconds set aside in all (for the record; never judged) */
+  asideT = 0;
 
   private lay(i: number, from: Pt): void {
     if (this.legs[i]) return;
@@ -271,15 +281,20 @@ export class Outing {
     const here: Pt = { x: p.x, z: p.z };
     this.facing = p.yaw;
     if (this.phase === 'offered') {
-      // the clock starts when the player sets off
-      if (this.origin && dist(this.origin, here) > 5) this.begin(here);
+      // the clock starts when the player sets off (never by moving about in a body that asks nothing)
+      if (!p.free && this.origin && dist(this.origin, here) > 5) this.begin(here);
       this.prev = here;
       return;
     }
+    // free flight asks nothing: set aside until they are back, unless they are with the current after all
+    const aside = !!p.free && !this.withCurrent();
+    if (aside !== this.aside) { this.aside = aside; this.hooks.emit(aside ? 'outing:aside' : 'outing:resume', { index: this.i }); }
+    if (aside) { this.asideT += dt; this.prev = null; return; }
     this.t += dt;
     this.segT += dt;
     const seg = this.seg, leg = this.leg;
-    if (!p.airborne && p.speed > 1.5 && (this.phase === 'easy')) this.pace += (Math.min(p.speed, 8) - this.pace) * Math.min(1, dt / 20);
+    // (the pace is a swimmer's: a boat, or anything that flies, is not a quick or a slow swimmer)
+    if (p.kind === 'swim' && !p.airborne && p.speed > 1.5 && (this.phase === 'easy')) this.pace += (Math.min(p.speed, 8) - this.pace) * Math.min(1, dt / 20);
 
     if (this.phase === 'easy' && leg) {
       this.restT += dt;
@@ -371,12 +386,27 @@ export class Outing {
     this.prev = here;
   }
 
+  /** A player in a body that asks nothing is with the current all the same while an event they took
+   *  on is running, and at the gate of an event that is for the body they are in (or for any body):
+   *  an offer may stand, and be flown past. Otherwise the outing is aside. */
+  private withCurrent(): boolean {
+    if (this.phase === 'event') return true;
+    // (the gate of an event for this body; or the current was waiting for them to become this body, and they have)
+    if ((this.phase === 'gate' || this.phase === 'board') && this.seg.event) {
+      const ev = this.hooks.card(this.seg.event.id);
+      return !!ev && (ev.body === this.hooks.body() || (ev.body === 'any' && this.phase === 'gate'));
+    }
+    return false;
+  }
+
   /** The current as a line on the water, from the player onward (null: there is nothing to follow
    *  just now: a spot event, or the outing is over). What the ribbon draws and Luma leads along. */
   line(p: Pt): Pt[] | null {
     const leg = this.leg;
     this.lineS0 = 0; this.lineFromEnd = false;
     if (this.phase === 'ended' || !leg) return null;
+    // set aside: the light lies where it was left on an easy stretch; nothing leads TO anything
+    if (this.aside && this.phase !== 'easy') return null;
     const rest = (l: Leg, from: number): Pt[] => {
       const a = pointAlong(l.pts, from);
       const out: Pt[] = [{ x: a.x, z: a.z }];
@@ -414,6 +444,7 @@ export class Outing {
       waitMax: Math.round(this.waitMax * 10) / 10, waitAll: Math.round(this.waitAll * 10) / 10, declined: this.declined, strayT: Math.round(this.strayT),
       run: r ? { id: r.ev.id, t: Math.round(r.t * 10) / 10, seconds: r.seconds, number: r.ev.number() } : null,
       pace: Math.round(this.pace * 100) / 100, results: this.results.length,
+      aside: this.aside, asideT: Math.round(this.asideT),
     };
   }
 }

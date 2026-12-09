@@ -18,7 +18,18 @@ import type { Better, Mark } from '../progress/marks';
 import type { CourseNeeds, Pt } from './bay';
 
 /** where the player is, in full (the kernel's EventContext.player() gives x, y, z, kind, speed) */
-export interface PlayerNow { x: number; y: number; z: number; kind: string; speed: number; yaw: number; depth: number; airborne: boolean }
+export interface PlayerNow {
+  x: number; y: number; z: number; kind: string; speed: number; yaw: number; depth: number; airborne: boolean;
+  /** the player is in a body that asks nothing: a craft registered with chapter 0, open to everyone from
+   *  the first minute (05's flying animals). The outing sets itself aside for them (Outing.aside). */
+  free?: boolean;
+}
+
+/** A body that asks nothing: a craft registered with `chapter: 0` is open to every player from the
+ *  first minute (05's flying animals), and while the player is one the director leaves them alone. */
+export function isFreeBody(def: { chapter?: number } | null | undefined): boolean {
+  return !!def && def.chapter === 0;
+}
 
 /** a swimmer the event may station (Luma, the pod) */
 export interface Companion {

@@ -3,7 +3,7 @@
 // waits, a finish that always comes, bodies changed at the float.
 //   npx tsx test/arcade/current/outing.ts
 import { ok, done } from '../_t';
-import { Bay, RouteLayer, dist, heading, type Leg, type Pt } from '../../../src/arcade/director/bay';
+import { Bay, RouteLayer, dist, heading, pointAlong, type Leg, type Pt } from '../../../src/arcade/director/bay';
 import { compose, type EventChoice, type Length, type OutingPlan, type Segment } from '../../../src/arcade/director/compose';
 import { Outing, type OutingHooks, type OutingPhase } from '../../../src/arcade/director/Outing';
 import { choiceOf, courseNeeds, type OutingContext, type OutingEvent, type PlayerNow } from '../../../src/arcade/director/events';
@@ -425,6 +425,112 @@ const cardsOf = (list: OutingEvent[]): Record<string, OutingEvent> => Object.fro
   anySim.body.is = 'scull';
   run(anySim, 3, { until: (s) => s.outing.phase === 'event' || s.outing.over });
   ok('an event whose body is "any" is offered to whoever the player is', anySim.outing.phase === 'event' && !anySim.phases.has('board'));
+}
+
+// ------------------------------------------------------------------ free flight asks nothing
+// A body registered with chapter 0 is open to everyone from the first minute (05's flying animals).
+// While the player is one (PlayerNow.free) and has taken no event on, the outing leaves them alone.
+{
+  /** in the air, in a wide circle over the bay at twelve metres a second, for so long */
+  const fly = (sim: Sim, seconds: number): void => {
+    const P = sim.P; P.free = true; P.kind = 'bird'; sim.body.is = 'flyer';
+    for (let t = 0; t < seconds; t += DT) { const a = sim.t * 0.1; P.x = 60 + Math.cos(a) * 120; P.z = 200 + Math.sin(a) * 120; P.y = 12; P.speed = 12; P.yaw = a; sim.outing.update(DT, P); sim.t += DT; }
+  };
+  /** a dolphin again, here */
+  const land = (sim: Sim, at: Pt): void => { const P = sim.P; P.free = false; P.kind = 'swim'; sim.body.is = 'dolphin'; P.x = at.x; P.z = at.z; P.y = -1.5; P.speed = 0; };
+  const here = (sim: Sim): Pt => ({ x: sim.P.x, z: sim.P.z });
+
+  // ---- choosing a flying animal is not starting today's current
+  const c0 = fake('one');
+  const a = makeSim(handPlan([c0]), cardsOf([c0]));
+  fly(a, 600);
+  ok('a player who takes wing before setting off has not started today\'s current: after ten minutes in the air it is still laid and waiting, its clock at nought', a.outing.phase === 'offered' && !a.outing.started && a.emitted.length === 0 && a.outing.t === 0 && !!a.outing.line(here(a)));
+  land(a, SPAWN);
+  a.P.x += 6; a.outing.update(DT, a.P);
+  ok('in the water again and setting off, it starts', a.outing.started && types(a)[0] === 'outing:start');
+
+  // ---- an outing in hand is set aside
+  const c1 = fake('one');
+  const b = makeSim(handPlan([c1], 20), cardsOf([c1]));
+  run(b, 4.2, { until: (s) => s.outing.segT > 6 });
+  const o = b.outing;
+  const was = { phase: o.phase, i: o.i, t: o.t, segT: o.segT, along: o.along, restT: o.restT, strayT: o.strayT, pace: o.pace, rows: o.actual.length, said: b.emitted.length, at: here(b) };
+  fly(b, 900);
+  ok('taking wing in the middle of an outing sets it aside: a quarter of an hour later its clock, its place, its rest, its pace and its record are exactly as they were',
+    o.aside && o.phase === was.phase && o.i === was.i && o.t === was.t && o.segT === was.segT && o.along === was.along && o.restT === was.restT && o.strayT === was.strayT && o.pace === was.pace && o.actual.length === was.rows && !o.over && b.ended.length === 0,
+    { phase: o.phase, t: +o.t.toFixed(1), asideT: Math.round(o.asideT), strayT: o.strayT });
+  ok('it says so once, and nothing else is said: no offer, no decline, no segment, no end', b.emitted.length === was.said + 1 && b.emitted[b.emitted.length - 1].type === 'outing:aside', b.emitted.slice(was.said).map((e) => e.type));
+  const kept = o.line(here(b));
+  ok('the light lies on the water where it was left (it does not follow them about the sky)', !!kept && o.lineS0 === was.along && dist(kept[0], pointAlong(o.leg!.pts, was.along)) < 0.01);
+  land(b, was.at);
+  run(b, 4.2);
+  ok('back in the water it is taken up where it was, said once, and reaches its ending with its event taken', b.ended.join() === 'true' && c1.calls.end === 1 && types(b).filter((t) => t === 'outing:resume').length === 1 && restsHeld(b), b.outing.actual.map((r) => `${r.kind} ${r.outcome}`));
+  ok('the time in the air is not on the outing\'s clock', o.t < 200 && o.asideT > 899, { t: Math.round(o.t), aside: Math.round(o.asideT) });
+
+  // ---- a swimmer's gate means nothing to someone in the air
+  const c2 = fake('one');
+  const g = makeSim(handPlan([c2], 20), cardsOf([c2]));
+  run(g, 4.2, { until: (s) => s.outing.phase === 'gate' && s.outing.gateOpen });
+  const gate = { ...g.outing.gate! };
+  g.P.free = true; g.P.kind = 'bird'; g.body.is = 'flyer';
+  for (let d = -40; d <= 120; d += 1.2) { g.P.x = gate.x + Math.sin(gate.psi) * d; g.P.z = gate.z + Math.cos(gate.psi) * d; g.P.y = 8; g.P.speed = 12; g.outing.update(DT, g.P); g.t += DT; }
+  ok('flying through a swimmer\'s open gate, and on a hundred metres beyond it, is neither a yes nor a no', g.outing.phase === 'gate' && g.outing.aside && c2.calls.begin === 0 && g.outing.declined === 0 && !types(g).includes('event:accept') && !types(g).includes('event:decline'));
+  ok('and nothing leads them to it', g.outing.line(here(g)) === null);
+  land(g, { x: gate.x - Math.sin(gate.psi) * 20, z: gate.z - Math.cos(gate.psi) * 20 });
+  run(g, 4.2);
+  ok('it is still there for the swimmer they become again: taken, and the outing ends', g.ended.join() === 'true' && c2.calls.begin === 1 && c2.calls.end === 1 && g.outing.declined === 0);
+
+  // ---- no ending they did not ask for
+  const d = makeSim(handPlan([]), {});
+  run(d, 4.2, { until: (s) => s.outing.seg.kind === 'glide' && s.outing.segT > 3 });
+  fly(d, 1200);
+  ok('the ending never comes to a player in the air, however long the glide home has been waiting (twenty minutes)', !d.outing.over && d.ended.length === 0 && d.outing.phase === 'easy' && d.outing.aside);
+  d.outing.finishNow();
+  ok('Finish is theirs to press all the same, and then it comes', d.outing.over && d.ended.length === 1);
+
+  // ---- an event for the body they are flying may be offered, and flown past
+  const wing = fake('circuit', { body: 'flyer' }), swim = fake('pod');
+  const e = makeSim(handPlan([wing, swim], 20, 1), cardsOf([wing, swim]));
+  run(e, 4.2, { until: (s) => s.outing.phase === 'board' });
+  e.P.free = true; e.P.kind = 'bird'; e.body.is = 'flyer'; e.P.y = 6;
+  e.outing.update(DT, e.P);
+  ok('an event for the body they are flying is an offer that still stands: its gate, and nothing set aside', e.outing.phase === 'gate' && !e.outing.aside && !!e.outing.gate);
+  const G = { ...e.outing.gate! };
+  for (let s2 = -30; s2 <= 110 && e.outing.phase === 'gate'; s2 += 1.2) { e.P.x = G.x + Math.sin(G.psi) * s2 + Math.cos(G.psi) * 40; e.P.z = G.z + Math.cos(G.psi) * s2 - Math.sin(G.psi) * 40; e.P.speed = 12; e.outing.update(DT, e.P); e.t += DT; }
+  ok('flown past, it is let go as a swimmer\'s is, and costs nothing', e.outing.declined === 1 && wing.calls.begin === 0 && types(e).includes('event:decline') && e.results.length === 0);
+  fly(e, 300);
+  ok('and afterwards nothing asks them to come down: the outing is aside, and was never sent "ashore"', e.outing.aside && !e.outing.over && !e.emitted.some((x) => x.type === 'outing:segment' && x.data.name === 'ashore'));
+
+  // ---- flown through, it is taken on; when it is over they are left alone again
+  const wing2 = fake('circuit', { body: 'flyer' }), swim2 = fake('pod');
+  const f = makeSim(handPlan([wing2, swim2], 20, 1), cardsOf([wing2, swim2]));
+  run(f, 4.2, { until: (s) => s.outing.phase === 'board' });
+  f.P.free = true; f.P.kind = 'bird'; f.body.is = 'flyer';
+  run(f, 9, { until: (s) => s.outing.phase === 'event' });
+  ok('flown through, it is taken on and runs like any event', f.outing.phase === 'event' && wing2.calls.begin === 1 && !f.outing.aside);
+  run(f, 9, { until: (s) => s.outing.phase !== 'event' });
+  fly(f, 600);
+  ok('when it is over nothing asks them to bring her home: no line leads to the float, and the outing waits for as long as they fly', wing2.calls.end === 1 && f.results.length === 1 && f.outing.aside && f.outing.phase === 'ashore' && f.outing.line(here(f)) === null && !f.outing.over);
+  land(f, { x: 30, z: 80 });
+  run(f, 4.2);
+  ok('whenever they are a dolphin again it carries on to its ending', f.ended.join() === 'true' && swim2.calls.end === 1 && restsHeld(f), f.outing.actual.map((r) => `${r.kind} ${r.outcome}`));
+
+  // ---- taking wing in the middle of a swimmer's event
+  const c3 = fake('pod');
+  const m = makeSim(handPlan([c3], 60), cardsOf([c3]));
+  run(m, 4.2, { until: (s) => s.outing.phase === 'event' && s.outing.run!.t > 3 });
+  fly(m, 120);
+  ok('taking wing in the middle of a swimmer\'s event puts it down once, with no mark, and the outing is aside, not over', evRows(m)[0].outcome === 'left' && c3.calls.abandon === 1 && c3.calls.end === 0 && m.outing.aside && !m.outing.over && m.ended.length === 0);
+
+  // ---- the pace is a swimmer's
+  const n = makeSim(handPlan([]), {}, { pace: 4.2 });
+  n.outing.begin(SPAWN);
+  n.P.kind = 'row'; n.P.speed = 8;
+  for (let t = 0; t < 60; t += DT) n.outing.update(DT, n.P);
+  ok('the pace it learns is a swimmer\'s: a minute at eight metres a second in a boat on an easy stretch leaves it where it was', n.outing.pace === 4.2, n.outing.pace);
+  n.P.kind = 'swim';
+  for (let t = 0; t < 20; t += DT) n.outing.update(DT, n.P);
+  ok('(and the same minute swum does move it)', n.outing.pace > 5, +n.outing.pace.toFixed(2));
 }
 
 // ------------------------------------------------------------------ who says what

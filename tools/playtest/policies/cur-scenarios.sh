@@ -17,6 +17,11 @@
 # meanwhile cannot kill a run. Nothing is captured: these are for the numbers. Each run leaves
 # run.json, report.md and player.json in <out dir>/<name>; the 30-a-second samples are deleted (they
 # are large and the report has already been made from them). One line per run goes to <out dir>/RESULTS.txt.
+#
+# A run that already has a verdict in <out dir> is not played again (delete its folder to replay it),
+# so the same command picks a set up where it stopped. Before each run the script waits, up to
+# CUR_WAIT_MIN minutes (default 45), for the disk to have the room every game run needs
+# (TW_MAC_RUN_GB in tools/arcade/limits.env); it never lowers that limit, it only waits for it.
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
@@ -27,9 +32,25 @@ URL="${TIDEWATER_URL:-http://127.0.0.1:5302}"
 mkdir -p "$OUT"
 DOLPHIN="events=pod-run,narrows,against-the-tide,escort,breach-line,deep-hold,porpoise-sprint"
 
+NEED_GB="$(sed -n 's/^TW_MAC_RUN_GB=//p' "$ROOT/tools/arcade/limits.env")"; NEED_GB="${TW_MAC_RUN_GB:-${NEED_GB:-8}}"
+VOLUME="$(sed -n 's/^TW_MAC_VOLUME=//p' "$ROOT/tools/arcade/limits.env")"; VOLUME="${TW_MAC_VOLUME:-${VOLUME:-/}}"
+WAIT_MIN="${CUR_WAIT_MIN:-45}"
+free_gb() { df -g "$VOLUME" | awk 'END { print $4 }'; }
+room() { # wait for the disk to have room for a game run; 1 if it never did
+  local waited=0
+  while [ "$(free_gb)" -lt "$NEED_GB" ]; do
+    [ "$waited" -ge $(( WAIT_MIN * 60 )) ] && return 1
+    [ $(( waited % 300 )) = 0 ] && echo "[$(date +%H:%M:%S)] waiting for room: $(free_gb) GiB free on $VOLUME, a game run needs $NEED_GB"
+    sleep 30; waited=$(( waited + 30 ))
+  done
+  return 0
+}
+
 run() { # name policy seconds flags [date]
   local name="$1" policy="$2" seconds="$3" flags="$4" date="${5:-}"
   local dir="$OUT/$name"
+  if [ -f "$dir/run.json" ] && grep -q '"verdict"' "$dir/run.json"; then echo "[$(date +%H:%M:%S)] $name: already played, kept"; return 0; fi
+  room || { printf '%s\t%s\tNOT RUN: under %s GiB free for %s minutes\n' "$(date +%H:%M:%S)" "$name" "$NEED_GB" "$WAIT_MIN" | tee -a "$OUT/RESULTS.txt"; return 1; }
   rm -rf "$dir"
   local args=(tidewater "--policy=$policy" --inject "--seconds=$seconds" "--out=$dir")
   [ -n "$flags" ] && args+=("--flags=$flags")

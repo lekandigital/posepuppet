@@ -282,4 +282,42 @@ const cut = (s: Sim, len = 2000): Pt[] => [{ x: 0, z: s.P.z }, { x: 0, z: len }]
   ok('no time passing changes nothing', JSON.stringify(a.luma.body.pose()) === before);
 }
 
+// ------------------------------------------------------------------ a player who is not in the water
+// (in the air as a flying animal, or over land as a butterfly: she bides where they left it)
+{
+  const s = sim();
+  for (let t = 0; t < 30; t += DT) step(s, { vz: 4 }, cut(s));
+  const left = { x: s.P.x, z: s.P.z }, pace0 = s.luma.pace;
+  const flying = s.P as Sim['P'] & { kind?: string };
+  flying.kind = 'bird'; flying.y = 14;
+  let far = 0, worst = 0, modes = new Set<string>();
+  // five minutes away: out over the bay at fifteen metres a second, in a circle half a kilometre off
+  for (let t = 0; t < 300; t += DT) {
+    const a = t * 0.05;
+    step(s, { vx: Math.cos(a) * 15, vz: Math.sin(a) * 15 }, cut(s), { waitAt: left });
+    if (t > 12) worst = Math.max(worst, Math.hypot(s.luma.body.x - left.x, s.luma.body.z - left.z));
+    far = Math.max(far, Math.hypot(s.P.x - left.x, s.P.z - left.z));
+    modes.add(s.luma.mode);
+  }
+  ok('with the player in the air she bides where they left the water: five minutes on she is within eight metres of it, and they were hundreds of metres off', worst < 8 && far > 250 && modes.size === 1 && modes.has('bide'), { worst: r1(worst), far: Math.round(far) });
+  ok('she keeps moving while she waits (slow circles), and still breathes', s.luma.body.speed > 0.5 && s.luma.body.speed < 3, r1(s.luma.body.speed));
+  ok('what she takes for the player\'s pace is untouched by fifteen metres a second in the air', s.luma.pace === pace0, { before: r1(pace0), after: r1(s.luma.pace) });
+  // back in the water, further up the current
+  flying.kind = 'swim'; flying.y = -1.5; s.P.x = 0; s.P.z = left.z + 20;
+  let ledAt = -1;
+  for (let t = 0; t < 30; t += DT) { step(s, { vz: 4 }, cut(s)); if (ledAt < 0 && s.luma.mode === 'lead' && aheadOf(s, cut(s)) > 3) ledAt = t; }
+  ok('when they are back in the water she comes and leads again within a few seconds', ledAt >= 0 && ledAt < 12 && s.luma.mode !== 'bide', r1(ledAt));
+  // a boat on the water is not "out of it": with no place to bide, a rowed boat is led as before, and its pace is learned
+  const b = sim();
+  (b.P as { kind?: string }).kind = 'row';
+  for (let t = 0; t < 40; t += DT) step(b, { vz: 3 }, cut(b));
+  ok('a rowed boat is on the water: she leads it, and learns its pace', b.luma.mode === 'lead' && Math.abs(b.luma.pace - 3) < 0.3 && aheadOf(b, cut(b)) > 4, { pace: r1(b.luma.pace), ahead: r1(aheadOf(b, cut(b))) });
+  // something that is on the water but is no swimmer or rowed boat (a seaplane taxiing): led, but its speed is not a pace
+  const f = sim();
+  (f.P as { kind?: string }).kind = 'fly';
+  const p1 = f.luma.pace;
+  for (let t = 0; t < 20; t += DT) step(f, { vz: 9 }, cut(f));
+  ok('a seaplane taxiing is not a fast swimmer: her idea of the player\'s pace does not move', f.luma.pace === p1, r1(f.luma.pace));
+}
+
 done();

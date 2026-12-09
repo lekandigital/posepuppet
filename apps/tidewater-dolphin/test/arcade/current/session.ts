@@ -36,4 +36,36 @@ const sig = (ts: number, swim = 0, stroke = 0, gait = 0) => ({ ts, swim: { count
   ok('a higher breach in a later session is reported as a record', s2.finish().records.some((r) => r.includes('3.1')));
 }
 
+// ---- kicks are a swimmer's (03 Oars' request of 2026-12-08: the kick detector sees the trunk move while rowing)
+{
+  const p = new Progress(mem(), () => new Date(2026, 10, 15, 10));
+  const s = new Session(p);
+  s.onSignal(sig(0, 0, 0));
+  s.update(1 / 60, { kind: 'row', x: 0, y: 0, z: 0, speed: 0 });
+  // ten seconds aboard the rowboat, the kick counter rising 4 times, no strokes
+  let k = 0;
+  for (let i = 0; i < 600; i++) { if (i % 150 === 75) s.onSignal(sig(1000 + i * 16, ++k, 0)); s.update(1 / 60, { kind: 'row', x: i * 0.02, y: 0, z: 0, speed: 1.2 }); }
+  ok('aboard a boat, what the kick detector counts is not counted as kicks and makes no second active', s.kicks === 0 && s.activeSec === 0 && k === 4, { kicks: s.kicks, active: s.activeSec });
+  // strokes aboard still count, and are active
+  let st = 0;
+  for (let i = 0; i < 600; i++) { if (i % 120 === 0) s.onSignal(sig(20000 + i * 16, k, ++st)); s.update(1 / 60, { kind: 'row', x: 12 + i * 0.05, y: 0, z: 0, speed: 3 }); }
+  ok('her strokes are counted and active as before', s.strokes === 5 && s.kicks === 0 && s.activeSec > 5 && s.activeSec < 7.5, { strokes: s.strokes, active: +s.activeSec.toFixed(1) });
+  // in the water again, kicks count from there: nothing is owed for the ones made aboard
+  s.update(1 / 60, { kind: 'swim', x: 50, y: -1, z: 0, speed: 0 });
+  const a0 = s.activeSec;
+  for (let i = 0; i < 300; i++) { if (i % 40 === 0) s.onSignal(sig(40000 + i * 16, ++k, st)); s.update(1 / 60, { kind: 'swim', x: 50 + i * 0.05, y: -1, z: 0, speed: 3 }); }
+  ok('back in the water kicks count again, from there', s.kicks === 8 && s.activeSec - a0 > 4.5, { kicks: s.kicks, active: +(s.activeSec - a0).toFixed(1) });
+  // a flying body: the same rule (its wing beats are its own to vouch for)
+  s.update(1 / 60, { kind: 'bird', x: 80, y: 10, z: 0, speed: 9 });
+  const k0 = s.kicks, a1 = s.activeSec;
+  for (let i = 0; i < 300; i++) { if (i % 60 === 0) s.onSignal(sig(60000 + i * 16, ++k, st)); s.update(1 / 60, { kind: 'bird', x: 80 + i * 0.15, y: 10, z: 0, speed: 9 }); }
+  ok('in the air the kick detector counts nothing either, and gliding is not active time', s.kicks === k0 && s.activeSec - a1 < 1.3, { kicks: s.kicks - k0, active: +(s.activeSec - a1).toFixed(2) });
+  for (let i = 0; i < 300; i++) { if (i % 30 === 0) s.work('flap'); s.update(1 / 60, { kind: 'bird', x: 125 + i * 0.15, y: 10, z: 0, speed: 9 }); }
+  ok('wing beats the craft vouches for are counted, and are active: the tide goes on counting honestly in the air', s.flaps === 10 && s.activeSec - a1 > 4.5, { flaps: s.flaps, active: +(s.activeSec - a1).toFixed(1) });
+  // before any frame has said what the player is, a kick is a kick (the first signal of a page)
+  const fresh = new Session(p);
+  fresh.onSignal(sig(0, 0)); fresh.onSignal(sig(16, 1));
+  ok('before the first frame has said what the player is, a kick is still a kick', fresh.kicks === 1);
+}
+
 done();

@@ -8,9 +8,10 @@ import type { Arcade } from '../index';
 import type { Kernel } from '../kernel';
 import type { SessionSummary } from './Progress';
 import { tideWords, type TideCrossing, type TideView } from '../progress/tide';
-import { CHAPTERS, LAST_CHAPTER, allEntries, enter, entryOpen, logView, openChapters, type EntryDef, type LogSources, type LogView } from '../progress/log';
+import { CHAPTERS, LAST_CHAPTER, allEntries, enter, entryOpen, eventChapterOf, logView, openChapters, type EntryDef, type LogSources, type LogView } from '../progress/log';
 import { coming, dayConditions, isLongSwell, monthlyRunDue, nextDifferent, type Coming, type DayConditions } from '../progress/calendar';
 import { MARK_NAMES, marksTally, type Mark } from '../progress/marks';
+import { chapterOpen } from './gate';
 import { WELCOME_BACK_BONUS_SEC, choiceAt, choose, type CosmeticChoice, type SeaLegsView } from '../progress/sealegs';
 import { LENGTH_MIN, LENGTHS, MOODS, offerFor, type Length, type Mood } from '../director/compose';
 
@@ -22,6 +23,11 @@ declare module '../kernel/events' {
     'welcome:back': { days: number };
     /** the ending's still was taken (no picture travels on the bus) */
     'postcard:taken': { what: string; number: number; unit: string };
+    /** The outing in hand was set aside: the player is in a body that asks nothing (a flying animal)
+     *  and has taken nothing on. Its clock is stopped; nothing is asked, offered or counted. */
+    'outing:aside': { index: number };
+    /** ... and taken up again where it was, because they are back in the water */
+    'outing:resume': { index: number };
   }
 }
 
@@ -110,7 +116,13 @@ export class Book {
 
   /** something of this chapter may be used now */
   available(chapter: number | undefined): boolean {
-    return this.openBay() || (chapter ?? 1) <= this.chapter();
+    return chapterOpen(chapter, this.chapter(), this.openBay());
+  }
+
+  /** The chapter an event belongs to: what its card says, else the dolphin's first chapter, else
+   *  its body's (and the events of a body that is open from the start wait for chapter three). */
+  eventChapter(e: { body: string; needs?: { chapter?: number } }): number {
+    return eventChapterOf(e.needs?.chapter, e.body === 'dolphin' || e.body === 'any' ? 1 : this.k.registry.craft.get(e.body)?.chapter);
   }
 
   sources(): LogSources {
@@ -122,7 +134,7 @@ export class Book {
     this.srcCache = {
       places: k.registry.places.list.map((p) => ({ id: p.id, name: p.name, chapter: p.chapter, text: p.text })),
       craft: k.registry.craft.list().map((c) => ({ id: c.id, name: c.name, chapter: c.chapter })),
-      events: k.registry.events.list().map((e) => ({ id: e.id, name: e.name, chapter: e.needs?.chapter ?? (e.body === 'dolphin' ? 1 : k.registry.craft.get(e.body)?.chapter) })),
+      events: k.registry.events.list().map((e) => ({ id: e.id, name: e.name, chapter: this.eventChapter(e) })),
       passages: this.passageDefs,
       features,
     };

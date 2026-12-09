@@ -29,6 +29,8 @@ export interface EndingExtra {
 export let lastEnding: Record<string, unknown> | null = null;
 
 const mmss = (sec: number): string => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+/** what a session with no current in hand was, by what was done most of */
+const freeKicker = (kind: string | undefined): string => (kind === 'row' ? 'A row' : kind === 'fly' || kind === 'bird' ? 'A flight' : kind === 'swim' || kind === undefined ? 'A swim' : 'Out on the bay');
 const metres = (m: number): string => (m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`);
 
 export function showEnding(k: Kernel, arcade: Arcade, book: Book, extra: EndingExtra): void {
@@ -53,7 +55,7 @@ export function showEnding(k: Kernel, arcade: Arcade, book: Book, extra: EndingE
   const mins = s.activeSec / 60;
   const title = s.activeSec >= 60 ? `${mins < 10 ? mins.toFixed(1) : Math.round(mins)} active minutes` : s.activeSec >= 5 ? `${Math.round(s.activeSec)} active seconds` : 'A look around';
   const rows: [string, string][] = [];
-  for (const d of e.beats.did.distance.slice(0, 2)) rows.push([metres(d.metres), d.kind === 'swim' ? 'swum' : d.kind === 'row' ? 'rowed' : d.kind === 'fly' ? 'flown' : d.kind]);
+  for (const d of e.beats.did.distance.slice(0, 2)) rows.push([metres(d.metres), d.kind === 'swim' ? 'swum' : d.kind === 'row' ? 'rowed' : d.kind === 'fly' || d.kind === 'bird' ? 'flown' : d.kind]);
   for (const c of e.beats.did.counts.slice(0, 2)) rows.push([String(c.value), c.label]);
   if (e.beats.moment) rows.push([`${e.beats.moment.number} ${e.beats.moment.unit}`, 'the best moment']);
   rows.push([`${Math.floor(e.beats.tide.view.week.activeSec / 60)} min`, 'this week']);
@@ -76,7 +78,7 @@ export function showEnding(k: Kernel, arcade: Arcade, book: Book, extra: EndingE
       /** take the look offered at a sea-legs level (the renderer calls this) */
       chooseLook: (level: number, optionId: string): boolean => book.chooseLook(level, optionId),
     },
-    plain: { kicker: extra.outing.length === 'free' ? 'A swim' : `Today's ${extra.outing.length}`, title, sub: `of ${mmss(s.playSec)} on the water`, rows, lines: e.lines },
+    plain: { kicker: extra.outing.length === 'free' ? freeKicker(e.beats.did.distance[0]?.kind) : `Today's ${extra.outing.length}`, title, sub: `of ${mmss(s.playSec)} on the water`, rows, lines: e.lines },
     actions: [{ id: 'again', label: 'Another current' }, { id: 'keep', label: 'Keep swimming' }, { id: 'done', label: 'Done for now', primary: true }],
     // the two taps: how it felt, how hard it was (asked by the ending card's renderer)
     onAction(id, got) {

@@ -22,13 +22,14 @@ import { Bay, RouteLayer, dist, pointAlong, type Pt, type Water } from './bay';
 import { compose, timeline, type EventChoice, type Length, type OutingPlan } from './compose';
 import { Outing } from './Outing';
 import { Luma, SwimBody } from './Luma';
-import { better, choiceOf, courseNeeds, formatNumber, type Companion, type OutingContext, type OutingEvent, type PlayerNow } from './events';
+import { better, choiceOf, courseNeeds, formatNumber, isFreeBody, type Companion, type OutingContext, type OutingEvent, type PlayerNow } from './events';
 import { ribbon } from './ribbon';
 import { Postcard } from './postcard';
 import { Lights } from './Lights.js';
 import { loadSwimmers } from './Swimmers.js';
 import { breachLineStandIn, crossingStandIn, deepHoldStandIn, porpoiseSprintStandIn } from '../events/current/standins';
 import { FLOAT } from '../world/DockSite.js';
+import { FLYER_ID, standInFlyerDef } from './standin-flyer';
 
 interface SwimmerView { visible: boolean; apply(dt: number, pose: unknown, lift?: number): void; look(o: { tint?: number[]; glow?: number[]; ghost?: number }): void }
 const built: { lights: InstanceType<typeof Lights> | null; swimmers: Map<string, SwimmerView> | null } = { lights: null, swimmers: null };
@@ -38,6 +39,8 @@ const built: { lights: InstanceType<typeof Lights> | null; swimmers: Map<string,
 const Q_SWIM = 1, Q_MOTES = 8;
 /** where along the current the ribbon's eight heights are read: the first, and the spacing, metres */
 const Q_FIRST = 6, Q_STEP = 15;
+/** higher than this over the sea is out of the water (Luma does not follow there) */
+const OUT_OF_WATER_M = 2.5;
 
 const CUES = {
   offered: 'Luma is waiting. The light on the water is today\'s current.',
@@ -52,6 +55,10 @@ const CUES = {
 export default defineModule({
   id: 'director',
   order: 80,
+  register(k) {
+    // a stand-in for a body that asks nothing, only when asked for (05 builds the real flying animals)
+    if (k.flags.get('standin') === 'flyer' && !k.flags.has('noCurrent') && !k.registry.craft.get(FLYER_ID)) k.registry.craft.add(standInFlyerDef());
+  },
   async preload(k, world) {
     if (k.flags.has('noCurrent')) return;
     built.lights = new Lights(world as never);
@@ -95,11 +102,22 @@ function startDirector(k: Kernel, arcade: Arcade): void {
 
   // ---- who and where the player is
   const body = (): string => (app.playerMode === 'arcade' && arcade.fleet.active ? arcade.fleet.active.id : app.playerMode === 'dolphin' ? 'dolphin' : 'ashore');
+  // A body that asks nothing: a craft registered with chapter 0 is open to everyone from the first
+  // minute (05's flying animals). While the player is one and has taken no event on, the director
+  // leaves them alone: today's current does not start because they moved, an outing in hand is set
+  // aside (Outing.aside), and there is no cue, number, gate or ending that they did not ask for.
+  const freeBody = (): boolean => isFreeBody(app.playerMode === 'arcade' && arcade.fleet.active ? k.registry.craft.get(arcade.fleet.active.id) : null);
   const now = (): PlayerNow => {
     if (app.playerMode === 'dolphin') { const s = D.state(); return { x: s.x, y: s.y, z: s.z, kind: 'swim', speed: s.speed, yaw: s.yaw, depth: Math.max(0, s.waterlineM - s.y), airborne: s.phase === 'air' }; }
     const s = arcade.sample(), c = arcade.fleet.active;
-    return { x: s.x, y: s.y, z: s.z, kind: s.kind, speed: s.speed, yaw: c ? c.pose().psi : 0, depth: 0, airborne: false };
+    return { x: s.x, y: s.y, z: s.z, kind: s.kind, speed: s.speed, yaw: c ? c.pose().psi : 0, depth: 0, airborne: false, free: freeBody() };
   };
+  /** nothing is said to a player in a body that asks nothing, unless an event they took on is running */
+  const quiet = (): boolean => freeBody() && !(outing && outing.phase === 'event');
+  // In the water, or out of it. Luma keeps to the sea: when the player is in the air or over land
+  // she bides about where they left the water (a dolphin's leap is not leaving it).
+  const wet = (p: PlayerNow): boolean => p.kind === 'swim' || (water.inWater(p.x, p.z) && p.y < sea() + OUT_OF_WATER_M);
+  let leftAt: Pt | null = null, lastWet: Pt | null = null, outT = 0, inT = 0;
   const whale = (): { x: number; y: number; z: number; yaw: number; speed: number } | null => {
     const w = app.whale;
     if (!w || !w.group) return null;
@@ -185,7 +203,7 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     const out: EventChoice[] = [];
     for (const c of k.registry.events.list() as OutingEvent[]) {
       if (only.length && !only.includes(c.id)) continue;
-      if (!book.available(c.needs?.chapter)) continue;
+      if (!book.available(book.eventChapter(c))) continue;
       if (c.body !== 'dolphin') {
         const def = k.registry.craft.get(c.body);
         if (!fleet.has(c.body) || !def || !book.available(def.chapter)) continue;
@@ -295,6 +313,7 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   };
 
   const say = (text: string, hold = 7): void => {
+    if (text && quiet()) return;
     if (text === cueText && cueUntil > k.time.t) return;
     cueText = text;
     cueUntil = hold > 0 ? k.time.t + hold : Infinity;
@@ -373,7 +392,9 @@ function startDirector(k: Kernel, arcade: Arcade): void {
           // the clock starts when the player sets off: with the body, once the standing start has taken "upright"
           const bodyOn = arcade.body.active();
           const origin = outing.legs[0] ? outing.legs[0]!.pts[0] : here;
-          if (bodyOn ? arcade.body.state().calibrated : dist(origin, here) > 5 && p.speed > 1.2) outing.begin(here);
+          // (choosing a flying animal is not starting today's current: it waits on the water until
+          // they are in it again, or until it is asked for: arcade.director.begin())
+          if (!p.free && (bodyOn ? arcade.body.state().calibrated : dist(origin, here) > 5 && p.speed > 1.2)) outing.begin(here);
         } else outing.update(dt, p);
       }
       const o = outing;
@@ -395,7 +416,10 @@ function startDirector(k: Kernel, arcade: Arcade): void {
         const resting = !!o && o.phase === 'easy' && (o.seg.kind === 'rest' || o.seg.kind === 'glide');
         // she keeps to one side of the way for a whole stretch, and changes with the next
         if (o) luma.sideSign = o.i % 2 === 0 ? 1 : -1;
-        luma.update({ dt: k.hud.card.pauses ? 0 : dt, player: p, line, waterH: slot >= 0 && Math.abs(heights[0] - sea()) < 3 ? heights[0] : sea(), canGo, resting, holdAtEnd: !!o && o.phase === 'gate' && !o.gateOpen });
+        // out of the water for a moment and a half: she bides where they left it. Back in it for a second: she comes
+        if (wet(p)) { inT += dt; outT = 0; lastWet = here; if (inT > 1) leftAt = null; }
+        else { outT += dt; inT = 0; if (outT > 1.5 && !leftAt) leftAt = lastWet ?? { x: luma.body.x, z: luma.body.z }; }
+        luma.update({ dt: k.hud.card.pauses ? 0 : dt, player: p, line, waterH: slot >= 0 && Math.abs(heights[0] - sea()) < 3 ? heights[0] : sea(), canGo, resting, holdAtEnd: !!o && o.phase === 'gate' && !o.gateOpen, waitAt: leftAt });
         const L = swimmers.get('luma');
         if (L) { L.visible = true; L.apply(dt, luma.body.pose()); }
         pods.forEach((b, i) => {
@@ -419,7 +443,7 @@ function startDirector(k: Kernel, arcade: Arcade): void {
       if (lights) {
         lights.begin();
         if (o && !o.over && k.flags.get('ribbon') !== 'off') {
-          const gate = o.gate && o.phase === 'gate' && !(card(o.seg.event!.id)?.accept === 'near') ? { ...o.gate, open: o.gateOpen, gather: o.restNeed > 0 ? Math.min(1, o.restT / o.restNeed) : 1 } : null;
+          const gate = o.gate && o.phase === 'gate' && !o.aside && !(card(o.seg.event!.id)?.accept === 'near') ? { ...o.gate, open: o.gateOpen, gather: o.restNeed > 0 ? Math.min(1, o.restT / o.restNeed) : 1 } : null;
           const ev = run ? run.ev : null;
           // the water's height at eight points up the current, asked for now and read a frame or two on
           if (line && line.length >= 2) for (let j = 0; j < Q_MOTES; j++) { const at = pointAlong(line, Q_FIRST + j * Q_STEP); qpts[(Q_SWIM + j) * 2] = at.x; qpts[(Q_SWIM + j) * 2 + 1] = at.z; }
@@ -464,11 +488,11 @@ function startDirector(k: Kernel, arcade: Arcade): void {
       // ---- markers: the gate, where it is, and the way home
       const seg = o.seg;
       const ev = seg && seg.event ? card(seg.event.id) : null;
-      if (o.phase === 'gate' && o.gate && ev && ev.accept !== 'near') {
+      if (o.phase === 'gate' && o.gate && ev && ev.accept !== 'near' && !o.aside) {
         k.markers.set({ id: 'cur:gate', kind: 'gate', x: o.gate.x, y: 0, z: o.gate.z, psi: o.gate.psi, width: o.gate.width });
         k.markers.set({ id: 'cur:gate:l', kind: 'label', x: o.gate.x, y: 5.2, z: o.gate.z, label: o.gateOpen ? ev.name : 'gathering', clamp: true });
       } else { k.markers.clear('cur:gate'); k.markers.clear('cur:gate:l'); }
-      if (o.phase === 'easy' && seg.kind === 'glide' && o.leg) {
+      if (o.phase === 'easy' && seg.kind === 'glide' && o.leg && !o.aside) {
         const end = o.leg.pts[o.leg.pts.length - 1], fin = bay.byId(o.leg.to);
         k.markers.set({ id: 'cur:home', kind: 'label', x: end.x, y: 2, z: end.z, label: fin ? fin.name : 'home', clamp: true });
       } else k.markers.clear('cur:home');
@@ -478,6 +502,8 @@ function startDirector(k: Kernel, arcade: Arcade): void {
       const trial = !!(verb && verb.trialActive && verb.trialActive());
       o.hold = trial;
       if (trial) { if (cueText) { cueText = ''; } }
+      // free flight asks nothing: no line at all, and what was up comes down
+      else if (quiet()) { if (cueText) { cueText = ''; k.hud.cue.set(null); } shown = false; }
       else if (o.phase === 'easy') {
         if (o.segT < 0.5) {
           if (seg.kind === 'warm') say(plan && plan.welcomeBack ? CUES.welcome : CUES.warm, 9);
@@ -537,6 +563,8 @@ function startDirector(k: Kernel, arcade: Arcade): void {
       // what an event that is taken by coming near something is near (the humpback), with her heading
       target: (() => { const e2 = o && o.seg && o.seg.event ? card(o.seg.event.id) : null; if (!o || !e2 || e2.accept !== 'near' || (o.phase !== 'gate' && o.phase !== 'event')) return null; const w = whale(); return w ? { x: Math.round(w.x * 10) / 10, y: Math.round(w.y * 10) / 10, z: Math.round(w.z * 10) / 10, yaw: Math.round(w.yaw * 100) / 100, speed: Math.round(w.speed * 10) / 10 } : null; })(),
       cue: cueText, body: body(), motes: lights ? lights.n : 0,
+      // a body that asks nothing (chapter 0), and whether the player is out of the water (Luma bides where they left it)
+      free: freeBody(), out: !!leftAt,
       moment: postcard.best ? postcard.best.kind : null,
     };
   });
@@ -557,6 +585,8 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     /** the next day's (or a later day's) current, as if the page had been opened then */
     nextDay(days = 1) { k.clock.advance(days); book.arrive(); nth = 0; composed = 0; timeSet = false; newOuting(); return k.clock.dayKey(); },
     again() { nth++; newOuting(); },
+    /** start today's current now, whatever body the player is in (07's Start; in a body that asks nothing it is then set aside until they are in the water). True if it began. */
+    begin(): boolean { if (!outing || outing.phase !== 'offered') return false; const q = now(); outing.begin({ x: q.x, z: q.z }); return true; },
   };
   // the director, on the arcade: `arcade.director` (what other owners' stand-in runners look for: they
   // stand down when it is there) and `arcade.current` (the same object)

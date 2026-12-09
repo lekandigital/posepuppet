@@ -78,11 +78,12 @@ export class SwimBody {
   }
 }
 
-export type LumaMode = 'lead' | 'wait' | 'return' | 'station' | 'idle';
+/** 'bide': the player is out of the water (in the air, or over land) and she bides where they left it */
+export type LumaMode = 'lead' | 'wait' | 'return' | 'station' | 'idle' | 'bide';
 
 export interface LumaInput {
   dt: number;
-  player: { x: number; y: number; z: number; speed: number; airborne: boolean };
+  player: { x: number; y: number; z: number; speed: number; airborne: boolean; kind?: string };
   /** the current ahead of the player (null: there is none, she keeps company) */
   line: Pt[] | null;
   /** the surface height where she is */
@@ -92,6 +93,9 @@ export interface LumaInput {
   resting?: boolean;
   /** hold at the end of the line (a gate that is not open yet): she plays there */
   holdAtEnd?: boolean;
+  /** The player is not in the water (flying, or over land): she bides about here, where they left
+   *  it, and is there when they come back. She never chases something she cannot reach. */
+  waitAt?: Pt | null;
 }
 
 export class Luma {
@@ -108,6 +112,7 @@ export class Luma {
   private breathT = 6;
   private awayT = 0;
   private playT = 0;
+  private bideT = 0;
   private weave = 0;
   private demoQ: { kind: 'leap' | 'dive'; t: number }[] = [];
   private lastAir = false;
@@ -129,7 +134,9 @@ export class Luma {
   update(i: LumaInput): void {
     const b = this.body, p = i.player, dt = i.dt;
     if (dt <= 0) return;
-    if (p.speed > 1.2 && !p.airborne) this.pace += (clamp(p.speed, 1.5, 9) - this.pace) * Math.min(1, dt / 6);
+    // (what she leads by is a swimmer's pace, or a rowed boat's: a body in the air is not a fast swimmer)
+    const onWater = !i.waitAt && (p.kind === undefined || p.kind === 'swim' || p.kind === 'row');
+    if (onWater && p.speed > 1.2 && !p.airborne) this.pace += (clamp(p.speed, 1.5, 9) - this.pace) * Math.min(1, dt / 6);
     // she leaps when the player does
     if (p.airborne && !this.lastAir && !b.airborne && Math.hypot(p.x - b.x, p.z - b.z) < 60) b.leap(1.6 + Math.max(0, p.y) * 0.5);
     this.lastAir = p.airborne;
@@ -154,6 +161,15 @@ export class Luma {
       // the faster the further she still is (with a flat 0.4 m/s to spare she took a quarter of a minute
       // over the last few metres to a station moving at 4 m/s, and was 4 m off it after ten seconds).
       b.chase(dt, s.x + Math.sin(s.yaw) * 2, s.z + Math.cos(s.yaw) * 2, d > 6 ? Math.max(s.speed * 1.6, 5.5) : s.speed + 0.4 + d * 0.27, s.depth, i.waterH, i.canGo);
+      return;
+    }
+    if (i.waitAt) {
+      // slow circles a few metres across, about where the player left the water
+      this.mode = 'bide';
+      this.bideT += dt;
+      const a = this.bideT * 0.3, r = 5;
+      b.chase(dt, i.waitAt.x + Math.sin(a) * r, i.waitAt.z + Math.cos(a) * r, 1.6, depth, i.waterH, i.canGo);
+      this.awayT = 0;
       return;
     }
     const dP = Math.hypot(p.x - b.x, p.z - b.z);
@@ -189,7 +205,9 @@ export class Luma {
     const want = clamp(pr.s + lead, 0, len);
     const ahead = this.sL - pr.s;
     const easy = i.resting ? 0.85 : 1;
-    const v = ahead < lead ? Math.max(this.pace * 1.1 * easy, 2.4) : ahead < lead + 8 ? Math.max(p.speed, 0.6) : 0.4;
+    // (short of her lead she makes it up in about three seconds, not at a tenth of the player's pace:
+    // measured, she took 28 s to draw level with a swimmer who came back to the water 22 m up the current)
+    const v = ahead < lead ? Math.max(this.pace * 1.1 * easy, p.speed + (lead - ahead) * (i.resting ? 0.15 : 0.35), 2.4) : ahead < lead + 8 ? Math.max(p.speed, 0.6) : 0.4;
     this.sL = clamp(this.sL + v * dt, Math.min(this.sL, pr.s - 4), Math.max(want, this.sL));
     if (this.sL < pr.s - 4) this.sL = pr.s - 4;
     const waiting = p.speed < 0.9 || ahead > lead + 8;
@@ -211,7 +229,11 @@ export class Luma {
     if (waiting && Math.hypot(tx - b.x, tz - b.z) < 3) {
       // idle where she is, turned back toward the player
       b.chase(dt, b.x + (p.x - b.x) * 0.05, b.z + (p.z - b.z) * 0.05, 0.5, depth, i.waterH, i.canGo);
-    } else b.chase(dt, tx, tz, Math.max(v * 1.25, 2.2), depth, i.waterH, i.canGo);
+    } else {
+      // well short of where she should be (the player came back ahead of her): she sprints, up to her own top speed
+      const gap = Math.hypot(tx - b.x, tz - b.z);
+      b.chase(dt, tx, tz, gap > this.lead ? Math.min(Luma.TOP_SPEED, Math.max(v * 1.25, p.speed + 1.5 + gap * 0.25)) : Math.max(v * 1.25, 2.2), depth, i.waterH, i.canGo);
+    }
   }
 }
 

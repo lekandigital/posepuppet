@@ -60,7 +60,11 @@ export class Session {
   onSignal(s: BodySignal): void {
     const c = { swim: s.swim?.count ?? 0, stroke: s.stroke?.count ?? 0, gait: s.gait?.count ?? 0 };
     if (this.lastCounts) {
-      const dk = Math.max(0, c.swim - this.lastCounts.swim);
+      // Kicks are a swimmer's. Aboard a craft the kick detector still sees the trunk move (2 and 4
+      // "kicks" on the two real rowing tapes, 18 with the knee-dip source on), and those must neither
+      // be counted nor make a second active (03 Oars' request, 2026-12-08).
+      const swimming = !this.last || this.last.kind === 'swim';
+      const dk = swimming ? Math.max(0, c.swim - this.lastCounts.swim) : 0;
       const ds = Math.max(0, c.stroke - this.lastCounts.stroke);
       const dg = Math.max(0, c.gait - this.lastCounts.gait);
       // a counter that jumps by a lot is a producer restart, not movement

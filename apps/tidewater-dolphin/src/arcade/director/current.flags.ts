@@ -11,6 +11,7 @@ const flags: FlagDef[] = [
   { name: 'events', kind: 'value', values: 'ids, comma separated', owner: '02-current', describe: 'Offer only these events today, e.g. events=narrows,escort (tests and looking at one event).' },
   { name: 'first', kind: 'switch', owner: '02-current', describe: 'Treat this visit as the very first current (a run that saves nothing is otherwise never "first", so that whole outings can be tested).' },
   { name: 'ribbon', kind: 'value', values: 'off', owner: '02-current', describe: 'ribbon=off hides the current\'s light (to compare a frame with and without it).' },
+  { name: 'standin', kind: 'value', values: 'flyer', owner: '02-current', describe: 'standin=flyer adds a plain glider with no model, registered with chapter 0, to test that a body open from the start asks nothing (until 05\'s flying animals exist).' },
   { name: 'welcome', kind: 'switch', owner: '02-current', describe: 'Treat this visit as a return after a gap: the welcome back (tests).' },
 ];
 

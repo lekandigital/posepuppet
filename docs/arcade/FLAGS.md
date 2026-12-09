@@ -33,11 +33,12 @@ Add them to the page URL: `http://127.0.0.1:5201/?open&date=2026-12-25`. The pla
 | `nth` | a number | 02-current | Start with the day's nth outing (0 is the first): the second and later outings of a date are different. |
 | `open` | nothing (present or absent) | 02-current | Open bay: every body, place and event available at once, whatever chapter the player has reached (demonstrations). |
 | `ribbon` | off | 02-current | ribbon=off hides the current's light (to compare a frame with and without it). |
+| `standin` | flyer | 02-current | standin=flyer adds a plain glider with no model, registered with chapter 0, to test that a body open from the start asks nothing (until 05's flying animals exist). |
 | `welcome` | nothing (present or absent) | 02-current | Treat this visit as a return after a gap: the welcome back (tests). |
 | `persona` | newcomer | regular | chaser | lazy | seated | tired | erratic | 09-lab | The synthetic player the harness is running as (recorded with the run; the game may show it in development). |
 | `noAudio` | nothing (present or absent) | host | No sound at all: Tidewater's soundscape is not created, and the sound seam stays silent. |
 
-28 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/director/current.flags.ts`.
+29 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/director/current.flags.ts`.
 
 The Checkpoint 10 app has flags of its own that are not the arcade layer's (`noDolphin`, `noClouds`, `fly`, `scale`,
 `bench`, …); they are in `apps/tidewater-dolphin/README.md`.
