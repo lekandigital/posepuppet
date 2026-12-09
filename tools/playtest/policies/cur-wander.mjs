@@ -13,7 +13,7 @@ export default {
   score(o) {
     const out = base.score(o);
     const m = o.mem;
-    out['left the current'] = m.wanderDone ? `${m.strayed} m off it for 16 s` : 'never (no rest was reached)';
+    out['left the current'] = m.wanderDone ? `${m.strayed} m off it for 20 s` : 'never (no rest was reached)';
     out['the current waited'] = m.wanderDone ? (m.waited ? 'yes' : 'NO') : 'not tested';
     out['Luma came back for the player'] = m.wanderDone ? (m.lumaReturned ? 'yes' : 'NO') : 'not tested';
     out['tracking lost for 3 s in an event'] = m.dropDone ? 'yes, and play carried on' : 'not reached';
