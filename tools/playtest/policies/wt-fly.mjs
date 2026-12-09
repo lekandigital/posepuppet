@@ -36,7 +36,8 @@ const profile = opt('profile') || 'mouseAim';
 const DEG = Math.PI / 180, COUNT = 0.0022; // radians of aim per mouse count at sensitivity 1
 mkdirSync(out, { recursive: true });
 
-const { browser, context } = await launch({ label: `wt-fly ${plane} ${preset} ${piece}` });
+// (--headed: a real window, for the one thing a headless browser refuses: Pointer Lock. On the box, under xvfb-run)
+const { browser, context } = await launch({ label: `wt-fly ${plane} ${preset} ${piece}`, headless: !opt('headed') });
 const page = await context.newPage();
 const errors = [], notes = [];
 page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
