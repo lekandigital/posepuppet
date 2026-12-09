@@ -383,10 +383,10 @@ ok('the rowboat races her 250 m to a place and a time; a regular rower is in the
   const tick = (bow: number, stern: number) => (): void => { query.version++; query.cpu[9 * 4] = bow; query.cpu[10 * 4] = stern; };
   const d = build('scull', { query });
   lie(d, 4, tick(0, 0));
-  const arm = d.h.lengthM * 0.3;
+  const arm = d.h.lengthM * 0.42;
   const [pb, ps] = [query.points[9], query.points[10]];
-  ok('she asks the water query for two points of her own, toward her bow and her stern (0.3 of her length either side of amidships, along her heading)', query.names.join() === 'arcade:row:scull' && !!pb && !!ps && Math.abs(pb[0] - (berth.x - arm)) < 0.01 && Math.abs(ps[0] - (berth.x + arm)) < 0.01 && Math.abs(pb[1] - berth.z) < 0.01, { names: query.names, pb, ps, arm: r2(arm) });
-  ok('empty at her berth on flat water the shell rides light (5 cm of keel under, not the 13 she draws with a rower aboard)', Math.abs(d.float.y + 0.05) < 0.005 && Math.abs(d.float.pitch) < 0.002, { y: r2(d.float.y), pitch: d.float.pitch });
+  ok('she asks the water query for two points of her own, toward her bow and her stern (0.42 of her length either side of amidships, along her heading)', query.names.join() === 'arcade:row:scull' && !!pb && !!ps && Math.abs(pb[0] - (berth.x - arm)) < 0.01 && Math.abs(ps[0] - (berth.x + arm)) < 0.01 && Math.abs(pb[1] - berth.z) < 0.01, { names: query.names, pb, ps, arm: r2(arm) });
+  ok('empty at her berth on flat water the shell rides light (5 cm of keel under, not the 11 she draws with a rower aboard)', Math.abs(d.float.y + 0.05) < 0.005 && Math.abs(d.float.pitch) < 0.002, { y: r2(d.float.y), pitch: d.float.pitch });
   // a short steep chop under her middle, her ends level: one point's slope would trim her 3 degrees
   sea.nx = 0.06; sea.ny = Math.sqrt(1 - 0.06 * 0.06);
   lie(d, 4, tick(0.02, 0.02));
@@ -396,7 +396,7 @@ ok('the rowboat races her 250 m to a place and a time; a regular rower is in the
   ok('a short chop under her middle does not trim her when her ends are level (on one point she pitched like a cork: her deck ends went under)', Math.abs(chop) < 0.004 && Math.abs(alone.float.pitch) > 0.04, { threePoints: chop, onePoint: r2(alone.float.pitch) });
   sea.nx = 0; sea.ny = 1; sea.h = 0.1;
   lie(d, 4, tick(0.2, 0));
-  ok('a swell longer than she is does: bow 20 cm above the stern, and she lies along it', Math.abs(d.float.pitch - Math.atan(0.2 / (2 * arm)) * 0.9) < 0.004 && Math.abs(d.float.y - (0.1 - 0.05)) < 0.01, { pitch: d.float.pitch, want: Math.atan(0.2 / (2 * arm)) * 0.9, y: r2(d.float.y) });
+  ok('a swell longer than she is does: bow 20 cm above the stern, and she lies along it', Math.abs(d.float.pitch - Math.atan(0.2 / (2 * arm))) < 0.004 && Math.abs(d.float.y - (0.1 - 0.05)) < 0.01, { pitch: d.float.pitch, want: Math.atan(0.2 / (2 * arm)), y: r2(d.float.y) });
   sea.h = 0;
   // a query with no room left: she floats on the fleet's one point, as before
   let refused = 0;
@@ -408,10 +408,102 @@ ok('the rowboat races her 250 m to a place and a time; a regular rower is in the
   const dinghy = build('rowboat', { query });
   lie(dinghy, 3, tick(0, 0));
   ok('the rowboat takes no points of her own (4 m of hull and 40 cm of freeboard: the one point serves); rowing takes 2 of the 64 in all', query.names.length === before && query.count === 11 && Math.abs(dinghy.float.y + 0.1) < 0.005, { asked: query.names, count: query.count, y: r2(dinghy.float.y) });
+  // A long swell. Measured in the page at the float: the sea rises and falls half a metre either
+  // way. Damped against a fixed frame she lagged it by up to 20 cm, more than a shell's freeboard.
+  {
+    const A = 0.5, T = 5;
+    const swell = (id: Boat, L: number, along: boolean, laden: boolean): { amidships: number; overDeck: number } => {
+      const kx = (2 * Math.PI) / L;
+      const q2 = { ...query, cpu: new Float32Array(64 * 4), names: [] as string[], points: [] as number[][], count: 9, version: 0 };
+      const b = build(id, { query: q2 });
+      if (laden) b.enter(ctx as never);
+      const armB = b.h.lengthM * (b.spec.floatEnds || 0.3), half = b.h.lengthM / 2, deck = id === 'scull' ? 0.287 : 0.52;
+      let t = 0, worst = 0, over = -9;
+      for (let i = 0; i < 40 * 60; i++) {
+        t += 1 / 60;
+        const ph = (2 * Math.PI * t) / T, psi = b.s.psi, fx = Math.sin(psi), fz = Math.cos(psi);
+        // the sea at a point s metres toward her bow (a wave running along her), or the same all along her (a beam sea)
+        const at = (sm: number): number => A * Math.sin(ph - (along ? kx * sm : 0));
+        const slope = -A * kx * Math.cos(ph); // the surface's slope in the wave's own direction
+        sea.h = at(0);
+        // along: the slope is fore and aft; beam: it is athwartships (to starboard)
+        sea.nx = along ? -slope * fx : -slope * -fz; sea.nz = along ? -slope * fz : -slope * fx;
+        sea.ny = Math.sqrt(Math.max(1 - sea.nx * sea.nx - sea.nz * sea.nz, 0.05));
+        q2.version++; q2.cpu[9 * 4] = at(armB); q2.cpu[10 * 4] = at(-armB);
+        // the surface's normal toward each end (a beam sea is the same all along her; along her the slope differs with the phase)
+        for (const [k, sm] of [[9, armB], [10, -armB]] as const) { const sl = -A * kx * Math.cos(ph - (along ? kx * sm : 0)); q2.cpu[k * 4 + 1] = along ? -sl * fx : -sl * -fz; q2.cpu[k * 4 + 2] = along ? -sl * fz : -sl * fx; }
+        b.update(1 / 60, { ...ctx, signal: null } as never, laden);
+        if (t < 10) continue;
+        const draft = laden ? b.spec.draft : b.spec.draftLight;
+        worst = Math.max(worst, Math.abs(sea.h - b.float.y - draft));
+        // the sea against her deck at her very ends (above 0: water over the deck)
+        for (const sgn of [1, -1]) over = Math.max(over, at(sgn * half) - (b.float.y + sgn * Math.sin(b.float.pitch) * half) - deck);
+      }
+      sea.h = 0; sea.nx = 0; sea.nz = 0; sea.ny = 1;
+      return { amidships: worst, overDeck: over };
+    };
+    const beamS = swell('scull', 19, false, false), beamR = swell('rowboat', 19, false, false);
+    ok('beam-on to a half-metre swell (as she lies at the float) each boat rises and falls with the sea: her waterline moves under 5 cm on the shell\'s side, under 8 on the rowboat\'s, and no water comes over either deck', beamS.amidships < 0.05 && beamR.amidships < 0.08 && beamS.overDeck < -0.15 && beamR.overDeck < -0.3, { scull: [r2(beamS.amidships), r2(beamS.overDeck)], rowboat: [r2(beamR.amidships), r2(beamR.overDeck)] });
+    const head30 = swell('scull', 30, true, true), head19 = swell('scull', 19, true, true), headR = swell('rowboat', 19, true, true);
+    ok('laden and head-on to a 30 m swell the shell keeps her deck ends out of the water; the rowboat does in a 19 m one', head30.overDeck < 0 && headR.overDeck < -0.1, { 'scull, 30 m': r2(head30.overDeck), 'rowboat, 19 m': r2(headR.overDeck) });
+    // not a requirement, a fact worth having on record: an 8 m straight hull cannot lie dry along a
+    // wave a metre high and 19 m long; the sea stands this far over her deck ends in each trough
+    console.log(`     (laden and head-on to a 19 m swell a metre high the shell takes ${Math.round(head19.overDeck * 100)} cm over her deck ends: the hull is straight and the sea is not)`);
+  }
   // with the rower aboard she settles to her laden draft
   d.enter(ctx as never);
   for (let i = 0; i < 240; i++) { tick(0, 0)(); d.update(1 / 60, { ...ctx, signal: null } as never, true); }
-  ok('she settles as the rower steps in: 13 cm of keel under with the rower aboard', Math.abs(d.float.y + 0.13) < 0.01, { y: r2(d.float.y) });
+  ok('she settles as the rower steps in: 11 cm of keel under with the rower aboard', Math.abs(d.float.y + 0.11) < 0.01, { y: r2(d.float.y) });
+
+  // ---- Tidewater's own sea. The game starts in its "Breezy" weather, which is half a metre either
+  // way in the inner bay and a metre either way further out, with a steep chop on it: far more than
+  // a rowing shell is built for. Recorded in the page along her length (fixtures/sea-breezy.json),
+  // and played back here under the real craft, laden, lying still on each heading.
+  {
+    const F = JSON.parse(readFileSync(join(APP, 'test/arcade/row/fixtures/sea-breezy.json'), 'utf8')) as { N: number; half: number; places: Record<string, { at: { x: number; z: number; psi: number }; t: number[]; h: number[][]; n: number[][] }> };
+    const lerp = (h: number[], sm: number): number => { const u = ((sm + F.half) / (2 * F.half)) * (F.N - 1), i = Math.max(0, Math.min(F.N - 2, Math.floor(u))), f = u - i; return h[i] * (1 - f) + h[i + 1] * f; };
+    const ride = (id: Boat, place: string): { deckShare: number; deckMax: number; keelOut: number; roll: number; pitch: number; spray: number; said: number } => {
+      const P = F.places[place];
+      const q3 = { ...query, cpu: new Float32Array(64 * 4), names: [] as string[], points: [] as number[][], count: 9, version: 0 };
+      let spray = 0;
+      const world = { app: { query: q3 }, scene: { add() {} }, mats: { wood: {}, hard: {} }, baseUrl: '', berths: { scull: P.at, rowboat: P.at }, kernel: { flags: new Flags(new URLSearchParams(''), rowFlags) } };
+      const b = new RowingCraft(id, world, { ...modelOf(id), maskGeometry: null });
+      b.moor();
+      const c2 = { ...ctx, signal: null, spray: { emit() { spray++; } } };
+      b.enter(c2 as never);
+      b.pushOff = 0; b.s.x = P.at.x; b.s.z = P.at.z; b.s.psi = P.at.psi;
+      const half = b.h.lengthM / 2, arm = b.h.lengthM * (b.spec.floatEnds || 0);
+      // her sheer above the keel, along her: the shell's deck is flat; the rowboat's rises to her bow (from her hull volume)
+      const deckAt = (sm: number): number => (id === 'scull' ? 0.287 : 0.52 + (sm > 0 ? 0.06 : 0.008) * sm * sm);
+      let k = 0, n = 0, awash = 0, deckMax = -9, keelOut = -9, roll2 = 0, pitchMax = 0, said = 0;
+      const end = P.t[P.t.length - 1];
+      for (let t = 0; t < end; t += 1 / 60) {
+        while (k < P.t.length - 1 && P.t[k + 1] <= t) k++;
+        const h = P.h[k], nn = P.n[k];
+        sea.h = lerp(h, 0); sea.nx = nn[2]; sea.nz = nn[3]; sea.ny = Math.sqrt(Math.max(1 - sea.nx * sea.nx - sea.nz * sea.nz, 0.05));
+        if (arm) { q3.version++; q3.cpu[9 * 4] = lerp(h, arm); q3.cpu[9 * 4 + 1] = nn[4]; q3.cpu[9 * 4 + 2] = nn[5]; q3.cpu[10 * 4] = lerp(h, -arm); q3.cpu[10 * 4 + 1] = nn[0]; q3.cpu[10 * 4 + 2] = nn[1]; }
+        b.s.x = P.at.x; b.s.z = P.at.z; b.s.psi = P.at.psi; b.s.u = 0; b.s.v = 0; b.s.w = 0;
+        b.update(1 / 60, c2 as never, true);
+        if (t < 3) continue;
+        n++;
+        let over = -9;
+        for (let j = 0; j <= 16; j++) { const sm = -half + (b.h.lengthM * j) / 16; over = Math.max(over, lerp(h, sm) - (b.float.y + Math.sin(b.float.pitch) * sm) - deckAt(sm)); }
+        if (over > 0) awash++;
+        deckMax = Math.max(deckMax, over);
+        keelOut = Math.max(keelOut, b.float.y - sea.h);
+        roll2 += b.float.roll * b.float.roll; pitchMax = Math.max(pitchMax, Math.abs(b.float.pitch));
+        if ((b.telemetry().deckSea ?? -1) > -0.02) said++;
+      }
+      sea.h = 0; sea.nx = 0; sea.nz = 0; sea.ny = 1;
+      return { deckShare: awash / n, deckMax, keelOut, roll: Math.sqrt(roll2 / n) * 57.3, pitch: pitchMax * 57.3, spray, said: said / n };
+    };
+    const show = (r: ReturnType<typeof ride>): Record<string, number> => ({ spray: r.spray, 'telemetry says her deck is at the sea, % of the time': Math.round(r.said * 100), 'deck under, % of the time': Math.round(r.deckShare * 100), 'by at most, cm': Math.round(r.deckMax * 100), 'keel clear of the sea amidships by at most, cm': Math.round(r.keelOut * 100), 'roll rms, deg': r2(r.roll), 'pitch max, deg': r2(r.pitch) });
+    const sB = ride('scull', 'berth'), sI = ride('scull', 'inner bay head'), sH = ride('scull', 'bay head'), sX = ride('scull', 'bay beam');
+    ok('Tidewater\'s own sea, the shell laden: at the float and in the inner bay (where the outing and the start of every event are) no water comes over her deck anywhere along her', sB.deckShare === 0 && sI.deckShare === 0 && sB.keelOut < 0.12 && sI.keelOut < 0.12, { berth: show(sB), 'inner bay': show(sI) });
+    ok('further out, in a sea a metre either way, she does ship water over her ends (a straight 8 m hull cannot do otherwise): under a tenth of the time head-on and never by more than 12 cm; when the sea is at her deck spray is thrown and her telemetry says so', sH.deckShare < 0.1 && sH.deckMax < 0.12 && sH.spray > 0 && sH.said > 0 && sX.spray > 0, { 'bay, head-on': show(sH), 'bay, beam-on (for the record: the worst she meets)': show(sX) });
+    const rB = ride('rowboat', 'berth'), rI = ride('rowboat', 'inner bay head'), rH = ride('rowboat', 'bay head'), rX = ride('rowboat', 'bay beam');
+    ok('the rowboat, on the fleet\'s one point, keeps the same sea out at the float and in the inner bay, and all but a twentieth of the time further out', rB.deckShare === 0 && rI.deckShare === 0 && rH.deckShare < 0.05 && rX.deckShare < 0.05, { berth: show(rB), 'inner bay': show(rI), 'bay, head-on': show(rH), 'bay, beam-on': show(rX) });
+  }
 }
 
 console.log('\nby kind of rower (75 s of straight rowing; speed over the last 30 s):');

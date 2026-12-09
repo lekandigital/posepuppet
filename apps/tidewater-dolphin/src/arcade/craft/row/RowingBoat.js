@@ -99,7 +99,11 @@ export class RowingCraft {
 		this.follower = makeFollower();
 		this.run = new Run();
 		this.float = { y: 0, vy: 0, pitch: 0, vp: 0, roll: 0, vr: 0 };
-		this.ends = { bow: 0, stern: 0, arm: 1 };
+		this.seaRate = { has: false, prev: [ 0, 0, 0 ], v: [ 0, 0, 0 ] }; // how fast the sea under her is rising and tilting
+		this.ends = { bow: 0, stern: 0, arm: 1, gb: [ 0, 0 ], gs: [ 0, 0 ] };
+		this.sea = { h: 0, gx: 0, gz: 0 }; // the sea amidships this frame and its slope (dh/dx, dh/dz): where splashes are put
+		this.deckSea = null; // the sea against her deck at her worse end, m (above 0: water over the deck); null without end points
+		this.shipAcc = 0;
 		this.acc = 0;
 		this.speed = 0;
 		this.lastCount = null;
@@ -293,16 +297,27 @@ export class RowingCraft {
 
 		}
 
-		const s = this.s, arm = this.h.lengthM * 0.3, lead = this.speed > 0.2 ? q.latency : 0;
+		const s = this.s, arm = this.h.lengthM * this.spec.floatEnds, lead = this.speed > 0.2 ? q.latency : 0;
 		const fx = Math.sin( s.psi ), fz = Math.cos( s.psi );
 		const cx = s.x + fx * s.u * lead, cz = s.z + fz * s.u * lead;
 		q.setPoint( this.endSlot, cx + fx * arm, cz + fz * arm );
 		q.setPoint( this.endSlot + 1, cx - fx * arm, cz - fz * arm );
 		if ( ! q.cpuValid || q.version < this.endSince + 3 ) return null;
-		const bow = q.cpu[ this.endSlot * 4 ], stern = q.cpu[ ( this.endSlot + 1 ) * 4 ];
+		const kb = this.endSlot * 4, ks = kb + 4, c = q.cpu;
+		const bow = c[ kb ], stern = c[ ks ];
 		if ( ! Number.isFinite( bow ) || ! Number.isFinite( stern ) ) return null;
-		this.ends.bow = bow; this.ends.stern = stern; this.ends.arm = arm;
-		return this.ends;
+		const e = this.ends;
+		e.bow = bow; e.stern = stern; e.arm = arm;
+		// the surface's slope at each (dh/dx, dh/dz), from its normal there
+		const grad = ( k, out ) => {
+
+			const nx = Number.isFinite( c[ k + 1 ] ) ? c[ k + 1 ] : 0, nz = Number.isFinite( c[ k + 2 ] ) ? c[ k + 2 ] : 0;
+			const ny = Math.max( Math.sqrt( Math.max( 1 - nx * nx - nz * nz, 0.05 ) ), 0.3 );
+			out[ 0 ] = - nx / ny; out[ 1 ] = - nz / ny;
+
+		};
+		grad( kb, e.gb ); grad( ks, e.gs );
+		return e;
 
 	}
 
@@ -411,19 +426,46 @@ export class RowingCraft {
 		const f = this.float, om = S.freq, z = 0.55;
 		const fx = Math.sin( s.psi ), fz = Math.cos( s.psi );
 		const ny = Math.max( w.ny, 0.3 );
-		const slopeR = - ( w.nx * - fz + w.nz * fx ) / ny;
-		const slopeF = ends ? ( ends.bow - ends.stern ) / ( 2 * ends.arm ) : - ( w.nx * fx + w.nz * fz ) / ny;
-		const level = ends ? 0.5 * w.h + 0.25 * ( ends.bow + ends.stern ) : w.h;
+		// the surface's slope amidships (dh/dx, dh/dz); with end points, the mean of the three: a long
+		// hull lies across the ripples that tilt the sea at any one point (measured in the page: the
+		// slope across her at one point reached 20 degrees, the mean of three 9 to 14)
+		let gx = - w.nx / ny, gz = - w.nz / ny;
+		if ( ends ) { gx = ( gx + ends.gb[ 0 ] + ends.gs[ 0 ] ) / 3; gz = ( gz + ends.gb[ 1 ] + ends.gs[ 1 ] ) / 3; }
+		this.sea.h = w.h; this.sea.gx = gx; this.sea.gz = gz;
+		const slopeR = gx * - fz + gz * fx;
+		const slopeF = ends ? ( ends.bow - ends.stern ) / ( 2 * ends.arm ) : gx * fx + gz * fz;
+		// Her height: with end points she rides the higher of the sea amidships and the sea at her
+		// ends. A straight hull cannot follow a sea that curves under her; the renderer does not let
+		// her part it either; so of the two ways to be wrong she bridges a trough on her ends (her
+		// middle lifts a little clear) and does not put her deck ends through a crest. Chosen against
+		// Tidewater's own default sea recorded along her length (test/arcade/row/fixtures).
+		const level = ends ? Math.max( w.h, 0.5 * ( ends.bow + ends.stern ) ) : w.h;
 		const sub = Math.min( dt, 1 / 30 );
 		// rowing adds its own motion: the bow lifts a little on the drive, the stern squats at speed
 		const drive = active ? clamp( ( s.thrust || 0 ) / 500, - 0.5, 1 ) : 0;
 		// empty at her berth she rides high; she settles as the rower steps in
 		const draft = S.draft + ( S.draftLight - S.draft ) * this.shipped;
-		const tgt = [ level - draft, Math.atan( slopeF ) * 0.9 + drive * 0.012, - Math.atan( slopeR ) * 0.9 - ( active ? s.w * 0.06 : 0 ) ];
-		f.vy += ( om * om * ( tgt[ 0 ] - f.y ) - 2 * z * om * f.vy ) * sub; f.y += f.vy * sub;
-		f.vp += ( om * om * ( tgt[ 1 ] - f.pitch ) - 2 * z * om * f.vp ) * sub; f.pitch += f.vp * sub;
-		f.vr += ( om * om * ( tgt[ 2 ] - f.roll ) - 2 * z * om * f.vr ) * sub; f.roll += f.vr * sub;
+		const tgt = [ level - draft, Math.atan( slopeF ) * ( ends ? 1 : 0.9 ) + drive * 0.012, - Math.atan( slopeR ) * 0.9 - ( active ? s.w * 0.06 : 0 ) ];
+		// What damps a hull is her speed THROUGH the water, not past the sky: the spring's damping is
+		// taken against how fast the sea itself is moving. Damped against a fixed frame she lagged the
+		// half-metre swell at the float by up to 20 cm (measured in the page), which is more than a
+		// shell's freeboard: her deck went under on every crest. The sea's rate is its change from
+		// frame to frame, smoothed (the water query answers in steps, a few frames late).
+		const sea = this.seaRate, kq = Math.min( 1, sub / 0.1 );
+		for ( let i = 0; i < 3; i ++ ) {
+
+			const raw = sea.has ? clamp( ( tgt[ i ] - sea.prev[ i ] ) / Math.max( dt, 1 / 240 ), - 3, 3 ) : 0;
+			sea.v[ i ] += ( raw - sea.v[ i ] ) * kq;
+			sea.prev[ i ] = tgt[ i ];
+
+		}
+
+		sea.has = true;
+		f.vy += ( om * om * ( tgt[ 0 ] - f.y ) - 2 * z * om * ( f.vy - sea.v[ 0 ] ) ) * sub; f.y += f.vy * sub;
+		f.vp += ( om * om * ( tgt[ 1 ] - f.pitch ) - 2 * z * om * ( f.vp - sea.v[ 1 ] ) ) * sub; f.pitch += f.vp * sub;
+		f.vr += ( om * om * ( tgt[ 2 ] - f.roll ) - 2 * z * om * ( f.vr - sea.v[ 2 ] ) ) * sub; f.roll += f.vr * sub;
 		setPose( this.root, s.x, f.y, s.z, s.psi, f.pitch, f.roll );
+		this.shipWater( ctx, ends, dt );
 
 		this.poseOars();
 		this.poseSeat();
@@ -536,6 +578,39 @@ export class RowingCraft {
 
 	}
 
+	// the sea's height near her (within a few metres), from the sea amidships and its slope
+	seaNear( x, z ) { return this.sea.h + this.sea.gx * ( x - this.s.x ) + this.sea.gz * ( z - this.s.z ); }
+
+	// When the sea does come over an end of her deck (a steep sea, in the outer bay), it comes over as
+	// water does: thrown up and aside. `deckSea` says how far the sea stands above her deck at the
+	// worse end (above 0: over it), for the telemetry and the playtests.
+	shipWater( ctx, ends, dt ) {
+
+		if ( ! ends ) { this.deckSea = null; return; }
+		// She rides ON the sea at her two end points, so it is beyond them, at her very tips, that a
+		// steep sea comes over: the sea there is carried on from each end point along its own slope
+		const S = this.spec, f = this.float, deck = S.rig.hull.sheerY, half = this.h.lengthM / 2, on = half - ends.arm;
+		const fx0 = Math.sin( this.s.psi ), fz0 = Math.cos( this.s.psi ), rise = Math.sin( f.pitch ) * half;
+		const tipB = ends.bow + ( ends.gb[ 0 ] * fx0 + ends.gb[ 1 ] * fz0 ) * on, tipS = ends.stern - ( ends.gs[ 0 ] * fx0 + ends.gs[ 1 ] * fz0 ) * on;
+		const overB = tipB - ( f.y + rise ) - deck, overS = tipS - ( f.y - rise ) - deck;
+		this.deckSea = Math.max( overB, overS );
+		if ( ! ctx.spray || this.deckSea < - 0.02 ) { this.shipAcc = 0; return; }
+		this.shipAcc += dt;
+		if ( this.shipAcc < 0.12 ) return;
+		this.shipAcc = 0;
+		const k = clamp( ( this.deckSea + 0.02 ) / 0.15, 0.2, 1 ), sgn = overB > overS ? 1 : - 1;
+		const fx = Math.sin( this.s.psi ), fz = Math.cos( this.s.psi );
+		_v.set( 0, deck, sgn * ( half - 0.5 ) );
+		this.root.localToWorld( _v );
+		for ( const side of [ - 1, 1 ] ) {
+
+			_w.set( fx * this.s.u * 0.5 - fz * side * ( 0.8 + 0.8 * k ), 0.9 + 1.2 * k, fz * this.s.u * 0.5 + fx * side * ( 0.8 + 0.8 * k ) );
+			ctx.spray.emit( _v, _w, Math.round( 6 + 14 * k ), 0.02, SPRAY.SPRAY, { spread: 0.6, jitter: 0.15, life: 0.7 } );
+
+		}
+
+	}
+
 	// the catch and the release. Entry: a small plop thrown forward. Release: water flung aft off the
 	// blade, and the PUDDLE it leaves (a slow knot of spray that falls where the blade came out and
 	// lies there as foam while the boat runs on: the row of puddles astern is how fast she is going).
@@ -547,7 +622,7 @@ export class RowingCraft {
 
 			if ( this.rower.oars[ i ].depth < 0.05 && ! entry ) continue;
 			this.bladeWorld( i, _v );
-			_v.y = ctx.waterH + 0.03;
+			_v.y = this.seaNear( _v.x, _v.z ) + 0.03; // the sea where the blade is (ctx.waterH is the sea at the camera: a metre out in a swell)
 			_w.set( fx * ( entry ? 0.6 : - 1.6 ) + fx * u, 1.1 + 0.6 * k, fz * ( entry ? 0.6 : - 1.6 ) + fz * u );
 			ctx.spray.emit( _v, _w, Math.round( 26 * k ), 0.016, SPRAY.DROPLET, { spread: 0.9, jitter: 0.12, life: 0.9 } );
 			if ( ! entry ) {
@@ -575,7 +650,7 @@ export class RowingCraft {
 		const fx = Math.sin( s.psi ), fz = Math.cos( s.psi );
 		_v.set( 0, S.draft + 0.02, S.rig.hull.bowZ - 0.25 );
 		this.root.localToWorld( _v );
-		_v.y = ctx.waterH + 0.04;
+		_v.y = this.seaNear( _v.x, _v.z ) + 0.04;
 		for ( const side of [ - 1, 1 ] ) {
 
 			// outward and a little up and forward of the boat's own way
@@ -659,6 +734,8 @@ export class RowingCraft {
 			u: Math.round( this.s.u * 100 ) / 100, oar: Math.round( this.rower.oars[ 0 ].angle * 100 ) / 100, blade: Math.round( this.rower.oars[ 0 ].depth * 100 ) / 100,
 			// either working blade in the water this frame (between a catch and its release, holding water, or a blade trailed to turn)
 			wet: this.rower.oars[ 0 ].depth > 0.001 || this.rower.oars[ 1 ].depth > 0.001,
+			// the sea against her deck at her worse end, m (above 0: water over the deck); null for a boat that floats on one point
+			deckSea: this.deckSea === null ? null : Math.round( this.deckSea * 100 ) / 100,
 		};
 
 	}

@@ -88,6 +88,8 @@ export default {
     if (c.armed) L.armed = true;
     if (c.lastTen) L.lastTen = c.lastTen;
     L.strokes = c.strokes; L.distance = c.distance;
+    // the sea against her deck ends, as the boat reports it (a boat on one point reports nothing)
+    if (typeof c.deckSea === 'number' && mem.stage !== 'settle') { L.deckN = (L.deckN || 0) + 1; if (c.deckSea > 0) L.deckOver = (L.deckOver || 0) + 1; L.deckMax = Math.max(L.deckMax ?? -9, c.deckSea); }
 
     if (mem.stage === 'settle') { if (t - mem.t1 > 2) { mem.stage = goal.plan === 'outing' ? 'out' : 'clear'; mem.tOut = t; } return { tag: 'settling in the boat' }; }
 
@@ -137,12 +139,19 @@ export default {
       const pts = [{ x: 3, z: berth.z - 2.5 }, { x: 0, z: 10 }, { x: gate.x, z: gate.z - 14 }];
       if (mem.wp === undefined) mem.wp = 0;
       const p = pts[mem.wp];
-      if (Math.hypot(p.x - c.x, p.z - c.z) < 5 && mem.wp < pts.length - 1) mem.wp++;
+      // a waypoint is made when she is within 5 m of it, or has it abeam within 14 m (a boat that
+      // turns in 12 m would otherwise row round and round a point she passed 6 m off)
+      const dp = Math.hypot(p.x - c.x, p.z - c.z), ep = Math.abs(steerTo(p.x, p.z, c.x, c.z, c.psi, -1).e);
+      if ((dp < 5 || (dp < 14 && ep > 1.4)) && mem.wp < pts.length - 1) mem.wp++;
       if (E.active) { mem.stage = 'event'; mem.tEvent = t; L.gateS = +(t - mem.tOut).toFixed(1); L.event = E.active; return { tag: 'through the gate', note: `rowed through the day gate after ${L.gateS} s: ${E.active} begins` }; }
-      if (mem.wp === pts.length - 1 && Math.hypot(p.x - c.x, p.z - c.z) < 6) mem.through = true;
+      if (mem.wp === pts.length - 1 && (dp < 6 || (dp < 12 && ep > 1.4))) mem.through = true;
       if (t - mem.tOut > 150) return { tag: 'never reached the gate', done: true, note: `no event after 150 s of rowing (today: ${E.today}; at ${c.x.toFixed(0)}, ${c.z.toFixed(0)})` };
-      const q = mem.through ? { x: gate.x, z: gate.z + 16 } : p;
+      // past the gate's line and nothing began: she went outside a post. Come round and line up again
+      if (mem.through && c.z > gate.z + 6) { mem.through = false; mem.wp = 1; L.gateMisses = (L.gateMisses || 0) + 1; return { tag: 'missed the gate', note: `passed the gate's line at x ${c.x.toFixed(1)} (the posts are ${gate.width / 2} m either side of ${gate.x}) and nothing began: coming round again` }; }
+      const q = mem.through ? { x: gate.x, z: gate.z + 16 } : pts[mem.wp];
       const st = steerTo(q.x, q.z, c.x, c.z, c.psi, -1);
+      // with the mark well off the bow, do as a sculler does: stop rowing and trail the inside blade
+      if (Math.abs(st.e) > 0.9 && c.speed > 0.8) return { tag: 'swinging round on a trailed blade', pose: { leanX: st.lean > 0 ? 12 : -12 } };
       return stroke(goal.spm, st.lean, mem.through ? 'rowing through the day gate' : 'rowing round the float to the gate');
     }
     if (mem.stage === 'event') {
@@ -173,6 +182,8 @@ export default {
       'stroke length against the reach (mean, after the first four)': mean(late(L.lengths)), 'hinge (mean)': mean(late(L.hinges)), 'quality (mean)': mean(late(L.qualities)),
       'top run tier': L.topTier ?? 0, 'power ten armed': L.armed ? 'yes' : 'no', 'top speed (m/s)': L.topSpeed ? +L.topSpeed.toFixed(2) : '-',
       'distance rowed (m)': Math.round(L.distance ?? 0), 'times aground': L.aground ?? 0,
+      'sea over her deck ends (% of the time aboard; at most, cm)': L.deckN ? `${((100 * (L.deckOver || 0)) / L.deckN).toFixed(1)}; ${Math.round(L.deckMax * 100)}` : 'not reported (she floats on one point)',
+      ...(L.gateMisses ? { 'times she missed the gate and came round': L.gateMisses } : {}),
     };
     // what each persona is expected to show
     const tier = L.topTier ?? 0;
