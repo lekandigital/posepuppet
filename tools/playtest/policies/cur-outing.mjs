@@ -228,8 +228,10 @@ export default {
 
     if (phase === 'offered') return { tag: 'waiting for the current', kick: kickAt(P.easy) };
 
-    // ---- the gate: through it, or (cur-decline) past it
-    if (phase === 'gate' && C.gate) {
+    // ---- the gate: through it, or (cur-decline) past it. (As a swimmer: a boat's gate is rowed
+    // through, further down. The first hand-over run boarded the boat and then steered the dolphin
+    // it had left at the gate, and sat at the float for a quarter of an hour.)
+    if (phase === 'gate' && C.gate && A.mode !== 'arcade') {
       const g = C.gate;
       if (mem.gateSeen !== C.i) {
         mem.gateSeen = C.i; mem.gateAt = -1; mem.offers++;
