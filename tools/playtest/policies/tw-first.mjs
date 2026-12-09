@@ -77,13 +77,18 @@ export default {
     }
     if (F.stage === 'stand') { if (t - F.stageAt > 3.5) { F.stage = 'swim'; F.stageAt = t; } return { tag: 'stand tall' }; }
     if (F.stage === 'dive') { // the help card at the Keel tag: "Dive, then climb fast: Breach"
+      // down to five and a half metres (or as deep as there is room, or six seconds), nose well down
       const room = (s.depthHere ?? 99) - depth;
-      if (t - F.stageAt > 2.6 || depth > 5 || room < 1.5) { F.stage = 'climb'; F.stageAt = t; }
-      return { tag: 'dive (lean forward)', pose: { leanY: clamp((0.7 - s.pitch) * 25, -8, 10) }, kick: { hz: 1.6, amp: 0.25 } };
+      if (depth > 5.5 || room < 1.5 || t - F.stageAt > 6) { F.stage = 'climb'; F.stageAt = t; }
+      return { tag: 'dive (lean forward)', pose: { leanX: steer * 0.3, leanY: clamp((0.7 - s.pitch) * 25, -8, 10) }, kick };
     }
     if (F.stage === 'climb') {
-      if (t - F.stageAt > 3 || s.phase === 'air') { F.stage = 'swim'; F.stageAt = t; }
-      return { tag: 'climb fast (lean back)', pose: { leanY: clamp((-1.0 - s.pitch) * 25, -8, 10) }, kick: { hz: 1.8, amp: 0.28 } };
+      // "climb fast": lean back hard, and the card's other line, "Both hands forward: a burst of speed"; held until
+      // the dolphin is out of the water or eight seconds have gone. (The first version of this policy climbed for
+      // three seconds without the burst and never left the water, as Regular or as Newcomer: the tour's own way,
+      // which this now is, breaches in under three seconds as Regular. Found in the baseline of 2026-12-09.)
+      if (s.phase === 'air' || t - F.stageAt > 8) { F.stage = 'swim'; F.stageAt = t; }
+      return { tag: 'climb fast (lean back, hands forward)', pose: { leanY: clamp((-0.9 - s.pitch) * 25, -8, 10), handsFwd: 1 }, kick };
     }
     return swim('swimming');
   },
