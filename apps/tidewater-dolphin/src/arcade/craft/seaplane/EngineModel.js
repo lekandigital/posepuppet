@@ -8,6 +8,12 @@
 // The authored Schneider exports also use core material maps, IOR, clearcoat and specular
 // factors. BLEND runs in the late pass and casts no shadow.
 //
+// `maps: true` reads a material's normal map and its (occlusion-)roughness-metal map as well as its
+// base colour, for ANY model (asked for by 03 Oars on 2026-12-08, so that the game can have one
+// rigid-model loader: a wooden boat's planks and nail heads are in those maps). Roughness is the
+// map's green channel and metalness its blue, as glTF has them; occlusion (red) is not read. The
+// authored Schneider exports read them without being asked.
+//
 // `repair: true` applies the material corrections the flight-playground demo makes to these models
 // at run time (its rig-tools.js repairMaterials): sRGB colour textures with anisotropic filtering,
 // front faces only (both for transparent parts), index of refraction 1.5, specular intensity 0.25,
@@ -94,12 +100,13 @@ export class EngineModel {
 
 	}
 
-	// opts: { repair, roughness, metalness, hide: [ node names ], hideMeshes: RegExp, glass: { opacity }, double }
+	// opts: { repair, roughness, metalness, hide: [ node names ], hideMeshes: RegExp, glass: { opacity }, double, maps }
 	async load( url, opts = {} ) {
 
 		const g = await loadGLB( url );
 		this.authored = g.json.asset?.extras?.tidewaterFidelity === 'schneider-fidelity-1';
 		const repair = opts.repair && ! this.authored;
+		const maps = this.authored || !! opts.maps;
 		const texCache = new Map();
 		const tex = async ( info, format = 'rgba8unorm' ) => {
 
@@ -137,8 +144,8 @@ export class EngineModel {
 
 			}
 			const albedo = await tex( pbr.baseColorTexture, 'rgba8unorm-srgb' );
-			const finish = this.authored ? await tex( pbr.metallicRoughnessTexture ) : null;
-			const normal = this.authored ? await tex( gm.normalTexture ) : null;
+			const finish = maps ? await tex( pbr.metallicRoughnessTexture ) : null;
+			const normal = maps ? await tex( gm.normalTexture ) : null;
 			const textures = {};
 			if ( albedo ) textures.texAlbedo = albedo;
 			if ( finish ) textures.texMetallicRoughness = finish;

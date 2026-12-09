@@ -53,7 +53,12 @@ try {
   await page.evaluate(() => {
     const a = window.__app; a.setFreeCam(false);
     window.__LOOK = null;
-    window.__ARCADE.kernel.registry.systems.add({ id: 'fly-look', order: 99, drive() { const L = window.__LOOK; if (!L) return; const c = a.camera; c.position.set(L.from[0], L.from[1], L.from[2]); c.up.set(0, 1, 0); c.lookAt(c.position.clone().set(L.to[0], L.to[1], L.to[2])); c.updateMatrixWorld(true); } });
+    window.__PIN = null;
+    window.__ARCADE.kernel.registry.systems.add({ id: 'fly-look', order: 99, drive() {
+      // a pinned aircraft: held where the still wants her, engine and all, by writing her state back every frame
+      const P = window.__PIN, pc = P && window.__ARCADE.fleet.active;
+      if (pc) { Object.assign(pc.s, P.s); pc.phase = 'free'; pc.aboardT = 5; pc.pilot.source = 'body'; pc.pilot.notch = P.notch; pc.pilot.lever = pc.notches[P.notch]; }
+      const L = window.__LOOK; if (!L) return; const c = a.camera; c.position.set(L.from[0], L.from[1], L.from[2]); c.up.set(0, 1, 0); c.lookAt(c.position.clone().set(L.to[0], L.to[1], L.to[2])); c.updateMatrixWorld(true); } });
   });
   const hold = (from, to) => page.evaluate(([f, t]) => { window.__LOOK = f ? { from: f, to: t } : null; }, [from, to]);
   for (const id of ['m33', 's6b', 'mc72']) {
@@ -101,6 +106,55 @@ try {
     A.progress.section('fly', {}).data.laps['island:m33'] = { bestS: 99, ghost: samples, splits: [12, 40, 66, 90], date: '2026-12-08' };
   });
   await wait(2600); await shot(page, 'm33-on-a-lap-with-her-ghost');
+  // ---- 5. the new models under power and in other light (2026-12-09): each aircraft held in one place with her engine
+  // at full power, low over the beach (her shadow on land), low over the shallows (her shadow on the water and the
+  // sea bed) and on the step (spray, wake); then the float at three hours and in three kinds of weather
+  const pin = (id, st, notch = 3) => page.evaluate(([id, st, notch]) => {
+    const A = window.__ARCADE; if (!A.fleet.active || A.fleet.active.id !== id) { if (A.fleet.active) A.fleet.leave(true); A.fleet.board(id); }
+    const c = A.fleet.active; c.aboardT = 5; c.view = 0;
+    const a = window.__app, ground = Math.max(0, a.terrainData.heightAt(st.x, st.z));
+    window.__PIN = { notch, s: { mode: st.mode, engine: true, startT: 0, power: 1, x: st.x, z: st.z, y: st.mode === 'air' ? ground + st.h : c.s.y, chi: st.chi, v: st.k * c.A.stall, gamma: 0, phi: st.phi ?? 0, p: 0 } };
+    return { ground, stall: c.A.stall };
+  }, [id, st, notch]);
+  const unpin = () => page.evaluate(() => { window.__PIN = null; window.__LOOK = null; });
+  for (const id of ['m33', 's6b', 'mc72']) {
+    // over the beach, heading west along it, 12 m up: seen from above and behind, so that her shadow on the sand is in the picture
+    let g = await pin(id, { mode: 'air', x: 10, z: -52, h: 12, chi: -Math.PI / 2, k: 1.5 });
+    await hold([10 + 16, g.ground + 12 + 13, -52 + 15], [10 - 3, g.ground + 3, -52 - 2]); await wait(1500); await shot(page, `${id}-low-over-the-beach-shadow-on-land`);
+    // over the shallows off the float, 7 m up, heading east: from the sun's side, low
+    await pin(id, { mode: 'air', x: 0, z: 62, h: 7, chi: Math.PI / 2, k: 1.5 });
+    await hold([0 + 15, 9, 62 + 17], [0, 4, 62]); await wait(1500); await shot(page, `${id}-low-over-the-shallows-shadow-on-water`);
+    await hold([0 + 13, 7.6, 62 - 1.5], [0, 7.2, 62]); await wait(1000); await shot(page, `${id}-propeller-at-full-power-from-ahead`);
+    // on the step, heading down the bay: spray and wake, from the front quarter and from the side
+    await pin(id, { mode: 'water', x: 20, z: 150, chi: 0, k: 0.86 });
+    await hold([20 - 13, 3.2, 150 + 19], [20, 1.2, 150]); await wait(2200); await shot(page, `${id}-on-the-step-spray-from-ahead`);
+    await hold([20 - 20, 2.4, 150 - 2], [20, 1.4, 150 + 1]); await wait(1000); await shot(page, `${id}-on-the-step-from-the-side`);
+    await unpin();
+  }
+  await page.evaluate(() => { const A = window.__ARCADE; if (A.fleet.active) A.fleet.leave(true); });
+  const hours = { morning: 8.6, noon: 12.5, evening: 17.2 };
+  for (const [name, h] of Object.entries(hours)) {
+    await page.evaluate((h) => { window.__app.settings.timeOfDay = h; }, h);
+    await look([4, 4.2, 26], [34, 1.2, 1]); await wait(3200); await shot(page, `float-at-${name}`);
+    await look([21 - 7, 2.6, 2 + 8], [21, 1.4, 2]); await wait(1500); await shot(page, `s6b-close-at-${name}`);
+  }
+  await page.evaluate(() => { window.__app.settings.timeOfDay = 13; });
+  // the sea's presets, pressed as a player presses them (Play tab, Conditions)
+  const conditions = (name) => page.evaluate((name) => {
+    const grid = [...document.querySelectorAll('.tw-presets')].find((g) => g.getAttribute('aria-label') === 'Conditions');
+    const chip = grid && [...grid.querySelectorAll('button, [role="radio"]')].find((b) => (b.textContent || b.getAttribute('aria-label') || b.title || '').trim().startsWith(name));
+    if (chip) chip.click();
+    return !!chip;
+  }, name);
+  for (const name of ['Calm', 'Choppy', 'Storm']) {
+    const found = await conditions(name);
+    console.log('   conditions', name, found ? 'set' : 'NOT FOUND (the still is of the default sea)');
+    await look([4, 4.2, 26], [34, 1.2, 1]); await wait(6000); await shot(page, `float-in-${name.toLowerCase()}`);
+    const e = eyes.m33;
+    await look([e[0] + 0.6, e[1] + 3.2, e[2] + 1.6], [e[0], e[1] - 0.6, e[2]]); await wait(1500); await shot(page, `m33-hull-from-above-in-${name.toLowerCase()}`);
+    await look([32.5 - 6, 0.9, 1 + 9], [32.5, 0.3, 1]); await wait(1200); await shot(page, `mc72-waterline-in-${name.toLowerCase()}`);
+  }
+  await conditions('Breezy');
   console.log(JSON.stringify(await page.evaluate(() => window.__ARCADE.state(['flyCourse', 'markers', 'fly']))).slice(0, 1500));
   if (errors.length) console.log('page errors:', [...new Set(errors)].slice(0, 8));
 } finally { await browser.close().catch(() => {}); }
