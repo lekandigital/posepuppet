@@ -310,7 +310,7 @@ aboard.
 | `tw-row-boat` (Keel's) | 12-09 06:16 | PASS: out in 45.5 s, back in 28.9 s, stepped off; 2.47 m/s; 30 strokes |
 | `tw-keel-seams` (Keel's) | 12-09 06:24, on the box | PASS: every seam read from outside |
 | `row-outing`, **recorded** | 12-09 06:25, on the box | PASS: 26 strokes by both counts, second tier, 4.04 m/s; out 32.2 s, back 29.9 s; stepped off |
-| `row-regatta`, **recorded**, four times | 12-09 06:35 to 07:05, on the box, the last at the last code | PASS each time: third in 144.9 s, third in 146.8, third in 145.1, **second in 142.0** (the closed loop: third in 143.7; the crews finish at 150.2, 143.0, 135.9) |
+| `row-regatta`, **recorded**, four times | 12-09 06:29 to 06:55, on the box, the last at the last code | PASS each time: third in 144.9 s, third in 146.8, third in 145.1, **second in 142.0** (the closed loop: third in 143.7; the crews finish at 150.2, 143.0, 135.9) |
 
 The page agrees with the closed loop: the crossing 9.37 against 8.87 m a stroke, a whole-stroke ten
 4.65 against 4.64 m/s, a regular one 3.65 against 3.76, the regattas 136.3, 117.6 and 107.8 s
@@ -387,7 +387,7 @@ at full size. The third set's sheets and the fifth's two blade close-ups are in 
   found I had misread the third, and a fifth that found nothing: that is where the looking stops
   until there is a clip to look at.
 
-**Round 6 (06:25 to 07:05), the recordings.** The Mac never had the 12 GiB a recording needs; the
+**Round 6 (06:25 to 07:00), the recordings.** The Mac never had the 12 GiB a recording needs; the
 box did it, through 04's `fly-box.sh` and its frame mirror (the picture reaches the recording up
 to a second late and at 15 to 19 frames a second: good for looking, useless for timing).
 
