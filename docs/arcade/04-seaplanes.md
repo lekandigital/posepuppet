@@ -503,8 +503,8 @@ refactored craft; the commits after it change no flying). `box-20261209T040112`:
 | S.6B, erratic (shared, 43 fps) | **FAIL: not home in eleven minutes.** Four go-rounds, no mishap, never stuck: a new mistake (the policy made one every twenty seconds for ever) spoiled each 35-second approach. The persona now makes twelve mistakes a sortie; rerun below |
 | M.C.72, erratic (shared, 41 fps) | **FAIL: not boarded.** The dolphin glided past her place along the float while the arms came up; nothing was on offer and the policy held its arms up for sixteen seconds. The policy now swims back and tries again; rerun below |
 | M.33, two laps (shared, 38 fps) | **PASS, 510 s.** 128.1 s wide, then 99.2 s with the turns begun early, beside the ghost of the first; both clean |
-| S.6B, two laps | PENDING-S6B-LAP |
-| M.C.72, two laps | PENDING-MC72-LAP |
+| S.6B, two laps (shared, 49 fps) | **PASS, 450 s.** 89.3 s wide, then 75.6 s beside the ghost; both clean |
+| M.C.72, two laps at cruise power (shared, 48 fps) | **PASS, 532 s.** 132.4 s wide, then 97.3 s beside the ghost; both clean |
 | Keel's five policies (`check.sh --play`) | PENDING-CHECK-PLAY |
 | The erratic player again, on `b359a2b` | PENDING-ERRATIC |
 
@@ -513,13 +513,13 @@ counted none, as it should.
 
 **The Moanara Isles** (a trial merge of this branch at `d3ddd77` with the world branch at
 `aa4cfad`, built on the box; nothing merged). The game chose the Moanara course by itself.
-`PENDING-TRIAL-NAME`:
+`box-20261209T050258`:
 
 | Run | Result |
 |---|---|
-| M.33, regular | PENDING-T-M33 |
-| S.6B, regular | PENDING-T-S6B |
-| M.C.72, regular | PENDING-T-MC72 |
+| M.33, regular (shared, 38 fps) | **PASS, 258 s, no mishap.** Run 28.8 s and 691 m, off at 131 km/h; closed 1.8 km out; alighted at 105 km/h 428 m from the float |
+| S.6B, regular (shared, 47 fps) | **PASS, 261 s.** Run 25.0 s and 812 m, off at 204 km/h; closed 3.3 km out; alighted at 177 km/h 702 m from the float |
+| M.C.72, regular (shared, 39 fps) | **PASS, 279 s.** Run 22.1 s and 685 m, off at 200 km/h; closed 3.7 km out; alighted at 183 km/h 797 m from the float |
 | S.6B, two laps round both islands | PENDING-T-LAP |
 | M.33, the scenic return card | PENDING-T-RETURN |
 
