@@ -185,6 +185,10 @@ export default {
     const something = lit || !!C.cue || lumaD < 40;
     mem.dead = something ? 0 : mem.dead + dt; mem.deadMax = Math.max(mem.deadMax, mem.dead);
     if (C.luma) { mem.lumaModes[C.luma.mode] = (mem.lumaModes[C.luma.mode] || 0) + dt; mem.lumaSamples++; if (lumaD > 45) mem.lumaFar += dt; }
+    // (Luma coming back for a player who wandered is noticed whenever it is seen from the moment they
+    // leave, not only inside the wander's own seconds: she sets off 3.5 s after they are 34 m off the
+    // way, and in one play that was half a second after the wander's sixteen were up)
+    if (C.luma && C.luma.mode === 'return' && mem.wanderAt !== undefined) mem.lumaReturned = true;
 
     // ---- steering toward a point, at a depth
     const steer = (x, z, wantDepth) => {
@@ -206,7 +210,7 @@ export default {
       // (at right angles to the way the current leads, not to the way the player happens to face: the
       // first wander run turned from its own heading, which ran along the new stretch, and got 14 m off)
       if (mem.wanderAt === undefined) { mem.wanderAt = t; mem.wanderAlong = C.along; mem.wanderYaw = (aim ? Math.atan2(aim.x - s.x, aim.z - s.z) : s.yaw) + 1.6; return { tag: 'wandering off', note: `leaving the current in a rest (it had led ${C.along} m of ${C.legLength})` }; }
-      if (t - mem.wanderAt < 16) {
+      if (t - mem.wanderAt < 20) {
         mem.strayed = Math.max(mem.strayed, C.off || 0);
         if (C.luma && C.luma.mode === 'return') mem.lumaReturned = true;
         const x = s.x + Math.sin(mem.wanderYaw) * 30, z = s.z + Math.cos(mem.wanderYaw) * 30;
@@ -215,7 +219,7 @@ export default {
       }
       mem.wanderDone = true;
       mem.waited = C.along >= mem.wanderAlong - 1 && C.kind === 'rest';
-      return { tag: 'coming back', note: `wandered ${mem.strayed} m off the current for 16 s; it ${mem.waited ? 'waited where it was' : 'did NOT wait'}; Luma ${mem.lumaReturned ? 'came back for the player' : 'did not come back'}` };
+      return { tag: 'coming back', note: `wandered ${mem.strayed} m off the current for 20 s; it ${mem.waited ? 'waited where it was' : 'did NOT wait'}; Luma ${mem.lumaReturned ? 'came back for the player' : 'did not come back'}` };
     }
     // (cur-wander) the camera loses the player for three seconds, once, in the middle of an event
     if (goal.wander && phase === 'event' && !mem.dropDone && C.run && C.run.t > 6) {
