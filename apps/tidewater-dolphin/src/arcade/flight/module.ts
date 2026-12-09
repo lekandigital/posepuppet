@@ -80,6 +80,7 @@ export default defineModule({
     const saved = arcade.progress.section<{ settings: Record<string, unknown> }>('flight', { settings: {} });
     const settings: FlightSettings = sanitize(saved.data.settings);
     const save = (): void => { saved.data.settings = settings as unknown as Record<string, unknown>; saved.save(); };
+    // (the URL's choices are applied once, at the start of the visit: the sheet can change them afterwards)
     const fControls = k.flags.get('flyControls'), fProfile = k.flags.get('flyProfile'), fMode = k.flags.get('flyMode'), fBody = k.flags.get('flyBody');
     const harness = k.flags.has('flyHarness'), debug = k.flags.has('flyDebug');
     const effective = (): void => {
@@ -177,7 +178,8 @@ export default defineModule({
       let wasFree = false;
       p.update = (dt, ctx, active) => {
         if (!active) { update(dt, ctx, false); f.cmd.source = 'body'; return; }
-        effective();
+        // the sheet opens whoever is flying and whichever keys are chosen (or "use the old keys" could not be undone)
+        if (settings.bindings.settings.some((c) => app.input.hit(c))) openSheet();
         // the player's hands
         raw.mouseDx = mouse.dx; raw.mouseDy = mouse.dy; mouse.dx = mouse.dy = 0;
         raw.locked = locked() && !(sheet && sheet.isOpen);
@@ -209,7 +211,6 @@ export default defineModule({
         core.pilot.lever = f.cmd.throttle; core.pilot.notch = -1;
         if (controls.engineCut && (s.engine || s.startT > 0)) { s.engine = false; s.startT = 0; }
         if (controls.hitView) { core.view = (core.view + 1) % VIEWS.length; ctx.bus?.emit('fly:view', { craft: p.id, view: VIEWS[core.view] }); }
-        if (controls.hitSettings) openSheet();
         const keys = ctx.keys, sig = ctx.signal;
         ctx.keys = masked; ctx.signal = null;
         try { update(dt, ctx, true); } finally { ctx.keys = keys; ctx.signal = sig; }
