@@ -133,19 +133,54 @@ no key is pressed unless the line says so. Runs are played one at a time against
 the game (`cur-snapshot-server.sh`), uncaptured unless it says otherwise. The Mac was shared with
 other sessions' play in every one of them, so the frame rates here are not measurements.
 
-As of 2026-12-09 05:20 EST (this table is replaced from `cur-report.mjs` when the set in hand has
-been played; until then it is the whole truth):
+Twenty-six runs were played to a report on 2026-12-09 between 04:30 and 09:15 EST (228 minutes of
+play; 22 with the policy's own PASS, four failures described below; two more were lost when the page
+could not hand its samples back), in three rounds: play everything; fix what it shows; play again. The reports, a row per run and each outing as composed
+beside as played are in the run record (`Context Dumps/2026-12-06/Tidewater 02 The Current run
+(2026-12-06)/evidence/played by body (2026-12-09)/`); `cur-report.mjs` makes those two files from
+the runs. The table is the LATEST run of each outing.
 
-| Run | Who, what, when | Result |
-|---|---|---|
-| A dip, 2026-12-06 (hour 18.3, all black) | Regular, `cur-outing` | PASS. 209 s played of 245 planned; against the tide (226 m) and the breach line (6.7 m of air) taken; rests 32 and 44 s where 0 and 40 were needed; peak at 68 %; reached the village beach; ending "3.3 active minutes" with its still; closed by both arms |
-| A dip, 2026-12-08 (hour 15.2), captured | Regular, `cur-outing` | PASS. 193 s of 245; pod run (38 s) and breach line (7.6 m) taken; rests 23 and 44 s where 0 and 40 were needed; peak at 68 %; reached the colonnade; ending "3.0 active minutes"; closed by both arms; longest wait at a closed gate 10.6 s |
-| Free flight, 2026-12-09 (date 2026-12-21), four plays | Regular, `cur-freeflight`, `?journey` at chapter one, the stand-in flyer | The fourth PASSES: 158 s in the air before setting off (141 m away, 31 s over land, 48 wing beats) and 95 s from the middle of a rest: nothing asked either time; the current stayed "offered" and then set aside with its clock stopped (41.5 s before and after); Luma bided within 8 m of where the water was left; 56.5 active seconds in 63 s of beating, 1.1 s more in 95 s of gliding, no kicks counted; then the dip to its ending (narrows, pod run; closed by both arms). The first three plays found three faults, all fixed: a passage's timer started under the flyer; Luma dashed 23 m before biding; she bided at the flyer's perch, 240 m off |
-| A swim, 2026-12-09 (date 2026-12-20, hour 12.2) | Regular, `cur-outing` | PASS. 9:35 played of 10:00 planned; narrows, the escort, deep hold and against the tide (the peak) all taken; every rest at least as long as the event before it; longest wait at a closed gate 7.2 s; never more than 2.8 s without light or an event; reached home; ending "9.3 active minutes"; closed by both arms. It earned spring tide twice at a first try, which is now impossible (see the decisions) |
+| Outing | Played of planned | Events, in order (number, mark) | Peak at | The policy's verdict |
+|---|---|---|---|---|
+| Swim, Regular, 2026-12-20 (hour 12.2) | 10:13 of 10:00 | narrows 5, high water; the escort 39 s, high water; deep hold 15 s, low water; against the tide (the peak) 337 m, low water | 80 % | PASS |
+| Swim, Regular, 2026-12-21 (hour 8.6), all-out allowed | 8:21 of 9:25 | the escort 23 s, high water; deep hold 10 s, low water; narrows 4, high water; porpoise sprint (the peak) 28.4 s, low water | 77 % | PASS |
+| Swim, Regular, 2026-12-22 (hour 15.2) | 9:53 of 10:10 | porpoise sprint 28.4 s, low water; the escort 39 s, high water; breach line 6.4 m, low water; against the tide (the peak) 319 m, low water | 81 % | PASS |
+| Dip, Regular, 2026-12-21 | 3:34 of 3:50 | the escort 30 s, high water; porpoise sprint (the peak) 26.2 s, low water | 63 % | PASS |
+| Voyage, Regular, 2026-12-22, all-out allowed | 16:56 of 17:20 | deep hold 24 s, high water; the escort 49 s, high water; narrows 7, high water; against the tide (the peak) 336 m, low water; narrows 7, high water | 75 % | PASS |
+| Swim, Newcomer, 2026-12-20 | 10:32 of 10:00 | narrows 5, high water; the escort 39 s, high water; deep hold 19 s, high water; against the tide (the peak) 308 m, low water | 82 % | PASS |
+| Dip, Newcomer, 2026-12-22 | 3:59 of 4:00 | porpoise sprint 29.6 s, low water; against the tide (the peak) 261 m, low water | 65 % | PASS |
+| Voyage, Tired, 2026-12-21, all-out allowed | 15:35 of 15:45 | the escort 21 s, high water; deep hold 11 s, low water; narrows 4, high water; porpoise sprint (the peak) 32.9 s, low water; narrows 4, high water | 75 % | PASS |
+| Dip, Tired, 2026-12-20 | 3:43 of 4:00 | narrows 4, high water; against the tide (the peak) 278 m, low water | 62 % | PASS |
+| Swim, Regular, leaving every other gate (`cur-decline`), 2026-12-21 | 8:12 of 9:25 | the escort LEFT; deep hold 9 s, low water; narrows LEFT by swimming wide of its post; porpoise sprint (the peak) 26 s, low water | 78 % | PASS (two left, the rest taken, the ending reached) |
 
-Not yet played when this was written, and being played one at a time: the swim on two more dates, a
-dip and a voyage as the Regular; the Newcomer and the Tired; decline; wander; the simulated
-fortnight; the hand-over at the float; three rival runs.
+Every one of these ran from the standing start to the ending, was closed by raising both arms, and
+kept the rule that a rest is at least as long as the event before it. In no run was the player
+more than 2.8 s without the light or an event to follow; the longest wait at a gate that was still
+gathering, over all twenty-six runs, was 11.1 s. Frame rates were 50.7 to 60 a second with other
+sessions' games on the same Mac (not measurements).
+
+| Scenario | Result |
+|---|---|
+| A simulated fortnight (`cur-week`): six dips in one page, the game's clock moved on between them, `?journey` | PASS. The week was kept on the second day (6.9 active minutes); the second chapter was found on the Monday after and not before; after six days away the sixth outing was a welcome back (a dip of two events, nothing all-out) and no toast or ending mentioned the days away; the tide then read two weeks running. Marks at the end: 3 low water, 4 high water, no spring tide |
+| Free flight (`cur-freeflight`, `?journey` at chapter one, the stand-in flyer) | PASS on the fourth play. 158 s in the air before setting off (141 m away, 31 s of it over land, 48 wing beats) and 95 s from the middle of a rest: nothing was asked either time; the current stayed "offered", then set aside with its clock stopped (41.5 s before and after); Luma bided within 8 m of where the water was left; 56.5 active seconds in 63 s of beating and 1.1 s more in 95 s of gliding; no kicks counted; then the dip to its ending |
+| Wander (`cur-wander`) | PASS on the second play: 53 m off the way for 16 s in a rest, the current waited where it was, Luma came back for the player; the camera lost the player for 3 s in an event and play carried on; Finish pressed at 210 s gave the ending |
+| Rival runs (`cur-rival` as Newcomer, Regular, Chaser, the wreck-to-temple passage) | Three runs kept (7.7, 7.2 and 7.0 s) and written to `progress/rivals.data.ts` as Wren, Tamsin and Odo. They are close together: the passage is short and the personas differ little over it. 09 makes proper ladders |
+| The hand-over at the float (a swim with a row in it) | **NOT passed.** Played twice. Both times the way led to the float and both arms boarded a craft; the first time the test policy then steered the dolphin it had left, the second it had boarded the seaplane moored beside the rowboat. Both were faults of the policy and are fixed (the outing now also names the craft it is waiting for, and says so to a player aboard the wrong one); a third play was queued when the Mac ran short of disk. The hand-over's rules hold in `outing.ts` (twelve checks); by body it is unproven |
+| Keel's own body policies with the director present (`check.sh --play`) | **NOT run**: refused by the harness for want of disk (6 GiB free at 09:15) |
+
+**What the rounds changed.** Round one (the whole set, 05:00 to 07:27): a first try earned spring
+tide; the Regular's swims took 8:21 to 9:35 of 10:00 and the voyage 13:12 of 17:25; the porpoise
+sprint was composed as a minute's peak and over in 26 s; the fortnight ended on "Come after dark";
+a persona that meant to leave a gate was through it two seconds after it was shown. Each was fixed
+(see "Decisions"). Round two (the five standard outings again, 08:00 to 09:15): 89 to 102 % of
+planned time where round one was 75 to 96 %, the voyage 16:56 of 17:20. It left one thing: the
+peak of a swim at 77 to 81 % of the outing. Round three changes the swim's shape for that
+(`a235482`: two events, the peak, one easy event after) and has NOT been played: its three swims
+are queued behind the same shortage of disk.
+
+Three of the first-round failures were the test policy's own (it cut inside a gate's post when it
+meant to pass; it turned from its own heading and strayed 14 m; it steered a dolphin it had
+left). They are in the record, with their reports, as failures of the test.
 
 What these do not show: whether a person finds the way, wants the events, or feels led rather than
 pulled. The synthetic player is told where the light's next turn is; a person has to see it.
