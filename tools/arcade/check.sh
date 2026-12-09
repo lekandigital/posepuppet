@@ -97,7 +97,7 @@ fi
 WHERE="${PLAYTEST_WHERE:-$( [ "$(uname)" = Darwin ] && echo mac || hostname )}"
 TREE="$(cat "$ROOT/.synced-from" 2>/dev/null || { cd "$ROOT" && printf '%s %s%s' "$(git rev-parse --abbrev-ref HEAD 2>/dev/null)" "$(git rev-parse --short HEAD 2>/dev/null)" "$( n=$(git status --short 2>/dev/null | wc -l | tr -d ' '); [ "$n" != 0 ] && printf ' (+%s uncommitted)' "$n" )"; })"
 echo
-echo "Tidewater check · $TREE · on $( [ "$WHERE" = mac ] && echo 'the Mac' || echo "$WHERE" ) · $(date '+%Y-%m-%d %H:%M')"
+echo "Tidewater check · $(printf '%s' "$TREE" | cut -c1-110) · on $( [ "$WHERE" = mac ] && echo 'the Mac' || echo "$WHERE" ) · $(date '+%Y-%m-%d %H:%M')"
 echo "  mechanical  $(( MECH_RAN - MECH_FAILED )) of $MECH_RAN passed · $CHECKS checks counted · $T_MECH s"
 echo "  by body     $BODY"
 [ -n "$NOTES" ] && printf '%s' "$NOTES"
