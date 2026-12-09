@@ -1,0 +1,183 @@
+// wt-fly.mjs — a seaplane flown in the browser by mouse and keys, as a War Thunder player would
+// (18 Flight). Real key events; the mouse through the page's own harness hook (?flyHarness: counts,
+// exactly as a locked pointer would give them). It flies a set piece, takes stills at named
+// moments, samples the aircraft ten times a second, and with --video keeps a film of it.
+// Takes a play slot like every game run. On the box: tools/playtest/policies/fly-box.sh run …
+//
+//   node tools/playtest/policies/wt-fly.mjs <out dir> [url] [m33|s6b|mc72] [arcade|realistic] [smoke|sortie|camera] [--video] [--profile=direct]
+//
+// What it is evidence of: that the controls, the Instructor, the camera and the marks work in the
+// real page, drawn by the real engine. What it is not: a measurement against War Thunder (none was
+// made), or a person's judgement of the feel.
+import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { launch, environment } from '../lib/browser.mjs';
+import { installMirror } from './fly-mirror.mjs';
+
+const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const opt = (name) => { const a = process.argv.find((x) => x.startsWith('--' + name)); return a ? (a.includes('=') ? a.split('=')[1] : true) : null; };
+const out = args[0] ?? '.local/wt';
+const base = args[1] ?? 'http://127.0.0.1:5318';
+const plane = args[2] ?? 'm33';
+const preset = args[3] ?? 'arcade';
+const piece = args[4] ?? 'smoke';
+const video = !!opt('video');
+const profile = opt('profile') || 'mouseAim';
+const DEG = Math.PI / 180, COUNT = 0.0022; // radians of aim per mouse count at sensitivity 1
+mkdirSync(out, { recursive: true });
+
+const { browser, context } = await launch({ label: `wt-fly ${plane} ${preset} ${piece}` });
+const page = await context.newPage();
+const errors = [], notes = [];
+page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
+page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text().slice(0, 200)); });
+const missing = [];
+page.on('response', (r) => { if (r.status() >= 400) missing.push(`${r.status()} ${r.url().replace(/^https?:\/\/[^/]+/, '')}`); });
+const t0 = Date.now();
+const note = (s) => { const t = ((Date.now() - t0) / 1000).toFixed(1); notes.push({ t: Number(t), note: s }); console.log(`  [${t}s] ${s}`); };
+const wait = (ms) => page.waitForTimeout(ms);
+let shots = 0;
+const shot = async (name) => { await page.screenshot({ path: `${out}/${String(++shots).padStart(2, '0')}-${name}.jpg`, type: 'jpeg', quality: 84 }); note('still: ' + name); };
+const st = () => page.evaluate(() => { const s = window.__ARCADE.state(['flight', 'craft']); return { f: s.flight, c: s.craft }; });
+const mouse = (dx, dy) => page.evaluate(([x, y]) => window.__FLIGHT.mouse(x, y), [dx, dy]);
+/** move the mouse so the aim travels (right, up) degrees over `seconds`, in steps a hand would make */
+const drag = async (right, up, seconds = 0.4) => { const n = Math.max(1, Math.round(seconds * 30)); for (let i = 0; i < n; i++) { await mouse((right * DEG) / COUNT / n, (-up * DEG) / COUNT / n); await wait((seconds * 1000) / n); } };
+const key = { down: (c) => page.keyboard.down(c), up: (c) => page.keyboard.up(c), tap: async (c) => { await page.keyboard.down(c); await wait(60); await page.keyboard.up(c); } };
+const until = async (fn, seconds, what) => { const end = Date.now() + seconds * 1000; while (Date.now() < end) { const s = await st(); if (fn(s)) return s; await wait(100); } note(`timed out waiting for: ${what}`); return null; };
+
+// ---- film: stills ten times a second, made into a video on the way out, the stills deleted
+let filming = null;
+const frames = `${out}/frames`;
+if (video) {
+  mkdirSync(frames, { recursive: true });
+  let n = 0, busy = false;
+  filming = setInterval(async () => { if (busy) return; busy = true; try { await page.screenshot({ path: `${frames}/f${String(n++).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 72 }); } catch { /* the page is closing */ } busy = false; }, 100);
+}
+
+let result = { plane, preset, piece, profile, ok: false };
+try {
+  await page.goto(`${base}/?noAudio&noCamera&noSave&flyHarness&flyDebug&flyMode=${preset}&flyProfile=${profile}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.waitForFunction('!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui && window.__ARCADE && window.__FLIGHT)', null, { timeout: 15 * 60 * 1000, polling: 500 });
+  await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 90000 }).catch(() => {});
+  await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
+  await wait(1500);
+  result.env = await environment(page);
+  if (process.env.FLY_MIRROR) note('mirror: ' + JSON.stringify(await page.evaluate(installMirror, { fps: 30 })));
+  // the sampler: the aircraft ten times a second, kept in the page until the end
+  await page.evaluate(() => { window.__WT = []; const t0 = performance.now(); setInterval(() => { const s = window.__ARCADE.state(['flight', 'craft']); const c = s.craft || {}, f = s.flight || {}; window.__WT.push({ t: Math.round(performance.now() - t0) / 1000, mode: c.mode, phase: c.phase, kmh: Math.round(c.kmh || 0), h: Math.round((c.height || 0) * 10) / 10, vs: Math.round((c.vs || 0) * 10) / 10, on: f.on, rigid: f.rigid, off: f.off, g: f.g, alpha: f.alpha, beta: f.beta, phi: f.nose && f.nose.phi, theta: f.nose && f.nose.theta, psi: f.nose && f.nose.psi, aimPsi: f.aim && f.aim.psi, aimElev: f.aim && f.aim.elev, thr: f.throttle, lim: f.limiter, sur: f.surfaces, view: f.view, fov: f.fov, cam: f.camera }); }, 100); });
+
+  // ---- aboard, engine, cast off
+  await page.evaluate((id) => { const A = window.__ARCADE; if (A.fleet.active) A.fleet.leave(true); A.fleet.board(id); }, plane);
+  await wait(1200);
+  await shot('aboard');
+  let s = await st();
+  note(`aboard ${plane}: controls on=${s.f.on} scheme=${s.f.scheme} profile=${s.f.profile} preset=${s.f.preset}`);
+  await key.down('KeyW'); await wait(1700); await key.up('KeyW');
+  s = await until((x) => x.c.phase === 'free', 60, 'cast off');
+  if (!s) throw new Error('never cast off');
+  note(`cast off: throttle ${s.f.throttle}, camera mine=${s.f.camera}`);
+  await wait(800);
+  await shot('cast-off-chase');
+
+  // ---- the take-off run and lift-off
+  const stall = s.c.stallKmh;
+  s = await until((x) => x.c.kmh > stall * 0.6, 60, 'speed on the water');
+  await shot('take-off-run');
+  s = await until((x) => x.c.kmh > stall * 1.12, 90, 'flying speed');
+  if (profile === 'mouseAim') await drag(0, 9, 0.5); else await key.down('ArrowDown');
+  s = await until((x) => x.c.mode === 'air' && x.c.height > 3, 40, 'off the water');
+  if (!s) throw new Error('never left the water');
+  note(`airborne at ${s.c.kmh} km/h (stall ${Math.round(stall)}), rigid=${s.f.rigid}`);
+  await shot('lift-off');
+  s = await until((x) => x.c.height > (piece === 'smoke' ? 60 : 140), 60, 'climb');
+  if (profile !== 'mouseAim') await key.up('ArrowDown');
+  await shot('climb');
+
+  if (profile === 'mouseAim') {
+    // ---- level off, then a ninety degree turn to the right
+    await drag(0, -9, 0.4);
+    await wait(2500);
+    await shot('level');
+    s = await st(); const psi0 = s.f.nose.psi;
+    await drag(90, 0, 0.5);
+    await wait(700); await shot('turn-aim-ahead-of-nose');
+    await wait(1200); await shot('turn-banked');
+    s = await until((x) => x.f.off < 0.04, 30, 'nose on the aim after the turn');
+    await wait(1200);
+    s = await st();
+    note(`turned ${Math.round(((psi0 - s.f.nose.psi + 3 * Math.PI) % (2 * Math.PI) - Math.PI) / DEG)} degrees; bank now ${Math.round(s.f.nose.phi / DEG)}; off aim ${(s.f.off / DEG).toFixed(1)}`);
+    await shot('rolled-out');
+
+    if (piece !== 'smoke') {
+      // ---- the camera: free look, look back, zoom, cockpit
+      await key.down('KeyC'); await drag(110, 10, 0.5); await wait(400); await shot('free-look-right'); await key.up('KeyC'); await wait(700); await shot('free-look-released');
+      await key.down('KeyX'); await wait(700); await shot('look-back'); await key.up('KeyX'); await wait(700);
+      await key.down('KeyZ'); await wait(600); await shot('zoom'); await key.up('KeyZ'); await wait(500);
+      await key.tap('KeyV'); await wait(700); await shot('view-close');
+      await key.tap('KeyV'); await wait(900); await shot('view-cockpit');
+      await drag(-40, 0, 0.4); await wait(1500); await shot('cockpit-turning');
+      await until((x) => x.f.off < 0.05, 20, 'cockpit turn done');
+      await key.tap('KeyV'); await wait(900);
+
+      // ---- a reversal: aim well left, then well right
+      await drag(-70, 0, 0.3); await wait(2200); await shot('reversal-left');
+      await drag(140, 0, 0.3); await wait(900); await shot('reversal-rolling-through'); await wait(2500); await shot('reversal-right');
+      await until((x) => x.f.off < 0.05, 30, 'after the reversal');
+
+      // ---- up and over: the mouse drawn steadily toward the player's far side (a loop)
+      await key.down('KeyW'); await wait(1700); await key.up('KeyW');
+      await wait(4000);
+      for (let i = 0; i < 12; i++) { await drag(0, 30, 1); if (i === 1) await shot('loop-pulling-up'); if (i === 3) await shot('loop-vertical'); if (i === 5) await shot('loop-over-the-top'); if (i === 8) await shot('loop-coming-down'); }
+      await until((x) => x.f.off < 0.06, 20, 'after the loop');
+      await shot('loop-out');
+      s = await st(); note(`after the loop: bank ${Math.round(s.f.nose.phi / DEG)}, height ${s.c.height} m, ${s.c.kmh} km/h`);
+
+      // ---- a key over the Instructor: a held roll
+      await key.down('KeyD'); await wait(1500); await shot('roll-key-held'); await key.up('KeyD');
+      await until((x) => Math.abs(x.f.nose.phi) < 0.1 && x.f.off < 0.05, 20, 'level after the roll key');
+      await shot('roll-key-released');
+    }
+
+    // ---- home: throttle closed, the aim a little under the horizon, down onto the water
+    await key.down('KeyS'); await wait(1800); await key.up('KeyS');
+    await drag(0, -16, 0.4);
+    await wait(2500); await shot('descending');
+    s = await until((x) => x.c.height < 150, 180, 'down to a hundred and fifty metres');
+    await drag(0, 12, 0.4);
+    s = await until((x) => x.c.height < 12, 240, 'down to twelve metres');
+    await shot('over-the-water');
+    s = await until((x) => x.c.mode === 'water', 120, 'on the water');
+    await wait(600);
+    await shot('alighted');
+  } else {
+    // direct controls: a bank each way on the keys, then down
+    await key.down('KeyD'); await wait(700); await key.up('KeyD'); await wait(2500); await shot('direct-banked-right');
+    await key.down('KeyA'); await wait(1300); await key.up('KeyA'); await wait(2500); await shot('direct-banked-left');
+    await key.down('KeyD'); await wait(650); await key.up('KeyD'); await wait(1500); await shot('direct-level');
+  }
+
+  s = await st();
+  const log = await page.evaluate(() => window.__WT);
+  const bus = await page.evaluate(() => (window.__ARCADE.state(['bus']).bus || []).map((e) => `${e.type}${e.data && e.data.what ? ':' + e.data.what : ''}`));
+  const air = log.filter((x) => x.mode === 'air');
+  result = { ...result, ok: errors.length === 0, end: { mode: s.c.mode, kmh: s.c.kmh, height: s.c.height, phase: s.c.phase }, samples: log.length, seconds: log.length ? log[log.length - 1].t : 0,
+    flown: { secondsInAir: Math.round(air.length / 10), topKmh: Math.max(0, ...air.map((x) => x.kmh)), topM: Math.max(0, ...air.map((x) => x.h)), gMax: Math.max(0, ...air.map((x) => x.g || 0)), gMin: Math.min(9, ...air.map((x) => (x.g === undefined ? 9 : x.g))), bankMaxDeg: Math.round(Math.max(0, ...air.map((x) => Math.abs(x.phi || 0))) / DEG), alphaMaxDeg: Math.round((Math.max(0, ...air.map((x) => x.alpha || 0)) / DEG) * 10) / 10 },
+    mishaps: bus.filter((e) => e.includes('mishap')).length, busTail: bus.slice(-12), errors, missing, notes };
+  writeFileSync(`${out}/samples.json`, JSON.stringify(log));
+} catch (e) {
+  result.error = String(e && e.message ? e.message : e);
+  result.errors = errors; result.notes = notes;
+  try { await shot('failed'); } catch { /* no page */ }
+} finally {
+  if (filming) clearInterval(filming);
+  await wait(300).catch(() => {});
+  await browser.close();
+}
+if (video && existsSync(frames)) {
+  try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '10', '-i', `${frames}/f%05d.jpg`, '-vf', 'scale=960:-2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30', '-pix_fmt', 'yuv420p', `${out}/flight.mp4`]); result.video = `${out}/flight.mp4`; }
+  catch (e) { result.videoError = String(e.message || e).slice(0, 200); }
+  rmSync(frames, { recursive: true, force: true });
+}
+writeFileSync(`${out}/result.json`, JSON.stringify(result, null, 1));
+console.log(JSON.stringify({ ...result, notes: undefined }, null, 1));
+process.exit(result.ok ? 0 : 1);

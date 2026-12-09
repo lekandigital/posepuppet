@@ -7,7 +7,7 @@
 // at 30, 60 and 120 frames a second.
 import { ok, done } from '../_t';
 import { FlightCamera, CAMERA, project, camQuat, type CamInput, type CamPose } from '../../../src/arcade/flight/camera';
-import { v3, quat, qFromHPB, rot, dot, DEG, type V3 } from '../../../src/arcade/flight/vec';
+import { v3, quat, qFromHPB, rot, rotAbout, dot, DEG, type V3 } from '../../../src/arcade/flight/vec';
 
 const r2 = (x: number): number => Math.round(x * 100) / 100;
 const input = (): CamInput => ({
@@ -77,6 +77,32 @@ const toward = (o: CamPose, p: V3): V3 => { const d = v3(p.x - o.pos.x, p.y - o.
   });
   const o = run(cam, I, 2);
   ok('the aim carried right round a loop: no frame turns the picture more than a few degrees (nothing flips at the top), and it ends level', worst < 6 && Math.abs(rollOf(o)) < 0.5 && o.up.y > 0.99 && o.fwd.z > 0.99, { worstStepDeg: r2(worst), endRollDeg: r2(rollOf(o)), passedInverted: upsideDown });
+}
+
+// ---- the hand and the picture agree all the way round: the mouse pushed steadily away from the player carries the
+// aim up, over the top and down the far side (a loop), because the picture is not turned upright under a moving hand
+{
+  const cam = new FlightCamera(), I = input();
+  run(cam, I, 1);
+  const aim = v3(0, 0, 1); I.aim = aim; I.aimIdle = 0;
+  let turned = 0, passedTop = false, worst = 0, prevUp = { ...cam.out.up };
+  run(cam, I, 12, () => {
+    const before = { ...aim };
+    rotAbout(aim, aim, cam.frame().right, 0.5 * DEG); // what controls.ts does with a mouse moved up
+    turned += Math.acos(Math.min(1, dot(before, aim))) / DEG;
+    if (aim.y > 0.98) passedTop = true;
+    worst = Math.max(worst, Math.acos(Math.min(1, dot(cam.out.up, prevUp))) / DEG); prevUp = { ...cam.out.up };
+  });
+  const round = { x: r2(aim.x), y: r2(aim.y), z: r2(aim.z) };
+  ok('the mouse pushed steadily up takes the aim once right round the vertical circle (not back and forth at the top), with no flip of the picture', passedTop && Math.abs(turned - 360) < 1 && aim.z > 0.99 && Math.abs(aim.y) < 0.05 && worst < 6, { turnedDeg: r2(turned), aimEnds: round, worstStepDeg: r2(worst) });
+  // stopped at the top, on her back: the hand is still, so the picture comes upright (an Immelmann)
+  const cam2 = new FlightCamera(), J = input();
+  run(cam2, J, 1);
+  const aim2 = v3(0, 0, 1); J.aim = aim2; J.aimIdle = 0;
+  run(cam2, J, 5, () => { rotAbout(aim2, aim2, cam2.frame().right, 0.6 * DEG); }); // 180 degrees: up and over, onto the opposite heading
+  const inverted = cam2.out.up.y;
+  J.aimIdle = 1; const o = run(cam2, J, 1.5);
+  ok('stopped half way round (heading back the way she came): while the hand moved the picture was upside down; left alone it comes upright', inverted < -0.8 && o.up.y > 0.99 && aim2.z < -0.99, { upWhileMoving: r2(inverted), upAfter: r2(o.up.y) });
 }
 
 // ---- free look, look back

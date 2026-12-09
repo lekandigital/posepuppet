@@ -27,7 +27,7 @@ export interface ReticleData {
 export interface ReticleRenderer { draw(d: ReticleData, rect: { left: number; top: number; width: number; height: number }): void; dispose(): void }
 
 const CSS = `
-.fly-reticle{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:6;contain:layout style}
+.fly-reticle{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:6}
 .fly-reticle>i{position:absolute;left:0;top:0;display:block;will-change:transform;opacity:0;transition:opacity .18s}
 .fly-reticle .ring{width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:2px solid #fff;box-sizing:border-box;box-shadow:0 0 0 1px rgba(0,0,0,.6),inset 0 0 0 1px rgba(0,0,0,.6)}
 .fly-reticle .ring.edge{width:14px;height:14px;margin:-7px 0 0 -7px}
@@ -35,7 +35,7 @@ const CSS = `
   linear-gradient(#fff,#fff) 50% 50%/18px 2px no-repeat,linear-gradient(#fff,#fff) 50% 50%/2px 18px no-repeat;
   filter:drop-shadow(0 0 1px rgba(0,0,0,.9)) drop-shadow(0 0 1px rgba(0,0,0,.9))}
 .fly-reticle .nose::after{content:"";position:absolute;left:6px;top:6px;width:6px;height:6px;border-radius:50%;background:rgba(0,0,0,.001)}
-.fly-reticle pre{position:fixed;left:12px;bottom:92px;margin:0;font:11px/1.35 ui-monospace,Menlo,monospace;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000;white-space:pre;opacity:.9}
+.fly-reticle pre{position:fixed;left:50%;top:64px;transform:translateX(-50%);margin:0;padding:6px 10px;border-radius:8px;background:rgba(0,0,0,.45);font:11px/1.4 ui-monospace,Menlo,monospace;color:#fff;white-space:pre;z-index:60}
 `;
 
 export class DefaultReticle implements ReticleRenderer {

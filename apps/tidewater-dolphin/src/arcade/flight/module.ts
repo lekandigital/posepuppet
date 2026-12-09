@@ -198,7 +198,12 @@ export default defineModule({
           const lift = Math.round(aero(core.a).stall * 1.1 * 3.6);
           if (s.power > 0.5) return settings.profile === 'mouseAim' ? { key: '◎', text: `Keep the ring down the bay; lift it above the horizon at ${lift} km/h and she flies off` } : { key: key('pitchUp'), text: `Hold her straight; ease the stick back at ${lift} km/h` };
           if (f.cmd.throttle < 0.05 && core.stats.flights === 0) return { key: key('throttleUp'), text: `${key('throttleUp')} opens the throttle, ${key('throttleDown')} closes it · ${key('settings')} for the controls` };
-          return hint(ctx) && /float|tow/i.test(hint(ctx)!.text) ? hint(ctx) : null;
+          // back on the water after a flight: what 04's hints say, in this layer's keys
+          const home = Math.hypot(s.x - core.berth.x, s.z - core.berth.z);
+          if (core.idleFar > 4) return { key: '↵', text: `A long way from the float. Enter for a tow back, or ${key('throttleUp')} to taxi` };
+          if (home < 45 && f.cmd.throttle > 0.02 && core.stats.flights > 0) return { key: key('throttleDown'), text: `At the float: close the throttle (hold ${key('throttleDown')})` };
+          if (f.cmd.throttle < 0.02 && home > 40 && core.stats.flights > 0) return { key: key('throttleUp'), text: settings.profile === 'mouseAim' ? `A little throttle (${key('throttleUp')}), and put the ring on the float to steer for it` : `A little throttle (${key('throttleUp')}), and steer for the float` };
+          return null;
         }
         if (mouseProfile && !locked()) return { key: '◎', text: 'Click the picture to take the mouse again' };
         if (f.inst.limiter === 'spin') return { key: '…', text: 'Spinning: the Instructor is recovering her' };
@@ -251,6 +256,7 @@ export default defineModule({
         _e.set(p.seat.eye[0], p.seat.eye[1], p.seat.eye[2]); p.root.localToWorld(_e);
         eye.x = _e.x; eye.y = _e.y; eye.z = _e.z; ci.lookUp = p.seat.lookUpDeg * DEG;
         ci.freeLook = controls.freeLook; ci.lookBack = controls.lookBack; ci.zoom = controls.zoom; ci.lookDx = controls.lookDx; ci.lookDy = controls.lookDy;
+        ci.aimIdle = controls.aimIdle;
         // shake only from what is happening to her: the engine, buffet as the wing nears its stall, a firm arrival
         ci.engine = s.engine ? clamp(s.power, 0, 1) : 0;
         ci.buffet = f.rigid ? sstep(0.8, 1, Math.abs(air.alpha) / A.alphaStall) * clamp(Math.sqrt(air.qbar / (0.5 * 1.225 * (1.3 * A.stall) ** 2)), 0.4, 1.6) : 0;

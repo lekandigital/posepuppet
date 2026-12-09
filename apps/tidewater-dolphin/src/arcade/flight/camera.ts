@@ -53,7 +53,7 @@ export interface CameraTune {
 export const CAMERA: CameraTune = {
   fov: 55, fovCockpit: 64, fovZoom: 30, fovCockpitZoom: 34,
   dist: 2.4, closeK: 0.6, zoomK: 0.8,
-  above: 7, aimAbove: 1.5, roll: 0.12,
+  above: 7, aimAbove: 1.5, roll: 0.1,
   hAim: 0.045, hLag: 0.26, hLevel: 0.22, hLook: 0.1, hZoom: 0.11, hBoom: 0.3, viewS: 0.4,
   lagMax: 0.3, hFollow: 0.2, lookUp: 80, lookDown: 70,
 };
@@ -67,6 +67,8 @@ export interface CamInput {
   acc?: V3 | null;
   /** the aim (Mouse Aim), or null under direct controls */
   aim: V3 | null;
+  /** seconds since the hand last moved the aim (while it is moving, the picture is not turned upright under it) */
+  aimIdle?: number;
   /** the pilot's eyes in the world, and how far above the nose line the pilot looks (cockpit view) */
   eye: V3; lookUp: number;
   /** held: free look, look back, zoom */
@@ -134,7 +136,8 @@ export class FlightCamera {
     else { _b.x = _n.x; _b.y = _n.y; _b.z = _n.z; }
     if (!this.ready) {
       this.f.x = _b.x; this.f.y = _b.y; this.f.z = _b.z;
-      this.level(1, 0, I.bank);
+      this.u.x = 0; this.u.y = 1; this.u.z = 0;
+      this.level(1, 0, I.bank, 1);
       this.lag.x = this.lag.y = this.lag.z = 0; this.lagV.x = this.lagV.y = this.lagV.z = 0;
       this.lastVel.x = I.vel.x; this.lastVel.y = I.vel.y; this.lastVel.z = I.vel.z;
       this.accel.x = this.accel.y = this.accel.z = 0;
@@ -146,7 +149,10 @@ export class FlightCamera {
     const k = halfLife(dt, I.aim ? T.hAim : T.hFollow);
     this.f.x += (_b.x - this.f.x) * k; this.f.y += (_b.y - this.f.y) * k; this.f.z += (_b.z - this.f.z) * k;
     norm(this.f, this.f, _b.x, _b.y, _b.z);
-    this.level(halfLife(dt, T.hLevel), T.roll, I.bank);
+    // The mouse moves the aim across THIS frame (up on the screen is up for the hand). Carried over the top of a
+    // loop the frame arrives upside down; turning it upright there and then would reverse the hand's sense in the
+    // middle of the pull, so a large correction waits until the hand has paused. Small ones are always made.
+    this.level(halfLife(dt, T.hLevel), T.roll, I.bank, I.aim ? sstep(0.12, 0.4, I.aimIdle ?? 1) : 1);
 
     // ---- free look and look back: the camera's own turn, sprung; the aim is not touched
     this.looking = I.freeLook;
@@ -227,7 +233,7 @@ export class FlightCamera {
   private readonly prevAt = v3();
 
   /** carry the up vector with the view, then bring it toward the world's up (plus a share of the aircraft's bank) */
-  private level(k: number, rollShare: number, bank: number): void {
+  private level(k: number, rollShare: number, bank: number, idle: number): void {
     const f = this.f, u = this.u;
     // carried: what is left of the old up across the new view
     let d = dot(u, f);
@@ -241,8 +247,12 @@ export class FlightCamera {
       _c.x /= w; _c.y /= w; _c.z /= w;
       // a share of her bank (as the sine, so that on her back the horizon is level again)
       if (rollShare > 0) rotAbout(_c, _c, f, rollShare * Math.sin(bank) * (Math.PI / 2));
-      const kk = k * sstep(0.12, 0.45, w);
-      u.x += (_c.x - u.x) * kk; u.y += (_c.y - u.y) * kk; u.z += (_c.z - u.z) * kk;
+      // more than 60 degrees from upright: only while the hand is still
+      const kk = k * sstep(0.12, 0.45, w) * (dot(u, _c) < 0.5 ? idle : 1);
+      // turned about the view by a share of the angle between them (so that from fully upside down it still comes round)
+      const sn = (u.y * _c.z - u.z * _c.y) * f.x + (u.z * _c.x - u.x * _c.z) * f.y + (u.x * _c.y - u.y * _c.x) * f.z;
+      const ang = Math.atan2(sn, dot(u, _c));
+      rotAbout(u, u, f, ang * kk);
       d = dot(u, f); u.x -= f.x * d; u.y -= f.y * d; u.z -= f.z * d;
       norm(u, u, _c.x, _c.y, _c.z);
     }

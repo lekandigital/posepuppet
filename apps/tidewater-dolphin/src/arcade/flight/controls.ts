@@ -90,7 +90,7 @@ export function defaultSettings(): FlightSettings {
     sensitivity: 1, invertY: false, curve: 1, smoothing: 0,
     stickSensitivity: 1, stickCentre: 0.6,
     groundAssist: true, spinGuard: true, directGuard: true,
-    shake: 1, horizonRoll: 0.12, cockpitRoll: true, lookSensitivity: 1,
+    shake: 1, horizonRoll: 0.1, cockpitRoll: true, lookSensitivity: 1,
     gamepad: true, deadzone: 0.12, bindings,
   };
 }
@@ -174,6 +174,8 @@ export class Controls {
   freeLook = false; lookBack = false; zoom = false;
   /** free look, radians this frame (right +, up +) */
   lookDx = 0; lookDy = 0;
+  /** seconds since the hand last moved the aim */
+  aimIdle = 9;
   /** pressed this frame */
   hitView = false; hitSettings = false; hitEngine = false;
   /** the mouse joystick's stick */
@@ -259,7 +261,9 @@ export class Controls {
       const k = AIM_RAD_PER_COUNT * S.lookSensitivity * ctx.fovScale;
       this.lookDx = dx * k + (pad ? pad.lookX * 2.4 * dt : 0); this.lookDy = -dy * k + (pad ? -pad.lookY * 2.4 * dt : 0);
     } else if (profile === 'mouseAim') {
+      this.aimIdle += dt;
       if (ctx.free && (dx !== 0 || dy !== 0)) {
+        this.aimIdle = 0;
         const k = AIM_RAD_PER_COUNT * S.sensitivity * ctx.fovScale;
         const a = cmd.aim;
         rotAbout(a, a, ctx.up, -dx * k);
