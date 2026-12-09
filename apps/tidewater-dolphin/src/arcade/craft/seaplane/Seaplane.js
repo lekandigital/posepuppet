@@ -26,6 +26,8 @@ import { EngineModel } from './EngineModel.js';
 import { Sortie, VIEWS, ALIGHT_AT, BAY_MOUTH, HOME_RADIUS } from './Sortie';
 import { CAST } from './mooring';
 import { SEATS } from './seats';
+import { INSTRUMENTS, handDeg, readings } from './instruments';
+import { ENGINES } from './figures';
 
 export { VIEWS, ALIGHT_AT, BAY_MOUTH };
 
@@ -141,6 +143,8 @@ export class Seaplane {
 		}
 
 		m.pose( 'spin', 0 );
+		// the cockpit's needles (instruments.ts): each a function of degrees, for the parts this file has
+		this.hands = ( INSTRUMENTS[ this.id ] || [] ).map( ( h ) => ( { h, turn: m.hand( h.node, h.face ) } ) ).filter( ( x ) => x.turn );
 		this.root.updateMatrixWorld( true );
 		this.dryHull();
 		return this;
@@ -156,9 +160,14 @@ export class Seaplane {
 	// (to see the fault it cures).
 	dryHull() {
 
+		if ( this.dry ) return; // already kept dry
 		const d = this.spec.dry, app = this.world.app;
 		const off = app && app.qs && app.qs.has && app.qs.has( 'flyWetHull' );
-		if ( ! d || off || ! app || ! app.sceneRenderer || ! app.sceneRenderer.addHullMask ) return;
+		if ( ! d || off ) { this.dry = null; return; } // nothing to keep dry, or asked not to
+		// The craft is built (and may finish loading) before the app has made its renderer: 03 found the
+		// scull's cockpit full of sea for exactly this reason (DECISIONS.md, 2026-12-09). So this is asked
+		// again from update() until the renderer is there; `dry` stays undefined meanwhile.
+		if ( ! app || ! app.sceneRenderer || ! app.sceneRenderer.addHullMask ) return;
 		const [ x0, x1 ] = d.x, [ y0, y1 ] = d.y, [ z0, z1 ] = d.z;
 		const P = [ x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1 ];
 		const I = [ 0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5 ];
@@ -166,7 +175,7 @@ export class Seaplane {
 		g.setAttribute( 'position', new BufferAttribute( new Float32Array( P ), 3 ) );
 		g.setAttribute( 'normal', new BufferAttribute( new Float32Array( P.length ).fill( 0 ).map( ( _, i ) => ( i % 3 === 1 ? 1 : 0 ) ), 3 ) );
 		g.setIndex( new BufferAttribute( new Uint16Array( I ), 1 ) );
-		this.dry = app.sceneRenderer.addHullMask( g, this.model.root );
+		this.dry = app.sceneRenderer.addHullMask( g, this.model.root ) || true;
 
 	}
 
@@ -194,6 +203,7 @@ export class Seaplane {
 	update( dt, ctx, active ) {
 
 		const a = this.a, core = this.core;
+		if ( this.dry === undefined && this.model && this.model.root ) this.dryHull();
 		const w = ctx.water( this );
 		// ---- what the sortie is given: the body or the keys, the wind, the sea and the ground under her
 		const I = this.input, k = ctx.keys, sig = active ? ctx.signal : null;
@@ -274,11 +284,19 @@ export class Seaplane {
 		setPose( this.root, s.x, f.y, s.z, s.chi, f.pitch, - f.roll ); // (setPose rolls port-down for +)
 
 		// ---- propellers: the model's own animation; two turns a second of clip time at full throttle × 2, as the demo plays it
-		const want = s.engine ? 0.3 + 1.7 * s.power : s.startT > 0 ? 0.22 : 0;
-		this.spinRate += ( want - this.spinRate ) * ( 1 - Math.exp( - dt / ( want > this.spinRate ? 0.5 : 1.6 ) ) );
+		// (the speed is the sortie's `rev`, the same number telemetry and the read-out carry: what is seen is what is heard)
+		this.spinRate = 2 * this.core.rev;
 		this.spinT += dt * this.spinRate;
 		this.model.pose( 'spin', this.spinT );
 		this.model.showPropellerMotion( this.spinRate > ( this.model.blurring ? 0.55 : 0.75 ) );
+
+		// ---- the cockpit's needles: from the numbers telemetry (and so the sound) carries
+		if ( this.hands && this.hands.length ) {
+
+			const R = readings( { engineRpm: ( ENGINES[ this.id ] ? ENGINES[ this.id ].engineRpm : this.a.propRpm ) * core.rev, airKmh: core.air().kmh, heightM: core.height, climbMs: s.mode === 'air' ? s.vs : 0 } );
+			for ( const x of this.hands ) x.turn( handDeg( x.h, R[ x.h.reads ] ) );
+
+		}
 
 		// ---- control surfaces, through the demo's travel
 		const sh = this.shown, kc = 1 - Math.exp( - dt * 9 ), c = this.ctl, P = this.pilot;
@@ -302,10 +320,9 @@ export class Seaplane {
 
 		if ( ! ctx.spray ) return;
 		const s = this.s, S = this.spec;
-		if ( s.v < 2.5 ) return;
-		const load = clamp( s.waterLoad / this.A.W, 0.08, 1 );
+		const k = this.core.sprayAmount(); // the same number telemetry gives the sound
+		if ( k <= 0 ) return;
 		const fx = Math.sin( s.chi ), fz = Math.cos( s.chi );
-		const k = clamp( s.v / 30, 0.1, 1 ) * load;
 		for ( const [ px, pz ] of S.floats ) {
 
 			_p.set( px, 0, pz );
@@ -426,7 +443,7 @@ export class Seaplane {
 	gauges() {
 
 		const s = this.s;
-		return { speedKnots: ( s.mode === 'air' ? s.airspeed : s.v ) * 1.94384, throttle: this.pilot.lever, rpm: clamp( s.power, 0, 1 ), heading: ( ( Math.atan2( Math.sin( s.chi ), - Math.cos( s.chi ) ) * 180 / Math.PI ) + 360 ) % 360 };
+		return { speedKnots: ( s.mode === 'air' ? s.airspeed : s.v ) * 1.94384, throttle: this.pilot.lever, rpm: clamp( this.core.rev, 0, 1 ), heading: ( ( Math.atan2( Math.sin( s.chi ), - Math.cos( s.chi ) ) * 180 / Math.PI ) + 360 ) % 360 };
 
 	}
 
@@ -441,7 +458,8 @@ export class Seaplane {
 	homeMark() { return this.core.homeMark(); }
 
 	// for the play-test harness, the session and the sound (06 reads power, rpm and mode from here)
-	telemetry() { return this.core.telemetry(); }
+	// (dryHull: true once the sea is kept out of her hull, false while it is not yet, null for an aircraft with no hull in the water)
+	telemetry() { return { ...this.core.telemetry(), dryHull: this.spec.dry ? !! this.dry : null }; }
 
 	wakeScale() { return this.core.wakeScale(); }
 

@@ -7,6 +7,7 @@ import { ok, done } from '../_t';
   const G = await import('../../../src/arcade/events/seaplane/ghost');
   const course = C.ISLAND_COURSE;
   type XZ = { x: number; z: number };
+  type LapEv = ReturnType<InstanceType<typeof C.CourseRun>['update']>[number];
   /** fly straight lines through `pts` at `v` m/s, 60 steps a second; returns what the course said */
   const fly = (run: InstanceType<typeof C.CourseRun>, pts: XZ[], v: number, opt: { flying?: (i: number) => boolean; rec?: InstanceType<typeof G.GhostRecorder> } = {}): { ev: ReturnType<typeof run.update>; t: number } => {
     const ev: ReturnType<typeof run.update> = [];
@@ -94,6 +95,52 @@ import { ok, done } from '../_t';
     const b = G.sampleGhost(circ.samples, 10)!;
     ok('the ghost banks as the path turns: a left turn of 400 m radius at 80 m/s reads as about 58°, left wing down', b.bank < -0.9 && b.bank > -1.1, { bankDeg: +(b.bank * 57.3).toFixed(0) });
     ok('a 95 s lap is under 2,000 numbers (about 14 KB in the progress document)', (95 * 4 + 1) * 5 < 2000);
+  }
+
+  // ================================================================ the course of the Moanara Isles
+  // (the world of branch bodyarcade-tidewater-archipelago: checked against that world's own terrain, sampled into
+  // moanara-heights.json, so that the course is known to be sound before the world branch is merged)
+  {
+    const { groundMoanara, moanaraCommit } = await import('./_headless');
+    const U = await import('../../../src/arcade/events/seaplane/unlocks');
+    const M = C.MOANARA_COURSE;
+    // how far the nearest land is from a point (looked for on a 40 m lattice out to 1,300 m)
+    const offLand = (x: number, z: number): number => { let best = 1300; for (let dz = -1300; dz <= 1300; dz += 40) for (let dx = -1300; dx <= 1300; dx += 40) { const d = Math.hypot(dx, dz); if (d < best && groundMoanara(x + dx, z + dz) > 0) best = d; } return best; };
+    const along = (a: XZ, b: XZ, step = 40): XZ[] => { const n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / step)); return Array.from({ length: n + 1 }, (_, i) => ({ x: a.x + ((b.x - a.x) * i) / n, z: a.z + ((b.z - a.z) * i) / n })); };
+    const P = M.pylons, n = P.length;
+    const pyl = P.map((p) => ({ depth: +(-groundMoanara(p.x, p.z)).toFixed(0), off: Math.round(offLand(p.x, p.z)) }));
+    ok(`Moanara (terrain of ${moanaraCommit()}): four pylons, about sixteen kilometres, every pylon over water deeper than 30 m and more than 600 m from any land, inside the world's 8 km of sea`, n === 4 && M.lengthM > 15500 && M.lengthM < 16500 && pyl.every((q) => q.depth > 30 && q.off >= 600) && P.every((p) => Math.abs(p.x) < 3700 && Math.abs(p.z) < 3700), { lengthM: M.lengthM, pyl });
+    const legs = P.map((p, i) => Math.round(Math.min(...along(p, P[(i + 1) % n], 80).map((q) => offLand(q.x, q.z)))));
+    ok('Moanara: no leg comes within 450 m of the land, measured on a 40 m lattice (the original course\'s legs cross Moanara Nui: that is why this world has its own)', legs.every((d) => d >= 450) && C.ISLAND_COURSE.pylons.some((p, i, all) => along(p, all[(i + 1) % all.length], 80).some((q) => groundMoanara(q.x, q.z) > 100)), { legs });
+    const turns = P.map((p, i) => { const a = P[(i + n - 1) % n], b = P[(i + 1) % n], h1 = Math.atan2(p.x - a.x, p.z - a.z), h2 = Math.atan2(b.x - p.x, b.z - p.z); return Math.round(Math.abs(Math.atan2(Math.sin(h2 - h1), Math.cos(h2 - h1))) * 57.2958); });
+    ok('Moanara: every turn is to the left and no sharper than 100 degrees, the last (before the line) no sharper than 93', turns.every((t) => t <= 100) && turns[n - 1] <= 93 && P.every((p, i) => { const a = P[(i + n - 1) % n], b = P[(i + 1) % n]; return (p.x - a.x) * (b.z - p.z) - (p.z - a.z) * (b.x - p.x) < 0; }), { turns });
+    const line = along(M.line.a, M.line.b, 100);
+    const zCross = P[n - 1].z + (P[0].z - P[n - 1].z) * ((M.line.a.x - P[n - 1].x) / (P[0].x - P[n - 1].x));
+    ok('Moanara: the line lies in open water from end to end (10 m deep or more, 200 m or more off the land), starts where the original one does, and the last leg crosses it', line.every((q) => groundMoanara(q.x, q.z) < -10) && offLand(M.line.a.x, M.line.a.z) >= 200 && M.line.a.x === C.ISLAND_COURSE.line.a.x && M.line.a.z === C.ISLAND_COURSE.line.a.z && zCross > M.line.a.z + 300 && zCross < M.line.b.z - 300, { shallowest: Math.max(...line.map((q) => groundMoanara(q.x, q.z))), offLandAtA: offLand(M.line.a.x, M.line.a.z), zCross: Math.round(zCross) });
+    // a lap flown 150 m outside every pylon, at the S.6B's speed
+    const outM = (k: number, by = 150): XZ => { const p = P[k], dx = p.x - M.centre.x, dz = p.z - M.centre.z, d = Math.hypot(dx, dz); return { x: p.x + (dx / d) * by, z: p.z + (dz / d) * by }; };
+    const path: XZ[] = [{ x: -300, z: 1200 }, { x: 400, z: 1200 }, outM(0), outM(1), outM(2), outM(3), { x: -300, z: 1400 }, { x: 400, z: 1400 }];
+    const run = new C.CourseRun(M);
+    const { ev } = fly(run, path, 160);
+    const kinds = ev.map((e) => (e.type === 'pylon' ? `pylon${e.pylon}${e.clean ? '' : '!'}` : e.type));
+    ok('Moanara: a lap flown outside every pylon counts: start, four pylons rounded, the lap, and the next lap started by the same crossing; none of it over land', kinds.join(',') === 'start,pylon0,pylon1,pylon2,pylon3,lap,start' && path.slice(1).every((q, i) => along(path[i], q, 80).every((r) => groundMoanara(r.x, r.z) < 0)), kinds);
+    const cut = new C.CourseRun(M);
+    const inside: XZ[] = [{ x: -300, z: 1200 }, { x: 400, z: 1200 }, outM(0, -300), outM(1), outM(2), outM(3), { x: -300, z: 1400 }, { x: 400, z: 1400 }];
+    const lapCut = fly(cut, inside, 160).ev.find((e) => e.type === 'lap') as Extract<LapEv, { type: 'lap' }> | undefined;
+    ok('Moanara: a pylon passed on the inside is a cut, and the lap is timed but not clean', !!lapCut && !lapCut.clean && lapCut.cuts === 1, lapCut);
+    const slow = new C.CourseRun(M);
+    const gave = fly(slow, path, 16).ev.map((e) => (e.type === 'abandon' ? e.why : e.type));
+    ok('Moanara: a lap is given up after fifteen minutes here (ten round the island): the lap is twice as long', M.giveUpS === 900 && C.ISLAND_COURSE.giveUpS === 600 && gave.includes('time'), gave.slice(0, 6));
+    // ---- which course a world gets, and what each course carries
+    ok('the game takes the course of the world it built: the original island before the world branch is merged (the app says nothing), Moanara when the app says archipelago or its terrain is the 8 km one', C.worldOf(null) === 'legacy' && C.worldOf({}) === 'legacy' && C.worldOf({ world: 'legacy', terrainData: { size: 2048 } }) === 'legacy' && C.worldOf({ world: 'archipelago' }) === 'moanara' && C.worldOf({ terrainData: { size: 8192 } }) === 'moanara' && C.courseForWorld('moanara') === M && C.courseForWorld('legacy') === C.ISLAND_COURSE);
+    ok('each course has its own marks, card length and words for the start; best laps are kept per course (the ids differ)', M.id !== C.ISLAND_COURSE.id && ['m33', 's6b', 'mc72'].every((k) => M.marks[k][0] > M.marks[k][1] && M.marks[k][1] > C.ISLAND_COURSE.marks[k][0]) && M.cardSeconds[0] > C.ISLAND_COURSE.cardSeconds[0] && M.lineSays !== C.ISLAND_COURSE.lineSays && C.LAP_MARKS === C.ISLAND_COURSE.marks);
+    ok('a lap is marked against the course it was flown on: 130 s in the S.6B is high water round Moanara and only low water round the island', C.lapMark('s6b', 130, true, M) === 2 && C.lapMark('s6b', 130, true) === 1 && C.lapMark('s6b', 115, true, M) === 3 && C.lapMark('m33', 210, true, M) === 2 && C.lapMark('m33', 210, false, M) === 0);
+    // ---- unlocking holds across the two courses
+    const lapOf = (bestS: number): { bestS: number; ghost: number[]; date: string } => ({ bestS, ghost: [], date: '2026-12-09' });
+    const at = { chapter: 6, open: false };
+    ok('the S.6B opens with one clean lap in the M.33 on either course; the M.C.72 with an S.6B lap inside her second mark ON THE COURSE IT WAS FLOWN', !U.flyUnlocked('s6b', at, { laps: {} }, M).open && U.flyUnlocked('s6b', at, { laps: { 'moanara:m33': lapOf(260) } }, M).open && U.flyUnlocked('s6b', at, { laps: { 'island:m33': lapOf(140) } }, M).open
+      && !U.flyUnlocked('mc72', at, { laps: { 'moanara:s6b': lapOf(140) } }, M).open && U.flyUnlocked('mc72', at, { laps: { 'moanara:s6b': lapOf(131) } }, M).open && U.flyUnlocked('mc72', at, { laps: { 'island:s6b': lapOf(83) } }, M).open && !U.flyUnlocked('mc72', at, { laps: { 'island:s6b': lapOf(131) } }, C.ISLAND_COURSE).open);
+    ok('a closed aircraft says what to do on the course of the world in play, and the chapters and the open bay work as before', /Moanara Isles in the S\.6B in under 2:14/.test(U.flyUnlocked('mc72', at, { laps: {} }, M).how) && /round the island in the S\.6B in under 1:24/.test(U.flyUnlocked('mc72', at, { laps: {} }).how) && !U.flyUnlocked('m33', { chapter: 3, open: false }, { laps: {} }, M).open && U.flyUnlocked('m33', { chapter: 4, open: false }, { laps: {} }, M).open && U.flyUnlocked('mc72', { chapter: 1, open: true }, { laps: {} }, M).open, { how: U.flyUnlocked('mc72', at, { laps: {} }, M).how });
   }
 }
 

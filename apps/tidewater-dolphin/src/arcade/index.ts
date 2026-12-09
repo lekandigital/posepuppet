@@ -337,6 +337,7 @@ export class Arcade {
 				if (e.say) this.kernel.hud.toast.show({ text: String(e.say), ms: 2600 });
 				if (what === 'starter') bus.emit('craft:engine', { craft, state: 'starting' });
 				else if (what === 'engine-on') bus.emit('craft:engine', { craft, state: 'on' });
+				else if (what === 'engine-off') bus.emit('craft:engine', { craft, state: 'off' });
 				else if (what === 'airborne') bus.emit('craft:takeoff', { craft });
 				else if (what === 'alighted' || what === 'alighted-hard') bus.emit('craft:alight', { craft, hard: what === 'alighted-hard', kmh: Number(e.kmh) || 0 });
 				else if (what === 'mishap') bus.emit('craft:mishap', { craft, say: String(e.say ?? '') });

@@ -50,7 +50,7 @@ export interface ArcadeEvents {
   'craft:board': { craft: string; kind: string; name: string };
   'craft:leave': { craft: string; kind: string; forced: boolean };
   'craft:refuse': { craft: string; why: string };
-  'craft:engine': { craft: string; state: 'starting' | 'on' };
+  'craft:engine': { craft: string; state: 'starting' | 'on' | 'off' };
   'craft:takeoff': { craft: string };
   'craft:alight': { craft: string; hard: boolean; kmh: number };
   'craft:mishap': { craft: string; say: string };

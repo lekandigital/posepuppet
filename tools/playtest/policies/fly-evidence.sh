@@ -4,7 +4,8 @@
 #
 #   tools/playtest/policies/fly-evidence.sh            the playtests, then the stills, then the captured runs
 #   tools/playtest/policies/fly-evidence.sh play       only the playtests (about an hour and a quarter)
-#   tools/playtest/policies/fly-evidence.sh look       only the stills (two minutes)
+#   tools/playtest/policies/fly-evidence.sh confirm    three regular sorties, one lap and the scenic return (half an hour)
+#   tools/playtest/policies/fly-evidence.sh look       only the stills (five minutes)
 #   tools/playtest/policies/fly-evidence.sh capture    only the three captured runs (contact sheets and clips; needs 12 GiB free)
 #
 # On the box: tools/playtest/policies/fly-box.sh evidence [all|play|look|capture] (it serves the game there
@@ -58,21 +59,22 @@ say ""
 
 run() { # run <policy> <plane> <persona> [extra play.mjs args…]
   local policy="$1" plane="$2" persona="$3"; shift 3
-  local log="$OUT/$policy-$plane-$persona.log"
+  local log="$OUT/$policy-$plane-$persona${FLY_EVENT:+-$FLY_EVENT}.log"
   FLY_PLANE="$plane" FLY_PERSONA="$persona" TIDEWATER_URL="$URL" node tools/playtest/play.mjs tidewater --policy="$policy" --inject "$@" > "$log" 2>&1
   local code=$? verdict dir
   verdict="$(grep -o '"verdict":"[^"]*"' "$log" | tail -1 | sed 's/"verdict":"//; s/"$//')"
   dir="$(grep -o 'report /[^ ]*report.md' "$log" | tail -1 | sed 's/report //; s/\/report.md//')"
-  say "## $policy · $plane · $persona${*:+ · $*}"
+  say "## $policy · $plane · $persona${FLY_EVENT:+ · event $FLY_EVENT}${*:+ · $*}"
   say ""
   say "- **${verdict:-NO VERDICT (exit $code)}**"
   say "- $(grep -o 'pressure: .*' "$log" | tail -1)"
   grep -E '^   [0-9.]+ s ' "$log" | sed 's/^   /- /' | tee -a "$SUM" > /dev/null
   grep -o '"laps":"[^"]*"' "$log" | tail -1 | sed 's/^/- /' | tee -a "$SUM" > /dev/null
+  grep -o '"event":"[^"]*"' "$log" | tail -1 | sed 's/^/- /' | tee -a "$SUM" > /dev/null
   say ""
   if [ -n "$dir" ] && [ -d "$dir" ]; then
     rm -f "$dir/samples.json" "$dir/player.json"
-    mkdir -p "$OUT/runs"; mv "$dir" "$OUT/runs/$policy-$plane-$persona$( [ $# -gt 0 ] && echo -captured )"
+    mkdir -p "$OUT/runs"; mv "$dir" "$OUT/runs/$policy-$plane-$persona${FLY_EVENT:+-$FLY_EVENT}$( [ $# -gt 0 ] && echo -captured )"
   fi
 }
 
@@ -81,9 +83,17 @@ if [ "$WHAT" = all ] || [ "$WHAT" = play ]; then
   for plane in m33 s6b mc72; do run fly-sortie "$plane" newcomer; done
   for plane in m33 s6b mc72; do run fly-sortie "$plane" erratic; done
   for plane in m33 s6b mc72; do run fly-lap "$plane" regular; done
+  # one of the two gentler events in a page: the scenic return is a sortie with the card running (its number is how far from the mark she comes to rest)
+  FLY_EVENT=scenic-return run fly-sortie m33 regular
   # Keel's five body policies still pass with the seaplanes changed (boarding the rowing boats past moored aircraft)
   TIDEWATER_URL="$URL" tools/arcade/check.sh --play > "$OUT/check-play.log" 2>&1
   say "## tools/arcade/check.sh --play"; say ""; tail -8 "$OUT/check-play.log" | sed 's/^/    /' | tee -a "$SUM" > /dev/null; say ""
+fi
+if [ "$WHAT" = confirm ]; then
+  # a short confirming set after a change that should not have changed the flying: about half an hour
+  for plane in m33 s6b mc72; do run fly-sortie "$plane" regular; done
+  run fly-lap s6b regular
+  FLY_EVENT=scenic-return run fly-sortie m33 regular
 fi
 if [ "$WHAT" = all ] || [ "$WHAT" = look ]; then
   node "$HERE/fly-look.mjs" "$OUT/look" "$URL" > "$OUT/look.log" 2>&1

@@ -1,20 +1,31 @@
 # Seaplanes at the float
 
-Three aircraft, taken unchanged from the Flight Playground demo
-(https://github.com/lekandigital/flight-playground, `dist/models`). They are that demo's own
-versions (the entries `s6b`, `mc72` and `m33` of `chatgptPlanes` in its `src/main.js`), not its
-separate Lab versions. `manifest.json` here records the source file, size and SHA-256 of each;
-`tools/assets/seaplanes.mjs` copies them and checks nothing else is taken. The files are byte for
-byte the demo's (checked again on 2026-12-06 against the checksums in `manifest.json`).
+Three aircraft from the Flight Playground demo (https://github.com/lekandigital/flight-playground,
+`dist/models`, commit `ca43087`): that demo's own versions (the entries `s6b`, `mc72` and `m33` of
+`chatgptPlanes` in its `src/main.js`), not its separate Lab versions. Until 2026-12-08 the files
+here were byte for byte the demo's. On 2026-12-08 they were **refinished in Blender by Codex on
+the box** and the refinished files replaced them (branch `asset/schneider-seaplane-fidelity`,
+integrated as `ad96786`, `811eda8`, `f253c8c`): the airframes, propeller blades and the `spin` and
+`control_surfaces` animation are the demo's, unchanged; the liveries and surface materials were
+redone, the FlightGear aircraft's own cockpit parts were restored, and propeller sweeps were
+added. `manifest.json` records, for each file, its size and SHA-256, the SHA-256 of the demo's
+original and of the cockpit donor, and the Blender master it was published from; what was changed
+and why, with matched before-and-after pictures, is in `docs/arcade/seaplane-fidelity/README.md`;
+the builder, the donor archive and the original COPYING files are in `tools/assets/`
+(`schneider-*.py`, `schneider-cockpit-sources.zip` and `.md`).
 
-| File | Aircraft | Source file in the demo | Triangles | Size | Model author, as recorded in the model's own metadata |
+| File | Aircraft | Source file in the demo | Triangles | Size | Model authors, as the aircraft's own files record them |
 | --- | --- | --- | --- | --- | --- |
-| `m33.glb` | Macchi M.33 (1925) | `fg-macchi-m33-70f57d9d.glb` | 29,968 | 4.15 MB | Emmanuel Baranger (3D / flight model), a FlightGear aircraft |
-| `s6b.glb` | Supermarine S.6B (1931) | `man-supermarine-s-6b-366f4f6d.glb` | 16,330 | 4.06 MB | Emmanuel Baranger (3D / flight model), Pierre Geoffroy (flight model), a FlightGear aircraft |
-| `mc72.glb` | Macchi-Castoldi M.C.72 (1934) | `man-macchi-castoldi-mc72-6fa2f786.glb` | 12,356 | 2.04 MB | A FlightGear aircraft; no author is stated in the metadata that came with the file |
+| `m33.glb` | Macchi M.33 (1925), MM49, race number 7 at Baltimore | `fg-macchi-m33-70f57d9d.glb` | 33,984 | 6.54 MB | Emmanuel Baranger (3D model and flight model), a FlightGear aircraft |
+| `s6b.glb` | Supermarine S.6B (1931), S1595, race number 1 | `man-supermarine-s-6b-366f4f6d.glb` | 36,717 | 6.91 MB | Laurent Hayvel and Emmanuel Baranger (3D model), Pierre Geoffroy (flight model), a FlightGear aircraft |
+| `mc72.glb` | Macchi-Castoldi M.C.72 (1934), MM181 | `man-macchi-castoldi-mc72-6fa2f786.glb` | 24,832 | 4.00 MB | Vespasiano and Emmanuel Baranger, with updates by Patrizio Mellis, a FlightGear aircraft |
+
+(Before the refinish: 29,968, 16,330 and 12,356 triangles; 4.15, 4.06 and 2.04 MB. Two of the
+files are now over the 5 MB the game's contract aims at for a model; the weight is their colour,
+normal and roughness-metal textures.)
 
 Metres, at true size. Reference used for scale: the published spans (9.74, 9.14 and 9.48 m); the
-models span 9.98, 9.12 and 9.46 m.
+models span 9.98, 9.12 and 9.46 m (the airframes were not changed by the refinish).
 
 ## Licence
 
@@ -35,15 +46,21 @@ these three.
 
 ## What is done to them at run time
 
-Exactly what the demo does (`prepareSeaplane` in its `src/aircraft-rigs.js`, `repairMaterials` in
-its `src/rig-tools.js`), reproduced in `src/arcade/craft/seaplane/Seaplane.js` and `EngineModel.js`:
-the propeller blur and disc meshes are not drawn, the propellers turn on the file's own `spin`
-animation, the control surfaces move ±16° (ailerons), ±12° (elevators) and ±10° (rudder), and the
-materials get the demo's corrections. The files themselves are not edited. Three things differ from
-the demo: the aircraft are drawn at their true size (the demo scales every aircraft to a 12-unit
-span), they sit in Tidewater's water, and a lap ghost is drawn from the same geometry in one
-translucent material (`EngineModel.ghost`). Geometry, paint, propellers, proportions and animation
-are the demo's.
+`src/arcade/craft/seaplane/EngineModel.js` recognises a refinished file by its tag
+(`asset.extras.tidewaterFidelity`) and draws it with the materials it carries: base colour, normal
+and roughness-metal maps, index of refraction, specular and clearcoat. (A file without the tag
+still gets the corrections the demo makes to these models: its `repairMaterials`.) The files
+themselves are not edited. In the game:
+
+- the propellers turn on the file's own `spin` animation; when they are fast, the file's
+  propeller sweeps are shown in place of the solid blades, and they cast no shadow;
+- the control surfaces move ±16° (ailerons), ±12° (elevators) and ±10° (rudder), as in the demo;
+- the cockpits' tachometers, airspeed needles, altimeters and the M.33's climb needle turn, by the
+  travel the FlightGear aircraft's own instrument definitions give them (the tables are in
+  `src/arcade/craft/seaplane/instruments.ts`, taken from the donor archive named above);
+- the M.33 carries a closed volume under her cockpit so that the sea is not drawn inside her hull;
+- the aircraft are drawn at their true size and sit in Tidewater's water, and a lap ghost is drawn
+  from the same geometry in one translucent material (`EngineModel.ghost`).
 
 ## How they fly: historical figures and estimates
 

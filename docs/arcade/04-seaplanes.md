@@ -1,9 +1,20 @@
 # 04 Seaplanes: the three Schneider racers, flown by body (record)
 
-Prompt 04 of the Tidewater game package (v2), run by Claude Fable 5.2 on 2026-12-06 on the MacBook
-M5. Branch `game/04-seaplanes`, from tag `game-keel-v1`. One helper was used: a research helper
-(Claude Fable 5.2, web research only), which compiled the sourced figures in
-`docs/arcade/research/04-schneider-figures.md`.
+Prompt 04 of the Tidewater game package (v2, continued under v3's note of 2026-12-09), run by
+Claude Fable 5.2 on 2026-12-06, 12-08 and 12-09 from the MacBook M5, with play and pictures on the
+box's AMD card from 2026-12-09. Branch `game/04-seaplanes`, from tag `game-keel-v1`. One helper was
+used: a research helper (Claude Fable 5.2, web research only), which compiled the sourced figures
+in `docs/arcade/research/04-schneider-figures.md`. The aircraft models were refinished in Blender
+by Codex on 2026-12-08 and integrated here the same day (`ad96786`, `811eda8`, `f253c8c`); what
+that changed is in `docs/arcade/seaplane-fidelity/README.md`.
+
+**Who does what from here (Lekan, 2026-12-09).** War Thunder-style controls, camera behaviour and
+airborne flight physics are a separate workstream, `game/18-flight` (`docs/arcade/18-flight.md`),
+which branches from this one and wraps each aircraft after the fleet has built her. So the body
+controls (`Pilot.ts`), the flying aid (`assist()`), the point-mass air model and the cameras here
+are as they stand: they are what a body flies with, and what 18's work falls back to with
+`?flyControls=classic`. The water is nobody's to change: `flightStep`'s water branch, the
+touchdown judgement, spray, wake and everything vendored are as they were.
 
 The rules everyone works to are in `CONTRACT.md`. This file is the record: what was built, what
 each level of evidence shows, what is left for a person, and what the other prompts need from it.
@@ -23,8 +34,12 @@ each level of evidence shows, what is left for a person, and what the other prom
 | Lap ghosts (02's format) and the ghost aircraft | `events/seaplane/ghost.ts`, `GhostPlane.js`, `EngineModel.ghost()` |
 | Three event cards, unlock rules | `events/seaplane/module.ts`, `unlocks.ts` |
 | Policies | `tools/playtest/policies/fly-sortie.mjs`, `fly-lap.mjs`; `tw-fly*.mjs` now run `fly-sortie` |
-| A frozen copy of the game for playtests | `tools/playtest/policies/fly-snapshot-server.sh` |
-| Tests | `test/arcade/seaplane/{physics,pilot,circuits,mooring,course,figures}.ts` |
+| The sortie with no engine in it (phases, cues, tow, telemetry), flown in Node | `craft/seaplane/Sortie.ts`; `test/arcade/seaplane/_headless.ts`, `sorties.ts` |
+| What the sound can read; the cockpits' needles | `Sortie.ts` (`rev`, `load()`, `planing()`, `sprayAmount()`, `air()`), `craft/seaplane/instruments.ts`, `EngineModel.hand()` |
+| A second course, for the Moanara Isles, chosen by the world the app built | `events/seaplane/Course.ts` (`MOANARA_COURSE`, `worldOf`, `courseForWorld`) |
+| A frozen copy of the game for playtests (Mac) | `tools/playtest/policies/fly-snapshot-server.sh` |
+| Play and pictures on the box | `tools/playtest/policies/fly-box.sh`, `fly-mirror.mjs`; `fly-evidence.sh`, `fly-look.mjs` run there |
+| Tests | `test/arcade/seaplane/{physics,pilot,circuits,mooring,course,figures,sorties,telemetry}.ts` (318 checks) |
 | Credits, licence statement, authors' notice | `public/models/arcade/CREDITS.md`, `NOTICE.md` |
 
 ## Why the first body flight never left the float
@@ -243,6 +258,8 @@ at about 1.15, which puts the S.6B in the "neighbourhood of 200 km/h" that Weyl 
 
 ## The pylon course
 
+(The original island's. The Moanara Isles have a course of their own: see "The Moanara Isles" below.)
+
 Round the island, 7.5 km, anticlockwise: every turn is to the left and the island stays inside it.
 Four pylons 350 m or more off the shore, over deep water. The start and finish line runs due south
 from off the lighthouse point for two kilometres, so that the left turn at the end of any take-off
@@ -256,9 +273,14 @@ The player's best clean lap in each aircraft is kept (in 02's ghost format) and 
 as a translucent copy of the aircraft, with the split at each pylon shown against it. Rival laps
 from 09 go in through `arcade.flyCourse.addRival(name, run)`.
 
-The pylons are the kernel's marker kit (ids `fly:pylon:0..3`, `fly:line:0..5`), for 08 to restyle.
-From an aircraft a four-metre pole is a speck: the course is steered by the kernel's `label`
-markers ("pylon 2 · 1.4 km", "the line: cross it flying east").
+The pylons are the kernel's marker kit (ids `fly:pylon:0..3`, `fly:line:0..5`, one more line mark
+every 400 m on a longer line), for 08 to restyle. From an aircraft the kit's four-metre pole
+cannot be seen at all (looked at, 2026-12-08), so the course draws it at `scale` 8 (32 m, as the
+contests' pylons stood) and the line's marks at 5: a kernel change on this branch (`4cee166`,
+`Marker.scale`). The course is steered by the kernel's `label` markers ("pylon 2 · 1.4 km", "the
+line: cross it flying east"). Only one labelled mark of the seaplanes' own is up at a time: the
+default interface draws every mark that is behind the player in one place, so the home mark
+stands aside while a course mark is up and the line is pointed out only when it is ahead.
 
 **Event cards** (all `easy`, no legs): `pylon-lap` (`m33`; also `pylon-lap:s6b`,
 `pylon-lap:mc72`): the number is the lap time, one clean lap ends it. `touch-and-go`: touch the
@@ -283,6 +305,129 @@ Open bay opens all three. Nothing here hides a craft: that is 02's.
   turn and cast their own.
 
 Both were looked at: see "Looked at" below.
+
+The hull mask has to be asked for after the app has made its renderer, and a craft is built before
+that (03 found the scull's cockpit full of sea for this reason). The M.33 asks again from
+`update()` until it is there, and her telemetry carries `dryHull` (true once the sea is kept out),
+so a browser run can check it without a picture.
+
+## The refinished aircraft in the world
+
+Codex's delivery of 2026-12-08 replaced the three model files and taught the loader to read what
+they carry: base colour, normal and roughness-metal maps, index of refraction, specular and
+clearcoat; a clear windscreen pane that stays visible from both sides; a propeller sweep that
+takes the place of the solid blades when the propeller is fast and casts no shadow; cockpits with
+panels, seats and controls. File names, scale, orientation, pivots and the `spin` and
+`control_surfaces` clips are as they were, so nothing in the flying changed. What it means here:
+
+- **Glass.** For these files `Seaplane.js` no longer hides the windscreen in the cockpit view
+  (`panes` is empty for an authored model): the pane is thin, clear and meant to be looked through.
+- **The M.33's hull.** Her file now has two-sided hull faces and an interior of its own, so the
+  `double` option is not applied to it. The dry volume is still needed and still there: the
+  cockpit sole is below the waterline whatever the file contains.
+- **Propellers.** `showPropellerMotion` swaps blades for sweeps above a spin rate of 0.75 (back
+  below 0.55). The spin rate is now twice `Sortie.rev`, the same number as before by another road.
+- **Needles.** The gauges came as still parts. The tachometers, airspeed needles, altimeters and
+  the M.33's climb needle now turn (`instruments.ts`), by the FlightGear aircraft's own tables
+  from Codex's cockpit source bundle, from the numbers telemetry carries. The fuel, oil, water and
+  volt gauges, compasses, turn needles, the S.6B's throttle lever and the cockpit covers are still.
+- **Size.** `m33.glb` is 6.5 MB and `s6b.glb` 6.9 MB, over the contract's 5 MB aim (textures);
+  `mc72.glb` is 4.0 MB. Left as delivered; First Light has been told (`REQUESTS.md`).
+- **Seats.** The eye points in `seats.ts` were measured on the old files' cockpit rims. With the
+  new cockpits they still put the eye behind the screen with the panel below it (looked at); the
+  pilots of prompt 12 should be fitted to the new seats (`cockpit_Seats_seat`, `cockpit_Seat_seat`).
+
+## What the sound can read
+
+Prompt 06 binds sound to telemetry and bus events only, never to a model's node names. A craft of
+kind `fly` gives it this (definitions in `Sortie.ts`; 41 checks in `telemetry.ts`):
+
+| Name | What it is |
+|---|---|
+| `rev` | The propeller's speed, 0 to 1 of its full speed. ONE number: the drawn propeller, the read-out's rpm bar and everything below take it. It follows power with a heavy airscrew's lag (0.5 s up, 1.6 s down): 0.15 ticking over, 0.11 while the starter turns it [E] |
+| `rpm` | The PROPELLER's speed, rev/min: `rev` times 2,200 (M.33), 1,770 (S.6B), 1,950 (M.C.72) |
+| `engineRpm` | The crankshaft's: `rev` times 2,200, 3,200, 3,300 (the two racers are geared) |
+| `power` | Power delivered, 0 to 1 (as before). `gauges().rpm` used to be this; it is now `rev` |
+| `engine`, `starting` | Running; the starter is turning her (2.2 s) |
+| `load` | 0 to 1: the thrust she is making over her static thrust at full power. About 1 on the take-off run and in a steep climb, a half flat out, a tenth ticking over, 0 gliding or stopped |
+| `planing` | 0 afloat and in the air, rising as she climbs over the hump, 1 on the step |
+| `spray` | 0 to 1: the water the floats throw; the drawn spray is made from this number |
+| `waterDrag` | 0 to 1: the water's hold on her over static thrust; its peak is the hump |
+| `air` | `{ kmh, fromDeg, windKmh, windFromDeg }`: the air over the cockpit, where it comes from relative to her nose (+ from the right), and the bay's wind with the compass bearing it blows from |
+| `mode`, `phase`, `height`, `kmh`, `vs`, `g`, `stalled`, `notch`, `lever`, `view` | As before |
+| `dryHull` | true once the sea is kept out of the M.33's hull; null for the racers |
+
+On the bus: `craft:engine { craft, state: 'starting' | 'on' | 'off' }` (`'off'` is new, a kernel
+change on this branch, `3ba73c7`: said once whenever the engine stops, for any reason, an
+abandoned start included; closing the throttle does not stop it), `craft:takeoff`,
+`craft:alight { hard, kmh }`, `craft:mishap`, `craft:reset`, and the seaplanes' own
+`fly:throttle { notch, name }`, `fly:view`, `fly:castoff`, `fly:lap:start`, `fly:pylon`, `fly:lap`,
+`fly:lap:abandon`, `fly:touch`. In the `flyCourse` state block: `ghosts: [{ label, x, y, z, kmh,
+yaw }]` for a ghost aircraft in the air, and the course's own geometry.
+
+## The Moanara Isles
+
+The enlarged world (branch `bodyarcade-tidewater-archipelago`, `aa4cfad`: Moanara Nui and Moanara
+Iti in an 8 km square of sea) is to become Tidewater's world. It is NOT merged into this branch:
+the integration is First Light's. What was done here is everything that could be done without it.
+
+- **The home cove kept its place**, so the float, the berths, the cast-off, the bay mouth, the
+  alighting mark (22, 250), the touch-and-go buoy (22, 640) and the scenic return need nothing:
+  each was checked on that world's terrain at 10 m. The cove's flanks are land out to z = 730 now,
+  a bight 1.2 km wide; the take-off water due south is 3.9 km long.
+- **The pylon course could not stay**: its pylons are still in the water but three of its legs
+  cross Nui, 580 m high. That world has a course of its own (`MOANARA_COURSE`): pylons at
+  (2000, 1000), (1400, −3500), (−2200, −2500), (−2000, 1300), round both islands anticlockwise,
+  16.1 km; the line from (250, 400) to (250, 3600). Of the four-pylon circuits with every pylon
+  600 m and every leg about 500 m off the land and no turn sharper than 100 degrees, it is the
+  shortest. The shortest of all is 0.2 km less with a last turn of 111 degrees: flown without a
+  screen, a racer at 600 km/h who began that turn late missed the line, came round westbound and
+  flew into Nui. For the same racer the line is 3.2 km long there, not 2.
+- **The game takes the course of the world the app built** (`worldOf(app)`: `app.world ===
+  'archipelago'` or an 8192 m terrain): the original island's on every build until the merge, and
+  with `?world=legacy` after it. Each course has its own marks, card length, give-up time (fifteen
+  minutes there) and words for the start; best laps and ghosts are kept per course; an aircraft
+  earned on one course stays open on the other.
+- **Marks there**, from laps flown by the regular player at the standard aid and full power:
+  M.33 224 s wide and 200 s with her turns begun early (marks at 3:36 and 3:25); S.6B 131 and
+  120 s (2:14, and 1:56 which needs the expert level's turn); M.C.72 119 and 113 s (2:05 and
+  1:48). The legs are long enough for the M.C.72 to be raced at full power by the standard aid,
+  which the original island never allowed her.
+- **How it was checked**: `test/arcade/seaplane/moanara-heights.json` is that world's heightfield
+  sampled in Node on the box from the branch (`_moanara-grid.mjs`: 40 m over the domain, 10 m
+  over the cove). `course.ts` checks the course against it; `sorties.ts` flies the three aircraft
+  as three players, and two laps each, on it through the real tracker chain. In a browser: a
+  trial merge built on the box (`fly-box.sh trial`: the merged tree is computed with `git
+  merge-tree`, archived and unpacked there; nothing is merged or committed anywhere) passes
+  `tools/arcade/check.sh` and the archipelago's own 18 checks; what was flown in it is under
+  "Evidence".
+
+## Playing and photographing on the box
+
+From 2026-12-09 the game's browser runs are on the box, on its AMD card (Radeon RX 580 class),
+never the RTX 3090 Ti. `tools/playtest/policies/fly-box.sh` does it from the Mac: `sync` copies
+the worktree's files to `~/tidewater-store/work/04-seaplanes/checkout/`, `serve` freezes a
+hard-linked snapshot and serves it on the box's 127.0.0.1:5304, `run` runs a command in the box's
+environment, `evidence` runs `fly-evidence.sh` there and fetches the results, `stop` stops the
+server by its id and removes the snapshot. The environment is the whole recipe: Node 22 from nvm,
+`PLAYTEST_CHANNEL=chrome`, `PLAYTEST_CHROME_ARGS="--use-angle=vulkan --enable-features=Vulkan
+--disable-vulkan-surface"` (the harness adds `--ignore-gpu-blocklist --enable-unsafe-webgpu`
+itself), `VK_ICD_FILENAMES` and `VK_DRIVER_FILES` set to the Radeon driver's file so that no
+other card can be chosen, an empty `CUDA_VISIBLE_DEVICES`, `TMPDIR` inside the work area (the
+browser's throwaway profile is made there, never in the box's own Chrome profile), and
+`TIDEWATER_COORDINATION` pointing at the store so that the box's two play slots are shared by
+every session playing there.
+
+**Pictures.** With the Vulkan surface off, headless Chrome presents nothing: the game runs at 60
+frames a second and the interface is drawn, but the WebGPU canvas is black in every page
+screenshot and in the harness's screencast. `fly-mirror.mjs` asks the engine to draw its finished
+frame into a texture of its own (`post.outputTexture`, made for the engine's headless bench),
+reads it back and paints it on a 2D canvas laid over the game's canvas, under the interface. A
+screenshot or a captured run then shows what a player would see. It is installed only for stills
+and captured runs, never for a timed one.
+
+A number measured on the box is not a performance number for the game: the Mac is the test
+machine.
 
 ## Evidence
 
