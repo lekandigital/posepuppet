@@ -306,12 +306,14 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
     const camWl = wave(camera.position.x, camera.position.z, t);
     rig.setShotWater(camWl);
     rig.diveClose += ((core.diving ? 1 : 0) - rig.diveClose) * Math.min(1, FRAME * 3);
+    const skim = core.hopRun > 0 ? 1 : 0;
+    rig.skimLift += (skim - rig.skimLift) * Math.min(1, FRAME * (skim ? 4 : 1.2));
     const rate = (wlDolphin - wlPrev) / FRAME;
     wlPrev = wlDolphin;
     swell += (rate - swell) * Math.min(1, FRAME * 6);
     const view: VerbSimView = {
       phase: st.phase, depthM: Math.max(0, wlDolphin - st.y), floorM, speed: st.speed,
-      launching: !!vb.launch, airSeq: vb.airSeq, apexSeq: vb.apexSeq, airHop: vb.air.hop,
+      launching: !!vb.launch, hopping: vb.hopping, airSeq: vb.airSeq, apexSeq: vb.apexSeq, airHop: vb.air.hop,
       apexM: vb.air.apexY, spins: Math.floor(Math.abs(vb.air.spin) / (2 * Math.PI) + 0.12), vy0: vb.air.vy0,
       entry: { seq: vb.entry.seq, clean: vb.entry.clean, hop: vb.entry.hop, apexM: vb.entry.apexM, spins: vb.entry.spins, airS: vb.entry.airS, nose: vb.entry.nose, rollOff: vb.entry.rollOff },
       swellRate: swell,

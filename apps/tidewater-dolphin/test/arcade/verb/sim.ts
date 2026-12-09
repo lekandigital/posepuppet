@@ -96,6 +96,17 @@ const leap = (vy: number, depth = 4, form = 1, spin = 0): { rise: number; apex: 
   ok('full assist: an entry is clean unless the player is leaning hard', soft.verb!.entry.clean);
 }
 
+// ---- after a clean entry the dolphin carves a shallow arc, in every assist
+{
+  for (const assist of ['full', 'standard', 'expert'] as const) {
+    const s = new SwimSim({ ...world, depthAt: () => 30 } as never); s.setVerb(true); s.assist = assist;
+    s.state.y = -4.4; s.launch(VERB.V_MAX * VERB.TIER_FACTOR[2]);
+    let t = 0, deepest = 0, entered = false;
+    while (t < 9) { s.step(NEUTRAL_INTENT); t += SIM.DT; if (s.verb!.entry.seq === 1) { entered = true; deepest = Math.max(deepest, -s.state.y); } }
+    ok(`${assist}: a clean entry from 3.5 m goes no deeper than about 4 m and is back near cruising depth${assist === 'expert' ? ' (expert does not float up: it stays where it levelled)' : ''}`, entered && deepest < 4.2 && deepest > 1.2 && (assist === 'expert' || s.state.y > -2.2), { deepest: +deepest.toFixed(2), endY: +s.state.y.toFixed(2) });
+  }
+}
+
 // ---- the old way still works, and is judged the same
 {
   const s = mk();
@@ -111,9 +122,13 @@ const leap = (vy: number, depth = 4, form = 1, spin = 0): { rise: number; apex: 
   const s = mk(); s.setVerbCruise(6.5);
   run(s, 4, { swim: 1 });
   const before = s.state.speed;
-  ok('at the surface a hop leaves the water', s.hop(0.7) && s.state.phase === 'air' && s.verb!.air.hop);
-  run(s, 1.2, { swim: 1 });
-  ok('it lands within a second, clean, with more speed than it had', s.state.phase === 'swim' && s.verb!.entry.hop && s.verb!.entry.clean && s.state.speed > before + 0.1, { before: +before.toFixed(2), after: +s.state.speed.toFixed(2) });
+  ok('at the surface a hop leaves the water in a low arc (the phase stays swim: no breach splash, no airborne camera)', s.hop(0.7) && s.verb!.hopping && s.state.phase === 'swim' && s.verb!.air.hop);
+  let arcTop = -9;
+  run(s, 0.5, { swim: 1 }, () => { arcTop = Math.max(arcTop, s.state.y); });
+  ok('the arc clears the water by a little', arcTop > 0.05 && arcTop < 0.6, +arcTop.toFixed(2));
+  ok('one skip at a time, and no launch from inside one', !s.hop(0.7) && !s.launch(8));
+  run(s, 0.4, { swim: 1 });
+  ok('it lands within a second, clean, with more speed than it had', !s.verb!.hopping && s.verb!.entry.hop && s.verb!.entry.clean && s.state.speed > before + 0.1 && s.state.breachCount === 0, { before: +before.toFixed(2), after: +s.state.speed.toFixed(2) });
   for (let i = 0; i < 6; i++) { s.hop(0.7); run(s, 1.0, { swim: 1 }); }
   ok('a run of hops travels faster than swimming at the same tier, within its cap', s.state.speed > 6.5 + 1.0 && s.state.speed <= 6.5 + VERB_SIM.HOP_OVER + 1e-6, +s.state.speed.toFixed(2));
   const top = mk(); top.setVerbCruise(9);
@@ -125,6 +140,21 @@ const leap = (vy: number, depth = 4, form = 1, spin = 0): { rise: number; apex: 
   ok('stop hopping and the speed comes back to cruise', Math.abs(s.state.speed - 6.5) < 0.3, +s.state.speed.toFixed(2));
   const deep = mk(); deep.state.y = -4;
   ok('no hop from depth', !deep.hop(0.7));
+}
+
+// ---- the dive has a floor of its own
+{
+  const deep = new SwimSim({ ...world, depthAt: () => 30 } as never); deep.setVerb(true); deep.assist = 'standard';
+  run(deep, 8, { depthTrim: 1 });
+  ok('a held squat parks the dolphin about six metres down, however deep the water', deep.state.y < -5.6 && deep.state.y > -6.6, +deep.state.y.toFixed(2));
+  const old = new SwimSim({ ...world, depthAt: () => 30 } as never); old.assist = 'standard';
+  run(old, 8, { depthTrim: 1 });
+  ok('(with the verb off the squat sinks as it always did, to the sea bed)', old.state.y < -20, +old.state.y.toFixed(1));
+  const t0 = deep.state.y;
+  deep.launch(VERB.V_MAX);
+  let t = 0;
+  while (t < 3 && deep.state.phase !== 'air') { deep.step(NEUTRAL_INTENT); t += SIM.DT; }
+  ok('…so a leap from a long hold still breaks the surface in under a second', t < 1.0 && t0 < -5.5, +t.toFixed(2));
 }
 
 // ---- the surge's cruise, and never stranded deep

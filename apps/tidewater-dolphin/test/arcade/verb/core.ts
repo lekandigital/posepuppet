@@ -9,7 +9,7 @@ const DT = 1 / 60;
 /** a stand-in for the simulation: a launch takes 0.8 s to surface, the air lasts 2 s, entries are as told */
 class World {
   events: { type: string; data: Record<string, unknown>; t: number }[] = [];
-  view: VerbSimView = { phase: 'swim', depthM: 0.5, floorM: 9, speed: 5, launching: false, airSeq: 0, apexSeq: 0, airHop: false, apexM: 0, spins: 0, vy0: 0, entry: { seq: 0, clean: true, hop: false, apexM: 0, spins: 0, airS: 0, nose: 0, rollOff: 0 }, swellRate: 0 };
+  view: VerbSimView = { phase: 'swim', depthM: 0.5, floorM: 9, speed: 5, launching: false, hopping: false, airSeq: 0, apexSeq: 0, airHop: false, apexM: 0, spins: 0, vy0: 0, entry: { seq: 0, clean: true, hop: false, apexM: 0, spins: 0, airS: 0, nose: 0, rollOff: 0 }, swellRate: 0 };
   launches: number[] = [];
   hops = 0;
   boosts: number[] = [];
@@ -21,7 +21,7 @@ class World {
   constructor(assist: 'full' | 'standard' | 'expert' = 'standard', hooks = {}) {
     this.core = new VerbCore(assist, (type, data) => this.events.push({ type, data: data as Record<string, unknown>, t: this.core ? this.core.t : 0 }), {
       launch: (vy) => { if (this.view.phase !== 'swim' || this.view.launching) return false; this.launches.push(vy); this.vy = vy; this.view.launching = true; this.phaseT = 0; return true; },
-      hop: () => { if (this.view.phase !== 'swim' || this.view.depthM > 1.6) return false; this.hops++; this.view.phase = 'air'; this.view.airHop = true; this.view.airSeq++; this.phaseT = 0; this.vy = 3.6; return true; },
+      hop: () => { if (this.view.phase !== 'swim' || this.view.hopping || this.view.depthM > 1.6) return false; this.hops++; this.view.hopping = true; this.view.airHop = true; this.view.airSeq++; this.phaseT = 0; return true; },
       boostLaunch: (f) => { this.boosts.push(f); this.vy *= f; },
     }, hooks);
   }
@@ -38,7 +38,10 @@ class World {
   private step(): void {
     const v = this.view;
     this.phaseT += DT;
-    if (v.launching && this.phaseT >= 0.8) {
+    if (v.hopping) {
+      // a skip: 0.7 s in a low arc, the phase stays swim
+      if (this.phaseT >= 0.7) { v.hopping = false; v.entry = { seq: v.entry.seq + 1, clean: true, hop: true, apexM: 0.25, spins: 0, airS: 0.7, nose: 0, rollOff: 0 }; }
+    } else if (v.launching && this.phaseT >= 0.8) {
       v.launching = false;
       if (this.vy >= 1.6) { v.phase = 'air'; v.airHop = false; v.airSeq++; v.vy0 = this.vy; v.apexM = 0; this.phaseT = 0; }
     } else if (v.phase === 'air') {

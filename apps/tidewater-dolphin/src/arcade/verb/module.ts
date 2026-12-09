@@ -65,6 +65,8 @@ export interface VerbApi {
 }
 
 const TIER_NAME = ['', 'Ripple', 'Swell', 'Surge'];
+/** the key cap shown beside the verb's cue when it is mirrored into Tidewater's prompt pill */
+const CUE_KEY = '≈';
 const HELP = {
   title: 'Your body, as a dolphin',
   lines: [
@@ -311,7 +313,7 @@ export default defineModule({
     // ---- splashes (Tidewater's own spray emitter: nothing new is drawn)
     const spray = app.spray ?? null;
     const p3 = new Vector3(), v3 = new Vector3();
-    const splash = (x: number, y: number, z: number, vx: number, vz: number, kind: 'flat' | 'clean' | 'hop'): void => {
+    const splash = (x: number, y: number, z: number, vx: number, vz: number, kind: 'flat' | 'clean' | 'hop' | 'boil'): void => {
       if (!spray) return;
       p3.set(x, y + 0.1, z);
       if (kind === 'flat') {
@@ -326,9 +328,16 @@ export default defineModule({
       } else if (kind === 'clean') {
         v3.set(vx * 0.1, 2.4, vz * 0.1);
         spray.emit(p3, v3, 10, 0.02, SPRAY.DROPLET, { spread: 1.2, jitter: 0.3, life: 1.1 });
+      } else if (kind === 'boil') {
+        // the water lifts where the dolphin is about to come out: the eye is drawn there before it does
+        v3.set(vx * 0.15, 1.3, vz * 0.15);
+        spray.emit(p3, v3, 14, 0.3, SPRAY.MIST, { spread: 1.3, jitter: 0.4, life: 0.9 });
+        spray.emit(p3, v3, 10, 0.02, SPRAY.DROPLET, { spread: 1.1, jitter: 0.4, life: 0.7 });
       } else {
-        v3.set(vx * 0.3, 1.6, vz * 0.3);
-        spray.emit(p3, v3, 8, 0.02, SPRAY.DROPLET, { spread: 1.0, jitter: 0.3, life: 0.9 });
+        // a skip: a little spray thrown forward, nothing that hides the dolphin
+        v3.set(vx * 0.35, 1.5, vz * 0.35);
+        spray.emit(p3, v3, 9, 0.02, SPRAY.DROPLET, { spread: 0.9, jitter: 0.3, life: 0.8 });
+        spray.emit(p3, v3, 3, 0.14, SPRAY.SPRAY, { spread: 0.7, jitter: 0.4, life: 0.8, sizeJitter: 0.5 });
       }
     };
 
@@ -337,7 +346,7 @@ export default defineModule({
     const shotStats = { airFrames: 0, underFrames: 0, onScreen: 0, last: { air: 0, under: 0, on: 0 } };
     let shotWasOn = false;
     let wlPrev = 0, swell = 0;
-    let lastEntrySeq = 0, lastAirSeq = 0;
+    let lastEntrySeq = 0, lastAirSeq = 0, boiled = false;
     let label: { x: number; y: number; z: number; text: string; until: number } | null = null;
     let ringKey = '', cueKey = '', numKey = '', resultUntil = 0;
     /** an event (or the Breach game) is showing its own number: the leap's stays out of its way */
@@ -368,6 +377,10 @@ export default defineModule({
         rig.setShotWater(app.cameraWaterHeight ?? 0);
         const want = core.diving && app.playerMode === 'dolphin' ? 1 : 0;
         rig.diveClose += (want - rig.diveClose) * Math.min(1, dt * 3);
+        // skipping: the chase eye holds a steady height above the water (up quickly, down gently)
+        const skim = core.hopRun > 0 && app.playerMode === 'dolphin' ? 1 : 0;
+        rig.skimLift += (skim - rig.skimLift) * Math.min(1, dt * (skim ? 4 : 1.2));
+        if (rig.skimLift < 0.01) rig.skimLift = 0;
       },
       update(f) {
         const vb = sim.verb;
@@ -383,7 +396,7 @@ export default defineModule({
 
         view = {
           phase: d.phase, depthM: Math.max(0, d.waterlineM - d.y), floorM: d.depthHere, speed: d.speed,
-          launching: !!vb.launch, airSeq: vb.airSeq, apexSeq: vb.apexSeq, airHop: vb.air.hop,
+          launching: !!vb.launch, hopping: vb.hopping, airSeq: vb.airSeq, apexSeq: vb.apexSeq, airHop: vb.air.hop,
           apexM: vb.air.apexY, spins: Math.floor(Math.abs(vb.air.spin) / (2 * Math.PI) + 0.12), vy0: vb.air.vy0,
           entry: { seq: vb.entry.seq, clean: vb.entry.clean, hop: vb.entry.hop, apexM: vb.entry.apexM, spins: vb.entry.spins, airS: vb.entry.airS, nose: vb.entry.nose, rollOff: vb.entry.rollOff },
           swellRate: swell,
@@ -411,7 +424,17 @@ export default defineModule({
             }
           }
         }
-        if (vb.airSeq !== lastAirSeq) lastAirSeq = vb.airSeq;
+        if (vb.airSeq !== lastAirSeq) {
+          lastAirSeq = vb.airSeq;
+          if (vb.hopping) splash(d.x, d.waterlineM, d.z, sim.state.vx, sim.state.vz, 'hop');
+        }
+        // a launch on its way up: the water boils where it will break the surface, a moment before it does
+        if (!vb.launch) boiled = false;
+        else if (!boiled && view.depthM < 2.2 && dolphinMode) {
+          boiled = true;
+          const ahead = view.depthM / Math.tan(VERB_SIM.LAUNCH_ANGLE);
+          splash(d.x + Math.sin(d.yaw) * ahead, d.waterlineM, d.z + Math.cos(d.yaw) * ahead, sim.state.wvx, sim.state.wvz, 'boil');
+        }
         // the height, counting up beside the dolphin while it is in the air
         if (d.phase === 'air' && !vb.air.hop && dolphinMode) {
           const h = Math.max(0, d.y);
@@ -472,6 +495,14 @@ export default defineModule({
         }
         const ck = cue ? cue.text : '';
         if (ck !== cueKey) { cueKey = ck; k.hud.cue.set(cue); }
+        // The default cue line sits behind Tidewater's own pill ("Body input live") and cannot be read
+        // (looked at 2026-12-08). While the default prompt renderer is in use, the cue is shown in that
+        // pill too, unless the fleet has something to say there. 07's renderers draw `cue` themselves.
+        const pr = k.hud.prompt.get();
+        const mine = !!pr && pr.key === CUE_KEY;
+        if (arcade.promptInVendorPill && cue && !debug) {
+          if (!pr || (mine && pr.text !== cue.text)) k.hud.prompt.set({ key: CUE_KEY, text: cue.text });
+        } else if (mine) k.hud.prompt.set(null);
         // the help follows who the player is (the host resets it when a craft is left)
         const hf = dolphinMode ? framing : '';
         if (hf !== helpFor) { helpFor = hf; if (dolphinMode) k.hud.help.set((framing === 'full' ? HELP : HELP_FOLD).title, (framing === 'full' ? HELP : HELP_FOLD).lines); }

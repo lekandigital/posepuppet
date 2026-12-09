@@ -83,6 +83,8 @@
 //    split waterline is the most beautiful thing in the engine. The chase rig keeps running
 //    underneath, so the cut back lands on a settled chase pose.
 //  - diveClose: the squat draws the chase camera in a little.
+//  - skimLift: while the dolphin is skipping (porpoising) the chase eye holds a steady height above
+//    the water instead of following the dolphin's bob through the waterline once a second.
 //  - levelInAir: the chase camera does not roll with a spinning dolphin.
 // Constants in BREACH_CAM.
 
@@ -223,6 +225,8 @@ export const BREACH_CAM = {
   HANG_STRETCH: 1.15,
   /** the squat draws the chase camera in by up to this share of its distance */
   DIVE_CLOSE: 0.22,
+  /** while skipping, the chase eye sits this far above the water behind the dolphin */
+  SKIM_HEIGHT: 1.15,
 } as const;
 
 export interface BreachShotPlan {
@@ -420,6 +424,8 @@ export class CameraRig {
   diveClose = 0;
   /** the chase camera stays level while the dolphin is in the air (it may be spinning) */
   levelInAir = false;
+  /** 0..1: the dolphin is skipping; the chase eye holds SKIM_HEIGHT above the water */
+  skimLift = 0;
   private shot: {
     eye: Vector3; aim: Vector3; aimGoal: Vector3; flank: number; dist: number; t: number;
     exit: Vector3; land: Vector3; ending: number; lostS: number; fovBefore: number; waterY: number; airborne: boolean;
@@ -626,6 +632,8 @@ export class CameraRig {
       bodyY + height + pitchLift,
       d.z - fz * distXZ,
     );
+    // (opt-in) skipping: a steady eye above the water, not one that bobs through it with the dolphin
+    if (this.skimLift > 0) desired.y += (this.wl + BREACH_CAM.SKIM_HEIGHT + pitchLift - desired.y) * Math.min(1, this.skimLift);
     // Positioning uses the sim body, not the swell-ridden presentation Y, so
     // waves pass through the lens. Aim still looks at the presented dolphin.
 
@@ -913,7 +921,9 @@ export class CameraRig {
     const fwd = this.tmpV.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
     const to = this.tmpErr.set(s.x - sh.eye.x, s.y - sh.eye.y, s.z - sh.eye.z).normalize();
     this.shotOffAxis = (Math.acos(MathUtils.clamp(fwd.dot(to), -1, 1)) * 180) / Math.PI;
-    sh.lostS = this.shotOffAxis > B.LOST_DEG ? sh.lostS + dt : 0;
+    // (only once it is in the air: during the climb it is under the frame on purpose. From an 11 m
+    // dive it was "lost" before it surfaced and the leap was seen from behind: looked at 2026-12-08)
+    sh.lostS = sh.airborne && this.shotOffAxis > B.LOST_DEG ? sh.lostS + dt : 0;
 
     if (sh.ending >= 0) {
       sh.ending -= dt;

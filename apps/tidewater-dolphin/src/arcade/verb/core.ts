@@ -45,6 +45,8 @@ export interface VerbSimView {
   floorM: number;
   speed: number;
   launching: boolean;
+  /** a skip is in the air (the simulation's phase stays 'swim' through it) */
+  hopping: boolean;
   airSeq: number;
   apexSeq: number;
   airHop: boolean;
@@ -286,7 +288,7 @@ export class VerbCore {
 
   private onBurst(power: number, s: VerbSignal): void {
     const sim = this.sim;
-    if (!sim || sim.phase !== 'swim' || sim.launching) return;
+    if (!sim || sim.phase !== 'swim' || sim.launching || sim.hopping) return;
     if (this.hooks.burstAllowed && !this.hooks.burstAllowed()) return;
     const tier = this.surge.tier;
     const coil = this.coil;
@@ -306,7 +308,7 @@ export class VerbCore {
 
   private onHop(): void {
     const sim = this.sim;
-    if (!sim || sim.phase !== 'swim' || sim.launching) return;
+    if (!sim || sim.phase !== 'swim' || sim.launching || sim.hopping) return;
     if (this.surge.tier < VERB.HOP_MIN_TIER) return;
     if (!this.act.hop(VERB.HOP_BOOST)) return;
     this.hopRun = this.t - this.lastHopT <= VERB.HOP_RUN_S ? this.hopRun + 1 : 1;
@@ -327,7 +329,7 @@ export class VerbCore {
     if (!fresh && this.squatting) this.endSquat();
 
     // ---- the surge: held through a dive, a launch and the air; falls when the rhythm stops
-    const held = (this.diving && fresh) || sim.launching || sim.phase === 'air' || (this.hooks.holdSurge ? this.hooks.holdSurge() : false);
+    const held = (this.diving && fresh) || sim.launching || sim.hopping || sim.phase === 'air' || (this.hooks.holdSurge ? this.hooks.holdSurge() : false);
     const before = this.surge.tier;
     const fell = this.surge.update(dt, held, a.holdS);
     if (fell !== null && fell < before) this.emit('surge:tier', { tier: fell as 0 | 1 | 2 | 3, direction: 'down' });

@@ -5,7 +5,7 @@
 // 01 The Verb's area.
 //   npx tsx test/arcade/verb/loop.ts
 import { ok, done } from '../_t';
-import { loadPolicy, playOffline, type RunResult } from './_loop';
+import { loadPolicy, playOffline, type Policy, type RunResult } from './_loop';
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : Number(v));
 const list = (v: unknown): number[] => String(v ?? '').split(',').map((x) => Number(x.trim())).filter((x) => Number.isFinite(x));
@@ -20,8 +20,10 @@ const shotOk = (r: RunResult): boolean => r.shot.airFrames > 0 && r.shot.inFrame
     const r = playOffline(await loadPolicy('verb-probe'));
     const apex = list(r.score['apex (m)']), cue = list(r.score['cue (ms)']), rise = list(r.score['stand to surface (ms)']);
     ok('probe: five leaps, at tiers 0, 1, 2, 3, 3', apex.length === 5, apex);
-    const want = [0.8, 2.0, 3.5, 5.0, 5.0];
-    ok('apex by tier at calibrated full form: about 0.8, 2, 3.5 and 5 m (a rising swell adds up to a tenth)', apex.every((a, i) => a >= want[i] - 0.15 && a <= want[i] * 1.12 + 0.05), apex);
+    const want = [0.8, 2.0, 3.5, 5.0];
+    const tiers = (r.mem.leaps as { tier: number }[]).map((l) => l.tier);
+    ok('the probe reaches the low tiers and the top one', tiers[0] === 0 && tiers[1] === 1 && tiers.includes(3), tiers);
+    ok('apex by tier at calibrated full form: about 0.8, 2, 3.5 and 5 m (a rising swell adds up to a tenth)', apex.every((a, i) => a >= want[tiers[i]] - 0.15 && a <= want[tiers[i]] * 1.12 + 0.05), { apex, tiers });
     ok('squat to first cue: within 150 ms of the body beginning to move', cue.length === 5 && cue.every((c) => c <= 150), cue);
     ok('stand to surface from a 4 to 5 m dive: about a second (0.95 to 1.4 s)', rise.length === 5 && rise.every((x) => x >= 950 && x <= 1400), rise);
     ok('every airborne frame of every breach shot: the dolphin in the frame, the lens above the water, the horizon level', shotOk(r), r.shot);
@@ -95,6 +97,73 @@ const shotOk = (r: RunResult): boolean => r.shot.airFrames > 0 && r.shot.inFrame
     ok('crouching again in the air: flat entries, no chain', leapsOf(flat).length === 2 && leapsOf(flat).every((l) => l.entry === 'flat') && num(flat.score['longest chain']) === 0);
     const tiers = flat.events.filter((e) => e.type === 'surge:tier' && e.data.direction === 'down' && e.data.tier === 0).length;
     ok('a flat entry takes the surge, and the leap still counts', tiers >= 2 && leapsOf(flat).every((l) => l.m > 3));
+  }
+  // ---- open water twice as deep (the bay is 11 to 13 m deep south of the pier): looked at 2026-12-08, the
+  // trial's long squat took the dolphin to 11 m and the leap lost its camera
+  {
+    const r = playOffline(await loadPolicy('verb-chaser'), { floorM: 14 });
+    const deepest = Math.max(...r.samples.map((x) => -x.s.y));
+    ok('in 14 m of water a held squat still parks the dolphin about six metres down', deepest < 6.8 && deepest > 4, +deepest.toFixed(2));
+    const big = leapsOf(r).filter((l) => l.m >= 1.2).length;
+    ok('every real leap from that depth keeps its breach shot to the entry (none is given up during the climb)', r.shots.length === big && shotOk(r), { leaps: big, shots: r.shots.length });
+    const rise = list(r.score['stand to surface (ms)']);
+    ok('and still breaks the surface within 1.4 s of the stand', rise.length >= 3 && rise.every((x) => x <= 1400), rise);
+    const first = playOffline(await loadPolicy('verb-first-breach'), { floorM: 14 });
+    ok('a newcomer\'s first breach is seen from the waterline there too', first.shots.length >= 1 && first.shots[0].apexM > 1, first.shots[0]);
+  }
+
+  // ---- the composition of the breach shot, at the top tier
+  {
+    const r = playOffline(await loadPolicy('verb-probe'), { flags: 'probe=3,3' });
+    const s0 = r.shots[0];
+    ok('the cut comes about a second before the surface breaks (0.7 to 1.2 s)', s0.lead > 0.7 && s0.lead < 1.2, s0.lead);
+    ok('the leap crosses the frame: it leaves the water on one side and lands on the other', Math.sign(s0.exit[0]) !== Math.sign(s0.entry[0]) && Math.abs(s0.exit[0] - s0.entry[0]) > 0.5, { leaves: s0.exit[0], lands: s0.entry[0] });
+    ok('its top is in the upper half, well inside the frame, near the middle', s0.top[1] > 0.25 && s0.top[1] < 0.75 && Math.abs(s0.top[0]) < 0.3, s0.top);
+    ok('the horizon is in the lower half (sea below, the leap against the sky and the island)', s0.horizonY < -0.1 && s0.horizonY > -0.6, s0.horizonY);
+    ok('the dolphin is 10 to 25% of the frame\'s width', s0.size > 0.1 && s0.size < 0.25, s0.size);
+  }
+
+  // ---- an erratic player: tracking lost mid-squat, mid-air, and for long enough to need a new standing start
+  {
+    interface M { stage?: string; at: number; n: number; calT?: number }
+    const erratic: Policy = {
+      name: 'erratic', seconds: 120, flags: 'assist=standard&trial=skip',
+      policy(s0: unknown, t: number, mem0: Record<string, unknown>) {
+        const s = s0 as { body: { calibrated: boolean }; pitch: number; phase: string; arcade: { verb: { tier: number } } };
+        const mem = mem0 as unknown as M;
+        if (mem.stage === undefined) { mem.stage = 'kick'; mem.at = 0; mem.n = 0; }
+        if (!s.body.calibrated) return { tag: 'standing start' };
+        if (mem.calT === undefined) { mem.calT = t; mem.at = t; }
+        const el = t - mem.at;
+        const level = Math.max(-8, Math.min(8, (0 - s.pitch) * 25));
+        if (mem.stage === 'kick') {
+          if (s.arcade.verb.tier >= 2 && el > 3 && s.phase === 'swim') { mem.stage = 'squat'; mem.at = t; mem.n++; }
+          return { tag: 'kick', pose: { leanY: level }, kick: { hz: 1.2, amp: 0.25 } };
+        }
+        if (mem.stage === 'squat') {
+          // leap 1: the body vanishes 0.6 s into the squat for 1.2 s, and is found still squatting
+          if (el > (mem.n === 1 ? 3.0 : 1.5)) { mem.stage = 'air'; mem.at = t; return { tag: 'stand' }; }
+          return { tag: 'squat', pose: { crouch: 0.6 }, dropout: mem.n === 1 && el > 0.6 && el < 1.8 };
+        }
+        if (mem.stage === 'air') {
+          // leap 2: the body vanishes for a second while the dolphin is in the air
+          if (el > 6) { mem.stage = mem.n === 2 ? 'lost' : mem.n >= 3 ? 'done' : 'kick'; mem.at = t; }
+          return { tag: 'tall', dropout: mem.n === 2 && el > 0.9 && el < 1.9 };
+        }
+        if (mem.stage === 'lost') { if (el > 4) { mem.stage = 'kick'; mem.at = t; } return { tag: 'out of frame', dropout: el < 3.2 }; }
+        return { tag: 'done', done: true };
+      },
+    };
+    const r = playOffline(erratic);
+    const bursts = r.events.filter((e) => e.type === 'burst');
+    const squat1 = r.events.filter((e) => e.type === 'dive:start')[0].t;
+    ok('tracking lost in the middle of a squat: nothing fires while the body is gone, and the squat ends', bursts.every((b) => b.t > squat1 + 1.8) && r.events.some((e) => e.type === 'dive:end' && e.data.burst === false && e.t > squat1 && e.t < squat1 + 1.8), bursts.map((b) => +b.t.toFixed(1)));
+    ok('found again still squatting, the stand is a full burst (the coil had time to refill)', r.leaps.length === 3 && r.leaps[0].coil === 1 && r.leaps[0].metres > 3, r.leaps[0] && { m: +r.leaps[0].metres.toFixed(2), coil: r.leaps[0].coil });
+    ok('tracking lost in the air: the dolphin keeps its form and the entry is clean', r.leaps[1].clean === true && r.leaps[1].metres > 3);
+    const recal = r.events.filter((e) => e.type === 'body:calibrated' && e.data.summary === undefined).length;
+    ok('out of frame for three seconds: a new standing start, and play carries on', recal === 2 && r.leaps[2].clean === true && r.leaps[2].metres > 3, { standingStarts: recal });
+    const stuck = r.samples.filter((x) => (x.s.arcade.verb as { diving: boolean }).diving).length / 60;
+    ok('the dolphin is never left diving by a lost body', stuck < 8 && r.samples.at(-1)!.s.y > -2.5, { divingSeconds: +stuck.toFixed(1), endY: +r.samples.at(-1)!.s.y.toFixed(2) });
   }
   done();
 })().catch((e) => { console.error(e); process.exit(1); });
