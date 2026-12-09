@@ -201,3 +201,23 @@ everything is loaded behind the loading screen; 60 fps is the budget.
   which the lite model cannot see). Its cost on a real camera was not measured here.
 - Whether an air stroke feels connected to the blades, and whether lean-to-steer is the right default.
 - The lay figure and the scull's shell are plain; they were judged from chase-camera frames only.
+
+## The world under the arcade layer (Moanara Isles)
+
+Since the archipelago branch the arcade layer runs on the Moanara Isles by default
+([ARCHIPELAGO.md](ARCHIPELAGO.md)); `?world=legacy` gives the island everything above was first
+built on. Nothing in `src/arcade` changed for it:
+
+- The float, every berth, the stand-off point, the buoys and the dolphin's return point keep
+  their coordinates, in water within 0.25 m of the depth they had.
+- Places: the pier, the village beach, the wreck, the kelp wall, the temple and the stone head are
+  where they were. **The lighthouse moved** to the head east of the cove, (378, 30), 65 m up: the
+  passage "Round the point" is now 330 m from the pier instead of 190 m.
+- Take-off water: a straight run from the float reaches 3.9 km due south and more than 4 km
+  between south-south-east and south-south-west (it was 1.15 km to the edge of the old domain).
+- New ground for later work, none of it used by a place or a passage yet: the Sound (the drowned
+  crater north of the rim, around (300, −1300)), the channel between the islands
+  ((−130, −2060), 300 m wide, 8 m deep), Moanara Iti (peak 265 m at (502, −2152)), the lagoon
+  ((985, −355)), the summit of Nui (580 m at (215, −727)), the tableland of the south-west lobe
+  ((−1170, 370), 150 m up, sea cliffs on three sides), the long beach of the Sound
+  ((300, −1050) to (900, −1150)).

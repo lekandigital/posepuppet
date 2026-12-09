@@ -12,6 +12,17 @@ asset-integration pass) models from the user's Ubuntu library placed at authored
 meadows, a kelp wall, a wreck, a drowned temple, wildlife, a lighthouse — can be compared against
 the pristine scene from the same tab (**Original / Enhanced**, per category).
 
+## The world: the Moanara Isles
+
+The app builds a two-island archipelago, **Moanara Nui** and **Moanara Iti**, in an 8 km square
+of sea: 700 football fields of land, a 580 m summit, a drowned crater, a lagoon, a channel between
+the islands. Tidewater's own island is still there, exactly as vendored: `?world=legacy`, or
+Play tab → **World** → Original island. The home cove of Moanara Nui lies on the original bay, so
+the beach, the pier, the village, the float and the berths are where they were. The shores are
+measured coastlines, mirrored and rescaled; the relief inside them is Tidewater's own generator on
+a new skeleton. See [ARCHIPELAGO.md](ARCHIPELAGO.md) for the geometry, the files, the tools, the
+checks and the limits.
+
 ## Run
 
 ```sh
@@ -163,6 +174,7 @@ loaded here): `assets/future-games/` at the repository root.
 ## Tests
 
 ```sh
+npm --prefix apps/tidewater-dolphin run test:archipelago   # the Moanara geography: land area, shoreline, swim field, channel, home-cove fixtures (18 checks, ~15 s)
 npm --prefix apps/tidewater-dolphin run test       # headless, no GPU: unit (additive layers, sampler, sim, camera rig) + controls scenarios
 npm --prefix apps/tidewater-dolphin run test:unit
 npm --prefix apps/tidewater-dolphin run test:controls   # synthetic keyboard / mouse / gamepad / body events through the real sim and rig
