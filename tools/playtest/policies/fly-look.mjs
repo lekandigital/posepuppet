@@ -14,6 +14,10 @@ import { installMirror, mirrorFresh } from './fly-mirror.mjs';
 const out = process.argv[2] ?? '.local/look';
 const base = process.argv[3] ?? 'http://127.0.0.1:5304';
 const flags = process.argv[4] ?? '';
+// FLY_LOOK=short: a two-minute set for a machine that should not be kept busy (the Mac's compatibility pass): every
+// aircraft at her berth, one with her engine running and cast off, one in the air, one over the beach and on the step
+const SHORT = process.env.FLY_LOOK === 'short';
+const ALL = ['m33', 's6b', 'mc72'], SEC2 = SHORT ? ['m33'] : ALL, SEC3 = SHORT ? ['s6b'] : ALL, SEC5 = SHORT ? ['mc72'] : ALL;
 mkdirSync(out, { recursive: true });
 const { browser, context } = await launch({ label: 'look (04 stills)' });
 // (with the frame mirror, a still waits for a frame asked for after this moment: see fly-mirror.mjs)
@@ -42,7 +46,7 @@ try {
   // where each pilot's eyes are in the world when she lies at her berth, bows west (craft +z is the bow, +x is port)
   const eyes = await page.evaluate(() => Object.fromEntries(window.__ARCADE.fleet.crafts.filter((c) => c.kind === 'fly').map((c) => { const b = c.berth, e = c.seat.eye; return [c.id, [b.x - e[2], e[1], b.z + e[0]]]; })));
   // ---- 1. each aircraft at her berth: from the sea, down into her hull or cockpit, and along the waterline
-  for (const id of ['m33', 's6b', 'mc72']) {
+  for (const id of ALL) {
     const b = berth[id], e = eyes[id];
     await look([b.x - 10, 3.4, b.z + 15], [b.x, 1.2, b.z]); await wait(1800); await shot(page, `${id}-moored`);
     await look([e[0] + 0.6, e[1] + 3.2, e[2] + 1.6], [e[0], e[1] - 0.6, e[2]]); await wait(1500); await shot(page, `${id}-hull-from-above`);
@@ -73,7 +77,7 @@ try {
   const hold = (from, to, local = false) => page.evaluate(([f, t, local]) => { window.__LOOK = f ? { from: f, to: t, local } : null; }, [from, to, local]);
   // where each needle stands, in degrees from its rest (read back from the parts themselves)
   const needles = () => page.evaluate(() => Object.fromEntries((window.__ARCADE.fleet.active.hands || []).map((x) => { const q = x.h.node && window.__ARCADE.fleet.active.model.nodes[x.h.node].quaternion; return [x.h.node.replace(/^cockpit_/, ''), Math.round(2 * Math.acos(Math.min(1, Math.abs(q.w))) * 57.2958)]; })));
-  for (const id of ['m33', 's6b', 'mc72']) {
+  for (const id of SEC2) {
     await page.evaluate((id) => { const A = window.__ARCADE; if (A.fleet.active) A.fleet.leave(true); A.fleet.board(id); const c = A.fleet.active; c.aboardT = 5; }, id);
     await wait(900); await shot(page, `${id}-aboard-engine-stopped`);
     const b = berth[id];
@@ -104,7 +108,7 @@ try {
     await wait(5600); await shot(page, `${id}-cast-off-done-chase`);
   }
   // ---- 3. in the air by the first pylon, banked to the left as on the course: chase, cockpit, and from outside the turn
-  for (const id of ['m33', 's6b', 'mc72']) {
+  for (const id of SEC3) {
     await page.evaluate((id) => {
       const A = window.__ARCADE; if (A.fleet.active) A.fleet.leave(true); A.fleet.board(id);
       const c = A.fleet.active; c.aboardT = 5; c.phase = 'free'; const s = c.s;
@@ -117,6 +121,7 @@ try {
     await page.evaluate(() => { const c = window.__ARCADE.fleet.active; c.view = 0; });
   }
   // ---- 4. the course from the air and the pylon close to, and a lap ghost beside the aircraft
+  if (!SHORT) {
   await page.evaluate(() => { const A = window.__ARCADE; if (A.fleet.active) A.fleet.leave(true); A.fleet.board('m33'); const c = A.fleet.active; c.aboardT = 5; });
   await wait(500);
   // (the course is read from the game: the original island's, or the Moanara Isles' in a build of that world)
@@ -142,6 +147,7 @@ try {
     A.progress.section('fly', {}).data.laps[A.state(['flyCourse']).flyCourse.course + ':m33'] = { bestS: 99, ghost: samples, splits: [12, 40, 66, 90], date: '2026-12-08' };
   });
   await wait(2600); await shot(page, 'm33-on-a-lap-with-her-ghost');
+  }
   // ---- 5. the new models under power and in other light (2026-12-09): each aircraft held in one place with her engine
   // at full power, low over the beach (her shadow on land), low over the shallows (her shadow on the water and the
   // sea bed) and on the step (spray, wake); then the float at three hours and in three kinds of weather
@@ -157,7 +163,7 @@ try {
   // and the shadow of an aircraft twelve metres up lies thirty metres off)
   await page.evaluate(() => { window.__app.settings.timeOfDay = 12.4; });
   await wait(1500);
-  for (const id of ['m33', 's6b', 'mc72']) {
+  for (const id of SEC5) {
     // over the beach, heading west along it, 12 m up: seen from above and behind, so that her shadow on the sand is in the picture
     let g = await pin(id, { mode: 'air', x: 10, z: -52, h: 12, chi: -Math.PI / 2, k: 1.5 });
     await hold([10 + 20, g.ground + 12 + 20, -52 + 19], [10 - 2, g.ground + 2, -52 - 2]); await wait(1800); await shot(page, `${id}-low-over-the-beach-shadow-on-land`);
@@ -172,6 +178,7 @@ try {
     await unpin();
   }
   await page.evaluate(() => { const A = window.__ARCADE; if (A.fleet.active) A.fleet.leave(true); });
+  if (!SHORT) {
   const hours = { morning: 8.6, noon: 12.5, evening: 17.2 };
   for (const [name, h] of Object.entries(hours)) {
     await page.evaluate((h) => { window.__app.settings.timeOfDay = h; }, h);
@@ -195,6 +202,7 @@ try {
     await look([32.5 - 6, 0.9, 1 + 9], [32.5, 0.3, 1]); await wait(1200); await shot(page, `mc72-waterline-in-${name.toLowerCase()}`);
   }
   await conditions('Breezy');
+  }
   // is the sea kept out of the M.33's hull (the mask is registered late: see Seaplane.dryHull)?
   console.log('dry hull:', JSON.stringify(await page.evaluate(() => Object.fromEntries(window.__ARCADE.fleet.crafts.filter((c) => c.kind === 'fly').map((c) => [c.id, c.telemetry().dryHull])))));
   console.log(JSON.stringify(await page.evaluate(() => window.__ARCADE.state(['flyCourse', 'markers', 'fly']))).slice(0, 1500));
