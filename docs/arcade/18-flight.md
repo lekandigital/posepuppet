@@ -94,7 +94,7 @@ not numbers. This is built to that description:
 | Keeps the wing short of critical angle of attack; prevents and recovers spins | A share of the stalling angle (`rules.alpha`); past it the stick goes forward whatever is asked. A spin that has begun: ailerons central, opposite rudder, stick forward |
 | Slows the build-up of g near the structure's limit | The load it will ask for is a share of what her structure is given for (`gShare`: nine tenths in Realistic), less what damage has taken |
 | Compensates engine torque | The torque's roll is met with aileron |
-| Optional restriction of control near the ground | `groundAssist` (a switch): a sink limit that falls with height, bank limited within a few spans of the surface |
+| Optional restriction of control near the ground | `groundAssist` (a switch): a sink limit that falls with height and ends in a flare, an approach speed kept in hand, bank limited within a few spans of the surface (below, "Ground assistance") |
 | A key held with Mouse Aim on takes that axis; the aim is kept; releasing returns to it | `cmd.manual`: a held channel is the player's; released, it is handed back over 0.18 s without a jump |
 | Opposite keys on one axis cancel to zero (since 21 April 2026) | They do, and still hold the axis |
 | Mouse Aim aligns the aiming reticle, not the zero-lift line | The nose that is brought onto the aim is the fuselage's, the one that is drawn and marked |
@@ -110,11 +110,28 @@ Three things are this game's own:
 - **Low down, the turn is flattened with the bank.** Within a few spans of the surface the bank is
   limited (twelve degrees at half a span), and the sideways pull asked for is limited to what a
   level turn at that bank gives, so she makes a flat turn and does not climb away from the aim.
-- **Ground assistance uses 04's hold-off.** Above 1.5 times her stalling speed she is held 3.5 m off
-  the water (04's flying aid does the same); slower, with the throttle closed or the aim below the
-  horizon, she is let down at 1.4 m/s. With the power on and the aim not below the horizon she is
-  not let down at all (the climb away after lift-off). It can be switched off; then a dive at the
-  sea ends in the sea.
+- **Ground assistance alights her, however the ring is left.** Three rules, all behind the one
+  switch. (1) *The sink she may have falls with her height*: what she can still brake from with
+  under half her pull, and close to the surface no more than her height over 1.6 s (a flare), ending
+  at 1.4 m/s on the water. It is a limit on her path's acceleration that tightens smoothly as she
+  nears it, so the aim is free until it matters. (2) *04's hold-off*: above 1.5 times her stalling
+  speed she is held 3.5 m off the water (04's flying aid does the same) until she has slowed; a
+  prompt says to close the throttle. (3) *An approach speed kept in hand*: low down (under about one
+  and a half times the height her stalling speed is worth, 75 m for the M.33 and 190 m for the
+  racers) and with little power, her angle of attack is held to the one that flies 1.3 times her
+  stalling speed, and given back in full for the flare. Without (3), a closed throttle with the ring
+  left above the horizon holds her at the edge of her stall and she arrives with nothing to flare
+  with. With the power on and the aim not below the horizon she is not let down at all (the climb
+  away after lift-off). Switched off, a dive at the sea ends in the sea and a mush ends hard, as in
+  any aircraft.
+
+  This was reworked on 2026-12-09 after the browser flights: every arrival of that day's first
+  full set was one 04 judges hard (4 to 6 m/s; the ring had been left above the horizon), and a
+  steeper approach in a racer pitched in the hold-off and dived onto the water. No mishap was
+  counted in any of them, which is how they were first read as fine. The test now flies seven
+  approaches in each aircraft and preset (the ring 8 and 4 degrees under the horizon, on it, 10 and
+  25 above it, one in a wind, one with power on) and requires an arrival 04 does not call hard:
+  measured, 0.2 to 1.2 m/s.
 
 ## Controls
 
@@ -189,9 +206,11 @@ water is not asked anything new and nothing of it is changed.
 
 Every figure in `CAMERA` is this project's choice inside the research's starting ranges (it found
 no published War Thunder camera constant and measured none), and is data so that it can be fitted to
-recordings later. One figure is outside the research's range on purpose: the distance is 2.4 spans
-(its range was 1.2 to 2), because at 2 spans the aircraft fills over a quarter of the picture's
-width and at 1.2 nearly half; at 2.4 she is a little under a quarter.
+recordings later. The distance is 1.5 spans, inside the research's range of 1.2 to 2: her wings take
+about a third of the picture's width, and she sits under the ring with the ring clear of her fin (10
+degrees above her line). It was first 2.4 spans, chosen so that she took under a quarter of the
+width; Lekan, seeing stills of that on 2026-12-09: "the plane needs to be closer to the camera like
+War Thunder". The sheet has it as "Camera distance" (1.1 to 3 spans).
 
 ## The marks and the sheet
 
@@ -349,7 +368,7 @@ Numbers and events only (06's rule). In `window.__ARCADE.state(['flight']).fligh
 | `alpha`, `beta`, `g`, `side`, `gamma`, `rates` | angle of attack, sideslip, load along her up axis, sideways, climb angle of her path (radians, g); roll, pitch, yaw rates, rad/s |
 | `aim`, `nose`, `off` | the aim and her nose as heading and elevation (and bank), radians; the angle between them |
 | `surfaces` | aileron, elevator, rudder, each -1 to 1, where they are |
-| `limiter`, `pushing`, `ground` | what is limiting her (`alpha`, `g`, `ground`, `spin`); pushing instead of rolling over; the ground assistance's share |
+| `limiter`, `pushing`, `ground` | what is limiting her (`alpha`, `g`, `ground`, `approach`, `spin`); pushing instead of rolling over; the ground assistance's share |
 | `stall`, `buffet` | 0 flying to 1 fully stalled; 0 to 1 as the wing nears its stall |
 | `speedOverLimit`, `loadOverLimit` | her speed over her never-exceed speed; her load over her limit |
 | `damage` | `airframe`, `engine`, `stress`, `flutter`, `failed`, and what is left: `power`, `control` |
@@ -395,9 +414,64 @@ kept on the Mac only. It was not run on the Mac.) In a trial merge with the Moan
   after 900 m flown; the same run identical to the last digit).
 
 **2. Flown in the browser (the box, headless Chrome 149 on the AMD card, hardware WebGPU, 60 frames
-a second with the frame mirror).** `wt-fly.mjs` with real key events and mouse counts:
+a second with the frame mirror).** `wt-fly.mjs`: real key events, and the mouse as counts through the
+page's harness hook (once, in a real window, as a real locked pointer). Every run keeps its stills,
+the aircraft sampled ten times a second (`samples.json`) and a `result.json` in
+`box:~/tidewater-store/work/18-flight/out/<run>/`; the films are `flight.mp4` there. No run in the
+tables raised a page error.
 
-*(filled in at the Phase 1 checkpoint: see "Phase 1 checkpoint" below)*
+The set piece (`sortie`): board, start, cast off, off the water under Mouse Aim, level, a 90 degree
+turn, free look, look back, zoom, the close and cockpit views, a reversal, a loop, a held roll key,
+down again, and an alighting judged by 04's rule. Every one below flew all of it and alighted with
+no mishap, and has a film.
+
+| Run | Code | Aircraft | In the air | Top speed | Top height | Load |
+|---|---|---|---|---|---|---|
+| `p1-m33-arcade` | `0b23c25` | M.33 Arcade | 135 s | 330 km/h | 478 m | -0.8 to 5.8 g |
+| `p1-s6b-realistic` | `0b23c25` | S.6B Realistic | 164 s | 501 km/h | 1003 m | -0.7 to 6.1 g |
+| `p1-mc72-arcade` | `0b23c25` | M.C.72 Arcade | 172 s | 605 km/h | 1149 m | -1.1 to 8.2 g |
+| `f-sortie-m33-realistic` | `012f39e` | M.33 Realistic | 150 s | 328 km/h | 406 m | -0.4 to 4.5 g |
+| `f-sortie-s6b-arcade` | `012f39e` | S.6B Arcade | 325 s | 537 km/h | 1492 m | -1.2 to 8.2 g |
+| `f-sortie-mc72-arcade` | `012f39e` | M.C.72 Arcade | 180 s | 602 km/h | 1077 m | -1.1 to 8.3 g |
+PENDING-SORTIES
+
+In each, the 90 degree turn ended 89 to 93 degrees round with the nose within about a degree of
+the aim, and she came out of the loop wings level. (The S.6B Arcade's descent from 1500 m outlasted
+one of the script's waits; she alighted cleanly all the same.)
+
+The other pieces:
+
+| Piece | Run | What happened |
+|---|---|---|
+| Direct controls, keys only | `f-direct-s6b-realistic` | The S.6B in Realistic off the water at 213 km/h against her swing (the guard meets it), banked 75 degrees right, then left, levelled by hand |
+| The mouse as a stick | `f-joystick-m33-arcade` | The M.33 off the water, banked each way, held |
+| A stall by hand | `p2-stall-m33-realistic` | M.33 Realistic, guard off, stick held back 14 s: angle of attack 20.1 degrees, a wing dropped; given back to the Instructor she was on the aim, wings level, 6 s later and 100 m lower. Film |
+PENDING-STALL
+| A power dive, Arcade | `f-dive-m33-arcade` | M.33 from 1700 m: 512 km/h (her level top speed is 342), no flutter, nothing broke, pulled out |
+PENDING-DIVE
+| A body, no keys | `p2-body-m33-arcade`, `p2-body-s6b-realistic` | 04's own `fly-sortie.mjs` (a synthetic body through the real body-input chain) on the rigid aircraft: PASS both, "boarded, cast off, took off, flew out and back, alighted, taxied in and stepped off, by body, with no mishap" |
+| 04's keys and camera | `p2-classic-m33` | `?flyControls=classic`: stills to set beside the new camera's |
+| Pointer Lock | `f-lock-headed-m33` | A real window (under `xvfb-run`): a click on the picture took the pointer, 120 pixels of mouse moved the aim 15.5 degrees, unlocking gave it back. Headless Chrome refuses the lock (`f-lock-m33`: "WrongDocumentError"); the page takes a refusal quietly |
+PENDING-OTHER
+
+**In the Moanara world** (a trial merge with `bodyarcade-tidewater-archipelago` at `aa4cfad`, made on
+the box by 04's `fly-box.sh trial`; nothing was merged or committed anywhere): PENDING-MOANARA
+
+**Runs that failed, and why** (their folders are kept):
+
+- `p2-direct-s6b-realistic`, `p2-joystick-m33-arcade`: "never left the water". Real faults, found
+  by these runs and fixed (`e4bbd5e`: direct controls did not meet the take-off swing; `fd63d27`: the
+  mouse stick sprang back to its centre and could not hold a pull), and flown again above.
+- `p2-dive-m33-arcade`, `p2-dive-mc72-realistic`: flew into the sea. The script's fault (too little
+  height to pull out); it climbs higher now.
+- `f-dive-mc72-realistic`: pulled out at 816 km/h, six short of her never-exceed speed, so it showed
+  no flutter. The script's fault again (the Realistic dive starts higher and is held longer now).
+- `f-moanara-m33-script-fault`: "never left the water" in the Moanara tree. The script held W for a
+  fixed 1.7 s; the page was busy, the lever reached 30 % and she taxied out to sea for four minutes.
+  Probed by itself the lever went to full and she ran to 147 km/h on the water. The script now holds
+  the key until the lever is open. (Its last still is how the camera fault in a high sea was seen.)
+- `smoke-m33` (the first run of all): flew, but the page asked for one file that was not there (a
+  404 the script now sets apart from errors of the game).
 
 **3. Looked at.** Stills and contact sheets of every stage of the set piece. Found by looking, and
 fixed: a steady pull did not carry the aim over the top (the camera re-levelled under the hand); an
@@ -418,6 +492,39 @@ research measured nothing and neither did this work, so no figure here is claime
   moves the mouse in counts; keys are ordinary key events; `window.__FLIGHT.aim(psi, elev)` puts the
   aim somewhere exactly. `wt-fly.mjs` is a worked example.
 - **10 First Light.** Merge after 04. The only shared file touched is `Sortie.ts` (five lines).
+
+## Commits, and how to merge
+
+Branch `game/18-flight`, worktree `tidewater-game/18-flight`. Nothing is pushed, merged into another
+branch, or deployed. It is built on `game/04-seaplanes` and contains it up to `45b9362` (merges
+`a9576f6` and `e4f1265`), so it goes in after 04, or in place of 04's branch.
+
+| | |
+|---|---|
+| Made from | `game/04-seaplanes` at `3fae9e1` |
+| Phase 1 checkpoint | tag `flight-phase1` = `0b23c25` |
+| Phase 2 | `ab386fb` to `012f39e` |
+| After the browser flights | `d218d8c` (a refused pointer lock), `38159c6` (the camera and a high sea), `07d504c` (the camera closer; the ground assistance reworked), `16523df` (the sheet above the rail) |
+| Tip | COMMITS-TIP |
+
+- **What it touches outside its own folders:** five lines of 04's `Sortie.ts` (the `flyer` seam).
+  Everything else is new files under `src/arcade/flight/`, `test/arcade/flight/`,
+  `tools/playtest/policies/wt-fly.mjs` and `docs/arcade/18-flight*.md`, and the regenerated
+  `docs/arcade/FLAGS.md`.
+- **To merge:** `git merge game/18-flight` after 04. With the Moanara world
+  (`bodyarcade-tidewater-archipelago` at `aa4cfad`) the trial merge has one conflict, and it is not
+  this work's: `tools/playtest/lib/browser.mjs`, where 04's copy is the one to keep (04's entry in
+  `DECISIONS.md`). No file of the world, the terrain or the water is touched, and nothing here
+  assumes a place: the camera asks the terrain its height and the page the sea's, wherever she is.
+- **To check after merging:** `tools/arcade/check.sh` (748 arcade checks before this work's last
+  additions; COMMITS-CHECK), then on the box `tools/playtest/policies/fly-box.sh sync`, `serve`, and
+  `fly-box.sh run 'node tools/playtest/policies/wt-fly.mjs "$W/out/after-merge" http://127.0.0.1:<port> m33 arcade sortie'`:
+  `result.json` must say `ok: true` with `arrival.hard: false`.
+- **To have the aircraft exactly as 04 left them:** `?flyControls=classic&flyBody=classic` (or the
+  sheet: "Use the old keys instead", and "My body flies the same aircraft" off). To take the layer
+  out altogether: remove `src/arcade/flight/` and the five lines in `Sortie.ts`; nothing else
+  imports it.
+- **Backups:** `tools/arcade/bundle.sh` (a git bundle on the Mac and in the box's store).
 
 ## Phase 3: what is deferred, and how it would be built (a plan; nothing below exists)
 
