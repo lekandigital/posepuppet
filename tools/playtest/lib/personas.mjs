@@ -34,6 +34,7 @@
 //              into the keys a keyboard player would hold (the game adapter's `keymap`), or the policy gives keys
 //              itself (`keys: ['KeyW', …]`, `mouse: { dx, dy }`)
 //   freeflier  a regular body whose style is to have no goal: it picks a flying animal and simply flies
+//   skill:<1..5>  five bodies at rising skill (1 the Newcomer's form, 3 the Regular's, 5 the Chaser's) for rival ladders
 //
 // Personas are generated bodies, not people. Their value is comparison: Lazy against Regular against
 // Chaser on the same task. Nothing a persona does says whether a person would enjoy it.
@@ -96,6 +97,21 @@ export const PERSONAS = {
     style: { follows: 'the current', hesitateS: [0.2, 0.4], declines: 0 },
     start: { leanDeg: 7, forS: 2 },
     faults: { everyS: [14, 26], firstAfterS: 8, kinds: ['dropout', 'out of frame', 'lean held', 'sat down', 'arms out', 'dropout'] },
+  },
+  // five bodies at rising skill, for the rival ladders (tools/playtest/rivals.mjs): skill:1 is the Newcomer's form
+  // without its hesitation, skill:3 the Regular, skill:5 the Chaser. `skill` alone is skill:3.
+  skill: {
+    id: 'skill', title: 'Skill', shows: 'a ladder of rivals, gentlest first',
+    performer: { seed: 29, stillness: 'real', rates: R }, reactionMs: 220, body: BODY1, skill: 3,
+    style: { follows: 'the route', hesitateS: [0.05, 0.15], declines: 0 },
+    arg: (P, v) => {
+      const k = Math.min(5, Math.max(1, Math.round(Number(v) || 3)));
+      const at = (a) => a[k - 1];
+      P.skill = k; P.title = `Skill ${k} of 5`;
+      P.body = { depth: at([0.6, 0.8, 1, 1.1, 1.2]), cadence: at([0.8, 0.9, 1, 1.06, 1.125]), uneven: at([0.2, 0.08, 0, 0, 0]), squat: at([0.7, 0.85, 1, 1.08, 1.17]), reach: 1, lean: at([0.8, 0.9, 1, 1.1, 1.2]) };
+      P.reactionMs = at([320, 260, 220, 200, 180]);
+      P.performer = { ...P.performer, seed: 29 + k, rates: { ...R, crouch: at([1.25, 1.6, 2, 2.6, 3.2]) } };
+    },
   },
   keyboard: {
     id: 'keyboard', title: 'Keyboard', shows: 'everything can be played without a camera',

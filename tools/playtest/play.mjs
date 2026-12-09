@@ -34,7 +34,8 @@
 //
 // Left behind (a megabyte or two): run.json, report.md (the run, then what it says about the game),
 // player.json (the policy's memory and notes), events.json (every event the game published), and
-// for a captured run the looked-at pack: contact.jpg, distance-480.jpg, best.mp4.
+// ghosts.json (each route the run completed, as a ghost in 02's format), and for a captured run the looked-at
+// pack: contact.jpg, distance-480.jpg, best.mp4.
 
 import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -47,6 +48,7 @@ import { cutClip } from './lib/report.mjs';
 import { makePack, listStills } from './lib/pack.mjs';
 import { personaFor, describePersona } from './lib/personas.mjs';
 import { judge, renderLab } from './lib/judge.mjs';
+import { ghostsFromRun } from './lib/ghosts.mjs';
 import { mirrorWanted, installMirror, still } from './lib/mirror.mjs';
 import { machineState, machineLine, pressure } from '../arcade/lib/machine.mjs';
 
@@ -225,7 +227,14 @@ let lab = null;
 try {
   lab = judge({ log: L, events: pdump.events, samples: Sj, frames: dump.frames, adapter, persona, seconds, done: pdump.done, usesDone: /\bdone\s*:\s*true/.test(pol.policy.toString()), final: { outings: pdump.outings, cards: final ? final.cards : [] }, memory });
 } catch (e) { errors.push(`judge: ${String(e && e.stack ? e.stack.split('\n').slice(0, 2).join(' ') : e)}`); }
-if (pol.score) { try { a.score = pol.score({ samples: S, log: L, notes: a.notes, mem: pdump.mem, events: pdump.events, lab }); } catch (e) { errors.push(`score: ${String(e)}`); } }
+// the routes this run completed, as ghosts in 02's format (lib/ghosts.mjs): any run can become a rival
+let ghosts = [];
+try {
+  const kinds = Object.fromEntries(((final && final.crafts) || []).map((c) => [c.id, c.kind]));
+  ghosts = ghostsFromRun({ events: pdump.events, samples: Sj, kinds, date: (final && final.clock && final.clock.date) || opt('date') || null, by: persona ? persona.spec : pol.name });
+  for (const g of ghosts) if (persona && persona.skill) g.skill = persona.skill;
+} catch (e) { errors.push(`ghosts: ${String(e.message || e)}`); }
+if (pol.score) { try { a.score = pol.score({ samples: S, log: L, notes: a.notes, mem: pdump.mem, events: pdump.events, lab, ghosts }); } catch (e) { errors.push(`score: ${String(e)}`); } }
 run.analysis = a;
 run.lab = lab;
 run.player = pdump.lab;
@@ -271,6 +280,7 @@ rmSync(resolve(outDir, '_sheet.html'), { force: true });
 
 // ---------------------------------------------------------------- outputs: the record
 const keepRaw = flag('keep-samples') || !!process.env.PLAYTEST_KEEP_SAMPLES || passed === false || run.errors.length > 0;
+if (ghosts.length) { writeFileSync(resolve(outDir, 'ghosts.json'), JSON.stringify(ghosts)); run.ghosts = ghosts.map((g) => ({ on: g.on, kind: g.kind, number: g.number, unit: g.unit, samples: g.samples.length / 5 })); }
 writeFileSync(resolve(outDir, 'events.json'), JSON.stringify({ t0: pdump.t0, events: pdump.events, told: pdump.told, outings: pdump.outings, heard: pdump.lab ? pdump.lab.bus : null }));
 writeFileSync(resolve(outDir, 'player.json'), JSON.stringify({ t0: pdump.t0, notes: pdump.notes, errors: pdump.errors, mem: pdump.mem, lab: pdump.lab, ...(keepRaw ? { log: L } : { logKept: false, steps: L.length }) }));
 if (keepRaw) writeFileSync(resolve(outDir, 'samples.json'), JSON.stringify(dump)); else rmSync(resolve(outDir, 'samples.json'), { force: true });
@@ -312,6 +322,7 @@ for (const [k, v] of Object.entries(a.summary)) M.push(`- ${k}: ${v}`);
 if (a.tracking) M.push(`- tracking as the game reported it: ${Object.entries(a.tracking).map(([k, v]) => `${k} ${v}`).join(', ')}`);
 if (a.frame) M.push('', '## Frame pacing', `${a.frame.fps} fps mean · frame time p50 ${a.frame.p50ms} ms, p95 ${a.frame.p95ms} ms, p99 ${a.frame.p99ms} ms · ${a.frame.over33}% of frames over 33 ms${onMac ? '' : ` · on ${where === 'box' ? 'the box' : where} (${adapterLine}): not a performance number for the game`}`);
 if (lab) M.push('', ...renderLab(lab, { where }));
+if (ghosts.length) M.push('', '## Routes completed (kept as ghosts: ghosts.json)', ...ghosts.map((g) => `- ${g.on} by ${g.kind}: ${g.number} ${g.unit} (${g.samples.length / 5} samples)`));
 if (run.pack) { M.push('', '## To look at (level 3: an agent must look before it says how this looks)'); if (run.pack.contact) M.push(`- \`${run.pack.contact}\`: ${run.pack.frames} frames at even intervals and at the policy's notes, captioned`); if (run.pack.distance) M.push(`- \`${run.pack.distance}\`: the same frames 480 pixels wide, for the three-metre check`); if (run.pack.best) M.push(`- \`${run.pack.best}\`: the best five seconds${a.highlights[0] ? ` (${a.highlights[0].fromS}–${a.highlights[0].toS} s: ${a.highlights[0].tags.join(', ')})` : ''}`); if (run.stills) M.push(`- from ${run.stills.taken} stills, one every ${run.stills.everyS} s`); }
 if (a.highlights.length) { M.push('', '## Moments worth replaying'); for (const h of a.highlights) M.push(`- ${h.fromS}–${h.toS} s (score ${h.score}): ${h.tags.join(', ')}${h.clip ? ` → \`${h.clip}\`` : ''}`); }
 if (run.errors.length) { M.push('', '## Page errors'); for (const e of run.errors) M.push(`- ${e}`); }

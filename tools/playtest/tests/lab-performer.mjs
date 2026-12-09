@@ -64,12 +64,14 @@ function stillStats(frames, joints) {
   return { fastMm: fast.map((a) => r(1000 * mean(a))), slowMm: slow.map((a) => r(1000 * mean(a))), ac1: r(mean(ac)), speed: r(mean(speed), 3) };
 }
 {
-  // measured on the three standing clips (lean_fb, lean_lr, fly-performer), 2026-12-09: the ranges across clips
+  // measured on four clips of real people standing still (lean_fb, lean_lr, fly-performer; and 20 s of plain standing,
+  // taken in with intake.mjs), 2026-12-09: the ranges across the clips
   const MEASURED = {
     shoulders: { joints: [11, 12], fast: [[0.9, 1.8], [0.9, 1.7], [3.2, 7.8]], ac1: [0.7, 0.9], speed: [0.061, 0.087] },
     wrists: { joints: [15, 16], fast: [[1.6, 3.7], [2.3, 5.8], [3.9, 7.1]], ac1: [0.76, 0.84], speed: [0.083, 0.129] },
-    hips: { joints: [23, 24], fast: [[0.12, 0.34], [0.08, 0.26], [0.19, 0.91]], ac1: [0.8, 0.93], speed: [0.004, 0.009] },
-    ankles: { joints: [27, 28], fast: [[2.0, 2.8], [1.4, 2.3], [5.6, 7.0]], ac1: [0.66, 0.76], speed: [0.106, 0.118] },
+    hips: { joints: [23, 24], fast: [[0.08, 0.34], [0.07, 0.26], [0.19, 0.91]], ac1: [0.79, 0.93], speed: [0.004, 0.009] },
+    knees: { joints: [25, 26], fast: [[1.38, 1.72], [0.69, 1.3], [1.64, 4.4]], ac1: [0.62, 0.8], speed: [0.036, 0.071] },
+    ankles: { joints: [27, 28], fast: [[2.0, 3.3], [1.4, 2.3], [5.6, 8.9]], ac1: [0.66, 0.76], speed: [0.106, 0.164] },
   };
   const p = createPerformer({ stillness: 'real', seed: 1 }); const frames = [];
   for (let i = 0; i < 30 * 60; i++) frames.push(p.step(DT, {}).frame);

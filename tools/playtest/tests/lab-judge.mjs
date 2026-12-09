@@ -169,5 +169,33 @@ const CARDS = [{ id: 'pod-run', effort: 'steady' }, { id: 'breach-line', effort:
   ok('the limits are the specification\'s: cue 150 ms, dive 0.6 s, surface 1.5 s, dead time 10 s, peak before 80 %', LIMITS.cueMs === 150 && LIMITS.diveMs === 600 && LIMITS.surfaceMs === 1500 && LIMITS.deadS === 10 && LIMITS.peakTo === 0.8, LIMITS);
 }
 
+// ---------------------------------------------------------------- ghosts and ladders (lib/ghosts.mjs)
+{
+  const { ghostsFromRun, ladders, RIVAL_NAMES } = await import('../lib/ghosts.mjs');
+  // a swimmer going down the z axis at a steady speed; the bus times one passage and one event, and abandons another
+  const mk = (speed) => {
+    const samples = []; for (let i = 0; i <= 40 * 60; i++) { const t = (i * 1000) / 60; samples.push({ t, s: { x: 10, y: -2, z: (speed * t) / 1000, yaw: 0, arcade: { mode: 'dolphin' } } }); }
+    const leg = 100 / speed;
+    const events = [{ type: 'passage:start', t: 2000, d: { id: 'wreck-temple', kind: 'swim' } }, { type: 'passage:end', t: 2000 + leg * 1000, d: { id: 'wreck-temple', kind: 'swim', seconds: +leg.toFixed(1) } },
+      { type: 'passage:start', t: 30000, d: { id: 'temple-pier', kind: 'swim' } }, { type: 'passage:abandon', t: 33000, d: { id: 'temple-pier' } },
+      { type: 'event:accept', t: 34000, d: { event: 'pod-run' } }, { type: 'event:end', t: 39000, d: { event: 'pod-run', number: 40 * speed, unit: 'm', mark: 2 } }];
+    return ghostsFromRun({ events, samples, date: '2026-12-21', by: `skill:${speed}` });
+  };
+  const g = mk(5);
+  const pass = g.find((x) => x.on === 'passage:wreck-temple');
+  ok('a passage the run completed is cut out as a ghost in 02\'s format (five numbers a sample, four a second)', !!pass && pass.v === 1 && pass.hz === 4 && pass.kind === 'swim' && pass.seconds === 20 && pass.samples.length % 5 === 0 && Math.abs(pass.samples.length / 5 - 81) <= 1, pass && { seconds: pass.seconds, n: pass.samples.length / 5 });
+  ok('the ghost begins at t = 0 where the passage began and ends where it ended', pass.samples[0] === 0 && Math.abs(pass.samples[3] - 10) < 0.11 && Math.abs(pass.samples.at(-5) - 20) < 0.01 && Math.abs(pass.samples.at(-2) - 110) < 0.11, { first: pass.samples.slice(0, 5), last: pass.samples.slice(-5) });
+  ok('an abandoned passage leaves no ghost; an event leaves one with its own number (higher is better)', !g.some((x) => x.on === 'passage:temple-pier') && g.find((x) => x.on === 'event:pod-run').number === 200 && g.find((x) => x.on === 'event:pod-run').better === 'higher', g.map((x) => x.on));
+  // seven runs at rising speed: five are kept, gentlest first, named, in 02's rival shape
+  const L = ladders([3, 3.5, 4, 4.5, 5, 5.5, 6].flatMap((v) => mk(v)));
+  const route = L.rivals.filter((r) => r.on === 'passage:wreck-temple');
+  ok('a ladder is five rivals a route, gentlest first (slowest time first), named the same on every route', route.length === 5 && route.every((r, i) => r.skill === i + 1 && r.id === RIVAL_NAMES[i][0] && r.better === 'lower' && r.run.by === r.id) && route.every((r, i) => i === 0 || r.number < route[i - 1].number), route.map((r) => `${r.name} ${r.number}`));
+  const ev = L.rivals.filter((r) => r.on === 'event:pod-run');
+  ok('for an event the gentlest rival has the lowest number', ev.length === 5 && ev.every((r, i) => i === 0 || r.number > ev[i - 1].number) && ev[0].id === 'wren', ev.map((r) => `${r.name} ${r.number}`));
+  ok('a rival carries only what 02\'s format has (id, name, on, kind, skill, number, unit, better, run)', Object.keys(route[0]).sort().join() === 'better,id,kind,name,number,on,run,skill,unit' && Object.keys(route[0].run).sort().join() === 'by,date,hz,kind,number,on,samples,seconds,unit,v', Object.keys(route[0].run));
+  const short = ladders([4, 5].flatMap((v) => mk(v)));
+  ok('a route with fewer than five runs is reported as short, not padded', short.routes.find((r) => r.key === 'swim:passage:wreck-temple').kept === 2, short.routes);
+}
+
 console.log(`\nlab-judge: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

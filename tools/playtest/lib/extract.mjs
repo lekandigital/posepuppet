@@ -11,7 +11,7 @@
 // Clips of real people are private: tapes default to .local/playtest/tapes/ (ignored). Reports the
 // per-frame inference time on this machine — the detector's share of real-time latency.
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, openSync, readSync, closeSync, statSync } from 'node:fs';
 import { resolve, basename, extname } from 'node:path';
 import { createRequire } from 'node:module';
 import { launch } from './browser.mjs';
@@ -41,9 +41,9 @@ const html = `<!doctype html><meta charset=utf-8><body style="margin:0;backgroun
 import { FilesetResolver, PoseLandmarker } from '${ORIGIN}/tv/vision_bundle.mjs';
 window.run = async (opts) => {
   const v = document.getElementById('v');
-  const blob = await (await fetch('${ORIGIN}/clip')).blob();
-  v.src = URL.createObjectURL(blob);
-  await new Promise((r) => v.addEventListener('loadedmetadata', r, { once: true }));
+  // (09: the clip is played from its address, a few megabytes at a time, never loaded whole: Lekan's recordings are large)
+  v.src = '${ORIGIN}/clip';
+  await new Promise((r, x) => { v.addEventListener('loadedmetadata', r, { once: true }); v.addEventListener('error', () => x(new Error('the browser could not open the clip (codec?)')), { once: true }); });
   const files = await FilesetResolver.forVisionTasks('${ORIGIN}/tv/wasm');
   let delegate = 'GPU', lm;
   try {
@@ -91,7 +91,14 @@ try {
     const p = u.pathname;
     const type = (f) => (f.endsWith('.mjs') || f.endsWith('.js') ? 'text/javascript' : f.endsWith('.wasm') ? 'application/wasm' : f.endsWith('.html') ? 'text/html' : 'application/octet-stream');
     if (p === '/' || p === '/index.html') return route.fulfill({ body: html, contentType: 'text/html' });
-    if (p === '/clip') return route.fulfill({ body: readFileSync(clip), contentType: 'video/mp4' });
+    if (p === '/clip') {
+      // byte ranges, at most 4 MB an answer: the browser asks for what it needs as it seeks
+      const total = statSync(clip).size, m = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range ?? '');
+      const start = m ? Number(m[1]) : 0, end = Math.min(total - 1, m && m[2] ? Number(m[2]) : total - 1, start + 4 * 2 ** 20 - 1);
+      const buf = Buffer.alloc(Math.max(0, end - start + 1)); const fd = openSync(clip, 'r');
+      try { readSync(fd, buf, 0, buf.length, start); } finally { closeSync(fd); }
+      return route.fulfill({ status: 206, body: buf, contentType: /\.(mov|qt)$/i.test(clip) ? 'video/quicktime' : 'video/mp4', headers: { 'Content-Range': `bytes ${start}-${end}/${total}`, 'Accept-Ranges': 'bytes', 'Content-Length': String(buf.length) } });
+    }
     if (p.startsWith('/tv/')) { const f = resolve(tvDir, p.slice(4)); return route.fulfill({ body: readFileSync(f), contentType: type(f) }); }
     if (p.startsWith('/models/')) { const f = resolve(modelsDir, p.slice(8)); return route.fulfill({ body: readFileSync(f), contentType: type(f) }); }
     return route.fulfill({ status: 404, body: '' });

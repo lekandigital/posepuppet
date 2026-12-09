@@ -34,8 +34,10 @@
 // framing ('full' | 'upper' = the camera sees the waist up | 'seated' = a seated body, legs in the picture) ·
 // seated (the body sits throughout) · distance · rates · fade.
 //
-// Stillness, measured (09 Playtest Lab, 2026-12-09, on the three standing clips among the private landmark tapes:
-// 12 s of a real person standing still, in runs of 1.5 s or more). A still person in MediaPipe's output is not
+// Stillness, measured (09 Playtest Lab, 2026-12-09): first on the three standing clips among the private landmark
+// tapes (12 s of a real person standing still, in runs of 1.5 s or more), then checked against a fourth clip the
+// model had not seen (20 s of a person doing nothing but stand, taken in with tools/playtest/intake.mjs): it agreed
+// joint by joint to within a third, except knees and ankles in depth, which were livelier; they were refitted on all four. A still person in MediaPipe's output is not
 // white noise: each joint wanders by one to two millimetres across the picture and four to six in depth, smoothly
 // (the fast part's frame-to-frame correlation is 0.7 to 0.9), on top of a slower drift of the same size; hips are
 // the origin and barely move; wrists and ankles move most; the whole body sways in the picture by a few
@@ -66,8 +68,8 @@ export const STILL = {
     elbows: { fast: [1.5, 2.1, 3.7], slow: [2.02, 1.86, 5.12], vis: [0.983, 0.005] },
     wrists: { fast: [1.7, 3.2, 4.2], slow: [2.94, 2.63, 4.65], vis: [0.975, 0.007] },
     hips: { fast: [0.15, 0.17, 0.37], slow: [0.46, 0.42, 0.62], vis: [0.999, 0.0005] },
-    knees: { fast: [1.55, 0.85, 2.0], slow: [2.17, 1.32, 3.18], vis: [0.986, 0.003] },
-    ankles: { fast: [2.4, 1.65, 5.8], slow: [3.26, 2.33, 8.84], vis: [0.981, 0.005] },
+    knees: { fast: [1.55, 1.0, 2.9], slow: [2.17, 1.32, 3.18], vis: [0.986, 0.003] },
+    ankles: { fast: [2.8, 1.65, 6.9], slow: [3.26, 2.33, 8.84], vis: [0.981, 0.005] },
   },
   // the whole body in the picture: metres of sway side to side, up and down, and toward the camera
   sway: [0.005, 0.003, 0.008],
