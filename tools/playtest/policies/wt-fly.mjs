@@ -124,6 +124,9 @@ try {
     throw Object.assign(new Error('done'), { done: true });
   }
   note(`cast off: throttle ${s.f.throttle}, camera mine=${s.f.camera}`);
+  // (the lever is held open until it is open, as a hand does: a fixed time on the key is short when the page is busy
+  // loading a large world, and she then taxies at part throttle for ever. Found on the Moanara trial tree, 2026-12-09)
+  if (s.f.throttle < 0.98) { await key.down('KeyW'); s = await until((x) => x.f.throttle >= 0.98, 8, 'the lever fully open'); await key.up('KeyW'); if (s) note(`lever opened fully after cast off`); }
   await wait(800);
   await shot('cast-off-chase');
 
@@ -145,7 +148,10 @@ try {
     // (a dive needs room: to reach her never-exceed speed, and to come out again when nothing breaks)
     await key.down('KeyW'); await wait(400); await key.up('KeyW');
     if (piece === 'dive') await drag(0, 12, 0.4);
-    s = await until((x) => x.c.height > (piece === 'dive' ? (plane === 'm33' ? 1700 : 2800) : 600), 240, 'height for the piece');
+    // (Realistic, where she can break: higher, and held longer, so that she passes her never-exceed speed with room to spare)
+    const diveFrom = plane === 'm33' ? (preset === 'realistic' ? 2200 : 1700) : (preset === 'realistic' ? 3600 : 2800);
+    const diveOut = plane === 'm33' ? (preset === 'realistic' ? 500 : 800) : (preset === 'realistic' ? 700 : 1300);
+    s = await until((x) => x.c.height > (piece === 'dive' ? diveFrom : 600), 300, 'height for the piece');
     if (piece === 'dive') await drag(0, -12, 0.4);
     await drag(0, -9, 0.4); await wait(2500);
     if (piece === 'stall') {
@@ -180,9 +186,9 @@ try {
         if (i === 6) await shot('diving');
         if (x.c.wreck || x.c.mode === 'water' || x.c.phase !== 'free') break;
         // (in Arcade nothing breaks: pull out before the sea)
-        if (!failed && x.c.height < (plane === 'm33' ? 800 : 1300)) { await key.down('KeyS'); await drag(0, 85, 0.3); await page.evaluate(() => window.__FLIGHT.set({ groundAssist: true })); await wait(1500); await key.up('KeyS'); break; }
+        if (!failed && x.c.height < diveOut) { await key.down('KeyS'); await drag(0, 85, 0.3); await page.evaluate(() => window.__FLIGHT.set({ groundAssist: true })); await wait(1500); await key.up('KeyS'); break; }
       }
-      note(`dive: top ${Math.round(top)} km/h, fluttered=${fluttered}, broke up=${failed}`);
+      note(`dive from ${diveFrom} m: top ${Math.round(top)} km/h, fluttered=${fluttered}, broke up=${failed}`);
       result.dive = { topKmh: Math.round(top), fluttered, brokeUp: failed };
       if (failed) { await until((x) => x.c.wreck || x.c.phase !== 'free', 60, 'met the sea'); await shot('in-the-sea'); s = await until((x) => x.c.phase === 'aboard' && !x.c.wreck, 20, 'towed home'); await wait(800); await shot('towed-home'); result.dive.towedHome = !!s; }
       else { await wait(6000); await shot('pulled-out'); s = await st(); result.dive.afterPullOut = { heightM: Math.round(s.c.height), mode: s.c.mode, phase: s.c.phase }; }
