@@ -438,7 +438,7 @@ export class RowingCraft {
 		// ends. A straight hull cannot follow a sea that curves under her; the renderer does not let
 		// her part it either; so of the two ways to be wrong she bridges a trough on her ends (her
 		// middle lifts a little clear) and does not put her deck ends through a crest. Chosen against
-		// Tidewater's own default sea recorded along her length (test/arcade/row/fixtures).
+		// Tidewater's own default sea recorded along her length (test/arcade/row/sea/breezy.json).
 		const level = ends ? Math.max( w.h, 0.5 * ( ends.bow + ends.stern ) ) : w.h;
 		const sub = Math.min( dt, 1 / 30 );
 		// rowing adds its own motion: the bow lifts a little on the drive, the stern squats at speed

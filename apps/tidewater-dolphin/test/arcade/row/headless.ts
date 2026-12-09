@@ -457,10 +457,10 @@ ok('the rowboat races her 250 m to a place and a time; a regular rower is in the
 
   // ---- Tidewater's own sea. The game starts in its "Breezy" weather, which is half a metre either
   // way in the inner bay and a metre either way further out, with a steep chop on it: far more than
-  // a rowing shell is built for. Recorded in the page along her length (fixtures/sea-breezy.json),
+  // a rowing shell is built for. Recorded in the page along her length (test/arcade/row/sea/breezy.json),
   // and played back here under the real craft, laden, lying still on each heading.
   {
-    const F = JSON.parse(readFileSync(join(APP, 'test/arcade/row/fixtures/sea-breezy.json'), 'utf8')) as { N: number; half: number; places: Record<string, { at: { x: number; z: number; psi: number }; t: number[]; h: number[][]; n: number[][] }> };
+    const F = JSON.parse(readFileSync(join(APP, 'test/arcade/row/sea/breezy.json'), 'utf8')) as { N: number; half: number; places: Record<string, { at: { x: number; z: number; psi: number }; t: number[]; h: number[][]; n: number[][] }> };
     const lerp = (h: number[], sm: number): number => { const u = ((sm + F.half) / (2 * F.half)) * (F.N - 1), i = Math.max(0, Math.min(F.N - 2, Math.floor(u))), f = u - i; return h[i] * (1 - f) + h[i + 1] * f; };
     const ride = (id: Boat, place: string): { deckShare: number; deckMax: number; keelOut: number; roll: number; pitch: number; spray: number; said: number } => {
       const P = F.places[place];
