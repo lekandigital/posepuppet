@@ -30,6 +30,32 @@ const CANOPY: Record<string, { r: number; h: number }> = {
   trees: { r: 4.0, h: 8.0 }, palms: { r: 2.6, h: 8.0 }, houses: { r: 1.0, h: 5.0 },
 };
 
+const Z0_OPEN = 0.05; // core/air.ts: the open ground's roughness
+
+/**
+ * 0..1 of the open ground's wind that a canopy keeps off a point at `agl` metres, for ground that is
+ * `c` (0..1) under plants standing `h` metres tall.
+ *
+ * Over plants the wind's profile is lifted: it behaves as if the ground were at about two thirds of
+ * their height (the displacement height, d = 0.7 h) and far rougher (z0 = 0.1 h), so at their tops
+ * the wind is about a third of the ten-metre wind, not the three quarters it is at that height over
+ * open ground. Down through them it dies away exponentially (Cionco's profile, attenuation 2.5).
+ * Both are the standard first-order description of wind in and over vegetation [modelled: textbook
+ * micrometeorology; the bay's plants are not a measured canopy]. Where only part of the ground is
+ * covered the two profiles are mixed by the share covered [invention, plausible].
+ */
+export function canopyShelter(agl: number, c: number, h: number): number {
+  if (c <= 0.02 || agl >= 10) return 0;
+  const z = Math.max(agl, 0);
+  const open = Math.log(z / Z0_OPEN + 1) / Math.log(10 / Z0_OPEN + 1);
+  if (open <= 1e-4) return c;
+  const d = 0.7 * h, z0 = 0.1 * h, ref = Math.log((10 - d) / z0);
+  const top = Math.log((h - d) / z0) / ref;
+  const over = z >= h ? Math.log((z - d) / z0) / ref : top * Math.exp(2.5 * (z / h - 1));
+  const mixed = (1 - c) * open + c * Math.min(over, open);
+  return Math.min(0.95, Math.max(0, 1 - mixed / open));
+}
+
 interface Plant { x: number; z: number; y: number; r: number; h: number; stop: number; crownR: number; crownH: number; /** for the canopy: ground covered (m²) and height */ area: number; top: number }
 
 export class Plants {
@@ -98,14 +124,12 @@ export class Plants {
   }
 
   /**
-   * 0..1 of the wind kept off a point by the canopy it is in: among plants and houses the wind dies
-   * away below their tops (it falls off exponentially down through a canopy; in the open it does not).
+   * 0..1 of the wind kept off a point by the canopy it is in or over (see canopyShelter).
    * `agl`: height above the ground.
    */
   canopy(x: number, z: number, agl: number): number {
     const v = this.cover(x, z);
-    if (v.c <= 0.02 || agl >= v.h) return 0;
-    return v.c * (1 - Math.exp(2.5 * (Math.max(agl, 0) / v.h - 1)));
+    return canopyShelter(agl, v.c, v.h);
   }
 
   /** 0..1 shade at a point: under a crown */

@@ -258,9 +258,11 @@ try {
     const others = world.perches.filter((p) => Math.hypot(p.x - world.home.x, p.z - world.home.z) > 2.5).map((p) => ({ ...p, d: Math.hypot(p.x - world.home.x, p.z - world.home.z) })).sort((a, b) => a.d - b.d);
     const F = others[0];
     ok('there is another flower to go to', !!F, F && { plant: F.plant, d: r1(F.d), y: r1(F.y) });
-    // to a point by the keys: steer at it; hurry when far; near, come on at a walking pace over the ground (lean back on the
-    // wingbeats when closing fast, level and beat on when the breeze is carrying it off); draw the wings in when within reach
-    // (the rule test/arcade/bird/approach.ts flies offline)
+    // to a point by the keys (the rule test/arcade/bird/_keys.ts flies offline): steer at it; if well above it, down to its
+    // height first (far off: nose down with the wings working; over it: nose down, wings still, round and round); hurry
+    // when far, and keep within a hand or two of the ground when the wind is stopping it; near, come on at a walking pace
+    // (lean back on the wingbeats when closing fast, level and beat on when the breeze is carrying it off); draw the wings
+    // in when within reach
     const goTo = (P, reach) => (s) => {
       const b = s.bird;
       if (b.mode !== 'air') return { done: true };
@@ -270,8 +272,11 @@ try {
       if (b.agl < 0.12) return { keys: [...keys, 'KeyW', 'Space'] };
       const closing = d > 1e-3 ? (b.vx * (P.x - b.x) + b.vz * (P.z - b.z)) / d : 0;
       let pitch = 0, beat = true;
-      if (d > 2.5) { const want = P.y + 0.4; pitch = b.y < want ? (closing < 1 ? 0 : 1) : b.y > want + 0.9 ? -1 : 0; beat = !(b.y > want + 0.9 && closing > 1); }
-      else { const want = P.y + 0.15, high = b.y > want + 0.35; pitch = closing > 1.4 ? 1 : closing < 0.5 ? (b.y < want ? 0 : -1) : b.y < want ? 1 : 0; beat = !(high && closing > 0.5); }
+      if (dy > 1.3) { pitch = -1; beat = d > 2.5 ? closing <= 3 : closing < -0.5; }
+      else if (d > 2.5) {
+        if (closing < 1 && d > 4) pitch = b.agl > 0.9 ? -1 : b.agl < 0.4 ? 1 : 0;
+        else pitch = b.y < P.y + 0.4 ? (closing < 1 ? 0 : 1) : 0;
+      } else { const want = P.y + 0.15, high = b.y > want + 0.35; pitch = closing > 1.4 ? 1 : closing < 0.5 ? (b.y < want ? 0 : -1) : b.y < want ? 1 : 0; beat = !(high && closing > 0.5); }
       if (pitch > 0) keys.push('KeyW'); else if (pitch < 0) keys.push('KeyS');
       if (beat) keys.push('Space');
       return { keys };

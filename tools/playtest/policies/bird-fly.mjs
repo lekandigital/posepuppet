@@ -189,7 +189,7 @@ export function policy(s, t, mem, goal) {
 
   // ================================================================== the butterfly
   const perches = () => (W ? W.animals.find((c) => c.id === 'butterfly').perches.all : []);
-  // toward a point, by body (the rule test/arcade/bird/approach.ts flies offline): lean for the heading; hurry when far;
+  // toward a point, by body (the rule test/arcade/bird/_keys.ts flies offline): lean for the heading; down to its height first; hurry when far;
   // near, come on at a walking pace over the ground (lean back on the wingbeats when closing fast, level and beat on when the
   // breeze is carrying it off); arms down when within reach
   const toPoint = (P, reach, tag) => {
@@ -199,8 +199,13 @@ export function policy(s, t, mem, goal) {
     if (b.agl < 0.12) return { tag: tag + ': up off the ground', pose: { leanX: lx, leanY: -9 }, flap: beat(mem.amp, 1.6) };
     const closing = d > 1e-3 ? (b.vx * (P.x - b.x) + b.vz * (P.z - b.z)) / d : 0;
     let pitch = 0, on = true;
-    if (d > 2.5) { const want = P.y + 0.4; pitch = b.y < want ? (closing < 1 ? 0 : 1) : b.y > want + 0.9 ? -1 : 0; on = !(b.y > want + 0.9 && closing > 1); }
-    else { const want = P.y + 0.15, high = b.y > want + 0.35; pitch = closing > 1.4 ? 1 : closing < 0.5 ? (b.y < want ? 0 : -1) : b.y < want ? 1 : 0; on = !(high && closing > 0.5); }
+    // well above it: down to its height first (far: leaning forward with the wings working; over it: leaning forward, wings still)
+    if (dy > 1.3) { pitch = -1; on = d > 2.5 ? closing <= 3 : closing < -0.5; }
+    else if (d > 2.5) {
+      // (when the wind is stopping it: within a hand or two of the ground, where the wind is slack)
+      if (closing < 1 && d > 4) pitch = b.agl > 0.9 ? -1 : b.agl < 0.4 ? 1 : 0;
+      else pitch = b.y < P.y + 0.4 ? (closing < 1 ? 0 : 1) : 0;
+    } else { const want = P.y + 0.15, high = b.y > want + 0.35; pitch = closing > 1.4 ? 1 : closing < 0.5 ? (b.y < want ? 0 : -1) : b.y < want ? 1 : 0; on = !(high && closing > 0.5); }
     const pose = { leanX: lx, leanY: pitch > 0 ? -9 : pitch < 0 ? 7 : 0 };
     if (on) return { tag: tag + (pitch > 0 ? ': beats, leaning back' : ': beats'), pose, flap: beat(mem.amp, 1.7) };
     return { tag: tag + ': glide', pose: Object.assign({ armsOut: 1 }, pose) };
