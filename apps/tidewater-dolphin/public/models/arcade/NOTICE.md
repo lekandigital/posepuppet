@@ -22,5 +22,7 @@ Public License, version 2 or later; where that licence applies to a model here, 
 https://www.gnu.org/licenses/old-licenses/gpl-2.0.html and this notice and the authors' names above
 must stay with the model.
 
-Only the visual models are used. The game's flight physics is its own
-(`src/arcade/craft/seaplane/FlightPhysics.ts`): no FlightGear flight-model file is included.
+Only the visual models are used, with one thing from their instrument definitions: how far each
+cockpit needle turns for a reading (`src/arcade/craft/seaplane/instruments.ts`). The game's flight
+physics is its own (`src/arcade/craft/seaplane/FlightPhysics.ts`): no FlightGear flight-model file
+is included.
