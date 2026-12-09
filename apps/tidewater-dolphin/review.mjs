@@ -17,6 +17,8 @@
 //                                                    # Chrome's software adapter (slow, but every pixel of
 //                                                    # Tidewater's renderer — the cloud verification path).
 //                                                    # The same RPC endpoint, so test/*.mjs run unchanged.
+//                                                    # TIDEWATER_CHROME_ARGS="..." adds Chrome switches (see below:
+//                                                    # how the Ubuntu box renders on its RTX card with no display).
 //
 // Control API (POST JSON to http://127.0.0.1:<port>/rpc; port in the profile's endpoint.json):
 //   { op: 'navigate', url }            { op: 'eval', expr }  (expr may be an async expression)
@@ -138,6 +140,10 @@ if ( headless ) {
 		'--autoplay-policy=no-user-gesture-required', '--deny-permission-prompts',
 	];
 	if ( adapter ) args.push( `--use-webgpu-adapter=${ adapter }` );
+	// extra Chrome switches for the machine at hand, e.g. a real GPU without a display (the Ubuntu box:
+	// VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json TIDEWATER_CHROMIUM=/usr/bin/google-chrome
+	// TIDEWATER_CHROME_ARGS="--disable-gpu-sandbox --use-angle=vulkan --enable-features=Vulkan --disable-vulkan-surface")
+	if ( process.env.TIDEWATER_CHROME_ARGS ) args.push( ...process.env.TIDEWATER_CHROME_ARGS.split( /\s+/ ).filter( Boolean ) );
 	if ( typeof process.getuid === 'function' && process.getuid() === 0 ) args.push( '--no-sandbox' ); // containers
 	browser = await chromium.launch( { headless: true, executablePath: process.env.TIDEWATER_CHROMIUM || undefined, args } );
 	context = await browser.newContext( { viewport, permissions: [] } );
