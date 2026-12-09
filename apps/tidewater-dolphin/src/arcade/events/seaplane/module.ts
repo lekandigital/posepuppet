@@ -57,7 +57,9 @@ const H = {
   last: null as { craft: string; seconds: number; clean: boolean; best: boolean; mark: number } | null,
   delta: '' as string,
   /** the event card in play, if any */
-  event: null as null | { id: string; kind: 'lap' | 'touch' | 'return'; body: string; t: number; number: number | null; done: boolean; touched: boolean; flewOn: boolean },
+  event: null as null | { id: string; kind: 'lap' | 'touch' | 'return'; body: string; t: number; number: number | null; done: boolean; touched: boolean; flewOn: boolean; /** she has been in the air since the card began */ flew: boolean },
+  /** the card in play was begun by the development flag (?flyEvent): nobody else is running its clock */
+  devEvent: false,
   shownFor: '' as string,
 };
 const plane = (): Plane | null => { const c = H.arcade?.fleet.active as unknown as Plane | null; return c && c.kind === 'fly' ? c : null; };
@@ -69,7 +71,7 @@ const _pose: GhostPose = { x: 0, y: 0, z: 0, yaw: 0, bank: 0, pitch: 0, speed: 0
 // format, demo, peak). All three are the rest and the view: easy, no legs.
 type Card = EventCard & { better?: 'higher' | 'lower'; done?(): boolean; cue?(): string; format?(n: number): string; demo?: string; peak?: boolean; abandon?(): void };
 
-const begin = (id: string, kind: 'lap' | 'touch' | 'return', body: string): void => { H.event = { id, kind, body, t: 0, number: null, done: false, touched: false, flewOn: false }; };
+const begin = (id: string, kind: 'lap' | 'touch' | 'return', body: string): void => { H.event = { id, kind, body, t: 0, number: null, done: false, touched: false, flewOn: false, flew: false }; };
 const finish = (id: string, number: number, unit: string, mark: 0 | 1 | 2 | 3): 0 | 1 | 2 | 3 => {
   if (H.event && H.event.id === id) H.event = null;
   H.k?.bus.emit('event:end', { event: id, number, unit, mark });
@@ -274,13 +276,18 @@ export default defineModule({
         }
         // ---- the two gentler events
         const e = H.event;
+        if (e && s.mode === 'air') e.flew = true;
+        // (02's director runs a card's clock through update(); a card begun by the development flag has only this)
+        if (e && H.devEvent) e.t += f.dt;
         c.core.yieldMark = !!e && ((e.kind === 'touch' && !e.touched) || (e.kind === 'lap' && s.mode === 'air'));
         if (e && e.kind === 'touch') {
           k.markers.set({ id: 'fly:touch', kind: 'buoy', x: TOUCH_AT.x, y: 0, z: TOUCH_AT.z });
           if (!e.touched) k.markers.set({ id: 'fly:next', kind: 'label', x: TOUCH_AT.x, y: 3, z: TOUCH_AT.z, label: `touch here · ${km(Math.hypot(TOUCH_AT.x - s.x, TOUCH_AT.z - s.z))}`, clamp: true });
           k.hud.number.set('fly:event', { style: 'big', label: 'Touch and go', value: e.number === null ? '—' : String(Math.round(e.number)), unit: 'm', cue: touchCard.cue!(), marks: TOUCH_MARKS, phase: e.touched ? 'result' : 'air' });
         } else if (e && e.kind === 'return') {
-          if (!e.done && s.mode === 'water' && s.v < 2.5 && c.wreck <= 0 && e.t > 3) {
+          // at rest on the water AFTER having flown: a card begun at the berth (the development flag, or a director
+          // that offers it before take-off) is not finished by sitting at the float for three seconds
+          if (!e.done && e.flew && s.mode === 'water' && s.v < 2.5 && c.wreck <= 0 && e.t > 3) {
             e.number = Math.hypot(s.x - ALIGHT_AT.x, s.z - ALIGHT_AT.z); e.done = true;
             k.bus.emit('event:tick', { event: e.id, number: e.number, unit: 'm' });
           }
@@ -305,6 +312,6 @@ export default defineModule({
     });
     // development: ?flyEvent=<card id> begins one of the cards as soon as a seaplane is boarded (the director is 02's)
     const dev = k.flags.get('flyEvent');
-    if (dev) k.bus.on('craft:board', (d) => { const card = k.registry.events.get(dev); if (card && d.kind === 'fly' && (card.body === d.craft || dev === 'touch-and-go' || dev === 'scenic-return')) card.begin({ random: () => 0.5, player: () => ({ x: 0, y: 0, z: 0, kind: 'fly', speed: 0 }), calibration: null }); });
+    if (dev) k.bus.on('craft:board', (d) => { const card = k.registry.events.get(dev); if (card && d.kind === 'fly' && (card.body === d.craft || dev === 'touch-and-go' || dev === 'scenic-return')) { H.devEvent = true; card.begin({ random: () => 0.5, player: () => ({ x: 0, y: 0, z: 0, kind: 'fly', speed: 0 }), calibration: null }); } });
   },
 });
