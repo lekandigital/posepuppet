@@ -28,6 +28,9 @@ const planes = arg( 'planes', 'm33,s6b,mc72' ).split( ',' );
 const out = resolve( arg( 'out', join( HERE, '../../eval/archipelago' ) ) );
 mkdirSync( out, { recursive: true } );
 
+// the speed (km/h on the water) at which the stick is eased back to lift her off: just under each
+// aircraft's unstick speed in test/arcade.ts (162, 255 and 249 km/h)
+const ROTATE = { m33: 150, s6b: 240, mc72: 235 };
 const down = new Set();
 const key = async ( k, on ) => {
 
@@ -113,6 +116,7 @@ for ( const id of planes ) {
 			// (running south, east is to her left: east of the line wants stick right, D)
 			await key( 'KeyD', err > 0.05 );
 			await key( 'KeyA', err < - 0.05 );
+			await key( pitchKey, s.v * 3.6 > ( ROTATE[ id ] ?? 200 ) );
 
 		} else {
 
