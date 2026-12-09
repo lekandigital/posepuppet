@@ -62,6 +62,10 @@ export interface VerbApi {
   onHop(cb: (count: number, speed: number) => void): () => void;
   /** the dolphin's state as the verb sees it */
   view(): VerbSimView | null;
+  /** Another body's calibrated values (03: stroke length; 05: each flying animal's span, raise and
+   *  beat), kept in the calibration of the framing in use under `extra[owner]`: merged into what is
+   *  there, saved with the progress document, and published as `body:calibrated`. Flat numeric keys. */
+  setExtra(owner: string, values: Record<string, number>): void;
 }
 
 const TIER_NAME = ['', 'Ripple', 'Swell', 'Surge'];
@@ -287,7 +291,10 @@ export default defineModule({
         const raw = trial.raw;
         if (raw !== trialRaw || step === 'squat-2' || step === 'done') { trialRaw = raw; applyCalibration(); }
         if (step === 'done') {
+          // (what other bodies have put under `extra` is kept through a new trial)
+          const extra = cal.extra;
           cal = sanitizeCalibration(trial.current(), framing);
+          cal.extra = { ...extra, ...cal.extra };
           adapter = new Adapter(cal);
           trial = null;
           trialRaw = false;
@@ -550,6 +557,13 @@ export default defineModule({
       onLeap(cb) { leapSubs.add(cb); return () => leapSubs.delete(cb); },
       onHop(cb) { hopSubs.add(cb); return () => hopSubs.delete(cb); },
       view: () => view,
+      setExtra(owner, values) {
+        const clean: Record<string, number> = {};
+        for (const [key, v] of Object.entries(values)) if (typeof v === 'number' && Number.isFinite(v)) clean[key] = v;
+        cal.extra[owner] = { ...(cal.extra[owner] ?? {}), ...clean };
+        saveCalibration();
+        publishCalibration();
+      },
     };
     (arcade as unknown as { verb: VerbApi }).verb = api;
     void ASSIST;
