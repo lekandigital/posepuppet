@@ -97,7 +97,14 @@ export default {
     // ---- (cur-freeflight) in the air: fly where one likes, and write down anything the game asks
     if (goal.freeflight && mem.ff && (mem.ff.stage === 'air1' || mem.ff.stage === 'air2')) {
       const F = mem.ff, W = window.__ARCADE, K = A.mode === 'arcade' ? A.craft : null, G = goal.freeflight;
-      if (!K || K.id !== G.craft) { F.stage = 'lost'; return { tag: 'not aboard the flyer', note: `expected to be flying the ${G.craft}; mode ${A.mode}` }; }
+      // (what the policy sees is a reaction time old: for a moment after boarding it still shows the dolphin)
+      if (!K || K.id !== G.craft) {
+        if (F.waitK === undefined) F.waitK = t;
+        if (t - F.waitK < 2) return { tag: 'taking wing' };
+        F.stage = 'lost';
+        return { tag: 'not aboard the flyer', note: `expected to be flying the ${G.craft}; mode ${A.mode}` };
+      }
+      F.waitK = undefined;
       if (!F[F.stage]) {
         F[F.stage] = { t0: t, clock0: C.t || 0, phase0: C.phase, i0: C.i, along0: C.along, active0: A.session.activeSec, kicks0: A.session.kicks, beats0: K.beats || 0, left: { x: s.x, z: s.z }, asked: [], phases: {}, aside: 0, notAside: 0, free: 0, out: 0, bide: 0, steps: 0, lumaFarthest: 0, clockMoved: 0, overLand: 0, far: 0, activeFlap: 0, activeGlide: 0, chapterLine: 0, landing: false };
         return { tag: F.stage === 'air1' ? 'in the air before setting off' : 'taking wing in the middle of the outing', note: F.stage === 'air1' ? `chose the ${G.craft} before the standing start was over (log chapter ${F.chapter}, open bay ${F.openBay}); the current is ${C.phase}` : `chose the ${G.craft} ${C.segT} s into a ${C.kind} (the outing's clock reads ${C.t} s)` };
@@ -108,7 +115,7 @@ export default {
       if (C.cue) ask(`cue: ${C.cue}`);
       if (H.cue && H.cue.text) ask(`cue slot: ${H.cue.text}`);
       for (const key of Object.keys(H.number || {})) ask(`number: ${key}`);
-      if (A.card) ask(`card: ${A.card}`);
+      if (A.card && A.card !== 'none') ask(`card: ${A.card}`);
       for (const m of A.markers || []) if (m.id.indexOf('cur:gate') === 0 || m.id === 'cur:home') ask(`marker: ${m.id}`);
       if (C.run) ask(`event running: ${C.run.id}`);
       if (H.prompt && /later page of the log/.test(H.prompt.text || '') && /flyer/i.test(H.prompt.text)) R.chapterLine++;
@@ -121,7 +128,7 @@ export default {
       R.far = Math.max(R.far, Math.hypot(K.x - R.left.x, K.z - R.left.z));
       // where to: a round of the bay that crosses the shore, then back to where the water was left
       const span = F.stage === 'air1' ? G.first : G.second;
-      const round = [[20, 140], [-70, 165], [-150, 95], [-95, 5], [-25, -30], [75, 45], [40, 120]];
+      const round = [[20, 140], [-70, 165], [-150, 95], [-125, -15], [-45, -75], [70, -45], [80, 60], [40, 120]];
       const to = (x, z) => { let e = Math.atan2(x - K.x, z - K.z) - K.psi; e = Math.atan2(Math.sin(e), Math.cos(e)); return clamp(e * 22, -12, 12); };
       const flapping = el < span * 0.4;
       if (flapping) R.activeFlap = A.session.activeSec - R.active0; else R.activeGlide = A.session.activeSec - R.active0 - R.activeFlap;

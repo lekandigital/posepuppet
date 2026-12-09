@@ -21,7 +21,7 @@ export default {
   describe: 'Choose a body that asks nothing (chapter 0) before setting off and again mid-outing: nothing is locked, nothing is asked in the air, the current waits, Luma bides, and the outing still ends by body.',
   seconds: 900,
   flags: 'journey&standin=flyer&length=dip&events=pod-run,narrows',
-  state: [...base.state, 'hud'],
+  // (the interface is read on demand inside the policy: sampled thirty times a second it made a quarter of an hour's samples too big for the page to hand back)
   goal: { ...base.goal, freeflight: { craft: 'flyer', first: 150, second: 75 } },
   score(o) {
     const out = base.score(o);

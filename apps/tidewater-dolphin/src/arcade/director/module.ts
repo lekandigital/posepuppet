@@ -41,6 +41,8 @@ const Q_SWIM = 1, Q_MOTES = 8;
 const Q_FIRST = 6, Q_STEP = 15;
 /** higher than this over the sea is out of the water (Luma does not follow there) */
 const OUT_OF_WATER_M = 2.5;
+/** the key shown beside the director's line when it is mirrored into Tidewater's own prompt pill (the verb's is '≈') */
+const CUE_KEY = '~';
 
 const CUES = {
   offered: 'Luma is waiting. The light on the water is today\'s current.',
@@ -322,6 +324,18 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     k.hud.cue.set(text ? { text } : null);
   };
 
+  // The default cue line is drawn underneath Tidewater's own prompt pill ("Body input live") and
+  // cannot be read there (looked at 2026-12-08; 01 found the same of its own cue). While the default
+  // prompt renderer is in use the director's line is shown in that pill too, whenever nothing else
+  // has it (a boarding prompt, a craft's hint, the verb's cue). 07's renderers draw `cue` themselves
+  // and turn this off by setting arcade.promptInVendorPill = false.
+  const mirrorCue = (): void => {
+    const pr = k.hud.prompt.get();
+    const mineNow = !!pr && pr.key === CUE_KEY;
+    if (arcade.promptInVendorPill && cueText) { if (!pr || (mineNow && pr.text !== cueText)) k.hud.prompt.set({ key: CUE_KEY, text: cueText }); }
+    else if (mineNow) k.hud.prompt.set(null);
+  };
+
   const endOuting = (finished: boolean): void => {
     const o = outing, pl = plan;
     if (!o || !pl) return;
@@ -485,7 +499,7 @@ function startDirector(k: Kernel, arcade: Arcade): void {
         armsT = up && armsWereDown ? armsT + f.dt : 0;
         if (armsT > 0.8 && performance.now() - cardSince > 3500) k.hud.card.act('done', {});
       } else cardSince = -1;
-      if (!o) { if (resultUntil >= 0 && f.t > resultUntil) { resultUntil = -1; k.hud.number.set('event', null); } return; }
+      if (!o) { if (resultUntil >= 0 && f.t > resultUntil) { resultUntil = -1; k.hud.number.set('event', null); } mirrorCue(); return; }
 
       // ---- markers: the gate, where it is, and the way home
       const seg = o.seg;
@@ -529,6 +543,7 @@ function startDirector(k: Kernel, arcade: Arcade): void {
       } else if (o.phase === 'ashore') say(CUES.ashore, 0);
       else if (o.phase === 'event') { if (cueText) { cueText = ''; k.hud.cue.set(null); } shown = false; }
       if (cueText && cueUntil !== Infinity && f.t > cueUntil) { cueText = ''; k.hud.cue.set(null); }
+      mirrorCue();
 
       // ---- the one number
       const r = o.run;
