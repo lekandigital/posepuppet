@@ -16,6 +16,7 @@
 //              frame, hold a lean too long, lean forward too long, spread their arms or sit down at
 //              the wrong moment. What is checked is that every mistake ends in a recovery, a tow
 //              back or a completed sortie, never a stuck state.
+import { withMirror } from './fly-mirror.mjs';   // the picture on the box, for captured runs only (FLY_MIRROR and --capture)
 const PLANE = process.env.FLY_PLANE ?? 'm33';
 const PERSONA = process.env.FLY_PERSONA ?? 'regular';
 const ASSIST = process.env.FLY_ASSIST ?? (PERSONA === 'regular' ? 'standard' : 'full');
@@ -29,7 +30,7 @@ export default {
   flags: `assist=${ASSIST}&persona=${PERSONA}`,
   state: ['fly', 'prompt', 'flyCourse'],
   goal: { plane: PLANE, persona: PERSONA, assist: ASSIST, seed: SEED, climbTo: PLANE === 'm33' ? 80 : 120, outM: PLANE === 'm33' ? 1500 : 3000, laps: Number(process.env.FLY_LAPS ?? 0) },
-  policy: function (s, t, mem, goal) {
+  policy: withMirror(function (s, t, mem, goal) {
     const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
     const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     const A = s.arcade;
@@ -321,7 +322,7 @@ export default {
       return { tag: 'both arms up (step off)', pose: ARMS_UP };
     }
     return { tag: mem.stage };
-  },
+  }),
   score({ mem, samples }) {
     const L = mem.log || {};
     const last = samples.at(-1)?.s?.arcade;

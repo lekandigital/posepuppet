@@ -7,6 +7,8 @@
 #   tools/playtest/policies/fly-evidence.sh look       only the stills (two minutes)
 #   tools/playtest/policies/fly-evidence.sh capture    only the three captured runs (contact sheets and clips; needs 12 GiB free)
 #
+# On the box: tools/playtest/policies/fly-box.sh evidence [all|play|look|capture] (it serves the game there
+# and sets FLY_URL and FLY_EVIDENCE_OUT). On the Mac:
 # It serves a frozen copy of this worktree on port 5300 + the worktree's number (so nothing you edit
 # meanwhile can kill a run), and stops that server at the end if it started it. Results go to
 # .local/evidence/<time>/: SUMMARY.md (one line per run and the policy's own log), each run's
@@ -18,27 +20,40 @@ cd "$ROOT"
 WHAT="${1:-all}"
 NN="$(basename "$ROOT" | sed -n 's/^\([0-9][0-9]\)-.*/\1/p')"
 PORT=$(( 5300 + 10#${NN:-0} ))
-URL="http://127.0.0.1:$PORT"
-OUT="$ROOT/.local/evidence/$(date +%Y%m%dT%H%M%S)"
+# FLY_URL: a game already served by the caller (fly-box.sh on the box); otherwise this script serves a snapshot itself
+URL="${FLY_URL:-http://127.0.0.1:$PORT}"
+OUT="${FLY_EVIDENCE_OUT:-$ROOT/.local/evidence/$(date +%Y%m%dT%H%M%S)}"
 mkdir -p "$OUT"
 SUM="$OUT/SUMMARY.md"
 say() { printf '%s\n' "$*" | tee -a "$SUM"; }
+MAC=""; [ "$(uname -s)" = Darwin ] && MAC=1
+free_gib() { df -Pk "${TW_MAC_VOLUME:-$ROOT}" | awk 'NR == 2 { printf "%d", $4 / 1048576 }'; }
 
-tools/arcade/store.sh preflight run --local > "$OUT/preflight.txt" 2>&1 || { cat "$OUT/preflight.txt"; echo "fly-evidence.sh: the Mac is under its limit for game runs; nothing was run."; exit 3; }
+if [ -n "$MAC" ]; then
+  tools/arcade/store.sh preflight run --local > "$OUT/preflight.txt" 2>&1 || { cat "$OUT/preflight.txt"; echo "fly-evidence.sh: the Mac is under its limit for game runs; nothing was run."; exit 3; }
+else
+  # the box: its floor is 12 GiB free (STORAGE.md, "Box first", rule 5)
+  echo "$(uname -n): $(free_gib) GiB free, load $(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null)" > "$OUT/preflight.txt"
+  [ "$(free_gib)" -ge 12 ] || { cat "$OUT/preflight.txt"; echo "fly-evidence.sh: under 12 GiB free here; nothing was run."; exit 3; }
+fi
 
-"$HERE/fly-snapshot-server.sh" sync > "$OUT/snapshot.txt" 2>&1 || { cat "$OUT/snapshot.txt"; exit 1; }
 STARTED=""
-if ! lsof -nP -iTCP:"$PORT" -sTCP:LISTEN > /dev/null 2>&1; then
-  "$HERE/fly-snapshot-server.sh" serve "$PORT" > "$OUT/server.log" 2>&1 &
-  STARTED=$!
-  for _ in $(seq 1 40); do grep -q 'ready in' "$OUT/server.log" 2>/dev/null && break; /bin/sleep 0.5; done
+if [ -z "${FLY_URL:-}" ]; then
+  "$HERE/fly-snapshot-server.sh" sync > "$OUT/snapshot.txt" 2>&1 || { cat "$OUT/snapshot.txt"; exit 1; }
+  if ! lsof -nP -iTCP:"$PORT" -sTCP:LISTEN > /dev/null 2>&1; then
+    "$HERE/fly-snapshot-server.sh" serve "$PORT" > "$OUT/server.log" 2>&1 &
+    STARTED=$!
+    for _ in $(seq 1 40); do grep -q 'ready in' "$OUT/server.log" 2>/dev/null && break; /bin/sleep 0.5; done
+  fi
 fi
 stop_server() { if [ -n "$STARTED" ]; then kill "$STARTED" 2>/dev/null; fi; }   # only the server this script started, by its id
 trap stop_server EXIT
 
+OF="$(cat "$ROOT/.synced-from" 2>/dev/null || echo "$(git rev-parse --abbrev-ref HEAD 2>/dev/null) at $(git rev-parse --short HEAD 2>/dev/null) ($(git status --short 2>/dev/null | wc -l | tr -d ' ') uncommitted files)")"
 say "# Seaplanes: browser evidence, $(date '+%Y-%m-%d %H:%M %Z')"
 say ""
-say "Branch $(git rev-parse --abbrev-ref HEAD) at $(git rev-parse --short HEAD) ($(git status --short | wc -l | tr -d ' ') uncommitted files), served from a snapshot on $URL. $(cat "$OUT/preflight.txt" | tail -2 | tr '\n' ' ')"
+say "Source: $OF, served on $URL. Machine: $(uname -n) ($(uname -s))${VK_ICD_FILENAMES:+, Vulkan driver $(basename "$VK_ICD_FILENAMES")}${FLY_MIRROR:+, pictures through the frame mirror}. $(tail -2 "$OUT/preflight.txt" | tr '\n' ' ')"
+[ -n "$MAC" ] || say "Times and frame rates measured here are not performance numbers for the game (the Mac is the test machine)."
 say ""
 
 run() { # run <policy> <plane> <persona> [extra play.mjs args…]
@@ -76,12 +91,12 @@ if [ "$WHAT" = all ] || [ "$WHAT" = look ]; then
   say "## Stills"; say ""; say "- $(ls "$OUT/look" 2>/dev/null | wc -l | tr -d ' ') stills in look/, and the same without the M.33's dry hull in look-wet-hull/ (compare m33-hull-from-above.jpg)"; say "- $(grep -i 'page errors' "$OUT/look.log" | head -1)"; say ""
 fi
 if [ "$WHAT" = all ] || [ "$WHAT" = capture ]; then
-  if tools/arcade/store.sh preflight capture --local > /dev/null 2>&1; then
+  if { [ -n "$MAC" ] && tools/arcade/store.sh preflight capture --local > /dev/null 2>&1; } || { [ -z "$MAC" ] && [ "$(free_gib)" -ge 14 ]; }; then
     run fly-sortie m33 regular --capture
     run fly-lap s6b regular --capture
     run fly-sortie mc72 regular --capture
   else
-    say "## Captured runs"; say ""; say "- not run: the Mac is under the 12 GiB a captured run needs"; say ""
+    say "## Captured runs"; say ""; say "- not run: this machine is under the free disk a captured run needs"; say ""
   fi
 fi
 say "Done $(date '+%H:%M %Z'). Everything is in $OUT"
