@@ -41,6 +41,8 @@ const Q_SWIM = 1, Q_MOTES = 8;
 const Q_FIRST = 6, Q_STEP = 15;
 /** higher than this over the sea is out of the water (Luma does not follow there) */
 const OUT_OF_WATER_M = 2.5;
+/** a body that flies counts as in the water only this close to it */
+const ON_THE_WATER_M = 0.8;
 /** the key shown beside the director's line when it is mirrored into Tidewater's own prompt pill (the verb's is '≈') */
 const CUE_KEY = '~';
 
@@ -120,7 +122,10 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   const quiet = (): boolean => freeBody() && !(outing && outing.phase === 'event');
   // In the water, or out of it. Luma keeps to the sea: when the player is in the air or over land
   // she bides about where they left the water (a dolphin's leap is not leaving it).
-  const wet = (p: PlayerNow): boolean => p.kind === 'swim' || (water.inWater(p.x, p.z) && p.y < sea() + OUT_OF_WATER_M);
+  // (A body that flies is in the water only when it is sitting on it. Boarding one puts the player at
+  // its perch, a few metres up; with the looser rule that perch was taken for the last place they
+  // were in the water, and she bided there, 240 m from where they had left it.)
+  const wet = (p: PlayerNow): boolean => p.kind === 'swim' || (water.inWater(p.x, p.z) && p.y < sea() + (p.free || p.kind === 'bird' || p.kind === 'fly' ? ON_THE_WATER_M : OUT_OF_WATER_M));
   let leftAt: Pt | null = null, lastWet: Pt | null = null, outT = 0, inT = 0;
   const whale = (): { x: number; y: number; z: number; yaw: number; speed: number } | null => {
     const w = app.whale;
