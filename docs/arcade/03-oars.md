@@ -4,18 +4,19 @@ Prompt 03 of the Tidewater game package (v2; continued under v3's note of 2026-1
 Fable 5.2, no helpers. Worked 2026-12-06 07:39 to 13:55 EST, 2026-12-08 09:00 to 09:20 and 18:00 to
 20:55, and 2026-12-09 from 03:55. Branch `game/03-oars`, from `game-keel-v1`. I pushed nothing.
 
-**Read this first.** The code, the models and 247 mechanical checks of rowing's own are done.
+**Read this first.** The code, the models and 249 mechanical checks of rowing's own are done.
 **Played by body in the page and passing:** an outing (board, row round a mark, come home, step
-off) in the scull, in the rowboat, seated, with whole strokes and with half strokes; the crossing;
-the power ten for a regular rower and for a whole-stroke one; the regatta in the scull, in the
-rowboat and seated; the crossing in half strokes (no mark, as it should be). All twelve `row-*`
-policies, and the contract's `tw-row` and `tw-row-boat` at the last code. **Looked at, five rounds:** both boats at rest, aboard, under way, turning, in the
-outer bay's sea, holding water and coming in, from the chase camera and from above, abeam and
-ahead: 260 staged stills in five sets, and where a picture could not settle a question, a measurement in the
-page. What the looking found is in "Level 3". **Still owed:**
-Keel's `tw-keel-seams` at the last commit (queued on the box), and
-every clip: a recorded run needs 12 GiB free on the Mac and it had 8 to 10 all day. The Mac was
-the limit throughout; the checks now run on the box.
+off) in the scull, in the rowboat, seated, with whole strokes and with half strokes; the crossing
+(and in half strokes: no mark, as it should be); the power ten for a regular rower and for a
+whole-stroke one; the regatta in the scull, in the rowboat and seated. All twelve `row-*` policies
+and Keel's five, at or after the last change that could touch them. **Looked at:** five rounds of
+staged stills (260), then **recordings** of the outing and of the regatta by body (made on the
+box, through 04's frame mirror), looked at as contact sheets and frame strips; where a picture
+could not settle a question, a measurement in the page. What the looking found, including what I
+got wrong, is in "Level 3". **What is left is for a person** (the lines are in
+`COORDINATION/HUMAN_TEST_ADDITIONS.md`), and three things I know are not right yet: in the open
+sea the chase camera still loses the shell behind a crest in about one frame in ten; she ships
+water over her deck ends out there 6 to 7 % of the time; the scull's licence is unknown.
 
 ## What was built
 
@@ -234,11 +235,11 @@ lean-to-steer are the default, as asked.
 
 ### Level 1: mechanical correctness
 
-`tools/arcade/check.sh`: all pass at `46560ee`. On the Mac: types, unit 101, controls 99, arcade
-439 in 18 files, golden signals 23 of 23, kick v2, local assets, 23 flags. On the box (where the
-checks now run first, in a copy of the worktree in the store's work area): the same, with 425
+`tools/arcade/check.sh`: all pass at `01f0db0`. On the Mac: types, unit 101, controls 99, arcade
+441 in 18 files, golden signals 23 of 23, kick v2, local assets, 23 flags. On the box (where the
+checks now run first, in a copy of the worktree in the store's work area): the same, with 427
 arcade checks and 18 of 18 golden streams, because the private real tapes stay on the Mac; the
-three tape-reading tests are then run on the Mac alone. Rowing's own are 247 in seven files:
+three tape-reading tests are then run on the Mac alone. Rowing's own are 249 in seven files:
 
 | File | Checks | What it shows |
 |---|---|---|
@@ -248,7 +249,7 @@ three tape-reading tests are then run on the Mac alone. Rowing's own are 247 in 
 | `test/arcade/row/run.ts` | 24 | The tiers, the drain, the power ten and what begins it |
 | `test/arcade/row/events.ts` | 55 | The courses against the real terrain, the far mark, ghost crews, each event from begin to end, the director's context, rivals |
 | `test/arcade/row/boats.ts` | 40 | The files the engine can read, real scale, closed hull volumes inside the skin, the physics told about the drawn oars, seats and grips, calibration |
-| `test/arcade/row/headless.ts` | 59 | **The closed loop:** a synthetic body, through the harness's performer, the tracker's continuity filter and the real body-input chain under the rowing profile, drives the real craft class and the real event classes on the real terrain, with no renderer. Each kind of rower; steering to a mark; hold water; each event from its gate to its end; the three moments of a stroke; the host's build order; **Tidewater's own recorded sea under both boats**; both blades reaching the water heeled and riding high, and each under its own sea when the sea differs from side to side; the two water points taking turns; the breeze; the free camera |
+| `test/arcade/row/headless.ts` | 61 | **The closed loop:** a synthetic body, through the harness's performer, the tracker's continuity filter and the real body-input chain under the rowing profile, drives the real craft class and the real event classes on the real terrain, with no renderer. Each kind of rower; steering to a mark; hold water; each event from its gate to its end; the three moments of a stroke; the host's build order; **Tidewater's own recorded sea under both boats**; both blades reaching the water heeled and riding high, and each under its own sea when the sea differs from side to side; the two water points taking turns; the breeze; the free camera; the chase camera kept above the sea round her |
 
 **The closed loop's numbers** (these are what the pars are set from):
 
@@ -306,7 +307,10 @@ aboard.
 | `row-crossing-lazy` (half strokes) | 12-09 05:53, **on the box** (`amd/gcn-4`) | PASS: **3.81 m a stroke, no mark**, as half strokes should earn; 98 strokes, length 0.50, first tier; 1.93 m/s |
 | `tw-tour`, `tw-breach` (Keel's, the dolphin) | 12-09 06:00, on the box | PASS: four goals of four; jumps of 1.7, 1.3 and 2.2 m |
 | `tw-row` (Keel's) | 12-09 06:06, on the box | PASS: out in 29.2 s, back in 30.5 s, stepped off; 3.9 m/s; 26 strokes |
-| `tw-row-boat` (Keel's) | 12-09 06:16, at the last commit | PASS: out in 45.5 s, back in 28.9 s, stepped off; 2.47 m/s; 30 strokes |
+| `tw-row-boat` (Keel's) | 12-09 06:16 | PASS: out in 45.5 s, back in 28.9 s, stepped off; 2.47 m/s; 30 strokes |
+| `tw-keel-seams` (Keel's) | 12-09 06:24, on the box | PASS: every seam read from outside |
+| `row-outing`, **recorded** | 12-09 06:25, on the box | PASS: 26 strokes by both counts, second tier, 4.04 m/s; out 32.2 s, back 29.9 s; stepped off |
+| `row-regatta`, **recorded**, four times | 12-09 06:35 to 07:05, on the box, the last at the last code | PASS each time: third in 144.9 s, third in 146.8, third in 145.1, **second in 142.0** (the closed loop: third in 143.7; the crews finish at 150.2, 143.0, 135.9) |
 
 The page agrees with the closed loop: the crossing 9.37 against 8.87 m a stroke, a whole-stroke ten
 4.65 against 4.64 m/s, a regular one 3.65 against 3.76, the regattas 136.3, 117.6 and 107.8 s
@@ -329,11 +333,10 @@ The sea over the shell's deck ends, as the boat reported it during these runs: u
 time aboard on the outings and the power tens (inner bay), 6.3 % on the crossing and 7.2 % on the
 seated regatta (both go out to sea), at most 12 to 29 cm.
 
-**Not yet run in the page:** `tw-keel-seams` (Keel's check of the kernel's seams, nothing of
-rowing's) at the last commit: it was queued on the box behind another session's runs when this was
-written, and the Mac was at 8 GiB again. Every other policy has passed since the last change that
-could touch it, except that the eleven rowing policies ran before the blades were set against the
-sea at the blades (a change to how the oars are drawn, not to how the boat moves).
+Every policy has passed since the last change that could touch it, with one caveat: the eleven
+rowing policies that ran on the Mac ran before the blades were set against the sea at the blades
+and before the camera was lifted over the sea (changes to what is drawn and where the camera is,
+not to how the boat moves); `row-outing` and `row-regatta` have passed since.
 
 ### Level 3: looked at
 
@@ -384,12 +387,30 @@ at full size. The third set's sheets and the fifth's two blade close-ups are in 
   found I had misread the third, and a fifth that found nothing: that is where the looking stops
   until there is a clip to look at.
 
-**What a still cannot tell** and no clip exists to tell: the surge on each stroke, the water
-going by, the row of puddles astern, the camera's follow, whether the froth at the blade is too
-much or too little, how the boat sits through a whole swell. A recorded run needs 12 GiB free on
-the Mac; it had 8 to 10. Not looked at at all: the events' gates, lanes and ghost crews in the
-page (the regatta's runs passed; nobody has seen them), `?noArcade` beside the pristine build,
-light and dark (rowing adds no surface of its own: it fills the kernel's slots), Safari.
+**Round 6 (06:25 to 07:05), the recordings.** The Mac never had the 12 GiB a recording needs; the
+box did it, through 04's `fly-box.sh` and its frame mirror (the picture reaches the recording up
+to a second late and at 15 to 19 frames a second: good for looking, useless for timing).
+
+- **The outing** (inner bay): the swim to the float, boarding with both arms, leaving the float,
+  under way, round the mark, home, running down, stepping off. Under way she reads as a boat being
+  rowed: the oars swing with the body, there is a splash at each catch, white water beside her,
+  a row of puddles astern, the day gate's posts and its label ahead. Nothing wrong found.
+- **The regatta** (out through the mouth of the bay): the start gate and its card, the clock, the
+  place and the gap to the nearest crew, lane buoys either side, the finish gate, the result.
+  **And a frame of open sea with a number on it:** from a trough, the wave in front of the low
+  camera hid the whole boat. In the second recording, counted over the open-sea leg: the boat out
+  of sight in 4 frames of 24 and the camera under the surface in 2. Changed three times and
+  recorded each time: the camera is kept above the highest sea known round her (where the camera
+  is, taken a third of a second ahead; amidships; at her stern point), holds a line to her deck
+  over her stern point, and stays up for about four seconds after a crest. **At the last code:
+  out of sight in about 5 frames of 48, under the surface in none.** On calm water the camera is
+  where it was. The ghost crews are lights and names at the edge of the picture: I could find a
+  name in a frame, not a crew. Whether that is enough to race against is a person's to say.
+
+**What is still not looked at:** `?noArcade` beside the pristine build (the golden signals and
+Keel's seams check pass); light and dark (rowing adds no surface of its own: it fills the
+kernel's slots); Safari; anything at a real frame rate on the Mac in motion (every recording is
+the box's, at a quarter of the Mac's frame rate).
 
 Earlier, for the record: on 6 December I called the scull's cockpit dry from one still and it was
 not (her hull volume was not registered in that render; her cockpit floor lies at her waterline).
@@ -422,28 +443,31 @@ Lines are in `COORDINATION/HUMAN_TEST_ADDITIONS.md` (03-oars).
 | A rowing boat feels half the wind, and a resting rower lays the blades on the water | The whole of a 7 m/s breeze sails a shell with 3.5 N of drag at 1 m/s off at over a metre a second and beat a rower paddling in. Half is the wind at the water in the lee of the island; blades on the water are what a sculler does to sit still |
 | White water where a pulling blade's loom enters the sea | So that the pull can be seen from the chase camera, 6 m astern, where the blades are a few pixels |
 | The pull's depth is given by the blade's tip, 32 cm under | A depth given for the blade's middle on its axis leaves the upper half of a squared blade in the air on a sloping oar. I mistook that for clear water for an hour; the stills were right |
+| The chase camera is lifted over the sea round her, and stays up for the next crest | Two recordings of the regatta: a frame of sea with a number on it, and frames from under the surface. Low and close is right on flat water and loses the boat in a metre of sea |
 | A boat in hand stays where she is while the free camera is out | The fleet passes "not active" for its craft in hand then; taken as "nobody aboard" it sent her home |
 | The tests run on the box first; the real tapes do not go there | Lekan's instruction of 2026-12-08 (box first). The tapes are private landmark recordings of real people and stay on the Mac; the three tests that read them are run there |
 
 ## What is left
 
-1. **Clips** (none exist): the outing and the regatta with `--capture`, at most three kept, and
-   then the things only a clip can show: the surge on each stroke, the puddles astern, the
-   camera's follow, the events' gates, lanes and ghost crews. On the Mac a recording needs 12 GiB
-   free (it had 8 to 10 all of 9 December). On the box: `tools/playtest/policies/fly-box.sh sync`,
-   `serve`, `run 'node tools/playtest/play.mjs tidewater --policy=row-outing --inject --capture
-   --out="$W/out/row-outing"'`, `fetch row-outing` (the policy is already wrapped in 04's
-   `withMirror`, which gives a captured run its picture there; 04 had not yet reported whether a
-   captured run through the mirror is good when this was written). Its two play slots were taken
-   back to back by another session's evidence script all morning: a third session's run waits a
-   long time.
-2. `tw-keel-seams` at the last commit (`tools/playtest/policies/fly-box.sh run 'tools/arcade/check.sh --play'`,
-   or on the Mac when it has room).
-3. Known and not done: the craft's chase camera is still not kept out of the float or other craft
-   (raised near home instead; a request to the kernel is filed); the rowboat still lies hidden
-   behind the M.33 (a layout question for Lekan from Keel); the scull's regatta runs out to sea,
-   where she ships water over her ends 7 % of the time (a request to 08 and 02 about weather is
-   filed); no real tape of a rower who hinges, or of one side-on, exists.
+1. **For a person:** everything in `COORDINATION/HUMAN_TEST_ADDITIONS.md` under 03-oars. First:
+   whether an air stroke feels connected to the blades, and whether leaning is the way to steer.
+2. **The camera in the open sea.** She is out of sight behind a crest in about one frame in ten
+   out there. More height buys it and costs the low camera; the fleet's chase camera (a frozen
+   file) could also be told to look for her (a request to the kernel is filed about the camera and
+   the float; this belongs with it). Or the weather: see 3.
+3. **A rowing day's weather.** Tidewater's default sea is a metre either way outside the bay; the
+   scull's 500 m go out into it, and she ships water over her ends 6 to 7 % of the time there. A
+   request to 08 and 02 is filed (an event card that asks for a calm).
+4. Known and not done: the craft's chase camera is still not kept out of the float or other craft
+   (raised near home instead); the rowboat still lies hidden behind the M.33 (a layout question
+   for Lekan from Keel); no real tape of a rower who hinges, or of one side-on, exists; the
+   scull's licence.
+
+To record again: `tools/playtest/policies/fly-box.sh sync`, `serve`, `run 'node
+tools/playtest/play.mjs tidewater --policy=row-regatta --inject --capture
+--out="$W/out/row-regatta"'`, `fetch row-regatta`, `stop` (04's script, unchanged on this branch;
+the box's two play slots are shared by every session playing there). On the Mac a recording
+needs 12 GiB free.
 
 ## For First Light
 
