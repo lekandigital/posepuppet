@@ -1,0 +1,781 @@
+{
+ "at": "2026-12-09T08:02:06.848Z",
+ "url": "http://127.0.0.1:5261",
+ "runs": 2,
+ "worlds": {
+  "legacy": {
+   "loadMs": 22213,
+   "world": "legacy",
+   "size": 2048,
+   "res": 2048,
+   "texel": 1,
+   "terrainMs": {
+    "gridA": 42,
+    "gridB": 936,
+    "upsample": 222,
+    "detail": 365,
+    "features": 69,
+    "scarp": 29,
+    "seabed": 365,
+    "masks": 532,
+    "border": 13,
+    "total": 2573
+   },
+   "vegetationMs": {
+    "scatter": 1261.699999988079,
+    "mask": 219.5,
+    "total": 1610.699999988079,
+    "bake": 8.200000002980232
+   },
+   "vegetation": {
+    "palms": 233,
+    "bananas": 188,
+    "understory": 44816,
+    "monsteras": 1693,
+    "broadleaf": 110,
+    "canopy": 18343,
+    "grass": null
+   },
+   "rocks": 714,
+   "colliders": 1103,
+   "swimField": {
+    "cells": 1048576,
+    "ms": 724
+   },
+   "shoreFieldRes": 512,
+   "jsHeapMB": 449,
+   "canvas": [
+    1440,
+    810
+   ],
+   "adapter": "nvidia ampere",
+   "views": {
+    "beach": {
+     "wall": 7.962,
+     "gpu": 4.871,
+     "gpuMedian": 4.864,
+     "cpu": 4.685,
+     "passes": [
+      [
+       "water + transparent",
+       1.005
+      ],
+      [
+       "opaque",
+       0.819
+      ],
+      [
+       "Clouds Trace",
+       0.445
+      ],
+      [
+       "TAAU",
+       0.329
+      ],
+      [
+       "haze march",
+       0.227
+      ],
+      [
+       "Clouds Panorama",
+       0.209
+      ]
+     ]
+    },
+    "pier": {
+     "wall": 8.494,
+     "gpu": 5.111,
+     "gpuMedian": 5.116,
+     "cpu": 4.683,
+     "passes": [
+      [
+       "water + transparent",
+       1.132
+      ],
+      [
+       "opaque",
+       0.85
+      ],
+      [
+       "Clouds Trace",
+       0.43
+      ],
+      [
+       "TAAU",
+       0.334
+      ],
+      [
+       "refraction",
+       0.327
+      ],
+      [
+       "haze march",
+       0.228
+      ]
+     ]
+    },
+    "sunGlitter": {
+     "wall": 7.467,
+     "gpu": 5.274,
+     "gpuMedian": 5.271,
+     "cpu": 4.243,
+     "passes": [
+      [
+       "water + transparent",
+       0.948
+      ],
+      [
+       "opaque",
+       0.944
+      ],
+      [
+       "refraction",
+       0.52
+      ],
+      [
+       "Clouds Trace",
+       0.466
+      ],
+      [
+       "TAAU",
+       0.333
+      ],
+      [
+       "haze march",
+       0.227
+      ]
+     ]
+    },
+    "village": {
+     "wall": 6.66,
+     "gpu": 4.747,
+     "gpuMedian": 4.764,
+     "cpu": 3.703,
+     "passes": [
+      [
+       "opaque",
+       1.615
+      ],
+      [
+       "Clouds Trace",
+       0.433
+      ],
+      [
+       "TAAU",
+       0.338
+      ],
+      [
+       "haze march",
+       0.232
+      ],
+      [
+       "Clouds Panorama",
+       0.208
+      ],
+      [
+       "GTAO",
+       0.162
+      ]
+     ]
+    },
+    "underwater": {
+     "wall": 6.388,
+     "gpu": 4.069,
+     "gpuMedian": 4.074,
+     "cpu": 3.627,
+     "passes": [
+      [
+       "opaque",
+       1.081
+      ],
+      [
+       "refraction",
+       0.439
+      ],
+      [
+       "TAAU",
+       0.334
+      ],
+      [
+       "water + transparent",
+       0.223
+      ],
+      [
+       "Clouds Panorama",
+       0.206
+      ],
+      [
+       "underwater shafts",
+       0.143
+      ]
+     ]
+    },
+    "aerial": {
+     "wall": 8.048,
+     "gpu": 5.067,
+     "gpuMedian": 5.075,
+     "cpu": 4.092,
+     "passes": [
+      [
+       "opaque",
+       1.3
+      ],
+      [
+       "water + transparent",
+       0.96
+      ],
+      [
+       "TAAU",
+       0.337
+      ],
+      [
+       "refraction",
+       0.334
+      ],
+      [
+       "haze march",
+       0.245
+      ],
+      [
+       "final (grade + tonemap)",
+       0.233
+      ]
+     ]
+    },
+    "palms": {
+     "wall": 6.514,
+     "gpu": 4.915,
+     "gpuMedian": 4.93,
+     "cpu": 3.246,
+     "passes": [
+      [
+       "opaque",
+       1.591
+      ],
+      [
+       "Clouds Trace",
+       0.46
+      ],
+      [
+       "TAAU",
+       0.334
+      ],
+      [
+       "final (grade + tonemap)",
+       0.229
+      ],
+      [
+       "haze march",
+       0.228
+      ],
+      [
+       "Clouds Panorama",
+       0.211
+      ]
+     ]
+    }
+   }
+  },
+  "archipelago": {
+   "loadMs": 34111,
+   "world": "archipelago",
+   "size": 8192,
+   "res": 4096,
+   "texel": 2,
+   "terrainMs": {
+    "coast": 939,
+    "gridA": 353,
+    "profile": 3496,
+    "detail": 352,
+    "features": 60,
+    "scarp": 9,
+    "seabed": 488,
+    "masks": 995,
+    "border": 51,
+    "total": 6743,
+    "coastField": {
+     "band": 156.1000000089407,
+     "total": 939.2999999970198
+    }
+   },
+   "vegetationMs": {
+    "scatter": 3208.800000011921,
+    "mask": 761.1999999880791,
+    "total": 4377.600000008941,
+    "bake": 7.5999999940395355
+   },
+   "vegetation": {
+    "palms": 1584,
+    "bananas": 289,
+    "understory": 163776,
+    "monsteras": 4356,
+    "broadleaf": 427,
+    "canopy": 61854,
+    "grass": null
+   },
+   "rocks": 2814,
+   "colliders": 1983,
+   "swimField": {
+    "cells": 3303690,
+    "ms": 2023
+   },
+   "shoreFieldRes": 2048,
+   "jsHeapMB": 843,
+   "canvas": [
+    1440,
+    810
+   ],
+   "adapter": "nvidia ampere",
+   "views": {
+    "beach": {
+     "wall": 8.005,
+     "gpu": 5.301,
+     "gpuMedian": 5.294,
+     "cpu": 4.799,
+     "passes": [
+      [
+       "water + transparent",
+       1.345
+      ],
+      [
+       "opaque",
+       0.903
+      ],
+      [
+       "Clouds Trace",
+       0.442
+      ],
+      [
+       "TAAU",
+       0.329
+      ],
+      [
+       "refraction",
+       0.231
+      ],
+      [
+       "haze march",
+       0.225
+      ]
+     ]
+    },
+    "pier": {
+     "wall": 8.703,
+     "gpu": 5.122,
+     "gpuMedian": 5.13,
+     "cpu": 4.529,
+     "passes": [
+      [
+       "water + transparent",
+       1.142
+      ],
+      [
+       "opaque",
+       0.867
+      ],
+      [
+       "Clouds Trace",
+       0.428
+      ],
+      [
+       "TAAU",
+       0.334
+      ],
+      [
+       "refraction",
+       0.306
+      ],
+      [
+       "haze march",
+       0.224
+      ]
+     ]
+    },
+    "sunGlitter": {
+     "wall": 7.598,
+     "gpu": 5.439,
+     "gpuMedian": 5.443,
+     "cpu": 4.078,
+     "passes": [
+      [
+       "opaque",
+       1.135
+      ],
+      [
+       "water + transparent",
+       0.947
+      ],
+      [
+       "refraction",
+       0.514
+      ],
+      [
+       "Clouds Trace",
+       0.446
+      ],
+      [
+       "TAAU",
+       0.334
+      ],
+      [
+       "haze march",
+       0.224
+      ]
+     ]
+    },
+    "village": {
+     "wall": 6.684,
+     "gpu": 4.884,
+     "gpuMedian": 4.904,
+     "cpu": 3.687,
+     "passes": [
+      [
+       "opaque",
+       1.734
+      ],
+      [
+       "Clouds Trace",
+       0.432
+      ],
+      [
+       "TAAU",
+       0.337
+      ],
+      [
+       "haze march",
+       0.231
+      ],
+      [
+       "Clouds Panorama",
+       0.207
+      ],
+      [
+       "GTAO",
+       0.163
+      ]
+     ]
+    },
+    "underwater": {
+     "wall": 6.309,
+     "gpu": 3.768,
+     "gpuMedian": 3.774,
+     "cpu": 3.997,
+     "passes": [
+      [
+       "opaque",
+       0.893
+      ],
+      [
+       "TAAU",
+       0.328
+      ],
+      [
+       "refraction",
+       0.285
+      ],
+      [
+       "water + transparent",
+       0.253
+      ],
+      [
+       "Clouds Panorama",
+       0.206
+      ],
+      [
+       "underwater shafts",
+       0.167
+      ]
+     ]
+    },
+    "aerial": {
+     "wall": 7.349,
+     "gpu": 4.977,
+     "gpuMedian": 4.987,
+     "cpu": 4.073,
+     "passes": [
+      [
+       "opaque",
+       1.295
+      ],
+      [
+       "water + transparent",
+       0.89
+      ],
+      [
+       "TAAU",
+       0.336
+      ],
+      [
+       "refraction",
+       0.328
+      ],
+      [
+       "haze march",
+       0.242
+      ],
+      [
+       "final (grade + tonemap)",
+       0.228
+      ]
+     ]
+    },
+    "palms": {
+     "wall": 6.842,
+     "gpu": 5.121,
+     "gpuMedian": 5.125,
+     "cpu": 3.481,
+     "passes": [
+      [
+       "opaque",
+       1.769
+      ],
+      [
+       "Clouds Trace",
+       0.432
+      ],
+      [
+       "TAAU",
+       0.335
+      ],
+      [
+       "final (grade + tonemap)",
+       0.228
+      ],
+      [
+       "haze march",
+       0.227
+      ],
+      [
+       "water + transparent",
+       0.218
+      ]
+     ]
+    },
+    "aerialNui": {
+     "wall": 6.517,
+     "gpu": 4.336,
+     "gpuMedian": 4.32,
+     "cpu": 3.445,
+     "passes": [
+      [
+       "water + transparent",
+       1.096
+      ],
+      [
+       "opaque",
+       0.725
+      ],
+      [
+       "TAAU",
+       0.335
+      ],
+      [
+       "Clouds Panorama",
+       0.235
+      ],
+      [
+       "haze march",
+       0.231
+      ],
+      [
+       "refraction",
+       0.224
+      ]
+     ]
+    },
+    "aerialSound": {
+     "wall": 7.816,
+     "gpu": 4.76,
+     "gpuMedian": 4.755,
+     "cpu": 3.702,
+     "passes": [
+      [
+       "water + transparent",
+       0.924
+      ],
+      [
+       "opaque",
+       0.854
+      ],
+      [
+       "Clouds Trace",
+       0.465
+      ],
+      [
+       "TAAU",
+       0.333
+      ],
+      [
+       "refraction",
+       0.279
+      ],
+      [
+       "haze march",
+       0.235
+      ]
+     ]
+    },
+    "seaSound": {
+     "wall": 7.608,
+     "gpu": 5.083,
+     "gpuMedian": 5.083,
+     "cpu": 3.968,
+     "passes": [
+      [
+       "opaque",
+       1.282
+      ],
+      [
+       "water + transparent",
+       0.782
+      ],
+      [
+       "Clouds Trace",
+       0.458
+      ],
+      [
+       "TAAU",
+       0.334
+      ],
+      [
+       "refraction",
+       0.284
+      ],
+      [
+       "haze march",
+       0.234
+      ]
+     ]
+    },
+    "groundSoundBeach": {
+     "wall": 6.114,
+     "gpu": 4.64,
+     "gpuMedian": 4.687,
+     "cpu": 2.943,
+     "passes": [
+      [
+       "opaque",
+       1.033
+      ],
+      [
+       "Clouds Trace",
+       0.495
+      ],
+      [
+       "TAAU",
+       0.33
+      ],
+      [
+       "haze march",
+       0.226
+      ],
+      [
+       "Clouds Panorama",
+       0.211
+      ],
+      [
+       "medium",
+       0.205
+      ]
+     ]
+    },
+    "underSound": {
+     "wall": 6.563,
+     "gpu": 4.407,
+     "gpuMedian": 4.417,
+     "cpu": 3.632,
+     "passes": [
+      [
+       "opaque",
+       1.416
+      ],
+      [
+       "water + transparent",
+       0.5
+      ],
+      [
+       "TAAU",
+       0.334
+      ],
+      [
+       "refraction",
+       0.229
+      ],
+      [
+       "Clouds Panorama",
+       0.209
+      ],
+      [
+       "underwater shafts",
+       0.18
+      ]
+     ]
+    },
+    "flightRim": {
+     "wall": 5.991,
+     "gpu": 4.222,
+     "gpuMedian": 4.22,
+     "cpu": 3.045,
+     "passes": [
+      [
+       "opaque",
+       0.858
+      ],
+      [
+       "Clouds Trace",
+       0.49
+      ],
+      [
+       "water + transparent",
+       0.337
+      ],
+      [
+       "TAAU",
+       0.329
+      ],
+      [
+       "haze march",
+       0.233
+      ],
+      [
+       "final (grade + tonemap)",
+       0.222
+      ]
+     ]
+    },
+    "flightChannel": {
+     "wall": 6.056,
+     "gpu": 4.37,
+     "gpuMedian": 4.367,
+     "cpu": 2.89,
+     "passes": [
+      [
+       "water + transparent",
+       0.755
+      ],
+      [
+       "opaque",
+       0.626
+      ],
+      [
+       "Clouds Trace",
+       0.467
+      ],
+      [
+       "TAAU",
+       0.33
+      ],
+      [
+       "haze march",
+       0.237
+      ],
+      [
+       "refraction",
+       0.227
+      ]
+     ]
+    }
+   }
+  }
+ }
+}

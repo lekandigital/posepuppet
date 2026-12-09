@@ -1,0 +1,125 @@
+{
+ "world": "legacy",
+ "at": "2026-12-09T07:49:47.963Z",
+ "views": {
+  "aerialHome": {
+   "p": [
+    80,
+    300,
+    560
+   ],
+   "yaw": 0.05,
+   "pitch": -0.42,
+   "time": 15,
+   "legacy": true,
+   "cameraY": 300,
+   "groundAtCamera": -18.13095474243164,
+   "lodNodes": 18,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "seaHome": {
+   "p": [
+    10,
+    2.2,
+    430
+   ],
+   "yaw": 0,
+   "pitch": 0.1,
+   "time": 16.2,
+   "legacy": true,
+   "cameraY": 2.2,
+   "groundAtCamera": -23.47461748123169,
+   "lodNodes": 49,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "seaSouth": {
+   "p": [
+    0,
+    3,
+    1500
+   ],
+   "yaw": 0,
+   "pitch": 0.06,
+   "time": 15.5,
+   "legacy": true,
+   "cameraY": 3,
+   "groundAtCamera": -90,
+   "lodNodes": 16,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "groundBeach": {
+   "p": [
+    15,
+    3,
+    -58
+   ],
+   "yaw": 3.141592653589793,
+   "pitch": -0.08,
+   "time": 16.2,
+   "legacy": true,
+   "cameraY": 3,
+   "groundAtCamera": 1.2030624747276306,
+   "lodNodes": 64,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "groundVillage": {
+   "p": [
+    62,
+    7,
+    -62
+   ],
+   "yaw": 0.34,
+   "pitch": 0.02,
+   "time": 15.5,
+   "legacy": true,
+   "cameraY": 7,
+   "groundAtCamera": 1.3242548704147339,
+   "lodNodes": 57,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "underHome": {
+   "p": [
+    -70,
+    -2.5,
+    50
+   ],
+   "yaw": 2.5132741228718345,
+   "pitch": 0.25,
+   "time": 13,
+   "legacy": true,
+   "cameraY": -2.5,
+   "groundAtCamera": -2.9524806141853333,
+   "lodNodes": 62,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "flightClimbOut": {
+   "p": [
+    -60,
+    130,
+    520
+   ],
+   "yaw": 0.12,
+   "pitch": -0.12,
+   "time": 16,
+   "legacy": true,
+   "cameraY": 130,
+   "groundAtCamera": -26.93254566192627,
+   "lodNodes": 21,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  }
+ }
+}

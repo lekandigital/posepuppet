@@ -1,0 +1,488 @@
+{
+ "world": "Moanara Isles",
+ "size": 8192,
+ "res": 4096,
+ "texel": 2,
+ "buildMs": 8170,
+ "timings": {
+  "coast": 1017,
+  "gridA": 381,
+  "profile": 4389,
+  "detail": 418,
+  "features": 69,
+  "scarp": 11,
+  "seabed": 513,
+  "masks": 1172,
+  "border": 72,
+  "total": 8042,
+  "coastField": {
+   "band": 131.995515,
+   "total": 1016.3780280000001
+  }
+ },
+ "rssMB": 562,
+ "land": {
+  "dryLand_m2": 3802360,
+  "target_m2": 3745851,
+  "vsTarget_pct": 1.509,
+  "footballFields": 710.56,
+  "nui_m2": 3296452,
+  "iti_m2": 449404,
+  "stacksOutsideFootprints_m2": 56504,
+  "nuiShare": 0.88,
+  "maxHeight_m": 580.4,
+  "maxAt": [
+   215,
+   -727
+  ],
+  "nuiMax_m": 580.4,
+  "itiMax_m": 264.5
+ },
+ "slopes": {
+  "landTexels": 941257,
+  "steeper30deg": 0.649,
+  "steeper45deg": 0.429,
+  "steeper60deg": 0.2,
+  "gentlerThan10deg": 0.119,
+  "below20m": 0.27
+ },
+ "seaStacks": [
+  {
+   "x": -1335,
+   "z": 748,
+   "r": 20,
+   "h": 30,
+   "coastDistance": 39.3,
+   "top": 29.2
+  },
+  {
+   "x": -1372,
+   "z": 716,
+   "r": 12,
+   "h": 17,
+   "coastDistance": 39.9,
+   "top": 17.6
+  },
+  {
+   "x": -1296,
+   "z": 772,
+   "r": 11,
+   "h": 12,
+   "coastDistance": 43.6,
+   "top": 11.9
+  },
+  {
+   "x": -1492,
+   "z": 470,
+   "r": 17,
+   "h": 24,
+   "coastDistance": 33.5,
+   "top": 23.5
+  },
+  {
+   "x": -1512,
+   "z": 512,
+   "r": 11,
+   "h": 13,
+   "coastDistance": 44.8,
+   "top": 13.4
+  },
+  {
+   "x": -388,
+   "z": 322,
+   "r": 19,
+   "h": 27,
+   "coastDistance": 29.4,
+   "top": 27.6
+  },
+  {
+   "x": -432.2233964348568,
+   "z": 383.2596631704063,
+   "r": 11,
+   "h": 14,
+   "coastDistance": 31.3,
+   "top": 14.8
+  },
+  {
+   "x": -768.8883017825716,
+   "z": 248.62983158520316,
+   "r": 14,
+   "h": 19,
+   "coastDistance": 30.1,
+   "top": 19.9
+  },
+  {
+   "x": 431.40779881161893,
+   "z": 273.08655439013546,
+   "r": 19,
+   "h": 28,
+   "coastDistance": 31.6,
+   "top": 29.3
+  },
+  {
+   "x": 500.80294036547406,
+   "z": 256.0727041593338,
+   "r": 11,
+   "h": 13,
+   "coastDistance": 30,
+   "top": 12.6
+  },
+  {
+   "x": 412,
+   "z": 286,
+   "r": 9,
+   "h": 10,
+   "coastDistance": 54.8,
+   "top": 10.9
+  },
+  {
+   "x": 770,
+   "z": 470,
+   "r": 16,
+   "h": 21,
+   "coastDistance": 37.8,
+   "top": 21.6
+  },
+  {
+   "x": 1023.0865543901355,
+   "z": 540.5922011883811,
+   "r": 19,
+   "h": 26,
+   "coastDistance": 30.3,
+   "top": 25.8
+  },
+  {
+   "x": 1040,
+   "z": 512,
+   "r": 11,
+   "h": 12,
+   "coastDistance": 30.9,
+   "top": 12.3
+  },
+  {
+   "x": 1392,
+   "z": 352,
+   "r": 16,
+   "h": 20,
+   "coastDistance": 34.5,
+   "top": 19.7
+  },
+  {
+   "x": 1145.7573593128807,
+   "z": -1122.2426406871193,
+   "r": 20,
+   "h": 31,
+   "coastDistance": 29.8,
+   "top": 30.8
+  },
+  {
+   "x": 1184,
+   "z": -1090,
+   "r": 12,
+   "h": 15,
+   "coastDistance": 30.3,
+   "top": 15.3
+  },
+  {
+   "x": -222,
+   "z": -2000,
+   "r": 19,
+   "h": 28,
+   "coastDistance": 51.3,
+   "top": 28
+  },
+  {
+   "x": -262,
+   "z": -1985,
+   "r": 11,
+   "h": 13,
+   "coastDistance": 37.3,
+   "top": 13.8
+  },
+  {
+   "x": 236,
+   "z": -2716,
+   "r": 14,
+   "h": 19,
+   "coastDistance": 32.9,
+   "top": 19.3
+  },
+  {
+   "x": -86.24264068711929,
+   "z": -2266.242640687119,
+   "r": 14,
+   "h": 18,
+   "coastDistance": 29.9,
+   "top": 17.6
+  },
+  {
+   "x": 1114,
+   "z": -1528,
+   "r": 16,
+   "h": 22,
+   "coastDistance": 31.6,
+   "top": 22.1
+  },
+  {
+   "x": 262,
+   "z": -1596,
+   "r": 12,
+   "h": 16,
+   "coastDistance": 32.2,
+   "top": 16.4
+  },
+  {
+   "x": 955.1116982174284,
+   "z": -2461.370168414797,
+   "r": 12,
+   "h": 15,
+   "coastDistance": 31.3,
+   "top": 15.7
+  }
+ ],
+ "seaStacksOnLand": 0,
+ "plugs": [
+  {
+   "x": 240,
+   "z": -728,
+   "r": 118,
+   "h": 92,
+   "top": 561.2,
+   "coastDistance": -320
+  },
+  {
+   "x": 52,
+   "z": -792,
+   "r": 74,
+   "h": 58,
+   "top": 504.9,
+   "coastDistance": -300
+  },
+  {
+   "x": -412,
+   "z": -1425,
+   "r": 58,
+   "h": 52,
+   "top": 331,
+   "coastDistance": -205
+  },
+  {
+   "x": 752,
+   "z": -842,
+   "r": 62,
+   "h": 44,
+   "top": 353.2,
+   "coastDistance": -260
+  },
+  {
+   "x": -690,
+   "z": -372,
+   "r": 54,
+   "h": 40,
+   "top": 184.8,
+   "coastDistance": -128
+  },
+  {
+   "x": 502,
+   "z": -2152,
+   "r": 60,
+   "h": 46,
+   "top": 259.4,
+   "coastDistance": -161
+  }
+ ],
+ "homeCove": {
+  "beach x=10 z=-42 (shoreline)": {
+   "h": -0.29,
+   "coast": 5.7
+  },
+  "beach x=-90 z=-42": {
+   "h": 0,
+   "coast": -0.1
+  },
+  "beach x=90 z=-42": {
+   "h": 0.42,
+   "coast": -6.4
+  },
+  "surf probe x=0 z=12": {
+   "h": -2.7,
+   "coast": 58.3
+  },
+  "surf probe x=-100 z=12": {
+   "h": -0.4,
+   "coast": 5.5
+  },
+  "surf probe x=140 z=12": {
+   "h": -0.37,
+   "coast": 4.7
+  },
+  "pier foot (55,-64)": {
+   "h": 1.56,
+   "coast": -21.4
+  },
+  "pier end (55,40)": {
+   "h": -4.49,
+   "coast": 77.9
+  },
+  "boat dock (64.5,36.5)": {
+   "h": -4.27,
+   "coast": 69.1
+  },
+  "village centre (40,-118)": {
+   "h": 3.66,
+   "coast": -69.7
+  },
+  "walker start (53.6,-77)": {
+   "h": 2.36,
+   "coast": -33.3
+  },
+  "dolphin spawn (0,66)": {
+   "h": -6.14,
+   "coast": 112.2
+  },
+  "float west end (14,-1.6)": {
+   "h": -2.01,
+   "coast": 46
+  },
+  "float east end (53.5,-1.6)": {
+   "h": -2.06,
+   "coast": 39.5
+  },
+  "M.33 berth (44,3.4)": {
+   "h": -2.39,
+   "coast": 45.6
+  },
+  "S.6B berth (21,1.8)": {
+   "h": -2.3,
+   "coast": 48.9
+  },
+  "rowboat berth (41.5,-3.8)": {
+   "h": -1.94,
+   "coast": 39.3
+  },
+  "stand-off (36,-1.6)": {
+   "h": -2.11,
+   "coast": 43.2
+  },
+  "dolphin return (36,18.4)": {
+   "h": -3.17,
+   "coast": 62.1
+  },
+  "reef (WORLD.reef)": {
+   "h": -1.66,
+   "coast": 56.6
+  },
+  "wreck (56,114)": {
+   "h": -15.28,
+   "coast": 98
+  },
+  "temple (4.5,140)": {
+   "h": -20.67,
+   "coast": 155.6
+  },
+  "kelp (65,114)": {
+   "h": -12.99,
+   "coast": 90.5
+  },
+  "tour (25,95)": {
+   "h": -16.47,
+   "coast": 118.9
+  },
+  "meadow (50,74)": {
+   "h": -6.32,
+   "coast": 90.1
+  },
+  "meadow (100,121)": {
+   "h": -7.87,
+   "coast": 70.5
+  },
+  "sunken wood (80,64)": {
+   "h": -4.43,
+   "coast": 59.4
+  },
+  "shells (14,24)": {
+   "h": -3.36,
+   "coast": 71.4
+  },
+  "row mark (-12,46)": {
+   "h": -4.56,
+   "coast": 92.3
+  },
+  "row mark (12,34)": {
+   "h": -4.03,
+   "coast": 81.1
+  },
+  "lighthouse cand. (222,132)": {
+   "h": -3.07,
+   "coast": 36.4
+  },
+  "lighthouse cand. (-208,44)": {
+   "h": 12.84,
+   "coast": -6.1
+  },
+  "sea 300 m south (0,300)": {
+   "h": -20.18,
+   "coast": 266.6
+  },
+  "sea 600 m south (0,600)": {
+   "h": -30.94,
+   "coast": 499.7
+  }
+ },
+ "skylinePanels": [
+  {
+   "panel": 1,
+   "label": "home cove from 450 m south",
+   "from": [
+    10,
+    420
+   ],
+   "headingDeg": 0
+  },
+  {
+   "panel": 2,
+   "label": "Nui from 1.5 km south",
+   "from": [
+    0,
+    2200
+   ],
+   "headingDeg": 0
+  },
+  {
+   "panel": 3,
+   "label": "south-west lobe from the west",
+   "from": [
+    -2300,
+    350
+   ],
+   "headingDeg": 90
+  },
+  {
+   "panel": 4,
+   "label": "the Sound from its mouth (east)",
+   "from": [
+    1700,
+    -1500
+   ],
+   "headingDeg": 262
+  },
+  {
+   "panel": 5,
+   "label": "the channel and Iti from the west",
+   "from": [
+    -1100,
+    -2250
+   ],
+   "headingDeg": 95
+  },
+  {
+   "panel": 6,
+   "label": "Iti from the north",
+   "from": [
+    500,
+    -3600
+   ],
+   "headingDeg": 180
+  }
+ ]
+}

@@ -1,0 +1,514 @@
+{
+ "world": "archipelago",
+ "at": "2026-12-09T08:00:10.450Z",
+ "views": {
+  "aerialAll": {
+   "p": [
+    -150,
+    2600,
+    1700
+   ],
+   "yaw": 0,
+   "pitch": -0.86,
+   "time": 14.5,
+   "cameraY": 2600,
+   "groundAtCamera": -76.54247856140137,
+   "lodNodes": 12,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "aerialNui": {
+   "p": [
+    -100,
+    1250,
+    1500
+   ],
+   "yaw": 0,
+   "pitch": -0.62,
+   "time": 15,
+   "cameraY": 1250,
+   "groundAtCamera": -71.64789772033691,
+   "lodNodes": 19,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "aerialHome": {
+   "p": [
+    80,
+    300,
+    560
+   ],
+   "yaw": 0.05,
+   "pitch": -0.42,
+   "time": 15,
+   "legacy": true,
+   "cameraY": 300,
+   "groundAtCamera": -27.553963661193848,
+   "lodNodes": 30,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "aerialSound": {
+   "p": [
+    1500,
+    620,
+    -2250
+   ],
+   "yaw": 2.35,
+   "pitch": -0.42,
+   "time": 10,
+   "cameraY": 620,
+   "groundAtCamera": -35.58211326599121,
+   "lodNodes": 27,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "aerialSummit": {
+   "p": [
+    -420,
+    760,
+    -330
+   ],
+   "yaw": -1.05,
+   "pitch": -0.38,
+   "time": 16,
+   "cameraY": 760,
+   "groundAtCamera": 194.42892456054688,
+   "lodNodes": 31,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "aerialTableland": {
+   "p": [
+    -2050,
+    330,
+    900
+   ],
+   "yaw": -1.2,
+   "pitch": -0.25,
+   "time": 16.5,
+   "cameraY": 330,
+   "groundAtCamera": -39.25748920440674,
+   "lodNodes": 29,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "aerialIti": {
+   "p": [
+    1250,
+    520,
+    -3050
+   ],
+   "yaw": 2.45,
+   "pitch": -0.45,
+   "time": 10.5,
+   "cameraY": 520,
+   "groundAtCamera": -37.39958953857422,
+   "lodNodes": 30,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "aerialLagoon": {
+   "p": [
+    1650,
+    380,
+    -100
+   ],
+   "yaw": 1.15,
+   "pitch": -0.42,
+   "time": 9.5,
+   "cameraY": 380,
+   "groundAtCamera": -22.303296089172363,
+   "lodNodes": 38,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "seaHome": {
+   "p": [
+    10,
+    2.2,
+    430
+   ],
+   "yaw": 0,
+   "pitch": 0.1,
+   "time": 16.2,
+   "legacy": true,
+   "cameraY": 2.2,
+   "groundAtCamera": -22.05313730239868,
+   "lodNodes": 60,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "seaSouth": {
+   "p": [
+    0,
+    3,
+    1500
+   ],
+   "yaw": 0,
+   "pitch": 0.06,
+   "time": 15.5,
+   "legacy": true,
+   "cameraY": 3,
+   "groundAtCamera": -71.54987907409668,
+   "lodNodes": 50,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "seaTableland": {
+   "p": [
+    -1900,
+    2.5,
+    760
+   ],
+   "yaw": -1.35,
+   "pitch": 0.1,
+   "time": 16.5,
+   "cameraY": 2.5,
+   "groundAtCamera": -26.519585132598877,
+   "lodNodes": 67,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "seaSound": {
+   "p": [
+    650,
+    2.2,
+    -1420
+   ],
+   "yaw": 2.75,
+   "pitch": 0.16,
+   "time": 10,
+   "cameraY": 2.2,
+   "groundAtCamera": -11.060167789459229,
+   "lodNodes": 65,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "seaChannel": {
+   "p": [
+    -620,
+    2.2,
+    -2260
+   ],
+   "yaw": -1.5,
+   "pitch": 0.1,
+   "time": 15,
+   "cameraY": 2.2,
+   "groundAtCamera": -29.356762409210205,
+   "lodNodes": 57,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "seaIti": {
+   "p": [
+    520,
+    2.2,
+    -1250
+   ],
+   "yaw": 0.02,
+   "pitch": 0.12,
+   "time": 15.5,
+   "cameraY": 2.2,
+   "groundAtCamera": -10.450855016708374,
+   "lodNodes": 61,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "seaPeninsula": {
+   "p": [
+    -1150,
+    2.5,
+    -1500
+   ],
+   "yaw": -1.45,
+   "pitch": 0.14,
+   "time": 17,
+   "cameraY": 2.5,
+   "groundAtCamera": -19.281233310699463,
+   "lodNodes": 54,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "groundBeach": {
+   "p": [
+    15,
+    3,
+    -58
+   ],
+   "yaw": 3.141592653589793,
+   "pitch": -0.08,
+   "time": 16.2,
+   "legacy": true,
+   "cameraY": 3,
+   "groundAtCamera": 0.6357383728027344,
+   "lodNodes": 76,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "groundVillage": {
+   "p": [
+    62,
+    7,
+    -62
+   ],
+   "yaw": 0.34,
+   "pitch": 0.02,
+   "time": 15.5,
+   "legacy": true,
+   "cameraY": 7,
+   "groundAtCamera": 1.3491324186325073,
+   "lodNodes": 79,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "groundValley": {
+   "p": [
+    30,
+    0,
+    -300
+   ],
+   "yaw": 0.05,
+   "pitch": 0.22,
+   "time": 10,
+   "ground": 2.2,
+   "cameraY": 18.582034301757812,
+   "groundAtCamera": 16.382034301757812,
+   "lodNodes": 81,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "groundSoundBeach": {
+   "p": [
+    330,
+    0,
+    -1052
+   ],
+   "yaw": 0.6,
+   "pitch": 0.16,
+   "time": 10.5,
+   "ground": 2,
+   "cameraY": 2,
+   "groundAtCamera": -0.37548453360795975,
+   "lodNodes": 71,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "groundLagoon": {
+   "p": [
+    860,
+    0,
+    -250
+   ],
+   "yaw": -1.2,
+   "pitch": 0.06,
+   "time": 9.5,
+   "ground": 2.2,
+   "cameraY": 23.809184741973876,
+   "groundAtCamera": 21.609184741973877,
+   "lodNodes": 66,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "groundTableland": {
+   "p": [
+    -1170,
+    0,
+    360
+   ],
+   "yaw": 0.9,
+   "pitch": 0.02,
+   "time": 16.5,
+   "ground": 2.2,
+   "cameraY": 194.1698371887207,
+   "groundAtCamera": 191.9698371887207,
+   "lodNodes": 73,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "groundWestBeach": {
+   "p": [
+    -905,
+    0,
+    -322
+   ],
+   "yaw": 2,
+   "pitch": 0.12,
+   "time": 16.8,
+   "ground": 2,
+   "cameraY": 2.1348675452172756,
+   "groundAtCamera": 0.13486754521727562,
+   "lodNodes": 72,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "underHome": {
+   "p": [
+    -70,
+    -2.5,
+    50
+   ],
+   "yaw": 2.5132741228718345,
+   "pitch": 0.25,
+   "time": 13,
+   "legacy": true,
+   "cameraY": -2.5,
+   "groundAtCamera": -1.8707270920276642,
+   "lodNodes": 84,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "underReef": {
+   "p": [
+    -64,
+    -3.4,
+    104
+   ],
+   "yaw": 2.2,
+   "pitch": 0.05,
+   "time": 13,
+   "cameraY": -3.4,
+   "groundAtCamera": -8.720101118087769,
+   "lodNodes": 80,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "underSound": {
+   "p": [
+    420,
+    -4,
+    -1180
+   ],
+   "yaw": 2.9,
+   "pitch": 0.12,
+   "time": 12.5,
+   "cameraY": -4,
+   "groundAtCamera": -7.575959801673889,
+   "lodNodes": 83,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "underChannel": {
+   "p": [
+    -140,
+    -6,
+    -2080
+   ],
+   "yaw": 0.9,
+   "pitch": 0.1,
+   "time": 12.5,
+   "cameraY": -6,
+   "groundAtCamera": -7.954453229904175,
+   "lodNodes": 80,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "underLagoon": {
+   "p": [
+    985,
+    -1.6,
+    -355
+   ],
+   "yaw": 1.2,
+   "pitch": 0.05,
+   "time": 12.5,
+   "cameraY": -1.6,
+   "groundAtCamera": -3.7269606590270996,
+   "lodNodes": 90,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "flightClimbOut": {
+   "p": [
+    -60,
+    130,
+    520
+   ],
+   "yaw": 0.12,
+   "pitch": -0.12,
+   "time": 16,
+   "legacy": true,
+   "cameraY": 130,
+   "groundAtCamera": -26.656455039978027,
+   "lodNodes": 33,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "flightRim": {
+   "p": [
+    -900,
+    520,
+    -700
+   ],
+   "yaw": -1.25,
+   "pitch": -0.14,
+   "time": 16.5,
+   "cameraY": 520,
+   "groundAtCamera": -8.285466432571411,
+   "lodNodes": 40,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "flightChannel": {
+   "p": [
+    -1250,
+    90,
+    -2150
+   ],
+   "yaw": -1.52,
+   "pitch": -0.02,
+   "time": 15,
+   "cameraY": 90,
+   "groundAtCamera": -49.464128494262695,
+   "lodNodes": 39,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  },
+  "flightSouthCoast": {
+   "p": [
+    1700,
+    160,
+    700
+   ],
+   "yaw": 1.25,
+   "pitch": -0.06,
+   "time": 17,
+   "cameraY": 160,
+   "groundAtCamera": -31.036316871643066,
+   "lodNodes": 44,
+   "fps": null,
+   "width": 1440,
+   "height": 810
+  }
+ }
+}

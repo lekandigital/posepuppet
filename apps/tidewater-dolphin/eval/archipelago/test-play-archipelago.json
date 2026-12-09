@@ -1,0 +1,468 @@
+{
+  "url": "http://127.0.0.1:5261/?noAudio",
+  "at": "2026-12-09T07:58:39.676Z",
+  "environment": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/149.0.0.0 Safari/537.36",
+    "devicePixelRatio": 1,
+    "innerSize": [
+      1440,
+      810
+    ],
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "ampere",
+      "device": "",
+      "description": ""
+    },
+    "hardwareConcurrency": 32,
+    "headless": true,
+    "display": "headless",
+    "viewport": {
+      "width": 1440,
+      "height": 810
+    },
+    "software": false
+  },
+  "passed": 44,
+  "total": 46,
+  "results": [
+    {
+      "name": "first rendered frame had SwimForward running (no rest pose)",
+      "ok": true,
+      "detail": {
+        "actionRunning": true,
+        "base": "SwimForward"
+      }
+    },
+    {
+      "name": "all 8 clips present",
+      "ok": true,
+      "detail": [
+        "BreatheSurface",
+        "Jump",
+        "SwimDown",
+        "SwimForward",
+        "SwimForwardFast",
+        "SwimLeft",
+        "SwimRight",
+        "SwimUp"
+      ]
+    },
+    {
+      "name": "17 joints bound",
+      "ok": true,
+      "detail": 17
+    },
+    {
+      "name": "measured SwimForward-frame-0 length within 2.89 m ± 2 %",
+      "ok": true,
+      "detail": "2.8632"
+    },
+    {
+      "name": "posed world bounds are finite and ~0.85 m wide",
+      "ok": true,
+      "detail": {
+        "min": [
+          -0.4184684828941642,
+          -2.865645109217915,
+          61.77631070534495
+        ],
+        "max": [
+          0.4184829192447668,
+          -1.9109857208239052,
+          64.64381450727075
+        ]
+      }
+    },
+    {
+      "name": "four additive layers (SwimLeft/Right/Up/Down) advancing",
+      "ok": true,
+      "detail": [
+        "SwimLeft",
+        "SwimRight",
+        "SwimUp",
+        "SwimDown"
+      ]
+    },
+    {
+      "name": "kicks propel (10 kicks over 6 s → speed > 2.5 m/s, kickCount +10)",
+      "ok": true,
+      "detail": {
+        "speed": 5.04,
+        "kicks": 10,
+        "anim": "SwimForward"
+      }
+    },
+    {
+      "name": "travelled north toward the island (z decreased)",
+      "ok": true,
+      "detail": {
+        "dz": -29.9
+      }
+    },
+    {
+      "name": "sim steps at 120 Hz of game time (simHz / fps ≈ 120 × frame dt)",
+      "ok": true,
+      "detail": {
+        "simHz": 120,
+        "fps": 60
+      }
+    },
+    {
+      "name": "camera NormalFollow while cruising",
+      "ok": false,
+      "detail": "FastTravel"
+    },
+    {
+      "name": "hold-to-swim: 1 → ≥ 4.8 m/s within 2.5 s, monotone rise, no sample-to-sample jump > 1.2 m/s",
+      "ok": true,
+      "detail": {
+        "speeds": [
+          1.09,
+          1.68,
+          2.09,
+          2.49,
+          3.03,
+          3.41,
+          3.85,
+          4.31,
+          4.59,
+          4.72,
+          4.83,
+          4.88,
+          4.93,
+          4.95,
+          4.97,
+          4.98,
+          4.99,
+          4.99,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "name": "release → glide (speed falls smoothly: every sample lower, none by more than 0.6 m/s per 0.25 s)",
+      "ok": true,
+      "detail": {
+        "speeds": [
+          5,
+          4.78,
+          4.57,
+          4.36,
+          4.17,
+          4.06,
+          3.87,
+          3.71
+        ]
+      }
+    },
+    {
+      "name": "charge reaches > 8 m/s and SwimForwardFast",
+      "ok": true,
+      "detail": {
+        "speed": 8.99,
+        "anim": "SwimForwardFast"
+      }
+    },
+    {
+      "name": "camera FastTravel above 5 m/s",
+      "ok": true,
+      "detail": "FastTravel"
+    },
+    {
+      "name": "follow distance grows with speed (> 6 m)",
+      "ok": true,
+      "detail": 7.55
+    },
+    {
+      "name": "charge released: 9 → cruise over ~2 s, max drop per 0.1 s < 0.8 m/s, ends at 5 ± 0.15",
+      "ok": false,
+      "detail": {
+        "speeds": [
+          8.99,
+          6.27,
+          5.62,
+          5.17,
+          5.03,
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "maxDrop": 1.59
+      }
+    },
+    {
+      "name": "brake: cruise → < 0.5 m/s within 1.2 s",
+      "ok": true,
+      "detail": 0.12
+    },
+    {
+      "name": "camera SlowHover when stopped",
+      "ok": true,
+      "detail": [
+        "SlowHover",
+        "SlowHover",
+        "SlowHover"
+      ]
+    },
+    {
+      "name": "banking right turns right (yaw +) with roll ≈ ROLL_MAX",
+      "ok": true,
+      "detail": {
+        "dyaw": 4.78,
+        "roll": 0.9
+      }
+    },
+    {
+      "name": "SwimRight additive layer weighted while banking right",
+      "ok": true,
+      "detail": [
+        "SwimLeft:0.00",
+        "SwimRight:1.00",
+        "SwimUp:0.00",
+        "SwimDown:0.00"
+      ]
+    },
+    {
+      "name": "camera roll couples to bank (0.10 ×, opposite sign)",
+      "ok": true,
+      "detail": -0.09
+    },
+    {
+      "name": "pitch + dives (y below −5 m in 2.5 s from −2.5 m)",
+      "ok": true,
+      "detail": {
+        "y": -7.49,
+        "depthHere": 10
+      }
+    },
+    {
+      "name": "seabed clearance kept (y − floor ≥ 1.0 m)",
+      "ok": true,
+      "detail": 2.5
+    },
+    {
+      "name": "gentle nose-up with the analog hold surfaces to the soft ceiling (y ≈ −0.4, no breach)",
+      "ok": true,
+      "detail": {
+        "y": -0.4,
+        "breaches": 0,
+        "speed": 0.51
+      }
+    },
+    {
+      "name": "swell ride: rendered y differs from sim y by the measured wave height near the surface",
+      "ok": true,
+      "detail": {
+        "renderY": -0.69,
+        "y": -0.4,
+        "wl": -0.29
+      }
+    },
+    {
+      "name": "Follow camera at the surface ceiling: eye just under the mean (−0.2 … 0 m), chase height ≈ 0.3 m",
+      "ok": true,
+      "detail": {
+        "eyeAboveMean": -0.1,
+        "h": 0.3
+      }
+    },
+    {
+      "name": "BreatheSurface after > 2 s slow near the surface",
+      "ok": true,
+      "detail": {
+        "anim": "BreatheSurface",
+        "y": -0.4,
+        "speed": 0
+      }
+    },
+    {
+      "name": "breach: phase air observed, apex above the surface, back to swim",
+      "ok": true,
+      "detail": {
+        "airFrames": 39,
+        "apexY": 3.14,
+        "breaches": 1,
+        "splashes": 1
+      }
+    },
+    {
+      "name": "Jump clip during the breach, SwimForward after re-entry",
+      "ok": true,
+      "detail": [
+        "SwimForwardFast",
+        "Jump",
+        "SwimForward"
+      ]
+    },
+    {
+      "name": "camera Airborne / SurfaceTransition / ReEntryRecovery states seen",
+      "ok": true,
+      "detail": [
+        "FastTravel",
+        "Airborne",
+        "SurfaceTransition",
+        "ReEntryRecovery"
+      ]
+    },
+    {
+      "name": "camera lifted above the waterline while airborne",
+      "ok": true,
+      "detail": 4.22
+    },
+    {
+      "name": "camera path continuous through the breach (< 55 m/s × 0.07 s per sample)",
+      "ok": true,
+      "detail": 0.67
+    },
+    {
+      "name": "R recenter eases the camera behind facing",
+      "ok": true,
+      "detail": {
+        "before": 0.18,
+        "after": 0.02
+      }
+    },
+    {
+      "name": "beach approach: always in water, never shallower than ~1.6 m, turned back by the containment current",
+      "ok": true,
+      "detail": {
+        "minZ": 0,
+        "shallowestDepth": 2.02,
+        "minShoreDist": 3
+      }
+    },
+    {
+      "name": "beach approach: no seabed penetration (y − floor ≥ 0.9 m throughout)",
+      "ok": true,
+      "detail": 0.99
+    },
+    {
+      "name": "beach approach: camera never clips the seabed (clearance ≥ 0.5 m)",
+      "ok": true,
+      "detail": 1.82
+    },
+    {
+      "name": "reef crossing: no structure penetration (y − ground ≥ 0.8 m), always in water",
+      "ok": true,
+      "detail": {
+        "minClear": 3.48,
+        "xEnd": -38.5,
+        "contact": {
+          "inContact": false,
+          "wedgeT": 0,
+          "dispSpeed": 0.8866475837299959
+        }
+      }
+    },
+    {
+      "name": "reef crossing: camera clearance ≥ 0.5 m, no EmergencyRecenter",
+      "ok": true,
+      "detail": {
+        "minCamClear": 4.45,
+        "states": [
+          "NormalFollow"
+        ]
+      }
+    },
+    {
+      "name": "pier: the dolphin's centre never enters a pile (obstacle correction active)",
+      "ok": true,
+      "detail": {
+        "corrections": 13,
+        "lastCorrectionM": 0.001,
+        "usAvg": 28
+      }
+    },
+    {
+      "name": "no input → keyboard is the idle source (no autopilot without a webcam), level glide, still in water",
+      "ok": true,
+      "detail": {
+        "tracking": "keyboard",
+        "source": "keyboard",
+        "speed": 2.24
+      }
+    },
+    {
+      "name": "body-input transport listening (BroadcastChannel + postMessage), nothing received",
+      "ok": true,
+      "detail": {
+        "lastTs": -1,
+        "ageMs": null,
+        "gotBroadcast": false,
+        "gotMessage": false,
+        "axes": null,
+        "padId": null,
+        "source": "keyboard",
+        "keysHeld": []
+      }
+    },
+    {
+      "name": "fixed-step replay digest identical across two runs",
+      "ok": true,
+      "detail": "0.000000,-2.500000,54.373552,3.141593,5.979931,240,0|-0.0580…"
+    },
+    {
+      "name": "replay digest with obstacle correction = bare sim away from obstacles (spawn run)",
+      "ok": true,
+      "detail": "identical"
+    },
+    {
+      "name": "live fps measured (headless 1440×810)",
+      "ok": true,
+      "detail": {
+        "median": 60,
+        "min": 60,
+        "cpuMs": 5.8,
+        "renderSize": [
+          1440,
+          810,
+          1440,
+          810,
+          1
+        ]
+      }
+    },
+    {
+      "name": "camera rig update cost < 400 µs",
+      "ok": true,
+      "detail": 100
+    },
+    {
+      "name": "no console errors during the trials",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "fps": {
+    "samples": [
+      59.999999999999986,
+      59.999999999999986,
+      60.007742934571496,
+      59.99612928198212,
+      59.99999999999997,
+      60.00774293457151,
+      60.0077429345732,
+      60.007742934571496,
+      59.999999999999986,
+      59.999999999999986
+    ],
+    "median": 59.999999999999986,
+    "cpuMs": 5.799724791319069,
+    "size": [
+      1440,
+      810,
+      1440,
+      810,
+      1
+    ]
+  }
+}

@@ -1,0 +1,481 @@
+{
+ "at": "2026-12-09T07:59:20.288Z",
+ "checks": [
+  {
+   "name": "dry land inside the shorelines is 700 football fields within 0.5 %",
+   "ok": true,
+   "detail": "0 %"
+  },
+  {
+   "name": "Moanara Nui holds 88 % of it (87 - 89 %)",
+   "ok": true,
+   "detail": 0.88
+  },
+  {
+   "name": "the baked shoreline maps back onto the measured one (inverse transform, < 5 cm)",
+   "ok": true,
+   "detail": 0.0084
+  },
+  {
+   "name": "the terrain meets the sea on the baked shoreline (median deviation under 1 m, a 2 m grid)",
+   "ok": true,
+   "detail": {
+    "samples": 4410,
+    "median_m": 0.93,
+    "p95_m": 2.63
+   }
+  },
+  {
+   "name": "beaches keep the line to within a texel and a half at the 95th percentile (3 m)",
+   "ok": true,
+   "detail": {
+    "Moanara Nui": {
+     "samples": 1297,
+     "median_m": 0.84,
+     "p95_m": 1.56,
+     "max_m": 10.93
+    },
+    "Moanara Iti": {
+     "samples": 466,
+     "median_m": 0.92,
+     "p95_m": 2.99,
+     "max_m": 11.94
+    }
+   }
+  },
+  {
+   "name": "the home cove's shoreline is found within 3 m at the 95th percentile",
+   "ok": true,
+   "detail": {
+    "samples": 129,
+    "median_m": 0.12,
+    "p95_m": 1.63,
+    "max_m": 5.89
+   }
+  },
+  {
+   "name": "the dolphin's swim field agrees with the terrain everywhere probed",
+   "ok": true,
+   "detail": {
+    "probes": 40000,
+    "disagreements": 0,
+    "deepWaterMarkedShore": 0
+   }
+  },
+  {
+   "name": "the swim field is built over the land box, not the whole domain",
+   "ok": true,
+   "detail": 3303690
+  },
+  {
+   "name": "heightAt returns the stored heights at texel centres",
+   "ok": true,
+   "detail": 0
+  },
+  {
+   "name": "the channel is navigable: at its narrowest, 150 m or more of water deeper than 2 m and over 6 m in the middle",
+   "ok": true,
+   "detail": {
+    "betweenShores_m": 299.9,
+    "from": [
+     -230.9,
+     -1949.3
+    ],
+    "to": [
+     -27.8,
+     -2170
+    ],
+    "deepest_m": 8.4,
+    "widthDeeperThan2m": 200,
+    "widthSwimmable_m": 204,
+    "measuredIslandsGap_m": 227.5
+   }
+  },
+  {
+   "name": "the islands keep their north-south order",
+   "ok": true,
+   "detail": {
+    "source_mirrored": 16.56,
+    "world": 16.56
+   }
+  },
+  {
+   "name": "a straight take-off run of over 3 km of open water leaves the home cove (the M.33 needs 1120 m)",
+   "ok": true,
+   "detail": {
+    "longest_m": 5164,
+    "original_m": 1152
+   }
+  },
+  {
+   "name": "the take-off line the flight policy uses (south to south-south-west) is clear for 3 km",
+   "ok": true,
+   "detail": {
+    "south": 3956,
+    "ssw": 4208
+   }
+  },
+  {
+   "name": "the pier head, the float, the berths, the spawn and the marks lie within 0.5 m of the depths they had",
+   "ok": true,
+   "detail": {
+    "worst_m": 0.25,
+    "at": "boat dock"
+   }
+  },
+  {
+   "name": "every berth floats its craft (deeper than the deepest draft, 0.64 m with margin)",
+   "ok": true,
+   "detail": {
+    "M.33 berth": -2.39,
+    "M.C.72 berth": -2.35,
+    "S.6B berth": -2.3,
+    "rowboat berth": -1.94,
+    "scull berth": -2.1
+   }
+  },
+  {
+   "name": "the dolphin can swim at its spawn and at the return point (1.8 m or more)",
+   "ok": true,
+   "detail": [
+    -6.14,
+    -3.17
+   ]
+  },
+  {
+   "name": "the village, the pier foot and the walker's start are dry land",
+   "ok": true,
+   "detail": [
+    3.66,
+    1.56,
+    2.36
+   ]
+  },
+  {
+   "name": "the surf has its beach: breaker stations along more than 150 m of the home cove",
+   "ok": true,
+   "detail": {
+    "transectsWithABeach": 485,
+    "spanMetres": 242.5
+   }
+  }
+ ],
+ "land": {
+  "target_m2": 3745851,
+  "insideShorelines_m2": 3745856,
+  "vsTarget_pct": 0,
+  "footballFields": 700,
+  "Moanara Nui": {
+   "m2": 3296452,
+   "share": 0.88,
+   "highest_m": 580.4
+  },
+  "Moanara Iti": {
+   "m2": 449404,
+   "share": 0.12,
+   "highest_m": 264.5
+  },
+  "rockAwashSeawardOfTheShoreline_m2": 56504,
+  "bakedPolygons": {
+   "dryLand_m2": 3745845.1,
+   "channel_m": 300,
+   "maxVertexDeviationFromSource_m": 0.0084
+  }
+ },
+ "shoreline": {
+  "method": "every 6 m along the baked shoreline: distance along its normal to the nearest zero crossing of heightAt (2 m grid, bilinear)",
+  "overall": {
+   "samples": 4410,
+   "median_m": 0.93,
+   "p95_m": 2.63
+  },
+  "byIsland": {
+   "Moanara Nui": {
+    "beaches": {
+     "samples": 1297,
+     "median_m": 0.84,
+     "p95_m": 1.56,
+     "max_m": 10.93
+    },
+    "rockyShores": {
+     "samples": 1697,
+     "median_m": 0.96,
+     "p95_m": 2.24,
+     "max_m": 11.79
+    },
+    "homeCove": {
+     "samples": 129,
+     "median_m": 0.12,
+     "p95_m": 1.63,
+     "max_m": 5.89
+    },
+    "noCrossingWithin12m": 66
+   },
+   "Moanara Iti": {
+    "beaches": {
+     "samples": 466,
+     "median_m": 0.92,
+     "p95_m": 2.99,
+     "max_m": 11.94
+    },
+    "rockyShores": {
+     "samples": 821,
+     "median_m": 1.11,
+     "p95_m": 4.96,
+     "max_m": 11.35
+    },
+    "homeCove": {
+     "samples": 0,
+     "median_m": null,
+     "p95_m": null,
+     "max_m": null
+    },
+    "noCrossingWithin12m": 16
+   }
+  }
+ },
+ "swimField": {
+  "cells": 3303690,
+  "swimmableCells": 2142683,
+  "buildMs": 889,
+  "probes": 40000,
+  "disagreements": 0,
+  "deepWaterMarkedShore": 0,
+  "heightSource": "TerrainData.heights (the array TerrainGPU uploads; heightAt reads it)"
+ },
+ "channel": {
+  "betweenShores_m": 299.9,
+  "from": [
+   -230.9,
+   -1949.3
+  ],
+  "to": [
+   -27.8,
+   -2170
+  ],
+  "deepest_m": 8.4,
+  "widthDeeperThan2m": 200,
+  "widthSwimmable_m": 204,
+  "measuredIslandsGap_m": 227.5
+ },
+ "openWater": {
+  "from": [
+   36,
+   12
+  ],
+  "straightRunByHeading_m": {
+   "120": 92,
+   "130": 112,
+   "140": 5164,
+   "150": 4568,
+   "160": 4208,
+   "170": 4016,
+   "180": 3956,
+   "190": 4016,
+   "200": 4208,
+   "210": 4568,
+   "220": 5164,
+   "230": 576,
+   "240": 476
+  },
+  "longest_m": 5164,
+  "originalIslandLongest_m": 1152,
+  "longestTakeOffRunOfTheFleet_m": 1120
+ },
+ "homeCove": {
+  "pier foot": {
+   "at": [
+    55,
+    -64
+   ],
+   "moanara_m": 1.56,
+   "original_m": 1.55
+  },
+  "pier end": {
+   "at": [
+    55,
+    40
+   ],
+   "moanara_m": -4.49,
+   "original_m": -4.33
+  },
+  "boat dock": {
+   "at": [
+    64.5,
+    36.5
+   ],
+   "moanara_m": -4.27,
+   "original_m": -4.03
+  },
+  "village centre": {
+   "at": [
+    40,
+    -118
+   ],
+   "moanara_m": 3.66,
+   "original_m": 4.24
+  },
+  "walker start": {
+   "at": [
+    53.6,
+    -77
+   ],
+   "moanara_m": 2.36,
+   "original_m": 2.49
+  },
+  "dolphin spawn": {
+   "at": [
+    0,
+    66
+   ],
+   "moanara_m": -6.14,
+   "original_m": -6.12
+  },
+  "float west end": {
+   "at": [
+    14,
+    -1.57
+   ],
+   "moanara_m": -2.01,
+   "original_m": -1.8
+  },
+  "float east end": {
+   "at": [
+    53.45,
+    -1.57
+   ],
+   "moanara_m": -2.06,
+   "original_m": -1.94
+  },
+  "M.33 berth": {
+   "at": [
+    44,
+    3.38
+   ],
+   "moanara_m": -2.39,
+   "original_m": -2.31
+  },
+  "M.C.72 berth": {
+   "at": [
+    32.5,
+    1.98
+   ],
+   "moanara_m": -2.35,
+   "original_m": -2.23
+  },
+  "S.6B berth": {
+   "at": [
+    21,
+    1.78
+   ],
+   "moanara_m": -2.3,
+   "original_m": -2.1
+  },
+  "rowboat berth": {
+   "at": [
+    41.5,
+    -3.77
+   ],
+   "moanara_m": -1.94,
+   "original_m": -1.82
+  },
+  "scull berth": {
+   "at": [
+    27,
+    -3.32
+   ],
+   "moanara_m": -2.1,
+   "original_m": -1.92
+  },
+  "stand-off point": {
+   "at": [
+    36,
+    -1.57
+   ],
+   "moanara_m": -2.11,
+   "original_m": -2
+  },
+  "dolphin return point": {
+   "at": [
+    36,
+    18.4
+   ],
+   "moanara_m": -3.17,
+   "original_m": -3.07
+  },
+  "wreck site": {
+   "at": [
+    56,
+    114
+   ],
+   "moanara_m": -15.28,
+   "original_m": -12.91
+  },
+  "temple site": {
+   "at": [
+    4.5,
+    140
+   ],
+   "moanara_m": -20.67,
+   "original_m": -17.75
+  },
+  "tour mark": {
+   "at": [
+    25,
+    95
+   ],
+   "moanara_m": -16.47,
+   "original_m": -15.73
+  },
+  "row mark A": {
+   "at": [
+    -12,
+    46
+   ],
+   "moanara_m": -4.56,
+   "original_m": -4.58
+  },
+  "row mark B": {
+   "at": [
+    12,
+    34
+   ],
+   "moanara_m": -4.03,
+   "original_m": -3.88
+  },
+  "reef": {
+   "original": [
+    -78,
+    58,
+    -2.56
+   ],
+   "moanara": [
+    -84,
+    74,
+    -1.66
+   ]
+  }
+ },
+ "surfStations": {
+  "transectsWithABeach": 485,
+  "spanMetres": 242.5
+ },
+ "passed": 18,
+ "total": 18,
+ "terrainTimings": {
+  "coast": 968,
+  "gridA": 382,
+  "profile": 4505,
+  "detail": 410,
+  "features": 72,
+  "scarp": 12,
+  "seabed": 524,
+  "masks": 1184,
+  "border": 66,
+  "total": 8123,
+  "coastField": {
+   "band": 136.79684599999973,
+   "total": 967.3605710000002
+  }
+ }
+}

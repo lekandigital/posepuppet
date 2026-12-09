@@ -1,0 +1,170 @@
+{
+ "world": "Tidewater (legacy)",
+ "size": 2048,
+ "res": 2048,
+ "texel": 1,
+ "buildMs": 3267,
+ "timings": {
+  "gridA": 54,
+  "gridB": 1083,
+  "upsample": 324,
+  "detail": 507,
+  "features": 87,
+  "scarp": 43,
+  "seabed": 430,
+  "masks": 663,
+  "border": 25,
+  "total": 3216
+ },
+ "rssMB": 272,
+ "land": {
+  "dryLand_m2": 838072,
+  "maxHeight_m": 305.8
+ },
+ "slopes": {
+  "landTexels": 823223,
+  "steeper30deg": 0.501,
+  "steeper45deg": 0.21,
+  "steeper60deg": 0.051,
+  "gentlerThan10deg": 0.087,
+  "below20m": 0.267
+ },
+ "homeCove": {
+  "beach x=10 z=-42 (shoreline)": {
+   "h": 0.11,
+   "coast": -1.7
+  },
+  "beach x=-90 z=-42": {
+   "h": -0.24,
+   "coast": 4.8
+  },
+  "beach x=90 z=-42": {
+   "h": -0.2,
+   "coast": 4
+  },
+  "surf probe x=0 z=12": {
+   "h": -2.59,
+   "coast": 56.3
+  },
+  "surf probe x=-100 z=12": {
+   "h": -1.91,
+   "coast": 48.9
+  },
+  "surf probe x=140 z=12": {
+   "h": -1.72,
+   "coast": 30.8
+  },
+  "pier foot (55,-64)": {
+   "h": 1.55,
+   "coast": -21.7
+  },
+  "pier end (55,40)": {
+   "h": -4.33,
+   "coast": 83.3
+  },
+  "boat dock (64.5,36.5)": {
+   "h": -4.03,
+   "coast": 78.5
+  },
+  "village centre (40,-118)": {
+   "h": 4.24,
+   "coast": -77.7
+  },
+  "walker start (53.6,-77)": {
+   "h": 2.49,
+   "coast": -34.4
+  },
+  "dolphin spawn (0,66)": {
+   "h": -6.12,
+   "coast": 111.6
+  },
+  "float west end (14,-1.6)": {
+   "h": -1.8,
+   "coast": 41.8
+  },
+  "float east end (53.5,-1.6)": {
+   "h": -1.94,
+   "coast": 42.9
+  },
+  "M.33 berth (44,3.4)": {
+   "h": -2.31,
+   "coast": 47.6
+  },
+  "S.6B berth (21,1.8)": {
+   "h": -2.1,
+   "coast": 45.4
+  },
+  "rowboat berth (41.5,-3.8)": {
+   "h": -1.82,
+   "coast": 40.1
+  },
+  "stand-off (36,-1.6)": {
+   "h": -2,
+   "coast": 42.1
+  },
+  "dolphin return (36,18.4)": {
+   "h": -3.07,
+   "coast": 62.6
+  },
+  "reef (WORLD.reef)": {
+   "h": -2.56,
+   "coast": 93.1
+  },
+  "wreck (56,114)": {
+   "h": -12.91,
+   "coast": 126.3
+  },
+  "temple (4.5,140)": {
+   "h": -17.75,
+   "coast": 160.3
+  },
+  "kelp (65,114)": {
+   "h": -11.42,
+   "coast": 120.9
+  },
+  "tour (25,95)": {
+   "h": -15.73,
+   "coast": 136.4
+  },
+  "meadow (50,74)": {
+   "h": -5.89,
+   "coast": 113.1
+  },
+  "meadow (100,121)": {
+   "h": -6.86,
+   "coast": 95.1
+  },
+  "sunken wood (80,64)": {
+   "h": -4.63,
+   "coast": 92.5
+  },
+  "shells (14,24)": {
+   "h": -3.19,
+   "coast": 68.3
+  },
+  "row mark (-12,46)": {
+   "h": -4.58,
+   "coast": 92.4
+  },
+  "row mark (12,34)": {
+   "h": -3.88,
+   "coast": 78.5
+  },
+  "lighthouse cand. (222,132)": {
+   "h": 27.05,
+   "coast": -21.6
+  },
+  "lighthouse cand. (-208,44)": {
+   "h": 23.82,
+   "coast": -25.2
+  },
+  "sea 300 m south (0,300)": {
+   "h": -18.87,
+   "coast": 205.8
+  },
+  "sea 600 m south (0,600)": {
+   "h": -19.68,
+   "coast": 287.3
+  }
+ }
+}
