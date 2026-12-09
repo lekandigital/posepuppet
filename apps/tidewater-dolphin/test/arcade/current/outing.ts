@@ -5,7 +5,7 @@
 import { ok, done } from '../_t';
 import { Bay, RouteLayer, dist, heading, pointAlong, type Leg, type Pt } from '../../../src/arcade/director/bay';
 import { compose, type EventChoice, type Length, type OutingPlan, type Segment } from '../../../src/arcade/director/compose';
-import { Outing, type OutingHooks, type OutingPhase } from '../../../src/arcade/director/Outing';
+import { Outing, GATE_SIGHT_M, type OutingHooks, type OutingPhase } from '../../../src/arcade/director/Outing';
 import { choiceOf, courseNeeds, type OutingContext, type OutingEvent, type PlayerNow } from '../../../src/arcade/director/events';
 import { againstTheTide, escort, narrows, podRun } from '../../../src/arcade/events/current/pace';
 import { breachLineStandIn, deepHoldStandIn, porpoiseSprintStandIn } from '../../../src/arcade/events/current/standins';
@@ -425,6 +425,45 @@ const cardsOf = (list: OutingEvent[]): Record<string, OutingEvent> => Object.fro
   anySim.body.is = 'scull';
   run(anySim, 3, { until: (s) => s.outing.phase === 'event' || s.outing.over });
   ok('an event whose body is "any" is offered to whoever the player is', anySim.outing.phase === 'event' && !anySim.phases.has('board'));
+}
+
+// ------------------------------------------------------------------ a gate can be seen coming
+// (2026-12-09: a gate was first shown seven metres short of it. A player who meant to leave an event
+// was through its gate two seconds later. Now the gate that comes next is in sight from 75 m.)
+{
+  const a = fake('one'), b = fake('two');
+  const sim = makeSim(handPlan([a, b], 20, 1), cardsOf([a, b]));
+  run(sim, 4.2, { until: (s) => s.outing.phase === 'easy' && s.outing.seg.kind === 'rest' });
+  const seen: { t: number; left: number; open: boolean; gather: number; x: number; z: number; psi: number; width: number; event: string }[] = [];
+  let before = 0;
+  run(sim, 4.2, { until: (s) => s.outing.phase === 'gate', each: (s) => { const g = s.outing.sight; if (g) seen.push({ t: s.t, left: s.outing.leg ? s.outing.leg.length - s.outing.along : 0, open: g.open, gather: g.gather, ...g.gate, event: g.event }); else if (s.outing.phase === 'easy') before++; } });
+  const first = seen[0], last = seen[seen.length - 1], G = sim.outing.gate!;
+  ok('the gate of the next event comes into sight in the easy stretch before it, when 75 m of the way to it are left, and not before', seen.length > 0 && before > 0 && first.left <= GATE_SIGHT_M + 0.5 && first.left > GATE_SIGHT_M - 2 && first.event === 'two', { left: first ? +first.left.toFixed(1) : null, framesBefore: before });
+  ok('it is seen where it will stand: the same place, heading and width as the gate that then opens', Math.abs(first.x - G.x) < 1e-6 && Math.abs(first.z - G.z) < 1e-6 && Math.abs(first.psi - G.psi) < 1e-6 && first.width === G.width && seen.every((q) => q.x === first.x && q.z === first.z));
+  ok('at an easy pace that is a quarter of a minute to look at it and choose', sim.t - first.t > 12 && sim.t - first.t < 30, +(sim.t - first.t).toFixed(1));
+  ok('seen before the rest is long enough it is gathering, and it opens while still in sight when the rest is', first.open === false && first.gather > 0 && first.gather < 1 && last.open === true && seen.some((q, i) => i > 0 && q.open && !seen[i - 1].open), { gatherAtFirst: +first.gather.toFixed(2), openAtLast: last.open });
+  // swum past from the moment it is seen: wide of the post, and on
+  const c1 = fake('one'), c2 = fake('two');
+  const by = makeSim(handPlan([c1, c2], 20, 1), cardsOf([c1, c2]));
+  run(by, 4.2, { until: (s) => !!s.outing.sight });
+  const g0 = { ...by.outing.sight!.gate };
+  const wide = (s: Sim): Pt => {
+    const fx = Math.sin(g0.psi), fz = Math.cos(g0.psi), rx = Math.cos(g0.psi), rz = -Math.sin(g0.psi);
+    const ahead = (s.P.x - g0.x) * fx + (s.P.z - g0.z) * fz, across = (s.P.x - g0.x) * rx + (s.P.z - g0.z) * rz;
+    return ahead > -2 || Math.abs(across) > 9.5 ? { x: g0.x + rx * 13 + fx * 90, z: g0.z + rz * 13 + fz * 90 } : { x: g0.x + rx * 13 - fx, z: g0.z + rz * 13 - fz };
+  };
+  // (the first gate is in sight from the start of this short warm-up; the way to it winds, and the player cuts straight across to pass wide of it)
+  run(by, 4.2, { maxT: 60, steer: (s) => (s.outing.i <= 1 ? wide(s) : 'default'), until: (s) => s.outing.i > 1 });
+  ok('a player who sees it, leaves the way and swims wide of its post has left the event: declined, never begun, and the outing goes on at once', by.outing.declined === 1 && c1.calls.begin === 0 && types(by).includes('event:decline') && !types(by).includes('event:accept') && by.outing.i === 2 && by.outing.phase === 'easy', { declined: by.outing.declined, i: by.outing.i, phase: by.outing.phase, off: Math.round(by.outing.off) });
+  run(by, 4.2);
+  ok('and still reaches its ending, the next event taken', by.ended.join() === 'true' && c2.calls.begin === 1 && c2.calls.end === 1);
+  // what is not a gate to swim through is not shown as one
+  const whale = fake('escort', { accept: 'near', target: () => ({ x: 20, z: 150 }) }), row = fake('crossing', { body: 'scull' });
+  const n1 = makeSim(handPlan([whale]), cardsOf([whale])), n2 = makeSim(handPlan([row]), cardsOf([row]));
+  let any1 = false, any2 = false;
+  run(n1, 4.2, { until: (s) => s.outing.phase !== 'easy', each: (s) => { if (s.outing.sight) any1 = true; } });
+  run(n2, 4.2, { until: (s) => s.outing.phase !== 'easy', each: (s) => { if (s.outing.sight) any2 = true; } });
+  ok('an event taken by coming near something, and one for another body, show no gate ahead', !any1 && !any2);
 }
 
 // ------------------------------------------------------------------ free flight asks nothing

@@ -64,6 +64,12 @@ export interface OutingHooks {
 
 const GATE_WIDTH = 12;
 const REACHED_M = 7;
+/** How far before a gate, along the way to it, the gate can be seen: lit, named and (if the rest has
+ *  been long enough) open. As first built a gate appeared when the easy stretch before it was
+ *  reached, seven metres and a second and a half short of it: nobody could look at it and swim by.
+ *  (Found 2026-12-09: a player who meant to leave an event was through its gate two seconds after
+ *  it was shown.) At an easy pace 75 m is some fifteen seconds. */
+export const GATE_SIGHT_M = 75;
 
 export class Outing {
   phase: OutingPhase = 'offered';
@@ -309,7 +315,18 @@ export class Outing {
       const end = leg.pts[leg.pts.length - 1];
       const reached = this.along >= leg.length - REACHED_M || (dist(here, end) < 10 && this.along >= leg.length - 40);
       const last = this.i + 1 >= this.plan.segments.length;
+      // A gate in sight is come to by any way: cutting the corner to it, or swimming wide of it, is
+      // arriving at it. (Otherwise a player who saw it and swam by, off the way, had not "reached"
+      // the end of the stretch: nothing was declined and the current waited behind them.)
+      const sg = reached ? null : this.sight;
+      const came = sg && this.prev ? crossing(sg.gate, this.prev, here) : 'none';
       if (reached) { if (last) this.end(true); else this.enterSegment(this.i + 1, here); }
+      else if (came !== 'none') {
+        const was = this.prev;
+        this.enterSegment(this.i + 1, here);
+        // (the crossing that brought them is the crossing that counts)
+        if ((this.phase as OutingPhase) === 'gate' && this.gate) { this.prev = was; if (this.atGate(0, p, here)) return; }
+      }
       // the finish always succeeds: if the player never arrives, the ending comes to them
       else if (seg.kind === 'glide' && this.segT > seg.seconds * 1.7 + 25) this.end(true);
     } else if (this.phase === 'board') {
@@ -333,37 +350,7 @@ export class Outing {
       this.restT += dt;
       if (this.hooks.body() === 'dolphin') { this.closeRow('done'); this.enterSegment(this.i + 1, here); }
     } else if (this.phase === 'gate' && this.gate) {
-      this.restT += dt;
-      const ev = this.hooks.card(seg.event!.id)!;
-      const near = ev.accept === 'near';
-      if (near) {
-        const tgt = ev.target ? ev.target() : null;
-        if (!tgt) { this.skip(here, 'skipped'); this.prev = here; return; }
-        this.gate.x = tgt.x; this.gate.z = tgt.z;
-      }
-      const wasOpen = this.gateOpen;
-      this.gateOpen = this.restT >= this.restNeed && !this.hold;
-      const d = dist(here, this.gate);
-      if (!this.gateOpen && d < 30) { this.waitT += dt; this.waitAll += dt; this.waitMax = Math.max(this.waitMax, this.waitT); }
-      if (this.gateOpen && !wasOpen) {
-        this.offeredAt = this.t;
-        this.hooks.emit('event:offer', { event: ev.id, body: ev.body, place: leg ? leg.to : undefined });
-      }
-      if (near) {
-        if (this.gateOpen && d < 21) this.accept(p);
-        // she has gone on her way and the player theirs: the current moves on without a word
-        else if (this.gateOpen && this.t - this.offeredAt > 80 && d > 70) this.decline(p);
-      } else {
-        const x = this.prev ? crossing(this.gate, this.prev, here) : 'none';
-        const f = gateFrame(this.gate, here);
-        if (x === 'through') { if (this.gateOpen) this.accept(p); else this.early = true; }
-        else if (x === 'past' && this.gateOpen) this.decline(p);
-        // came through a moment before it opened and is still just beyond it: that was a yes
-        else if (this.early && this.gateOpen && f.ahead >= 0 && f.ahead < 45 && Math.abs(f.side) < 30) this.accept(p);
-        // swam on down the bay beside it: that is a no
-        else if (this.gateOpen && f.ahead > 70 && Math.abs(f.side) < 90) this.decline(p);
-        if (!this.gateOpen && f.ahead > 60) this.early = false;
-      }
+      if (this.atGate(dt, p, here)) return;
     } else if (this.phase === 'event' && this.run) {
       const r = this.run;
       r.t += dt;
@@ -384,6 +371,62 @@ export class Outing {
       else if (r.offT > 8 || (r.ev.body !== 'any' && r.ev.body !== this.hooks.body())) this.finishEvent(p, false);
     }
     this.prev = here;
+  }
+
+  /** At a gate: is it open yet, has the player come through it, past it, or gone on by. Returns true
+   *  when the frame is finished with (the event was passed over). */
+  private atGate(dt: number, p: PlayerNow, here: Pt): boolean {
+    const seg = this.seg, leg = this.leg;
+    if (!this.gate) return false;
+    this.restT += dt;
+    const ev = this.hooks.card(seg.event!.id)!;
+    const near = ev.accept === 'near';
+    if (near) {
+      const tgt = ev.target ? ev.target() : null;
+      if (!tgt) { this.skip(here, 'skipped'); this.prev = here; return true; }
+      this.gate.x = tgt.x; this.gate.z = tgt.z;
+    }
+    const wasOpen = this.gateOpen;
+    this.gateOpen = this.restT >= this.restNeed && !this.hold;
+    const d = dist(here, this.gate);
+    if (!this.gateOpen && d < 30) { this.waitT += dt; this.waitAll += dt; this.waitMax = Math.max(this.waitMax, this.waitT); }
+    if (this.gateOpen && !wasOpen) {
+      this.offeredAt = this.t;
+      this.hooks.emit('event:offer', { event: ev.id, body: ev.body, place: leg ? leg.to : undefined });
+    }
+    if (near) {
+      if (this.gateOpen && d < 21) this.accept(p);
+      // she has gone on her way and the player theirs: the current moves on without a word
+      else if (this.gateOpen && this.t - this.offeredAt > 80 && d > 70) this.decline(p);
+    } else {
+      const x = this.prev ? crossing(this.gate, this.prev, here) : 'none';
+      const f = gateFrame(this.gate, here);
+      if (x === 'through') { if (this.gateOpen) this.accept(p); else this.early = true; }
+      else if (x === 'past' && this.gateOpen) this.decline(p);
+      // came through a moment before it opened and is still just beyond it: that was a yes
+      else if (this.early && this.gateOpen && f.ahead >= 0 && f.ahead < 45 && Math.abs(f.side) < 30) this.accept(p);
+      // swam on down the bay beside it: that is a no
+      else if (this.gateOpen && f.ahead > 70 && Math.abs(f.side) < 90) this.decline(p);
+      if (!this.gateOpen && f.ahead > 60) this.early = false;
+    }
+    return false;
+  }
+
+  /** The gate of the event that comes next, once the player is near enough to see it (and null
+   *  before that, in an event, or when the next thing is not a gate to swim through). It is where
+   *  the gate will stand, so what is drawn for it does not move when the stretch ends. */
+  get sight(): { gate: Gate; open: boolean; gather: number; event: string } | null {
+    if (this.phase !== 'easy' || this.aside) return null;
+    const next = this.plan.segments[this.i + 1], leg = this.leg, nl = this.legs[this.i + 1];
+    if (!next || next.kind !== 'event' || !leg || !nl || !nl.gate) return null;
+    if (leg.length - this.along > GATE_SIGHT_M) return null;
+    const ev = this.hooks.card(next.event!.id);
+    if (!ev || ev.accept === 'near' || (ev.body !== this.hooks.body() && ev.body !== 'any')) return null;
+    const g = nl.gate;
+    return {
+      gate: { x: g.x, z: g.z, psi: g.psi, width: ev.body === 'dolphin' ? GATE_WIDTH : GATE_WIDTH + 6 },
+      open: this.restT >= this.restNeed && !this.hold, gather: this.restNeed > 0 ? Math.min(1, this.restT / this.restNeed) : 1, event: ev.id,
+    };
   }
 
   /** A player in a body that asks nothing is with the current all the same while an event they took

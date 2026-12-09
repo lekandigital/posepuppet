@@ -228,16 +228,33 @@ export default {
 
     if (phase === 'offered') return { tag: 'waiting for the current', kick: kickAt(P.easy) };
 
+    // Swim by a gate: a boat's length outside the post. First to a point abreast of the gate and 13 m
+    // to its side, and only once past its line on beyond it. (Steering straight for a point beyond
+    // the gate from close in front of it crossed the line inside the post, which is a yes: the
+    // first decline run took an event it meant to leave.)
+    const swimBy = (g, name) => {
+      const side = 13;
+      const fx = Math.sin(g.psi), fz = Math.cos(g.psi), rx = Math.cos(g.psi), rz = -Math.sin(g.psi);
+      const ahead = (s.x - g.x) * fx + (s.z - g.z) * fz, across = (s.x - g.x) * rx + (s.z - g.z) * rz;
+      const out = Math.abs(across) > 9.5;
+      const px = g.x + rx * side + fx * (ahead > -2 || out ? 45 : -1), pz = g.z + rz * side + fz * (ahead > -2 || out ? 45 : -1);
+      const st = steer(px, pz, 1.6);
+      return { tag: `swimming past ${name}`, pose: { leanX: st.leanX, leanY: st.leanY }, kick: kickAt(P.hz) };
+    };
+    // Which gate this is, and whether this player means to leave it (decided once, when it is first seen)
+    const meet = (index, event) => {
+      if (mem.gateSeen === index) return;
+      mem.gateSeen = index; mem.gateAt = -1; mem.offers++;
+      const n = mem.offers;
+      mem.declineThis = goal.decline === 'all' || (goal.decline === 'odd' && n % 2 === 1) || (spent && (event === 'against-the-tide' || event === 'breach-line' || event === 'porpoise-sprint'));
+    };
+
     // ---- the gate: through it, or (cur-decline) past it. (As a swimmer: a boat's gate is rowed
     // through, further down. The first hand-over run boarded the boat and then steered the dolphin
     // it had left at the gate, and sat at the float for a quarter of an hour.)
     if (phase === 'gate' && C.gate && A.mode !== 'arcade') {
       const g = C.gate;
-      if (mem.gateSeen !== C.i) {
-        mem.gateSeen = C.i; mem.gateAt = -1; mem.offers++;
-        const n = mem.offers;
-        mem.declineThis = goal.decline === 'all' || (goal.decline === 'odd' && n % 2 === 1) || (spent && (C.event === 'against-the-tide' || C.event === 'breach-line' || C.event === 'porpoise-sprint'));
-      }
+      meet(C.i, C.event);
       if (C.target) {
         // the humpback: come up beside her (or, declining, swim on)
         if (mem.declineThis) { const st = steer(s.x + Math.sin(s.yaw + 0.6) * 40, s.z + Math.cos(s.yaw + 0.6) * 40, 1.6); return { tag: 'letting her pass', pose: { leanX: st.leanX, leanY: st.leanY }, kick: kickAt(P.easy) }; }
@@ -254,17 +271,7 @@ export default {
       // a newcomer looks at it for a moment first
       if (t - mem.gateAt < P.hesitate) return { tag: 'looking at the gate', kick: kickAt(P.easy) };
       if (mem.declineThis) {
-        // Swim by: a boat's length outside the post. First to a point abreast of the gate and 13 m
-        // to its side, and only once past its line on beyond it. (Steering straight for a point
-        // beyond the gate from close in front of it crossed the line inside the post, which is a
-        // yes: the first decline run took an event it meant to leave.)
-        const side = 13;
-        const fx = Math.sin(g.psi), fz = Math.cos(g.psi), rx = Math.cos(g.psi), rz = -Math.sin(g.psi);
-        const ahead = (s.x - g.x) * fx + (s.z - g.z) * fz, across = (s.x - g.x) * rx + (s.z - g.z) * rz;
-        const out = Math.abs(across) > 9.5;
-        const px = g.x + rx * side + fx * (ahead > -2 || out ? 45 : -1), pz = g.z + rz * side + fz * (ahead > -2 || out ? 45 : -1);
-        const st = steer(px, pz, 1.6);
-        return { tag: `swimming past ${C.event}`, pose: { leanX: st.leanX, leanY: st.leanY }, kick: kickAt(P.hz) };
+        return swimBy(g, C.event);
       }
       // through the middle, and on
       const d = Math.hypot(g.x - s.x, g.z - s.z);
@@ -342,6 +349,12 @@ export default {
       const hard = id === 'against-the-tide' || id === 'porpoise-sprint';
       if (aim) { const st = steer(aim.x, aim.z, 1.5); return { tag: id, pose: { leanX: st.leanX, leanY: st.leanY }, kick: kickAt(hard ? P.hard : P.hz) }; }
       return { tag: id, pose: { leanX: 3 }, kick: kickAt(P.hz) };
+    }
+
+    // ---- a gate has come into sight ahead (from 75 m): a player who means to leave it begins to swim wide of it now
+    if (phase === 'easy' && C.sight && A.mode !== 'arcade') {
+      meet(C.i + 1, C.sight.event);
+      if (mem.declineThis) return swimBy(C.sight, C.sight.event);
     }
 
     // ---- an easy stretch: follow the light, at the pace the stretch asks

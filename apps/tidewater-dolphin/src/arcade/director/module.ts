@@ -449,7 +449,7 @@ function startDirector(k: Kernel, arcade: Arcade): void {
         // Back in it for a second: she comes.
         if (wet(p)) { inT += dt; outT = 0; lastWet = here; if (inT > 1) leftAt = null; }
         else { outT += dt; inT = 0; if ((outT > 1.5 || p.free || p.kind === 'bird' || p.kind === 'fly') && !leftAt) leftAt = lastWet ?? { x: luma.body.x, z: luma.body.z }; }
-        luma.update({ dt: k.hud.card.pauses ? 0 : dt, player: p, line, waterH: slot >= 0 && Math.abs(heights[0] - sea()) < 3 ? heights[0] : sea(), canGo, resting, holdAtEnd: !!o && o.phase === 'gate' && !o.gateOpen, waitAt: leftAt });
+        luma.update({ dt: k.hud.card.pauses ? 0 : dt, player: p, line, waterH: slot >= 0 && Math.abs(heights[0] - sea()) < 3 ? heights[0] : sea(), canGo, resting, holdAtEnd: !!o && ((o.phase === 'gate' && !o.gateOpen) || (!!o.sight && !o.sight.open)), waitAt: leftAt });
         const L = swimmers.get('luma');
         if (L) { L.visible = true; L.apply(dt, luma.body.pose()); }
         pods.forEach((b, i) => {
@@ -473,7 +473,9 @@ function startDirector(k: Kernel, arcade: Arcade): void {
       if (lights) {
         lights.begin();
         if (o && !o.over && k.flags.get('ribbon') !== 'off') {
-          const gate = o.gate && o.phase === 'gate' && !o.aside && !(card(o.seg.event!.id)?.accept === 'near') ? { ...o.gate, open: o.gateOpen, gather: o.restNeed > 0 ? Math.min(1, o.restT / o.restNeed) : 1 } : null;
+          // (the gate in hand, or the one that has come into sight ahead)
+          const seen = o.sight;
+          const gate = o.gate && o.phase === 'gate' && !o.aside && !(card(o.seg.event!.id)?.accept === 'near') ? { ...o.gate, open: o.gateOpen, gather: o.restNeed > 0 ? Math.min(1, o.restT / o.restNeed) : 1 } : seen ? { ...seen.gate, open: seen.open, gather: seen.gather } : null;
           const ev = run ? run.ev : null;
           // the water's height at eight points up the current, asked for now and read a frame or two on
           if (line && line.length >= 2) for (let j = 0; j < Q_MOTES; j++) { const at = pointAlong(line, Q_FIRST + j * Q_STEP); qpts[(Q_SWIM + j) * 2] = at.x; qpts[(Q_SWIM + j) * 2 + 1] = at.z; }
@@ -518,9 +520,14 @@ function startDirector(k: Kernel, arcade: Arcade): void {
       // ---- markers: the gate, where it is, and the way home
       const seg = o.seg;
       const ev = seg && seg.event ? card(seg.event.id) : null;
+      const sight = o.sight, sightEv = sight ? card(sight.event) : null;
       if (o.phase === 'gate' && o.gate && ev && ev.accept !== 'near' && !o.aside) {
         k.markers.set({ id: 'cur:gate', kind: 'gate', x: o.gate.x, y: 0, z: o.gate.z, psi: o.gate.psi, width: o.gate.width });
         k.markers.set({ id: 'cur:gate:l', kind: 'label', x: o.gate.x, y: 5.2, z: o.gate.z, label: o.gateOpen ? ev.name : 'gathering', clamp: true });
+      } else if (sight && sightEv) {
+        // the next gate, seen from well before it: where it will stand, named if it is already open
+        k.markers.set({ id: 'cur:gate', kind: 'gate', x: sight.gate.x, y: 0, z: sight.gate.z, psi: sight.gate.psi, width: sight.gate.width });
+        k.markers.set({ id: 'cur:gate:l', kind: 'label', x: sight.gate.x, y: 5.2, z: sight.gate.z, label: sight.open ? sightEv.name : 'gathering', clamp: true });
       } else { k.markers.clear('cur:gate'); k.markers.clear('cur:gate:l'); }
       if (o.phase === 'easy' && seg.kind === 'glide' && o.leg && !o.aside) {
         const end = o.leg.pts[o.leg.pts.length - 1], fin = bay.byId(o.leg.to);
@@ -542,6 +549,8 @@ function startDirector(k: Kernel, arcade: Arcade): void {
           else if (seg.kind === 'steady') say(CUES.steady, 8);
           else if (seg.kind === 'glide') { const fin = o.leg ? bay.byId(o.leg.to) : null; say(fin && fin.finish ? `The way home. ${fin.finish.line}` : 'The way home.', 10); }
         }
+        // the gate ahead has come into sight: say what it is while there is time to choose
+        else if (sight && sightEv) say(sight.open ? `${sightEv.name}. Through the gate to take it; swim by to leave it.` : CUES.gathering, 0);
         // Luma shows the day's skill again part of the way through
         if (seg.kind === 'skill' && plan && plan.skill && Math.abs(o.segT - seg.seconds * 0.45) < f.dt * 0.6) { if (plan.skill.demo === 'leap') luma.show('leap'); else if (plan.skill.demo === 'dive') luma.show('dive'); }
       } else if (o.phase === 'gate' && ev) {
@@ -597,6 +606,8 @@ function startDirector(k: Kernel, arcade: Arcade): void {
       cue: cueText, body: body(), motes: lights ? lights.n : 0,
       // a body that asks nothing (chapter 0), and whether the player is out of the water (Luma bides where they left it)
       free: freeBody(), out: !!leftAt,
+      // the gate of the next event, once it can be seen from the easy stretch before it
+      sight: (() => { const g = o ? o.sight : null; return g ? { x: Math.round(g.gate.x * 10) / 10, z: Math.round(g.gate.z * 10) / 10, psi: Math.round(g.gate.psi * 100) / 100, width: g.gate.width, open: g.open, event: g.event } : null; })(),
       moment: postcard.best ? postcard.best.kind : null,
     };
   });
