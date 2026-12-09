@@ -98,9 +98,9 @@ W.__PLAYTEST = {
     return state.t0;
   },
   /** start sampling only (no signals) — e.g. keyboard calibration runs */
-  sampleOnly(samplerSrc: string): number {
+  sampleOnly(samplerSrc: string, sampleEveryFrames = 1): number {
     state.signals = [];
-    return (W.__PLAYTEST as { start(s: string): number }).start(samplerSrc);
+    return (W.__PLAYTEST as { start(s: string, n: number): number }).start(samplerSrc, sampleEveryFrames);
   },
   mark(label: string): void {
     state.marks.push({ t: now(), label });
@@ -111,6 +111,17 @@ W.__PLAYTEST = {
   /** sample the game right now (for the harness) */
   peek(): unknown {
     return state.sampler ? state.sampler() : null;
+  },
+  /** everything but the long lists (09: a long run's record is read in pieces with part(), never in one call) */
+  meta(): unknown {
+    return { t0: state.t0, counts: { frames: state.frames.length, samples: state.samples.length }, sampleEveryFrames: state.sampleEveryFrames,
+      postedAt: state.postedAt, longTasks: state.longTasks.map((l) => ({ t: l.t - state.t0, d: l.d })), marks: state.marks, errors: state.errors };
+  },
+  /** a piece of 'frames' (ms on the run's clock) or 'samples' */
+  part(name: string, from = 0, n = 2000): unknown[] {
+    if (name === 'frames') return state.frames.slice(from, from + n).map((f) => f - state.t0);
+    if (name === 'samples') return state.samples.slice(from, from + n);
+    return [];
   },
   dump(): unknown {
     return {

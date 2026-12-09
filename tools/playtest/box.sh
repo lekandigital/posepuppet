@@ -20,7 +20,7 @@
 #   box.sh sync                 copy this worktree's tracked and new files to the box (install when the lock files changed)
 #   box.sh serve                freeze a snapshot of that copy and serve it on the box (127.0.0.1 only)
 #   box.sh run '<command …>'    run a command in the snapshot (in the copy when nothing is served), in the box's environment
-#   box.sh fetch <name>         bring out/<name> back to .local/box/<name> (whole videos and raw samples stay on the box)
+#   box.sh fetch <name> [--raw] bring out/<name> back to .local/box/<name> (whole videos stay on the box; the raw records too unless --raw)
 #   box.sh stop [--all]         stop the server (by its id) and remove the snapshot; --all: every tree of this worktree
 #   box.sh status               what is on the box and what is running there
 #   box.sh clean                stop everything of this worktree and delete its work area on the box (when a milestone is done)
@@ -95,6 +95,9 @@ export FLY_URL=http://127.0.0.1:\$PORT
 export TIDEWATER_URL=\$FLY_URL
 [ -d "\$HOME/Dev/posepuppet/public/mediapipe-wasm" ] && export POSEPUPPET_PUBLIC="\$HOME/Dev/posepuppet/public"   # read only
 mkdir -p "\$W/tmp" "\$W/out" "\$TIDEWATER_COORDINATION/locks"
+# is a run of THIS tree in progress? (a slot held by a process working in its snapshot or its copy; other sessions' runs
+# hold slots too, and are no reason to keep this tree's snapshot as it is)
+mine_running() { local f p d; for f in "\$TIDEWATER_COORDINATION"/locks/*.lock; do [ -f "\$f" ] || continue; p="\$(grep -o '"pid": *[0-9]*' "\$f" | head -1 | grep -o '[0-9]*\$')"; [ -n "\$p" ] || continue; d="\$(readlink "/proc/\$p/cwd" 2>/dev/null)"; case "\$d" in "\$1"|"\$1"/*) return 0 ;; esac; done; return 1; }
 EOF
 }
 make_env
@@ -114,7 +117,11 @@ do_sync() {
   git ls-files --cached --others --exclude-standard | perl -ne 'chomp; print "$_\n" if -e' > "$list"
   perl -pe 's/\n/\0/' "$list" | rsync -a --from0 --files-from=- ./ "$BOX:$WORK/checkout/"
   rsync -a "$list" "$BOX:$WORK/checkout/.tracked"; rm -f "$list"
-  printf '%s %s (+%s uncommitted files)\n' "$(git rev-parse --abbrev-ref HEAD)" "$(git rev-parse --short HEAD)" "$(git status --short | wc -l | tr -d ' ')" | "${SSH[@]}" "cat > $WORK/checkout/.synced-from"
+  # what was sent, as one line: the commit, how many files differ from it, and a fingerprint of those differences
+  # (so that a second edit of the same file is seen as a change). Written as a NEW file: a served snapshot holds a
+  # hard link to the old one, and must go on saying what it is a snapshot of.
+  local fp; fp="$( { git rev-parse HEAD; git diff HEAD; git ls-files --others --exclude-standard -z | xargs -0 shasum 2>/dev/null; } | shasum | cut -c1-10 )"
+  printf '%s %s (+%s uncommitted files) [%s]\n' "$(git rev-parse --abbrev-ref HEAD)" "$(git rev-parse --short HEAD)" "$(git status --short | wc -l | tr -d ' ')" "$fp" | "${SSH[@]}" "cat > $WORK/checkout/.synced-from.new && mv $WORK/checkout/.synced-from.new $WORK/checkout/.synced-from"
   box '
 cd "$T/checkout"
 # a source file that is no longer tracked on the Mac must not stay (modules are found by their file names)
@@ -133,9 +140,9 @@ do_serve() {
   box '
 [ -d "$T/checkout" ] || { echo "no tree at $T: box.sh sync (or box.sh trial) first"; exit 1; }
 if [ -f "$T/server.pid" ] && kill -0 "$(cat "$T/server.pid")" 2>/dev/null; then
-  if [ "$T/checkout/.synced-from" -nt "$T/snap/.synced-from" ] && ! ls "$TIDEWATER_COORDINATION/locks" 2>/dev/null | grep -q .; then
-    kill "$(cat "$T/server.pid")" 2>/dev/null; rm -f "$T/server.pid"; echo "the copy is newer than the snapshot: serving it afresh"
-  else echo "already serving $(cat "$T/snap/.synced-from") on $FLY_URL"; exit 0; fi
+  if cmp -s "$T/checkout/.synced-from" "$T/snap/.synced-from"; then echo "already serving $(cat "$T/snap/.synced-from") on $FLY_URL"; exit 0; fi
+  if mine_running "$T"; then echo "STALE: serving $(cat "$T/snap/.synced-from"); the copy is now $(cat "$T/checkout/.synced-from"). A run of this tree is still playing, so its snapshot stays: run again when it has finished."; exit 1; fi
+  kill "$(cat "$T/server.pid")" 2>/dev/null; rm -f "$T/server.pid"; echo "the copy has changed since the snapshot was made: serving it afresh"
 fi
 [ "$PORT" != 0 ] || { echo "tree has no port: make it with box.sh trial"; exit 1; }
 rm -rf "$T/snap"
@@ -156,16 +163,19 @@ stop_tree() { # $1 = a tree directory
 }
 any_server() { for d in "$W" "$W/trial" "$W"/trees/*; do [ -f "$d/server.pid" ] && kill -0 "$(cat "$d/server.pid")" 2>/dev/null && return 0; done; return 1; }
 if [ '"$ALL"' = 1 ]; then for d in "$W" "$W/trial" "$W"/trees/*; do [ -d "$d" ] && stop_tree "$d"; done; else stop_tree "$T"; fi
-if ls "$TIDEWATER_COORDINATION/locks" 2>/dev/null | grep -q .; then echo "a run still holds a slot; the snapshot stays:"; ls "$TIDEWATER_COORDINATION/locks"; exit 0; fi
-if [ '"$ALL"' = 1 ]; then for d in "$W" "$W/trial" "$W"/trees/*; do rm -rf "$d/snap"; done; else rm -rf "$T/snap"; fi
+if [ '"$ALL"' = 1 ]; then for d in "$W" "$W/trial" "$W"/trees/*; do [ -d "$d/snap" ] || continue; if mine_running "$d"; then echo "a run of $(basename "$d") is still playing; its snapshot stays"; else rm -rf "$d/snap"; fi; done
+elif mine_running "$T"; then echo "a run of this tree is still playing; its snapshot stays"; exit 0
+else rm -rf "$T/snap"; fi
 any_server || rm -rf "$W/tmp"
 echo "snapshot removed"'
 }
 
-do_fetch() { # <name>: reports, sheets, clips and stills come back; whole videos and raw samples stay there
-  [ $# -gt 0 ] || die "usage: box.sh fetch <name>"
+do_fetch() { # <name> [--raw]: reports, sheets, clips and stills come back; whole videos and raw records stay there (--raw: the records too)
+  [ $# -gt 0 ] && [ -n "$1" ] || die "usage: box.sh fetch <name> [--raw]"
   mkdir -p "$ROOT/.local/box/$1"
-  rsync -a --exclude 'video.mp4' --exclude 'video-*.mp4' --exclude '*.webm' --exclude frames --exclude pieces --exclude samples.json --exclude player.json --exclude events.json "$BOX:$WORK/out/$1/" "$ROOT/.local/box/$1/"
+  local raw=(--exclude samples.json --exclude player.json --exclude events.json)
+  [ "${2:-}" = "--raw" ] && raw=()
+  rsync -a --exclude 'video.mp4' --exclude 'video-*.mp4' --exclude '*.webm' --exclude frames --exclude pieces ${raw[@]+"${raw[@]}"} "$BOX:$WORK/out/$1/" "$ROOT/.local/box/$1/"
   echo "$ROOT/.local/box/$1"
 }
 
@@ -268,7 +278,7 @@ ls "$W/out" 2>/dev/null | tail -8' ;;
   clean)
     ALL=1; do_stop || true
     box '
-if ls "$TIDEWATER_COORDINATION/locks" 2>/dev/null | grep -q .; then echo "a run still holds a slot: nothing deleted"; exit 1; fi
+if mine_running "$W"; then echo "a run of this worktree is still playing on the box: nothing deleted"; exit 1; fi
 for d in "$W" "$W/trial" "$W"/trees/*; do [ -f "$d/server.pid" ] && kill -0 "$(cat "$d/server.pid")" 2>/dev/null && { echo "a server is still running in $d: nothing deleted"; exit 1; }; done
 case "$W" in "$HOME"/tidewater-store/work/[0-9][0-9]-*) rm -rf "$W"; echo "removed $W" ;; *) echo "refusing to remove $W"; exit 1 ;; esac' ;;
   *) sed -n '2,38p' "$0"; exit 2 ;;

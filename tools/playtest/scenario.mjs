@@ -1,0 +1,162 @@
+#!/usr/bin/env node
+// scenario.mjs — a named suite: several policies and personas, played one after another, and ONE
+// table at the end (09 Playtest Lab; the scenarios are the package's GAMEPLAY_VALIDATION.md).
+//
+//   node tools/playtest/scenario.mjs <name> [--out=<dir>] [--only=<step>[,<step>]] [--fresh] [--capture]
+//        [--flags=<url query added to every step>] [--scale=<0..1: shorten every step>] [--jobs=1|2] [--dry]
+//   node tools/playtest/scenario.mjs --list
+//
+// On the box (where play belongs): tools/playtest/box.sh scenario <name> [options …]
+//
+// A scenario is a file in tools/playtest/scenarios/. It lists steps (a policy, a persona, flags, a
+// date) and says how to read the results. It runs whatever policies exist IN THIS TREE: a step
+// whose policy file is not here is not an error, it is reported plainly as "not run: its owner has
+// not landed" (owners' policies arrive when their branches are merged, or in a trial tree made by
+// `box.sh trial <branch>`).
+//
+// Each step is one `play.mjs` run in its own folder under <out>; each takes a play slot and waits
+// for one. A step that already has a result is kept, so the same command picks a scenario up
+// where it stopped (--fresh plays everything again). Left behind: SCENARIO.md (the table, the
+// scenario's own checks, every warning sign raised, what could not be run), scenario.json, and
+// each step's small record. Nothing is captured unless a step asks or --capture is given.
+//
+// What a scenario's PASS means: the synthetic players did the things and the numbers are inside the
+// limits. It never means the game is enjoyable; SCENARIO.md says so at the bottom, every time.
+
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { hostname } from 'node:os';
+
+const PT = dirname(fileURLToPath(import.meta.url));
+const REPO = resolve(PT, '..', '..');
+const argv = process.argv.slice(2);
+const opt = (k, d) => { const a = argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
+const flag = (k) => argv.includes(`--${k}`);
+const SCEN = resolve(PT, 'scenarios');
+const names = () => readdirSync(SCEN).filter((f) => f.endsWith('.mjs') && !f.startsWith('_')).map((f) => f.replace(/\.mjs$/, '')).sort();
+
+if (flag('list') || !argv.find((a) => !a.startsWith('--'))) {
+  console.log('scenarios (tools/playtest/scenarios/):');
+  for (const n of names()) { const s = (await import(resolve(SCEN, `${n}.mjs`))).default; console.log(`  ${n.padEnd(18)} ${s.title}: ${s.asks}`); }
+  process.exit(flag('list') ? 0 : 2);
+}
+const name = argv.find((a) => !a.startsWith('--'));
+if (!existsSync(resolve(SCEN, `${name}.mjs`))) { console.error(`scenario.mjs: no scenario "${name}". Have: ${names().join(', ')}`); process.exit(2); }
+const scen = (await import(resolve(SCEN, `${name}.mjs`))).default;
+const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+const outDir = resolve(opt('out', resolve(REPO, '.local', 'playtest', `scenario-${name}-${stamp}`)));
+mkdirSync(outDir, { recursive: true });
+const only = opt('only') ? new Set(opt('only').split(',')) : null;
+const scale = Math.min(1, Math.max(0.05, Number(opt('scale', '1'))));
+const jobs = Math.max(1, Math.min(2, Number(opt('jobs', '1'))));
+const where = process.env.PLAYTEST_WHERE || (process.platform === 'darwin' ? 'mac' : hostname());
+const have = (policy) => existsSync(resolve(PT, 'policies', `${policy}.mjs`));
+const read = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
+const tree = (() => { try { return readFileSync(resolve(REPO, '.synced-from'), 'utf8').trim(); } catch { return null; } })();
+
+const steps = (typeof scen.steps === 'function' ? scen.steps({ have, where, flags: opt('flags', '') }) : scen.steps).filter((s) => !only || only.has(s.id));
+if (!steps.length) { console.error(`scenario.mjs: no step of "${name}" matches --only=${opt('only')}`); process.exit(2); }
+
+// ---------------------------------------------------------------- play the steps
+function playStep(step) {
+  return new Promise((done) => {
+    const dir = resolve(outDir, step.id);
+    const missing = step.script ? (existsSync(resolve(PT, step.script)) ? null : step.script) : (have(step.policy) ? null : `policies/${step.policy}.mjs`);
+    if (missing) return done({ step, state: 'not run', why: `\`tools/playtest/${missing}\` is not in this tree (its owner has not landed here)` });
+    if (step.skip) return done({ step, state: 'not run', why: step.skip });
+    const old = read(resolve(dir, 'run.json')) || read(resolve(dir, 'result.json'));
+    if (old && !flag('fresh') && (old.verdict !== undefined || old.ok !== undefined)) return done({ step, state: 'kept', run: old, dir });
+    rmSync(dir, { recursive: true, force: true });
+    if (flag('dry')) return done({ step, state: 'not run', why: '--dry' });
+    mkdirSync(dir, { recursive: true });
+    let cmd;
+    if (step.script) cmd = ['node', resolve(PT, step.script), ...(step.args ? step.args({ dir, url: process.env.TIDEWATER_URL ?? '' }) : [dir])];
+    else {
+      const seconds = step.seconds ? Math.max(20, Math.round(step.seconds * scale)) : null;
+      const flags = [step.flags ?? '', opt('flags', '')].filter(Boolean).join('&');
+      cmd = ['node', resolve(PT, 'play.mjs'), scen.game ?? 'tidewater', `--policy=${step.policy}`, `--out=${dir}`];
+      if (step.inject !== false) cmd.push('--inject');
+      if (step.persona) cmd.push(`--persona=${step.persona}`);
+      if (seconds) cmd.push(`--seconds=${seconds}`);
+      if (flags) cmd.push(`--flags=${flags}`);
+      if (step.date) cmd.push(`--date=${step.date}`);
+      if (step.stills) cmd.push(`--stills=${step.stills}`);
+      if (step.capture || flag('capture')) cmd.push('--capture');
+      if (step.sampleEvery) cmd.push(`--sample-every=${step.sampleEvery}`);
+      for (const x of step.options ?? []) cmd.push(x);
+    }
+    const t0 = Date.now();
+    console.log(`[scenario] ${step.id}: ${step.script ? step.script : step.policy}${step.persona ? ` as ${step.persona}` : ''}${step.date ? ` on ${step.date}` : ''} …`);
+    const log = [];
+    const child = spawn(cmd[0], cmd.slice(1), { cwd: REPO, env: { ...process.env, ...(step.env ?? {}) }, stdio: ['ignore', 'pipe', 'pipe'] });
+    child.stdout.on('data', (d) => log.push(d)); child.stderr.on('data', (d) => log.push(d));
+    child.on('close', (code) => {
+      const text = Buffer.concat(log).toString();
+      writeFileSync(resolve(outDir, `${step.id}.log`), text);
+      const run = read(resolve(dir, 'run.json')) || read(resolve(dir, 'result.json'));
+      console.log(`[scenario] ${step.id}: ${run ? (run.verdict ?? (run.ok === undefined ? 'no verdict' : run.ok ? 'ok' : 'not ok')) : `no record (exit ${code}): ${text.trim().split('\n').slice(-1)[0] ?? ''}`} (${Math.round((Date.now() - t0) / 1000)} s)`);
+      done(run ? { step, state: 'played', run, dir, code } : { step, state: 'failed to run', why: (text.trim().split('\n').slice(-2).join(' ') || `exit ${code}`).slice(0, 300), code });
+    });
+  });
+}
+const results = new Array(steps.length);
+let next = 0;
+await Promise.all(Array.from({ length: jobs }, async () => { for (;;) { const i = next++; if (i >= steps.length) return; results[i] = await playStep(steps[i]); } }));
+
+// ---------------------------------------------------------------- read them
+const R = results.map((x) => {
+  const run = x.run ?? null, lab = run && run.lab ? run.lab : null;
+  const verdict = !run ? null : run.verdict !== undefined ? run.verdict : run.ok === undefined ? null : run.ok ? 'PASS' : 'FAIL';
+  const passed = !run ? null : run.passed !== undefined ? run.passed : run.ok === undefined ? null : !!run.ok;
+  let expect = null;
+  if (run && x.step.expect) { try { expect = x.step.expect(run, lab); } catch (e) { expect = { ok: false, text: `the step's own check threw: ${String(e.message || e)}` }; } }
+  return { id: x.step.id, step: x.step, state: x.state, why: x.why ?? null, run, lab, verdict, passed, expect, dir: x.dir ?? null };
+});
+const byId = Object.fromEntries(R.map((x) => [x.id, x]));
+let checks = [];
+if (scen.checks) { try { checks = scen.checks({ byId, runs: R }) || []; } catch (e) { checks = [{ ok: false, text: `the scenario's checks threw: ${String(e && e.stack ? e.stack.split('\n').slice(0, 2).join(' ') : e)}` }]; } }
+
+const cols = scen.columns ?? [];
+const cell = (f, x) => { try { const v = f(x.run, x.lab, x); return v === null || v === undefined || v === '' ? '—' : String(v).replace(/\|/g, '/'); } catch { return '?'; } };
+const fps = (x) => (x.run && x.run.analysis && x.run.analysis.frame ? `${x.run.analysis.frame.fps}${x.run.where && x.run.where !== 'mac' ? ` (${x.run.where})` : ''}${x.run.pressure && x.run.pressure.length ? '*' : ''}` : '—');
+const M = [];
+M.push(`# Scenario: ${scen.title}`, '');
+M.push(`**What it is for:** ${scen.asks}`, '');
+M.push(`- Played ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC on ${where === 'mac' ? 'the Mac' : where === 'box' ? 'the box (frame rates there are the box\'s, never the game\'s)' : where}${tree ? ` · tree: ${tree}` : ''}`);
+M.push(`- ${R.filter((x) => x.run).length} of ${R.length} steps have a result; ${R.filter((x) => x.state === 'not run').length} could not be run${scale < 1 ? ` · every step shortened to ${Math.round(scale * 100)} % of its length` : ''}`, '');
+M.push(`| Step | Policy | Persona | Result | Played s | ${cols.map((c) => c.title).join(' | ')}${cols.length ? ' | ' : ''}Warning signs | Frames a second |`);
+M.push(`|---|---|---|---|---|${cols.map(() => '---|').join('')}---|---|`);
+for (const x of R) {
+  const res = x.state === 'not run' ? 'not run' : x.state === 'failed to run' ? '**did not run**' : x.passed === true ? 'PASS' : x.passed === false ? '**FAIL**' : 'no verdict';
+  M.push(`| ${x.id} | ${x.step.script ? x.step.script.replace(/^policies\//, '') : x.step.policy} | ${x.run && x.run.persona ? x.run.persona.spec : x.step.persona ?? (x.step.says ?? 'the policy\'s own')} | ${res}${x.expect ? (x.expect.ok ? '' : ' · **check failed**') : ''} | ${x.run && x.run.analysis ? x.run.analysis.durationS : '—'} | ${cols.map((c) => cell(c.value, x)).join(' | ')}${cols.length ? ' | ' : ''}${x.lab ? x.lab.warnings.length : '—'} | ${fps(x)} |`);
+}
+M.push('', '`*` after a frame rate: the run was taken under pressure (shared, captured, stills). A frame rate with a machine\'s name is that machine\'s.', '');
+if (checks.length) {
+  M.push('## What the scenario checks');
+  for (const c of checks) M.push(`- ${c.ok === true ? 'yes' : c.ok === false ? '**NO**' : 'could not be judged'}: ${c.text}`);
+  M.push('');
+}
+const stepChecks = R.filter((x) => x.expect);
+if (stepChecks.length) { M.push('## Each step\'s own check'); for (const x of stepChecks) M.push(`- ${x.id}: ${x.expect.ok ? 'yes' : '**NO**'}: ${x.expect.text}`); M.push(''); }
+const verdicts = R.filter((x) => x.run && x.verdict);
+if (verdicts.length) { M.push('## What each policy said'); for (const x of verdicts) M.push(`- ${x.id}: ${x.verdict}`); M.push(''); }
+const warned = R.filter((x) => x.lab && x.lab.warnings.length);
+if (warned.length) { M.push('## Warning signs raised'); for (const x of warned) for (const w of x.lab.warnings) M.push(`- ${x.id}: ${w.text} _(${w.question})_`); M.push(''); }
+const notRun = R.filter((x) => x.state === 'not run' || x.state === 'failed to run');
+if (notRun.length) { M.push('## What could not be run, and why'); for (const x of notRun) M.push(`- ${x.id} (${x.step.script ?? x.step.policy}${x.step.persona ? ` as ${x.step.persona}` : ''}): ${x.why}`); M.push(''); }
+if (scen.notes) M.push('## Notes', ...scen.notes.map((n) => `- ${n}`), '');
+M.push('_A PASS here means synthetic players did these things and the numbers are inside their limits. It does not mean the game is enjoyable, comfortable or worth returning to: only a person can say that._');
+writeFileSync(resolve(outDir, 'SCENARIO.md'), M.join('\n') + '\n');
+const failedSteps = R.filter((x) => x.state === 'failed to run' || x.passed === false || (x.expect && !x.expect.ok));
+const failedChecks = checks.filter((c) => c.ok === false);
+const summary = { scenario: name, title: scen.title, where, tree, at: new Date().toISOString(), steps: R.map((x) => ({ id: x.id, policy: x.step.policy ?? x.step.script, persona: x.run && x.run.persona ? x.run.persona.spec : x.step.persona ?? null, state: x.state, why: x.why, verdict: x.verdict, passed: x.passed, expect: x.expect, warnings: x.lab ? x.lab.warnings.map((w) => w.text) : [], playedS: x.run && x.run.analysis ? x.run.analysis.durationS : null, fps: x.run && x.run.analysis && x.run.analysis.frame ? x.run.analysis.frame.fps : null, pressure: x.run ? x.run.pressure ?? [] : [], columns: Object.fromEntries(cols.map((c) => [c.title, cell(c.value, x)])) })), checks,
+  ok: failedSteps.length === 0 && failedChecks.length === 0, played: R.filter((x) => x.run).length, notRun: notRun.length };
+writeFileSync(resolve(outDir, 'scenario.json'), JSON.stringify(summary, null, 1));
+
+console.log(`\n${scen.title}: ${summary.played} of ${R.length} steps played${notRun.length ? `, ${notRun.length} not run` : ''} · ${failedSteps.length} failed · ${failedChecks.length} of ${checks.length} scenario checks failed · ${R.reduce((n, x) => n + (x.lab ? x.lab.warnings.length : 0), 0)} warning signs`);
+for (const x of R) console.log(`  ${(x.state === 'not run' ? 'not run' : x.passed === true ? 'PASS' : x.passed === false ? 'FAIL' : x.state === 'failed to run' ? 'ERROR' : 'none').padEnd(8)} ${x.id}${x.state === 'not run' ? `: ${x.why}` : ''}`);
+for (const c of checks) console.log(`  ${c.ok === true ? 'yes' : c.ok === false ? 'NO ' : '?  '}      ${c.text}`);
+console.log(`  ${resolve(outDir, 'SCENARIO.md')}`);
+process.exit(summary.ok ? 0 : 1);

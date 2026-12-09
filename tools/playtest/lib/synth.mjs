@@ -24,6 +24,12 @@
 //   march { hz, liftDeg = 55 }                marching in place, hz = steps per second
 //   flap  { hz, amp = 0.5 }                   arms out, beating up and down (bird)
 //   sway  { hz, amp = 0.08 }                  lateral weight shift (m)
+//
+// Optional body keys read by bodyPoints() (09 Playtest Lab; absent or 0 = exactly the body above):
+//   armOutR / armUpR / armOutL / armUpL   one arm on its own (R = the player's own right); override armsOut / armsUp
+//   elbow (0..1)    forearms folded back toward the shoulders (1 = hands at the shoulders: a tucked wing)
+//   sweep (-1..1)   arms swung in the horizontal plane: + toward the camera, - behind the body
+//   row.hinge       (with row) hips and knees bend into the catch and straighten through the drive
 
 const DEG = Math.PI / 180;
 
@@ -122,15 +128,23 @@ export function bodyPoints(p) {
       pts[13 + base] = elbow;
       pts[15 + base] = wrist;
     } else {
-      const out = Math.max(0, Math.min(1, p.armsOut ?? 0));
-      const up = p.armsUp ?? 0;
+      const out = Math.max(0, Math.min(1, (s === 1 ? p.armOutR : p.armOutL) ?? p.armsOut ?? 0));
+      const up = (s === 1 ? p.armUpR : p.armUpL) ?? p.armsUp ?? 0;
       if (out > 0) dir = slerp(D, O, out);
       if (up > 0) dir = slerp(dir, slerp(O, U, 0.95), Math.min(1, up));
       else if (up < 0) dir = slerp(dir, D, Math.min(1, -up));
       const fwd = Math.max(0, Math.min(1, p.handsFwd ?? 0));
       if (fwd > 0) dir = slerp(dir, F, fwd);
+      // (the three below are 09's additions; with none of them set the arm is exactly as it was)
+      const sweep = p.sweep ?? 0;
+      if (sweep !== 0) dir = slerp(dir, sweep > 0 ? F : scale(F, -1), Math.min(1, Math.abs(sweep)) * 0.66);
       pts[13 + base] = madd([shoulder, 1], [dir, B.upperArm]);
-      pts[15 + base] = madd([shoulder, 1], [dir, B.arm]);
+      const fold = Math.max(0, Math.min(1, p.elbow ?? 0));
+      if (fold > 0) {
+        // the forearm folds back along the upper arm, a little forward of it: at 1 the hand is at the shoulder
+        const back = normv(madd([dir, -1], [F, 0.25], [U, 0.15]));
+        pts[15 + base] = madd([pts[13 + base], 1], [slerp(dir, back, fold), B.arm - B.upperArm]);
+      } else pts[15 + base] = madd([shoulder, 1], [dir, B.arm]);
     }
     const w = pts[15 + base];
     const hand = normv(add(w, scale(pts[13 + base], -1)));
