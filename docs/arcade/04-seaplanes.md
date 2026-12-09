@@ -306,6 +306,11 @@ Open bay opens all three. Nothing here hides a craft: that is 02's.
 
 Both were looked at: see "Looked at" below.
 
+The volume must lie inside the hull from every side: the engine leaves the sea out wherever it is
+further away than the volume's nearest face, so any part of the volume that stands proud of the
+hull cuts a hole in the sea beyond it. The first volume was a box and did (see "Looked at"); it is
+a prism fitted to the hull's measured section now (`SPECS.m33.dry`).
+
 The hull mask has to be asked for after the app has made its renderer, and a craft is built before
 that (03 found the scull's cockpit full of sea for this reason). The M.33 asks again from
 `update()` until it is there, and her telemetry carries `dryHull` (true once the sea is kept out),
@@ -521,7 +526,7 @@ counted none, as it should.
 | S.6B, regular (shared, 47 fps) | **PASS, 261 s.** Run 25.0 s and 812 m, off at 204 km/h; closed 3.3 km out; alighted at 177 km/h 702 m from the float |
 | M.C.72, regular (shared, 39 fps) | **PASS, 279 s.** Run 22.1 s and 685 m, off at 200 km/h; closed 3.7 km out; alighted at 183 km/h 797 m from the float |
 | S.6B, two laps round both islands (shared, 47 fps) | **PASS, 535 s.** 131.2 s wide, then 123.1 s beside the ghost; both clean, both inside her second mark (2:14) |
-| M.33, the scenic return card (shared, 44 fps) | The sortie **passed** (256 s) but **the card never got its number**: a fault. A card's clock is run by 02's director; begun by `?flyEvent` nobody ran it, and had it run, the card would have finished at the berth before take-off. Fixed in `65cc137` (she must have flown since the card began; the flag runs its own clock). PENDING-RETURN-RERUN |
+| M.33, the scenic return card (shared, 44 fps) | The sortie **passed** (256 s) but **the card never got its number**: a fault. A card's clock is run by 02's director; begun by `?flyEvent` nobody ran it, and had it run, the card would have finished at the berth before take-off. Fixed in `65cc137` (she must have flown since the card began; the flag runs its own clock). Rerun on the original island at `bd8ce73` (`box-20261209T065339`): **PASS, and the card ended with its number: at rest 220 m from the mark** |
 
 **Captured runs** (through the frame mirror; the card shared throughout, so the picture can
 trail the read-outs by up to two seconds). All six pass, and each left a whole video, a contact
@@ -563,7 +568,9 @@ since and passing above.
 
 Stills taken by `fly-look.mjs` on the box through the frame mirror and looked at one by one:
 43 on the original island at `3fae9e1` (`.local/evidence/mirror-test/`), 83 in the Moanara trial
-build at `7c382ce` and again at `d3ddd77`; final sets PENDING-LOOK. Earlier, on 2026-12-08 on
+build at `7c382ce` and again at `d3ddd77`; then, waiting for a fresh frame before each, 83 in
+the Moanara build at `72976b6`, 82 on the original island at `67eac89` (each set taken again
+without the M.33's dry volume), and a last 31 at `cf75346` with the card to itself. Earlier, on 2026-12-08 on
 the Mac with the old models: 43 stills, from which five faults were fixed (a see-through M.33
 hull, dark cockpit glass in the M.C.72, the M.33's eye point inside her wing, a chase camera
 behind the pier at the berth, pylons too small to see).
@@ -593,6 +600,21 @@ What the pictures of 2026-12-09 show, with the refinished aircraft:
   fleet was touched). The patch is gone in the next set of stills; her wake afloat is unchanged.
 - **Water in the hull.** The M.33's cockpit is dry from above in the calm, the choppy and the
   storm sea, and `dryHull` reads true.
+- **A fault found and fixed: a pale strip in the sea along the M.33's side, from above.** It
+  showed only once her dry volume was registered every time, and only beside the picture taken
+  without it: the volume was a box 0.8 m wide up to 0.64 m above her waterline, where her
+  rounded hull is 0.45 m wide, so the engine left the sea out behind the part that stood proud of
+  her. It is now a six-sided prism the length of the refinished cockpit tub, inside the hull's
+  measured half-widths. Looked at from above, from the float's side, from astern and from ahead:
+  the sea beside her is whole, and her cockpit is still dry.
+- **A fault found and fixed: her after hull awash at the mooring.** The sea's slope is read at
+  one point under each craft, and a moored aircraft followed it as it came. Measured in the page
+  over 25 s in each sea: she pitched up to 7° in the bay's ordinary breeze, 12° to 18° in the
+  choppy sea and 26° in a storm, and rolled up to 30°. At rest the slope is now taken through
+  0.9 s and may add at most 3.5° of pitch and 5° of roll; on the step she answers at once, as
+  before. Measured again: pitch −2° to +5°, roll within 5°, in all three seas. Only how she is
+  drawn afloat changed; her heave still follows the sea (about half a metre either way in the
+  ordinary breeze at the float).
 - **On the step.** Spray leaves the hull and the float steps and a wake trails each aircraft.
 - **Berth, cast-off, cameras.** The quay camera shows her against the village; the cast-off
   clears the float; the chase camera behind her in the air shows her small at speed (the camera
