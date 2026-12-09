@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx test/unit.ts && tsx test/controls.ts && tsx test/arcade.ts",
     "test:arcade": "tsx test/arcade.ts",
+    "test:archipelago": "NODE_OPTIONS=--max-old-space-size=8192 tsx tools/archipelago/validate.mjs --assert",
     "pristine": "npm --prefix vendor/tidewater run dev",
     "review": "node review.mjs",
     "capture": "node eval/capture.mjs",

@@ -73,10 +73,11 @@ for ( const [ name, v ] of Object.entries( views ) ) {
 		if ( ${ v.ground !== undefined } ) y = Math.max( ground, 0 ) + ${ v.ground ?? 0 };
 		app.fly.setPose( new V( ${ v.p[ 0 ] }, y, ${ v.p[ 2 ] } ), ${ v.yaw }, ${ v.pitch } );
 		app.fly.velocity.set( 0, 0, 0 );
-		// a dry lens (the free camera may just have left the water)
-		if ( app.post && app.post.lens ) { app.post.lens.wet.value = 0; }
 		return { y, ground };
 	})()` );
+	// a dry lens: the free camera may just have left the water, which wets it on the next frame
+	await sleep( 400 );
+	await evaluate( `(() => { const l = window.__app.post && window.__app.post.lens; if ( l ) l.wet.value = 0; return true; })()` );
 	await sleep( settle * 1000 );
 	const shot = await evaluate( `(async () => {
 		const [ { readTexture }, { Texture }, { GPU } ] = await Promise.all( [ import( '/vendor/tidewater/src/engine/gpu/Readback.js' ), import( '/vendor/tidewater/src/engine/gpu/Texture.js' ), import( '/vendor/tidewater/src/engine/gpu/GPU.js' ) ] );

@@ -554,7 +554,7 @@ export class ArchipelagoTerrainData {
 	}
 
 	// MOANARA: each authored sea stack is stood in the water just off its head: if the authored spot
-	// is on land or too far out, the nearest spot 24 - 48 m off the shore is taken (deterministic)
+	// is on land or too far out, the nearest spot 30 - 60 m off the shore is taken (deterministic)
 	_placeStacks( D ) {
 
 		const { res, origin, texel } = this;
@@ -570,7 +570,7 @@ export class ArchipelagoTerrainData {
 			const ok = ( x, z ) => {
 
 				const d = dAt( x, z );
-				return d >= 24 && d <= 48;
+				return d >= 30 && d <= 60;
 
 			};
 
@@ -605,12 +605,13 @@ export class ArchipelagoTerrainData {
 				const x = o + ( i + 0.5 ) * tx, z = o + ( j + 0.5 ) * tx;
 				const dx = x - sx, dz = z - sz;
 				const a = Math.atan2( dz, dx );
-				const rr = r * ( 1 + 0.22 * n3.noise( Math.cos( a ) * 1.7 + sx, Math.sin( a ) * 1.7 + sz ) + 0.08 * n2.noise( x / 2.5, z / 2.5 ) );
+				// (MOANARA: a more lobed outline, a flatter and craggier crown: Tidewater has 0.22 / 0.25 / 2.2)
+				const rr = r * ( 1 + 0.3 * n3.noise( Math.cos( a ) * 2.1 + sx, Math.sin( a ) * 2.1 + sz ) + 0.08 * n2.noise( x / 2.5, z / 2.5 ) );
 				const u = Math.hypot( dx, dz ) / rr;
 				const k = j * res + i;
 				// column: near vertical faces, rounded shoulder, craggy top
 				const col = smoothstep( 1.0, 0.82, u );
-				const top = hgt * ( 1 - 0.25 * u * u ) + n2.ridged( x / 6, z / 6, 3 ) * 2.2;
+				const top = hgt * ( 1 - 0.14 * u * u ) + ( n2.ridged( x / 9, z / 9, 3 ) - 0.4 ) * 4.5;
 				const skirt = ( 1 - smoothstep( 0.9, 2.4, u ) ) * ( 1.6 + n2.ridged( x / 4, z / 4, 2 ) * 1.4 );
 				const base = H[ k ];
 				let h = base + skirt;

@@ -234,19 +234,20 @@ export function valleyOpen( x, z, jitter = 0 ) {
 
 }
 
-// Sea stacks off the cliffed heads: [ x, z, radius, height ]. Larger than Tidewater's (the grid
-// is 2 m here and the cliffs behind them are taller). tools/archipelago/terrain-preview.mjs
+// Sea stacks off the cliffed heads: [ x, z, radius, height ]. Stouter than Tidewater's (5 - 10 m
+// radius on a 1 m grid): on the 2 m grid a thin column has no room for a wall and a crown, and the
+// cliffs behind these are several times taller. tools/archipelago/terrain-preview.mjs
 // reports the water depth under each one.
 export const SEA_STACKS = [
 	// off the south-west lobe of Nui
-	[ - 1335, 748, 13, 30 ], [ - 1372, 716, 8, 17 ], [ - 1296, 772, 7, 12 ], [ - 1492, 470, 11, 24 ], [ - 1512, 512, 7, 13 ],
+	[ - 1335, 748, 20, 30 ], [ - 1372, 716, 12, 17 ], [ - 1296, 772, 11, 12 ], [ - 1492, 470, 17, 24 ], [ - 1512, 512, 11, 13 ],
 	// the south coast heads either side of the home cove (well clear of the cove itself)
-	[ - 418, 322, 12, 27 ], [ - 446, 350, 7, 14 ], [ - 762, 232, 9, 19 ],
-	[ 436, 262, 12, 28 ], [ 462, 240, 7, 13 ], [ 412, 286, 6, 10 ],
+	[ - 418, 322, 19, 27 ], [ - 446, 350, 11, 14 ], [ - 762, 232, 14, 19 ],
+	[ 436, 262, 19, 28 ], [ 462, 240, 11, 13 ], [ 412, 286, 9, 10 ],
 	// the south-east heads
-	[ 770, 470, 10, 21 ], [ 1012, 536, 12, 26 ], [ 1040, 512, 7, 12 ], [ 1392, 352, 10, 20 ],
+	[ 770, 470, 16, 21 ], [ 1012, 536, 19, 26 ], [ 1040, 512, 11, 12 ], [ 1392, 352, 16, 20 ],
 	// the north-east head of the rim and the tip of the peninsula
-	[ 1150, - 1118, 13, 31 ], [ 1178, - 1090, 8, 15 ], [ - 222, - 2000, 12, 28 ], [ - 262, - 1985, 7, 13 ],
+	[ 1150, - 1118, 20, 31 ], [ 1178, - 1090, 12, 15 ], [ - 222, - 2000, 19, 28 ], [ - 262, - 1985, 11, 13 ],
 	// Iti: the tips of its arms
-	[ 236, - 2716, 9, 19 ], [ - 82, - 2262, 9, 18 ], [ 1108, - 1528, 10, 22 ], [ 262, - 1602, 8, 16 ], [ 962, - 2478, 8, 15 ],
+	[ 236, - 2716, 14, 19 ], [ - 82, - 2262, 14, 18 ], [ 1108, - 1528, 16, 22 ], [ 262, - 1602, 12, 16 ], [ 962, - 2478, 12, 15 ],
 ];
