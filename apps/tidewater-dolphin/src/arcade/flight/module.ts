@@ -149,6 +149,20 @@ export default defineModule({
     k.bus.on('craft:mishap', () => { state.jolt = 1; });
     k.bus.on('craft:leave', () => { if (document.pointerLockElement === canvas) document.exitPointerLock(); if (sheet && sheet.isOpen) sheet.close(); });
 
+    /** In the air a fixed-pitch propeller's speed follows the air as well as the engine: it is held back when she is
+     *  slow, driven round in a dive, and windmills with the throttle closed (damage.ts, revInAir). 04's `rev` (the one
+     *  number its drawn propeller, its cockpit needles, its telemetry and so the sound all take) follows the engine
+     *  alone, so while the rigid body has her that number is brought to the air's as well, with a heavy airscrew's lag.
+     *  On the water it is 04's own, untouched. */
+    const shownRev = new Map<Plane, number>();
+    const airRev = (p: Plane, f: Flyer, dt: number): void => {
+      const core = p.core as unknown as { rev?: number };
+      if (typeof core.rev !== 'number') return;
+      if (!f.rigid) { shownRev.set(p, core.rev); return; }
+      const now = shownRev.get(p) ?? core.rev, to = f.rev;
+      const next = now + (to - now) * (1 - Math.exp(-dt / (to > now ? 0.5 : 1.2)));
+      shownRev.set(p, next); core.rev = next;
+    };
     /** her fuselage's attitude as it is drawn: the rigid body's when it has her, else 04's heading, pitch and bank */
     const drawn = (p: Plane, f: Flyer): Quat => {
       if (f.rigid) return qmul(qDraw, f.air.q, qDatum);
@@ -189,7 +203,7 @@ export default defineModule({
         cam.T.roll = settings.horizonRoll;
         const by = conv ? 'conventional' : 'body';
         if (by !== state.lastBy) { state.lastBy = by; k.bus.emit('flight:control', { craft: p.id, by, profile: settings.profile, preset: settings.preset }); }
-        if (!conv) { update(dt, ctx, true); report(p, f); return; }
+        if (!conv) { update(dt, ctx, true); airRev(p, f, dt); report(p, f); return; }
 
         // this layer has her: the lever is ours, and 04's own flight keys are not seen
         core.pilot.lever = f.cmd.throttle; core.pilot.notch = -1;
@@ -200,6 +214,7 @@ export default defineModule({
         ctx.keys = masked; ctx.signal = null;
         try { update(dt, ctx, true); } finally { ctx.keys = keys; ctx.signal = sig; }
         ctx.keyboardUntil = ctx.now + 1.5;
+        airRev(p, f, dt);
         report(p, f);
 
         // drawn at the rigid body's attitude (any attitude), with her surfaces where they are
@@ -290,7 +305,7 @@ export default defineModule({
         ci.freeLook = controls.freeLook; ci.lookBack = controls.lookBack; ci.zoom = controls.zoom; ci.lookDx = controls.lookDx; ci.lookDy = controls.lookDy;
         ci.aimIdle = controls.aimIdle;
         // shake only from what is happening to her: the engine, buffet as the wing nears its stall, a firm arrival
-        ci.engine = s.engine ? clamp(s.power, 0, 1) : 0;
+        ci.engine = s.engine ? clamp(s.power * (0.5 + 0.5 * f.rev), 0, 1) : 0;
         // (buffet as the wing nears its stall, scaled by the air's force on her; flutter and strain shake her too)
         ci.buffet = f.rigid ? Math.max(sstep(0.8, 1, Math.abs(air.alpha) / A.alphaStall) * clamp(Math.sqrt(air.qbar / (0.5 * 1.225 * (1.3 * A.stall) ** 2)), 0.4, 1.6), 1.4 * f.damage.flutter, 0.7 * f.damage.stress) : 0;
         ci.widen = f.rigid ? settings.speedFov * sstep(0.6, 1.05, air.V / (core.a.record.topKmh / 3.6)) : 0;

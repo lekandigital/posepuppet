@@ -22,7 +22,7 @@
 //
 // Nothing here knows about keys or the mouse: controls.ts fills `cmd` once a frame.
 
-import { assist, flightStep, engineStep, type Airframe, type AssistLevel, type FlightControls, type FlightEnv, type FlightState, type PilotStick } from '../craft/seaplane/FlightPhysics';
+import { assist, flightStep, engineStep, swingRate, rudderAuthority, type Airframe, type AssistLevel, type FlightControls, type FlightEnv, type FlightState, type PilotStick } from '../craft/seaplane/FlightPhysics';
 import { airState, airStep, airFromPath, HANDLING, type AirState, type Handling, type Surfaces, type Tune } from './model6';
 import { instructorAir, instructorWater, guardDirect, followAid, instructorState, type InstructorState, type InstructorRules, type Manual } from './instructor';
 import { PRESETS, type Preset } from './modes';
@@ -62,6 +62,8 @@ export interface FlyerHost {
 }
 
 const NEUTRAL: FlightControls = { pitch: 0, roll: 0, yaw: 0, throttle: 0, turnG: 1.6 };
+/** rough air: each gust component's spread as a share of the wind's speed, and its memory, seconds [E] */
+export const GUST = { share: 0.1, memory: 1.2 };
 
 export class Flyer {
   readonly cmd: FlightCommand = flightCommand();
@@ -88,10 +90,34 @@ export class Flyer {
   private readonly rules: InstructorRules = { ...PRESETS.arcade.rules };
   private readonly tune: Tune = { ...PRESETS.arcade.tune };
   private readonly surf = { height: 0, span: 0 };
+  /** rough air: gusts, m/s (x, z along the sea, y up). A wind is never steady: each component wanders about zero
+   *  with a spread of a tenth of the wind's speed and a memory of a second or so [E]. No wind, no gusts. The
+   *  numbers come from a generator of this flyer's own, so a flight is the same every time it is flown the same */
+  readonly gust = { x: 0, y: 0, z: 0 };
+  private seed = 1;
+  private readonly airEnv = { wind: { x: 0, z: 0 }, up: 0 };
 
   constructor(readonly id: string) {
     this.H = HANDLING[id] ?? HANDLING.s6b;
     this.S = STRUCTURE[id] ?? STRUCTURE.s6b;
+    this.reseed();
+  }
+
+  private reseed(): void { let h = 2166136261; for (let i = 0; i < this.id.length; i++) h = Math.imul(h ^ this.id.charCodeAt(i), 16777619); this.seed = h >>> 0 || 1; this.gust.x = this.gust.y = this.gust.z = 0; }
+  /** a number about zero with unit spread (three uniforms summed: near enough to a bell) */
+  private bell(): number {
+    let n = 0;
+    for (let i = 0; i < 3; i++) { this.seed = (this.seed + 0x6d2b79f5) >>> 0; let t = this.seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); n += ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+    return (n - 1.5) * 2;
+  }
+  private roughAir(env: FlightEnv, h: number): void {
+    const w = Math.hypot(env.wind.x, env.wind.z), sd = GUST.share * w * this.preset.rough, g = this.gust;
+    if (sd < 1e-4) { g.x = g.y = g.z = 0; }
+    else {
+      const k = h / GUST.memory, kick = sd * Math.sqrt(2 * k);
+      g.x += -g.x * k + kick * this.bell(); g.z += -g.z * k + kick * this.bell(); g.y += -g.y * k + 0.6 * kick * this.bell();
+    }
+    this.airEnv.wind.x = env.wind.x + g.x; this.airEnv.wind.z = env.wind.z + g.z; this.airEnv.up = g.y;
   }
 
   /** one fixed step of the `free` phase (04's Sortie calls this in place of its own two lines when a flyer is set) */
@@ -116,9 +142,12 @@ export class Flyer {
       if (!body) {
         if (cmd.source === 'mouseAim') instructorWater(a, s, cmd.aim, cmd.manual, cmd.throttle, c);
         else {
-          // direct: the stick is the stick; the rudder pedals steer, and so does the stick sideways when they are left alone
+          // direct: the stick is the stick; the rudder pedals steer, and so does the stick sideways when they are left alone.
+          // With the guard on (War Thunder's "Simplified") the swing of the take-off run is met for her, as it is under
+          // Mouse Aim: the S.6B cannot be got off the water without it by anyone who does not know to hold full rudder
+          const meet = cmd.guard ? swingRate(a, s.power, s.airspeed) / Math.max(rudderAuthority(s.v, s.airspeed), 0.05) : 0;
           c.pitch = clamp(cmd.stick.pitch, -1, 1); c.roll = clamp(cmd.stick.roll, -1, 1);
-          c.yaw = clamp(Math.abs(cmd.stick.yaw) > 0.02 ? cmd.stick.yaw : cmd.stick.roll, -1, 1);
+          c.yaw = clamp((Math.abs(cmd.stick.yaw) > 0.02 ? cmd.stick.yaw : cmd.stick.roll) + meet, -1, 1);
           c.throttle = clamp(cmd.throttle, 0, 1); c.turnG = 1.6;
         }
       }
@@ -161,7 +190,8 @@ export class Flyer {
     else if (cmd.source === 'mouseAim') instructorAir(a, this.H, P.tune, R, this.inst, air, cmd.aim, cmd.manual, this.surf, s.power, h, this.surfaces);
     else guardDirect(a, this.H, R, this.inst, air, cmd.stick, cmd.guard, this.surfaces);
     engineStep(s, throttle, h);
-    airStep(a, this.H, T, air, this.surfaces, s.power, env, h, this.surf.height);
+    this.roughAir(env, h);
+    airStep(a, this.H, T, air, this.surfaces, s.power, this.airEnv, h, this.surf.height);
     this.rev = revInAir(a, s.power, air.V);
     damageAir(a, this.S, D, this.damage, air.n, air.V, this.rev, h, this.events);
     this.toPath(s, env, h);
@@ -196,5 +226,6 @@ export class Flyer {
     this.surfaces.aileron = this.surfaces.elevator = this.surfaces.rudder = 0;
     mend(this.damage);
     this.events.length = 0;
+    this.reseed();
   }
 }

@@ -158,7 +158,7 @@ export function cl6(a: Airframe, alpha: number, drop = 1): number {
 const _vb = v3(), _f = v3(), _t = v3(), _x = v3(), _y = v3(), _z = v3(), _va = v3(), _lift = v3();
 const _hpb = { psi: 0, theta: 0, phi: 0 };
 
-export interface AirEnv { wind: { x: number; z: number } }
+export interface AirEnv { wind: { x: number; z: number }; /** rising or sinking air, m/s (rough air) */ up?: number }
 
 /** Close to the surface a wing's downwash is cut off and it drags less for the same lift. The share of the drag due to
  *  lift that is left at a height (wing above the surface, in spans): about 0.99 at one span, 0.80 at a quarter, 0.51 at
@@ -179,7 +179,7 @@ export function airStep(a: Airframe, H: Handling, T: Tune, s: AirState, u: Surfa
   s.dr += clamp(clamp(u.rudder, -1, 1) - s.dr, -rate, rate);
 
   // ---- the air she meets, in her own axes
-  _va.x = s.v.x - env.wind.x; _va.y = s.v.y; _va.z = s.v.z - env.wind.z;
+  _va.x = s.v.x - env.wind.x; _va.y = s.v.y - (env.up ?? 0); _va.z = s.v.z - env.wind.z;
   unrot(_vb, s.q, _va);
   const V = Math.hypot(_vb.x, _vb.y, _vb.z), Vs = Math.max(V, 6);
   const alpha = Math.atan2(-_vb.y, _vb.z);
@@ -215,7 +215,8 @@ export function airStep(a: Airframe, H: Handling, T: Tune, s: AirState, u: Surfa
   const dep = stall * T.departure;
   // roll: ailerons hold a helix angle (so the rate grows with speed) until they stiffen; 04's roll rate at its reference speed
   const helix = (a.rollRate * b) / (2 * a.rollRef);
-  const clDa = -H.clp * helix * Math.min(1, (1.15 * a.rollRef) / Vs) * T.control;
+  // (a tenth over: the sideslip a roll brings takes that much back, and the rate she then holds is 04's figure)
+  const clDa = -H.clp * helix * 1.1 * Math.min(1, (1.15 * a.rollRef) / Vs) * T.control;
   const clpNow = H.clp * (1 - 1.7 * dep);
   // engine torque at low speed and high power rolls her left (04's figure, as the roll rate it would hold against the damping)
   const torqueRate = a.torque * T.torque * 0.5 * clamp((power - 0.3) / 0.7, 0, 1) * clamp(1 - V / (1.6 * A.stall), 0, 1);

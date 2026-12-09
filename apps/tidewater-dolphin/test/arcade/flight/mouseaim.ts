@@ -26,6 +26,20 @@ for (const id of PLANES) {
       { unstickS: r1(unstickT), heightAfter12s: Math.round(s.y), kmh: Math.round(s.airspeed * 3.6), swingDeg: r1(swing / DEG), rigid: r.flyer.rigid });
   }
 
+  // ---- off the water by direct controls: the keys are the stick; with the guard on her swing is met, with it off it is the pilot's
+  {
+    const run = (guard: boolean): { air: boolean; swing: number; t: number } => {
+      const r = rig(id, 'realistic', { source: 'direct' });
+      r.flyer.cmd.throttle = 1; r.flyer.cmd.guard = guard;
+      const stall = aero(r.sortie.a).stall; let swing = 0, t = -1;
+      fly(r, 90, (q) => { const s = q.sortie.s; if (s.mode === 'water') swing = Math.max(swing, Math.abs(s.chi)); q.flyer.cmd.stick.pitch = s.airspeed > 1.12 * stall ? 0.8 : 0.15; if (s.mode === 'air' && t < 0) t = q.t; return t >= 0 && q.t > t + 6; });
+      return { air: r.sortie.s.mode === 'air' && r.sortie.s.y > 8, swing: swing / DEG, t };
+    };
+    const guarded = run(true), bare = run(false);
+    ok(`${name}: direct controls, guard on: off the water with the stick alone (her swing met); guard off, the swing is hers to hold${id === 's6b' ? ', and the S.6B left alone swings right round' : ''}`,
+      guarded.air && guarded.swing < 6 && (id === 's6b' ? bare.swing > 25 : bare.swing >= guarded.swing), { guarded: { unstickS: r1(guarded.t), swingDeg: r1(guarded.swing) }, unguarded: { airborne: bare.air, swingDeg: r1(bare.swing) } });
+  }
+
   for (const preset of ['realistic', 'arcade'] as const) {
     const tag = `${name} ${preset}`;
     const A = aero(rig(id).sortie.a);

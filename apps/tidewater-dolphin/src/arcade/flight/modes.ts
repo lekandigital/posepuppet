@@ -29,6 +29,8 @@ export interface Preset {
   tune: Tune;
   /** the Instructor's rules (its load limits are filled per aircraft from `gShare` and her structure: flyer.ts) */
   rules: InstructorRules;
+  /** rough air: the share of the wind's own gustiness she feels (flyer.ts) */
+  rough: number;
   /** the share of what her structure is given for (damage.ts) that the Instructor will ask of her. Realistic: it
    *  keeps her inside it, as War Thunder's "slows the increase in G" near the limit. Arcade: a manoeuvre cannot
    *  break her, so it may ask for more */
@@ -43,7 +45,7 @@ export const PRESETS: Record<PresetId, Preset> = {
     id: 'realistic', name: 'Realistic',
     tune: { thrust: 1, drag: 1, induced: 1, control: 1, stallDrop: 1, departure: 1, torque: 1, thrustPitch: 1 },
     rules: { alpha: 0.9, gMax: 6.5, gMin: -2.5, pushG: -0.8, spinGuard: true, groundAssist: true, eager: 2.2 },
-    gShare: 0.9,
+    gShare: 0.9, rough: 1,
   },
   // Arcade: the same aircraft with more engine and quicker controls; her wing still saturates (it
   // is not infinite lift) but does not let go or drop, so she cannot spin; no torque.
@@ -51,7 +53,7 @@ export const PRESETS: Record<PresetId, Preset> = {
     id: 'arcade', name: 'Arcade',
     tune: { thrust: 1.3, drag: 1, induced: 1, control: 1.2, stallDrop: 0, departure: 0, torque: 0, thrustPitch: 0.3 },
     rules: { alpha: 0.95, gMax: 9, gMin: -3.5, pushG: -1.2, spinGuard: true, groundAssist: true, eager: 2.8 },
-    gShare: 1.2,
+    gShare: 1.2, rough: 0.5,
   },
 };
 
