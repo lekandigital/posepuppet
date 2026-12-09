@@ -22,7 +22,7 @@ import { Bay, RouteLayer, anchorsFor, dist, pointAlong, worldOf, type Pt, type W
 import { compose, timeline, type EventChoice, type Length, type OutingPlan } from './compose';
 import { Outing } from './Outing';
 import { Luma, SwimBody } from './Luma';
-import { better, choiceOf, courseNeeds, formatNumber, isFreeBody, type Companion, type OutingContext, type OutingEvent, type PlayerNow } from './events';
+import { CALM_SWELL, better, choiceOf, courseNeeds, formatNumber, isFreeBody, otherBodyChance, suitsTheSea, type Companion, type OutingContext, type OutingEvent, type PlayerNow } from './events';
 import { ribbon } from './ribbon';
 import { Postcard } from './postcard';
 import { Lights } from './Lights.js';
@@ -188,6 +188,9 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   let timeSet = false, worldOwnsTime = false;
   let worldHour: number | null = null;
   k.bus.on('world:time', (d) => { worldOwnsTime = true; worldHour = d.hour; });
+  /** the sea as the world last said it was (08 publishes world:weather); null until it does */
+  let worldSwell: number | null = null;
+  k.bus.on('world:weather', (d) => { worldSwell = Number.isFinite(d.swell) ? d.swell : null; });
   /** outings composed on this visit (the welcome back is the first of them only) */
   let composed = 0;
 
@@ -211,10 +214,14 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     const fleet = new Set(arcade.fleet.crafts.map((c) => c.id));
     // another body in an outing now and then, never in a dip
     const gentle = isFirst() || isWelcome();
-    const bodies = gentle ? false : length === 'voyage' ? rnd() < 0.75 : length === 'swim' ? rnd() < 0.35 : false;
+    // (a card may ask for a calm sea: offered only while the world says it is, and on such a day a boat comes in more often)
+    const cards = k.registry.events.list() as OutingEvent[];
+    const calmDay = worldSwell !== null && worldSwell <= CALM_SWELL && cards.some((c) => c.conditions === 'calm' && fleet.has(c.body));
+    const bodies = gentle || length === 'dip' ? false : rnd() < otherBodyChance(length, calmDay);
     const out: EventChoice[] = [];
-    for (const c of k.registry.events.list() as OutingEvent[]) {
+    for (const c of cards) {
       if (only.length && !only.includes(c.id)) continue;
+      if (!suitsTheSea(c, worldSwell)) continue;
       if (!book.available(book.eventChapter(c))) continue;
       if (c.body !== 'dolphin') {
         const def = k.registry.craft.get(c.body);

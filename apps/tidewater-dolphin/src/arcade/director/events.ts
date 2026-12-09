@@ -95,9 +95,30 @@ export interface OutingExtras {
   format?(n: number): string;
   /** the finished run is kept to swim beside next time. Only for a course that is the same every time (the monthly lighthouse run): the day's other events are laid afresh each day, and a ghost from another day would swim somewhere else */
   ghost?: boolean;
+  /** the sea it suits: 'calm' is offered only while the world says the sea is calm (suitsTheSea below);
+   *  'any', or nothing, is offered in any sea. (03's request of 2026-12-09: a shell ships water in the open bay's default sea.) */
+  conditions?: 'calm' | 'any';
 }
 
 export type OutingEvent = EventCard & OutingExtras;
+
+/** The swell (0 calm … 1 a long swell, as `world:weather` gives it and as the calendar's day has it:
+ *  an ordinary day is 0.15 to 0.5, a long swell 0.75 and up) at or under which the sea is calm enough
+ *  for a card that asks for calm: a little under half of the ordinary days. */
+export const CALM_SWELL = 0.3;
+
+/** Whether a card may be offered in this sea. `swell` is what the world last published on
+ *  `world:weather`, and null while it has said nothing: then every card is offered, because until 08
+ *  publishes it the director's day is only words and the sea is the vendored default whatever the day. */
+export function suitsTheSea(card: { conditions?: 'calm' | 'any' }, swell: number | null): boolean {
+  return card.conditions !== 'calm' || swell === null || swell <= CALM_SWELL;
+}
+
+/** How often an outing brings another body in (never a dip). On a day the world says is calm, with a
+ *  card on offer that asks for calm, more often: a calm day is a day for boats. */
+export function otherBodyChance(length: 'dip' | 'swim' | 'voyage', calmDay: boolean): number {
+  return length === 'voyage' ? (calmDay ? 0.9 : 0.75) : length === 'swim' ? (calmDay ? 0.6 : 0.35) : 0;
+}
 
 export const better = (c: OutingEvent): Better => c.better ?? 'higher';
 

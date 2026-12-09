@@ -3,7 +3,7 @@
 // a player whose position the test sets, the real marker kit, and companions that only keep notes.
 //   npx tsx test/arcade/current/events.ts
 import { ok, done } from '../_t';
-import { better, choiceOf, courseNeeds, crossing, formatNumber, gateFrame, type Companion, type Gate, type OutingContext, type OutingEvent, type PlayerNow } from '../../../src/arcade/director/events';
+import { CALM_SWELL, better, choiceOf, courseNeeds, crossing, formatNumber, gateFrame, otherBodyChance, suitsTheSea, type Companion, type Gate, type OutingContext, type OutingEvent, type PlayerNow } from '../../../src/arcade/director/events';
 import { lineLength, type Pt } from '../../../src/arcade/director/bay';
 import { LIGHTHOUSE_COURSE, againstTheTide, escort, lighthouseRun, narrows, podRun } from '../../../src/arcade/events/current/pace';
 import { breachLineStandIn, crossingStandIn, deepHoldStandIn, porpoiseSprintStandIn } from '../../../src/arcade/events/current/standins';
@@ -449,6 +449,19 @@ const FOLDED: Pt[] = [{ x: 0, z: 0 }, { x: 0, z: 100 }, { x: 5, z: 100 }, { x: 5
   swim(few, wfew, { x: 0, z: 30 }, 3); st.n += 2;
   ok('a crossing of two strokes or fewer was not rowed: no mark', few.end() === 0);
   ok('it starts from the float and asks 170 m; its starting par is four metres a stroke', JSON.stringify(cross.course!(90, 4)) === JSON.stringify({ room: 170, depth: 2.6, at: 'home' }) && cross.par0!(90, 4) === 4 && cross.needs!.chapter === 2);
+}
+
+// ------------------------------------------------------------------ a card that asks for a calm sea (03's request, 2026-12-09)
+{
+  const calm = { conditions: 'calm' as const }, any = { conditions: 'any' as const }, none = {};
+  ok('a card that asks for calm is offered while the world has said nothing about the sea (as before 08)', suitsTheSea(calm, null));
+  ok('and in a sea at or under the calm mark, and not in one over it', suitsTheSea(calm, 0.15) && suitsTheSea(calm, CALM_SWELL) && !suitsTheSea(calm, CALM_SWELL + 0.01) && !suitsTheSea(calm, 0.9));
+  ok('a card that asks for nothing, or says "any", is offered in every sea', [null, 0, 0.3, 0.5, 1].every((s) => suitsTheSea(any, s) && suitsTheSea(none, s)));
+  ok('the calm mark leaves some ordinary days calm and no day of long swell', CALM_SWELL > 0.15 && CALM_SWELL < 0.5);
+  ok('the crossing stand-in asks for no particular sea (03\'s own card will say what it wants)', (crossingStandIn('scull', () => 0) as OutingEvent).conditions === undefined);
+  ok('a dip never brings another body in; a swim and a voyage do so more often on a calm day', otherBodyChance('dip', false) === 0 && otherBodyChance('dip', true) === 0
+    && otherBodyChance('swim', true) > otherBodyChance('swim', false) && otherBodyChance('voyage', true) > otherBodyChance('voyage', false) && otherBodyChance('voyage', true) < 1);
+  ok('and as often as before when the day is not calm', otherBodyChance('swim', false) === 0.35 && otherBodyChance('voyage', false) === 0.75);
 }
 
 // ------------------------------------------------------------------ the words
