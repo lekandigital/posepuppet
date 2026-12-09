@@ -1,0 +1,121 @@
+// The mix: how loud everything is, what gives way to what, and the player's own settings.
+// Plain data and arithmetic (tested in Node); the engine only applies it.
+//
+// Levels are loudness targets in LUFS (momentary, as each file measures in the manifest), the way
+// Tidewater's own soundscape sets its levels, so the two sit together: its surf breaking 10 m away
+// is -15, its gull at 10 m -21, its boat's engine at the helm at full speed -22, its wind -36.
+//
+// THE ORDER (what is always on top, what gives way):
+//   1. A recognised move's confirmation. Never ducked, never muffled, never under an engine.
+//   2. The voice, when it is switched on (it is off). Music gives way to it.
+//   3. The body the player is: engine, oars, wings, the dolphin's own water.
+//   4. The world: water on a hull, wind, wildlife, things placed and passing.
+//   5. Music. Under an engine it is the bed alone, and quiet.
+// Tidewater's own soundscape (surf, birds, the whale, its wind) is left as it is: nothing here
+// plays what it already plays, and nothing here turns it down.
+
+import { clamp } from './acoustics';
+import type { BusName } from './manifest';
+
+export const MIX = {
+  // ---- the verb (effects bus)
+  kick: -27, kickWeak: -34, tierUp: -24, tierDown: -31,
+  dive: -27, coil: -29, burst: -18, burstRange: 7, tear: -17, apexNote: -33,
+  entryClean: -22, entryFlat: -13, hop: -25, hopLand: -27, run: -23, step: -30,
+  // ---- places and progress (effects bus): small, and never a fanfare for nothing
+  place: -30, placeFirst: -25, mark: -24, rival: -24, tide: -24, lighthouse: -23, chapter: -23,
+  offer: -31, accept: -27, small: -28, page: -32, lap: -24, pylon: -30, ten: -26, board: -28,
+  // ---- music (music bus): the bed is always there; the layers enter with the surge
+  bed: -31, ripple: -30, swell: -28, surge: -27, phase: -30,
+  // ---- the aircraft on the water (air)
+  hullLap: -34, wash: -25, spray: -21, slap: -22, touch: -16, touchHard: -12, mishap: -11, settle: -30,
+  // ---- wind (air): the first thing heard to change in a dive, the last thing left when the engine stops
+  windCockpit: -19, windOutside: -27, windWing: -24, gust: -22,
+  // ---- the airframe (air)
+  creak: -27, flutter: -22, crack: -14,
+  // ---- the engine's moments (air; the continuous engine's own levels are in engine/voice.ts)
+  starter: -22, catch: -17, tick: -38,
+  // ---- oars (air)
+  catch_: -26, release: -30, swirl: -31, hullRun: -31, puddle: -37, strokeTick: -29,
+  // ---- the pteranodon (air)
+  stroke: -22, flare: -23, vault: -20, feet: -33, fold: -31, luff: -24, dip: -27, voice: -28,
+  // ---- the butterfly (air): the place, heard from ten centimetres up. The wings sit under the grass.
+  meadow: -29, insects: -35, flutter_: -41, land: -46, breeze: -27,
+  // ---- under water (under)
+  bubbles: -27, clicks: -34, whistle: -31,
+  // ---- the voice (voice bus; off)
+  line: -20,
+} as const;
+
+/** how far the butterfly's wings must sit under the grass it flies through, dB (a tested rule) */
+export const WINGS_UNDER_GRASS_DB = 8;
+
+/** the player's sound settings, kept with their progress (progress.section('audio')) */
+export interface AudioSettings {
+  music: number; effects: number; world: number; voice: number;
+  /** one switch that tames engines and music and leaves the moves' confirmations alone */
+  quieter: boolean;
+  /** spoken lines: off until Lekan says otherwise */
+  voiceOn: boolean;
+  /** the pteranodon's voice is unknown; the game's guess at it can be switched off */
+  pteranodonVoice: boolean;
+}
+
+export const DEFAULT_SETTINGS: AudioSettings = { music: 0.8, effects: 1, world: 1, voice: 1, quieter: false, voiceOn: false, pteranodonVoice: true };
+
+/** what "quieter" takes off, dB */
+export const QUIETER = { engineDb: -8, musicDb: -6, windDb: -4 } as const;
+
+/** music under an engine: flying is a rest, the engine is the sound; the bed stays, low */
+export const MUSIC_UNDER_ENGINE_DB = -9;
+/** music in free flight (a chosen animal, nothing accepted): the place and a quiet bed */
+export const MUSIC_FREE_FLIGHT_DB = -7;
+
+export function busLevels(s: AudioSettings): Record<BusName, number> {
+  return { music: clamp(s.music, 0, 1), effects: clamp(s.effects, 0, 1), world: clamp(s.world, 0, 1), voice: s.voiceOn ? clamp(s.voice, 0, 1) : 0 };
+}
+
+export function readSettings(raw: unknown): AudioSettings {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<AudioSettings>;
+  const n = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, 0, 1) : d);
+  const b = (v: unknown, d: boolean): boolean => (typeof v === 'boolean' ? v : d);
+  const D = DEFAULT_SETTINGS;
+  return { music: n(r.music, D.music), effects: n(r.effects, D.effects), world: n(r.world, D.world), voice: n(r.voice, D.voice), quieter: b(r.quieter, D.quieter), voiceOn: b(r.voiceOn, D.voiceOn), pteranodonVoice: b(r.pteranodonVoice, D.pteranodonVoice) };
+}
+
+// ------------------------------------------------------------------ tempo
+
+/** the music is made at this tempo and may be played from 120 to 140 beats a minute */
+export const MUSIC_BPM = 130;
+export const BPM_RANGE: [number, number] = [120, 140];
+/** beats to a movement, simplest first: a movement on every second beat, on every beat, every third, every fourth */
+const WHOLE: [number, string][] = [[2, 'two beats to a movement'], [1, 'a beat to a movement'], [3, 'three beats to a movement'], [4, 'four beats to a movement']];
+/** then the two cross-rhythms a body falls into easily: the movement lands on a beat every second or third time */
+const CROSS: [number, string][] = [[1.5, 'three beats to two movements'], [4 / 3, 'four beats to three movements']];
+/** how far the tempo may sit from the player's own pace and still be "their" tempo (a body entrains to music within a few percent) */
+export const TEMPO_PULL = 0.06;
+
+/**
+ * The tempo for a player whose comfortable cadence is `perSecond` movements a second (kicks,
+ * strokes, wing beats): a simple multiple of it inside 120 to 140 beats a minute, so that a
+ * movement made at the player's own pace lands on the beat.
+ *
+ * Whole numbers of beats to a movement are tried first and may pull the player's pace by up to
+ * six percent to stay inside the range (72 kicks a minute gets 140, which invites 70). If no whole
+ * number is that close, the two easy cross-rhythms are tried. If nothing is, the nearest is held
+ * at the edge of the range. `invites` is the cadence the music then asks for, movements a second.
+ */
+export function tempoFor(perSecond: number): { bpm: number; ratio: number; words: string; exact: boolean; invites: number } {
+  const c = clamp(perSecond, 0.3, 3) * 60;
+  const fit = (list: [number, string][]): { bpm: number; ratio: number; words: string; miss: number } | null => {
+    let best: { bpm: number; ratio: number; words: string; miss: number } | null = null;
+    for (const [m, words] of list) {
+      const want = c * m, bpm = clamp(want, BPM_RANGE[0], BPM_RANGE[1]), miss = Math.abs(Math.log(want / bpm));
+      if (!best || miss < best.miss - 1e-9) best = { bpm, ratio: m, words, miss };
+    }
+    return best;
+  };
+  const whole = fit(WHOLE)!, cross = fit(CROSS)!;
+  const pick = whole.miss <= TEMPO_PULL ? whole : cross.miss <= TEMPO_PULL ? cross : whole.miss <= cross.miss ? whole : cross;
+  return { bpm: pick.bpm, ratio: pick.ratio, words: pick.words, exact: pick.miss < 1e-6, invites: pick.bpm / 60 / pick.ratio };
+}
