@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" data-ba-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Listen to Tidewater's sound prototypes and try its glass interface.">
+    <title>Tidewater · Sound and glass preview</title>
+    <link rel="stylesheet" href="/preview.css">
+  </head>
+  <body>
+    <main class="preview">
+      <header class="preview-header">
+        <div>
+          <p class="preview-subtitle">Sound &amp; glass preview</p>
+          <h1>Tidewater</h1>
+        </div>
+        <div class="preview-switch" role="group" aria-label="Color theme">
+          <button type="button" data-theme="light" aria-pressed="true">Light</button>
+          <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
+        </div>
+      </header>
+
+      <div class="preview-layout">
+        <section class="preview-glass" aria-labelledby="glass-title">
+          <div class="preview-section-heading">
+            <h2 id="glass-title">Glass</h2>
+            <span>Sample session</span>
+          </div>
+          <div id="glass-stage" class="preview-glass-stage">
+            <div id="glass-preview"></div>
+          </div>
+        </section>
+
+        <section aria-labelledby="sound-title">
+          <div class="preview-section-heading">
+            <h2 id="sound-title">Sound</h2>
+          </div>
+          <div class="preview-sound">
+            <div class="preview-switch preview-library-switch" role="group" aria-label="Sound library">
+              <button type="button" data-library="synth" aria-pressed="true">Engine prototypes</button>
+              <button type="button" data-library="ambient" aria-pressed="false">Existing ambience</button>
+            </div>
+            <p id="sound-description" class="preview-description">Synthesized engine and propeller layers from Prompt 06.</p>
+            <label class="preview-aircraft" id="aircraft-field">
+              <span>Aircraft</span>
+              <select id="aircraft"></select>
+            </label>
+            <p id="sound-status" class="preview-status" role="status">Loading engine samples…</p>
+            <ul id="clips" class="preview-clips" aria-label="Sound clips"></ul>
+            <div id="player" class="preview-player" hidden>
+              <p id="player-label" aria-live="polite"></p>
+              <audio id="audio" controls preload="metadata" aria-label="Selected sound"></audio>
+            </div>
+            <a id="ambient-credits" href="./sound/ambient/CREDITS.md" class="preview-credits" target="_blank" rel="noopener" hidden>Recording credits</a>
+          </div>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="/preview.ts"></script>
+  </body>
+</html>

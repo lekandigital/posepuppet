@@ -1,0 +1,125 @@
+/* Tide glass: the tokens (07 Glass).
+
+   One system, two designs. LIGHT is sea glass by day: warm bone-white panes (the paper of the
+   SoarLabs site as it was before its rewrite, #ecebe4, a little cooler) with deep green-black ink.
+   DARK is bottle glass by night: smoked green-black panes with bone ink. Neither is the other
+   inverted: the fills, the rim light and the accents are chosen for each.
+
+   The accents come from Lekan's notes: olive is the quiet one, and the bright ones are the white,
+   yellow and lime of the cover he kept as BodyArcade's look. No magenta anywhere. The three tiers
+   of the surge have a colour each: ripple is sea-glass aqua, swell is lime, surge is the sun.
+
+   Every token is set on <html data-ba-theme="light|dark"> (theme.ts), so the arcade layer and the
+   two pieces of interface that hang off <body> outside it (18's flight sheet, the tracker's small
+   display) follow one switch. Tests read this file (test/arcade/ui/contrast.ts): keep it flat. */
+
+html[data-ba-theme] {
+  --ba-font: "Inter Variable", "Inter", "SF Pro Text", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --ba-display: "Fraunces Variable", "Fraunces", "New York", ui-serif, "Iowan Old Style", Georgia, serif;
+  --ba-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  /* one unit: 1 % of the shorter side of the window, held between a small laptop and a 4K screen */
+  --ba-u: clamp(6.4px, 1vmin, 21.6px);
+  /* the safe margin: nothing a player must read sits nearer an edge than this */
+  --ba-safe: clamp(14px, 3.2vmin, 64px);
+
+  --ba-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ba-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
+  --ba-fast: 140ms;
+  --ba-med: 260ms;
+  --ba-slow: 460ms;
+
+  /* the three tiers of the surge */
+  --ba-ripple: #2fd3c4;
+  --ba-swell: #c4ea3e;
+  --ba-surge: #ffc93c;
+}
+
+html[data-ba-theme='light'] {
+  --ba-ink: #0e1a16;
+  --ba-ink-2: rgba(14, 26, 22, 0.76);
+  --ba-ink-3: rgba(14, 26, 22, 0.58);
+  --ba-ink-inv: #f4f6ea;
+
+  /* panes. `glass` carries a line or two over the moving bay; `sheet` carries reading; `solid` is
+     what is drawn where a browser has no backdrop blur at all */
+  --ba-glass: rgba(240, 243, 232, 0.8);
+  --ba-sheet: rgba(243, 245, 236, 0.9);
+  --ba-solid: #eef0e5;
+  --ba-shell: rgba(255, 255, 255, 0.2);
+  --ba-well: rgba(14, 26, 22, 0.065);
+  --ba-well-2: rgba(14, 26, 22, 0.11);
+
+  /* rim light and shade (E5 and E7: white from above, navy from below; here the shade is sea green) */
+  --ba-rim: rgba(255, 255, 255, 0.72);
+  --ba-rim-top: rgba(255, 255, 255, 0.95);
+  --ba-rim-side: rgba(255, 255, 255, 0.5);
+  --ba-shade: rgba(6, 48, 44, 0.3);
+  --ba-hair: rgba(14, 26, 22, 0.13);
+  --ba-hair-lit: rgba(255, 255, 255, 0.85);
+  --ba-drop: rgba(4, 30, 40, 0.2);
+  --ba-glow: rgba(190, 240, 250, 0.22);
+  --ba-sheen: rgba(255, 255, 255, 0.5);
+  --ba-bright: 112%;
+  --ba-sat: 165%;
+
+  --ba-olive: #4f5f14;
+  --ba-lime: #c4ea3e;
+  --ba-lime-ink: #1a2406;
+  --ba-aqua: #0b7f77;
+  --ba-sun: #a86a00;
+  --ba-coral: #b3402b;
+  --ba-live: #0b7f77;
+  --ba-live-rgb: 11, 127, 119;
+  --ba-scrim: rgba(226, 238, 236, 0.34);
+  --ba-fig: #0e1a16;
+  --ba-fig-was: rgba(14, 26, 22, 0.28);
+  --ba-fig-mark: #4f5f14;
+  /* the number in the world, with no pane behind it: white, with a dark edge that holds on foam */
+  --ba-free: #ffffff;
+  --ba-free-edge: rgba(3, 20, 26, 0.72);
+}
+
+html[data-ba-theme='dark'] {
+  --ba-ink: #f1f4e6;
+  --ba-ink-2: rgba(241, 244, 230, 0.76);
+  --ba-ink-3: rgba(241, 244, 230, 0.56);
+  --ba-ink-inv: #0e1a16;
+
+  --ba-glass: rgba(8, 17, 15, 0.78);
+  --ba-sheet: rgba(9, 18, 16, 0.9);
+  --ba-solid: #0c1614;
+  --ba-shell: rgba(150, 200, 190, 0.1);
+  --ba-well: rgba(241, 244, 230, 0.07);
+  --ba-well-2: rgba(241, 244, 230, 0.12);
+
+  --ba-rim: rgba(255, 255, 255, 0.2);
+  --ba-rim-top: rgba(255, 255, 255, 0.5);
+  --ba-rim-side: rgba(255, 255, 255, 0.16);
+  --ba-shade: rgba(0, 0, 0, 0.5);
+  --ba-hair: rgba(241, 244, 230, 0.13);
+  --ba-hair-lit: rgba(255, 255, 255, 0.24);
+  --ba-drop: rgba(0, 0, 0, 0.42);
+  --ba-glow: rgba(60, 200, 190, 0.1);
+  --ba-sheen: rgba(255, 255, 255, 0.1);
+  --ba-bright: 88%;
+  --ba-sat: 150%;
+
+  --ba-olive: #cfe873;
+  --ba-lime: #c4ea3e;
+  --ba-lime-ink: #1a2406;
+  --ba-aqua: #5fe3d4;
+  --ba-sun: #ffc93c;
+  --ba-coral: #ff9482;
+  --ba-live: #5fe3d4;
+  --ba-live-rgb: 95, 227, 212;
+  --ba-scrim: rgba(2, 8, 10, 0.5);
+  --ba-fig: #f1f4e6;
+  --ba-fig-was: rgba(241, 244, 230, 0.3);
+  --ba-fig-mark: #c4ea3e;
+  --ba-free: #ffffff;
+  --ba-free-edge: rgba(0, 8, 12, 0.8);
+}
+
+/* "Larger display" in the gear sheet: everything the play display draws, a quarter larger */
+html[data-ba-size='large'] { --ba-u: clamp(8px, 1.25vmin, 27px); }

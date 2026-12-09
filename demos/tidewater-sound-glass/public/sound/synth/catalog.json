@@ -1,0 +1,92 @@
+[
+  {
+    "file": "m33/pull_027.ogg",
+    "aircraft": "Macchi M.33",
+    "title": "Exhaust · low speed",
+    "detail": "Curtiss D-12A under load at 594 rpm: the exhaust of twelve cylinders through open stubs, firing at 59 a second."
+  },
+  {
+    "file": "m33/pull_064.ogg",
+    "aircraft": "Macchi M.33",
+    "title": "Exhaust · mid speed",
+    "detail": "Curtiss D-12A under load at 1408 rpm: the exhaust of twelve cylinders through open stubs, firing at 141 a second."
+  },
+  {
+    "file": "m33/pull_085.ogg",
+    "aircraft": "Macchi M.33",
+    "title": "Exhaust · high speed",
+    "detail": "Curtiss D-12A under load at 1870 rpm: the exhaust of twelve cylinders through open stubs, firing at 187 a second."
+  },
+  {
+    "file": "m33/prop_064.ogg",
+    "aircraft": "Macchi M.33",
+    "title": "Propeller · mid speed",
+    "detail": "the Macchi M.33's two-bladed propeller at 1408 rpm: blade rate 46.9 a second, tips at Mach 0.49 at rest."
+  },
+  {
+    "file": "s6b/pull_027.ogg",
+    "aircraft": "Supermarine S.6B",
+    "title": "Exhaust · low speed",
+    "detail": "Rolls-Royce R under load at 864 rpm: the exhaust of twelve cylinders through open stubs, firing at 86 a second."
+  },
+  {
+    "file": "s6b/pull_064.ogg",
+    "aircraft": "Supermarine S.6B",
+    "title": "Exhaust · mid speed",
+    "detail": "Rolls-Royce R under load at 2048 rpm: the exhaust of twelve cylinders through open stubs, firing at 205 a second."
+  },
+  {
+    "file": "s6b/pull_085.ogg",
+    "aircraft": "Supermarine S.6B",
+    "title": "Exhaust · high speed",
+    "detail": "Rolls-Royce R under load at 2720 rpm: the exhaust of twelve cylinders through open stubs, firing at 272 a second."
+  },
+  {
+    "file": "s6b/prop_064.ogg",
+    "aircraft": "Supermarine S.6B",
+    "title": "Propeller · mid speed",
+    "detail": "the Supermarine S.6B's two-bladed propeller at 1133 rpm: blade rate 37.8 a second, tips at Mach 0.48 at rest."
+  },
+  {
+    "file": "s6b/charge_064.ogg",
+    "aircraft": "Supermarine S.6B",
+    "title": "Supercharger · mid speed",
+    "detail": "the Rolls-Royce R's supercharger at 2048 engine rpm: impeller 15299 rpm, vane tone 4080 Hz."
+  },
+  {
+    "file": "mc72/pull_027.ogg",
+    "aircraft": "Macchi-Castoldi M.C.72",
+    "title": "Exhaust · low speed",
+    "detail": "Fiat AS.6 under load at 891 rpm: the exhaust of twelve cylinders through open stubs, firing at 89 a second."
+  },
+  {
+    "file": "mc72/pull_064.ogg",
+    "aircraft": "Macchi-Castoldi M.C.72",
+    "title": "Exhaust · mid speed",
+    "detail": "Fiat AS.6 under load at 2112 rpm: the exhaust of twelve cylinders through open stubs, firing at 211 a second."
+  },
+  {
+    "file": "mc72/pull_085.ogg",
+    "aircraft": "Macchi-Castoldi M.C.72",
+    "title": "Exhaust · high speed",
+    "detail": "Fiat AS.6 under load at 2805 rpm: the exhaust of twelve cylinders through open stubs, firing at 280 a second."
+  },
+  {
+    "file": "mc72/prop_064.ogg",
+    "aircraft": "Macchi-Castoldi M.C.72",
+    "title": "Propeller · mid speed",
+    "detail": "the Macchi-Castoldi M.C.72's two-bladed propeller at 1248 rpm: blade rate 41.6 a second, tips at Mach 0.49 at rest."
+  },
+  {
+    "file": "mc72/charge_064.ogg",
+    "aircraft": "Macchi-Castoldi M.C.72",
+    "title": "Supercharger · mid speed",
+    "detail": "the Fiat AS.6's supercharger at 2112 engine rpm: impeller 10880 rpm, vane tone 2901 Hz."
+  },
+  {
+    "file": "mc72/cross_085.ogg",
+    "aircraft": "Macchi-Castoldi M.C.72",
+    "title": "Crossing propellers · high speed",
+    "detail": "the M.C.72's two propellers passing each other at 1658 rpm: 110 crossings a second."
+  }
+]

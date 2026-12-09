@@ -1,0 +1,259 @@
+/* Tide glass: the components (07 Glass).
+
+   Built on two of Lekan's own glass experiments (aero-twitter-glass-lab, Experiment Set One), which
+   are CSS blur, gradients and hairlines and so draw the same in Safari as in Chrome:
+
+     E5  a tall nested panel: a nearly clear SHELL with rim light, and inside it, six pixels in, a
+         heavily frosted INNER panel. The six pixels are the bezel.            →  .ba-panel, .ba-sheet
+     E7  a compact nested pill: two pills one inside the other, drawn by a bright line along the
+         top and a shade along the bottom.                                     →  .ba-pill
+     and from the same lab's showcase: round glass buttons and ruled lines.    →  .ba-round, .ba-rule
+
+   What is different here, and why: the experiments carry no text (E7 has no fill at all), and they
+   exist only as light glass on a bright sky. These panes carry words that must be read from across
+   a room over a sea that goes from white foam to black, so the inner pane has a real fill (the
+   tokens' --ba-glass and --ba-sheet), and there is a dark design as well as a light one.
+
+   How a pane is put together: the host element is only a stacking context. Its two plates are its
+   ::before (the shell) and ::after (the inner pane), behind its content. The blur is on the plates,
+   not the host, so a pane inside a pane still blurs the bay and not its parent, and so that a host
+   can move without becoming a "backdrop root". For the same reason a pane is never faded by its own
+   opacity (in Chromium an element with opacity under 1 gives its children an empty backdrop, and
+   the glass would flash clear): .ba-fade fades the plates and the content, each by itself.
+
+   The bend of light at a pane's edge (an SVG filter as a backdrop filter) is drawn only by
+   Chromium. It is added to a few small pieces by glass/refract.ts; nothing here depends on it. */
+
+.ba-layer { position: fixed; inset: 0; pointer-events: none; z-index: 40; font-family: var(--ba-font); color: var(--ba-ink); font-size: calc(var(--ba-u) * 2.2); line-height: 1.4; -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss03"; }
+.ba-layer *, .ba-layer *::before, .ba-layer *::after { box-sizing: border-box; }
+.ba-layer .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum", "cv11"; }
+.ba-layer button { font: inherit; color: inherit; }
+.ba-layer :focus-visible { outline: 2px solid var(--ba-olive); outline-offset: 2px; }
+
+/* ------------------------------------------------------------------ the panel (E5) */
+
+.ba-panel, .ba-sheet {
+  --r: calc(var(--ba-u) * 3.6);
+  --bezel: clamp(4px, calc(var(--ba-u) * 0.75), 9px);
+  position: relative; isolation: isolate;
+  border-radius: var(--r);
+  padding: var(--bezel);
+}
+/* the shell: nearly clear, a touch of blur, light along the top and the left, shade below */
+.ba-panel::before, .ba-sheet::before {
+  content: ''; position: absolute; inset: 0; z-index: -2; border-radius: inherit; pointer-events: none;
+  background:
+    radial-gradient(ellipse 90% 34% at 50% -8%, var(--ba-sheen), transparent 68%),
+    var(--ba-shell);
+  -webkit-backdrop-filter: blur(2px) saturate(122%);
+  backdrop-filter: blur(2px) saturate(122%);
+  box-shadow:
+    inset 0 1px 0 var(--ba-rim-top),
+    inset 0 2px 6px var(--ba-sheen),
+    inset 1px 0 0 var(--ba-rim-side),
+    inset -1px 0 0 var(--ba-rim-side),
+    inset 0 -14px 18px -18px var(--ba-shade),
+    inset 0 0 0 1px var(--ba-rim),
+    0 calc(var(--ba-u) * 2.2) calc(var(--ba-u) * 4.6) var(--ba-drop),
+    0 0 calc(var(--ba-u) * 3.4) var(--ba-glow);
+}
+/* the inner pane: frosted, with a sheen that falls from its top edge */
+.ba-panel::after, .ba-sheet::after {
+  content: ''; position: absolute; inset: var(--bezel); z-index: -1; border-radius: calc(var(--r) - var(--bezel)); pointer-events: none;
+  background:
+    linear-gradient(180deg, var(--ba-sheen) 0%, transparent 22%),
+    radial-gradient(ellipse 100% 42% at 50% -6%, var(--ba-sheen), transparent 64%),
+    var(--ba-solid);
+  box-shadow:
+    inset 0 1px 0 var(--ba-hair-lit),
+    inset 0 0 0 1px var(--ba-hair),
+    inset 0 -18px 30px -24px var(--ba-shade);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ba-panel::after {
+    background:
+      linear-gradient(180deg, var(--ba-sheen) 0%, transparent 22%),
+      radial-gradient(ellipse 100% 42% at 50% -6%, var(--ba-sheen), transparent 64%),
+      var(--ba-glass);
+    -webkit-backdrop-filter: blur(calc(var(--ba-u) * 3.2)) saturate(var(--ba-sat)) brightness(var(--ba-bright));
+    backdrop-filter: blur(calc(var(--ba-u) * 3.2)) saturate(var(--ba-sat)) brightness(var(--ba-bright));
+  }
+  .ba-sheet::after {
+    background:
+      linear-gradient(180deg, var(--ba-sheen) 0%, transparent 16%),
+      radial-gradient(ellipse 100% 30% at 50% -6%, var(--ba-sheen), transparent 64%),
+      var(--ba-sheet);
+    -webkit-backdrop-filter: blur(calc(var(--ba-u) * 4.2)) saturate(var(--ba-sat)) brightness(var(--ba-bright));
+    backdrop-filter: blur(calc(var(--ba-u) * 4.2)) saturate(var(--ba-sat)) brightness(var(--ba-bright));
+  }
+}
+.ba-panel > *, .ba-sheet > * { position: relative; }
+
+/* ------------------------------------------------------------------ the pill (E7) */
+
+.ba-pill {
+  --gap: clamp(2px, calc(var(--ba-u) * 0.34), 4px);
+  position: relative; isolation: isolate;
+  border-radius: 999px;
+  padding: var(--gap);
+}
+/* the outer pill: no fill, only its rim: bright along the top, shaded along the bottom */
+.ba-pill::before {
+  content: ''; position: absolute; inset: 0; z-index: -2; border-radius: inherit; pointer-events: none;
+  background: var(--ba-shell);
+  box-shadow:
+    inset 0 0 0 1px var(--ba-rim),
+    inset 0 10px 14px -13px var(--ba-rim-top),
+    inset 0 -14px 18px -20px var(--ba-shade),
+    0 calc(var(--ba-u) * 1) calc(var(--ba-u) * 2.6) var(--ba-drop);
+}
+/* the inner pill: the pane that carries the words, with a hairline top and bottom */
+.ba-pill::after {
+  content: ''; position: absolute; inset: var(--gap); z-index: -1; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, var(--ba-sheen) 0%, transparent 46%), var(--ba-solid);
+  box-shadow: inset 0 1px 0 var(--ba-hair-lit), inset 0 -1px 0 var(--ba-hair);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ba-pill::after {
+    background: linear-gradient(180deg, var(--ba-sheen) 0%, transparent 46%), var(--ba-glass);
+    -webkit-backdrop-filter: blur(calc(var(--ba-u) * 2.2)) saturate(var(--ba-sat)) brightness(var(--ba-bright));
+    backdrop-filter: blur(calc(var(--ba-u) * 2.2)) saturate(var(--ba-sat)) brightness(var(--ba-bright));
+  }
+}
+.ba-pill > * { position: relative; }
+
+/* ------------------------------------------------------------------ round buttons */
+
+.ba-round {
+  all: unset; box-sizing: border-box; position: relative; isolation: isolate; cursor: pointer; pointer-events: auto;
+  width: calc(var(--ba-u) * 7.2); height: calc(var(--ba-u) * 7.2); min-width: 44px; min-height: 44px;
+  border-radius: 50%; display: inline-grid; place-items: center; color: var(--ba-ink);
+  transition: transform var(--ba-fast) var(--ba-ease);
+  -webkit-tap-highlight-color: transparent;
+}
+.ba-round::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 50%; pointer-events: none;
+  background: var(--ba-solid);
+  border: 1.5px solid var(--ba-rim);
+  box-shadow:
+    inset 1.5px 2px 0 -1px var(--ba-rim-top),
+    inset -1.5px -2px 1px -1px var(--ba-rim-side),
+    inset 0 2px 4px -2px var(--ba-shade),
+    0 3px 10px var(--ba-drop);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ba-round::before {
+    background: var(--ba-glass);
+    -webkit-backdrop-filter: blur(calc(var(--ba-u) * 1.6)) saturate(160%) brightness(var(--ba-bright));
+    backdrop-filter: blur(calc(var(--ba-u) * 1.6)) saturate(160%) brightness(var(--ba-bright));
+  }
+}
+.ba-round:hover { transform: scale(1.07); }
+.ba-round:active { transform: scale(0.94); }
+.ba-round .ba-ico { width: 46%; height: 46%; }
+.ba-round.sm { width: calc(var(--ba-u) * 5.6); height: calc(var(--ba-u) * 5.6); min-width: 36px; min-height: 36px; }
+
+/* ------------------------------------------------------------------ ruled lines */
+
+/* a groove: a dark line with a lit line under it */
+.ba-rule { height: 0; border: 0; margin: calc(var(--ba-u) * 1.8) 0; box-shadow: 0 1px 0 var(--ba-hair), 0 2px 0 var(--ba-hair-lit); }
+/* a line that fades at both ends */
+.ba-rule.soft { height: 1px; box-shadow: none; background: linear-gradient(90deg, transparent, var(--ba-ink-3), transparent); opacity: 0.5; }
+
+/* ------------------------------------------------------------------ fading a pane in and out */
+
+.ba-fade::before, .ba-fade::after, .ba-fade > * { opacity: 0; transition: opacity var(--ba-med) var(--ba-ease); }
+.ba-fade { visibility: hidden; transition: visibility 0s linear var(--ba-med), transform var(--ba-slow) var(--ba-ease); }
+.ba-fade.is-on { visibility: visible; transition: visibility 0s, transform var(--ba-slow) var(--ba-ease); }
+.ba-fade.is-on::before, .ba-fade.is-on::after, .ba-fade.is-on > * { opacity: 1; }
+
+/* ------------------------------------------------------------------ small things: text, keys, icons */
+
+.ba-ico { width: 1.2em; height: 1.2em; flex: none; display: inline-block; vertical-align: -0.22em; }
+.ba-kicker { font-family: var(--ba-mono); font-size: calc(var(--ba-u) * 1.55); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ba-ink-3); font-weight: 500; }
+.ba-title { font-family: var(--ba-display); font-weight: 520; font-variation-settings: "SOFT" 80; letter-spacing: -0.012em; line-height: 1.08; margin: 0; }
+.ba-layer kbd, .ba-key {
+  display: inline-grid; place-items: center; min-width: 1.75em; height: 1.75em; padding: 0 0.42em;
+  font-family: var(--ba-mono); font-size: 0.74em; font-weight: 600; font-style: normal; white-space: nowrap;
+  color: var(--ba-ink); background: var(--ba-well-2); border-radius: 0.42em;
+  box-shadow: inset 0 0 0 1px var(--ba-hair), inset 0 -2px 0 var(--ba-hair);
+}
+
+/* the small figures and the dot pictures take their colours from the theme */
+.ba-fig { display: block; stroke: var(--ba-fig); stroke-width: 6.5; }
+.ba-fig .head { fill: var(--ba-fig); stroke: none; }
+.ba-fig .was { stroke: var(--ba-fig-was); }
+.ba-fig .was .head { fill: var(--ba-fig-was); }
+.ba-fig .prop { stroke: var(--ba-fig-was); stroke-width: 3; }
+.ba-fig .marks { stroke: var(--ba-fig-mark); stroke-width: 3.6; }
+.ba-fig .marks .frame { stroke-dasharray: 5 6; stroke: var(--ba-fig-was); }
+.ba-dots { display: block; fill: currentColor; }
+
+/* ------------------------------------------------------------------ controls */
+
+.ba-btn {
+  all: unset; box-sizing: border-box; cursor: pointer; pointer-events: auto; position: relative;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5em;
+  min-height: calc(var(--ba-u) * 6.4); padding: 0 calc(var(--ba-u) * 2.8); border-radius: 999px;
+  font-weight: 560; font-size: calc(var(--ba-u) * 2.2); letter-spacing: 0.005em; white-space: nowrap;
+  color: var(--ba-ink); background: var(--ba-well);
+  box-shadow: inset 0 0 0 1px var(--ba-hair), inset 0 1px 0 var(--ba-hair-lit);
+  transition: transform var(--ba-fast) var(--ba-ease), background var(--ba-fast);
+  -webkit-tap-highlight-color: transparent;
+}
+.ba-btn:hover { background: var(--ba-well-2); }
+.ba-btn:active { transform: scale(0.97); }
+.ba-btn[disabled] { opacity: 0.45; cursor: default; }
+/* the one obvious action: lime, in both themes */
+.ba-btn.primary {
+  color: var(--ba-lime-ink); font-weight: 650;
+  background: linear-gradient(180deg, #d8f56a 0%, var(--ba-lime) 58%, #a9d222 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -2px 0 rgba(60, 90, 0, 0.28), inset 0 0 0 1px rgba(60, 90, 0, 0.3), 0 calc(var(--ba-u) * 0.8) calc(var(--ba-u) * 2.4) rgba(120, 170, 0, 0.3);
+}
+.ba-btn.primary:hover { filter: brightness(1.05); background: linear-gradient(180deg, #d8f56a 0%, var(--ba-lime) 58%, #a9d222 100%); }
+.ba-btn.big { min-height: calc(var(--ba-u) * 8.6); padding: 0 calc(var(--ba-u) * 4.2); font-size: calc(var(--ba-u) * 2.9); }
+.ba-btn.quiet { background: transparent; box-shadow: none; color: var(--ba-ink-2); text-decoration: underline; text-decoration-color: var(--ba-hair); text-underline-offset: 0.25em; }
+.ba-btn.quiet:hover { color: var(--ba-ink); }
+
+/* raise both arms: the hold shows as a ring that closes round the action it will take */
+.ba-hold { position: absolute; inset: calc(var(--ba-u) * -0.9); pointer-events: none; opacity: 0; transition: opacity var(--ba-fast); }
+.ba-hold.is-on { opacity: 1; }
+.ba-hold rect { fill: none; stroke: var(--ba-ink); stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.ba-hint-arms { display: inline-flex; align-items: center; gap: 0.5em; color: var(--ba-ink-2); font-size: calc(var(--ba-u) * 1.9); opacity: 0; transition: opacity var(--ba-med); }
+.ba-hint-arms.is-on { opacity: 1; }
+.ba-hint-arms .ba-fig { width: 1.9em; height: 2.3em; stroke-width: 8; }
+
+/* a choice of a few: the chosen one is a small pane of its own */
+.ba-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--ba-well); box-shadow: inset 0 0 0 1px var(--ba-hair); pointer-events: auto; }
+.ba-seg button {
+  all: unset; box-sizing: border-box; cursor: pointer; text-align: center;
+  min-height: calc(var(--ba-u) * 5.2); padding: 0 calc(var(--ba-u) * 2.2); border-radius: 999px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  font-size: calc(var(--ba-u) * 2); font-weight: 520; color: var(--ba-ink-2); white-space: nowrap;
+  transition: background var(--ba-fast), color var(--ba-fast);
+}
+.ba-seg button small { font-family: var(--ba-mono); font-size: 0.68em; font-weight: 500; opacity: 0.7; letter-spacing: 0.04em; }
+.ba-seg button:hover { color: var(--ba-ink); }
+.ba-seg button[aria-pressed='true'] { color: var(--ba-ink); background: var(--ba-solid); box-shadow: inset 0 1px 0 var(--ba-hair-lit), inset 0 0 0 1px var(--ba-hair), 0 2px 6px var(--ba-drop); }
+.ba-seg.wide { display: flex; }
+.ba-seg.wide button { flex: 1; }
+
+/* a switch */
+.ba-switch { all: unset; box-sizing: border-box; cursor: pointer; pointer-events: auto; flex: none; position: relative; width: calc(var(--ba-u) * 7); height: calc(var(--ba-u) * 4); min-width: 44px; min-height: 25px; border-radius: 999px; background: var(--ba-well-2); box-shadow: inset 0 0 0 1px var(--ba-hair), inset 0 2px 4px -2px var(--ba-shade); transition: background var(--ba-med); }
+.ba-switch::after { content: ''; position: absolute; top: 3px; bottom: 3px; left: 3px; aspect-ratio: 1; border-radius: 50%; background: var(--ba-solid); box-shadow: inset 0 1px 0 var(--ba-hair-lit), 0 1px 4px var(--ba-drop), inset 0 0 0 1px var(--ba-hair); transition: transform var(--ba-med) var(--ba-spring); }
+.ba-switch[aria-checked='true'] { background: var(--ba-lime); }
+.ba-switch[aria-checked='true']::after { transform: translateX(calc(var(--ba-u) * 3)); background: #fff; }
+
+/* a slider: the browser's own, tinted (Safari and a keyboard work without anything of ours) */
+.ba-range { -webkit-appearance: none; appearance: none; pointer-events: auto; width: calc(var(--ba-u) * 22); height: calc(var(--ba-u) * 0.9); min-height: 6px; border-radius: 999px; background: var(--ba-well-2); box-shadow: inset 0 0 0 1px var(--ba-hair); accent-color: var(--ba-olive); cursor: pointer; }
+.ba-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: calc(var(--ba-u) * 3); height: calc(var(--ba-u) * 3); min-width: 20px; min-height: 20px; border-radius: 50%; background: var(--ba-solid); border: 1.5px solid var(--ba-rim); box-shadow: 0 1px 5px var(--ba-drop), inset 0 0 0 1px var(--ba-hair); }
+.ba-range::-moz-range-thumb { width: calc(var(--ba-u) * 3); height: calc(var(--ba-u) * 3); border-radius: 50%; background: var(--ba-solid); border: 1.5px solid var(--ba-rim); box-shadow: 0 1px 5px var(--ba-drop); }
+
+/* a row of a sheet: a label with a note under it, and its control */
+.ba-row { display: flex; align-items: center; gap: calc(var(--ba-u) * 2); padding: calc(var(--ba-u) * 1.1) 0; }
+.ba-row > .l { flex: 1; min-width: 0; font-size: calc(var(--ba-u) * 2.1); }
+.ba-row > .l small { display: block; margin-top: 0.15em; font-size: 0.8em; line-height: 1.35; color: var(--ba-ink-3); }
+.ba-row > output { font-family: var(--ba-mono); font-size: calc(var(--ba-u) * 1.7); color: var(--ba-ink-3); min-width: 3em; text-align: right; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ba-layer *, .ba-layer *::before, .ba-layer *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; animation-iteration-count: 1 !important; }
+}

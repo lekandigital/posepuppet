@@ -1,0 +1,158 @@
+/* Layout for the standalone sample screens. The glass and controls are from Prompt 07. */
+.studio-glass .studio-glass-gallery {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  inset: auto;
+  z-index: auto;
+  pointer-events: auto;
+  padding: clamp(14px, 3.7vw, 50px);
+}
+.studio-glass .studio-glass-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 5px;
+}
+.studio-glass .studio-glass-tabs .ba-btn { min-height: 40px; }
+.studio-glass .studio-glass-tabs [aria-selected='true'] {
+  color: var(--ba-lime-ink);
+  background: var(--ba-lime);
+}
+.studio-glass .studio-glass-card {
+  width: min(100%, 675px);
+  min-width: 0;
+  padding: clamp(20px, 4.4vw, 42px);
+}
+.studio-glass .studio-glass-card .ba-title {
+  font-size: clamp(32px, 5.7vw, 56px);
+  margin: 6px 0 0;
+}
+.studio-glass .studio-glass-card p { margin: 8px 0 0; }
+.studio-glass .studio-glass-card .sub { color: var(--ba-ink-2); }
+.studio-glass .studio-glass-card .tide { margin-top: 22px; }
+.studio-glass .studio-glass-card .ba-tide {
+  padding: 13px 15px;
+  border: 1px solid var(--ba-hair);
+  border-radius: 14px;
+  background: var(--ba-well);
+}
+.studio-glass .ba-tide .head,
+.studio-glass .ba-tide .days {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.studio-glass .ba-tide .run,
+.studio-glass .ba-tide .words { color: var(--ba-ink-2); font-size: .84em; }
+.studio-glass .ba-tide .bar {
+  position: relative;
+  height: 12px;
+  margin: 12px 12px 24px 0;
+  border-radius: 999px;
+  background: var(--ba-well-2);
+}
+.studio-glass .ba-tide .water {
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  color: var(--ba-ink-inv);
+  background: var(--ba-aqua);
+}
+.studio-glass .ba-tide .water svg { width: 100%; height: 100%; }
+.studio-glass .ba-tide .m {
+  position: absolute;
+  top: 5px;
+  width: 15px;
+  text-align: center;
+  color: var(--ba-ink-2);
+  transform: translate(-50%,-50%);
+}
+.studio-glass .ba-tide .m.on { color: var(--ba-olive); }
+.studio-glass .ba-tide .m .tick {
+  display: block;
+  width: 1px;
+  height: 14px;
+  margin: 0 auto;
+  background: currentColor;
+}
+.studio-glass .ba-tide .m em {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  font: 10px var(--ba-mono);
+  white-space: nowrap;
+}
+.studio-glass .ba-tide .days { margin-top: 4px; }
+.studio-glass .ba-tide .days span {
+  flex: 1;
+  padding: 3px 0;
+  text-align: center;
+  color: var(--ba-ink-2);
+  font: 11px var(--ba-mono);
+}
+.studio-glass .ba-tide .days .on { font-weight: 700; color: var(--ba-olive); }
+.studio-glass .ba-tide .days .today { border-radius: 6px; background: var(--ba-well-2); }
+.studio-glass .ba-tide .words { margin-top: 8px; }
+.studio-glass .studio-glass-card .next {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ba-ink-2);
+  margin-top: 15px;
+}
+.studio-glass .studio-glass-card .ba-dots { width: 18px; height: 18px; flex-shrink: 0; }
+.studio-glass .studio-glass-card .choose {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 16px;
+  margin-top: 19px;
+}
+.studio-glass .studio-glass-card .pick { display: grid; justify-items: start; gap: 5px; }
+.studio-glass .studio-glass-card .ba-actions { display: flex; justify-content: flex-end; margin-top: 23px; }
+.studio-glass .studio-glass-card .ba-actions .ba-hint-arms:not(.is-on) { display: none; }
+.studio-glass .studio-glass-card .ba-actions .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.studio-glass .ba-log .body { display: grid; gap: 14px; margin-top: 22px; }
+.studio-glass .ba-log h3 { margin: 0 0 9px; font-size: 1em; }
+.studio-glass .ba-log .chapter h3 { display: flex; align-items: center; gap: .65em; }
+.studio-glass .ba-log .chapter h3 em { font-size: .8em; font-style: normal; color: var(--ba-ink-2); }
+.studio-glass .ba-log .entries { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 6px; }
+.studio-glass .ba-log .entry { display: grid; align-content: start; gap: 6px; padding: 10px; border-radius: 10px; background: var(--ba-well); }
+.studio-glass .ba-log .entry b { display: block; font-size: .88em; }
+.studio-glass .ba-log .entry span { color: var(--ba-ink-2); font-size: .8em; }
+.studio-glass .ba-log .page ul,
+.studio-glass .ba-ending .lines { margin: 0; padding: 0; list-style: none; }
+.studio-glass .ba-log .page li,
+.studio-glass .ba-ending .lines li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--ba-hair); padding: 8px 0; }
+.studio-glass .ba-log .page li { justify-content: space-between; }
+.studio-glass .ba-ending .cols { display: grid; grid-template-columns: 1fr 1.1fr; gap: clamp(14px, 3vw, 26px); }
+.studio-glass .ba-ending .ba-title span { font-size: .54em; }
+.studio-glass .ba-ending .stats { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 13px; }
+.studio-glass .ba-ending .stat { display: grid; }
+.studio-glass .ba-ending .stat span { font-size: .8em; color: var(--ba-ink-2); }
+.studio-glass .ba-ending .moment { margin: 15px 0 0; border-radius: 13px; background: var(--ba-well); padding: 13px; }
+.studio-glass .ba-ending .moment .noimg { color: var(--ba-olive); }
+.studio-glass .ba-ending .moment .noimg svg { width: 45px; height: 29px; }
+.studio-glass .ba-ending .moment figcaption { display: flex; gap: 7px; align-items: baseline; }
+.studio-glass .ba-ending .moment figcaption small { margin-left: .2em; }
+.studio-glass .ba-ending .moment figcaption span { color: var(--ba-ink-2); font-size: .81em; }
+.studio-glass .ba-ending .log { margin-top: 10px; }
+.studio-glass .ba-ending .ask { display: grid; gap: 8px; margin-top: 14px; }
+.studio-glass .ba-ending .ask .q { min-width: 0; }
+.studio-glass .ba-ending .ask .q span { display: block; font-size: .85em; margin-bottom: 5px; }
+.studio-glass .ba-ending .ask .ba-seg { flex-wrap: wrap; }
+.studio-glass .ba-ending .ask .ba-seg button { padding: 0 .52em; min-height: 30px; font-size: .77em; }
+.studio-glass .studio-glass-message {
+  margin: 0;
+  max-width: 100%;
+  padding: 8px 15px;
+  color: var(--ba-ink);
+  font-size: .8em;
+}
+.studio-glass .studio-glass-message[hidden] { display: none; }
+@media (max-width: 600px) {
+  .studio-glass .ba-ending .cols { grid-template-columns: 1fr; }
+  .studio-glass .studio-glass-card .ba-actions { justify-content: flex-start; }
+}
