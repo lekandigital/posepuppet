@@ -14,7 +14,7 @@ import { defineModule, mulberry32, type Kernel } from '../kernel';
 import type { Arcade } from '../index';
 import { getBook } from '../core/book';
 import { showEnding } from '../core/ending';
-import { parOf, thresholds, markFor, MARK_NAMES, PAR_MIN } from '../progress/marks';
+import { parOf, thresholds, markFor, MARK_NAMES, ownPar as isOwnPar } from '../progress/marks';
 import { GhostRecorder, sampleGhost } from '../progress/ghost';
 import { stage } from './stage';
 import { LAST_READABLE_HOUR, monthKey, lastMonthKey } from '../progress/calendar';
@@ -197,7 +197,7 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   };
 
   /** the par shown is the player's own (three results or more), not the figure an event starts from */
-  const ownPar = (ev: OutingEvent): boolean => { const rec = arcade.progress.data.par[`event:${ev.id}`]; return !!rec && rec.results.filter((x) => Number.isFinite(x)).length >= PAR_MIN; };
+  const ownPar = (ev: OutingEvent): boolean => isOwnPar(arcade.progress.data.par[`event:${ev.id}`]);
 
   /** the very first current (a run that saves nothing is never "first" unless ?first asks: whole outings have to be testable) */
   const isFirst = (): boolean => nth === 0 && (k.flags.has('first') || (book.first && !k.flags.has('noSave')));
@@ -568,7 +568,8 @@ function startDirector(k: Kernel, arcade: Arcade): void {
           const par = r.ctx.par;
           k.hud.number.set('event', {
             style: 'big', phase: 'event', label: r.seg.peak ? `${r.ev.name} · the peak` : r.ev.name, value: formatNumber(r.ev, r.ev.number()), unit: r.ev.unit,
-            meter: Math.min(1, r.t / Math.max(r.seconds, 1)), cue: r.ev.cue ? r.ev.cue() ?? '' : '', marks: r.ctx.marks ?? undefined,
+            // (the two marks on the bar are shown once they are the player's own to beat)
+            meter: Math.min(1, r.t / Math.max(r.seconds, 1)), cue: r.ev.cue ? r.ev.cue() ?? '' : '', marks: ownPar(r.ev) ? r.ctx.marks ?? undefined : undefined,
             foot: par !== null && ownPar(r.ev) ? 'your usual {}' : '', footStrong: par !== null && ownPar(r.ev) ? `${formatNumber(r.ev, par)} ${r.ev.unit}` : '',
           });
         }

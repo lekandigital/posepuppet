@@ -293,14 +293,16 @@ for (const name of ['progress-v1-first-week', 'progress-v1-rich']) {
   ok('a first result earns low water, sets the bay record without calling it one, and is dated', r1.mark === 1 && r1.par === null && r1.first && r1.newMark && !r1.record && deepEqual(p.data.marks['event:pod-run'], { mark: 1, date: '2026-12-06', count: [1, 0, 0] }) && deepEqual(p.data.records.events['event:pod-run'], { best: 30, date: '2026-12-06', runs: 1, unit: 's' }) && deepEqual(p.data.par['event:pod-run'], { results: [30], better: 'higher' }), r1);
   const r2 = p.result('event:pod-run', 30);
   const r3 = p.result('event:pod-run', 40);
-  ok('matching it is high water; clearly beating it is spring tide and a bay record', r2.mark === 2 && r2.par === 30 && r2.newMark && !r2.record && r3.mark === 3 && r3.par === 30 && r3.newMark && r3.record && p.data.marks['event:pod-run'].mark === 3 && p.data.marks['event:pod-run'].count.join() === '1,1,1' && p.data.records.events['event:pod-run'].best === 40 && p.data.records.events['event:pod-run'].runs === 3, [r2, r3]);
+  const r4 = p.result('event:pod-run', 40);
+  ok('matching it is high water; clearly beating it on a third try is a bay record and still high water; once three results stand, clearly beating their own par is spring tide', r2.mark === 2 && r2.par === 30 && r2.newMark && !r2.record && r3.mark === 2 && r3.par === 30 && !r3.newMark && r3.record && r4.mark === 3 && r4.newMark && !r4.record && p.data.marks['event:pod-run'].mark === 3 && p.data.marks['event:pod-run'].count.join() === '1,2,1' && p.data.records.events['event:pod-run'].best === 40 && p.data.records.events['event:pod-run'].runs === 4, [r2, r3, r4]);
   const dn = p.result('event:narrows', 5, { finished: false });
   ok('a declined or abandoned event records nothing at all', dn.mark === 0 && !dn.newMark && !dn.record && !p.data.marks['event:narrows'] && !p.data.records.events['event:narrows'] && !p.data.par['event:narrows'], p.data.par);
   const t1 = p.result('passage:swim:wreck-temple', 45, { better: 'lower', unit: 's' });
   const t2 = p.result('passage:swim:wreck-temple', 45, { better: 'lower' });
   const t3 = p.result('passage:swim:wreck-temple', 41, { better: 'lower' });
+  const t3b = p.result('passage:swim:wreck-temple', 40, { better: 'lower' });
   const t4 = p.result('passage:swim:wreck-temple', 50, { better: 'lower' });
-  ok('a passage is judged the other way round: a shorter time is better', t1.mark === 1 && t2.mark === 2 && t3.mark === 3 && t3.record && t4.mark === 1 && !t4.record && p.data.records.events['passage:swim:wreck-temple'].best === 41 && p.data.marks['passage:swim:wreck-temple'].mark === 3, [t1, t2, t3, t4]);
+  ok('a passage is judged the other way round: a shorter time is better (and spring tide comes with the fourth run, against their own three)', t1.mark === 1 && t2.mark === 2 && t3.mark === 2 && t3.record && t3b.mark === 3 && t3b.record && t4.mark === 1 && !t4.record && p.data.records.events['passage:swim:wreck-temple'].best === 40 && p.data.marks['passage:swim:wreck-temple'].mark === 3, [t1, t2, t3, t3b, t4]);
   p.feeling(4, 2);
   ok('the two taps are kept', deepEqual(p.data.feelings, [{ date: '2026-12-06', felt: 4, effort: 2 }]));
   p.outing({ date: '2026-12-06', length: 'dip', mood: 'steady', finished: true, playSec: 240, activeSec: 150, events: [], declined: 0 });

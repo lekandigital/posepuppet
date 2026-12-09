@@ -94,8 +94,9 @@ ok('no par, no thresholds', thresholds(null, 'higher') === null && thresholds(Na
   const a = recordResult(b, 'passage:swim:wreck-temple', 45, { date: DAY, better: 'lower', unit: 's' });
   const c = recordResult(b, 'passage:swim:wreck-temple', 44.5, { date: DAY, better: 'lower' });
   const d = recordResult(b, 'passage:swim:wreck-temple', 40, { date: DAY, better: 'lower' });
+  const d2 = recordResult(b, 'passage:swim:wreck-temple', 39.5, { date: DAY, better: 'lower' });
   const e = recordResult(b, 'passage:swim:wreck-temple', 52, { date: DAY, better: 'lower' });
-  ok('a passage: first low water, then high water at par, spring tide 8 % under it, low water when slower', a.mark === 1 && c.mark === 2 && c.record && d.mark === 3 && d.record && e.mark === 1 && !e.record && b.records['passage:swim:wreck-temple'].best === 40 && b.par['passage:swim:wreck-temple'].better === 'lower', [a, c, d, e]);
+  ok('a passage: first low water, then high water at par; a third run 11 % under it is still high water (there is no "usual" yet); the fourth, 8 % under their own par, is spring tide; low water when slower', a.mark === 1 && c.mark === 2 && c.record && d.mark === 2 && d.record && d2.mark === 3 && d2.record && e.mark === 1 && !e.record && b.records['passage:swim:wreck-temple'].best === 39.5 && b.par['passage:swim:wreck-temple'].better === 'lower', [a, c, d, d2, e]);
 }
 {
   // a starting par from calibration
@@ -105,7 +106,9 @@ ok('no par, no thresholds', thresholds(null, 'higher') === null && thresholds(Na
   ok('with a starting par, the very first result is judged against it', a.mark === 1 && a.par === 200 && c.mark === 2 && near(c.par, (200 * 2 + 150) / 3), [a, c]);
   const d = recordResult(b, 'event:against-the-tide', 250, { date: DAY, seedPar: 200 });
   const e = recordResult(b, 'event:against-the-tide', 150, { date: DAY, seedPar: 100000 });
-  ok('… and by the fourth result the starting par no longer counts', d.mark === 3 && near(d.par, (200 + 174 * 2) / 3) && near(e.par, parOf([150, 190, 250], 'higher')!), [d, e]);
+  ok('… a third result far above it is high water and no more (spring tide waits for a par of the player\'s own); by the fourth the starting par no longer counts', d.mark === 2 && near(d.par, (200 + 174 * 2) / 3) && near(e.par, parOf([150, 190, 250], 'higher')!), [d, e]);
+  const f = recordResult(b, 'event:against-the-tide', 260, { date: DAY, seedPar: 200 });
+  ok('… and from then on clearly beating their own par is spring tide', f.mark === 3 && near(f.par, parOf([150, 190, 250, 150], 'higher')!), f);
 }
 {
   // an owner's own verdict (an event card that decides its mark itself)
@@ -113,7 +116,8 @@ ok('no par, no thresholds', thresholds(null, 'higher') === null && thresholds(Na
   const a = recordResult(b, 'event:breach-line', 12, { date: DAY, mark: 0 as Mark });
   const c = recordResult(b, 'event:breach-line', 2, { date: DAY, mark: 3 });
   const d = recordResult(b, 'event:breach-line', 500, { date: DAY, mark: 2 });
-  ok('an owner\'s own mark is kept as given, but finishing is never less than low water', a.mark === 1 && c.mark === 3 && d.mark === 2 && b.marks['event:breach-line'].mark === 3 && b.marks['event:breach-line'].count.join() === '1,1,1', [a, c, d]);
+  const e = recordResult(b, 'event:breach-line', 3, { date: DAY, mark: 3 });
+  ok('an owner\'s own mark is kept as given, but finishing is never less than low water, and spring tide is not given before three results stand (the second here is held at high water; the fourth is spring tide)', a.mark === 1 && c.mark === 2 && d.mark === 2 && e.mark === 3 && b.marks['event:breach-line'].mark === 3 && b.marks['event:breach-line'].count.join() === '1,2,1', [a, c, d, e]);
   const n = recordResult(b, 'event:breach-line', 9, { date: DAY, mark: 3, finished: false });
   ok('… and an unfinished one is nothing, whatever the owner says', n.mark === 0 && b.par['event:breach-line'].results.length === 3);
 }

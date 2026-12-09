@@ -62,6 +62,11 @@ export function parOf(results: number[], better: Better, seed: number | null = n
   return (seed * (PAR_MIN - r.length) + own * r.length) / PAR_MIN;
 }
 
+/** is the par of this record the player's own (PAR_MIN results or more), and not the figure an event starts from */
+export function ownPar(rec: ParRecord | undefined | null): boolean {
+  return !!rec && rec.results.filter((x) => Number.isFinite(x)).length >= PAR_MIN;
+}
+
 /** the two thresholds above "finished": [high water, spring tide] */
 export function thresholds(par: number | null, better: Better): [number, number] | null {
   if (par === null || !Number.isFinite(par)) return null;
@@ -105,8 +110,13 @@ export function recordResult(book: MarksBook, key: string, result: number, o: { 
   if (o.finished === false || !Number.isFinite(result)) return { mark: 0, par, newMark: false, record: false, first: false };
   const pr = had ?? (book.par[key] = { results: [], better });
   pr.better = better;
-  // an owner's own verdict stands when it gave one (but finishing is always at least low water)
-  const mark = Math.max(1, o.mark ?? markFor(result, par, better)) as Mark;
+  // An owner's own verdict stands when it gave one (but finishing is always at least low water).
+  // Spring tide means "clearly better than you usually are", so it cannot be earned before there
+  // is a usual: until the player has PAR_MIN results of their own here, par is the figure the event
+  // starts from (or one or two results), and the most that can be earned against it is high water.
+  // (The first whole swim played by body earned spring tide on two events at a first try.)
+  const own = ownPar(had);
+  const mark = Math.max(1, Math.min(own ? 3 : 2, o.mark ?? markFor(result, par, better))) as Mark;
   const first = pr.results.length === 0;
   pr.results.push(result);
   if (pr.results.length > PAR_WINDOW) pr.results.splice(0, pr.results.length - PAR_WINDOW);
