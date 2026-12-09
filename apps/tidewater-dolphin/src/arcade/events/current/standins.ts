@@ -21,7 +21,7 @@ export function breachLineStandIn(air: () => number): OutingEvent {
   let a0 = 0;
   const clear = (): void => { c?.kernel.markers.clearAll('cur:line:'); };
   return {
-    id: 'breach-line', body: 'dolphin', name: 'Breach line', effort: 'hard', seconds: [40, 75], usesLegs: true, unit: 'm',
+    id: 'breach-line', body: 'dolphin', name: 'Breach line', effort: 'hard', seconds: [45, 75], usesLegs: true, unit: 'm',
     needs: { depth: 8, room: 110 }, better: 'higher', demo: 'leap', standIn: true, ghost: false,
     course: () => ({ room: 120, depth: 8 }),
     // (about one leap of the game's present height every fifteen seconds)
@@ -45,7 +45,7 @@ export function deepHoldStandIn(): OutingEvent {
   let c: OutingContext | null = null;
   let held = 0;
   return {
-    id: 'deep-hold', body: 'dolphin', name: 'Deep hold', effort: 'steady', seconds: [30, 60], usesLegs: true, unit: 's',
+    id: 'deep-hold', body: 'dolphin', name: 'Deep hold', effort: 'steady', seconds: [30, 50], usesLegs: true, unit: 's',
     needs: { depth: 10 }, better: 'higher', demo: 'dive', standIn: true, ghost: false,
     course: () => ({ depth: 10 }),
     par0: (seconds) => Math.round(seconds * 0.45),
@@ -67,7 +67,9 @@ export function porpoiseSprintStandIn(): OutingEvent {
   let t = 0, finished = false, len = 0, along = 0;
   const clear = (): void => { c?.kernel.markers.clearAll('cur:sprint:'); };
   return {
-    id: 'porpoise-sprint', body: 'dolphin', name: 'Porpoise sprint', effort: 'hard', seconds: [25, 60], usesLegs: true, unit: 's',
+    // (the times are those of 01's own card, which takes this one's place: planned for a minute, as it first was, a swimmer
+    // finished it in 26 s and a peak ended at half its length)
+    id: 'porpoise-sprint', body: 'dolphin', name: 'Porpoise sprint', effort: 'hard', seconds: [25, 40], usesLegs: true, unit: 's',
     needs: { depth: 4, room: 150 }, better: 'lower', demo: 'pace', standIn: true,
     course: () => ({ room: 150, depth: 4 }),
     format: (n) => n.toFixed(1),

@@ -99,9 +99,9 @@ export const DOLPHIN_EVENTS: EventChoice[] = [
   { id: 'against-the-tide', name: 'Against the tide', body: 'dolphin', effort: 'hard', seconds: [40, 60], usesLegs: true, unit: 'm' },
   { id: 'escort', name: 'The escort', body: 'dolphin', effort: 'easy', seconds: [35, 90], usesLegs: false, unit: 's', peak: false },
   { id: 'narrows', name: 'The narrows', body: 'dolphin', effort: 'easy', seconds: [35, 70], usesLegs: false, unit: 'passes', peak: false },
-  { id: 'breach-line', name: 'Breach line', body: 'dolphin', effort: 'hard', seconds: [40, 75], usesLegs: true, unit: 'm' },
-  { id: 'deep-hold', name: 'Deep hold', body: 'dolphin', effort: 'steady', seconds: [30, 60], usesLegs: true, unit: 's' },
-  { id: 'porpoise-sprint', name: 'Porpoise sprint', body: 'dolphin', effort: 'hard', seconds: [25, 60], usesLegs: true, unit: 's' },
+  { id: 'breach-line', name: 'Breach line', body: 'dolphin', effort: 'hard', seconds: [45, 75], usesLegs: true, unit: 'm' },
+  { id: 'deep-hold', name: 'Deep hold', body: 'dolphin', effort: 'steady', seconds: [30, 50], usesLegs: true, unit: 's' },
+  { id: 'porpoise-sprint', name: 'Porpoise sprint', body: 'dolphin', effort: 'hard', seconds: [25, 40], usesLegs: true, unit: 's' },
 ];
 /** and with a rowing event at the float */
 export const ALL_EVENTS: EventChoice[] = [
