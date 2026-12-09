@@ -19,6 +19,7 @@ import { SPRAY } from '../../../../vendor/tidewater/src/fx/Spray.js';
 import { Group, Vector3, setPose, LayFigure, bend } from '../../world/kit.js';
 import { rowState, rowStep, makeRower, rowerStep, makeFollower, rowerFollow } from './RowPhysics';
 import { BOATS, workingOars, spareOars, seatOf, anchorsOf, rowBodyConfig } from './boats';
+import { RowWater } from './water.js';
 import { RowModel } from './RowModel.js';
 import { Run } from './run';
 
@@ -101,6 +102,11 @@ export class RowingCraft {
 		this.float = { y: 0, vy: 0, pitch: 0, vp: 0, roll: 0, vr: 0 };
 		this.seaRate = { has: false, prev: [ 0, 0, 0 ], v: [ 0, 0, 0 ] }; // how fast the sea under her is rising and tilting
 		this.ends = { bow: 0, stern: 0, arm: 1, gb: [ 0, 0 ], gs: [ 0, 0 ] };
+		// rowing's two water-query points, shared in time by every rowing boat in this world (./water.js):
+		// the shell's ends, and the blades of whichever boat is being rowed
+		this.water = world.rowWater || ( world.rowWater = new RowWater() );
+		this.endsJob = this.spec.floatEnds ? this.water.job() : null;
+		this.bladesJob = this.water.job();
 		this.sea = { h: 0, gx: 0, gz: 0 }; // the sea amidships this frame and its slope (dh/dx, dh/dz): where splashes are put
 		this.deckSea = null; // the sea against her deck at her worse end, m (above 0: water over the deck); null without end points
 		this.shipAcc = 0;
@@ -295,38 +301,41 @@ export class RowingCraft {
 	// room left, there is no answer and she floats on the one point.
 	waterAtEnds() {
 
-		const q = this.world.app && this.world.app.query;
-		if ( ! this.spec.floatEnds || ! q || ! q.allocate || this.endSlot === - 1 ) return null;
-		if ( this.endSlot === undefined ) {
-
-			try { this.endSlot = q.allocate( 'arcade:row:' + this.id, 2 ); } catch ( e ) { this.endSlot = - 1; return null; }
-			this.endSince = q.version;
-
-		}
-
+		const q = this.world.app && this.world.app.query, j = this.endsJob;
+		if ( ! j ) return null;
+		if ( ! q || ! q.allocate || ! this.water.available() ) { j.want = false; return null; }
 		const s = this.s, arm = this.h.lengthM * this.spec.floatEnds, lead = this.speed > 0.2 ? q.latency : 0;
 		const fx = Math.sin( s.psi ), fz = Math.cos( s.psi );
 		const cx = s.x + fx * s.u * lead, cz = s.z + fz * s.u * lead;
-		q.setPoint( this.endSlot, cx + fx * arm, cz + fz * arm );
-		q.setPoint( this.endSlot + 1, cx - fx * arm, cz - fz * arm );
-		if ( ! q.cpuValid || q.version < this.endSince + 3 ) return null;
-		const kb = this.endSlot * 4, ks = kb + 4, c = q.cpu;
-		const bow = c[ kb ], stern = c[ ks ];
-		if ( ! Number.isFinite( bow ) || ! Number.isFinite( stern ) ) return null;
+		j.p[ 0 ] = cx + fx * arm; j.p[ 1 ] = cz + fz * arm; j.p[ 2 ] = cx - fx * arm; j.p[ 3 ] = cz - fz * arm;
+		j.want = true;
+		this.water.step( q );
+		if ( this.water.age( j ) > 6 ) return null; // no answer yet, or none lately
 		const e = this.ends;
-		e.bow = bow; e.stern = stern; e.arm = arm;
-		// the surface's slope at each (dh/dx, dh/dz), from its normal there
-		const grad = ( k, out ) => {
-
-			const nx = Number.isFinite( c[ k + 1 ] ) ? c[ k + 1 ] : 0, nz = Number.isFinite( c[ k + 2 ] ) ? c[ k + 2 ] : 0;
-			const ny = Math.max( Math.sqrt( Math.max( 1 - nx * nx - nz * nz, 0.05 ) ), 0.3 );
-			out[ 0 ] = - nx / ny; out[ 1 ] = - nz / ny;
-
-		};
-		grad( kb, e.gb ); grad( ks, e.gs );
+		e.bow = j.h[ 0 ]; e.stern = j.h[ 1 ]; e.arm = arm;
+		e.gb[ 0 ] = j.g[ 0 ][ 0 ]; e.gb[ 1 ] = j.g[ 0 ][ 1 ]; e.gs[ 0 ] = j.g[ 1 ][ 0 ]; e.gs[ 1 ] = j.g[ 1 ][ 1 ];
 		return e;
 
 	}
+
+	// Ask the sea where it stands at her two blades (the points are shared: ./water.js). Only while
+	// someone is aboard with the oars out; the answer is used by dipLive and by the splashes.
+	askBlades( active ) {
+
+		const q = this.world.app && this.world.app.query, j = this.bladesJob;
+		const out = ( active || this.aboard ) && this.shipped < 0.5 && !! ( this.oars[ 0 ].blade && this.oars[ 1 ].blade );
+		j.want = out && !! q && this.water.available();
+		if ( ! j.want ) return;
+		const s = this.s, lead = this.speed > 0.2 ? q.latency + 0.03 : 0;
+		const vx = Math.sin( s.psi ) * s.u * lead, vz = Math.cos( s.psi ) * s.u * lead;
+		for ( let i = 0; i < 2; i ++ ) { this.oars[ i ].blade.getWorldPosition( _g ); j.p[ i * 2 ] = _g.x + vx; j.p[ i * 2 + 1 ] = _g.z + vz; }
+		this.water.step( q );
+
+	}
+
+	// the sea at blade i: asked of the water when it has answered lately, else the sea amidships
+	bladesKnown() { return this.bladesJob.want && this.water.age( this.bladesJob ) <= 6; }
+	bladeSea( i ) { return this.bladesKnown() ? this.bladesJob.h[ i ] : this.sea.h; }
 
 	update( dt, ctx, active ) {
 
@@ -502,6 +511,7 @@ export class RowingCraft {
 		this.shipWater( ctx, ends, dt );
 
 		this.root.updateMatrixWorld( true ); // the oars are set against the sea: they need to know where the hull now is
+		this.askBlades( active );
 		this.poseOars();
 		this.poseSeat();
 		this.root.updateMatrixWorld( true );
@@ -525,16 +535,17 @@ export class RowingCraft {
 
 		const S = this.spec, o = this.oars[ i ];
 		if ( this.dipNow[ i ] === null || ! o.blade ) return ( this.dipNow[ i ] = this.dipOf( c ) );
-		// In a rough sea the water at a blade 2.7 m out is not the water amidships (recorded: 9 cm apart
-		// rms in the inner bay, 15 to 24 further out, and the water query has no points to spare for
-		// the blades). So she does what a rower does in a chop: buries the blades deeper and carries
-		// them higher on the way back, the rougher it is
-		const more = clamp( ( this.rough - 0.03 ) * 1.6, 0, 0.14 );
-		// (resting on her blades, they lie on the water: just proud of it)
-		const clear = ( S.blade.clear + more * 0.6 ) * ( 1 - this.restOn ) + 0 * this.restOn;
+		// The sea at the blade: asked of the water when the shared points have answered lately. When
+		// they have not (the query was full, or the answer is late), the sea amidships stands in for it,
+		// which is 9 cm out rms in the inner bay and 15 to 24 further out; so then she does what a
+		// rower does in a chop: buries the blades deeper and carries them higher the rougher it is
+		const known = this.bladesKnown();
+		const more = clamp( ( this.rough - 0.03 ) * 1.6, 0, 0.14 ) * ( known ? 0.25 : 1 );
+		// (resting on her blades, they lie at the water)
+		const clear = ( S.blade.clear + more * 0.6 ) * ( 1 - this.restOn );
 		const want = - ( S.blade.buried + more * 0.6 ) * c.depth + clear * ( 1 - c.depth ); // the blade's tip above the sea
 		o.blade.getWorldPosition( _g );
-		const err = ( _g.y - this.sea.h ) - want; // above 0: the blade is too high
+		const err = ( _g.y - this.bladeSea( i ) ) - want; // above 0: the blade is too high
 		return ( this.dipNow[ i ] = clamp( this.dipNow[ i ] + clamp( err / S.blade.mid, - 0.2, 0.2 ), - 0.6, 0.95 ) );
 
 	}
@@ -688,7 +699,7 @@ export class RowingCraft {
 
 			if ( this.rower.oars[ i ].depth < 0.05 && ! entry ) continue;
 			this.bladeWorld( i, _v );
-			_v.y = this.seaNear( _v.x, _v.z ) + 0.03; // the sea where the blade is (ctx.waterH is the sea at the camera: a metre out in a swell)
+			_v.y = this.bladeSea( i ) + 0.03; // the sea where the blade is (ctx.waterH is the sea at the camera: a metre out in a swell)
 			_w.set( fx * ( entry ? 0.6 : - 1.6 ) + fx * u, 1.1 + 0.6 * k, fz * ( entry ? 0.6 : - 1.6 ) + fz * u );
 			ctx.spray.emit( _v, _w, Math.round( 26 * k ), 0.016, SPRAY.DROPLET, { spread: 0.9, jitter: 0.12, life: 0.9 } );
 			if ( ! entry ) {
@@ -720,7 +731,7 @@ export class RowingCraft {
 			this.workAcc[ i ] = 0;
 			// where the oar goes through the surface, between the oarlock and the blade's tip
 			o.sweep.getWorldPosition( _v ); o.blade.getWorldPosition( _g );
-			const sea = this.seaNear( _g.x, _g.z ), t = clamp( ( _v.y - sea ) / Math.max( _v.y - _g.y, 0.05 ), 0.3, 1 );
+			const sea = this.bladeSea( i ), t = clamp( ( _v.y - sea ) / Math.max( _v.y - _g.y, 0.05 ), 0.3, 1 );
 			_v.lerp( _g, t ); _v.y = sea + 0.02;
 			const k = clamp( f / 260, 0.25, 1 );
 			// left behind by the boat (the blade is nearly still in the water), lifted a little
@@ -830,6 +841,8 @@ export class RowingCraft {
 			wet: this.rower.oars[ 0 ].depth > 0.001 || this.rower.oars[ 1 ].depth > 0.001,
 			// the sea against her deck at her worse end, m (above 0: water over the deck); null for a boat that floats on one point
 			deckSea: this.deckSea === null ? null : Math.round( this.deckSea * 100 ) / 100,
+			// the blades are being set against the sea asked for AT them (false: against the sea amidships)
+			bladesKnown: this.bladesKnown(),
 		};
 
 	}

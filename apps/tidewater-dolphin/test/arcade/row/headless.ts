@@ -75,17 +75,19 @@ interface Rig {
   t: number;
   /** the wind over the water, m/s (world x, z): calm unless a check sets it */
   wind: { x: number; z: number };
+  /** the sea amidships as the fleet gives it: flat unless a check sets it */
+  sea: { h: number; nx: number; ny: number; nz: number };
 }
 
 /** a player aboard a boat: performer → continuity → body-input (rowing profile, upright taken as the standing start does) → craft */
-function aboard(id: Boat, persona: Persona, qs = '', at?: { x: number; z: number; psi: number }): Rig {
+function aboard(id: Boat, persona: Persona, qs = '', at?: { x: number; z: number; psi: number }, app: Record<string, unknown> = {}): Rig {
   const time = { t: 0 };
   const bus = new Bus({ t: () => time.t, ms: () => time.t * 1000 });
   const heard: Rig['heard'] = [];
   bus.onAny((e) => heard.push({ type: e.type, t: e.t, data: e.data as Record<string, unknown> }));
   const hosted: Rig['hosted'] = [];
   const world = {
-    app: {}, scene: { add() {} }, mats: { wood: {}, hard: {} }, baseUrl: '',
+    app, scene: { add() {} }, mats: { wood: {}, hard: {} }, baseUrl: '',
     berths: { scull: { x: 27, z: -3.77, psi: -Math.PI / 2 }, rowboat: { x: 41.5, z: -3.77, psi: -Math.PI / 2 } },
     kernel: { flags: new Flags(new URLSearchParams(qs), rowFlags) },
   };
@@ -105,12 +107,12 @@ function aboard(id: Boat, persona: Persona, qs = '', at?: { x: number; z: number
   core.recenter();
   core.setConfig({ events: { recenter: { armsOutMin: 2 } } });
   core.setConfig(craft.bodyConfig());
-  const wind = { x: 0, z: 0 };
-  const rig: Rig = { craft, bus, heard, hosted, splashes: 0, t: 0, signal: () => sig, run: () => {}, wind };
+  const wind = { x: 0, z: 0 }, seaMid = { h: 0, nx: 0, ny: 1, nz: 0 };
+  const rig: Rig = { craft, bus, heard, hosted, splashes: 0, t: 0, signal: () => sig, run: () => {}, wind, sea: seaMid };
   const ctx = {
     keys: { down: () => false, hit: () => false }, signal: null as BodySignal | null, frame: null, now: 0, source: 'body', keyboardUntil: 0,
     events: [] as Record<string, unknown>[], bus, terrain, colliders: { resolveCapsule() {} },
-    spray: { emit() { rig.splashes++; } }, wind, waterH: 0, water: () => ({ h: 0, nx: 0, ny: 1, nz: 0 }),
+    spray: { emit() { rig.splashes++; } }, wind, waterH: 0, water: () => seaMid,
   };
   craft.moor();
   craft.enter(ctx);
@@ -296,7 +298,33 @@ for (const id of ['scull', 'rowboat'] as Boat[]) {
   const resting = blades(0, true);
   c.restOn = 0;
   const B = c.spec.blade;
-  ok(`${id}, heeled and riding high in a sea: both blade tips are put ${Math.round(B.buried * 100)} cm under the water for the pull (a squared blade just covered) and ${Math.round(B.clear * 100)} cm clear of it for the recovery (by the design angles one rowed the air); at rest they lie on the water`, buried.every((y) => Math.abs(y + B.buried) < 0.03) && clear.every((y) => Math.abs(y - B.clear) < 0.03) && resting.every((y) => Math.abs(y) < 0.03) && Math.max(...design) > 0.05, { 'by the design angles': design, buried, clear, resting });
+  ok(`${id}, heeled and riding high in a sea: both blade tips are put ${Math.round(B.buried * 100)} cm under the water for the pull (a squared blade covered) and ${Math.round(B.clear * 100)} cm clear of it for the recovery (by the design angles one tip is a quarter of a metre and more too high: most of that blade in the air); at rest they lie on the water`, buried.every((y) => Math.abs(y + B.buried) < 0.03) && clear.every((y) => Math.abs(y - B.clear) < 0.03) && resting.every((y) => Math.abs(y) < 0.03) && Math.max(...design) > -B.buried + 0.25, { 'by the design angles': design, buried, clear, resting });
+}
+
+// ------------------------------------------------------------------ the two points take turns: her ends, and the blades in hand
+// The sea at a blade 2.7 m out is not the sea amidships (measured in the page: with the blades set
+// by the sea amidships some of a squared blade showed in 21 to 44 % of the pull). The shell's two
+// water-query points are shared in time with the blades of whichever boat is being rowed.
+for (const id of ['scull', 'rowboat'] as Boat[]) {
+  // a sea that slopes across her: 20 cm up at her port blade, 20 cm down at her starboard one
+  const tilt = 0.07, seaAt = (x: number): number => tilt * (x - 5);
+  const q = { cpu: new Float32Array(64 * 4), resultInputs: new Float32Array(64 * 4), cpuValid: true, version: 0, latency: 0.05, count: 9, names: [] as string[], asked: [] as number[],
+    allocate(name: string, n: number) { this.names.push(name); const at = this.count; this.count += n; return at; },
+    setPoint(i: number, x: number, z: number) { this.resultInputs[i * 4] = x; this.resultInputs[i * 4 + 1] = z; this.cpu[i * 4] = seaAt(x); this.cpu[i * 4 + 1] = -tilt / Math.hypot(1, tilt); this.cpu[i * 4 + 2] = 0; this.asked.push(Math.round(Math.hypot(x - 5, z - 60) * 10) / 10); } };
+  const r = aboard(id, 'regular', '', { x: 5, z: 60, psi: 0 }, { query: q });
+  r.sea.nx = -tilt / Math.hypot(1, tilt); r.sea.ny = 1 / Math.hypot(1, tilt);
+  r.run(1.5, () => ({}));
+  const c = r.craft, v = new Vector3();
+  c.restOn = 0;
+  const settle = (depth: number): number[] => {
+    for (const o of c.rower.oars) { o.depth = depth; o.angle = 0; }
+    for (let i = 0; i < 16; i++) { q.version++; c.root.updateMatrixWorld(true); if (c.endsJob) c.waterAtEnds(); c.askBlades(true); c.poseOars(); }
+    c.root.updateMatrixWorld(true);
+    return [0, 1].map((i) => { c.bladeWorld(i, v); return r2(v.y - seaAt(v.x)); });
+  };
+  const pull = settle(1), back = settle(0);
+  const B = c.spec.blade, far = [...new Set(q.asked)].filter((d) => d > 1).sort((a, b) => a - b);
+  ok(`${id}: rowing takes one pair of points ("arcade:row") and asks them of the sea at her two blades${id === 'scull' ? ' and toward her two ends, turn about' : ''}; each blade is then put ${Math.round(B.buried * 100)} cm under ITS OWN sea for the pull and ${Math.round(B.clear * 100)} clear of it for the recovery, with the sea 20 cm up on one side of her and 20 down on the other`, q.names.join() === 'arcade:row' && c.bladesKnown() === true && pull.every((y) => Math.abs(y + B.buried) < 0.04) && back.every((y) => Math.abs(y - B.clear) < 0.04) && (id === 'scull' ? far.length >= 2 : far.length >= 1), { names: q.names, pull, back, 'points asked, m from amidships': far });
 }
 
 // ------------------------------------------------------------------ a breeze: she is not sailed away, and her run is her own
@@ -440,15 +468,16 @@ ok('the rowboat races her 250 m to a place and a time; a regular rower is in the
   ok('built before the host has a renderer, the boat hands over her hull volume on the first frame that finds one, once, and only then says she is dry', dryBefore === false && c.dry === true && handed.length === 1 && (handed[0][0] as { volume: string }).volume === 'scull' && handed[0][1] === c.root && c.telemetry().dry === true, { dryBefore, dry: c.dry, handed: handed.length });
 
   // -- the sea at three places along her
-  const query = { cpu: new Float32Array(64 * 4), cpuValid: true, version: 0, latency: 0.05, count: 9, names: [] as string[], points: [] as number[][],
+  // (a stand-in for Tidewater's water query: it answers at once, and says which points an answer was for)
+  const query = { cpu: new Float32Array(64 * 4), resultInputs: new Float32Array(64 * 4), cpuValid: true, version: 0, latency: 0.05, count: 9, names: [] as string[], points: [] as number[][],
     allocate(name: string, n: number) { this.names.push(name); const at = this.count; this.count += n; return at; },
-    setPoint(i: number, x: number, z: number) { this.points[i] = [x, z]; } };
+    setPoint(i: number, x: number, z: number) { this.points[i] = [x, z]; this.resultInputs[i * 4] = x; this.resultInputs[i * 4 + 1] = z; } };
   const tick = (bow: number, stern: number) => (): void => { query.version++; query.cpu[9 * 4] = bow; query.cpu[10 * 4] = stern; };
   const d = build('scull', { query });
   lie(d, 4, tick(0, 0));
   const arm = d.h.lengthM * 0.42;
   const [pb, ps] = [query.points[9], query.points[10]];
-  ok('she asks the water query for two points of her own, toward her bow and her stern (0.42 of her length either side of amidships, along her heading)', query.names.join() === 'arcade:row:scull' && !!pb && !!ps && Math.abs(pb[0] - (berth.x - arm)) < 0.01 && Math.abs(ps[0] - (berth.x + arm)) < 0.01 && Math.abs(pb[1] - berth.z) < 0.01, { names: query.names, pb, ps, arm: r2(arm) });
+  ok('she asks the water query for two points of her own, toward her bow and her stern (0.42 of her length either side of amidships, along her heading)', query.names.join() === 'arcade:row' && !!pb && !!ps && Math.abs(pb[0] - (berth.x - arm)) < 0.01 && Math.abs(ps[0] - (berth.x + arm)) < 0.01 && Math.abs(pb[1] - berth.z) < 0.01, { names: query.names, pb, ps, arm: r2(arm) });
   ok('empty at her berth on flat water the shell rides light (5 cm of keel under, not the 11 she draws with a rower aboard)', Math.abs(d.float.y + 0.05) < 0.005 && Math.abs(d.float.pitch) < 0.002, { y: r2(d.float.y), pitch: d.float.pitch });
   // a short steep chop under her middle, her ends level: one point's slope would trim her 3 degrees
   sea.nx = 0.06; sea.ny = Math.sqrt(1 - 0.06 * 0.06);
@@ -470,14 +499,14 @@ ok('the rowboat races her 250 m to a place and a time; a regular rower is in the
   const before = query.names.length;
   const dinghy = build('rowboat', { query });
   lie(dinghy, 3, tick(0, 0));
-  ok('the rowboat takes no points of her own (4 m of hull and 40 cm of freeboard: the one point serves); rowing takes 2 of the 64 in all', query.names.length === before && query.count === 11 && Math.abs(dinghy.float.y + 0.1) < 0.005, { asked: query.names, count: query.count, y: r2(dinghy.float.y) });
+  ok('the rowboat at her berth asks for none (4 m of hull and 40 cm of freeboard: the one point serves); rowing takes 2 of the 64 in all', query.names.length === before && query.count === 11 && Math.abs(dinghy.float.y + 0.1) < 0.005, { asked: query.names, count: query.count, y: r2(dinghy.float.y) });
   // A long swell. Measured in the page at the float: the sea rises and falls half a metre either
   // way. Damped against a fixed frame she lagged it by up to 20 cm, more than a shell's freeboard.
   {
     const A = 0.5, T = 5;
     const swell = (id: Boat, L: number, along: boolean, laden: boolean): { amidships: number; overDeck: number } => {
       const kx = (2 * Math.PI) / L;
-      const q2 = { ...query, cpu: new Float32Array(64 * 4), names: [] as string[], points: [] as number[][], count: 9, version: 0 };
+      const q2 = { ...query, cpu: new Float32Array(64 * 4), resultInputs: new Float32Array(64 * 4), names: [] as string[], points: [] as number[][], count: 9, version: 0 };
       const b = build(id, { query: q2 });
       if (laden) b.enter(ctx as never);
       const armB = b.h.lengthM * (b.spec.floatEnds || 0.3), half = b.h.lengthM / 2, deck = id === 'scull' ? 0.287 : 0.52;
@@ -527,7 +556,7 @@ ok('the rowboat races her 250 m to a place and a time; a regular rower is in the
     const lerp = (h: number[], sm: number): number => { const u = ((sm + F.half) / (2 * F.half)) * (F.N - 1), i = Math.max(0, Math.min(F.N - 2, Math.floor(u))), f = u - i; return h[i] * (1 - f) + h[i + 1] * f; };
     const ride = (id: Boat, place: string): { deckShare: number; deckMax: number; keelOut: number; roll: number; pitch: number; spray: number; said: number } => {
       const P = F.places[place];
-      const q3 = { ...query, cpu: new Float32Array(64 * 4), names: [] as string[], points: [] as number[][], count: 9, version: 0 };
+      const q3 = { ...query, cpu: new Float32Array(64 * 4), resultInputs: new Float32Array(64 * 4), names: [] as string[], points: [] as number[][], count: 9, version: 0 };
       let spray = 0;
       const world = { app: { query: q3 }, scene: { add() {} }, mats: { wood: {}, hard: {} }, baseUrl: '', berths: { scull: P.at, rowboat: P.at }, kernel: { flags: new Flags(new URLSearchParams(''), rowFlags) } };
       const b = new RowingCraft(id, world, { ...modelOf(id), maskGeometry: null });
