@@ -25,10 +25,15 @@ Add them to the page URL: `http://127.0.0.1:5201/?open&date=2026-12-25`. The pla
 | `length` | dip | swim | voyage | 02-current | The length of the outing: 4, 10 or 18 minutes. |
 | `mood` | calm | steady | lively | 02-current | The mood of the outing (event length and count). |
 | `open` | nothing (present or absent) | 02-current | Open bay: every body, place and event available at once, whatever chapter the player has reached (demonstrations). |
+| `animal` | pteranodon | butterfly | 05-bird | Become this flying animal as soon as the game starts, without finding it (development; the menu will call the fleet's board(id) to do the same). Not ?fly=: that is Tidewater's own free camera. |
+| `birdAt` | x,y,z,heading°[,speed] | 05-bird | With ?animal=: begin in the air at this place (metres; heading in degrees, 0 = out to sea) (development and staged stills). |
+| `birdDebug` | nothing (present or absent) | 05-bird | Expose window.__BIRD (the animals, their flight state, the air, the thermals and the perches) for staged stills and for measuring in the page (development). |
+| `birdEvent` | warm-air | flower-round | 05-bird | Begin this event as soon as its animal is in hand, running on its own clock (development; in the game 02's director offers it at a gate that can be flown past). |
+| `birdRealism` | on | off | 05-bird | birdRealism=off is the generous setting for this visit: wings stay spread when the arms rest and the wind is gentled. The player's own choice is kept in progress.section('bird'). |
 | `persona` | newcomer | regular | chaser | lazy | seated | tired | erratic | 09-lab | The synthetic player the harness is running as (recorded with the run; the game may show it in development). |
 | `noAudio` | nothing (present or absent) | host | No sound at all: Tidewater's soundscape is not created, and the sound seam stays silent. |
 
-19 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`.
+24 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/craft/bird/bird.flags.ts`, `apps/tidewater-dolphin/src/arcade/events/bird/bird-events.flags.ts`.
 
 The Checkpoint 10 app has flags of its own that are not the arcade layer's (`noDolphin`, `noClouds`, `fly`, `scale`,
 `bench`, …); they are in `apps/tidewater-dolphin/README.md`.

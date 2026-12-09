@@ -50,13 +50,18 @@ The same key and the same gesture do the same thing in both. What the animal mak
 | Lean back / forward | W / S, ↑ / ↓ | Nose up: slower, down to its slowest clean flight / nose down: faster | Climb / dip |
 | Beat the arms: out to the sides, up and down together | Space (tap, or hold) | One deep stroke for each beat. Dear: it has about 35 seconds of them and gets them back slowly | A burst of five wingbeats for each beat. Its wings beat 9.8 times a second whatever the arms do: the player sets when and how hard |
 | Arms held wide | (nothing held) | Soars | Glides between bursts |
-| Arms down at the sides | Q, held | Wings swept back: faster, sinking | Wings drawn in: near a flower or the ground it settles; in the open it falls until they open again |
+| Arms down at the sides | Q, held | Wings swept back: faster, sinking | Wings drawn in: beside a flower, or flying at one from under three metres, or low over the ground, it settles there; in the open it falls until they open again |
 | Arms wide and high, held | Shift, held | The flare: cambered wings, slow, for landing on its feet | At rest: opens its wings to the sun |
 | On the ground: squat, then stand fast; or one beat | Space (hold to gather, let go) | The vault from all fours | Lifts off |
 | Both arms straight up, held 1.2 s, at rest | Enter at rest; Backspace anywhere | Leave it: a dolphin again | The same |
 | | C, R | Change the view; go home | The same |
 
 On the ground the Pteranodon also walks (W) and turns (A / D).
+
+**It lands on what it aims at.** Drawing the wings in settles the butterfly on a flower within
+1.1 m all round, or within 3 m and no more than 35° off its heading (`butterfly/flowers.ts`,
+`inAim`); the last of the way is the animal's own, begun at the speed it came in with. This is an
+invention for play, and it was needed: see "What the first flights showed" below.
 
 **Framings.** A beat is read from the arms alone and a lean from the shoulders, so nothing needs
 legs in the picture: a player framed from the waist up, or sitting, launches with a beat instead of

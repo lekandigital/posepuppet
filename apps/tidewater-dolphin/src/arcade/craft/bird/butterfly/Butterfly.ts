@@ -9,8 +9,9 @@
 //   takeoff   the legs push, the first downstroke.
 //   air       the shared core. The player sets the rhythm and strength of BURSTS; the wings beat
 //             9.8 times a second whatever the arms do. Arms wide: a glide. Lean: a new heading.
-//   landing   arms down (or Q) near a flower, or low over the ground: it goes to it, feet first,
-//             and settles. With nothing near, closed wings are just a fall, until they open again.
+//   landing   arms down (or Q) beside a flower or flying at one from under three metres (flowers.ts
+//             inAim), or low over the ground: it goes to it, feet first, and settles. With nothing
+//             near, closed wings are just a fall, until they open again.
 //
 // It cannot settle on water: it touches and lifts away (a gentle rule; a real one would be lost).
 // Warmth: the thorax warms in the sun (fast when basking) and with flying, cools in shade. A warm
@@ -307,7 +308,7 @@ export class ButterflyCraft extends FlyingAnimal {
       { move: 'Arms held wide', does: 'A glide between bursts.' },
       { move: 'Lean sideways (or tilt your arms)', does: 'A new heading, at once.' },
       { move: 'Lean back / forward', does: 'Climb / dip.' },
-      { move: 'Arms down, near a flower or the ground', does: 'Settle on it and close the wings.' },
+      { move: 'Arms down, flying at a flower or low over the ground', does: 'It settles there and closes its wings.' },
       { move: 'Arms wide while it sits', does: 'Open the wings to the sun. A warm butterfly flies better.' },
       { move: 'Both arms straight up, held, at rest', does: 'Leave it.' },
       { move: 'Keys', does: 'Space burst of beats / lift off · A D turn · W S climb / dip · Q settle, close the wings · Shift open the wings at rest · C view · R home · Backspace leave' },
