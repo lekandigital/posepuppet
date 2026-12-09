@@ -250,9 +250,15 @@ export default {
       // a newcomer looks at it for a moment first
       if (t - mem.gateAt < P.hesitate) return { tag: 'looking at the gate', kick: kickAt(P.easy) };
       if (mem.declineThis) {
-        // swim by: a boat's length outside the post
+        // Swim by: a boat's length outside the post. First to a point abreast of the gate and 13 m
+        // to its side, and only once past its line on beyond it. (Steering straight for a point
+        // beyond the gate from close in front of it crossed the line inside the post, which is a
+        // yes: the first decline run took an event it meant to leave.)
         const side = 13;
-        const px = g.x + Math.cos(g.psi) * side + Math.sin(g.psi) * 30, pz = g.z - Math.sin(g.psi) * side + Math.cos(g.psi) * 30;
+        const fx = Math.sin(g.psi), fz = Math.cos(g.psi), rx = Math.cos(g.psi), rz = -Math.sin(g.psi);
+        const ahead = (s.x - g.x) * fx + (s.z - g.z) * fz, across = (s.x - g.x) * rx + (s.z - g.z) * rz;
+        const out = Math.abs(across) > 9.5;
+        const px = g.x + rx * side + fx * (ahead > -2 || out ? 45 : -1), pz = g.z + rz * side + fz * (ahead > -2 || out ? 45 : -1);
         const st = steer(px, pz, 1.6);
         return { tag: `swimming past ${C.event}`, pose: { leanX: st.leanX, leanY: st.leanY }, kick: kickAt(P.hz) };
       }
