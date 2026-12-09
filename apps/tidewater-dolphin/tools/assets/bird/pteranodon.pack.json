@@ -1,0 +1,21 @@
+{
+  "name": "pteranodon",
+  "source": "box:~/model-lab-handoff/dist/animals/pteranodon/pteranodon.glb",
+  "clips": {
+    "01_Idle_Quadrupedal": "stand",
+    "02_Walk_Quadrupedal": "walk",
+    "03_Takeoff_QuadLaunch": "launch",
+    "04_Flapping_Flight": "flap",
+    "05_Soaring_Glide": "glide",
+    "06_Aerial_Bite_Attack": "bite",
+    "landing": "landing"
+  },
+  "images": {
+    "0": { "size": 256, "as": "jpeg", "q": 3 },
+    "2": { "size": 2048, "as": "jpeg", "q": 4 },
+    "3": { "size": 1024, "as": "jpeg", "q": 4 },
+    "4": { "size": 1024, "as": "jpeg", "q": 3 }
+  },
+  "weights": "u8",
+  "keyTolerance": { "rotationDeg": 0.08, "translation": 0.0005, "scale": 0.001 }
+}

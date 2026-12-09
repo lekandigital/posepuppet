@@ -1,0 +1,173 @@
+{
+ "source": "/home/o/model-lab-handoff/dist/animals/monarch/monarch.glb",
+ "sourceBytes": 16441060,
+ "meshes": [
+  {
+   "from": "Object_0",
+   "material": 0,
+   "vertices": 636
+  },
+  {
+   "from": "Object_1",
+   "material": 0,
+   "vertices": 636
+  },
+  {
+   "from": "Object_2",
+   "material": 0,
+   "vertices": 3045
+  },
+  {
+   "from": "Object_3",
+   "material": 1,
+   "vertices": 2192
+  },
+  {
+   "from": "Object_4",
+   "material": 2,
+   "vertices": 3554
+  },
+  {
+   "from": "Object_5",
+   "material": 3,
+   "vertices": 3554
+  },
+  {
+   "from": "Object_6",
+   "material": 4,
+   "vertices": 3554
+  },
+  {
+   "from": "Object_7",
+   "material": 5,
+   "vertices": 3554
+  }
+ ],
+ "images": [
+  {
+   "index": 0,
+   "size": 1024,
+   "as": "jpeg",
+   "bytes": 402247,
+   "was": 6521176
+  },
+  {
+   "index": 1,
+   "size": 1024,
+   "as": "jpeg",
+   "bytes": 144069,
+   "was": 850244
+  },
+  {
+   "index": 2,
+   "size": 1024,
+   "as": "jpeg",
+   "bytes": 145440,
+   "was": 858783
+  },
+  {
+   "index": 3,
+   "size": 1024,
+   "as": "jpeg",
+   "bytes": 151365,
+   "was": 930107
+  },
+  {
+   "index": 4,
+   "size": 1024,
+   "as": "jpeg",
+   "bytes": 150210,
+   "was": 919798
+  }
+ ],
+ "clips": [
+  {
+   "name": "flutter",
+   "from": "flutter",
+   "seconds": 0.0971,
+   "channels": 34,
+   "channelsAtRest": 28,
+   "keys": 263,
+   "keysWere": 806
+  },
+  {
+   "name": "flight",
+   "from": "Danaus_plexippus_Flight_Loop",
+   "seconds": 0.5333,
+   "channels": 52,
+   "channelsAtRest": 0,
+   "keys": 911,
+   "keysWere": 1057
+  },
+  {
+   "name": "glide",
+   "from": "glide",
+   "seconds": 0.7,
+   "channels": 28,
+   "channelsAtRest": 33,
+   "keys": 56,
+   "keysWere": 5185
+  },
+  {
+   "name": "land",
+   "from": "land",
+   "seconds": 1.4,
+   "channels": 54,
+   "channelsAtRest": 114,
+   "keys": 2733,
+   "keysWere": 28392
+  },
+  {
+   "name": "takeoff",
+   "from": "takeoff",
+   "seconds": 0.6833,
+   "channels": 54,
+   "channelsAtRest": 115,
+   "keys": 1642,
+   "keysWere": 14027
+  },
+  {
+   "name": "rest",
+   "from": "rest",
+   "seconds": 12,
+   "channels": 33,
+   "channelsAtRest": 29,
+   "keys": 2883,
+   "keysWere": 89342
+  },
+  {
+   "name": "perched",
+   "from": "Danaus_plexippus_Perched_Idle",
+   "seconds": 6,
+   "channels": 33,
+   "channelsAtRest": 0,
+   "keys": 1111,
+   "keysWere": 11913
+  },
+  {
+   "name": "spread",
+   "from": "Danaus_plexippus_Pose_Wings_Spread",
+   "seconds": 0,
+   "channels": 6,
+   "channelsAtRest": 0,
+   "keys": 6,
+   "keysWere": 6
+  }
+ ],
+ "dropped": {
+  "attributes": {
+   "TEXCOORD_1": 4
+  },
+  "clips": [
+   "Danaus_plexippus_Landing",
+   "Danaus_plexippus_Landing_InPlace",
+   "Danaus_plexippus_Takeoff",
+   "Danaus_plexippus_Takeoff_InPlace"
+  ]
+ },
+ "triangles": 35528,
+ "vertices": 20725,
+ "joints": 60,
+ "out": "models/monarch.glb",
+ "bytes": 2364984
+}

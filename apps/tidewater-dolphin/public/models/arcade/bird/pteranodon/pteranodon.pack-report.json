@@ -1,0 +1,137 @@
+{
+ "source": "/home/o/model-lab-handoff/dist/animals/pteranodon/pteranodon.glb",
+ "sourceBytes": 35265260,
+ "meshes": [
+  {
+   "from": "Object_0",
+   "material": 0,
+   "vertices": 1106
+  },
+  {
+   "from": "Object_1",
+   "material": 0,
+   "vertices": 1106
+  },
+  {
+   "from": "Object_2",
+   "material": 1,
+   "vertices": 46949
+  }
+ ],
+ "images": [
+  {
+   "index": 0,
+   "size": 256,
+   "as": "jpeg",
+   "bytes": 6892,
+   "was": 207228
+  },
+  {
+   "index": 1,
+   "unused": true
+  },
+  {
+   "index": 2,
+   "size": 2048,
+   "as": "jpeg",
+   "bytes": 472777,
+   "was": 5240728
+  },
+  {
+   "index": 3,
+   "size": 1024,
+   "as": "jpeg",
+   "bytes": 170498,
+   "was": 10611328
+  },
+  {
+   "index": 4,
+   "size": 1024,
+   "as": "jpeg",
+   "bytes": 334926,
+   "was": 7045247
+  }
+ ],
+ "clips": [
+  {
+   "name": "stand",
+   "from": "01_Idle_Quadrupedal",
+   "seconds": 6,
+   "channels": 59,
+   "channelsAtRest": 143,
+   "keys": 600,
+   "keysWere": 36241
+  },
+  {
+   "name": "walk",
+   "from": "02_Walk_Quadrupedal",
+   "seconds": 2.8,
+   "channels": 55,
+   "channelsAtRest": 147,
+   "keys": 1803,
+   "keysWere": 17051
+  },
+  {
+   "name": "launch",
+   "from": "03_Takeoff_QuadLaunch",
+   "seconds": 4.5,
+   "channels": 59,
+   "channelsAtRest": 143,
+   "keys": 3143,
+   "keysWere": 27181
+  },
+  {
+   "name": "flap",
+   "from": "04_Flapping_Flight",
+   "seconds": 6,
+   "channels": 47,
+   "channelsAtRest": 155,
+   "keys": 4855,
+   "keysWere": 36281
+  },
+  {
+   "name": "glide",
+   "from": "05_Soaring_Glide",
+   "seconds": 8,
+   "channels": 45,
+   "channelsAtRest": 157,
+   "keys": 458,
+   "keysWere": 48266
+  },
+  {
+   "name": "bite",
+   "from": "06_Aerial_Bite_Attack",
+   "seconds": 3.5,
+   "channels": 52,
+   "channelsAtRest": 150,
+   "keys": 2500,
+   "keysWere": 21242
+  },
+  {
+   "name": "landing",
+   "from": "landing",
+   "seconds": 4.5,
+   "channels": 59,
+   "channelsAtRest": 143,
+   "keys": 3151,
+   "keysWere": 27181
+  }
+ ],
+ "dropped": {
+  "attributes": {
+   "TANGENT": 1,
+   "TEXCOORD_1": 1,
+   "TEXCOORD_2": 1,
+   "TEXCOORD_3": 1,
+   "TEXCOORD_4": 1
+  },
+  "clips": [
+   "video/quad_launch"
+  ]
+ },
+ "triangles": 69542,
+ "vertices": 49161,
+ "joints": 69,
+ "out": "models/pteranodon.glb",
+ "bytes": 3861348
+}

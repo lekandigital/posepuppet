@@ -1,0 +1,23 @@
+{
+  "name": "monarch",
+  "source": "box:~/model-lab-handoff/dist/animals/monarch/monarch.glb",
+  "clips": {
+    "flutter": "flutter",
+    "Danaus_plexippus_Flight_Loop": "flight",
+    "glide": "glide",
+    "land": "land",
+    "takeoff": "takeoff",
+    "rest": "rest",
+    "Danaus_plexippus_Perched_Idle": "perched",
+    "Danaus_plexippus_Pose_Wings_Spread": "spread"
+  },
+  "images": {
+    "0": { "size": 1024, "as": "jpeg", "q": 3 },
+    "1": { "size": 1024, "as": "jpeg", "q": 3 },
+    "2": { "size": 1024, "as": "jpeg", "q": 3 },
+    "3": { "size": 1024, "as": "jpeg", "q": 3 },
+    "4": { "size": 1024, "as": "jpeg", "q": 3 }
+  },
+  "weights": "u8",
+  "keyTolerance": { "rotationDeg": 0.08, "translation": 0.00002, "scale": 0.001 }
+}
