@@ -114,9 +114,11 @@ export default defineModule({
     canvas.addEventListener('mousedown', (e) => {
       if (e.button !== 0 || document.pointerLockElement === canvas || !wantsMouse()) return;
       // raw counts where the browser gives them (no acceleration from the system); the ordinary lock where it does not
+      // (a browser may refuse either way, by throwing or by a promise that rejects: a refusal is not an error)
       const ask = canvas.requestPointerLock as (o?: { unadjustedMovement: boolean }) => Promise<void> | void;
-      try { const r = ask.call(canvas, { unadjustedMovement: true }); if (r && typeof (r as Promise<void>).catch === 'function') (r as Promise<void>).catch(() => { try { canvas.requestPointerLock(); } catch { /* the browser said no */ } }); }
-      catch { try { canvas.requestPointerLock(); } catch { /* the browser said no */ } }
+      const quiet = (r: Promise<void> | void, then?: () => void): void => { if (r && typeof (r as Promise<void>).catch === 'function') (r as Promise<void>).catch(() => { then?.(); }); };
+      const plain = (): void => { try { quiet(ask.call(canvas)); } catch { /* the browser said no */ } };
+      try { quiet(ask.call(canvas, { unadjustedMovement: true }), plain); } catch { plain(); }
     });
     const locked = (): boolean => mouse.fakeLock || document.pointerLockElement === canvas;
 
