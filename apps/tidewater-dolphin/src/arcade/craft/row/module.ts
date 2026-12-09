@@ -23,6 +23,14 @@ import type { Run } from './run';
 
 const WEST = -Math.PI / 2;
 
+// One event of rowing's own, added to the bus's vocabulary as kernel/events.ts says to (First Light
+// folds it in): the moment the working blades leave the water. With `row:catch` and the hull's speed
+// in the craft telemetry (`u`, and `wet` while a blade is in), sound has the three moments of a
+// stroke; `stroke` itself comes when the stroke is counted, which for a body is a little later.
+declare module '../../kernel/events' {
+  interface ArcadeEvents { 'row:release': { craft: string; speed: number } }
+}
+
 interface RowCraftLike {
   kind: string; id: string; strokes: number; speed: number; mode: string; run: Run;
   last: { quality: number; length: number; hinge: number; rate: number; amp: number };

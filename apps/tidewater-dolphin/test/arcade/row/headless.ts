@@ -65,7 +65,9 @@ function modelOf(id: Boat): { root: unknown; nodes: Record<string, unknown>; nod
 interface Rig {
   craft: InstanceType<typeof RowingCraft>;
   bus: Bus;
-  heard: { type: string; data: Record<string, unknown> }[];
+  heard: { type: string; t: number; data: Record<string, unknown> }[];
+  /** what the craft hands the host each frame (the host puts `catch` on the bus as `row:catch`) */
+  hosted: { type: string; t: number }[];
   splashes: number;
   /** row for `seconds` with what `drive` asks of the body each step; returns false from drive to stop */
   run(seconds: number, drive: (t: number) => Record<string, unknown> | null): void;
@@ -78,7 +80,8 @@ function aboard(id: Boat, persona: Persona, qs = '', at?: { x: number; z: number
   const time = { t: 0 };
   const bus = new Bus({ t: () => time.t, ms: () => time.t * 1000 });
   const heard: Rig['heard'] = [];
-  bus.onAny((e) => heard.push({ type: e.type, data: e.data as Record<string, unknown> }));
+  bus.onAny((e) => heard.push({ type: e.type, t: e.t, data: e.data as Record<string, unknown> }));
+  const hosted: Rig['hosted'] = [];
   const world = {
     app: {}, scene: { add() {} }, mats: { wood: {}, hard: {} }, baseUrl: '',
     berths: { scull: { x: 27, z: -3.77, psi: -Math.PI / 2 }, rowboat: { x: 41.5, z: -3.77, psi: -Math.PI / 2 } },
@@ -100,7 +103,7 @@ function aboard(id: Boat, persona: Persona, qs = '', at?: { x: number; z: number
   core.recenter();
   core.setConfig({ events: { recenter: { armsOutMin: 2 } } });
   core.setConfig(craft.bodyConfig());
-  const rig: Rig = { craft, bus, heard, splashes: 0, t: 0, signal: () => sig, run: () => {} };
+  const rig: Rig = { craft, bus, heard, hosted, splashes: 0, t: 0, signal: () => sig, run: () => {} };
   const ctx = {
     keys: { down: () => false, hit: () => false }, signal: null as BodySignal | null, frame: null, now: 0, source: 'body', keyboardUntil: 0,
     events: [] as Record<string, unknown>[], bus, terrain, colliders: { resolveCapsule() {} },
@@ -119,6 +122,7 @@ function aboard(id: Boat, persona: Persona, qs = '', at?: { x: number; z: number
       ctx.signal = sig;
       ctx.now = rig.t;
       craft.update(1 / 60, ctx, true);
+      for (const e of ctx.events.splice(0)) hosted.push({ type: String(e.type), t: rig.t });
       rig.t += 1 / 60;
       time.t = rig.t;
     }
@@ -246,6 +250,24 @@ for (const id of ['scull', 'rowboat'] as Boat[]) {
   ok('every counted stroke is on the bus with its quality, length, rate and tier', st.length === r.craft.strokes && st.every((e) => typeof e.data.quality === 'number' && typeof e.data.length === 'number' && typeof e.data.tier === 'number' && e.data.craft === 'scull'), st.length);
 }
 
+// ------------------------------------------------------------------ the three moments of a stroke, for sound (06)
+{
+  const r = aboard('scull', 'regular', '', { x: 5, z: 60, psi: 0 });
+  const wet: { t: number; wet: boolean; u: unknown }[] = [];
+  r.run(45, (t) => { const tm = r.craft.telemetry(); wet.push({ t, wet: tm.wet, u: tm.u }); return stroke('regular', t, 24); });
+  const from = 12; // after the first strokes, when the tracker has her reach
+  const catches = r.hosted.filter((e) => e.type === 'catch' && e.t > from).map((e) => e.t);
+  const releases = r.heard.filter((e) => e.type === 'row:release' && e.t > from);
+  const counted = r.heard.filter((e) => e.type === 'stroke' && e.t > from).map((e) => e.t);
+  // each release belongs to the catch before it: the drive is the time between
+  const drives = releases.map((e) => { const c = catches.filter((x) => x < e.t).pop(); return c === undefined ? NaN : e.t - c; });
+  const lateBy = counted.map((t) => { const rel = releases.filter((e) => e.t <= t + 1e-6).pop(); return rel ? t - rel.t : NaN; });
+  const wetShare = wet.filter((w) => w.t > from && w.wet).length / Math.max(wet.filter((w) => w.t > from).length, 1);
+  ok('one catch and one release for every stroke by body, in that order, the drive between them 0.3 to 1.3 s long', Math.abs(catches.length - releases.length) <= 1 && Math.abs(releases.length - counted.length) <= 1 && releases.length >= 11 && drives.every((d) => d > 0.3 && d < 1.3), { catches: catches.length, releases: releases.length, counted: counted.length, drives: [r2(Math.min(...drives)), r2(Math.max(...drives))] });
+  ok('the release carries the hull\'s speed, and comes before the stroke is counted (the tracker waits to be sure of the finish): by under 0.7 s', releases.every((e) => e.data.craft === 'scull' && typeof e.data.speed === 'number' && (e.data.speed as number) > 1) && lateBy.every((d) => d >= 0 && d < 0.7), { lateBy: [r2(Math.min(...lateBy)), r2(Math.max(...lateBy))], speed: releases[releases.length - 1].data.speed });
+  ok('the telemetry says every frame how fast the hull runs and whether a blade is in the water (in for a quarter to two thirds of the time at 24 a minute)', wet.every((w) => typeof w.u === 'number' && typeof w.wet === 'boolean') && wetShare > 0.25 && wetShare < 0.67, { wetShare: r2(wetShare) });
+}
+
 // ------------------------------------------------------------------ hold water, seated: arms out wide
 {
   const r = aboard('scull', 'seated', '', { x: 5, z: 60, psi: 0 });
@@ -326,6 +348,70 @@ ok('the rowboat races her 250 m to a place and a time; a regular rower is in the
   r.craft.coxTarget = { x: 5, z: 400 };
   r.run(60, (t) => ({ pose: { yaw: 85 }, row: { spm: 24, amp: 1 } }));
   ok('side-on to the camera (?rowStance=side): the stroke is read across the picture and counted, and the boat is brought onto her mark with no lean at all', Math.abs(r.craft.strokes - 24) <= 3 && Math.abs(Math.atan2(5 - r.craft.s.x, 400 - r.craft.s.z) - r.craft.s.psi) < 0.12 && r.craft.speed > 2.5, { strokes: r.craft.strokes, psi: r2(r.craft.s.psi), speed: r2(r.craft.speed), x: r2(r.craft.s.x) });
+}
+
+// ------------------------------------------------------------------ the host's order, and floating along her length
+// The craft are built while the page is loading, before the host has made its scene renderer or its
+// water query. The first page run by body showed what that order did: the hull volume was never handed
+// over, so the sea was drawn inside the scull's cockpit, and no check had noticed.
+{
+  const berth = { x: 27, z: -3.77, psi: -Math.PI / 2 };
+  const build = (id: Boat, app: Record<string, unknown>): InstanceType<typeof RowingCraft> => {
+    const world = { app, scene: { add() {} }, mats: { wood: {}, hard: {} }, baseUrl: '', berths: { scull: berth, rowboat: { ...berth, x: 41.5 } }, kernel: { flags: new Flags(new URLSearchParams(''), rowFlags) } };
+    const craft = new RowingCraft(id, world, { ...modelOf(id), maskGeometry: { volume: id } });
+    craft.moor();
+    return craft;
+  };
+  const sea = { h: 0, nx: 0, ny: 1, nz: 0 };
+  const ctx = { keys: { down: () => false, hit: () => false }, signal: null, frame: null, now: 0, source: 'body', keyboardUntil: 0, events: [], bus: new Bus({ t: () => 0, ms: () => 0 }), terrain, colliders: { resolveCapsule() {} }, spray: { emit() {} }, wind: { x: 0, z: 0 }, waterH: 0, water: () => sea };
+  const lie = (c: InstanceType<typeof RowingCraft>, seconds: number, each?: () => void): void => { for (let i = 0; i < seconds * 60; i++) { if (each) each(); c.update(1 / 60, ctx, false); } };
+
+  // -- the hull volume
+  const app: Record<string, unknown> = {};
+  const c = build('scull', app);
+  const dryBefore = c.dry;
+  lie(c, 0.1);
+  const handed: unknown[][] = [];
+  app.sceneRenderer = { addHullMask: (g: unknown, o: unknown) => { handed.push([g, o]); } };
+  lie(c, 0.5);
+  ok('built before the host has a renderer, the boat hands over her hull volume on the first frame that finds one, once, and only then says she is dry', dryBefore === false && c.dry === true && handed.length === 1 && (handed[0][0] as { volume: string }).volume === 'scull' && handed[0][1] === c.root && c.telemetry().dry === true, { dryBefore, dry: c.dry, handed: handed.length });
+
+  // -- the sea at three places along her
+  const query = { cpu: new Float32Array(64 * 4), cpuValid: true, version: 0, latency: 0.05, count: 9, names: [] as string[], points: [] as number[][],
+    allocate(name: string, n: number) { this.names.push(name); const at = this.count; this.count += n; return at; },
+    setPoint(i: number, x: number, z: number) { this.points[i] = [x, z]; } };
+  const tick = (bow: number, stern: number) => (): void => { query.version++; query.cpu[9 * 4] = bow; query.cpu[10 * 4] = stern; };
+  const d = build('scull', { query });
+  lie(d, 4, tick(0, 0));
+  const arm = d.h.lengthM * 0.3;
+  const [pb, ps] = [query.points[9], query.points[10]];
+  ok('she asks the water query for two points of her own, toward her bow and her stern (0.3 of her length either side of amidships, along her heading)', query.names.join() === 'arcade:row:scull' && !!pb && !!ps && Math.abs(pb[0] - (berth.x - arm)) < 0.01 && Math.abs(ps[0] - (berth.x + arm)) < 0.01 && Math.abs(pb[1] - berth.z) < 0.01, { names: query.names, pb, ps, arm: r2(arm) });
+  ok('empty at her berth on flat water the shell rides light (5 cm of keel under, not the 13 she draws with a rower aboard)', Math.abs(d.float.y + 0.05) < 0.005 && Math.abs(d.float.pitch) < 0.002, { y: r2(d.float.y), pitch: d.float.pitch });
+  // a short steep chop under her middle, her ends level: one point's slope would trim her 3 degrees
+  sea.nx = 0.06; sea.ny = Math.sqrt(1 - 0.06 * 0.06);
+  lie(d, 4, tick(0.02, 0.02));
+  const chop = d.float.pitch;
+  const alone = build('scull', {});
+  lie(alone, 4);
+  ok('a short chop under her middle does not trim her when her ends are level (on one point she pitched like a cork: her deck ends went under)', Math.abs(chop) < 0.004 && Math.abs(alone.float.pitch) > 0.04, { threePoints: chop, onePoint: r2(alone.float.pitch) });
+  sea.nx = 0; sea.ny = 1; sea.h = 0.1;
+  lie(d, 4, tick(0.2, 0));
+  ok('a swell longer than she is does: bow 20 cm above the stern, and she lies along it', Math.abs(d.float.pitch - Math.atan(0.2 / (2 * arm)) * 0.9) < 0.004 && Math.abs(d.float.y - (0.1 - 0.05)) < 0.01, { pitch: d.float.pitch, want: Math.atan(0.2 / (2 * arm)) * 0.9, y: r2(d.float.y) });
+  sea.h = 0;
+  // a query with no room left: she floats on the fleet's one point, as before
+  let refused = 0;
+  const full = build('scull', { query: { ...query, allocate() { refused++; throw new Error('WaterQuery: out of slots'); } } });
+  lie(full, 3);
+  ok('when the water query has no room for her two points she asks once, floats on the one the fleet gives her, and says nothing', refused === 1 && Math.abs(full.float.y + 0.05) < 0.005, { refused, y: r2(full.float.y) });
+  // the query has 64 points for the whole game: only the long low shell takes any
+  const before = query.names.length;
+  const dinghy = build('rowboat', { query });
+  lie(dinghy, 3, tick(0, 0));
+  ok('the rowboat takes no points of her own (4 m of hull and 40 cm of freeboard: the one point serves); rowing takes 2 of the 64 in all', query.names.length === before && query.count === 11 && Math.abs(dinghy.float.y + 0.1) < 0.005, { asked: query.names, count: query.count, y: r2(dinghy.float.y) });
+  // with the rower aboard she settles to her laden draft
+  d.enter(ctx as never);
+  for (let i = 0; i < 240; i++) { tick(0, 0)(); d.update(1 / 60, { ...ctx, signal: null } as never, true); }
+  ok('she settles as the rower steps in: 13 cm of keel under with the rower aboard', Math.abs(d.float.y + 0.13) < 0.01, { y: r2(d.float.y) });
 }
 
 console.log('\nby kind of rower (75 s of straight rowing; speed over the last 30 s):');

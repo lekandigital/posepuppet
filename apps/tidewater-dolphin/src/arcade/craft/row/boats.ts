@@ -47,8 +47,13 @@ export interface BoatSpec {
   name: string;
   rig: BoatRig;
   hull: RowHull;
-  /** how deep she sits: the keel below the water, m */
+  /** how deep she sits with her rower aboard: the keel below the water, m */
   draft: number;
+  /** how deep she sits empty at her berth (a 14 kg shell draws almost nothing; a wooden boat a little less than laden) */
+  draftLight: number;
+  /** her trim is taken from the sea toward her bow and her stern as well as amidships (two water-query
+   *  points of her own): for a hull long and low enough for one point's slope to put her deck ends under */
+  floatEnds: boolean;
   /** the rower's seat (the hips' place at the FINISH of a stroke), and the feet, model frame */
   seat: number[];
   feet: number[];
@@ -89,7 +94,7 @@ const ROWBOAT_DRAFT = 0.15;
 
 export const BOATS: Record<'scull' | 'rowboat', BoatSpec> = {
   scull: {
-    id: 'scull', name: 'Single scull', rig: scullRig as BoatRig, hull: SCULL, draft: SCULL_DRAFT,
+    id: 'scull', name: 'Single scull', rig: scullRig as BoatRig, hull: SCULL, draft: SCULL_DRAFT, draftLight: 0.05, floatEnds: true,
     // the seat's top at the finish (the forward end of its travel), and the stretcher
     seat: [0, (scullRig as BoatRig).slide!.base[1] + (scullRig as BoatRig).slide!.seatTop[1], (scullRig as BoatRig).slide!.base[2] + (scullRig as BoatRig).slide!.seatTop[2] + (scullRig as BoatRig).slide!.travelM / 2],
     feet: (scullRig as BoatRig).anchors.feet,
@@ -101,7 +106,7 @@ export const BOATS: Record<'scull' | 'rowboat', BoatSpec> = {
     look: { byMaterial: { white: { roughness: 0.32 }, blue: { roughness: 0.38 }, black: { roughness: 0.45 }, steel: { roughness: 0.34, metalness: 0.85 }, wood: { roughness: 0.6 } } },
   },
   rowboat: {
-    id: 'rowboat', name: 'Rowboat', rig: rowboatRig as BoatRig, hull: ROWBOAT, draft: ROWBOAT_DRAFT,
+    id: 'rowboat', name: 'Rowboat', rig: rowboatRig as BoatRig, hull: ROWBOAT, draft: ROWBOAT_DRAFT, draftLight: 0.1, floatEnds: false,
     seat: (rowboatRig as BoatRig).anchors.rower_seat,
     feet: (rowboatRig as BoatRig).anchors.feet,
     slide: 0,

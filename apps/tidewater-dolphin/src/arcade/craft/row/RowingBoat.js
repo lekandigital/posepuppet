@@ -49,6 +49,11 @@ export class RowingCraft {
 		// Which craft is offered is decided by who the player is alongside, not by this (kernel/boarding.ts).
 		this.boardRadius = 10;
 		this.boardSpan = S.boardSpan; // metres of hull either side of amidships that can be come alongside
+		// How near her berth counts as home for stepping off. The fleet's default is 16 m; a boat that
+		// comes in on the sea side of the float and is let run down ends 17 to 20 m from a berth on
+		// the shore side (first page run of the follow rower: stopped 17.4 m off, no prompt, could not
+		// be stepped off). Easy strokes now move her little, so she is not carried in on her way
+		this.homeRadius = 23;
 		this.fov = 62;
 		this.world = world;
 		this.h = S.hull;
@@ -59,9 +64,10 @@ export class RowingCraft {
 		this.root = new Group();
 		this.root.name = 'arcade_' + id;
 		this.root.add( model.root );
-		const sr = world.app && world.app.sceneRenderer;
-		this.dry = !! ( model.maskGeometry && sr && sr.addHullMask );
-		if ( this.dry ) sr.addHullMask( model.maskGeometry, this.root );
+		// The craft are built while the page is still loading, before the host has made its scene
+		// renderer, so the hull volume is handed over on the first frame that finds one (keepDry)
+		this.dry = false;
+		this.keepDry();
 
 		// ---- the two working oars: [ port, starboard ], each a chain of pivots in the model
 		this.oars = workingOars( S ).map( ( o ) => ( {
@@ -93,6 +99,7 @@ export class RowingCraft {
 		this.follower = makeFollower();
 		this.run = new Run();
 		this.float = { y: 0, vy: 0, pitch: 0, vp: 0, roll: 0, vr: 0 };
+		this.ends = { bow: 0, stern: 0, arm: 1 };
 		this.acc = 0;
 		this.speed = 0;
 		this.lastCount = null;
@@ -257,8 +264,51 @@ export class RowingCraft {
 
 	// ------------------------------------------------------------------ per frame
 
+	// Hand the closed hull volume to the renderer, once: the sea is then not drawn behind its
+	// nearest face, which is what keeps the water out of the boat
+	keepDry() {
+
+		if ( this.dry || ! this.model.maskGeometry ) return this.dry;
+		const sr = this.world.app && this.world.app.sceneRenderer;
+		if ( ! sr || ! sr.addHullMask ) return false;
+		sr.addHullMask( this.model.maskGeometry, this.root );
+		this.dry = true;
+		return true;
+
+	}
+
+	// The sea toward her bow and her stern: two points of Tidewater's water query of her own (the fleet
+	// asks for one, amidships). Only a boat whose spec asks (floatEnds: the 8 m shell; the query has 64
+	// points for the whole game, and a 4 m boat with 40 cm of freeboard does not need them). Answers
+	// come back a few frames late, like the fleet's; until the first has come, or if the query has no
+	// room left, there is no answer and she floats on the one point.
+	waterAtEnds() {
+
+		const q = this.world.app && this.world.app.query;
+		if ( ! this.spec.floatEnds || ! q || ! q.allocate || this.endSlot === - 1 ) return null;
+		if ( this.endSlot === undefined ) {
+
+			try { this.endSlot = q.allocate( 'arcade:row:' + this.id, 2 ); } catch ( e ) { this.endSlot = - 1; return null; }
+			this.endSince = q.version;
+
+		}
+
+		const s = this.s, arm = this.h.lengthM * 0.3, lead = this.speed > 0.2 ? q.latency : 0;
+		const fx = Math.sin( s.psi ), fz = Math.cos( s.psi );
+		const cx = s.x + fx * s.u * lead, cz = s.z + fz * s.u * lead;
+		q.setPoint( this.endSlot, cx + fx * arm, cz + fz * arm );
+		q.setPoint( this.endSlot + 1, cx - fx * arm, cz - fz * arm );
+		if ( ! q.cpuValid || q.version < this.endSince + 3 ) return null;
+		const bow = q.cpu[ this.endSlot * 4 ], stern = q.cpu[ ( this.endSlot + 1 ) * 4 ];
+		if ( ! Number.isFinite( bow ) || ! Number.isFinite( stern ) ) return null;
+		this.ends.bow = bow; this.ends.stern = stern; this.ends.arm = arm;
+		return this.ends;
+
+	}
+
 	update( dt, ctx, active ) {
 
+		if ( ! this.dry ) this.keepDry();
 		const S = this.spec, s = this.s, h = this.h;
 		if ( active ) {
 
@@ -326,6 +376,9 @@ export class RowingCraft {
 			if ( releaseNow ) {
 
 				this.splash( ctx, 0.6, false );
+				// the blades leave the water: the third moment of a stroke (the catch, the drive, the release).
+				// For a body the stroke is COUNTED a little later, when the tracker is sure of the finish
+				if ( ctx.bus ) ctx.bus.emit( 'row:release', { craft: this.id, speed: Math.round( this.speed * 100 ) / 100 } );
 				// a key stroke counts at its finish (the tracker counts the body's own)
 				if ( this.mode === 'keys' ) this.counted( ctx, 0.75, 1, 0, this.rower.rate );
 
@@ -350,16 +403,23 @@ export class RowingCraft {
 
 		}
 
-		// ---- floating: heave, pitch and roll follow the water under the hull (a damped spring)
-		const w = ctx.water( this );
+		// ---- floating: heave, pitch and roll follow the water under the hull (a damped spring).
+		// A long hull lies across several waves at once: her height and trim come from the sea at
+		// three places along her (amidships, and toward each end), not from the slope at one point,
+		// which pitched an 8 m shell like a cork and put her deck ends under in the harbour's chop
+		const w = ctx.water( this ), ends = this.waterAtEnds();
 		const f = this.float, om = S.freq, z = 0.55;
 		const fx = Math.sin( s.psi ), fz = Math.cos( s.psi );
 		const ny = Math.max( w.ny, 0.3 );
-		const slopeF = - ( w.nx * fx + w.nz * fz ) / ny, slopeR = - ( w.nx * - fz + w.nz * fx ) / ny;
+		const slopeR = - ( w.nx * - fz + w.nz * fx ) / ny;
+		const slopeF = ends ? ( ends.bow - ends.stern ) / ( 2 * ends.arm ) : - ( w.nx * fx + w.nz * fz ) / ny;
+		const level = ends ? 0.5 * w.h + 0.25 * ( ends.bow + ends.stern ) : w.h;
 		const sub = Math.min( dt, 1 / 30 );
 		// rowing adds its own motion: the bow lifts a little on the drive, the stern squats at speed
 		const drive = active ? clamp( ( s.thrust || 0 ) / 500, - 0.5, 1 ) : 0;
-		const tgt = [ w.h - S.draft, Math.atan( slopeF ) * 0.9 + drive * 0.012, - Math.atan( slopeR ) * 0.9 - ( active ? s.w * 0.06 : 0 ) ];
+		// empty at her berth she rides high; she settles as the rower steps in
+		const draft = S.draft + ( S.draftLight - S.draft ) * this.shipped;
+		const tgt = [ level - draft, Math.atan( slopeF ) * 0.9 + drive * 0.012, - Math.atan( slopeR ) * 0.9 - ( active ? s.w * 0.06 : 0 ) ];
 		f.vy += ( om * om * ( tgt[ 0 ] - f.y ) - 2 * z * om * f.vy ) * sub; f.y += f.vy * sub;
 		f.vp += ( om * om * ( tgt[ 1 ] - f.pitch ) - 2 * z * om * f.vp ) * sub; f.pitch += f.vp * sub;
 		f.vr += ( om * om * ( tgt[ 2 ] - f.roll ) - 2 * z * om * f.vr ) * sub; f.roll += f.vr * sub;
@@ -597,6 +657,8 @@ export class RowingCraft {
 			strokes: this.strokes, stroke: { quality: this.last.quality, length: this.last.length, hinge: this.last.hinge, metres: Math.round( this.last.metres * 10 ) / 10 },
 			rowMode: this.mode, rowing: this.rower.rowing, aground: this.aground, dry: this.dry, distance: Math.round( this.s.distance * 10 ) / 10,
 			u: Math.round( this.s.u * 100 ) / 100, oar: Math.round( this.rower.oars[ 0 ].angle * 100 ) / 100, blade: Math.round( this.rower.oars[ 0 ].depth * 100 ) / 100,
+			// either working blade in the water this frame (between a catch and its release, holding water, or a blade trailed to turn)
+			wet: this.rower.oars[ 0 ].depth > 0.001 || this.rower.oars[ 1 ].depth > 0.001,
 		};
 
 	}

@@ -66,7 +66,7 @@ export default {
     if (mem.stage === 'board') {
       if (A.mode === 'arcade' && A.craft) {
         if (A.craft.id !== goal.boat) { L.wrongCraft = A.craft.id; return { tag: 'wrong craft', done: true, note: `put aboard the ${A.craft.id}, not the ${goal.boat}` }; }
-        mem.stage = 'settle'; mem.t1 = t; L.dry = A.craft.dry;
+        mem.stage = 'settle'; mem.t1 = t; L.dry = A.craft.dry; L.kicksAtBoarding = (A.session && A.session.kicks) || 0;
         return { tag: 'aboard', note: `aboard the ${goal.boat}` };
       }
       if (t - mem.t1 > 12) return { tag: 'boarding failed', done: true, note: 'raised both arms for 12 s and was not taken aboard' };
@@ -169,7 +169,7 @@ export default {
       boat: L.boat, persona: L.persona, plan: L.plan,
       'swim to the float (s)': L.swimS ?? 'not reached',
       'no sea in the hull (the hull mask is on)': L.dry === undefined ? '-' : L.dry ? 'yes' : 'NO',
-      'strokes the boat counted': L.strokes ?? 0, 'strokes the session counted': last?.session?.strokes ?? 0, 'kicks counted while aboard': (last?.session?.kicks ?? 0),
+      'strokes the boat counted': L.strokes ?? 0, 'strokes the session counted': last?.session?.strokes ?? 0, 'kicks counted while aboard': Math.max(0, (last?.session?.kicks ?? 0) - (L.kicksAtBoarding ?? 0)),
       'stroke length against the reach (mean, after the first four)': mean(late(L.lengths)), 'hinge (mean)': mean(late(L.hinges)), 'quality (mean)': mean(late(L.qualities)),
       'top run tier': L.topTier ?? 0, 'power ten armed': L.armed ? 'yes' : 'no', 'top speed (m/s)': L.topSpeed ? +L.topSpeed.toFixed(2) : '-',
       'distance rowed (m)': Math.round(L.distance ?? 0), 'times aground': L.aground ?? 0,
