@@ -221,7 +221,8 @@ export function valleyOpen( x, z, jitter = 0 ) {
 			const w = a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * t;
 			const u = ( Math.sqrt( dx * dx + dz * dz ) + jitter ) / w;
 			if ( u >= 1 ) continue;
-			const s = u <= 0.5 ? 1 : 1 - ( u - 0.5 ) * 2;
+			// open across the inner quarter, then the walls lean back over the rest of the half width
+			const s = u <= 0.25 ? 1 : 1 - ( u - 0.25 ) / 0.75;
 			const o = s * s * ( 3 - 2 * s );
 			if ( o > open ) open = o;
 

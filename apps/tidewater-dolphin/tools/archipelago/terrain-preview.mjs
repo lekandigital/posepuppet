@@ -37,6 +37,9 @@ if ( has( 'legacy' ) ) {
 } else {
 
 	pkg = JSON.parse( readFileSync( join( here, '../../public/world/moanara/coast.json' ), 'utf8' ) );
+	const { WORLD } = await import( '../../vendor/tidewater/src/world/WorldLayout.js' );
+	const { applyMoanaraLayout } = await import( '../../src/archipelago/layout.js' );
+	applyMoanaraLayout( WORLD, pkg );
 	const { ArchipelagoTerrainData } = await import( '../../src/archipelago/ArchipelagoTerrainData.js' );
 	T = new ArchipelagoTerrainData( pkg );
 
@@ -100,7 +103,7 @@ if ( T.measureLand ) {
 if ( pkg ) {
 
 	const { SEA_STACKS, PLUGS } = await import( '../../src/archipelago/MoanaraShape.js' );
-	report.seaStacks = SEA_STACKS.map( ( [ x, z, r, h ] ) => {
+	report.seaStacks = ( T.seaStacks || SEA_STACKS ).map( ( [ x, z, r, h ] ) => {
 
 		const c = T.coastDistance( x, z );
 		return { x, z, r, h, coastDistance: + c.d.toFixed( 1 ), top: + T.heightAt( x, z ).toFixed( 1 ) };
@@ -295,9 +298,11 @@ if ( ! has( 'no-skyline' ) ) {
 
 		}
 
-		drawText( img, PW, PH * views.length, 8, y0 + 8, label.replace( /[^a-zA-Z0-9 .,:/=%-]/g, ' ' ), [ 20, 30, 40 ], 2 );
+		drawText( img, PW, PH * views.length, 8, y0 + 8, String( vi + 1 ), [ 20, 30, 40 ], 3 );
 
 	} );
+	report.skylinePanels = views.map( ( [ label, x, z, heading ], i ) => ( { panel: i + 1, label, from: [ x, z ], headingDeg: heading } ) );
+	writeFileSync( join( out, `terrain-report${ tag }.json` ), JSON.stringify( report, null, 1 ) );
 	writePNG( join( out, `skyline${ tag }.png` ), PW, PH * views.length, img );
 	console.log( 'wrote', join( out, `skyline${ tag }.png` ) );
 

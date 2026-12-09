@@ -175,6 +175,19 @@ export class ArchipelagoTerrainData {
 
 		}
 
+		// MOANARA: the cliff weight is that of the NEAREST shore point, so it jumps along the lines
+		// equidistant from two stretches of shore. Away from the water's edge it is replaced by blurred
+		// copies (wider the farther out), so nothing derived from it shows those lines.
+		const ACw = new Float32Array( NA * NA );
+		for ( let j = 0; j < NA; j ++ ) for ( let i = 0; i < NA; i ++ ) {
+
+			const ci = Math.min( res - 1, Math.floor( ( ( i + 0.5 ) * TA ) / texel ) ), cj = Math.min( res - 1, Math.floor( ( ( j + 0.5 ) * TA ) / texel ) );
+			ACw[ j * NA + i ] = Math.max( 0, CW[ cj * res + ci ] );
+
+		}
+
+		const B1 = boxBlur( boxBlur( ACw, NA, NA, 3 ), NA, NA, 3 ); // ~ 100 m
+		const B2 = boxBlur( boxBlur( B1, NA, NA, 10 ), NA, NA, 10 ); // ~ 350 m
 		tick( 'gridA' );
 
 		// ---- the profile (Tidewater's grid B, here on the terrain's own 2 m grid)
@@ -208,10 +221,24 @@ export class ArchipelagoTerrainData {
 
 				// MOANARA: rockiness of the coast from the cliff weight of the nearest shore. cove: 1 on a
 				// low sandy shore, 0 under a cliffed one (the measured cliff zones, sharpened).
-				const cwj = CW[ k ] + n3.fbm( x / 95, z / 95, 2 ) * 0.14;
-				const cove = inland ? 1 : 1 - smoothstep( 0.16, 0.48, cwj );
-				const boost = smoothstep( 0.5, 0.95, cwj ); // the steepest measured shores: taller cliffs
-				const rm = 1 - Math.max( bz * 1.4, cove * 1.25 );
+				const cwRaw = CW[ k ]; // < 0: the nearest shore is an inland water
+				const ad = d < 0 ? - d : d;
+				let cw = cwRaw < 0 ? 0 : cwRaw;
+				if ( ad > 8 ) {
+
+					cw = lerp( cw, sampleGrid( B1, NA, origin, TA, x, z ), smoothstep( 8, 48, ad ) );
+					if ( ad > 60 ) cw = lerp( cw, sampleGrid( B2, NA, origin, TA, x, z ), smoothstep( 60, 220, ad ) );
+
+				}
+
+				const lake = cwRaw < 0 ? 1 - smoothstep( 40, 90, ad ) : 0; // beside an inland water
+				const cwj = cw + n3.fbm( x / 95, z / 95, 2 ) * 0.14;
+				const cove = inland ? 1 : Math.max( lake, 1 - smoothstep( 0.16, 0.48, cwj ) );
+				const boost = smoothstep( 0.5, 0.95, cwj ) * ( 1 - lake ); // the steepest measured shores: taller cliffs
+				// the floor of the home cove beyond the beach zone is rocky and drops away as the original
+				// bay's did (Tidewater: rm = 1 - bz * 1.4 everywhere off the two headlands)
+				const homeBay = d >= 0 && ! inland ? ( 1 - smoothstep( 230, 330, Math.abs( x - 30 ) ) ) * smoothstep( - 80, - 40, z ) * ( 1 - smoothstep( 260, 380, z ) ) : 0;
+				const rm = Math.max( 1 - Math.max( bz * 1.4, cove * 1.25 ), homeBay * ( 1 - bz * 1.4 ) );
 				let rock = 0;
 				if ( rm > 0.35 ) rock = smoothstep( 0.35, 0.75, clamp( rm * ( 0.55 + 0.45 * n2.fbm( x / 60, z / 60, 3 ) + 0.3 * boost ), 0, 1 ) );
 
@@ -271,16 +298,22 @@ export class ArchipelagoTerrainData {
 
 					const dunes = e > 25 && e < 240 ? smoothstep( 25, 60, e ) * ( 1 - smoothstep( 120, 240, e ) ) * n2.fbm( x / 30, z / 30, 3 ) * 0.9 : 0;
 					h = beach + dunes;
+					// MOANARA: the lowlands are wide enough here to roll a little
+					if ( e > 90 ) h += n.fbm( x / 150, z / 150, 3 ) * 5 * smoothstep( 90, 260, e ) * ( 1 - bz );
 
 					// large fields
 					const E = sampleGrid( AE, NA, origin, TA, x, z );
 					// the valleys: the village valley behind the home cove (Tidewater's own, reaching deeper
 					// into a larger massif) and the authored ones (MoanaraShape VALLEYS)
 					let open = sampleGrid( AO, NA, origin, TA, x, z );
-					if ( idv === NUI && z > - 760 && z < 120 ) {
+					if ( idv === NUI && z > - 740 && z < 120 ) {
 
-						const bay = 1 - smoothstep( 120, 230, Math.abs( x - 22 - ( z + 100 ) * 0.08 + n.noise( z / 120, 3.7 ) * 30 ) );
-						open = Math.max( open, bay * ( 1 - smoothstep( 150, 600, e + n.noise( x / 80, z / 80 ) * 30 ) ) );
+						// (Tidewater: smoothstep( 120, 230, .. ) across and ( 70, 340, e ) along. Here the walls
+						// are three times as high, so they lean back over a wider foot; and the valley is
+						// measured from its own beach, not from whichever shore is nearest)
+						const bay = 1 - smoothstep( 95, 330, Math.abs( x - 22 - ( z + 100 ) * 0.08 + n.noise( z / 120, 3.7 ) * 30 ) );
+						const along = Math.max( e, - 42 - z );
+						open = Math.max( open, bay * ( 1 - smoothstep( 170, 620, along + n.noise( x / 80, z / 80 ) * 30 ) ) );
 
 					}
 
@@ -339,10 +372,14 @@ export class ArchipelagoTerrainData {
 						// gentle behind beaches) so heights stay continuous across the shoreline.
 						// MOANARA: a sandy shore softens only the first ~170 m behind it (beyond that the
 						// walls may stand over the coastal flat), the steepest shores stand steeper
+						// and a wall is not a plane: its pitch wanders along the coast (buttresses and
+						// recesses) and the gullies of the massif run on down its face (Tidewater's sea
+						// cliffs are a few tens of metres high; these stand hundreds)
 						const softS = Math.max( bz, cove * ( 1 - smoothstep( 50, 170, e ) ) );
-						const S = lerp( 2.4 + 1.0 * boost, 0.5, softS );
+						const S = lerp( ( 2.0 + 1.0 * boost ) * ( 0.74 + 0.52 * n2.ridged( x / 120, z / 120, 3 ) ), 0.5, softS );
 						m *= 1 - open;
-						m -= softRamp( m - e * S - n2.fbm( x / 9, z / 9, 2 ) * 1.5 * ( 1 - softS ), 3 );
+						const face = e * S + carve * 0.6 * smoothstep( 15, 90, e ) * ( 1 - softS ) + n2.fbm( x / 9, z / 9, 2 ) * 1.5 * ( 1 - softS );
+						m -= softRamp( m - face, 3 );
 						h = h + softRamp( m - h, 6 );
 
 					}
@@ -354,7 +391,7 @@ export class ArchipelagoTerrainData {
 				H[ k ] = h;
 				R0[ k ] = rock;
 				BZ[ k ] = bz;
-				SOFT[ k ] = Math.round( cove * 255 );
+				SOFT[ k ] = Math.round( cove * ( 1 - 0.72 * lake ) * 255 );
 
 			}
 
@@ -364,6 +401,8 @@ export class ArchipelagoTerrainData {
 
 		this._detail( H, D, R0, BZ );
 		tick( 'detail' );
+
+		this.seaStacks = this._placeStacks( D );
 
 		this._features( H, D, R0, BZ );
 		tick( 'features' );
@@ -505,6 +544,41 @@ export class ArchipelagoTerrainData {
 
 	}
 
+	// MOANARA: each authored sea stack is stood in the water just off its head: if the authored spot
+	// is on land or too far out, the nearest spot 24 - 48 m off the shore is taken (deterministic)
+	_placeStacks( D ) {
+
+		const { res, origin, texel } = this;
+		const dAt = ( x, z ) => {
+
+			const i = Math.floor( ( x - origin ) / texel ), j = Math.floor( ( z - origin ) / texel );
+			return i < 0 || j < 0 || i >= res || j >= res ? 1e4 : D[ j * res + i ];
+
+		};
+
+		return SEA_STACKS.map( ( [ sx, sz, r, h ] ) => {
+
+			const ok = ( x, z ) => {
+
+				const d = dAt( x, z );
+				return d >= 24 && d <= 48;
+
+			};
+
+			if ( ok( sx, sz ) ) return [ sx, sz, r, h ];
+			for ( let R = 6; R <= 120; R += 6 ) for ( let a = 0; a < 16; a ++ ) {
+
+				const x = sx + Math.cos( a * Math.PI / 8 ) * R, z = sz + Math.sin( a * Math.PI / 8 ) * R;
+				if ( ok( x, z ) ) return [ x, z, r, h ];
+
+			}
+
+			return [ sx, sz, r, h ];
+
+		} );
+
+	}
+
 	// discrete features: sea stacks, wave-cut rock platforms, beach cusps / bars, dune ridges, paths
 	_features( H, D, R0, BZ ) {
 
@@ -512,7 +586,7 @@ export class ArchipelagoTerrainData {
 		const ix = ( v ) => Math.max( 1, Math.min( res - 2, Math.floor( ( v - o ) / tx ) ) );
 
 		// ---- sea stacks: steep columns with a rubble skirt
-		for ( const [ sx, sz, r, hgt ] of SEA_STACKS ) {
+		for ( const [ sx, sz, r, hgt ] of this.seaStacks ) {
 
 			const R = r * 2.4;
 			const i0 = ix( sx - R ), i1 = ix( sx + R ) + 1;
