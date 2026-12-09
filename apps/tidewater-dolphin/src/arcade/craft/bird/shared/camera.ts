@@ -25,12 +25,13 @@ export interface CamSpec {
   fov: number; near: number;
 }
 
-export interface CamTarget { x: number; y: number; z: number; psi: number }
+export interface CamTarget { x: number; y: number; z: number; psi: number; vx: number; vy: number; vz: number }
 
 export class ChaseCam {
   x = 0; y = 0; z = 0; yaw = 0;
-  // the smoothed animal
+  // the smoothed animal: where it is taken to be, and how fast it is taken to be going
   fx = 0; fy = 0; fz = 0;
+  vx = 0; vy = 0; vz = 0;
   ready = false;
 
   reset(): void { this.ready = false; }
@@ -38,21 +39,35 @@ export class ChaseCam {
   update(dt: number, t: CamTarget, s: CamSpec, ground: (x: number, z: number) => number, seaH: number): void {
     const dx = Math.sin, dz = Math.cos;
     if (!this.ready) {
-      this.ready = true; this.yaw = t.psi; this.fx = t.x; this.fy = t.y; this.fz = t.z;
+      this.ready = true; this.yaw = t.psi; this.fx = t.x; this.fy = t.y; this.fz = t.z; this.vx = t.vx; this.vy = t.vy; this.vz = t.vz;
       this.x = t.x - dx(t.psi) * s.dist; this.z = t.z - dz(t.psi) * s.dist; this.y = t.y + s.height;
     }
-    const kb = s.bobLag > 0 ? 1 - Math.exp(-dt / s.bobLag) : 1;
-    this.fx += (t.x - this.fx) * kb; this.fy += (t.y - this.fy) * kb; this.fz += (t.z - this.fz) * kb;
-    // never let the smoothing leave the animal behind (a fast dive, a teleport)
-    const lag = Math.hypot(t.x - this.fx, t.y - this.fy, t.z - this.fz), maxLag = 0.6 * s.dist;
+    // The smoothed animal is carried along at its own SMOOTHED velocity and drawn gently to its true
+    // place. Smoothing the place alone would leave the camera a lag's worth of distance behind anything
+    // that moves steadily (a first try sat a metre behind a butterfly meant to be a quarter of a metre
+    // ahead of it); this way steady flight has no lag at all, and only what changes faster than `bobLag`
+    // (the bob of a beat, the throw of a wander) is taken out of the view.
+    if (s.bobLag > 0) {
+      const kv = 1 - Math.exp(-dt / s.bobLag);
+      this.vx += (t.vx - this.vx) * kv; this.vy += (t.vy - this.vy) * kv; this.vz += (t.vz - this.vz) * kv;
+      this.fx += this.vx * dt; this.fy += this.vy * dt; this.fz += this.vz * dt;
+      const kp = 1 - Math.exp(-dt / (2.5 * s.bobLag));
+      this.fx += (t.x - this.fx) * kp; this.fy += (t.y - this.fy) * kp; this.fz += (t.z - this.fz) * kp;
+    } else { this.fx = t.x; this.fy = t.y; this.fz = t.z; }
+    // never let the smoothing lose the animal (a teleport, a sudden stop on a perch)
+    const lag = Math.hypot(t.x - this.fx, t.y - this.fy, t.z - this.fz), maxLag = 0.35 * s.dist;
     if (lag > maxLag) { const k = maxLag / lag; this.fx = t.x - (t.x - this.fx) * k; this.fy = t.y - (t.y - this.fy) * k; this.fz = t.z - (t.z - this.fz) * k; }
     this.yaw += wrapPi(t.psi - this.yaw) * (1 - Math.exp(-dt / Math.max(s.yawLag, 1e-3)));
-    const wx = this.fx - dx(this.yaw) * s.dist, wz = this.fz - dz(this.yaw) * s.dist, wy = this.fy + s.height;
-    const kp = 1 - Math.exp(-dt / Math.max(s.posLag, 1e-3));
-    this.x += (wx - this.x) * kp; this.y += (wy - this.y) * kp; this.z += (wz - this.z) * kp;
+    // behind it along the smoothed heading; the distance and height ease when the view changes (ground to air)
+    const kd = 1 - Math.exp(-dt / Math.max(s.posLag, 1e-3));
+    this.dist += (s.dist - this.dist) * (this.dist > 0 ? kd : 1);
+    this.height += (s.height - this.height) * (this.height !== 0 ? kd : 1);
+    this.x = this.fx - dx(this.yaw) * this.dist; this.z = this.fz - dz(this.yaw) * this.dist; this.y = this.fy + this.height;
     const floor = Math.max(ground(this.x, this.z) + s.clear, seaH + s.clearSea);
     if (this.y < floor) this.y = floor;
   }
+  private dist = 0;
+  private height = 0;
 
   /** write it into the engine's camera */
   apply(cam: EngineCamera, s: CamSpec): void {

@@ -69,7 +69,6 @@ export class ButterflyCraft extends FlyingAnimal {
   constructor(id: string, model: Model, host: AnimalHost, home: Home, readonly perches: Perches, readonly plants: Plants, readonly look: ButterflyModel, homePerch: Perch | null) {
     super(id, 'Butterfly', MONARCH, model, host, home, 0xb07f1e);
     this.C = look.clips;
-    this.boardRadius = 6;
     this.homeRadius = 6;
     // the model is held by its thorax: that is where "the butterfly" is, whatever the wings and legs do
     model.anchor = model.node(look.body);
@@ -243,6 +242,8 @@ export class ButterflyCraft extends FlyingAnimal {
     d.x = s.x; d.y = s.y; d.z = s.z; d.psi = s.psi; d.theta = 0; d.bank = 0;
     if (this.mode === 'home' || this.mode === 'perched') {
       // closed over the back, or spread to the sun; it sits to the slope of what it is on
+      // (the resting clip opens its wings by itself part of the way through: held at its start, where they are closed)
+      const rl = m.layer(C.rest); rl.auto = false; rl.time = 0;
       want[C.spread] = this.wingsOpen; want[C.rest] = 1 - this.wingsOpen;
       d.theta = this.perch ? -this.perch.tilt : 0;
       tau = 0.2;
@@ -259,6 +260,7 @@ export class ButterflyCraft extends FlyingAnimal {
       if (this.mode === 'takeoff') { m.layer(C.takeoff).auto = true; take = 1 - smooth(0.12, 0.3, this.takeT); }
       // wings drawn in mid-air: the resting clip (closed), by how far they are closed
       const closed = 1 - smooth(0.15, 0.7, s.open);
+      const rl = m.layer(C.rest); rl.auto = false; rl.time = 0;
       want[C.takeoff] = take;
       want[C.rest] = (1 - take) * closed;
       want[C.beat] = (1 - take) * (1 - closed) * this.wingAct;

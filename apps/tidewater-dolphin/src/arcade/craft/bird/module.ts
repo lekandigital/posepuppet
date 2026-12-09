@@ -27,8 +27,13 @@ import { findLedge, findPatch } from './shared/home';
 import './shared/events';
 
 const SEAWARD = 0; // heading: out to sea (+z)
-/** where a player at the float can become an animal: off its west end, where the bird's perch is kept */
-const CHOOSE = { x: FLOAT.xWest - 2.2, z: FLOAT.z };
+/** where a player at the float can become an animal: in the water off its west end, beyond the perch
+ *  kept there for the murre. Along the float chooses, as it does for every craft: the pterosaur nearer
+ *  the float's end, the butterfly five metres further west. */
+const CHOOSE: Record<string, { x: number; z: number }> = {
+  pteranodon: { x: FLOAT.xWest - 2.0, z: FLOAT.z + 2.0 },
+  butterfly: { x: FLOAT.xWest - 7.0, z: FLOAT.z + 2.0 },
+};
 
 const animals: FlyingAnimal[] = [];
 let thermals: Thermal[] | null = null;
@@ -96,12 +101,12 @@ export default defineModule({
   register(k) {
     k.registry.craft.add({
       id: 'pteranodon', kind: 'bird', name: 'Pteranodon', chapter: 0, order: 30, loadingText: 'Waking the flying animals…',
-      berth: { x: CHOOSE.x, z: CHOOSE.z + 0.6, psi: SEAWARD, tie: 'none' },
+      berth: { x: CHOOSE.pteranodon.x, z: CHOOSE.pteranodon.z, psi: SEAWARD, tie: 'none' },
       create: makePteranodon,
     });
     k.registry.craft.add({
       id: 'butterfly', kind: 'bird', name: 'Butterfly', chapter: 0, order: 31, loadingText: 'Waking the flying animals…',
-      berth: { x: CHOOSE.x, z: CHOOSE.z - 0.6, psi: SEAWARD, tie: 'none' },
+      berth: { x: CHOOSE.butterfly.x, z: CHOOSE.butterfly.z, psi: SEAWARD, tie: 'none' },
       create: makeButterfly,
     });
   },
@@ -125,11 +130,11 @@ export default defineModule({
         emit: (type, data) => k.bus.emit(type as never, data as never),
       };
       // become it from the float's west end, or where it lives: whichever the player is near
-      const i = animals.indexOf(c);
+      const spot = CHOOSE[c.id];
       (c as unknown as { boardAt: (o: { set(x: number, y: number, z: number): unknown }) => unknown }).boardAt = (o) => {
         const p = app.playerMode === 'arcade' ? null : fleet.playerPos();
         const nearHome = p && Math.hypot(p.x - c.home.x, p.z - c.home.z) < 45;
-        return nearHome ? o.set(c.home.x, c.home.y, c.home.z) : o.set(CHOOSE.x, 0, CHOOSE.z + (i === 0 ? 0.6 : -0.6));
+        return nearHome || !spot ? o.set(c.home.x, c.home.y, c.home.z) : o.set(spot.x, 0, spot.z);
       };
     }
 
@@ -152,7 +157,12 @@ export default defineModule({
           if (wasNear !== null) { app.camera.near = wasNear; app.camera.updateProjectionMatrix(); wasNear = null; }
           return;
         }
-        if (wasNear === null) wasNear = app.camera.near;
+        if (wasNear === null) {
+          wasNear = app.camera.near;
+          // the dolphin's lens may be wet from the sea: this is not that lens
+          const lens = (app as unknown as { post?: { lens?: { wet?: { value: number } } } }).post?.lens;
+          if (lens && lens.wet) lens.wet.value = 0;
+        }
         if (!paused && !app.freeCam) c.view(dt);
         // Tidewater's wildlife takes every craft for a boat; a butterfly is nothing to flee
         if (c.id === 'butterfly' && fleet.viewer) fleet.viewer.mode = 'walk';

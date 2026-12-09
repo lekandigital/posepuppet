@@ -75,7 +75,7 @@ const wind0 = { x: 0, z: 0 };
 
 export abstract class FlyingAnimal implements Craft {
   readonly kind = 'bird';
-  boardRadius = 7;
+  boardRadius = 3.5;
   boardSpan = 0;
   homeRadius = 14;
   boardText = '';
@@ -246,8 +246,8 @@ export abstract class FlyingAnimal implements Craft {
   /** place the engine's camera (called by the module's system after the fleet has placed its own) */
   view(dt: number): void {
     const spec = this.camSpec();
-    const p = this.pose();
-    this.cam.update(dt, p, spec, (x, z) => this.ground(x, z), this.seaH);
+    const p = this.pose(), air = this.mode === 'air', s = this.s;
+    this.cam.update(dt, { ...p, vx: air ? s.vx : 0, vy: air ? s.vy : 0, vz: air ? s.vz : 0 }, spec, (x, z) => this.ground(x, z), this.seaH);
     this.cam.apply(this.host.camera, spec);
   }
 

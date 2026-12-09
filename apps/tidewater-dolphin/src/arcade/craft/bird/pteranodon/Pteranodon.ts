@@ -62,7 +62,6 @@ export class PteranodonCraft extends FlyingAnimal {
 
   constructor(id: string, model: Model, host: AnimalHost, home: Home) {
     super(id, 'Pteranodon', PTERANODON, model, host, home, 0x97e2a);
-    this.boardRadius = 9;
     this.homeRadius = 30;
     // the model is held by its shoulder girdle: that joint is where "the animal" is, in every clip
     model.anchor = model.node('notarium_40');

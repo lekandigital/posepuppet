@@ -1,0 +1,318 @@
+// bird-keys.mjs — the flying animals flown by KEYBOARD ONLY, start to finish, in a real page: real
+// key events, the game's own state read back, nothing set from outside once the flight begins.
+// (05 Bird. The body's flights are the bird-*.mjs policies run by play.mjs; a policy there presses
+// no keys, so the keyboard needs a driver of its own. Takes a play slot like every game run.)
+//
+//   node tools/playtest/policies/bird-keys.mjs <pteranodon|butterfly> [out dir] [url] [flags]
+//
+// What it flies:
+//   pteranodon   choose it (?animal), vault off its ledge, climb on a burst of beats, glide, turn both
+//                ways, find rising air and circle up in it, cross to the beach, flare and land on its
+//                feet, walk, vault again from flat ground, come down on the sea, leave the water, leave it.
+//   butterfly    choose it, open its wings on its flower, lift off, fly in bursts and glides, change
+//                heading, go to another flower and settle on it, lift off, come down on the ground,
+//                close its wings, leave it.
+// It fails (exit 1) if a step does not happen, and writes result.json, events.json and stills.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { launch } from '../lib/browser.mjs';
+import { installMirror, mirrorFresh } from './fly-mirror.mjs';
+
+const who = process.argv[2] ?? 'pteranodon';
+const out = process.argv[3] ?? `.local/bird-keys-${who}`;
+const base = process.argv[4] ?? process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5305';
+const flags = process.argv[5] ?? '';
+mkdirSync(out, { recursive: true });
+
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const r1 = (x) => Math.round(x * 10) / 10, r2 = (x) => Math.round(x * 100) / 100;
+const checks = [], events = [], log = [];
+const ok = (name, cond, detail = null) => { checks.push({ name, ok: !!cond, detail }); console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${detail !== null ? ' — ' + JSON.stringify(detail) : ''}`); return !!cond; };
+
+const { browser, context } = await launch({ label: `bird-keys ${who} (05, keyboard)` });
+let failed = false;
+try {
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
+  await page.goto(`${base}/?noAudio&noCamera&noSave&birdDebug&animal=${who}${flags ? '&' + flags : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.waitForFunction('!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui)', null, { timeout: 15 * 60 * 1000, polling: 500 });
+  await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 90000 }).catch(() => {});
+  await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
+  await page.waitForTimeout(1200);
+  if (process.env.FLY_MIRROR) await page.evaluate(installMirror, { fps: 30 });
+  const shot = async (name) => { if (process.env.FLY_MIRROR) await page.evaluate(mirrorFresh); await page.screenshot({ path: `${out}/${String(shots++).padStart(2, '0')}-${name}.jpg`, type: 'jpeg', quality: 86 }); };
+  let shots = 0;
+
+  // ---- the game's state, as a player could see it, and the bus events since last asked
+  let lastSeq = 0;
+  const read = async () => {
+    const st = await page.evaluate((since) => {
+      const A = window.__ARCADE, s = A.state(['bird', 'craft', 'mode', 'prompt', 'hud']);
+      const ev = A.kernel.bus.recent(64).filter((e) => e.seq > since && (/^bird:|^craft:|^event:/.test(e.type) || e.type === 'glide' || e.type === 'flap' || e.type === 'mode:change'));
+      return { bird: s.bird, craft: s.craft, mode: s.mode, prompt: s.prompt, cue: s.hud && s.hud.cue, number: s.hud && s.hud.number, toast: s.hud && s.hud.toast, card: s.hud && s.hud.card, ev };
+    }, lastSeq);
+    for (const e of st.ev) { lastSeq = Math.max(lastSeq, e.seq); events.push({ t: r2(e.t), type: e.type, ...e.data }); }
+    return st;
+  };
+  const seen = (type, pred = () => true) => events.some((e) => e.type === type && pred(e));
+
+  // ---- keys: the set held now; fly(seconds, fn) asks fn ten times a second which keys to hold
+  const held = new Set();
+  const hold = async (want) => {
+    for (const k of [...held]) if (!want.has(k)) { await page.keyboard.up(k); held.delete(k); }
+    for (const k of want) if (!held.has(k)) { await page.keyboard.down(k); held.add(k); }
+  };
+  const tap = async (k, ms = 60) => { await page.keyboard.down(k); await page.waitForTimeout(ms); await page.keyboard.up(k); };
+  const fly = async (seconds, fn, label = '') => {
+    const t0 = Date.now(); let st = await read(), n = 0;
+    for (;;) {
+      const t = (Date.now() - t0) / 1000;
+      const r = fn(st, t) || {};
+      await hold(new Set(r.keys || []));
+      if (r.tap) await tap(r.tap);
+      if (r.done || t >= seconds) { if (label) log.push({ label, seconds: r1(t), done: !!r.done, bird: st.bird && { mode: st.bird.mode, asl: st.bird.asl, agl: st.bird.agl, airspeed: st.bird.airspeed, reserve: st.bird.reserve, x: st.bird.x, z: st.bird.z } }); await hold(new Set()); return { st, t, done: !!r.done }; }
+      await page.waitForTimeout(90);
+      st = await read();
+      if (++n % 50 === 0 && label) console.log(`     ${label} ${r1(t)} s: ${st.bird ? `${st.bird.mode} asl ${st.bird.asl} agl ${st.bird.agl} v ${st.bird.airspeed} res ${st.bird.reserve}` : st.mode}`);
+    }
+  };
+  // steer: which of A / D to hold to bring the heading to `want` (a right turn lowers the heading)
+  const steer = (psi, want, dead = 0.12) => { const e = wrap(want - psi); return e < -dead ? ['KeyD'] : e > dead ? ['KeyA'] : []; };
+  const bearing = (b, x, z) => Math.atan2(x - b.x, z - b.z);
+
+  let st = await read();
+  ok(`chosen with ?animal=${who}: the player is the animal at once`, st.mode === 'arcade' && st.bird && st.bird.species === who && st.craft && st.craft.id === who, st.bird && { mode: st.bird.mode, on: st.bird.on });
+  const world = await page.evaluate((who) => {
+    const B = window.__BIRD, c = B.animals.find((a) => a.id === who), g = (x, z) => window.__app.terrainData.heightAt(x, z);
+    const th = (B.thermals() || []).map((t) => ({ x: t.x, z: t.z, r: t.radius, w: t.strength, top: t.top }));
+    // a place to land: open sand near the head of the home beach (above the wash, well below the grass)
+    let beach = null;
+    for (let z = -20; z > -90 && !beach; z -= 2) for (const x of [-40, -70, -20, -100, 10]) { const h = g(x, z); if (h > 1.0 && h < 2.2 && Math.abs(g(x + 6, z) - h) < 0.6 && Math.abs(g(x, z - 6) - h) < 1.2) { beach = { x, z, y: h }; break; } }
+    return { home: c.home, thermals: th, beach, perches: c.perches ? c.perches.all.map((p) => ({ x: p.x, y: p.y, z: p.z, plant: p.plant })) : null, wind: window.__ARCADE.fleet.ctx.wind, size: window.__app.terrainData.size, hour: window.__app.settings.timeOfDay };
+  }, who);
+  writeFileSync(`${out}/world.json`, JSON.stringify(world, null, 1));
+  console.log(`   world ${world.size} m · hour ${world.hour} · wind ${r1(world.wind.x)}, ${r1(world.wind.z)} m/s · home ${r1(world.home.x)}, ${r1(world.home.y)}, ${r1(world.home.z)} · ${world.thermals.length} thermals · beach ${JSON.stringify(world.beach)}`);
+  await shot('chosen');
+
+  if (who === 'pteranodon') {
+    // ------------------------------------------------------------------ the vault
+    ok('it stands where it lives, and the prompt says how to begin', st.bird.mode === 'stand' && st.prompt && /vault/i.test(st.prompt.text), st.prompt && st.prompt.text);
+    await hold(new Set(['Space'])); await page.waitForTimeout(650); st = await read();
+    ok('Space held: it gathers itself', st.craft.crouch > 0.5, st.craft.crouch);
+    await shot('gathered');
+    await hold(new Set());
+    let r = await fly(4, (s) => ({ done: s.bird.mode === 'air' }), 'vault');
+    ok('Space let go: it vaults into the air', r.done && seen('bird:vault') && seen('bird:takeoff'), { mode: r.st.bird.mode, after: r1(r.t) });
+    await shot('airborne');
+    const h0 = r.st.bird.asl;
+    // ------------------------------------------------------------------ a burst of beats: it climbs
+    r = await fly(11, (s, t) => ({ keys: ['Space', ...(s.bird.airspeed < 10.5 ? [] : [])] }), 'beating');
+    ok('Space held: it beats its wings and climbs', r.st.bird.asl > h0 + 12 && seen('bird:beat', (e) => e.by === 'keyboard'), { from: h0, to: r.st.bird.asl, reserve: r.st.bird.reserve });
+    ok('beating is dear: its strength is spent', r.st.bird.reserve < 0.8, r.st.bird.reserve);
+    ok('keyboard beats are not counted as the body\'s (no `flap` event)', !seen('flap'));
+    await shot('after-the-climb');
+    // ------------------------------------------------------------------ a glide, and turns both ways
+    r = await fly(6, () => ({}), 'glide');
+    ok('left alone it glides: 10 to 14 m/s, sinking 0.5 to 2 m/s through its air', r.st.bird.gliding && r.st.bird.airspeed > 10 && r.st.bird.airspeed < 14 && r.st.bird.sink > 0.4 && r.st.bird.sink < 2.2 && seen('glide'), { v: r.st.bird.airspeed, sink: r.st.bird.sink });
+    let psi0 = r.st.bird.psi, turned = 0, last = psi0;
+    r = await fly(7, (s) => { turned += wrap(s.bird.psi - last); last = s.bird.psi; return { keys: ['KeyD'] }; }, 'turn right');
+    ok('D: it banks and turns to the right, wide and slow', turned < -1.6 && turned > -4.2 && r.st.bird.bank > 0.4, { turnedDeg: Math.round(turned * 57.3), bankDeg: Math.round(r.st.bird.bank * 57.3) });
+    await shot('banked-right');
+    turned = 0; last = r.st.bird.psi;
+    r = await fly(7, (s) => { turned += wrap(s.bird.psi - last); last = s.bird.psi; return { keys: ['KeyA'] }; }, 'turn left');
+    ok('A: to the left', turned > 1.2, { turnedDeg: Math.round(turned * 57.3) });
+    // ------------------------------------------------------------------ nose up and down: slower and faster
+    r = await fly(5, () => ({ keys: ['KeyW'] }), 'nose up');
+    const slow = r.st.bird.airspeed;
+    r = await fly(5, () => ({ keys: ['KeyS'] }), 'nose down');
+    ok('W lifts the nose and it slows; S lowers it and it quickens', slow < 11 && r.st.bird.airspeed > slow + 3, { slow, fast: r.st.bird.airspeed });
+    r = await fly(3, () => ({ keys: ['KeyQ'] }), 'wings swept');
+    ok('Q sweeps the wings back', r.st.bird.open < 0.4, r.st.bird.open);
+    await fly(2, () => ({}));
+    // ------------------------------------------------------------------ rising air: go to the nearest, circle, gain height
+    st = await read();
+    const th = [...world.thermals].sort((a, b) => Math.hypot(a.x - st.bird.x, a.z - st.bird.z) - Math.hypot(b.x - st.bird.x, b.z - st.bird.z))[0];
+    ok('there is warm ground to make rising air', !!th, th && { x: th.x, z: th.z, r: Math.round(th.r), w: r1(th.w) });
+    if (th) {
+      // on the way: keep enough height to arrive (a few beats when low, while strength lasts)
+      r = await fly(150, (s) => {
+        const b = s.bird, d = Math.hypot(th.x - b.x, th.z - b.z);
+        const keys = steer(b.psi, bearing(b, th.x, th.z));
+        if (b.agl < 45 && b.reserve > 0.15) keys.push('Space');
+        return { keys, done: d < 25 || b.thermal > 0.6 || b.mode !== 'air' };
+      }, 'to the warm ground');
+      ok('it reaches the rising air', r.st.bird.mode === 'air' && (r.st.bird.thermal > 0.3 || r.done), { thermal: r.st.bird.thermal, asl: r.st.bird.asl, rising: r.st.bird.rising });
+      const hIn = r.st.bird.asl; let best = hIn;
+      await shot('entering-the-thermal');
+      // circle: a steady bank, eased when it drifts out of the core
+      r = await fly(110, (s, t) => {
+        const b = s.bird, d = Math.hypot(th.x - b.x, th.z - b.z);
+        best = Math.max(best, b.asl);
+        const keys = d > 0.8 * th.r ? steer(b.psi, bearing(b, th.x, th.z), 0.5) : ['KeyD'];
+        if (b.airspeed > 12.5) keys.push('KeyW');
+        return { keys, done: b.mode !== 'air' || b.asl > hIn + 80 };
+      }, 'circling');
+      ok('circling in it, wings still, it gains height: 30 m or more', best > hIn + 30 && r.st.bird.mode === 'air', { from: hIn, to: r1(best), seconds: r1(r.t) });
+      ok('entering rising air was published', seen('bird:air', (e) => e.kind === 'thermal'));
+      await shot('top-of-the-climb');
+    }
+    // ------------------------------------------------------------------ the crossing, and the landing on the beach
+    const T = world.beach;
+    ok('there is open sand to land on', !!T, T);
+    if (T) {
+      // out over the bay first (so as to come in to the beach over the water, into whatever the wind is), then in
+      const gate = { x: T.x, z: T.z + 170 };
+      r = await fly(240, (s) => {
+        const b = s.bird, d = Math.hypot(gate.x - b.x, gate.z - b.z);
+        const keys = steer(b.psi, bearing(b, gate.x, gate.z));
+        // lose height on the way: nose down and wings swept while far too high
+        if (b.asl > 30 + d * 0.1) keys.push('KeyS', 'KeyQ');
+        else if (b.asl < 14 && b.reserve > 0.1) keys.push('Space');
+        return { keys, done: (d < 45 && b.asl < 40) || b.mode !== 'air' };
+      }, 'the crossing');
+      ok('it crosses the water to the bay', r.st.bird.mode === 'air', { asl: r.st.bird.asl, x: r.st.bird.x, z: r.st.bird.z });
+      await shot('over-the-bay');
+      let flared = false;
+      r = await fly(120, (s) => {
+        const b = s.bird, d = Math.hypot(T.x - b.x, T.z - b.z);
+        if (b.mode !== 'air') return { done: true };
+        const keys = steer(b.psi, bearing(b, T.x, T.z), 0.08);
+        const want = Math.min(40, 1.2 + d * 0.11); // a slope down to the sand
+        if (d < 40 || b.agl < 3.2) { keys.push('ShiftLeft'); flared = true; if (b.agl < 2.2) keys.push('KeyW'); else if (b.agl > want + 2) keys.push('KeyS'); }
+        else if (b.agl < want - 1.5) { if (b.reserve > 0.05) keys.push('Space'); keys.push('KeyW'); }
+        else if (b.agl > want + 4) keys.push('KeyS', 'KeyQ');
+        return { keys };
+      }, 'the approach');
+      st = await read();
+      await page.waitForTimeout(400); await shot('touchdown');
+      const land = events.filter((e) => e.type === 'bird:land').at(-1);
+      ok('it comes down on land, slowly, on its feet (a clean landing)', !!land && land.on === 'ground' && land.clean === true, land);
+      ok('the flare was used: wings cambered at the touch', flared && land && land.speed < 12, land && land.speed);
+      r = await fly(5, (s) => ({ done: s.bird.mode === 'stand' }), 'standing up');
+      ok('and stands, folded, on all fours', r.done, r.st.bird.mode);
+      await shot('standing-on-the-beach');
+      // ---------------------------------------------------------------- a walk, and a vault from flat ground
+      const p0 = { x: r.st.bird.x, z: r.st.bird.z };
+      r = await fly(3, () => ({ keys: ['KeyW'] }), 'walking');
+      ok('W on the ground: it walks', Math.hypot(r.st.bird.x - p0.x, r.st.bird.z - p0.z) > 1.2, r2(Math.hypot(r.st.bird.x - p0.x, r.st.bird.z - p0.z)));
+      // face the sea (down the beach) and wait for strength
+      r = await fly(8, (s) => { const k = steer(s.bird.psi, 0, 0.1); return { keys: k, done: k.length === 0 }; }, 'turning to the sea');
+      r = await fly(60, (s) => ({ done: s.bird.reserve > 0.7 }), 'getting its strength back');
+      await hold(new Set(['Space'])); await page.waitForTimeout(650); await hold(new Set());
+      r = await fly(3, (s) => ({ done: s.bird.mode === 'air' }), 'vault from the beach');
+      const yb = r.st.bird.asl;
+      r = await fly(9, () => ({ keys: ['Space'] }), 'climbing off the beach');
+      ok('from flat ground a vault and a burst of beats is enough to fly', r.st.bird.mode === 'air' && r.st.bird.asl > yb + 8, { from: yb, to: r.st.bird.asl });
+      await shot('off-the-beach');
+    }
+    // ------------------------------------------------------------------ the sea: a dip, then down onto it, and off again
+    r = await fly(90, (s) => {
+      const b = s.bird;
+      if (b.mode !== 'air') return { done: true };
+      // out over deep water, then down to skim
+      const keys = steer(b.psi, 0, 0.15);
+      if (b.z < 60) { if (b.asl < 8 && b.reserve > 0.1) keys.push('Space'); return { keys }; }
+      if (b.asl > 6) keys.push('KeyS'); else if (b.asl > 2.2) { /* let it sink */ } else keys.push('ShiftLeft');
+      return { keys };
+    }, 'down to the sea');
+    st = await read();
+    ok('low over the sea it dips its head to the surface', seen('bird:dip'));
+    const wl = events.filter((e) => e.type === 'bird:land' && e.on === 'water').at(-1);
+    ok('it can come down on the sea', st.bird.mode === 'water' && !!wl, wl);
+    await page.waitForTimeout(600); await shot('on-the-water');
+    r = await fly(70, (s) => ({ done: s.bird.reserve >= 0.5 }), 'afloat');
+    await hold(new Set(['Space'])); await page.waitForTimeout(500); await hold(new Set());
+    r = await fly(4, (s) => ({ done: s.bird.mode === 'air' }), 'off the water');
+    ok('and leave it again with a push, at a cost in strength', r.done && seen('bird:vault', (e) => e.from === 'water'), { mode: r.st.bird.mode, reserve: r.st.bird.reserve });
+    r = await fly(6, () => ({ keys: ['Space'] }));
+    await shot('off-the-water');
+  } else {
+    // ------------------------------------------------------------------ on its flower
+    ok('it sits on a flower where it lives, wings closed', st.bird.mode === 'perched' && st.bird.on === 'flower' && st.craft.wingsOpen < 0.2, { on: st.bird.on, plant: st.bird.plant });
+    let r = await fly(3, () => ({ keys: ['ShiftLeft'] }), 'wings open');
+    ok('Shift: it opens its wings to the sun (basking)', r.st.craft.wingsOpen > 0.8 && seen('bird:rest', (e) => e.state === 'basking'), r.st.craft.wingsOpen);
+    await shot('basking');
+    await fly(1.5, () => ({}));
+    // ------------------------------------------------------------------ away
+    await tap('Space', 80);
+    r = await fly(2, (s) => ({ done: s.bird.mode === 'air' }), 'lifting off');
+    ok('Space: it lifts off the flower', r.done && seen('bird:takeoff', (e) => e.from === 'flower'), r.st.bird.mode);
+    await shot('lifted-off');
+    let vmax = 0, ymin = 1e9, ymax = -1e9;
+    r = await fly(5, (s) => { vmax = Math.max(vmax, s.bird.airspeed); ymin = Math.min(ymin, s.bird.y); ymax = Math.max(ymax, s.bird.y); return { keys: ['Space', 'KeyW'] }; }, 'bursts');
+    ok('Space held: burst after burst; it flies at a few metres a second and climbs', vmax > 2 && vmax < 8 && r.st.bird.beating && ymax > ymin + 0.5, { vmax, climbed: r2(ymax - ymin) });
+    ok('its wings beat at the insect\'s rate, not the key\'s', Math.abs(r.st.bird.beatHz - 9.8) < 0.3, r.st.bird.beatHz);
+    r = await fly(1.6, () => ({}), 'glide');
+    ok('let go: it glides, wings open, sinking', r.st.bird.gliding && r.st.bird.climb < 0, { v: r.st.bird.airspeed, climb: r.st.bird.climb });
+    await shot('gliding');
+    let turned = 0, last = r.st.bird.psi;
+    r = await fly(1.5, (s) => { turned += wrap(s.bird.psi - last); last = s.bird.psi; return { keys: ['Space', 'KeyD'] }; }, 'turn');
+    ok('D with the wings beating: a new heading at once (over 150° in a second and a half)', turned < -2.6, Math.round(turned * 57.3));
+    // ------------------------------------------------------------------ to another flower
+    st = await read();
+    const others = world.perches.filter((p) => Math.hypot(p.x - world.home.x, p.z - world.home.z) > 2.5).map((p) => ({ ...p, d: Math.hypot(p.x - st.bird.x, p.z - st.bird.z) })).sort((a, b) => a.d - b.d);
+    const F = others[0];
+    ok('there is another flower to go to', !!F, F && { plant: F.plant, d: r1(F.d), y: r1(F.y) });
+    const goTo = (P, reach) => (s) => {
+      const b = s.bird;
+      if (b.mode !== 'air') return { done: true };
+      const d = Math.hypot(P.x - b.x, P.z - b.z), dy = b.y - P.y;
+      const keys = steer(b.psi, bearing(b, P.x, P.z), 0.2);
+      // height: a little above it on the way, level with it at the end; bursts to climb, a glide to sink
+      const want = P.y + (d > 1.5 ? 0.45 : 0.12);
+      if (b.y < want) keys.push('Space', 'KeyW'); else if (b.y < want + 0.35 && d > 0.6) keys.push('Space');
+      if (b.y > want + 0.8) keys.push('KeyS');
+      if (Math.hypot(d, dy) < reach) keys.push('KeyQ'); // near enough: draw the wings in, and it settles
+      return { keys };
+    };
+    if (F) {
+      r = await fly(80, goTo(F, 0.75), 'to the flower');
+      r = await fly(4, (s) => ({ done: s.bird.mode === 'perched' }), 'settling');
+      const land = events.filter((e) => e.type === 'bird:land').at(-1);
+      ok('Q near a flower: it goes to it and settles, feet first', r.done && !!land && land.on === 'flower', land);
+      st = await read();
+      ok('it sits on the flower it aimed at, wings closed (feeding)', st.bird.on === 'flower' && Math.hypot(st.bird.x - F.x, st.bird.z - F.z) < 0.25 && seen('bird:rest', (e) => e.state === 'feeding'), { plant: st.bird.plant, off: r2(Math.hypot(st.bird.x - F.x, st.bird.z - F.z)) });
+      await page.waitForTimeout(500); await shot('on-the-flower');
+    }
+    // ------------------------------------------------------------------ away again, and down onto the ground
+    await page.waitForTimeout(600);
+    await tap('Space', 80);
+    r = await fly(2, (s) => ({ done: s.bird.mode === 'air' }));
+    const G = { x: (st.bird.x + world.home.x) / 2 + 1.5, z: (st.bird.z + world.home.z) / 2 + 1.5 };
+    r = await fly(40, (s) => {
+      const b = s.bird;
+      if (b.mode !== 'air') return { done: true };
+      const d = Math.hypot(G.x - b.x, G.z - b.z);
+      const keys = steer(b.psi, bearing(b, G.x, G.z), 0.25);
+      if (d > 1.2) { if (b.agl < 0.7) keys.push('Space', 'KeyW'); else if (b.agl < 1.3) keys.push('Space'); }
+      else if (b.agl < 0.5) keys.push('KeyQ');
+      return { keys };
+    }, 'down to the ground');
+    r = await fly(4, (s) => ({ done: s.bird.mode === 'perched' }));
+    const gl = events.filter((e) => e.type === 'bird:land').at(-1);
+    ok('low over the ground, Q: it comes down on the ground and closes its wings (resting)', r.done && !!gl && gl.on === 'ground' && seen('bird:rest', (e) => e.state === 'resting'), gl);
+    await page.waitForTimeout(400); await shot('on-the-ground');
+  }
+
+  // ------------------------------------------------------------------ nothing was asked, and leaving
+  st = await read();
+  const asked = events.filter((e) => /^event:|^craft:refuse/.test(e.type));
+  ok('in all of it nothing was asked of the player: no event began, no card, no cue, no number', asked.length === 0 && (!st.card || st.card === 'none' || st.card.kind === undefined) && !(st.cue && st.cue.text) && !(st.number && Object.keys(st.number).length), { asked: asked.length, cue: st.cue, number: st.number });
+  await tap('Backspace', 80);
+  await page.waitForTimeout(700);
+  st = await read();
+  ok('Backspace: the player is the dolphin again, the animal back where it lives', st.mode === 'dolphin' && !st.bird, st.mode);
+  await shot('left');
+  if (errors.length) console.log('page errors:', [...new Set(errors)].slice(0, 6));
+  ok('no page error', errors.length === 0, errors.slice(0, 3));
+} catch (e) {
+  failed = true; console.log('STOPPED:', String(e && e.stack ? e.stack : e).slice(0, 600));
+} finally {
+  await browser.close().catch(() => {});
+}
+const bad = checks.filter((c) => !c.ok);
+const verdict = failed ? 'STOPPED by an error' : bad.length ? `FAIL: ${bad.map((c) => c.name).join('; ')}` : `PASS: ${checks.length} checks`;
+writeFileSync(`${out}/result.json`, JSON.stringify({ who, flags, verdict, checks, log }, null, 1));
+writeFileSync(`${out}/events.json`, JSON.stringify(events, null, 1));
+console.log(`\n${verdict}\n${out}`);
+process.exit(failed || bad.length ? 1 : 0);
