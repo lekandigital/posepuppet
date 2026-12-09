@@ -3,7 +3,7 @@
 // lift off, climb, fly out, turn back, close the throttle, glide in, alight, taxi back, close the
 // throttle at the float and step off (both arms up). No keys, no test hooks. (04 Seaplanes)
 //
-//   FLY_PLANE=m33|s6b|mc72  FLY_PERSONA=regular|newcomer|erratic  [FLY_ASSIST=full|standard|expert] [FLY_SEED=n]
+//   FLY_PLANE=m33|s6b|mc72  FLY_PERSONA=regular|newcomer|erratic  [FLY_ASSIST=full|standard|expert] [FLY_SEED=n] [FLY_EVENT=scenic-return]
 //   TIDEWATER_URL=http://127.0.0.1:5204 node tools/playtest/play.mjs tidewater --policy=fly-sortie --inject
 //
 // The three players (generated bodies, not people; see docs/arcade/design/GAMEPLAY_VALIDATION.md):
@@ -21,13 +21,15 @@ const PLANE = process.env.FLY_PLANE ?? 'm33';
 const PERSONA = process.env.FLY_PERSONA ?? 'regular';
 const ASSIST = process.env.FLY_ASSIST ?? (PERSONA === 'regular' ? 'standard' : 'full');
 const SEED = Number(process.env.FLY_SEED ?? 1);
+// FLY_EVENT=scenic-return|touch-and-go|pylon-lap: begin that event card on boarding (?flyEvent), and report its number
+const EVENT = process.env.FLY_EVENT ?? '';
 const NAMES = { m33: 'Macchi M.33', s6b: 'Supermarine S.6B', mc72: 'Macchi-Castoldi M.C.72' };
 
 export default {
   name: `fly-sortie-${PLANE}-${PERSONA}`,
   describe: `A whole sortie in the ${NAMES[PLANE]} by body, as a ${PERSONA} player (flying aid: ${ASSIST}): board, start, cast off, take off, climb, turn back, alight, taxi back and step off.`,
   seconds: 660,
-  flags: `assist=${ASSIST}&persona=${PERSONA}`,
+  flags: `assist=${ASSIST}&persona=${PERSONA}${EVENT ? '&flyEvent=' + EVENT : ''}`,
   state: ['fly', 'prompt', 'flyCourse'],
   goal: { plane: PLANE, persona: PERSONA, assist: ASSIST, seed: SEED, climbTo: PLANE === 'm33' ? 80 : 120, outM: PLANE === 'm33' ? 1500 : 3000, laps: Number(process.env.FLY_LAPS ?? 0) },
   policy: withMirror(function (s, t, mem, goal) {
@@ -347,6 +349,8 @@ export default {
     const erratic = L.persona === 'erratic';
     const laps = L.laps || [];
     const wantLaps = this.goal?.laps ?? 0;
+    // an event card begun on boarding (FLY_EVENT): what it had come to when it was last seen
+    const ev = [...samples].reverse().find((x) => x.s?.arcade?.flyCourse?.event)?.s.arcade.flyCourse.event ?? null;
     const lapsOk = !wantLaps || (laps.length >= wantLaps && laps.every((l) => l.clean) && (laps.length < 2 || (laps[1].seconds < laps[0].seconds && laps[1].ghost)));
     // an erratic player passes by never being stuck: ashore at the end, whether by flying home or by a tow
     const pass = !L.stuck && ashore && (erratic || clean) && lapsOk;
@@ -359,6 +363,7 @@ export default {
       'throttle closed': L.closedAtM ? `${L.closedAtM} m out, ${L.closedKmh} km/h, ${L.closedH} m up` : '-',
       alighting: L.alightKmh ? `${L.alightKmh} km/h, ${L.alightAtM} m from the float${L.unplanned ? ' (unplanned)' : ''}` : 'did not alight',
       ...(wantLaps ? { laps: laps.map((l, i) => `lap ${i + 1}: ${l.seconds} s, ${l.clean ? 'clean' : 'pylon cut'}, mark ${l.mark}, ${l.line}${l.ghost ? ', flown against the ghost of the lap before' : ''}`).join(' · ') || 'none', 'a better line gave a better time': laps.length >= 2 ? (laps[1].seconds < laps[0].seconds ? `yes, by ${(laps[0].seconds - laps[1].seconds).toFixed(1)} s` : 'no') : '-' } : {}),
+      ...(ev ? { event: `${ev.id}: ${ev.number === null || ev.number === undefined ? 'no number yet' : Math.round(ev.number) + (ev.id.startsWith('pylon') ? ' s' : ' m')}${ev.done ? ', done' : ''}${ev.touched ? ', touched' : ''}${ev.flewOn ? ', flew on' : ''}` } : {}),
       'go-rounds': L.goRounds ?? 0, 'taxi back (s)': L.taxiS ?? '-', mishaps: L.mishaps ?? 0, 'tows back': L.tows ?? 0, 'times lost by the tracker': L.lost ?? 0,
       mistakes: (L.mistakes || []).length ? L.mistakes.join('; ') : 'none',
       stuck: L.stuck ?? 'never', 'stepped off at the end': ashore ? 'yes' : 'no', 'whole sortie (s)': L.totalS ?? '-',
