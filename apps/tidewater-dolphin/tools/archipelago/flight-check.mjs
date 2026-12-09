@@ -122,7 +122,7 @@ for ( const id of planes ) {
 
 			if ( ! unstick ) unstick = { seconds: + ( ( Date.now() - t1 ) / 1000 ).toFixed( 1 ), runM: Math.round( Math.hypot( s.x - start.x, s.z - start.z ) ), kmh: Math.round( s.air * 3.6 ), at: [ Math.round( s.x ), Math.round( s.z ) ], nearestLandM: Math.round( s.coast ) };
 			await key( 'KeyA', false ); await key( 'KeyD', false );
-			minClear = Math.min( minClear, s.y - s.ground );
+			if ( s.y > 5 ) minClear = Math.min( minClear, s.y - s.ground ); // (once she is clear of the swell she left)
 			top = Math.max( top, s.y );
 			// climb: stick back; if she sinks with the stick held, it is the other key
 			await key( pitchKey, s.y < 140 );
@@ -138,7 +138,7 @@ for ( const id of planes ) {
 	R.afterUnstick = unstick ? { topHeightM: Math.round( top ), lowestClearanceM: + minClear.toFixed( 1 ), topSpeedKmh: Math.round( maxKmh ), endedAt: s ? [ Math.round( s.x ), Math.round( s.y ), Math.round( s.z ) ] : null } : null;
 	R.nearestShoreOnTheRunM = Math.round( minCoastOnRun );
 	R.mishap = mishap;
-	R.ok = !! unstick && ! mishap && top >= 100 && minClear > 0;
+	R.ok = !! unstick && ! mishap && top >= 100 && minClear > 3;
 	R.track = log.filter( ( _, i ) => i % 8 === 0 );
 	results.planes[ id ] = R;
 	console.log( id, JSON.stringify( { taxi: R.taxi, takeOff: R.takeOff, after: R.afterUnstick, shoreOnRun: R.nearestShoreOnTheRunM, mishap, ok: R.ok } ) );
