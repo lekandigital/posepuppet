@@ -278,10 +278,11 @@ an event and the power ten are unproven; in the closed loop they pass.
   was not registered in that render, her cockpit floor lies at and below her waterline, and the
   same still, looked at again beside the new one, shows the sea in the foot well.
 - 8 December evening, the scull from above with the hull volume registered: cockpit dry, but about
-  a metre and a half of her deck awash at one end, at rest.
+  a metre and a half of her deck awash at one end, at rest. (That still was in scratch space and
+  went with the Mac's restart; it is described here and cannot be shown.)
 - 9 December, the same view at `91eada8`: cockpit dry, the deck clear from stem to stern, the
-  oars shipped alongside, nobody aboard. (`scull-at-rest-from-above-2026-12-09.jpg` in the run
-  record, with the 8 December one beside it.)
+  oars shipped alongside, nobody aboard (`scull-at-rest-from-above-2026-12-09.jpg` in the run
+  record, beside the 6 December one).
 - Seen wrong on 6 December, changed, and seen right in the 9 December still: the lay figure sat in
   both unmanned boats (now hidden until someone boards). Changed and not looked at again: the
   rowboat's spare oars poked through her bow (now shipped along the thwarts, blades aft).
