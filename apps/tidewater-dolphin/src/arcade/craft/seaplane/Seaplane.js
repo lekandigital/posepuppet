@@ -156,9 +156,14 @@ export class Seaplane {
 	// (to see the fault it cures).
 	dryHull() {
 
+		if ( this.dry ) return; // already kept dry
 		const d = this.spec.dry, app = this.world.app;
 		const off = app && app.qs && app.qs.has && app.qs.has( 'flyWetHull' );
-		if ( ! d || off || ! app || ! app.sceneRenderer || ! app.sceneRenderer.addHullMask ) return;
+		if ( ! d || off ) { this.dry = null; return; } // nothing to keep dry, or asked not to
+		// The craft is built (and may finish loading) before the app has made its renderer: 03 found the
+		// scull's cockpit full of sea for exactly this reason (DECISIONS.md, 2026-12-09). So this is asked
+		// again from update() until the renderer is there; `dry` stays undefined meanwhile.
+		if ( ! app || ! app.sceneRenderer || ! app.sceneRenderer.addHullMask ) return;
 		const [ x0, x1 ] = d.x, [ y0, y1 ] = d.y, [ z0, z1 ] = d.z;
 		const P = [ x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1 ];
 		const I = [ 0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5 ];
@@ -166,7 +171,7 @@ export class Seaplane {
 		g.setAttribute( 'position', new BufferAttribute( new Float32Array( P ), 3 ) );
 		g.setAttribute( 'normal', new BufferAttribute( new Float32Array( P.length ).fill( 0 ).map( ( _, i ) => ( i % 3 === 1 ? 1 : 0 ) ), 3 ) );
 		g.setIndex( new BufferAttribute( new Uint16Array( I ), 1 ) );
-		this.dry = app.sceneRenderer.addHullMask( g, this.model.root );
+		this.dry = app.sceneRenderer.addHullMask( g, this.model.root ) || true;
 
 	}
 
@@ -194,6 +199,7 @@ export class Seaplane {
 	update( dt, ctx, active ) {
 
 		const a = this.a, core = this.core;
+		if ( this.dry === undefined && this.model && this.model.root ) this.dryHull();
 		const w = ctx.water( this );
 		// ---- what the sortie is given: the body or the keys, the wind, the sea and the ground under her
 		const I = this.input, k = ctx.keys, sig = active ? ctx.signal : null;
@@ -440,7 +446,8 @@ export class Seaplane {
 	homeMark() { return this.core.homeMark(); }
 
 	// for the play-test harness, the session and the sound (06 reads power, rpm and mode from here)
-	telemetry() { return this.core.telemetry(); }
+	// (dryHull: true once the sea is kept out of her hull, false while it is not yet, null for an aircraft with no hull in the water)
+	telemetry() { return { ...this.core.telemetry(), dryHull: this.spec.dry ? !! this.dry : null }; }
 
 	wakeScale() { return this.core.wakeScale(); }
 

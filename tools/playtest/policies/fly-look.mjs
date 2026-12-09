@@ -155,6 +155,8 @@ try {
     await look([32.5 - 6, 0.9, 1 + 9], [32.5, 0.3, 1]); await wait(1200); await shot(page, `mc72-waterline-in-${name.toLowerCase()}`);
   }
   await conditions('Breezy');
+  // is the sea kept out of the M.33's hull (the mask is registered late: see Seaplane.dryHull)?
+  console.log('dry hull:', JSON.stringify(await page.evaluate(() => Object.fromEntries(window.__ARCADE.fleet.crafts.filter((c) => c.kind === 'fly').map((c) => [c.id, c.telemetry().dryHull])))));
   console.log(JSON.stringify(await page.evaluate(() => window.__ARCADE.state(['flyCourse', 'markers', 'fly']))).slice(0, 1500));
   if (errors.length) console.log('page errors:', [...new Set(errors)].slice(0, 8));
 } finally { await browser.close().catch(() => {}); }
