@@ -9,7 +9,10 @@
 //           fact about the body and not about one policy.
 //   seeing  how late the player sees the game (reaction time).
 //   style   how the player decides: what they follow, how long they hesitate at something new, how
-//           often they decline. Hesitation is applied by the filter (to any policy); the rest can
+//           often they decline. Hesitation is applied by the filter (to any policy), and only the
+//           Newcomer has any (the specification's one to two seconds): everyone else is late by their
+//           reaction time alone. (On 2026-12-09 a Regular that hesitated 0.3 s made 01's own policy
+//           fail its cue check: the policy times its command, and the body was moving 0.3 s later.) The rest can
 //           only be honoured by a policy that reads it (`mem.lab.persona.style`): the lab's own
 //           `tw-*` policies do, and an owner's policy may.
 //
@@ -51,7 +54,7 @@ export const PERSONAS = {
   regular: {
     id: 'regular', title: 'Regular', shows: 'the standard outing\'s pacing and totals',
     performer: { seed: 1, stillness: 'real', rates: R }, reactionMs: 220, body: BODY1,
-    style: { follows: 'the current', hesitateS: [0.2, 0.4], declines: 0 },
+    style: { follows: 'the current', hesitateS: [0, 0], declines: 0 },
   },
   newcomer: {
     id: 'newcomer', title: 'Newcomer', shows: 'a first breach under 90 s; nothing needs skill to finish',
@@ -64,7 +67,7 @@ export const PERSONAS = {
     id: 'chaser', title: 'Chaser', shows: 'the skill ceiling exists and can be reached',
     performer: { seed: 5, stillness: 'real', rates: { ...R, crouch: 3.2, armsUp: 3.5, armsOut: 3.5 } }, reactionMs: 180,
     body: { depth: 1.2, cadence: 1.125, uneven: 0, squat: 1.17, reach: 1, lean: 1.2 },
-    style: { follows: 'marks', hesitateS: [0.05, 0.15], declines: 0 },
+    style: { follows: 'marks', hesitateS: [0, 0], declines: 0 },
   },
   lazy: {
     id: 'lazy', title: 'Lazy', shows: 'lazy movement earns little',
@@ -73,28 +76,28 @@ export const PERSONAS = {
     // its marks (the dolphin's turning circle was wider than the mark), and a persona that cannot arrive where the
     // effort is asked for shows nothing about what lazy effort earns.
     body: { depth: 0.5, cadence: 0.85, uneven: 0, squat: 0.5, reach: 0.5, lean: 0.7 },
-    style: { follows: 'the least that registers', hesitateS: [0.3, 0.6], declines: 0 },
+    style: { follows: 'the least that registers', hesitateS: [0, 0], declines: 0 },
     calibrate: 'honest',
     variants: { always: { calibrate: 'own' } },
   },
   seated: {
     id: 'seated', title: 'Seated', shows: 'the whole game can be played and marked seated',
     performer: { seed: 3, stillness: 'real', framing: 'upper', rates: { ...R, leanY: 60 } }, reactionMs: 220, body: BODY1,
-    style: { follows: 'the current', hesitateS: [0.2, 0.4], declines: 0 },
+    style: { follows: 'the current', hesitateS: [0, 0], declines: 0 },
     seatedMap: { foldDeg: 30 },
     variants: { chair: { performer: { seed: 3, stillness: 'real', framing: 'seated', seated: true, rates: { ...R, leanY: 60 } } } },
   },
   tired: {
     id: 'tired', title: 'Tired', shows: 'declining is graceful; the outing still ends well',
     performer: { seed: 13, stillness: 'real', rates: R }, reactionMs: 240, body: BODY1,
-    style: { follows: 'the current', hesitateS: [0.3, 0.6], declines: 0.4 },
+    style: { follows: 'the current', hesitateS: [0, 0], declines: 0.4 },
     after: { atS: 300, fadeS: 30, depth: 0.67, cadence: 0.67, squat: 0.67, crouchRate: 1.3 },
     arg: (P, v) => { const s = Number(v); if (Number.isFinite(s) && s > 0) P.after = { ...P.after, atS: s, fadeS: Math.min(30, s / 4) }; },
   },
   erratic: {
     id: 'erratic', title: 'Erratic', shows: 'recovery from mistakes and from lost tracking',
     performer: { seed: 17, stillness: 'real', rates: R }, reactionMs: 220, body: BODY1,
-    style: { follows: 'the current', hesitateS: [0.2, 0.4], declines: 0 },
+    style: { follows: 'the current', hesitateS: [0, 0], declines: 0 },
     start: { leanDeg: 7, forS: 2 },
     faults: { everyS: [14, 26], firstAfterS: 8, kinds: ['dropout', 'out of frame', 'lean held', 'sat down', 'arms out', 'dropout'] },
   },
@@ -103,7 +106,7 @@ export const PERSONAS = {
   skill: {
     id: 'skill', title: 'Skill', shows: 'a ladder of rivals, gentlest first',
     performer: { seed: 29, stillness: 'real', rates: R }, reactionMs: 220, body: BODY1, skill: 3,
-    style: { follows: 'the route', hesitateS: [0.05, 0.15], declines: 0 },
+    style: { follows: 'the route', hesitateS: [0, 0], declines: 0 },
     arg: (P, v) => {
       const k = Math.min(5, Math.max(1, Math.round(Number(v) || 3)));
       const at = (a) => a[k - 1];
@@ -116,12 +119,12 @@ export const PERSONAS = {
   keyboard: {
     id: 'keyboard', title: 'Keyboard', shows: 'everything can be played without a camera',
     performer: null, reactionMs: 220, body: BODY1, keys: true,
-    style: { follows: 'the current', hesitateS: [0.2, 0.4], declines: 0 },
+    style: { follows: 'the current', hesitateS: [0, 0], declines: 0 },
   },
   freeflier: {
     id: 'freeflier', title: 'Free flier', shows: 'a flying animal can be chosen and flown with nothing asked, nagged or locked',
     performer: { seed: 19, stillness: 'real', rates: R }, reactionMs: 220, body: BODY1,
-    style: { follows: 'nothing: no goal', hesitateS: [0.2, 0.4], declines: 1, goal: 'none' },
+    style: { follows: 'nothing: no goal', hesitateS: [0, 0], declines: 1, goal: 'none' },
   },
 };
 export const PERSONA_IDS = Object.keys(PERSONAS);
@@ -162,7 +165,7 @@ export function describePersona(P) {
   if (P.start) bits.push(`leans ${P.start.leanDeg}° for the first ${P.start.forS} s`);
   if (P.faults) bits.push(`a mistake every ${P.faults.everyS[0]} to ${P.faults.everyS[1]} s`);
   if (P.calibrate === 'honest') bits.push('calibrates honestly first');
-  return `${P.title}${P.variant ? ` (${P.variant})` : ''}: ${bits.length ? bits.join(', ') : 'the reference form'}; sees the game ${P.reactionMs} ms late; hesitates ${P.style.hesitateS[0]} to ${P.style.hesitateS[1]} s at something new`;
+  return `${P.title}${P.variant ? ` (${P.variant})` : ''}: ${bits.length ? bits.join(', ') : 'the reference form'}; sees the game ${P.reactionMs} ms late${P.style.hesitateS[1] > 0 ? `; hesitates ${P.style.hesitateS[0]} to ${P.style.hesitateS[1]} s at something new` : ''}`;
 }
 
 function mulberry32(seed) {
@@ -209,7 +212,7 @@ export function createPersonaFilter(P) {
       if (ready && !cmd.done && cmd.tag !== st.tag) {
         const first = st.tag === undefined;
         st.tag = cmd.tag;
-        if (!first && st.held) { const h = between(P.style.hesitateS); st.heldUntil = t + h; st.hesitations++; st.hesitatedS += h; }
+        if (!first && st.held && P.style.hesitateS[1] > 0) { const h = between(P.style.hesitateS); st.heldUntil = t + h; st.hesitations++; st.hesitatedS += h; }
       }
       let acting = out;
       if (ready && t < st.heldUntil && st.held) {

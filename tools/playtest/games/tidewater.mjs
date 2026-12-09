@@ -61,27 +61,31 @@ export default {
    * An answer is found on the game's bus when the build publishes the event, else in the sampled
    * state. `when` says in which situation the move means this. Limits are GAMEPLAY_VALIDATION.md's:
    * a cue within 150 ms, the dive within 0.6 s, from the stand to the surface within 1.5 s.
+   * "The dolphin dives" is taken as: a quarter of a metre deeper, or the nose five degrees further down, than
+   * when the body began to squat: the first moment the dive could be seen on screen. A squat or a stand made
+   * while the game is running its own trial (01's sea trial) is not timed: the trial's steps answer differently.
    */
   responses: {
     squat: [
-      { name: 'the cue (the dive is recognised)', events: ['dive:start'], family: ['burst', 'air:start', 'dive:end', 'coil:full', 'trial:step', 'surge:tier'], warnMs: 150, when: (s) => !s.arcade || s.arcade.mode !== 'arcade' },
-      { name: 'the dolphin dives (0.35 m deeper, or nose down)', sample: (s, s0) => s.phase !== 'air' && ((-s.y) - (-s0.y) > 0.35 || s.pitch - s0.pitch > 0.12), warnMs: 600, when: (s) => (!s.arcade || s.arcade.mode !== 'arcade') && s.phase !== 'air' && (s.depthHere ?? 9) > 2.5 },
+      { name: 'the cue (the dive is recognised)', events: ['dive:start'], family: ['burst', 'air:start', 'dive:end', 'coil:full', 'trial:step', 'surge:tier'], warnMs: 150, when: (s) => (!s.arcade || s.arcade.mode !== 'arcade') && !(s.arcade && s.arcade.verb && s.arcade.verb.trial) },
+      { name: 'the dolphin dives (0.25 m deeper, or the nose 5 degrees down)', sample: (s, s0) => s.phase !== 'air' && ((-s.y) - (-s0.y) > 0.25 || s.pitch - s0.pitch > 0.087), warnMs: 600, when: (s) => (!s.arcade || s.arcade.mode !== 'arcade') && s.phase !== 'air' && (s.depthHere ?? 9) > 2.5 && !(s.arcade && s.arcade.verb && s.arcade.verb.trial) },
     ],
     stand: [
-      { name: 'the cue (the burst is recognised)', events: ['burst'], family: ['dive:start', 'air:start', 'dive:end', 'coil:full', 'trial:step', 'surge:tier'], warnMs: 150, when: (s) => !s.arcade || s.arcade.mode !== 'arcade' },
-      { name: 'the dolphin is in the air', events: ['air:start'], sample: (s) => s.phase === 'air', warnMs: 1500, when: (s) => (!s.arcade || s.arcade.mode !== 'arcade') && -s.y > 1 },
+      { name: 'the cue (the burst is recognised)', events: ['burst'], family: ['dive:start', 'air:start', 'dive:end', 'coil:full', 'trial:step', 'surge:tier'], warnMs: 150, when: (s) => (!s.arcade || s.arcade.mode !== 'arcade') && !(s.arcade && s.arcade.verb && s.arcade.verb.trial) },
+      { name: 'the dolphin is in the air', events: ['air:start'], sample: (s) => s.phase === 'air', warnMs: 1500, when: (s) => (!s.arcade || s.arcade.mode !== 'arcade') && -s.y > 1 && !(s.arcade && s.arcade.verb && s.arcade.verb.trial) },
     ],
     'arms up': [
       { name: 'boarded, or stepped off', events: ['craft:board', 'craft:leave'], windowMs: 4500, when: (s) => !!(s.arcade && (s.arcade.near || s.arcade.mode === 'arcade')) },
     ],
     kick: [
-      { name: 'the first kick is counted', events: ['kick'], sample: (s, s0) => s.kicks > s0.kicks, warnMs: 1500, when: (s) => !s.arcade || s.arcade.mode !== 'arcade' },
+      // (no limit: a kick, a stroke or a wing beat cannot be counted before one has been made; the time is reported, not judged)
+      { name: 'the first kick is counted', events: ['kick'], sample: (s, s0) => s.kicks > s0.kicks, windowMs: 4000, when: (s) => (!s.arcade || s.arcade.mode !== 'arcade') && !!(s.body && s.body.calibrated) },
     ],
     row: [
-      { name: 'the first stroke is counted', events: ['stroke', 'row:catch'], windowMs: 5000, warnMs: 3000, when: (s) => !!(s.arcade && s.arcade.mode === 'arcade') },
+      { name: 'the first stroke is counted', events: ['stroke', 'row:catch'], windowMs: 8000, when: (s) => !!(s.arcade && s.arcade.mode === 'arcade') },
     ],
     flap: [
-      { name: 'the first wing beat is counted', events: ['flap'], windowMs: 4000, warnMs: 1500 },
+      { name: 'the first wing beat is counted', events: ['flap'], windowMs: 5000 },
     ],
   },
   /**

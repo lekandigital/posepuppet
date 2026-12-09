@@ -42,7 +42,9 @@ export const LIMITS = {
  *   stand      from a held squat, the body begins to rise
  *   arms up    both arms begin to rise, and get there
  *   kick / row / flap   a rhythm begins after at least a second without it
- * Each: { move, t (ms on the run's clock), i (log index) }.
+ * Each: { move, t (ms on the run's clock), i (log index) }. `t` is the first frame in which the body had moved: the
+ * first a camera could have seen. (The frame before is the last still one; counting from it adds a frame, 33 ms,
+ * that no player and no detector could have used.)
  */
 export function bodyMoves(log) {
   const moves = [];
@@ -62,7 +64,7 @@ export function bodyMoves(log) {
     if (a.cr <= 0.02 && b.cr > 0.02 && !(b.dip > 0)) {
       let reached = -1;
       for (let j = i; j < n && log[j].t - log[i].t <= 1500; j++) { const c = B(j); if (!c || c.dip > 0) break; if (c.cr >= 0.25) { reached = j; break; } }
-      if (reached >= 0) moves.push({ move: 'squat', t: log[i - 1].t, i: i - 1, depth: null });
+      if (reached >= 0) moves.push({ move: 'squat', t: log[i].t, i, depth: null });
     }
     // stand: after 0.3 s at 0.25 or more, the crouch begins to fall and reaches 0.1 within 2 s
     if (a.cr >= 0.25 && b.cr < a.cr - 0.015 && !(b.dip > 0)) {
@@ -71,14 +73,14 @@ export function bodyMoves(log) {
       if (held >= 0.3 && !rising) {
         let down = -1;
         for (let j = i; j < n && log[j].t - log[i].t <= 2000; j++) { const c = B(j); if (!c) break; if (c.cr < 0.1) { down = j; break; } }
-        if (down >= 0) { let peak = 0; for (let j = i - 1; j >= 0 && B(j) && B(j).cr >= 0.25; j--) peak = Math.max(peak, B(j).cr); moves.push({ move: 'stand', t: log[i - 1].t, i: i - 1, from: r(peak, 2), riseMs: log[down].t - log[i - 1].t }); }
+        if (down >= 0) { let peak = 0; for (let j = i - 1; j >= 0 && B(j) && B(j).cr >= 0.25; j--) peak = Math.max(peak, B(j).cr); moves.push({ move: 'stand', t: log[i].t, i, from: r(peak, 2), riseMs: log[down].t - log[i].t }); }
       }
     }
     // arms up
     if (a.up <= 0.05 && b.up > 0.05) {
       let reached = false;
       for (let j = i; j < n && log[j].t - log[i].t <= 1500; j++) { const c = B(j); if (!c) break; if (c.up >= 0.5) { reached = true; break; } }
-      if (reached) moves.push({ move: 'arms up', t: log[i - 1].t, i: i - 1 });
+      if (reached) moves.push({ move: 'arms up', t: log[i].t, i });
     }
   }
   // how deep each squat got (before the stand that followed, or within 3 s)

@@ -15,6 +15,7 @@ export default {
     { id: 'fly-s6b', policy: 'tw-fly-s6b', persona: 'regular', seconds: 420 },
     { id: 'fly-mc72', policy: 'tw-fly-mc72', persona: 'regular', seconds: 420 },
     { id: 'first-newcomer', policy: 'tw-first', persona: 'newcomer', seconds: 300 },
+    { id: 'first-regular', policy: 'tw-first', persona: 'regular', seconds: 300 },
     // the tour as every other persona
     ...['newcomer', 'chaser', 'lazy', 'lazy:always', 'seated', 'seated:chair', 'tired:45', 'erratic', 'keyboard'].map((p) => ({ id: `tour-${p.replace(':', '-')}`, policy: 'tw-tour', persona: p, inject: p !== 'keyboard', seconds: 300 })),
     { id: 'breach-chaser', policy: 'tw-breach', persona: 'chaser', seconds: 170 },
@@ -34,7 +35,9 @@ export default {
       { ok: p('tour'), text: 'the tour is swum by body (the wreck, the temple, a breach, the dock)' },
       { ok: p('breach'), text: 'three rounds of Breach are played by body' },
       { ok: p('row-scull') && p('row-rowboat'), text: 'both rowing boats are boarded by raising both arms, and rowed' },
-      { ok: p('fly-m33'), text: 'the M.33 flies by body (at the Keel tag it does not: tw-fly fails there, as Keel recorded; 04 Seaplanes mended it)' },
+      { ok: p('fly-m33'), text: 'the M.33 flies a circuit by body, board to moor' },
+      { ok: p('fly-s6b') === null || p('fly-mc72') === null ? null : p('fly-s6b') && p('fly-mc72'), text: 'the S.6B and the M.C.72 do too (not at the Keel tag: Keel recorded tw-fly as failing there, and 04 Seaplanes mended all three)' },
+      { ok: p('first-newcomer'), text: 'a Newcomer reaches a first breach within 90 s using only what is on screen (the Keel tag has no verb, no cue and no current: 01 and 02 are what answer this)' },
       { ok: p('seams') && p('eager'), text: 'the kernel\'s seams read from outside; a lean is not taken as upright' },
     ];
   },

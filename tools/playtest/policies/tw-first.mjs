@@ -33,8 +33,11 @@ export default {
     }
     if (s.kicks > F.kicks0 && F.kick === null) F.kick = +t.toFixed(1);
     if (s.breaches > F.breaches0 && F.breach === null) { F.breach = +t.toFixed(1); }
-    if (s.body && s.body.source !== 'none' && !s.body.calibrated) return { tag: 'standing start' };
-    if (F.upright === null) { F.upright = +t.toFixed(1); return { tag: 'ready', note: `the game took "upright" after ${t.toFixed(1)} s` }; }
+    // the standing start: stand until the game says it has "upright". (In the first frames the game has not yet
+    // seen a body at all: that is not "ready". A keyboard player has no body and no standing start.)
+    const keysOnly = !!(mem.lab && mem.lab.persona && mem.lab.persona.keys);
+    if (!keysOnly && !(s.body && s.body.calibrated)) return { tag: 'standing start' };
+    if (F.upright === null) { F.upright = +t.toFixed(1); return { tag: 'ready', note: keysOnly ? 'no body: playing by keys' : `the game took "upright" after ${t.toFixed(1)} s` }; }
     if (F.breach !== null && !F.said) { F.said = true; return { tag: 'first breach', note: `first breach ${F.breach} s after the first frame${F.breachM ? ` (${F.breachM.toFixed(1)} m)` : ''}` }; }
     if (F.breach !== null && t > F.breach + 6) return { tag: 'done', done: true };
 
