@@ -482,7 +482,8 @@ export default defineModule({
         if (ready) {
           if (trial) cue = trial.cue();
           else if (taught < 3 && store.data.leaps < 6) {
-            if (d.phase === 'air') cue = { text: 'Stand tall and still', glyph: 'stand' };
+            if (core.hopRun > 0) cue = null; // skipping: the game asks nothing
+            else if (d.phase === 'air') cue = { text: 'Stand tall and still', glyph: 'stand' };
             else if (core.diving) cue = core.shallow() ? { text: 'Shallow here: swim out to deeper water for a real leap', glyph: 'squat' }
               : core.coil >= 0.999 ? { text: 'Now stand up, fast!', glyph: 'burst' } : { text: 'Hold…', glyph: 'squat' };
             else if (core.surge.tier >= 1) cue = { text: 'Squat to dive, then stand up fast', glyph: 'squat' };

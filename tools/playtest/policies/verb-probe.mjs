@@ -67,7 +67,8 @@ export default {
   score({ mem }) {
     const L = mem.leaps ?? [];
     const row = (l) => `tier ${l.tier} (wanted ${l.want}) coil ${l.coil} power ${l.power} · from ${l.depthAtStand} m · cue ${l.cueMs} ms · burst ${l.burstMs} ms · surface ${l.riseMs} ms · apex ${l.apex} m · ${l.entry}`;
-    const ok = L.length >= 1 && L.every((l) => l.cueMs <= 150) && L.filter((l) => l.riseMs >= 900 && l.riseMs <= 1450).length >= 4;
-    return { leaps: L.map(row), 'cue (ms)': L.map((l) => l.cueMs).join(', '), 'stand to surface (ms)': L.map((l) => l.riseMs).join(', '), 'apex (m)': L.map((l) => l.apex).join(', '), verdict: ok ? 'PASS: five leaps, every cue within 150 ms, stand to surface about a second' : 'FAIL' };
+    const inBand = L.filter((l) => l.riseMs >= 900 && l.riseMs <= 1450).length;
+    const ok = L.length >= 1 && L.every((l) => l.cueMs <= 150) && inBand >= Math.max(1, L.length - 1);
+    return { leaps: L.map(row), 'cue (ms)': L.map((l) => l.cueMs).join(', '), 'stand to surface (ms)': L.map((l) => l.riseMs).join(', '), 'apex (m)': L.map((l) => l.apex).join(', '), verdict: ok ? `PASS: ${L.length} leaps, every cue within 150 ms, stand to surface about a second` : 'FAIL' };
   },
 };

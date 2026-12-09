@@ -225,8 +225,13 @@ export const BREACH_CAM = {
   HANG_STRETCH: 1.15,
   /** the squat draws the chase camera in by up to this share of its distance */
   DIVE_CLOSE: 0.22,
-  /** while skipping, the chase eye sits this far above the water behind the dolphin */
+  /** while skipping, the chase eye sits this far above the water behind the dolphin (looked at 2026-12-08: readable) … */
   SKIM_HEIGHT: 1.15,
+  /** … swung this far round to one side (rad). 0 = straight behind, which is what was looked at. About 0.5 would
+   *  show each low arc partly in profile; it could not be looked at (the disk was under the run limit), so it is off */
+  SKIM_YAW: 0,
+  /** … and at this share of the follow distance (1 = unchanged; 0.8 would bring the dolphin closer: not looked at) */
+  SKIM_DIST: 1,
 } as const;
 
 export interface BreachShotPlan {
@@ -587,6 +592,7 @@ export class CameraRig {
     else if (style === 'scenic') distTarget *= 1.08;
     distTarget *= this.distScale;
     if (this.diveClose > 0 && !air) distTarget *= 1 - BREACH_CAM.DIVE_CLOSE * Math.min(1, this.diveClose);
+    if (this.skimLift > 0) distTarget *= 1 - (1 - BREACH_CAM.SKIM_DIST) * Math.min(1, this.skimLift);
     if (this.interiorFollowScale) {
       distTarget *= this.interiorFollowScale(d.x, d.y, d.z);
     }
@@ -620,7 +626,7 @@ export class CameraRig {
     const yawK = 1 - Math.exp(-dt / yawTau);
     this.followYaw += angleDelta(this.followYaw, s.yaw) * yawK;
     if (this.recenterT > 0) this.followYaw += angleDelta(this.followYaw, s.yaw) * Math.min(1, dt / 0.12);
-    const chaseYaw = this.followYaw + this.orbitYaw;
+    const chaseYaw = this.followYaw + this.orbitYaw + (this.skimLift > 0 ? BREACH_CAM.SKIM_YAW * Math.min(1, this.skimLift) : 0);
     const fx = Math.sin(chaseYaw);
     const fz = Math.cos(chaseYaw);
     const height = chaseHeight(bodyY, air, style) * this.compressFactor;
