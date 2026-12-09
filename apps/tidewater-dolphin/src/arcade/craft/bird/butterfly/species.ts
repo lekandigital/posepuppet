@@ -80,6 +80,7 @@ export const BEHAVIOUR: { what: string; grade: Figure['grade']; why: string }[] 
   { what: 'Changes heading quickly, banks little', grade: 'measured', why: 'Jantzen & Eisner 2008; Lund group on banked turns' },
   { what: 'Wanders: every beat throws the path about', grade: 'reconstruction', why: 'erratic flight is measured; its size here is chosen' },
   { what: 'A breeze carries it; it keeps low and in the lee of plants', grade: 'measured', why: 'Gibo & Pallett: in headwinds, flapping within a metre of the ground or grounded' },
+  { what: 'Among plants the breeze is slack: about a third of the open wind at their tops, less below', grade: 'modelled', why: 'the lifted wind profile over vegetation (displacement 0.7 of its height, roughness 0.1 of it) and the exponential profile inside it (Cionco 1965); the bay\'s plants are not a measured canopy' },
   { what: 'Rides rising air', grade: 'measured', why: 'Gibo & Pallett; Gibo 1981: soaring to 300 m and more' },
   { what: 'Flies better warm: basks with wings open, cools in shade', grade: 'measured', why: 'Masters et al. 1988; Kammer 1970. How much it matters by the hour is this game\'s: in the tropics by day, little' },
   { what: 'Lands feet first on flowers and on the ground; rests with wings closed', grade: 'measured', why: 'ordinary behaviour; the time on a flower is not from a measured source' },

@@ -111,6 +111,7 @@ export abstract class FlyingAnimal implements Craft {
   private airKind: 'thermal' | 'slope' | 'none' = 'none';
   private airT = 0;
   private gustT = 0;
+  private inGust = false;
   private wasStalled = false;
   private glideT = 0;
   private glideSaid = false;
@@ -335,8 +336,14 @@ export abstract class FlyingAnimal implements Craft {
     } else this.airT = 0;
     // a gust that is a real share of its own speed
     this.gustT -= dt;
-    if (flying && this.gustT <= 0 && a.gust > Math.max(0.22 * this.polar.minSinkV, 0.35)) { this.gustT = 2.5; this.emit('bird:gust', { species: sp.id, craft: this.id, strength: Math.round(a.gust * 10) / 10 }); }
-    if (flying && this.s.stalled !== this.wasStalled) { this.wasStalled = this.s.stalled; this.emit('bird:stall', { species: sp.id, craft: this.id, stalled: this.s.stalled }); }
+    // (told as it arrives, not for as long as it lasts: in a steady breeze the butterfly's first body flight published one
+    // every two and a half seconds for three minutes)
+    const gusty = Math.max(0.22 * this.polar.minSinkV, 0.35);
+    if (a.gust < 0.7 * gusty) this.inGust = false;
+    if (flying && !this.inGust && this.gustT <= 0 && a.gust > gusty) { this.inGust = true; this.gustT = 2.5; this.emit('bird:gust', { species: sp.id, craft: this.id, strength: Math.round(a.gust * 10) / 10 }); }
+    // (a stall is news for a wing that soars. An insect's wing at a steep angle is how it flies slowly: the butterfly's
+    // first body flight published 58 of these in three minutes, and none of them was an event)
+    if (flying && sp.control.turn === 'bank' && this.s.stalled !== this.wasStalled) { this.wasStalled = this.s.stalled; this.emit('bird:stall', { species: sp.id, craft: this.id, stalled: this.s.stalled }); }
     // a glide: wings held, not beating, for a second and a half
     if (flying && this.s.beatsLeft <= 0 && this.s.open > 0.6) {
       this.glideT += dt;

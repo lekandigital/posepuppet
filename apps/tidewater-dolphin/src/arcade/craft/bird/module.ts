@@ -148,7 +148,7 @@ export default defineModule({
     k.registry.state.add('birds', () => animals.map((c) => ({ id: c.id, home: { x: Math.round(c.home.x * 10) / 10, y: Math.round(c.home.y * 10) / 10, z: Math.round(c.home.z * 10) / 10, on: c.home.on }, choose: CHOOSE[c.id] ?? null, mode: c.mode, aboard: c.aboard, thermals: c.thermals.length })));
 
     let asked = k.flags.get('animal');
-    let armsDown = false, armsT = 0, wasNear: number | null = null;
+    let armsDown = false, armsT = 0, wasNear: number | null = null, dryFor = 0;
 
     k.registry.systems.add({
       id: 'bird',
@@ -160,9 +160,11 @@ export default defineModule({
           if (wasNear !== null) { app.camera.near = wasNear; app.camera.updateProjectionMatrix(); wasNear = null; }
           return;
         }
-        if (wasNear === null) {
-          wasNear = app.camera.near;
-          // the dolphin's lens may be wet from the sea: this is not that lens
+        if (wasNear === null) { wasNear = app.camera.near; dryFor = 1.5; }
+        // the dolphin's lens may be wet from the sea: this is not that lens. (Held dry for a moment, not once: the lens
+        // wets itself on the frame after its camera leaves the water, which is the frame after the player became the animal)
+        if (dryFor > 0) {
+          dryFor -= dt;
           const lens = (app as unknown as { post?: { lens?: { wet?: { value: number } } } }).post?.lens;
           if (lens && lens.wet) lens.wet.value = 0;
         }
