@@ -53,8 +53,9 @@ the limit throughout; the checks now run on the box.
   - The fleet gives each craft the sea at one point. The shell takes two more of her own, 0.42 of
     her length toward bow and stern: she rides the higher of the sea amidships and the sea at her
     ends, trims along her ends, and takes the mean of the three slopes across her. Laden she draws
-    11 cm; empty at her berth 5. Rowing takes 2 of the water query's 64 points in all, and the game
-    with every prompt's craft takes exactly 64: if hers are refused she floats on the one.
+    11 cm; empty at her berth 5. Rowing takes 2 of the water query's 64 points in all (shared with
+    the blades: below), and the game with every prompt's craft takes exactly 64: if rowing's are
+    refused she floats on the one.
   - Against the recording, laden: **no water over her deck anywhere along her at the float or in
     the inner bay.** In the outer bay she ships water over her ends 3 % of the time head-on (at
     most 4 cm) and 29 % beam-on: an 8 m straight hull cannot lie dry in a sea that curves half a
@@ -63,17 +64,18 @@ the limit throughout; the checks now run on the box.
     of the sea's slope as heel. The rowboat, on the fleet's one point, takes 0.6 of it as trim.
 - **The blades meet the water where the water is.** The dip angles were right only for a boat
   lying level at her design draft: under way in a sea one blade rowed the air and the other dug
-  (the first stills of her under way). Each blade is now set every frame against the sea amidships,
-  by its tip: 26 cm under for the pull (the oar slopes down to its tip and a squared blade stands
-  10 cm above its own axis, so that is a blade just covered), 16 cm clear for the recovery, both
-  more the rougher the sea is. Measured in the page, rowing both boats in the inner bay's chop
-  with the sea asked for AT each blade: the tip is under in all but a frame or two of the pull;
-  the whole squared blade is covered in 56 to 79 % of it, and more than 5 cm of its upper edge
-  shows in 18 to 35 %; on the recovery a blade touches the water 0 to 4 % of the time. That is
-  the limit of setting a blade by the sea amidships: the sea at a blade 2.7 m out differs from
-  it by 9 cm rms there (and 15 to 24 further out). To make it exact the blades would need the
-  water query, which has no points left; the shell's two could be shared in time between her
-  ends and the blades of whichever boat is being rowed. Not done.
+  (the first stills of her under way). Each blade is now set every frame against the sea, by its
+  tip: 32 cm under for the pull in the scull and 33 in the rowboat (the oar slopes down to its tip
+  and a squared blade stands 10 cm above its own axis, so that is a blade covered), 16 cm clear
+  for the recovery. **Which sea:** the sea at the blade itself. The sea 2.7 m out from a hull
+  differs from the sea amidships by 9 cm rms in the inner bay and 15 to 24 further out, and with
+  the blades set by the sea amidships some of a squared blade showed in 21 to 44 % of the pull
+  (measured in the page). The water query has no points to spare, so rowing's one pair is shared
+  in time (`craft/row/water.js`): toward the shell's bow and stern, and at the two blades of
+  whichever boat is being rowed, each getting every other answer. Measured in the page after it:
+  the depth of a pulling blade's tip under its own sea went from 0.32 m give or take 0.3 to 0.28
+  give or take 0.07, and on the recovery no blade touched the water. If the query is full, the
+  blades go by the sea amidships and are buried deeper the rougher it is.
 - **A resting rower lays the blades on the water**, and they hold her: 0.13 m/s of drift in a
   7 m/s breeze dead astern. The wind a rowing boat feels is half of Tidewater's (the wind at the
   water in the lee of the island). With the whole of it a rower paddling gently in was blown away
@@ -362,10 +364,11 @@ full size. The third set's sheets are in the run record.
 **Round 4 (06:00), found:**
 - The blade still hung over the water in the close-up. The stills had been right. The oar slopes
   down to its tip and a squared blade stands 10 cm above its own axis: with the tip 14 cm under,
-  about half the blade is in the air. The pull is now set 26 cm under at the tip (25 in the
-  rowboat), and the design angles are worked out the same way, so the handles the rig predicts for
-  prompt 12 are the handles drawn. **Not looked at since**; measured instead (see "The blades meet
-  the water where the water is").
+  about half the blade is in the air. The pull is now set by the tip (32 cm under in the scull,
+  33 in the rowboat, after measuring where a squared blade's upper edge came), the design angles
+  are worked out the same way, so the handles the rig predicts for prompt 12 are the handles
+  drawn, and the blades ask the sea where it stands at the blades. **Not looked at since**;
+  measured instead (see "The blades meet the water where the water is").
 - From the chase camera under way: a splash and a little white water at each blade; not too much.
 
 **What a still cannot tell** and no clip exists to tell: the surge on each stroke, the water
@@ -402,10 +405,10 @@ Lines are in `COORDINATION/HUMAN_TEST_ADDITIONS.md` (03-oars).
 | An empty boat rides light | A 14 kg shell drawing 13 cm with nobody in her looked half sunk at the berth |
 | A rowing boat is home within 23 m of her berth | The fleet's 16 m left a boat that had stopped on the sea side of the float with no way to step off |
 | The shell rides the higher of the sea amidships and the sea at her ends | A straight hull cannot follow a sea that curves under her and the renderer does not let her part it. Of the two ways to be wrong, bridging a trough (her middle a little clear) reads as a boat; her deck through a crest reads as a fault. Chosen against the recorded sea: the mean of three points put her deck under 16 to 51 % of the time in the outer bay, the envelope 3 to 29 % |
-| Each blade is set against the sea amidships, not against the hull | The design angles rowed the air on one side. The sea amidships is a better guide to the sea at a blade than amidships plus the slope there (recorded: 9 cm against 20), and there are no query points for the blades themselves |
+| Each blade is set against the sea at that blade, and the two query points take turns | The design angles rowed the air on one side; the sea amidships left part of a blade showing a third of the time. There are no query points to add, but the sea is slow beside the query: two jobs sharing one pair of points lose nothing that can be seen |
 | A rowing boat feels half the wind, and a resting rower lays the blades on the water | The whole of a 7 m/s breeze sails a shell with 3.5 N of drag at 1 m/s off at over a metre a second and beat a rower paddling in. Half is the wind at the water in the lee of the island; blades on the water are what a sculler does to sit still |
 | White water where a pulling blade's loom enters the sea | So that the pull can be seen from the chase camera, 6 m astern, where the blades are a few pixels |
-| The pull's depth is given by the blade's tip, 26 cm under | A depth given for the blade's middle on its axis leaves the upper half of a squared blade in the air on a sloping oar. I mistook that for clear water for an hour; the stills were right |
+| The pull's depth is given by the blade's tip, 32 cm under | A depth given for the blade's middle on its axis leaves the upper half of a squared blade in the air on a sloping oar. I mistook that for clear water for an hour; the stills were right |
 | A boat in hand stays where she is while the free camera is out | The fleet passes "not active" for its craft in hand then; taken as "nobody aboard" it sent her home |
 | The tests run on the box first; the real tapes do not go there | Lekan's instruction of 2026-12-08 (box first). The tapes are private landmark recordings of real people and stay on the Mac; the three tests that read them are run there |
 
@@ -432,8 +435,7 @@ Lines are in `COORDINATION/HUMAN_TEST_ADDITIONS.md` (03-oars).
    (raised near home instead; a request to the kernel is filed); the rowboat still lies hidden
    behind the M.33 (a layout question for Lekan from Keel); the scull's regatta runs out to sea,
    where she ships water over her ends 7 % of the time (a request to 08 and 02 about weather is
-   filed); the blades are set against the sea amidships, not the sea at each blade (the water
-   query has no points to spare); no real tape of a rower who hinges, or of one side-on, exists.
+   filed); no real tape of a rower who hinges, or of one side-on, exists.
 
 ## For First Light
 
@@ -444,7 +446,8 @@ Lines are in `COORDINATION/HUMAN_TEST_ADDITIONS.md` (03-oars).
 - New flags: `rowStance`, `rowEvent`, `rowBegin`, `rowReach`. New state blocks: `row`, `rowEvents`.
 - One new bus name, `row:release { craft, speed }`, declared by module augmentation in
   `craft/row/module.ts`: fold it into `kernel/events.ts`. The craft telemetry gained `wet`.
-- Two water-query points, slot name `arcade:row:scull`. Measured on this branch with five craft:
+- Two water-query points, slot name `arcade:row`, shared in time between the shell's ends and the
+  blades in hand (`craft/row/water.js`). Measured on this branch with five craft:
   50 points taken before rowing's two (the vendored boat's hull 32, wildlife 8, one each for the
   camera, whale, walker, dolphin and bobber, five for the fleet). With 02's nine and 05's three
   craft the game takes exactly 64. Rowing asks on its first frame, so it is the one refused if
