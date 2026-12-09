@@ -523,7 +523,27 @@ counted none, as it should.
 | S.6B, two laps round both islands (shared, 47 fps) | **PASS, 535 s.** 131.2 s wide, then 123.1 s beside the ghost; both clean, both inside her second mark (2:14) |
 | M.33, the scenic return card (shared, 44 fps) | The sortie **passed** (256 s) but **the card never got its number**: a fault. A card's clock is run by 02's director; begun by `?flyEvent` nobody ran it, and had it run, the card would have finished at the berth before take-off. Fixed in `65cc137` (she must have flown since the card began; the flag runs its own clock). PENDING-RETURN-RERUN |
 
-**Captured runs** (through the frame mirror): PENDING-CAPTURE
+**Captured runs** (through the frame mirror; the card shared throughout, so the picture can
+trail the read-outs by up to two seconds). All six pass, and each left a whole video, a contact
+sheet, and a short clip cut by `fly-clips.mjs` at the moments its own log names (the engine
+starting and the cast-off at the float, on the step and off the water, the first pylon or the
+turn back, the alighting, stepping off at the float):
+
+| Run | World, commit | Result |
+|---|---|---|
+| M.33 sortie | original island, `6dff7b9` | PASS |
+| S.6B, two laps | original island, `6dff7b9` | PASS: 89.4 s wide, 75.6 s beside the ghost |
+| M.C.72 sortie | original island, `6dff7b9` | PASS |
+| M.33 sortie | Moanara trial build, `72976b6` | PASS |
+| S.6B, two laps | Moanara trial build, `72976b6` | PASS: 131.2 s wide, 123.2 s beside the ghost |
+| M.C.72 sortie | Moanara trial build, `72976b6` | PASS |
+
+The contact sheets were looked at frame by frame: the dolphin under the float with the hulls
+above her, the help card on boarding, the three aircraft at the float as one is cast off, the
+wake and spray on the run, "Flying is a rest: no active minutes are counted up here", the lap
+clock and the ghost, the islands ahead on the way home, the taxi in beside the pier. The videos
+are in the store (`evidence/04-seaplanes/fly-2026-12-09-<world>-<run>-by-body.mp4`, 110 MB in
+all); the sheets and three of the clips are in the run's record folder in Context Dumps.
 
 **On the Mac (Metal), for compatibility** (`9e055ff`, 2026-12-09 05:22, one play slot, beside
 another session's game: 40 to 56 fps): the M.33, regular player: **PASS, 251 s, no mishap**, with
