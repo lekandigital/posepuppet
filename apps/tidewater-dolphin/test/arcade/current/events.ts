@@ -3,7 +3,7 @@
 // a player whose position the test sets, the real marker kit, and companions that only keep notes.
 //   npx tsx test/arcade/current/events.ts
 import { ok, done } from '../_t';
-import { CALM_SWELL, better, choiceOf, courseNeeds, crossing, formatNumber, gateFrame, otherBodyChance, suitsTheSea, type Companion, type Gate, type OutingContext, type OutingEvent, type PlayerNow } from '../../../src/arcade/director/events';
+import { CALM_SWELL, better, choiceOf, courseNeeds, crossing, cueCoveredBy, formatNumber, gateFrame, otherBodyChance, suitsTheSea, type Companion, type Gate, type OutingContext, type OutingEvent, type PlayerNow } from '../../../src/arcade/director/events';
 import { lineLength, type Pt } from '../../../src/arcade/director/bay';
 import { LIGHTHOUSE_COURSE, againstTheTide, escort, lighthouseRun, narrows, podRun } from '../../../src/arcade/events/current/pace';
 import { breachLineStandIn, crossingStandIn, deepHoldStandIn, porpoiseSprintStandIn } from '../../../src/arcade/events/current/standins';
@@ -462,6 +462,11 @@ const FOLDED: Pt[] = [{ x: 0, z: 0 }, { x: 0, z: 100 }, { x: 5, z: 100 }, { x: 5
   ok('a dip never brings another body in; a swim and a voyage do so more often on a calm day', otherBodyChance('dip', false) === 0 && otherBodyChance('dip', true) === 0
     && otherBodyChance('swim', true) > otherBodyChance('swim', false) && otherBodyChance('voyage', true) > otherBodyChance('voyage', false) && otherBodyChance('voyage', true) < 1);
   ok('and as often as before when the day is not calm', otherBodyChance('swim', false) === 0.35 && otherBodyChance('voyage', false) === 0.75);
+}
+
+// ------------------------------------------------------------------ the cue line under the prompt pill
+{
+  ok('the cue line is covered by somebody else\'s prompt in the pill, and not by its own mirror or an empty pill', cueCoveredBy({ key: 'Enter', text: 'Tie up and step off' }, '~') && !cueCoveredBy({ key: '~', text: 'The crossing.' }, '~') && !cueCoveredBy(null, '~') && !cueCoveredBy({ key: 'Enter', text: '' }, '~'));
 }
 
 // ------------------------------------------------------------------ the words

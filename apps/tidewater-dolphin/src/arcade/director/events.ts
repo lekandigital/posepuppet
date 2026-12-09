@@ -114,6 +114,12 @@ export function suitsTheSea(card: { conditions?: 'calm' | 'any' }, swell: number
   return card.conditions !== 'calm' || swell === null || swell <= CALM_SWELL;
 }
 
+/** The director's cue line lies under Tidewater's prompt pill in the default interface. It is covered
+ *  when the pill holds a prompt that is not the director's own mirror of that line (`ownKey`). */
+export function cueCoveredBy(prompt: { key?: string; text?: string } | null | undefined, ownKey: string): boolean {
+  return !!prompt && !!prompt.text && prompt.key !== ownKey;
+}
+
 /** How often an outing brings another body in (never a dip). On a day the world says is calm, with a
  *  card on offer that asks for calm, more often: a calm day is a day for boats. */
 export function otherBodyChance(length: 'dip' | 'swim' | 'voyage', calmDay: boolean): number {

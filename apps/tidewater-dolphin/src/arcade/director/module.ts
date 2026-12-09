@@ -23,7 +23,7 @@ import { compose, timeline, type EventChoice, type Length, type OutingPlan } fro
 import { Outing } from './Outing';
 import { Luma, SwimBody } from './Luma';
 import { whaleAheadOf, whalePose, type WhaleLike, type WhalePose } from './whale';
-import { CALM_SWELL, better, choiceOf, courseNeeds, formatNumber, isFreeBody, otherBodyChance, suitsTheSea, type Companion, type OutingContext, type OutingEvent, type PlayerNow } from './events';
+import { CALM_SWELL, better, choiceOf, courseNeeds, cueCoveredBy, formatNumber, isFreeBody, otherBodyChance, suitsTheSea, type Companion, type OutingContext, type OutingEvent, type PlayerNow } from './events';
 import { ribbon } from './ribbon';
 import { Postcard } from './postcard';
 import { Lights } from './Lights.js';
@@ -339,9 +339,16 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   // prompt renderer is in use the director's line is shown in that pill too, whenever nothing else
   // has it (a boarding prompt, a craft's hint, the verb's cue). 07's renderers draw `cue` themselves
   // and turn this off by setting arcade.promptInVendorPill = false.
+  // And while somebody else's prompt is in the pill (the fleet's "Tie up and step off", beside the
+  // float) the line beneath is taken away until the pill is free again: the pill covered the middle
+  // of it, and neither could be read (seen in the captured hand-over of 2026-12-09).
+  let cueCovered = false;
   const mirrorCue = (): void => {
     const pr = k.hud.prompt.get();
     const mineNow = !!pr && pr.key === CUE_KEY;
+    const theirs = arcade.promptInVendorPill && cueCoveredBy(pr, CUE_KEY);
+    if (theirs !== cueCovered) { cueCovered = theirs; k.hud.cue.set(theirs || !cueText ? null : { text: cueText }); }
+    else if (theirs && k.hud.cue.get()) k.hud.cue.set(null);
     if (arcade.promptInVendorPill && cueText) { if (!pr || (mineNow && pr.text !== cueText)) k.hud.prompt.set({ key: CUE_KEY, text: cueText }); }
     else if (mineNow) k.hud.prompt.set(null);
   };
