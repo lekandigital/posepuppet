@@ -92,6 +92,9 @@ try {
     await key.tap('KeyK'); await wait(500);
     const opened = await open();
     await shot('sheet-top');
+    // (it follows the system's colour scheme: the same thing in the dark)
+    await page.emulateMedia({ colorScheme: 'dark' }); await wait(300); await shot('sheet-top-dark');
+    await page.emulateMedia({ colorScheme: 'light' }); await wait(200);
     const rows = await page.evaluate(() => { const e = document.querySelector('.fly-sheet'); return e ? { buttons: e.querySelectorAll('button').length, inputs: e.querySelectorAll('input, select').length, keyRows: e.querySelectorAll('tr').length, tall: e.scrollHeight, shown: e.clientHeight } : null; });
     await page.evaluate(() => window.__FLIGHT.set({ preset: 'realistic', profile: 'direct' })); await wait(300);
     await shot('sheet-realistic-direct');

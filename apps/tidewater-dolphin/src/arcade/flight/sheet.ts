@@ -6,13 +6,14 @@
 // flight layer's own settings surface, kept to one file with no dependencies so that moving it is a
 // matter of calling `buildSheet` from somewhere else, or reading `FlightSettings` and drawing it
 // differently). Light and dark both, from the system's colour scheme; plain controls, so Safari and
-// a keyboard work.
+// a keyboard work. It stands above the game's own rail and prompt (which are at 40 to 60) and under
+// its full-page layers (1000 and up): at 40 the rail and the prompt pill were drawn across it.
 
 import { ACTIONS, BINDINGS, UNAVAILABLE, PROFILE_NAMES, defaultSettings, type Action, type FlightSettings, type Profile } from './controls';
 
 const CSS = `
 .fly-sheet{--bg:rgba(250,250,247,.96);--fg:#1b2a33;--dim:#5a6b75;--line:rgba(27,42,51,.16);--acc:#0b6b8a;--chip:rgba(27,42,51,.07);
-  position:fixed;right:16px;top:16px;bottom:16px;width:min(430px,calc(100vw - 32px));z-index:40;display:none;flex-direction:column;
+  position:fixed;right:16px;top:16px;bottom:16px;width:min(430px,calc(100vw - 32px));z-index:800;display:none;flex-direction:column;
   background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.35);
   font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 @media (prefers-color-scheme:dark){.fly-sheet{--bg:rgba(18,26,32,.94);--fg:#e8eef1;--dim:#9db0ba;--line:rgba(232,238,241,.18);--acc:#6fd0ee;--chip:rgba(232,238,241,.09)}}
