@@ -8,7 +8,7 @@ import { canopyShelter } from '../../../src/arcade/craft/bird/butterfly/plants';
 import { IntentReader } from '../../../src/arcade/craft/bird/core/intent';
 import { newFlight, seeded, stillAir, wrapPi, type Species } from '../../../src/arcade/craft/bird/core/types';
 
-import { REACH, AIM, inAim } from '../../../src/arcade/craft/bird/butterfly/flowers';
+import { REACH, AIM, OVER, DROP, inAim } from '../../../src/arcade/craft/bird/butterfly/flowers';
 
 export { REACH, AIM };
 /** how nearly ahead a flower must look before a player trusts it (30 degrees; the game allows 35) */
@@ -18,41 +18,41 @@ const KEY_BEAT_HZ = 2.2; // butterfly/Butterfly.ts keyBeatHz(): a held Space
 export interface Seen { x: number; y: number; z: number; psi: number; vx: number; vz: number; agl: number }
 export interface Point { x: number; y: number; z: number }
 
+/** what the player remembers between looks: going round again after passing it */
+export interface Mem { away?: boolean }
+
 /**
  * The keys a player holds to reach a point. `vx`, `vz`: its speed over the ground, which is
  * what a player sees.
- *   - within its aim (beside the flower, or flying at it from under three metres): draw the wings in (it settles)
- *   - well above it: come down to its height first. Far off: nose down with the wings working (it
- *     comes down two metres a second and still makes its way). Over it: nose down, wings still,
- *     round and round (a spiral a metre or two wide)
- *   - far: hurry, a little above it; if the wind is stopping it, low over the ground where the wind is slack
- *   - near: come on at a walking pace; closing too fast, lean back on the wingbeats; being carried
- *     off, level and beat on
+ *   - within its aim (beside the flower, over it, or flying at it from under three metres: what the
+ *     read-out's Flower row shows): draw the wings in. The animal does the rest
+ *   - hold the flower's own height: nose down when above it, up when below (with the wings working
+ *     it comes down two metres a second and still makes its way)
+ *   - having passed it (it is abeam or behind, and near): straight on until there is room, then
+ *     round and at it again. Turning hard beside it only circles it
+ *   - far off and making no way against the wind: low over the ground, where the wind is slack
  */
-export function keysToward(b: Seen, P: Point): { keys: string[]; settle: boolean } {
-  const d = Math.hypot(P.x - b.x, P.z - b.z), dy = b.y - P.y;
-  const e = wrapPi(Math.atan2(P.x - b.x, P.z - b.z) - b.psi);
-  const keys: string[] = e < -0.15 ? ['KeyD'] : e > 0.15 ? ['KeyA'] : []; // a right turn lowers the heading
-  // within its aim, with a margin (beside it, or ahead of it and near): draw the wings in
-  const d3 = Math.hypot(d, dy), ahead = d3 > 1e-3 ? ((P.x - b.x) * Math.sin(b.psi) + (P.z - b.z) * Math.cos(b.psi)) / d3 : 1;
-  const settle = d3 < 0.85 * REACH || (d3 < 0.9 * AIM && ahead > AIM_SURE);
-  if (settle) return { keys: [...keys, 'KeyQ'], settle };
-  if (b.agl < 0.12) return { keys: [...keys, 'KeyW', 'Space'], settle };               // never into the ground
+export function keysToward(b: Seen, P: Point, mem: Mem = {}): { keys: string[]; settle: boolean } {
+  const dx = P.x - b.x, dz = P.z - b.z, d = Math.hypot(dx, dz), dy = b.y - P.y, d3 = Math.hypot(d, dy);
+  const fx = Math.sin(b.psi), fz = Math.cos(b.psi);
+  const e = wrapPi(Math.atan2(dx, dz) - b.psi);
+  const toward = d > 1e-3 ? (dx * fx + dz * fz) / d : 1;                                // 1 dead ahead … −1 behind, over the ground
+  const turn: string[] = e < -0.15 ? ['KeyD'] : e > 0.15 ? ['KeyA'] : [];               // a right turn lowers the heading
+  // within its aim, with a margin on each figure
+  const settle = d3 < 0.85 * REACH || (d < 0.8 * OVER && dy > 0 && dy < 0.9 * DROP) || (d3 < 0.9 * AIM && (dx * fx + dz * fz) / Math.max(d3, 1e-3) > AIM_SURE);
+  if (settle) return { keys: [...turn, 'KeyQ'], settle };
+  if (b.agl < 0.12) return { keys: [...turn, 'KeyW', 'Space'], settle };                 // never into the ground
+  if (!mem.away && d < 2.5 && toward < 0.2) mem.away = true;
+  else if (mem.away && (d > 4.5 || toward > 0.8)) mem.away = false;
+  const keys = mem.away ? [] : turn;
   // how fast it is closing on the flower over the ground (the wind is in this: it is what the eye sees)
-  const closing = d > 1e-3 ? (b.vx * (P.x - b.x) + b.vz * (P.z - b.z)) / d : 0;
-  let pitch = 0, beat = true;
-  if (dy > 1.3) { pitch = -1; beat = d > 2.5 ? closing <= 3 : closing < -0.5; }        // too high: down first
-  else if (d > 2.5) {
-    // making no way against the wind: down to within a hand or two of the ground, where it is slack, and on from there
-    if (closing < 1 && d > 4) pitch = b.agl > 0.9 ? -1 : b.agl < 0.4 ? 1 : 0;
-    else pitch = b.y < P.y + 0.4 ? (closing < 1 ? 0 : 1) : 0;
-  } else {
-    const want = P.y + 0.15, high = b.y > want + 0.35;
-    pitch = closing > 1.4 ? 1 : closing < 0.5 ? (b.y < want ? 0 : -1) : b.y < want ? 1 : 0;
-    beat = !(high && closing > 0.5);
-  }
+  const closing = d > 1e-3 ? (b.vx * dx + b.vz * dz) / d : 0;
+  let pitch = 0;
+  // making no way against the wind: down to within a hand or two of the ground, where it is slack, and on from there
+  if (!mem.away && closing < 1 && d > 6 && Math.abs(e) < 0.5) pitch = b.agl > 0.9 ? -1 : b.agl < 0.4 ? 1 : 0;
+  else pitch = dy > 0.35 ? -1 : dy < -0.15 ? 1 : 0;
   if (pitch > 0) keys.push('KeyW'); else if (pitch < 0) keys.push('KeyS');
-  if (beat) keys.push('Space');
+  keys.push('Space');
   return { keys, settle };
 }
 
@@ -80,7 +80,7 @@ export function approach(sp: Species, seed: number, P: Point, wind: { x: number;
   s.vz = tr.v * Math.cos(start.psi); s.vx = tr.v * Math.sin(start.psi); s.theta = tr.theta;
   const rand = seeded(seed), a = stillAir();
   let far = 0, top = 0, settle = false;
-  const seen: Seen[] = [];
+  const seen: Seen[] = [], mem: Mem = {};
   // the keys go through the game's own reader, as they do in the page (a held Space is the species' own rhythm of beats)
   const reader = new IntentReader(), held = new Set<string>(), was = new Set<string>();
   const keys = { down: (c: string) => held.has(c), hit: (c: string) => held.has(c) && !was.has(c) };
@@ -90,7 +90,7 @@ export function approach(sp: Species, seed: number, P: Point, wind: { x: number;
     // what the player sees is `player.lag` old; they decide every `player.every`
     seen.push({ x: s.x, y: s.y, z: s.z, psi: s.psi, vx: s.vx, vz: s.vz, agl: s.y - G });
     if (i % Math.max(1, Math.round(player.every * 60)) === 0) {
-      const k = keysToward(seen[Math.max(0, seen.length - 1 - Math.round(player.lag * 60))], P);
+      const k = keysToward(seen[Math.max(0, seen.length - 1 - Math.round(player.lag * 60))], P, mem);
       held.clear(); for (const c of k.keys) held.add(c); settle = k.settle;
     }
     // (the wings drawn in: the game settles it if a flower is within reach of where it IS)

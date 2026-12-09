@@ -5,7 +5,7 @@
 import { ok, done } from '../_t';
 // @ts-expect-error vendored plain JS, read only
 import { buildHeliconia, buildStrelitzia } from '../../../vendor/tidewater/src/world/vegetation/PlantGeometry.js';
-import { heliconiaPerches, strelitziaPerches, placePerches, Perches, inAim, REACH, AIM, type PerchLocal } from '../../../src/arcade/craft/bird/butterfly/flowers';
+import { heliconiaPerches, strelitziaPerches, placePerches, Perches, inAim, REACH, AIM, OVER, DROP, type PerchLocal } from '../../../src/arcade/craft/bird/butterfly/flowers';
 import { findPatch } from '../../../src/arcade/craft/bird/shared/home';
 import { r3 } from './_fly';
 
@@ -62,7 +62,9 @@ const nearest = (V: Float32Array[], p: PerchLocal) => Math.min(...V.map((v) => M
   ok('a flower a metre off is within its aim wherever it is: ahead, abeam, behind, below', A(0, 1) && A(90, 1) && A(180, 1) && inAim(0, -1, 0.2, 0, 1));
   ok('ahead of it, one is within its aim out to three metres and no further', A(0, 2.9) && !A(0, 3.1) && REACH === 1.1 && AIM === 3);
   ok('no more than 35 degrees off the way it is heading', A(30, 2.5) && A(-30, 2.5) && !A(40, 2.5) && !A(180, 1.5) && !A(90, 1.3));
-  ok('a flower ahead and a little below or above counts; one far below does not (it is flying over it)', A(0, 2.5, -1.5) && A(0, 2.5, 1.2) && !A(0, 1.5, -2));
+  ok('a flower ahead and a little below or above counts', A(0, 2.5, -1.5) && A(0, 2.5, 1.2));
+  ok('over a flower (within 0.8 m across, no more than 2 m above it) it drops onto it, whichever way it is heading', inAim(0.5, -1.8, 0.5, 0, 1) && inAim(-0.5, -1.5, -0.4, 1, 0) && OVER === 0.8 && DROP === 2);
+  ok('  not from higher, not from further across, and never up onto one above it', !inAim(0.3, -2.3, 0.3, 0, 1) && !inAim(1.0, -1.5, 0.6, 1, 0) && !inAim(0.3, 1.5, 0.3, 1, 0));
   // the index gives the one most nearly ahead of those within aim
   const P = new Perches([{ x: 0, y: 0, z: 0, s: 1, yaw: 0 }, { x: 4, y: 0, z: 0, s: 1, yaw: 1 }], []);
   const f = P.all[0], g = P.all.find((p) => p.plantIndex === 1)!;

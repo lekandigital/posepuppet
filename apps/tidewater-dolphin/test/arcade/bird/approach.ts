@@ -59,7 +59,7 @@ const mid = (a: number[]): number => [...a].sort((x, y) => x - y)[Math.floor(a.l
   const F = { x: 0, y: 0.5 + 2.1, z: 0 };
   const near = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => approach(sp, 900 + s, F, WIND, GARDEN, { x: 3, y: 2.5, z: -4, psi: 2 }, 60, PERSON));
   const high = [1, 2, 3, 4, 5, 6].map((s) => approach(sp, 700 + s, F, WIND, GARDEN, { x: 10, y: 10, z: 25, psi: 0.4 }, 90, PERSON));
-  ok('a person\'s reactions are enough: from five metres off, every flight settles within 20 s', near.every((r) => r.ok && r.t < 20), near.map((r) => r2(r.t)));
+  ok('a person\'s reactions are enough: from five metres off, every flight settles within 30 s, most within 10', near.every((r) => r.ok && r.t < 30) && mid(near.map((r) => r.t)) < 10, near.map((r) => r2(r.t)));
   ok('  and from ten metres up and downwind within 60 s', high.every((r) => r.ok && r.t < 60), high.map((r) => r2(r.t)));
   // slower still (a decision every 0.3 s on what is 0.4 s old), in the air the home garden really has (it lies in the
   // island's wake: a third of the wind; read from the page by bird-probe.mjs on 2026-12-09)

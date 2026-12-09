@@ -189,28 +189,26 @@ export function policy(s, t, mem, goal) {
 
   // ================================================================== the butterfly
   const perches = () => (W ? W.animals.find((c) => c.id === 'butterfly').perches.all : []);
-  // toward a point, by body (the rule test/arcade/bird/_keys.ts flies offline): lean for the heading; down to its height first; hurry when far;
-  // near, come on at a walking pace over the ground (lean back on the wingbeats when closing fast, level and beat on when the
-  // breeze is carrying it off); arms down when within reach
-  const toPoint = (P, reach, tag) => {
-    const d = Math.hypot(P.x - b.x, P.z - b.z), dy = b.y - P.y;
+  // toward a point, by body (the rule test/arcade/bird/_keys.ts flies offline, kept the same by hand): lean for the heading;
+  // hold its own height (lean forward when above it, back when below, beating all the while); within its aim (beside the
+  // flower, over it, or flying at it from under three metres: what the read-out's Flower row shows) arms down, and the
+  // animal does the rest; having passed it, straight on until there is room, then round and at it again; far off and
+  // making no way against the wind, low over the ground. `aim`: is P a flower to settle on (else a place to fly to)
+  const toPoint = (P, aim, tag) => {
+    const dx = P.x - b.x, dz = P.z - b.z, d = Math.hypot(dx, dz), dy = b.y - P.y, d3 = Math.hypot(d, dy);
+    const fx = Math.sin(b.psi), fz = Math.cos(b.psi), e = wrap(Math.atan2(dx, dz) - b.psi);
+    const toward = d > 1e-3 ? (dx * fx + dz * fz) / d : 1;
     const lx = leanTo(bearing(P.x, P.z), 10, 12);
-    // within its aim (beside the flower, or flying at it from under three metres: butterfly/flowers.ts inAim, with a margin)
-    const d3 = Math.hypot(d, dy), ahead = d3 > 1e-3 ? ((P.x - b.x) * Math.sin(b.psi) + (P.z - b.z) * Math.cos(b.psi)) / d3 : 1;
-    if (reach > 0 && (d3 < 0.9 || (d3 < 2.7 && ahead > 0.866))) return { tag: tag + ': arms down', pose: { leanX: lx } };
+    if (aim && (d3 < 0.93 || (d < 0.64 && dy > 0 && dy < 1.8) || (d3 < 2.7 && (dx * fx + dz * fz) / Math.max(d3, 1e-3) > 0.866))) return { tag: tag + ': arms down', pose: { leanX: lx } };
     if (b.agl < 0.12) return { tag: tag + ': up off the ground', pose: { leanX: lx, leanY: -9 }, flap: beat(mem.amp, 1.6) };
-    const closing = d > 1e-3 ? (b.vx * (P.x - b.x) + b.vz * (P.z - b.z)) / d : 0;
-    let pitch = 0, on = true;
-    // well above it: down to its height first (far: leaning forward with the wings working; over it: leaning forward, wings still)
-    if (dy > 1.3) { pitch = -1; on = d > 2.5 ? closing <= 3 : closing < -0.5; }
-    else if (d > 2.5) {
-      // (when the wind is stopping it: within a hand or two of the ground, where the wind is slack)
-      if (closing < 1 && d > 4) pitch = b.agl > 0.9 ? -1 : b.agl < 0.4 ? 1 : 0;
-      else pitch = b.y < P.y + 0.4 ? (closing < 1 ? 0 : 1) : 0;
-    } else { const want = P.y + 0.15, high = b.y > want + 0.35; pitch = closing > 1.4 ? 1 : closing < 0.5 ? (b.y < want ? 0 : -1) : b.y < want ? 1 : 0; on = !(high && closing > 0.5); }
-    const pose = { leanX: lx, leanY: pitch > 0 ? -9 : pitch < 0 ? 7 : 0 };
-    if (on) return { tag: tag + (pitch > 0 ? ': beats, leaning back' : ': beats'), pose, flap: beat(mem.amp, 1.7) };
-    return { tag: tag + ': glide', pose: Object.assign({ armsOut: 1 }, pose) };
+    if (mem.awayOf !== tag) { mem.awayOf = tag; mem.away = false; }
+    if (!mem.away && d < 2.5 && toward < 0.2) mem.away = true; else if (mem.away && (d > 4.5 || toward > 0.8)) mem.away = false;
+    const closing = d > 1e-3 ? (b.vx * dx + b.vz * dz) / d : 0;
+    let pitch = 0;
+    if (!mem.away && closing < 1 && d > 6 && Math.abs(e) < 0.5) pitch = b.agl > 0.9 ? -1 : b.agl < 0.4 ? 1 : 0;
+    else pitch = dy > 0.35 ? -1 : dy < -0.15 ? 1 : 0;
+    const pose = { leanX: mem.away ? 0 : lx, leanY: pitch > 0 ? -9 : pitch < 0 ? 7 : 0 };
+    return { tag: tag + (mem.away ? ': past it, going round' : pitch > 0 ? ': beats, leaning back' : pitch < 0 ? ': beats, leaning forward' : ': beats'), pose, flap: beat(mem.amp, 1.7) };
   };
   switch (mem.phase) {
     case 'bask': {
@@ -244,7 +242,7 @@ export function policy(s, t, mem, goal) {
       if (b.mode === 'landing') return { tag: 'settling' };
       if (!mem.fl) { const all = perches().filter((p) => Math.hypot(p.x - F.home.x, p.z - F.home.z) > 2.5).sort((p, q) => Math.hypot(p.x - F.home.x, p.z - F.home.z) - Math.hypot(q.x - F.home.x, q.z - F.home.z)); mem.fl = all[0] ? { x: all[0].x, y: all[0].y, z: all[0].z, plant: all[0].plant } : null; if (!mem.fl) { go('toGround'); return {}; } }
       if (dtp > 110) { F.flowerMissed = true; go('toGround'); }
-      return toPoint(mem.fl, 0.9, 'to the flower');
+      return toPoint(mem.fl, true, 'to the flower');
     }
     case 'rest': {
       F.restWings = A.craft ? A.craft.wingsOpen : null;
@@ -264,7 +262,7 @@ export function policy(s, t, mem, goal) {
       if (!mem.G) mem.G = { x: b.x + 2, z: b.z + 2 };
       if (dtp > 60) { F.groundMissed = true; go('over'); }
       const d = Math.hypot(mem.G.x - b.x, mem.G.z - b.z), lx = leanTo(bearing(mem.G.x, mem.G.z), 10, 12);
-      if (d < 1.2 && b.agl < 0.5) return { tag: 'low over the ground: arms down', pose: { leanX: lx } };
+      if (d < 6 && b.agl < 0.5) return { tag: 'low over the ground: arms down', pose: { leanX: lx } };
       if (d > 1.2 && b.agl < 0.7) return { tag: 'burst', pose: { leanX: lx, leanY: -6 }, flap: beat(mem.amp, 1.4) };
       if (d > 1.2 && b.agl < 1.3) return { tag: 'burst', pose: { leanX: lx }, flap: beat(mem.amp, 1.1) };
       return { tag: 'glide down', pose: { armsOut: 1, leanX: lx } };
@@ -283,7 +281,7 @@ export function policy(s, t, mem, goal) {
         if (!all[0]) return { tag: 'no more flowers', pose: OUT };
         mem.fl = { x: all[0].x, y: all[0].y, z: all[0].z, plant: all[0].plant }; mem.flKey = key(all[0]);
       }
-      return toPoint(mem.fl, 0.9, 'to a flower');
+      return toPoint(mem.fl, true, 'to a flower');
     }
     case 'wander': {
       // free flight: bursts and glides wherever, turning now and then, coming down on a flower when one is near, lifting off again
@@ -294,7 +292,7 @@ export function policy(s, t, mem, goal) {
       if (b.mode !== 'air') return { tag: b.mode, pose: OUT };
       const leanW = 9 * Math.sin(t / 7) + (Math.hypot(b.x - F.home.x, b.z - F.home.z) > 25 ? leanTo(bearing(F.home.x, F.home.z), 8, 10) : 0);
       const near = A.craft && A.craft.flower;
-      if (near && near.d < 0.8 && Math.floor(t / 23) % 2 === 0) return { tag: 'arms down by a flower' };
+      if (near && near.aim && Math.floor(t / 23) % 2 === 0) return { tag: 'arms down: a flower is within its aim' };
       if (b.agl < 0.8) return { tag: 'burst', pose: { leanX: leanW, leanY: -6 }, flap: beat(mem.amp, 1.4) };
       if (b.agl < 2.2 && Math.floor(t / 2.5) % 2 === 0) return { tag: 'burst', pose: { leanX: leanW }, flap: beat(mem.amp, 1.2) };
       return { tag: 'glide', pose: { armsOut: 1, leanX: leanW } };

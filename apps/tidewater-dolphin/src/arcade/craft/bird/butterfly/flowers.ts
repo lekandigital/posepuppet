@@ -109,18 +109,22 @@ export function placePerches(local: PerchLocal[], rec: PlantRecord, plant: Perch
 
 /**
  * How near a flower must be for drawn-in wings to mean "settle on it". It lands on what it aims at:
- * anything within REACH metres all round (it is beside it), or within AIM metres and no more than
- * 35 degrees off the way it is heading (it is flying at it). The last of the way is the animal's own
- * doing, as it is a real one's: a butterfly coasting at three metres a second turns in a circle wider
- * than REACH, and a player steering at a flower by hand went round it and never onto it.
+ *   - anything within REACH metres all round (it is beside it);
+ *   - a flower under it: within OVER metres across and no more than DROP metres below (it drops onto it);
+ *   - a flower within AIM metres and no more than 35 degrees off the way it is heading (it is flying at it).
+ * The last of the way is the animal's own doing, as it is a real one's. It was needed: a butterfly
+ * coasting at three metres a second turns in a circle wider than REACH and cannot slow without
+ * rising, and a player steering at a flower by hand went round it and over it for ninety seconds
+ * and never onto it (the page's first five keyboard flights and three body flights).
  * [invention: a rule for play]
  */
-export const REACH = 1.1, AIM = 3.0, AIM_COS = Math.cos((35 * Math.PI) / 180);
+export const REACH = 1.1, AIM = 3.0, AIM_COS = Math.cos((35 * Math.PI) / 180), OVER = 0.8, DROP = 2.0;
 
 /** is a flower at (dx, dy, dz) from the butterfly within its aim? fx, fz: its heading (unit, level) */
 export function inAim(dx: number, dy: number, dz: number, fx: number, fz: number): boolean {
   const d = Math.hypot(dx, dy, dz);
   if (d <= REACH) return true;
+  if (dy < 0 && dy >= -DROP && Math.hypot(dx, dz) <= OVER) return true;
   if (d > AIM) return false;
   return (dx * fx + dz * fz) / d >= AIM_COS;
 }

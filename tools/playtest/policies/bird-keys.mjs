@@ -260,33 +260,32 @@ try {
     const others = world.perches.filter((p) => Math.hypot(p.x - world.home.x, p.z - world.home.z) > 2.5).map((p) => ({ ...p, d: Math.hypot(p.x - world.home.x, p.z - world.home.z) })).sort((a, b) => a.d - b.d);
     const F = others[0];
     ok('there is another flower to go to', !!F, F && { plant: F.plant, d: r1(F.d), y: r1(F.y) });
-    // to a point by the keys (the rule test/arcade/bird/_keys.ts flies offline): steer at it; if well above it, down to its
-    // height first (far off: nose down with the wings working; over it: nose down, wings still, round and round); hurry
-    // when far, and keep within a hand or two of the ground when the wind is stopping it; near, come on at a walking pace
-    // (lean back on the wingbeats when closing fast, level and beat on when the breeze is carrying it off); draw the wings
-    // in when within reach
-    const aimed = (b, P) => { const dx = P.x - b.x, dy = P.y - b.y, dz = P.z - b.z, d3 = Math.hypot(dx, dy, dz); return d3 < 0.9 || (d3 < 2.7 && (dx * Math.sin(b.psi) + dz * Math.cos(b.psi)) / d3 > 0.866); };
-    const goTo = (P, reach) => (s) => {
+    // to a point by the keys (the rule test/arcade/bird/_keys.ts flies offline, kept the same by hand): steer at it; hold its
+    // own height (nose down when above it, up when below, wings working); within its aim (beside the flower, over it, or
+    // flying at it from under three metres: what the read-out's Flower row shows) draw the wings in, and the animal does
+    // the rest; having passed it, straight on until there is room, then round and at it again; far off and making no way
+    // against the wind, low over the ground. `aim`: is P a flower to settle on (else a place to fly to)
+    const goTo = (P, aim) => { const mem = {}; return (s) => {
       const b = s.bird;
       if (b.mode !== 'air') return { done: true };
-      const d = Math.hypot(P.x - b.x, P.z - b.z), dy = b.y - P.y;
-      const keys = steer(b.psi, bearing(b, P.x, P.z), 0.15);
-      // within its aim (beside the flower, or flying at it from under three metres: butterfly/flowers.ts inAim, with a margin)
-      if (reach > 0 && aimed(b, P)) return { keys: [...keys, 'KeyQ'] };
-      if (b.agl < 0.12) return { keys: [...keys, 'KeyW', 'Space'] };
-      const closing = d > 1e-3 ? (b.vx * (P.x - b.x) + b.vz * (P.z - b.z)) / d : 0;
-      let pitch = 0, beat = true;
-      if (dy > 1.3) { pitch = -1; beat = d > 2.5 ? closing <= 3 : closing < -0.5; }
-      else if (d > 2.5) {
-        if (closing < 1 && d > 4) pitch = b.agl > 0.9 ? -1 : b.agl < 0.4 ? 1 : 0;
-        else pitch = b.y < P.y + 0.4 ? (closing < 1 ? 0 : 1) : 0;
-      } else { const want = P.y + 0.15, high = b.y > want + 0.35; pitch = closing > 1.4 ? 1 : closing < 0.5 ? (b.y < want ? 0 : -1) : b.y < want ? 1 : 0; beat = !(high && closing > 0.5); }
+      const dx = P.x - b.x, dz = P.z - b.z, d = Math.hypot(dx, dz), dy = b.y - P.y, d3 = Math.hypot(d, dy);
+      const fx = Math.sin(b.psi), fz = Math.cos(b.psi), e = wrap(Math.atan2(dx, dz) - b.psi);
+      const toward = d > 1e-3 ? (dx * fx + dz * fz) / d : 1;
+      const turn = e < -0.15 ? ['KeyD'] : e > 0.15 ? ['KeyA'] : [];
+      if (aim && (d3 < 0.93 || (d < 0.64 && dy > 0 && dy < 1.8) || (d3 < 2.7 && (dx * fx + dz * fz) / Math.max(d3, 1e-3) > 0.866))) return { keys: [...turn, 'KeyQ'] };
+      if (b.agl < 0.12) return { keys: [...turn, 'KeyW', 'Space'] };
+      if (!mem.away && d < 2.5 && toward < 0.2) mem.away = true; else if (mem.away && (d > 4.5 || toward > 0.8)) mem.away = false;
+      const keys = mem.away ? [] : turn;
+      const closing = d > 1e-3 ? (b.vx * dx + b.vz * dz) / d : 0;
+      let pitch = 0;
+      if (!mem.away && closing < 1 && d > 6 && Math.abs(e) < 0.5) pitch = b.agl > 0.9 ? -1 : b.agl < 0.4 ? 1 : 0;
+      else pitch = dy > 0.35 ? -1 : dy < -0.15 ? 1 : 0;
       if (pitch > 0) keys.push('KeyW'); else if (pitch < 0) keys.push('KeyS');
-      if (beat) keys.push('Space');
+      keys.push('Space');
       return { keys };
-    };
+    }; };
     if (F) {
-      r = await fly(90, goTo(F, 0.9), 'to the flower');
+      r = await fly(90, goTo(F, true), 'to the flower');
       const tookS = r.t;
       r = await fly(4, (s) => ({ done: s.bird.mode === 'perched' }), 'settling');
       r.t = tookS;
@@ -304,13 +303,14 @@ try {
     r = await fly(2, (s) => ({ done: s.bird.mode === 'air' }));
     const G = { x: (st.bird.x + world.home.x) / 2 + 1.5, z: (st.bird.z + world.home.z) / 2 + 1.5 };
     const Gp = await page.evaluate(([x, z]) => ({ x, y: window.__app.terrainData.heightAt(x, z) + 0.05, z }), [G.x, G.z]);
+    const toGround = goTo({ x: Gp.x, y: Gp.y + 0.25, z: Gp.z }, false);
     r = await fly(60, (s) => {
       const b = s.bird;
       if (b.mode !== 'air') return { done: true };
       const d = Math.hypot(Gp.x - b.x, Gp.z - b.z);
-      // low over the place: wings in, and it comes down on the ground
-      if (d < 1.3 && b.agl < 0.5) return { keys: ['KeyQ'] };
-      return goTo({ x: Gp.x, y: Gp.y + 0.25, z: Gp.z }, 0)(s);
+      // low over the ground near the place: wings in, and it comes down on it
+      if (d < 6 && b.agl < 0.5) return { keys: ['KeyQ'] };
+      return toGround(s);
     }, 'down to the ground');
     r = await fly(4, (s) => ({ done: s.bird.mode === 'perched' }));
     const gl = events.filter((e) => e.type === 'bird:land').at(-1);

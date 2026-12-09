@@ -9,8 +9,8 @@
 //   takeoff   the legs push, the first downstroke.
 //   air       the shared core. The player sets the rhythm and strength of BURSTS; the wings beat
 //             9.8 times a second whatever the arms do. Arms wide: a glide. Lean: a new heading.
-//   landing   arms down (or Q) beside a flower or flying at one from under three metres (flowers.ts
-//             inAim), or low over the ground: it goes to it, feet first, and settles. With nothing
+//   landing   arms down (or Q) beside a flower, over one, or flying at one from under three metres
+//             (flowers.ts inAim), or low over the ground: it goes to it, feet first, and settles. With nothing
 //             near, closed wings are just a fall, until they open again.
 //
 // It cannot settle on water: it touches and lifts away (a gentle rule; a real one would be lost).
@@ -49,7 +49,7 @@ export const MODELS: Record<string, ButterflyModel> = {
   },
 };
 
-export { REACH, AIM } from './flowers';
+export { REACH, AIM, OVER, DROP } from './flowers';
 
 export class ButterflyCraft extends FlyingAnimal {
   boardText = 'Fly as the butterfly';
@@ -308,7 +308,7 @@ export class ButterflyCraft extends FlyingAnimal {
       { move: 'Arms held wide', does: 'A glide between bursts.' },
       { move: 'Lean sideways (or tilt your arms)', does: 'A new heading, at once.' },
       { move: 'Lean back / forward', does: 'Climb / dip.' },
-      { move: 'Arms down, flying at a flower or low over the ground', does: 'It settles there and closes its wings.' },
+      { move: 'Arms down, flying at a flower, over one, or low over the ground', does: 'It settles there and closes its wings.' },
       { move: 'Arms wide while it sits', does: 'Open the wings to the sun. A warm butterfly flies better.' },
       { move: 'Both arms straight up, held, at rest', does: 'Leave it.' },
       { move: 'Keys', does: 'Space burst of beats / lift off · A D turn · W S climb / dip · Q settle, close the wings · Shift open the wings at rest · C view · R home · Backspace leave' },
