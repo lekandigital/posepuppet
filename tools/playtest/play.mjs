@@ -131,7 +131,9 @@ try {
     if (p.t - lastMem >= 5000) { lastMem = p.t; const mb = await page.evaluate(() => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 2 ** 20) : null)).catch(() => null); if (mb !== null) memory.push({ t: Math.round(p.t), mb }); }
     if (stillEvery && p.t - lastStill >= stillEvery * 1000) {
       lastStill = p.t;
-      const s = await still(page, resolve(outDir, 'stills', `${String(Math.round(p.t)).padStart(8, '0')}.jpg`), { quality: 80 }).catch((e) => { errors.push(`still: ${String(e.message || e).slice(0, 120)}`); return null; });
+      // (the mirror, where one is needed, is installed by the first still and left in place at four frames a second:
+      // installing and removing it for each still costs more and showed black frames)
+      const s = await still(page, resolve(outDir, 'stills', `${String(Math.round(p.t)).padStart(8, '0')}.jpg`), { quality: 80, keepMirror: true }).catch((e) => { errors.push(`still: ${String(e.message || e).slice(0, 120)}`); return null; });
       if (s && s.lagMs >= 0) stillLags.push(s.lagMs);
     }
     if (p.done && doneAt === null) doneAt = p.t;

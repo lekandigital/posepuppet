@@ -129,6 +129,10 @@ export async function still(page, path, { quality = 84, keepMirror = false } = {
   if (mirrorWanted()) {
     const r = await page.evaluate(installMirror, { fps: 4 }).catch(() => null);
     mine = !!(r && r.installed);
+    // The first read-back after installing can be of a texture the engine has not drawn into yet: black. (Seen on
+    // 2026-12-09: two of seven stills of a soak were black.) So a mirror installed just now is given one frame to
+    // throw away before the one that is waited for.
+    if (mine) await page.evaluate(mirrorFresh).catch(() => -1);
     lagMs = await page.evaluate(mirrorFresh).catch(() => -1);
   }
   await page.screenshot({ path, type: 'jpeg', quality });
