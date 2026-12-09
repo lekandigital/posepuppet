@@ -27,6 +27,7 @@ export class StandInFlyer implements Craft {
   speed = 0;
   private x = 0; private y = 0.4; private z = 0; private psi = 0; private v = 0;
   private armsWereUp = false;
+  private overLand = false;
   beats = 0;
 
   constructor(private readonly berth: Berth) { this.moor(); }
@@ -52,7 +53,9 @@ export class StandInFlyer implements Craft {
     this.x += Math.sin(this.psi) * this.v * dt;
     this.z += Math.cos(this.psi) * this.v * dt;
     // over the sea or over the land, never through either
-    const floor = Math.max(ctx.terrain(this.x, this.z), ctx.waterH);
+    const ground = ctx.terrain(this.x, this.z);
+    this.overLand = ground > ctx.waterH;
+    const floor = Math.max(ground, ctx.waterH);
     this.y += (floor + want - this.y) * Math.min(1, dt * 0.7);
     if (this.y < floor + 0.8) this.y = floor + 0.8;
     this.speed = this.v;
@@ -65,7 +68,7 @@ export class StandInFlyer implements Craft {
   canLeave(): { ok: boolean } { return { ok: true }; }
   help(): CraftHelp { return { title: 'Stand-in flyer', lines: [{ move: 'Lean', does: 'turn' }, { move: 'Arms out', does: 'climb' }, { move: 'Arms down through level', does: 'a wing beat' }] }; }
   status(): string { return 'flying'; }
-  telemetry(): Record<string, unknown> { return { heightM: Math.round(this.y * 10) / 10, beats: this.beats, standIn: true }; }
+  telemetry(): Record<string, unknown> { return { heightM: Math.round(this.y * 10) / 10, beats: this.beats, overLand: this.overLand, standIn: true }; }
 }
 
 /** the stand-in as the craft registry takes it: chapter 0, on the water off the float's west end */

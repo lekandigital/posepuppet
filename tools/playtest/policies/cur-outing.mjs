@@ -53,6 +53,15 @@ export default {
     const wobble = 1 + P.jitter * Math.sin(t * 0.83) * Math.sin(t * 0.31 + 1);
     const kickAt = (hz) => ({ hz: clamp(hz * fade * wobble, 0.5, 2.4), amp: P.amp * fade });
 
+    // ---- (cur-freeflight) a body that asks nothing is chosen before anything else, the way a menu
+    // will choose it (07 builds the chooser, which calls the fleet's board(id)): before the standing start
+    if (goal.freeflight && mem.ff === undefined) {
+      const W = window.__ARCADE;
+      const log = W.state(['log', 'flags']);
+      const ok = !!W.fleet.board(goal.freeflight.craft);
+      mem.ff = { stage: ok ? 'air1' : 'none', boarded: ok, chapter: log.log ? log.log.chapter : null, openBay: log.log ? log.log.openBay : null, air1: null, air2: null, n: 0 };
+    }
+
     // ---- the standing start
     if (s.body && s.body.source !== 'none' && !s.body.calibrated) return { tag: `standing start (${s.body.phase})` };
     if (mem.outStart === undefined) { mem.outStart = t; return { tag: 'ready', note: `the game took "upright" after ${t.toFixed(1)} s; persona ${mem.persona}` }; }
@@ -83,6 +92,71 @@ export default {
       const date = cur ? cur.nextDay(gap) : '';
       mem.outStart = t; mem.gateSeen = -1;
       return { tag: 'next day', note: `the clock moved on ${gap} day(s) to ${date}` };
+    }
+
+    // ---- (cur-freeflight) in the air: fly where one likes, and write down anything the game asks
+    if (goal.freeflight && mem.ff && (mem.ff.stage === 'air1' || mem.ff.stage === 'air2')) {
+      const F = mem.ff, W = window.__ARCADE, K = A.mode === 'arcade' ? A.craft : null, G = goal.freeflight;
+      if (!K || K.id !== G.craft) { F.stage = 'lost'; return { tag: 'not aboard the flyer', note: `expected to be flying the ${G.craft}; mode ${A.mode}` }; }
+      if (!F[F.stage]) {
+        F[F.stage] = { t0: t, clock0: C.t || 0, phase0: C.phase, i0: C.i, along0: C.along, active0: A.session.activeSec, kicks0: A.session.kicks, beats0: K.beats || 0, left: { x: s.x, z: s.z }, asked: [], phases: {}, aside: 0, notAside: 0, free: 0, out: 0, bide: 0, steps: 0, lumaFarthest: 0, clockMoved: 0, overLand: 0, far: 0, activeFlap: 0, activeGlide: 0, chapterLine: 0, landing: false };
+        return { tag: F.stage === 'air1' ? 'in the air before setting off' : 'taking wing in the middle of the outing', note: F.stage === 'air1' ? `chose the ${G.craft} before the standing start was over (log chapter ${F.chapter}, open bay ${F.openBay}); the current is ${C.phase}` : `chose the ${G.craft} ${C.segT} s into a ${C.kind} (the outing's clock reads ${C.t} s)` };
+      }
+      const R = F[F.stage], el = t - R.t0, H = W.state(['hud']).hud || {};
+      // anything that asks, offers a target, times, or ends
+      const ask = (what) => { if (R.asked.length < 12 && R.asked.indexOf(what) < 0) R.asked.push(what); };
+      if (C.cue) ask(`cue: ${C.cue}`);
+      if (H.cue && H.cue.text) ask(`cue slot: ${H.cue.text}`);
+      for (const key of Object.keys(H.number || {})) ask(`number: ${key}`);
+      if (A.card) ask(`card: ${A.card}`);
+      for (const m of A.markers || []) if (m.id.indexOf('cur:gate') === 0 || m.id === 'cur:home') ask(`marker: ${m.id}`);
+      if (C.run) ask(`event running: ${C.run.id}`);
+      if (H.prompt && /later page of the log/.test(H.prompt.text || '') && /flyer/i.test(H.prompt.text)) R.chapterLine++;
+      R.steps++; R.phases[C.phase] = (R.phases[C.phase] || 0) + 1;
+      if (C.aside) R.aside++; else R.notAside++;
+      if (C.free) R.free++;
+      if (el > 3) { if (C.out) R.out++; if (C.luma && C.luma.mode === 'bide') R.bide++; R.n3 = (R.n3 || 0) + 1; if (C.luma) R.lumaFarthest = Math.max(R.lumaFarthest, Math.hypot(C.luma.x - R.left.x, C.luma.z - R.left.z)); }
+      R.clockMoved = Math.max(R.clockMoved, Math.abs((C.t || 0) - R.clock0));
+      if (K.overLand) R.overLand += dt;
+      R.far = Math.max(R.far, Math.hypot(K.x - R.left.x, K.z - R.left.z));
+      // where to: a round of the bay that crosses the shore, then back to where the water was left
+      const span = F.stage === 'air1' ? G.first : G.second;
+      const round = [[20, 140], [-70, 165], [-150, 95], [-95, 5], [-25, -30], [75, 45], [40, 120]];
+      const to = (x, z) => { let e = Math.atan2(x - K.x, z - K.z) - K.psi; e = Math.atan2(Math.sin(e), Math.cos(e)); return clamp(e * 22, -12, 12); };
+      const flapping = el < span * 0.4;
+      if (flapping) R.activeFlap = A.session.activeSec - R.active0; else R.activeGlide = A.session.activeSec - R.active0 - R.activeFlap;
+      if (el < span) {
+        const w = round[Math.min(round.length - 1, R.wp || 0)];
+        if (Math.hypot(w[0] - K.x, w[1] - K.z) < 28) R.wp = ((R.wp || 0) + 1) % round.length;
+        // wing beats for the first two-fifths (active minutes, honestly counted), then a glide with the arms in
+        return flapping ? { tag: 'flying: beating', pose: { leanX: to(w[0], w[1]), armsOut: 1, armsUp: 0.5 }, flap: { hz: 0.8, amp: 0.45 } } : { tag: 'flying: gliding', pose: { leanX: to(w[0], w[1]) } };
+      }
+      // back over open water, and down: a dolphin again where one comes down
+      const home = F.stage === 'air1' ? { x: 4, z: 96 } : R.left;
+      if (Math.hypot(home.x - K.x, home.z - K.z) > 26 && el < span + 90) return { tag: 'flying back to the water', pose: { leanX: to(home.x, home.z) } };
+      R.kicks = A.session.kicks - R.kicks0; R.beats = (K.beats || 0) - R.beats0; R.seconds = +el.toFixed(1);
+      R.clockEnd = C.t || 0; R.phaseEnd = C.phase;
+      W.fleet.leave(true);
+      F.landedAt = t;
+      const was = F.stage;
+      F.stage = was === 'air1' ? 'swim1' : 'swim2';
+      return { tag: 'down into the water', note: `${R.seconds} s in the air (${Math.round(R.far)} m from where the water was left, ${Math.round(R.overLand)} s over land, ${R.beats} wing beats): asked ${R.asked.length ? R.asked.join(' | ') : 'nothing'}; the current was ${Object.keys(R.phases).join('/')}, its clock moved ${R.clockMoved.toFixed(1)} s; Luma bided ${R.n3 ? Math.round((100 * R.bide) / R.n3) : 0} % of the time, never more than ${Math.round(R.lumaFarthest)} m from there` };
+    }
+    if (goal.freeflight && mem.ff && (mem.ff.stage === 'swim1' || mem.ff.stage === 'swim2')) {
+      const F = mem.ff;
+      // what the current does once they are in the water again (looked at for a few seconds, then play goes on)
+      const key = F.stage === 'swim1' ? 'after1' : 'after2';
+      if (!F[key]) F[key] = { started: false, resumed: false, lumaCame: -1 };
+      const el = t - F.landedAt;
+      if (C.phase !== 'offered' && C.phase !== 'none') F[key].started = true;
+      if (!C.aside) F[key].resumed = true;
+      if (F[key].lumaCame < 0 && C.luma && C.luma.mode !== 'bide') F[key].lumaCame = +el.toFixed(1);
+      // the second flight: in the middle of the first rest
+      if (F.stage === 'swim1' && C.phase === 'easy' && C.kind === 'rest' && C.segT > 5 && A.mode === 'dolphin') {
+        const ok = !!window.__ARCADE.fleet.board(goal.freeflight.craft);
+        F.stage = ok ? 'air2' : 'none';
+        return { tag: 'taking wing', note: ok ? 'boarded the flyer in the middle of a rest' : 'could NOT board the flyer in the middle of a rest' };
+      }
     }
 
     // ---- what the player can see, kept for the report

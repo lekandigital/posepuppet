@@ -73,9 +73,16 @@ import type { EventChoice } from '../../../../src/arcade/director/compose';
 
 interface BayFixture { x0: number; z0: number; step: number; nx: number; nz: number; depth: number[][]; water: string[] }
 
+/** the home water of the Moanara Isles, from that world's terrain on the same grid (bay-depth-moanara-8m.json; see _make-moanara-fixture.mjs) */
+export function moanaraWater(): Water { return bayWater('bay-depth-moanara-8m.json'); }
+/** how faithfully the Moanara fixture's way of reckoning reproduces the recorded original bay, and where that world's lighthouse stands */
+export function moanaraNote(): { agreement: { percent: number; cells: number; waterOnlyByTerrain: number; waterOnlyInGame: number; meanDepthDifferenceM: number }; note: string } {
+  return JSON.parse(readFileSync(join(HERE, 'bay-depth-moanara-8m.json'), 'utf8'));
+}
+
 /** the real bay's water, from its depths as recorded on an 8 m grid (bay-depth-8m.json): the nearest cell */
-export function bayWater(): Water {
-  const F = JSON.parse(readFileSync(join(HERE, 'bay-depth-8m.json'), 'utf8')) as BayFixture;
+export function bayWater(file = 'bay-depth-8m.json'): Water {
+  const F = JSON.parse(readFileSync(join(HERE, file), 'utf8')) as BayFixture;
   const cell = (x: number, z: number): { i: number; j: number } | null => {
     const i = Math.round((x - F.x0) / F.step), j = Math.round((z - F.z0) / F.step);
     return i < 0 || j < 0 || i >= F.nx || j >= F.nz ? null : { i, j };

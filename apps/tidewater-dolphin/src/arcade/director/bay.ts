@@ -55,6 +55,32 @@ export const ANCHORS: AnchorDef[] = [
   { id: 'point', name: 'the lighthouse point', x: 186, z: 334, finish: { hours: [[6, 11], [19.5, 24]], face: -0.5, line: 'Off the point, under the lighthouse.' } },
 ];
 
+/** The two worlds this water can be in. The original island (and `?world=legacy`), or the Moanara
+ *  Isles: the two-island world built on branch bodyarcade-tidewater-archipelago (2026-12-09), which
+ *  becomes the default when that branch is merged. Its home cove lies on the original bay, so
+ *  every anchor above is open water there too (checked against its depths: test/arcade/current/
+ *  moanara.ts), most of them a little deeper. What changed for the director is the lighthouse: it
+ *  stands on the head at (378, 30), east of the bay, and the old point at (186, 334) is no longer
+ *  under it. */
+export type WorldName = 'original' | 'moanara';
+
+/** which world this is, by the size of its terrain (the original island's is 2048 m across, the Moanara Isles' 8192) */
+export function worldOf(terrainSize: number | undefined | null): WorldName {
+  return (terrainSize ?? 0) > 4096 ? 'moanara' : 'original';
+}
+
+/** In the Moanara Isles the lighthouse point is the deep water off the mouth of the bay on the
+ *  lighthouse's side: fifteen metres of water, 270 m from the light (the old place is 360 m from it),
+ *  and within a clear 150 m of the east head and of the water under the old point, so the run out to
+ *  it is as long as it was (333 m against 331). The other nineteen anchors do not move. */
+export const MOANARA_ANCHORS: AnchorDef[] = ANCHORS.map((a) => (a.id === 'point' ? { ...a, x: 240, z: 262 } : a));
+
+/** the anchors of a world */
+export function anchorsFor(world: WorldName): AnchorDef[] {
+  return world === 'moanara' ? MOANARA_ANCHORS : ANCHORS;
+}
+
+
 export interface Anchor extends AnchorDef { depth: number }
 
 const EDGE_MAX = 150;

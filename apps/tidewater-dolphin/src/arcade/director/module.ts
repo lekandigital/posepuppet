@@ -18,7 +18,7 @@ import { parOf, thresholds, markFor, MARK_NAMES } from '../progress/marks';
 import { GhostRecorder, sampleGhost } from '../progress/ghost';
 import { stage } from './stage';
 import { LAST_READABLE_HOUR, monthKey, lastMonthKey } from '../progress/calendar';
-import { Bay, RouteLayer, dist, pointAlong, type Pt, type Water } from './bay';
+import { Bay, RouteLayer, anchorsFor, dist, pointAlong, worldOf, type Pt, type Water } from './bay';
 import { compose, timeline, type EventChoice, type Length, type OutingPlan } from './compose';
 import { Outing } from './Outing';
 import { Luma, SwimBody } from './Luma';
@@ -89,7 +89,9 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   if (k.flags.has('noCurrent') || !book || !app.dolphin) return;
   const D = app.dolphin;
   const water: Water = { inWater: (x, z) => D.sampler.inWater(x, z), depthAt: (x, z) => D.sampler.depthAt(x, z) };
-  const bay = new Bay(water);
+  // (the same bay in either world: the Moanara Isles put the lighthouse elsewhere, and so the point: bay.ts)
+  const world = worldOf(app.terrainData ? app.terrainData.size : null);
+  const bay = new Bay(water, [], anchorsFor(world));
   const mine = arcade.progress.section('current', { pace: 4.2, finishes: [] as string[], day: '', nth: 0 });
   const lights = built.lights, swimmers = built.swimmers;
   let slot = -1;
@@ -574,7 +576,7 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     hour: app.settings ? app.settings.timeOfDay : null,
     conditions: book.conditions(),
     moment: postcard.best ? { what: postcard.best.what, number: postcard.best.number, unit: postcard.best.unit, kind: postcard.best.kind, image: !!postcard.best.image } : null,
-    anchors: bay.anchors.length,
+    anchors: bay.anchors.length, world,
     last: lastOuting,
   }));
   // for looking, and for a policy that plays a week: move the date on and take up the new day's current
@@ -599,6 +601,7 @@ interface HostApp {
   input?: { hit(code: string): boolean };
   cameraWaterHeight?: number;
   settings?: { timeOfDay: number };
+  terrainData?: { size?: number };
   engine?: { domElement: HTMLCanvasElement };
   query?: { allocate(name: string, n: number): number; setPoint(i: number, x: number, z: number): void; cpu: Float32Array; cpuValid: boolean };
   whale?: { group?: { position: { x: number; y: number; z: number } }; brain?: { yaw: number; speed: number; u: number; routeAt?(u: number, out: { set(x: number, y: number, z: number): unknown }): unknown } } | null;

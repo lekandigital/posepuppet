@@ -2,7 +2,7 @@
 # cur-scenarios.sh — 02 The Current's playtests, one after another, each through the body layer.
 # (Kept beside the policies: tools/arcade is frozen. Not a policy: play.mjs never loads it.)
 #
-#   tools/playtest/policies/cur-scenarios.sh <set> [out dir]
+#   tools/playtest/policies/cur-scenarios.sh <set> [out dir]      (CUR_ONLY=<name> plays one run of the set)
 #
 #   standard   the standard outing: a Regular player through a swim on three dates, a dip and a voyage
 #   personas   Newcomer and Tired through whole outings
@@ -10,6 +10,8 @@
 #   week       six dips over a simulated fortnight (about 35 minutes)
 #   handover   a swim with a row in it: to the float, both arms up, the crossing, home, both arms up
 #   rivals     three runs of the colonnade passage at rising strength, then the rival data file
+#   freeflight a body of chapter 0 (a stand-in for 05's flying animals) chosen at chapter one, before
+#              setting off and again mid-outing: nothing locked, nothing asked, the current waits
 #   all        everything above, in that order
 #
 # Runs go one at a time (each takes a play slot and waits for one) against the frozen snapshot on
@@ -49,6 +51,7 @@ room() { # wait for the disk to have room for a game run; 1 if it never did
 run() { # name policy seconds flags [date]
   local name="$1" policy="$2" seconds="$3" flags="$4" date="${5:-}"
   local dir="$OUT/$name"
+  [ -n "${CUR_ONLY:-}" ] && [ "$CUR_ONLY" != "$name" ] && return 0
   if [ -f "$dir/run.json" ] && grep -q '"verdict"' "$dir/run.json"; then echo "[$(date +%H:%M:%S)] $name: already played, kept"; return 0; fi
   room || { printf '%s\t%s\tNOT RUN: under %s GiB free for %s minutes\n' "$(date +%H:%M:%S)" "$name" "$NEED_GB" "$WAIT_MIN" | tee -a "$OUT/RESULTS.txt"; return 1; }
   rm -rf "$dir"
@@ -90,9 +93,11 @@ rivals() {
   node "$HERE/cur-rivals-export.mjs" "$OUT/rival-newcomer" "$OUT/rival-regular" "$OUT/rival-chaser" 2>&1 | tee -a "$OUT/RESULTS.txt"
 }
 
+freeflight() { run freeflight-dip-1221 cur-freeflight 900 "" 2026-12-21; }
+
 case "$SET" in
-  standard|personas|contrary|week|handover|rivals) "$SET" ;;
-  all) standard; personas; contrary; week; handover; rivals ;;
+  standard|personas|contrary|week|handover|rivals|freeflight) "$SET" ;;
+  all) standard; personas; contrary; week; handover; rivals; freeflight ;;
   *) echo "unknown set: $SET" >&2; exit 2 ;;
 esac
 echo "[$(date +%H:%M:%S)] done: $SET"
