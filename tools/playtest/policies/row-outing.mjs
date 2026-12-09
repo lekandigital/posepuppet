@@ -15,6 +15,8 @@
 //
 // The player sees only what the game shows (state 220 ms late) and moves a rate-limited synthetic
 // body; no key is pressed and no test hook is called.
+import { withMirror } from './fly-mirror.mjs';
+
 export default {
   name: 'row-outing',
   describe: 'Regular rower: swim to the float, board the scull by raising both arms, row out round a mark 70 m off and back, land and step off.',
@@ -22,7 +24,8 @@ export default {
   flags: 'crafts=scull,rowboat',
   state: ['rowEvents', 'row'],
   goal: { boat: 'scull', plan: 'outing', persona: 'regular', mark: { x: -12, z: 46 }, spm: 26 },
-  policy: function (s, t, mem, goal) {
+  // (on the box a captured run needs 04's frame mirror for its picture: withMirror installs it there and is nothing on the Mac)
+  policy: withMirror(function (s, t, mem, goal) {
     const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
     const A = s.arcade;
     if (!A) return { tag: 'no arcade layer', done: true };
@@ -170,7 +173,7 @@ export default {
     }
     if (mem.stage === 'after') { if (t - mem.tAfter > 1.5) return { tag: 'done', done: true }; return { tag: 'easy' }; }
     return { tag: mem.stage };
-  },
+  }),
   score({ mem, samples }) {
     const L = mem.log || {};
     const last = samples.at(-1)?.s?.arcade;
