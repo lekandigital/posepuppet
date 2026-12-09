@@ -2,29 +2,143 @@
  "source": "https://github.com/lekandigital/flight-playground",
  "commit": "ca43087e629682ab47de15fbd72b24a8ffe1ce5b",
  "path": "dist/models",
- "version": "the demo's own (\"ChatGPT\") versions: prepareSeaplane + repairMaterials, not the Lab versions",
+ "version": "Tidewater Schneider fidelity pass, based on the original Flight Playground exports, finished in Blender on the box",
  "notice": "Asset ownership and original terms remain with their respective rights holders (the demo's README). The three are conversions of FlightGear aircraft; FlightGear aircraft are normally GPL-2.0-or-later, and the demo's AIRCRAFT-NOTICE.md does not list these three. Licence to be confirmed before any public release.",
  "models": {
   "m33": {
    "file": "m33.glb",
    "name": "Macchi M.33",
    "from": "dist/models/fg-macchi-m33-70f57d9d.glb",
-   "bytes": 4150416,
-   "sha256": "b9270266d47298e5208a0ed61937f9bafee19895230a4c6267caae0ec9dbe999"
+   "bytes": 6535484,
+   "sha256": "a4d1cbcee2aaf1bd3e88d1c0b0a2c40b93f245781a99fae1bead265e14b99b06",
+   "originalSha256": "b9270266d47298e5208a0ed61937f9bafee19895230a4c6267caae0ec9dbe999",
+   "blenderDonorSha256": "4a4b53d6aab1ab75e824437de90650f3d83d6acd2e9a49dcf2668dd5bf642058",
+   "blenderMaterials": {
+    "Duck-egg paint, silver dope and tricolour": {
+     "normalTexture": {
+      "scale": 0.2800000011920929
+     },
+     "KHR_materials_clearcoat": {
+      "clearcoatFactor": 0.10000000149011612,
+      "clearcoatRoughnessFactor": 0.27000001072883606
+     }
+    },
+    "M.33 open flying-boat shell": {
+     "KHR_materials_clearcoat": {
+      "clearcoatFactor": 0.15000000596046448,
+      "clearcoatRoughnessFactor": 0.2800000011920929
+     }
+    },
+    "Dark lacquered airscrew": {
+     "metallicFactor": 0.019999999552965164,
+     "roughnessFactor": 0.3400000035762787,
+     "KHR_materials_clearcoat": {
+      "clearcoatFactor": 0.18000000715255737,
+      "clearcoatRoughnessFactor": 0.2800000011920929
+     }
+    },
+    "Clear windscreen \u00b7 thin optical sheet": {
+     "baseColorFactor": [
+      0.5394795536994934,
+      0.6583749055862427,
+      0.6866855025291443,
+      0.11500000208616257
+     ],
+     "roughnessFactor": 0.07900000363588333,
+     "KHR_materials_clearcoat": {
+      "clearcoatFactor": 0.3700000047683716,
+      "clearcoatRoughnessFactor": 0.1080000028014183
+     },
+     "KHR_materials_ior": {
+      "ior": 1.4800000190734863
+     },
+     "KHR_materials_specular": {
+      "specularFactor": 0.8799999952316284
+     }
+    }
+   },
+   "blenderMaster": "m33-tidewater.blend"
   },
   "s6b": {
    "file": "s6b.glb",
    "name": "Supermarine S.6B",
    "from": "dist/models/man-supermarine-s-6b-366f4f6d.glb",
-   "bytes": 4055624,
-   "sha256": "cc1155a3912a59ec2004165ba0ae9e0e4fdea8b20a78c736f5dd3074e7fcad3c"
+   "bytes": 6909132,
+   "sha256": "c78f7a1084fd7c04650cdf64a80cab2976fee5783f523a2f80c818a1c491c78c",
+   "originalSha256": "cc1155a3912a59ec2004165ba0ae9e0e4fdea8b20a78c736f5dd3074e7fcad3c",
+   "blenderDonorSha256": "5ed06676518274751ba7ffb9b5e71698cdf23d3997f00a1833d71e183d02efe1",
+   "blenderMaterials": {
+    "Lacquer, exposed radiator metal and markings": {
+     "normalTexture": {
+      "scale": 0.4000000059604645
+     },
+     "KHR_materials_clearcoat": {
+      "clearcoatFactor": 0.11999999731779099,
+      "clearcoatRoughnessFactor": 0.30000001192092896
+     }
+    },
+    "Clear windscreen \u00b7 thin optical sheet": {
+     "baseColorFactor": [
+      0.5394795536994934,
+      0.6583749055862427,
+      0.6866855025291443,
+      0.11500000208616257
+     ],
+     "roughnessFactor": 0.07900000363588333,
+     "KHR_materials_clearcoat": {
+      "clearcoatFactor": 0.3700000047683716,
+      "clearcoatRoughnessFactor": 0.1080000028014183
+     },
+     "KHR_materials_ior": {
+      "ior": 1.4800000190734863
+     },
+     "KHR_materials_specular": {
+      "specularFactor": 0.8799999952316284
+     }
+    }
+   },
+   "blenderMaster": "s6b-tidewater.blend"
   },
   "mc72": {
    "file": "mc72.glb",
    "name": "Macchi Castoldi M.C.72",
    "from": "dist/models/man-macchi-castoldi-mc72-6fa2f786.glb",
-   "bytes": 2044204,
-   "sha256": "b994bd99ff9661670c8dd87d5628df0b3df9f715cdbb3801def92028e28e0398"
+   "bytes": 3999964,
+   "sha256": "ce4eedcec1de6f41948043125bbfc22307373875bde0c75ca3fee51fb160296c",
+   "originalSha256": "b994bd99ff9661670c8dd87d5628df0b3df9f715cdbb3801def92028e28e0398",
+   "blenderDonorSha256": "1af798e7543f05b0d49c4d5b87b042e983d11d62d593ded90c42bbc1f055ecc5",
+   "blenderMaterials": {
+    "Lacquer, exposed radiator metal and markings": {
+     "normalTexture": {
+      "scale": 0.4000000059604645
+     },
+     "KHR_materials_clearcoat": {
+      "clearcoatFactor": 0.12999999523162842,
+      "clearcoatRoughnessFactor": 0.28999999165534973
+     }
+    },
+    "Clear windscreen \u00b7 thin optical sheet": {
+     "baseColorFactor": [
+      0.5394795536994934,
+      0.6583749055862427,
+      0.6866855025291443,
+      0.11500000208616257
+     ],
+     "roughnessFactor": 0.07900000363588333,
+     "KHR_materials_clearcoat": {
+      "clearcoatFactor": 0.3700000047683716,
+      "clearcoatRoughnessFactor": 0.1080000028014183
+     },
+     "KHR_materials_ior": {
+      "ior": 1.4800000190734863
+     },
+     "KHR_materials_specular": {
+      "specularFactor": 0.8799999952316284
+     }
+    }
+   },
+   "blenderMaster": "mc72-tidewater.blend"
   }
- }
+ },
+ "fidelityRevision": "schneider-fidelity-1"
 }
