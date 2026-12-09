@@ -178,9 +178,14 @@ export function coming(now: Date, monthly: Record<string, unknown> = {}): Coming
   return out;
 }
 
-/** the one line at the end of an outing about when the bay will next be different */
-export function nextDifferent(now: Date, monthly: Record<string, unknown> = {}): string {
-  const c = coming(now, monthly);
+/** The one line at the end of an outing about when the bay will next be different. It is a promise,
+ *  so it names only what the world will really show. The moonlit night, the humpback close inshore
+ *  and the long swell are 08 The Bay's to show (until it does, the night is black and the hour is a
+ *  stand-in that stops at 17.4: a player told "come after dark" would find the afternoon). With
+ *  `worldShowsTheDay` false only the monthly run and tomorrow's current are promised: those are the
+ *  director's own and are true in any build. */
+export function nextDifferent(now: Date, monthly: Record<string, unknown> = {}, worldShowsTheDay = true): string {
+  const c = coming(now, monthly).filter((x) => worldShowsTheDay || x.what === 'monthly' || x.what === 'tomorrow');
   // something within the week beats "tomorrow"; otherwise tomorrow's current is the truth
   const soon = c.find((x) => x.what !== 'tomorrow' && x.inDays <= 6);
   return (soon ?? c[c.length - 1]).line;

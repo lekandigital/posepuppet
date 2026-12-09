@@ -151,6 +151,14 @@ for (const [name, full] of [['December 2026', FULL_DEC_2026], ['January 2027', F
   const c = coming(day(2026, 11, 6));
   ok('6 December 2026: a long swell on Saturday, the moon in a fortnight, the humpback after the new year', c[0].what === 'swell' && c[0].date === '2026-12-12' && c[0].inDays === 6 && c[0].line.includes('Saturday') && c.some((x) => x.what === 'whale' && x.date === '2027-01-02') && c.some((x) => x.what === 'moon'), c);
   ok('something within the week is the line; otherwise it is tomorrow\'s current', nextDifferent(day(2026, 11, 6)) === c[0].line && nextDifferent(day(2026, 11, 26)).startsWith("Tomorrow"), [nextDifferent(day(2026, 11, 6)), nextDifferent(day(2026, 11, 26))]);
+  // (a promise only of what the world will show: until 08 lights the night and moves the sea, the director's own)
+  {
+    const promised = new Set<string>();
+    let broken = 0;
+    for (let i = 0; i < 365; i++) { const d = day(2027, 0, 1 + i); const line = nextDifferent(d, {}, false); promised.add(line.replace(/ (today|tomorrow|on \w+|in \d+ weeks?)\.$/, ' …')); if (/after dark|humpback|swell|moon/i.test(line)) broken++; }
+    ok('while the world does not show the day itself, the line never promises a night, the humpback or a swell: on every day of 2027 it is the monthly run or tomorrow\'s current', broken === 0 && [...promised].every((l) => l.startsWith('Tomorrow') || l.startsWith('The lighthouse run')), [...promised]);
+    ok('and the same calendar promises them again once the world shows the day (the moon, "come after dark")', nextDifferent(day(2026, 11, 20), {}, true).includes('after dark') && !nextDifferent(day(2026, 11, 20), {}, false).includes('after dark'), [nextDifferent(day(2026, 11, 20), {}, true), nextDifferent(day(2026, 11, 20), {}, false)]);
+  }
   {
     // a long swell arrives and stays: two days running, twice a month
     let pairs = 0, lone = 0;

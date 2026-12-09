@@ -79,6 +79,8 @@ export class Book {
   /** passages as the log lists them (set by the passages module) */
   passageDefs: { id: string; name: string; chapter?: number }[] = [];
   private lastLevel: number;
+  /** the world shows the day's conditions itself (08 publishes world:time): until then the ending promises only what the director can keep */
+  worldShowsTheDay = false;
 
   constructor(readonly k: Kernel, readonly arcade: Arcade) {
     const p = arcade.progress;
@@ -95,6 +97,8 @@ export class Book {
     bus.on('entry', (d) => { if (d.kind === 'clean') this.note('skill:clean-entry'); if (d.chain >= 3) this.note('skill:chain'); if (d.chain >= 5) this.note('skill:long-chain'); });
     bus.on('porpoise', () => this.note('skill:porpoise'));
     bus.on('rival:beaten', () => this.note('rival:first'));
+    // (once 08 The Bay publishes the world's own time, the bay shows the day the calendar names)
+    bus.on('world:time', () => { this.worldShowsTheDay = true; });
   }
 
   // ------------------------------------------------------------------ what is open
@@ -323,11 +327,11 @@ export class Book {
       ...beats.log.records,
       beats.tide.words,
       v.nextLine,
-      nextDifferent(k.clock.now(), p.data.monthly),
+      nextDifferent(k.clock.now(), p.data.monthly, this.worldShowsTheDay),
     ].filter(Boolean);
     void mins;
     return {
-      beats, next: nextDifferent(k.clock.now(), p.data.monthly),
+      beats, next: nextDifferent(k.clock.now(), p.data.monthly, this.worldShowsTheDay),
       sealegs: { ...legs, choice: pending ? choiceAt(pending) : null },
       welcomeBack: this.welcomeBack, conditions: this.conditions(), lines,
     };
