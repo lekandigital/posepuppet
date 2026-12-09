@@ -23,6 +23,7 @@ import { Controls, padInput, sanitize, PROFILE_NAMES, type FlightSettings, type 
 import { FlightCamera, camQuat, project, CAMERA, type CamInput, type CamView } from './camera';
 import { PRESETS } from './modes';
 import { NOSE_DATUM } from './instructor';
+import { DAMAGE_RULES, damageBump, vne } from './damage';
 import { Reticle } from './reticle';
 import { buildSheet, keyName, type Sheet } from './sheet';
 import { type Quat, v3, quat, qmul, qaxis, qFromHPB, rot, sstep, clamp, DEG } from './vec';
@@ -55,6 +56,14 @@ declare module '../kernel/events' {
   interface ArcadeEvents {
     /** who is flying the aircraft changed: the body (04's controls) or conventional controls, and with which profile and preset */
     'flight:control': { craft: string; by: 'body' | 'conventional'; profile: string; preset: string };
+    /** load above what her structure is given for has begun (on) or eased (off): she creaks */
+    'flight:strain': { craft: string; on: boolean };
+    /** speed above her limit has begun (on) or eased (off): she flutters */
+    'flight:flutter': { craft: string; on: boolean };
+    /** something of her is hurt and stays hurt until the mooring: level 0..1 */
+    'flight:damage': { craft: string; part: 'airframe' | 'engine'; level: number; cause: string };
+    /** her structure has failed in the air (she falls; craft:mishap follows when she meets the sea) */
+    'flight:failure': { craft: string; cause: string };
   }
 }
 
@@ -71,12 +80,13 @@ export default defineModule({
     const saved = arcade.progress.section<{ settings: Record<string, unknown> }>('flight', { settings: {} });
     const settings: FlightSettings = sanitize(saved.data.settings);
     const save = (): void => { saved.data.settings = settings as unknown as Record<string, unknown>; saved.save(); };
-    const fControls = k.flags.get('flyControls'), fProfile = k.flags.get('flyProfile'), fMode = k.flags.get('flyMode');
+    const fControls = k.flags.get('flyControls'), fProfile = k.flags.get('flyProfile'), fMode = k.flags.get('flyMode'), fBody = k.flags.get('flyBody');
     const harness = k.flags.has('flyHarness'), debug = k.flags.has('flyDebug');
     const effective = (): void => {
       if (fControls === 'classic' || fControls === 'wt') settings.scheme = fControls;
       if (fProfile === 'mouseAim' || fProfile === 'direct' || fProfile === 'mouseJoystick') settings.profile = fProfile as Profile;
       if (fMode === 'arcade' || fMode === 'realistic') settings.preset = fMode;
+      if (fBody === 'rigid' || fBody === 'classic') settings.bodyModel = fBody;
     };
     effective();
 
@@ -121,7 +131,20 @@ export default defineModule({
     // ---- scratch
     const nose = v3(), eye = v3(), _e = new Vector3(), qDraw: Quat = quat(), qDatum: Quat = qaxis(quat(), 1, 0, 0, NOSE_DATUM), _q: Quat = quat();
     const noseMark = { x: 0, y: 0, front: true }, aimMark = { x: 0, y: 0, front: true }, _dir = v3();
-    const state = { conventional: false, mine: false, lastBy: '' as string, jolt: 0, said: false };
+    const state = { conventional: false, mine: false, lastBy: '' as string, jolt: 0, said: false, told: new Set<string>(), bumpAt: -9 };
+    /** what happened to her structure and engine, said once and put on the bus (06 hears it there) */
+    const report = (p: Plane, f: Flyer): void => {
+      for (const e of f.events.splice(0)) {
+        if (e.what === 'strain') { k.bus.emit('flight:strain', { craft: p.id, on: e.on }); if (e.on) k.hud.toast.show({ text: 'She is straining: ease the pull', ms: 2400 }); }
+        else if (e.what === 'flutter') { k.bus.emit('flight:flutter', { craft: p.id, on: e.on }); if (e.on) k.hud.toast.show({ text: 'Too fast: she is fluttering. Throttle back and ease her out', ms: 3200 }); }
+        else if (e.what === 'damage') {
+          k.bus.emit('flight:damage', { craft: p.id, part: e.part, level: e.level, cause: e.cause });
+          const key = e.part + ':' + (e.level >= 0.6 ? 'bad' : 'some');
+          if (!state.told.has(key)) { state.told.add(key); k.hud.toast.show({ text: e.part === 'engine' ? (e.level >= 0.6 ? 'Her engine is badly hurt: little power left' : 'Her engine is hurt: less power') : (e.level >= 0.6 ? 'She is badly strained: her controls are heavy and slow' : 'Her airframe is strained: she answers more slowly'), ms: 3600 }); }
+          state.jolt = Math.max(state.jolt, 0.5);
+        } else if (e.what === 'failure') { k.bus.emit('flight:failure', { craft: p.id, cause: e.cause }); k.hud.toast.show({ text: e.say, ms: 4000 }); state.jolt = 1; }
+      }
+    };
     k.bus.on('craft:alight', (d) => { state.jolt = Math.max(state.jolt, d.hard ? 1 : 0.35); });
     k.bus.on('craft:mishap', () => { state.jolt = 1; });
     k.bus.on('craft:leave', () => { if (document.pointerLockElement === canvas) document.exitPointerLock(); if (sheet && sheet.isOpen) sheet.close(); });
@@ -147,7 +170,7 @@ export default defineModule({
         raw.body = !!ctx.signal;
         readPad();
         const s = core.s, free = core.phase === 'free' && core.wreck <= 0;
-        if (free !== wasFree || !free) { if (!free) { f.reset(); cam.reset(); } controls.reseed(); wasFree = free; }
+        if (free !== wasFree || !free) { if (!free) { f.reset(); cam.reset(); state.told.clear(); } controls.reseed(); wasFree = free; }
         rot(nose, drawn(p, f), FWD);
         controls.cmd = f.cmd;
         const frame = cam.frame();
@@ -155,10 +178,18 @@ export default defineModule({
         const conv = controls.conventional;
         state.conventional = conv;
         f.preset = PRESETS[settings.preset]; f.groundAssist = settings.groundAssist; f.spinGuard = settings.spinGuard;
+        f.bodyRigid = settings.bodyModel === 'rigid';
+        // a bump against something solid on the water (04 stops or slides her): it costs her something, once a moment
+        const I = (p as unknown as { input: { collide?: ((x: number, y: number, z: number) => unknown) & { flight?: boolean } } }).input;
+        if (I && I.collide && !I.collide.flight) {
+          const inner = I.collide;
+          const outer = ((x: number, y: number, z: number) => { const hit = inner(x, y, z); if (hit && core.s.mode === 'water' && ctx.now - state.bumpAt > 1.5 && core.s.v > 3) { state.bumpAt = ctx.now; damageBump(DAMAGE_RULES[settings.preset], f.damage, core.s.v, f.events); } return hit; }) as typeof inner;
+          outer.flight = true; I.collide = outer;
+        }
         cam.T.roll = settings.horizonRoll;
         const by = conv ? 'conventional' : 'body';
         if (by !== state.lastBy) { state.lastBy = by; k.bus.emit('flight:control', { craft: p.id, by, profile: settings.profile, preset: settings.preset }); }
-        if (!conv) { update(dt, ctx, true); return; }
+        if (!conv) { update(dt, ctx, true); report(p, f); return; }
 
         // this layer has her: the lever is ours, and 04's own flight keys are not seen
         core.pilot.lever = f.cmd.throttle; core.pilot.notch = -1;
@@ -169,6 +200,7 @@ export default defineModule({
         ctx.keys = masked; ctx.signal = null;
         try { update(dt, ctx, true); } finally { ctx.keys = keys; ctx.signal = sig; }
         ctx.keyboardUntil = ctx.now + 1.5;
+        report(p, f);
 
         // drawn at the rigid body's attitude (any attitude), with her surfaces where they are
         if (f.rigid && core.wreck <= 0) {
@@ -259,7 +291,9 @@ export default defineModule({
         ci.aimIdle = controls.aimIdle;
         // shake only from what is happening to her: the engine, buffet as the wing nears its stall, a firm arrival
         ci.engine = s.engine ? clamp(s.power, 0, 1) : 0;
-        ci.buffet = f.rigid ? sstep(0.8, 1, Math.abs(air.alpha) / A.alphaStall) * clamp(Math.sqrt(air.qbar / (0.5 * 1.225 * (1.3 * A.stall) ** 2)), 0.4, 1.6) : 0;
+        // (buffet as the wing nears its stall, scaled by the air's force on her; flutter and strain shake her too)
+        ci.buffet = f.rigid ? Math.max(sstep(0.8, 1, Math.abs(air.alpha) / A.alphaStall) * clamp(Math.sqrt(air.qbar / (0.5 * 1.225 * (1.3 * A.stall) ** 2)), 0.4, 1.6), 1.4 * f.damage.flutter, 0.7 * f.damage.stress) : 0;
+        ci.widen = f.rigid ? settings.speedFov * sstep(0.6, 1.05, air.V / (core.a.record.topKmh / 3.6)) : 0;
         ci.jolt = state.jolt; state.jolt = 0;
         ci.shake = settings.shake; ci.cockpitRoll = settings.cockpitRoll ? 1 : 0;
         ci.waterH = app.cameraWaterHeight ?? 0;
@@ -301,6 +335,11 @@ export default defineModule({
         nose: { psi: r2(air.psi), theta: r2(air.theta), phi: r2(air.phi) }, off: r2(i.err), alpha: r2(air.alpha), beta: r2(air.beta), g: r2(air.n), gamma: r2(air.gamma),
         surfaces: { aileron: r2(air.da), elevator: r2(air.de), rudder: r2(air.dr) }, limiter: i.limiter, pushing: i.pushing, ground: r2(i.ground), stall: r2(air.stall),
         view: VIEWS[p.core.view], fov: r2(cam.out.fov), cam: { x: r2(cam.out.pos.x), y: r2(cam.out.pos.y), z: r2(cam.out.pos.z) },
+        // for the sound (06) and the interface (07): numbers only
+        body: settings.bodyModel, rates: { roll: r2(air.pRate), pitch: r2(air.qRate), yaw: r2(air.rRate) }, side: r2(air.ny),
+        rev: r2(f.rev), buffet: f.rigid ? r2(sstep(0.8, 1, Math.abs(air.alpha) / aero(p.core.a).alphaStall)) : 0,
+        speedOverLimit: f.rigid ? r2(air.V / vne(p.core.a, f.S)) : 0, loadOverLimit: r2(f.damage.gShare),
+        damage: { airframe: r2(f.damage.airframe), engine: r2(f.damage.engine), stress: r2(f.damage.stress), flutter: r2(f.damage.flutter), failed: f.damage.failed, power: r2(f.cap.power), control: r2(f.cap.control) },
       };
     });
 

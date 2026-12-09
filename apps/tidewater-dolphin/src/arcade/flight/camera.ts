@@ -79,6 +79,8 @@ export interface CamInput {
   engine: number; buffet: number; jolt: number;
   /** how much shake the player wants (0 none, 1 as designed) */
   shake: number;
+  /** degrees to widen the external view by (her speed's share of this is the caller's: 0 at cruise, all of it at top speed) */
+  widen?: number;
   /** the cockpit view banks with the aircraft (1) or keeps the horizon level (0, as 04's body view does) */
   cockpitRoll: number;
   /** the sea's height, and the ground's at a point (negative under water) */
@@ -291,7 +293,7 @@ export class FlightCamera {
     rotAbout(o.up, _vu, o.fwd, shR);
     cross(o.right, o.fwd, o.up); norm(o.right, o.right, 1, 0, 0);
     cross(o.up, o.right, o.fwd); norm(o.up, o.up, 0, 1, 0);
-    o.fov = T.fov + (T.fovZoom - T.fov) * z;
+    o.fov = T.fov + (I.widen ?? 0) * (1 - z) + (T.fovZoom - T.fov) * z;
   }
 
   private cockpit(I: CamInput, z: number, shP: number, shY: number, shR: number): void {

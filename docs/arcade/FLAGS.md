@@ -28,6 +28,7 @@ Add them to the page URL: `http://127.0.0.1:5201/?open&date=2026-12-25`. The pla
 | `flyEvent` | pylon-lap | touch-and-go | scenic-return | 04-seaplanes | Begin one of the seaplane event cards as soon as a seaplane is boarded (development: the director that offers events is 02's). |
 | `flyWetHull` | nothing (present or absent) | 04-seaplanes | Leave out the volume that keeps the sea from being drawn inside the M.33's hull (development: to see the fault it cures). |
 | `persona` | newcomer | regular | chaser | lazy | seated | tired | erratic | 09-lab | The synthetic player the harness is running as (recorded with the run; the game may show it in development). |
+| `flyBody` | rigid | classic | 18-flight | What a body flies in the air for the visit: rigid (the same aircraft a mouse flies, so Arcade, Realistic and damage apply; the default) or classic (04's point-mass model exactly as it was). |
 | `flyControls` | wt | classic | 18-flight | Which conventional controls the seaplanes take: wt (Mouse Aim and its keys; the default) or classic (04's keys A D W S, E Q, Shift, exactly as they were; this layer then does nothing). Overrides the saved setting for the visit. |
 | `flyDebug` | nothing (present or absent) | 18-flight | Show the flight layer's numbers on the screen: aim, nose and path, angle of attack, sideslip, g, the surfaces and what is limiting her. |
 | `flyHarness` | nothing (present or absent) | 18-flight | The playtest harness stands in for the mouse (window.__FLIGHT.mouse(dx, dy)); no pointer lock is asked for. |
@@ -35,7 +36,7 @@ Add them to the page URL: `http://127.0.0.1:5201/?open&date=2026-12-25`. The pla
 | `flyProfile` | mouseAim | direct | mouseJoystick | 18-flight | The control profile for the visit: Mouse Aim (the Instructor flies to the aim), direct controls (keys or a pad on the surfaces), or the mouse as a joystick. |
 | `noAudio` | nothing (present or absent) | host | No sound at all: Tidewater's soundscape is not created, and the sound seam stays silent. |
 
-26 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/events/seaplane/fly.flags.ts`, `apps/tidewater-dolphin/src/arcade/flight/flight.flags.ts`.
+27 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/events/seaplane/fly.flags.ts`, `apps/tidewater-dolphin/src/arcade/flight/flight.flags.ts`.
 
 The Checkpoint 10 app has flags of its own that are not the arcade layer's (`noDolphin`, `noClouds`, `fly`, `scale`,
 `bench`, …); they are in `apps/tidewater-dolphin/README.md`.

@@ -76,6 +76,10 @@ export interface FlightSettings {
   directGuard: boolean;
   /** camera: shake 0..2, the share of her bank the horizon takes on 0..0.35, the cockpit view banks with her */
   shake: number; horizonRoll: number; cockpitRoll: boolean;
+  /** camera: degrees the external view widens as she nears her top speed (0 = never) */
+  speedFov: number;
+  /** what a body flies in the air: 'rigid', the same aircraft a mouse flies (presets and damage apply), or 'classic', 04's point mass exactly as before */
+  bodyModel: 'rigid' | 'classic';
   /** free look: 1 = the same as the aim */
   lookSensitivity: number;
   gamepad: boolean; deadzone: number;
@@ -90,7 +94,7 @@ export function defaultSettings(): FlightSettings {
     sensitivity: 1, invertY: false, curve: 1, smoothing: 0,
     stickSensitivity: 1, stickCentre: 0.6,
     groundAssist: true, spinGuard: true, directGuard: true,
-    shake: 1, horizonRoll: 0.1, cockpitRoll: true, lookSensitivity: 1,
+    shake: 1, horizonRoll: 0.1, cockpitRoll: true, lookSensitivity: 1, speedFov: 4, bodyModel: 'rigid',
     gamepad: true, deadzone: 0.12, bindings,
   };
 }
@@ -108,6 +112,7 @@ export function sanitize(raw: unknown): FlightSettings {
     stickSensitivity: num('stickSensitivity', 0.1, 5), stickCentre: num('stickCentre', 0, 4),
     groundAssist: bool('groundAssist'), spinGuard: bool('spinGuard'), directGuard: bool('directGuard'),
     shake: num('shake', 0, 2), horizonRoll: num('horizonRoll', 0, 0.35), cockpitRoll: bool('cockpitRoll'), lookSensitivity: num('lookSensitivity', 0.1, 5),
+    speedFov: num('speedFov', 0, 8), bodyModel: r.bodyModel === 'classic' ? 'classic' : 'rigid',
     gamepad: bool('gamepad'), deadzone: num('deadzone', 0, 0.5), bindings: d.bindings,
   };
   const b = r.bindings as Record<string, unknown> | undefined;

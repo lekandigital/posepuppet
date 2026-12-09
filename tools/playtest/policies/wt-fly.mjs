@@ -9,6 +9,10 @@
 //   smoke    off the water, a ninety degree turn, back onto it
 //   sortie   that, and the camera (free look, look back, zoom, close, cockpit), a reversal, a loop, a held roll key
 //   classic  04's own keys and chase camera (?flyControls=classic), for stills to set beside the others
+//   stall    Realistic or Arcade: up by Mouse Aim, then the stick held right back by hand with the guard off (a stall,
+//            and in Realistic a dropped wing), then the Instructor given her back to recover
+//   dive     up by Mouse Aim, ground assistance off, then straight down at full power: past her never-exceed speed
+//            (in Realistic she flutters and breaks up, falls, and is towed home; in Arcade she does not)
 //
 // What it is evidence of: that the controls, the Instructor, the camera and the marks work in the
 // real page, drawn by the real engine. What it is not: a measurement against War Thunder (none was
@@ -108,14 +112,62 @@ try {
   s = await until((x) => x.c.kmh > stall * 0.6, 60, 'speed on the water');
   await shot('take-off-run');
   s = await until((x) => x.c.kmh > stall * 1.12, 90, 'flying speed');
-  if (profile === 'mouseAim') await drag(0, 9, 0.5); else await key.down('ArrowDown');
+  if (profile === 'mouseAim') await drag(0, 9, 0.5); else if (profile === 'mouseJoystick') await mouse(0, 130); else await key.down('ArrowDown');
   s = await until((x) => x.c.mode === 'air' && x.c.height > 3, 40, 'off the water');
   if (!s) throw new Error('never left the water');
   note(`airborne at ${s.c.kmh} km/h (stall ${Math.round(stall)}), rigid=${s.f.rigid}`);
   await shot('lift-off');
   s = await until((x) => x.c.height > (piece === 'smoke' ? 60 : 140), 60, 'climb');
-  if (profile !== 'mouseAim') await key.up('ArrowDown');
+  if (profile === 'direct') await key.up('ArrowDown');
   await shot('climb');
+
+  if (piece === 'stall' || piece === 'dive') {
+    s = await until((x) => x.c.height > (piece === 'dive' ? 1100 : 600), 120, 'height for the piece');
+    await drag(0, -9, 0.4); await wait(2500);
+    if (piece === 'stall') {
+      await shot('before-the-stall');
+      await page.evaluate(() => window.__FLIGHT.set({ profile: 'direct', directGuard: false, spinGuard: false }));
+      await key.down('KeyS'); await wait(1800); await key.up('KeyS');
+      await key.down('ArrowDown');
+      let dropped = false, alphaMax = 0;
+      for (let i = 0; i < 28; i++) { await wait(500); const x = await st(); alphaMax = Math.max(alphaMax, x.f.alpha || 0); if (Math.abs(x.f.nose.phi) > 0.8) dropped = true; if (i === 5) await shot('stick-held-back'); if (i === 12) await shot('stalled'); if (i === 22) await shot('stalled-later'); }
+      s = await st();
+      note(`stick held back 14 s, guard off: angle of attack reached ${(alphaMax / DEG).toFixed(1)} degrees, wing dropped=${dropped}, height ${Math.round(s.c.height)} m, ${Math.round(s.c.kmh)} km/h`);
+      result.stall = { alphaMaxDeg: Math.round((alphaMax / DEG) * 10) / 10, wingDropped: dropped };
+      await key.up('ArrowDown');
+      // the Instructor is given her back, with its guards: it recovers her onto the aim
+      await page.evaluate(() => window.__FLIGHT.set({ profile: 'mouseAim', directGuard: true, spinGuard: true }));
+      await key.down('KeyW'); await wait(1700); await key.up('KeyW');
+      s = await until((x) => x.f.off < 0.06 && Math.abs(x.f.nose.phi) < 0.15, 40, 'recovered onto the aim');
+      note(s ? `recovered: height ${Math.round(s.c.height)} m, ${Math.round(s.c.kmh)} km/h` : 'not recovered in 40 s');
+      result.stall.recovered = !!s;
+      await shot('recovered');
+    } else {
+      await page.evaluate(() => window.__FLIGHT.set({ groundAssist: false }));
+      await shot('before-the-dive');
+      await drag(0, -78, 0.6);
+      let fluttered = false, top = 0, failed = false;
+      for (let i = 0; i < 120; i++) {
+        await wait(250); const x = await st(); top = Math.max(top, x.c.kmh || 0);
+        if (!fluttered && x.f.damage && x.f.damage.flutter > 0.3) { fluttered = true; await shot('fluttering'); }
+        if (!failed && x.f.damage && x.f.damage.failed) { failed = true; await shot('broke-up'); }
+        if (i === 6) await shot('diving');
+        if (x.c.wreck || x.c.mode === 'water' || x.c.phase !== 'free') break;
+        // (in Arcade nothing breaks: pull out before the sea)
+        if (!failed && x.c.height < 420) { await drag(0, 85, 0.3); await page.evaluate(() => window.__FLIGHT.set({ groundAssist: true })); break; }
+      }
+      note(`dive: top ${Math.round(top)} km/h, fluttered=${fluttered}, broke up=${failed}`);
+      result.dive = { topKmh: Math.round(top), fluttered, brokeUp: failed };
+      if (failed) { await until((x) => x.c.wreck || x.c.phase !== 'free', 60, 'met the sea'); await shot('in-the-sea'); s = await until((x) => x.c.phase === 'aboard' && !x.c.wreck, 20, 'towed home'); await wait(800); await shot('towed-home'); result.dive.towedHome = !!s; }
+      else { await wait(5000); await shot('pulled-out'); s = await st(); result.dive.pulledOutAtM = Math.round(s.c.height); }
+    }
+    s = await st();
+    const logP = await page.evaluate(() => window.__WT);
+    const busP = await page.evaluate(() => (window.__ARCADE.state(['bus']).bus || []).map((e) => e.type));
+    result = { ...result, ok: errors.length === 0, end: { mode: s.c.mode, kmh: s.c.kmh, height: s.c.height, phase: s.c.phase }, samples: logP.length, said: [...new Set(busP.filter((t) => t.startsWith('flight:') || t.startsWith('craft:mishap')))], errors, missing, notes };
+    writeFileSync(`${out}/samples.json`, JSON.stringify(logP));
+    throw Object.assign(new Error('done'), { done: true });
+  }
 
   if (profile === 'mouseAim') {
     // ---- level off, then a ninety degree turn to the right
@@ -174,10 +226,16 @@ try {
     await wait(600);
     await shot('alighted');
   } else {
-    // direct controls: a bank each way on the keys, then down
-    await key.down('KeyD'); await wait(700); await key.up('KeyD'); await wait(2500); await shot('direct-banked-right');
-    await key.down('KeyA'); await wait(1300); await key.up('KeyA'); await wait(2500); await shot('direct-banked-left');
-    await key.down('KeyD'); await wait(650); await key.up('KeyD'); await wait(1500); await shot('direct-level');
+    // direct controls (keys), or the mouse as a stick: a bank each way, then level
+    if (profile === 'mouseJoystick') {
+      await mouse(0, -130); await wait(1500);
+      await mouse(90, 0); await wait(1200); await mouse(-90, 0); await wait(2000); await shot('stick-banked-right');
+      await mouse(-110, 0); await wait(2000); await mouse(110, 0); await wait(2000); await shot('stick-banked-left');
+    } else {
+      await key.down('KeyD'); await wait(700); await key.up('KeyD'); await wait(2500); await shot('direct-banked-right');
+      await key.down('KeyA'); await wait(1300); await key.up('KeyA'); await wait(2500); await shot('direct-banked-left');
+      await key.down('KeyD'); await wait(650); await key.up('KeyD'); await wait(1500); await shot('direct-level');
+    }
   }
 
   s = await st();
