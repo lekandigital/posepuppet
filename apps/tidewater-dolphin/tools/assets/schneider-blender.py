@@ -177,6 +177,17 @@ def export_selected(path, aircraft, source):
     return {"file": path.name, "clips": clip_names(exported)}
 
 
+def hide_inactive_meshes(aircraft):
+    # Keep editable variants in the aircraft collection. Explicit hiding also
+    # keeps Eevee's depth/shadow passes away from coincident dormant meshes.
+    inactive = {"Preserved alternate · disabled", "Propeller shutter · optional BLEND"}
+    for obj in aircraft:
+        if obj.type == "MESH" and any(slot.material and slot.material.name in inactive
+                                      for slot in obj.material_slots):
+            obj.hide_set(True)
+            obj.hide_render = True
+
+
 def author(source, output, aircraft_id, render, emit_glb):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     source_model = source_json(source)
@@ -208,6 +219,7 @@ def author(source, output, aircraft_id, render, emit_glb):
     if emit_glb:
         report["review_export"] = export_selected(output / f"{aircraft_id}-blender-review.glb", aircraft, source_model)
     bpy.ops.object.select_all(action="DESELECT")
+    hide_inactive_meshes(aircraft)
     bpy.context.view_layer.objects.active = None
     bpy.ops.file.pack_all()
     destination = output / f"{aircraft_id}-tidewater.blend"

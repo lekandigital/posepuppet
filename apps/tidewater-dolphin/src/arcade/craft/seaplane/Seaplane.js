@@ -2,13 +2,12 @@
 // versions of the Macchi M.33, the Supermarine S.6B and the Macchi-Castoldi M.C.72), lying at the
 // float, flown off the water and brought back to it.
 //
-// The models are that demo's files, unchanged, and are prepared here exactly as its
-// prepareSeaplane() prepares them (src/aircraft-rigs.js in that repository):
-//   · the blur and disc meshes of the propellers are left out; the real blades turn
+// The models retain the demo's geometry and animation (prepareSeaplane() in src/aircraft-rigs.js).
+// The refinish adds cockpit detail and optional translucent blade sweeps:
 //   · the propellers turn on the file's own "spin" animation (the M.C.72's two in opposite
 //     directions, the M.33's dynamo windmill with its propeller), at a rate that follows the throttle
 //   · ailerons move ±16°, elevators ±12°, the rudder ±10°, about the same axes
-//   · materials get the demo's corrections (EngineModel `repair`)
+//   · legacy materials get the demo's corrections (EngineModel `repair`)
 // Two things are adapted to this world: the aircraft are drawn at their true size (the demo scales
 // every aircraft to a 12-unit span for its hangar), and they sit in real water.
 //
@@ -125,8 +124,9 @@ export class Seaplane {
 
 		const m = this.model;
 		await m.load( base + this.spec.file, { repair: true, hideMeshes: /propblur|propdisc/i, double: !! this.spec.inside } );
-		// the windscreen and canopy glass (hidden while the view is from the pilot's seat: see glass())
-		this.panes = Object.keys( m.nodes ).filter( ( n ) => /vitre/i.test( n ) ).map( ( n ) => m.nodes[ n ] );
+		// Old panes needed a cockpit-view workaround. The authored pane has its
+		// own optical material and stays visible from either side.
+		this.panes = m.authored ? [] : Object.keys( m.nodes ).filter( ( n ) => /vitre/i.test( n ) ).map( ( n ) => m.nodes[ n ] );
 		this.glassOn = true;
 		this.holder.add( m.root );
 		for ( const name of Object.keys( m.nodes ) ) {
@@ -278,6 +278,7 @@ export class Seaplane {
 		this.spinRate += ( want - this.spinRate ) * ( 1 - Math.exp( - dt / ( want > this.spinRate ? 0.5 : 1.6 ) ) );
 		this.spinT += dt * this.spinRate;
 		this.model.pose( 'spin', this.spinT );
+		this.model.showPropellerMotion( this.spinRate > ( this.model.blurring ? 0.55 : 0.75 ) );
 
 		// ---- control surfaces, through the demo's travel
 		const sh = this.shown, kc = 1 - Math.exp( - dt * 9 ), c = this.ctl, P = this.pilot;
