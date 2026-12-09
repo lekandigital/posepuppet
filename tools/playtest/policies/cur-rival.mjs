@@ -30,7 +30,7 @@ export default {
     if (mem.stage === 'run' && !A.passage && mem.started) {
       // the passage ended: take the run the game kept
       const rec = window.__ARCADE.progress.data.records.passages['swim:' + goal.passage];
-      mem.result = rec ? { seconds: rec.bestS, path: rec.ghost, persona: mem.persona, date: A.clock ? A.clock.date : '' } : null;
+      mem.result = rec ? { seconds: rec.bestS, path: rec.ghost, persona: mem.persona, date: ((window.__ARCADE.state(['clock']).clock) || {}).date || '' } : null;
       mem.stage = 'done';
       return { tag: 'done', done: true, note: rec ? `the colonnade run in ${rec.bestS} s as ${mem.persona} (${rec.ghost ? rec.ghost.length / 4 : 0} samples kept)` : 'the passage did not record a run' };
     }

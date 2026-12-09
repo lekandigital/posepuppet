@@ -23,7 +23,8 @@ export default {
   describe: 'Play a whole outing by body: follow the current and Luma, take every event, rest in the rests, glide home, close the ending by raising both arms.',
   seconds: 1500,
   // (only what is needed every step is sampled; the ending, the tide and the log are read once, when the ending is up)
-  state: ['current', 'markers', 'clock', 'prompt'],
+  // (and of that, only `current`: markers, the prompt and the clock are read when a step needs them)
+  state: ['current'],
   goal: { decline: 'none', wander: false, days: 1 },
   policy: function (s, t, mem, goal) {
     const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
@@ -31,8 +32,16 @@ export default {
     if (!A) return { tag: 'no arcade layer', done: true };
     const C = A.current;
     if (!C) return { tag: 'no director in this build', done: true };
+    // what is not sampled every frame, read when wanted
+    const more = (name) => { const W = window.__ARCADE; return W ? W.state([name])[name] : null; };
     if (mem.init === undefined) {
       mem.init = true;
+      // A long run: the harness keeps a sample of the game's state for every frame drawn, and a
+      // quarter of an hour of them is more than the page can hand back when the Mac is short of
+      // memory (two runs were lost that way on 2026-12-09). Its in-page sampler can keep one frame
+      // in N: one in ten is kept here (about five a second). Every frame's time is still recorded,
+      // and the policy itself still sees the game every step.
+      if (window.__PLAYTEST && window.__PLAYTEST.start) window.__PLAYTEST.start(undefined, goal.sampleEvery || 10);
       const q = new URLSearchParams(location.search);
       mem.persona = q.get('persona') || goal.persona || 'regular';
       mem.outings = []; mem.day = 0; mem.notes = 0; mem.maxWait = 0; mem.noLight = 0; mem.noLightMax = 0; mem.dead = 0; mem.deadMax = 0;
@@ -73,7 +82,7 @@ export default {
         // read what the game says of the outing, once (this is the game's own report, not a hook into it)
         const R = window.__ARCADE.state(['ending', 'outing', 'tide', 'log', 'marks', 'today', 'sealegs']);
         const E = R.ending || {}, last = (R.outing && R.outing.last) || {};
-        mem.outings.push({ day: A.clock ? A.clock.date : '', seconds: +(t - mem.outStart).toFixed(1), ending: E, last, tide: R.tide, log: R.log, marks: R.marks, today: R.today, sealegs: R.sealegs, hour: R.outing ? R.outing.hour : null, conditions: R.outing ? R.outing.conditions : null });
+        mem.outings.push({ day: (more('clock') || {}).date || '', seconds: +(t - mem.outStart).toFixed(1), ending: E, last, tide: R.tide, log: R.log, marks: R.marks, today: R.today, sealegs: R.sealegs, hour: R.outing ? R.outing.hour : null, conditions: R.outing ? R.outing.conditions : null });
         return { tag: 'the ending', note: `the ending is up after ${(t - mem.outStart).toFixed(0)} s: ${E.title || '?'}; ${(last.results || []).length} events finished, ${last.declined || 0} declined` };
       }
       // arms down for a moment (reading it), then both up
@@ -116,7 +125,7 @@ export default {
       if (H.cue && H.cue.text) ask(`cue slot: ${H.cue.text}`);
       for (const key of Object.keys(H.number || {})) ask(`number: ${key}`);
       if (A.card && A.card !== 'none') ask(`card: ${A.card}`);
-      for (const m of A.markers || []) if (m.id.indexOf('cur:gate') === 0 || m.id === 'cur:home') ask(`marker: ${m.id}`);
+      for (const m of more('markers') || []) if (m.id.indexOf('cur:gate') === 0 || m.id === 'cur:home') ask(`marker: ${m.id}`);
       if (C.run) ask(`event running: ${C.run.id}`);
       if (H.prompt && /later page of the log/.test(H.prompt.text || '') && /flyer/i.test(H.prompt.text)) R.chapterLine++;
       R.steps++; R.phases[C.phase] = (R.phases[C.phase] || 0) + 1;
@@ -270,7 +279,7 @@ export default {
       const bs = (x, z) => { let e = Math.atan2(x - boat.x, z - boat.z) - boat.psi; e = Math.atan2(Math.sin(e), Math.cos(e)); return clamp(e * 22, -12, 12); };
       if (phase === 'ashore') {
         const d = aim ? Math.hypot(aim.x - boat.x, aim.z - boat.z) : 99;
-        if (d < 9 || (A.prompt && /step off/i.test(A.prompt.text || ''))) {
+        if (d < 9 || /step off/i.test((more('prompt') || {}).text || '')) {
           if (boat.speed > 0.7) return { tag: 'letting her run down' };
           return { tag: 'both arms up (step off)', pose: { armsOut: 1, armsUp: 1 } };
         }
@@ -310,7 +319,7 @@ export default {
       }
       if (id === 'narrows') {
         // the next gate of the line (the nearest one standing ahead)
-        const gs = (A.markers || []).filter((m) => m.id.indexOf('cur:narrows:') === 0).sort((a, b) => Number(a.id.split(':')[2]) - Number(b.id.split(':')[2]));
+        const gs = (more('markers') || []).filter((m) => m.id.indexOf('cur:narrows:') === 0).sort((a, b) => Number(a.id.split(':')[2]) - Number(b.id.split(':')[2]));
         const g = gs[0];
         if (g) { const st = steer(g.x, g.z, 1.4); return { tag: 'narrows', pose: { leanX: st.leanX, leanY: st.leanY }, kick: kickAt(P.easy + 0.1) }; }
       }

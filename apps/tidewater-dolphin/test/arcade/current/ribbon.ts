@@ -21,9 +21,16 @@ const under = (m: Mote[]): Mote[] => m.filter((q) => q.y <= -0.5);
   const m = run({ line: bent });
   ok('a line gives light on the water and under it', surface(m).length > 20 && under(m).length > 10, { surface: surface(m).length, under: under(m).length });
   ok('the light on the water lies on the line (within its sideways wander)', surface(m).every((q) => project(bent, q).off <= 1.2), Math.max(...surface(m).map((q) => project(bent, q).off)));
-  ok('the light under the water is a lane: a line either side of the way, 2.6 m off it', under(m).every((q) => { const o = project(bent, q).off; return o > 1.9 && o <= 2.7; }) && under(m).length % 2 === 0, [Math.min(...under(m).map((q) => project(bent, q).off)), Math.max(...under(m).map((q) => project(bent, q).off))]);
+  ok('the light under the water is a lane: a line either side of the way, 2.8 m off it', under(m).every((q) => { const o = project(bent, q).off; return o > 2.1 && o <= 2.9; }) && under(m).length % 2 === 0, [Math.min(...under(m).map((q) => project(bent, q).off)), Math.max(...under(m).map((q) => project(bent, q).off))]);
   ok('none is nearer than five metres to the player, none beyond the reach', m.every((q) => { const s = project(bent, q).s; return s >= 4.5 && s <= 116; }), [Math.min(...m.map((q) => project(bent, q).s)), Math.max(...m.map((q) => project(bent, q).s))]);
   ok('every mote has a size and a colour that can be drawn', m.every((q) => q.size > 0 && [q.r, q.g, q.b, q.soft].every((v) => Number.isFinite(v) && v >= 0)));
+  // (a swimmer under the surface steers by the lane: looked at from the chase camera on 2026-12-09)
+  {
+    const us = under(m).map((q) => ({ s: project(bent, q).s, g: q.g }));
+    const nearest = us.filter((u) => u.s < Math.min(...us.map((x) => x.s)) + 1);
+    ok('the lane starts about five metres ahead, and its nearest lights are never faint: at least a quarter as bright as its brightest', nearest.length === 2 && nearest[0].s >= 4 && nearest[0].s < 10 && nearest.every((u) => u.g >= 0.25 * Math.max(...us.map((x) => x.g))), { at: +nearest[0].s.toFixed(1), g: +nearest[0].g.toFixed(2), brightest: +Math.max(...us.map((x) => x.g)).toFixed(2) });
+    ok('it is drawn no further than the water lets it be seen (64 m), a light every four metres', Math.max(...us.map((u) => u.s)) <= 66 && us.length >= 24 && us.length <= 32, { furthest: Math.round(Math.max(...us.map((u) => u.s))), lights: us.length });
+  }
   ok('the light under the water is about two metres down, the light on it rides above the surface', under(m).every((q) => q.y < -1.2 && q.y > -3) && surface(m).every((q) => q.y > 0.3 && q.y < 0.6));
   ok('the reach can be shortened', Math.max(...run({ line: straight, reach: 40 }).map((q) => q.z)) <= 40.01);
   const lifted = run({ line: straight, height: (s) => (s < 50 ? 0.8 : -0.4) });

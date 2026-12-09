@@ -51,9 +51,11 @@ export const LIGHT = {
 };
 
 const SPACING = 2.2;
-const UNDER_SPACING = 5;
+const UNDER_SPACING = 4;
 /** half the width of the lane of light under the water, metres */
-const LANE = 2.6;
+const LANE = 2.8;
+/** how far up the current the lane under the water is drawn, metres (the water hides anything further) */
+const UNDER_REACH = 64;
 
 const lineLen = (pts: Pt[]): number => { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); return s; };
 
@@ -91,12 +93,16 @@ export function ribbon(inp: RibbonInput, out: MoteSink): number {
     });
     // under the water: a lane, a line of light either side of the way. (One line down the middle sat
     // exactly behind the player's own dolphin in the chase camera, and behind Luma.)
+    // It is what a swimmer under the surface steers by (from below, the light ON the water is hidden
+    // by the water's own underside at any distance), so its nearest lights are never faint: they
+    // start five metres ahead at half strength, at about the depth a dolphin cruises.
     each(UNDER_SPACING, 1.1, (s, a) => {
+      if (s > UNDER_REACH) return;
       const at = pointAlong(line, s);
       const pulse = Math.max(0, Math.sin((a - inp.t * speed * dir) * 0.11));
-      const b = gain * (0.5 + 0.9 * pulse) * Math.min(1, (s - 5) / 9) * Math.min(1, (len - s) / 14 + 0.25);
-      const y = inp.sea - 2.3 - 0.4 * Math.sin(a * 0.13);
-      for (const side of [-1, 1]) out(at.x + Math.cos(at.psi) * LANE * side, y, at.z - Math.sin(at.psi) * LANE * side, 0.7 + 0.45 * pulse, LIGHT.under[0] * b, LIGHT.under[1] * b, LIGHT.under[2] * b, 0.9);
+      const b = gain * (0.75 + 1.0 * pulse) * Math.min(1, 0.5 + (s - 5) / 10) * Math.min(1, (Math.min(len, UNDER_REACH) - s) / 14 + 0.25);
+      const y = inp.sea - 1.9 - 0.3 * Math.sin(a * 0.13);
+      for (const side of [-1, 1]) out(at.x + Math.cos(at.psi) * LANE * side, y, at.z - Math.sin(at.psi) * LANE * side, 0.62 + 0.4 * pulse, LIGHT.under[0] * b, LIGHT.under[1] * b, LIGHT.under[2] * b, 0.9);
     });
   }
   const g = inp.gate;

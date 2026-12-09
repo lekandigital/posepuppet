@@ -67,7 +67,7 @@ export default defineModule({
     try {
       const s = await loadSwimmers(`${world.baseUrl}models/dolphin/dolphin.glb`, world.scene, [
         // Luma: a little smaller and paler than the player's dolphin, with a faint light of her own
-        { id: 'luma', scale: 0.9, tint: [1.3, 1.34, 1.4], glow: [0.03, 0.075, 0.09], ghost: 1 },
+        { id: 'luma', scale: 0.9, tint: [1.3, 1.34, 1.4], glow: [0.05, 0.12, 0.15], ghost: 1 },
         { id: 'pod1', scale: 0.96, tint: [0.92, 0.95, 1.0], glow: [0, 0, 0], ghost: 1 },
         { id: 'pod2', scale: 0.86, tint: [1.02, 1.0, 0.96], glow: [0, 0, 0], ghost: 1 },
         // ghosts: see-through, lit from within (your best run; a rival's)

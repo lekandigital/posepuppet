@@ -47,7 +47,10 @@ export class Lights {
 	// a disc facing the camera (its right and up axes, in the world)
 	let right = vec3f( frame.view[ 0 ][ 0 ], frame.view[ 1 ][ 0 ], frame.view[ 2 ][ 0 ] );
 	let up = vec3f( frame.view[ 0 ][ 1 ], frame.view[ 1 ][ 1 ], frame.view[ 2 ][ 1 ] );
-	let q = v.position.xy * max( c.w, 0.0 );
+	// (a mote the camera is about to pass through shrinks to nothing: at two metres a lane light filled
+	// a sixth of the frame as a burnt-out disc, in the chase camera's stills of 2026-12-09)
+	let nearCam = smoothstep( 1.4, 5.0, distance( frame.cameraPos, c.xyz ) );
+	let q = v.position.xy * max( c.w, 0.0 ) * nearCam;
 	o.vTint = v.aTint;
 	v.useWorld = true;
 	v.worldPos = c.xyz + right * q.x + up * q.y;

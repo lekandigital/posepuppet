@@ -1,0 +1,11 @@
+[
+ {"name":"a-following-8s","eval":"(()=>{const a=window.__app,T=window.__TIDEWATER_DOLPHIN; a.settings.timeOfDay=14.5; T.test.setIntent({swim:0.6}); window.__follow=setInterval(()=>{const s=T.state(), c=window.__ARCADE.state(['current']).current; if(!c||!c.aim) return; const want=Math.atan2(c.aim.x-s.x, c.aim.z-s.z); let e=want-s.yaw; e=Math.atan2(Math.sin(e),Math.cos(e)); T.test.setYaw(s.yaw+Math.max(-0.06,Math.min(0.06,e)));},50);})()","cam":null,"wait":8,"state":["current"]},
+ {"name":"b-following-13s","wait":5,"state":["current"]},
+ {"name":"c-following-19s","wait":6,"state":["current"]},
+ {"name":"d-following-3m-down","eval":"(()=>{const T=window.__TIDEWATER_DOLPHIN,s=T.state(); T.test.teleport(s.x, s.z, -3.2);})()","wait":1.3,"state":["current"]},
+ {"name":"e-following-32s","wait":11,"state":["current"]},
+ {"name":"f-following-44s","wait":12,"state":["current"]},
+ {"name":"g-following-56s","wait":12,"state":["current","markers"]},
+ {"name":"h-following-66s","eval":"0","wait":10,"state":["current"]},
+ {"name":"i-from-above-behind","eval":"(()=>{clearInterval(window.__follow); const a=window.__app,T=window.__TIDEWATER_DOLPHIN,s=T.state(); T.test.setIntent({swim:0}); a.setFreeCam(true); const cx=s.x-Math.sin(s.yaw)*12, cz=s.z-Math.cos(s.yaw)*12; a.fly.setPose(a.camera.position.clone().set(cx,5,cz), Math.atan2(-(s.x-cx), -(s.z-cz)), -0.25);})()","wait":2.5}
+]
