@@ -1,0 +1,208 @@
+/* The play display (07 Glass): what is on screen while the player moves. Almost nothing, and what
+   there is can be read from three metres: every size is in --ba-u (1 % of the window's shorter
+   side), and logic/layout.ts holds the same formulas so that a test can say how tall each letter is
+   in a frame scaled to 480 pixels wide.
+
+   Where things are (nothing a player must read is at an edge):
+
+       ·                    arrival / notice                    who · 3:12  (≡)
+       ·                        THE NUMBER
+       ·
+       ·                       (the dolphin)
+       ·
+       ·                          ( ring )
+       ·  read-outs          one line of cue                  a running time
+*/
+
+.ba-play { position: absolute; inset: 0; pointer-events: none; transition: opacity var(--ba-med); }
+/* a card is open: the play display steps back so the card is the one thing to read */
+.ba-play.is-quiet .ba-foot, .ba-play.is-quiet .ba-number, .ba-play.is-quiet .ba-airnum, .ba-play.is-quiet .ba-gauges, .ba-play.is-quiet .ba-timers, .ba-play.is-quiet .ba-marks, .ba-play.is-quiet .ba-top { opacity: 0; visibility: hidden; }
+
+/* every piece of the play display fades the way a pane must (see glass.css, .ba-fade) */
+.ba-play .ba-pill { visibility: hidden; transition: visibility 0s linear var(--ba-med), transform var(--ba-slow) var(--ba-ease); }
+.ba-play .ba-pill::before, .ba-play .ba-pill::after, .ba-play .ba-pill > * { opacity: 0; transition: opacity var(--ba-med) var(--ba-ease); }
+.ba-play .ba-pill.is-on { visibility: visible; transition: visibility 0s, transform var(--ba-slow) var(--ba-ease); }
+.ba-play .ba-pill.is-on::before, .ba-play .ba-pill.is-on::after, .ba-play .ba-pill.is-on > * { opacity: 1; }
+
+/* ------------------------------------------------------------------ top right: who, how long, the menu */
+
+.ba-corner { position: absolute; top: var(--ba-safe); right: var(--ba-safe); display: flex; align-items: center; gap: calc(var(--ba-u) * 1.2); }
+.ba-presence { display: flex; align-items: center; gap: calc(var(--ba-u) * 1.1); padding: calc(var(--ba-u) * 1.1) calc(var(--ba-u) * 2.2); font-size: calc(var(--ba-u) * 1.9); white-space: nowrap; }
+.ba-presence .who { color: var(--ba-ink-2); }
+.ba-presence .act { font-weight: 600; }
+.ba-presence .live { width: calc(var(--ba-u) * 1.1); height: calc(var(--ba-u) * 1.1); min-width: 7px; min-height: 7px; border-radius: 50%; background: var(--ba-ink-3); opacity: 0.5; transition: background var(--ba-fast), box-shadow var(--ba-fast), opacity var(--ba-fast); }
+.ba-presence .live.on { background: var(--ba-live); opacity: 1; box-shadow: 0 0 0 3px rgba(var(--ba-live-rgb), 0.22); }
+.ba-menu-btn { pointer-events: auto; }
+/* while an event's number is up, even this stands back */
+.ba-play.has-number .ba-presence.is-on::before, .ba-play.has-number .ba-presence.is-on::after, .ba-play.has-number .ba-presence.is-on > * { opacity: 0.35; }
+
+/* ------------------------------------------------------------------ top centre: an arrival, a notice */
+
+.ba-top { position: absolute; top: var(--ba-safe); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: calc(var(--ba-u) * 1.2); max-width: min(72vw, calc(var(--ba-u) * 96)); transition: opacity var(--ba-med); }
+.ba-place { display: none; flex-direction: column; align-items: center; text-align: center; padding: calc(var(--ba-u) * 1.5) calc(var(--ba-u) * 4) calc(var(--ba-u) * 1.7); border-radius: calc(var(--ba-u) * 4.2); transform: translateY(calc(var(--ba-u) * -1.4)); }
+.ba-place.is-on, .ba-place.was-on { display: flex; }
+.ba-place.is-on { transform: none; }
+.ba-place .k { font-family: var(--ba-mono); font-size: calc(var(--ba-u) * 1.5); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ba-ink-3); }
+.ba-place .k b { color: var(--ba-olive); font-weight: 600; }
+.ba-place .n { font-family: var(--ba-display); font-variation-settings: "SOFT" 80; font-weight: 540; font-size: calc(var(--ba-u) * 4.6); line-height: 1.1; letter-spacing: -0.012em; }
+.ba-place .b { font-size: calc(var(--ba-u) * 2); color: var(--ba-ink-2); max-width: 34em; }
+.ba-place .b:empty { display: none; }
+.ba-toast { display: none; padding: calc(var(--ba-u) * 1.3) calc(var(--ba-u) * 3); font-size: calc(var(--ba-u) * 2.8); min-height: 15px; font-weight: 520; text-align: center; transform: translateY(calc(var(--ba-u) * -1)); }
+.ba-toast.is-on { display: block; transform: none; }
+/* while the one number is up, arrivals and notices are drawn smaller, above it */
+.ba-play.has-number .ba-toast { font-size: calc(var(--ba-u) * 2.2); }
+.ba-play.has-number .ba-place .n { font-size: calc(var(--ba-u) * 3.2); }
+.ba-play.has-number .ba-place .b { display: none; }
+
+/* ------------------------------------------------------------------ upper centre: the one number */
+
+.ba-number {
+  position: absolute; left: 50%; top: calc(var(--ba-safe) + var(--ba-u) * 8); transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: calc(var(--ba-u) * 1.6) calc(var(--ba-u) * 5) calc(var(--ba-u) * 2.2); min-width: calc(var(--ba-u) * 44); max-width: 84vw;
+  border-radius: calc(var(--ba-u) * 5);
+  isolation: isolate; visibility: hidden; transition: visibility 0s linear var(--ba-med);
+}
+.ba-number::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity var(--ba-med) var(--ba-ease);
+  background: linear-gradient(180deg, var(--ba-sheen) 0%, transparent 30%), var(--ba-solid);
+  box-shadow: inset 0 1px 0 var(--ba-hair-lit), inset 0 0 0 1px var(--ba-rim), inset 0 -18px 26px -22px var(--ba-shade), 0 calc(var(--ba-u) * 1.6) calc(var(--ba-u) * 4) var(--ba-drop);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ba-number::before {
+    background: linear-gradient(180deg, var(--ba-sheen) 0%, transparent 30%), var(--ba-glass);
+    -webkit-backdrop-filter: blur(calc(var(--ba-u) * 3)) saturate(var(--ba-sat)) brightness(var(--ba-bright));
+    backdrop-filter: blur(calc(var(--ba-u) * 3)) saturate(var(--ba-sat)) brightness(var(--ba-bright));
+  }
+}
+.ba-number > * { opacity: 0; transition: opacity var(--ba-med) var(--ba-ease); }
+.ba-number.is-on { visibility: visible; transition: visibility 0s; }
+.ba-number.is-on::before, .ba-number.is-on > * { opacity: 1; }
+.ba-number .k { font-family: var(--ba-mono); font-weight: 600; font-size: clamp(15px, calc(var(--ba-u) * 2.9), 40px); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ba-ink-2); }
+.ba-number .v { display: flex; align-items: baseline; justify-content: center; gap: 0.08em; font-size: clamp(72px, calc(var(--ba-u) * 17), 260px); line-height: 0.96; font-weight: 720; letter-spacing: -0.035em; margin: 0.02em 0 0; }
+.ba-number .unit { font-size: 0.3em; font-weight: 600; letter-spacing: 0; color: var(--ba-ink-2); margin-left: 0.1em; }
+.ba-number .unit:empty { display: none; }
+.ba-number .meter { position: relative; width: 100%; height: calc(var(--ba-u) * 1.3); min-height: 8px; margin: calc(var(--ba-u) * 1.2) 0 calc(var(--ba-u) * 0.6); border-radius: 999px; background: var(--ba-well-2); box-shadow: inset 0 0 0 1px var(--ba-hair); }
+.ba-number .meter.is-off { display: none; }
+.ba-number .meter i { position: absolute; inset: 0; border-radius: inherit; transform-origin: 0 50%; background: linear-gradient(90deg, var(--ba-ripple), var(--ba-swell) 60%, var(--ba-surge)); transition: transform 160ms linear; }
+.ba-number .meter.no-fill { height: 0; min-height: 0; background: none; box-shadow: none; margin-bottom: calc(var(--ba-u) * 3.4); }
+.ba-number .meter.no-fill i { display: none; }
+.ba-number .pips { position: absolute; left: 0; right: 0; top: calc(100% + var(--ba-u) * 0.5); display: flex; justify-content: center; gap: calc(var(--ba-u) * 3); font-family: var(--ba-mono); font-size: calc(var(--ba-u) * 1.7); color: var(--ba-ink-2); }
+.ba-number .pips:empty { display: none; }
+.ba-number .pip { display: inline-flex; align-items: center; gap: 0.4em; }
+.ba-number .pip i { position: static; width: 0.6em; height: 0.6em; border-radius: 50%; transform: none; background: var(--ba-ripple); box-shadow: inset 0 0 0 1px var(--ba-hair); }
+.ba-number .pip.p2 i { background: var(--ba-swell); }
+.ba-number .pip.p3 i { background: var(--ba-surge); }
+.ba-number .meter:not(.is-off) + .c { margin-top: calc(var(--ba-u) * 2.6); }
+.ba-number .pips:empty + .c, .ba-number .meter.is-off + .c { margin-top: 0; }
+.ba-number .c { font-size: clamp(18px, calc(var(--ba-u) * 3.5), 50px); font-weight: 540; line-height: 1.2; max-width: 24em; }
+.ba-number .c:empty { display: none; }
+.ba-number .f { font-size: calc(var(--ba-u) * 2.2); color: var(--ba-ink-2); margin-top: 0.2em; }
+.ba-number .f:empty { display: none; }
+.ba-number .f b { font-weight: 650; color: var(--ba-ink); }
+.ba-number[data-tone='ahead'] .f b, .ba-number[data-phase='result'] .k { color: var(--ba-olive); }
+.ba-number[data-phase='result'] .v { animation: ba-land 520ms var(--ba-spring); }
+@keyframes ba-land { 0% { transform: scale(1.14); } 100% { transform: scale(1); } }
+
+/* the height of a leap: in the world beside the dolphin, with no pane behind it */
+.ba-airnum {
+  position: absolute; left: 0; top: 0; display: flex; align-items: baseline; gap: 0.06em; white-space: nowrap;
+  font-size: clamp(64px, calc(var(--ba-u) * 15), 230px); font-weight: 760; letter-spacing: -0.035em; line-height: 1;
+  color: var(--ba-free); opacity: 0; visibility: hidden; transition: opacity var(--ba-fast);
+  text-shadow: 0 0 0.06em var(--ba-free-edge), 0 0.02em 0.02em var(--ba-free-edge), 0 0.05em 0.3em var(--ba-free-edge);
+  -webkit-text-stroke: 0.012em var(--ba-free-edge); paint-order: stroke fill;
+  will-change: transform;
+}
+.ba-airnum.is-on { opacity: 1; visibility: visible; }
+.ba-airnum .unit { font-size: 0.34em; font-weight: 650; letter-spacing: 0; margin-left: 0.12em; }
+
+/* ------------------------------------------------------------------ bottom centre: the ring, one line */
+
+.ba-foot { position: absolute; left: 50%; bottom: var(--ba-safe); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: calc(var(--ba-u) * 1.6); width: max-content; max-width: 88vw; transition: opacity var(--ba-med); }
+
+.ba-ring { position: relative; width: clamp(84px, calc(var(--ba-u) * 17), 240px); aspect-ratio: 1; opacity: 0; visibility: hidden; transition: opacity var(--ba-med), visibility 0s linear var(--ba-med), transform var(--ba-med) var(--ba-ease); --q: 1; --tier: var(--ba-ink-2); }
+.ba-ring.is-on { opacity: 1; visibility: visible; transition: opacity var(--ba-med), visibility 0s, transform var(--ba-med) var(--ba-ease); }
+.ba-ring[data-tier='1'] { --tier: var(--ba-ripple); }
+.ba-ring[data-tier='2'] { --tier: var(--ba-swell); }
+.ba-ring[data-tier='3'] { --tier: var(--ba-surge); }
+.ba-ring svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 1px 2px var(--ba-free-edge)); }
+.ba-ring circle { fill: none; transform-origin: 60px 60px; transform-box: view-box; }
+/* the ring is drawn as light with a dark edge, like the number in the world, so that it holds on foam and on the deep */
+.ba-ring .track { stroke: rgba(255, 255, 255, 0.5); stroke-width: 3; }
+.ba-ring .arc { stroke: var(--tier); stroke-width: 7.5; stroke-linecap: round; transition: stroke-dasharray var(--ba-slow) var(--ba-ease), stroke var(--ba-med); }
+.ba-ring .core { fill: rgba(255, 255, 255, 0.9); stroke: none; transform: scale(0.82); transition: fill var(--ba-med); }
+.ba-ring[data-tier='1'] .core, .ba-ring[data-tier='2'] .core, .ba-ring[data-tier='3'] .core { fill: var(--tier); }
+.ba-ring .pulse { stroke: var(--tier); stroke-width: 3; opacity: 0; }
+.ba-ring[data-tier='0'] .pulse { stroke: #fff; }
+.ba-ring.beat .core { animation: ba-beat 300ms var(--ba-ease); }
+.ba-ring.beat .pulse { animation: ba-pulse 620ms var(--ba-ease); }
+.ba-ring.beat.is-weak .pulse { animation: none; }
+@keyframes ba-beat { 0% { transform: scale(calc(0.82 + 0.5 * var(--q))); } 100% { transform: scale(0.82); } }
+@keyframes ba-pulse { 0% { transform: scale(0.9); opacity: calc(0.25 + 0.6 * var(--q)); } 100% { transform: scale(calc(1.12 + 0.36 * var(--q))); opacity: 0; } }
+/* the dive: the ring turns inward, and the coil winds round inside it */
+.ba-ring .coil { stroke: #fff; stroke-width: 9; stroke-linecap: round; opacity: 0; transition: opacity var(--ba-fast); }
+.ba-ring.is-coil { transform: scale(0.82); }
+.ba-ring.is-coil .coil { opacity: 1; }
+.ba-ring.is-coil .track { stroke-dasharray: 3 7; }
+.ba-ring.is-coil .core { transform: scale(0.5); }
+.ba-ring.is-full .coil { stroke: var(--ba-surge); animation: ba-glow 700ms ease-in-out infinite alternate; }
+@keyframes ba-glow { from { filter: drop-shadow(0 0 2px var(--ba-surge)); } to { filter: drop-shadow(0 0 9px var(--ba-surge)); } }
+.ba-ring .tier { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, 0.3em); font-family: var(--ba-mono); font-weight: 650; font-size: calc(var(--ba-u) * 2.3); letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap; color: var(--tier); text-shadow: 0 1px 3px var(--ba-free-edge), 0 0 1px var(--ba-free-edge); opacity: 0; transition: opacity var(--ba-med), transform var(--ba-med) var(--ba-ease); }
+.ba-ring .tier.is-on { opacity: 1; transform: translate(-50%, -0.3em); }
+
+.ba-cue, .ba-prompt { display: none; align-items: center; gap: calc(var(--ba-u) * 1.6); padding: calc(var(--ba-u) * 1.2) calc(var(--ba-u) * 3.6); min-height: calc(var(--ba-u) * 8); max-width: 88vw; }
+.ba-cue.is-on, .ba-prompt.is-on { display: flex; }
+.ba-cue .t, .ba-prompt .t { font-size: clamp(21px, calc(var(--ba-u) * 4.4), 62px); font-weight: 580; line-height: 1.15; letter-spacing: -0.008em; }
+.ba-cue.is-long .t, .ba-prompt.is-long .t { font-size: clamp(19px, calc(var(--ba-u) * 3.6), 52px); max-width: 26em; }
+.ba-cue .g, .ba-prompt .g { flex: none; display: grid; place-items: center; }
+.ba-cue .g.is-off, .ba-prompt .g.is-off { display: none; }
+.ba-cue .g .ba-fig, .ba-prompt .g .ba-fig { height: calc(var(--ba-u) * 7.4); width: calc(var(--ba-u) * 6.2); stroke-width: 7.5; }
+.ba-prompt .g kbd { font-size: calc(var(--ba-u) * 2.6); }
+/* a prompt (something the player may do now) outranks the cue: the cue waits while one is up */
+.ba-play.has-prompt .ba-cue { display: none; }
+/* an event's number carries its own line: the cue line is the event's while one is up */
+.ba-play.has-number .ba-cue .t { font-size: clamp(18px, calc(var(--ba-u) * 3.4), 48px); }
+
+/* ------------------------------------------------------------------ bottom left: a craft's read-outs */
+
+.ba-gauges { position: absolute; left: var(--ba-safe); bottom: var(--ba-safe); display: none; border-radius: calc(var(--ba-u) * 2.6); padding: calc(var(--ba-u) * 1.2) calc(var(--ba-u) * 0.8); }
+.ba-gauges.is-on { display: flex; }
+.ba-gauges .c { padding: 0 calc(var(--ba-u) * 1.7); min-width: calc(var(--ba-u) * 9); }
+.ba-gauges .c + .c { box-shadow: -1px 0 0 var(--ba-hair), -2px 0 0 var(--ba-hair-lit); }
+.ba-gauges small { display: block; font-family: var(--ba-mono); font-size: calc(var(--ba-u) * 1.4); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ba-ink-3); white-space: nowrap; }
+.ba-gauges b { display: block; font-weight: 640; font-size: clamp(16px, calc(var(--ba-u) * 3.1), 44px); line-height: 1.15; white-space: nowrap; }
+
+/* ------------------------------------------------------------------ bottom right: a running time */
+
+.ba-timers { position: absolute; right: var(--ba-safe); bottom: var(--ba-safe); display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--ba-u) * 1); transition: opacity var(--ba-med); }
+.ba-play .ba-timer { visibility: visible; display: flex; flex-direction: column; align-items: flex-end; border-radius: calc(var(--ba-u) * 2.6); padding: calc(var(--ba-u) * 1.1) calc(var(--ba-u) * 2.4) calc(var(--ba-u) * 1.2); }
+.ba-play .ba-timer::before, .ba-play .ba-timer::after, .ba-play .ba-timer > * { opacity: 1; }
+.ba-timer .k { font-family: var(--ba-mono); font-size: calc(var(--ba-u) * 1.4); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ba-ink-3); }
+.ba-timer .v { font-weight: 660; font-size: clamp(22px, calc(var(--ba-u) * 4.6), 64px); line-height: 1.1; }
+.ba-timer .f { font-size: calc(var(--ba-u) * 1.8); color: var(--ba-ink-2); }
+.ba-timer .f:empty { display: none; }
+.ba-timer[data-tone='ahead'] .f { color: var(--ba-olive); font-weight: 600; }
+.ba-timer[data-tone='behind'] .f { color: var(--ba-sun); font-weight: 600; }
+
+/* ------------------------------------------------------------------ marks in the world */
+
+.ba-marks { position: absolute; inset: 0; transition: opacity var(--ba-med); }
+.ba-mark { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transition: opacity 200ms; will-change: transform; }
+.ba-mark.is-on { opacity: 1; }
+.ba-mark i { position: absolute; left: calc(var(--ba-u) * -1.1); top: calc(var(--ba-u) * -1.1); width: calc(var(--ba-u) * 2.2); height: calc(var(--ba-u) * 2.2); min-width: 12px; min-height: 12px; border-radius: 50%; background: var(--ba-swell); border: 2px solid #fff; box-shadow: 0 0 0 1.5px var(--ba-free-edge), 0 0 calc(var(--ba-u) * 1.6) rgba(196, 234, 62, 0.7); }
+.ba-mark span { position: absolute; left: calc(var(--ba-u) * 2); top: 0; transform: translateY(-50%); white-space: nowrap; font-size: clamp(14px, calc(var(--ba-u) * 2.6), 38px); font-weight: 620; line-height: 1.25; padding: 0.12em 0.7em 0.16em; border-radius: 999px; color: var(--ba-ink); background: var(--ba-glass); box-shadow: inset 0 0 0 1px var(--ba-rim), 0 2px 8px var(--ba-drop); }
+.ba-mark span:empty { display: none; }
+/* a mark that is off to one side: drawn at the edge of the safe area, a little smaller */
+.ba-mark.is-edge span { font-size: clamp(13px, calc(var(--ba-u) * 2.2), 32px); }
+.ba-mark.is-edge i { opacity: 0.7; }
+/* a mark that is behind the player: one line each, centred, with a turn-round arrow instead of a dot */
+.ba-mark.is-behind i { display: none; }
+.ba-mark.is-behind span { left: 0; transform: translate(-50%, -50%); }
+.ba-mark.is-behind span::before { content: '↶ '; font-weight: 500; opacity: 0.7; }
+.ba-mark.is-behind span::after { content: ' is behind you'; font-weight: 480; opacity: 0.75; }
+/* someone else's run: a faint ring with a name */
+.ba-mark.is-ghost i { background: rgba(255, 255, 255, 0.35); border-color: rgba(255, 255, 255, 0.9); box-shadow: 0 0 0 1.5px var(--ba-free-edge), 0 0 calc(var(--ba-u) * 2) rgba(47, 211, 196, 0.8); }
+.ba-mark.is-ghost span { font-size: clamp(12px, calc(var(--ba-u) * 2), 30px); font-weight: 560; }
+
+/* the pointer over the bay: a small ring, not an arrow (the arrow comes back over anything that can be pressed) */
+html[data-ba-cursor='ring'] #app canvas { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='9' fill='none' stroke='%23001018' stroke-opacity='.55' stroke-width='4'/%3E%3Ccircle cx='14' cy='14' r='9' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Ccircle cx='14' cy='14' r='1.6' fill='%23c4ea3e' stroke='%23001018' stroke-opacity='.6'/%3E%3C/svg%3E") 14 14, crosshair; }
