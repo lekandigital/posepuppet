@@ -171,7 +171,8 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
   let aUp = V * want * uy, aRight = V * want * -ux * lateral;
 
   // ---- 1. the sea and the ground. At every height there is a sink she can still be stopped from, using
-  // under half of the pull she has: sqrt(2 * brake * room). The aim's asking downward fades out as her sink
+  // under half of the pull she has: sqrt(2 * brake * room); and close to the surface she may sink no faster
+  // than her height over FLARE_S, which is a flare. The aim's asking downward is trimmed as her sink
   // nears that, and past it she is pulled up, so a dive at the sea flattens into a run above it instead of a
   // fight between the aim and a late pull. Where it ends is 04's own rule for its flying aid: too fast to
   // alight (over ALIGHT_MAX times her stalling speed) she is held a few metres off; slower, she is let down

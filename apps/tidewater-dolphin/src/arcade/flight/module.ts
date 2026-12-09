@@ -152,7 +152,7 @@ export default defineModule({
     };
     k.bus.on('craft:alight', (d) => { state.jolt = Math.max(state.jolt, d.hard ? 1 : 0.35); });
     k.bus.on('craft:mishap', () => { state.jolt = 1; });
-    k.bus.on('craft:leave', () => { if (document.pointerLockElement === canvas) document.exitPointerLock(); if (sheet && sheet.isOpen) sheet.close(); });
+    k.bus.on('craft:leave', () => { if (document.pointerLockElement === canvas) document.exitPointerLock(); if (sheet && sheet.isOpen) sheet.close(); controls.throttle = 0; });
 
     /** In the air a fixed-pitch propeller's speed follows the air as well as the engine: it is held back when she is
      *  slow, driven round in a dive, and windmills with the throttle closed (damage.ts, revInAir). 04's `rev` (the one
@@ -198,6 +198,9 @@ export default defineModule({
         raw.body = !!ctx.signal;
         readPad();
         const s = core.s, free = core.phase === 'free' && core.wreck <= 0;
+        // (a mishap, a tow home or a warp back to her berth closes the lever, as 04 closes a body's: left open, she started
+        // her engine again by herself the moment she was back at her mooring. Seen in the film of the dive that broke her up)
+        if (wasFree && !free) controls.throttle = 0;
         if (free !== wasFree || !free) { if (!free) { f.reset(); cam.reset(); state.told.clear(); } controls.reseed(); wasFree = free; }
         rot(nose, drawn(p, f), FWD);
         controls.cmd = f.cmd;

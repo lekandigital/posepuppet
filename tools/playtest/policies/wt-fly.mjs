@@ -230,13 +230,13 @@ try {
       }
       note(`dive from ${diveFrom} m: top ${Math.round(top)} km/h, fluttered=${fluttered}, broke up=${failed}`);
       result.dive = { topKmh: Math.round(top), fluttered, brokeUp: failed };
-      if (failed) { await until((x) => x.c.wreck || x.c.phase !== 'free', 60, 'met the sea'); await shot('in-the-sea'); s = await until((x) => x.c.phase === 'aboard' && !x.c.wreck, 20, 'towed home'); await wait(800); await shot('towed-home'); result.dive.towedHome = !!s; }
+      if (failed) { await until((x) => x.c.wreck || x.c.phase !== 'free', 60, 'met the sea'); await shot('in-the-sea'); s = await until((x) => x.c.phase === 'aboard' && !x.c.wreck, 20, 'towed home'); await wait(2500); await shot('towed-home'); result.dive.towedHome = !!s; const h = await st(); result.dive.leverAfterTow = h.f.throttle; result.dive.statusAfterTow = h.c.status; note(`towed home: lever ${h.f.throttle}, ${h.c.status}`); }
       else { await wait(6000); await shot('pulled-out'); s = await st(); result.dive.afterPullOut = { heightM: Math.round(s.c.height), mode: s.c.mode, phase: s.c.phase }; }
     }
     s = await st();
     const logP = await page.evaluate(() => window.__WT);
     const busP = await page.evaluate(() => (window.__ARCADE.state(['bus']).bus || []).map((e) => e.type));
-    result = { ...result, ok: errors.length === 0, end: { mode: s.c.mode, kmh: s.c.kmh, height: s.c.height, phase: s.c.phase }, samples: logP.length, said: [...new Set(busP.filter((t) => t.startsWith('flight:') || t.startsWith('craft:mishap')))], errors, missing, notes };
+    result = { ...result, ok: errors.length === 0 && !(result.dive && result.dive.towedHome && result.dive.leverAfterTow > 0), end: { mode: s.c.mode, kmh: s.c.kmh, height: s.c.height, phase: s.c.phase }, samples: logP.length, said: [...new Set(busP.filter((t) => t.startsWith('flight:') || t.startsWith('craft:mishap')))], errors, missing, notes };
     writeFileSync(`${out}/samples.json`, JSON.stringify(logP));
     throw Object.assign(new Error('done'), { done: true });
   }
