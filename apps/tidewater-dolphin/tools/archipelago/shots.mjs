@@ -112,6 +112,8 @@ for ( const [ name, v ] of Object.entries( views ) ) {
 		if ( ${ v.ground !== undefined } ) y = Math.max( ground, 0 ) + ${ v.ground ?? 0 };
 		app.fly.setPose( new V( ${ v.p[ 0 ] }, y, ${ v.p[ 2 ] } ), ${ v.yaw }, ${ v.pitch } );
 		app.fly.velocity.set( 0, 0, 0 );
+		// a dry lens (the free camera may just have left the water)
+		if ( app.post && app.post.lens ) { app.post.lens.wet.value = 0; }
 		return { y, ground };
 	})()` );
 	await sleep( settle * 1000 );
@@ -127,6 +129,8 @@ for ( const [ name, v ] of Object.entries( views ) ) {
 			const body = new Uint8Array( 8 + img.data.byteLength );
 			new Uint32Array( body.buffer, 0, 2 ).set( [ img.width, img.height ] );
 			body.set( new Uint8Array( img.data ), 8 );
+			// the collector expects BGRA (the Mac's canvas format); on Vulkan the canvas format is RGBA
+			if ( String( GPU.format ).startsWith( 'rgba' ) ) for ( let i = 8; i < body.length; i += 4 ) { const r = body[ i ]; body[ i ] = body[ i + 2 ]; body[ i + 2 ] = r; }
 			await fetch( 'http://127.0.0.1:${ PORT }/${ folder }-${ name }.bgra', { method: 'POST', body } );
 			return { width: img.width, height: img.height };
 		} finally { app.post.outputTexture = null; }

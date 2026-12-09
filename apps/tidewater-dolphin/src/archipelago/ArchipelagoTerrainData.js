@@ -414,6 +414,9 @@ export class ArchipelagoTerrainData {
 		tick( 'seabed' );
 
 		this._masks( H, D, R0, BZ, SOFT );
+		// MOANARA: where the shore is low and sandy (0 .. 255), kept for the vegetation scatter (beach
+		// palms, dune flora) as Tidewater keeps its bay zone in a formula
+		this.softShore = SOFT;
 		// soften the masks so material transitions never show the texel grid
 		this.rock = boxBlur( this.rock, res, res, 1 );
 		tick( 'masks' );

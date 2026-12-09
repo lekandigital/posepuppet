@@ -101,6 +101,9 @@ import { SceneryAdditions } from './additions/SceneryAdditions.js';
 // ARCHIPELAGO: the Moanara Isles world (src/archipelago). ?world=legacy builds Tidewater's own island.
 import { selectedWorld, loadCoastPackage, applyMoanaraLayout, MOANARA_LAYOUT } from './archipelago/layout.js';
 import { ArchipelagoTerrainData } from './archipelago/ArchipelagoTerrainData.js';
+import { ArchipelagoVegetation } from './archipelago/ArchipelagoVegetation.js';
+import { ArchipelagoRocks } from './archipelago/ArchipelagoRocks.js';
+import { ArchipelagoReef } from './archipelago/ArchipelagoReef.js';
 import { BoatController } from '../vendor/tidewater/src/player/BoatController.js';
 import { BoatSpray } from '../vendor/tidewater/src/player/BoatSpray.js';
 import { WakeSim } from '../vendor/tidewater/src/ocean/WakeSim.js';
@@ -218,7 +221,8 @@ export class DolphinApp {
 		if ( ! qs.has( 'noVeg' ) ) {
 
 			await progress( 0.14, 'Planting the island…' );
-			this.vegetation = new Vegetation( { scene, terrain: this.terrainData, village: this.village } );
+			// ARCHIPELAGO: the same vegetation, scattered over all the land of both islands
+			this.vegetation = new ( this.archipelago ? ArchipelagoVegetation : Vegetation )( { scene, terrain: this.terrainData, village: this.village } );
 			useStaticVelocity( this.vegetation.group );
 
 		}
@@ -242,7 +246,7 @@ export class DolphinApp {
 
 		}
 
-		this.rocks = new Rocks( { scene, terrain: this.terrain, village: this.village, colliders: this.colliders } );
+		this.rocks = new ( this.archipelago ? ArchipelagoRocks : Rocks )( { scene, terrain: this.terrain, village: this.village, colliders: this.colliders } );
 		// driftwood (CC0 photoscans), wrack, pebbles and village clutter
 		this.debris = new Debris( { scene, terrain: this.terrain, village: this.village, vegetation: this.vegetation, rocks: this.rocks, colliders: this.colliders } );
 		// these apply the heightfield sun shadow in their own lighting model (see UnderwaterLighting)
@@ -250,7 +254,7 @@ export class DolphinApp {
 		this.rocks.material.appliesHillShadow = true;
 
 		await progress( 0.23, 'Growing the reef…' );
-		this.reef = new Reef( { scene, terrain: this.terrainData, shoreField: this.shoreField } );
+		this.reef = new ( this.archipelago ? ArchipelagoReef : Reef )( { scene, terrain: this.terrainData, shoreField: this.shoreField } );
 		// Asset-integration pass: the optional, reversible scenery additions (Play tab → Scenery
 		// additions; all categories off = the pristine Tidewater scene, exactly). Placed now (CPU,
 		// deterministic) and loaded before the players exist, because the solid imported
