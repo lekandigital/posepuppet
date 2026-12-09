@@ -44,7 +44,8 @@ for ( const world of worlds ) {
 	const views = world === 'archipelago' ? [ ...HOME, ...FAR ] : HOME;
 	await evaluate( `(async () => { const m = await import( '/vendor/tidewater/src/core/DebugViews.js' ); Object.assign( m.VIEWS, ${ JSON.stringify( Object.fromEntries( FAR.map( ( n ) => [ n, ARCH_VIEWS[ n ] ] ) ) ) } ); return true; })()` );
 	const info = await evaluate( `(async () => {
-		const a = window.__app, T = a.terrainData, ad = await navigator.gpu.requestAdapter( { powerPreference: 'high-performance' } );
+		// (the adapter the engine already holds: asking the browser for another one can fail on a GPU with no display)
+		const a = window.__app, T = a.terrainData, ad = a.gpu && a.gpu.adapter;
 		const veg = a.vegetation ? a.vegetation.stats() : null;
 		const vt = {}; if ( veg ) for ( const [ k, v ] of Object.entries( veg.types ) ) vt[ k ] = v.total ?? null;
 		return {

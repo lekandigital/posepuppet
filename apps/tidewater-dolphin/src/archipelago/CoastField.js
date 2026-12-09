@@ -8,7 +8,7 @@
 //                   water and the satellite rocks carry their island's id
 //   land   Uint8    1 dry land (inside a shoreline or a rock, outside the inland waters)
 //   cliff  Float32  cliff weight of the nearest shore point (0 beach .. 1 sea cliff; -1 where the
-//                   nearest shore is an inland water)
+//                   nearest shore is an inland water, 2 where it is one of the survey's rocks)
 //
 // The vendored TerrainData gets its coast from three analytic ellipses; this is the one thing the
 // archipelago replaces with data. Everything downstream (beach and seabed profiles, cliffs, the
@@ -107,7 +107,7 @@ export function buildCoastField( pkg, { size, res } ) {
 			const f = flatten( r );
 			fillRing( f, id, isl.id, N, origin, texel );
 			fillRing( f, land, 1, N, origin, texel );
-			shores.push( { ring: f, w: 0.85 } ); // offshore rocks are rock
+			shores.push( { ring: f, w: 2 } ); // (2: marks a rock of the survey for the terrain)
 
 		}
 

@@ -182,7 +182,8 @@ export class ArchipelagoTerrainData {
 		for ( let j = 0; j < NA; j ++ ) for ( let i = 0; i < NA; i ++ ) {
 
 			const ci = Math.min( res - 1, Math.floor( ( ( i + 0.5 ) * TA ) / texel ) ), cj = Math.min( res - 1, Math.floor( ( ( j + 0.5 ) * TA ) / texel ) );
-			ACw[ j * NA + i ] = Math.max( 0, CW[ cj * res + ci ] );
+			const w = CW[ cj * res + ci ];
+			ACw[ j * NA + i ] = w > 1 ? 0.7 : Math.max( 0, w );
 
 		}
 
@@ -221,9 +222,10 @@ export class ArchipelagoTerrainData {
 
 				// MOANARA: rockiness of the coast from the cliff weight of the nearest shore. cove: 1 on a
 				// low sandy shore, 0 under a cliffed one (the measured cliff zones, sharpened).
-				const cwRaw = CW[ k ]; // < 0: the nearest shore is an inland water
+				const cwRaw = CW[ k ]; // < 0: the nearest shore is an inland water; > 1: a rock of the survey
 				const ad = d < 0 ? - d : d;
-				let cw = cwRaw < 0 ? 0 : cwRaw;
+				const isRock = cwRaw > 1.5;
+				let cw = cwRaw < 0 ? 0 : isRock ? 0.7 : cwRaw;
 				if ( ad > 8 ) {
 
 					cw = lerp( cw, sampleGrid( B1, NA, origin, TA, x, z ), smoothstep( 8, 48, ad ) );
@@ -234,7 +236,7 @@ export class ArchipelagoTerrainData {
 				const lake = cwRaw < 0 ? 1 - smoothstep( 40, 90, ad ) : 0; // beside an inland water
 				const cwj = cw + n3.fbm( x / 95, z / 95, 2 ) * 0.14;
 				const cove = inland ? 1 : Math.max( lake, 1 - smoothstep( 0.16, 0.48, cwj ) );
-				const boost = smoothstep( 0.5, 0.95, cwj ) * ( 1 - lake ); // the steepest measured shores: taller cliffs
+				const boost = isRock ? 0 : smoothstep( 0.5, 0.95, cwj ) * ( 1 - lake ); // the steepest measured shores: taller cliffs
 				// the floor of the home cove beyond the beach zone is rocky and drops away as the original
 				// bay's did (Tidewater: rm = 1 - bz * 1.4 everywhere off the two headlands)
 				const homeBay = d >= 0 && ! inland ? ( 1 - smoothstep( 230, 330, Math.abs( x - 30 ) ) ) * smoothstep( - 80, - 40, z ) * ( 1 - smoothstep( 260, 380, z ) ) : 0;
@@ -333,13 +335,17 @@ export class ArchipelagoTerrainData {
 					const cliffZone = rockCoast * ( 1 - smoothstep( 90, 170, e ) );
 					if ( cliffZone > 0 ) {
 
-						const cliff = Math.min( e * ( 1.6 + 1.1 * boost ), 18 + 30 * boost + n2.ridged( x / 70, z / 70, 4 ) * ( 22 + 20 * boost ) ) + n2.fbm( x / 12, z / 12, 3 ) * 2.5;
+						// (a rock of the survey is a low broken hump: on something 40 m across the cliff rule
+						// alone would raise a cone)
+						const cliff = isRock
+							? Math.min( e * 1.15, 4 + n2.ridged( x / 31, z / 31, 4 ) * 11 ) + n2.fbm( x / 12, z / 12, 3 ) * 2.5
+							: Math.min( e * ( 1.6 + 1.1 * boost ), 18 + 30 * boost + n2.ridged( x / 70, z / 70, 4 ) * ( 22 + 20 * boost ) ) + n2.fbm( x / 12, z / 12, 3 ) * 2.5;
 						h = lerp( h, Math.max( h, cliff ), cliffZone );
 
 					}
 
 					// the massif, carved by slope-aligned erosion noise; the valleys stay open
-					if ( E > 0.01 && open < 1 ) {
+					if ( E > 0.01 && open < 1 && ! isRock ) {
 
 						let m = E;
 						const gx = sampleGrid( Agx, NA, origin, TA, x, z ), gz = sampleGrid( Agz, NA, origin, TA, x, z );
