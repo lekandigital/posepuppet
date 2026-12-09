@@ -48,6 +48,9 @@ export interface CameraTune {
   hFollow: number;
   /** free look: limits up and down, degrees (all the way round sideways) */
   lookUp: number; lookDown: number;
+  /** the sea under the camera: clearance kept above it, m; how far ahead its height is taken at the rate it is rising, s;
+   *  how fast the height kept after a crest may fall again, m/s; the fastest rise believed, m/s */
+  seaClear: number; seaLead: number; seaFall: number; seaRateMax: number;
 }
 
 export const CAMERA: CameraTune = {
@@ -56,6 +59,7 @@ export const CAMERA: CameraTune = {
   above: 7, aimAbove: 1.5, roll: 0.1,
   hAim: 0.045, hLag: 0.26, hLevel: 0.22, hLook: 0.1, hZoom: 0.11, hBoom: 0.3, viewS: 0.4,
   lagMax: 0.3, hFollow: 0.2, lookUp: 80, lookDown: 70,
+  seaClear: 0.6, seaLead: 0.35, seaFall: 0.5, seaRateMax: 4,
 };
 
 export interface CamInput {
@@ -105,6 +109,8 @@ export class FlightCamera {
   private yawWant = 0; private pitchWant = 0;
   private readonly zoomK: Spring = { x: 0, v: 0 };
   private boom = 1;
+  /** the sea under the camera: the last height read, the rate it is rising (smoothed), and the height kept clear of */
+  private seaLast = 0; private seaRate = 0; private seaKept = 0;
   /** the aircraft's offset in the frame (the camera's inertia), and its rate */
   private readonly lag = v3(); private readonly lagV = v3();
   private readonly lastVel = v3();
@@ -147,7 +153,19 @@ export class FlightCamera {
       this.accel.x = this.accel.y = this.accel.z = 0;
       this.lookYaw.x = this.lookYaw.v = this.lookPitch.x = this.lookPitch.v = 0; this.yawWant = this.pitchWant = 0;
       this.zoomK.x = this.zoomK.v = 0; this.boom = 1; this.joltE = 0;
+      this.seaLast = this.seaKept = I.waterH; this.seaRate = 0;
       this.ready = true;
+    }
+    // the sea under the camera. Its height reaches the page a few frames late (a read-back from the card), and in the open
+    // sea it stands a metre or more either way and rises two metres a second: a fixed clearance above the last height
+    // read is gone before the next one comes (03 Oars found its low chase camera under the surface one frame in twelve
+    // out there, 2026-12-09; ours went under on a take-off run 1.5 km off Moanara). So the height is taken ahead at the
+    // rate it is rising, and what is kept clear of comes down again only slowly after a crest. In flat water it is the
+    // height read, exactly.
+    {
+      const rate = clamp((I.waterH - this.seaLast) / dt, -T.seaRateMax, T.seaRateMax); this.seaLast = I.waterH;
+      this.seaRate += (rate - this.seaRate) * halfLife(dt, 0.08);
+      this.seaKept = Math.max(I.waterH + Math.max(0, this.seaRate) * T.seaLead, this.seaKept - T.seaFall * dt);
     }
     // follow it (carrying the frame with it, so nothing flips when the aim goes over the top)
     const k = halfLife(dt, I.aim ? T.hAim : T.hFollow);
@@ -289,7 +307,7 @@ export class FlightCamera {
     const b = this.boom;
     o.pos.x = _piv.x - _vf.x * dist * b + _vu.x * up * b; o.pos.y = _piv.y - _vf.y * dist * b + _vu.y * up * b; o.pos.z = _piv.z - _vf.z * dist * b + _vu.z * up * b;
     // never under the sea or the ground (the sea does not shorten the boom: it lifts the camera over it)
-    const floor = Math.max(I.waterH + 0.6, I.ground(o.pos.x, o.pos.z) + 1);
+    const floor = Math.max(this.seaKept + T.seaClear, I.ground(o.pos.x, o.pos.z) + 1);
     if (o.pos.y < floor) o.pos.y = floor;
     // the look: the aim sits a little above the centre
     rotAbout(o.fwd, _vf, _vr, -T.aimAbove * DEG + shP);

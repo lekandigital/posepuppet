@@ -189,6 +189,26 @@ const toward = (o: CamPose, p: V3): V3 => { const d = v3(p.x - o.pos.x, p.y - o.
   ok('rock behind her: the camera is drawn in at once to stay out of it, and let out again gradually when it is clear', clearOfRock && tight < 0.5 * open && part < 0.8 * open && Math.abs(again - open) < 0.5, { openM: r2(open), tightM: r2(tight), after02s: r2(part), again: r2(again) });
 }
 
+// ---- the open sea: the height under the camera is read late, and the sea rises faster than a fixed clearance allows
+{
+  // (a swell a metre and a half either way every three and a half seconds, read a quarter of a second late at thirty
+  // frames a second: the box's figures, and 03's finding of 2026-12-09. She sits low enough that only the sea holds the camera up)
+  const sea = (t: number): number => 1.5 * Math.sin((2 * Math.PI * t) / 3.5);
+  const cam = new FlightCamera(), I = input(); I.dt = 1 / 30; I.shake = 0;
+  I.pos = v3(0, -6, 0); I.vel = v3(0, 0, 0);
+  let least = 9, plain = 9, most = 0;
+  for (let i = 1; i <= 30 * 21; i++) {
+    const t = i / 30;
+    I.waterH = sea(t - 0.25);
+    const o = cam.update(I);
+    if (t > 1) { least = Math.min(least, o.pos.y - sea(t)); most = Math.max(most, o.pos.y - sea(t)); plain = Math.min(plain, I.waterH + CAMERA.seaClear - sea(t)); }
+  }
+  ok('a swell read a quarter of a second late: a fixed clearance above the last reading goes under; the camera does not', plain < 0 && least > 0.3 && most < 4.2, { fixedRuleLeastM: r2(plain), cameraLeastM: r2(least), cameraMostM: r2(most) });
+  // the swell stops: what was kept clear of comes down again, to the plain clearance over flat water
+  I.waterH = 0; let y = 0; for (let i = 0; i < 30 * 8; i++) y = cam.update(I).pos.y;
+  ok('in flat water again the camera is back at its plain clearance within a few seconds', Math.abs(y - CAMERA.seaClear) < 0.01, { y: r2(y) });
+}
+
 // ---- the same motion at any frame rate
 {
   // (she flies an exact circle: position, velocity and acceleration are given, not stepped, so the only thing that differs is the frame rate)

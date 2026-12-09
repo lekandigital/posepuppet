@@ -4,7 +4,7 @@
 // moments, samples the aircraft ten times a second, and with --video keeps a film of it.
 // Takes a play slot like every game run. On the box: tools/playtest/policies/fly-box.sh run …
 //
-//   node tools/playtest/policies/wt-fly.mjs <out dir> [url] [m33|s6b|mc72] [arcade|realistic] [smoke|sortie|classic] [--video] [--profile=direct|mouseJoystick]
+//   node tools/playtest/policies/wt-fly.mjs <out dir> [url] [m33|s6b|mc72] [arcade|realistic] [smoke|sortie|classic|stall|dive|lock|opensea] [--video] [--profile=direct|mouseJoystick]
 //
 //   smoke    off the water, a ninety degree turn, back onto it
 //   sortie   that, and the camera (free look, look back, zoom, close, cockpit), a reversal, a loop, a held roll key
@@ -13,6 +13,7 @@
 //            and in Realistic a dropped wing), then the Instructor given her back to recover
 //   lock     no harness hook at all: a real click on the picture takes the pointer (Pointer Lock), real mouse movement
 //            moves the aim, and unlocking gives it back
+//   opensea  no flying: a slow taxi a kilometre out to sea, then 24 stills (the chase camera and a high sea)
 //   dive     up by Mouse Aim, ground assistance off, then straight down at full power: past her never-exceed speed
 //            (in Realistic she flutters and breaks up, falls, and is towed home; in Arcade she does not)
 //
@@ -124,6 +125,21 @@ try {
     throw Object.assign(new Error('done'), { done: true });
   }
   note(`cast off: throttle ${s.f.throttle}, camera mine=${s.f.camera}`);
+  if (piece === 'opensea') {
+    // the lever at three tenths and straight out to sea for two and a half minutes, then a still every second and a
+    // half while she taxies on: is she in the picture, and is the camera above the sea? (where the sea stands high, a
+    // chase camera kept a fixed clearance above a height it learns late goes under: 03's finding, and ours off Moanara)
+    const x0 = s.c.x, z0 = s.c.z;
+    if (s.f.throttle > 0.32) { await key.down('KeyS'); await until((x) => x.f.throttle <= 0.32, 6, 'the lever back to three tenths'); await key.up('KeyS'); }
+    else if (s.f.throttle < 0.28) { await key.down('KeyW'); await until((x) => x.f.throttle >= 0.28, 6, 'the lever up to three tenths'); await key.up('KeyW'); }
+    await wait(150000);
+    for (let i = 1; i <= 24; i++) { await wait(1500); await shot(`open-sea-${String(i).padStart(2, '0')}`); }
+    s = await st();
+    const outM = Math.round(Math.hypot((s.c.x ?? 0) - (x0 ?? 0), (s.c.z ?? 0) - (z0 ?? 0)));
+    note(`open sea: ${outM} m from where she was cast off, ${Math.round(s.c.kmh)} km/h, lever ${s.f.throttle}`);
+    result = { ...result, ok: errors.length === 0, openSea: { metresOut: outM, kmh: Math.round(s.c.kmh), stills: 24 }, errors, missing, notes };
+    throw Object.assign(new Error('done'), { done: true });
+  }
   // (the lever is held open until it is open, as a hand does: a fixed time on the key is short when the page is busy
   // loading a large world, and she then taxies at part throttle for ever. Found on the Moanara trial tree, 2026-12-09)
   if (s.f.throttle < 0.98) { await key.down('KeyW'); s = await until((x) => x.f.throttle >= 0.98, 8, 'the lever fully open'); await key.up('KeyW'); if (s) note(`lever opened fully after cast off`); }
