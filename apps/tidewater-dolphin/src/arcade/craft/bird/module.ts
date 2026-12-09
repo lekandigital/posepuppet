@@ -145,7 +145,7 @@ export default defineModule({
       const c = fleet.active;
       return c instanceof FlyingAnimal ? c.state() : null;
     });
-    k.registry.state.add('birds', () => animals.map((c) => ({ id: c.id, home: { x: Math.round(c.home.x * 10) / 10, y: Math.round(c.home.y * 10) / 10, z: Math.round(c.home.z * 10) / 10, on: c.home.on }, mode: c.mode, aboard: c.aboard, thermals: c.thermals.length })));
+    k.registry.state.add('birds', () => animals.map((c) => ({ id: c.id, home: { x: Math.round(c.home.x * 10) / 10, y: Math.round(c.home.y * 10) / 10, z: Math.round(c.home.z * 10) / 10, on: c.home.on }, choose: CHOOSE[c.id] ?? null, mode: c.mode, aboard: c.aboard, thermals: c.thermals.length })));
 
     let asked = k.flags.get('animal');
     let armsDown = false, armsT = 0, wasNear: number | null = null;

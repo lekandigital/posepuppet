@@ -258,20 +258,26 @@ try {
     const others = world.perches.filter((p) => Math.hypot(p.x - world.home.x, p.z - world.home.z) > 2.5).map((p) => ({ ...p, d: Math.hypot(p.x - world.home.x, p.z - world.home.z) })).sort((a, b) => a.d - b.d);
     const F = others[0];
     ok('there is another flower to go to', !!F, F && { plant: F.plant, d: r1(F.d), y: r1(F.y) });
+    // to a point by the keys: steer at it; hurry when far; near, come on at a walking pace over the ground (lean back on the
+    // wingbeats when closing fast, level and beat on when the breeze is carrying it off); draw the wings in when within reach
+    // (the rule test/arcade/bird/approach.ts flies offline)
     const goTo = (P, reach) => (s) => {
       const b = s.bird;
       if (b.mode !== 'air') return { done: true };
       const d = Math.hypot(P.x - b.x, P.z - b.z), dy = b.y - P.y;
-      const keys = steer(b.psi, bearing(b, P.x, P.z), 0.2);
-      // height: a little above it on the way, level with it at the end; bursts to climb, a glide to sink
-      const want = P.y + (d > 1.5 ? 0.35 : 0.1);
-      if (b.y < want) keys.push('Space', 'KeyW'); else if (b.y < want + 0.35 && d > 0.6) keys.push('Space');
-      if (b.y > want + 0.8) keys.push('KeyS');
-      if (Math.hypot(d, dy) < reach) keys.push('KeyQ'); // near enough: draw the wings in, and it settles
+      const keys = steer(b.psi, bearing(b, P.x, P.z), 0.15);
+      if (Math.hypot(d, dy) < reach) return { keys: [...keys, 'KeyQ'] };
+      if (b.agl < 0.12) return { keys: [...keys, 'KeyW', 'Space'] };
+      const closing = d > 1e-3 ? (b.vx * (P.x - b.x) + b.vz * (P.z - b.z)) / d : 0;
+      let pitch = 0, beat = true;
+      if (d > 2.5) { const want = P.y + 0.4; pitch = b.y < want ? (closing < 1 ? 0 : 1) : b.y > want + 0.9 ? -1 : 0; beat = !(b.y > want + 0.9 && closing > 1); }
+      else { const want = P.y + 0.15, high = b.y > want + 0.35; pitch = closing > 1.4 ? 1 : closing < 0.5 ? (b.y < want ? 0 : -1) : b.y < want ? 1 : 0; beat = !(high && closing > 0.5); }
+      if (pitch > 0) keys.push('KeyW'); else if (pitch < 0) keys.push('KeyS');
+      if (beat) keys.push('Space');
       return { keys };
     };
     if (F) {
-      r = await fly(90, goTo(F, 0.75), 'to the flower');
+      r = await fly(90, goTo(F, 0.9), 'to the flower');
       r = await fly(4, (s) => ({ done: s.bird.mode === 'perched' }), 'settling');
       const land = events.filter((e) => e.type === 'bird:land').at(-1);
       ok('Q near a flower: it goes to it and settles, feet first', r.done && !!land && land.on === 'flower', land);
@@ -284,14 +290,14 @@ try {
     await tap('Space', 80);
     r = await fly(2, (s) => ({ done: s.bird.mode === 'air' }));
     const G = { x: (st.bird.x + world.home.x) / 2 + 1.5, z: (st.bird.z + world.home.z) / 2 + 1.5 };
-    r = await fly(40, (s) => {
+    const Gp = await page.evaluate(([x, z]) => ({ x, y: window.__app.terrainData.heightAt(x, z) + 0.05, z }), [G.x, G.z]);
+    r = await fly(60, (s) => {
       const b = s.bird;
       if (b.mode !== 'air') return { done: true };
-      const d = Math.hypot(G.x - b.x, G.z - b.z);
-      const keys = steer(b.psi, bearing(b, G.x, G.z), 0.25);
-      if (d > 1.2) { if (b.agl < 0.7) keys.push('Space', 'KeyW'); else if (b.agl < 1.3) keys.push('Space'); }
-      else if (b.agl < 0.5) keys.push('KeyQ');
-      return { keys };
+      const d = Math.hypot(Gp.x - b.x, Gp.z - b.z);
+      // low over the place: wings in, and it comes down on the ground
+      if (d < 1.3 && b.agl < 0.5) return { keys: ['KeyQ'] };
+      return goTo({ x: Gp.x, y: Gp.y + 0.25, z: Gp.z }, 0)(s);
     }, 'down to the ground');
     r = await fly(4, (s) => ({ done: s.bird.mode === 'perched' }));
     const gl = events.filter((e) => e.type === 'bird:land').at(-1);

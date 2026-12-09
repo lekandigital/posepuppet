@@ -356,7 +356,8 @@ export abstract class FlyingAnimal implements Craft {
     const s = this.s, r = (x: number, n = 2) => Math.round(x * 10 ** n) / 10 ** n, flying = this.mode === 'air';
     return {
       species: this.species.id, craft: this.id, mode: this.mode, on: this.on, plant: this.plant ?? null,
-      x: r(this.pose().x, 1), y: r(this.pose().y), z: r(this.pose().z, 1), psi: r(this.pose().psi),
+      x: r(this.pose().x), y: r(this.pose().y), z: r(this.pose().z), psi: r(this.pose().psi),
+      vx: flying ? r(s.vx) : 0, vy: flying ? r(s.vy) : 0, vz: flying ? r(s.vz) : 0,
       airspeed: flying ? r(s.airspeed) : 0, groundspeed: r(this.speed),
       agl: r(this.agl()), asl: r(this.asl()), climb: flying ? r(s.climb) : 0, sink: flying ? r(s.sink) : 0,
       beatHz: flying && s.beatsLeft > 0 ? this.species.beat.hz : 0, beatPhase: r(s.phase), beating: flying && s.beatsLeft > 0,
