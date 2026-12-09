@@ -119,7 +119,8 @@ export function policy(s, t, mem, goal) {
         if (b.mode !== 'air') { F.downAt = r1(t); go('ground'); return {}; }
         const L = A.craft && A.craft.lift, upwind = Math.atan2(-mem.wind.x, -mem.wind.z);
         if (b.thermal > 0.5 && b.rising > 1.2 && b.agl > 45) { F.hIn = b.asl; F.hBest = b.asl; go('circle'); }
-        if (dtp > 170) { F.thermalMissed = true; go('cross'); }
+        if (plan === 'free') { F.freeFor = r1(t - F.chosenAt); if (t - F.chosenAt > (G.minutes || 3) * 60) { go('over'); return {}; } }
+        else if (dtp > 170) { F.thermalMissed = true; go('cross'); }
         const cmd = { tag: 'to the rising air', pose: { armsOut: 1, leanX: leanTo(L ? bearing(L.x, L.z) : upwind) } };
         if (b.agl < 40 && b.reserve > 0.05) cmd.flap = beat();
         return cmd;
@@ -128,7 +129,12 @@ export function policy(s, t, mem, goal) {
         if (b.mode !== 'air') { F.downAt = r1(t); go('ground'); return {}; }
         F.hBest = Math.max(F.hBest, b.asl);
         const L = A.craft && A.craft.lift;
-        if (b.asl > F.hIn + (G.climbTo || 60) || dtp > (G.circleFor || 200)) { F.circled = r1(dtp); go(plan === 'event' ? 'eventWait' : plan === 'flight' ? 'glide' : 'cross'); }
+        if (plan === 'free') {
+          // free flight: no aim. It circles while the air lifts it, wanders off when it likes, and comes back to the air
+          F.freeFor = r1(t - F.chosenAt); F.freeTop = Math.max(F.freeTop || 0, b.asl);
+          if (t - F.chosenAt > (G.minutes || 3) * 60) { go('over'); return {}; }
+          if (dtp > 150) { go('toThermal'); return {}; }
+        } else if (b.asl > F.hIn + (G.climbTo || 60) || dtp > (G.circleFor || 200)) { F.circled = r1(dtp); go(plan === 'event' ? 'eventWait' : plan === 'flight' ? 'glide' : 'cross'); }
         // a steady lean keeps it circling; when the core is slipping away, it turns back toward where it is at this height
         const out = L && (b.thermal < 0.45 || L.d > 45);
         const cmd = { tag: out ? 'back into the core' : 'circling', pose: { armsOut: 1, leanX: out ? leanTo(bearing(L.x, L.z), 20, 12) : 8, leanY: b.airspeed > 12.3 ? -6 : 0 } };
