@@ -27,6 +27,11 @@
 //   EDGE_MARGIN 24 m — the terrain domain border (±1024 m) acts as shore.
 //   mask cell 2 m — the distance field resolution; depth / contact
 //     queries stay exact (1 m terrain, 0.25 m reef).
+//   WINDOW_MARGIN 256 m — a terrain that knows where its land is (the
+//     archipelago's `landBounds`) gets its distance field over that box plus
+//     this margin, not the whole 8 km domain: beyond it there is open water
+//     only, and the field is read no farther out than the containment band.
+//     Tidewater's own island has no `landBounds` and keeps the full grid.
 
 import { Vector3, MathUtils } from '../../vendor/tidewater/src/engine/index.js';
 import type { WorldSampler } from './worldSampler';
@@ -37,6 +42,8 @@ export interface TerrainDataLike {
   size: number;
   origin: number;
   heightAt(x: number, z: number): number;
+  /** bounding box of the shorelines, when the terrain knows it (the archipelago) */
+  landBounds?: { x0: number; x1: number; z0: number; z1: number };
 }
 export interface ReefLike {
   structureAt(x: number, z: number): number;
@@ -58,6 +65,7 @@ export const WORLD_PARAMS = {
   CONTAINMENT_BAND: 12,
   EDGE_MARGIN: 24,
   MASK_CELL: 2,
+  WINDOW_MARGIN: 256,
 } as const;
 
 // ---------------------------------------------------------------- sampler
@@ -66,7 +74,12 @@ export class TidewaterWorldSampler implements WorldSampler {
   readonly containmentBand = WORLD_PARAMS.CONTAINMENT_BAND;
   /** signed distance (m) to the swimmable boundary on the 2 m grid (+ water, − shore) */
   private readonly sdf: Float32Array;
-  private readonly n: number;
+  /** the field's grid: nx × nz cells from (ox, oz); the whole domain unless `windowed` */
+  private readonly nx: number;
+  private readonly nz: number;
+  private readonly ox: number;
+  private readonly oz: number;
+  private readonly windowed: boolean;
   private readonly cell: number;
   private readonly origin: number;
   private readonly half: number;
@@ -81,17 +94,35 @@ export class TidewaterWorldSampler implements WorldSampler {
   ) {
     const t0 = performance.now();
     this.cell = WORLD_PARAMS.MASK_CELL;
-    this.n = Math.round(terrain.size / this.cell);
+    const full = Math.round(terrain.size / this.cell);
     this.origin = terrain.origin;
     this.half = terrain.size / 2 - WORLD_PARAMS.EDGE_MARGIN;
-    const n = this.n;
-    const mask = new Uint8Array(n * n); // 1 = swimmable
+    const lb = terrain.landBounds;
+    this.windowed = !!lb;
+    if (lb) {
+      // the window: whole cells of the domain grid, clipped to the domain
+      const M = WORLD_PARAMS.WINDOW_MARGIN;
+      const c0 = (v: number) => Math.max(0, Math.floor((v - M - this.origin) / this.cell));
+      const c1 = (v: number) => Math.min(full, Math.ceil((v + M - this.origin) / this.cell));
+      const i0 = c0(lb.x0), i1 = c1(lb.x1), j0 = c0(lb.z0), j1 = c1(lb.z1);
+      this.ox = this.origin + i0 * this.cell;
+      this.oz = this.origin + j0 * this.cell;
+      this.nx = i1 - i0;
+      this.nz = j1 - j0;
+    } else {
+      this.ox = this.origin;
+      this.oz = this.origin;
+      this.nx = full;
+      this.nz = full;
+    }
+    const nx = this.nx, nz = this.nz;
+    const mask = new Uint8Array(nx * nz); // 1 = swimmable
     let swimmable = 0;
     let reefShallow = 0;
-    for (let j = 0; j < n; j++) {
-      const z = this.origin + (j + 0.5) * this.cell;
-      for (let i = 0; i < n; i++) {
-        const x = this.origin + (i + 0.5) * this.cell;
+    for (let j = 0; j < nz; j++) {
+      const z = this.oz + (j + 0.5) * this.cell;
+      for (let i = 0; i < nx; i++) {
+        const x = this.ox + (i + 0.5) * this.cell;
         // cell is swimmable only if its whole footprint is: sample the centre
         // and the four half-cell offsets (the reef field is 0.25 m — finer
         // than the mask — so a head smaller than a cell still registers)
@@ -113,19 +144,19 @@ export class TidewaterWorldSampler implements WorldSampler {
             }
           }
         }
-        if (ok) { mask[j * n + i] = 1; swimmable++; }
+        if (ok) { mask[j * nx + i] = 1; swimmable++; }
       }
     }
     // exact Euclidean distance transforms (Felzenszwalb & Huttenlocher) of the
     // water cells to the nearest shore cell and vice versa → signed field
-    const dWater = edt(mask, n, n, 1);  // distance from each water cell to the nearest non-water
-    const dLand = edt(mask, n, n, 0);   // distance from each land cell to the nearest water
-    this.sdf = new Float32Array(n * n);
-    for (let k = 0; k < n * n; k++) {
+    const dWater = edt(mask, nx, nz, 1);  // distance from each water cell to the nearest non-water
+    const dLand = edt(mask, nx, nz, 0);   // distance from each land cell to the nearest water
+    this.sdf = new Float32Array(nx * nz);
+    for (let k = 0; k < nx * nz; k++) {
       this.sdf[k] = (mask[k] ? Math.sqrt(dWater[k]) - 0.5 : -(Math.sqrt(dLand[k]) - 0.5)) * this.cell;
     }
     this.buildMs = performance.now() - t0;
-    this.stats = { cells: n * n, swimmableCells: swimmable, reefShallowCells: reefShallow };
+    this.stats = { cells: nx * nz, swimmableCells: swimmable, reefShallowCells: reefShallow };
   }
 
   private inDomain(x: number, z: number): boolean {
@@ -152,15 +183,20 @@ export class TidewaterWorldSampler implements WorldSampler {
   /** bilinear sample of the signed field, blended with the domain edge */
   shoreDistance(x: number, z: number): number {
     const edge = Math.min(this.half - Math.abs(x), this.half - Math.abs(z));
-    const fx = (x - this.origin) / this.cell - 0.5;
-    const fz = (z - this.origin) / this.cell - 0.5;
-    const n = this.n;
-    if (fx < 0 || fz < 0 || fx >= n - 1 || fz >= n - 1) return Math.min(edge, -WORLD_PARAMS.EDGE_MARGIN);
+    let fx = (x - this.ox) / this.cell - 0.5;
+    let fz = (z - this.oz) / this.cell - 0.5;
+    const nx = this.nx, nz = this.nz;
+    if (this.windowed) {
+      // beyond the window there is open water all the way to the domain edge: the field's own
+      // border values (at least WINDOW_MARGIN from any shore) carry on outward
+      fx = fx < 0 ? 0 : fx > nx - 1.001 ? nx - 1.001 : fx;
+      fz = fz < 0 ? 0 : fz > nz - 1.001 ? nz - 1.001 : fz;
+    } else if (fx < 0 || fz < 0 || fx >= nx - 1 || fz >= nz - 1) return Math.min(edge, -WORLD_PARAMS.EDGE_MARGIN);
     const i = Math.floor(fx), j = Math.floor(fz);
     const tx = fx - i, tz = fz - j;
-    const k = j * n + i;
+    const k = j * nx + i;
     const s = this.sdf;
-    const d = (s[k]! * (1 - tx) + s[k + 1]! * tx) * (1 - tz) + (s[k + n]! * (1 - tx) + s[k + n + 1]! * tx) * tz;
+    const d = (s[k]! * (1 - tx) + s[k + 1]! * tx) * (1 - tz) + (s[k + nx]! * (1 - tx) + s[k + nx + 1]! * tx) * tz;
     return Math.min(d, edge);
   }
 

@@ -98,6 +98,9 @@ import { CHANDLERY } from '../vendor/tidewater/src/game/Chandlery.js';
 import { DolphinPlayer, DEFAULT_SPAWN } from './dolphin/dolphinPlayer';
 import { RIG } from './dolphin/cameraRig';
 import { SceneryAdditions } from './additions/SceneryAdditions.js';
+// ARCHIPELAGO: the Moanara Isles world (src/archipelago). ?world=legacy builds Tidewater's own island.
+import { selectedWorld, loadCoastPackage, applyMoanaraLayout, MOANARA_LAYOUT } from './archipelago/layout.js';
+import { ArchipelagoTerrainData } from './archipelago/ArchipelagoTerrainData.js';
 import { BoatController } from '../vendor/tidewater/src/player/BoatController.js';
 import { BoatSpray } from '../vendor/tidewater/src/player/BoatSpray.js';
 import { WakeSim } from '../vendor/tidewater/src/ocean/WakeSim.js';
@@ -186,8 +189,27 @@ export class DolphinApp {
 		this.environment = new Environment( renderer, scene, this.sky );
 
 		// ---------------------------------------------------------------- island
-		await progress( 0.06, 'Shaping the island…' );
-		this.terrainData = new TerrainData();
+		// ARCHIPELAGO: the world is chosen here, once. 'archipelago' (default): the Moanara Isles —
+		// the terrain is ArchipelagoTerrainData (a derived copy of TerrainData fed with the baked
+		// shorelines) on an 8192 m domain, and WORLD is given that domain and the reef's new place
+		// before anything reads it. 'legacy' (?world=legacy): everything below runs exactly as before.
+		this.world = selectedWorld( location.search );
+		this.archipelago = this.world === 'archipelago';
+		if ( this.archipelago ) {
+
+			await progress( 0.05, 'Reading the charts…' );
+			this.coastPackage = await loadCoastPackage( import.meta.env.BASE_URL );
+			applyMoanaraLayout( WORLD, this.coastPackage );
+			await progress( 0.06, 'Shaping the islands…' );
+			this.terrainData = new ArchipelagoTerrainData( this.coastPackage );
+
+		} else {
+
+			await progress( 0.06, 'Shaping the island…' );
+			this.terrainData = new TerrainData();
+
+		}
+
 		this.colliders = new Colliders();
 		// the village flattens building pads into the heightmap: build it before any terrain
 		// data is derived (shore field, GPU textures, meshes)
@@ -202,10 +224,24 @@ export class DolphinApp {
 		}
 
 		await progress( 0.19, 'Rolling in the swell…' );
-		this.shoreField = computeShoreField( this.terrainData, { res: 512, swellDir: [ WORLD.swellDir.x, WORLD.swellDir.y ] } );
+		// ARCHIPELAGO: the shore-wave field keeps its 4 m cells (512 over the original 2048 m)
+		const shoreRes = this.archipelago ? Math.round( this.terrainData.size / MOANARA_LAYOUT.shoreFieldCell ) : 512;
+		this.shoreField = computeShoreField( this.terrainData, { res: shoreRes, swellDir: [ WORLD.swellDir.x, WORLD.swellDir.y ] } );
 		this.terrainGPU = new TerrainGPU( this.terrainData, this.shoreField );
 		// terrain and rocks apply the heightfield sun shadow (long hill shadows) in their own lighting
 		this.terrain = new Terrain( { scene, terrainData: this.terrainData, terrainGPU: this.terrainGPU, renderer } );
+		if ( this.archipelago ) {
+
+			// ARCHIPELAGO: Tidewater's terrain LOD stops selecting a root tile 4096 m from the camera
+			// (leaf 8 m x 2^8 x rangeFactor 2), which was "never" on a 2 km island. Here the far shore
+			// can be 5 km away, so the coarsest level reaches as far as there is land. Nothing nearer
+			// changes: the finer levels keep their ranges, and beyond 4096 m the top level is already
+			// fully morphed to its coarse lattice, so there are no seams.
+			const lod = this.terrain.lod;
+			lod.ranges[ lod.levels - 1 ] = this.terrainData.size * 2;
+
+		}
+
 		this.rocks = new Rocks( { scene, terrain: this.terrain, village: this.village, colliders: this.colliders } );
 		// driftwood (CC0 photoscans), wrack, pebbles and village clutter
 		this.debris = new Debris( { scene, terrain: this.terrain, village: this.village, vegetation: this.vegetation, rocks: this.rocks, colliders: this.colliders } );
