@@ -109,7 +109,11 @@ export default defineModule({
           if (stage.own) stage.own.t = r.t;
           if (stage.rival) stage.rival.t = r.t;
           const ahead = stage.rival ? stage.rival.label : '';
-          k.hud.number.set('passage', { style: 'timer', label: r.def.name, value: fmtRun(r.t), foot: ahead ? `${ahead} holds it` : r.best === null ? 'no time yet' : `best ${fmtRun(r.best)}` });
+          // One number at a time: while an event of the outing has its own up (or its result), the
+          // passage goes on being timed and says nothing (looked at 2026-12-09: two clocks at once).
+          const busy = k.hud.number.entries().some(([key, n]) => key !== 'passage' && n.style === 'big');
+          if (busy) { if (k.hud.number.get('passage')) k.hud.number.set('passage', null); }
+          else k.hud.number.set('passage', { style: 'timer', label: r.def.name, value: fmtRun(r.t), foot: ahead ? `${ahead} holds it` : r.best === null ? 'no time yet' : `best ${fmtRun(r.best)}` });
         } else if (pe.abandoned || (flashUntil >= 0 && f.t > flashUntil)) {
           flashUntil = -1;
           k.hud.number.set('passage', null);

@@ -14,7 +14,7 @@ import { defineModule, mulberry32, type Kernel } from '../kernel';
 import type { Arcade } from '../index';
 import { getBook } from '../core/book';
 import { showEnding } from '../core/ending';
-import { parOf, thresholds, markFor, MARK_NAMES } from '../progress/marks';
+import { parOf, thresholds, markFor, MARK_NAMES, PAR_MIN } from '../progress/marks';
 import { GhostRecorder, sampleGhost } from '../progress/ghost';
 import { stage } from './stage';
 import { LAST_READABLE_HOUR, monthKey, lastMonthKey } from '../progress/calendar';
@@ -196,6 +196,9 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     return parOf(rec ? rec.results : [], better(ev), ev.par0 ? ev.par0(seconds, pace) : null);
   };
 
+  /** the par shown is the player's own (three results or more), not the figure an event starts from */
+  const ownPar = (ev: OutingEvent): boolean => { const rec = arcade.progress.data.par[`event:${ev.id}`]; return !!rec && rec.results.filter((x) => Number.isFinite(x)).length >= PAR_MIN; };
+
   /** the very first current (a run that saves nothing is never "first" unless ?first asks: whole outings have to be testable) */
   const isFirst = (): boolean => nth === 0 && (k.flags.has('first') || (book.first && !k.flags.has('noSave')));
 
@@ -281,6 +284,7 @@ function startDirector(k: Kernel, arcade: Arcade): void {
         // a card that hands back no mark did not finish (a sprint that never reached its line, a crossing with no strokes in it)
         const done = finished && mark > 0;
         const pc = outing ? outing.pace : pace;
+        const usual = ownPar(ev);
         const out = arcade.progress.result(`event:${ev.id}`, number, { better: better(ev), finished: done, seedPar: ev.par0 ? ev.par0(seg.seconds, pc) : null, unit: ev.unit, mark: mark > 0 ? mark : undefined });
         const m = out.mark;
         if (done) {
@@ -299,7 +303,8 @@ function startDirector(k: Kernel, arcade: Arcade): void {
           k.hud.number.set('event', {
             style: 'big', phase: 'result', label: `${ev.name} · ${MARK_NAMES[m]}`, value: formatNumber(ev, number), unit: ev.unit, meter: 1,
             cue: m === 3 ? 'Better than you could before.' : m === 2 ? 'Your usual best.' : out.first ? 'That is the one to beat.' : 'Done.',
-            foot: out.record ? 'a bay record' : out.par !== null ? 'your usual {}' : '', footStrong: out.par !== null ? `${formatNumber(ev, out.par)} ${ev.unit}` : '', tone: m >= 2 ? 'ahead' : '',
+            // ("your usual" only once it is theirs: three results or more. Before that the mark is against a starting figure, and is not called theirs)
+            foot: out.record ? 'a bay record' : usual && out.par !== null ? 'your usual {}' : '', footStrong: usual && out.par !== null ? `${formatNumber(ev, out.par)} ${ev.unit}` : '', tone: m >= 2 ? 'ahead' : '',
           });
           resultUntil = k.time.t + 5.5;
         } else { k.hud.number.set('event', null); resultUntil = -1; }
@@ -564,7 +569,7 @@ function startDirector(k: Kernel, arcade: Arcade): void {
           k.hud.number.set('event', {
             style: 'big', phase: 'event', label: r.seg.peak ? `${r.ev.name} · the peak` : r.ev.name, value: formatNumber(r.ev, r.ev.number()), unit: r.ev.unit,
             meter: Math.min(1, r.t / Math.max(r.seconds, 1)), cue: r.ev.cue ? r.ev.cue() ?? '' : '', marks: r.ctx.marks ?? undefined,
-            foot: par !== null ? 'your usual {}' : '', footStrong: par !== null ? `${formatNumber(r.ev, par)} ${r.ev.unit}` : '',
+            foot: par !== null && ownPar(r.ev) ? 'your usual {}' : '', footStrong: par !== null && ownPar(r.ev) ? `${formatNumber(r.ev, par)} ${r.ev.unit}` : '',
           });
         }
         resultUntil = -1;
