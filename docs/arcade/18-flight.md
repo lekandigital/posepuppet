@@ -35,7 +35,7 @@ report asked for and what became of it is `18-flight-coverage.md`.
 | The page: wraps each `fly` craft, places the camera, state block, harness hook | `flight/module.ts` |
 | URL flags | `flight/flight.flags.ts`: `flyControls`, `flyProfile`, `flyMode`, `flyBody`, `flyHarness`, `flyDebug` |
 | A flight by mouse and keys in the browser: stills, samples, a film | `tools/playtest/policies/wt-fly.mjs` |
-| Tests | `test/arcade/flight/{mouseaim,controls,camera,modes,damage,energy,body}.ts` and `_fly.ts` (a real `Sortie` with a flyer, no screen): 204 checks |
+| Tests | `test/arcade/flight/{mouseaim,controls,camera,modes,damage,energy,body,handling}.ts` and `_fly.ts` (a real `Sortie` with a flyer, no screen): 254 checks |
 
 One edit to a file of another owner: in 04's `Sortie.ts`, the fixed step of the `free` phase calls
 `this.flyer.substep(this, h)` when a flyer is set, in place of its two lines `assist(); flightStep();`
@@ -99,10 +99,17 @@ not numbers. This is built to that description:
 | Opposite keys on one axis cancel to zero (since 21 April 2026) | They do, and still hold the axis |
 | Mouse Aim aligns the aiming reticle, not the zero-lift line | The nose that is brought onto the aim is the fuselage's, the one that is drawn and marked |
 
-Two things are this game's own:
+The Instructor's own gains are in one table (`GAINS` in `instructor.ts`), each with its unit. None
+is War Thunder's: they were set by flying `test/arcade/flight/mouseaim.ts` until every manoeuvre
+came out clean in all three aircraft, and that test is their only standing.
+
+Three things are this game's own:
 
 - **Small corrections downward are pushed for, large ones rolled over and pulled for.** Under 24
   degrees she pushes (to no more than `rules.pushG`); beyond, she rolls onto her back and pulls.
+- **Low down, the turn is flattened with the bank.** Within a few spans of the surface the bank is
+  limited (twelve degrees at half a span), and the sideways pull asked for is limited to what a
+  level turn at that bank gives, so she makes a flat turn and does not climb away from the aim.
 - **Ground assistance uses 04's hold-off.** Above 1.5 times her stalling speed she is held 3.5 m off
   the water (04's flying aid does the same); slower, with the throttle closed or the aim below the
   horizon, she is let down at 1.4 m/s. With the power on and the aim not below the horizon she is
@@ -187,8 +194,8 @@ dark). A mark that is off the picture waits, fainter, at the edge it is nearest.
 they sit behind a renderer seam (`reticle.attach(renderer)`), so Glass replaces them without
 touching this layer. The shapes are this game's own.
 
-The sheet (K) holds the preset, the profile, the mouse, the Instructor's switches, the camera and
-every key. It is one file with no dependencies, light and dark from the system's colour scheme.
+The sheet (K) holds the preset, the profile, whether a body may take her and what it flies, the
+mouse, the pad, the Instructor's switches, the camera and every key. It opens whoever is flying. It is one file with no dependencies, light and dark from the system's colour scheme.
 Settings are saved with the player's progress (`progress.section('flight')`).
 
 ## Arcade and Realistic
@@ -208,7 +215,7 @@ Thunder figure.
 
 | | Realistic | Arcade |
 |---|---|---|
-| Engine | as 04 fitted it to the record | 1.3 times the thrust |
+| Engine | as 04 fitted it to the record | More thrust, by aircraft and by speed: 1.32 times when slow (climbing, turning), and at her top speed 1.21 (M.33) or 1.26 (the racers). Eased in over her first three seconds off the water; on the water she is 04's and unhelped |
 | Controls | her own | 1.2 times the power and the rate |
 | The wing past its stalling angle | lets go (lift falls to about 0.6 of its maximum), and a wing drops | saturates at the same angle and speed, does not let go, does not drop: she sinks, she cannot be spun |
 | Engine torque, the thrust line's push | felt (the Instructor meets the torque under Mouse Aim) | not felt |
@@ -224,14 +231,29 @@ Measured (`modes.ts`, on the box; km/h, m/s, seconds for a full circle at full p
 | | Top speed | Best climb | Sustained turn | Stall (one g) |
 |---|---|---|---|---|
 | M.33 Realistic | 320 (04's figure: 320) | 15.7 | 12.6 s at 222 km/h, 3.2 g | 110 (04: 111), a wing drops |
-| M.33 Arcade | 351 (1.10) | 21.7 (1.38) | 11.1 s (1.13 quicker) | 110, no wing drop |
+| M.33 Arcade | 342 (1.07) | 22.0 (1.40) | 11.2 s (1.13 quicker) | 110, no wing drop |
 | S.6B Realistic | 610 (04: 610) | 39.5 | 16.0 s at 405 km/h, 4.5 g | 173 (04: 175), a wing drops |
-| S.6B Arcade | 667 (1.09) | 54.6 (1.38) | 14.2 s (1.13) | 174, no wing drop |
+| S.6B Arcade | 660 (1.08) | 54.7 (1.38) | 14.2 s (1.13) | 174, no wing drop |
 | M.C.72 Realistic | 709 (04: 709) | 50.6 | 14.4 s at 442 km/h, 5.4 g | 172 (04: 173), a wing drops |
-| M.C.72 Arcade | 775 (1.09) | 69.2 (1.37) | 12.7 s (1.13) | 173, no wing drop |
+| M.C.72 Arcade | 767 (1.08) | 68.5 (1.35) | 12.7 s (1.13) | 172, no wing drop |
 
 The three keep their order in both presets (top speed, climb, turn), and Realistic's top speeds are
 04's record figures to the kilometre, because the airframes, drag and power are 04's.
+
+Arcade's help is not one multiplier, because War Thunder's is not: its stat cards show a floatplane
+gaining 7 per cent in speed and a third in climb where a fast fighter gains 17 per cent and far
+more. The M.33 is put in the class the research suggests for her, the He 51 floatplane (1.07 in
+speed, 1.3 in climb, 1.07 round a turn); she comes out at 1.07, 1.40 and 1.13. Nothing in War
+Thunder is a float racer, so the racers are given a floatplane's gain in speed (1.08) and the same
+help when slow. The stat cards are displayed statistics, not measurements, and the research says to
+use them only to choose which aircraft to measure; here they are the only bound there is.
+
+Choices made where the research disagrees with itself or leaves it open, so that they can be undone:
+engine torque is felt in Realistic (the mission editor's Realistic block has it off; two reports
+call it essential to the S.6B, and War Thunder's Instructor is documented as compensating it, which
+this one does); camera shake is the same in both presets; what counts as a crash on the water is
+04's rule in both presets (the water is not changed), so Arcade is kinder only in what a hard
+arrival costs; the wider view toward top speed is this game's own and can be set to nothing.
 
 ## The airborne physics
 
@@ -291,9 +313,9 @@ while their cause does (`damage.ts`):
 
 | | What causes it | What it does |
 |---|---|---|
-| `stress` (0 to 1, goes away) | Load above what her structure is given for, while it lasts. It builds faster the further over (six seconds at 15 per cent over, about one at 35), and is gone within a second or two of easing off | At 0.7 something gives (airframe 0.3). At 1 she breaks up |
+| `stress` (0 to 1, goes away) | Load above what her structure is given for, while it lasts. It builds faster the further over (six seconds at 15 per cent over, about one at 35), and is gone within a second or two of easing off | It is felt (shake from seven tenths of the limit) and said. At 1 she breaks up. Eased off in time, it leaves no mark |
 | `flutter` (0 to 1, goes away) | Speed above her never-exceed speed, while it lasts | Shake; past 0.6 it marks the airframe; at 1 she breaks up |
-| `airframe` (0 to 1, lasts) | Overstress, flutter, a hard arrival (0.3), a bump on the water | Controls do less (to a third), more drag, a lower load limit |
+| `airframe` (0 to 1, lasts) | Flutter, a hard arrival (0.3), a bump on the water | Controls do less (to a third), more drag, a lower load limit |
 | `engine` (0 to 1, lasts) | A hard arrival (0.15), over-revving in a dive | Less power (to a third) |
 
 The rule for load is War Thunder's published one (update 2.37, July 2024): a wing fails after time
@@ -329,8 +351,8 @@ unchanged, and `telemetry().rev` and `.rpm` carry the propeller's speed in the a
 
 ## Evidence
 
-**1. Proven without a screen (Node, on the box).** `tools/arcade/check.sh`: all pass, 672 arcade
-checks in 25 files, of which 204 are this layer's. In a trial merge with the Moanara world
+**1. Proven without a screen (Node, on the box).** `tools/arcade/check.sh`: all pass; 254 of the
+arcade checks, in 8 files, are this layer's, and 04's own are unchanged. In a trial merge with the Moanara world
 (`fly-box.sh trial`, 04's tool): the flight and seaplane checks and the archipelago's own 18 pass.
 
 - `flight/mouseaim.ts` (63): each aircraft, Arcade and Realistic, through 04's real `Sortie`: off
@@ -352,6 +374,13 @@ checks in 25 files, of which 204 are this layer's. In a trial merge with the Moa
   Arcade; a power dive past her never-exceed speed; hurt, she rolls and flies more slowly and still
   answers the aim.
 - `flight/body.ts` (21): 04's body sorties on the rigid aircraft, both presets.
+- `flight/handling.ts` (44): by hand with no Instructor (a roll at 04's rate, a loop held at three
+  and a half g, inverted flight, a steady sideslip); a spin and the Instructor's recovery from it in
+  four to five seconds, and no spin in Arcade; an accelerated stall; level acceleration; the
+  throttle; a glide and an alighting with the engine stopped; Mouse Aim from her back, with the
+  stick and rudder keys, held to twelve degrees of bank six metres up, and off the water in a
+  crosswind; torque; and the step size (the game's 120 steps a second against 240: 0.7 m apart
+  after 900 m flown; the same run identical to the last digit).
 
 **2. Flown in the browser (the box, headless Chrome 149 on the AMD card, hardware WebGPU, 60 frames
 a second with the frame mirror).** `wt-fly.mjs` with real key events and mouse counts:
