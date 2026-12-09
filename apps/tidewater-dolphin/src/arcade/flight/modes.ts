@@ -15,8 +15,8 @@
 // So every number below is this project's [E], chosen inside those ranges and then checked by
 // test/arcade/flight/modes.ts against the ratios it produces; none is a War Thunder constant.
 //
-// PHASE 1 NOTE: these are the provisional values the controls and camera were built on. Phase 2
-// (Arcade and Realistic flight) owns their calibration; see docs/arcade/18-flight.md.
+// The figures were set in Phase 2 by measurement: test/arcade/flight/modes.ts flies each aircraft
+// in both presets and prints the table (it is in docs/arcade/18-flight.md).
 
 import type { Tune } from './model6';
 import type { InstructorRules } from './instructor';
@@ -27,7 +27,12 @@ export interface Preset {
   id: PresetId;
   name: string;
   tune: Tune;
+  /** the Instructor's rules (its load limits are filled per aircraft from `gShare` and her structure: flyer.ts) */
   rules: InstructorRules;
+  /** the share of what her structure is given for (damage.ts) that the Instructor will ask of her. Realistic: it
+   *  keeps her inside it, as War Thunder's "slows the increase in G" near the limit. Arcade: a manoeuvre cannot
+   *  break her, so it may ask for more */
+  gShare: number;
 }
 
 export const PRESETS: Record<PresetId, Preset> = {
@@ -38,6 +43,7 @@ export const PRESETS: Record<PresetId, Preset> = {
     id: 'realistic', name: 'Realistic',
     tune: { thrust: 1, drag: 1, induced: 1, control: 1, stallDrop: 1, departure: 1, torque: 1, thrustPitch: 1 },
     rules: { alpha: 0.9, gMax: 6.5, gMin: -2.5, pushG: -0.8, spinGuard: true, groundAssist: true, eager: 2.2 },
+    gShare: 0.9,
   },
   // Arcade: the same aircraft with more engine and quicker controls; her wing still saturates (it
   // is not infinite lift) but does not let go or drop, so she cannot spin; no torque.
@@ -45,6 +51,7 @@ export const PRESETS: Record<PresetId, Preset> = {
     id: 'arcade', name: 'Arcade',
     tune: { thrust: 1.3, drag: 1, induced: 1, control: 1.2, stallDrop: 0, departure: 0, torque: 0, thrustPitch: 0.3 },
     rules: { alpha: 0.95, gMax: 9, gMin: -3.5, pushG: -1.2, spinGuard: true, groundAssist: true, eager: 2.8 },
+    gShare: 1.2,
   },
 };
 

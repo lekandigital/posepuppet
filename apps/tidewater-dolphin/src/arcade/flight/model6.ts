@@ -43,12 +43,16 @@ export interface Handling {
   rudderBeta: number;
   /** adverse yaw from aileron [E] */
   cnDa: number;
-  /** the speed, as a multiple of the stalling speed, above which the controls stiffen (their effect falls as 1/q) [E] */
+  /** the speed, as a multiple of the stalling speed, above which the controls stiffen (their effect falls as 1/q) [E].
+   *  Above it the load full back stick can ask for stays about the same, 1 + stiffAt squared: set so that it is
+   *  some four tenths more than her structure is given for (damage.ts), as a pilot could overstress these aircraft */
   stiffAt: number;
   /** the thrust line above the centre of gravity, m: power pitches the nose down [E, from the general arrangement] */
   thrustArm: number;
   /** control surfaces: full travel per second [E] */
   surfaceRate: number;
+  /** the wing above the keels' waterline, m (04's seats.ts: how high the model's origin rides) */
+  wingUp: number;
 }
 
 // The M.33 is a flying boat with her engine on struts above the wing: a high thrust line (power
@@ -56,9 +60,9 @@ export interface Handling {
 // three. The two racers carry a third of their weight in floats two metres below the wing: heavy
 // in roll, and their small surfaces are sized for 600 km/h, so they answer slowly when slow.
 export const HANDLING: Record<string, Handling> = {
-  m33: { kRoll: 1.3, kPitch: 1.55, kYaw: 1.95, clp: -0.45, clBeta: -0.08, clr: 0.09, cmAlpha: -0.85, cmq: -16, elevUp: 17 * DEG, elevDown: 12 * DEG, cnBeta: 0.095, cnr: -0.26, cyBeta: 0.7, rudderBeta: 13 * DEG, cnDa: -0.006, stiffAt: 2.6, thrustArm: 0.9, surfaceRate: 7 },
-  s6b: { kRoll: 1.25, kPitch: 1.5, kYaw: 1.9, clp: -0.45, clBeta: -0.06, clr: 0.08, cmAlpha: -0.9, cmq: -18, elevUp: 17 * DEG, elevDown: 12 * DEG, cnBeta: 0.11, cnr: -0.28, cyBeta: 0.9, rudderBeta: 11 * DEG, cnDa: -0.004, stiffAt: 2.6, thrustArm: 0.3, surfaceRate: 7 },
-  mc72: { kRoll: 1.25, kPitch: 1.6, kYaw: 2.0, clp: -0.45, clBeta: -0.06, clr: 0.08, cmAlpha: -0.9, cmq: -18, elevUp: 17 * DEG, elevDown: 12 * DEG, cnBeta: 0.11, cnr: -0.28, cyBeta: 0.9, rudderBeta: 11 * DEG, cnDa: -0.004, stiffAt: 2.6, thrustArm: 0.3, surfaceRate: 7 },
+  m33: { kRoll: 1.3, kPitch: 1.55, kYaw: 1.95, clp: -0.45, clBeta: -0.08, clr: 0.09, cmAlpha: -0.85, cmq: -16, elevUp: 17 * DEG, elevDown: 12 * DEG, cnBeta: 0.095, cnr: -0.26, cyBeta: 0.7, rudderBeta: 13 * DEG, cnDa: -0.006, stiffAt: 3, thrustArm: 0.9, surfaceRate: 7, wingUp: 0.9 },
+  s6b: { kRoll: 1.25, kPitch: 1.5, kYaw: 1.9, clp: -0.45, clBeta: -0.06, clr: 0.08, cmAlpha: -0.9, cmq: -18, elevUp: 17 * DEG, elevDown: 12 * DEG, cnBeta: 0.11, cnr: -0.28, cyBeta: 0.9, rudderBeta: 11 * DEG, cnDa: -0.004, stiffAt: 3.05, thrustArm: 0.3, surfaceRate: 7, wingUp: 1.3 },
+  mc72: { kRoll: 1.25, kPitch: 1.6, kYaw: 2.0, clp: -0.45, clBeta: -0.06, clr: 0.08, cmAlpha: -0.9, cmq: -18, elevUp: 17 * DEG, elevDown: 12 * DEG, cnBeta: 0.11, cnr: -0.28, cyBeta: 0.9, rudderBeta: 11 * DEG, cnDa: -0.004, stiffAt: 3.05, thrustArm: 0.3, surfaceRate: 7, wingUp: 1.1 },
 };
 
 /** What a simulation preset changes about the air (modes.ts fills these; 1 and 1 and 1 is the aircraft as she is). */
@@ -77,6 +81,9 @@ export interface Tune {
   torque: number;
   /** share of the thrust line's pitching moment that is felt */
   thrustPitch: number;
+  /** what is left of her wing (1 whole; a structure that has failed keeps a quarter), and the roll that goes with
+   *  losing it unevenly (a rolling-moment coefficient; 0 whole). Presets leave these alone: damage sets them */
+  lift?: number; asym?: number;
 }
 export const TUNE_PLAIN: Tune = { thrust: 1, drag: 1, induced: 1, control: 1, stallDrop: 1, departure: 1, torque: 1, thrustPitch: 1 };
 
@@ -153,8 +160,17 @@ const _hpb = { psi: 0, theta: 0, phi: 0 };
 
 export interface AirEnv { wind: { x: number; z: number } }
 
-/** One step of the airborne aircraft. `power` is the engine's delivered power 0..1 (04's engineStep owns it). */
-export function airStep(a: Airframe, H: Handling, T: Tune, s: AirState, u: Surfaces, power: number, env: AirEnv, dt: number): void {
+/** Close to the surface a wing's downwash is cut off and it drags less for the same lift. The share of the drag due to
+ *  lift that is left at a height (wing above the surface, in spans): about 0.99 at one span, 0.80 at a quarter, 0.51 at
+ *  a tenth. The published reductions are 1.4 %, 23.5 % and 47.6 % (FAA, Pilot's Handbook, quoted in DR-WT-04). */
+export function groundEffect(heightOverSpan: number): number {
+  const x = 33 * Math.pow(Math.max(heightOverSpan, 0), 1.5);
+  return Math.max(0.4, x / (1 + x));
+}
+
+/** One step of the airborne aircraft. `power` is the engine's delivered power 0..1 (04's engineStep owns it);
+ *  `height` is how far her reference point is above the sea or the ground (for the wing's ground effect). */
+export function airStep(a: Airframe, H: Handling, T: Tune, s: AirState, u: Surfaces, power: number, env: AirEnv, dt: number, height = 1e3): void {
   const A = aero(a), m = a.massKg, S = a.wingArea, b = a.span, c = S / b;
   // ---- the surfaces follow the stick
   const rate = H.surfaceRate * T.control * dt;
@@ -174,9 +190,9 @@ export function airStep(a: Airframe, H: Handling, T: Tune, s: AirState, u: Surfa
   const ph = (p * b) / (2 * Vs), qh = (q * c) / (2 * Vs), rh = (r * b) / (2 * Vs);
 
   // ---- forces
-  const cl = cl6(a, alpha, T.stallDrop);
+  const cl = cl6(a, alpha, T.stallDrop) * (T.lift ?? 1);
   const xs = Math.abs(alpha) - A.alphaStall;
-  const cd = Math.min(1.4, a.cd0 * T.drag + A.k * T.induced * cl * cl + (xs > 0 ? 0.02 + 0.9 * xs : 0) + 0.6 * Math.sin(beta) ** 2);
+  const cd = Math.min(1.4, a.cd0 * T.drag + A.k * T.induced * groundEffect((height + H.wingUp) / b) * cl * cl + (xs > 0 ? 0.02 + 0.9 * xs : 0) + 0.6 * Math.sin(beta) ** 2);
   const L = qS * cl, D = qS * cd, Y = -qS * H.cyBeta * beta; // Y + = toward the right wing
   const thr = thrust(a, Math.max(_vb.z, 1), power) * T.thrust;
   _x.x = 1; _x.y = 0; _x.z = 0; rot(_x, s.q, _x);
@@ -204,7 +220,7 @@ export function airStep(a: Airframe, H: Handling, T: Tune, s: AirState, u: Surfa
   // engine torque at low speed and high power rolls her left (04's figure, as the roll rate it would hold against the damping)
   const torqueRate = a.torque * T.torque * 0.5 * clamp((power - 0.3) / 0.7, 0, 1) * clamp(1 - V / (1.6 * A.stall), 0, 1);
   // (no two wings let go together: a stalled aircraft that can depart leans one way, the way her propeller's wash takes her [E])
-  const Lr = qS * b * (clDa * s.da * (1 - 0.6 * stall) + clpNow * ph + H.clBeta * beta + H.clr * (1 + 4 * dep) * rh + H.clp * ((torqueRate * b) / (2 * Vs)) - 0.008 * dep);
+  const Lr = qS * b * (clDa * s.da * (1 - 0.6 * stall) + clpNow * ph + H.clBeta * beta + H.clr * (1 + 4 * dep) * rh + H.clp * ((torqueRate * b) / (2 * Vs)) - 0.008 * dep - (T.asym ?? 0));
   // pitch: the elevator moves the angle she trims at; the trim follows one g slowly; the thrust line pushes the nose down
   const cmDe = -H.cmAlpha * (s.de >= 0 ? H.elevUp : H.elevDown) * stiff * T.control;
   // (the trim takes a steady thrust out within a couple of seconds: what is felt is a CHANGE of power)

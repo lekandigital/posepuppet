@@ -2,31 +2,36 @@
 // no DOM); it is the one thing 04's Sortie calls of this layer, and whole flights are flown through
 // it under Node in test/arcade/flight/.
 //
-//   by body                 04's own two lines, exactly: assist() then flightStep(). Nothing here changes it.
+//   by body, classic        04's own two lines, exactly: assist() then flightStep(). Nothing here changes it.
+//   by body, rigid          04's flying aid (assist) still decides what is asked: a bank and an angle of attack.
+//                           In the air the rigid body is flown to them (followAid), so a body flies the same
+//                           aircraft, in the same preset, with the same damage as a mouse does. On the water
+//                           it is 04's flightStep, as always.
 //   by mouse, keys, pad     on the water: 04's flightStep still (its water branch is the water model,
 //                           untouched); only what is ASKED of it comes from here.
 //                           in the air: the rigid body of model6.ts, flown by the Instructor or by the
-//                           player's own stick. 04's FlightState is kept in step with it every step, so
-//                           everything that reads the aircraft (cues, the course, telemetry, sound,
-//                           the camera of other views, the wake) reads what it always read.
+//                           player's own stick.
+// 04's FlightState is kept in step with the rigid body every step, so everything that reads the
+// aircraft (cues, the course, telemetry, sound, the wake) reads what it always read.
 //
 // The hand-overs are 04's rules, not new ones:
-//   unstick    04's water branch decides she has left the water; the rigid body starts from that state
+//   unstick      04's water branch decides she has left the water; the rigid body starts from that state
 //   the surface  when the rigid body is about to meet the sea or the ground, one step of 04's own
-//              airborne model is run from where she is: its judgement (a touchdown, a hard one, a
-//              crash, the speed she keeps on the water) is the judgement, unchanged
+//                airborne model is run from where she is: its judgement (a touchdown, a hard one, a
+//                crash, the speed she keeps on the water) is the judgement, unchanged
 //
 // Nothing here knows about keys or the mouse: controls.ts fills `cmd` once a frame.
 
 import { assist, flightStep, engineStep, type Airframe, type AssistLevel, type FlightControls, type FlightEnv, type FlightState, type PilotStick } from '../craft/seaplane/FlightPhysics';
-import { airState, airStep, airFromPath, HANDLING, type AirState, type Handling, type Surfaces } from './model6';
-import { instructorAir, instructorWater, guardDirect, instructorState, type InstructorState, type Manual } from './instructor';
+import { airState, airStep, airFromPath, HANDLING, type AirState, type Handling, type Surfaces, type Tune } from './model6';
+import { instructorAir, instructorWater, guardDirect, followAid, instructorState, type InstructorState, type InstructorRules, type Manual } from './instructor';
 import { PRESETS, type Preset } from './modes';
+import { STRUCTURE, DAMAGE_RULES, damageState, damageAir, damageHardArrival, capability, mend, revInAir, type Capability, type DamageEvent, type DamageState, type Structure } from './damage';
 import { type V3, v3, clamp } from './vec';
 
 /** what the player is asking for this frame (controls.ts writes it; a test can write it directly) */
 export interface FlightCommand {
-  /** 'body': 04's path, untouched. The others are this layer's */
+  /** 'body': the body flies (04's controls). The others are this layer's */
   source: 'body' | 'mouseAim' | 'direct' | 'mouseJoystick';
   /** Mouse Aim: the direction asked for, a unit vector in the world. It stays where it was put */
   aim: V3;
@@ -64,41 +69,63 @@ export class Flyer {
   readonly inst: InstructorState = instructorState();
   readonly surfaces: Surfaces = { aileron: 0, elevator: 0, rudder: 0 };
   readonly H: Handling;
+  readonly S: Structure;
+  readonly damage: DamageState = damageState();
+  /** what damage leaves of her (1 = all of it) */
+  readonly cap: Capability = { power: 1, control: 1, drag: 1, gLimit: 6 };
+  /** what happened to her structure and engine since the last drain (module.ts puts these on the bus) */
+  readonly events: DamageEvent[] = [];
   preset: Preset = PRESETS.arcade;
-  /** the rigid body has her (in the air, under conventional controls) */
+  /** the rigid body has her (in the air) */
   rigid = false;
+  /** a body flies the rigid body too (true), or 04's point mass exactly as before (false) */
+  bodyRigid = false;
   /** player options (the Instructor's two switches), applied over the preset's rules */
   groundAssist = true;
   spinGuard = true;
-  private readonly rules = { ...PRESETS.arcade.rules };
+  /** her propeller's speed as a share of its full speed, with the air's effect on a fixed-pitch propeller */
+  rev = 0;
+  private readonly rules: InstructorRules = { ...PRESETS.arcade.rules };
+  private readonly tune: Tune = { ...PRESETS.arcade.tune };
   private readonly surf = { height: 0, span: 0 };
 
   constructor(readonly id: string) {
     this.H = HANDLING[id] ?? HANDLING.s6b;
+    this.S = STRUCTURE[id] ?? STRUCTURE.s6b;
   }
 
   /** one fixed step of the `free` phase (04's Sortie calls this in place of its own two lines when a flyer is set) */
   substep(host: FlyerHost, h: number): void {
     const a = host.a, s = host.s, env = host.env, cmd = this.cmd;
-    if (cmd.source === 'body') {
+    const body = cmd.source === 'body';
+    if (body && !this.bodyRigid) {
       // exactly 04's
       this.rigid = false;
       assist(a, s, host.pilot, s.y - host.surface, host.ctl, host.assist);
       flightStep(a, s, host.ctl, env, h);
+      this.arrivals(s);
       return;
     }
+    const cap = capability(this.damage, this.S, this.cap);
+    const c = host.ctl;
+    // what is asked on the water, and (for a body) in the air: 04's aid, or this layer's
+    if (body) assist(a, s, host.pilot, s.y - host.surface, c, host.assist);
     if (s.mode === 'water') {
       // 04's water model; only the asking is ours
       this.rigid = false;
-      const c = host.ctl;
-      if (cmd.source === 'mouseAim') instructorWater(a, s, cmd.aim, cmd.manual, cmd.throttle, c);
-      else {
-        // direct: the stick is the stick; the rudder pedals steer, and so does the stick sideways when they are left alone
-        c.pitch = clamp(cmd.stick.pitch, -1, 1); c.roll = clamp(cmd.stick.roll, -1, 1);
-        c.yaw = clamp(Math.abs(cmd.stick.yaw) > 0.02 ? cmd.stick.yaw : cmd.stick.roll, -1, 1);
-        c.throttle = clamp(cmd.throttle, 0, 1); c.turnG = 1.6;
+      if (!body) {
+        if (cmd.source === 'mouseAim') instructorWater(a, s, cmd.aim, cmd.manual, cmd.throttle, c);
+        else {
+          // direct: the stick is the stick; the rudder pedals steer, and so does the stick sideways when they are left alone
+          c.pitch = clamp(cmd.stick.pitch, -1, 1); c.roll = clamp(cmd.stick.roll, -1, 1);
+          c.yaw = clamp(Math.abs(cmd.stick.yaw) > 0.02 ? cmd.stick.yaw : cmd.stick.roll, -1, 1);
+          c.throttle = clamp(cmd.throttle, 0, 1); c.turnG = 1.6;
+        }
       }
+      // a hurt engine gives less: on the water that is a lever that does less
+      c.throttle *= cap.power;
       flightStep(a, s, c, env, h);
+      this.rev = revInAir(a, s.power, 0);
       return;
     }
     // ---- in the air
@@ -110,23 +137,39 @@ export class Flyer {
     const onWater = yNext <= env.waterH && air.v.y <= 0;
     if (onGround || onWater) {
       this.toPath(s, env, 0);
-      NEUTRAL.throttle = clamp(cmd.throttle, 0, 1);
+      NEUTRAL.throttle = clamp(body ? c.throttle : cmd.throttle, 0, 1) * cap.power;
       flightStep(a, s, NEUTRAL, env, h);
+      this.arrivals(s);
       if ((s.mode as string) === 'water' || s.events.some((e) => e.startsWith('crash'))) { this.rigid = false; return; }
       // (04's step did not find the surface after all: carry on from where it put her)
       air.p.x = s.x; air.p.y = s.y; air.p.z = s.z;
       return;
     }
-    const P = this.preset, R = this.rules;
-    Object.assign(R, P.rules);
+    // the preset, less what damage has taken
+    const P = this.preset, R = this.rules, T = this.tune, D = DAMAGE_RULES[P.id];
+    Object.assign(R, P.rules); Object.assign(T, P.tune);
     R.groundAssist = P.rules.groundAssist && this.groundAssist;
     R.spinGuard = P.rules.spinGuard && this.spinGuard;
+    R.gMax = cap.gLimit * P.gShare; R.gMin = this.S.gNeg * P.gShare;
+    T.control *= cap.control; T.drag *= cap.drag; T.thrust *= cap.power; T.lift = 1; T.asym = 0;
+    // a structure that has failed does not glide home: most of her lift is gone, unevenly, her engine with it, and
+    // nothing answers. She falls, and what ends the flight is 04's own rule for meeting the sea
+    if (this.damage.failed) { T.control = 0; T.thrust = 0; T.lift = 0.25; T.asym = 0.06; T.drag *= 2; }
     this.surf.height = air.p.y - host.surface; this.surf.span = a.span;
-    if (cmd.source === 'mouseAim') instructorAir(a, this.H, P.tune, R, this.inst, air, cmd.aim, cmd.manual, this.surf, s.power, h, this.surfaces);
+    const throttle = body ? c.throttle : cmd.throttle;
+    if (body) followAid(a, this.H, P.tune, this.inst, air, c, this.surfaces);
+    else if (cmd.source === 'mouseAim') instructorAir(a, this.H, P.tune, R, this.inst, air, cmd.aim, cmd.manual, this.surf, s.power, h, this.surfaces);
     else guardDirect(a, this.H, R, this.inst, air, cmd.stick, cmd.guard, this.surfaces);
-    engineStep(s, cmd.throttle, h);
-    airStep(a, this.H, P.tune, air, this.surfaces, s.power, env, h);
+    engineStep(s, throttle, h);
+    airStep(a, this.H, T, air, this.surfaces, s.power, env, h, this.surf.height);
+    this.rev = revInAir(a, s.power, air.V);
+    damageAir(a, this.S, D, this.damage, air.n, air.V, this.rev, h, this.events);
     this.toPath(s, env, h);
+  }
+
+  /** a firm arrival costs her something (04 judged it: this only keeps the account) */
+  private arrivals(s: FlightState): void {
+    if (s.events.includes('touchdown-hard')) damageHardArrival(DAMAGE_RULES[this.preset.id], this.damage, this.events);
   }
 
   /** keep 04's state in step with the rigid body (everything else in the game reads the aircraft from it) */
@@ -146,10 +189,12 @@ export class Flyer {
     s.distance += s.groundSpeed * h; s.airTime += h;
   }
 
-  /** she was put somewhere by something else (moored, towed, reset): forget the flight */
+  /** she was put somewhere by something else (moored, towed, reset): forget the flight, and she is mended */
   reset(): void {
     this.rigid = false;
     this.inst.pushing = false; this.inst.recovering = false; this.inst.mRoll = this.inst.mPitch = this.inst.mYaw = 0;
     this.surfaces.aileron = this.surfaces.elevator = this.surfaces.rudder = 0;
+    mend(this.damage);
+    this.events.length = 0;
   }
 }

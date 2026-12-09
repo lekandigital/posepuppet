@@ -29,7 +29,7 @@
 // Every gain is a number of this project's choosing [E]. None is a War Thunder constant: the
 // research found none published, and none was measured.
 
-import { aero, swingRate, rudderAuthority, ROTATE_AT, ALIGHT_MAX, type Airframe, type FlightControls } from '../craft/seaplane/FlightPhysics';
+import { aero, swingRate, rudderAuthority, ROTATE_AT, ALIGHT_MAX, MAX_BANK, type Airframe, type FlightControls } from '../craft/seaplane/FlightPhysics';
 import { type AirState, type Handling, type Surfaces, type Tune, NEG_STALL } from './model6';
 import { type V3, v3, clamp, sstep, unrot, wrapPi, DEG } from './vec';
 
@@ -261,6 +261,43 @@ export function guardDirect(a: Airframe, H: Handling, R: InstructorRules, st: In
   } else st.recovering = false;
   st.mRoll = st.mPitch = st.mYaw = 1;
   out.aileron = da; out.elevator = de; out.rudder = dr;
+  return out;
+}
+
+/**
+ * A body flying the rigid aircraft. 04's flying aid has already decided what is asked (assist()): a
+ * bank, as a share of MAX_BANK, and a stick that adds or takes off angle of attack from one-g trim,
+ * exactly as 04's point mass reads them. This flies the rigid body to that bank and that angle of
+ * attack, with the rudder keeping the ball in the middle. Nothing of the aid is changed or repeated
+ * here: its margins, its hold-off, its flare and its floor all still act through what it asks.
+ */
+export function followAid(a: Airframe, H: Handling, T: Tune, st: InstructorState, s: AirState, c: FlightControls, out: Surfaces): Surfaces {
+  const A = aero(a), m = a.massKg, S = a.wingArea, b = a.span, cbar = S / b;
+  const V = Math.max(s.V, 8), qS = Math.max(s.qbar, 30) * S;
+  const stiff = Math.min(1, ((H.stiffAt * A.stall) / V) ** 2);
+  unrot(_g, s.q, _up);
+  // ---- what 04's airborne model would do with these controls (flightStep, "in the air"): the same two lines
+  const clTrim = (A.W / qS) * Math.min(1 / Math.max(Math.cos(s.phi), 0.3), c.turnG ?? 1.6) * Math.cos(clamp(s.gamma, -1, 1));
+  const aTrim = Math.min(clTrim / A.clAlpha, 0.93 * A.alphaStall);
+  const aCmd = clamp(aTrim + c.pitch * (c.pitch > 0 ? 7 : 5) * DEG, -3 * DEG, A.alphaStall + 5 * DEG);
+  const bankWant = clamp(c.roll, -1, 1) * MAX_BANK;
+  // ---- pitch: the elevator that trims at that angle, the pitch rate that path needs, and damping
+  const n = (aCmd * qS * A.clAlpha) / A.W;
+  const qCmd = 5 * (aCmd - s.alpha) + ((n - _g.y) * G0) / V;
+  let de = (aCmd - s.trim) / ((aCmd >= s.trim ? H.elevUp : H.elevDown) * stiff * T.control);
+  de += (m * H.kPitch * H.kPitch * 7 * (qCmd - s.qRate)) / (qS * cbar * -H.cmAlpha * H.elevUp * stiff * T.control);
+  // ---- roll: toward the bank asked for (04's gain), at no more than her own rate
+  const helix = ((a.rollRate * b) / (2 * a.rollRef)) * Math.min(1, (1.15 * a.rollRef) / V) * T.control;
+  const pFull = Math.max((helix * 2 * V) / b, 0.05);
+  const pCmd = clamp(2.6 * wrapPi(bankWant - s.phi), -0.95 * pFull, 0.95 * pFull);
+  let da = pCmd / pFull + (m * H.kRoll * H.kRoll * 6 * (pCmd - s.pRate)) / (qS * b * -H.clp * helix);
+  da *= 1 - 0.7 * s.stall;
+  // ---- yaw: the ball in the middle
+  const cnDr = H.cnBeta * H.rudderBeta * Math.min(1, ((1.4 * H.stiffAt * A.stall) / V) ** 2) * T.control;
+  let dr = (1.3 * s.beta) / H.rudderBeta + (m * H.kYaw * H.kYaw * 3 * ((G0 * _g.x) / V - s.rRate)) / (qS * b * cnDr) + 0.15 * da + clamp(c.yaw, -1, 1) * 0.5;
+  dr *= 1 - 0.6 * s.stall;
+  st.limiter = ''; st.err = 0; st.nCmd = n; st.rollErr = wrapPi(bankWant - s.phi); st.ground = 0; st.mRoll = st.mPitch = st.mYaw = 0;
+  out.aileron = clamp(da, -1, 1); out.elevator = clamp(de, -1, 1); out.rudder = clamp(dr, -1, 1);
   return out;
 }
 
