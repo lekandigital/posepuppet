@@ -776,7 +776,11 @@ export class SceneryAdditions {
 		// footprint is land, high and not too steep; its long axis along the coast, the base sunk
 		// to the lowest corner
 		let site = null;
-		for ( const [ x, z ] of [ [ 222, 132 ], [ 218, 128 ], [ 236, 144 ], [ 226, 136 ], [ - 208, 44 ], [ - 206, 28 ] ] ) {
+		// (ARCHIPELAGO: on Moanara Nui the far point is the head east of the home cove, 65 m above the
+		// sea and 330 m from the pier; the candidates of the original island follow and are the only
+		// ones tried there)
+		const moanara = this.app.archipelago ? [ [ 378, 30 ], [ 372, 24 ], [ 408, 18 ], [ 474, 48 ], [ - 228, 12 ] ] : [];
+		for ( const [ x, z ] of [ ...moanara, [ 222, 132 ], [ 218, 128 ], [ 236, 144 ], [ 226, 136 ], [ - 208, 44 ], [ - 206, 28 ] ] ) {
 
 			let lo = Infinity, hi = - Infinity;
 			for ( let a = 0; a < 8; a ++ ) for ( const d of [ 4, 8 ] ) { const h = T.heightAt( x + Math.cos( a / 8 * TAU ) * d, z + Math.sin( a / 8 * TAU ) * d ); lo = Math.min( lo, h ); hi = Math.max( hi, h ); }
