@@ -1,0 +1,140 @@
+{
+ "name": "Moanara Isles",
+ "fictional_names": [
+  "Moanara Nui",
+  "Moanara Iti"
+ ],
+ "target": {
+  "football_fields": 700,
+  "field_m2": 5351.215,
+  "total_m2": 3745850.5,
+  "split": {
+   "Moanara Nui": 0.88,
+   "Moanara Iti": 0.12
+  }
+ },
+ "transform": "world = s * diag(-1, 1) * (source - a) + b  (east-west reflection, uniform scale, translation)",
+ "islands": {
+  "Moanara Nui": {
+   "source": "Little Saint James",
+   "source_footprint_m2": 295492.2,
+   "source_dry_land_m2": 292415.8,
+   "scale": 3.357501,
+   "source_anchor": [
+    305.83,
+    891.9
+   ],
+   "world_anchor": [
+    10.0,
+    -42.0
+   ],
+   "footprint_m2": 3331028.4,
+   "inland_water_m2": 41374.2,
+   "satellite_rocks_m2": 6685.1,
+   "dry_land_m2": 3296339.4,
+   "dry_land_share": 0.88,
+   "rocks_kept": 6,
+   "ponds_kept": 1,
+   "bounds_xzxz": [
+    -1471.8,
+    -1947.8,
+    1368.1,
+    734.6
+   ],
+   "centroid": [
+    20.1,
+    -435.0
+   ]
+  },
+  "Moanara Iti": {
+   "source": "Great Saint James",
+   "source_footprint_m2": 643486.1,
+   "source_dry_land_m2": 641075.9,
+   "scale": 0.837358,
+   "source_anchor": [
+    -48.394,
+    -406.529
+   ],
+   "world_anchor": [
+    511.479,
+    -2087.922
+   ],
+   "footprint_m2": 451192.0,
+   "inland_water_m2": 4154.1,
+   "satellite_rocks_m2": 2467.9,
+   "dry_land_m2": 449505.8,
+   "dry_land_share": 0.12,
+   "rocks_kept": 7,
+   "ponds_kept": 2,
+   "bounds_xzxz": [
+    -64.3,
+    -2690.8,
+    1099.5,
+    -1502.3
+   ],
+   "centroid": [
+    511.5,
+    -2087.9
+   ]
+  }
+ },
+ "verified": {
+  "dry_land_m2": 3745845.1,
+  "dry_land_football_fields": 700.0,
+  "raster_texel_m": 2.0,
+  "raster_supersample": 2,
+  "raster_dry_land_m2": 3755263,
+  "raster_by_island_m2": {
+   "Moanara Nui": 3302903,
+   "Moanara Iti": 452360
+  },
+  "raster_vs_target_pct": 0.251,
+  "channel_gap_m": 300.0,
+  "channel_closest_points": [
+   [
+    -230.9,
+    -1945.3
+   ],
+   [
+    -27.8,
+    -2166.0
+   ]
+  ],
+  "source_gap_m": 227.5,
+  "centroid_bearing_deg_east_of_north": {
+   "source_mirrored": 16.56,
+   "world": 16.56
+  },
+  "north_south_order_kept": true,
+  "rocks_left_out": 21,
+  "domain": {
+   "size": 8192.0,
+   "res": 4096,
+   "origin": -4096.0
+  },
+  "margins_m": {
+   "north": 1405.2,
+   "south": 3361.4,
+   "west": 2624.2,
+   "east": 2727.9
+  },
+  "transform_checks": {
+   "Moanara Nui": {
+    "max_vertex_deviation_from_source_m": 0.0021,
+    "isoperimetric_source": 110.774,
+    "isoperimetric_world": 109.87,
+    "vertices_source": 14058,
+    "vertices_package": 5734,
+    "determinant_sign": -1
+   },
+   "Moanara Iti": {
+    "max_vertex_deviation_from_source_m": 0.0084,
+    "isoperimetric_source": 142.07,
+    "isoperimetric_world": 135.438,
+    "vertices_source": 25859,
+    "vertices_package": 3984,
+    "determinant_sign": -1
+   }
+  }
+ }
+}
