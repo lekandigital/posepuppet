@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // In-game evidence shots of the Moanara Isles through the review window (review.mjs, same RPC the
-// tests use): free camera at named poses, UI hidden, a few seconds for the temporal filters to
-// settle, then a screenshot.
+// tests use): free camera at named poses, a few seconds for the temporal filters to settle, then the
+// rendered frame is read back from the GPU (the engine's own Readback, as Bench.shots() does) and
+// posted to a local collector that writes PNGs: <out>/<world><tag>/<view>.png. No page screenshot:
+// a headless Chrome on a GPU without a display presents nothing to screenshot.
 //
 //   node review.mjs --headless --viewport=1440x810 --url=/?noAudio      (once; see review.mjs)
 //   node tools/archipelago/shots.mjs [--views a,b,c] [--out dir] [--settle 2.5] [--world legacy] [--tag x]
@@ -12,7 +14,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { evaluate, screenshot, sleep, navigate, waitFor, baseUrl } from '../../eval/lib/rpc.mjs';
+import { evaluate, sleep, navigate, waitFor, baseUrl } from '../../eval/lib/rpc.mjs';
+import { startCollector } from '../../eval/lib/collector.mjs';
 
 const HERE = dirname( fileURLToPath( import.meta.url ) );
 const arg = ( name, def ) => {
@@ -92,15 +95,9 @@ if ( cur !== world || process.argv.includes( '--reload' ) ) {
 
 }
 
-// hide every overlay (title, HUD, panels): the canvas only
-await evaluate( `(() => {
-	if ( ! document.getElementById( 'arch-shot-style' ) ) {
-		const s = document.createElement( 'style' ); s.id = 'arch-shot-style';
-		s.textContent = 'body *:not(canvas):not(#app):not(:has(canvas)) { visibility: hidden !important; }';
-		document.head.appendChild( s );
-	}
-	return true;
-})()` );
+const PORT = Number( arg( 'port', 5192 ) );
+const folder = world + tag;
+const collector = await startCollector( { port: PORT, outDir: out } );
 
 const record = { world, at: new Date().toISOString(), views: {} };
 for ( const [ name, v ] of Object.entries( views ) ) {
@@ -118,12 +115,29 @@ for ( const [ name, v ] of Object.entries( views ) ) {
 		return { y, ground };
 	})()` );
 	await sleep( settle * 1000 );
-	const file = join( out, `${ name }${ tag }.jpg` );
-	await screenshot( file, 'jpeg', 88 );
+	const shot = await evaluate( `(async () => {
+		const [ { readTexture }, { Texture }, { GPU } ] = await Promise.all( [ import( '/vendor/tidewater/src/engine/gpu/Readback.js' ), import( '/vendor/tidewater/src/engine/gpu/Texture.js' ), import( '/vendor/tidewater/src/engine/gpu/GPU.js' ) ] );
+		const app = window.__app, { width, height } = app.engine.canvas;
+		let out = window.__archShotOut;
+		if ( ! out || out.width !== width || out.height !== height ) out = window.__archShotOut = new Texture( { width, height, format: GPU.format, usage: [ 'render', 'copySrc', 'sample' ], label: 'archipelago shot' } );
+		app.post.outputTexture = out;
+		try {
+			await new Promise( ( r ) => { let n = 0; const tick = () => ( ++ n >= 6 ? r() : requestAnimationFrame( tick ) ); requestAnimationFrame( tick ); } );
+			const img = await readTexture( out );
+			const body = new Uint8Array( 8 + img.data.byteLength );
+			new Uint32Array( body.buffer, 0, 2 ).set( [ img.width, img.height ] );
+			body.set( new Uint8Array( img.data ), 8 );
+			await fetch( 'http://127.0.0.1:${ PORT }/${ folder }-${ name }.bgra', { method: 'POST', body } );
+			return { width: img.width, height: img.height };
+		} finally { app.post.outputTexture = null; }
+	})()` );
 	const stats = await evaluate( `(() => { const a = window.__app; return { lodNodes: a.terrain.lod.count, fps: a.ui && a.ui.fpsValue ? a.ui.fpsValue : null }; })()` ).catch( () => ( {} ) );
-	record.views[ name ] = { ...v, cameraY: info.y, groundAtCamera: info.ground, ...stats };
-	console.log( 'shot', name, JSON.stringify( info ), JSON.stringify( stats ) );
+	record.views[ name ] = { ...v, cameraY: info.y, groundAtCamera: info.ground, ...stats, ...shot };
+	console.log( 'shot', name, JSON.stringify( info ), JSON.stringify( stats ), JSON.stringify( shot ) );
 
 }
 
-writeFileSync( join( out, `shots${ tag }-${ world }.json` ), JSON.stringify( record, null, 1 ) );
+mkdirSync( join( out, folder ), { recursive: true } );
+writeFileSync( join( out, folder, 'shots.json' ), JSON.stringify( record, null, 1 ) );
+collector.close?.();
+process.exit( 0 );
