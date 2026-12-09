@@ -195,7 +195,9 @@ export function policy(s, t, mem, goal) {
   const toPoint = (P, reach, tag) => {
     const d = Math.hypot(P.x - b.x, P.z - b.z), dy = b.y - P.y;
     const lx = leanTo(bearing(P.x, P.z), 10, 12);
-    if (Math.hypot(d, dy) < reach) return { tag: tag + ': arms down', pose: { leanX: lx } };
+    // within its aim (beside the flower, or flying at it from under three metres: butterfly/flowers.ts inAim, with a margin)
+    const d3 = Math.hypot(d, dy), ahead = d3 > 1e-3 ? ((P.x - b.x) * Math.sin(b.psi) + (P.z - b.z) * Math.cos(b.psi)) / d3 : 1;
+    if (reach > 0 && (d3 < 0.9 || (d3 < 2.7 && ahead > 0.866))) return { tag: tag + ': arms down', pose: { leanX: lx } };
     if (b.agl < 0.12) return { tag: tag + ': up off the ground', pose: { leanX: lx, leanY: -9 }, flap: beat(mem.amp, 1.6) };
     const closing = d > 1e-3 ? (b.vx * (P.x - b.x) + b.vz * (P.z - b.z)) / d : 0;
     let pitch = 0, on = true;
@@ -233,7 +235,8 @@ export function policy(s, t, mem, goal) {
     case 'turn': {
       if (b.mode !== 'air') { go('lift'); return {}; }
       mem.turned += wrap(b.psi - mem.last); mem.last = b.psi;
-      if (dtp > 1.6) { F.turned = Math.round(mem.turned * 57.3); go(plan === 'event' ? 'round' : 'toFlower'); }
+      // (2.2 s: a lean takes half a second to make, which a key does not)
+      if (dtp > 2.2) { F.turned = Math.round(mem.turned * 57.3); go(plan === 'event' ? 'round' : 'toFlower'); }
       return { tag: 'lean: a new heading', pose: { leanX: 12 }, flap: beat(mem.amp, 1.7) };
     }
     case 'toFlower': {

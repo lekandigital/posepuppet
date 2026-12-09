@@ -25,7 +25,7 @@ mkdirSync(out, { recursive: true });
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const r1 = (x) => Math.round(x * 10) / 10, r2 = (x) => Math.round(x * 100) / 100;
-const checks = [], events = [], log = [];
+const checks = [], events = [], log = [], track = [];
 const ok = (name, cond, detail = null) => { checks.push({ name, ok: !!cond, detail }); console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${detail !== null ? ' — ' + JSON.stringify(detail) : ''}`); return !!cond; };
 
 const { browser, context } = await launch({ label: `bird-keys ${who} (05, keyboard)` });
@@ -68,6 +68,8 @@ try {
     for (;;) {
       const t = (Date.now() - t0) / 1000;
       const r = fn(st, t) || {};
+      // (the flight as it was flown, for reading afterwards: track.json)
+      if (label && st.bird) track.push([label, r2(t), st.bird.x, st.bird.y, st.bird.z, st.bird.agl, st.bird.airspeed, st.bird.vx, st.bird.vz, st.bird.climb, st.bird.psi, st.bird.wind, st.bird.vigor, (r.keys || []).map((k) => k.replace(/^Key/, '')).join('')]);
       await hold(new Set(r.keys || []));
       if (r.tap) await tap(r.tap);
       if (r.done || t >= seconds) { if (label) log.push({ label, seconds: r1(t), done: !!r.done, bird: st.bird && { mode: st.bird.mode, asl: st.bird.asl, agl: st.bird.agl, airspeed: st.bird.airspeed, reserve: st.bird.reserve, x: st.bird.x, z: st.bird.z } }); await hold(new Set()); return { st, t, done: !!r.done }; }
@@ -88,7 +90,7 @@ try {
     // a place to land: open sand near the head of the home beach (above the wash, well below the grass)
     let beach = null;
     for (let z = -20; z > -90 && !beach; z -= 2) for (const x of [-40, -70, -20, -100, 10]) { const h = g(x, z); if (h > 1.0 && h < 2.2 && Math.abs(g(x + 6, z) - h) < 0.6 && Math.abs(g(x, z - 6) - h) < 1.2) { beach = { x, z, y: h }; break; } }
-    return { home: c.home, thermals: th, beach, perches: c.perches ? c.perches.all.map((p) => ({ x: p.x, y: p.y, z: p.z, plant: p.plant })) : null, wind: window.__ARCADE.fleet.ctx.wind, size: window.__app.terrainData.size, hour: window.__app.settings.timeOfDay };
+    return { home: c.home, thermals: th, beach, perches: c.perches ? c.perches.all.map((p) => ({ x: p.x, y: p.y, z: p.z, plant: p.plant, plantIndex: p.plantIndex })) : null, wind: window.__ARCADE.fleet.ctx.wind, size: window.__app.terrainData.size, hour: window.__app.settings.timeOfDay };
   }, who);
   writeFileSync(`${out}/world.json`, JSON.stringify(world, null, 1));
   console.log(`   world ${world.size} m · hour ${world.hour} · wind ${r1(world.wind.x)}, ${r1(world.wind.z)} m/s · home ${r1(world.home.x)}, ${r1(world.home.y)}, ${r1(world.home.z)} · ${world.thermals.length} thermals · beach ${JSON.stringify(world.beach)}`);
@@ -263,12 +265,14 @@ try {
     // when far, and keep within a hand or two of the ground when the wind is stopping it; near, come on at a walking pace
     // (lean back on the wingbeats when closing fast, level and beat on when the breeze is carrying it off); draw the wings
     // in when within reach
+    const aimed = (b, P) => { const dx = P.x - b.x, dy = P.y - b.y, dz = P.z - b.z, d3 = Math.hypot(dx, dy, dz); return d3 < 0.9 || (d3 < 2.7 && (dx * Math.sin(b.psi) + dz * Math.cos(b.psi)) / d3 > 0.866); };
     const goTo = (P, reach) => (s) => {
       const b = s.bird;
       if (b.mode !== 'air') return { done: true };
       const d = Math.hypot(P.x - b.x, P.z - b.z), dy = b.y - P.y;
       const keys = steer(b.psi, bearing(b, P.x, P.z), 0.15);
-      if (Math.hypot(d, dy) < reach) return { keys: [...keys, 'KeyQ'] };
+      // within its aim (beside the flower, or flying at it from under three metres: butterfly/flowers.ts inAim, with a margin)
+      if (reach > 0 && aimed(b, P)) return { keys: [...keys, 'KeyQ'] };
       if (b.agl < 0.12) return { keys: [...keys, 'KeyW', 'Space'] };
       const closing = d > 1e-3 ? (b.vx * (P.x - b.x) + b.vz * (P.z - b.z)) / d : 0;
       let pitch = 0, beat = true;
@@ -283,11 +287,15 @@ try {
     };
     if (F) {
       r = await fly(90, goTo(F, 0.9), 'to the flower');
+      const tookS = r.t;
       r = await fly(4, (s) => ({ done: s.bird.mode === 'perched' }), 'settling');
+      r.t = tookS;
       const land = events.filter((e) => e.type === 'bird:land').at(-1);
       ok('Q near a flower: it goes to it and settles, feet first', r.done && !!land && land.on === 'flower', land);
       st = await read();
-      ok('it sits on the flower it aimed at, wings closed (feeding)', st.bird.on === 'flower' && Math.hypot(st.bird.x - F.x, st.bird.z - F.z) < 0.25 && seen('bird:rest', (e) => e.state === 'feeding'), { plant: st.bird.plant, off: r2(Math.hypot(st.bird.x - F.x, st.bird.z - F.z)) });
+      // (the plant it flew at: a heliconia has several bracts, and it takes the one most nearly ahead)
+      const sat = world.perches.map((p) => ({ p, d: Math.hypot(p.x - st.bird.x, p.y - st.bird.y, p.z - st.bird.z) })).sort((a, b) => a.d - b.d)[0];
+      ok('it sits on the plant it aimed at, wings closed (feeding)', st.bird.on === 'flower' && sat && sat.d < 0.2 && sat.p.plant === F.plant && sat.p.plantIndex === F.plantIndex && seen('bird:rest', (e) => e.state === 'feeding'), { plant: st.bird.plant, off: r2(Math.hypot(st.bird.x - F.x, st.bird.z - F.z)), after: r1(r.t) });
       await page.waitForTimeout(500); await shot('on-the-flower');
     }
     // ------------------------------------------------------------------ away again, and down onto the ground
@@ -330,5 +338,6 @@ const bad = checks.filter((c) => !c.ok);
 const verdict = failed ? 'STOPPED by an error' : bad.length ? `FAIL: ${bad.map((c) => c.name).join('; ')}` : `PASS: ${checks.length} checks`;
 writeFileSync(`${out}/result.json`, JSON.stringify({ who, flags, verdict, checks, log }, null, 1));
 writeFileSync(`${out}/events.json`, JSON.stringify(events, null, 1));
+writeFileSync(`${out}/track.json`, JSON.stringify({ columns: ['phase', 't', 'x', 'y', 'z', 'agl', 'airspeed', 'vx', 'vz', 'climb', 'psi', 'wind', 'vigor', 'keys'], rows: track }));
 console.log(`\n${verdict}\n${out}`);
 process.exit(failed || bad.length ? 1 : 0);

@@ -9,12 +9,13 @@ import { ok, done } from '../_t';
 import { MONARCH } from '../../../src/arcade/craft/bird/butterfly/species';
 import { canopyShelter } from '../../../src/arcade/craft/bird/butterfly/plants';
 import { windProfile } from '../../../src/arcade/craft/bird/core/air';
-import { approach, type Garden } from './_keys';
+import { approach, PERSON, type Garden } from './_keys';
 import { r2 } from './_fly';
 
 const sp = MONARCH;
 const WIND = { x: 2.44, z: 6.56 }; // the game's default: 7 m/s at ten metres
 const CALM = { x: 0, z: 0 };
+const WAKE = { x: WIND.x * 0.3, z: WIND.z * 0.3 }; // behind the island (core/air.ts LEE_LEFT)
 const GARDEN: Garden = { c: 0.8, h: 4 }, THIN: Garden = { c: 0.6, h: 4 }, LOW: Garden = { c: 0.7, h: 2.5 }, OPEN: Garden = { c: 0, h: 2 };
 const targets: { x: number; y: number; z: number }[] = [];
 for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, d = 3 + (k % 4) * 3; targets.push({ x: Math.sin(a) * d, y: 0.5 + 1.2 + (k % 3) * 0.5, z: Math.cos(a) * d }); }
@@ -35,7 +36,7 @@ const mid = (a: number[]): number => [...a].sort((x, y) => x - y)[Math.floor(a.l
   const got = runs.filter((r) => r.ok), times = got.map((r) => r.t);
   ok(`in a garden, in the game's default breeze: it reaches the flower it aims at (${got.length} of ${runs.length} flights; needs 23)`, got.length >= 23, { median: r2(mid(times)), slowest: r2(Math.max(...times)) });
   ok('  usually within ten seconds', mid(times) < 10);
-  ok('  and it arrives slowly: under 3.5 m/s when the wings are drawn in', got.every((r) => r.v < 3.5), r2(Math.max(...got.map((r) => r.v))));
+  ok('  and never faster than a monarch flies (the last of the way is the animal\'s own: butterfly/flowers.ts inAim)', got.every((r) => r.v < 7), r2(Math.max(...got.map((r) => r.v))));
 }
 // ---- thinner plants, and low ones with the flower near their tops: slower, and it still arrives
 {
@@ -52,6 +53,18 @@ const mid = (a: number[]): number => [...a].sort((x, y) => x - y)[Math.floor(a.l
   ok('  and within 75 s among low plants', l.every((r) => r.ok && r.t < 75), l.map((r) => r2(r.t)));
   const over = [1, 2, 3, 4, 5, 6].map((s) => approach(sp, 800 + s, F, WIND, GARDEN, { x: 1, y: 6, z: -2, psi: 0.4 }, 60));
   ok('from four metres over the flower it comes down on it: within 15 s', over.every((r) => r.ok && r.t < 15), over.map((r) => r2(r.t)));
+}
+// ---- a person, not a quick hand: a decision every fifth of a second on what was there a quarter of a second ago
+{
+  const F = { x: 0, y: 0.5 + 2.1, z: 0 };
+  const near = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => approach(sp, 900 + s, F, WIND, GARDEN, { x: 3, y: 2.5, z: -4, psi: 2 }, 60, PERSON));
+  const high = [1, 2, 3, 4, 5, 6].map((s) => approach(sp, 700 + s, F, WIND, GARDEN, { x: 10, y: 10, z: 25, psi: 0.4 }, 90, PERSON));
+  ok('a person\'s reactions are enough: from five metres off, every flight settles within 20 s', near.every((r) => r.ok && r.t < 20), near.map((r) => r2(r.t)));
+  ok('  and from ten metres up and downwind within 60 s', high.every((r) => r.ok && r.t < 60), high.map((r) => r2(r.t)));
+  // slower still (a decision every 0.3 s on what is 0.4 s old), in the air the home garden really has (it lies in the
+  // island's wake: a third of the wind; read from the page by bird-probe.mjs on 2026-12-09)
+  const slow = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => approach(sp, 900 + s, F, WAKE, GARDEN, { x: 3, y: 2.5, z: -4, psi: 2 }, 90, { every: 0.3, lag: 0.4 }));
+  ok(`  a slow hand gets there too, in the home garden's own air (${slow.filter((r) => r.ok).length} of 8; needs 7)`, slow.filter((r) => r.ok).length >= 7, slow.map((r) => (r.ok ? r2(r.t) : null)));
 }
 // ---- in a calm
 {

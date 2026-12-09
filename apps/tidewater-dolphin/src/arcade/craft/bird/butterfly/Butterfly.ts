@@ -48,8 +48,7 @@ export const MODELS: Record<string, ButterflyModel> = {
   },
 };
 
-/** how near a flower must be for drawn-in wings to mean "settle on it", m (it lands on what it aims at: the one ahead is preferred) */
-export const REACH = 1.1;
+export { REACH, AIM } from './flowers';
 
 export class ButterflyCraft extends FlyingAnimal {
   boardText = 'Fly as the butterfly';
@@ -62,7 +61,7 @@ export class ButterflyCraft extends FlyingAnimal {
   private takeT = 0;
   private landT = 0;
   private landDur = 1;
-  private landFrom = { x: 0, y: 0, z: 0, psi: 0 };
+  private landFrom = { x: 0, y: 0, z: 0, psi: 0, vx: 0, vy: 0, vz: 0 };
   private target: Perch | null = null;
   private wingAct = 0;
   private wetCool = 0;
@@ -176,7 +175,7 @@ export class ButterflyCraft extends FlyingAnimal {
         // ---- coming down: wings drawn in near something to sit on
         if (it.fold) {
           const fx = Math.sin(s.psi), fz = Math.cos(s.psi);
-          const near = this.perches.nearest(s.x, s.y, s.z, REACH, fx, fz);
+          const near = this.perches.aimed(s.x, s.y, s.z, fx, fz);
           if (near) this.land(near.perch);
           else if (!surf.water && h < 0.55) this.land(this.groundPerch(s.x + fx * 0.06, s.z + fz * 0.06));
         }
@@ -199,11 +198,14 @@ export class ButterflyCraft extends FlyingAnimal {
       case 'landing': {
         // to the perch, feet first, in the time the landing clip takes
         this.landT += dt;
-        const p = this.target as Perch, k = smooth(0, 1, this.landT / this.landDur), f = this.landFrom;
-        s.x = f.x + (p.x - f.x) * k; s.z = f.z + (p.z - f.z) * k;
+        const p = this.target as Perch, u = Math.min(this.landT / this.landDur, 1), k = smooth(0, 1, u), f = this.landFrom;
+        // from where it was, at the speed it had, to rest on the perch (a cubic that begins with its own velocity and
+        // ends still: it does not stop dead in the air and start again)
+        const h00 = 2 * u * u * u - 3 * u * u + 1, h10 = u * u * u - 2 * u * u + u, h01 = 1 - h00, T = this.landDur;
+        s.x = h00 * f.x + h10 * T * f.vx + h01 * p.x; s.z = h00 * f.z + h10 * T * f.vz + h01 * p.z;
         // (it comes down onto it: the last of the way is from just above)
         const over = Math.sin(Math.PI * Math.min(k, 1)) * 0.03;
-        s.y = f.y + (p.y + this.footY - f.y) * k + over;
+        s.y = h00 * f.y + h10 * T * f.vy + h01 * (p.y + this.footY) + over;
         s.psi = wrapPi(f.psi + wrapPi(p.psi - f.psi) * smooth(0.1, 0.9, k));
         s.vx = s.vy = s.vz = 0; s.bank = 0; s.theta = 0;
         if (this.landT >= this.landDur) {
@@ -238,8 +240,10 @@ export class ButterflyCraft extends FlyingAnimal {
     const s = this.s;
     this.mode = 'landing'; this.target = p; this.landT = 0;
     const d = Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z);
-    this.landDur = quick > 0 ? quick : clamp(d / 0.7, 0.45, 1.2);
-    this.landFrom = { x: s.x, y: s.y, z: s.z, psi: s.psi };
+    this.landDur = quick > 0 ? quick : clamp(0.45 + d / 1.6, 0.45, 2.2);
+    // the speed it comes in with, no more than would carry it twice the way in the time (it must not swing wide)
+    const v = Math.hypot(s.vx, s.vy, s.vz), cap = quick > 0 ? 0 : (2 * d) / this.landDur, kv = v > cap ? cap / Math.max(v, 1e-6) : 1;
+    this.landFrom = { x: s.x, y: s.y, z: s.z, psi: s.psi, vx: s.vx * kv, vy: s.vy * kv, vz: s.vz * kv };
     const l = this.model.restart(this.C.land);
     l.speed = this.model.clipDuration(this.C.land) / this.landDur;
     s.beatsLeft = 0;
@@ -330,16 +334,21 @@ export class ButterflyCraft extends FlyingAnimal {
     if (this.mode === 'air') {
       rows.unshift(['Height', `${this.agl() < 10 ? this.agl().toFixed(1) : Math.round(this.agl())} m`], ['Airspeed', `${s.airspeed.toFixed(1)} m/s`]);
       rows.push(['Breeze', `${Math.hypot(this.airNow.x, this.airNow.z).toFixed(1)} m/s${this.airNow.shelter > 0.3 ? ' (sheltered)' : ''}`]);
+      // what it is flying at, when it is near enough to settle on (information: nothing is asked)
+      const aim = this.perches.aimed(s.x, s.y, s.z, Math.sin(s.psi), Math.cos(s.psi));
+      if (aim) rows.push(['Flower', `${aim.perch.plant}, ${aim.dist.toFixed(1)} m`]);
     }
     return rows;
   }
 
   telemetry(): Record<string, unknown> {
-    const near = this.mode === 'air' ? this.perches.nearest(this.s.x, this.s.y, this.s.z, 30, Math.sin(this.s.psi), Math.cos(this.s.psi)) : null;
+    const fx = Math.sin(this.s.psi), fz = Math.cos(this.s.psi);
+    const aim = this.mode === 'air' ? this.perches.aimed(this.s.x, this.s.y, this.s.z, fx, fz) : null;
+    const near = aim ?? (this.mode === 'air' ? this.perches.nearest(this.s.x, this.s.y, this.s.z, 30, fx, fz) : null);
     return {
       ...this.state(), warmth: Math.round(this.warmth * 10) / 10, wingsOpen: Math.round(this.wingsOpen * 100) / 100,
-      // for a policy steering to a flower: the nearest one, as a bearing and a distance
-      flower: near ? { x: Math.round(near.perch.x * 100) / 100, y: Math.round(near.perch.y * 100) / 100, z: Math.round(near.perch.z * 100) / 100, d: Math.round(near.dist * 100) / 100, plant: near.perch.plant } : null,
+      // the flower it would settle on if the wings were drawn in now (`aim: true`), else the nearest one
+      flower: near ? { x: Math.round(near.perch.x * 100) / 100, y: Math.round(near.perch.y * 100) / 100, z: Math.round(near.perch.z * 100) / 100, d: Math.round(near.dist * 100) / 100, plant: near.perch.plant, aim: !!aim } : null,
     };
   }
 }

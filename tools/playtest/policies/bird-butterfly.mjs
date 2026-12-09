@@ -21,7 +21,8 @@ export default {
     need(F.vmax > 1.5 && F.vmax < 8, `it did not fly at a few metres a second (${F.vmax})`);
     need(F.glide && F.glide.gliding, 'arms wide in the air was not a glide');
     need(Math.abs(F.turned || 0) > 120, `a lean did not give it a new heading (${F.turned}°)`);
-    need(F.landedOn && F.landedOn.on === 'flower' && F.landedOn.off < 0.3, `it did not settle on the flower it aimed at (${JSON.stringify(F.landedOn)})`);
+    // (the plant it flew at: a heliconia has several bracts within a metre of each other, and it takes the one most nearly ahead)
+    need(F.landedOn && F.landedOn.on === 'flower' && F.landedOn.off < 1.5, `it did not settle on the plant it aimed at (${JSON.stringify(F.landedOn)})`);
     need(has('bird:rest', (e) => e.state === 'feeding'), 'no rest on the flower');
     need(F.groundOn === 'ground' && has('bird:land', (e) => e.on === 'ground'), 'it did not come down on the ground');
     need(F.left !== undefined, 'could not leave it by body');

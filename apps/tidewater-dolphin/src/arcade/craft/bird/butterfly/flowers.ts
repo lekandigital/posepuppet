@@ -107,6 +107,24 @@ export function placePerches(local: PerchLocal[], rec: PlantRecord, plant: Perch
   return out;
 }
 
+/**
+ * How near a flower must be for drawn-in wings to mean "settle on it". It lands on what it aims at:
+ * anything within REACH metres all round (it is beside it), or within AIM metres and no more than
+ * 35 degrees off the way it is heading (it is flying at it). The last of the way is the animal's own
+ * doing, as it is a real one's: a butterfly coasting at three metres a second turns in a circle wider
+ * than REACH, and a player steering at a flower by hand went round it and never onto it.
+ * [invention: a rule for play]
+ */
+export const REACH = 1.1, AIM = 3.0, AIM_COS = Math.cos((35 * Math.PI) / 180);
+
+/** is a flower at (dx, dy, dz) from the butterfly within its aim? fx, fz: its heading (unit, level) */
+export function inAim(dx: number, dy: number, dz: number, fx: number, fz: number): boolean {
+  const d = Math.hypot(dx, dy, dz);
+  if (d <= REACH) return true;
+  if (d > AIM) return false;
+  return (dx * fx + dz * fz) / d >= AIM_COS;
+}
+
 /** every flower perch of the given records, and a grid over them for finding the near ones */
 export class Perches {
   readonly all: Perch[] = [];
@@ -121,6 +139,28 @@ export class Perches {
       const k = `${Math.floor(p.x / this.cell)},${Math.floor(p.z / this.cell)}`;
       const a = this.grid.get(k); if (a) a.push(i); else this.grid.set(k, [i]);
     });
+  }
+
+  /**
+   * The flower it would settle on if it drew its wings in now: the best of those within its aim (inAim), the one most
+   * nearly ahead preferred. fx, fz: the way it is heading (unit).
+   */
+  aimed(x: number, y: number, z: number, fx: number, fz: number): { perch: Perch; index: number; dist: number } | null {
+    let best = -1, bestScore = Infinity, bestD = 0;
+    const r = Math.ceil(AIM / this.cell);
+    const cx = Math.floor(x / this.cell), cz = Math.floor(z / this.cell);
+    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+      const a = this.grid.get(`${cx + i},${cz + j}`);
+      if (!a) continue;
+      for (const k of a) {
+        const p = this.all[k], dx = p.x - x, dy = p.y - y, dz = p.z - z;
+        if (!inAim(dx, dy, dz, fx, fz)) continue;
+        const d = Math.hypot(dx, dy, dz), ahead = d > 1e-3 ? (dx * fx + dz * fz) / d : 0;
+        const score = d * (1.25 - 0.5 * ahead);
+        if (score < bestScore) { bestScore = score; best = k; bestD = d; }
+      }
+    }
+    return best < 0 ? null : { perch: this.all[best], index: best, dist: bestD };
   }
 
   /** the perch nearest a point within `reach` metres, weighted toward what lies ahead (fx, fz = the way it is going) */

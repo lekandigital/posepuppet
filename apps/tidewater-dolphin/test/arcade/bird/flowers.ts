@@ -5,7 +5,7 @@
 import { ok, done } from '../_t';
 // @ts-expect-error vendored plain JS, read only
 import { buildHeliconia, buildStrelitzia } from '../../../vendor/tidewater/src/world/vegetation/PlantGeometry.js';
-import { heliconiaPerches, strelitziaPerches, placePerches, Perches, type PerchLocal } from '../../../src/arcade/craft/bird/butterfly/flowers';
+import { heliconiaPerches, strelitziaPerches, placePerches, Perches, inAim, REACH, AIM, type PerchLocal } from '../../../src/arcade/craft/bird/butterfly/flowers';
 import { findPatch } from '../../../src/arcade/craft/bird/shared/home';
 import { r3 } from './_fly';
 
@@ -54,6 +54,22 @@ const nearest = (V: Float32Array[], p: PerchLocal) => Math.min(...V.map((v) => M
   ok('of two the same distance off, the one ahead is chosen', P.nearest(mx, my, mz, 3, dx / l, dz / l)!.perch === B && P.nearest(mx, my, mz, 3, -dx / l, -dz / l)!.perch === A);
   const patch = findPatch(P.all, { x: 0, z: 0 }, { maxR: 100, patch: 8 });
   ok('the patch to live in is where the flowers are thickest, not the lone plant', !!patch && P.all[patch.index].x < 10 && patch.count >= 4, patch);
+}
+
+// ---- what it aims at: beside it all round, or ahead of it and near (butterfly/flowers.ts)
+{
+  const A = (deg: number, d: number, dy = 0) => inAim(Math.sin((deg * Math.PI) / 180) * d, dy, Math.cos((deg * Math.PI) / 180) * d, 0, 1);
+  ok('a flower a metre off is within its aim wherever it is: ahead, abeam, behind, below', A(0, 1) && A(90, 1) && A(180, 1) && inAim(0, -1, 0.2, 0, 1));
+  ok('ahead of it, one is within its aim out to three metres and no further', A(0, 2.9) && !A(0, 3.1) && REACH === 1.1 && AIM === 3);
+  ok('no more than 35 degrees off the way it is heading', A(30, 2.5) && A(-30, 2.5) && !A(40, 2.5) && !A(180, 1.5) && !A(90, 1.3));
+  ok('a flower ahead and a little below or above counts; one far below does not (it is flying over it)', A(0, 2.5, -1.5) && A(0, 2.5, 1.2) && !A(0, 1.5, -2));
+  // the index gives the one most nearly ahead of those within aim
+  const P = new Perches([{ x: 0, y: 0, z: 0, s: 1, yaw: 0 }, { x: 4, y: 0, z: 0, s: 1, yaw: 1 }], []);
+  const f = P.all[0], g = P.all.find((p) => p.plantIndex === 1)!;
+  const hit = P.aimed(f.x, f.y + 0.3, f.z - 2, 0, 1);
+  ok('flying at a flower from two metres: it is the one it would settle on', !!hit && hit.perch.plantIndex === 0 && hit.dist < 2.6, hit && r3(hit.dist));
+  ok('flying away from every flower, three metres out: nothing', P.aimed(f.x, f.y, f.z - 3, 0, -1) === null);
+  ok('heading for the second plant from beside the first, it is the second it gets when that is the one ahead', (() => { const dx = g.x - f.x, dz = g.z - f.z, d = Math.hypot(dx, dz), h = P.aimed(g.x - (dx / d) * 2.4, g.y, g.z - (dz / d) * 2.4, dx / d, dz / d); return !!h && h.perch.plantIndex === 1; })());
 }
 
 done();
