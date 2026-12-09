@@ -9,8 +9,9 @@
 //   smoke    off the water, a ninety degree turn, back onto it
 //   sortie   that, and the camera (free look, look back, zoom, close, cockpit), a reversal, a loop, a held roll key
 //   classic  04's own keys and chase camera (?flyControls=classic), for stills to set beside the others
-//   stall    Realistic or Arcade: up by Mouse Aim, then the stick held right back by hand with the guard off (a stall,
-//            and in Realistic a dropped wing), then the Instructor given her back to recover
+//   stall    Realistic or Arcade: up by Mouse Aim, slowed to near her stalling speed in level flight, then the stick held
+//            right back by hand with the guards off (a stall: in Realistic a wing drops, in Arcade it does not), then the
+//            Instructor given her back to recover
 //   lock     no harness hook at all: a real click on the picture takes the pointer (Pointer Lock), real mouse movement
 //            moves the aim, and unlocking gives it back
 //   sheet    at the berth: K opens the flight controls sheet, stills of it, K closes it
@@ -191,21 +192,38 @@ try {
     // (Realistic, where she can break: higher, and held longer, so that she passes her never-exceed speed with room to spare)
     const diveFrom = plane === 'm33' ? (preset === 'realistic' ? 2200 : 1700) : (preset === 'realistic' ? 3600 : 2800);
     const diveOut = plane === 'm33' ? (preset === 'realistic' ? 500 : 800) : (preset === 'realistic' ? 700 : 1300);
-    s = await until((x) => x.c.height > (piece === 'dive' ? diveFrom : 600), 300, 'height for the piece');
+    s = await until((x) => x.c.height > (piece === 'dive' ? diveFrom : preset === 'realistic' && plane !== 'm33' ? 1500 : 700), 300, 'height for the piece');
     if (piece === 'dive') await drag(0, -12, 0.4);
     await drag(0, -9, 0.4); await wait(2500);
     if (piece === 'stall') {
-      await shot('before-the-stall');
-      await page.evaluate(() => window.__FLIGHT.set({ profile: 'direct', directGuard: false, spinGuard: false }));
-      await key.down('KeyS'); await wait(1800); await key.up('KeyS');
-      await key.down('ArrowDown');
-      // (a wing drop is a quick thing: sixty degrees of bank within eight seconds of the stick coming back. A slow lean
-      // over a longer time is only an aircraft with nobody holding her wings level)
-      let dropped = false, alphaMax = 0, bank8 = 0, bankAll = 0;
-      for (let i = 0; i < 28; i++) { await wait(500); const x = await st(); alphaMax = Math.max(alphaMax, x.f.alpha || 0); const b = Math.abs(x.f.nose.phi); bankAll = Math.max(bankAll, b); if (i < 16) bank8 = Math.max(bank8, b); if (i < 16 && b > 60 * DEG) dropped = true; if (i === 5) await shot('stick-held-back'); if (i === 12) await shot('stalled'); if (i === 22) await shot('stalled-later'); }
+      // A stall from slow, level flight, as a stall is flown. (The first version of this piece took the stick at cruising
+      // speed and hauled it back: that is a loop at nine g, and "178 degrees of bank" was the top of the loop, not a wing
+      // dropping. Found on 2026-12-09 by reading the samples of an Arcade run that said a wing had dropped.)
+      // Throttle closed, the ring lifted so that she climbs her speed away under the Instructor, then level again:
+      await key.down('KeyS'); await until((x) => x.f.throttle <= 0.02, 8, 'the throttle closed'); await key.up('KeyS');
+      await drag(0, 22, 0.5);
+      await until((x) => x.c.kmh < 1.35 * stall, 120, 'slowed to a third over her stalling speed');
+      await drag(0, -22, 0.5);
+      await until((x) => x.c.kmh < 1.2 * stall || x.f.limiter === 'alpha', 60, 'slow, at the Instructor\'s limit');
+      await wait(1500);
       s = await st();
-      note(`stick held back 14 s, guard off: angle of attack reached ${(alphaMax / DEG).toFixed(1)} degrees, wing dropped=${dropped} (bank reached ${Math.round(bank8 / DEG)} degrees in 8 s, ${Math.round(bankAll / DEG)} in 14), height ${Math.round(s.c.height)} m, ${Math.round(s.c.kmh)} km/h`);
-      result.stall = { alphaMaxDeg: Math.round((alphaMax / DEG) * 10) / 10, wingDropped: dropped, bankIn8sDeg: Math.round(bank8 / DEG), bankIn14sDeg: Math.round(bankAll / DEG) };
+      note(`slow and level under the Instructor: ${Math.round(s.c.kmh)} km/h (stall ${Math.round(stall)}), pitch ${Math.round(s.f.nose.theta / DEG)}, bank ${Math.round(s.f.nose.phi / DEG)}, height ${Math.round(s.c.height)} m`);
+      await shot('before-the-stall');
+      // now by hand, with the guards off: the stick eased right back and held
+      await page.evaluate(() => window.__FLIGHT.set({ profile: 'direct', directGuard: false, spinGuard: false }));
+      await key.down('ArrowDown');
+      // (a wing drop is a roll with the nose near the horizon: 45 degrees of bank or more while she is pitched less than
+      // 50 degrees either way, within ten seconds of the stick coming back. Going over the top of a loop is not one)
+      let dropped = false, alphaMax = 0, bankLevel = 0, slowest = 9e9;
+      for (let i = 0; i < 24; i++) {
+        await wait(500); const x = await st();
+        alphaMax = Math.max(alphaMax, x.f.alpha || 0); slowest = Math.min(slowest, x.c.kmh);
+        if (Math.abs(x.f.nose.theta) < 50 * DEG) { const b = Math.abs(x.f.nose.phi); if (i < 20) bankLevel = Math.max(bankLevel, b); if (i < 20 && b > 45 * DEG) dropped = true; }
+        if (i === 4) await shot('stick-held-back'); if (i === 10) await shot('stalled'); if (i === 18) await shot('stalled-later');
+      }
+      s = await st();
+      note(`stick held back 12 s, guard off: angle of attack reached ${(alphaMax / DEG).toFixed(1)} degrees, slowest ${Math.round(slowest)} km/h, wing dropped=${dropped} (most bank with the nose near the horizon: ${Math.round(bankLevel / DEG)} degrees), height ${Math.round(s.c.height)} m, ${Math.round(s.c.kmh)} km/h`);
+      result.stall = { alphaMaxDeg: Math.round((alphaMax / DEG) * 10) / 10, slowestKmh: Math.round(slowest), stallKmh: Math.round(stall), wingDropped: dropped, mostBankNoseNearHorizonDeg: Math.round(bankLevel / DEG) };
       await key.up('ArrowDown');
       // the Instructor is given her back, with its guards: it recovers her onto the aim
       await page.evaluate(() => window.__FLIGHT.set({ profile: 'mouseAim', directGuard: true, spinGuard: true }));
@@ -213,6 +231,8 @@ try {
       s = await until((x) => x.f.off < 0.06 && Math.abs(x.f.nose.phi) < 0.15, 40, 'recovered onto the aim');
       note(s ? `recovered: height ${Math.round(s.c.height)} m, ${Math.round(s.c.kmh)} km/h` : 'not recovered in 40 s');
       result.stall.recovered = !!s;
+      // (what is expected: in Realistic the wing lets go; in Arcade it does not)
+      result.stall.asExpected = result.stall.recovered && (preset === 'realistic' ? dropped : !dropped && bankLevel < 25 * DEG) && slowest < 1.12 * stall;
       await shot('recovered');
     } else {
       await page.evaluate(() => window.__FLIGHT.set({ groundAssist: false }));
@@ -236,7 +256,7 @@ try {
     s = await st();
     const logP = await page.evaluate(() => window.__WT);
     const busP = await page.evaluate(() => (window.__ARCADE.state(['bus']).bus || []).map((e) => e.type));
-    result = { ...result, ok: errors.length === 0 && !(result.dive && result.dive.towedHome && result.dive.leverAfterTow > 0), end: { mode: s.c.mode, kmh: s.c.kmh, height: s.c.height, phase: s.c.phase }, samples: logP.length, said: [...new Set(busP.filter((t) => t.startsWith('flight:') || t.startsWith('craft:mishap')))], errors, missing, notes };
+    result = { ...result, ok: errors.length === 0 && !(result.dive && result.dive.towedHome && result.dive.leverAfterTow > 0) && !(result.stall && !result.stall.asExpected), end: { mode: s.c.mode, kmh: s.c.kmh, height: s.c.height, phase: s.c.phase }, samples: logP.length, said: [...new Set(busP.filter((t) => t.startsWith('flight:') || t.startsWith('craft:mishap')))], errors, missing, notes };
     writeFileSync(`${out}/samples.json`, JSON.stringify(logP));
     throw Object.assign(new Error('done'), { done: true });
   }
