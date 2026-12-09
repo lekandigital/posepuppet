@@ -112,7 +112,7 @@ export class RowingCraft {
 		this.shipAcc = 0;
 		this.rough = 0.05;
 		this.workAcc = [ 0, 0 ];
-		this.camRise = 0; this.endsSeen = false; this.seaAtCam = 0;
+		this.camRise = 0; this.endsSeen = false; this.seaAtCam = 0; this.seaCamRate = 0;
 		this.windLow = { x: 0, z: 0 };
 		this.restT = 0; this.restOn = 0;
 		this.dipNow = [ null, null ]; // each working oar's dip as last set against the sea (dipLive)
@@ -460,7 +460,10 @@ export class RowingCraft {
 		// three places along her (amidships, and toward each end), not from the slope at one point,
 		// which pitched an 8 m shell like a cork and put her deck ends under in the harbour's chop
 		const w = ctx.water( this ), ends = this.waterAtEnds();
-		this.endsSeen = !! ends; this.seaAtCam = Number.isFinite( ctx.waterH ) ? ctx.waterH : w.h; // for the camera (camera())
+		// for the camera (camera()): the sea where the camera is, and how fast it is rising there
+		const seaCam = Number.isFinite( ctx.waterH ) ? ctx.waterH : w.h;
+		this.seaCamRate += ( clamp( ( seaCam - this.seaAtCam ) / Math.max( dt, 1 / 240 ), - 3, 3 ) - this.seaCamRate ) * Math.min( 1, dt / 0.15 );
+		this.endsSeen = !! ends; this.seaAtCam = seaCam;
 		const f = this.float, om = S.freq, z = 0.55;
 		const fx = Math.sin( s.psi ), fz = Math.cos( s.psi );
 		const ny = Math.max( w.ny, 0.3 );
@@ -790,17 +793,30 @@ export class RowingCraft {
 		const c = S.cam, k = clamp( this.speed / 4, 0, 1 );
 		const dist0 = c.dist - 0.5 * k, height0 = c.height - 0.15 * k;
 		const dist = dist0 + ( 7.5 - dist0 ) * home, height = height0 + ( 2.7 - height0 ) * home;
-		// Keep her in sight. The camera is low, and in the outer bay the sea stands a metre either way:
-		// from a trough the wave between hid the whole boat (seen in the first recording of the regatta:
-		// a frame of open sea with a number on it). She herself rides on the sea at her end points, so
-		// what hides her is a crest nearer the camera. The camera is kept above the highest sea known
-		// round her (where the camera is, at her stern point, amidships) by 55 cm, and by more the
-		// rougher it is (about 70 cm in the inner bay, 80 further out): on calm water nothing changes. The fleet adds `rise` to the height and still looks at her, so she stays in the
-		// middle of the picture and the horizon stays level.
-		const yb = this.float.y;
-		const top = Math.max( this.seaAtCam, this.sea.h, this.endsSeen ? this.ends.stern : - 1e9 );
-		const want = clamp( top + 0.55 + 2 * this.rough - ( yb + height ), 0, 3 );
-		this.camRise += ( want - this.camRise ) * ( want > this.camRise ? 0.12 : 0.03 ); // up smartly, down gently
+		// Keep her in sight, and keep the camera dry. The camera is low, and in the outer bay the sea
+		// stands a metre either way. Two recordings of the regatta showed what that does: frames of
+		// open sea with a number on them (a crest between the camera and the boat), and frames from
+		// under the surface (the sea where the camera is rises up to 2 m/s, the fleet learns its height
+		// a few frames late, and its 45 cm of clearance is gone on a slow machine). So the camera is
+		// lifted, through the fleet's own `rise`:
+		//   - above the sea where the camera is, taken a third of a second ahead at the rate it is rising;
+		//   - above the sea amidships and at her stern point;
+		//   - and, for the shell, until its line to her deck clears the sea at her stern point, which
+		//     lies about half way along that line;
+		// each with a margin that grows with how rough it is (70 cm in a calm, a metre in the outer
+		// bay). On calm water nothing changes. The fleet still looks at her: she stays in the middle
+		// of the picture and the horizon stays level.
+		const yb = this.float.y, yt = yb + 0.3, margin = 0.6 + 3 * this.rough;
+		let need = Math.max( this.seaAtCam + Math.max( 0, this.seaCamRate ) * 0.35, this.sea.h ) + margin;
+		if ( this.endsSeen ) {
+
+			const f = clamp( this.ends.arm / dist, 0.3, 0.9 );
+			need = Math.max( need, this.ends.stern + margin * 0.6, yt + ( this.ends.stern + 0.25 - yt ) / f );
+
+		}
+
+		const want = clamp( need - ( yb + height ), 0, 3.5 );
+		this.camRise += ( want - this.camRise ) * ( want > this.camRise ? 0.35 : 0.03 ); // up at once, down gently
 		return { dist, height, rise: this.camRise, lookAhead: c.lookAhead + 1.2 * k, lookUp: c.lookUp, stiff: 2.2, follow: 3.4 + 2.6 * home };
 
 	}

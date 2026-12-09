@@ -347,7 +347,14 @@ for (const id of ['scull', 'rowboat'] as Boat[]) {
   const rise = r.craft.camera().rise, over = eye() - 0.6;
   r.sea.h = 0; r.camSea = 0;
   frames(0, 600);
-  ok('the chase camera is kept well above the highest sea round her: with her in a trough and the sea 60 cm up where the camera is, it lifts by half a metre and looks down at her; on flat water nothing changes', flat < 0.05 && rise > 0.4 && rise < 2 && over > 0.55 && r.craft.camera().rise < 0.1, { 'on flat water': r2(flat), 'in the trough': r2(rise), 'the camera above the sea where it is, m': r2(over), after: r2(r.craft.camera().rise) });
+  ok('the chase camera is kept well above the highest sea round her: with her in a trough and the sea 60 cm up where the camera is, it lifts by about half a metre and looks down at her from 60 cm above that sea; on flat water nothing changes', flat < 0.05 && rise > 0.4 && rise < 2.5 && over > 0.58 && r.craft.camera().rise < 0.1, { 'on flat water': r2(flat), 'in the trough': r2(rise), 'the camera above the sea where it is, m': r2(over), after: r2(r.craft.camera().rise) });
+  // a crest at her stern point, between the camera and her: the camera's line to her deck must clear it
+  r.sea.h = -0.6; r.camSea = -0.5;
+  for (let i = 0; i < 240; i++) { q.version++; q.cpu[9 * 4] = -0.6; q.cpu[10 * 4] = 0.5; r.run(1 / 60, () => ({})); r.craft.camera(); }
+  const k = r.craft.camera(), yb = r.craft.float.y, f = r.craft.ends.arm / k.dist;
+  const line = (yb + 0.3) + ((yb + k.height + k.rise) - (yb + 0.3)) * f; // the height of the line from her deck to the camera where it passes over her stern point
+  ok('with a crest half a metre up at her stern point and the camera in the trough behind it, the camera is lifted until its line to her deck passes over the crest', line > 0.5 + 0.2 && k.rise > 0.1, { 'the line over her stern point, m': r2(line), 'the sea there': 0.5, rise: r2(k.rise) });
+  r.sea.h = 0; r.camSea = 0;
 }
 
 // ------------------------------------------------------------------ a breeze: she is not sailed away, and her run is her own
