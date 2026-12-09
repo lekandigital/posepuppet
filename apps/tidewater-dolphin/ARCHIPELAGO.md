@@ -6,7 +6,7 @@ an 8 km square of sea. The original island is still there, unchanged, one switch
 | | Moanara Isles (default) | Original island |
 | --- | --- | --- |
 | How to get it | open the app | `?world=legacy` (or Play tab → World → Original island) |
-| Land | 3,745,872 m² (700 football fields): Nui 88 %, Iti 12 % | 838,072 m² |
+| Land | 3,745,856 m² (700 football fields): Nui 88 %, Iti 12 % | 838,072 m² |
 | Highest point | 580 m (Nui), 265 m (Iti) | 306 m |
 | Terrain domain | 8192 m square, 4096² samples, 2 m apart | 2048 m square, 2048² samples, 1 m apart |
 | Terrain code | `src/archipelago/ArchipelagoTerrainData.js` | `vendor/tidewater/src/world/TerrainData.js` |
@@ -40,12 +40,12 @@ Checks the bake and `npm run test:archipelago` make, with the figures of the com
 | Check | Result |
 | --- | --- |
 | Dry land of the baked polygons | 3,745,845 m² (700.0 fields) |
-| Dry land inside the shorelines, measured on the game's heightfield | 3,745,872 m² (+0.001 %) |
+| Dry land inside the shorelines, measured on the game's heightfield | 3,745,856 m² (target 3,745,851): Nui 3,296,452, Iti 449,404 |
 | Share of Moanara Nui | 88.0 % |
 | Every baked vertex mapped back through the inverse transform onto the measured shoreline | within 0.8 cm |
 | Where the terrain meets the sea against the baked shoreline, every 6 m (4410 samples) | median 0.93 m, 95th percentile 2.63 m, on a 2 m grid |
 | The same on beaches / in the home cove | median 0.84 m / 0.12 m |
-| Rock awash seaward of the shoreline (stacks, crags, wave-cut platforms) | 71,600 m², not counted as land |
+| Rock awash seaward of the shoreline (stacks, crags, wave-cut platforms) | 56,500 m², not counted as land |
 | Sample points with no shoreline within 12 m (spits and slots thinner than the grid) | 82 of 4,492 (1.8 %) |
 
 Twenty-one small rocks of the survey are left out: scaled with Nui they would land more than
@@ -169,6 +169,103 @@ are read back from the GPU. The playtest harness takes the same switches in
 - **Surf sound** is panned as if the sea were always to the south.
 - **Hill shadows and bounce light** are baked on fixed 512² maps, now 16 m cells instead of 4 m.
 - **Beyond 4 km** the terrain is drawn at its coarsest level (102 m between vertices).
-- **Loading** takes about 13 s longer on the box (terrain 6.6 s instead of 3 s, plants 4.2 s,
-  shore field and swim field over a larger area).
+- **Loading** takes 12 s longer on the box (34 s instead of 22 s: terrain 6.7 s instead of 2.6 s,
+  plants 4.0 s instead of 1.5 s, the swim field 2.0 s instead of 0.7 s, a larger shore field),
+  and the page holds about twice the memory (843 MB of JS heap instead of 449 MB).
+- **One octave of ground relief** is not there (2 m samples instead of 1 m), and thin sea stacks
+  and spits narrower than the grid are blunted.
 - **No creature flight** (murre, Pteranodon, butterfly) exists on this branch, so none was flown.
+
+## Measured results (2026-12-09, on the box)
+
+The records are in `eval/archipelago/`; the tools above rewrite them.
+
+**Frame time is the same.** `perf.md`: the engine's own bench, the same seven home-cove cameras in
+both worlds, 1440 × 810, RTX 3090 Ti, the faster of two runs.
+
+| | Original island | Moanara Isles |
+| --- | ---: | ---: |
+| Wall time per frame, mean of the seven views | 7.36 ms | 7.36 ms |
+| GPU time per frame | 4.86 ms | 4.94 ms |
+| CPU time per frame | 4.04 ms | 4.09 ms |
+| Far side and flight-height views (Moanara only), wall | | 6.0 to 7.8 ms |
+| Trees and shrubs / palms / understory plants | 18,343 / 233 / 44,816 | 61,854 / 1,584 / 163,776 |
+| Rocks / colliders | 714 / 1,103 | 2,814 / 1,983 |
+
+**The geography holds** (`validation.json`, 18 of 18): land area, shoreline, one height array
+behind rendering, collision and the swim field, the channel (300 m shore to shore, 200 m of it
+deeper than 2 m, 8.4 m in the middle), 3.9 km of straight take-off water due south of the float
+(1.15 km on the original island), the home cove's fixtures.
+
+**Flight** (`flight-check-archipelago.json`): each seaplane boarded at her berth, taxied round
+with the keys, run and climbed to 140 m in the game. M.33: off in 56 s after 1.7 km; S.6B: 28 s,
+1.1 km; M.C.72: 21 s, 0.8 km. No mishap; the nearest land at lift-off was 0.7 to 1.5 km away.
+
+**Regression, both worlds side by side:**
+
+| Suite | Original island | Moanara Isles |
+| --- | --- | --- |
+| `npm test` (unit, controls, arcade; headless) | pass | pass (the same run: it builds the original terrain) |
+| `npm run test:archipelago` | n/a | 18 of 18 |
+| `test/play.mjs` (live dolphin trials) | 45 of 46 | 44 of 46 |
+| `test/modes.mjs` (walk, boat, fishing, additions) | 51 of 53 | 51 of 53 |
+| Play policies (`playtest-policies.md`) | tour and breach pass; both rowing and all three flight policies fail | tour, breach and the rowboat pass; the scull and all three flight policies fail |
+
+What fails, and why it is or is not the new world:
+
+- `play.mjs` "camera NormalFollow while cruising" fails in both worlds.
+- `play.mjs` "charge released" fails on Moanara only. The run ends 15 m from a coral head that
+  the engine's seeded reef scatter places at (−1, 3) off the new beach; the containment current
+  slows the dolphin there, as it is meant to near anything shallower than 1.8 m.
+- `modes.mjs` stopped with an exception in both worlds before this work (a spread over a record
+  with no position). With that line fixed, the same two checks fail in both: additions off still
+  reports structure, and the swimmers' records lack a lab path.
+- The flight policies stall at taxi-out and the scull is not boarded, in both worlds. The rowboat
+  policy passes on Moanara and fails on the original island: the water at the float is 0.12 m
+  deeper here, which lets the dolphin close enough to be taken aboard.
+
+## Integrating into the game branches
+
+The branch is `bodyarcade-tidewater-archipelago`, based on `31a2e4e`. A trial merge
+(`git merge-tree`) into `game/main`, `game/01-verb`, `game/02-current` and `game/03-oars` is
+clean. Into `game/04-seaplanes` one file conflicts, `tools/playtest/lib/browser.mjs` (both sides
+add `PLAYTEST_CHROME_ARGS`): keep that branch's version.
+
+After merging, a branch runs on Moanara by default and on the original island with
+`?world=legacy`. What each branch should look at (`node tools/archipelago/depth-at.mjs` answers
+"what is at this point in both worlds"):
+
+- **Anything that assumes the domain is ±1024 m.** It is ±4096 m on Moanara. Read
+  `terrainData.size`, never a literal. Aircraft are not stopped at the domain edge in either world.
+- **Anything that indexes a terrain mask by metres.** Texels are 2 m: use
+  `(x − origin) / texel`. `terrainData.landBounds`, `islandAt(x, z)` and
+  `coastDistance(x, z).island` (0 sea, 1 Nui, 2 Iti) are new.
+- **02 The Current.** All twenty anchors of `director/bay.ts` are still water, the inner ones
+  within 1 m of their old depth, the outer ones 5 to 10 m deeper. Only `point` (186, 334) has lost
+  its meaning: the lighthouse is now on the head at (378, 30), so "under the lighthouse" is around
+  (385, 255).
+- **03 Oars.** The day gate (5, 32) and both lanes ((5, 60) to (5, 310) and to (5, 560)) are open
+  water, 3.8 m to 30 m deep. Nothing to change.
+- **04 Seaplanes.** The pylon course no longer goes round an island: its four pylons are in the
+  water, but its legs cross Moanara Nui (580 m high). It needs re-laying. A circuit of both
+  islands that keeps every pylon 550 m or more off the shore and inside the domain:
+  (1750, 1100), (1500, −3050), (−1200, −2600), (−1850, 1050), about 14.2 km a lap against 7.5 km.
+  The start line (250, 400) to (250, 2400) still works; the course's `centre` should move to
+  about (0, −1000).
+- **05 (murre, Pteranodon, butterfly; not started).** Ledges and sea cliffs: the tableland of the
+  south-west lobe, the heads of the south coast, the arms of Iti. Updraught walls: the crater
+  wall above the Sound. Warm low ground and flowers: the home valley, the lagoon basin, the floor
+  of the crater behind the Sound's beach.
+
+## Not verified
+
+- **Nobody has played it.** Every check above is a script or a capture. A person has not swum,
+  rowed, walked or flown on the new islands.
+- **Walking and the boat away from the home cove.** `modes.mjs` exercises the walker and the boat
+  at the village and the pier, as before. Nothing walked the new valleys or drove to the Sound.
+- **A whole sortie.** The flight check stops at 140 m. Turning back, alighting and taxiing in on
+  the new world were not flown, because the body policy that does them stalls at taxi-out on
+  this branch in both worlds.
+- **The Mac.** Everything was run on the box's RTX 3090 Ti. Frame times and memory on the M5 Mac
+  (16 GB) were not measured.
+- **`npm run build`** was not part of the checks until the last step; see the run report.
