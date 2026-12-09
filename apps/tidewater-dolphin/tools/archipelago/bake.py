@@ -77,7 +77,9 @@ WORLD_RES = 4096                            # 2 m texels
 # frame: the middle of the beach at the head of the cove that faces south once
 # mirrored. It lands on BAY_WORLD, the middle of Tidewater's original bay beach.
 BAY_SRC = (305.83, 891.9)
-BAY_WORLD = (10.0, -42.0)
+# (z -46, not -42: the cove's beach line runs a few degrees off the original's, 0 m off at its west
+# end and 7 m at the pier; -46 puts the pier foot, the float and its berths in the depths they had)
+BAY_WORLD = (10.0, -46.0)
 
 # Channel between the islands: closest approach of the two shorelines (m).
 # (The measured islands are 227 m apart.)

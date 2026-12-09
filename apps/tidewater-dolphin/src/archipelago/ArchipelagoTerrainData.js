@@ -254,21 +254,27 @@ export class ArchipelagoTerrainData {
 
 					} else {
 
+						// MOANARA: the home cove is two thirds the width of the original bay, so its flanks are
+						// nearer everything in it. Inside it the profile is entered with the distance the
+						// original bay would give (the beach line, or 1.5 x the flank distance), so the
+						// float, the pier head and the sites on the cove floor lie in the depths they had.
+						// Still 0 at every shore; elsewhere ds = d.
+						const ds = homeBay > 0 && z > - 46 ? lerp( d, Math.min( Math.max( z + 46, d ), 1.5 * d ), homeBay ) : d;
 						let depth;
-						if ( d < 70 ) depth = d * 0.05;
-						else if ( d < 260 ) depth = 3.5 + ( d - 70 ) * 0.06;
-						else if ( d < 700 ) depth = 14.9 + ( d - 260 ) * 0.07;
-						else depth = 45.7 + ( d - 700 ) * 0.05;
+						if ( ds < 70 ) depth = ds * 0.05;
+						else if ( ds < 260 ) depth = 3.5 + ( ds - 70 ) * 0.06;
+						else if ( ds < 700 ) depth = 14.9 + ( ds - 260 ) * 0.07;
+						else depth = 45.7 + ( ds - 700 ) * 0.05;
 						depth = Math.min( depth, 85 );
-						depth *= lerp( 1, 2.4, rock * ( 1 - smoothstep( 150, 400, d ) ) );
+						depth *= lerp( 1, 2.4, rock * ( 1 - smoothstep( 150, 400, ds ) ) );
 
 						// seabed variation (ripples skipped far offshore where nobody can see them)
-						const sandRipple = d < 420 ? n.fbm( x / 45, z / 45, 3 ) * 0.6 * ( 1 - smoothstep( 380, 420, d ) ) : 0;
-						const deepVar = sampleGrid( Adeep, NA, origin, TA, x, z ) * 6 * smoothstep( 60, 400, d );
-						h = - depth + sandRipple * smoothstep( 8, 40, d ) + deepVar;
+						const sandRipple = ds < 420 ? n.fbm( x / 45, z / 45, 3 ) * 0.6 * ( 1 - smoothstep( 380, 420, ds ) ) : 0;
+						const deepVar = sampleGrid( Adeep, NA, origin, TA, x, z ) * 6 * smoothstep( 60, 400, ds );
+						h = - depth + sandRipple * smoothstep( 8, 40, ds ) + deepVar;
 
 						// rocky seabed near cliffs
-						if ( rock > 0 && d < 300 ) h += rock * n2.ridged( x / 25, z / 25, 4 ) * 5 * smoothstep( 0, 20, d ) * ( 1 - smoothstep( 120, 300, d ) );
+						if ( rock > 0 && ds < 300 ) h += rock * n2.ridged( x / 25, z / 25, 4 ) * 5 * smoothstep( 0, 20, ds ) * ( 1 - smoothstep( 120, 300, ds ) );
 
 						// coral reef platform
 						const rd = Math.hypot( x - rc.x, z - rc.z );
@@ -312,7 +318,7 @@ export class ArchipelagoTerrainData {
 						// are three times as high, so they lean back over a wider foot; and the valley is
 						// measured from its own beach, not from whichever shore is nearest)
 						const bay = 1 - smoothstep( 95, 330, Math.abs( x - 22 - ( z + 100 ) * 0.08 + n.noise( z / 120, 3.7 ) * 30 ) );
-						const along = Math.max( e, - 42 - z );
+						const along = Math.max( e, - 46 - z );
 						open = Math.max( open, bay * ( 1 - smoothstep( 170, 620, along + n.noise( x / 80, z / 80 ) * 30 ) ) );
 
 					}
