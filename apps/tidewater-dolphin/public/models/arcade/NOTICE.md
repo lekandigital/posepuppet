@@ -6,14 +6,15 @@ These files travel together: `m33.glb`, `s6b.glb`, `mc72.glb`, this notice, `CRE
 | Model | Author, as recorded in the model's own metadata | Origin |
 | --- | --- | --- |
 | Macchi M.33 (`m33.glb`) | Emmanuel Baranger (3D model and flight model) | A FlightGear aircraft, converted to glTF for the Flight Playground demo |
-| Supermarine S.6B (`s6b.glb`) | Emmanuel Baranger (3D model and flight model), Pierre Geoffroy (flight model) | A FlightGear aircraft, converted to glTF for the Flight Playground demo |
-| Macchi-Castoldi M.C.72 (`mc72.glb`) | No author is stated in the metadata that came with the file | A FlightGear aircraft, converted to glTF for the Flight Playground demo |
+| Supermarine S.6B (`s6b.glb`) | Laurent Hayvel and Emmanuel Baranger (3D model), Pierre Geoffroy (flight model) | A FlightGear aircraft, converted to glTF for the Flight Playground demo |
+| Macchi-Castoldi M.C.72 (`mc72.glb`) | Vespasiano and Emmanuel Baranger, with updates by Patrizio Mellis | A FlightGear aircraft, converted to glTF for the Flight Playground demo |
 
-The models are used as they are in the Flight Playground demo
-(https://github.com/lekandigital/flight-playground, commit `ca43087`): geometry, paint, propellers,
-proportions and animation are unchanged, and the files are byte for byte that demo's
-(`manifest.json` holds their checksums). Asset ownership and original terms remain with their
-respective rights holders.
+The airframes, source blade geometry and original animation tracks come from Flight Playground
+(https://github.com/lekandigital/flight-playground, commit `ca43087`). The Tidewater refinish adds
+revised liveries and surface materials, restored FlightGear cockpit parts, and optional blade sweeps.
+`manifest.json` records both the original and revised checksums. The donor archive, original COPYING
+files and exact source information are kept alongside the asset builder under `tools/assets/`.
+Asset ownership and original terms remain with their respective rights holders.
 
 The project's owner states that he holds licences for every aircraft in the project (recorded in
 `CREDITS.md`, 2026-12-06). FlightGear aircraft are normally distributed under the GNU General
