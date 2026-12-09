@@ -104,6 +104,7 @@ export class Outing {
   private early = false;
   private row: ActualRow | null = null;
   private boardT = 0;
+  private ashoreThen: 'next' | 'same' = 'next';
   private origin: Pt | null = null;
 
   constructor(readonly plan: OutingPlan, readonly layer: RouteLayer, private hooks: OutingHooks, pace = 4.2) {
@@ -192,6 +193,8 @@ export class Outing {
     const ev = this.hooks.card(seg.event!.id);
     const leg = this.leg;
     if (!ev || !leg) { this.skip(from, 'skipped'); return; }
+    // a swimmer's event, and the player is in a craft (one they took on their own): home with her first
+    if (ev.body === 'dolphin' && this.hooks.body() !== 'dolphin') { this.goAshore('same'); return; }
     // another body: to the float first
     if (ev.body !== this.hooks.body() && ev.body !== 'any') {
       this.phase = 'board';
@@ -210,7 +213,28 @@ export class Outing {
     const seg = this.seg;
     this.closeRow('');
     this.actual.push({ kind: 'event', event: seg.event ? seg.event.id : null, peak: !!seg.peak, effort: seg.effort, at: Math.round(this.t * 10) / 10, seconds: 0, planned: seg.seconds, outcome });
+    this.carryOn(from);
+  }
+
+  /** After an event (finished, left, or passed by): on to the next segment, unless the player is in a
+   *  craft and what comes next is not hers. Then she is brought home first. (As first written only a
+   *  FINISHED event did this: a boat's event that was rowed past left the player in the boat for the
+   *  rest, and the next swimmer's gate then "waited for a dolphin at the float". Played 2026-12-09.) */
+  private carryOn(from: Pt): void {
+    const next = this.plan.segments.slice(this.i + 1).find((s) => s.kind === 'event');
+    const body = this.hooks.body();
+    if (body !== 'dolphin' && !(next && (next.event!.body === body || next.event!.body === 'any'))) { this.goAshore('next'); return; }
     this.enterSegment(this.i + 1, from);
+  }
+
+  /** bring the craft home and wait for the player to step off; then the next segment, or (when it
+   *  was a swimmer's gate that was come to in a craft) the same one */
+  private goAshore(then: 'next' | 'same'): void {
+    this.phase = 'ashore';
+    this.ashoreThen = then;
+    this.gate = null;
+    this.openRow('ashore', null);
+    this.hooks.emit('outing:segment', { name: 'ashore', index: this.i });
   }
 
   private accept(p: PlayerNow): void {
@@ -255,15 +279,7 @@ export class Outing {
     this.restNeed = r.t;
     this.restT = 0;
     // a craft goes home before the current carries on, unless the next event is hers too
-    const next = this.plan.segments.slice(this.i + 1).find((s) => s.kind === 'event');
-    const body = this.hooks.body();
-    if (body !== 'dolphin' && !(next && next.event!.body === body)) {
-      this.phase = 'ashore';
-      this.openRow('ashore', null);
-      this.hooks.emit('outing:segment', { name: 'ashore', index: this.i });
-      return;
-    }
-    this.enterSegment(this.i + 1, p);
+    this.carryOn(p);
   }
 
   /** Finish was pressed (it may be at any time): what is in hand is put down, and the ending comes */
@@ -348,7 +364,7 @@ export class Outing {
       }
     } else if (this.phase === 'ashore') {
       this.restT += dt;
-      if (this.hooks.body() === 'dolphin') { this.closeRow('done'); this.enterSegment(this.i + 1, here); }
+      if (this.hooks.body() === 'dolphin') { this.closeRow('done'); this.enterSegment(this.ashoreThen === 'same' ? this.i : this.i + 1, here); }
     } else if (this.phase === 'gate' && this.gate) {
       if (this.atGate(dt, p, here)) return;
     } else if (this.phase === 'event' && this.run) {

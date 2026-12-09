@@ -538,7 +538,10 @@ const cardsOf = (list: OutingEvent[]): Record<string, OutingEvent> => Object.fro
   for (let s2 = -30; s2 <= 110 && e.outing.phase === 'gate'; s2 += 1.2) { e.P.x = G.x + Math.sin(G.psi) * s2 + Math.cos(G.psi) * 40; e.P.z = G.z + Math.cos(G.psi) * s2 - Math.sin(G.psi) * 40; e.P.speed = 12; e.outing.update(DT, e.P); e.t += DT; }
   ok('flown past, it is let go as a swimmer\'s is, and costs nothing', e.outing.declined === 1 && wing.calls.begin === 0 && types(e).includes('event:decline') && e.results.length === 0);
   fly(e, 300);
-  ok('and afterwards nothing asks them to come down: the outing is aside, and was never sent "ashore"', e.outing.aside && !e.outing.over && !e.emitted.some((x) => x.type === 'outing:segment' && x.data.name === 'ashore'));
+  ok('and afterwards nothing asks them to come down: the outing is aside, and no line leads to the float or anywhere else', e.outing.aside && !e.outing.over && e.outing.line(here(e)) === null);
+  land(e, { x: 30, z: 80 });
+  run(e, 4.2);
+  ok('a dolphin again, it carries on to its ending with the swimmer\'s event taken', e.ended.join() === 'true' && swim.calls.end === 1);
 
   // ---- flown through, it is taken on; when it is over they are left alone again
   const wing2 = fake('circuit', { body: 'flyer' }), swim2 = fake('pod');
@@ -570,6 +573,37 @@ const cardsOf = (list: OutingEvent[]): Record<string, OutingEvent> => Object.fro
   n.P.kind = 'swim';
   for (let t = 0; t < 20; t += DT) n.outing.update(DT, n.P);
   ok('(and the same minute swum does move it)', n.outing.pace > 5, +n.outing.pace.toFixed(2));
+}
+
+// ------------------------------------------------------------------ a craft is always brought home
+// (2026-12-09, the fourth hand-over played by body: the boat's event was rowed past, the outing went on with
+// the player still in the boat, and at the next swimmer's gate it "waited for a dolphin at the float")
+{
+  const row = fake('crossing', { body: 'scull' }), swim = fake('pod');
+  const sim = makeSim(handPlan([row, swim], 20, 1), cardsOf([row, swim]));
+  run(sim, 4.2, { until: (s) => s.outing.phase === 'board' });
+  sim.body.is = 'scull';
+  sim.outing.update(DT, sim.P);
+  const G = { ...sim.outing.gate! };
+  // rowed wide of her gate (15 m to one side of its middle), and on
+  for (let d = -30; d <= 60 && sim.outing.phase === 'gate'; d += 0.4) { sim.P.x = G.x + Math.sin(G.psi) * d + Math.cos(G.psi) * 15; sim.P.z = G.z + Math.cos(G.psi) * d - Math.sin(G.psi) * 15; sim.P.speed = 3; sim.outing.update(DT, sim.P); sim.t += DT; }
+  ok('a boat\'s event rowed past is let go, and the boat is brought home before anything else: the outing waits for the player to step off', sim.outing.declined === 1 && row.calls.begin === 0 && sim.outing.phase === 'ashore' && sim.emitted.some((e) => e.type === 'outing:segment' && e.data.name === 'ashore'), sim.outing.phase);
+  const la = sim.outing.line({ x: sim.P.x, z: sim.P.z });
+  ok('the current leads back to the float', !!la && la.length === 2 && la[1].x === 30 && la[1].z === 5);
+  sim.body.is = 'dolphin';
+  run(sim, 4.2);
+  ok('ashore, it carries on as a dolphin to its ending, the swimmer\'s event taken', sim.ended.join() === 'true' && swim.calls.end === 1 && sim.outing.actual.map((r) => `${r.kind}${r.outcome === 'declined' ? ':declined' : ''}`).join() === 'warm,board,event:declined,ashore,rest,event,glide', sim.outing.actual.map((r) => r.kind));
+  // a swimmer's gate come to in a boat the player took on their own
+  const c = fake('pod');
+  const own = makeSim(handPlan([c]), cardsOf([c]));
+  own.body.is = 'scull';
+  run(own, 3, { until: (s) => s.outing.phase !== 'easy' });
+  ok('a swimmer\'s gate come to in a boat does not ask for "a dolphin at the float": the boat is brought home', own.outing.phase === 'ashore' && !own.phases.has('board') && c.calls.begin === 0, own.outing.phase);
+  own.body.is = 'dolphin';
+  own.outing.update(DT, own.P);
+  ok('and once ashore it is the SAME gate that is offered, not the one after', own.outing.phase === 'gate' && own.outing.seg.event!.id === 'pod' && own.outing.i === 1, { phase: own.outing.phase, i: own.outing.i });
+  run(own, 4.2);
+  ok('taken as a dolphin, and the outing ends', own.ended.join() === 'true' && c.calls.end === 1);
 }
 
 // ------------------------------------------------------------------ who says what

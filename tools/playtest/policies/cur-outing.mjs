@@ -324,7 +324,10 @@ export default {
       mem.stopT = undefined; mem.landSide = undefined;
       // clear the float first: west along its shore side, then out
       const clear = boat.x < 9 || boat.z > 4 || t - mem.boatT > 42;
-      const tgt = !clear ? { x: 4, z: berth.z - 3 } : phase === 'gate' && C.gate ? { x: C.gate.x + Math.sin(C.gate.psi) * 12, z: C.gate.z + Math.cos(C.gate.psi) * 12 } : aim ? aim : { x: boat.x + Math.sin(boat.psi) * 30, z: boat.z + Math.cos(boat.psi) * 30 };
+      // (for the middle of her gate until she is nearly at it, then on through: aiming beyond it from the
+      // float's end crossed its line wide of the post, which leaves the event: the fourth hand-over run)
+      const gd = phase === 'gate' && C.gate ? Math.hypot(C.gate.x - boat.x, C.gate.z - boat.z) : 0;
+      const tgt = !clear ? { x: 4, z: berth.z - 3 } : phase === 'gate' && C.gate ? (gd > 10 ? { x: C.gate.x, z: C.gate.z } : { x: C.gate.x + Math.sin(C.gate.psi) * 14, z: C.gate.z + Math.cos(C.gate.psi) * 14 }) : aim ? aim : { x: boat.x + Math.sin(boat.psi) * 30, z: boat.z + Math.cos(boat.psi) * 30 };
       const st = to(tgt.x, tgt.z);
       return { tag: !clear ? 'rowing clear of the float' : phase === 'event' ? `rowing (${C.event})` : phase === 'gate' ? 'rowing to the gate' : 'rowing', pose: { leanX: st.lean }, row: { spm: phase === 'event' ? 26 : 24, amp: 1 } };
     }
