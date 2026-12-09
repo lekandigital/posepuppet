@@ -108,6 +108,8 @@ export class Sortie {
   private notchSaid = -1;
   private readonly out: SortieOut = { events: [], bus: [] };
   private readonly _p = { x: 0, z: 0, chi: 0 };
+  /** 18-flight: set by src/arcade/flight/module.ts (null: everything is 04's own) */
+  flyer: { substep(host: Sortie, h: number): void } | null = null;
 
   constructor(readonly id: string, readonly berth: BerthLike, readonly spec: SortieSpec) {
     this.a = AIRFRAMES[id];
@@ -185,8 +187,9 @@ export class Sortie {
         this.acc += Math.min(dt, 0.1);
         const h = 1 / 120;
         while (this.acc >= h && this.wreck <= 0) {
-          assist(a, s, this.pilot, s.y - surface, this.ctl, this.assist);
-          flightStep(a, s, this.ctl, env, h);
+          // 18-flight: with a flyer set (src/arcade/flight/), conventional controls fly through it; a body is flown by it with exactly the two calls below
+          if (this.flyer) this.flyer.substep(this, h);
+          else { assist(a, s, this.pilot, s.y - surface, this.ctl, this.assist); flightStep(a, s, this.ctl, env, h); }
           this.acc -= h;
           if (s.events.length) for (const e of s.events.splice(0)) this.onEvent(e, input);
         }

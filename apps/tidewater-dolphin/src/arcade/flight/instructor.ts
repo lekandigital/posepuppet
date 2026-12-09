@@ -1,0 +1,289 @@
+// The Virtual Instructor (18 Flight): the pilot War Thunder puts between the mouse and the aircraft.
+// Pure numbers; tested in test/arcade/flight/.
+//
+// The player says where the aircraft should go (a direction in the world that stays where it was
+// put); the Instructor moves the ailerons, the elevator and the rudder to take her there, and the
+// aircraft answers as fast as her wing, her inertia and her controls allow. It never turns the
+// aircraft itself: its only outputs are three surface positions (model6.ts does the rest), so a
+// slow, heavy or damaged aircraft lags her aim more, and nothing here has to pretend that.
+//
+// What it does, in the order it gives way when they conflict (DR-WT-02, "Recovery and control
+// saturation"; the first two are options a player can switch off):
+//   1. keeps her out of the sea and the ground (ground-proximity assistance)
+//   2. keeps the wing short of its stalling angle, and stops a spin that has begun
+//   3. keeps the load inside what the structure is given for
+//   4. brings the nose onto the aim: rolls the lift toward it, pulls, and rolls level as it arrives
+//   5. keeps the ball in the middle (rudder against sideslip), and points with rudder for small corrections
+//   6. levels the wings when there is nothing left to turn for
+//
+// How a turn comes out of it. The aim is taken into her own axes; the angle between nose and aim
+// asks for a turn rate; that turn rate at this speed is an acceleration across her path; add what
+// it takes to hold her up against gravity, and the result is the force her wing must make, in
+// size and direction. She rolls until her lift points along it and pulls until it is that large.
+// A small error needs a small sideways force beside a full g upward, so the bank is small; a big
+// one swamps gravity, so she rolls nearly onto her side and pulls; and when the nose arrives the
+// only force left to ask for is one g straight up: the wings level themselves. Nothing in it is
+// taken from War Thunder's code: the behaviour is Gaijin's published description (the Instructor
+// article, the "desired direction of flight" patent), the mathematics is ordinary.
+//
+// Every gain is a number of this project's choosing [E]. None is a War Thunder constant: the
+// research found none published, and none was measured.
+
+import { aero, swingRate, rudderAuthority, ROTATE_AT, ALIGHT_MAX, type Airframe, type FlightControls } from '../craft/seaplane/FlightPhysics';
+import { type AirState, type Handling, type Surfaces, type Tune, NEG_STALL } from './model6';
+import { type V3, v3, clamp, sstep, unrot, wrapPi, DEG } from './vec';
+
+const G0 = 9.81;
+
+/** what a simulation preset and the player's options allow the Instructor (modes.ts fills it) */
+export interface InstructorRules {
+  /** share of the stalling angle it will ask of the wing */
+  alpha: number;
+  /** the load it keeps her inside, g (positive and negative) */
+  gMax: number; gMin: number;
+  /** how hard it will push (negative g) for a small correction downward before it rolls over and pulls instead */
+  pushG: number;
+  /** stops a stall from becoming a spin, and recovers one */
+  spinGuard: boolean;
+  /** keeps her out of the sea and the ground; limits bank close to the surface */
+  groundAssist: boolean;
+  /** how eagerly the nose is brought onto the aim, 1/s (the turn rate asked for per radian of error) */
+  eager: number;
+}
+
+/** a key or an axis the player is holding on one channel takes that channel from the Instructor */
+export interface Manual { roll: number | null; pitch: number | null; yaw: number | null }
+
+export interface InstructorState {
+  /** rolling over to pull was rejected in favour of pushing */
+  pushing: boolean;
+  /** 0 = the Instructor has the channel .. 1 = the player has it (it is handed back over a moment, without a jump) */
+  mRoll: number; mPitch: number; mYaw: number;
+  /** the last value the player held on each channel (the hand-back blends from it, not from zero) */
+  hRoll: number; hPitch: number; hYaw: number;
+  /** recovering from a spin */
+  recovering: boolean;
+  // ---- read-outs for the debug overlay and the tests
+  /** angle between the nose and the aim, rad */
+  err: number;
+  /** load asked for, g; bank error, rad; ground-assist share 0..1 */
+  nCmd: number; rollErr: number; ground: number;
+  /** what is limiting her: '', 'alpha', 'g', 'ground', 'spin' */
+  limiter: string;
+}
+
+export function instructorState(): InstructorState {
+  return { pushing: false, mRoll: 0, mPitch: 0, mYaw: 0, hRoll: 0, hPitch: 0, hYaw: 0, recovering: false, err: 0, nCmd: 1, rollErr: 0, ground: 0, limiter: '' };
+}
+
+/** seconds over which a channel goes back to the Instructor after the player lets go (DR-WT-02: "bumpless", 0.05 to 0.30 s) */
+export const HAND_BACK_S = 0.18;
+/** the sink, m/s, the ground assistance lets her meet the water with (04 calls an arrival firm above 2.6) */
+export const SINK_KIND = 1.4;
+/** too fast to alight, the ground assistance holds her this far off the surface, m (04's flying aid holds off at 3.5) */
+export const HOLD_OFF_M = 3.5;
+/** a correction downward smaller than this is pushed for; a larger one is rolled over and pulled for (with a margin so it does not dither) */
+export const PUSH_UNDER = 24 * DEG;
+
+const _d = v3(), _g = v3(), _up = v3(0, 1, 0);
+/** the fuselage's axis lies this far below the wing's zero-lift line (04 draws her so: "the wing is set at about 2 degrees on the fuselage") */
+export const NOSE_DATUM = 2 * DEG;
+const COS_D = Math.cos(NOSE_DATUM), SIN_D = Math.sin(NOSE_DATUM);
+
+/** how high above the surface she is and how fast that is changing (for the ground assistance) */
+export interface Surface { height: number; span: number }
+
+/**
+ * The Instructor in the air. `aim` is the unit direction the player has asked for, in the world.
+ * Writes the three surfaces into `out`.
+ */
+export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRules, st: InstructorState, s: AirState, aim: V3, manual: Manual, surf: Surface, power: number, dt: number, out: Surfaces): Surfaces {
+  const A = aero(a), m = a.massKg, S = a.wingArea, b = a.span, c = S / b;
+  const V = Math.max(s.V, 8), qS = Math.max(s.qbar, 30) * S;
+  const stiff = Math.min(1, ((H.stiffAt * A.stall) / V) ** 2);
+  st.limiter = '';
+
+  // ---- the aim in her own axes (X left, Y up, Z nose). The nose that is brought onto the aim is the
+  // fuselage's, the one that is drawn and marked on the screen: NOSE_DATUM below the zero-lift line
+  unrot(_d, s.q, aim);
+  { const y = _d.y * COS_D + _d.z * SIN_D, z = -_d.y * SIN_D + _d.z * COS_D; _d.y = y; _d.z = z; }
+  const off = Math.hypot(_d.x, _d.y);
+  const err = Math.atan2(off, _d.z);
+  // (an aim dead astern has no shorter way round: she pulls up and over)
+  const astern = _d.z < 0 && off < 0.03;
+  const ux = astern || off < 1e-9 ? 0 : _d.x / off, uy = astern ? 1 : off < 1e-9 ? 0 : _d.y / off;
+  st.err = err;
+  // gravity's "up" in her own axes
+  unrot(_g, s.q, _up);
+
+  // ---- 4. the turn rate the error asks for, as an acceleration across her path, plus what holds her up.
+  // A small correction sideways is mostly pointed for with rudder (below) and only partly banked for:
+  // the share of the sideways acceleration that is asked of the wing grows with the error
+  const want = R.eager * err;
+  const lateral = 0.3 + 0.7 * sstep(4 * DEG, 22 * DEG, err);
+  let aUp = V * want * uy, aRight = V * want * -ux * lateral;
+
+  // ---- 1. the sea and the ground. At every height there is a sink she can still be stopped from, using
+  // under half of the pull she has: sqrt(2 * brake * room). The aim's asking downward fades out as her sink
+  // nears that, and past it she is pulled up, so a dive at the sea flattens into a run above it instead of a
+  // fight between the aim and a late pull. Where it ends is 04's own rule for its flying aid: too fast to
+  // alight (over ALIGHT_MAX times her stalling speed) she is held a few metres off; slower, she is let down
+  // at a sink a float takes kindly. With the power on and the aim not below the horizon she is not let down at
+  // all (the climb away after lift-off).
+  let ground = 0, bankMax = Math.PI;
+  if (R.groundAssist) {
+    const sink = -s.v.y, fast = V > ALIGHT_MAX * A.stall;
+    const floor = fast ? HOLD_OFF_M : 0;
+    const kind = fast ? 0 : power > 0.35 && aim.y > -0.01 ? 0.3 : SINK_KIND;
+    const nAero = (qS * A.clAlpha * R.alpha * A.alphaStall) / A.W;
+    const have = Math.max(0.8 * (Math.min(R.gMax, nAero) - 1) * G0, 0.5), brake = 0.4 * have;
+    // (her path answers the stick a third of a second late: that much of the room is already spent)
+    const room = Math.max(surf.height - floor - 0.3 * Math.max(sink, 0), 0);
+    const allowed = kind + Math.sqrt(2 * brake * room);
+    const over = sink - allowed + Math.max(floor - surf.height, 0) * 0.8;
+    const near = sstep(-(1.5 + 0.3 * allowed), 0, over);
+    if (near > 0) {
+      // the world's up, across her nose (the way her lift has to point to raise her path)
+      const gh = Math.max(Math.hypot(_g.x, _g.y), 0.2), wu = _g.y / gh, wr = -_g.x / gh;
+      const down = aUp * wu + aRight * wr;
+      if (down < 0) { aUp -= near * down * wu; aRight -= near * down * wr; }
+      // on the limit she needs the braking itself; past it, more in proportion
+      const pull = Math.min(near * (room > 0.5 ? brake : 0) + 3 * Math.max(over, 0), 1.5 * have);
+      aUp += pull * wu; aRight += pull * wr;
+      ground = near;
+      if (over > -0.5) st.limiter = 'ground';
+    }
+    // close to the surface the bank is limited (a wingtip is half a span away); a few spans up it is not
+    const k = sstep(0.6 * surf.span, 5 * surf.span, surf.height);
+    bankMax = k >= 1 ? Math.PI : (12 + 68 * k) * DEG;
+  }
+  st.ground = ground;
+  const fUp = aUp + G0 * _g.y, fRight = aRight + G0 * -_g.x;
+
+  // ---- roll the lift onto that force; or, for a small correction downward, push instead of rolling over
+  const fMag = Math.hypot(fUp, fRight);
+  let rollErr = Math.atan2(fRight, fUp);
+  // the force is wanted below her wings: for a small correction she pushes (as far as R.pushG) with the wings as they
+  // are; for a large one she rolls over and pulls
+  if (st.pushing) { if (Math.abs(rollErr) < 95 * DEG || err > PUSH_UNDER * 1.4 || _g.y < 0.1) st.pushing = false; }
+  else if (Math.abs(rollErr) > 120 * DEG && err < PUSH_UNDER && ground < 0.5 && _g.y > 0.25) st.pushing = true; // (only the right way up: on her back the answer is to roll level)
+  if (st.pushing) rollErr = wrapPi(rollErr - Math.PI);
+  // nearly weightless there is no direction to roll toward: leave the wings where they are
+  rollErr *= sstep(0.08 * G0, 0.35 * G0, fMag);
+  // near the surface: no steeper than the limit
+  if (bankMax < Math.PI && Math.abs(s.theta) < 60 * DEG) rollErr = clamp(s.phi + rollErr, -bankMax, bankMax) - s.phi;
+  st.rollErr = rollErr;
+
+  // ---- 3. and 2. the load: what her lift can give of that force as she is now, inside the wing and the structure
+  const aLim = R.alpha * A.alphaStall;
+  const nAeroMax = (qS * A.clAlpha * aLim) / A.W, nAeroMin = -(qS * A.clAlpha * aLim * NEG_STALL) / A.W;
+  let n = fUp / G0;
+  // while she is rolling toward a force that is beside or behind her lift, she waits unloaded
+  if (!st.pushing) n = Math.max(n, 0.12);
+  const nHi = Math.min(R.gMax, nAeroMax), nLo = Math.max(R.gMin, nAeroMin, st.pushing ? R.pushG : -99);
+  if (n > nHi) { st.limiter = st.limiter || (R.gMax < nAeroMax ? 'g' : 'alpha'); n = nHi; }
+  if (n < nLo) n = nLo;
+  st.nCmd = n;
+  const aCmd = clamp((n * A.W) / (qS * A.clAlpha), -aLim * NEG_STALL, aLim);
+
+  // ---- pitch: the elevator that trims at that angle, plus the pitch rate the turn needs, plus damping
+  const qPath = ((n - _g.y) * G0) / V;
+  const qCmd = 5 * (aCmd - s.alpha) + qPath;
+  const Ipitch = m * H.kPitch * H.kPitch;
+  let de = (aCmd - s.trim) / ((aCmd >= s.trim ? H.elevUp : H.elevDown) * stiff * T.control);
+  de += (Ipitch * 7 * (qCmd - s.qRate)) / (qS * c * -H.cmAlpha * H.elevUp * stiff * T.control);
+  // the guard itself: past the limit the stick goes forward whatever else is asked
+  if (s.alpha > aLim) { de -= (4 * (s.alpha - aLim)) / H.elevUp; st.limiter = 'alpha'; }
+  else if (s.alpha < -aLim * NEG_STALL) de += (4 * (-aLim * NEG_STALL - s.alpha)) / H.elevDown;
+
+  // ---- roll: the rate that closes the bank error, as the aileron that holds that rate, plus damping
+  const helix = ((a.rollRate * b) / (2 * a.rollRef)) * Math.min(1, (1.15 * a.rollRef) / V) * T.control;
+  const pFull = Math.max((helix * 2 * V) / b, 0.05);
+  const pCmd = clamp(4 * rollErr, -0.95 * pFull, 0.95 * pFull);
+  const Iroll = m * H.kRoll * H.kRoll, clDa = -H.clp * helix;
+  let da = pCmd / pFull + (Iroll * 6 * (pCmd - s.pRate)) / (qS * b * clDa);
+  // the engine's torque, met for her (the Instructor "compensates propeller reaction torque")
+  da += (a.torque * T.torque * 0.5 * clamp((power - 0.3) / 0.7, 0, 1) * clamp(1 - V / (1.6 * A.stall), 0, 1)) / pFull;
+  da *= 1 - 0.7 * s.stall;
+
+  // ---- 5. yaw: rudder against sideslip, toward the yaw rate a balanced turn has, and pointing for small corrections
+  const Iyaw = m * H.kYaw * H.kYaw;
+  const cnDr = H.cnBeta * H.rudderBeta * Math.min(1, ((1.4 * H.stiffAt * A.stall) / V) ** 2) * T.control;
+  const small = 1 - sstep(4 * DEG, 14 * DEG, err);
+  const rCmd = (G0 * _g.x) / V + 0.6 * small * want * -ux;
+  let dr = (1.3 * s.beta) / H.rudderBeta + (Iyaw * 3 * (rCmd - s.rRate)) / (qS * b * cnDr) + 0.15 * da;
+  dr *= 1 - 0.6 * s.stall;
+
+  // ---- 2. a spin that has begun: ailerons central, rudder against the turn, stick forward, until she flies again
+  if (R.spinGuard) {
+    if (!st.recovering && s.stalled && Math.abs(s.rRate) > 0.7 && Math.abs(s.alpha) > A.alphaStall * 1.15) st.recovering = true;
+    else if (st.recovering && Math.abs(s.alpha) < 0.75 * A.alphaStall && Math.abs(s.rRate) < 0.35) st.recovering = false;
+    if (st.recovering) { da = 0; dr = -Math.sign(s.rRate); de = s.alpha > 0 ? -0.6 : 0.4; st.limiter = 'spin'; }
+  } else st.recovering = false;
+
+  // ---- the player's own hand on a channel: it is theirs while held, and handed back over a moment
+  const back = dt / HAND_BACK_S;
+  st.mRoll = manual.roll !== null ? 1 : Math.max(0, st.mRoll - back);
+  st.mPitch = manual.pitch !== null ? 1 : Math.max(0, st.mPitch - back);
+  st.mYaw = manual.yaw !== null ? 1 : Math.max(0, st.mYaw - back);
+  da = clamp(da, -1, 1); de = clamp(de, -1, 1); dr = clamp(dr, -1, 1);
+  if (manual.roll !== null) st.hRoll = clamp(manual.roll, -1, 1);
+  if (manual.pitch !== null) st.hPitch = clamp(manual.pitch, -1, 1);
+  if (manual.yaw !== null) st.hYaw = clamp(manual.yaw, -1, 1);
+  out.aileron = st.mRoll > 0 ? da + (st.hRoll - da) * st.mRoll : da;
+  out.elevator = st.mPitch > 0 ? de + (st.hPitch - de) * st.mPitch : de;
+  out.rudder = st.mYaw > 0 ? dr + (st.hYaw - dr) * st.mYaw : dr;
+  // (even the player's own pull is kept short of the stall when the guard is on: War Thunder's Instructor "still constrains excessive angle of attack")
+  if (R.spinGuard && st.mPitch > 0 && s.alpha > aLim) out.elevator = Math.min(out.elevator, de);
+  return out;
+}
+
+/**
+ * Direct controls with the Instructor only guarding the envelope (War Thunder's "Simplified": the
+ * axes are the player's, the stall and spin protection stay). With `guard` false nothing is done to
+ * the player's stick at all ("Realistic controls" as far as this game goes: the trim is still automatic).
+ */
+export function guardDirect(a: Airframe, H: Handling, R: InstructorRules, st: InstructorState, s: AirState, stick: { roll: number; pitch: number; yaw: number }, guard: boolean, out: Surfaces): Surfaces {
+  const A = aero(a);
+  let de = clamp(stick.pitch, -1, 1), da = clamp(stick.roll, -1, 1), dr = clamp(stick.yaw, -1, 1);
+  st.limiter = '';
+  if (guard) {
+    const aLim = R.alpha * A.alphaStall;
+    // the stick is the elevator, and the elevator is an angle of attack: no more back stick than the limit allows
+    const room = (aLim - s.trim) / H.elevUp;
+    if (de > room) { de = Math.max(room, de - 6 * Math.max(0, s.alpha - (aLim - 2 * DEG))); st.limiter = 'alpha'; }
+    if (s.alpha > aLim) { de = Math.min(de, room - (4 * (s.alpha - aLim)) / H.elevUp); st.limiter = 'alpha'; }
+    if (R.spinGuard) {
+      if (!st.recovering && s.stalled && Math.abs(s.rRate) > 0.7 && Math.abs(s.alpha) > A.alphaStall * 1.15) st.recovering = true;
+      else if (st.recovering && Math.abs(s.alpha) < 0.75 * A.alphaStall && Math.abs(s.rRate) < 0.35) st.recovering = false;
+      if (st.recovering) { da = 0; dr = -Math.sign(s.rRate); de = s.alpha > 0 ? -0.6 : 0.4; st.limiter = 'spin'; }
+    }
+  } else st.recovering = false;
+  st.mRoll = st.mPitch = st.mYaw = 1;
+  out.aileron = da; out.elevator = de; out.rudder = dr;
+  return out;
+}
+
+/**
+ * On the water the aircraft is 04's (flightStep's water branch, unchanged); this only decides what
+ * is asked of it under Mouse Aim, in 04's own terms: rudder toward the aim, the swing of the take-off
+ * run met (War Thunder's Instructor holds an aircraft straight on its run), a little back stick
+ * through the hump, and the stick eased back to lift her off when she has flying speed and the aim
+ * is above the horizon.
+ */
+export function instructorWater(a: Airframe, s: { chi: number; v: number; airspeed: number; power: number }, aim: V3, manual: Manual, throttle: number, out: FlightControls): FlightControls {
+  const A = aero(a);
+  const aimHeading = Math.atan2(aim.x, aim.z), elev = Math.asin(clamp(aim.y, -1, 1));
+  const toRight = wrapPi(s.chi - aimHeading); // + = the aim is to the right of her bows
+  const meet = swingRate(a, s.power, s.airspeed) / Math.max(rudderAuthority(s.v, s.airspeed), 0.05);
+  // (when the aim is behind her she turns the shorter way round at full rudder)
+  let yaw = clamp(1.8 * toRight + meet, -1, 1);
+  let pitch = clamp(0.15 + (0.5 * elev) / (12 * DEG), -0.25, 0.5);
+  if (s.power > 0.5 && s.airspeed > ROTATE_AT * A.stall && elev > 1.5 * DEG) pitch = 0.8;
+  let roll = 0;
+  if (manual.yaw !== null) yaw = clamp(manual.yaw, -1, 1);
+  if (manual.pitch !== null) pitch = clamp(manual.pitch, -1, 1);
+  if (manual.roll !== null) roll = clamp(manual.roll, -1, 1);
+  out.yaw = yaw; out.pitch = pitch; out.roll = roll; out.throttle = clamp(throttle, 0, 1); out.turnG = 1.6;
+  return out;
+}
