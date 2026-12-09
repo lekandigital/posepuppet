@@ -70,6 +70,8 @@ const REACHED_M = 7;
  *  (Found 2026-12-09: a player who meant to leave an event was through its gate two seconds after
  *  it was shown.) At an easy pace 75 m is some fifteen seconds. */
 export const GATE_SIGHT_M = 75;
+/** further than this from the line of the current, a player is not following it (the lane of light is 2.8 m either side) */
+const OFF_THE_WAY_M = 9;
 
 export class Outing {
   phase: OutingPhase = 'offered';
@@ -334,8 +336,11 @@ export class Outing {
       // A gate in sight is come to by any way: cutting the corner to it, or swimming wide of it, is
       // arriving at it. (Otherwise a player who saw it and swam by, off the way, had not "reached"
       // the end of the stretch: nothing was declined and the current waited behind them.)
-      const sg = reached ? null : this.sight;
-      const came = sg && this.prev ? crossing(sg.gate, this.prev, here) : 'none';
+      // (Only for a player who has LEFT the way. The way itself may cross the gate's line off to one
+      // side before it comes round to the gate: a swimmer following the light was "declined" there, in
+      // both worlds on the same date, in the third round. And only close by: 30 m either side.)
+      const sg = reached || pr.off <= OFF_THE_WAY_M ? null : this.sight;
+      const came = sg && this.prev ? crossing(sg.gate, this.prev, here, 30) : 'none';
       if (reached) { if (last) this.end(true); else this.enterSegment(this.i + 1, here); }
       else if (came !== 'none') {
         const was = this.prev;

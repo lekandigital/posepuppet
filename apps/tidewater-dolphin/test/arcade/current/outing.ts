@@ -3,7 +3,7 @@
 // waits, a finish that always comes, bodies changed at the float.
 //   npx tsx test/arcade/current/outing.ts
 import { ok, done } from '../_t';
-import { Bay, RouteLayer, dist, heading, pointAlong, type Leg, type Pt } from '../../../src/arcade/director/bay';
+import { Bay, RouteLayer, dist, heading, lineLength, pointAlong, type Leg, type Pt } from '../../../src/arcade/director/bay';
 import { compose, type EventChoice, type Length, type OutingPlan, type Segment } from '../../../src/arcade/director/compose';
 import { Outing, GATE_SIGHT_M, type OutingHooks, type OutingPhase } from '../../../src/arcade/director/Outing';
 import { choiceOf, courseNeeds, type OutingContext, type OutingEvent, type PlayerNow } from '../../../src/arcade/director/events';
@@ -457,6 +457,16 @@ const cardsOf = (list: OutingEvent[]): Record<string, OutingEvent> => Object.fro
   ok('a player who sees it, leaves the way and swims wide of its post has left the event: declined, never begun, and the outing goes on at once', by.outing.declined === 1 && c1.calls.begin === 0 && types(by).includes('event:decline') && !types(by).includes('event:accept') && by.outing.i === 2 && by.outing.phase === 'easy', { declined: by.outing.declined, i: by.outing.i, phase: by.outing.phase, off: Math.round(by.outing.off) });
   run(by, 4.2);
   ok('and still reaches its ending, the next event taken', by.ended.join() === 'true' && c2.calls.begin === 1 && c2.calls.end === 1);
+  // The way itself may cross the next gate's line off to one side before it comes round to the gate.
+  // (Round three, 2026-12-09: a swimmer following the light was "declined" there, in both worlds.)
+  const w1 = fake('one');
+  const way = makeSim(handPlan([w1], 20), cardsOf([w1]));
+  const L0: Pt[] = [{ x: 0, z: 66 }, { x: 60, z: 66 }, { x: 60, z: 150 }, { x: 30, z: 150 }, { x: 30, z: 100 }, { x: 0, z: 100 }, { x: 0, z: 114 }];
+  way.outing.legs[0] = { pts: L0, length: lineLength(L0), to: 'mid' } as Leg;
+  way.outing.legs[1] = { pts: [{ x: 0, z: 120 }, { x: 0, z: 100 }], length: 20, to: 'mid', gate: { x: 0, z: 120, psi: Math.PI } } as Leg;
+  let crossedAt = -1, sawGate = false;
+  run(way, 4.2, { until: (q) => q.outing.phase !== 'easy', each: (q) => { if (q.outing.sight) sawGate = true; if (crossedAt < 0 && Math.abs(q.P.x - 30) < 0.5 && q.P.z < 119.5 && q.P.z > 110) crossedAt = q.t; } });
+  ok('a swimmer who follows a way that crosses the gate\'s line thirty metres to its side, with the gate in sight, has not passed it by: nothing is declined and the stretch goes on to its end', crossedAt > 0 && sawGate && way.outing.declined === 0 && !types(way).includes('event:decline') && way.outing.phase === 'gate', { crossedAt: Math.round(crossedAt), declined: way.outing.declined, phase: way.outing.phase });
   // what is not a gate to swim through is not shown as one
   const whale = fake('escort', { accept: 'near', target: () => ({ x: 20, z: 150 }) }), row = fake('crossing', { body: 'scull' });
   const n1 = makeSim(handPlan([whale]), cardsOf([whale])), n2 = makeSim(handPlan([row]), cardsOf([row]));
