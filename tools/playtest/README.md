@@ -1,0 +1,240 @@
+# The playtest harness
+
+Bodies that play the game, and how the game is judged from what they do.
+
+Nobody building Tidewater has a body or a camera. This harness stands in for one: a synthetic
+performer makes the 33 body landmarks a pose detector would report, they pass through the game's
+real tracking and input code, and a small player function (a **policy**) watches the game a fifth
+of a second late and tells the body what to do next. Nothing in the game is bypassed: no control
+key is pressed and no test hook is called.
+
+Three things it can establish, and one it cannot (the four levels of
+`docs/arcade/design/GAMEPLAY_VALIDATION.md`):
+
+| | The harness |
+|---|---|
+| 1. Mechanical correctness | `tools/arcade/check.sh` |
+| 2. Automated play: a body of a given skill can do the thing; how long it takes; where it sticks; how an outing is paced | `play.mjs`, personas, scenarios, every run's report |
+| 3. Looked-at quality | the pack a captured run leaves: you must open it and look |
+| 4. Whether it is enjoyable, comfortable, worth returning to | **Not here. Only a person can say. No report from this harness may be quoted as saying so.** |
+
+## The five commands
+
+Play belongs on the box (the Mac has run out of memory three times with sessions playing on it).
+From your worktree on the Mac:
+
+```
+tools/arcade/check.sh                                              # every mechanical check, about a minute, one screen
+tools/playtest/box.sh play tw-tour                                 # one policy by body, on the box; the report comes back
+tools/playtest/box.sh play tw-tour --persona=lazy --capture        # the same policy as another body, recorded
+tools/playtest/box.sh scenario first-five                          # a named suite and its one table
+tools/playtest/box.sh check --smoke                                # the mechanical checks and a smoke run, on the box
+```
+
+Each `box.sh` command copies your worktree to the box, serves it there, runs, brings the results
+back to `.local/box/<name>/` and stops what it started. Add `--keep` to leave the server up for
+the next command (then `tools/playtest/box.sh stop`). What they wrap, to run by hand on a machine
+that is serving the game:
+
+```
+TIDEWATER_URL=http://127.0.0.1:5209 node tools/playtest/play.mjs tidewater --policy=tw-tour --inject [--persona=…] [--capture]
+TIDEWATER_URL=http://127.0.0.1:5209 node tools/playtest/scenario.mjs first-five
+node tools/playtest/scenario.mjs --list
+```
+
+Every game run takes one of two play slots on its machine and waits when both are held. On the Mac
+a run is refused under 8 GiB of free disk and a captured run under 12.
+
+## A policy in ten minutes
+
+A policy is one file in `tools/playtest/policies/`, named with your area's prefix (`verb-`, `cur-`,
+`row-`, `fly-`, `bird-`, `ui-`, `bay-`; `tw-` is the lab's). Copy this, change the middle.
+
+```js
+// tools/playtest/policies/bird-first-flight.mjs
+export default {
+  name: 'bird-first-flight',
+  describe: 'Board the murre, take off, fly a minute, land.',        // one line, in the report's header
+  seconds: 180,                                                      // the most it may take
+  flags: 'crafts=murre&date=2026-12-21',                             // the game's URL query (noCamera, noSave are always added)
+  state: ['bird', 'bus'],                                            // extra blocks of window.__ARCADE.state() to see each step
+  policy: function (s, t, mem, goal) {
+    // s    the game's state, as it was a reaction time ago: the dolphin (s.x, s.y, s.z, s.yaw, s.pitch,
+    //      s.speed, s.phase, s.kicks, s.depthHere, s.body) and s.arcade.<block> for every block you named
+    // t    seconds since the run began      mem  yours, kept between steps (starts as {})
+    if (s.body && s.body.source !== 'none' && !s.body.calibrated) return { tag: 'standing start' };   // stand until the game says ready
+    if (mem.t0 === undefined) mem.t0 = t;
+    if (t - mem.t0 > 60) return { tag: 'done', done: true, note: `flew ${Math.round(t - mem.t0)} s` };
+    return { tag: 'flying', pose: { leanX: 4 }, wing: { hz: 1.4, amp: 0.5 } };
+  },
+  score({ mem, lab, events }) {                                      // after the run; `verdict` must start PASS or FAIL
+    return { 'seconds flown': mem.t0 !== undefined ? 60 : 0, verdict: mem.t0 !== undefined ? 'PASS: flew a minute' : 'FAIL: never got ready' };
+  },
+};
+```
+
+Rules that will save you an hour:
+
+- **The policy function runs in the page.** It is sent as source text: it must not use anything
+  from outside itself (no imports, no variables of the file). It may read
+  `window.__ARCADE.state([...])` on demand for something large or rare.
+- **Return what the body should do this step** (thirty steps a second). Anything you leave out goes
+  back to neutral. `tag` names the phase (the report times the phases); `note` writes a line in the
+  run's log (the same note is written once); `done: true` ends the run two and a half seconds later.
+- **What a body can be asked to do:**
+
+  | | |
+  |---|---|
+  | `pose` | `leanX`, `leanY` (degrees; + is the player's own right, and toward the camera), `crouch` 0..1 (0.6 is a full squat), `tall`, `armsOut`, `armsUp`, `handsFwd` 0..1, `yaw`, `stepX` (metres), `hop` (metres off the floor), `sit` 0..1, `elbow` 0..1 (forearms folded in), `sweep` -1..1, and one arm on its own: `armOutR`, `armUpR`, `armOutL`, `armUpL` (R is the player's own right) |
+  | `kick` | `{ hz, amp }` the torso wave. The reference is 1.2 a second at 0.25 |
+  | `dip` | `{ hz, depth }` knee dips (the leg-driven kick) |
+  | `row` | `{ spm, amp, hinge }` a rowing stroke; `hinge` 0..1 bends the hips and knees into the catch |
+  | `flap` | `{ hz, amp }` both arms out, beating together |
+  | `wing` | `{ hz, amp, span, asym, tuck, sweep, lag }` arms as wings; `hz: 0, amp: 0` is a held glide |
+  | `march`, `sway` | `{ hz, liftDeg }`, `{ hz, amp }` |
+  | `dropout: true` | the detector loses the body this frame |
+  | `key: 'KeyB'` | one press of a key a player would press with a hand (a menu choice). Never a control |
+  | `keys: [...]`, `mouse: { dx, dy }` | the keys held this step and mouse counts: for a policy written for a keyboard player |
+
+  The body is rate-limited like a person (lean 40 degrees a second, a squat or a stand in half a
+  second): ask for a pose and it gets there as a body would.
+- **Write it at the reference form** (1.2 kicks a second at 0.25, a 0.6 squat, 9 degrees of lean)
+  and let a persona make it lazy, new or expert. Do not build personas into a policy.
+- **A policy's sample is a reaction time old.** After you cause something, wait before you read
+  the result.
+- **When a run fails, suspect the policy first.** On 2026-12-09 five of seven failed runs in one
+  session were the test's own geometry or branch order. Then look: a PASS is not evidence that an
+  event is about what its name says (02 found its escort led to the world's origin after a dozen
+  passing runs, by recording one and looking).
+- **Do not edit source while a run is playing on the Mac's dev server** (Vite reloads the page and
+  the run dies). On the box each run plays a frozen snapshot, so there you can.
+
+## Personas: any policy as any body
+
+```
+node tools/playtest/play.mjs tidewater --policy=<any> --inject --persona=<id>[:<variant>]
+```
+
+| Persona | Body | Used to show |
+|---|---|---|
+| `regular` | the reference form | the standard outing's pacing and totals |
+| `newcomer` | kicks at 60 % depth, slower and uneven; shallow slow squats; leaning when the standing start begins; hesitates 1 to 2 s at each new thing; sees the game 320 ms late | a first breach under 90 s; nothing needs skill |
+| `chaser` | deeper, quicker, stands fast, hardly hesitates | the ceiling exists and can be reached |
+| `lazy` | half of everything that is effort, slowly (it leans at 70 % so that it can still arrive). Calibrates honestly first; `lazy:always` is lazy from the first frame | lazy movement earns little |
+| `seated` | only the upper body is seen; a squat becomes a forward fold. `seated:chair` sits with its legs in the picture | the game is playable and markable seated |
+| `tired` | regular for five minutes, then a third off cadence and depth. `tired:<seconds>` moves the moment | declining is graceful |
+| `erratic` | regular, with a mistake every 14 to 26 s: tracking lost, out of frame, a held lean, sat down, arms out | recovery |
+| `keyboard` | **no body and no camera.** A body policy's commands become the keys the game's own help names (the adapter's `keymap`); or the policy gives `keys` | everything works without a camera |
+| `freeflier` | a regular body with no goal | a flying animal can be flown with nothing asked |
+| `skill:1` … `skill:5` | five bodies at rising skill | rival ladders |
+
+A persona is a filter between your policy and the body: it changes how deep, how fast, how evenly
+and how soon the body does what the policy asked, and gives the body its own limits, its own
+reaction time and a stillness measured on real footage. Your policy does not change and does not
+need to know. Two cautions: **do not stack** (a policy that already plays its own lazy player, run
+with `--persona=lazy`, is a quarter-effort player); and a persona's way of *deciding* (what it
+follows, what it declines) can only be honoured by a policy that reads it, in
+`mem.lab.persona.style`.
+
+Personas are generated bodies, not people. Their value is comparison: Lazy against Regular against
+Chaser on the same task.
+
+## Scenarios
+
+`node tools/playtest/scenario.mjs --list`. Each plays several policies and personas one after
+another and writes one table, `SCENARIO.md`. It plays what exists in the tree and says plainly
+which steps it could not play because their owner's policy is not there.
+
+| Scenario | What it is for |
+|---|---|
+| `smoke` | the game is alive by body (a minute) |
+| `first-five` | a Newcomer's first minutes: upright, first kick, first tier, first breach; no dead time over 10 s; no key |
+| `standard-outing` | a Regular through a ten-minute current on three dates: rests, the peak, the finish |
+| `dip-voyage` | the 4 and the 18 minute shapes |
+| `skill-spread` | Lazy, Regular, Chaser on each event: the number rises with form |
+| `handover` | float, scull, rowing, seaplane: the craft boarded is the craft wanted |
+| `decline-wander` | Tired and Erratic: nothing breaks, tracking comes back |
+| `week` | a simulated fortnight: the tide, the chapter, welcome back |
+| `seated-outing` | a seated player plays everything and earns marks |
+| `soak` | half an hour, a still every half minute: no creep, no growth, no stuck state |
+| `free-flight` | the three flying animals, by body and by keyboard: nothing asked, nothing locked |
+| `flight` | the seaplanes by body (04) and by mouse and keys (18) |
+| `baseline` | everything playable at the Keel tag |
+
+To play someone else's branch with this harness, without merging anything:
+
+```
+tools/playtest/box.sh trial --as=verb game/01-verb          # a disposable merged tree on the box
+tools/playtest/box.sh scenario skill-spread --tree=verb
+tools/playtest/box.sh stop --tree=verb
+```
+
+To add a scenario, copy one of the files in `scenarios/`: a list of steps (`policy`, `persona`,
+`seconds`, `flags`, `date`), `columns` for the table, and `checks` for what it is meant to show.
+
+## What a run leaves, and how to read it
+
+`.local/playtest/<run>/` (or `.local/box/<name>/` when it was played on the box), a megabyte or two:
+
+| File | |
+|---|---|
+| `report.md` | the run, then **what it says about the game** |
+| `run.json` | the same as data (`verdict`, `passed`, `lab`, `pressure`, `where`, the adapter) |
+| `player.json` | your policy's `mem` and notes |
+| `events.json` | every event the game published during the run, on the run's clock; what the interface told the player, each time it changed; each outing's own record |
+| `ghosts.json` | each passage, event or lap the run completed, as a ghost in 02's format |
+| `contact.jpg`, `distance-480.jpg`, `best.mp4` | a captured run's pack: twelve captioned frames; the same frames 480 pixels wide (the three-metre check); the best five seconds |
+
+`samples.json` and every step of the player are kept only when the run failed, or with
+`--keep-samples`; the whole `video.mp4` only with `--keep-video`. A soak is never captured: give it
+`--stills=30`.
+
+### What each number means, and what it cannot mean
+
+| In the report | It is | It is not |
+|---|---|---|
+| **Response** (move → answer, ms) | From the frame the synthetic body *began* a move (a squat, a stand, both arms, a rhythm) to the game's event on its bus, or to the first sampled state that shows the answer. Includes the body's own travel and the tracker | The latency a person feels: the pose detector adds its inference time (measured on this Mac on 2026-12-09: 10 ms median, 14 ms at the 95th percentile, lite model) and a camera adds its own delay, which nothing here measures; and a real body does not move like the synthetic one |
+| **Warning signs** | The limits of `GAMEPLAY_VALIDATION.md`, raised automatically: a cue over 150 ms; the dive over 0.6 s; stand to surface over 1.5 s; a move with no answer; over 10 s with nothing on screen to do or follow; a rest shorter than its event; two hard events in a row; a peak after 80 %; an outing far off its planned length or unfinished; a stuck state; frame time creeping over 15 %; memory growing | A verdict on the design. A warning is a thing to look at. No warning does not mean it is good |
+| **The outing, composed and played** | The director's own record (02) of what it planned and what happened, or, without one, the same rebuilt from the bus | Whether the pacing feels right |
+| **Effort bands** | **An estimate**: what the body was asked to do (cadence × depth against the persona's own full form; a squat and stand counted as three hard seconds). Labelled as an estimate wherever it appears | A measurement of exertion, heart rate, calories, or how tired a person would be. Never quote it as one |
+| **Earned** | What the bus says the player was given: an event's number and mark, a best, a place found, a leap's height | Whether earning it was satisfying |
+| **Nothing to do** | The longest stretch with no cue, prompt, number or card on screen and nothing addressed to the player on the bus | Boredom. A player may be happy swimming with nothing asked |
+| **Stuck** | The body working for 15 s without the player moving a metre; tracking lost over 5 s; a run that reached its time limit | Every way a person can get lost |
+| **Frames a second** | The page's own frame times. **On the box they are the box's, never the game's**, and the report says so each time. A run flagged "under pressure" (captured, shared, load, memory, swapping, stills) is not a measurement anywhere | The game's performance, unless it was the Mac, alone, uncaptured: `play.mjs … --measure` |
+| **Body travel (m)** | How far the body's main joints moved in all, before any noise: the proof that a Lazy run really moved less | Effort |
+| **Mirror lag** | On the box the picture is read back from the graphics card; with the card shared it can trail the interface by up to two seconds | A fault in the game. Capture alone if the timing in the picture matters |
+
+A scenario's PASS means synthetic players did these things and the numbers are inside their limits.
+It is the start of looking, not the end of it.
+
+## Rivals, tapes, recordings, cleaning up
+
+```
+tools/playtest/box.sh run 'node tools/playtest/rivals.mjs make --out="$W/out/rivals"'    # five skills on every passage → rivals.data.ts
+node tools/playtest/rivals.mjs export <run folders …>          # a ladder from any pile of runs (outings give events, sorties give laps)
+node tools/playtest/tests/lab-tapes.mjs                        # the real tapes against every detector (the Mac only: the tapes are private)
+node tools/playtest/intake.mjs add <video> --cuts=4-22:kick=18,26-48:squat,52-80:row=14     # Lekan's recordings → landmark tapes → the regression set
+node tools/playtest/clean.mjs [--yes] [--box]                  # what this worktree's runs left behind
+```
+
+Regenerate the rivals whenever the verb's tuning changes: a rival's time is only a rival if a
+player in the same build could swim it. The real tapes and anything cut from a recording are
+private: they are read where they are, never copied into a commit, and only landmark tapes are
+ever written.
+
+## Where things are
+
+| | |
+|---|---|
+| `play.mjs`, `playtest.mjs` | play a policy in a closed loop; replay a fixed routine or a tape |
+| `scenario.mjs`, `scenarios/` | the suites |
+| `box.sh` | the harness on the box (04 Seaplanes' `fly-box.sh`, generalised; that script still works) |
+| `lib/performer.mjs`, `lib/synth.mjs` | the synthetic body |
+| `lib/personas.mjs` | the personas and the filter |
+| `lib/judge.mjs` | what a run says about the game |
+| `lib/ghosts.mjs`, `rivals.mjs` | ghosts and ladders |
+| `lib/capture.mjs`, `lib/pack.mjs`, `lib/mirror.mjs` | recording in rolling pieces; the looked-at pack; the picture on the box (04's frame mirror) |
+| `src/player.ts`, `src/inject.ts` | what runs in the page |
+| `games/tidewater.mjs` | the adapter: what is sampled, what each move should be answered by, the keyboard player's keys. Owners add state and flags from their policies and never edit it; to have a move of yours timed, ask in `COORDINATION/REQUESTS.md` |
+| `tests/` | `golden-signals` (23 streams, byte for byte), `kick-v2`, `lab-performer`, `lab-judge`, `lab-tapes` |
+| `intake.mjs`, `clean.mjs` | recordings in; leftovers out |
