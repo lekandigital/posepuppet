@@ -22,6 +22,7 @@ import { Bay, RouteLayer, anchorsFor, dist, pointAlong, worldOf, type Pt, type W
 import { compose, timeline, type EventChoice, type Length, type OutingPlan } from './compose';
 import { Outing } from './Outing';
 import { Luma, SwimBody } from './Luma';
+import { whaleAheadOf, whalePose, type WhaleLike, type WhalePose } from './whale';
 import { CALM_SWELL, better, choiceOf, courseNeeds, formatNumber, isFreeBody, otherBodyChance, suitsTheSea, type Companion, type OutingContext, type OutingEvent, type PlayerNow } from './events';
 import { ribbon } from './ribbon';
 import { Postcard } from './postcard';
@@ -55,6 +56,12 @@ const CUES = {
   gathering: 'The water ahead is gathering. Stay with Luma.',
   ashore: 'Bring her home to the float, and raise both arms to step off.',
 };
+
+/** What a gate offers, in the words of the body it is for: nobody rowing is told to swim. */
+export const offerLine = (ev: { name: string; body: string }): string =>
+  `${ev.name}. Through the gate to take it; ${ev.body === 'dolphin' ? 'swim' : 'go'} by to leave it.`;
+/** A gate that is not open yet. (Luma bides while the player is in a craft: only a swimmer is told to stay with her.) */
+export const gathering = (ev: { body: string }): string => (ev.body === 'dolphin' ? CUES.gathering : 'The water ahead is gathering. Easy for a moment.');
 
 export default defineModule({
   id: 'director',
@@ -127,25 +134,11 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   // were in the water, and she bided there, 240 m from where they had left it.)
   const wet = (p: PlayerNow): boolean => p.kind === 'swim' || (water.inWater(p.x, p.z) && p.y < sea() + (p.free || p.kind === 'bird' || p.kind === 'fly' ? ON_THE_WATER_M : OUT_OF_WATER_M));
   let leftAt: Pt | null = null, lastWet: Pt | null = null, outT = 0, inT = 0;
-  const whale = (): { x: number; y: number; z: number; yaw: number; speed: number } | null => {
-    const w = app.whale;
-    if (!w || !w.group) return null;
-    const p = w.group.position;
-    return { x: p.x, y: p.y, z: p.z, yaw: w.brain ? w.brain.yaw : 0, speed: w.brain ? w.brain.speed : 0 };
-  };
+  // (her place is her brain's: Tidewater never moves her group. whale.ts says how that was found.)
+  const whale = (): WhalePose | null => whalePose(app.whale);
 
   /** where the humpback will be in `sec` seconds, along her own route (null: she is not about) */
-  const whaleAhead = (sec: number): Pt | null => {
-    const w = app.whale;
-    if (!w || !w.group) return null;
-    const b = w.brain;
-    if (b && typeof b.routeAt === 'function' && Number.isFinite(b.u)) {
-      const out = { x: 0, z: 0, set(x: number, _y: number, z: number) { this.x = x; this.z = z; return this; } };
-      b.routeAt(b.u + Math.max(b.speed, 1.5) * sec, out);
-      return { x: out.x, z: out.z };
-    }
-    return { x: w.group.position.x, z: w.group.position.z };
-  };
+  const whaleAhead = (sec: number): Pt | null => whaleAheadOf(app.whale, sec);
 
   // ---- the swimmers: Luma, the pod (only out while an event has stationed them), the ghost
   const luma = new Luma();
@@ -557,13 +550,13 @@ function startDirector(k: Kernel, arcade: Arcade): void {
           else if (seg.kind === 'glide') { const fin = o.leg ? bay.byId(o.leg.to) : null; say(fin && fin.finish ? `The way home. ${fin.finish.line}` : 'The way home.', 10); }
         }
         // the gate ahead has come into sight: say what it is while there is time to choose
-        else if (sight && sightEv) say(sight.open ? `${sightEv.name}. Through the gate to take it; swim by to leave it.` : CUES.gathering, 0);
+        else if (sight && sightEv) say(sight.open ? offerLine(sightEv) : gathering(sightEv), 0);
         // Luma shows the day's skill again part of the way through
         if (seg.kind === 'skill' && plan && plan.skill && Math.abs(o.segT - seg.seconds * 0.45) < f.dt * 0.6) { if (plan.skill.demo === 'leap') luma.show('leap'); else if (plan.skill.demo === 'dive') luma.show('dive'); }
       } else if (o.phase === 'gate' && ev) {
-        if (!o.gateOpen) say(CUES.gathering, 0);
+        if (!o.gateOpen) say(gathering(ev), 0);
         else if (ev.accept === 'near') say('The humpback is close. Come up beside her, or let her pass.', 0);
-        else say(`${ev.name}. Through the gate to take it; swim by to leave it.`, 0);
+        else say(offerLine(ev), 0);
         // she shows the move as the gate opens
         if (o.gateOpen && !shown && ev.demo) { shown = true; if (ev.demo === 'leap') luma.show('leap'); else if (ev.demo === 'dive') luma.show('dive'); }
         if (!o.gateOpen) shown = false;
@@ -658,7 +651,7 @@ interface HostApp {
   terrainData?: { size?: number };
   engine?: { domElement: HTMLCanvasElement };
   query?: { allocate(name: string, n: number): number; setPoint(i: number, x: number, z: number): void; cpu: Float32Array; cpuValid: boolean };
-  whale?: { group?: { position: { x: number; y: number; z: number } }; brain?: { yaw: number; speed: number; u: number; routeAt?(u: number, out: { set(x: number, y: number, z: number): unknown }): unknown } } | null;
+  whale?: WhaleLike | null;
   dolphin: {
     sampler: { inWater(x: number, z: number): boolean; depthAt(x: number, z: number): number };
     state(): { x: number; y: number; z: number; yaw: number; speed: number; phase: 'swim' | 'air'; waterlineM: number };

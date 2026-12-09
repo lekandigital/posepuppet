@@ -9,7 +9,7 @@ import { ok, done } from '../_t';
 import { ANCHORS, MOANARA_ANCHORS, Bay, anchorsFor, dist, finishesFor, layRoute, lineLength, pointAlong, worldOf, type Pt } from '../../../src/arcade/director/bay';
 import { compose, type Length } from '../../../src/arcade/director/compose';
 import { mulberry32 } from '../../../src/arcade/kernel/clock';
-import { DOLPHIN_EVENTS, LIGHTHOUSE, bayWater, datesOf, moanaraNote, moanaraWater, needsOf } from './fixtures/_h';
+import { DOLPHIN_EVENTS, LIGHTHOUSE, bayWater, datesOf, moanaraNote, moanaraWater, needsOf, standOffLegs } from './fixtures/_h';
 
 const old = bayWater(), sea = moanaraWater();
 const LIGHT: Pt = { x: 378, z: 30 }; // where the lighthouse stands in the Moanara Isles (DECISIONS.md, 2026-12-09)
@@ -99,6 +99,13 @@ const clearLine = (pts: Pt[], minDepth?: number): boolean => { for (let i = 1; i
   const r = layRoute(bay, { plan, start: SPAWN, hour: 10, rnd: mulberry32(plan.seed), needs: needsOf });
   const i = plan.segments.findIndex((s) => s.event && s.event.id === 'lighthouse-run');
   ok('an outing with the monthly lighthouse run in it lays the run out to the new point, with nothing to note', i > 0 && !!r.legs[i] && r.legs[i].to === 'point' && clearLine(r.legs[i].pts, 3) && r.notes.length === 0, { to: r.legs[i]?.to, length: Math.round(r.legs[i]?.length ?? 0), notes: r.notes });
+}
+
+// ------------------------------------------------------------------ a craft's gate, standing off from her berth (the float is where it was)
+{
+  const r = standOffLegs(bay, sea, 70);
+  ok('in the Moanara Isles too a craft\'s gate stands seventy metres from her berth, at the start of a 170 m course in water, facing down it', r.n === 12 && Object.values(r.bad).every((v) => v === 0) && r.notes.length === 0 && r.least.fromBerth >= 68, { ...r.bad, ...r.least, notes: r.notes });
+  ok('and is ahead of a boat at her berth and of one rounding the float\'s end', r.least.berthBehind >= 40 && r.least.endBehind >= 20, r.least);
 }
 
 done();

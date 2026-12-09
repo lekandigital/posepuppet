@@ -155,6 +155,17 @@ export function projectNear(pts: Pt[], p: Pt, around: number, back = 20, ahead =
 }
 
 /** the first `len` metres of a line */
+/** the part of a line from `a` metres along it to `b` metres along it (clamped to its ends) */
+export function sliceLine(pts: Pt[], a: number, b: number): Pt[] {
+  const total = lineLength(pts);
+  const s0 = Math.min(Math.max(a, 0), total), s1 = Math.min(Math.max(b, s0), total);
+  const A = pointAlong(pts, s0), B = pointAlong(pts, s1);
+  const out: Pt[] = [{ x: A.x, z: A.z }];
+  for (let q = A.i + 1; q <= B.i; q++) if (dist(out[out.length - 1], pts[q]) > 0.01 && dist(pts[q], B) > 0.01) out.push(pts[q]);
+  if (dist(out[out.length - 1], B) > 0.01 || out.length < 2) out.push({ x: B.x, z: B.z });
+  return out;
+}
+
 export function trimLine(pts: Pt[], len: number): Pt[] {
   const out: Pt[] = [pts[0]];
   let left = len;
@@ -350,6 +361,9 @@ const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 // ------------------------------------------------------------------ laying an outing's route
 
 /** what an event asks of the water (from its card's `needs`, and the framework's optional extras) */
+/** the most a gate is moved out along its course to stand clear of a berth, metres */
+export const STAND_OFF_MOST = 60;
+
 export interface CourseNeeds {
   /** metres the event travels from its gate (0 or absent: it stays where it starts) */
   room?: number;
@@ -525,7 +539,10 @@ export class RouteLayer {
    *  event, then that event's leg. Returns one leg per segment, in order. `from` is where the
    *  player is, `pace` their easy pace against the nominal one, `facing` the way they are heading
    *  (the current sets off that way when it can). */
-  layStretch(i: number, from: Pt, pace = this.inp.pace ?? 1, facing: number | null = null): Leg[] {
+  /** `standOff`: for an event the player comes to straight from a berth (a craft boarded at the float),
+   *  where she lies and how far from there her gate must stand. The gate is then put that far out along
+   *  the event's own course, facing down it, and the course is still the length the event asked for. */
+  layStretch(i: number, from: Pt, pace = this.inp.pace ?? 1, facing: number | null = null, standOff: { from: Pt; clear: number } | null = null): Leg[] {
     const segs = this.inp.plan.segments;
     const run: Segment[] = [];
     let j = i;
@@ -592,7 +609,34 @@ export class RouteLayer {
         // event is owed the room it asked for: the course is laid three-tenths longer, rounded, and its
         // first `room` metres kept.
         const minD = need.depth ?? CLEAR_DEPTH, o = { heading: arriving, maxZ: reach + 60 };
-        const raw = this.bay.course(site.id, room * 1.3, minD, this.inp.rnd, [...this.used], o) ?? this.bay.course(site.id, room, minD, this.inp.rnd, [...this.used], o);
+        // (a gate that must stand off from a berth is found along a course laid that much longer)
+        const lead = standOff ? STAND_OFF_MOST : 0;
+        const raw = (lead ? this.bay.course(site.id, (room + lead) * 1.3, minD, this.inp.rnd, [...this.used], o) ?? this.bay.course(site.id, room + lead, minD, this.inp.rnd, [...this.used], o) : null)
+          ?? this.bay.course(site.id, room * 1.3, minD, this.inp.rnd, [...this.used], o) ?? this.bay.course(site.id, room, minD, this.inp.rnd, [...this.used], o);
+        if (raw && standOff) {
+          // A craft's gate stands out along her course, clear of where she lies. Laid at the course's
+          // start (a place just off the float), it was thirty metres from a boat's berth on the far
+          // side of the float: she rounded the float's end, had the gate behind her shoulder, came
+          // back in to it, went through it toward the pier, and the event began with its far mark
+          // behind her (seen in the captured hand-over of 2026-12-09). So: the first point of the
+          // course at least `clear` metres from the berth, never more than STAND_OFF_MOST along it,
+          // and from there the room the event asked for.
+          const round = this.bay.smooth(raw.pts, minD), total = lineLength(round);
+          let s0 = 0;
+          const most = Math.min(STAND_OFF_MOST, Math.max(0, total - Math.min(room, total) * 0.6));
+          while (s0 < most && dist(pointAlong(round, s0), standOff.from) < standOff.clear) s0 += 2;
+          s0 = Math.min(s0, most);
+          const pts = sliceLine(round, s0, s0 + room);
+          if (lineLength(pts) < room - 0.5) this.notes.push(`${ev.event!.id}: ${Math.round(lineLength(pts))} m of the ${Math.round(room)} m it asked, from a gate ${Math.round(s0)} m out along its course`);
+          let to = raw.to;
+          const share = ((s0 + lineLength(pts)) / Math.max(total, 1)) * lineLength(raw.pts);
+          let acc = 0;
+          for (let q = 1; q < raw.pts.length - 1; q++) { acc += dist(raw.pts[q - 1], raw.pts[q]); if (acc >= share) { to = this.bay.nearest(raw.pts[q]); break; } }
+          const first = pointAlong(pts, 0.01);
+          const leg2: Leg = { pts, length: lineLength(pts), to: to.id, gate: { x: pts[0].x, z: pts[0].z, psi: first.psi }, course: true };
+          legs.push(leg2);
+          return legs;
+        }
         if (raw) {
           const round = this.bay.smooth(raw.pts, minD);
           const cut = lineLength(round) > room;

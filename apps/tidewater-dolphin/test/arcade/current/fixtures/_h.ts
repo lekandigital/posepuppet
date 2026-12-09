@@ -130,3 +130,51 @@ export function datesOf(year: number, months: number[] = [0, 1, 2, 3, 4, 5, 6, 7
   for (const m of months) for (let d = 1; d <= 31; d++) { const x = new Date(year, m, d, 12); if (x.getMonth() === m) out.push(`${year}-${pad2(m + 1)}-${pad2(d)}`); }
   return out;
 }
+
+
+// ------------------------------------------------------------------ a craft's gate, standing off from her berth
+// (shared by bay.ts and moanara.ts: the same checks over each world's water)
+import { RouteLayer, STAND_OFF_MOST, dist as distOf, lineLength as lengthOf, pointAlong as alongOf, type Bay as BayT, type Leg as LegT, type Pt as PtT } from '../../../../src/arcade/director/bay';
+import { gateFrame as frameOf } from '../../../../src/arcade/director/events';
+import { mulberry32 as rngOf } from '../../../../src/arcade/kernel/clock';
+
+/** where the rowboat lies (03's berth: behind the float, bows west) and the float's seaward west end, which a boat leaving it rounds */
+export const ROWBOAT_BERTH: PtT = { x: 41.5, z: -4.07 };
+export const FLOAT_WEST_END_SEAWARD: PtT = { x: 6, z: 4.4 };
+
+/** Lay a craft's event from the float, with and without the stand-off, over twelve days' random streams.
+ *  Returns what the checks need; `water` is that world's. */
+export function standOffLegs(bay: BayT, water: Water, clear: number, room = 170): { n: number; plain: LegT[]; off: LegT[]; notes: string[]; bad: Record<string, number>; least: { fromBerth: number; berthBehind: number; endBehind: number; side: number } } {
+  const plain: LegT[] = [], off: LegT[] = [], notes: string[] = [];
+  const bad = { short: 0, long: 0, near: 0, far: 0, notDownCourse: 0, berthAhead: 0, floatEndAhead: 0, dry: 0, gateNotAtStart: 0 };
+  const least = { fromBerth: Infinity, berthBehind: Infinity, endBehind: Infinity, side: 0 };
+  const plan = { date: '2026-12-22', nth: 0, seed: 1, length: 'swim', mood: 'steady', segments: [{ kind: 'event', seconds: 60, effort: 'easy', event: { id: 'crossing', body: 'rowboat' } }] } as never;
+  let n = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const mk = (): RouteLayer => new RouteLayer(bay, { plan, start: ROWBOAT_BERTH, hour: 15.2, rnd: rngOf(seed * 97), needs: () => ({ room, depth: 2.6, at: 'home' }) });
+    const a = mk().layStretch(0, ROWBOAT_BERTH), L = mk();
+    const b = L.layStretch(0, ROWBOAT_BERTH, 1, null, { from: ROWBOAT_BERTH, clear });
+    notes.push(...L.notes);
+    if (!a.length || !b.length) continue;
+    n++;
+    const pa = a[a.length - 1], pb = b[b.length - 1];
+    plain.push(pa); off.push(pb);
+    const g = pb.gate!, len = lengthOf(pb.pts);
+    if (len < room - 1) bad.short++;
+    if (len > room + 1) bad.long++;
+    const fromBerth = distOf(g, ROWBOAT_BERTH);
+    if (fromBerth < clear - 2.5) bad.near++;
+    if (distOf(g, pa.gate!) > STAND_OFF_MOST + 1) bad.far++;
+    if (distOf(g, pb.pts[0]) > 0.01) bad.gateNotAtStart++;
+    const down = alongOf(pb.pts, 6);
+    const turn = Math.atan2(Math.sin(Math.atan2(down.x - g.x, down.z - g.z) - g.psi), Math.cos(Math.atan2(down.x - g.x, down.z - g.z) - g.psi));
+    if (Math.abs(turn) > 0.2) bad.notDownCourse++;
+    const fb = frameOf({ ...g, width: 18 }, ROWBOAT_BERTH), fe = frameOf({ ...g, width: 18 }, FLOAT_WEST_END_SEAWARD);
+    if (fb.ahead > -40) bad.berthAhead++;
+    if (fe.ahead > -20) bad.floatEndAhead++;
+    for (let q = 0; q <= len; q += 2) { const pt = alongOf(pb.pts, q); if (!water.inWater(pt.x, pt.z) || water.depthAt(pt.x, pt.z) < 2.1) { bad.dry++; break; } }
+    least.fromBerth = Math.min(least.fromBerth, Math.round(fromBerth)); least.berthBehind = Math.min(least.berthBehind, Math.round(-fb.ahead)); least.endBehind = Math.min(least.endBehind, Math.round(-fe.ahead));
+    least.side = Math.max(least.side, Math.round(Math.abs(fe.side)));
+  }
+  return { n, plain, off, notes, bad, least };
+}

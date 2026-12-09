@@ -18,7 +18,7 @@
 //                               flying animal) who has taken no event on is left alone: the outing is
 //                               set aside, with its clock stopped, and resumes when they are back.
 
-import { dist, heading, lineLength, pointAlong, project, projectNear, PACE, type Leg, type Pt, type RouteLayer } from './bay';
+import { dist, lineLength, pointAlong, project, projectNear, PACE, type Leg, type Pt, type RouteLayer } from './bay';
 import type { OutingPlan, Segment, SegmentKind, Effort } from './compose';
 import { crossing, gateFrame, type Gate, type OutingContext, type OutingEvent, type PlayerNow } from './events';
 import type { Mark } from '../progress/marks';
@@ -72,6 +72,9 @@ const REACHED_M = 7;
 export const GATE_SIGHT_M = 75;
 /** further than this from the line of the current, a player is not following it (the lane of light is 2.8 m either side) */
 const OFF_THE_WAY_M = 9;
+/** A craft boarded at the float for an event finds its gate at least this far from where she lay
+ *  (and out along the event's own course): room to leave the float and turn toward it. */
+export const CRAFT_GATE_CLEAR_M = 70;
 
 export class Outing {
   phase: OutingPhase = 'offered';
@@ -358,19 +361,16 @@ export class Outing {
         // aboard: the current carries on from the boat
         this.closeRow('done');
         this.legs[this.i] = undefined;
-        // (the event's leg is laid again from where the boat lies: its gate stands off the float)
-        const part = this.layer.layStretch(this.i, here, this.paceFactor, this.facing);
+        // (the event's leg is laid again from where the boat lies, with its gate standing out along
+        // its own course, clear of her berth and facing down the course: she leaves the float, rows
+        // out through the gate, and is on her way to the far mark. bay.ts, layStretch, says what was
+        // seen when the gate stood at the course's start.)
+        const part = this.layer.layStretch(this.i, here, this.paceFactor, this.facing, { from: here, clear: CRAFT_GATE_CLEAR_M });
         if (part.length) this.legs[this.i] = part[part.length - 1];
         this.phase = 'gate';
         const l = this.legs[this.i]!;
         const g = l.gate ?? { x: l.pts[0].x, z: l.pts[0].z, psi: 0 };
-        // A craft's gate faces the way she comes to it from where she lies, not the way its course
-        // runs on. (A boat boarded behind the float has to row round the float's end to reach a gate
-        // off its seaward side: facing down the course, the gate's own line ran through the water
-        // she rounds the float in, thirty metres wide of the post, and she had "passed it by" before
-        // she had turned toward it; reaching its middle from there she was edge-on to it and could not
-        // go through. Worked out from the fourth and fifth hand-over plays, 2026-12-09.)
-        this.gate = { x: g.x, z: g.z, psi: dist(here, g) > 12 ? heading(here, g) : g.psi, width: GATE_WIDTH + 6 };
+        this.gate = { x: g.x, z: g.z, psi: g.psi, width: GATE_WIDTH + 6 };
         this.prev = null;
       }
     } else if (this.phase === 'ashore') {

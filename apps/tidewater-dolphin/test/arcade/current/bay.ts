@@ -3,10 +3,10 @@
 // courses, and whole routes laid for composed outings.
 //   npx tsx test/arcade/current/bay.ts
 import { ok, done } from '../_t';
-import { ANCHORS, Bay, PACE, dist, finishesFor, heading, layRoute, lineLength, pointAlong, project, trimLine, type Anchor, type Pt } from '../../../src/arcade/director/bay';
+import { ANCHORS, Bay, PACE, STAND_OFF_MOST, dist, finishesFor, heading, layRoute, lineLength, pointAlong, project, sliceLine, trimLine, type Anchor, type Pt } from '../../../src/arcade/director/bay';
 import { compose, type Length } from '../../../src/arcade/director/compose';
 import { mulberry32 } from '../../../src/arcade/kernel/clock';
-import { DOLPHIN_EVENTS, LIGHTHOUSE, bayWater, datesOf, needsOf } from './fixtures/_h';
+import { DOLPHIN_EVENTS, LIGHTHOUSE, ROWBOAT_BERTH, bayWater, datesOf, needsOf, standOffLegs } from './fixtures/_h';
 
 const water = bayWater();
 const bay = new Bay(water);
@@ -159,6 +159,21 @@ const maxTurn = (pts: Pt[]): number => { let m = 0; for (let i = 2; i < pts.leng
   const fwd = bay.course('mid', 60, 3, mulberry32(3), [], { heading: 0 }), back = bay.course('mid', 60, 3, mulberry32(3), [], { heading: Math.PI });
   ok('it carries on the way the player arrives when it can', !!fwd && !!back && Math.abs(wrap(heading(fwd.pts[0], fwd.pts[1]))) < Math.PI / 2 && Math.abs(wrap(heading(back.pts[0], back.pts[1]) - Math.PI)) < Math.PI / 2, { fwd: fwd?.to.id, back: back?.to.id });
   ok('it keeps inside the reach it is given', [1, 2, 3, 4, 5].every((seed) => { const c = bay.course('bowl', 200, 3, mulberry32(seed), [], { maxZ: 240 }); return !c || bay.byId(c.to.id)!.z <= 240; }));
+}
+
+// ------------------------------------------------------------------ a craft's gate stands off from her berth
+{
+  const line: Pt[] = [{ x: 0, z: 0 }, { x: 0, z: 10 }, { x: 10, z: 10 }, { x: 10, z: 30 }];
+  const mid = sliceLine(line, 4, 26);
+  ok('a slice of a line starts and ends where asked and keeps the corners between', Math.abs(lineLength(mid) - 22) < 1e-6 && mid.length === 4 && mid[0].z === 4 && mid[1].z === 10 && mid[2].x === 10 && mid[3].z === 16, mid);
+  ok('a slice past the end stops at the end; an empty one is still a line of two points', Math.abs(lineLength(sliceLine(line, 30, 99)) - 10) < 1e-6 && sliceLine(line, 12, 12).length === 2);
+  const r = standOffLegs(bay, water, 70);
+  ok('laid plainly, a craft\'s event from the float has its gate at the float\'s own anchor, some thirty metres from the rowboat\'s berth', r.n === 12 && r.plain.every((l) => dist(l.gate!, bay.byId('home')!) < 0.5) && Math.round(dist(bay.byId('home')!, ROWBOAT_BERTH)) === 32, { n: r.n });
+  ok('asked to stand off, the gate is seventy metres from where she lies, and never more than sixty along its course', r.bad.near === 0 && r.bad.far === 0 && r.least.fromBerth >= 68 && STAND_OFF_MOST === 60, { ...r.bad, ...r.least });
+  ok('it is the start of the course, faces down it, and the course is still the 170 m the event asked, in water all the way', r.bad.gateNotAtStart === 0 && r.bad.notDownCourse === 0 && r.bad.short === 0 && r.bad.long === 0 && r.bad.dry === 0 && r.notes.length === 0, { ...r.bad, notes: r.notes });
+  ok('from her berth, and from the float\'s end as she rounds it, the gate is ahead of her: its line is at least forty and twenty metres on', r.bad.berthAhead === 0 && r.bad.floatEndAhead === 0, r.least);
+  const short = standOffLegs(bay, water, 70, 420);
+  ok('a long course (420 m) is still found whole from a gate that stands off, or the layer says what it could give', short.n === 12 && short.off.every((l) => lineLength(l.pts) <= 420.5) && (short.bad.short === 0 ? short.off.every((l) => Math.abs(lineLength(l.pts) - 420) < 1) : short.notes.length > 0), { short: short.bad.short, notes: short.notes.slice(0, 2) });
 }
 
 // ------------------------------------------------------------------ whole routes, for a month of winter and a month of summer
