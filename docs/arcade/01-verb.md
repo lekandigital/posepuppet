@@ -126,6 +126,15 @@ golden streams, the other five need the Mac's tapes): types; unit 101; controls 
 checks in 18 files, of which the verb's are 281 in seven**; golden signals 23 of 23 byte-identical;
 kick v2; local assets; flags (24); tools parse.
 
+**Frame rate through a breach** (the prompt's target: no drop below 55 fps, on a run that is not
+captured and has the machine to itself). Measured 2026-12-09 04:46 EST with the harness's
+`--measure` (it waited for the other sessions' run to end and held new ones back; the report says
+"machine quiet"): two top-tier leaps (5.3 and 4.95 m), 49 s, 2,946 frames at 1280×720 in headless
+Chrome on the Mac M5. The slowest frame of the whole run was 16.8 ms (59.5 fps); none was under 55
+fps; through each breach, from 1.5 s before the dolphin left the water to 2 s after it was back,
+the slowest frame was 16.8 ms and no half second fell below 60. Report:
+`evidence/round-3 …/report-measure-top-tier.md` in the record folder.
+
 What the verb's own tests hold:
 
 - **Off is off.** With `cfg.legs` absent or off the signal has no `legs` block and no
@@ -191,9 +200,10 @@ the game is right.
   air in a chain (mark 3); `deep-hold` 9.9 s (mark 1); `porpoise-sprint` 393 m, 34 skips (mark 3).
 - **2026-12-08 18:02 to 18:14**, captured, before the round-two fixes: probe 0.78, 1.46, 5.46,
   5.08 m with cue 96 to 103 ms and stand to surface 0.98 to 1.03 s; Chaser a chain of 8; two flat
-  entries; 16 skips at 10.5 m/s; waist-up top tier, 4.9 m; first breach 34.1 s. Every one matched
-  the offline loop to within a tenth of a second and a few centimetres, which is the evidence that
-  the offline loop can be trusted for what it covers.
+  entries; 16 skips at 10.5 m/s; waist-up top tier, 4.9 m; first breach 34.1 s. Every number but
+  one matched the offline loop to within a tenth of a second and a few centimetres, which is the
+  evidence that the offline loop can be trusted for what it covers. The one: the waist-up player's
+  stand to surface, 1.48 to 1.83 s against 1.35 s offline. I did not see it that day (see below).
 - **2026-12-09**, after every change, one play slot at a time:
 
   | Run | Result |
@@ -208,12 +218,17 @@ the game is right.
   | `verb-skip`, with stills | 16 skips; 10.5 m/s against 6.0 m/s swimming |
   | `verb-seated`, with stills, before the dive fix | top tier, 5.1 m; 4 shots for 4 leaps (0 for 4 on 12-08); 574 of 574 frames; **stand to surface 1.52 to 1.69 s, which is late** |
   | `verb-seated`, with stills, after the dive fix | top tier, 4.8 m; 4 shots for 4; 425 of 425; stand to surface 1.14 to 1.17 s |
+  | `verb-probe`, tiers 0 to 3, after the dive fix | 0.84, 1.44 (power 0.85), 3.96, 4.98 m; cue 96 to 106 ms; stand to surface 0.99 to 1.03 s |
+  | `verb-flat`, with stills, after the dive fix | two flat entries (3.7 and 3.5 m), chain 0; 2 shots for 2 leaps; 203 of 203 frames |
   | `verb-hinge`, with stills, after the dive fix | the trial's leap of 2.95 m, then four clean leaps of 3.2 to 3.4 m; 5 shots for 5 leaps; 592 of 595 frames; stand to surface 0.99 to 1.04 s |
 
   Two or three other sessions were playing at the same time (the frame rate read 42 to 60): none
   of these is a performance number. Five captured runs (the tiers, the chain, waist-up, skipping, a
   flat entry) were refused by the harness for want of disk (11 GiB free; a capture needs 12), so
   the pictures of 12-09 are stills taken through the harness's own browser, a few a second.
+  Not played again in the browser after the round-two and dive fixes: `verb-first-breach`,
+  `verb-regular`, `verb-novice-chain` (each passed there on 12-08 or before, and passes offline on
+  the final code).
 
   **What the browser found that the offline loop had not.** The waist-up player's stand to surface
   had been 1.5 to 1.8 s in the browser on 12-08 and again on 12-09, against 1.35 s offline. The
@@ -224,8 +239,8 @@ the game is right.
 ### 4.3 Looked at
 
 Six captured runs on 2026-12-08 (strips in the record folder, `evidence/round-1 …`), stills after the
-fixes that evening (lost in a restart), and stills of six runs on 2026-12-09 (`evidence/round-2 …`
-and `round-3 …`: 23 strips of up to 25 frames). What I saw:
+fixes that evening (lost in a restart), and stills of seven runs on 2026-12-09 (`evidence/round-2 …`
+and `round-3 …`: 25 strips of up to 25 frames). What I saw:
 
 - **The leap is on screen.** At the burst the view cuts to a lens floating at the waterline beside
   the leap, looking toward the island. The sea, the island and the pier are in frame; about a second
@@ -260,7 +275,9 @@ and `round-3 …`: 23 strips of up to 25 frames). What I saw:
 - **After the dive fix** (stills, 2026-12-09): the waist-up player's leap leaves from 3.6 m down
   instead of 10, and the leap, the number and the entry are as above (4.6 m, into the sun). The
   standing player whose squat tips forward: a lit dolphin against the island's lighthouse and
-  pier, 3.2 m, `CLEAN ENTRY 3.2`, the view back 1.3 m down over the reef.
+  pier, 3.2 m, `CLEAN ENTRY 3.2`, the view back 1.3 m down over the reef. A flat entry: the
+  dolphin level at the top (3.7 m), down on its belly, a wall of spray twice its height, `FLAT!
+  3.7`, and the line of instruction back to "Kick in a steady rhythm to build the surge".
 - **What looks wrong and is left:** the default `number` panel and Tidewater's pill are plain boxes
   at the bottom centre (07's to draw); the "Your body, as a dolphin" help panel covers the right of
   the frame for the first seconds after the standing start (Keel's, 07's); while skipping the
@@ -304,10 +321,6 @@ seated; knees and thighs after ten minutes.
 
 - **No person has played it, and no real kick or squat has ever been recorded.** Every detector
   threshold is tuned on a synthetic body. Prompt 11 retunes against Lekan's recordings.
-- **The frame rate through a breach has not been measured as the prompt asks** (uncaptured, the
-  machine to itself: 55 or better). The Mac never had itself to itself on 12-08 or 12-09. What was
-  read, with two or three other sessions playing: 42 to 60 through leaps. The verb draws nothing of
-  its own but Tidewater's spray.
 - **There are no video clips.** The six captures of 12-08 were lost in a restart before they
   reached the store; on 12-09 the harness refused captures (11 GiB free, 12 needed). The pictures
   are strips of stills. `--capture` on any policy in section 7 makes a clip when there is room.
