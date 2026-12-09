@@ -273,9 +273,15 @@ export default {
       if (mem.declineThis) {
         return swimBy(g, C.event);
       }
-      // through the middle, and on
-      const d = Math.hypot(g.x - s.x, g.z - s.z);
-      const tx = d > 9 ? g.x : g.x + Math.sin(g.psi) * 20, tz = d > 9 ? g.z : g.z + Math.cos(g.psi) * 20;
+      // Through the middle, and on: for the gate's middle until about on its axis (within three
+      // metres of it), and only then on through. (Aiming on from anywhere within nine metres, as
+      // first written, took a swimmer who came to the gate from one side across its line outside
+      // the post: the event was "declined" by a player who meant to take it, in both worlds on
+      // 2026-12-20.) A person steers between two posts they can see; this does the same.
+      const gfx = Math.sin(g.psi), gfz = Math.cos(g.psi);
+      const offAxis = Math.abs((s.x - g.x) * gfz - (s.z - g.z) * gfx), gAhead = (s.x - g.x) * gfx + (s.z - g.z) * gfz;
+      const on = offAxis < 3 || gAhead > 1;
+      const tx = on ? g.x + gfx * 20 : g.x, tz = on ? g.z + gfz * 20 : g.z;
       const st = steer(tx, tz, 1.6);
       return { tag: `through the gate (${C.event})`, pose: { leanX: st.leanX, leanY: st.leanY }, kick: kickAt(P.hz) };
     }
