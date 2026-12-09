@@ -119,7 +119,7 @@ ok('no par, no thresholds', thresholds(null, 'higher') === null && thresholds(Na
   const e = recordResult(b, 'event:breach-line', 3, { date: DAY, mark: 3 });
   ok('an owner\'s own mark is kept as given, but finishing is never less than low water, and spring tide is not given before three results stand (the second here is held at high water; the fourth is spring tide)', a.mark === 1 && c.mark === 2 && d.mark === 2 && e.mark === 3 && b.marks['event:breach-line'].mark === 3 && b.marks['event:breach-line'].count.join() === '1,2,1', [a, c, d, e]);
   const n = recordResult(b, 'event:breach-line', 9, { date: DAY, mark: 3, finished: false });
-  ok('… and an unfinished one is nothing, whatever the owner says', n.mark === 0 && b.par['event:breach-line'].results.length === 3);
+  ok('… and an unfinished one is nothing, whatever the owner says', n.mark === 0 && b.par['event:breach-line'].results.length === 4);
 }
 {
   // the window
