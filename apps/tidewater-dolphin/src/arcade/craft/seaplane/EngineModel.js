@@ -1,13 +1,12 @@
 // EngineModel — a binary glTF with its node tree kept (pivots, named parts), drawn through
 // Tidewater's engine: its glTF reader, its Textures and its scene Materials, so an imported
 // aircraft is lit, shadowed, fogged and motion-vectored like everything else. Used for the three
-// Schneider Trophy seaplanes, whose models are taken unchanged from the flight-playground
-// repository (propellers, control surfaces and canopies stay separate, on their own pivots).
+// Schneider Trophy seaplanes (propellers, control surfaces and canopies stay on their own pivots).
 //
 // Supported: node TRS hierarchy, indexed triangles, POSITION / NORMAL / TEXCOORD_0, embedded
-// images, base colour texture + factors, OPAQUE and BLEND materials (BLEND is drawn in the late
-// pass), and the file's own animation clips (rotation / translation / scale channels, played by
-// pose()). Not needed here and not handled: skins, morph targets, extensions.
+// images, OPAQUE, MASK and BLEND materials, and rotation / translation / scale clips.
+// The authored Schneider exports also use core material maps, IOR, clearcoat and specular
+// factors. BLEND runs in the late pass and casts no shadow.
 //
 // `repair: true` applies the material corrections the flight-playground demo makes to these models
 // at run time (its rig-tools.js repairMaterials): sRGB colour textures with anisotropic filtering,
@@ -45,6 +44,15 @@ const SURFACE = /* wgsl */`
 	s.albedo *= ca.rgb;
 	s.alpha *= ca.a;
 #endif
+#if HAS_METALLIC_ROUGHNESS
+	let finish = textureSample( texMetallicRoughness, smpAnisoRepeat, in.uv );
+	s.roughness *= finish.g;
+	s.metalness *= finish.b;
+#endif
+#if HAS_NORMAL_MAP
+	let normal = textureSample( texNormal, smpAnisoRepeat, in.uv ).xyz * 2.0 - 1.0;
+	s.normal = perturbNormalByMap( in.P, in.N, in.uv, vec3f( normal.xy * mat.normalScale, normal.z ) );
+#endif
 `;
 
 // the one material every lap ghost is drawn with: pale, translucent, a little self-lit so that it
@@ -80,6 +88,9 @@ export class EngineModel {
 		this.triangles = 0;
 		this.clips = {}; // by clip name: { duration, channels: [ { group, path, times, values, step } ] }
 		this.skipped = []; // names of meshes left out by hideMeshes
+		this.shutters = [];
+		this.blurring = false;
+		this.authored = false;
 
 	}
 
@@ -87,24 +98,27 @@ export class EngineModel {
 	async load( url, opts = {} ) {
 
 		const g = await loadGLB( url );
+		this.authored = g.json.asset?.extras?.tidewaterFidelity === 'schneider-fidelity-1';
+		const repair = opts.repair && ! this.authored;
 		const texCache = new Map();
-		const tex = async ( info ) => {
+		const tex = async ( info, format = 'rgba8unorm' ) => {
 
 			if ( ! info ) return null;
 			const src = g.textures[ info.index ].source;
-			if ( ! texCache.has( src ) ) {
+			const key = src + ':' + format;
+			if ( ! texCache.has( key ) ) {
 
 				const im = g.images[ src ];
 				const px = await decodeImage( im.bytes, im.mimeType );
-				const t = new Texture( { label: this.name + '_tex' + src, width: px.width, height: px.height, format: 'rgba8unorm-srgb', data: px.data, mips: true, usage: [ 'sample', 'copyDst' ], sampler: 'anisoRepeat' } );
+				const t = new Texture( { label: this.name + '_tex' + src, width: px.width, height: px.height, format, data: px.data, mips: true, usage: [ 'sample', 'copyDst' ], sampler: 'anisoRepeat' } );
 				t.getGPU();
 				generateMipmaps( t );
-				texCache.set( src, t );
+				texCache.set( key, t );
 				this.textures.push( t );
 
 			}
 
-			return texCache.get( src );
+			return texCache.get( key );
 
 		};
 
@@ -114,30 +128,56 @@ export class EngineModel {
 			if ( matCache.has( index ) ) return matCache.get( index );
 			const gm = g.materials[ index ] || {};
 			const pbr = gm.pbrMetallicRoughness || {};
-			const albedo = await tex( pbr.baseColorTexture );
 			const base = pbr.baseColorFactor || [ 1, 1, 1, 1 ];
+			const alphaTest = gm.alphaMode === 'MASK' ? ( gm.alphaCutoff ?? 0.5 ) : 0;
+			if ( base[ 3 ] < alphaTest ) {
+
+				matCache.set( index, null );
+				return null;
+
+			}
+			const albedo = await tex( pbr.baseColorTexture, 'rgba8unorm-srgb' );
+			const finish = this.authored ? await tex( pbr.metallicRoughnessTexture ) : null;
+			const normal = this.authored ? await tex( gm.normalTexture ) : null;
+			const textures = {};
+			if ( albedo ) textures.texAlbedo = albedo;
+			if ( finish ) textures.texMetallicRoughness = finish;
+			if ( normal ) textures.texNormal = normal;
 			const blend = gm.alphaMode === 'BLEND';
 			const rough = opts.roughness ?? pbr.roughnessFactor ?? 0.45, metal = opts.metalness ?? pbr.metallicFactor ?? 0;
-			const make = opts.repair ? physical : standard;
+			const make = repair || this.authored ? physical : standard;
+			const ext = gm.extensions || {};
+			const coat = ext.KHR_materials_clearcoat;
 			const m = make( {
 				name: this.name + '-' + ( gm.name || index ),
 				modules: [ commonModule ],
-				textures: albedo ? { texAlbedo: albedo } : {},
+				textures,
 				color: new Color( base[ 0 ], base[ 1 ], base[ 2 ] ),
-				roughness: opts.repair ? Math.max( rough, 0.48 ) : rough,
-				metalness: opts.repair ? Math.min( metal, 0.3 ) : metal,
-				...( opts.repair ? { ior: 1.5, specularIntensity: 0.25, envMapIntensity: 0.35 } : {} ),
+				roughness: repair ? Math.max( rough, 0.48 ) : rough,
+				metalness: repair ? Math.min( metal, 0.3 ) : metal,
+				...( repair ? { ior: 1.5, specularIntensity: 0.25, envMapIntensity: 0.35 } : {} ),
+				...( this.authored ? {
+					ior: ext.KHR_materials_ior?.ior ?? 1.5,
+					specularIntensity: ext.KHR_materials_specular?.specularFactor ?? 1,
+					clearcoat: coat?.clearcoatFactor ?? 0,
+					clearcoatRoughness: coat?.clearcoatRoughnessFactor ?? 0,
+				} : {} ),
 				opacity: base[ 3 ] * ( blend ? ( opts.glass?.opacity ?? 1 ) : 1 ),
 				surface: SURFACE,
 				// `double`: draw the inside faces too (a hull with an open cockpit and no interior of its own)
-				side: opts.double || gm.doubleSided || blend ? 'double' : 'front',
+				side: ( ! this.authored && opts.double ) || gm.doubleSided || blend ? 'double' : 'front',
 				transparent: blend,
 				depthWrite: ! blend,
-				alphaTest: gm.alphaMode === 'MASK' ? ( gm.alphaCutoff ?? 0.5 ) : 0,
-				defines: { HAS_ALBEDO: albedo ? 1 : 0 },
+				alphaTest,
+				uniforms: normal ? { normalScale: [ 'f32', gm.normalTexture.scale ?? 1 ] } : {},
+				defines: {
+					HAS_ALBEDO: albedo ? 1 : 0,
+					HAS_METALLIC_ROUGHNESS: finish ? 1 : 0,
+					HAS_NORMAL_MAP: normal ? 1 : 0,
+				},
 			} );
 			m.underwaterLighting = 'lite';
-			m.userData = { blend };
+			m.userData = { blend, motionBlurOpacity: gm.extras?.motionBlurOpacity };
 			matCache.set( index, m );
 			this.materials.push( m );
 			return m;
@@ -149,6 +189,7 @@ export class EngineModel {
 		const build = async ( index ) => {
 
 			const n = g.nodes[ index ];
+			const blade = this.authored ? g.json.nodes[ index ].extras?.motionBlurBlade : undefined;
 			const grp = new Group();
 			byIndex.set( index, grp );
 			grp.name = n.name;
@@ -157,7 +198,7 @@ export class EngineModel {
 			grp.scale.set( n.s[ 0 ], n.s[ 1 ], n.s[ 2 ] );
 			if ( n.name ) this.nodes[ n.name ] = grp;
 			if ( hide.has( n.name ) ) grp.visible = false;
-			const left = n.mesh !== undefined && opts.hideMeshes && opts.hideMeshes.test( n.name );
+			const left = ! blade && n.mesh !== undefined && opts.hideMeshes && opts.hideMeshes.test( n.name );
 			if ( left ) this.skipped.push( n.name );
 			if ( n.mesh !== undefined && ! hide.has( n.name ) && ! left ) {
 
@@ -165,6 +206,8 @@ export class EngineModel {
 
 					const A = p.attributes;
 					if ( ! A.POSITION || ( p.mode ?? 4 ) !== 4 ) continue;
+					const mat = await material( p.material ?? 0 );
+					if ( ! mat ) continue;
 					const geo = new BufferGeometry();
 					geo.setAttribute( 'position', new BufferAttribute( toFloat( A.POSITION ), 3 ) );
 					if ( A.NORMAL ) geo.setAttribute( 'normal', new BufferAttribute( toFloat( A.NORMAL ), 3 ) );
@@ -173,12 +216,18 @@ export class EngineModel {
 					if ( ! A.NORMAL ) geo.computeVertexNormals();
 					geo.computeBoundingBox();
 					geo.computeBoundingSphere();
-					const mat = await material( p.material ?? 0 );
 					const mesh = new Mesh( geo, mat );
 					mesh.name = n.name;
 					mesh.castShadow = ! mat.userData.blend;
 					mesh.receiveShadow = true;
 					if ( mat.userData.blend ) mesh.layers.set( LAYERS.TRANSPARENT );
+					if ( blade ) {
+
+						grp.visible = false;
+						mat.opacity = mat.userData.motionBlurOpacity;
+						this.shutters.push( { group: grp, blade } );
+
+					}
 					grp.add( mesh );
 					this.triangles += Math.round( ( p.indices ? p.indices.length : A.POSITION.array.length / 3 ) / 3 );
 
@@ -200,6 +249,20 @@ export class EngineModel {
 		}
 
 		return this;
+
+	}
+
+	// Image representation only. The original spin clip continues to drive every shaft.
+	showPropellerMotion( on ) {
+
+		if ( ! this.shutters.length || on === this.blurring ) return;
+		this.blurring = on;
+		for ( const { group, blade } of this.shutters ) {
+
+			group.visible = on;
+			this.setVisible( blade, ! on );
+
+		}
 
 	}
 
