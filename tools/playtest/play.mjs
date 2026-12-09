@@ -227,7 +227,7 @@ const shift = (pdump.t0 ?? 0) - (dump.t0 ?? 0);
 const Sj = shift ? S.map((x) => ({ t: x.t - shift, s: x.s })) : S;
 let lab = null;
 try {
-  lab = judge({ log: L, events: pdump.events, samples: Sj, frames: dump.frames, adapter, persona, seconds, done: pdump.done, usesDone: /\bdone\s*:\s*true/.test(pol.policy.toString()), final: { outings: pdump.outings, cards: final ? final.cards : [] }, memory });
+  lab = judge({ log: L, events: pdump.events, samples: Sj, frames: dump.frames, adapter, persona, seconds, done: pdump.done, usesDone: /\bdone\s*:\s*true/.test(pol.policy.toString()), final: { outings: pdump.outings, cards: final ? final.cards : [] }, memory, pressure: run.pressure });
 } catch (e) { errors.push(`judge: ${String(e && e.stack ? e.stack.split('\n').slice(0, 2).join(' ') : e)}`); }
 // the routes this run completed, as ghosts in 02's format (lib/ghosts.mjs): any run can become a rival
 let ghosts = [];

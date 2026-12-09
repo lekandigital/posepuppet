@@ -72,7 +72,7 @@ export default {
     ],
     stand: [
       { name: 'the cue (the burst is recognised)', events: ['burst'], family: ['dive:start', 'air:start', 'dive:end', 'coil:full', 'trial:step', 'surge:tier'], warnMs: 150, when: (s) => (!s.arcade || s.arcade.mode !== 'arcade') && !(s.arcade && s.arcade.verb && s.arcade.verb.trial) },
-      { name: 'the dolphin is in the air', events: ['air:start'], sample: (s) => s.phase === 'air', warnMs: 1500, when: (s) => (!s.arcade || s.arcade.mode !== 'arcade') && -s.y > 1 && !(s.arcade && s.arcade.verb && s.arcade.verb.trial) },
+      { name: 'the dolphin is in the air', events: ['air:start'], family: ['burst', 'dive:start', 'dive:end', 'coil:full', 'trial:step', 'surge:tier'], needsFamily: true, sample: (s) => s.phase === 'air', warnMs: 1500, when: (s) => (!s.arcade || s.arcade.mode !== 'arcade') && -s.y > 1 && !(s.arcade && s.arcade.verb && s.arcade.verb.trial) },
     ],
     'arms up': [
       { name: 'boarded, or stepped off', events: ['craft:board', 'craft:leave'], windowMs: 4500, when: (s) => !!(s.arcade && (s.arcade.near || s.arcade.mode === 'arcade')) },

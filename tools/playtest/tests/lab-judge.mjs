@@ -50,7 +50,8 @@ function record({ seconds = 60, game = {} } = {}) {
     if (b.cr > 0.25 && !game.noDive && !game.stuck) depth = Math.min(8, depth + 2.2 * DT);
     if (prevCr >= 0.25 && b.cr < prevCr - 0.015 && standAt === null && phase === 'swim') standAt = t - 33;
     if (standAt !== null && phase === 'swim' && t - standAt >= cueMs && !game._burstSaid) { emit('burst', t, { power: 1, tier: 2 }); game._burstSaid = true; }
-    if (standAt !== null && phase === 'swim' && t - standAt >= riseMs && !game.stuck) { phase = 'air'; emit('air:start', t, { tier: 2, hop: false }); }
+    if (standAt !== null && phase === 'swim' && t - standAt >= riseMs && !game.stuck && !game.noAir) { phase = 'air'; emit('air:start', t, { tier: 2, hop: false }); }
+    if (standAt !== null && game.noAir && t - standAt >= 2500) { standAt = null; game._burstSaid = false; }
     if (standAt !== null && game.stuck && t - standAt >= 2500) { standAt = null; game._burstSaid = false; }
     if (phase === 'air' && standAt !== null && t - standAt >= riseMs + 900) { phase = 'swim'; depth = 1.5; standAt = null; game._burstSaid = false; emit('air:apex', t, { metres: 3.1 }); emit('entry', t, { kind: 'clean', chain: 1 }); }
     if (b.up > 0.05 && armsAt === null && !boarded) armsAt = t;
@@ -103,8 +104,9 @@ const has = (lab, id) => lab.warnings.some((w) => w.id.startsWith(id));
   const rec = record(); rec.events = rec.events.filter((e) => e.type !== 'dive:start');
   const lab = J(rec);
   ok('PLANTED the cue is never published, though the rest of the verb is → every squat flagged as unanswered', has(lab, 'unanswered:squat:the cue') && lab.responses.unanswered.find((u) => u.answer.startsWith('the cue (the dive')).atS.length === 4, lab.warnings.map((w) => w.text));
-  const keel = record(); keel.events = keel.events.filter((e) => !['dive:start', 'burst', 'air:start', 'air:apex', 'entry'].includes(e.type));
+  const keel = record({ game: { noAir: true } }); keel.events = keel.events.filter((e) => !['dive:start', 'burst', 'air:start', 'air:apex', 'entry'].includes(e.type));
   const labK = J(keel);
+  ok('a build with no verb at all: a stand that launches no leap is no fault either', !labK.warnings.some((w) => /stand/.test(w.text)), labK.warnings.map((w) => w.text));
   ok('a build with no verb at all: the cue is "not measurable here", and no warning is raised for it', !has(labK, 'unanswered:squat:the cue') && labK.responses.unmeasurable.some((u) => u.move === 'squat'), labK.responses.unmeasurable);
 }
 {
@@ -139,8 +141,12 @@ const has = (lab, id) => lab.warnings.some((w) => w.id.startsWith(id));
 }
 {
   // 8. frame time creeping up by a third over the run
-  const lab = J(record({ game: { frames: (i, n, t) => t * (1 + 0.35 * (i / n)) } }));
-  ok('PLANTED frame time creeping up over the run → flagged', has(lab, 'creep'), lab.frames);
+  const rec = record({ seconds: 150, game: { frames: (i, n, t) => t * (1 + 0.35 * (i / n)) } });
+  const lab = J(rec, { seconds: 150 });
+  ok('PLANTED frame time creeping up over a run of two and a half minutes → flagged', has(lab, 'creep'), lab.frames);
+  ok('the same creep on a run that shared the graphics card is reported, not flagged (another game slowed it, not this one)', !has(J(rec, { seconds: 150, pressure: ['shared'] }), 'creep') && J(rec, { seconds: 150, pressure: ['shared'] }).frames.creepPct > 15, {});
+  const mem = (grow) => Array.from({ length: 80 }, (_, i) => ({ t: i * 5000, mb: 450 + (i % 4) * 30 + grow * i }));
+  ok('PLANTED memory growing through a long run → flagged; a sawtooth that does not grow is not', has(J(record({ seconds: 320 }), { seconds: 320, memory: mem(4) }), 'memory') && !has(J(record({ seconds: 320 }), { seconds: 320, memory: mem(0) }), 'memory'), {});
 }
 // the outing: 02's record, with faults planted in it
 const outing = (over = {}) => ({ plan: { date: '2026-12-21', length: 'swim', mood: 'calm', timeline: [{ kind: 'easy', seconds: 90 }, { kind: 'event', event: 'pod-run', seconds: 60 }, { kind: 'easy', seconds: 60 }, { kind: 'event', event: 'breach-line', seconds: 70, peak: true }, { kind: 'easy', seconds: 75 }, { kind: 'event', event: 'narrows', seconds: 45 }, { kind: 'glide', seconds: 80 }] },

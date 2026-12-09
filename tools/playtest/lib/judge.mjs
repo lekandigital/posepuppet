@@ -114,7 +114,11 @@ export function responseTimes({ moves, events, samples, responses = {} }) {
       // an answer this build never publishes: not measurable (the Keel tag has no verb) — unless the build publishes
       // the rest of that answer's family (`family`: events that only exist where this one should), in which case
       // every such move went unanswered and that is a fault
-      const orphan = !haveEvent && !ans.sample && (ans.family ?? []).some((t) => seenTypes.has(t));
+      const familySeen = (ans.family ?? []).some((t) => seenTypes.has(t));
+      // (an answer marked `needsFamily` is one the world only gives where that family exists: at the Keel tag a
+      // stand does not launch a leap, so a stand with no leap is no fault there)
+      if (ans.needsFamily && !familySeen && !haveEvent) { if (mine.length) unmeasurable.push({ move, answer: ans.name, why: 'this build has no such answer (none of its events were published)' }); continue; }
+      const orphan = !haveEvent && !ans.sample && familySeen;
       if (!haveEvent && !ans.sample && !orphan) { if (mine.length) unmeasurable.push({ move, answer: ans.name, why: `this build never published ${(ans.events ?? []).map((t) => `\`${t}\``).join(' or ')}` }); continue; }
       for (const m of mine) {
         const i0 = sampleAt(m.t);
@@ -351,7 +355,7 @@ export function frameTrend(frames) {
 }
 
 // ---------------------------------------------------------------- everything, and the warnings
-export function judge({ log = [], events = [], samples = [], frames = [], adapter = {}, persona = null, seconds = 0, done = false, usesDone = false, final = {}, memory = [] }) {
+export function judge({ log = [], events = [], samples = [], frames = [], adapter = {}, persona = null, seconds = 0, done = false, usesDone = false, final = {}, memory = [], pressure = [] }) {
   const moves = bodyMoves(log);
   const readyEvent = events.find((e) => e.type === 'body:calibrated' && !e.early);
   const fromS = readyEvent ? readyEvent.t / 1000 : 0;
@@ -365,7 +369,10 @@ export function judge({ log = [], events = [], samples = [], frames = [], adapte
     shown: shownDuringEvents({ log, events }),
     stuck: stuckStates({ log, samples, position: adapter.position, tracking: adapter.channels && adapter.channels.tracking, seconds, done, usesDone }),
     frames: frameTrend(frames),
-    memory: memory.length >= 2 ? { firstMB: memory[0].mb, lastMB: memory.at(-1).mb, growthMB: r(memory.at(-1).mb - memory[0].mb), samples: memory.length } : null,
+    // the page's memory: the middle reading of the first third against the middle reading of the last third (a
+    // script's memory rises and is collected: two single readings say little)
+    memory: (() => { if (memory.length < 2) return null; const third = Math.max(1, Math.floor(memory.length / 3)); const mid = (a) => q(a.map((x) => x.mb), 0.5); const first = mid(memory.slice(0, third)), last = mid(memory.slice(-third)); return { firstMB: first, lastMB: last, growthMB: r(last - first), samples: memory.length, seconds: r((memory.at(-1).t - memory[0].t) / 1000, 0) }; })(),
+    shared: pressure.includes('shared'),
     // the bodies the player was put in, in order (the hand-over: was it the craft that was wanted?)
     crafts: { boarded: events.filter((e) => e.type === 'craft:board' && !e.early).map((e) => (e.d && e.d.craft) || '?'), left: events.filter((e) => e.type === 'craft:leave' && !e.early).length, refused: events.filter((e) => e.type === 'craft:refuse').map((e) => `${e.d && e.d.craft}: ${e.d && e.d.why}`), mishaps: events.filter((e) => e.type === 'craft:mishap').length },
     bus: { events: events.length, types: [...new Set(events.map((e) => e.type))].sort() },
@@ -387,8 +394,11 @@ export function judge({ log = [], events = [], samples = [], frames = [], adapte
   for (const x of lab.shown) if (x.share !== null && (x.firstShownS === null || x.firstShownS > 5 || x.share < 50)) W(`unshown:${x.event}`, 'Are goals clear?', `${x.event}: ${x.firstShownS === null ? 'nothing was ever on screen saying what to do' : `the first cue or number came ${x.firstShownS} s in and was up for ${x.share} % of the event`} (a proxy: it says what was on screen, not whether it would be understood)`);
   if (lab.dead.longestS > LIMITS.deadS) W('dead', 'Are goals clear?', `${lab.dead.longestS} s with nothing on screen to do or follow (from ${lab.dead.stretches[0].fromS} s; the limit is ${LIMITS.deadS} s)${lab.dead.haveDigest ? '' : ' (this build shows no interface slots to the harness: judged from the bus alone)'}`);
   for (const s of lab.stuck) W(`stuck:${s.kind}`, 'Can the player recover?', `${s.kind}${s.seconds ? ` for ${s.seconds} s` : ''}${s.fromS !== null ? ` from ${s.fromS} s` : ''}${s.where ? ` at (${s.where.x}, ${s.where.z})` : ''}`);
-  if (lab.frames && lab.frames.creepPct > LIMITS.creepPct) W('creep', 'Does the world support the play?', `frame time crept from ${lab.frames.firstMs} to ${lab.frames.lastMs} ms over the run (${lab.frames.creepPct} %)`);
-  if (lab.memory && lab.memory.growthMB > 150 && lab.memory.growthMB / Math.max(1, lab.memory.firstMB) > 0.3) W('memory', 'Does the world support the play?', `the page's memory grew from ${lab.memory.firstMB} to ${lab.memory.lastMB} MB over the run`);
+  // creep and growth are findings only on a run of two minutes or more (five for memory) that did not share the
+  // graphics card: another game starting half way through slows the frames of this one, and that is not the game's doing
+  const long = log.length ? (log.at(-1).t - log[0].t) / 1000 : 0;
+  if (lab.frames && lab.frames.creepPct > LIMITS.creepPct && long >= 120 && !lab.shared) W('creep', 'Does the world support the play?', `frame time crept from ${lab.frames.firstMs} to ${lab.frames.lastMs} ms over the run (${lab.frames.creepPct} %)`);
+  if (lab.memory && long >= 300 && lab.memory.growthMB > 100 && lab.memory.growthMB / Math.max(1, lab.memory.firstMB) > 0.25) W('memory', 'Does the world support the play?', `the page's memory grew from ${lab.memory.firstMB} to ${lab.memory.lastMB} MB over the run (the middle of its first third against the middle of its last)`);
   lab.persona = persona ? { id: persona.id, variant: persona.variant ?? null } : null;
   return lab;
 }
@@ -433,7 +443,7 @@ export function renderLab(lab, { where = null } = {}) {
   M.push(`- Longest stretch with nothing on screen to do or follow: ${lab.dead.longestS} s${lab.dead.stretches.length ? ` (from ${lab.dead.stretches[0].fromS} s)` : ''}.`);
   if (lab.stuck.length) for (const s of lab.stuck) M.push(`- Stuck: ${s.kind}${s.seconds ? `, ${s.seconds} s` : ''}${s.fromS !== null ? `, from ${s.fromS} s` : ''}.`); else M.push('- No stuck state.');
   if (lab.crafts.boarded.length || lab.crafts.refused.length) M.push('', '### Bodies', `Boarded, in order: ${lab.crafts.boarded.join(', ') || 'none'}. Stepped off ${lab.crafts.left} times.${lab.crafts.refused.length ? ` Refused: ${lab.crafts.refused.join('; ')}.` : ''}${lab.crafts.mishaps ? ` Mishaps: ${lab.crafts.mishaps}.` : ''}`);
-  if (lab.frames) M.push('', '### Frame time over the run', `First fifth ${lab.frames.firstMs} ms, last fifth ${lab.frames.lastMs} ms (${lab.frames.creepPct >= 0 ? '+' : ''}${lab.frames.creepPct} %).${where && where !== 'mac' ? ' Measured on the box: not a performance number for the game.' : ''}`);
+  if (lab.frames) M.push('', '### Frame time over the run', `First fifth ${lab.frames.firstMs} ms, last fifth ${lab.frames.lastMs} ms (${lab.frames.creepPct >= 0 ? '+' : ''}${lab.frames.creepPct} %).${lab.shared ? ' The graphics card was shared with another run for some of this one: a change over the run is not a finding about the game.' : ''}${where && where !== 'mac' ? ' Measured on the box: not a performance number for the game.' : ''}`);
   if (lab.memory) M.push(`Page memory ${lab.memory.firstMB} → ${lab.memory.lastMB} MB (${lab.memory.samples} readings).`);
   M.push('', `The game published ${lab.bus.events} events of ${lab.bus.types.length} kinds on its bus during the run.`);
   M.push('', '_What this cannot say: whether any of it is enjoyable, comfortable, or worth coming back to. Those need a person (level 4)._');
