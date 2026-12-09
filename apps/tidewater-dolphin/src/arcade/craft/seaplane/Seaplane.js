@@ -295,8 +295,19 @@ export class Seaplane {
 			if ( ! Number.isFinite( f.y ) ) { f.y = tgt; f.vy = 0; }
 			const ny = Math.max( w.ny, 0.3 ), rock = 0.55 * ( 1 - 0.8 * up );
 			const slopeF = - ( w.nx * fx + w.nz * fz ) / ny, slopeR = - ( w.nx * - fz + w.nz * fx ) / ny;
-			pitch = s.pitchAttitude - 1.5 * DEG + Math.atan( slopeF ) * rock - ( this.wreck > 0 ? 22 * DEG : 0 );
-			roll = s.phi + Math.atan( slopeR ) * rock + ( this.wreck > 0 ? 14 * DEG : 0 );
+			// The sea's slope is read at ONE point under her. A hull nine metres long does not follow the
+			// slope of a ripple one metre long, and a moored aircraft is held by her lines and her wing-tip
+			// floats. Following the point's slope as it came, she pitched 7 degrees at her mooring in the
+			// bay's ordinary breeze and 26 in a storm, rolled 30, and put her after hull under (measured
+			// in the page, 2026-12-09: the stills showed her tail awash). So at rest the slope is taken
+			// slowly (0.9 s, a heavy hull's answer) and what it may add is bounded (3.5 degrees of pitch,
+			// 5 of roll); on the step she skims and answers the water at once, as before.
+			const tau = 0.9 + ( 0.11 - 0.9 ) * up, kf = 1 - Math.exp( - sub / tau );
+			f.sf = ( f.sf ?? slopeF ) + ( slopeF - ( f.sf ?? slopeF ) ) * kf;
+			f.sr = ( f.sr ?? slopeR ) + ( slopeR - ( f.sr ?? slopeR ) ) * kf;
+			const limP = ( 3.5 + 6.5 * up ) * DEG, limR = ( 5 + 7 * up ) * DEG;
+			pitch = s.pitchAttitude - 1.5 * DEG + clamp( Math.atan( f.sf ) * rock, - limP, limP ) - ( this.wreck > 0 ? 22 * DEG : 0 );
+			roll = s.phi + clamp( Math.atan( f.sr ) * rock, - limR, limR ) + ( this.wreck > 0 ? 14 * DEG : 0 );
 
 		}
 
