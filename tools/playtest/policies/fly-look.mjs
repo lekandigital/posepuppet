@@ -50,6 +50,12 @@ try {
     const b = berth[id], e = eyes[id];
     await look([b.x - 10, 3.4, b.z + 15], [b.x, 1.2, b.z]); await wait(1800); await shot(page, `${id}-moored`);
     await look([e[0] + 0.6, e[1] + 3.2, e[2] + 1.6], [e[0], e[1] - 0.6, e[2]]); await wait(1500); await shot(page, `${id}-hull-from-above`);
+    if (id === 'm33') {
+      // her dry volume must not show outside her: the sea beside the hull from the float's side, from astern and from ahead
+      await look([e[0] - 0.4, e[1] + 2.2, e[2] - 2.6], [e[0], e[1] - 0.7, e[2]]); await wait(1300); await shot(page, 'm33-hull-from-the-float-side');
+      await look([e[0] + 3.0, e[1] + 1.2, e[2] - 0.3], [e[0], e[1] - 0.6, e[2]]); await wait(1300); await shot(page, 'm33-hull-from-astern');
+      await look([e[0] - 2.4, e[1] + 2.6, e[2] + 0.4], [e[0], e[1] - 0.7, e[2]]); await wait(1300); await shot(page, 'm33-hull-from-ahead');
+    }
     await look([e[0] + 1.2, e[1] + 0.9, e[2] + 2.4], [e[0], e[1] - 0.5, e[2]]); await wait(1200); await shot(page, `${id}-cockpit-from-outside`);
     await look([b.x - 6, 0.9, b.z + 9], [b.x, 0.3, b.z]); await wait(1500); await shot(page, `${id}-waterline`);
   }
