@@ -1,6 +1,7 @@
 // Whole sorties by body, without a screen (see _headless.ts for exactly what is real here and what
 // is a stand-in): the playtest policies fly each aircraft as three kinds of player through the
-// real tracker chain and the real craft logic, over the bay's own terrain, in Tidewater's breeze.
+// real tracker chain and the real craft logic, over the bay's own terrain, in the bay's own breeze
+// (7 m/s off the land: every take-off down the bay has it on the tail).
 //   npx tsx test/arcade/seaplane/sorties.ts            every check (about twenty seconds)
 //   npx tsx test/arcade/seaplane/sorties.ts --table    also print one line per sortie
 //
@@ -65,7 +66,7 @@ import lapPolicy from '../../../../../tools/playtest/policies/fly-lap.mjs';
   // ================================================================ ten in a row, in ten winds
   {
     // the way the air moves, m/s (x east, z out to sea): calm, Tidewater's breeze, on shore, off shore, along the coast both ways, the quarters
-    const winds = [{ x: 0, z: 0 }, { x: 6.34, z: 2.96 }, { x: 0, z: -6 }, { x: 0, z: 5 }, { x: 7, z: 0 }, { x: -7, z: 0 }, { x: 4, z: -4 }, { x: -4, z: 4 }, { x: -5, z: -3 }, { x: 3, z: 6 }];
+    const winds = [{ x: 0, z: 0 }, { x: 6.34, z: 2.96 }, { x: 0, z: -6 }, { x: 0, z: 5 }, { x: 7, z: 0 }, { x: -7, z: 0 }, { x: 4, z: -4 }, { x: -4, z: 4 }, { x: -5, z: -3 }, { x: 2, z: 6.7 }];
     for (const plane of planes) {
       const runs = winds.map((wind, i) => fly(pol, { plane, persona: 'regular', seed: i + 1, wind }));
       const bad = runs.map((r, i) => ({ r, i })).filter(({ r }) => !clean(r));

@@ -53,7 +53,8 @@ export interface RunOpts {
   laps?: number;
   /** the throttle notch flown on the course (default: the policy's own choice) */
   lapNotch?: number;
-  /** wind: the way the air is moving (default Tidewater's breeze: 7 m/s toward 25°) */
+  /** wind: the way the air is moving (default: the bay's own breeze as the craft's wind read-out showed it in the
+   *  browser on 2026-12-08: 7 m/s off the land, 2 m/s on the nose lying bows west and 6 to 7 on the tail heading south) */
   wind?: { x: number; z: number };
   /** the longest the run may last, seconds of game time */
   seconds?: number;
@@ -70,7 +71,7 @@ export function flySortie(pol: Policy, o: RunOpts): RunResult {
   const wall = Date.now();
   const persona = o.persona, assist = o.assist ?? (persona === 'regular' ? 'standard' : 'full');
   const goal = { ...pol.goal, plane: o.plane, persona, assist, seed: o.seed ?? 1, laps: o.laps ?? 0, climbTo: o.plane === 'm33' ? 80 : 120, outM: o.plane === 'm33' ? 1500 : 3000, ...(o.lapNotch ? { lapNotch: o.lapNotch } : {}) };
-  const wind = o.wind ?? { x: 6.34, z: 2.96 };
+  const wind = o.wind ?? { x: 2, z: 6.7 };
   const berth = BERTHS[o.plane];
   const sortie = new Sortie(o.plane, berth, SPEC[o.plane]);
   sortie.assist = assist;

@@ -34,6 +34,8 @@ interface Plane {
 }
 
 const course = ISLAND_COURSE;
+/** how many times the kit's four-metre pylon the course's pylons and the start line's marks are drawn */
+const PYLON_SCALE = 8, LINE_SCALE = 5;
 const key = (craft: string): string => `${course.id}:${craft}`;
 const km = (d: number): string => (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m');
 
@@ -217,9 +219,12 @@ export default defineModule({
         // ---- the course is laid whenever a seaplane is in hand
         if (H.shownFor !== c.id) {
           H.shownFor = c.id;
-          course.pylons.forEach((p, i) => k.markers.set({ id: `fly:pylon:${i}`, kind: 'pylon', x: p.x, y: 0, z: p.z }));
-          // the line: a pylon at its island end and one every 400 m out along it
-          for (let i = 0; i <= 5; i++) k.markers.set({ id: `fly:line:${i}`, kind: 'pylon', x: course.line.a.x, y: 0, z: course.line.a.z + i * 400 });
+          // The kit's pylon is four metres tall: from an aircraft it cannot be seen at all (looked at
+          // 2026-12-08). The course's pylons are the same piece eight times the size (32 m, about what the
+          // contests' pylons stood), and the line's marks five times.
+          course.pylons.forEach((p, i) => k.markers.set({ id: `fly:pylon:${i}`, kind: 'pylon', x: p.x, y: 0, z: p.z, scale: PYLON_SCALE }));
+          // the line: a mark at its island end and one every 400 m out along it
+          for (let i = 0; i <= 5; i++) k.markers.set({ id: `fly:line:${i}`, kind: 'pylon', x: course.line.a.x, y: 0, z: course.line.a.z + i * 400, scale: LINE_SCALE });
         }
         const s = c.s, st = H.run.state;
         if (!f.paused) for (const e of H.run.update(f.dt, s, s.mode === 'air', c.wreck <= 0)) onLapEvent(e, c);

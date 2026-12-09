@@ -47,6 +47,9 @@ import { ok, done } from '../_t';
     // Tidewater's own breeze: 7 m/s, the air moving east and a little out to sea
     const breeze = { x: 6.34, z: 2.96 }, a = M.castAim(from, breeze);
     ok('in Tidewater\'s usual breeze she is pointed at the western side of the mouth: a 3 m/s tail wind down the middle becomes about 1 m/s', a.x === M.MOUTH.xWest && head(mid, breeze) < -2.5 && head(a, breeze) > -1.3, { aimX: a.x, tailDownTheMiddle: +(-head(mid, breeze)).toFixed(1), tailAsPointed: +(-head(a, breeze)).toFixed(1) });
+    // the bay's own breeze as the browser showed it (2026-12-08): 7 m/s off the land. No heading out of the bay is into it
+    const off = { x: 2, z: 6.7 }, c = M.castAim(from, off);
+    ok('in the bay\'s own breeze (off the land) she is pointed at the western side, which takes a little off a tail wind nothing can avoid', c.x === M.MOUTH.xWest && head(c, off) > head(mid, off) && head(c, off) < -4, { aimX: c.x, tailDownTheMiddle: +(-head(mid, off)).toFixed(1), tailAsPointed: +(-head(c, off)).toFixed(1) });
     const onshore = { x: 0, z: -6 }, b = M.castAim(from, onshore);
     ok('with the wind blowing straight in from the sea, down the middle is already into it', Math.abs(b.x - from.x) <= 20 && head(b, onshore) > 5.9, { aimX: b.x });
     const east = M.castAim(from, { x: -7, z: 0 });
