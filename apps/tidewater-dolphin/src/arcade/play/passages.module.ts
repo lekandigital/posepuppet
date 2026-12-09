@@ -12,6 +12,7 @@
 import { defineModule } from '../kernel';
 import type { Arcade } from '../index';
 import { Passages, TIDEWATER_PASSAGES } from './Passages';
+import { isFreeBody } from '../director/events';
 import { getBook } from '../core/book';
 import { MARK_NAMES } from '../progress/marks';
 import { buoyLine, holder, newlyBeaten, nextRival, routeKey } from '../progress/rivals';
@@ -52,6 +53,14 @@ export default defineModule({
       id: 'play/passages', order: 40,
       update(f) {
         const s = f.player;
+        // A body that asks nothing (a craft of chapter 0: the flying animals) is never timed: no
+        // passage starts under it, and one in hand when it is boarded is put down without a word.
+        if (f.mode === 'arcade' && arcade.fleet.active && isFreeBody(k.registry.craft.get(arcade.fleet.active.id))) {
+          if (passages.run) { passages.cancel(); stage.own = null; stage.rival = null; }
+          if (k.hud.number.get('passage')) k.hud.number.set('passage', null);
+          flashUntil = -1;
+          return;
+        }
         const pe = passages.update(f.dt, s, s.kind, f.places);
         if (pe.started) {
           const def = pe.started.def;

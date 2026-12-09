@@ -432,9 +432,13 @@ function startDirector(k: Kernel, arcade: Arcade): void {
         const resting = !!o && o.phase === 'easy' && (o.seg.kind === 'rest' || o.seg.kind === 'glide');
         // she keeps to one side of the way for a whole stretch, and changes with the next
         if (o) luma.sideSign = o.i % 2 === 0 ? 1 : -1;
-        // out of the water for a moment and a half: she bides where they left it. Back in it for a second: she comes
+        // Out of the water: she bides where they left it. At once when a body that flies was taken
+        // (boarding one from the menu puts the player at its perch, far away: for the moment and a
+        // half she would otherwise wait she dashed after them, 23 m in the first play of it); after a
+        // moment and a half for anything else (a boat lifted by a swell is not out of the water).
+        // Back in it for a second: she comes.
         if (wet(p)) { inT += dt; outT = 0; lastWet = here; if (inT > 1) leftAt = null; }
-        else { outT += dt; inT = 0; if (outT > 1.5 && !leftAt) leftAt = lastWet ?? { x: luma.body.x, z: luma.body.z }; }
+        else { outT += dt; inT = 0; if ((outT > 1.5 || p.free || p.kind === 'bird' || p.kind === 'fly') && !leftAt) leftAt = lastWet ?? { x: luma.body.x, z: luma.body.z }; }
         luma.update({ dt: k.hud.card.pauses ? 0 : dt, player: p, line, waterH: slot >= 0 && Math.abs(heights[0] - sea()) < 3 ? heights[0] : sea(), canGo, resting, holdAtEnd: !!o && o.phase === 'gate' && !o.gateOpen, waitAt: leftAt });
         const L = swimmers.get('luma');
         if (L) { L.visible = true; L.apply(dt, luma.body.pose()); }

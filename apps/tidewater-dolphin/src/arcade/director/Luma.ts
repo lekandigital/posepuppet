@@ -168,7 +168,9 @@ export class Luma {
       this.mode = 'bide';
       this.bideT += dt;
       const a = this.bideT * 0.3, r = 5;
-      b.chase(dt, i.waitAt.x + Math.sin(a) * r, i.waitAt.z + Math.cos(a) * r, 1.6, depth, i.waterH, i.canGo);
+      // (unhurried once she is there; she comes back to the place briskly if she is not)
+      const off = Math.hypot(i.waitAt.x - b.x, i.waitAt.z - b.z);
+      b.chase(dt, i.waitAt.x + Math.sin(a) * r, i.waitAt.z + Math.cos(a) * r, off > 9 ? Math.min(6, 1.6 + off * 0.3) : 1.6, depth, i.waterH, i.canGo);
       this.awayT = 0;
       return;
     }

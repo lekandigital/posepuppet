@@ -24,6 +24,9 @@
 # so the same command picks a set up where it stopped. Before each run the script waits, up to
 # CUR_WAIT_MIN minutes (default 45), for the disk to have the room every game run needs
 # (TW_MAC_RUN_GB in tools/arcade/limits.env); it never lowers that limit, it only waits for it.
+# While a long set is playing: `touch <out dir>/SYNC` takes the worktree's latest source into the
+# snapshot before the next run starts (never during one); `touch <out dir>/STOP` ends the set after
+# the run in hand.
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
@@ -53,6 +56,10 @@ run() { # name policy seconds flags [date]
   local dir="$OUT/$name"
   [ -n "${CUR_ONLY:-}" ] && [ "$CUR_ONLY" != "$name" ] && return 0
   if [ -f "$dir/run.json" ] && grep -q '"verdict"' "$dir/run.json"; then echo "[$(date +%H:%M:%S)] $name: already played, kept"; return 0; fi
+  # between runs, never during one: stop here if asked (touch <out dir>/STOP), or take the worktree's
+  # latest source into the snapshot first (touch <out dir>/SYNC)
+  [ -e "$OUT/STOP" ] && { echo "[$(date +%H:%M:%S)] $name: not played, $OUT/STOP is there"; return 1; }
+  if [ -e "$OUT/SYNC" ]; then "$HERE/cur-snapshot-server.sh" sync | tail -1; rm -f "$OUT/SYNC"; fi
   room || { printf '%s\t%s\tNOT RUN: under %s GiB free for %s minutes\n' "$(date +%H:%M:%S)" "$name" "$NEED_GB" "$WAIT_MIN" | tee -a "$OUT/RESULTS.txt"; return 1; }
   rm -rf "$dir"
   local args=(tidewater "--policy=$policy" --inject "--seconds=$seconds" "--out=$dir")
