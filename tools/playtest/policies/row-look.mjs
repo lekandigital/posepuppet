@@ -11,8 +11,11 @@
 //
 //   node tools/playtest/policies/row-look.mjs <out dir> [url] [flags]
 //   e.g. node tools/playtest/policies/row-look.mjs .local/look http://127.0.0.1:5203
+//   on the box:  tools/playtest/policies/fly-box.sh run 'node tools/playtest/policies/row-look.mjs "$W/out/look"'
+//                (04's fly-box.sh sets FLY_MIRROR and TIDEWATER_URL; then fly-box.sh fetch look)
 import { mkdirSync } from 'node:fs';
 import { launch } from '../lib/browser.mjs';
+import { installMirror, mirrorFresh } from './fly-mirror.mjs';
 const out = process.argv[2] ?? '.local/look';
 const base = process.argv[3] ?? process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5203';
 const flags = process.argv[4] ?? 'crafts=scull,rowboat';
@@ -29,6 +32,9 @@ try {
   await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 90000 }).catch(() => {});
   await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
   await page.waitForTimeout(2500);
+  // on the box the browser presents nothing: 04's mirror paints the engine's finished frame over the canvas
+  const mirror = !!process.env.FLY_MIRROR;
+  if (mirror) console.log('mirror:', JSON.stringify(await page.evaluate(installMirror, { fps: 30 })));
   const wait = (ms) => page.waitForTimeout(ms);
   // what the boat says of herself at the moment of a still (kept beside the picture)
   const facts = (id) => page.evaluate((id) => {
@@ -37,6 +43,7 @@ try {
   }, id);
   const shot = async (name, id) => {
     const file = `${String(++n).padStart(2, '0')}-${name}.jpg`;
+    if (mirror) await page.evaluate(mirrorFresh);
     await page.screenshot({ path: `${out}/${file}`, type: 'jpeg', quality: 86 });
     const f = id ? await facts(id) : null;
     notes.push({ file, ...(f ?? {}) });
