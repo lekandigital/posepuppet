@@ -71,6 +71,8 @@ run() { # name policy seconds flags [date]
   room || { printf '%s\t%s\tNOT RUN: under %s GiB free for %s minutes\n' "$(date +%H:%M:%S)" "$name" "$NEED_GB" "$WAIT_MIN" | tee -a "$OUT/RESULTS.txt"; return 1; }
   rm -rf "$dir"
   local args=(tidewater "--policy=$policy" --inject "--seconds=$seconds" "--out=$dir")
+  # (CUR_FLAGS adds to every run's flags: CUR_FLAGS=world=legacy plays the original island in a build whose default world is the Moanara Isles)
+  [ -n "${CUR_FLAGS:-}" ] && flags="${flags:+$flags&}$CUR_FLAGS"
   [ -n "$flags" ] && args+=("--flags=$flags")
   [ -n "$date" ] && args+=("--date=$date")
   echo "[$(date +%H:%M:%S)] $name: $policy ${flags:+($flags)} ${date:+on $date}"
