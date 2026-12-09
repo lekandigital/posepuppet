@@ -180,6 +180,14 @@ const CARDS = [{ id: 'pod-run', effort: 'steady' }, { id: 'breach-line', effort:
   ok('the limits are the specification\'s: cue 150 ms, dive 0.6 s, surface 1.5 s, dead time 10 s, peak before 80 %', LIMITS.cueMs === 150 && LIMITS.diveMs === 600 && LIMITS.surfaceMs === 1500 && LIMITS.deadS === 10 && LIMITS.peakTo === 0.8, LIMITS);
 }
 
+// ---------------------------------------------------------------- the goal on screen (a proxy)
+{
+  const mk = (silentFrom) => { const rec = record(); rec.events.push({ type: 'event:accept', seq: 8001, g: 20, t: 20000, d: { event: 'pod-run' } }, { type: 'event:end', seq: 8002, g: 44, t: 44000, d: { event: 'pod-run', number: 200, unit: 'm', mark: 2 } }); rec.events.sort((a, b) => a.t - b.t); if (silentFrom !== null) for (const l of rec.log) if (l.u !== undefined && l.t >= silentFrom && l.t <= 44000) l.u = ''; return J(rec); };
+  const shown = mk(null), hidden = mk(20000);
+  ok('an event with a cue up throughout: on screen from the start, no warning', shown.shown.length === 1 && shown.shown[0].share >= 90 && shown.shown[0].firstShownS <= 1 && !has(shown, 'unshown'), shown.shown);
+  ok('PLANTED an event with nothing on screen saying what to do → flagged, and called a proxy', has(hidden, 'unshown:pod-run') && /proxy/.test(hidden.warnings.find((w) => w.id.startsWith('unshown')).text), hidden.shown);
+}
+
 // ---------------------------------------------------------------- ghosts and ladders (lib/ghosts.mjs)
 {
   const { ghostsFromRun, ladders, RIVAL_NAMES } = await import('../lib/ghosts.mjs');

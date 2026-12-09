@@ -14,6 +14,8 @@
 //               exertion and says nothing of how a person would feel.
 //   earned      what the player earned on each event (numbers and marks)
 //   dead        stretches with nothing on screen to do or follow
+//   shown       for each event taken: was a cue or a number on screen, how soon and for how long (a PROXY for
+//               "are goals clear": what was shown, not what would be understood)
 //   stuck       the player working and going nowhere; tracking lost and not found; a run that ran out
 //   frames      pacing, and whether it crept over the run
 //   warnings    the warning signs of GAMEPLAY_VALIDATION.md's table, raised automatically
@@ -265,6 +267,32 @@ export function deadTime({ log, events, fromS = 0, minS = 3 }) {
   return { longestS: stretches.length ? stretches[0].seconds : 0, stretches: stretches.slice(0, 5), haveDigest };
 }
 
+// ---------------------------------------------------------------- was the goal on screen? (a proxy)
+/**
+ * For each event the player took (event:accept … event:end): how soon after it began something was on
+ * screen saying what to do (a cue, a number or a card: the log's `u` digests), and for what share of
+ * the event it stayed. A PROXY for "are goals clear": it says whether words and numbers were there,
+ * not whether a person would understand them.
+ */
+export function shownDuringEvents({ log, events }) {
+  const out = [];
+  const open = {};
+  const digests = log.filter((l) => l.u !== undefined);
+  for (const e of events) {
+    const id = e.d && e.d.event;
+    if (e.type === 'event:accept') open[id] = e.t;
+    else if (e.type === 'event:end' && open[id] !== undefined) {
+      const t0 = open[id]; delete open[id];
+      const D = digests.filter((l) => l.t >= t0 && l.t <= e.t);
+      if (!D.length) { out.push({ event: id, seconds: r((e.t - t0) / 1000), firstShownS: null, share: null }); continue; }
+      const told = (l) => /[cnk]/.test(l.u);
+      const first = D.find(told);
+      out.push({ event: id, seconds: r((e.t - t0) / 1000), firstShownS: first ? r((first.t - t0) / 1000) : null, share: r((100 * D.filter(told).length) / D.length, 0) });
+    }
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- stuck states
 /**
  * position(s) → { x, y, z } of whatever the player is (the adapter says); working(l) → the body is
@@ -334,6 +362,7 @@ export function judge({ log = [], events = [], samples = [], frames = [], adapte
     effort: effortBands({ log, moves }),
     earned: earned(events),
     dead: deadTime({ log, events, fromS }),
+    shown: shownDuringEvents({ log, events }),
     stuck: stuckStates({ log, samples, position: adapter.position, tracking: adapter.channels && adapter.channels.tracking, seconds, done, usesDone }),
     frames: frameTrend(frames),
     memory: memory.length >= 2 ? { firstMB: memory[0].mb, lastMB: memory.at(-1).mb, growthMB: r(memory.at(-1).mb - memory[0].mb), samples: memory.length } : null,
@@ -355,6 +384,7 @@ export function judge({ log = [], events = [], samples = [], frames = [], adapte
     if (o.ratio !== null && (o.ratio < LIMITS.playedShort || o.ratio > LIMITS.playedLong)) W(`length:${i}`, 'Is the outing paced?', `${name}: played ${mmss(o.playedS)} of a planned ${mmss(o.plannedS)} (${Math.round(o.ratio * 100)} %)`);
     if (!o.finished) W(`unfinished:${i}`, 'Can the player recover?', `${name}: not finished`);
   }
+  for (const x of lab.shown) if (x.share !== null && (x.firstShownS === null || x.firstShownS > 5 || x.share < 50)) W(`unshown:${x.event}`, 'Are goals clear?', `${x.event}: ${x.firstShownS === null ? 'nothing was ever on screen saying what to do' : `the first cue or number came ${x.firstShownS} s in and was up for ${x.share} % of the event`} (a proxy: it says what was on screen, not whether it would be understood)`);
   if (lab.dead.longestS > LIMITS.deadS) W('dead', 'Are goals clear?', `${lab.dead.longestS} s with nothing on screen to do or follow (from ${lab.dead.stretches[0].fromS} s; the limit is ${LIMITS.deadS} s)${lab.dead.haveDigest ? '' : ' (this build shows no interface slots to the harness: judged from the bus alone)'}`);
   for (const s of lab.stuck) W(`stuck:${s.kind}`, 'Can the player recover?', `${s.kind}${s.seconds ? ` for ${s.seconds} s` : ''}${s.fromS !== null ? ` from ${s.fromS} s` : ''}${s.where ? ` at (${s.where.x}, ${s.where.z})` : ''}`);
   if (lab.frames && lab.frames.creepPct > LIMITS.creepPct) W('creep', 'Does the world support the play?', `frame time crept from ${lab.frames.firstMs} to ${lab.frames.lastMs} ms over the run (${lab.frames.creepPct} %)`);
@@ -394,6 +424,11 @@ export function renderLab(lab, { where = null } = {}) {
   if (lab.earned.rows.length) for (const x of lab.earned.rows.slice(0, 40)) M.push(`- ${x.atS} s: ${x.what}${x.number !== null && x.number !== undefined ? `: ${x.number} ${x.unit}` : ''}${x.mark !== null && x.mark !== undefined ? ` · mark ${x.mark}` : ''}${x.best ? ' · a best' : ''}`);
   else M.push('- Nothing the bus calls earned.');
   if (lab.earned.leaps) M.push(`- ${lab.earned.leaps} leaps measured; the best ${lab.earned.bestLeapM} m.`);
+  if (lab.shown.length) {
+    M.push('', '### Was the goal on screen during each event? (a proxy for "are goals clear")', '| Event | Seconds | First cue or number after | On screen for |', '|---|---|---|---|');
+    for (const x of lab.shown) M.push(`| ${x.event} | ${x.seconds} | ${x.firstShownS === null ? 'never' : `${x.firstShownS} s`} | ${x.share === null ? '—' : `${x.share} %`} |`);
+    M.push('', 'A proxy: whether a cue, a number or a card was on screen, not whether a person would understand it.');
+  }
   M.push('', '### Nothing to do, and stuck');
   M.push(`- Longest stretch with nothing on screen to do or follow: ${lab.dead.longestS} s${lab.dead.stretches.length ? ` (from ${lab.dead.stretches[0].fromS} s)` : ''}.`);
   if (lab.stuck.length) for (const s of lab.stuck) M.push(`- Stuck: ${s.kind}${s.seconds ? `, ${s.seconds} s` : ''}${s.fromS !== null ? `, from ${s.fromS} s` : ''}.`); else M.push('- No stuck state.');
