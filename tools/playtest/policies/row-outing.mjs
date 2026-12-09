@@ -134,25 +134,26 @@ export default {
     // ---- an event: round the west end of the float, through the day gate, and row what it begins
     const E = A.rowEvents || {};
     if (mem.stage === 'clear') {
-      // west along the shore side of the float, then round its end and out to a point behind the gate
-      const gate = E.gate || { x: 5, z: 32 };
-      const pts = [{ x: 3, z: berth.z - 2.5 }, { x: 0, z: 10 }, { x: gate.x, z: gate.z - 14 }];
-      if (mem.wp === undefined) mem.wp = 0;
-      const p = pts[mem.wp];
-      // a waypoint is made when she is within 5 m of it, or has it abeam within 14 m (a boat that
-      // turns in 12 m would otherwise row round and round a point she passed 6 m off)
-      const dp = Math.hypot(p.x - c.x, p.z - c.z), ep = Math.abs(steerTo(p.x, p.z, c.x, c.z, c.psi, -1).e);
-      if ((dp < 5 || (dp < 14 && ep > 1.4)) && mem.wp < pts.length - 1) mem.wp++;
+      // West along the shore side of the float until she is clear of its end; then onto the gate's
+      // own centreline well short of it, and up the centreline through the posts (a boat that turns
+      // in 12 m cannot be aimed at a gate from the side: twice she crossed its line outside a post)
+      const gate = E.gate || { x: 5, z: 32, width: 12 };
       if (E.active) { mem.stage = 'event'; mem.tEvent = t; L.gateS = +(t - mem.tOut).toFixed(1); L.event = E.active; return { tag: 'through the gate', note: `rowed through the day gate after ${L.gateS} s: ${E.active} begins` }; }
-      if (mem.wp === pts.length - 1 && (dp < 6 || (dp < 12 && ep > 1.4))) mem.through = true;
-      if (t - mem.tOut > 150) return { tag: 'never reached the gate', done: true, note: `no event after 150 s of rowing (today: ${E.today}; at ${c.x.toFixed(0)}, ${c.z.toFixed(0)})` };
-      // past the gate's line and nothing began: she went outside a post. Come round and line up again
-      if (mem.through && c.z > gate.z + 6) { mem.through = false; mem.wp = 1; L.gateMisses = (L.gateMisses || 0) + 1; return { tag: 'missed the gate', note: `passed the gate's line at x ${c.x.toFixed(1)} (the posts are ${gate.width / 2} m either side of ${gate.x}) and nothing began: coming round again` }; }
-      const q = mem.through ? { x: gate.x, z: gate.z + 16 } : pts[mem.wp];
+      if (t - mem.tOut > 260) return { tag: 'never reached the gate', done: true, note: `no event after 260 s of rowing (today: ${E.today}; at ${c.x.toFixed(0)}, ${c.z.toFixed(0)})` };
+      if (!mem.clearOfFloat && (c.x < 9 || c.z > 4)) mem.clearOfFloat = true;
+      // where she crossed the gate's line, for the record
+      if (mem.lastZ !== undefined && mem.lastZ < gate.z && c.z >= gate.z) mem.crossX = c.x;
+      mem.lastZ = c.z;
+      // past the line and nothing began: she went outside a post. Go back down and line up again
+      if (!mem.again && c.z > gate.z + 6) { mem.again = true; L.gateMisses = (L.gateMisses || 0) + 1; return { tag: 'missed the gate', note: `crossed the gate's line at x ${(mem.crossX ?? c.x).toFixed(1)} (the posts are at ${gate.x - gate.width / 2} and ${gate.x + gate.width / 2}) and nothing began: going round again` }; }
+      if (mem.again && c.z < gate.z - 20) mem.again = false;
+      const q = !mem.clearOfFloat ? { x: 6, z: berth.z - 2.5 }
+        : mem.again ? { x: gate.x + (c.x < gate.x ? -16 : 16), z: gate.z - 26 }
+        : { x: gate.x, z: Math.min(c.z + 9, gate.z + 16) };
       const st = steerTo(q.x, q.z, c.x, c.z, c.psi, -1);
       // with the mark well off the bow, do as a sculler does: stop rowing and trail the inside blade
       if (Math.abs(st.e) > 0.9 && c.speed > 0.8) return { tag: 'swinging round on a trailed blade', pose: { leanX: st.lean > 0 ? 12 : -12 } };
-      return stroke(goal.spm, st.lean, mem.through ? 'rowing through the day gate' : 'rowing round the float to the gate');
+      return stroke(goal.spm, st.lean, !mem.clearOfFloat ? 'rowing clear of the float' : mem.again ? 'going round to line up again' : 'rowing up the gate\'s centreline');
     }
     if (mem.stage === 'event') {
       L.eventPhase = E.phase;
