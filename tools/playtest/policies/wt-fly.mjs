@@ -311,7 +311,12 @@ try {
   const log = await page.evaluate(() => window.__WT);
   const bus = await page.evaluate(() => (window.__ARCADE.state(['bus']).bus || []).map((e) => `${e.type}${e.data && e.data.what ? ':' + e.data.what : ''}`));
   const air = log.filter((x) => x.mode === 'air');
-  result = { ...result, ok: errors.length === 0, end: { mode: s.c.mode, kmh: s.c.kmh, height: s.c.height, phase: s.c.phase }, samples: log.length, seconds: log.length ? log[log.length - 1].t : 0,
+  // the arrival (the pieces that come back onto the water): how fast she was sinking in her last tenth of a second in
+  // the air, and whether it cost her anything (04 judges the touchdown; a hard one is on her damage account)
+  const alit = s.c.mode === 'water' && air.length > 0 && profile === 'mouseAim';
+  const arrival = alit ? { sinkMs: Math.round(-air[air.length - 1].vs * 10) / 10, kmh: air[air.length - 1].kmh, hard: !!(s.f.damage && (s.f.damage.airframe > 0 || s.f.damage.engine > 0)), firmCountedBy04: s.c.stats ? s.c.stats.firm : null } : null;
+  if (arrival) note(`arrival: sinking ${arrival.sinkMs} m/s at ${arrival.kmh} km/h, hard=${arrival.hard}`);
+  result = { ...result, arrival, ok: errors.length === 0 && !(arrival && arrival.hard), end: { mode: s.c.mode, kmh: s.c.kmh, height: s.c.height, phase: s.c.phase }, samples: log.length, seconds: log.length ? log[log.length - 1].t : 0,
     flown: { secondsInAir: Math.round(air.length / 10), topKmh: Math.max(0, ...air.map((x) => x.kmh)), topM: Math.max(0, ...air.map((x) => x.h)), gMax: Math.max(0, ...air.map((x) => x.g || 0)), gMin: Math.min(9, ...air.map((x) => (x.g === undefined ? 9 : x.g))), bankMaxDeg: Math.round(Math.max(0, ...air.map((x) => Math.abs(x.phi || 0))) / DEG), alphaMaxDeg: Math.round((Math.max(0, ...air.map((x) => x.alpha || 0)) / DEG) * 10) / 10 },
     mishaps: bus.filter((e) => e.includes('mishap')).length, busTail: bus.slice(-12), errors, missing, notes };
   writeFileSync(`${out}/samples.json`, JSON.stringify(log));

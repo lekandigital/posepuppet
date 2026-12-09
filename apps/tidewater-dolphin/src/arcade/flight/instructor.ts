@@ -121,6 +121,14 @@ export const HAND_BACK_S = 0.18;
 export const SINK_KIND = 1.4;
 /** too fast to alight, the ground assistance holds her this far off the surface, m (04's flying aid holds off at 3.5) */
 export const HOLD_OFF_M = 3.5;
+/** the flare: close to the surface her sink may be no more than her height over this many seconds (on top of SINK_KIND).
+ *  Without it the last metres allowed a sink her path, a third of a second behind the stick, could not shed in time */
+export const FLARE_S = 1.6;
+/** seconds in which the ground assistance brings her sink back inside what it allows */
+export const GROUND_S = 0.5;
+/** the approach: low, sinking and with little power she is kept this many times her stalling speed, so that there is
+ *  something to flare with (held at the edge of the stall with the throttle closed she arrives with nothing, and hard) */
+export const APPROACH_V = 1.3;
 /** a correction downward smaller than this is pushed for; a larger one is rolled over and pulled for (with a margin so it does not dither) */
 export const PUSH_UNDER = 24 * DEG;
 
@@ -169,29 +177,34 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
   // alight (over ALIGHT_MAX times her stalling speed) she is held a few metres off; slower, she is let down
   // at a sink a float takes kindly. With the power on and the aim not below the horizon she is not let down at
   // all (the climb away after lift-off).
-  let ground = 0, bankMax = Math.PI;
+  let ground = 0, bankMax = Math.PI, flare = 0;
   if (R.groundAssist) {
-    const sink = -s.v.y, fast = V > ALIGHT_MAX * A.stall;
-    const floor = fast ? HOLD_OFF_M : 0;
-    const kind = fast ? 0 : power > 0.35 && aim.y > -0.01 ? 0.3 : SINK_KIND;
+    const sink = -s.v.y;
+    // (too fast to alight she is held off; the change from one to the other is made over a tenth of her stalling speed)
+    const fast = sstep(ALIGHT_MAX, ALIGHT_MAX + 0.1, V / A.stall);
+    const floor = fast * HOLD_OFF_M;
+    const kind = (1 - fast) * (power > 0.35 && aim.y > -0.01 ? 0.3 : SINK_KIND);
     const nAero = (qS * A.clAlpha * R.alpha * A.alphaStall) / A.W;
     const have = Math.max(0.8 * (Math.min(R.gMax, nAero) - 1) * G0, 0.5), brake = 0.4 * have;
     // (her path answers the stick a third of a second late: that much of the room is already spent)
     const room = Math.max(surf.height - floor - 0.3 * Math.max(sink, 0), 0);
-    const allowed = kind + Math.sqrt(2 * brake * room);
-    const over = sink - allowed + Math.max(floor - surf.height, 0) * 0.8;
-    const near = sstep(-(1.5 + 0.3 * allowed), 0, over);
-    if (near > 0) {
-      // the world's up, across her nose (the way her lift has to point to raise her path)
-      const gh = Math.max(Math.hypot(_g.x, _g.y), 0.2), wu = _g.y / gh, wr = -_g.x / gh;
-      const down = aUp * wu + aRight * wr;
-      if (down < 0) { aUp -= near * down * wu; aRight -= near * down * wr; }
-      // on the limit she needs the braking itself; past it, more in proportion
-      const pull = Math.min(near * (room > 0.5 ? brake : 0) + 3 * Math.max(over, 0), 1.5 * have);
-      aUp += pull * wu; aRight += pull * wr;
-      ground = near;
-      if (over > -0.5) st.limiter = 'ground';
-    }
+    const byBrake = Math.sqrt(2 * brake * room), byFlare = room / FLARE_S;
+    // (under the hold-off height the allowance is a climb back up to it)
+    const allowed = kind + Math.min(byBrake, byFlare) - 0.8 * Math.max(floor - surf.height, 0);
+    // the flare proper: her sink has come to within two metres a second of what her height over FLARE_S allows
+    flare = sstep(-2, 0, sink - (kind + byFlare));
+    // The least upward acceleration of her path that keeps her inside that: back to the allowed sink within
+    // GROUND_S, plus what the allowance itself loses as she comes down. Far inside it this is a large negative
+    // number and the aim is free; near it the aim's asking downward is trimmed smoothly; past it she is pulled up.
+    // (It was once a blend that let the aim's whole push back in the moment she was inside the allowance: three
+    // metres up and fast, that was a dive of six metres a second onto the water, and a hard arrival.)
+    const slope = byBrake < byFlare ? brake / Math.max(byBrake, 0.5) : 1 / FLARE_S;
+    const least = Math.min((sink - allowed) / GROUND_S + Math.max(sink, 0) * slope, 1.5 * have);
+    const gh = Math.max(Math.hypot(_g.x, _g.y), 0.2), wu = _g.y / gh, wr = -_g.x / gh;
+    const asked = aUp * wu + aRight * wr;
+    if (asked < least) { aUp += (least - asked) * wu; aRight += (least - asked) * wr; }
+    ground = sstep(-(1.5 + 0.3 * Math.max(allowed, 0)), 0, sink - allowed);
+    if (asked < least && sink - allowed > -0.5) st.limiter = 'ground';
     // close to the surface the bank is limited (a wingtip is half a span away); a few spans up it is not
     const k = sstep(0.6 * surf.span, 5 * surf.span, surf.height);
     bankMax = k >= 1 ? Math.PI : (12 + 68 * k) * DEG;
@@ -222,15 +235,26 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
 
   // ---- 3. and 2. the load: what her lift can give of that force as she is now, inside the wing and the structure
   const aLim = R.alpha * A.alphaStall;
-  const nAeroMax = (qS * A.clAlpha * aLim) / A.W, nAeroMin = -(qS * A.clAlpha * aLim * NEG_STALL) / A.W;
+  // the approach (ground assistance): low and with little power, the aim may not hold her at the edge of the
+  // stall. Her angle of attack is kept to the one that flies APPROACH_V times her stalling speed, so she glides down
+  // with speed in hand; all of it is given back as the flare begins, which is what the speed was kept for. (Only the
+  // flare gives it back: sinking fast while still high and slow is a reason to keep the speed coming, not to pull.)
+  // "Low" is by the height that speed costs her: v2 / 2g, a little over one and a half times it
+  let aTop = aLim, approach = 0;
+  if (R.groundAssist) {
+    const hE = (A.stall * A.stall) / (2 * G0);
+    approach = (1 - sstep(1.6 * hE, 2.4 * hE, surf.height)) * (1 - sstep(0.25, 0.5, power)) * (1 - flare);
+    aTop = aLim - approach * Math.max(0, aLim - A.alphaStall / (APPROACH_V * APPROACH_V));
+  }
+  const nAeroMax = (qS * A.clAlpha * aTop) / A.W, nAeroMin = -(qS * A.clAlpha * aLim * NEG_STALL) / A.W;
   let n = fUp / G0;
   // while she is rolling toward a force that is beside or behind her lift, she waits unloaded
   if (!st.pushing) n = Math.max(n, GAINS.unload);
   const nHi = Math.min(R.gMax, nAeroMax), nLo = Math.max(R.gMin, nAeroMin, st.pushing ? R.pushG : -99);
-  if (n > nHi) { st.limiter = st.limiter || (R.gMax < nAeroMax ? 'g' : 'alpha'); n = nHi; }
+  if (n > nHi) { st.limiter = st.limiter || (R.gMax < nAeroMax ? 'g' : approach > 0.5 ? 'approach' : 'alpha'); n = nHi; }
   if (n < nLo) n = nLo;
   st.nCmd = n;
-  const aCmd = clamp((n * A.W) / (qS * A.clAlpha), -aLim * NEG_STALL, aLim);
+  const aCmd = clamp((n * A.W) / (qS * A.clAlpha), -aLim * NEG_STALL, aTop);
 
   // ---- pitch: the elevator that trims at that angle, plus the pitch rate the turn needs, plus damping
   const qPath = ((n - _g.y) * G0) / V;

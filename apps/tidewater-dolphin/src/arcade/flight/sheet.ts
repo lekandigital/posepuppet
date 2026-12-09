@@ -123,6 +123,7 @@ export function buildSheet(settings: FlightSettings, onChange: () => void, doc: 
 
     body.appendChild(el('h3', 'Camera'));
     range(body, 'Shake', 'Engine, buffet near the stall, a firm arrival', 0, 2, 0.05, () => S.shake, (v) => { S.shake = v; });
+    range(body, 'Camera distance', 'wing spans behind her; smaller is closer', 1.1, 3, 0.05, () => S.camDistance, (v) => { S.camDistance = v; }, (v) => v.toFixed(2));
     range(body, 'Horizon follows her bank', '0 keeps it level', 0, 0.35, 0.01, () => S.horizonRoll, (v) => { S.horizonRoll = v; });
     range(body, 'Wider view at speed', 'degrees, toward her top speed', 0, 8, 0.5, () => S.speedFov, (v) => { S.speedFov = v; }, (v) => v.toFixed(1));
     check(body, 'Cockpit view banks with her', 'Off: the horizon stays level, as it does when a body flies', () => S.cockpitRoll, (v) => { S.cockpitRoll = v; });

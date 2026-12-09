@@ -18,7 +18,7 @@ import { defineModule } from '../kernel';
 import type { Arcade } from '../index';
 import type { Sortie } from '../craft/seaplane/Sortie';
 import type { Seat } from '../craft/seaplane/seats';
-import { aero } from '../craft/seaplane/FlightPhysics';
+import { aero, ALIGHT_MAX } from '../craft/seaplane/FlightPhysics';
 import { Vector3 } from '../world/kit.js';
 import { Flyer } from './flyer';
 import { Controls, padInput, sanitize, PROFILE_NAMES, type FlightSettings, type RawInput, type Profile } from './controls';
@@ -214,7 +214,7 @@ export default defineModule({
           const outer = ((x: number, y: number, z: number) => { const hit = inner(x, y, z); if (hit && core.s.mode === 'water' && ctx.now - state.bumpAt > 1.5 && core.s.v > 3) { state.bumpAt = ctx.now; damageBump(DAMAGE_RULES[settings.preset], f.damage, core.s.v, f.events); } return hit; }) as typeof inner;
           outer.flight = true; I.collide = outer;
         }
-        cam.T.roll = settings.horizonRoll;
+        cam.T.roll = settings.horizonRoll; cam.T.dist = settings.camDistance;
         const by = conv ? 'conventional' : 'body';
         if (by !== state.lastBy) { state.lastBy = by; k.bus.emit('flight:control', { craft: p.id, by, profile: settings.profile, preset: settings.preset }); }
         // (a body on the rigid aircraft: 04 draws her, at the attitude the rigid body gives it; her surfaces are shown where the rigid body's are)
@@ -264,6 +264,9 @@ export default defineModule({
         }
         if (mouseProfile && !locked()) return { key: '◎', text: 'Click the picture to take the mouse again' };
         if (f.inst.limiter === 'spin') return { key: '…', text: 'Spinning: the Instructor is recovering her' };
+        // held off the water by the ground assistance because she is too fast to alight: say what lets her down
+        if (settings.profile === 'mouseAim' && settings.groundAssist && f.rigid && core.height < 8 && f.inst.ground > 0.5 && f.cmd.aim.y < 0 && f.cmd.throttle > 0.05 && f.air.V > ALIGHT_MAX * aero(core.a).stall)
+          return { key: key('throttleDown'), text: `Too fast to alight: she is held off the water. Close the throttle (hold ${key('throttleDown')}) and she is let down` };
         return null;
       };
       p.help = () => {

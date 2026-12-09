@@ -55,8 +55,8 @@ export interface CameraTune {
 
 export const CAMERA: CameraTune = {
   fov: 55, fovCockpit: 64, fovZoom: 30, fovCockpitZoom: 34,
-  dist: 2.4, closeK: 0.6, zoomK: 0.8,
-  above: 7, aimAbove: 1.5, roll: 0.1,
+  dist: 1.5, closeK: 0.65, zoomK: 0.8,
+  above: 10, aimAbove: 1.5, roll: 0.1,
   hAim: 0.045, hLag: 0.26, hLevel: 0.22, hLook: 0.1, hZoom: 0.11, hBoom: 0.3, viewS: 0.4,
   lagMax: 0.3, hFollow: 0.2, lookUp: 80, lookDown: 70,
   seaClear: 0.6, seaLead: 0.35, seaFall: 0.5, seaRateMax: 4,

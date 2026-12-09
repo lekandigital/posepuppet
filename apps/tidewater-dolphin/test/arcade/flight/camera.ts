@@ -30,9 +30,18 @@ const toward = (o: CamPose, p: V3): V3 => { const d = v3(p.x - o.pos.x, p.y - o.
   const o = run(cam, I, 2);
   const a = { ...project(o, I.aim!, 16 / 9, sp) }, p = { ...project(o, toward(o, I.pos), 16 / 9, sp) };
   const dist = Math.hypot(o.pos.x - I.pos.x, o.pos.y - I.pos.y, o.pos.z - I.pos.z);
-  ok('settled: the aim is drawn just above the centre, the aircraft below it, behind her at about 2.4 spans, horizon level',
+  ok('settled: the aim is drawn just above the centre, the aircraft below it, behind her at the distance set (in spans), horizon level',
     Math.abs(a.x) < 0.01 && a.y > 0.01 && a.y < 0.12 && p.y < -0.12 && p.y > -0.5 && Math.abs(p.x) < 0.01 && Math.abs(dist / I.span - CAMERA.dist) < 0.15 && Math.abs(rollOf(o)) < 0.1 && o.pos.z < I.pos.z,
     { aimY: r2(a.y), aircraftY: r2(p.y), spans: r2(dist / I.span), fov: o.fov });
+  // (Lekan, 2026-12-09, looking at the first stills at 2.4 spans: "the plane needs to be closer to the camera like War
+  // Thunder". At 1.5 spans her wings take about a third of the picture's width, and the ring is clear of her fin)
+  const tipL = { ...project(o, toward(o, v3(I.pos.x - I.span / 2, I.pos.y, I.pos.z)), 16 / 9, sp) }, tipR = { ...project(o, toward(o, v3(I.pos.x + I.span / 2, I.pos.y, I.pos.z)), 16 / 9, sp) };
+  const fin = { ...project(o, toward(o, v3(I.pos.x, I.pos.y + 0.17 * I.span, I.pos.z - 0.45 * I.span)), 16 / 9, sp) };
+  const wide = Math.abs(tipL.x - tipR.x) / 2;
+  ok('her wings take about a third of the width of the picture (close, as War Thunder has her), and the aim is clear above her fin', wide > 0.3 && wide < 0.42 && a.y - fin.y > 0.04, { shareOfWidth: r2(wide), aimAboveFin: r2(a.y - fin.y) });
+  // the distance is the player's to set
+  const far = new FlightCamera(); far.T.dist = 2.4; const of = run(far, input(), 2);
+  ok('set further back in the sheet she is smaller', Math.abs(Math.hypot(of.pos.y - 300, of.pos.z - 80 * 2) / 9.14 - 2.4) < 0.15, { spans: r2(Math.hypot(of.pos.y - 300, of.pos.z - 80 * 2) / 9.14) });
 }
 
 // ---- any shape of picture: the marks are directions, so the aim sits in the same place across a wide screen and a tall one

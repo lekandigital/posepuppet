@@ -183,8 +183,51 @@ for (const id of PLANES) {
       aim(r, r.aimPsi, -4 * DEG);
       fly(r, 60, (q) => q.sortie.s.mode === 'water' || q.events.includes('mishap'));
       const down = r.events.find((e) => e.startsWith('alighted'));
-      ok(`${tag}: throttle closed and the aim just under the horizon: she comes down onto the water (04's touchdown rule decides it)`, !!down && !r.events.includes('mishap') && r.sortie.s.mode === 'water' && !r.flyer.rigid,
+      ok(`${tag}: throttle closed and the aim just under the horizon: she comes down onto the water (04's touchdown rule decides it)`, !!down && down === 'alighted' && !r.events.includes('mishap') && r.sortie.s.mode === 'water' && !r.flyer.rigid,
         { arrival: down ?? 'none', events: r.events.filter((e) => e !== 'throttle').slice(-3), kmh: Math.round(r.sortie.s.v * 3.6) });
+    }
+
+    // ---- an alighting however the ring is left. Throttle closed at 300 m and twice her stalling speed, the ring 8 and 4
+    // degrees under the horizon, on it, and 10 and 25 degrees above it; and one in a wind.
+    // (Found in the browser flights of 2026-12-09: with the ring left above the horizon and the throttle closed she was
+    // held at the edge of her stall, came down at four to six metres a second with nothing to flare with, and 04 called
+    // every arrival hard. The steeper approaches arrived hard too, out of a pitching hold-off.) The ground assistance
+    // keeps approach speed in hand, flares, and lets her down: none of these may be an arrival 04 calls hard.
+    {
+      const rows: Record<string, unknown> = {};
+      let all = true, worst = 0;
+      const cases: { name: string; elev: number; throttle?: number; wind?: { x: number; z: number } }[] = [
+        { name: '8 under', elev: -8 }, { name: '4 under', elev: -4 }, { name: 'on the horizon', elev: 0 }, { name: '10 above', elev: 10 }, { name: '25 above', elev: 25 },
+        { name: '4 under, wind 7 m/s across and behind', elev: -4, wind: { x: 5, z: -5 } },
+      ];
+      for (const c of cases) {
+        const r = rig(id, preset, { wind: c.wind }); airborne(r, { height: 300, fast: 2, throttle: c.throttle ?? 0 });
+        aim(r, r.aimPsi, c.elev * DEG);
+        let sink = 0, v = 0;
+        fly(r, 500, (q) => { const s = q.sortie.s; if (s.mode === 'air') { sink = -s.vs; v = s.v; } return s.mode === 'water' || q.events.includes('mishap'); });
+        const clean = r.events.includes('alighted') && !r.events.includes('alighted-hard') && !r.events.includes('mishap') && r.flyer.damage.airframe === 0;
+        all &&= clean; worst = Math.max(worst, sink);
+        rows[c.name] = `${clean ? 'clean' : r.events.filter((e) => e !== 'throttle').slice(-2).join('/')}, sink ${r1(sink)} m/s at ${r1(v / A.stall)} of her stalling speed`;
+      }
+      ok(`${tag}: throttle closed and the ring left anywhere from 8 degrees under the horizon to 25 above it (and in a wind): every arrival is one 04 does not call hard, at under 2 m/s`, all && worst < 2, rows);
+      // with power on she is too fast to alight and is held off the water (04's rule for its own aid); throttle closed, she is let down
+      {
+        const r = rig(id, preset); airborne(r, { height: 120, fast: 2, throttle: 0.3 });
+        aim(r, r.aimPsi, -3 * DEG);
+        let low = 9e9;
+        fly(r, 90, (q) => { if (q.t > 60) low = Math.min(low, q.sortie.height); return q.sortie.s.mode === 'water' || q.events.includes('mishap'); });
+        const held = r.sortie.s.mode === 'air' && low > 2 && low < 7 && r.sortie.s.v > 1.5 * A.stall;
+        r.flyer.cmd.throttle = 0;
+        let sink = 0;
+        fly(r, 120, (q) => { const s = q.sortie.s; if (s.mode === 'air') sink = -s.vs; return s.mode === 'water' || q.events.includes('mishap'); });
+        ok(`${tag}: three tenths power and the ring just under the horizon: too fast to alight, she is held a few metres off the water; throttle closed, she slows and is let down, an alighting 04 does not call hard`,
+          held && r.events.includes('alighted') && !r.events.includes('alighted-hard') && !r.events.includes('mishap') && sink < 2, { heldAtM: r1(low), sink: r1(sink), events: r.events.filter((e) => e !== 'throttle').slice(-2) });
+      }
+      // and it is the assistance that does it: without it, the ring left above the horizon is a hard arrival or worse
+      const r = rig(id, preset); r.flyer.groundAssist = false; airborne(r, { height: 300, fast: 2, throttle: 0 });
+      aim(r, r.aimPsi, 10 * DEG);
+      fly(r, 500, (q) => q.sortie.s.mode === 'water' || q.events.includes('mishap'));
+      ok(`${tag}: with the ground assistance off, the same closed throttle and the ring 10 degrees up ends hard or worse (as it would in any aircraft)`, r.events.includes('alighted-hard') || r.events.includes('mishap'), { events: r.events.filter((e) => e !== 'throttle').slice(-2) });
     }
   }
 }

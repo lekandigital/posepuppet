@@ -77,6 +77,8 @@ export interface FlightSettings {
   directGuard: boolean;
   /** camera: shake 0..2, the share of her bank the horizon takes on 0..0.35, the cockpit view banks with her */
   shake: number; horizonRoll: number; cockpitRoll: boolean;
+  /** how far behind her the chase camera sits, in wing spans */
+  camDistance: number;
   /** camera: degrees the external view widens as she nears her top speed (0 = never) */
   speedFov: number;
   /** a body in view may take the aircraft when the mouse and keys are idle (Tidewater's way). Off: it never does */
@@ -99,7 +101,7 @@ export function defaultSettings(): FlightSettings {
     sensitivity: 1, invertY: false, curve: 1, smoothing: 0,
     stickSensitivity: 1, stickCentre: 0,
     groundAssist: true, spinGuard: true, directGuard: true,
-    shake: 1, horizonRoll: 0.1, cockpitRoll: true, lookSensitivity: 1, speedFov: 4, bodyModel: 'rigid', bodyFlies: true,
+    shake: 1, horizonRoll: 0.1, camDistance: 1.5, cockpitRoll: true, lookSensitivity: 1, speedFov: 4, bodyModel: 'rigid', bodyFlies: true,
     gamepad: true, deadzone: 0.12, padCurve: 1.5, bindings,
   };
 }
@@ -116,7 +118,7 @@ export function sanitize(raw: unknown): FlightSettings {
     sensitivity: num('sensitivity', 0.1, 5), invertY: bool('invertY'), curve: num('curve', 0.6, 2.5), smoothing: num('smoothing', 0, 0.2),
     stickSensitivity: num('stickSensitivity', 0.1, 5), stickCentre: num('stickCentre', 0, 4),
     groundAssist: bool('groundAssist'), spinGuard: bool('spinGuard'), directGuard: bool('directGuard'),
-    shake: num('shake', 0, 2), horizonRoll: num('horizonRoll', 0, 0.35), cockpitRoll: bool('cockpitRoll'), lookSensitivity: num('lookSensitivity', 0.1, 5),
+    shake: num('shake', 0, 2), horizonRoll: num('horizonRoll', 0, 0.35), camDistance: num('camDistance', 1.1, 3), cockpitRoll: bool('cockpitRoll'), lookSensitivity: num('lookSensitivity', 0.1, 5),
     speedFov: num('speedFov', 0, 8), bodyModel: r.bodyModel === 'classic' ? 'classic' : 'rigid', bodyFlies: bool('bodyFlies'), padCurve: num('padCurve', 1, 3),
     gamepad: bool('gamepad'), deadzone: num('deadzone', 0, 0.5), bindings: d.bindings,
   };
