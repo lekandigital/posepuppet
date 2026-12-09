@@ -110,8 +110,9 @@ for ( const id of planes ) {
 
 			minCoastOnRun = Math.min( minCoastOnRun, s.coast );
 			// hold the line south with small stick inputs (the torque swings her)
-			await key( 'KeyA', err > 0.06 );
-			await key( 'KeyD', err < - 0.06 );
+			// (running south, east is to her left: east of the line wants stick right, D)
+			await key( 'KeyD', err > 0.05 );
+			await key( 'KeyA', err < - 0.05 );
 
 		} else {
 
