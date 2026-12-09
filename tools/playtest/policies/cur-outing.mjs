@@ -297,19 +297,38 @@ export default {
     mem.armsUpAt = 0;
     const boat = A.mode === 'arcade' ? A.craft : null;
     if (boat) {
-      // rowing: reach-and-pull strokes, leaning to steer (the boat turns the way the lean goes)
-      const bs = (x, z) => { let e = Math.atan2(x - boat.x, z - boat.z) - boat.psi; e = Math.atan2(Math.sin(e), Math.cos(e)); return clamp(e * 22, -12, 12); };
+      // Rowing, as Keel's own rowing policy does it (tw-row.mjs, which passes): reach-and-pull
+      // strokes; a rowed boat turns AWAY from the lean; out from behind the float by its west end
+      // before heading anywhere; home to a point beside her berth, easy strokes in, let her run
+      // down, both arms up. (The first three hand-over runs: steered the dolphin it had left; boarded
+      // the seaplane beside her; leaned the wrong way and rowed at the float for a quarter of an hour.)
+      const berth = (A.berths || {})[boat.id] || { x: boat.x, z: boat.z };
+      const to = (x, z) => { let e = Math.atan2(x - boat.x, z - boat.z) - boat.psi; e = Math.atan2(Math.sin(e), Math.cos(e)); return { e, lean: clamp(-e * 22, -12, 12) }; };
+      if (mem.boatId !== boat.id) { mem.boatId = boat.id; mem.boatT = t; mem.landSide = undefined; mem.stopT = undefined; }
+      if (t - mem.boatT < 2) return { tag: 'settling in the boat' };
       if (phase === 'ashore') {
-        const d = aim ? Math.hypot(aim.x - boat.x, aim.z - boat.z) : 99;
-        if (d < 9 || /step off/i.test((more('prompt') || {}).text || '')) {
-          if (boat.speed > 0.7) return { tag: 'letting her run down' };
+        if (mem.landSide === undefined) mem.landSide = boat.z > berth.z + 4 ? 1 : -1;
+        const home = { x: berth.x - 9, z: mem.landSide > 0 ? berth.z + 9.5 : berth.z - 5 };
+        const st = to(home.x, home.z), dh = Math.hypot(home.x - boat.x, home.z - boat.z);
+        if (dh < 9 || mem.stopT !== undefined) {
+          if (mem.stopT === undefined) mem.stopT = t;
+          if (boat.speed > 1.2 && t - mem.stopT < 20) return { tag: 'easy: running down', pose: { crouch: boat.speed > 2 ? 0.7 : 0 } };
           return { tag: 'both arms up (step off)', pose: { armsOut: 1, armsUp: 1 } };
         }
-        return { tag: 'rowing home', pose: { leanX: aim ? bs(aim.x, aim.z) : 0 }, row: { spm: 24, amp: 1 } };
+        if (dh < 30) {
+          if (Math.abs(st.e) > 0.5 && boat.speed > 0.8) return { tag: 'swinging round on a trailed blade', pose: { leanX: st.lean > 0 ? 12 : -12 } };
+          return { tag: 'easy strokes in', pose: { leanX: st.lean }, row: { spm: 18, amp: 0.6 } };
+        }
+        return { tag: 'rowing home', pose: { leanX: st.lean }, row: { spm: 24, amp: 1 } };
       }
-      const tx = phase === 'gate' && C.gate ? C.gate.x + Math.sin(C.gate.psi) * 10 : aim ? aim.x : boat.x, tz = phase === 'gate' && C.gate ? C.gate.z + Math.cos(C.gate.psi) * 10 : aim ? aim.z : boat.z;
-      return { tag: phase === 'event' ? `rowing (${C.event})` : 'rowing', pose: { leanX: bs(tx, tz) }, row: { spm: phase === 'event' ? 26 : 22, amp: 1 } };
+      mem.stopT = undefined; mem.landSide = undefined;
+      // clear the float first: west along its shore side, then out
+      const clear = boat.x < 9 || boat.z > 4 || t - mem.boatT > 42;
+      const tgt = !clear ? { x: 4, z: berth.z - 3 } : phase === 'gate' && C.gate ? { x: C.gate.x + Math.sin(C.gate.psi) * 12, z: C.gate.z + Math.cos(C.gate.psi) * 12 } : aim ? aim : { x: boat.x + Math.sin(boat.psi) * 30, z: boat.z + Math.cos(boat.psi) * 30 };
+      const st = to(tgt.x, tgt.z);
+      return { tag: !clear ? 'rowing clear of the float' : phase === 'event' ? `rowing (${C.event})` : phase === 'gate' ? 'rowing to the gate' : 'rowing', pose: { leanX: st.lean }, row: { spm: phase === 'event' ? 26 : 24, amp: 1 } };
     }
+    mem.boatId = undefined;
 
     // ---- an event
     if (phase === 'event' && C.run) {
