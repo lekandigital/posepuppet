@@ -142,6 +142,9 @@ function tick(): void {
     const t = st.due;
     st.due += st.stepMs;
     st.step++;
+    // when this step really ran (a busy page runs a step later than it was due; the bus stamps real time, so a
+    // move must be stamped with it too, or every answer looks later than it was by however late the step ran)
+    const ran = Math.round(now + (performance.now() - st.t0 - now));
     attachBus();
     let s: any = null;
     try { s = st.sampler ? st.sampler() : null; } catch (e) { if (st.errors.length < 10) st.errors.push(`sampler: ${String(e)}`); }
@@ -170,7 +173,7 @@ function tick(): void {
       }
       holdKeys(cmd.done ? [] : keys);
       if (mouse && (mouse.dx || mouse.dy)) moveMouse(mouse);
-      st.log.push({ t: Math.round(t), tag: cmd.tag ?? '', keys: [...st.held].join(' '),
+      st.log.push({ t: Math.round(t), rt: ran, tag: cmd.tag ?? '', keys: [...st.held].join(' '),
         want: { lx: +(want.pose?.leanX ?? 0).toFixed(1), ly: +(want.pose?.leanY ?? 0).toFixed(1), kick: want.kick?.hz ?? 0, row: want.row?.spm ?? 0, march: want.march?.hz ?? 0, fwd: want.pose?.handsFwd ?? 0, out: want.pose?.armsOut ?? 0, cr: want.pose?.crouch ?? 0 },
         body: { lx: 0, ly: 0 }, sig: { lx: 0, ly: 0, conf: 0, swim: null, stroke: null, gait: null, ev: [] }, ...(told !== undefined ? { u: told } : {}) });
       continue;
@@ -202,7 +205,7 @@ function tick(): void {
       } catch (e) { if (st.errors.length < 10) st.errors.push(String(e)); }
     }
     const entry: any = {
-      t: Math.round(t), tag: want.tag ?? '',
+      t: Math.round(t), rt: ran, tag: want.tag ?? '',
       want: { lx: +(want.pose?.leanX ?? 0).toFixed(1), ly: +(want.pose?.leanY ?? 0).toFixed(1), kick: want.kick?.hz ?? 0, row: want.row?.spm ?? 0, march: want.march?.hz ?? 0, fwd: want.pose?.handsFwd ?? 0, out: want.pose?.armsOut ?? 0, cr: want.pose?.crouch ?? 0 },
       body: { lx: +truth.pose.leanX.toFixed(1), ly: +truth.pose.leanY.toFixed(1) },
       // what the body did (after the persona and its own limits): crouch, arms up, arms out, the rhythm in hand and its

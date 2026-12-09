@@ -113,6 +113,12 @@ const has = (lab, id) => lab.warnings.some((w) => w.id.startsWith(id));
   // 2. a late cue: 400 ms
   const lab = J(record({ game: { cueMs: 400 } }));
   ok('PLANTED a cue 400 ms after the squat → flagged as over 150 ms', has(lab, 'slow:squat') && has(lab, 'slow:stand'), lab.warnings.map((w) => w.text));
+  const sh = J(record({ game: { cueMs: 400 } }), { pressure: ['shared'] });
+  ok('the same on a run that shared the graphics card: said, and not held to the limit', !has(sh, 'slow:') && sh.notJudged.length >= 2 && /repeat alone/.test(sh.notJudged[0]), sh.notJudged);
+  // a busy page runs its steps late: a move is timed by when its step really ran
+  const late = record(); for (const l of late.log) l.rt = l.t + 60; for (const e of late.events) e.t += 60; for (const x of late.samples) x.t += 60;
+  const rowL = J(late).responses.rows.find((x) => x.move === 'squat' && x.answer.startsWith('the cue'));
+  ok('steps that ran 60 ms late (with the game answering 60 ms later too) give the same response time, not 60 ms more', Math.abs(rowL.medianMs - J(record()).responses.rows.find((x) => x.move === 'squat' && x.answer.startsWith('the cue')).medianMs) <= 2, rowL.medianMs);
 }
 {
   // 3. the dolphin never dives when the player squats

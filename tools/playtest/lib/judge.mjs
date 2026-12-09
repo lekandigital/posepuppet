@@ -52,6 +52,8 @@ export function bodyMoves(log) {
   const moves = [];
   const n = log.length;
   const B = (i) => log[i].b || null;
+  // when a step really ran (`rt`), where the record has it: a busy page runs steps late, and the bus stamps real time
+  const T = (i) => log[i].rt ?? log[i].t;
   let quiet = { kick: 1e9, row: 1e9, flap: 1e9 };
   for (let i = 1; i < n; i++) {
     const a = B(i - 1), b = B(i);
@@ -60,13 +62,13 @@ export function bodyMoves(log) {
     // rhythms
     for (const k of ['kick', 'row', 'flap']) {
       if (a[k] > 0) quiet[k] = 0; else quiet[k] += dt;
-      if (b[k] > 0 && !(a[k] > 0) && quiet[k] >= 1) moves.push({ move: k, t: log[i].t, i });
+      if (b[k] > 0 && !(a[k] > 0) && quiet[k] >= 1) moves.push({ move: k, t: T(i), i });
     }
     // squat: leaves 0 and reaches 0.25 within 1.5 s, with no knee-dip rhythm in hand
     if (a.cr <= 0.02 && b.cr > 0.02 && !(b.dip > 0)) {
       let reached = -1;
       for (let j = i; j < n && log[j].t - log[i].t <= 1500; j++) { const c = B(j); if (!c || c.dip > 0) break; if (c.cr >= 0.25) { reached = j; break; } }
-      if (reached >= 0) moves.push({ move: 'squat', t: log[i].t, i, depth: null });
+      if (reached >= 0) moves.push({ move: 'squat', t: T(i), i, depth: null });
     }
     // stand: after 0.3 s at 0.25 or more, the crouch begins to fall and reaches 0.1 within 2 s
     if (a.cr >= 0.25 && b.cr < a.cr - 0.015 && !(b.dip > 0)) {
@@ -75,14 +77,14 @@ export function bodyMoves(log) {
       if (held >= 0.3 && !rising) {
         let down = -1;
         for (let j = i; j < n && log[j].t - log[i].t <= 2000; j++) { const c = B(j); if (!c) break; if (c.cr < 0.1) { down = j; break; } }
-        if (down >= 0) { let peak = 0; for (let j = i - 1; j >= 0 && B(j) && B(j).cr >= 0.25; j--) peak = Math.max(peak, B(j).cr); moves.push({ move: 'stand', t: log[i].t, i, from: r(peak, 2), riseMs: log[down].t - log[i].t }); }
+        if (down >= 0) { let peak = 0; for (let j = i - 1; j >= 0 && B(j) && B(j).cr >= 0.25; j--) peak = Math.max(peak, B(j).cr); moves.push({ move: 'stand', t: T(i), i, from: r(peak, 2), riseMs: log[down].t - log[i].t }); }
       }
     }
     // arms up
     if (a.up <= 0.05 && b.up > 0.05) {
       let reached = false;
       for (let j = i; j < n && log[j].t - log[i].t <= 1500; j++) { const c = B(j); if (!c) break; if (c.up >= 0.5) { reached = true; break; } }
-      if (reached) moves.push({ move: 'arms up', t: log[i].t, i });
+      if (reached) moves.push({ move: 'arms up', t: T(i), i });
     }
   }
   // how deep each squat got (before the stand that followed, or within 3 s)
@@ -373,14 +375,22 @@ export function judge({ log = [], events = [], samples = [], frames = [], adapte
     // script's memory rises and is collected: two single readings say little)
     memory: (() => { if (memory.length < 2) return null; const third = Math.max(1, Math.floor(memory.length / 3)); const mid = (a) => q(a.map((x) => x.mb), 0.5); const first = mid(memory.slice(0, third)), last = mid(memory.slice(-third)); return { firstMB: first, lastMB: last, growthMB: r(last - first), samples: memory.length, seconds: r((memory.at(-1).t - memory[0].t) / 1000, 0) }; })(),
     shared: pressure.includes('shared'),
+    notJudged: [],
     // the bodies the player was put in, in order (the hand-over: was it the craft that was wanted?)
     crafts: { boarded: events.filter((e) => e.type === 'craft:board' && !e.early).map((e) => (e.d && e.d.craft) || '?'), left: events.filter((e) => e.type === 'craft:leave' && !e.early).length, refused: events.filter((e) => e.type === 'craft:refuse').map((e) => `${e.d && e.d.craft}: ${e.d && e.d.why}`), mishaps: events.filter((e) => e.type === 'craft:mishap').length },
     bus: { events: events.length, types: [...new Set(events.map((e) => e.type))].sort() },
     warnings: [],
   };
   const W = (id, question, text) => lab.warnings.push({ id, question, text });
+  // a response time is held to its limit only on a run that had the graphics card to itself: with the card shared the
+  // page draws thirty or forty frames a second and every answer is a frame or two late (on 2026-12-09 01's own
+  // policy read 108 ms for a cue that the same build gave in 61 ms on a quieter card). Shared: said, not judged.
+  lab.notJudged = [];
   for (const row of lab.responses.rows) {
-    if (row.warnMs && row.medianMs !== null && row.medianMs > row.warnMs) W(`slow:${row.move}:${row.answer}`, 'Are controls responsive?', `${row.move} → ${row.answer}: median ${row.medianMs} ms (limit ${row.warnMs} ms) over ${row.answered} moves`);
+    if (row.warnMs && row.medianMs !== null && row.medianMs > row.warnMs) {
+      const text = `${row.move} → ${row.answer}: median ${row.medianMs} ms (limit ${row.warnMs} ms) over ${row.answered} moves`;
+      if (lab.shared) lab.notJudged.push(`${text}: taken with the graphics card shared, so not held to the limit; repeat alone`); else W(`slow:${row.move}:${row.answer}`, 'Are controls responsive?', text);
+    }
   }
   for (const u of lab.responses.unanswered) W(`unanswered:${u.move}:${u.answer}`, 'Do actions have understandable effects?', `${u.atS.length} of ${u.of} ${u.move} moves had no ${u.answer} (at ${u.atS.slice(0, 6).join(', ')} s)`);
   for (const [i, o] of lab.outings.entries()) {
@@ -415,6 +425,7 @@ export function renderLab(lab, { where = null } = {}) {
     M.push('', 'Times run from the frame the synthetic body began to move. They include the body\'s own travel and the tracker; they leave out the camera and the pose detector, which a real player adds.');
   } else M.push('No move this run had an answer the adapter knows how to time.');
   for (const u of lab.responses.unmeasurable) M.push(`- Not measurable here: ${u.move} → ${u.answer} (${u.why}).`);
+  for (const x of lab.notJudged ?? []) M.push(`- Not judged: ${x}.`);
   M.push('', `Moves the body made: ${Object.entries(lab.moves).filter(([, v]) => v).map(([k, v]) => `${v} × ${k}`).join(', ') || 'none recognised'}.`);
   if (lab.outings.length) {
     M.push('', '### The outing, composed and played');

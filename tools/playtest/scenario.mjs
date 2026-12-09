@@ -108,9 +108,10 @@ await Promise.all(Array.from({ length: jobs }, async () => { for (;;) { const i 
 // ---------------------------------------------------------------- read them
 const R = results.map((x) => {
   const run = x.run ?? null, lab = run && run.lab ? run.lab : null;
-  // (a run that shared the graphics card: its frame time changing over the run is another game's doing, not a finding.
+  // (a run that shared the graphics card: its frame time changing over the run is another game's doing, and its response
+  // times are a frame or two late: neither is a finding.
   // The judge says so itself now; this keeps a table made from older records to the same rule.)
-  if (lab && run.pressure && run.pressure.includes('shared')) lab.warnings = lab.warnings.filter((w) => w.id !== 'creep' && w.id !== 'memory');
+  if (lab && run.pressure && run.pressure.includes('shared')) lab.warnings = lab.warnings.filter((w) => w.id !== 'creep' && w.id !== 'memory' && !w.id.startsWith('slow:'));
   const verdict = !run ? null : run.verdict !== undefined ? run.verdict : run.ok === undefined ? null : run.ok ? 'PASS' : 'FAIL';
   const passed = !run ? null : run.passed !== undefined ? run.passed : run.ok === undefined ? null : !!run.ok;
   let expect = null;
