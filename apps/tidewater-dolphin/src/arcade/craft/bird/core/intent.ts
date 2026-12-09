@@ -46,6 +46,7 @@ export class IntentReader {
   // the squat that becomes a push: how deep it got, and when it was last that deep
   private squat = 0;
   private squatT = -10;
+  private squatHiT = -10;
   private prevCrouch = 0;
   // a key held on the ground: since when
   private keyDownT = -1;
@@ -88,7 +89,9 @@ export class IntentReader {
       // the push: a squat (at least a third of the way down) followed by a fast stand
       c.crouch = clamp(ax.crouch, 0, 1);
       if (ax.crouch > this.squat || now - this.squatT > 1.4) { this.squat = ax.crouch; this.squatT = now; }
-      if (o.grounded && this.squat > 0.3 && ax.crouch < 0.55 * this.squat && now - this.squatT < 1.4) {
+      // (a FAST stand: from nearly the bottom of the squat to under half of it inside half a second)
+      if (ax.crouch >= 0.85 * this.squat) this.squatHiT = now;
+      if (o.grounded && this.squat > 0.3 && ax.crouch < 0.55 * this.squat && now - this.squatHiT < 0.5) {
         const rise = (this.prevCrouch - ax.crouch) / Math.max(dt, 1e-3); // per second
         c.vault = clamp(0.45 + 0.4 * this.squat + 0.12 * rise, 0.4, 1);
         this.squat = 0;

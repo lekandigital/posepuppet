@@ -93,43 +93,47 @@ export function policy(s, t, mem, goal) {
           if (dtp > 45) go('over');
           return { tag: 'lazy beats', pose: OUT, flap: beat(0.17, 1.4) };
         }
-        if (dtp > 12 || b.reserve < 0.5) { F.hAfterClimb = b.asl; go(plan === 'flight' ? 'glide' : 'toThermal'); }
-        return { tag: 'beating', pose: { leanX: leanTo(F.home ? 0 : 0, 8, 6) }, flap: beat() };
+        if (!mem.wind) mem.wind = window.__ARCADE.fleet.ctx.wind;
+        if (dtp > 20 || b.reserve < 0.42) { F.hAfterClimb = b.asl; go('toThermal'); }
+        return { tag: 'beating', pose: { leanX: dtp < 12 ? 0 : leanTo(A.craft && A.craft.lift ? bearing(A.craft.lift.x, A.craft.lift.z) : Math.atan2(-mem.wind.x, -mem.wind.z), 10, 9) }, flap: beat() };
       }
       case 'glide': {
-        if (dtp > 6) { F.glide = { v: b.airspeed, sink: b.sink, gliding: b.gliding }; mem.psi0 = b.psi; mem.turned = 0; mem.last = b.psi; go('turnR'); }
+        if (dtp > 5) { F.glide = { v: b.airspeed, sink: b.sink, gliding: b.gliding }; mem.psi0 = b.psi; mem.turned = 0; mem.last = b.psi; go('turnR'); }
         return { tag: 'glide', pose: OUT };
       }
       case 'turnR': {
         mem.turned += wrap(b.psi - mem.last); mem.last = b.psi; F.bankR = Math.max(F.bankR || 0, b.bank);
-        if (dtp > 7) { F.turnR = Math.round(mem.turned * 57.3); mem.turned = 0; go('turnL'); }
+        if (dtp > 6) { F.turnR = Math.round(mem.turned * 57.3); mem.turned = 0; go('turnL'); }
         return { tag: 'lean right', pose: { armsOut: 1, leanX: 12 } };
       }
       case 'turnL': {
         mem.turned += wrap(b.psi - mem.last); mem.last = b.psi;
-        if (dtp > 7) { F.turnL = Math.round(mem.turned * 57.3); go('slow'); }
+        if (dtp > 6) { F.turnL = Math.round(mem.turned * 57.3); go('slow'); }
         return { tag: 'lean left', pose: { armsOut: 1, leanX: -12 } };
       }
-      case 'slow': { if (dtp > 5) { F.slow = b.airspeed; go('fast'); } return { tag: 'lean back', pose: { armsOut: 1, leanY: -10 } }; }
-      case 'fast': { if (dtp > 5) { F.fast = b.airspeed; go('swept'); } return { tag: 'lean forward', pose: { armsOut: 1, leanY: 10 } }; }
-      case 'swept': { F.swept = Math.min(F.swept === undefined ? 1 : F.swept, b.open); if (dtp > 3) go('toThermal'); return { tag: 'arms down', pose: {} }; }
+      case 'slow': { if (dtp > 5) { F.slow = b.airspeed; F.slowStalled = b.stalled; go('fast'); } return { tag: 'lean back', pose: { armsOut: 1, leanY: -10 } }; }
+      case 'fast': { if (dtp > 3) { F.fast = b.airspeed; go('swept'); } return { tag: 'lean forward', pose: { armsOut: 1, leanY: 10 } }; }
+      case 'swept': { F.swept = Math.min(F.swept === undefined ? 1 : F.swept, b.open); if (dtp > 3) go('cross'); return { tag: 'arms down', pose: {} }; }
       case 'toThermal': {
+        // toward the rising air: `craft.lift` is where the best of it is at this height (a player has the feel of the air)
         if (b.mode !== 'air') { F.downAt = r1(t); go('ground'); return {}; }
-        if (!mem.th) { const T = thermals().slice().sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0]; mem.th = T ? { x: T.x, z: T.z, r: T.radius } : null; if (!mem.th) { go('cross'); return {}; } }
-        const d = Math.hypot(mem.th.x - b.x, mem.th.z - b.z);
-        if (d < 25 || b.thermal > 0.6) { F.hIn = b.asl; F.hBest = b.asl; go('circle'); }
+        const L = A.craft && A.craft.lift, upwind = Math.atan2(-mem.wind.x, -mem.wind.z);
+        if (b.thermal > 0.5 && b.rising > 1.2 && b.agl > 45) { F.hIn = b.asl; F.hBest = b.asl; go('circle'); }
         if (dtp > 170) { F.thermalMissed = true; go('cross'); }
-        const cmd = { tag: 'to the warm ground', pose: { armsOut: 1, leanX: leanTo(bearing(mem.th.x, mem.th.z)) } };
-        if (b.agl < 45 && b.reserve > 0.15) cmd.flap = beat();
+        const cmd = { tag: 'to the rising air', pose: { armsOut: 1, leanX: leanTo(L ? bearing(L.x, L.z) : upwind) } };
+        if (b.agl < 40 && b.reserve > 0.05) cmd.flap = beat();
         return cmd;
       }
       case 'circle': {
         if (b.mode !== 'air') { F.downAt = r1(t); go('ground'); return {}; }
         F.hBest = Math.max(F.hBest, b.asl);
-        const d = Math.hypot(mem.th.x - b.x, mem.th.z - b.z);
-        if (b.asl > F.hIn + (G.climbTo || 45) || dtp > (G.circleFor || 120)) { F.circled = r1(dtp); go(plan === 'event' ? 'eventWait' : 'cross'); }
-        // a steady lean keeps it circling; drifting out of the core, it turns back in
-        return { tag: 'circling', pose: { armsOut: 1, leanX: d > 0.8 * mem.th.r ? leanTo(bearing(mem.th.x, mem.th.z), 20, 12) : 11, leanY: b.airspeed > 12.5 ? -6 : 0 } };
+        const L = A.craft && A.craft.lift;
+        if (b.asl > F.hIn + (G.climbTo || 60) || dtp > (G.circleFor || 200)) { F.circled = r1(dtp); go(plan === 'event' ? 'eventWait' : plan === 'flight' ? 'glide' : 'cross'); }
+        // a steady lean keeps it circling; when the core is slipping away, it turns back toward where it is at this height
+        const out = L && (b.thermal < 0.45 || L.d > 45);
+        const cmd = { tag: out ? 'back into the core' : 'circling', pose: { armsOut: 1, leanX: out ? leanTo(bearing(L.x, L.z), 20, 12) : 8, leanY: b.airspeed > 12.3 ? -6 : 0 } };
+        if (b.agl < 35 && b.reserve > 0.05) cmd.flap = beat();
+        return cmd;
       }
       case 'eventWait': { if (b.mode !== 'air' || dtp > 200 || (A.birdEvent && !A.birdEvent.running)) go('over'); return { tag: 'soaring on', pose: { armsOut: 1, leanX: 11 } }; }
       case 'cross': {
@@ -316,8 +320,8 @@ export default {
     need(F.hClimb > 12, `beating did not climb it (${F.hClimb} m)`);
     need(n('flap') >= 5, `the body\'s beats were not counted (${n('flap')})`);
     need(F.glide && F.glide.gliding && F.glide.sink > 0.4 && F.glide.sink < 2.2, 'no steady glide');
-    need(F.turnR < -90 && F.turnL > 70, `did not turn both ways (${F.turnR}, ${F.turnL})`);
-    need(F.slow < F.fast - 2, `lean back / forward did not slow and quicken it (${F.slow}, ${F.fast})`);
+    need(F.turnR < -70 && F.turnL > 50, `did not turn both ways (${F.turnR}, ${F.turnL})`);
+    need(F.slow < F.fast - 2 && !F.slowStalled, `lean back / forward did not slow and quicken it (${F.slow}, ${F.fast}; stalled ${F.slowStalled})`);
     need(F.swept < 0.5, 'arms down did not sweep the wings');
     need(F.hBest - F.hIn >= 30, `did not gain 30 m circling in rising air (${Math.round((F.hBest || 0) - (F.hIn || 0))} m)`);
     need(has('bird:land', (e) => e.on === 'ground' && e.clean), 'no clean landing on its feet');

@@ -337,6 +337,11 @@ export class PteranodonCraft extends FlyingAnimal {
 
   telemetry(): Record<string, unknown> {
     const tr = trimOf(this.species, wingOf(this.species, this.s.open, this.s.camber));
-    return { ...this.state(), crouch: Math.round(this.crouch * 100) / 100, launchT: Math.round(this.launchT * 100) / 100, trimV: Math.round(tr.v * 10) / 10, wingAct: Math.round(this.wingAct * 100) / 100, walk: Math.round(this.walk * 100) / 100 };
+    // for a policy steering to rising air: the best plume at its height, as a place and a distance (a player has the feel of the air)
+    const p = this.mode === 'air' ? this.air.plumeNear(this.s.x, this.s.y, this.s.z) : null;
+    return {
+      ...this.state(), crouch: Math.round(this.crouch * 100) / 100, launchT: Math.round(this.launchT * 100) / 100, trimV: Math.round(tr.v * 10) / 10, wingAct: Math.round(this.wingAct * 100) / 100, walk: Math.round(this.walk * 100) / 100,
+      lift: p ? { x: Math.round(p.x), z: Math.round(p.z), up: Math.round(p.up * 10) / 10, d: Math.round(p.d) } : null,
+    };
   }
 }

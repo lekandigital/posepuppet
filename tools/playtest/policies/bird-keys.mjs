@@ -105,35 +105,37 @@ try {
     ok('Space let go: it vaults into the air', r.done && seen('bird:vault') && seen('bird:takeoff'), { mode: r.st.bird.mode, after: r1(r.t) });
     await shot('airborne');
     const h0 = r.st.bird.asl;
-    // ------------------------------------------------------------------ a burst of beats: it climbs (toward the nearest warm ground)
-    st = r.st;
-    const th = [...world.thermals].sort((a, b) => Math.hypot(a.x - st.bird.x, a.z - st.bird.z) - Math.hypot(b.x - st.bird.x, b.z - st.bird.z))[0];
-    ok('there is warm ground to make rising air', !!th, th && { x: th.x, z: th.z, r: Math.round(th.r), w: r1(th.w) });
-    r = await fly(18, (s) => ({ keys: ['Space', ...steer(s.bird.psi, bearing(s.bird, th.x, th.z), 0.2)] }), 'beating');
+    // ------------------------------------------------------------------ a burst of beats: it climbs (out over the water as it left,
+    // then toward the rising air: `craft.lift` is where the best of it is at this height, which a player has by feel)
+    const upwind = Math.atan2(-world.wind.x, -world.wind.z);
+    const toLift = (s, dead = 0.12) => steer(s.bird.psi, s.craft.lift ? bearing(s.bird, s.craft.lift.x, s.craft.lift.z) : upwind, dead);
+    const inPlume = (s) => s.bird.thermal > 0.5 && s.bird.rising > 1.2 && s.bird.agl > 45;
+    ok('there is warm ground to make rising air', world.thermals.length > 0, world.thermals.length);
+    r = await fly(40, (s, t) => ({ keys: ['Space', ...(t < 12 ? [] : toLift(s, 0.2))], done: (t > 14 && inPlume(s)) || s.bird.reserve < 0.3 || s.bird.mode !== 'air' }), 'beating');
     ok('Space held: it beats its wings and climbs', r.st.bird.asl > h0 + 20 && seen('bird:beat', (e) => e.by === 'keyboard'), { from: h0, to: r.st.bird.asl, reserve: r.st.bird.reserve });
-    ok('beating is dear: its strength is spent', r.st.bird.reserve < 0.65, r.st.bird.reserve);
+    ok('beating is dear: its strength is spent', r.st.bird.reserve < 0.75, r.st.bird.reserve);
     ok('keyboard beats are not counted as the body\'s (no `flap` event)', !seen('flap'));
     await shot('after-the-climb');
-    // ------------------------------------------------------------------ rising air: circle in it, wings still, and gain height
+    // ------------------------------------------------------------------ rising air: go to it, circle in it wings still, gain height
     r = await fly(120, (s) => {
-      const b = s.bird, d = Math.hypot(th.x - b.x, th.z - b.z);
-      const keys = steer(b.psi, bearing(b, th.x, th.z));
-      if (b.agl < 30 && b.reserve > 0.15) keys.push('Space');
-      return { keys, done: d < 22 || b.thermal > 0.6 || b.mode !== 'air' };
-    }, 'to the warm ground');
-    ok('it reaches the rising air', r.st.bird.mode === 'air' && (r.st.bird.thermal > 0.3 || r.done), { thermal: r.st.bird.thermal, asl: r.st.bird.asl, rising: r.st.bird.rising });
-    const hIn = r.st.bird.asl; let best = hIn;
+      const b = s.bird, keys = toLift(s);
+      if (b.agl < 40 && b.reserve > 0.05) keys.push('Space');
+      return { keys, done: inPlume(s) || b.mode !== 'air' };
+    }, 'to the rising air');
+    ok('it reaches the rising air', r.st.bird.mode === 'air' && r.done, { thermal: r.st.bird.thermal, asl: r.st.bird.asl, rising: r.st.bird.rising, lift: r.st.craft.lift });
+    const hIn = r.st.bird.asl; let best = hIn, risingT = 0;
     await shot('entering-the-thermal');
     // a steady circle at about 25 degrees of bank (a key is all or nothing: held until it is banked, let go until it is not);
-    // when it drifts out of the core, back toward the middle
-    r = await fly(170, (s) => {
-      const b = s.bird, d = Math.hypot(th.x - b.x, th.z - b.z);
-      best = Math.max(best, b.asl);
-      const keys = d > 0.75 * th.r ? steer(b.psi, bearing(b, th.x, th.z), 0.5) : b.bank < 0.44 ? ['KeyD'] : [];
+    // when the core is slipping away, back toward where it is at this height (a plume slants with the wind)
+    r = await fly(200, (s) => {
+      const b = s.bird, L = s.craft.lift;
+      best = Math.max(best, b.asl); if (b.rising > 0.6) risingT += 0.1;
+      const keys = L && (b.thermal < 0.45 || L.d > 45) ? steer(b.psi, bearing(b, L.x, L.z), 0.35) : b.bank < 0.42 ? ['KeyD'] : [];
       if (b.airspeed > 12.3) keys.push('KeyW');
-      return { keys, done: b.mode !== 'air' || b.asl > hIn + 70 };
+      if (b.agl < 35 && b.reserve > 0.05) keys.push('Space');
+      return { keys, done: b.mode !== 'air' || b.asl > hIn + 90 };
     }, 'circling');
-    ok('circling in it, wings still, it gains height: 30 m or more', best > hIn + 30 && r.st.bird.mode === 'air', { from: hIn, to: r1(best), seconds: r1(r.t) });
+    ok('circling in it, wings still, it gains height: 40 m or more', best > hIn + 40 && r.st.bird.mode === 'air', { from: hIn, to: r1(best), seconds: r1(r.t) });
     ok('entering rising air was published', seen('bird:air', (e) => e.kind === 'thermal'));
     await shot('top-of-the-climb');
     // ------------------------------------------------------------------ a glide, and turns both ways

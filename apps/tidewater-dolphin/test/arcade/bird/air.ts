@@ -24,7 +24,7 @@ ok('over the sea it keeps more of its strength low down', windProfile(1, false) 
   const high = air.sample(0, hill(0, 60) + 150, 60, 0, { ...out }).ridge;
   const flat = air.sample(0, 15, 400, 0, { ...out }).ridge;
   ok('the wind meeting the slope rises: 2 to 5 m/s on a 7 m/s wind', up > 2 && up < 5, r2(up));
-  ok('in the lee it sinks', lee < -1.5, r2(lee));
+  ok('in the lee it sinks, less than it rose to windward (the flow leaves the slope, and the wind there is slack)', lee < -0.3 && lee > -0.6 * up, r2(lee));
   ok('150 m above the slope most of it is gone', high < 0.2 * up && high > 0, r2(high));
   ok('over the open sea there is none', Math.abs(flat) < 1e-6, flat);
 }
@@ -39,7 +39,10 @@ ok('over the sea it keeps more of its strength low down', windProfile(1, false) 
   ok('a ring of sinking air round it', at(100, 115) < -0.05, r2(at(100, 115)));
   ok('nothing far from it', at(400, 115) === 0);
   ok('a low sun makes a weaker thermal (the afternoon\'s still carries); night none', at(0, 115, 0.5) > 0.7 * at(0, 115) && at(0, 115, 0.1) < 0.45 * at(0, 115) && at(0, 115, 0) === 0, { half: r2(at(0, 115, 0.5)), low: r2(at(0, 115, 0.1)) });
-  ok('it leans downwind as it rises', (() => { thermalAt(th, 0, 300, 300, 0, { x: 6, z: 0 }, 1, o); const a = o.up; thermalAt(th, 80, 300, 300, 0, { x: 6, z: 0 }, 1, o); return o.up > a; })());
+  // in a wind it slants: at height h it lies h × wind ÷ (0.8 × its rate of rise) × 0.9 downwind
+  const slant = (h: number) => { let best = -1, bx = 0; for (let x = 0; x <= 2000; x += 5) { thermalAt(th, x, h, 300, 0, { x: 6, z: 0 }, 1, o); if (o.up > best) { best = o.up; bx = x; } } return bx; };
+  ok('in a 6 m/s wind its core at 100 m up lies about 225 m downwind, and at 200 m about 450 m', Math.abs(slant(100) - 225) < 20 && Math.abs(slant(200) - 450) < 30, { at100: slant(100), at200: slant(200) });
+  ok('and directly over the warm ground at 200 m there is nothing of it', (() => { thermalAt(th, 0, 200, 300, 0, { x: 6, z: 0 }, 1, o); return o.up === 0; })());
   const air = new Air(world({ ground: () => 2, thermals: [th], wind: () => calm }), { gustScaleM: 55, slopeScaleM: 24, seed: 1 });
   air.realism = 0;
   const s = air.sample(0, 117, 300, 0, { ...out });

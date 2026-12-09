@@ -1,0 +1,130 @@
+{
+ "note": "The original island's thermals as the game finds them (findThermals over the vegetation site's ground cover, read from the running page on 2026-12-09 by tools/playtest/policies/bird-look.mjs survey; the ground cover needs the GPU's textures, so it cannot be recomputed in Node). For test/arcade/bird/soar.ts only: the game computes its own.",
+ "world": "legacy",
+ "wind": {
+  "x": 2.4425615138276706,
+  "z": 6.560022351422887
+ },
+ "sun": 0.591,
+ "hour": 16.2,
+ "home": {
+  "x": 298,
+  "y": 18.78,
+  "z": 256,
+  "psi": 5.890486225480862
+ },
+ "thermals": [
+  {
+   "id": 0,
+   "x": -60,
+   "z": -140,
+   "radius": 126.1,
+   "strength": 4.33,
+   "top": 498.2
+  },
+  {
+   "id": 1,
+   "x": 180,
+   "z": -140,
+   "radius": 120.5,
+   "strength": 4.09,
+   "top": 473.2
+  },
+  {
+   "id": 2,
+   "x": 60,
+   "z": -780,
+   "radius": 114.1,
+   "strength": 3.81,
+   "top": 454.3
+  },
+  {
+   "id": 3,
+   "x": -100,
+   "z": -580,
+   "radius": 112.5,
+   "strength": 3.74,
+   "top": 595.0
+  },
+  {
+   "id": 4,
+   "x": 460,
+   "z": -300,
+   "radius": 112.5,
+   "strength": 3.74,
+   "top": 456.6
+  },
+  {
+   "id": 5,
+   "x": 500,
+   "z": -540,
+   "radius": 111.3,
+   "strength": 3.69,
+   "top": 445.1
+  },
+  {
+   "id": 6,
+   "x": 260,
+   "z": 140,
+   "radius": 111.1,
+   "strength": 3.68,
+   "top": 451.5
+  },
+  {
+   "id": 7,
+   "x": -260,
+   "z": -20,
+   "radius": 109.9,
+   "strength": 3.63,
+   "top": 456.1
+  },
+  {
+   "id": 8,
+   "x": -220,
+   "z": -780,
+   "radius": 109.7,
+   "strength": 3.62,
+   "top": 457.3
+  },
+  {
+   "id": 9,
+   "x": -420,
+   "z": -620,
+   "radius": 109.2,
+   "strength": 3.6,
+   "top": 455.3
+  },
+  {
+   "id": 10,
+   "x": 60,
+   "z": -380,
+   "radius": 109.2,
+   "strength": 3.6,
+   "top": 597.9
+  },
+  {
+   "id": 11,
+   "x": 220,
+   "z": -540,
+   "radius": 109.2,
+   "strength": 3.6,
+   "top": 553.3
+  },
+  {
+   "id": 12,
+   "x": -380,
+   "z": -220,
+   "radius": 109.0,
+   "strength": 3.59,
+   "top": 451.6
+  },
+  {
+   "id": 13,
+   "x": -260,
+   "z": -420,
+   "radius": 108.5,
+   "strength": 3.57,
+   "top": 568.6
+  }
+ ]
+}
