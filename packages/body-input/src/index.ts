@@ -38,4 +38,6 @@ export { SwimV2, defaultSwimV2, resolveSwimV2 } from './swim';
 export type { SwimV2Config, SwimSource } from './swim';
 export { GaitDetector } from './gait';
 export { OneEuro } from './oneEuro';
+export { FlapDetector, defaultFlap, resolveFlap, armSpread } from './flap';
+export type { FlapConfig, FlapArm, FlapInput } from './flap';
 export type { NeutralState } from './extract';

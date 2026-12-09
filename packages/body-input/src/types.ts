@@ -308,6 +308,9 @@ export interface BodyInputConfig {
   confidenceDecayTauMs: number;
   /** provisional neutral auto-capture: required still+confident dwell */
   provisionalNeutralMs: number;
+  /** OPT-IN wing-beat detector (flap.ts): beats made with the arms. Absent or `on: false` = no
+   *  `flap` block in the signal: every existing stream is byte-identical. */
+  flap?: Partial<import('./flap').FlapConfig>;
 }
 
 /** Deep partial for config overrides. */

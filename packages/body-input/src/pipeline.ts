@@ -4,6 +4,7 @@
 
 import { AXIS_NAMES, defaultConfig, mergeConfig } from './defaults';
 import { HoldToFire, ImpulseDetector } from './events';
+import { FlapDetector, resolveFlap } from './flap';
 import {
   Extractor, Measure, NeutralState, StatureRef, captureNeutral, computeRawAxes,
 } from './extract';
@@ -78,6 +79,10 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
   // sway when they aren't. One detector, one rhythm (see gait.ts).
   const gaitDet = new GaitDetector(cfg.gait);
   let gaitSwayRef: number | null = null;
+  // Opt-in wing-beat detector (cfg.flap.on; see flap.ts). Absent or off = no `flap` block: every
+  // stream is as it was.
+  let flapDet: FlapDetector | null = cfg.flap?.on ? new FlapDetector(resolveFlap(cfg.flap)) : null;
+  let flapKey = cfg.flap?.on ? JSON.stringify(cfg.flap) : '';
 
   let neutral: NeutralState | null = null;
   let seatedRef: StatureRef | null = null;
@@ -196,6 +201,18 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
         events.push('action');
       }
 
+      // flap (opt-in): wing beats made with the arms, read across the picture in the torso's own
+      // frame. The landmark slots are mirrored (the "left" slot is the user's own right arm): swapped
+      // here so that left and right are the user's. Scalars only leave.
+      const flapOut = flapDet
+        ? flapDet.step(frame.tsMs, {
+            ok: m.ok && eventsOk,
+            left: m.ok && m.right.visOk ? { dx: m.right.rLocal.x - m.right.oLocal.x, dy: m.right.rLocal.y - m.right.oLocal.y } : null,
+            right: m.ok && m.left.visOk ? { dx: m.left.rLocal.x - m.left.oLocal.x, dy: m.left.rLocal.y - m.left.oLocal.y } : null,
+            armLen: neutral?.armLength ?? m.armLenMeasured ?? 2.2 * m.shoulderWidth,
+          })
+        : null;
+
       // stroke: per-arm fore-aft wrist oscillation (rowing / periodic
       // motion). Inhibited at low confidence like events; unavailable
       // frames decay the rhythm instead of spiking it.
@@ -296,6 +313,7 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
           handPoint: quantize(shaped.handPoint),
         },
         events,
+        ...(flapOut ? { flap: flapOut } : {}),
         // per-limb continuity states pass straight through when the host
         // tracking layer provides them (additive, optional)
         ...(frame.tracking ? { tracking: frame.tracking } : {}),
@@ -341,6 +359,7 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
 
     reset(): void {
       extractor.reset();
+      if (flapDet) flapDet.reset();
       seatedDet.reset();
       for (const name of AXIS_NAMES) shapers[name].reset();
       recenterMachine.reset();
@@ -366,6 +385,15 @@ export function createBodyInputCore(over?: DeepPartial<BodyInputConfig>): BodyIn
 
     setConfig(overNew: DeepPartial<BodyInputConfig>): void {
       cfg = mergeConfig(cfg, overNew);
+      // flap: a change of calibration re-configures the running detector (its count is kept);
+      // switching it off removes it
+      const kF = cfg.flap?.on ? JSON.stringify(cfg.flap) : '';
+      if (kF !== flapKey) {
+        flapKey = kF;
+        if (!cfg.flap?.on) flapDet = null;
+        else if (flapDet) flapDet.configure(resolveFlap(cfg.flap));
+        else flapDet = new FlapDetector(resolveFlap(cfg.flap));
+      }
       for (const name of AXIS_NAMES) shapers[name].setConfig(cfg.axes[name]);
       recenterMachine.configure(cfg.events.recenter.holdMs, cfg.events.recenter.refractoryMs);
       actionMachine.configure(cfg.events.action);
