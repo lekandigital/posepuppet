@@ -207,6 +207,7 @@ with the keys, run and climbed to 140 m in the game. M.33: off in 56 s after 1.7
 | --- | --- | --- |
 | `npm test` (unit, controls, arcade; headless) | pass | pass (the same run: it builds the original terrain) |
 | `npm run test:archipelago` | n/a | 18 of 18 |
+| `npm run build` (type check and production build, with the coast package in `dist/`) | pass | pass (one build serves both) |
 | `test/play.mjs` (live dolphin trials) | 45 of 46 | 44 of 46 |
 | `test/modes.mjs` (walk, boat, fishing, additions) | 51 of 53 | 51 of 53 |
 | Play policies (`playtest-policies.md`) | tour and breach pass; both rowing and all three flight policies fail | tour, breach and the rowboat pass; the scull and all three flight policies fail |
@@ -268,4 +269,3 @@ After merging, a branch runs on Moanara by default and on the original island wi
   this branch in both worlds.
 - **The Mac.** Everything was run on the box's RTX 3090 Ti. Frame times and memory on the M5 Mac
   (16 GB) were not measured.
-- **`npm run build`** was not part of the checks until the last step; see the run report.
