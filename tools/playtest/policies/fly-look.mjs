@@ -10,13 +10,15 @@
 //        node tools/playtest/policies/fly-look.mjs .local/look-wet http://127.0.0.1:5304 flyWetHull   (the M.33 without her dry hull)
 import { mkdirSync } from 'node:fs';
 import { launch } from '../lib/browser.mjs';
-import { installMirror } from './fly-mirror.mjs';
+import { installMirror, mirrorFresh } from './fly-mirror.mjs';
 const out = process.argv[2] ?? '.local/look';
 const base = process.argv[3] ?? 'http://127.0.0.1:5304';
 const flags = process.argv[4] ?? '';
 mkdirSync(out, { recursive: true });
 const { browser, context } = await launch({ label: 'look (04 stills)' });
-const shot = async (page, name) => { await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 86 }); console.log('  ', name); };
+// (with the frame mirror, a still waits for a frame asked for after this moment: see fly-mirror.mjs)
+let worstLag = 0;
+const shot = async (page, name) => { const lag = await page.evaluate(mirrorFresh); worstLag = Math.max(worstLag, lag); await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 86 }); console.log('  ', name, lag > 250 ? `(the picture was ${lag} ms late)` : ''); };
 try {
   const page = await context.newPage();
   const errors = [];
@@ -196,5 +198,6 @@ try {
   // is the sea kept out of the M.33's hull (the mask is registered late: see Seaplane.dryHull)?
   console.log('dry hull:', JSON.stringify(await page.evaluate(() => Object.fromEntries(window.__ARCADE.fleet.crafts.filter((c) => c.kind === 'fly').map((c) => [c.id, c.telemetry().dryHull])))));
   console.log(JSON.stringify(await page.evaluate(() => window.__ARCADE.state(['flyCourse', 'markers', 'fly']))).slice(0, 1500));
+  if (worstLag >= 0) console.log(`mirror: the latest a picture arrived was ${worstLag} ms after it was asked for`);
   if (errors.length) console.log('page errors:', [...new Set(errors)].slice(0, 8));
 } finally { await browser.close().catch(() => {}); }

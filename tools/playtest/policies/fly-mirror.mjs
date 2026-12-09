@@ -8,7 +8,9 @@
 // the canvas (`post.outputTexture`, made for its headless bench). This reads that texture back from
 // the card a number of times a second and paints it on a 2D canvas laid exactly over the game's
 // canvas, under the interface. A page screenshot and the harness's capture then show what a player
-// would see. It changes nothing the game computes; it costs a copy of the frame each time (about
+// would see. The picture arrives late when the card is shared (up to a second, measured with three
+// games on the box's card): before a still, wait for a fresh frame with mirrorFresh(); in a captured
+// run under load the picture can trail the interface by that much. It changes nothing the game computes; it costs a copy of the frame each time (about
 // 4 MB at 1280 × 720), so a run with the mirror on is for looking at, never for timing.
 //
 //   in a script:   await page.evaluate(installMirror, { fps: 30 })        (after the game has started)
@@ -30,7 +32,7 @@ export async function installMirror({ fps = 30 } = {}) {
   m.style.cssText = 'position:fixed;pointer-events:none;margin:0;padding:0;border:0;';
   canvas.after(m);
   const g = m.getContext('2d');
-  const st = { frames: 0, out: null, w: 0, h: 0, padded: 0, last: 0, stop: false, img: null, ring: [], format: String(GPU.format) };
+  const st = { frames: 0, out: null, w: 0, h: 0, padded: 0, last: 0, stop: false, img: null, ring: [], format: String(GPU.format), shownAt: 0, lagMs: 0 };
   window.__FLY_MIRROR = st;
   const swap = st.format.startsWith('bgra');
   const fit = () => {
@@ -58,6 +60,7 @@ export async function installMirror({ fps = 30 } = {}) {
       st.ring.push(slot);
     }
     st.last = now; slot.busy = true;
+    const asked = performance.now();
     const w = st.w, h = st.h, padded = st.padded;
     const enc = GPU.device.createCommandEncoder();
     enc.copyTextureToBuffer({ texture: st.out.getGPU() }, { buffer: slot.buffer, bytesPerRow: padded, rowsPerImage: h }, { width: w, height: h, depthOrArrayLayers: 1 });
@@ -72,6 +75,8 @@ export async function installMirror({ fps = 30 } = {}) {
         }
         g.putImageData(st.img, 0, 0);
         st.frames++;
+        // when the frame now on show was asked for, and how late it arrived (a shared card can make this a second)
+        st.shownAt = asked; st.lagMs = performance.now() - asked;
       }
       slot.buffer.unmap(); slot.busy = false;
       if (slot.dead) slot.buffer.destroy();
@@ -79,6 +84,22 @@ export async function installMirror({ fps = 30 } = {}) {
   };
   requestAnimationFrame(tick);
   return { installed: true, format: st.format, width: canvas.width, height: canvas.height };
+}
+
+/**
+ * Wait until the mirror shows a frame that was asked for after this call (runs in the page). The read-back
+ * comes back late when the card is busy (measured on the box with three games on it: up to a second), so a
+ * still taken straight after a change of view can show the view before. Call this before every screenshot.
+ * Resolves with how late the frame on show was, in ms; with -1 when there is no mirror.
+ */
+export function mirrorFresh() {
+  const st = window.__FLY_MIRROR;
+  if (!st) return Promise.resolve(-1);
+  const t0 = performance.now() + 20;
+  return new Promise((resolve) => {
+    const tick = () => { if (!window.__FLY_MIRROR || st.shownAt >= t0 || performance.now() - t0 > 6000) resolve(Math.round(st.lagMs)); else requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  });
 }
 
 /** take the mirror away again (runs in the page) */
