@@ -75,6 +75,25 @@ import { BERTHS, ground } from './_headless';
     ok(`${id}: throttle closed in the air: no load, the propeller run down to a tick-over (rev ${t.rev.toFixed(2)}), the engine still running`, t.engine && t.load < 0.05 && t.rev < 0.3 && t.rev > 0.1, { load: t.load, rev: t.rev });
   }
 
+  // ---- the cockpit's needles read the same numbers (instruments.ts: the FlightGear aircraft's own tables)
+  {
+    const I = await import('../../../src/arcade/craft/seaplane/instruments');
+    const hand = (id: string, node: RegExp) => I.INSTRUMENTS[id].find((h) => node.test(h.node))!;
+    const full = (id: string): number => ENGINES[id].engineRpm;
+    ok('every needle has a dial to turn on and either a table that rises or a rate; no aircraft is without a tachometer and an airspeed needle', Object.entries(I.INSTRUMENTS).every(([, hs]) => hs.some((h) => h.reads === 'engineRpm') && hs.some((h) => h.reads === 'knots') && hs.every((h) => h.face.length > 0 && (h.perUnit !== undefined || (h.table!.length >= 2 && h.table!.every((r, i, t) => i === 0 || r[0] > t[i - 1][0]))))));
+    const s6 = hand('s6b', /rpm_needle$/), m1 = hand('m33', /needle1$/), m2 = hand('m33', /needle2$/), c1 = hand('mc72', /tachimeter1/);
+    ok('at full throttle each tachometer stands where its dial has the engine\'s speed: the S.6B\'s at 3,200 (210°), the M.C.72\'s two at 3,300 (252°), the M.33\'s slow hand at 2,200 (79°) with the fast hand 2.2 turns on', Math.abs(I.handDeg(s6, full('s6b')) - 210) < 0.5 && Math.abs(I.handDeg(c1, full('mc72')) - 252.4) < 0.5 && Math.abs(I.handDeg(m1, full('m33')) - 79.2) < 0.5 && Math.abs(I.handDeg(m2, full('m33')) - 792) < 1, { s6b: I.handDeg(s6, full('s6b')), mc72: I.handDeg(c1, full('mc72')), m33: [I.handDeg(m1, full('m33')), I.handDeg(m2, full('m33'))] });
+    ok('stopped, a needle lies on its dial\'s zero (the S.6B\'s tachometer rests 28° round, as its dial is drawn), and beyond the dial\'s end it stays at the end', I.handDeg(s6, 0) === 28 && I.handDeg(c1, 0) === 0 && I.handDeg(s6, 9000) === 332 && I.handDeg(c1, -5) === 0);
+    const R = I.readings({ engineRpm: 3200, airKmh: 610, heightM: 304.8, climbMs: 5.08 });
+    ok('the gauges read knots, feet and feet a minute from the game\'s metres: 610 km/h is 329 kt, 304.8 m is 1,000 ft (one turn of the altimeter\'s fast hand), 5.08 m/s is 1,000 ft/min', Math.abs(R.knots - 329.4) < 0.1 && Math.abs(R.feet - 1000) < 0.1 && Math.abs(R.feetPerMin - 1000) < 0.1 && Math.abs(I.handDeg(hand('m33', /Needle1$/), R.feet) - 360) < 0.1 && Math.abs(I.handDeg(hand('m33', /vsi/), R.feetPerMin) - 84) < 0.1, R);
+    ok('the airspeed needles climb with speed and are not past their dials at each aircraft\'s top speed (M.33 320 km/h, S.6B 610, M.C.72 709)', [['m33', 320], ['s6b', 610], ['mc72', 709]].every(([id, kmh]) => { const h = hand(id as string, /asi|Speed/); const t = h.table!; const v = (kmh as number) / 1.852; return v < t[t.length - 1][0] && I.handDeg(h, v) > I.handDeg(h, v * 0.5); }));
+    // in a sortie: the tachometer follows the propeller's one speed through the gearing
+    const S = make('s6b');
+    S.step(1.2, true); S.keys.more = true; S.step(0.4, true); S.keys.more = false; S.step(11, true);
+    const t = S.tel();
+    ok('in a sortie the S.6B\'s tachometer needle stands at telemetry\'s engineRpm: what the cockpit shows is what the sound is given', Math.abs(I.handDeg(s6, ENGINES.s6b.engineRpm * S.c.rev) - I.handDeg(s6, t.engineRpm)) < 0.2 && t.engineRpm > 500, { engineRpm: t.engineRpm, deg: I.handDeg(s6, t.engineRpm) });
+  }
+
   // ---- the engine says when it stops: stepping off, an abandoned start, a tow
   {
     const S = make('m33');

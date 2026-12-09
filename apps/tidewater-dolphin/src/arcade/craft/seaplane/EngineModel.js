@@ -259,6 +259,45 @@ export class EngineModel {
 
 	}
 
+	// A hand that turns on a dial: gives back a function of degrees that turns the part `name` about the
+	// line through the middle of the part `about`, at right angles to it (the normal of its first
+	// triangle, taken to point at the nose, -x: clockwise for the pilot is then a positive angle), or
+	// null when the file has no such parts. Both are meshes in their rest pose with no pivot of their
+	// own, so the turn is a rotation and the shift that keeps the pivot where it is.
+	hand( name, about ) {
+
+		const node = this.nodes[ name ], ref = this.nodes[ about ];
+		const face = ref && ref.children.find( ( c ) => c.geometry );
+		if ( ! node || ! face ) return null;
+		const P = face.geometry.attributes.position.array, I = face.geometry.index ? face.geometry.index.array : null;
+		let c = [ 0, 0, 0 ], lo = [ 1e9, 1e9, 1e9 ], hi = [ - 1e9, - 1e9, - 1e9 ];
+		for ( let i = 0; i < P.length; i += 3 ) for ( let k = 0; k < 3; k ++ ) { lo[ k ] = Math.min( lo[ k ], P[ i + k ] ); hi[ k ] = Math.max( hi[ k ], P[ i + k ] ); }
+		c = c.map( ( _, k ) => ( lo[ k ] + hi[ k ] ) / 2 );
+		// the dial's plane: the largest of its triangles' normals (a degenerate first triangle would give nothing)
+		let n = [ - 1, 0, 0 ], best = 0;
+		const tri = ( a, b, d ) => {
+
+			const ux = P[ b ] - P[ a ], uy = P[ b + 1 ] - P[ a + 1 ], uz = P[ b + 2 ] - P[ a + 2 ], vx = P[ d ] - P[ a ], vy = P[ d + 1 ] - P[ a + 1 ], vz = P[ d + 2 ] - P[ a + 2 ];
+			const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot( x, y, z );
+			if ( l > best ) { best = l; n = [ x / l, y / l, z / l ]; }
+
+		};
+		if ( I ) for ( let i = 0; i + 2 < I.length; i += 3 ) tri( I[ i ] * 3, I[ i + 1 ] * 3, I[ i + 2 ] * 3 );
+		else for ( let i = 0; i + 8 < P.length; i += 9 ) tri( i, i + 3, i + 6 );
+		if ( n[ 0 ] > 0 ) n = n.map( ( v ) => - v );
+		return ( deg ) => {
+
+			const t = deg * Math.PI / 180, s2 = Math.sin( t / 2 ), co = Math.cos( t ), si = Math.sin( t );
+			node.quaternion.set( n[ 0 ] * s2, n[ 1 ] * s2, n[ 2 ] * s2, Math.cos( t / 2 ) );
+			// the pivot turned (Rodrigues), and the shift that puts it back
+			const d = n[ 0 ] * c[ 0 ] + n[ 1 ] * c[ 1 ] + n[ 2 ] * c[ 2 ];
+			const x = n[ 1 ] * c[ 2 ] - n[ 2 ] * c[ 1 ], y = n[ 2 ] * c[ 0 ] - n[ 0 ] * c[ 2 ], z = n[ 0 ] * c[ 1 ] - n[ 1 ] * c[ 0 ];
+			node.position.set( c[ 0 ] - ( c[ 0 ] * co + x * si + n[ 0 ] * d * ( 1 - co ) ), c[ 1 ] - ( c[ 1 ] * co + y * si + n[ 1 ] * d * ( 1 - co ) ), c[ 2 ] - ( c[ 2 ] * co + z * si + n[ 2 ] * d * ( 1 - co ) ) );
+
+		};
+
+	}
+
 	// Image representation only. The original spin clip continues to drive every shaft.
 	showPropellerMotion( on ) {
 

@@ -74,6 +74,18 @@ try {
     await page.evaluate(() => { const c = window.__ARCADE.fleet.active; c.view = 2; });
     await wait(700); await shot(page, `${id}-cockpit-at-berth`);
     await page.evaluate(() => { const c = window.__ARCADE.fleet.active; c.view = 0; });
+    // the instrument panel close to, ticking over and then at full power (held at the berth): the needles should have moved
+    {
+      const P = { m33: [-0.202, -0.418, 0], s6b: [-0.117, 0.54, 0], mc72: [0.296, 0.703, 0] }[id];   // the panel's middle in the model's frame (nose -x)
+      const lift = await page.evaluate(() => window.__ARCADE.fleet.active.seat.lift);
+      const at = [b.x + P[0], P[1] + lift, b.z + P[2]];
+      await hold([at[0] + 0.5, at[1] + 0.12, at[2]], at); await wait(1300); await shot(page, `${id}-panel-ticking-over`);
+      await page.evaluate(() => { const c = window.__ARCADE.fleet.active; window.__PIN = { notch: 3, s: { mode: 'water', engine: true, startT: 0, power: 1, x: c.s.x, z: c.s.z, chi: c.s.chi, v: 0, gamma: 0, phi: 0 } }; });
+      await wait(3200); await shot(page, `${id}-panel-at-full-power`);
+      console.log('   ', id, 'at full power:', JSON.stringify(await page.evaluate(() => { const t = window.__ARCADE.fleet.active.telemetry(); return { rpm: t.rpm, engineRpm: t.engineRpm, rev: +t.rev.toFixed(2), load: +t.load.toFixed(2) }; })));
+      await page.evaluate(() => { window.__PIN = null; const c = window.__ARCADE.fleet.active; c.phase = 'aboard'; c.s.power = 0.2; c.s.v = 0; c.pilot.notch = 1; c.pilot.lever = c.notches[1]; });
+      await hold(null, null); await wait(600);
+    }
     // let her be cast off, and look twice on the way
     await page.evaluate(() => { const c = window.__ARCADE.fleet.active; c.phase = 'casting'; c.core.castT = 0; });
     await wait(3600); await shot(page, `${id}-cast-off-half-way`);

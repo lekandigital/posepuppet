@@ -26,6 +26,8 @@ import { EngineModel } from './EngineModel.js';
 import { Sortie, VIEWS, ALIGHT_AT, BAY_MOUTH, HOME_RADIUS } from './Sortie';
 import { CAST } from './mooring';
 import { SEATS } from './seats';
+import { INSTRUMENTS, handDeg, readings } from './instruments';
+import { ENGINES } from './figures';
 
 export { VIEWS, ALIGHT_AT, BAY_MOUTH };
 
@@ -141,6 +143,8 @@ export class Seaplane {
 		}
 
 		m.pose( 'spin', 0 );
+		// the cockpit's needles (instruments.ts): each a function of degrees, for the parts this file has
+		this.hands = ( INSTRUMENTS[ this.id ] || [] ).map( ( h ) => ( { h, turn: m.hand( h.node, h.face ) } ) ).filter( ( x ) => x.turn );
 		this.root.updateMatrixWorld( true );
 		this.dryHull();
 		return this;
@@ -285,6 +289,14 @@ export class Seaplane {
 		this.spinT += dt * this.spinRate;
 		this.model.pose( 'spin', this.spinT );
 		this.model.showPropellerMotion( this.spinRate > ( this.model.blurring ? 0.55 : 0.75 ) );
+
+		// ---- the cockpit's needles: from the numbers telemetry (and so the sound) carries
+		if ( this.hands && this.hands.length ) {
+
+			const R = readings( { engineRpm: ( ENGINES[ this.id ] ? ENGINES[ this.id ].engineRpm : this.a.propRpm ) * core.rev, airKmh: core.air().kmh, heightM: core.height, climbMs: s.mode === 'air' ? s.vs : 0 } );
+			for ( const x of this.hands ) x.turn( handDeg( x.h, R[ x.h.reads ] ) );
+
+		}
 
 		// ---- control surfaces, through the demo's travel
 		const sh = this.shown, kc = 1 - Math.exp( - dt * 9 ), c = this.ctl, P = this.pilot;
