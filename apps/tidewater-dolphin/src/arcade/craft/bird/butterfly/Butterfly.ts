@@ -1,0 +1,326 @@
+// The butterfly: what is its own. The flying is the shared core's (core/flight.ts) on the
+// definition in species.ts: a body of half a gram that its own wingbeats carry, in air a pterosaur
+// would not notice. Here is the rest of being one: sitting on a flower, lifting off it, coming down
+// on what it aims at, closing its wings, opening them to the sun, and how warm it is.
+//
+//   perched   on a flower, a leaf or the ground. Wings closed over the back (resting; on a flower,
+//             feeding), or open to the sun (basking: arms held wide, or Shift). A lift of the arms
+//             (or Space) and it is away.
+//   takeoff   the legs push, the first downstroke.
+//   air       the shared core. The player sets the rhythm and strength of BURSTS; the wings beat
+//             9.8 times a second whatever the arms do. Arms wide: a glide. Lean: a new heading.
+//   landing   arms down (or Q) near a flower, or low over the ground: it goes to it, feet first,
+//             and settles. With nothing near, closed wings are just a fall, until they open again.
+//
+// It cannot settle on water: it touches and lifts away (a gentle rule; a real one would be lost).
+// Warmth: the thorax warms in the sun (fast when basking) and with flying, cools in shade. A warm
+// butterfly beats harder. In this bay by day the difference is small, and that is the truth of it;
+// the rates are quicker than life so that it can be felt at all (the species record says so).
+
+import type { CraftContext, CraftHelp } from '../../../kernel/craft';
+import { flightStep } from '../core/flight';
+import { clamp, smooth, wrapPi, type Intent } from '../core/types';
+import type { CamSpec } from '../shared/camera';
+import type { RestState } from '../shared/events';
+import { FlyingAnimal, type AnimalHost, type Home, type Model } from '../shared/FlyingAnimal';
+import type { Perch, Perches } from './flowers';
+import type { Plants } from './plants';
+import { MONARCH } from './species';
+
+/** which model stands for the butterfly, and what its clips are called: another butterfly is another entry */
+export interface ButterflyModel {
+  id: string;
+  file: string;
+  /** metres of world to a metre of file */
+  scale: number;
+  clips: { beat: string; glide: string; takeoff: string; land: string; rest: string; idle: string; spread: string };
+  credit: string;
+}
+
+export const MODELS: Record<string, ButterflyModel> = {
+  monarch: {
+    id: 'monarch', file: 'models/arcade/bird/butterfly/monarch.glb', scale: 1,
+    clips: { beat: 'flutter', glide: 'glide', takeoff: 'takeoff', land: 'land', rest: 'rest', idle: 'perched', spread: 'spread' },
+    credit: 'Monarch Butterfly (Danaus plexippus) - Animated, by Animal Animator',
+  },
+};
+
+export class ButterflyCraft extends FlyingAnimal {
+  boardText = 'Fly as the butterfly';
+  leaveText = 'Leave the butterfly';
+  /** thorax temperature, °C */
+  warmth = 30;
+  private wingsOpen = 0;
+  private perch: Perch | null = null;
+  private perchT = 0;
+  private takeT = 0;
+  private landT = 0;
+  private landDur = 1;
+  private landFrom = { x: 0, y: 0, z: 0, psi: 0 };
+  private target: Perch | null = null;
+  private wingAct = 0;
+  private wetCool = 0;
+  private readonly footY: number;
+  private readonly C: ButterflyModel['clips'];
+
+  constructor(id: string, model: Model, host: AnimalHost, home: Home, readonly perches: Perches, readonly plants: Plants, readonly look: ButterflyModel, homePerch: Perch | null) {
+    super(id, 'Butterfly', MONARCH, model, host, home, 0xb07f1e);
+    this.C = look.clips;
+    this.boardRadius = 6;
+    this.homeRadius = 6;
+    // how far below its origin its feet are when it sits (from the resting clip's first frame)
+    model.layer(this.C.rest).weight = 1;
+    model.tick(0);
+    this.footY = Math.max(0, -model.bounds(1).min[1] * model.scale);
+    for (const n of Object.values(this.C)) model.layer(n).weight = 0;
+    model.layer(this.C.rest).weight = 1;
+    this.homePerch = homePerch;
+    this.toHome();
+  }
+
+  private homePerch: Perch | null = null;
+
+  protected shelterAt(x: number, y: number, z: number, wx: number, wz: number): number { return this.plants ? this.plants.shelter(x, y, z, wx, wz) : 0; }
+  protected shadeAt(x: number, y: number, z: number): number { return this.plants ? this.plants.shade(x, y, z) : 0; }
+
+  protected atHome(): void {
+    if (!this.model || !this.C) return;
+    this.mode = this.aboard ? 'perched' : 'home';
+    this.perch = this.homePerch ?? { x: this.home.x, y: this.home.y, z: this.home.z, psi: this.home.psi, tilt: 0, on: this.home.on as Perch['on'], plant: (this.home.plant as Perch['plant']) ?? 'ground', plantIndex: -1 };
+    this.perchT = 0; this.wingsOpen = 0; this.wingAct = 0; this.target = null;
+    this.sit(this.perch);
+  }
+
+  private sit(p: Perch): void {
+    const s = this.s;
+    s.x = p.x; s.y = p.y + (this.footY || 0.008); s.z = p.z; s.psi = p.psi;
+    s.vx = s.vy = s.vz = 0; s.bank = 0; s.theta = 0; s.beatsLeft = 0; s.phase = 0;
+    this.on = p.on; this.plant = p.plant;
+  }
+
+  enter(ctx: CraftContext): void {
+    super.enter(ctx);
+    if (this.mode === 'home') this.mode = 'perched';
+  }
+
+  grounded(): boolean { return this.mode === 'perched' || this.mode === 'home'; }
+  protected keyBeatHz(): number { return 2.2; }
+
+  protected restState(): RestState | null {
+    if (this.mode !== 'perched' && this.mode !== 'home') return null;
+    if (this.wingsOpen > 0.6 && this.airNow.sun > 0.25) return 'basking';
+    return this.on === 'flower' ? 'feeding' : 'resting';
+  }
+
+  /** the air's own temperature where it is, °C: warmer under a high sun, cooler in shade (a tropical bay) */
+  private airTemp(): number { return 24 + 5 * Math.pow(this.sunNow(), 0.6) - 1.5 * (1 - this.airNow.sun / Math.max(this.sunNow(), 0.05)) * (this.sunNow() > 0.05 ? 1 : 0); }
+
+  private warm(dt: number): void {
+    const sun = this.airNow.sun, flying = this.mode === 'air' || this.mode === 'takeoff';
+    const basking = !flying && this.wingsOpen > 0.6;
+    // what the thorax would settle at: the air, plus the sun on open wings, plus the heat of working muscle
+    const want = this.airTemp() + (basking ? 8 * sun : flying ? 4 + 3 * sun : 2 * sun);
+    const tau = basking ? 12 : flying ? 25 : 45;
+    this.warmth += (want - this.warmth) * (1 - Math.exp(-dt / tau));
+    this.s.vigor = 0.55 + 0.45 * smooth(22, 31, this.warmth);
+  }
+
+  protected idle(dt: number): void {
+    this.air.sample(this.s.x, this.s.y, this.s.z, this.t, this.airNow);
+    this.warm(dt);
+    // nobody aboard: it opens its wings to the sun now and then
+    const open = this.airNow.sun > 0.3 && Math.sin(this.t * 0.21 + 1.3) > 0.25 ? 1 : 0;
+    this.wingsOpen += (open - this.wingsOpen) * (1 - Math.exp(-dt / 0.6));
+  }
+
+  // ------------------------------------------------------------------ one frame aboard
+
+  protected step(dt: number, _ctx: CraftContext, it: Intent): void {
+    const s = this.s, sp = this.species;
+    this.warm(dt);
+    this.wetCool -= dt;
+    switch (this.mode) {
+      case 'home':
+      case 'perched': {
+        this.perchT += dt;
+        // wings: open to the sun while the arms are held wide (or Shift), closed over the back otherwise
+        const open = it.source === 'body' ? (it.spread > 0.55 && !it.fold ? 1 : 0) : it.flare > 0.3 ? 1 : 0;
+        this.wingsOpen += (open - this.wingsOpen) * (1 - Math.exp(-dt / 0.35));
+        // it turns on its perch a little
+        if (this.perch && this.perch.on === 'ground') s.psi = wrapPi(s.psi - it.turn * 1.2 * dt);
+        // away: a lift of the arms, a push, or Space
+        if (this.perchT > 0.4 && (it.beats > 0 || it.vault > 0)) this.takeoff(it);
+        break;
+      }
+      case 'takeoff': {
+        this.takeT += dt;
+        flightStep(sp, s, it, this.airNow, dt, this.rand);
+        if (this.takeT > 0.3) this.mode = 'air';
+        break;
+      }
+      case 'air': {
+        flightStep(sp, s, it, this.airNow, dt, this.rand);
+        const surf = this.surface(s.x, s.z), h = s.y - surf.h;
+        // ---- coming down: wings drawn in near something to sit on
+        if (it.fold) {
+          const fx = Math.sin(s.psi), fz = Math.cos(s.psi);
+          const near = this.perches.nearest(s.x, s.y, s.z, 0.9, fx, fz);
+          if (near) this.land(near.perch);
+          else if (!surf.water && h < 0.55) this.land(this.groundPerch(s.x + fx * 0.06, s.z + fz * 0.06));
+        }
+        if (this.mode !== 'air') break;
+        // ---- the surface itself
+        if (surf.water) {
+          if (h < 0.025 && this.wetCool <= 0) {
+            // it cannot settle on water: a touch, and away
+            this.wetCool = 1; s.y = surf.h + 0.03; s.vy = Math.max(s.vy, 0.5) + 0.3;
+            s.beatsLeft = Math.max(s.beatsLeft, 4); s.beatStrength = Math.max(s.beatStrength, 0.9);
+            this.emit('bird:dip', { species: sp.id, craft: this.id, speed: Math.round(s.airspeed * 10) / 10 });
+          }
+        } else if (h <= this.footY + 0.004 && s.vy <= 0.05) this.land(this.groundPerch(s.x, s.z), 0.35);
+        break;
+      }
+      case 'landing': {
+        // to the perch, feet first, in the time the landing clip takes
+        this.landT += dt;
+        const p = this.target as Perch, k = smooth(0, 1, this.landT / this.landDur), f = this.landFrom;
+        s.x = f.x + (p.x - f.x) * k; s.z = f.z + (p.z - f.z) * k;
+        // (it comes down onto it: the last of the way is from just above)
+        const over = Math.sin(Math.PI * Math.min(k, 1)) * 0.03;
+        s.y = f.y + (p.y + this.footY - f.y) * k + over;
+        s.psi = wrapPi(f.psi + wrapPi(p.psi - f.psi) * smooth(0.1, 0.9, k));
+        s.vx = s.vy = s.vz = 0; s.bank = 0; s.theta = 0;
+        if (this.landT >= this.landDur) {
+          this.mode = 'perched'; this.perch = p; this.perchT = 0; this.wingsOpen = 0; this.sit(p);
+          this.emit('bird:land', { species: sp.id, craft: this.id, on: p.on, clean: true, speed: 0, ...(p.on === 'flower' ? { plant: p.plant } : {}) });
+        }
+        break;
+      }
+      default: this.mode = 'perched';
+    }
+  }
+
+  private groundPerch(x: number, z: number): Perch {
+    return { x, y: this.ground(x, z), z, psi: this.s.psi, tilt: 0, on: 'ground', plant: 'ground', plantIndex: -1 };
+  }
+
+  private takeoff(it: Intent): void {
+    const s = this.s, sp = this.species;
+    this.mode = 'takeoff'; this.takeT = 0;
+    // the legs push it up and a little ahead (a few body weights for a few hundredths of a second), then the wings
+    const fx = Math.sin(s.psi), fz = Math.cos(s.psi);
+    s.vx = fx * 0.5; s.vz = fz * 0.5; s.vy = 1.1;
+    s.open = 1; s.theta = 0.3;
+    s.beatsLeft = sp.beat.perGesture + 2; s.beatStrength = Math.max(0.8, it.strength); s.phase = 0;
+    this.model.restart(this.C.takeoff);
+    this.emit('bird:takeoff', { species: sp.id, craft: this.id, from: this.on, ...(this.on === 'flower' && this.plant ? { plant: this.plant } : {}) });
+    this.beatMade({ ...it, strength: Math.max(0.8, it.strength) }, 1);
+    this.on = 'air'; this.plant = undefined; this.perch = null;
+  }
+
+  private land(p: Perch, quick = 0): void {
+    const s = this.s;
+    this.mode = 'landing'; this.target = p; this.landT = 0;
+    const d = Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z);
+    this.landDur = quick > 0 ? quick : clamp(d / 0.7, 0.45, 1.2);
+    this.landFrom = { x: s.x, y: s.y, z: s.z, psi: s.psi };
+    const l = this.model.restart(this.C.land);
+    l.speed = this.model.clipDuration(this.C.land) / this.landDur;
+    s.beatsLeft = 0;
+  }
+
+  // ------------------------------------------------------------------ drawing
+
+  protected animate(dt: number): void {
+    const m = this.model, s = this.s, d = this.draw, C = this.C;
+    const want: Record<string, number> = {};
+    let tau = 0.12;
+    d.x = s.x; d.y = s.y; d.z = s.z; d.psi = s.psi; d.theta = 0; d.bank = 0;
+    if (this.mode === 'home' || this.mode === 'perched') {
+      // closed over the back, or spread to the sun; it sits to the slope of what it is on
+      want[C.spread] = this.wingsOpen; want[C.rest] = 1 - this.wingsOpen;
+      d.theta = this.perch ? -this.perch.tilt : 0;
+      tau = 0.2;
+    } else if (this.mode === 'landing') {
+      m.layer(C.land).auto = true; want[C.land] = 1; tau = 0.08;
+      d.theta = (this.target ? -this.target.tilt : 0) * smooth(0.4, 1, this.landT / this.landDur);
+    } else {
+      // in the air: the beat clip is driven by the core's own beat phase, so the wing drawn is the wing at work
+      const beating = s.beatsLeft > 0;
+      this.wingAct += ((beating ? 1 : 0) - this.wingAct) * (1 - Math.exp(-dt / (beating ? 0.03 : 0.09)));
+      const b = m.layer(C.beat);
+      b.auto = false; b.time = (s.phase % 1) * b.clip.duration;
+      let take = 0;
+      if (this.mode === 'takeoff') { m.layer(C.takeoff).auto = true; take = 1 - smooth(0.12, 0.3, this.takeT); }
+      // wings drawn in mid-air: the resting clip (closed), by how far they are closed
+      const closed = 1 - smooth(0.15, 0.7, s.open);
+      want[C.takeoff] = take;
+      want[C.rest] = (1 - take) * closed;
+      want[C.beat] = (1 - take) * (1 - closed) * this.wingAct;
+      want[C.glide] = (1 - take) * (1 - closed) * (1 - this.wingAct);
+      // the body pitches with every beat (measured on monarchs: it rocks about a fifth of a beat behind the wings)
+      d.theta = s.theta + (beating ? 0.16 * Math.sin(2 * Math.PI * (s.phase - 0.25)) * s.beatStrength : 0);
+      d.bank = s.bank;
+      tau = 0.04;
+    }
+    m.blend(want, dt, tau);
+  }
+
+  camSpec(): CamSpec {
+    const far = this.settings.view === 1;
+    if (this.mode === 'air' || this.mode === 'takeoff') {
+      const dist = far ? 0.55 : 0.26;
+      return { dist, height: 0.3 * dist, lookAhead: 1.6 * dist, lookUp: 0.01, yawLag: 0.4, posLag: 0.1, bobLag: 0.22, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
+    }
+    const dist = far ? 0.6 : 0.3;
+    return { dist, height: 0.42 * dist, lookAhead: 0.05, lookUp: 0.01, yawLag: 0.6, posLag: 0.25, bobLag: 0.2, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
+  }
+
+  // ------------------------------------------------------------------ words
+
+  help(): CraftHelp {
+    return { title: 'Your body, as a butterfly', lines: [
+      { move: 'Lift your arms and let them fall', does: 'A burst of wingbeats. The wings beat ten times a second on their own: you set when, and how hard.' },
+      { move: 'Arms held wide', does: 'A glide between bursts.' },
+      { move: 'Lean sideways (or tilt your arms)', does: 'A new heading, at once.' },
+      { move: 'Lean back / forward', does: 'Climb / dip.' },
+      { move: 'Arms down, near a flower or the ground', does: 'Settle on it and close the wings.' },
+      { move: 'Arms wide while it sits', does: 'Open the wings to the sun. A warm butterfly flies better.' },
+      { move: 'Both arms straight up, held, at rest', does: 'Leave it.' },
+      { move: 'Keys', does: 'Space burst of beats / lift off · A D turn · W S climb / dip · Q settle, close the wings · Shift open the wings at rest · C view · R home · Backspace leave' },
+    ] };
+  }
+
+  status(): string {
+    switch (this.mode) {
+      case 'home': case 'perched': return this.wingsOpen > 0.6 ? 'basking' : this.on === 'flower' ? `on a ${this.plant ?? 'flower'}` : 'resting';
+      case 'takeoff': return 'lifting off';
+      case 'landing': return 'settling';
+      default: return this.s.beatsLeft > 0 ? 'fluttering' : this.s.open < 0.3 ? 'wings closed' : 'gliding';
+    }
+  }
+
+  hint(): { key: string; text: string } | null {
+    if (this.mode === 'perched') return { key: '␣', text: this.intent.source === 'body' ? 'Lift your arms and let them fall to fly' : 'Space to fly' };
+    return null;
+  }
+
+  readout(): string[][] {
+    const s = this.s;
+    const rows: string[][] = [['Warmth', `${Math.round(this.warmth)} °C`]];
+    if (this.mode === 'air') {
+      rows.unshift(['Height', `${this.agl() < 10 ? this.agl().toFixed(1) : Math.round(this.agl())} m`], ['Airspeed', `${s.airspeed.toFixed(1)} m/s`]);
+      rows.push(['Breeze', `${Math.hypot(this.airNow.x, this.airNow.z).toFixed(1)} m/s${this.airNow.shelter > 0.3 ? ' (sheltered)' : ''}`]);
+    }
+    return rows;
+  }
+
+  telemetry(): Record<string, unknown> {
+    const near = this.mode === 'air' ? this.perches.nearest(this.s.x, this.s.y, this.s.z, 30, Math.sin(this.s.psi), Math.cos(this.s.psi)) : null;
+    return {
+      ...this.state(), warmth: Math.round(this.warmth * 10) / 10, wingsOpen: Math.round(this.wingsOpen * 100) / 100,
+      // for a policy steering to a flower: the nearest one, as a bearing and a distance
+      flower: near ? { x: Math.round(near.perch.x * 100) / 100, y: Math.round(near.perch.y * 100) / 100, z: Math.round(near.perch.z * 100) / 100, d: Math.round(near.dist * 100) / 100, plant: near.perch.plant } : null,
+    };
+  }
+}

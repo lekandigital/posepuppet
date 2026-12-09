@@ -52,7 +52,7 @@ export function findLedge(
   return best;
 }
 
-export interface FlowerRecord { x: number; y: number; z: number; s: number; yaw: number }
+export interface FlowerRecord { x: number; y: number; z: number }
 
 /**
  * The flower patch to live in: the flower (of those given) with the most others within `patch`

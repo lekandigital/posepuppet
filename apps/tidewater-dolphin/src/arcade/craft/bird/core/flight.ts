@@ -39,9 +39,9 @@ export function wingOf(sp: Species, open: number, camber: number): Wing {
   };
 }
 
-/** the glide the animal settles into with no input: best glide for the wing as held */
+/** the glide the animal settles into with no input: its cruise, or best glide for the wing as held */
 export function trimOf(sp: Species, w: Wing): { cl: number; alpha: number; gamma: number; theta: number; v: number } {
-  const cl = Math.min(Math.sqrt((w.cdProfile + w.cdBody) / w.ki), 0.9 * w.clMax);
+  const cl = Math.min(sp.aero.clCruise ?? Math.sqrt((w.cdProfile + w.cdBody) / w.ki), 0.9 * w.clMax);
   const cd = w.cdProfile + w.cdBody + w.ki * cl * cl;
   const alpha = (cl - sp.aero.cl0) / sp.aero.slope, gamma = -Math.atan(cd / cl);
   return { cl, alpha, gamma, theta: gamma + alpha, v: Math.sqrt((2 * sp.massKg * G0) / (RHO * w.area * cl)) };

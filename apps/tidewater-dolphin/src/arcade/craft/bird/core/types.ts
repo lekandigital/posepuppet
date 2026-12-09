@@ -27,6 +27,8 @@ export interface Species {
     /** lift coefficient at zero body angle (a cambered wing lifts at zero angle) */
     cl0: number;
     clMax: number;
+    /** the lift coefficient it flies at with no input (its cruise); absent = best glide */
+    clCruise?: number;
     /** profile drag coefficient of the wing (on the wing's area) and drag area of the body, m² */
     cdProfile: number;
     bodyDragM2: number;
