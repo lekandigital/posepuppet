@@ -179,6 +179,14 @@ and 0.1 degree of each other.
 | Inertia and physical feedback | The aircraft moves in the frame when she accelerates (a sprung offset, bounded); shake comes only from the engine, from buffet as the wing nears its stall, and from a firm arrival, never from speed alone |
 | Collision | Never under the sea or the ground; the boom is drawn in at once when ground is in the way and let out over 0.3 s; pushed out of the float and pier sideways |
 
+**A high sea.** The page learns the sea's height under the camera a few frames late (a read-back
+from the card), and out of the bay the sea rises faster than a fixed clearance above that late
+height allows: 03 Oars found its low chase camera under the surface one frame in twelve out there,
+and this camera went under during a slow taxi 1.5 km off Moanara. So the height is taken ahead at
+the rate it is rising (0.35 s) and what is kept clear of comes down again only slowly after a crest
+(half a metre a second). In flat water it is the height read, exactly, as before. Reading only: the
+water is not asked anything new and nothing of it is changed.
+
 Every figure in `CAMERA` is this project's choice inside the research's starting ranges (it found
 no published War Thunder camera constant and measured none), and is data so that it can be fitted to
 recordings later. One figure is outside the research's range on purpose: the distance is 2.4 spans

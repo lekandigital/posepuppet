@@ -4,7 +4,7 @@
 // moments, samples the aircraft ten times a second, and with --video keeps a film of it.
 // Takes a play slot like every game run. On the box: tools/playtest/policies/fly-box.sh run …
 //
-//   node tools/playtest/policies/wt-fly.mjs <out dir> [url] [m33|s6b|mc72] [arcade|realistic] [smoke|sortie|classic|stall|dive|lock|opensea] [--video] [--profile=direct|mouseJoystick]
+//   node tools/playtest/policies/wt-fly.mjs <out dir> [url] [m33|s6b|mc72] [arcade|realistic] [smoke|sortie|classic|stall|dive|lock|opensea|sheet] [--video] [--profile=direct|mouseJoystick]
 //
 //   smoke    off the water, a ninety degree turn, back onto it
 //   sortie   that, and the camera (free look, look back, zoom, close, cockpit), a reversal, a loop, a held roll key
@@ -13,6 +13,7 @@
 //            and in Realistic a dropped wing), then the Instructor given her back to recover
 //   lock     no harness hook at all: a real click on the picture takes the pointer (Pointer Lock), real mouse movement
 //            moves the aim, and unlocking gives it back
+//   sheet    at the berth: K opens the flight controls sheet, stills of it, K closes it
 //   opensea  no flying: a slow taxi a kilometre out to sea, then 24 stills (the chase camera and a high sea)
 //   dive     up by Mouse Aim, ground assistance off, then straight down at full power: past her never-exceed speed
 //            (in Realistic she flutters and breaks up, falls, and is towed home; in Arcade she does not)
@@ -84,6 +85,26 @@ try {
   await shot('aboard');
   let s = await st();
   note(`aboard ${plane}: controls on=${s.f.on} scheme=${s.f.scheme} profile=${s.f.profile} preset=${s.f.preset}`);
+  if (piece === 'sheet') {
+    // the flight controls sheet: K opens it at the berth, a choice made in it is kept, K closes it
+    const open = () => page.evaluate(() => { const e = document.querySelector('.fly-sheet'); return !!e && e.classList.contains('open'); });
+    const before = await open();
+    await key.tap('KeyK'); await wait(500);
+    const opened = await open();
+    await shot('sheet-top');
+    const rows = await page.evaluate(() => { const e = document.querySelector('.fly-sheet'); return e ? { buttons: e.querySelectorAll('button').length, inputs: e.querySelectorAll('input, select').length, keyRows: e.querySelectorAll('tr').length, tall: e.scrollHeight, shown: e.clientHeight } : null; });
+    await page.evaluate(() => window.__FLIGHT.set({ preset: 'realistic', profile: 'direct' })); await wait(300);
+    await shot('sheet-realistic-direct');
+    await page.evaluate(() => { const e = document.querySelector('.fly-sheet'); if (e) e.scrollTop = e.scrollHeight; }); await wait(300);
+    await shot('sheet-keys');
+    await key.tap('KeyK'); await wait(400);
+    const closed = !(await open());
+    s = await st();
+    note(`sheet: open before K=${before}, after K=${opened}, after K again closed=${closed}; ${JSON.stringify(rows)}; now preset=${s.f.preset} profile=${s.f.profile}`);
+    await shot('sheet-closed');
+    result = { ...result, ok: errors.length === 0 && !before && opened && closed && s.f.preset === 'realistic' && s.f.profile === 'direct', sheet: { opened, closed, ...rows }, errors, missing, notes };
+    throw Object.assign(new Error('done'), { done: true });
+  }
   if (piece === 'classic') {
     // 04's keys: E opens the throttle (and starts her), Shift is full power, W is stick back, A and D bank
     await key.down('KeyE'); await wait(900); await key.up('KeyE');
