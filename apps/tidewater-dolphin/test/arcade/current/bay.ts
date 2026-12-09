@@ -168,6 +168,7 @@ const maxTurn = (pts: Pt[]): number => { let m = 0; for (let i = 2; i < pts.leng
   const shortBy: number[] = [];
   const turns: number[] = [];
   const finishes = new Set<string>();
+  const asked: { easy: number[]; glide: number[] } = { easy: [], glide: [] };
   let routes = 0;
   const HOUR = 16.4;
   for (const date of datesOf(2027, [0, 6])) for (const length of ['dip', 'swim', 'voyage'] as Length[]) {
@@ -180,6 +181,8 @@ const maxTurn = (pts: Pt[]): number => { let m = 0; for (let i = 2; i < pts.leng
     r.legs.forEach((leg, i) => {
       const seg = plan.segments[i];
       if (leg.pts.length < 2 || Math.abs(lineLength(leg.pts) - leg.length) > 1e-6) bad.legs.push(`${tag} leg ${i}: ${leg.pts.length} points, length ${leg.length}`);
+      // (how long each easy stretch is against the time it was given, at the pace the route is written for)
+      if (seg.kind !== 'event') (seg.kind === 'glide' ? asked.glide : asked.easy).push(leg.length / (seg.seconds * PACE[seg.effort === 'steady' ? 'steady' : 'easy']));
       const need = seg.kind === 'event' ? needsOf(seg.event!.id, seg.seconds) : {};
       // (a leg that only joins the end of the easy way to the gate may be a point: both ends at the site)
       if (leg.length > 0.01 && !clearLine(leg.pts)) bad.unclear.push(`${tag} leg ${i} (${seg.kind}${seg.event ? ' ' + seg.event.id : ''})`);
@@ -225,6 +228,11 @@ const maxTurn = (pts: Pt[]): number => { let m = 0; for (let i = 2; i < pts.leng
   const st = { dip: stats(lens.dip), swim: stats(lens.swim), voyage: stats(lens.voyage) };
   // a route's length is about its time at the pace it is laid for (easy stretches at 3.3 m/s, events at their own)
   ok('a route is of a length that its outing can cover: dip 0.4 to 1.2 km, swim 1 to 2.6 km, voyage 1.8 to 4.6 km', st.dip.min > 400 && st.dip.max < 1200 && st.swim.min > 1000 && st.swim.max < 2600 && st.voyage.min > 1800 && st.voyage.max < 4600, st);
+  // (the first voyage played by body, 2026-12-09, ran 13:12 of a planned 17:25: wanders ended at four-fifths of what was asked, and rounding took a tenth more)
+  const med = (xs: number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+  const share = (xs: number[], lo: number): number => xs.filter((x) => x >= lo).length / xs.length;
+  ok('an easy stretch is as long as the time it was given: nine in ten at least nine-tenths of it, and the middle one no more than a quarter over', med(asked.easy) >= 1 && med(asked.easy) <= 1.25 && share(asked.easy, 0.9) >= 0.9, { stretches: asked.easy.length, median: +med(asked.easy).toFixed(2), atLeastNineTenths: Math.round(100 * share(asked.easy, 0.9)), shortest: +Math.min(...asked.easy).toFixed(2), longest: +Math.max(...asked.easy).toFixed(2) });
+  ok('the glide home goes where the hour says, so it is the one stretch that may be short: at least half its time on most days', med(asked.glide) >= 0.7 && share(asked.glide, 0.5) >= 0.9, { median: +med(asked.glide).toFixed(2), atLeastHalf: Math.round(100 * share(asked.glide, 0.5)), shortest: +Math.min(...asked.glide).toFixed(2) });
   // the easy legs: the pace they imply
   const p = compose({ date: '2027-01-09', length: 'swim', mood: 'steady', events: DOLPHIN_EVENTS });
   const a = layRoute(bay, { plan: p, start: { x: 0, z: 66 }, hour: HOUR, rnd: mulberry32(9), needs: needsOf }), b = layRoute(bay, { plan: p, start: { x: 0, z: 66 }, hour: HOUR, rnd: mulberry32(9), needs: needsOf });

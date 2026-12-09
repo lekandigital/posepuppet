@@ -84,6 +84,12 @@ export function anchorsFor(world: WorldName): AnchorDef[] {
 export interface Anchor extends AnchorDef { depth: number }
 
 const EDGE_MAX = 150;
+/** A wander is long enough at this share of what was asked. (At 0.8, as first written, and with the
+ *  tenth that rounding its corners takes off, every easy stretch was a quarter short: the first voyage
+ *  played by body took 13:12 of a planned 17:25, its steady middle 62 s of 165.) */
+const TOUR_ENOUGH = 0.96;
+/** how much shorter a line of anchors becomes when its corners are rounded: about a tenth (so that much more is asked for) */
+const ROUNDING = 1.1;
 const CLEAR_DEPTH = 2.6;
 const CLEAR_STEP = 4;
 
@@ -279,7 +285,8 @@ export class Bay {
     const seen = new Set<string>();
     let cur: Pt = from, curA: Anchor | null = null, came: number | null = o.heading ?? null, total = 0;
     const allowed = (a: Anchor): boolean => a.z <= maxZ && a.id !== 'point';
-    for (let hop = 0; hop < 9; hop++) {
+    // (a long steady stretch is a dozen hops of this bay)
+    for (let hop = 0; hop < 16; hop++) {
       const pool: Anchor[] = curA ? this.neighbours(curA.id) : this.anchors.filter((a) => dist(from, a) > 12 && dist(from, a) < 170 && this.clear(from, a));
       const cands = pool.filter(allowed);
       if (!cands.length) break;
@@ -290,7 +297,7 @@ export class Bay {
         const turn = came !== null ? Math.abs(wrapAngle(heading(cur, c) - came)) : 0;
         let sc = -turn * 1.0 - (turn > 1.75 && hop > 0 ? 3 : 0) - (seen.has(c.id) ? 2.2 : 0) - (avoid.includes(c.id) ? 0.7 : 0) + o.rnd() * 1.1 - Math.abs(d - Math.min(Math.max(left, 40), 115)) / 115 + (o.draw && !seen.has(c.id) ? o.draw(c) : 0);
         // the hop that ends the wander has to end somewhere that will do
-        if (total + d >= want * 0.8 && !o.ok(c)) sc -= 3;
+        if (total + d >= want * TOUR_ENOUGH && !o.ok(c)) sc -= 3;
         if (total + d > want * 1.35) sc -= 2.5;
         if (sc > bs) { bs = sc; best = c; }
       }
@@ -301,7 +308,7 @@ export class Bay {
       came = heading(cur, best);
       cur = best; curA = best;
       seen.add(best.id);
-      if (total >= want * 0.8 && o.ok(best)) break;
+      if (total >= want * TOUR_ENOUGH && o.ok(best)) break;
     }
     if (!curA) return null;
     if (!o.ok(curA)) {
@@ -438,14 +445,30 @@ export class RouteLayer {
     const direct = this.way(from, to);
     const dl = lineLength(direct);
     if (dl >= want * 0.8) return direct;
-    let best: Pt[] = direct, bs = Math.abs(dl - want);
-    for (const v of this.bay.anchors) {
-      if (v.id === to.id) continue;
-      if (v.z > REACH[this.inp.plan.length] || v.id === 'point') continue;
-      const a = this.way(from, v), b = this.way(v, to);
+    let best: Pt[] = direct, bs = Math.abs(dl - want), bl = dl;
+    const vias = this.bay.anchors.filter((v) => v.id !== to.id && v.z <= REACH[this.inp.plan.length] && v.id !== 'point');
+    const firsts = vias.map((v) => ({ v, a: this.way(from, v) }));
+    for (const { v, a } of firsts) {
+      const b = this.way(v, to);
       const len = lineLength(a) + lineLength(b);
       const s = Math.abs(len - want) + (this.used.has(v.id) ? 25 : 0) + this.inp.rnd() * 30;
-      if (len <= want * 1.25 && s < bs) { bs = s; best = [...a, ...b.slice(1)]; }
+      if (len <= want * 1.25 && s < bs) { bs = s; best = [...a, ...b.slice(1)]; bl = len; }
+    }
+    // (by way of one place the longest way home in this bay is some 450 m: a glide of two minutes and a
+    // half at a quick swimmer's pace asks for 800. By way of two, when one leaves it a quarter short.)
+    if (bl < want * 0.75) {
+      for (const { v, a } of firsts) {
+        const la = lineLength(a);
+        if (la > want) continue;
+        for (const w of vias) {
+          if (w.id === v.id) continue;
+          const m = this.way(v, w), b = this.way(w, to);
+          const len = la + lineLength(m) + lineLength(b);
+          if (len > want * 1.2) continue;
+          const s = Math.abs(len - want) + (this.used.has(v.id) ? 25 : 0) + (this.used.has(w.id) ? 25 : 0) + this.inp.rnd() * 30;
+          if (s < bs) { bs = s; best = [...a, ...m.slice(1), ...b.slice(1)]; bl = len; }
+        }
+      }
     }
     return best;
   }
@@ -527,12 +550,12 @@ export class RouteLayer {
       const draw = prefer.length && pw > 0 ? (a: Anchor): number => (prefer.some((q) => dist(a, q) < 45) ? pw : 0) : undefined;
       if (ev && need && !fixed) {
         // a wander to somewhere that will do for the event
-        const t = this.bay.tour(from, want, { heading: facing, maxZ: reach, ok: (a) => this.okSite(a, need, reach), rnd: this.inp.rnd, avoid: [...this.used], draw });
+        const t = this.bay.tour(from, want * ROUNDING, { heading: facing, maxZ: reach, ok: (a) => this.okSite(a, need, reach), rnd: this.inp.rnd, avoid: [...this.used], draw });
         if (t) { pts = t.pts; target = t.to; }
       }
       if (!pts) {
         target = fixed ?? (ev ? this.siteFor(ev, from, want) : this.finishFor(from, want));
-        pts = this.wayOf(from, target, ev ? want : want * 0.9);
+        pts = this.wayOf(from, target, want * ROUNDING);
       }
       pts = this.bay.smooth(pts);
       const total = lineLength(pts), runSec = run.reduce((s, x) => s + x.seconds, 0);
