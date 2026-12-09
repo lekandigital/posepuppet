@@ -177,7 +177,10 @@ s = await snapshot();
 check( 'scenery additions ready, both CP10 categories placed (deterministic counts)', s.additions.ready && s.additions.categories.sunkenWood.instances === 11 && s.additions.categories.seabedShells.instances === 30, s.additions.categories );
 // asset-integration pass: the imported-model categories (public/models/additions/), their live
 // structure fields and fish communities
-const IMPORTED = { seagrassMeadows: 370, kelpWall: 141, wreck: 25, drownedTemple: 103, wildlife: 3, headland: 71 };
+// (pinned per world: the same placement rules meet a different cove floor on Moanara Nui)
+const IMPORTED = ( await A( `app.world` ) ) === 'archipelago'
+	? { seagrassMeadows: 352, kelpWall: 145, wreck: 25, drownedTemple: 84, wildlife: 3, headland: 71 }
+	: { seagrassMeadows: 370, kelpWall: 141, wreck: 25, drownedTemple: 103, wildlife: 3, headland: 71 };
 check( 'imported categories placed (pinned deterministic counts)', Object.entries( IMPORTED ).every( ( [ id, n ] ) => s.additions.categories[ id ] && s.additions.categories[ id ].instances === n ), Object.fromEntries( Object.keys( IMPORTED ).map( ( id ) => [ id, s.additions.categories[ id ]?.instances ] ) ) );
 check( 'every imported GLB loaded (25 models, no loader error)', await A( `[ ...app.additions.models.values() ].length === 25 && [ ...app.additions.models.values() ].every( ( m ) => m.ready && ! m.error )` ), await A( `[ ...app.additions.models.values() ].filter( ( m ) => ! m.ready || m.error ).map( ( m ) => m.id )` ) );
 check( 'solid sites have structure fields whose tops stay below −2.5 m (swimmable mask unchanged)', [ 'seagrassMeadows', 'kelpWall', 'wreck', 'drownedTemple' ].every( ( id ) => s.additions.categories[ id ].fieldTop !== null && s.additions.categories[ id ].fieldTop < - 2.5 ), Object.fromEntries( [ 'seagrassMeadows', 'kelpWall', 'wreck', 'drownedTemple' ].map( ( id ) => [ id, s.additions.categories[ id ].fieldTop ] ) ) );
@@ -187,7 +190,7 @@ const probeOn = await A( `app.additions.structureAt( ${ hull.x }, ${ hull.z } )`
 check( 'the wreck is in the contact surface (structure above the sand under the hull)', probeOn > terrainAtHull + 0.2, { probeOn, terrainAtHull } );
 const dolphinGround = await A( `d.world.terrainHeight( ${ hull.x }, ${ hull.z } )` );
 check( 'the dolphin\'s world sampler sees the wreck (composite ground)', Math.abs( dolphinGround - Math.max( probeOn, terrainAtHull ) ) < 1e-6, { dolphinGround, probeOn } );
-const m1 = await A( `JSON.stringify( app.additions.manifest().records.map( ( r ) => [ r.asset, ...r.position ] ) )` );
+const m1 = await A( `JSON.stringify( app.additions.manifest().records.map( ( r ) => [ r.asset, ...( r.position || [] ) ] ) )` );
 await A( `app.additions.setAll( false )` );
 await gameSleep( 0.1 );
 s = await snapshot();
@@ -197,7 +200,7 @@ await gameSleep( 0.1 );
 s = await snapshot();
 check( 'per-category toggle: shells on, driftwood off', s.additions.categories.seabedShells.enabled && ! s.additions.categories.sunkenWood.enabled );
 await A( `app.additions.setAll( true )` );
-const m2 = await A( `JSON.stringify( app.additions.manifest().records.map( ( r ) => [ r.asset, ...r.position ] ) )` );
+const m2 = await A( `JSON.stringify( app.additions.manifest().records.map( ( r ) => [ r.asset, ...( r.position || [] ) ] ) )` );
 check( 'placements deterministic (identical manifest after toggling)', m1 === m2 );
 const manifest = await A( `app.additions.manifest()` );
 writeFileSync( resolve( OUT, 'additions-manifest.json' ), JSON.stringify( manifest, null, 2 ) );
