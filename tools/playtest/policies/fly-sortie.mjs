@@ -206,7 +206,8 @@ export default {
       const hold = clamp((goal.climbTo - c.height) * 0.02, -0.3, 0.5);
       // the power for the course: full, except where her full-power turn at this level of the aid is wider
       // than the course itself (the M.C.72 at 700 km/h and 60° of bank turns on a radius of 2.7 km)
-      const pw = power(goal.lapNotch ?? (goal.plane === 'mc72' ? 2 : 3));
+      // (round the original island the M.C.72 is flown at cruise power: at full power she turns wider than that course. The Moanara course has room for her.)
+      const pw = power(goal.lapNotch ?? (goal.plane === 'mc72' && !(FC.lengthM > 10000) ? 2 : 3));
       if (mem.stage === 'toLine') {
         // a left turn after take-off, to fly east across the line south of the lighthouse
         if (FC.running) { go('lap'); mem.lapN = 1; mem.lapsSeen = FC.laps; L.laps = []; L.lineS = +since.toFixed(1); return out({ tag: 'across the line', note: `across the start line ${L.lineS} s after turning for it, at ${Math.round(c.kmh)} km/h and ${Math.round(c.height)} m: the clock is running` }); }
@@ -226,14 +227,23 @@ export default {
       }
       if (!FC.running) { if (since > 30) return stuck('the lap was given up'); return out({ tag: 'off the clock', pose: stick(0, hold) }); }
       if (FC.ghost) mem.sawGhost = true;
-      if (since > 420) return stuck('a lap took over seven minutes');
-      const PYL = [[950, 620], [950, -1300], [-870, -1300], [-870, 620]], MID = [40, -340];
+      if (since > (FC.lengthM > 10000 ? 780 : 420)) return stuck(`a lap took over ${FC.lengthM > 10000 ? 'thirteen' : 'seven'} minutes`);
+      // the course as the game publishes it (a player reads it off the pylons): the original island's when the build says nothing
+      const PYL = FC.pylons || [[950, 620], [950, -1300], [-870, -1300], [-870, 620]], MID = FC.centre || [40, -340], LINE = FC.line || [250, 400, 250, 2400];
+      // where the last leg (the last pylon to the first) crosses the line: she aims a little to seaward of it
+      const P0 = PYL[0], PN = PYL[PYL.length - 1], zCross = PN[1] + (P0[1] - PN[1]) * ((LINE[0] - PN[0]) / (P0[0] - PN[0] || 1));
       const v = c.kmh / 3.6, R = (v * v) / (9.81 * 1.43); // her turn at 55° of bank
       const tight = mem.lapN >= 2;
       // how far outside each pylon she aims, and how early she begins the turn: on the second lap the
       // turn is begun a radius early and cut as close as an arc of that radius allows
       const margin = tight ? 0.41 * R + 90 : 380, lead = tight ? R * 1.05 : 0;
-      const corner = (k) => { if (k >= PYL.length) return { x: 330, z: tight ? 760 : 900 }; const dx = PYL[k][0] - MID[0], dz = PYL[k][1] - MID[1], d = Math.hypot(dx, dz); return { x: PYL[k][0] + (dx / d) * margin, z: PYL[k][1] + (dz / d) * margin }; };
+      const corner = (k) => { if (k >= PYL.length) {
+        // the line may be crossed anywhere along it. Where the last leg crosses it is the short way; but a fast aircraft's
+        // turn after the last pylon can carry her far to seaward of that, and a point inside her own turning circle can
+        // never be reached: then she takes the line where she is (flying east), or at its sea end if she is beyond it
+        const want = Math.min(zCross + (tight ? 140 : 280), LINE[3] - 150);
+        return { x: LINE[0] + 80, z: c.z > want + 0.6 * R ? Math.min(c.z, LINE[3] - 150) : want };
+      } const dx = PYL[k][0] - MID[0], dz = PYL[k][1] - MID[1], d = Math.hypot(dx, dz); return { x: PYL[k][0] + (dx / d) * margin, z: PYL[k][1] + (dz / d) * margin }; };
       let T = corner(FC.next);
       if (FC.next < PYL.length && lead > 0 && Math.hypot(T.x - c.x, T.z - c.z) < lead) T = corner(FC.next + 1);
       const e = toRight(T.x, T.z);
@@ -319,6 +329,9 @@ export default {
     if (mem.stage === 'leave') {
       if (since > 25) return stuck(`raised both arms for 25 s and was not put ashore (${Math.round(dHome)} m from the berth, ${Math.round(c.kmh)} km/h, ${c.phase})`);
       if (since < 1) return { tag: 'arms down' };
+      // the breeze can carry her off the float while the arms are up (nothing holds her until she is ashore): the
+      // step-off is only offered near the float, so a player who is not put ashore taxis back in
+      if (since > 3 && dHome > 34 && (mem.backs = (mem.backs || 0) + 1) <= 4) { go('taxi'); return out({ tag: 'drifted off the float', note: `drifted to ${Math.round(dHome)} m from the berth with the arms up: taxiing back in` }); }
       return { tag: 'both arms up (step off)', pose: ARMS_UP };
     }
     return { tag: mem.stage };

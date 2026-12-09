@@ -16,7 +16,7 @@ import { PoseContinuity } from '../../../../../packages/pose-runtime/src/continu
 import { createPerformer } from '../../../../../tools/playtest/lib/performer.mjs';
 import { Sortie, HOME_RADIUS } from '../../../src/arcade/craft/seaplane/Sortie';
 import { NO_KEYS } from '../../../src/arcade/craft/seaplane/Pilot';
-import { CourseRun, ISLAND_COURSE, lapMark } from '../../../src/arcade/events/seaplane/Course';
+import { CourseRun, courseForWorld, lapMark, type WorldId } from '../../../src/arcade/events/seaplane/Course';
 
 // ---- the bay: terrain heights every 40 m, as the game reported them (bay-heights.json)
 const BAY = JSON.parse(readFileSync(fileURLToPath(new URL('./bay-heights.json', import.meta.url)), 'utf8')) as { min: number; step: number; n: number; h: number[][] };
@@ -27,6 +27,24 @@ export function ground(x: number, z: number): number {
   const h = BAY.h;
   return (h[j][i] * (1 - u) + h[j][i + 1] * u) * (1 - v) + (h[j + 1][i] * (1 - u) + h[j + 1][i + 1] * u) * v;
 }
+
+// ---- the Moanara Isles (the world of branch bodyarcade-tidewater-archipelago): that world's own heightfield,
+// every 40 m over its 8 km domain and every 10 m over the home cove (moanara-heights.json, made by _moanara-grid.mjs)
+interface Grid { minX: number; minZ: number; step: number; nx: number; nz: number; h: number[][] }
+let MOANARA: { wide: Grid; cove: Grid; commit: string } | null = null;
+const moanara = (): { wide: Grid; cove: Grid; commit: string } => (MOANARA ??= JSON.parse(readFileSync(fileURLToPath(new URL('./moanara-heights.json', import.meta.url)), 'utf8')));
+const sample = (g: Grid, x: number, z: number): number | null => {
+  const fx = (x - g.minX) / g.step, fz = (z - g.minZ) / g.step;
+  if (fx < 0 || fz < 0 || fx >= g.nx - 1 || fz >= g.nz - 1) return null;
+  const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, h = g.h;
+  return (h[j][i] * (1 - u) + h[j][i + 1] * u) * (1 - v) + (h[j + 1][i] * (1 - u) + h[j + 1][i + 1] * u) * v;
+};
+export function groundMoanara(x: number, z: number): number {
+  const M = moanara();
+  return sample(M.cove, x, z) ?? sample(M.wide, x, z) ?? -60;
+}
+export const groundOf = (world: WorldId): ((x: number, z: number) => number) => (world === 'moanara' ? groundMoanara : ground);
+export const moanaraCommit = (): string => moanara().commit;
 
 // ---- the float and the berths, as world/DockSite.js and craft/seaplane/module.ts lay them out
 const FLOAT = { z: -1.5734375, halfW: 1.25, xWest: 14, xEast: 53.45 };
@@ -56,6 +74,8 @@ export interface RunOpts {
   /** wind: the way the air is moving (default: the bay's own breeze as the craft's wind read-out showed it in the
    *  browser on 2026-12-08: 7 m/s off the land, 2 m/s on the nose lying bows west and 6 to 7 on the tail heading south) */
   wind?: { x: number; z: number };
+  /** which world's terrain and course (default: the original island) */
+  world?: WorldId;
   /** the longest the run may last, seconds of game time */
   seconds?: number;
   reactionMs?: number;
@@ -75,7 +95,8 @@ export function flySortie(pol: Policy, o: RunOpts): RunResult {
   const berth = BERTHS[o.plane];
   const sortie = new Sortie(o.plane, berth, SPEC[o.plane]);
   sortie.assist = assist;
-  const course = new CourseRun(ISLAND_COURSE);
+  const world = o.world ?? 'legacy', theCourse = courseForWorld(world), ground = groundOf(world);
+  const course = new CourseRun(theCourse);
   const laps = { best: null as number | null, last: null as null | { seconds: number; clean: boolean; best: boolean; mark: number }, against: false };
 
   // ---- the tracker chain, as the game's body layer runs it for injected frames (body/BodyLayer.ts)
@@ -145,7 +166,7 @@ export function flySortie(pol: Policy, o: RunOpts): RunResult {
       arcade: {
         mode: F.active ? 'arcade' : 'dolphin', near: !F.active && F.nearT > 0 ? o.plane : null, berths: BERTHS, prompt: prompt(),
         craft: F.active ? { id: o.plane, x: s.x, y: s.y, z: s.z, psi: s.chi, speed: sortie.speed, status: sortie.status(), source: F.source, ...sortie.telemetry() } : null,
-        flyCourse: { running: st.running, t: st.t, next: st.next, cuts: st.cuts, laps: st.laps, last: laps.last, ghost: laps.against && st.running, best: laps.best },
+        flyCourse: { course: theCourse.id, lengthM: theCourse.lengthM, pylons: theCourse.pylons.map((p) => [p.x, p.z]), centre: [theCourse.centre.x, theCourse.centre.z], line: [theCourse.line.a.x, theCourse.line.a.z, theCourse.line.b.x, theCourse.line.b.z], running: st.running, t: st.t, next: st.next, cuts: st.cuts, laps: st.laps, last: laps.last, ghost: laps.against && st.running, best: laps.best },
         session: { activeSec: 0, distanceM: { fly: sortie.s.distance } },
       },
     };
@@ -184,7 +205,7 @@ export function flySortie(pol: Policy, o: RunOpts): RunResult {
           else if (e.type === 'lap') {
             const best = e.clean && (laps.best === null || e.seconds < laps.best);
             if (best) laps.best = e.seconds;
-            laps.last = { seconds: e.seconds, clean: e.clean, best, mark: lapMark(o.plane, e.seconds, e.clean) };
+            laps.last = { seconds: e.seconds, clean: e.clean, best, mark: lapMark(o.plane, e.seconds, e.clean, theCourse) };
           }
         }
         // stepping off: both arms up, held, once they have come down since boarding, near the float and stopped

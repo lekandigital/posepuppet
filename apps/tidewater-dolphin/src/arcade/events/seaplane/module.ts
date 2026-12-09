@@ -16,7 +16,7 @@ import type { Arcade } from '../../index';
 import '../../craft/seaplane/flyEvents';
 import { ALIGHT_AT } from '../../craft/seaplane/Seaplane.js';
 import { flyProgress, type FlyProgress } from '../../craft/seaplane/flyProgress';
-import { ISLAND_COURSE, CourseRun, lapText, lapMark, LAP_MARKS, type LapEvent } from './Course';
+import { ISLAND_COURSE, CourseRun, lapText, lapMark, courseForWorld, worldOf, type CourseDef, type LapEvent } from './Course';
 import { GhostRecorder, sampleGhost, type GhostRun, type GhostPose } from './ghost';
 import { GhostPlanes } from './GhostPlane.js';
 import { FLY_UNLOCKS, flyUnlocked } from './unlocks';
@@ -33,7 +33,9 @@ interface Plane {
   core: { racing: boolean; yieldMark: boolean };
 }
 
-const course = ISLAND_COURSE;
+// the course of the world in play: the original island's until install() has seen which world the app built
+// (the Moanara Isles have a course of their own: Course.ts)
+let course: CourseDef = ISLAND_COURSE;
 /** how many times the kit's four-metre pylon the course's pylons and the start line's marks are drawn */
 const PYLON_SCALE = 8, LINE_SCALE = 5;
 const key = (craft: string): string => `${course.id}:${craft}`;
@@ -79,8 +81,10 @@ const finish = (id: string, number: number, unit: string, mark: 0 | 1 | 2 | 3): 
 const lapCard = (body: string): Card => {
   const id = body === 'm33' ? 'pylon-lap' : `pylon-lap:${body}`;
   return {
-    id, body, name: 'The pylon lap', effort: 'easy', seconds: [90, 200], usesLegs: false, unit: 's',
-    needs: { room: course.lengthM, chapter: body === 'm33' ? 4 : 6 },
+    id, body, name: 'The pylon lap', effort: 'easy', usesLegs: false, unit: 's',
+    // (read when asked, not when the card is made: the card is registered before the world is known)
+    get seconds(): [number, number] { return course.cardSeconds; },
+    get needs() { return { room: course.lengthM, chapter: body === 'm33' ? 4 : 6 }; },
     better: 'lower', demo: 'none', peak: false,
     begin() { begin(id, 'lap', body); },
     update(dt) { if (H.event) H.event.t += dt; },
@@ -88,11 +92,11 @@ const lapCard = (body: string): Card => {
     done() { return !!H.event?.done; },
     cue() {
       const s = H.run.state;
-      if (!s.running) return 'Cross the line south of the lighthouse, flying east';
+      if (!s.running) return course.lineSays;
       return s.next < course.pylons.length ? `Round pylon ${s.next + 1} on the outside, turning left` : 'Back to the line';
     },
     format: lapText,
-    end() { const n = H.event?.number ?? null; return finish(id, n ?? 0, 's', n === null ? 0 : lapMark(body, n, true)); },
+    end() { const n = H.event?.number ?? null; return finish(id, n ?? 0, 's', n === null ? 0 : lapMark(body, n, true, course)); },
     abandon() { H.event = null; },
   };
 };
@@ -151,7 +155,7 @@ function onLapEvent(e: LapEvent, c: Plane): void {
       if (best) fly.data.laps[key(c.id)] = { bestS: Math.round(e.seconds * 100) / 100, ghost: H.rec.samples.slice(), splits: e.splits.map((s) => Math.round(s * 100) / 100), date: k.clock.dayKey() };
       fly.save();
     }
-    const mark = lapMark(c.id, e.seconds, e.clean);
+    const mark = lapMark(c.id, e.seconds, e.clean, course);
     H.last = { craft: c.id, seconds: e.seconds, clean: e.clean, best, mark };
     k.bus.emit('fly:lap', { craft: c.id, course: course.id, seconds: e.seconds, clean: e.clean, best, prev: prev ? prev.bestS : null });
     k.hud.toast.show({ text: !e.clean ? `Lap ${lapText(e.seconds)}, but a pylon was cut: it does not count` : best ? `Lap ${lapText(e.seconds)}: your best${prev ? ` (by ${(prev.bestS - e.seconds).toFixed(1)} s)` : ''}` : `Lap ${lapText(e.seconds)} · best ${lapText(prev!.bestS)}`, ms: 4200 });
@@ -178,15 +182,17 @@ export default defineModule({
   install(k, a) {
     const arcade = a as Arcade;
     H.k = k; H.arcade = arcade;
+    course = courseForWorld(worldOf(arcade.app as unknown as Parameters<typeof worldOf>[0]));
+    H.run = new CourseRun(course);
     const fly = H.fly = arcade.progress.section<FlyProgress>('fly', flyProgress());
     const open = (): boolean => k.flags.has('open') || k.flags.has('noSave');
     // rivals (09) and anything else that wants the course: arcade.flyCourse
     (arcade as unknown as { flyCourse: unknown }).flyCourse = {
-      course, marks: LAP_MARKS, unlocks: FLY_UNLOCKS,
-      /** a rival's lap in the shared ghost format: on = 'fly:island:<craft>' */
-      addRival(name: string, run: GhostRun): void { const craft = run.on.split(':')[2] ?? 'm33'; H.rivals.push({ craft, name, run }); H.rivals.sort((p, q) => q.run.seconds - p.run.seconds); },
+      course, marks: course.marks, unlocks: FLY_UNLOCKS,
+      /** a rival's lap in the shared ghost format: on = 'fly:<course id>:<craft>' (a lap of another world's course is not taken) */
+      addRival(name: string, run: GhostRun): void { const [, on, craft = 'm33'] = run.on.split(':'); if (on && on !== course.id) return; H.rivals.push({ craft, name, run }); H.rivals.sort((p, q) => q.run.seconds - p.run.seconds); },
       best: (craft: string) => fly.data.laps[key(craft)] ?? null,
-      unlocked: (craft: string, chapter: number) => flyUnlocked(craft, { chapter, open: open() }, fly.data),
+      unlocked: (craft: string, chapter: number) => flyUnlocked(craft, { chapter, open: open() }, fly.data, course),
     };
 
     // ---- the touch-and-go and the scenic return listen to the craft's own events
@@ -226,7 +232,8 @@ export default defineModule({
           // contests' pylons stood), and the line's marks five times.
           course.pylons.forEach((p, i) => k.markers.set({ id: `fly:pylon:${i}`, kind: 'pylon', x: p.x, y: 0, z: p.z, scale: PYLON_SCALE }));
           // the line: a mark at its island end and one every 400 m out along it
-          for (let i = 0; i <= 5; i++) k.markers.set({ id: `fly:line:${i}`, kind: 'pylon', x: course.line.a.x, y: 0, z: course.line.a.z + i * 400, scale: LINE_SCALE });
+          // (a mark every 400 m along the line, both ends included)
+          for (let i = 0, n = Math.round((course.line.b.z - course.line.a.z) / 400); i <= n; i++) k.markers.set({ id: `fly:line:${i}`, kind: 'pylon', x: course.line.a.x, y: 0, z: course.line.a.z + i * 400, scale: LINE_SCALE });
         }
         const s = c.s, st = H.run.state;
         if (!f.paused) for (const e of H.run.update(f.dt, s, s.mode === 'air', c.wreck <= 0)) onLapEvent(e, c);
@@ -240,7 +247,7 @@ export default defineModule({
             style: inEvent ? 'big' : 'timer', label: `${course.name}${st.cuts ? ' · a pylon was cut' : ''}`, value: lapText(st.t), unit: inEvent ? '' : undefined,
             cue: inEvent ? (st.next < course.pylons.length ? `pylon ${st.next + 1} of ${course.pylons.length}, on the outside` : 'back to the line') : undefined,
             foot: best ? `best ${lapText(best.bestS)}` : 'no clean lap yet', footStrong: H.delta || undefined, tone: H.delta.startsWith('−') ? 'ahead' : H.delta ? 'behind' : '',
-            marks: LAP_MARKS[c.id], phase: 'lap',
+            marks: course.marks[c.id], phase: 'lap',
           });
           const next = st.next < course.pylons.length ? course.pylons[st.next] : { x: course.line.a.x, z: Math.min(Math.max(s.z, course.line.a.z + 100), course.line.b.z - 100) };
           const d = Math.hypot(next.x - s.x, next.z - s.z);
@@ -285,12 +292,15 @@ export default defineModule({
     k.registry.state.add('flyCourse', () => {
       const st = H.run.state, c = plane();
       return {
-        course: course.id, running: st.running, t: Math.round(st.t * 100) / 100, next: st.next, cuts: st.cuts, laps: st.laps, splits: st.splits.map((x) => Math.round(x * 10) / 10),
+        course: course.id, name: course.name, world: course.world, lengthM: course.lengthM,
+        // where the course is (what a player reads off the pylons and the line's marks)
+        pylons: course.pylons.map((p) => [p.x, p.z]), centre: [course.centre.x, course.centre.z], line: [course.line.a.x, course.line.a.z, course.line.b.x, course.line.b.z],
+        running: st.running, t: Math.round(st.t * 100) / 100, next: st.next, cuts: st.cuts, laps: st.laps, splits: st.splits.map((x) => Math.round(x * 10) / 10),
         best: c ? fly.data.laps[key(c.id)]?.bestS ?? null : null, last: H.last, ghost: !!H.against && st.running, against: H.against ? H.against.label : null,
         // every ghost aircraft in the air now: where it is, how fast over the sea (km/h) and its heading (for the sound: a ghost that passes can be heard to pass)
         ghosts: H.ghostNow && st.running ? [H.ghostNow] : [],
         cleanLaps: fly.data.cleanLaps, touches: fly.data.touches, event: H.event ? { id: H.event.id, number: H.event.number, done: H.event.done, touched: H.event.touched, flewOn: H.event.flewOn } : null,
-        unlocked: Object.fromEntries(FLY_UNLOCKS.map((u) => [u.craft, flyUnlocked(u.craft, { chapter: Number(arcade.app.qs.get('chapter') ?? 1), open: open() }, fly.data).open])),
+        unlocked: Object.fromEntries(FLY_UNLOCKS.map((u) => [u.craft, flyUnlocked(u.craft, { chapter: Number(arcade.app.qs.get('chapter') ?? 1), open: open() }, fly.data, course).open])),
       };
     });
     // development: ?flyEvent=<card id> begins one of the cards as soon as a seaplane is boarded (the director is 02's)

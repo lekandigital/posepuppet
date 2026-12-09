@@ -84,6 +84,25 @@ import lapPolicy from '../../../../../tools/playtest/policies/fly-lap.mjs';
     ok(`${NAMES[plane]}: two laps of the island inside a whole sortie: both clean, the second (turns begun early, close to the pylons) faster than the first (wide), and flown beside the first lap's ghost`, pass(r) && laps.length === 2 && laps.every((l) => l.clean) && laps[1].seconds < laps[0].seconds - 3 && laps[1].ghost && !laps[0].ghost, laps.length ? { laps: laps.map((l) => `${l.seconds} s, mark ${l.mark}`), better: r.score['a better line gave a better time'] } : brief(r));
   }
 
+  // ================================================================ the Moanara Isles
+  // The world of branch bodyarcade-tidewater-archipelago, on its own terrain (moanara-heights.json) and its own
+  // course, before that branch is merged: the home cove kept its place, so the same sortie has to work unchanged.
+  for (const plane of planes) {
+    const r = fly(pol, { plane, persona: 'regular', world: 'moanara' });
+    line(`moanara ${plane} regular`, r);
+    ok(`Moanara, ${NAMES[plane]}, regular player: the same whole sortie by body from the same berth, with no mishap`, clean(r) && r.seconds < 330, brief(r));
+    const nw = fly(pol, { plane, persona: 'newcomer', world: 'moanara' });
+    line(`moanara ${plane} newcomer`, nw);
+    ok(`Moanara, ${NAMES[plane]}, newcomer at the full aid, doing only what the prompt says: a whole sortie with no mishap and no tow`, clean(nw) && nw.seconds < 480, brief(nw));
+    const er = fly(pol, { plane, persona: 'erratic', world: 'moanara' });
+    line(`moanara ${plane} erratic`, er);
+    ok(`Moanara, ${NAMES[plane]}, a player who makes mistakes on a schedule: every one ends in a recovery, a tow or a completed sortie, never a stuck state`, pass(er) && er.score.stuck === 'never', brief(er));
+    const lp = fly(lap, { plane, persona: 'regular', laps: 2, world: 'moanara', seconds: 1100 });
+    const laps = ((lp.mem.log as { laps?: { seconds: number; clean: boolean; ghost: boolean; mark: number }[] }).laps ?? []);
+    if (table) console.log(`     moanara ${plane} laps: ${lp.score.laps}`);
+    ok(`Moanara, ${NAMES[plane]}: two laps round both islands inside a whole sortie, at full power: both clean, the second (turns begun early) faster than the first (wide) and beside its ghost, no mishap`, pass(lp) && laps.length === 2 && laps.every((l) => l.clean) && laps[1].seconds < laps[0].seconds - 3 && laps[1].ghost && lp.score.mishaps === 0, { verdict: String(lp.score.verdict).slice(0, 50), laps: lp.score.laps });
+  }
+
   console.log(`     ${flown} sorties flown without a screen in ${(wall / 1000).toFixed(1)} s`);
 }
 
