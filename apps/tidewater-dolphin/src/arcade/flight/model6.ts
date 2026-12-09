@@ -91,8 +91,8 @@ export interface Surfaces {
 }
 
 export interface AirState {
-  /** position and velocity over the ground, world */
-  p: V3; v: V3;
+  /** position and velocity over the ground, world; her acceleration over the last step */
+  p: V3; v: V3; acc: V3;
   /** attitude (body -> world) and angular velocity in body axes (see vec.ts) */
   q: Quat; w: V3;
   /** where the surfaces are (they follow what is asked at a finite rate) */
@@ -123,7 +123,7 @@ export interface AirState {
 
 export function airState(): AirState {
   return {
-    p: v3(), v: v3(), q: quat(), w: v3(), da: 0, de: 0, dr: 0, trim: 3 * DEG, thrTrim: 0,
+    p: v3(), v: v3(), acc: v3(), q: quat(), w: v3(), da: 0, de: 0, dr: 0, trim: 3 * DEG, thrTrim: 0,
     V: 0, alpha: 0, beta: 0, qbar: 0, n: 1, ny: 0, pRate: 0, qRate: 0, rRate: 0, psi: 0, theta: 0, phi: 0, gamma: 0,
     stall: 0, stalled: false, lift: 0, drag: 0, thr: 0, t: 0,
   };
@@ -222,7 +222,8 @@ export function airStep(a: Airframe, H: Handling, T: Tune, s: AirState, u: Surfa
   s.w.x += ((_t.x - (wy * Iz * wz - wz * Iy * wy)) / Ix) * dt;
   s.w.y += ((_t.y - (wz * Ix * wx - wx * Iz * wz)) / Iy) * dt;
   s.w.z += ((_t.z - (wx * Iy * wy - wy * Ix * wx)) / Iz) * dt;
-  s.v.x += (_f.x / m) * dt; s.v.y += (_f.y / m) * dt; s.v.z += (_f.z / m) * dt;
+  s.acc.x = _f.x / m; s.acc.y = _f.y / m; s.acc.z = _f.z / m;
+  s.v.x += s.acc.x * dt; s.v.y += s.acc.y * dt; s.v.z += s.acc.z * dt;
   qIntegrate(s.q, s.w.x, s.w.y, s.w.z, dt);
   s.p.x += s.v.x * dt; s.p.y += s.v.y * dt; s.p.z += s.v.z * dt;
 
@@ -252,6 +253,7 @@ export function airFromPath(s: AirState, o: { x: number; y: number; z: number; v
   s.v.x = Math.sin(o.chi) * cg * o.v + wind.x; s.v.y = sg * o.v; s.v.z = Math.cos(o.chi) * cg * o.v + wind.z;
   qFromHPB(s.q, o.chi, o.gamma + o.alpha, o.phi);
   s.w.x = 0; s.w.y = 0; s.w.z = 0;
+  s.acc.x = 0; s.acc.y = 0; s.acc.z = 0;
   s.da = 0; s.de = 0; s.dr = 0;
   s.trim = clamp(o.alpha, 0, 0.3);
   s.thrTrim = -1; // (set to the thrust of the first step: nothing is felt at the hand-over)

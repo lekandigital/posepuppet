@@ -1,0 +1,310 @@
+// The flight layer in the page (18 Flight): War Thunder-style flying for the three seaplanes.
+// This file is the only part with the browser and the engine in it; everything it joins together
+// is pure and tested under Node (model6, instructor, flyer, controls, camera, modes).
+//
+// How it attaches, without editing what others own:
+//   · each craft of kind `fly` is WRAPPED after the fleet has built it: its update() is called
+//     through a function here that reads the player's hands first (controls.ts), hides 04's own
+//     flight keys from it while this layer has the aircraft, and afterwards draws the aircraft at
+//     the rigid body's attitude (04's setPose has no roll past upright or pitch past vertical);
+//   · 04's Sortie is given a `flyer` (its one hook, in Sortie.step);
+//   · a system that runs after 04's (order 37) places the camera and the two marks.
+// With ?flyControls=classic, or "Use the old keys" in the sheet, none of it acts: the aircraft
+// are 04's exactly. A body always flies through 04's own controls.
+
+import { defineModule } from '../kernel';
+import type { Arcade } from '../index';
+import type { Sortie } from '../craft/seaplane/Sortie';
+import type { Seat } from '../craft/seaplane/seats';
+import { aero } from '../craft/seaplane/FlightPhysics';
+import { Vector3 } from '../world/kit.js';
+import { Flyer } from './flyer';
+import { Controls, padInput, sanitize, PROFILE_NAMES, type FlightSettings, type RawInput, type Profile } from './controls';
+import { FlightCamera, camQuat, project, CAMERA, type CamInput, type CamView } from './camera';
+import { PRESETS } from './modes';
+import { NOSE_DATUM } from './instructor';
+import { Reticle } from './reticle';
+import { buildSheet, keyName, type Sheet } from './sheet';
+import { type Quat, v3, quat, qmul, qaxis, qFromHPB, rot, sstep, clamp, DEG } from './vec';
+
+const VIEWS: CamView[] = ['chase', 'close', 'cockpit'];
+const TRAVEL = { aileron: 16, elevator: 12, rudder: 10 }; // 04's control travel, degrees (Seaplane.js)
+const AXIS_Z = new Vector3(0, 0, 1), AXIS_Y = new Vector3(0, 1, 0);
+const FWD = v3(0, 0, 1);
+
+interface Node3 { quaternion: { setFromAxisAngle(axis: unknown, angle: number): void } }
+interface Keys { down(code: string): boolean; hit(code: string): boolean }
+interface Ctx { keys: Keys; signal: unknown; now: number; keyboardUntil: number; source: string; bus?: { emit(type: string, data: unknown): void } | null }
+/** what this module needs of a seaplane (Seaplane.js is plain JavaScript) */
+interface Plane {
+  id: string; kind: string; name: string;
+  core: Sortie;
+  spec: { line?: string };
+  root: { position: { set(x: number, y: number, z: number): void }; quaternion: { set(x: number, y: number, z: number, w: number): void }; updateMatrixWorld(force: boolean): void; localToWorld<T>(v: T): T };
+  surfaces: { left: Node3[]; right: Node3[]; elevator: Node3[]; rudder: Node3[] };
+  seat: Seat;
+  float: { y: number; pitch: number; roll: number };
+  update(dt: number, ctx: Ctx, active: boolean): void;
+  hint(ctx: Ctx): { key: string; text: string } | null;
+  help(): { title: string; lines: { move: string; does: string }[] };
+}
+interface HostCamera { position: { set(x: number, y: number, z: number): void }; quaternion: { set(x: number, y: number, z: number, w: number): void }; fov: number; aspect: number; updateProjectionMatrix(): void; updateMatrixWorld(force: boolean): void }
+interface Host { camera: HostCamera; input: Keys & { dom: HTMLCanvasElement; mouseDown: boolean; rightDown: boolean }; terrainData: { heightAt(x: number, z: number): number }; cameraWaterHeight?: number; freeCam?: boolean }
+
+declare module '../kernel/events' {
+  interface ArcadeEvents {
+    /** who is flying the aircraft changed: the body (04's controls) or conventional controls, and with which profile and preset */
+    'flight:control': { craft: string; by: 'body' | 'conventional'; profile: string; preset: string };
+  }
+}
+
+export default defineModule({
+  id: 'flight',
+  order: 45, // after craft/seaplane (40): the craft exist and 04's module has installed
+  install(k, a) {
+    const arcade = a as Arcade;
+    const app = arcade.app as unknown as Host;
+    const planes = (arcade.fleet.crafts as unknown as Plane[]).filter((c) => c.kind === 'fly' && c.core && typeof c.core.step === 'function');
+    if (!planes.length || typeof document === 'undefined') return;
+
+    // ---- settings: saved with the player's progress; the URL can override three of them for a visit
+    const saved = arcade.progress.section<{ settings: Record<string, unknown> }>('flight', { settings: {} });
+    const settings: FlightSettings = sanitize(saved.data.settings);
+    const save = (): void => { saved.data.settings = settings as unknown as Record<string, unknown>; saved.save(); };
+    const fControls = k.flags.get('flyControls'), fProfile = k.flags.get('flyProfile'), fMode = k.flags.get('flyMode');
+    const harness = k.flags.has('flyHarness'), debug = k.flags.has('flyDebug');
+    const effective = (): void => {
+      if (fControls === 'classic' || fControls === 'wt') settings.scheme = fControls;
+      if (fProfile === 'mouseAim' || fProfile === 'direct' || fProfile === 'mouseJoystick') settings.profile = fProfile as Profile;
+      if (fMode === 'arcade' || fMode === 'realistic') settings.preset = fMode;
+    };
+    effective();
+
+    const flyers = new Map<Plane, Flyer>();
+    for (const p of planes) { const f = new Flyer(p.id); flyers.set(p, f); p.core.flyer = f; }
+    const controls = new Controls(flyers.get(planes[0])!.cmd);
+    controls.settings = settings;
+    const cam = new FlightCamera();
+    const reticle = new Reticle();
+    let sheet: Sheet | null = null;
+    const openSheet = (): void => {
+      if (!sheet) sheet = buildSheet(settings, () => { save(); }, document);
+      sheet.toggle();
+      if (sheet.isOpen && document.pointerLockElement) document.exitPointerLock();
+    };
+
+    // ---- the mouse: counts while the pointer is locked to the game's canvas (or from the harness)
+    const canvas = app.input.dom;
+    const mouse = { dx: 0, dy: 0, fakeLock: harness };
+    window.addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { mouse.dx += e.movementX; mouse.dy += e.movementY; } });
+    const wantsMouse = (): boolean => settings.scheme === 'wt' && !harness && !(sheet && sheet.isOpen) && arcade.app.playerMode === 'arcade' && !!arcade.fleet.active && (arcade.fleet.active as unknown as Plane).kind === 'fly';
+    canvas.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || document.pointerLockElement === canvas || !wantsMouse()) return;
+      // raw counts where the browser gives them (no acceleration from the system); the ordinary lock where it does not
+      const ask = canvas.requestPointerLock as (o?: { unadjustedMovement: boolean }) => Promise<void> | void;
+      try { const r = ask.call(canvas, { unadjustedMovement: true }); if (r && typeof (r as Promise<void>).catch === 'function') (r as Promise<void>).catch(() => { try { canvas.requestPointerLock(); } catch { /* the browser said no */ } }); }
+      catch { try { canvas.requestPointerLock(); } catch { /* the browser said no */ } }
+    });
+    const locked = (): boolean => mouse.fakeLock || document.pointerLockElement === canvas;
+
+    const raw: RawInput = {
+      down: (c) => (c === 'Mouse0' ? app.input.mouseDown : c === 'Mouse2' ? app.input.rightDown : app.input.down(c)),
+      hit: (c) => (c.startsWith('Mouse') ? false : app.input.hit(c)),
+      mouseDx: 0, mouseDy: 0, locked: false, pad: null, body: false,
+    };
+    const readPad = (): void => {
+      raw.pad = null;
+      if (!settings.gamepad || typeof navigator === 'undefined' || !navigator.getGamepads) return;
+      for (const g of navigator.getGamepads()) if (g && g.connected && g.mapping === 'standard') { raw.pad = padInput(g.axes, g.buttons, settings.deadzone); return; }
+    };
+
+    // ---- scratch
+    const nose = v3(), eye = v3(), _e = new Vector3(), qDraw: Quat = quat(), qDatum: Quat = qaxis(quat(), 1, 0, 0, NOSE_DATUM), _q: Quat = quat();
+    const noseMark = { x: 0, y: 0, front: true }, aimMark = { x: 0, y: 0, front: true }, _dir = v3();
+    const state = { conventional: false, mine: false, lastBy: '' as string, jolt: 0, said: false };
+    k.bus.on('craft:alight', (d) => { state.jolt = Math.max(state.jolt, d.hard ? 1 : 0.35); });
+    k.bus.on('craft:mishap', () => { state.jolt = 1; });
+    k.bus.on('craft:leave', () => { if (document.pointerLockElement === canvas) document.exitPointerLock(); if (sheet && sheet.isOpen) sheet.close(); });
+
+    /** her fuselage's attitude as it is drawn: the rigid body's when it has her, else 04's heading, pitch and bank */
+    const drawn = (p: Plane, f: Flyer): Quat => {
+      if (f.rigid) return qmul(qDraw, f.air.q, qDatum);
+      return qFromHPB(qDraw, p.core.s.chi, p.float.pitch, p.float.roll);
+    };
+
+    // ---- each seaplane's update, wrapped
+    const masked: Keys = { down: () => false, hit: (c) => (c === 'KeyR' || c === 'Enter' || c === 'NumpadEnter') && app.input.hit(c) };
+    for (const p of planes) {
+      const f = flyers.get(p)!, core = p.core;
+      const update = p.update.bind(p), hint = p.hint.bind(p), help = p.help.bind(p);
+      let wasFree = false;
+      p.update = (dt, ctx, active) => {
+        if (!active) { update(dt, ctx, false); f.cmd.source = 'body'; return; }
+        effective();
+        // the player's hands
+        raw.mouseDx = mouse.dx; raw.mouseDy = mouse.dy; mouse.dx = mouse.dy = 0;
+        raw.locked = locked() && !(sheet && sheet.isOpen);
+        raw.body = !!ctx.signal;
+        readPad();
+        const s = core.s, free = core.phase === 'free' && core.wreck <= 0;
+        if (free !== wasFree || !free) { if (!free) { f.reset(); cam.reset(); } controls.reseed(); wasFree = free; }
+        rot(nose, drawn(p, f), FWD);
+        controls.cmd = f.cmd;
+        const frame = cam.frame();
+        controls.update(dt, raw, { right: frame.right, up: frame.up, fovScale: clamp(cam.out.fov / CAMERA.fov, 0.3, 1.2), nose, air: s.mode === 'air', free, lever: core.pilot.lever });
+        const conv = controls.conventional;
+        state.conventional = conv;
+        f.preset = PRESETS[settings.preset]; f.groundAssist = settings.groundAssist; f.spinGuard = settings.spinGuard;
+        cam.T.roll = settings.horizonRoll;
+        const by = conv ? 'conventional' : 'body';
+        if (by !== state.lastBy) { state.lastBy = by; k.bus.emit('flight:control', { craft: p.id, by, profile: settings.profile, preset: settings.preset }); }
+        if (!conv) { update(dt, ctx, true); return; }
+
+        // this layer has her: the lever is ours, and 04's own flight keys are not seen
+        core.pilot.lever = f.cmd.throttle; core.pilot.notch = -1;
+        if (controls.engineCut && (s.engine || s.startT > 0)) { s.engine = false; s.startT = 0; }
+        if (controls.hitView) { core.view = (core.view + 1) % VIEWS.length; ctx.bus?.emit('fly:view', { craft: p.id, view: VIEWS[core.view] }); }
+        if (controls.hitSettings) openSheet();
+        const keys = ctx.keys, sig = ctx.signal;
+        ctx.keys = masked; ctx.signal = null;
+        try { update(dt, ctx, true); } finally { ctx.keys = keys; ctx.signal = sig; }
+        ctx.keyboardUntil = ctx.now + 1.5;
+
+        // drawn at the rigid body's attitude (any attitude), with her surfaces where they are
+        if (f.rigid && core.wreck <= 0) {
+          const q = drawn(p, f);
+          p.root.position.set(s.x, s.y, s.z);
+          p.root.quaternion.set(q.x, q.y, q.z, q.w);
+          const air = f.air;
+          for (const o of p.surfaces.left) o.quaternion.setFromAxisAngle(AXIS_Z, -air.da * TRAVEL.aileron * DEG);
+          for (const o of p.surfaces.right) o.quaternion.setFromAxisAngle(AXIS_Z, air.da * TRAVEL.aileron * DEG);
+          for (const o of p.surfaces.elevator) o.quaternion.setFromAxisAngle(AXIS_Z, air.de * TRAVEL.elevator * DEG);
+          for (const o of p.surfaces.rudder) o.quaternion.setFromAxisAngle(AXIS_Y, air.dr * TRAVEL.rudder * DEG);
+          p.root.updateMatrixWorld(true);
+        }
+      };
+
+      // what the prompt says while this layer has her (04's hints speak of its own keys and of the body)
+      p.hint = (ctx) => {
+        if (!state.conventional || arcade.fleet.active !== (p as unknown)) return hint(ctx);
+        const s = core.s, b = settings.bindings, key = (a: keyof typeof b): string => keyName(b[a][0] ?? '?');
+        if (core.wreck > 0) return null;
+        const mouseProfile = settings.profile !== 'direct';
+        if (s.mode === 'water') {
+          if (core.phase === 'aboard' && !s.engine && s.startT <= 0) return { key: key('throttleUp'), text: `Hold ${key('throttleUp')} to open the throttle: the engine starts and the launch casts her off` };
+          if (core.phase === 'aboard') return { key: '…', text: 'Starting' };
+          if (core.phase === 'casting') return { key: '…', text: 'Casting off: the launch swings her bows out to sea' };
+          if (mouseProfile && !locked()) return { key: '◎', text: 'Click the picture to fly by mouse. The ring is where you want to go; the cross is her nose' };
+          const lift = Math.round(aero(core.a).stall * 1.1 * 3.6);
+          if (s.power > 0.5) return settings.profile === 'mouseAim' ? { key: '◎', text: `Keep the ring down the bay; lift it above the horizon at ${lift} km/h and she flies off` } : { key: key('pitchUp'), text: `Hold her straight; ease the stick back at ${lift} km/h` };
+          if (f.cmd.throttle < 0.05 && core.stats.flights === 0) return { key: key('throttleUp'), text: `${key('throttleUp')} opens the throttle, ${key('throttleDown')} closes it · ${key('settings')} for the controls` };
+          return hint(ctx) && /float|tow/i.test(hint(ctx)!.text) ? hint(ctx) : null;
+        }
+        if (mouseProfile && !locked()) return { key: '◎', text: 'Click the picture to take the mouse again' };
+        if (f.inst.limiter === 'spin') return { key: '…', text: 'Spinning: the Instructor is recovering her' };
+        return null;
+      };
+      p.help = () => {
+        if (settings.scheme !== 'wt') return help();
+        const b = settings.bindings, key = (a: keyof typeof b): string => b[a].map(keyName).join(' or ');
+        return { title: 'Flying the ' + p.name, lines: [
+          { move: 'The mouse', does: 'The ring is where you want to go; she banks, pulls and levels by herself. The cross is her nose. Click the picture to take the mouse; Esc gives it back.' },
+          { move: `${key('throttleUp')} / ${key('throttleDown')}`, does: 'Throttle up and down. Opening it starts the engine.' },
+          { move: `${key('rollLeft')} · ${key('rollRight')}`, does: 'Roll. Held, your hand is on the ailerons instead of the Instructor\'s.' },
+          { move: `${key('yawLeft')} / ${key('yawRight')} · ${key('pitchDown')} / ${key('pitchUp')}`, does: 'Rudder · stick forward and back.' },
+          { move: `${key('freeLook')} · ${key('lookBack')} · ${key('zoom')}`, does: 'Look around (held) · look back · zoom.' },
+          { move: `${key('view')} · ${key('settings')}`, does: `Chase or cockpit view · the controls, and Arcade or Realistic (now ${PRESETS[settings.preset].name}, ${PROFILE_NAMES[settings.profile]}).` },
+          { move: 'Your body', does: 'Flies her as before: lean to bank and climb, arms out for power, dip to ease it.' },
+          { move: p.name, does: p.spec.line ?? '' },
+        ] };
+      };
+    }
+
+    // ---- the camera and the two marks: after the fleet's chase and 04's views, before rendering
+    const ci: CamInput = {
+      dt: 0, view: 'chase', pos: v3(), vel: v3(), q: quat(), bank: 0, span: 9, aim: null, eye, lookUp: 0,
+      freeLook: false, lookBack: false, zoom: false, lookDx: 0, lookDy: 0, engine: 0, buffet: 0, jolt: 0, shake: 1, cockpitRoll: 1,
+      waterH: 0, ground: (x, z) => app.terrainData.heightAt(x, z),
+    };
+    const release = (): void => {
+      if (!state.mine) return;
+      state.mine = false;
+      const c = arcade.fleet.active as unknown as { fov?: number } | null;
+      app.camera.fov = (c && c.fov) || 58; app.camera.updateProjectionMatrix();
+      reticle.data.show = false; reticle.draw({ left: 0, top: 0, width: 1, height: 1 });
+      cam.reset();
+    };
+    k.registry.systems.add({
+      id: 'flight', order: 37,
+      drive(dt, paused) {
+        const p = arcade.fleet.active as unknown as Plane | null;
+        const f = p ? flyers.get(p) : undefined;
+        if (!p || !f || paused || app.freeCam || !state.conventional || p.core.phase !== 'free' || p.core.wreck > 0) { release(); return; }
+        const core = p.core, s = core.s, air = f.air, A = aero(core.a);
+        ci.dt = dt; ci.view = VIEWS[core.view] ?? 'chase';
+        ci.pos.x = s.x; ci.pos.y = f.rigid ? s.y : p.float.y; ci.pos.z = s.z;
+        if (f.rigid) { ci.vel.x = air.v.x; ci.vel.y = air.v.y; ci.vel.z = air.v.z; ci.acc = air.acc; }
+        else { ci.vel.x = Math.sin(s.chi) * s.v; ci.vel.y = 0; ci.vel.z = Math.cos(s.chi) * s.v; ci.acc = null; }
+        const q = drawn(p, f); ci.q.x = q.x; ci.q.y = q.y; ci.q.z = q.z; ci.q.w = q.w;
+        ci.bank = f.rigid ? air.phi : p.float.roll; ci.span = core.a.span;
+        ci.aim = settings.profile === 'mouseAim' ? f.cmd.aim : null;
+        _e.set(p.seat.eye[0], p.seat.eye[1], p.seat.eye[2]); p.root.localToWorld(_e);
+        eye.x = _e.x; eye.y = _e.y; eye.z = _e.z; ci.lookUp = p.seat.lookUpDeg * DEG;
+        ci.freeLook = controls.freeLook; ci.lookBack = controls.lookBack; ci.zoom = controls.zoom; ci.lookDx = controls.lookDx; ci.lookDy = controls.lookDy;
+        // shake only from what is happening to her: the engine, buffet as the wing nears its stall, a firm arrival
+        ci.engine = s.engine ? clamp(s.power, 0, 1) : 0;
+        ci.buffet = f.rigid ? sstep(0.8, 1, Math.abs(air.alpha) / A.alphaStall) * clamp(Math.sqrt(air.qbar / (0.5 * 1.225 * (1.3 * A.stall) ** 2)), 0.4, 1.6) : 0;
+        ci.jolt = state.jolt; state.jolt = 0;
+        ci.shake = settings.shake; ci.cockpitRoll = settings.cockpitRoll ? 1 : 0;
+        ci.waterH = app.cameraWaterHeight ?? 0;
+        const o = cam.update(ci);
+        const hc = app.camera;
+        hc.position.set(o.pos.x, o.pos.y, o.pos.z);
+        camQuat(o, _q); hc.quaternion.set(_q.x, _q.y, _q.z, _q.w);
+        if (Math.abs(hc.fov - o.fov) > 0.01) { hc.fov = o.fov; hc.updateProjectionMatrix(); }
+        hc.updateMatrixWorld(true);
+        state.mine = true;
+
+        // the marks: the aim's ring and her nose's cross, each a direction seen from the camera
+        const R = reticle.data, rect = canvas.getBoundingClientRect(), aspect = rect.width / Math.max(rect.height, 1);
+        R.show = true; R.live = locked();
+        rot(_dir, q, FWD);
+        R.nose = project(o, _dir, aspect, noseMark);
+        R.aim = settings.profile === 'mouseAim' ? project(o, f.cmd.aim, aspect, aimMark) : null;
+        R.debug = debug ? [
+          `${PRESETS[settings.preset].name} · ${PROFILE_NAMES[settings.profile]} · ${f.rigid ? 'rigid' : s.mode} · ${ci.view}`,
+          `IAS ${(s.airspeed * 3.6).toFixed(0)} km/h  h ${core.height.toFixed(0)} m  vs ${s.vs.toFixed(1)}`,
+          `aoa ${(air.alpha / DEG).toFixed(1)}  slip ${(air.beta / DEG).toFixed(1)}  g ${air.n.toFixed(2)}  bank ${(air.phi / DEG).toFixed(0)}`,
+          `off aim ${(f.inst.err / DEG).toFixed(1)}  n* ${f.inst.nCmd.toFixed(2)}  ${f.inst.limiter || '-'}${f.inst.pushing ? ' push' : ''}`,
+          `ail ${air.da.toFixed(2)} elev ${air.de.toFixed(2)} rud ${air.dr.toFixed(2)}  thr ${(f.cmd.throttle * 100).toFixed(0)}%`,
+        ].join('\n') : null;
+        reticle.draw(rect);
+      },
+    });
+
+    // ---- for the harness, the sound and anything else that reads the aircraft: one small block of plain numbers
+    k.registry.state.add('flight', () => {
+      const p = arcade.fleet.active as unknown as Plane | null, f = p ? flyers.get(p) : undefined;
+      if (!p || !f) return { on: false, scheme: settings.scheme, profile: settings.profile, preset: settings.preset };
+      const air = f.air, i = f.inst, c = f.cmd, r2 = (x: number): number => Math.round(x * 100) / 100;
+      return {
+        on: state.conventional, scheme: settings.scheme, profile: settings.profile, preset: settings.preset, rigid: f.rigid, locked: locked(), camera: state.mine,
+        throttle: r2(c.throttle), aim: { psi: r2(Math.atan2(c.aim.x, c.aim.z)), elev: r2(Math.asin(clamp(c.aim.y, -1, 1))) },
+        nose: { psi: r2(air.psi), theta: r2(air.theta), phi: r2(air.phi) }, off: r2(i.err), alpha: r2(air.alpha), beta: r2(air.beta), g: r2(air.n), gamma: r2(air.gamma),
+        surfaces: { aileron: r2(air.da), elevator: r2(air.de), rudder: r2(air.dr) }, limiter: i.limiter, pushing: i.pushing, ground: r2(i.ground), stall: r2(air.stall),
+        view: VIEWS[p.core.view], fov: r2(cam.out.fov), cam: { x: r2(cam.out.pos.x), y: r2(cam.out.pos.y), z: r2(cam.out.pos.z) },
+      };
+    });
+
+    // ---- the harness's hands (a policy runs in the page: it moves the mouse and aims through these)
+    (window as unknown as { __FLIGHT: unknown }).__FLIGHT = {
+      settings, controls, cam, flyers: () => [...flyers.entries()].map(([p, f]) => ({ id: p.id, flyer: f })),
+      mouse(dx: number, dy: number) { mouse.dx += dx; mouse.dy += dy; },
+      lock(on: boolean) { mouse.fakeLock = on; },
+      /** put the aim on a heading and an elevation (radians) */
+      aim(psi: number, elev: number) { const p = arcade.fleet.active as unknown as Plane | null, f = p ? flyers.get(p) : undefined; if (f) { const c = Math.cos(elev); f.cmd.aim.x = Math.sin(psi) * c; f.cmd.aim.y = Math.sin(elev); f.cmd.aim.z = Math.cos(psi) * c; } },
+      set(patch: Partial<FlightSettings>) { Object.assign(settings, sanitize({ ...settings, ...patch })); sheet?.refresh(); },
+      sheet: () => openSheet(),
+    };
+  },
+});

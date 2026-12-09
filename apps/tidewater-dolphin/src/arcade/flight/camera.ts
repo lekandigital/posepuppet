@@ -1,0 +1,335 @@
+// The flight camera (18 Flight). Pure numbers (no engine, no DOM): it is given the aircraft and
+// the aim and gives back where the camera is, which way it faces and its field of view; tested in
+// test/arcade/flight/camera.ts at 30, 60 and 120 frames a second.
+//
+// What it reproduces of War Thunder's aircraft camera (the research: DR-WT-03):
+//   · four directions that are never the same thing: where the aircraft points, where it is going,
+//     where the player has asked it to go (the aim), and where the camera looks
+//   · the external view looks along the AIM and orbits the aircraft: swing the aim and you see the
+//     aircraft from the side, already coming round. It is not a camera bolted behind the tail
+//   · the horizon stays near level: the camera's up is the world's, with a share of the aircraft's
+//     bank let through (`roll`); over the top of a loop the frame is carried through, not flipped
+//   · free look (held) turns the camera and leaves the aim where it was; letting go springs it back
+//   · look back, zoom (the camera both closes in and narrows its view), a cockpit view at the
+//     pilot's eyes that banks with the aircraft, and an eased change between views
+//   · the camera has inertia: the aircraft moves in the frame when it accelerates, and shakes with
+//     the engine, with buffet near the stall and with a firm arrival
+//   · it is kept out of the sea and the ground, and its boom shortens when the ground is in the way
+//
+// Every figure is this project's [E], inside the ranges the research gives as places to start
+// (distance 1.2 to 2 spans was its range; 2.4 is used because at 1.2 to 2 the aircraft fills a
+// third of the screen, which no War Thunder footage shows). None is a measured War Thunder value:
+// none was published and none was measured. They are data (CameraTune) so that they can be fitted
+// to recordings later without touching the code.
+//
+// All motion is frame-rate independent: exact exponential decays and exactly-stepped critically
+// damped springs (vec.ts), never a per-frame lerp factor.
+
+import { type Quat, type V3, type Spring, v3, quat, clamp, sstep, dot, cross, norm, rot, rotAbout, qFromBasis, halfLife, springTo, DEG } from './vec';
+
+export type CamView = 'chase' | 'close' | 'cockpit';
+
+export interface CameraTune {
+  /** vertical field of view, degrees: external, cockpit, and zoomed (each) */
+  fov: number; fovCockpit: number; fovZoom: number; fovCockpitZoom: number;
+  /** distance behind, in wing spans (`close` is that times closeK; zoomed, times zoomK) */
+  dist: number; closeK: number; zoomK: number;
+  /** how far the camera rides above the line through the aircraft, as an angle seen from the camera, degrees */
+  above: number;
+  /** the aim is drawn this far above the centre of the picture, degrees */
+  aimAbove: number;
+  /** share of the aircraft's bank the horizon takes on (0 = level always) */
+  roll: number;
+  /** half-lives, seconds: the view following the aim; the aircraft settling in the frame; the horizon coming level; free look coming back; zoom; the boom letting out again; a change of view */
+  hAim: number; hLag: number; hLevel: number; hLook: number; hZoom: number; hBoom: number; viewS: number;
+  /** how far the aircraft may move in the frame under acceleration, in spans */
+  lagMax: number;
+  /** direct controls (no aim): the view follows the aircraft, this slowly */
+  hFollow: number;
+  /** free look: limits up and down, degrees (all the way round sideways) */
+  lookUp: number; lookDown: number;
+}
+
+export const CAMERA: CameraTune = {
+  fov: 55, fovCockpit: 64, fovZoom: 30, fovCockpitZoom: 34,
+  dist: 2.4, closeK: 0.6, zoomK: 0.8,
+  above: 7, aimAbove: 1.5, roll: 0.12,
+  hAim: 0.045, hLag: 0.26, hLevel: 0.22, hLook: 0.1, hZoom: 0.11, hBoom: 0.3, viewS: 0.4,
+  lagMax: 0.3, hFollow: 0.2, lookUp: 80, lookDown: 70,
+};
+
+export interface CamInput {
+  dt: number;
+  view: CamView;
+  /** the aircraft: position, velocity over the ground, attitude as drawn (body -> world), bank, span */
+  pos: V3; vel: V3; q: Quat; bank: number; span: number;
+  /** her acceleration, m/s2, when the flight model knows it (else it is taken from the change of velocity) */
+  acc?: V3 | null;
+  /** the aim (Mouse Aim), or null under direct controls */
+  aim: V3 | null;
+  /** the pilot's eyes in the world, and how far above the nose line the pilot looks (cockpit view) */
+  eye: V3; lookUp: number;
+  /** held: free look, look back, zoom */
+  freeLook: boolean; lookBack: boolean; zoom: boolean;
+  /** free look: the mouse this frame, radians (right +, up +) */
+  lookDx: number; lookDy: number;
+  /** 0..1: engine vibration, buffet; and a jolt this frame (a firm arrival), 0..1 */
+  engine: number; buffet: number; jolt: number;
+  /** how much shake the player wants (0 none, 1 as designed) */
+  shake: number;
+  /** the cockpit view banks with the aircraft (1) or keeps the horizon level (0, as 04's body view does) */
+  cockpitRoll: number;
+  /** the sea's height, and the ground's at a point (negative under water) */
+  waterH: number; ground(x: number, z: number): number;
+}
+
+export interface CamPose { pos: V3; right: V3; up: V3; fwd: V3; fov: number }
+
+const _a = v3(), _b = v3(), _c = v3(), _n = v3(), _vf = v3(), _vu = v3(), _vr = v3(), _piv = v3(), _acc = v3();
+
+export class FlightCamera {
+  readonly T: CameraTune;
+  /** the external view's own frame: where it looks (before free look) and its up */
+  readonly f = v3(0, 0, 1);
+  readonly u = v3(0, 1, 0);
+  readonly r = v3(-1, 0, 0);
+  /** free look, radians (yaw right +, pitch up +), sprung */
+  private readonly lookYaw: Spring = { x: 0, v: 0 };
+  private readonly lookPitch: Spring = { x: 0, v: 0 };
+  private yawWant = 0; private pitchWant = 0;
+  private readonly zoomK: Spring = { x: 0, v: 0 };
+  private boom = 1;
+  /** the aircraft's offset in the frame (the camera's inertia), and its rate */
+  private readonly lag = v3(); private readonly lagV = v3();
+  private readonly lastVel = v3();
+  private readonly accel = v3();
+  private t = 0; private joltE = 0;
+  private ready = false;
+  /** change of view: the pose it began from, and how far through */
+  private readonly from: CamPose = { pos: v3(), right: v3(), up: v3(), fwd: v3(), fov: 55 };
+  private viewT = 1; private lastView: CamView | null = null;
+  readonly out: CamPose = { pos: v3(), right: v3(1, 0, 0), up: v3(0, 1, 0), fwd: v3(0, 0, 1), fov: 55 };
+  /** free look is turning the camera (the mouse is the camera's, not the aim's) */
+  looking = false;
+
+  /** (its own copy of the figures: the player's settings change them) */
+  constructor(tune: CameraTune = CAMERA) { this.T = { ...tune }; }
+
+  /** start again behind the aircraft (boarding, a reset, a tow) */
+  reset(): void { this.ready = false; this.viewT = 1; this.lastView = null; }
+
+  /** the external view's frame, for turning mouse movement into movement of the aim */
+  frame(): { right: V3; up: V3; fwd: V3 } { return { right: this.r, up: this.u, fwd: this.f }; }
+
+  update(I: CamInput): CamPose {
+    const T = this.T, dt = Math.min(Math.max(I.dt, 1e-4), 0.1), o = this.out;
+    // the aircraft's nose, as drawn
+    _a.x = 0; _a.y = 0; _a.z = 1; rot(_n, I.q, _a);
+    const speed = Math.hypot(I.vel.x, I.vel.y, I.vel.z);
+
+    // ---- where the external view wants to look: along the aim (a little under it, so the aim is drawn above centre);
+    // with no aim, between where she points and where she is going
+    if (I.aim) { _b.x = I.aim.x; _b.y = I.aim.y; _b.z = I.aim.z; }
+    else if (speed > 8) { _b.x = _n.x * 0.5 + (I.vel.x / speed) * 0.5; _b.y = _n.y * 0.5 + (I.vel.y / speed) * 0.5; _b.z = _n.z * 0.5 + (I.vel.z / speed) * 0.5; norm(_b, _b); }
+    else { _b.x = _n.x; _b.y = _n.y; _b.z = _n.z; }
+    if (!this.ready) {
+      this.f.x = _b.x; this.f.y = _b.y; this.f.z = _b.z;
+      this.level(1, 0, I.bank);
+      this.lag.x = this.lag.y = this.lag.z = 0; this.lagV.x = this.lagV.y = this.lagV.z = 0;
+      this.lastVel.x = I.vel.x; this.lastVel.y = I.vel.y; this.lastVel.z = I.vel.z;
+      this.accel.x = this.accel.y = this.accel.z = 0;
+      this.lookYaw.x = this.lookYaw.v = this.lookPitch.x = this.lookPitch.v = 0; this.yawWant = this.pitchWant = 0;
+      this.zoomK.x = this.zoomK.v = 0; this.boom = 1; this.joltE = 0;
+      this.ready = true;
+    }
+    // follow it (carrying the frame with it, so nothing flips when the aim goes over the top)
+    const k = halfLife(dt, I.aim ? T.hAim : T.hFollow);
+    this.f.x += (_b.x - this.f.x) * k; this.f.y += (_b.y - this.f.y) * k; this.f.z += (_b.z - this.f.z) * k;
+    norm(this.f, this.f, _b.x, _b.y, _b.z);
+    this.level(halfLife(dt, T.hLevel), T.roll, I.bank);
+
+    // ---- free look and look back: the camera's own turn, sprung; the aim is not touched
+    this.looking = I.freeLook;
+    if (I.freeLook) {
+      this.yawWant = clamp(this.yawWant + I.lookDx, -Math.PI, Math.PI);
+      this.pitchWant = clamp(this.pitchWant + I.lookDy, -T.lookDown * DEG, T.lookUp * DEG);
+    } else { this.yawWant = 0; this.pitchWant = 0; }
+    const yawTo = I.lookBack ? Math.PI * (this.lookYaw.x < 0 ? -1 : 1) : this.yawWant;
+    // (held free look follows the hand at once; letting go, and look back, are eased)
+    const hl = I.freeLook && !I.lookBack ? 0.02 : T.hLook;
+    springTo(this.lookYaw, yawTo, hl, dt);
+    springTo(this.lookPitch, I.lookBack ? 0 : this.pitchWant, hl, dt);
+    springTo(this.zoomK, I.zoom ? 1 : 0, T.hZoom, dt);
+    const z = clamp(this.zoomK.x, 0, 1);
+
+    // ---- the aircraft's acceleration, smoothed (for the camera's inertia and nothing else)
+    const ka = halfLife(dt, 0.08);
+    if (I.acc) { _acc.x = I.acc.x; _acc.y = I.acc.y; _acc.z = I.acc.z; }
+    else { _acc.x = (I.vel.x - this.lastVel.x) / dt; _acc.y = (I.vel.y - this.lastVel.y) / dt; _acc.z = (I.vel.z - this.lastVel.z) / dt; }
+    this.lastVel.x = I.vel.x; this.lastVel.y = I.vel.y; this.lastVel.z = I.vel.z;
+    const am = Math.hypot(_acc.x, _acc.y, _acc.z);
+    if (am > 150) { _acc.x = _acc.y = _acc.z = 0; } // (she was put somewhere else: not an acceleration)
+    this.accel.x += (_acc.x - this.accel.x) * ka; this.accel.y += (_acc.y - this.accel.y) * ka; this.accel.z += (_acc.z - this.accel.z) * ka;
+    // a critically damped spring holds the aircraft at the frame's centre; acceleration pushes it off
+    {
+      const w = 1.67835 / T.hLag, max = T.lagMax * I.span;
+      const sub = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / sub;
+      for (let i = 0; i < sub; i++) {
+        this.lagV.x += (-this.accel.x - 2 * w * this.lagV.x - w * w * this.lag.x) * h;
+        this.lagV.y += (-this.accel.y - 2 * w * this.lagV.y - w * w * this.lag.y) * h;
+        this.lagV.z += (-this.accel.z - 2 * w * this.lagV.z - w * w * this.lag.z) * h;
+        this.lag.x += this.lagV.x * h; this.lag.y += this.lagV.y * h; this.lag.z += this.lagV.z * h;
+      }
+      const l = Math.hypot(this.lag.x, this.lag.y, this.lag.z);
+      if (l > max) { const s = max / l; this.lag.x *= s; this.lag.y *= s; this.lag.z *= s; }
+    }
+
+    // ---- shake: only from what is really happening to her (engine, buffet, a jolt), band-limited, never from speed alone
+    this.t += dt;
+    this.joltE = Math.max(this.joltE * Math.pow(0.5, dt / 0.09), clamp(I.jolt, 0, 1));
+    const t = this.t, sh = clamp(I.shake, 0, 2);
+    const e = clamp(I.engine, 0, 1) * 0.035, bf = clamp(I.buffet, 0, 1) * 0.42, j = this.joltE * 1.1;
+    const shP = (sh * DEG) * (e * Math.sin(t * 143.1) + bf * (0.6 * Math.sin(t * 61.7) + 0.4 * Math.sin(t * 87.3 + 1.3)) + j * Math.sin(t * 47 + 0.4));
+    const shY = (sh * DEG) * (e * Math.sin(t * 131.7 + 2) + bf * (0.5 * Math.sin(t * 53.9 + 0.7) + 0.3 * Math.sin(t * 97.1)) + j * 0.5 * Math.sin(t * 39 + 2.1));
+    const shR = (sh * DEG) * (bf * 0.8 * Math.sin(t * 44.3 + 0.9) + j * 0.7 * Math.sin(t * 33 + 1.2));
+
+    if (I.view === 'cockpit') this.cockpit(I, z, shP, shY, shR);
+    else this.external(I, z, shP, shY, shR);
+
+    // ---- a change of view is eased from the pose it left
+    if (this.lastView !== null && this.lastView !== I.view) {
+      const F = this.from;
+      F.pos.x = this.prev.pos.x; F.pos.y = this.prev.pos.y; F.pos.z = this.prev.pos.z;
+      F.fwd.x = this.prev.fwd.x; F.fwd.y = this.prev.fwd.y; F.fwd.z = this.prev.fwd.z;
+      F.up.x = this.prev.up.x; F.up.y = this.prev.up.y; F.up.z = this.prev.up.z; F.fov = this.prev.fov;
+      // (the pose it left is kept relative to the aircraft, so the change does not trail behind at speed)
+      F.pos.x -= this.prevAt.x; F.pos.y -= this.prevAt.y; F.pos.z -= this.prevAt.z;
+      this.viewT = 0;
+    }
+    this.lastView = I.view;
+    if (this.viewT < 1) {
+      this.viewT = Math.min(1, this.viewT + dt / T.viewS);
+      const m = 1 - sstep(0, 1, this.viewT), F = this.from;
+      o.pos.x += (F.pos.x + I.pos.x - o.pos.x) * m; o.pos.y += (F.pos.y + I.pos.y - o.pos.y) * m; o.pos.z += (F.pos.z + I.pos.z - o.pos.z) * m;
+      o.fwd.x += (F.fwd.x - o.fwd.x) * m; o.fwd.y += (F.fwd.y - o.fwd.y) * m; o.fwd.z += (F.fwd.z - o.fwd.z) * m; norm(o.fwd, o.fwd);
+      o.up.x += (F.up.x - o.up.x) * m; o.up.y += (F.up.y - o.up.y) * m; o.up.z += (F.up.z - o.up.z) * m;
+      cross(o.right, o.fwd, o.up); norm(o.right, o.right, 1, 0, 0); cross(o.up, o.right, o.fwd);
+      o.fov += (F.fov - o.fov) * m;
+    }
+    const P = this.prev;
+    P.pos.x = o.pos.x; P.pos.y = o.pos.y; P.pos.z = o.pos.z; P.fwd.x = o.fwd.x; P.fwd.y = o.fwd.y; P.fwd.z = o.fwd.z;
+    P.up.x = o.up.x; P.up.y = o.up.y; P.up.z = o.up.z; P.fov = o.fov;
+    this.prevAt.x = I.pos.x; this.prevAt.y = I.pos.y; this.prevAt.z = I.pos.z;
+    return o;
+  }
+
+  private readonly prev: CamPose = { pos: v3(), right: v3(), up: v3(0, 1, 0), fwd: v3(0, 0, 1), fov: 55 };
+  private readonly prevAt = v3();
+
+  /** carry the up vector with the view, then bring it toward the world's up (plus a share of the aircraft's bank) */
+  private level(k: number, rollShare: number, bank: number): void {
+    const f = this.f, u = this.u;
+    // carried: what is left of the old up across the new view
+    let d = dot(u, f);
+    u.x -= f.x * d; u.y -= f.y * d; u.z -= f.z * d;
+    norm(u, u, 0, 1, 0);
+    // the world's up across the view; near straight up or down there is none, and the carried frame stands
+    d = f.y;
+    _c.x = -f.x * d; _c.y = 1 - f.y * d; _c.z = -f.z * d;
+    const w = Math.hypot(_c.x, _c.y, _c.z);
+    if (w > 0.12) {
+      _c.x /= w; _c.y /= w; _c.z /= w;
+      // a share of her bank (as the sine, so that on her back the horizon is level again)
+      if (rollShare > 0) rotAbout(_c, _c, f, rollShare * Math.sin(bank) * (Math.PI / 2));
+      const kk = k * sstep(0.12, 0.45, w);
+      u.x += (_c.x - u.x) * kk; u.y += (_c.y - u.y) * kk; u.z += (_c.z - u.z) * kk;
+      d = dot(u, f); u.x -= f.x * d; u.y -= f.y * d; u.z -= f.z * d;
+      norm(u, u, _c.x, _c.y, _c.z);
+    }
+    cross(this.r, f, u); norm(this.r, this.r, 1, 0, 0);
+  }
+
+  private external(I: CamInput, z: number, shP: number, shY: number, shR: number): void {
+    const T = this.T, o = this.out;
+    // the view after free look: turn about the frame's up, then tip about its right
+    _vf.x = this.f.x; _vf.y = this.f.y; _vf.z = this.f.z;
+    _vu.x = this.u.x; _vu.y = this.u.y; _vu.z = this.u.z;
+    if (Math.abs(this.lookYaw.x) > 1e-5) rotAbout(_vf, _vf, this.u, -this.lookYaw.x);
+    cross(_vr, _vf, _vu); norm(_vr, _vr, 1, 0, 0);
+    if (Math.abs(this.lookPitch.x) > 1e-5) { rotAbout(_vf, _vf, _vr, this.lookPitch.x); rotAbout(_vu, _vu, _vr, this.lookPitch.x); }
+    // where the aircraft sits in the frame
+    const dist = T.dist * I.span * (I.view === 'close' ? T.closeK : 1) * (1 + (T.zoomK - 1) * z);
+    const up = Math.tan(T.above * DEG) * dist;
+    _piv.x = I.pos.x + this.lag.x; _piv.y = I.pos.y + this.lag.y + 0.05 * I.span; _piv.z = I.pos.z + this.lag.z;
+    // the boom: let out slowly, drawn in at once when the ground is in the way
+    this.boom += (1 - this.boom) * halfLife(I.dt, T.hBoom);
+    let clear = 1;
+    for (let i = 1; i <= 6; i++) {
+      const s = (i / 6) * this.boom;
+      const x = _piv.x - _vf.x * dist * s + _vu.x * up * s, y = _piv.y - _vf.y * dist * s + _vu.y * up * s, zz = _piv.z - _vf.z * dist * s + _vu.z * up * s;
+      if (y < I.ground(x, zz) + 0.9) { clear = Math.max(0.12, ((i - 1) / 6) * this.boom); break; }
+    }
+    if (clear < this.boom) this.boom = clear;
+    const b = this.boom;
+    o.pos.x = _piv.x - _vf.x * dist * b + _vu.x * up * b; o.pos.y = _piv.y - _vf.y * dist * b + _vu.y * up * b; o.pos.z = _piv.z - _vf.z * dist * b + _vu.z * up * b;
+    // never under the sea or the ground (the sea does not shorten the boom: it lifts the camera over it)
+    const floor = Math.max(I.waterH + 0.6, I.ground(o.pos.x, o.pos.z) + 1);
+    if (o.pos.y < floor) o.pos.y = floor;
+    // the look: the aim sits a little above the centre
+    rotAbout(o.fwd, _vf, _vr, -T.aimAbove * DEG + shP);
+    rotAbout(o.fwd, o.fwd, _vu, shY);
+    rotAbout(o.up, _vu, o.fwd, shR);
+    cross(o.right, o.fwd, o.up); norm(o.right, o.right, 1, 0, 0);
+    cross(o.up, o.right, o.fwd); norm(o.up, o.up, 0, 1, 0);
+    o.fov = T.fov + (T.fovZoom - T.fov) * z;
+  }
+
+  private cockpit(I: CamInput, z: number, shP: number, shY: number, shR: number): void {
+    const T = this.T, o = this.out;
+    // the aircraft's own frame as drawn: nose, up, right
+    _a.x = 0; _a.y = 0; _a.z = 1; rot(_vf, I.q, _a);
+    _a.x = 0; _a.y = 1; _a.z = 0; rot(_vu, I.q, _a);
+    // a level horizon instead of her bank, by share
+    if (I.cockpitRoll < 1 && Math.abs(_vf.y) < 0.97) {
+      const d = _vf.y; _c.x = -_vf.x * d; _c.y = 1 - _vf.y * d; _c.z = -_vf.z * d; norm(_c, _c, 0, 1, 0);
+      const k = 1 - clamp(I.cockpitRoll, 0, 1);
+      _vu.x += (_c.x - _vu.x) * k; _vu.y += (_c.y - _vu.y) * k; _vu.z += (_c.z - _vu.z) * k;
+      const dd = dot(_vu, _vf); _vu.x -= _vf.x * dd; _vu.y -= _vf.y * dd; _vu.z -= _vf.z * dd; norm(_vu, _vu, 0, 1, 0);
+    }
+    cross(_vr, _vf, _vu); norm(_vr, _vr, 1, 0, 0);
+    // the pilot's line of sight, the head turned by free look, and a head that is not bolted to the seat
+    const yaw = clamp(this.lookYaw.x, -160 * DEG, 160 * DEG), pitch = I.lookUp + this.lookPitch.x;
+    if (Math.abs(yaw) > 1e-5) { rotAbout(_vf, _vf, _vu, -yaw); cross(_vr, _vf, _vu); norm(_vr, _vr, 1, 0, 0); }
+    rotAbout(_vf, _vf, _vr, pitch + shP * 0.6); rotAbout(_vu, _vu, _vr, pitch + shP * 0.6);
+    rotAbout(_vf, _vf, _vu, shY * 0.6);
+    rotAbout(o.up, _vu, _vf, shR * 0.6);
+    o.fwd.x = _vf.x; o.fwd.y = _vf.y; o.fwd.z = _vf.z;
+    cross(o.right, o.fwd, o.up); norm(o.right, o.right, 1, 0, 0);
+    cross(o.up, o.right, o.fwd); norm(o.up, o.up, 0, 1, 0);
+    // the head gives a few centimetres under load (the same spring as the external view, scaled to a neck)
+    const hk = 0.015;
+    o.pos.x = I.eye.x + this.lag.x * hk; o.pos.y = I.eye.y + this.lag.y * hk; o.pos.z = I.eye.z + this.lag.z * hk;
+    o.fov = T.fovCockpit + (T.fovCockpitZoom - T.fovCockpit) * z;
+  }
+}
+
+/** the engine's camera looks down its own -Z: the pose as a quaternion for it */
+export function camQuat(p: CamPose, out: Quat = quat()): Quat {
+  _a.x = -p.fwd.x; _a.y = -p.fwd.y; _a.z = -p.fwd.z;
+  return qFromBasis(out, p.right, p.up, _a);
+}
+
+/** where a direction in the world falls on the screen: x, y in -1..1 (right and up positive), and whether it is in front */
+export function project(p: CamPose, dir: V3, aspect: number, out: { x: number; y: number; front: boolean }): { x: number; y: number; front: boolean } {
+  const x = dot(dir, p.right), y = dot(dir, p.up), zf = dot(dir, p.fwd);
+  const t = Math.tan((p.fov * DEG) / 2);
+  out.front = zf > 0.02;
+  const zz = Math.max(zf, 0.02);
+  out.x = x / zz / (t * aspect); out.y = y / zz / t;
+  if (!out.front) {
+    // behind: pushed out to the edge it is nearest (so a mark can point the way)
+    const l = Math.hypot(x, y) || 1;
+    out.x = (x / l) * 2; out.y = (y / l) * 2;
+  }
+  return out;
+}

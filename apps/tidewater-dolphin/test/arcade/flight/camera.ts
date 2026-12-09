@@ -1,0 +1,190 @@
+// The flight camera (src/arcade/flight/camera.ts), without a screen.
+//   npx tsx test/arcade/flight/camera.ts
+// The properties checked are the ones the research names for a War Thunder-like aircraft camera
+// (DR-WT-03): the view follows the aim and orbits the aircraft; the horizon is stabilised with a
+// share of her bank; nothing flips over the top; free look leaves the aim alone and springs back;
+// look back; zoom; a cockpit view; eased changes of view; inertia; collision; and the same motion
+// at 30, 60 and 120 frames a second.
+import { ok, done } from '../_t';
+import { FlightCamera, CAMERA, project, camQuat, type CamInput, type CamPose } from '../../../src/arcade/flight/camera';
+import { v3, quat, qFromHPB, rot, dot, DEG, type V3 } from '../../../src/arcade/flight/vec';
+
+const r2 = (x: number): number => Math.round(x * 100) / 100;
+const input = (): CamInput => ({
+  dt: 1 / 60, view: 'chase', pos: v3(0, 300, 0), vel: v3(0, 0, 80), q: quat(), bank: 0, span: 9.14, aim: v3(0, 0, 1), eye: v3(0, 301, 0.5), lookUp: 0,
+  freeLook: false, lookBack: false, zoom: false, lookDx: 0, lookDy: 0, engine: 0, buffet: 0, jolt: 0, shake: 0, cockpitRoll: 1, waterH: 0, ground: () => -50,
+});
+const aimAt = (I: CamInput, psi: number, elev: number): void => { const c = Math.cos(elev); I.aim = v3(Math.sin(psi) * c, Math.sin(elev), Math.cos(psi) * c); };
+const run = (cam: FlightCamera, I: CamInput, seconds: number, each?: (t: number) => void): CamPose => {
+  let o = cam.out; const n = Math.round(seconds / I.dt);
+  for (let i = 0; i < n; i++) { each?.(i * I.dt); I.pos.x += I.vel.x * I.dt; I.pos.y += I.vel.y * I.dt; I.pos.z += I.vel.z * I.dt; I.eye.x = I.pos.x; I.eye.y = I.pos.y + 1; I.eye.z = I.pos.z; o = cam.update(I); I.lookDx = I.lookDy = 0; I.jolt = 0; }
+  return o;
+};
+const rollOf = (o: CamPose): number => Math.asin(Math.max(-1, Math.min(1, o.right.y))) / DEG; // the camera's right wing above the horizon
+const sp = { x: 0, y: 0, front: true };
+const toward = (o: CamPose, p: V3): V3 => { const d = v3(p.x - o.pos.x, p.y - o.pos.y, p.z - o.pos.z); const l = Math.hypot(d.x, d.y, d.z); return v3(d.x / l, d.y / l, d.z / l); };
+
+// ---- settled behind her: the aim near the centre, the aircraft below it, the horizon level
+{
+  const cam = new FlightCamera(), I = input();
+  const o = run(cam, I, 2);
+  const a = { ...project(o, I.aim!, 16 / 9, sp) }, p = { ...project(o, toward(o, I.pos), 16 / 9, sp) };
+  const dist = Math.hypot(o.pos.x - I.pos.x, o.pos.y - I.pos.y, o.pos.z - I.pos.z);
+  ok('settled: the aim is drawn just above the centre, the aircraft below it, behind her at about 2.4 spans, horizon level',
+    Math.abs(a.x) < 0.01 && a.y > 0.01 && a.y < 0.12 && p.y < -0.12 && p.y > -0.5 && Math.abs(p.x) < 0.01 && Math.abs(dist / I.span - CAMERA.dist) < 0.15 && Math.abs(rollOf(o)) < 0.1 && o.pos.z < I.pos.z,
+    { aimY: r2(a.y), aircraftY: r2(p.y), spans: r2(dist / I.span), fov: o.fov });
+}
+
+// ---- the view follows the AIM, not the nose: swing the aim and the camera orbits the aircraft
+{
+  const cam = new FlightCamera(), I = input();
+  run(cam, I, 1);
+  aimAt(I, -90 * DEG, 0); // the aim swung to the right; she has not turned yet
+  const o = run(cam, I, 0.5);
+  const a = project(o, I.aim!, 16 / 9, sp);
+  const nose = v3(); rot(nose, I.q, v3(0, 0, 1));
+  ok('the aim swung 90 degrees right: half a second later the view is along the aim (she is seen from her left side, still pointing where she was)',
+    Math.abs(a.x) < 0.03 && dot(o.fwd, nose) < 0.1 && o.pos.x > I.pos.x + 10, { aimX: r2(a.x), viewAlongNose: r2(dot(o.fwd, nose)), camLeftOfHerM: r2(o.pos.x - I.pos.x) });
+  const n = { ...project(o, nose, 16 / 9, sp) };
+  ok('her nose is then far from the aim on the screen: two marks, two directions', !n.front || Math.abs(n.x) > 0.9, { nose: { x: r2(n.x), front: n.front } });
+}
+
+// ---- the horizon: level, with a share of her bank
+{
+  const cam = new FlightCamera(), I = input();
+  I.bank = 60 * DEG; qFromHPB(I.q, 0, 0, 60 * DEG);
+  const lean = -rollOf(run(cam, I, 2));
+  const want = CAMERA.roll * Math.sin(60 * DEG) * 90;
+  cam.T.roll = 0; const flat = rollOf(run(cam, I, 2)); cam.T.roll = CAMERA.roll;
+  I.bank = 180 * DEG; qFromHPB(I.q, 0, 0, 180 * DEG);
+  const inv = rollOf(run(cam, I, 2));
+  ok('banked 60 degrees: the picture leans a little the same way (the share set), and not at all with the share at zero; on her back it is level again',
+    Math.abs(lean - want) < 0.5 && Math.abs(flat) < 0.1 && Math.abs(inv) < 0.3, { leanDeg: r2(lean), wantDeg: r2(want), flatDeg: r2(flat), invertedDeg: r2(inv) });
+}
+
+// ---- over the top: the aim carried round a vertical circle; the picture never flips
+{
+  const cam = new FlightCamera(), I = input();
+  run(cam, I, 1);
+  let worst = 0, prevUp = { ...cam.out.up }, prevF = { ...cam.out.fwd }, upsideDown = false;
+  run(cam, I, 12, (t) => {
+    const ang = Math.min(t * 30 * DEG, 360 * DEG);
+    I.aim = v3(0, Math.sin(ang), Math.cos(ang));
+    const o = cam.out;
+    worst = Math.max(worst, Math.acos(Math.min(1, dot(o.up, prevUp))) / DEG, Math.acos(Math.min(1, dot(o.fwd, prevF))) / DEG);
+    prevUp = { ...o.up }; prevF = { ...o.fwd };
+    if (o.up.y < -0.5) upsideDown = true;
+  });
+  const o = run(cam, I, 2);
+  ok('the aim carried right round a loop: no frame turns the picture more than a few degrees (nothing flips at the top), and it ends level', worst < 6 && Math.abs(rollOf(o)) < 0.5 && o.up.y > 0.99 && o.fwd.z > 0.99, { worstStepDeg: r2(worst), endRollDeg: r2(rollOf(o)), passedInverted: upsideDown });
+}
+
+// ---- free look, look back
+{
+  const cam = new FlightCamera(), I = input();
+  run(cam, I, 1);
+  I.freeLook = true; I.lookDx = 90 * DEG;
+  const o = run(cam, I, 0.5);
+  const side = { fx: o.fwd.x, fz: o.fwd.z };
+  ok('free look turned 90 degrees right: the view is to her right, from her left', side.fx < -0.95 && Math.abs(side.fz) < 0.2 && o.pos.x > I.pos.x + 10, side);
+  I.lookDy = 200 * DEG; const up = run(cam, I, 0.5);
+  ok('free look stops short of straight up and down', up.fwd.y < Math.sin((CAMERA.lookUp + 2) * DEG) && up.fwd.y > 0.9, { y: r2(up.fwd.y) });
+  I.freeLook = false;
+  const back = run(cam, I, 1);
+  ok('let go, the view springs back to the aim within a second', dot(back.fwd, I.aim!) > 0.999, { along: dot(back.fwd, I.aim!) });
+  I.lookBack = true; const rear = run(cam, I, 1);
+  ok('look back: the view is astern, the camera ahead of her', rear.fwd.z < -0.99 && rear.pos.z > I.pos.z, { z: r2(rear.fwd.z) });
+  I.lookBack = false; run(cam, I, 1);
+}
+
+// ---- zoom: closer and narrower, eased
+{
+  const cam = new FlightCamera(), I = input();
+  const o = run(cam, I, 1); const d0 = Math.hypot(o.pos.x - I.pos.x, o.pos.y - I.pos.y, o.pos.z - I.pos.z), f0 = o.fov;
+  I.zoom = true; const mid = { ...run(cam, I, 0.1) }.fov; const z = run(cam, I, 1);
+  const d1 = Math.hypot(z.pos.x - I.pos.x, z.pos.y - I.pos.y, z.pos.z - I.pos.z);
+  ok('zoom narrows the view and closes in, over a moment and not in a jump', f0 === CAMERA.fov && Math.abs(z.fov - CAMERA.fovZoom) < 0.2 && mid < f0 - 3 && mid > CAMERA.fovZoom + 3 && Math.abs(d1 / d0 - CAMERA.zoomK) < 0.03, { fov: [f0, r2(mid), r2(z.fov)], closer: r2(d1 / d0) });
+}
+
+// ---- the cockpit, and the change to it
+{
+  const cam = new FlightCamera(), I = input();
+  I.bank = 40 * DEG; qFromHPB(I.q, 0, 0, 40 * DEG);
+  run(cam, I, 1);
+  I.view = 'cockpit';
+  let jump = 0, prev = { ...cam.out.pos }, prevAt = { ...I.pos };
+  run(cam, I, 1, () => { const o = cam.out; jump = Math.max(jump, Math.hypot(o.pos.x - prev.x - (I.pos.x - prevAt.x), o.pos.y - prev.y - (I.pos.y - prevAt.y), o.pos.z - prev.z - (I.pos.z - prevAt.z))); prev = { ...o.pos }; prevAt = { ...I.pos }; });
+  const o = cam.out;
+  ok('cockpit view: at the pilot\'s eyes, looking along her nose, banked with her; the change from outside is eased (no jump)',
+    Math.hypot(o.pos.x - I.eye.x, o.pos.y - I.eye.y, o.pos.z - I.eye.z) < 0.1 && o.fwd.z > 0.99 && Math.abs(-rollOf(o) - 40) < 0.5 && jump < 1.6, { rollDeg: r2(-rollOf(o)), biggestStepM: r2(jump), fov: o.fov });
+  I.cockpitRoll = 0; const lvl = run(cam, I, 0.5);
+  ok('with "cockpit banks with her" off the horizon stays level (as a body flies it)', Math.abs(rollOf(lvl)) < 0.2, { rollDeg: r2(rollOf(lvl)) });
+}
+
+// ---- inertia: she moves in the frame when she accelerates, by no more than the limit, and settles back
+{
+  const cam = new FlightCamera(), I = input();
+  run(cam, I, 2);
+  const centre = { ...project(cam.out, toward(cam.out, I.pos), 16 / 9, sp) };
+  let far = 0;
+  run(cam, I, 1.5, () => { I.vel.y += 40 * I.dt; const p = project(cam.out, toward(cam.out, I.pos), 16 / 9, sp); far = Math.max(far, p.y - centre.y); }); // four g upward
+  run(cam, I, 3);
+  const settled = project(cam.out, toward(cam.out, I.pos), 16 / 9, sp).y - centre.y;
+  ok('pulling four g she rides up in the frame, bounded; flying straight again she settles back to where she was', far > 0.03 && far < 0.4 && Math.abs(settled) < 0.01, { rodeUp: r2(far), settled: r2(settled) });
+}
+
+// ---- the sea and the ground
+{
+  const cam = new FlightCamera(), I = input();
+  I.pos = v3(0, 1.5, 0); I.vel = v3(0, 0, 30);
+  const o = run(cam, I, 1);
+  ok('low over the water the camera stays above the sea', o.pos.y >= I.waterH + 0.6 - 1e-9, { y: r2(o.pos.y) });
+  // a cliff behind her: the boom is drawn in at once, and let out again when it is clear
+  const cam2 = new FlightCamera(), J = input();
+  J.pos = v3(0, 40, 0); J.vel = v3(0, 0, 0);
+  run(cam2, J, 1); const open = Math.hypot(cam2.out.pos.z - J.pos.z, cam2.out.pos.y - J.pos.y);
+  J.ground = (_x, z) => (z < -8 ? 200 : -50);
+  run(cam2, J, 0.1); const tight = Math.hypot(cam2.out.pos.z - J.pos.z, cam2.out.pos.y - J.pos.y);
+  const clearOfRock = cam2.out.pos.z > -8;
+  J.ground = () => -50; run(cam2, J, 0.2); const part = Math.hypot(cam2.out.pos.z - J.pos.z, cam2.out.pos.y - J.pos.y); run(cam2, J, 3); const again = Math.hypot(cam2.out.pos.z - J.pos.z, cam2.out.pos.y - J.pos.y);
+  ok('rock behind her: the camera is drawn in at once to stay out of it, and let out again gradually when it is clear', clearOfRock && tight < 0.5 * open && part < 0.8 * open && Math.abs(again - open) < 0.5, { openM: r2(open), tightM: r2(tight), after02s: r2(part), again: r2(again) });
+}
+
+// ---- the same motion at any frame rate
+{
+  // (she flies an exact circle: position, velocity and acceleration are given, not stepped, so the only thing that differs is the frame rate)
+  const fly = (fps: number): { o: CamPose; q: ReturnType<typeof camQuat> } => {
+    const cam = new FlightCamera(), I = input(); I.dt = 1 / fps; I.shake = 0; I.acc = v3();
+    const w = 0.35, R = 80 / w, n = Math.round(10 * fps);
+    for (let i = 1; i <= n; i++) {
+      const t = i / fps;
+      aimAt(I, -Math.min(t, 6) * 20 * DEG, 10 * DEG * Math.sin(t)); // the aim swept round and nodding
+      I.pos.x = R * (Math.cos(w * t) - 1); I.pos.y = 300; I.pos.z = R * Math.sin(w * t); // she comes round after it
+      I.vel.x = -Math.sin(w * t) * 80; I.vel.z = Math.cos(w * t) * 80;
+      I.acc!.x = -w * 80 * Math.cos(w * t); I.acc!.z = -w * 80 * Math.sin(w * t);
+      I.bank = 50 * DEG * Math.sin(t * 0.5); qFromHPB(I.q, -t * w, 0, I.bank);
+      I.zoom = t > 4 && t < 6; I.freeLook = t > 7 && t < 8; I.lookDx = I.freeLook ? 60 * DEG * I.dt : 0;
+      cam.update(I);
+    }
+    const o = cam.out; return { o: { pos: { ...o.pos }, right: { ...o.right }, up: { ...o.up }, fwd: { ...o.fwd }, fov: o.fov }, q: { ...camQuat(o) } };
+  };
+  const a = fly(30), b = fly(60), c = fly(120);
+  const ang = (x: CamPose, y: CamPose): number => Math.acos(Math.min(1, dot(x.fwd, y.fwd))) / DEG;
+  const gap = (x: CamPose, y: CamPose): number => Math.hypot(x.pos.x - y.pos.x, x.pos.y - y.pos.y, x.pos.z - y.pos.z);
+  ok('ten seconds of the same flying at 30, 60 and 120 frames a second end with the camera in the same place (within 10 cm), looking the same way (within a quarter of a degree)',
+    ang(a.o, c.o) < 0.25 && ang(b.o, c.o) < 0.25 && gap(a.o, c.o) < 0.1 && gap(b.o, c.o) < 0.1, { deg30v120: r2(ang(a.o, c.o)), deg60v120: r2(ang(b.o, c.o)), m30v120: r2(gap(a.o, c.o)), m60v120: r2(gap(b.o, c.o)) });
+}
+
+// ---- shake comes only from what is happening to her
+{
+  const cam = new FlightCamera(), I = input(); I.shake = 1;
+  let still = 0, prev = { ...run(cam, I, 1).fwd };
+  run(cam, I, 1, () => { still = Math.max(still, Math.acos(Math.min(1, dot(cam.out.fwd, prev))) / DEG); prev = { ...cam.out.fwd }; });
+  I.buffet = 1; let shaken = 0;
+  run(cam, I, 1, () => { shaken = Math.max(shaken, Math.acos(Math.min(1, dot(cam.out.fwd, prev))) / DEG); prev = { ...cam.out.fwd }; });
+  I.buffet = 0; I.shake = 0; I.engine = 1; I.jolt = 1; let off = 0; prev = { ...cam.update(I).fwd };
+  run(cam, I, 0.5, () => { I.buffet = 1; off = Math.max(off, Math.acos(Math.min(1, dot(cam.out.fwd, prev))) / DEG); prev = { ...cam.out.fwd }; });
+  ok('no engine, no buffet, no jolt: the picture is still (speed alone shakes nothing); buffet shakes it; with shake set to zero nothing does', still < 1e-6 && shaken > 0.05 && shaken < 1.5 && off < 1e-6, { stillDeg: still, buffetStepDeg: r2(shaken), offDeg: off });
+}
+
+done();
