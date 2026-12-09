@@ -21,7 +21,7 @@ import { createPerformer } from '../../../../../tools/playtest/lib/performer.mjs
 // @ts-expect-error plain JS (the craft is written against Tidewater's engine)
 import { RowingCraft } from '../../../src/arcade/craft/row/RowingBoat.js';
 // @ts-expect-error plain JS
-import { Group } from '../../../src/arcade/world/kit.js';
+import { Group, Vector3, setPose } from '../../../src/arcade/world/kit.js';
 // @ts-expect-error plain JS (Tidewater's own terrain generator)
 import { TerrainData } from '../../../vendor/tidewater/src/world/TerrainData.js';
 import { Bus } from '../../../src/arcade/kernel/bus';
@@ -268,6 +268,45 @@ for (const id of ['scull', 'rowboat'] as Boat[]) {
   ok('the telemetry says every frame how fast the hull runs and whether a blade is in the water (in for a quarter to two thirds of the time at 24 a minute)', wet.every((w) => typeof w.u === 'number' && typeof w.wet === 'boolean') && wetShare > 0.25 && wetShare < 0.67, { wetShare: r2(wetShare) });
 }
 
+// ------------------------------------------------------------------ the blades meet the water where the water is
+// The first stills of the scull under way showed one blade rowing the air and the other dug deep:
+// the dip angles were right only for a boat lying level at her design draft.
+for (const id of ['scull', 'rowboat'] as Boat[]) {
+  const r = aboard(id, 'regular', '', { x: 5, z: 60, psi: 0 });
+  r.run(1.5, () => ({}));
+  const c = r.craft, v = new Vector3();
+  const blades = (depth: number, live: boolean): number[] => {
+    for (const o of c.rower.oars) { o.depth = depth; o.angle = 0; }
+    for (let i = 0; i < (live ? 8 : 1); i++) {
+      c.root.updateMatrixWorld(true);
+      if (live) c.poseOars(); else for (let k = 0; k < 2; k++) c.oars[k].lift.rotation.set(0, 0, -c.oars[k].sgn * c.dipOf(c.rower.oars[k]));
+    }
+    c.root.updateMatrixWorld(true);
+    return [0, 1].map((i) => r2(c.bladeWorld(i, v).y - c.sea.h));
+  };
+  // heeled 6 degrees and riding 10 cm high over a trough, the sea amidships 0.3 m up a swell
+  c.sea.h = 0.3; c.float.y = 0.3 - c.spec.draft + 0.1; c.float.roll = 0.105; c.float.pitch = 0.03;
+  setPose(c.root, c.s.x, c.float.y, c.s.z, c.s.psi, c.float.pitch, c.float.roll);
+  const design = blades(1, false), buried = blades(1, true), clear = blades(0, true);
+  const B = c.spec.blade;
+  ok(`${id}, heeled and riding high in a sea: both blades are put ${Math.round(B.buried * 100)} cm under the water for the pull and ${Math.round(B.clear * 100)} cm clear of it for the recovery (by the design angles one rowed the air)`, buried.every((y) => Math.abs(y + B.buried) < 0.03) && clear.every((y) => Math.abs(y - B.clear) < 0.03) && Math.max(...design) > 0.05, { 'by the design angles': design, buried, clear });
+}
+
+// ------------------------------------------------------------------ the free camera: a boat in hand is not sent home
+{
+  const r = aboard('scull', 'regular', '', { x: 5, z: 60, psi: 0 });
+  r.run(20, (t) => stroke('regular', t, 24));
+  const at = { x: r.craft.s.x, z: r.craft.s.z, u: r.craft.s.u, shipped: r.craft.shipped };
+  // what the fleet does while the free camera is out: the craft in hand is updated as "not active"
+  const still = { keys: { down: () => false, hit: () => false }, signal: null, frame: null, now: 0, source: 'body', keyboardUntil: 0, events: [], bus: r.bus, terrain, colliders: { resolveCapsule() {} }, spray: { emit() {} }, wind: { x: 0, z: 0 }, waterH: 0, water: () => ({ h: 0, nx: 0, ny: 1, nz: 0 }) };
+  for (let i = 0; i < 180; i++) r.craft.update(1 / 60, still, false);
+  const moved = Math.hypot(r.craft.s.x - at.x, r.craft.s.z - at.z);
+  ok('with the free camera out (F) a boat with her rower aboard stays where she is, oars in the oarlocks, her way kept (she was hauled back to her berth and her oars shipped)', moved < 0.01 && r.craft.shipped < 0.01 && Math.abs(r.craft.s.u - at.u) < 0.01 && at.u > 2 && Math.hypot(at.x - 27, at.z + 3.77) > 40, { moved: r2(moved), shipped: r.craft.shipped, u: r2(r.craft.s.u), fromBerth: r2(Math.hypot(at.x - 27, at.z + 3.77)) });
+  r.craft.moor();
+  for (let i = 0; i < 120; i++) r.craft.update(1 / 60, still, false);
+  ok('moored again (the player has left) she lies at her berth with her oars shipped', Math.hypot(r.craft.s.x - 27, r.craft.s.z + 3.77) < 0.05 && r.craft.shipped > 0.99, { x: r2(r.craft.s.x), z: r2(r.craft.s.z), shipped: r2(r.craft.shipped) });
+}
+
 // ------------------------------------------------------------------ hold water, seated: arms out wide
 {
   const r = aboard('scull', 'seated', '', { x: 5, z: 60, psi: 0 });
@@ -393,7 +432,7 @@ ok('the rowboat races her 250 m to a place and a time; a regular rower is in the
   const chop = d.float.pitch;
   const alone = build('scull', {});
   lie(alone, 4);
-  ok('a short chop under her middle does not trim her when her ends are level (on one point she pitched like a cork: her deck ends went under)', Math.abs(chop) < 0.004 && Math.abs(alone.float.pitch) > 0.04, { threePoints: chop, onePoint: r2(alone.float.pitch) });
+  ok('a short chop under her middle does not trim her when her ends are level; without her end points she takes a third of one point\'s slope (taking nine tenths she pitched like a cork and her deck ends went under)', Math.abs(chop) < 0.004 && Math.abs(alone.float.pitch) > 0.012 && Math.abs(alone.float.pitch) < 0.03, { threePoints: chop, onePoint: r2(alone.float.pitch) });
   sea.nx = 0; sea.ny = 1; sea.h = 0.1;
   lie(d, 4, tick(0.2, 0));
   ok('a swell longer than she is does: bow 20 cm above the stern, and she lies along it', Math.abs(d.float.pitch - Math.atan(0.2 / (2 * arm))) < 0.004 && Math.abs(d.float.y - (0.1 - 0.05)) < 0.01, { pitch: d.float.pitch, want: Math.atan(0.2 / (2 * arm)), y: r2(d.float.y) });

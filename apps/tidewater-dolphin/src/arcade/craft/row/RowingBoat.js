@@ -104,6 +104,9 @@ export class RowingCraft {
 		this.sea = { h: 0, gx: 0, gz: 0 }; // the sea amidships this frame and its slope (dh/dx, dh/dz): where splashes are put
 		this.deckSea = null; // the sea against her deck at her worse end, m (above 0: water over the deck); null without end points
 		this.shipAcc = 0;
+		this.rough = 0.05;
+		this.workAcc = [ 0, 0 ];
+		this.dipNow = [ null, null ]; // each working oar's dip as last set against the sea (dipLive)
 		this.acc = 0;
 		this.speed = 0;
 		this.lastCount = null;
@@ -133,6 +136,7 @@ export class RowingCraft {
 	moor() {
 
 		const b = this.berth;
+		this.aboard = false;
 		this.s = rowState( b.x, b.z, b.psi );
 		this.rower = makeRower();
 		this.follower = makeFollower();
@@ -144,6 +148,7 @@ export class RowingCraft {
 	// stepping aboard: push off from the float (the boat is shoved a couple of metres clear, sideways)
 	enter() {
 
+		this.aboard = true; // until she is moored again (the fleet moors her when the player leaves)
 		this.pushOff = 1.8;
 		this.coxHeading = null;
 		this.coxTarget = null;
@@ -400,7 +405,16 @@ export class RowingCraft {
 			}
 
 			this.bowWave( ctx, dt );
+			this.workWater( ctx, dt );
 			this.shipped = Math.max( 0, this.shipped - dt / 0.7 );
+
+		} else if ( this.aboard ) {
+
+			// Someone is aboard and the game is not driving her: the free camera is out (the fleet passes
+			// "not active" for the craft in hand then). She stays where she is, her rower still, and
+			// floats; her way is kept for when the camera comes back. Without this she was hauled back to
+			// her berth with her oars shipped the moment a player pressed F to look around.
+			this.working = false;
 
 		} else {
 
@@ -430,6 +444,9 @@ export class RowingCraft {
 		// hull lies across the ripples that tilt the sea at any one point (measured in the page: the
 		// slope across her at one point reached 20 degrees, the mean of three 9 to 14)
 		let gx = - w.nx / ny, gz = - w.nz / ny;
+		// how rough the sea is here: its slope at one point, averaged over a few seconds (about 0.04 in a
+		// calm, 0.08 in the inner bay on the default day, 0.13 further out). The blades go by it (dipLive)
+		this.rough += ( Math.min( Math.hypot( gx, gz ), 0.4 ) - this.rough ) * Math.min( 1, dt / 4 );
 		if ( ends ) { gx = ( gx + ends.gb[ 0 ] + ends.gs[ 0 ] ) / 3; gz = ( gz + ends.gb[ 1 ] + ends.gs[ 1 ] ) / 3; }
 		this.sea.h = w.h; this.sea.gx = gx; this.sea.gz = gz;
 		const slopeR = gx * - fz + gz * fx;
@@ -445,7 +462,11 @@ export class RowingCraft {
 		const drive = active ? clamp( ( s.thrust || 0 ) / 500, - 0.5, 1 ) : 0;
 		// empty at her berth she rides high; she settles as the rower steps in
 		const draft = S.draft + ( S.draftLight - S.draft ) * this.shipped;
-		const tgt = [ level - draft, Math.atan( slopeF ) * ( ends ? 1 : 0.9 ) + drive * 0.012, - Math.atan( slopeR ) * 0.9 - ( active ? s.w * 0.06 : 0 ) ];
+		// Heel: the slope at the hull is no guide to the sea at her blades (recorded: the sea 2.7 m off
+		// is nearer the sea amidships than to amidships plus the slope there, 9 cm against 20), and a
+		// rower keeps a boat on her feet, so with someone aboard she takes a small part of it
+		const heel = active || this.aboard ? S.rollGain : S.rollGainEmpty;
+		const tgt = [ level - draft, Math.atan( slopeF ) * ( ends ? 1 : S.pitchGain ) + drive * 0.012, - Math.atan( slopeR ) * heel - ( active ? s.w * 0.06 : 0 ) ];
 		// What damps a hull is her speed THROUGH the water, not past the sky: the spring's damping is
 		// taken against how fast the sea itself is moving. Damped against a fixed frame she lagged the
 		// half-metre swell at the float by up to 20 cm (measured in the page), which is more than a
@@ -467,6 +488,7 @@ export class RowingCraft {
 		setPose( this.root, s.x, f.y, s.z, s.psi, f.pitch, f.roll );
 		this.shipWater( ctx, ends, dt );
 
+		this.root.updateMatrixWorld( true ); // the oars are set against the sea: they need to know where the hull now is
 		this.poseOars();
 		this.poseSeat();
 		this.root.updateMatrixWorld( true );
@@ -479,6 +501,28 @@ export class RowingCraft {
 
 	// the dip of a working oar below level: clear of the water on the recovery, buried on the drive
 	dipOf( c ) { const S = this.spec; return S.dipOut + ( S.dipIn - S.dipOut ) * c.depth; }
+
+	// The dip that puts oar i's blade where the water is. The design angles (dipOf) are right for a
+	// boat lying level at her laden draft on flat water; in a sea she heaves, trims, heels, and rides
+	// high over a trough, and a blade set by them rows the air on one side and digs on the other
+	// (seen in the first stills of her under way). So each frame the blade's middle is measured in
+	// the world against the sea amidships (the best guide there is to the sea at the blade without
+	// asking the water for it) and the dip is corrected by the difference: one step a frame is enough.
+	dipLive( i, c ) {
+
+		const S = this.spec, o = this.oars[ i ];
+		if ( this.dipNow[ i ] === null || ! o.blade ) return ( this.dipNow[ i ] = this.dipOf( c ) );
+		// In a rough sea the water at a blade 2.7 m out is not the water amidships (recorded: 9 cm apart
+		// rms in the inner bay, 15 to 24 further out, and the water query has no points to spare for
+		// the blades). So she does what a rower does in a chop: buries the blades deeper and carries
+		// them higher on the way back, the rougher it is
+		const more = clamp( ( this.rough - 0.03 ) * 1.6, 0, 0.14 );
+		const want = - ( S.blade.buried + more ) * c.depth + ( S.blade.clear + more * 0.6 ) * ( 1 - c.depth ); // the blade's middle above the sea
+		o.blade.getWorldPosition( _g );
+		const err = ( _g.y - this.sea.h ) - want; // above 0: the blade is too high
+		return ( this.dipNow[ i ] = clamp( this.dipNow[ i ] + clamp( err / S.blade.mid, - 0.2, 0.2 ), - 0.6, 0.95 ) );
+
+	}
 
 	// the oars: in the oarlocks they follow the rower (swing about the pin, lift, feather); shipped
 	// (at the berth) they lie inboard along the boat. `shipped` eases between the two.
@@ -493,7 +537,9 @@ export class RowingCraft {
 			o.sweep.position.set( r.lock[ 0 ] + ( m[ 0 ] - r.lock[ 0 ] ) * k, r.lock[ 1 ] + ( m[ 1 ] - r.lock[ 1 ] ) * k, r.lock[ 2 ] + ( m[ 2 ] - r.lock[ 2 ] ) * k );
 			const sweep = o.sgn * c.angle, shippedSweep = r.mooredSweepDeg * DEG;
 			o.sweep.rotation.set( 0, sweep + ( shippedSweep - sweep ) * k, 0 );
-			o.lift.rotation.set( 0, 0, - o.sgn * this.dipOf( c ) * ( 1 - k ) );
+			// (shipped, the oars lie inboard and the sea has no say; the correction starts afresh when they are next put out)
+			if ( k > 0.5 ) this.dipNow[ i ] = null;
+			o.lift.rotation.set( 0, 0, - o.sgn * ( k > 0.5 ? this.dipOf( c ) : this.dipLive( i, c ) ) * ( 1 - k ) );
 			o.feather.rotation.set( o.sgn * S.squareTurn * ( 1 - this.rower.feather ) * ( 1 - k ), 0, 0 );
 
 		}
@@ -632,6 +678,34 @@ export class RowingCraft {
 				ctx.spray.emit( _v, _w, 22, 0.03, SPRAY.SPRAY, { spread: 0.55, jitter: 0.22, life: 0.7 } );
 
 			}
+
+		}
+
+	}
+
+	// The water a working blade moves. Tidewater's water is so clear that a buried blade looks, in a
+	// picture, exactly like one in the air (found by measuring: the blade in the first stills was 19 cm
+	// under and looked dry). So while a blade is pulling, a little white water is left where its loom
+	// goes into the sea: the swirl that becomes the puddle. Nothing when the blade is only trailed.
+	workWater( ctx, dt ) {
+
+		if ( ! ctx.spray ) return;
+		const s = this.s, fx = Math.sin( s.psi ), fz = Math.cos( s.psi );
+		for ( let i = 0; i < 2; i ++ ) {
+
+			const c = this.rower.oars[ i ], o = this.oars[ i ], f = Math.abs( s.bladeForce[ i ] || 0 );
+			if ( c.depth < 0.6 || f < 30 || ! o.sweep || ! o.blade ) { this.workAcc[ i ] = 0; continue; }
+			this.workAcc[ i ] += dt;
+			if ( this.workAcc[ i ] < 0.07 ) continue;
+			this.workAcc[ i ] = 0;
+			// where the oar goes through the surface, between the oarlock and the blade's tip
+			o.sweep.getWorldPosition( _v ); o.blade.getWorldPosition( _g );
+			const sea = this.seaNear( _g.x, _g.z ), t = clamp( ( _v.y - sea ) / Math.max( _v.y - _g.y, 0.05 ), 0.3, 1 );
+			_v.lerp( _g, t ); _v.y = sea + 0.02;
+			const k = clamp( f / 260, 0.25, 1 );
+			// left behind by the boat (the blade is nearly still in the water), lifted a little
+			_w.set( - fx * 0.3, 0.25 + 0.35 * k, - fz * 0.3 );
+			ctx.spray.emit( _v, _w, Math.round( 3 + 7 * k ), 0.035, SPRAY.SPRAY, { spread: 0.9, jitter: 0.16, life: 0.55 } );
 
 		}
 

@@ -60,9 +60,20 @@ export interface BoatSpec {
   feet: number[];
   /** how far the seat travels (0 = a fixed thwart) */
   slide: number;
-  /** the blade's dip below the oarlock's level: buried, and clear of the water on the recovery (radians) */
+  /** the blade's dip below the oarlock's level: buried, and clear of the water on the recovery (radians),
+   *  for a boat lying level at her laden draft on flat water. In a sea the craft works the dip out
+   *  each frame from `blade` instead, so that the blade meets the water where the water is */
   dipIn: number;
   dipOut: number;
+  /** the blade's middle: how far under the water when buried, how far clear of it on the recovery,
+   *  and how far out from the oarlock it is (m) */
+  blade: { buried: number; clear: number; mid: number };
+  /** how much of the sea's slope she takes as trim and as heel (1: she lies on it). Trim is only
+   *  for a boat on one point (with end points she lies along them). A rower keeps a boat on her
+   *  feet: far less heel with someone aboard than lying empty */
+  pitchGain: number;
+  rollGain: number;
+  rollGainEmpty: number;
   /** the feather node's turn for a square blade (the models' blades lie flat at 0), radians */
   squareTurn: number;
   /** half the hull's beam at the waterline (for contact with the float and piles) */
@@ -82,11 +93,14 @@ const oarPair = (rig: BoatRig): OarRig[] => {
   return [fwd.find((o) => o.side > 0)!, fwd.find((o) => o.side < 0)!];
 };
 
+/** the middle of a working blade, out from its oarlock (m) */
+function bladeMidOf(rig: BoatRig): number { return oarPair(rig)[0].outboardM - 0.22; }
+
 /** the dip that puts the blade's middle `depth` m under the water (negative: that far above it) */
 function dipFor(rig: BoatRig, draft: number, depth: number): number {
   const o = oarPair(rig)[0];
   const lockAboveWater = o.lock[1] - draft;
-  const bladeMid = o.outboardM - 0.22;
+  const bladeMid = bladeMidOf(rig);
   return Math.asin(Math.min(Math.max((lockAboveWater + depth) / bladeMid, -0.9), 0.9));
 }
 
@@ -103,6 +117,7 @@ export const BOATS: Record<'scull' | 'rowboat', BoatSpec> = {
     feet: (scullRig as BoatRig).anchors.feet,
     slide: (scullRig as BoatRig).slide!.travelM,
     dipIn: dipFor(scullRig as BoatRig, SCULL_DRAFT, 0.07), dipOut: dipFor(scullRig as BoatRig, SCULL_DRAFT, -0.14),
+    blade: { buried: 0.1, clear: 0.16, mid: bladeMidOf(scullRig as BoatRig) }, pitchGain: 0.35, rollGain: 0.3, rollGainEmpty: 0.5,
     squareTurn: Math.PI / 2, halfBeam: 0.2, boardSpan: 3, wake: 0.06, freq: 5.5,
     cam: { dist: 6.4, height: 1.25, lookAhead: 3.2, lookUp: 0.45 },
     // an untextured model: flat colours, given the finish of a racing shell (gel coat, anodised riggers)
@@ -114,6 +129,7 @@ export const BOATS: Record<'scull' | 'rowboat', BoatSpec> = {
     feet: (rowboatRig as BoatRig).anchors.feet,
     slide: 0,
     dipIn: dipFor(rowboatRig as BoatRig, ROWBOAT_DRAFT, 0.09), dipOut: dipFor(rowboatRig as BoatRig, ROWBOAT_DRAFT, -0.16),
+    blade: { buried: 0.11, clear: 0.17, mid: bladeMidOf(rowboatRig as BoatRig) }, pitchGain: 0.6, rollGain: 0.45, rollGainEmpty: 0.6,
     squareTurn: Math.PI / 2, halfBeam: 0.6, boardSpan: 2, wake: 0.12, freq: 4.2,
     cam: { dist: 5.2, height: 1.45, lookAhead: 2.4, lookUp: 0.5 },
     // the model's own maps carry the wood; its metal map is not used (weathered paint and timber, no metal)

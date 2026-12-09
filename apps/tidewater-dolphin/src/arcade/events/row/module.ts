@@ -162,7 +162,9 @@ export default defineModule({
           k.markers.set({ id: 'row:gate:label', kind: 'label', x: g.x, y: 5, z: g.z, label: `Today · ${LABEL[today()].toLowerCase()}`, clamp: false });
           const dx = b.x - g.x, dz = b.z - g.z;
           const d = dx * Math.sin(g.psi) + dz * Math.cos(g.psi), off = -dx * Math.cos(g.psi) + dz * Math.sin(g.psi);
-          if (gateD !== null && gateD < 0 && d >= 0 && Math.abs(off) < g.width / 2 && b.speed > 0.4) begin(today());
+          // (rowed through: she was just short of the line a frame ago. A boat put down beyond it from far
+          // behind, by a tow or a reset, has not rowed through anything)
+          if (gateD !== null && gateD < 0 && gateD > -3 && d >= 0 && Math.abs(off) < g.width / 2 && b.speed > 0.4) begin(today());
           gateD = d;
         } else { k.markers.clearAll('row:gate'); gateD = null; }
 
