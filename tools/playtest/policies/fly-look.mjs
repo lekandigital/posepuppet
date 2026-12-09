@@ -106,16 +106,27 @@ try {
   // ---- 4. the course from the air and the pylon close to, and a lap ghost beside the aircraft
   await page.evaluate(() => { const A = window.__ARCADE; if (A.fleet.active) A.fleet.leave(true); A.fleet.board('m33'); const c = A.fleet.active; c.aboardT = 5; });
   await wait(500);
-  await look([1010, 9, 690], [950, 12, 620]); await wait(2000); await shot(page, 'pylon-1-close');
-  await look([1300, 120, 1100], [950, 0, 620]); await wait(2000); await shot(page, 'pylon-1-from-the-air-with-the-island-behind');
-  await look([250, 90, 1500], [250, 0, 400]); await wait(2000); await shot(page, 'start-line-looking-north-to-the-lighthouse');
+  // (the course is read from the game: the original island's, or the Moanara Isles' in a build of that world)
+  const FC = await page.evaluate(() => window.__ARCADE.state(['flyCourse']).flyCourse);
+  const P1 = FC.pylons[0], LN = FC.line, big = FC.lengthM > 10000;
+  await look([P1[0] + 60, 9, P1[1] + 70], [P1[0], 12, P1[1]]); await wait(2000); await shot(page, 'pylon-1-close');
+  await look([P1[0] + 350, 120, P1[1] + 480], [P1[0], 0, P1[1]]); await wait(2000); await shot(page, 'pylon-1-from-the-air-with-the-island-behind');
+  await look([LN[0], 90, LN[1] + 1100], [LN[0], 0, LN[1]]); await wait(2000); await shot(page, 'start-line-looking-north-to-the-lighthouse');
+  if (big) {
+    // the larger world: the whole of it from high over the sea to the south, and each of the other pylons from the air
+    await look([250, 1700, 4000], [0, 0, -900]); await wait(3500); await shot(page, 'the-isles-from-high-to-the-south');
+    for (let k = 1; k < FC.pylons.length; k++) {
+      const p = FC.pylons[k], dx = p[0] - FC.centre[0], dz = p[1] - FC.centre[1], d = Math.hypot(dx, dz);
+      await look([p[0] + (dx / d) * 600, 140, p[1] + (dz / d) * 600], [p[0], 0, p[1]]); await wait(2500); await shot(page, `pylon-${k + 1}-from-the-air-looking-in`);
+    }
+  }
   await page.evaluate(() => {
     // the M.33 on a lap, with a ghost twenty metres off her port bow (the ghost is the lap's own path, shifted)
     const A = window.__ARCADE; if (A.fleet.active) A.fleet.leave(true); A.fleet.board('m33');
     const c = A.fleet.active; c.aboardT = 5; c.phase = 'free'; const s = c.s;
     s.mode = 'air'; s.engine = true; s.power = 1; s.x = 200; s.z = 700; s.y = 60; s.chi = Math.PI / 2; s.v = 80; s.gamma = 0; s.phi = 0; c.pilot.notch = 3; c.pilot.lever = 1; c.pilot.source = 'body'; c.view = 0;
     const samples = []; for (let i = 0; i < 400; i++) { const t = i / 4; samples.push(t, 250 + 82 * t + 30, 62, 700 - 18, 1.57); }
-    A.progress.section('fly', {}).data.laps['island:m33'] = { bestS: 99, ghost: samples, splits: [12, 40, 66, 90], date: '2026-12-08' };
+    A.progress.section('fly', {}).data.laps[A.state(['flyCourse']).flyCourse.course + ':m33'] = { bestS: 99, ghost: samples, splits: [12, 40, 66, 90], date: '2026-12-08' };
   });
   await wait(2600); await shot(page, 'm33-on-a-lap-with-her-ghost');
   // ---- 5. the new models under power and in other light (2026-12-09): each aircraft held in one place with her engine
