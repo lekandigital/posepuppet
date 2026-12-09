@@ -274,8 +274,8 @@ export class Seaplane {
 		setPose( this.root, s.x, f.y, s.z, s.chi, f.pitch, - f.roll ); // (setPose rolls port-down for +)
 
 		// ---- propellers: the model's own animation; two turns a second of clip time at full throttle × 2, as the demo plays it
-		const want = s.engine ? 0.3 + 1.7 * s.power : s.startT > 0 ? 0.22 : 0;
-		this.spinRate += ( want - this.spinRate ) * ( 1 - Math.exp( - dt / ( want > this.spinRate ? 0.5 : 1.6 ) ) );
+		// (the speed is the sortie's `rev`, the same number telemetry and the read-out carry: what is seen is what is heard)
+		this.spinRate = 2 * this.core.rev;
 		this.spinT += dt * this.spinRate;
 		this.model.pose( 'spin', this.spinT );
 		this.model.showPropellerMotion( this.spinRate > ( this.model.blurring ? 0.55 : 0.75 ) );
@@ -302,10 +302,9 @@ export class Seaplane {
 
 		if ( ! ctx.spray ) return;
 		const s = this.s, S = this.spec;
-		if ( s.v < 2.5 ) return;
-		const load = clamp( s.waterLoad / this.A.W, 0.08, 1 );
+		const k = this.core.sprayAmount(); // the same number telemetry gives the sound
+		if ( k <= 0 ) return;
 		const fx = Math.sin( s.chi ), fz = Math.cos( s.chi );
-		const k = clamp( s.v / 30, 0.1, 1 ) * load;
 		for ( const [ px, pz ] of S.floats ) {
 
 			_p.set( px, 0, pz );
@@ -426,7 +425,7 @@ export class Seaplane {
 	gauges() {
 
 		const s = this.s;
-		return { speedKnots: ( s.mode === 'air' ? s.airspeed : s.v ) * 1.94384, throttle: this.pilot.lever, rpm: clamp( s.power, 0, 1 ), heading: ( ( Math.atan2( Math.sin( s.chi ), - Math.cos( s.chi ) ) * 180 / Math.PI ) + 360 ) % 360 };
+		return { speedKnots: ( s.mode === 'air' ? s.airspeed : s.v ) * 1.94384, throttle: this.pilot.lever, rpm: clamp( this.core.rev, 0, 1 ), heading: ( ( Math.atan2( Math.sin( s.chi ), - Math.cos( s.chi ) ) * 180 / Math.PI ) + 360 ) % 360 };
 
 	}
 

@@ -15,11 +15,16 @@
 //   free      hers to taxi, fly and bring back
 //   warping   the player has stepped off near the float: she is walked back onto her berth
 
-import { AIRFRAMES, aero, flightState, flightStep, engineStep, assist, predictAlight, ALIGHT_MAX, ROTATE_AT, type Airframe, type AssistLevel, type FlightControls, type FlightEnv, type FlightState } from './FlightPhysics';
+import { AIRFRAMES, aero, flightState, flightStep, engineStep, assist, predictAlight, thrust, ALIGHT_MAX, ROTATE_AT, type Airframe, type AssistLevel, type FlightControls, type FlightEnv, type FlightState } from './FlightPhysics';
 import { pilotState, pilotStep, notchOf, NOTCHES, NOTCH_NAMES, type PilotBody, type PilotKeys, type PilotState } from './Pilot';
 import { CAST, WARP, castPose, castAim, castEnd, walkHomeStep, type BerthLike } from './mooring';
+import { ENGINES } from './figures';
 
 const clamp = (x: number, a: number, b: number): number => Math.min(Math.max(x, a), b);
+const sstep = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+/** the propeller's speed as a share of its full speed: ticking over, and while the starter turns it [E: what the models' own
+ *  spin animation was played at from the start; a slow tick-over of about 330 to 400 rev/min] */
+export const REV = { idle: 0.15, starter: 0.11, upS: 0.5, downS: 1.6 };
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const DEG = Math.PI / 180;
 
@@ -95,8 +100,16 @@ export class Sortie {
   /** the sea or the ground under her, whichever is higher: what `height` is measured from */
   surface = 0;
   readonly cue = { t: 0, stopM: 0, touchM: 0, toStop: 0, room: 0, inbound: false, away: false, close: false, over: false };
+  /** how fast the propeller is turning, 0..1 of its full speed. ONE number: the drawn propeller, the read-out, telemetry
+   *  (and so the sound) all take it, so that what is seen and what is heard cannot disagree. It follows the engine's
+   *  power with the lag of a heavy airscrew (quicker to pick up than to run down). */
+  rev = 0;
+  /** the engine was running or being started at the end of the last frame (for the event when it stops) */
+  private live = false;
   /** a lap of the pylon course is being timed (set by the course): full power is wanted, so no advice to ease it */
   racing = false;
+  /** the course has a labelled mark of its own up (the next pylon, the touch point): the home mark stands aside, because the default interface draws every mark that is behind the player in one place */
+  yieldMark = false;
   /** seconds in the air since the last lift-off, and whether cruise power has been used in the air since boarding */
   airT = 0;
   cruised = false;
@@ -149,6 +162,7 @@ export class Sortie {
     this.warp = null;
     this.cruised = false;
     this.racing = false;
+    this.yieldMark = false;
   }
 
   /** stepping off (the fleet calls this, then moor()) */
@@ -232,7 +246,48 @@ export class Sortie {
     s = this.s;
     this.speed = s.mode === 'air' ? s.groundSpeed : s.v;
     this.height = Math.max(0, s.y - surface);
+    // ---- the propeller's speed, and the moment the engine stops (she is moored again, towed, wrecked, or a start was abandoned)
+    const want = s.engine ? REV.idle + (1 - REV.idle) * clamp(s.power, 0, 1) : s.startT > 0 ? REV.starter : 0;
+    this.rev += (want - this.rev) * (1 - Math.exp(-dt / (want > this.rev ? REV.upS : REV.downS)));
+    const live = s.engine || s.startT > 0;
+    if (this.live && !live) this.say('engine-off');
+    this.live = live;
     return out;
+  }
+
+  // ------------------------------------------------------------------ what the sound may read (prompt 06): numbers, never a model's node names
+
+  /** how hard the engine is pulling, 0..1: the thrust she is making now over her static thrust at full power. About 1
+   *  through the take-off run and a steep climb, a half flat out, a tenth ticking over, 0 gliding or stopped. */
+  load(): number {
+    const s = this.s;
+    return s.engine ? clamp(thrust(this.a, s.mode === 'air' ? s.airspeed : s.v, s.power) / this.a.thrustStatic, 0, 1) : 0;
+  }
+
+  /** 0 afloat (and in the air), rising as she climbs over the hump, 1 running on the step */
+  planing(): number {
+    const s = this.s;
+    return s.mode === 'water' && this.wreck <= 0 ? sstep(this.a.humpV, 1.7 * this.a.humpV, s.v) : 0;
+  }
+
+  /** how much water the floats are throwing, 0..1: more with speed, less as the wing takes the weight. The drawn spray uses this number. */
+  sprayAmount(): number {
+    const s = this.s;
+    if (s.mode !== 'water' || this.wreck > 0 || (this.phase !== 'free' && this.phase !== 'casting') || s.v < 2.5) return 0;
+    return clamp(s.v / 30, 0.1, 1) * clamp(s.waterLoad / this.A.W, 0.08, 1);
+  }
+
+  /** the air she feels: its speed over the cockpit, where it comes from relative to her nose (degrees, + = from the right),
+   *  and the bay's own wind (speed, and the compass bearing it blows from) */
+  air(): { kmh: number; fromDeg: number; windKmh: number; windFromDeg: number } {
+    const s = this.s, w = this.env.wind;
+    const fx = Math.sin(s.chi), fz = Math.cos(s.chi);
+    // her velocity through the air: in the air the model has no sideslip; on the water the wind adds to her own way
+    const ux = s.mode === 'air' ? fx * s.airspeed : fx * s.v - w.x, uz = s.mode === 'air' ? fz * s.airspeed : fz * s.v - w.z;
+    const u = Math.hypot(ux, uz);
+    const from = u > 0.05 ? Math.atan2(ux * -fz + uz * fx, ux * fx + uz * fz) * 180 / Math.PI : 0;   // her right is (-cos chi, sin chi)
+    const wk = Math.hypot(w.x, w.z);
+    return { kmh: u * 3.6, fromDeg: from, windKmh: wk * 3.6, windFromDeg: wk > 0.05 ? ((Math.atan2(-w.x, w.z) * 180 / Math.PI) + 360) % 360 : 0 };
   }
 
   // ------------------------------------------------------------------ what the player is asking for
@@ -449,6 +504,7 @@ export class Sortie {
     const b = this.berth, s = this.s;
     const km = (d: number): string => (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m');
     if (s.mode === 'air') {
+      if (this.racing || this.yieldMark) return null;
       const d = Math.hypot(s.x - ALIGHT_AT.x, s.z - ALIGHT_AT.z);
       return d < 120 ? null : { x: ALIGHT_AT.x, y: 2, z: ALIGHT_AT.z, label: 'alight here · ' + km(d) };
     }
@@ -457,12 +513,16 @@ export class Sortie {
     return { x: b.x, y: 3, z: b.z, label: 'the float · ' + km(d) };
   }
 
-  /** for the playtest harness, the session and the sound (06 reads power, rpm and mode from here) */
+  /** for the playtest harness, the session and the sound (06 reads this and the bus, and nothing else: see docs/arcade/04-seaplanes.md, "What the sound can read") */
   telemetry(): Record<string, unknown> {
     const s = this.s, P = this.pilot, C = this.cue;
     return {
       mode: s.mode, phase: this.phase, height: this.height, kmh: (s.mode === 'air' ? s.airspeed : s.v) * 3.6, vs: s.vs, chi: s.chi, phi: s.phi, gamma: s.gamma,
-      lever: P.lever, notch: P.notch >= 0 ? P.notch : notchOf(P.lever, this.notches), engine: s.engine, starting: s.startT > 0, power: s.power, rpm: Math.round(this.a.propRpm * (s.engine ? 0.25 + 0.75 * s.power : 0)),
+      lever: P.lever, notch: P.notch >= 0 ? P.notch : notchOf(P.lever, this.notches), engine: s.engine, starting: s.startT > 0, power: s.power,
+      // the PROPELLER's speed, rev/min (what is drawn), and the crankshaft's (the S.6B is geared: 3,200 to the propeller's 1,770)
+      rpm: Math.round(this.a.propRpm * this.rev), engineRpm: Math.round((ENGINES[this.id]?.engineRpm ?? this.a.propRpm) * this.rev), rev: this.rev,
+      // for the sound: how hard she is pulling, whether the floats are planing, the spray they throw, the water's hold on her, and the air she feels
+      load: this.load(), planing: this.planing(), spray: this.sprayAmount(), waterDrag: s.mode === 'water' ? clamp(s.waterDrag / this.a.thrustStatic, 0, 1) : 0, air: this.air(),
       stallKmh: this.A.stall * 3.6, wreck: this.wreck > 0, stats: this.stats, g: s.loadFactor, assist: this.assist, view: VIEWS[this.view], stalled: s.stalled,
       // where she would stop if the throttle were closed now (in the air), how far the resting place is, how much room she needs to turn back, and what the cue says
       stopM: Math.round(C.stopM), touchM: Math.round(C.touchM), toStop: Math.round(C.toStop), room: Math.round(C.room), cue: C.close ? 'close' : C.over ? 'over' : C.away ? 'back' : '',

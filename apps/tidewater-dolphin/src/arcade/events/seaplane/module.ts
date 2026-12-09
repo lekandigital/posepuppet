@@ -30,7 +30,7 @@ interface Plane {
   s: { x: number; y: number; z: number; chi: number; v: number; mode: 'water' | 'air'; airspeed: number };
   model: unknown; holder: unknown;
   /** the sortie (Sortie.ts): told when a lap is being timed, so that it does not advise easing the throttle */
-  core: { racing: boolean };
+  core: { racing: boolean; yieldMark: boolean };
 }
 
 const course = ISLAND_COURSE;
@@ -49,6 +49,8 @@ const H = {
   ghosts: null as GhostPlanes | null,
   /** the lap being raced against: the player's best, or a rival's */
   against: null as { samples: number[]; seconds: number; splits: number[]; label: string } | null,
+  /** where the ghost aircraft is this frame (null when none is drawn): published in the state block for the sound */
+  ghostNow: null as { label: string; x: number; y: number; z: number; kmh: number; yaw: number } | null,
   rivals: [] as { craft: string; name: string; run: GhostRun }[],
   last: null as { craft: string; seconds: number; clean: boolean; best: boolean; mark: number } | null,
   delta: '' as string,
@@ -206,7 +208,7 @@ export default defineModule({
       k.bus.emit('fly:touch', { craft: c.id, kmh: Math.round(c.s.airspeed * 3.6), clean: true, count: fly.data.touches });
     });
     k.bus.on('craft:mishap', () => { if (H.event && H.event.kind !== 'lap') H.event.done = true; });
-    k.bus.on('craft:leave', () => { H.run.reset(); H.against = null; H.last = null; });
+    k.bus.on('craft:leave', () => { H.run.reset(); H.against = null; H.last = null; H.ghostNow = null; });
 
     k.registry.systems.add({
       id: 'events/seaplane', order: 36,
@@ -245,21 +247,27 @@ export default defineModule({
           k.markers.set({ id: 'fly:next', kind: 'label', x: next.x, y: 6, z: next.z, label: `${st.next < course.pylons.length ? 'pylon ' + (st.next + 1) : 'the line'} · ${km(d)}`, clamp: true });
           const g = H.against ? sampleGhost(H.against.samples, st.t, _pose) : null;
           H.ghosts?.show(c.id, g);
+          H.ghostNow = g ? { label: H.against!.label, x: Math.round(g.x * 10) / 10, y: Math.round(g.y * 10) / 10, z: Math.round(g.z * 10) / 10, kmh: Math.round(g.speed * 3.6), yaw: Math.round(g.yaw * 100) / 100 } : null;
           if (g) k.markers.set({ id: 'fly:ghost', kind: 'ghost', x: g.x, y: g.y, z: g.z, label: H.against!.label });
           else k.markers.clear('fly:ghost');
         } else {
           H.ghosts?.show(c.id, null);
+          H.ghostNow = null;
           k.markers.clear('fly:ghost');
           // not on a lap: the last result stays up for a moment; in the air, the line is pointed out
           if (H.last && H.last.craft === c.id && s.mode === 'air') k.hud.number.set('fly:lap', { style: 'timer', label: course.name, value: lapText(H.last.seconds), foot: H.last.clean ? (H.last.best ? 'your best' : 'clean') : 'a pylon was cut', phase: 'result' });
           else k.hud.number.set('fly:lap', null);
           const zl = Math.min(Math.max(s.z, course.line.a.z + 150), course.line.b.z - 150);
           const dl = Math.hypot(course.line.a.x - s.x, zl - s.z);
-          if (s.mode === 'air' && (H.event?.kind === 'lap' || dl < 3000)) k.markers.set({ id: 'fly:next', kind: 'label', x: course.line.a.x, y: 6, z: zl, label: `the line: cross it flying east · ${km(dl)}`, clamp: true });
+          // pointed out only when it is ahead of her (within 70° of her heading): the alighting mark is the one a
+          // player turning for home needs, and the default interface draws every mark behind the player in one place
+          const ahead = dl > 1 && (Math.sin(s.chi) * (course.line.a.x - s.x) + Math.cos(s.chi) * (zl - s.z)) / dl > 0.34;   // her heading is (sin chi, cos chi)
+          if (s.mode === 'air' && (H.event?.kind === 'lap' || (dl < 3000 && ahead))) k.markers.set({ id: 'fly:next', kind: 'label', x: course.line.a.x, y: 6, z: zl, label: `the line: cross it flying east · ${km(dl)}`, clamp: true });
           else k.markers.clear('fly:next');
         }
         // ---- the two gentler events
         const e = H.event;
+        c.core.yieldMark = !!e && ((e.kind === 'touch' && !e.touched) || (e.kind === 'lap' && s.mode === 'air'));
         if (e && e.kind === 'touch') {
           k.markers.set({ id: 'fly:touch', kind: 'buoy', x: TOUCH_AT.x, y: 0, z: TOUCH_AT.z });
           if (!e.touched) k.markers.set({ id: 'fly:next', kind: 'label', x: TOUCH_AT.x, y: 3, z: TOUCH_AT.z, label: `touch here · ${km(Math.hypot(TOUCH_AT.x - s.x, TOUCH_AT.z - s.z))}`, clamp: true });
@@ -279,6 +287,8 @@ export default defineModule({
       return {
         course: course.id, running: st.running, t: Math.round(st.t * 100) / 100, next: st.next, cuts: st.cuts, laps: st.laps, splits: st.splits.map((x) => Math.round(x * 10) / 10),
         best: c ? fly.data.laps[key(c.id)]?.bestS ?? null : null, last: H.last, ghost: !!H.against && st.running, against: H.against ? H.against.label : null,
+        // every ghost aircraft in the air now: where it is, how fast over the sea (km/h) and its heading (for the sound: a ghost that passes can be heard to pass)
+        ghosts: H.ghostNow && st.running ? [H.ghostNow] : [],
         cleanLaps: fly.data.cleanLaps, touches: fly.data.touches, event: H.event ? { id: H.event.id, number: H.event.number, done: H.event.done, touched: H.event.touched, flewOn: H.event.flewOn } : null,
         unlocked: Object.fromEntries(FLY_UNLOCKS.map((u) => [u.craft, flyUnlocked(u.craft, { chapter: Number(arcade.app.qs.get('chapter') ?? 1), open: open() }, fly.data).open])),
       };
