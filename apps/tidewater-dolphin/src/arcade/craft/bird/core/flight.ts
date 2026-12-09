@@ -166,13 +166,19 @@ function step(sp: Species, s: Flight, c: Intent, newBeats: number, air: AirSampl
       const ct = Math.cos(s.theta), st = Math.sin(s.theta);
       Fx += T * pulse * fx * ct; Fy += T * pulse * st; Fz += T * pulse * fz * ct;
     }
-    // the beat's own forces: weight carried on the downstroke, a push ahead on the upstroke's clap
+    // the beat's own forces: weight carried on the downstroke, a push ahead on the upstroke's clap. They
+    // act in the BODY's frame: with the body level the lift is up and the push is ahead; with the nose
+    // raised the push goes into height and the lift leans back against it, so that a butterfly leaning
+    // back on its wingbeats slows, hangs in the air and climbs (how the real one flies slowly), and one
+    // leaning forward hurries
     if (B.liftG > 0 || B.thrustG > 0) {
       const sp2 = Math.sin(2 * Math.PI * s.phase);
       const down = Math.PI * Math.max(0, sp2), up = Math.PI * Math.max(0, -sp2); // each averages 1 over a beat
-      Fy += W * B.liftG * a * down;
-      const push = W * B.thrustG * a * up;
-      Fx += push * fx; Fz += push * fz;
+      const lift = W * B.liftG * a * down, push = W * B.thrustG * a * up;
+      const ct = Math.cos(s.theta), st = Math.sin(s.theta);
+      const ahead = push * ct - lift * st;
+      Fy += lift * ct + push * st;
+      Fx += ahead * fx; Fz += ahead * fz;
       T += push;
     }
     if (s.phase >= 1) {

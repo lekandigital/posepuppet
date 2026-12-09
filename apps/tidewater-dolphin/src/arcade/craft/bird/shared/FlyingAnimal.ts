@@ -277,6 +277,14 @@ export abstract class FlyingAnimal implements Craft {
   abstract help(): CraftHelp;
   abstract status(): string;
 
+  /** the body-input configuration while it is the player: the wing-beat detector on, with the player's own
+   *  span, raise and rhythm where they have been measured (01's calibration object keeps them under extra.bird) */
+  bodyConfig(): Record<string, unknown> {
+    return { flap: { on: true, ...(this.wingCal ?? {}) } };
+  }
+  /** the player's calibrated wings for the framing in use (set by the module when the calibration is known) */
+  wingCal: { span?: number; raise?: number; beat?: number } | null = null;
+
   /** back where it lives, at rest */
   toHome(): void {
     const h = this.home, s = this.s;

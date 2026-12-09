@@ -48,6 +48,9 @@ export const MODELS: Record<string, ButterflyModel> = {
   },
 };
 
+/** how near a flower must be for drawn-in wings to mean "settle on it", m (it lands on what it aims at: the one ahead is preferred) */
+export const REACH = 1.1;
+
 export class ButterflyCraft extends FlyingAnimal {
   boardText = 'Fly as the butterfly';
   leaveText = 'Leave the butterfly';
@@ -173,7 +176,7 @@ export class ButterflyCraft extends FlyingAnimal {
         // ---- coming down: wings drawn in near something to sit on
         if (it.fold) {
           const fx = Math.sin(s.psi), fz = Math.cos(s.psi);
-          const near = this.perches.nearest(s.x, s.y, s.z, 0.9, fx, fz);
+          const near = this.perches.nearest(s.x, s.y, s.z, REACH, fx, fz);
           if (near) this.land(near.perch);
           else if (!surf.water && h < 0.55) this.land(this.groundPerch(s.x + fx * 0.06, s.z + fz * 0.06));
         }
@@ -186,7 +189,11 @@ export class ButterflyCraft extends FlyingAnimal {
             s.beatsLeft = Math.max(s.beatsLeft, 4); s.beatStrength = Math.max(s.beatStrength, 0.9);
             this.emit('bird:dip', { species: sp.id, craft: this.id, speed: Math.round(s.airspeed * 10) / 10 });
           }
-        } else if (h <= this.footY + 0.004 && s.vy <= 0.05) this.land(this.groundPerch(s.x, s.z), 0.35);
+        } else if (h <= this.footY + 0.004 && s.vy <= 0.05) {
+          // the ground: with its wings still working it only touches and is off again; gliding, it comes down on it
+          if (s.beatsLeft > 0 && !it.fold) { s.y = surf.h + this.footY + 0.006; s.vy = 0.35; }
+          else this.land(this.groundPerch(s.x, s.z), 0.35);
+        }
         break;
       }
       case 'landing': {

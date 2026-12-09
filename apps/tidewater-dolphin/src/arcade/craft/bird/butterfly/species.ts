@@ -37,7 +37,7 @@ export const MONARCH: Species = {
     rollLag: 0.08,
     yawRate: 3.2, // about 185 degrees a second
     slipSeconds: 0.16,
-    pitchUpRad: 0.3,
+    pitchUpRad: 0.4,
     pitchDownRad: 0.5,
     pitchLag: 0.08,
   },
@@ -50,7 +50,7 @@ export const MONARCH: Species = {
     reserveS: Infinity,
     recoverS: Infinity,
     liftG: 1.2,
-    thrustG: 0.6,
+    thrustG: 0.75,
     wander: 0.1,
     open: 1,
     pitchRad: 0.3,
@@ -70,7 +70,7 @@ export const FIGURES: Record<string, Figure> = {
   cruise: { value: 4.5, unit: 'm/s', grade: 'measured', source: 'Urquhart 1960 (18 km/h, paced by car); Knight et al. 2019 (about 4.1 m/s airspeed)' },
   turn: { value: 185, unit: '°/s', grade: 'measured', source: 'Jantzen & Eisner 2008, on Pieris rapae: taken as the order of size for a butterfly' },
   liftG: { value: 1.2, unit: 'weights', grade: 'invention', source: 'the beat\'s own lift, set so that a fresh, warm monarch climbs about 1 m/s and bobs 5 mm a beat' },
-  thrustG: { value: 0.6, unit: 'weights', grade: 'modelled', source: 'the drag of this wing at 4 to 5 m/s is about 0.6 of its weight; at take-off the measured thrust is a ninth of the lift (Johansson & Henningsson 2021, on a fritillary)' },
+  thrustG: { value: 0.75, unit: 'weights', grade: 'modelled', source: 'the drag of this wing at 4 to 5 m/s is about 0.6 of its weight, and part of the push goes into holding the nose up; at take-off the measured thrust is a ninth of the lift (Johansson & Henningsson 2021, on a fritillary)' },
   warmFly: { value: 30, unit: '°C', grade: 'measured', source: 'flies well with the thorax in the upper 20s and 30s (Kammer 1970; Masters et al. 1988: bare flight from 12.7 to 16 °C)' },
 };
 

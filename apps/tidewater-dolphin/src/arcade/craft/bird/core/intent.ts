@@ -87,8 +87,8 @@ export class IntentReader {
       c.flare = this.flare > 0.08 ? this.flare : 0;
       // the push: a squat (at least a third of the way down) followed by a fast stand
       c.crouch = clamp(ax.crouch, 0, 1);
-      if (ax.crouch > this.squat || now - this.squatT > 0.9) { this.squat = ax.crouch; this.squatT = now; }
-      if (o.grounded && this.squat > 0.3 && ax.crouch < 0.4 * this.squat && now - this.squatT < 0.9) {
+      if (ax.crouch > this.squat || now - this.squatT > 1.4) { this.squat = ax.crouch; this.squatT = now; }
+      if (o.grounded && this.squat > 0.3 && ax.crouch < 0.55 * this.squat && now - this.squatT < 1.4) {
         const rise = (this.prevCrouch - ax.crouch) / Math.max(dt, 1e-3); // per second
         c.vault = clamp(0.45 + 0.4 * this.squat + 0.12 * rise, 0.4, 1);
         this.squat = 0;

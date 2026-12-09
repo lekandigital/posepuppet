@@ -105,6 +105,28 @@ try {
     await stage(id, null);
   }
 
+  if (plan === 'survey') {
+    // ---- the ground and what stands on it, for working out offline where the air rises and where an animal might live
+    const survey = await page.evaluate(() => {
+      const app = window.__app, B = window.__BIRD, site = app.vegetation && app.vegetation.site, c = {};
+      const g = (x, z) => app.terrainData.heightAt(x, z), r2 = (v) => Math.round((v || 0) * 100) / 100;
+      const half = app.terrainData.size > 4000 ? 900 : 640;
+      const cells = [];
+      for (let z = -half - 200; z <= 420; z += 20) for (let x = -half; x <= half; x += 20) {
+        const h = g(x, z); let f = null;
+        if (site && h > 0.5) { try { site.cover(x, z, c); f = [r2(c.forest), r2(c.rock), r2(c.bare), r2(c.sand), r2(c.path), r2(c.slope)]; } catch (e) { f = null; } }
+        cells.push([x, z, Math.round(h * 10) / 10, f]);
+      }
+      const rec = app.vegetation ? app.vegetation.records : {};
+      const trees = [];
+      for (const k of ['trees', 'palms', 'bananas']) for (const r of rec[k] || []) if (Math.abs(r.x) < half + 50 && r.z > -half - 250 && r.z < 450) trees.push([Math.round(r.x * 10) / 10, Math.round(r.z * 10) / 10, r2(r.s), k[0]]);
+      const sun = app.atmosphere.sunDir.value;
+      return { size: app.terrainData.size, cells, trees, counts: Object.fromEntries(Object.entries(rec).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.length])), thermals: B.thermals(), wind: window.__ARCADE.fleet.ctx.wind, sun: [sun.x, sun.y, sun.z], hour: app.settings.timeOfDay, windDirDeg: app.settings.windDir, windSet: app.settings.wind, footprints: site && site.footprints ? site.footprints.length : 0 };
+    });
+    writeFileSync(`${out}/survey.json`, JSON.stringify(survey));
+    console.log('survey:', survey.cells.length, 'cells,', survey.trees.length, 'trees; sun', survey.sun.map((v) => v.toFixed(2)).join(','), 'wind', JSON.stringify(survey.wind), 'windDir', survey.windDirDeg, survey.windSet, 'plants', JSON.stringify(survey.counts), 'footprints', survey.footprints);
+  }
+
   if (plan === 'homes' || plan === 'all') {
     // ---- where each lives: from afar, from near, and what is round it
     for (const a of info.animals) {
