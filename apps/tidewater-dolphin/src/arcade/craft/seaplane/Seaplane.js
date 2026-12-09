@@ -133,7 +133,9 @@ export class Seaplane {
 	async load( base ) {
 
 		const m = this.model;
-		await m.load( base + this.spec.file, { repair: true, hideMeshes: /propblur|propdisc/i, double: !! this.spec.inside } );
+		const porcoRosso = this.id === 'm33' && this.world.app?.qs?.get( 'm33Livery' ) === 'porco-rosso';
+		const file = porcoRosso ? 'm33-porco-rosso.glb' : this.spec.file;
+		await m.load( base + file, { repair: true, hideMeshes: /propblur|propdisc/i, double: !! this.spec.inside } );
 		// Old panes needed a cockpit-view workaround. The authored pane has its
 		// own optical material and stays visible from either side.
 		this.panes = m.authored ? [] : Object.keys( m.nodes ).filter( ( n ) => /vitre/i.test( n ) ).map( ( n ) => m.nodes[ n ] );

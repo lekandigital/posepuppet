@@ -140,5 +140,17 @@
    "blenderMaster": "mc72-tidewater.blend"
   }
  },
- "fidelityRevision": "schneider-fidelity-1"
+ "fidelityRevision": "schneider-fidelity-1",
+ "liveries": {
+  "m33": {
+   "porco-rosso": {
+    "name": "Porco Rosso",
+    "file": "m33-porco-rosso.glb",
+    "bytes": 7193384,
+    "sha256": "16e871959e17c06e8c49e00bc1339b0ea167192aa24f5d65b28928c7e1bcf242",
+    "baseSha256": "a4d1cbcee2aaf1bd3e88d1c0b0a2c40b93f245781a99fae1bead265e14b99b06",
+    "blenderMaster": "m33-porco-rosso.blend"
+   }
+  }
+ }
 }

@@ -3,6 +3,9 @@
 These files travel together: `m33.glb`, `s6b.glb`, `mc72.glb`, this notice, `CREDITS.md` and
 `manifest.json`.
 
+The alternate `m33-porco-rosso.glb` uses the same Macchi M.33 model and Emmanuel Baranger's
+original red texture as its paint reference. The same source terms and attribution apply.
+
 | Model | Author, as recorded in the model's own metadata | Origin |
 | --- | --- | --- |
 | Macchi M.33 (`m33.glb`) | Emmanuel Baranger (3D model and flight model) | A FlightGear aircraft, converted to glTF for the Flight Playground demo |
