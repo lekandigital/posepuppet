@@ -351,8 +351,10 @@ unchanged, and `telemetry().rev` and `.rpm` carry the propeller's speed in the a
 
 ## Evidence
 
-**1. Proven without a screen (Node, on the box).** `tools/arcade/check.sh`: all pass; 254 of the
-arcade checks, in 8 files, are this layer's, and 04's own are unchanged. In a trial merge with the Moanara world
+**1. Proven without a screen (Node, on the box).** `tools/arcade/check.sh`: all pass, 745 arcade
+checks in 27 files; 254 of them, in 8 files, are this layer's, and 04's own are unchanged. (On the
+box the golden-signals check compares 18 streams, not the Mac's 23: the others need tapes that are
+kept on the Mac only. It was not run on the Mac.) In a trial merge with the Moanara world
 (`fly-box.sh trial`, 04's tool): the flight and seaplane checks and the archipelago's own 18 pass.
 
 - `flight/mouseaim.ts` (63): each aircraft, Arcade and Realistic, through 04's real `Sortie`: off
