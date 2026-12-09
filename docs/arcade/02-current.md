@@ -254,12 +254,18 @@ forward to or as being told to wait.
 
 ## What is left
 
-1. **The rest of the play by body** (in hand on 2026-12-09): `for s in standard week contrary handover personas rivals; do tools/playtest/policies/cur-scenarios.sh $s; done`, then `node tools/playtest/policies/cur-report.mjs`. The rival runs write `src/arcade/progress/rivals.data.ts`, which is empty until then.
-2. **Look again** at what changed last: Luma leading at 7.5 to 9 m, in the chase camera; a gate that is still gathering; each event in play; the glide home and the ending. `fixtures/stills/a-whole-dip-every-eleven-seconds.json` follows a whole dip with a still every eleven seconds and needs only a play slot; a captured run needs 12 GiB free on the Mac.
-3. **Three rounds of whole-outing iteration**, from the reports: the weakest minute found, fixed, played again. One round has in effect been done on the swim (the spring-tide rule) and three on free flight.
-4. **Keel's own body policies with the director present**: `TIDEWATER_URL=http://127.0.0.1:5302 tools/arcade/check.sh --play`.
-5. **In the Moanara Isles**: nothing has been swum. When that world is merged, play `cur-scenarios.sh standard` once in each world.
-6. **A person**: everything under "What a person must judge". No part of this prompt has been played by one.
+Queued on 2026-12-09 behind a Mac that had 6 GiB free (every run needs 8), and to be played as soon
+as there is room; each waits for it:
+
+1. **The hand-over at the float, a third time**: `rm -rf .local/playtest/scenarios/handover-swim-1222*; tools/playtest/policies/cur-scenarios.sh handover`. Unproven by body until it passes.
+2. **Keel's own body policies with the director present**: `TIDEWATER_URL=http://127.0.0.1:5302 tools/arcade/check.sh --play` (tour, Breach, both rowing boats, the kernel seams).
+3. **Round three by body**: the three swims with the new shape (`cur-scenarios.sh standard` after deleting the three `swim-regular-*` folders). Expect the peak near 65 to 70 % of the outing.
+4. **A look at what changed last**: `fixtures/stills/a-whole-dip-every-eleven-seconds.json` follows a whole dip with a still every eleven seconds (Luma leading at 7.5 to 9 m; a gate in sight from 75 m; the pod run and against the tide; the glide home; the ending card). Nothing has been looked at since `dccb2dc`.
+
+Not queued:
+
+5. **In the Moanara Isles** nothing has been swum. When that world is merged, play `cur-scenarios.sh standard` once in each world.
+6. **A person.** Everything under "What a person must judge". No part of this prompt has been played by one.
 
 Known and not mine to fix: the default interface draws the event's panel over the dolphin's tail and
 two of the ending's four beats (07); a place card can open over a gate's name (07); the cue is
