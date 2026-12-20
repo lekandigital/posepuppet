@@ -160,16 +160,18 @@ export class Seaplane implements Part {
     this.g.lap = follow(this.g.lap, want.lap, dt, 0.6);
     this.g.wash = follow(this.g.wash, want.wash, dt, 0.25);
     this.g.spray = follow(this.g.spray, want.spray, dt, 0.18);
+    // "Quieter" holds the take-off run's water down with the engine (it is the loudest half minute of a sortie)
+    const wq = s.quieter ? dB(QUIETER.waterDb) : 1;
     this.loops.get('lap')?.gain(this.g.lap, 0.1);
-    this.loops.get('wash')?.gain(this.g.wash, 0.05); this.loops.get('wash')?.rate(0.8 + 0.5 * clamp(v / 30, 0, 1.2) + 0.25 * planing, 0.1);
-    this.loops.get('spray')?.gain(this.g.spray, 0.05); this.loops.get('spray')?.rate(0.9 + 0.35 * planing, 0.1);
+    this.loops.get('wash')?.gain(this.g.wash * wq, 0.05); this.loops.get('wash')?.rate(0.8 + 0.5 * clamp(v / 30, 0, 1.2) + 0.25 * planing, 0.1);
+    this.loops.get('spray')?.gain(this.g.spray * wq, 0.05); this.loops.get('spray')?.rate(0.9 + 0.35 * planing, 0.1);
     // the hull slapping the chop: quickening with speed, lighter and faster once she is on the step
     if (onWater && v > 2) {
       this.slapIn -= dt;
       if (this.slapIn <= 0) {
         const per = clamp(2.4 / (v / 4), 0.11, 1.6) * (1 - 0.35 * planing) * (0.7 + 0.6 * d.rnd());
         this.slapIn = per;
-        d.play('sea.slap', { lufs: MIX.slap + 6 * (clamp(v / 22, 0.2, 1.1) - 1) - 2 * planing, dest: this.at(), cat: 'water', rate: 0.95 + 0.25 * planing + 0.1 * d.rnd(), pan: (d.rnd() - 0.5) * 0.6 * (1 - this.voice.state.cockpit * 0.3) });
+        d.play('sea.slap', { lufs: MIX.slap + 6 * (clamp(v / 22, 0.2, 1.1) - 1) - 2 * planing + (s.quieter ? QUIETER.waterDb : 0), dest: this.at(), cat: 'water', rate: 0.95 + 0.25 * planing + 0.1 * d.rnd(), pan: (d.rnd() - 0.5) * 0.6 * (1 - this.voice.state.cockpit * 0.3) });
       }
     } else this.slapIn = 0.2;
 

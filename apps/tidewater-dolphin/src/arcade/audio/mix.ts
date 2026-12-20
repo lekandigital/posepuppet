@@ -73,7 +73,7 @@ export interface AudioSettings {
 export const DEFAULT_SETTINGS: AudioSettings = { master: 1, music: 0.8, effects: 1, world: 1, voice: 1, quieter: false, voiceOn: false, pteranodonVoice: false };
 
 /** what "quieter" takes off, dB */
-export const QUIETER = { engineDb: -8, musicDb: -6, windDb: -4 } as const;
+export const QUIETER = { engineDb: -8, musicDb: -6, windDb: -4, waterDb: -5 } as const;
 
 /** music under an engine: flying is a rest, the engine is the sound; the bed stays, low */
 export const MUSIC_UNDER_ENGINE_DB = -9;
