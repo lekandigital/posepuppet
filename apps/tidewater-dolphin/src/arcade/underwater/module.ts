@@ -103,7 +103,7 @@ export default defineModule({
 
     // ---- the frame
     const debug = k.flags.has('deepDebug');
-    let wasDeep = false, told = 0, debugT = 0;
+    let wasDeep = false, told = 0, debugT = 0, touchesSeen = 0;
     // extremes since the page loaded, or since resetMin() (a 30 Hz sample would miss a one-step touch)
     const ext = { stone: Infinity, bed: Infinity, eye: Infinity, boom: 1, maxDepth: 0 };
     k.registry.systems.add({
@@ -124,6 +124,8 @@ export default defineModule({
           k.hud.toast.show({ text: kb ? 'Deep water. The dolphin stays down: S climbs, W dives.' : 'Deep water. The dolphin stays down: lean back to climb.', ms: 3200 });
         }
         if (d.on !== wasDeep) { wasDeep = d.on; k.bus.emit('deep:layer', { on: d.on, depthM: r2(-sim.state.y) }); }
+        // the body has just met stone (once per meeting, not per frame of it): for sound, and for the lab's record
+        if (d.touches !== touchesSeen) { touchesSeen = d.touches; if (dolphinMode) k.bus.emit('deep:touch', { speed: r2(sim.state.speed), depthM: r2(-sim.state.y), part: d.last.sphere }); }
         if (debug) {
           debugT += f.dt;
           if (debugT > 1) {
@@ -171,5 +173,8 @@ declare module '../kernel/events' {
   interface ArcadeEvents {
     /** the dolphin went below the squat's depth and will stay down (on), or came back up out of that layer (off) */
     'deep:layer': { on: boolean; depthM: number };
+    /** the dolphin's body has just met stone (a column, a wall, a roof): its speed (m/s), its depth, and which part
+     *  (0 nose, 1 chest, 2 back, 3 dorsal fin, 4 flukes). Once per meeting. */
+    'deep:touch': { speed: number; depthM: number; part: number };
   }
 }
