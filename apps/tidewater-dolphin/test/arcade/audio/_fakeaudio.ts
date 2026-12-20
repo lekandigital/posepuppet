@@ -52,11 +52,14 @@ export class FakeSource extends FakeNode {
   playbackRate: FakeParam;
   onended: (() => void) | null = null;
   startedAt = -1; endsAt = Infinity; ended = false;
+  /** where in its buffer it was started, seconds */
+  startOffset = 0;
   constructor(c: FakeContext) { super(c, 'source'); this.playbackRate = new FakeParam(1, c); }
   start(when = 0, offset = 0, duration?: number): void {
     if (this.startedAt >= 0) throw new Error('a source was started twice');
     const t = Math.max(when, this.ctx.currentTime);
-    this.startedAt = t;
+    this.startedAt = t; this.startOffset = offset;
+    this.ctx.lastSource = this;
     this.ctx.live.add(this); this.ctx.started++;
     this.ctx.maxLive = Math.max(this.ctx.maxLive, this.ctx.live.size);
     if (!this.loop) {
@@ -78,6 +81,8 @@ export class FakeContext {
   automation = 0;
   live = new Set<FakeSource>();
   started = 0; finished = 0; maxLive = 0;
+  /** the source started last (a test reads where in its file a sound was started) */
+  lastSource: FakeSource | null = null;
   constructor() { this.destination = new FakeNode(this, 'destination'); }
   createGain(): Gain { return new Gain(this); }
   createBiquadFilter(): Biquad { return new Biquad(this); }

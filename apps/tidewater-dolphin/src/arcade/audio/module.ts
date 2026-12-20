@@ -127,7 +127,7 @@ export default defineModule({
         if (silent) audio.core.output(false, 0);
         if (probing) {
           onset = new OnsetProbe(use);
-          audio.onPlayed = (id, by, scheduledMs, eventMs, atOnce, from) => { if (atOnce && by !== 'frame') onset?.arm(by, id, eventMs, scheduledMs, from); };
+          audio.onPlayed = (id, by, scheduledMs, eventMs, atOnce, from, bodyIn) => { if (atOnce && by !== 'frame') onset?.arm(by, id, eventMs, scheduledMs, from, bodyIn); };
           (window as unknown as Record<string, unknown>).__TW_SOUND = api;
         }
         phase = 'running'; why = '';
@@ -172,7 +172,7 @@ export default defineModule({
     // harness run keeps the whole bus (events.json), so any owner's policy played with &soundProbe leaves a
     // record this sound can be measured from and rendered again offline (listen/render.ts, make/tape.mjs).
     const KEEP = ['mode', 'phase', 'kmh', 'height', 'engine', 'starting', 'power', 'rev', 'rpm', 'engineRpm', 'load', 'planing', 'spray', 'waterDrag', 'view', 'u', 'wet', 'rowing', 'stalled', 'g'];
-    const tape = { frames: [] as unknown[], events: [] as unknown[], t0: -1, since: 0, nextFrame: 0, onsets: 0 };
+    const tape = { frames: [] as unknown[], events: [] as unknown[], t0: -1, since: 0, nextFrame: 0, onsets: 0, heardTo: -1 };
     const tapeFrame = (dt: number, l: Listener): void => {
       if (tape.t0 < 0) tape.t0 = k.time.t;
       const t = Math.round((k.time.t - tape.t0) * 1000) / 1000;
@@ -201,7 +201,8 @@ export default defineModule({
         k.bus.emit('audio:probe', { t, phase, faults, sources: n('sources'), nodes: n('nodes'), shots: n('shots'), loops: n('loops'), started: n('started'), ended: n('ended'), events: n('events'), under: n('under'),
           memory: (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null,
           // a trial run with the game's sound on puts a meter on everything that reaches the loudspeakers (make/harness/tidewater-sound.mjs)
-          json: JSON.stringify({ state: st, onsets: res, sum: (window as unknown as { __TW_SUM?: { now: unknown; failed: unknown } }).__TW_SUM?.now ?? null, heard: audio ? audio.heard.slice(-60).map((h) => [h.id, h.by, Math.round(h.lateMs * 10) / 10]) : [] }) });
+          json: JSON.stringify({ state: st, onsets: res, sum: (window as unknown as { __TW_SUM?: { now: unknown; failed: unknown } }).__TW_SUM?.now ?? null, heard: audio ? audio.heard.filter((h) => h.t > tape.heardTo).slice(-120).map((h) => [h.id, h.by, Math.round(h.lateMs * 10) / 10]) : [] }) });
+        if (audio && audio.heard.length) tape.heardTo = audio.heard[audio.heard.length - 1].t;
       }
     };
 

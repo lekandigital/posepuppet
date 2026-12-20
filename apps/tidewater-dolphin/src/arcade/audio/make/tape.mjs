@@ -35,7 +35,10 @@ const rows = [...by.entries()].map(([type, list]) => {
   const sched = list.map((o) => o.scheduledMs), rend = list.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs), graph = list.filter((o) => o.graphMs !== null && o.graphMs !== undefined).map((o) => o.graphMs);
   const r1 = (x) => (x === null ? null : Math.round(x * 10) / 10);
   const ids = {}; for (const o of list) ids[o.id] = (ids[o.id] ?? 0) + 1;
-  return { event: type, n: list.length, sounds: ids, scheduledMedianMs: r1(pct(sched, 0.5)), scheduledMaxMs: r1(Math.max(...sched)), graphMedianMs: r1(pct(graph, 0.5)), graphMaxMs: graph.length ? r1(Math.max(...graph)) : null, renderedMedianMs: pct(rend, 0.5), renderedP95Ms: pct(rend, 0.95), renderedMaxMs: rend.length ? Math.max(...rend) : null, over150: rend.filter((x) => x > 150).length, unmeasured: list.length - rend.length };
+  // to the body of the sound: the browser's estimate of the first sample at the output, plus the sound's own rise
+  const body = list.filter((o) => o.renderedMs !== null && typeof o.bodyInMs === 'number').map((o) => o.renderedMs + o.bodyInMs);
+  const toBody = { toBodyMedianMs: r1(pct(body, 0.5)), toBodyP95Ms: r1(pct(body, 0.95)), toBodyMaxMs: body.length ? r1(Math.max(...body)) : null, bodyOver150: body.filter((x) => x > 150).length, ownRiseMaxMs: r1(Math.max(0, ...list.map((o) => o.bodyInMs ?? 0))) };
+  return { event: type, n: list.length, sounds: ids, ...toBody, scheduledMedianMs: r1(pct(sched, 0.5)), scheduledMaxMs: r1(Math.max(...sched)), graphMedianMs: r1(pct(graph, 0.5)), graphMaxMs: graph.length ? r1(Math.max(...graph)) : null, renderedMedianMs: pct(rend, 0.5), renderedP95Ms: pct(rend, 0.95), renderedMaxMs: rend.length ? Math.max(...rend) : null, over150: rend.filter((x) => x > 150).length, unmeasured: list.length - rend.length };
 }).sort((a, b) => b.n - a.n);
 const withState = probes.filter((p) => p.data.state);
 if (!withState.length) { console.error('the probes in this run carry no state (an older build of the sound, whose payloads the harness trimmed)'); process.exit(1); }
@@ -77,8 +80,10 @@ if (sums.length) {
     arcadeRmsDbMedian: med(who('arcade')), arcadePeakDb: whoPeak('arcade'), tidewaterRmsDbMedian: med(who('tidewater')), tidewaterPeakDb: whoPeak('tidewater'),
   };
 }
+const bodies = onsets.filter((o) => o.renderedMs !== null && typeof o.bodyInMs === 'number').map((o) => o.renderedMs + o.bodyInMs);
+const toBodyAll = bodies.length ? { n: bodies.length, medianMs: pct(bodies, 0.5), p95Ms: pct(bodies, 0.95), maxMs: Math.max(...bodies), over150: bodies.filter((x) => x > 150).length } : null;
 const report = {
-  run: src, health, together, seconds: Math.round(seconds), probes: probes.length, frames: frames.length, events: evs.length,
+  run: src, health, together, toBodyAll, seconds: Math.round(seconds), probes: probes.length, frames: frames.length, events: evs.length,
   device: last.state.device, sampleRate: last.state.sampleRate, own: last.state.own, silent: last.state.silent,
   lateness: rows,
   all: { n: onsets.length, measured: onsets.filter((o) => o.renderedMs !== null).length, scheduledMaxMs: Math.max(...onsets.map((o) => o.scheduledMs)), graphMedianMs: pct(onsets.filter((o) => o.graphMs != null).map((o) => o.graphMs), 0.5), graphP95Ms: pct(onsets.filter((o) => o.graphMs != null).map((o) => o.graphMs), 0.95), graphMaxMs: Math.max(...onsets.filter((o) => o.graphMs != null).map((o) => o.graphMs)), renderedMaxMs: Math.max(...onsets.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs)), renderedMedianMs: pct(onsets.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs), 0.5), renderedP95Ms: pct(onsets.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs), 0.95), over150: onsets.filter((o) => o.renderedMs !== null && o.renderedMs > 150).length },

@@ -47,7 +47,14 @@
    "says": "Something of her structure letting go.",
    "source": "Tidewater's own recordings (line_snap.ogg, step_wood.ogg), from Freesound: \"Guitar string snap or breaks - various sounds\"; \"Footsteps on hollow wood\"",
    "url": "https://freesound.org/people/khenshom/sounds/537084/ https://freesound.org/people/florianreichelt/sounds/459970/",
-   "when": "flight:damage (higher, quieter); flight:failure (lower, full)"
+   "when": "flight:damage (higher, quieter); flight:failure (lower, full)",
+   "rise": [
+    [
+     0.0119,
+     0.0798,
+     0.1956
+    ]
+   ]
   },
   "air.creak": {
    "author": "kyles",
@@ -120,7 +127,14 @@
    "peak": -1.15,
    "says": "the Curtiss D-12A catching: the first cylinders fire unevenly and gather to tick-over",
    "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
-   "when": "craft:engine { state: 'on' }"
+   "when": "craft:engine { state: 'on' }",
+   "rise": [
+    [
+     0.1492,
+     0.152,
+     0.152
+    ]
+   ]
   },
   "eng.m33.coast.015": {
    "bus": "world",
@@ -986,7 +1000,14 @@
    "peak": -0.94,
    "says": "the start by hand: the knock of the crank engaging and leaving (2.2 s, the length of prompt 04's starter)",
    "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
-   "when": "craft:engine { state: 'starting' }"
+   "when": "craft:engine { state: 'starting' }",
+   "rise": [
+    [
+     0.0163,
+     0.02,
+     0.0201
+    ]
+   ]
   },
   "eng.mc72.catch": {
    "bus": "world",
@@ -1007,7 +1028,14 @@
    "peak": -1.03,
    "says": "the Fiat AS.6 catching: the first cylinders fire unevenly and gather to tick-over",
    "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
-   "when": "craft:engine { state: 'on' }"
+   "when": "craft:engine { state: 'on' }",
+   "rise": [
+    [
+     0.1449,
+     0.1482,
+     0.1482
+    ]
+   ]
   },
   "eng.mc72.charge.027": {
    "bus": "world",
@@ -2243,7 +2271,14 @@
    "peak": -11.64,
    "says": "the start from an air bottle: the knock of engagement and the rush of air (2.2 s, the length of prompt 04's starter)",
    "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
-   "when": "craft:engine { state: 'starting' }"
+   "when": "craft:engine { state: 'starting' }",
+   "rise": [
+    [
+     0.0001,
+     0.0171,
+     0.0201
+    ]
+   ]
   },
   "eng.s6b.catch": {
    "bus": "world",
@@ -2264,7 +2299,14 @@
    "peak": -1.06,
    "says": "the Rolls-Royce R catching: the first cylinders fire unevenly and gather to tick-over",
    "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
-   "when": "craft:engine { state: 'on' }"
+   "when": "craft:engine { state: 'on' }",
+   "rise": [
+    [
+     0.0269,
+     0.03,
+     0.03
+    ]
+   ]
   },
   "eng.s6b.charge.027": {
    "bus": "world",
@@ -3304,7 +3346,14 @@
    "peak": -12.19,
    "says": "the start from an air bottle: the knock of engagement and the rush of air (2.2 s, the length of prompt 04's starter)",
    "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
-   "when": "craft:engine { state: 'starting' }"
+   "when": "craft:engine { state: 'starting' }",
+   "rise": [
+    [
+     0.0003,
+     0.0169,
+     0.0201
+    ]
+   ]
   },
   "eng.tick": {
    "author": "MrFossy",
@@ -3324,7 +3373,14 @@
    "says": "The quiet after: hot metal ticking as it cools.",
    "source": "Tidewater's own recordings (bail_click.ogg), from Freesound: \"Foley_TapeMeasure_ClickLock.wav\"",
    "url": "https://freesound.org/people/MrFossy/sounds/523282/",
-   "when": "once, a second after the engine has stopped turning (if it ran)"
+   "when": "once, a second after the engine has stopped turning (if it ran)",
+   "rise": [
+    [
+     0.4314,
+     0.4595,
+     0.4598
+    ]
+   ]
   },
   "meadow.breeze": {
    "author": "bruno.auzet",
@@ -3369,7 +3425,14 @@
    "says": "Five soft puffs of air: wings a hand's width from the ear. Inaudible from where a camera normally is.",
    "source": "Tidewater's own recordings (palms.ogg), from Freesound: \"Wind through the palm trees and some crickets chirping in the day (Gran Sabana, Venezuela)\"",
    "url": "https://freesound.org/people/felix.blume/sounds/384550/",
-   "when": "bird state (the butterfly): beating, with the listener within 0.6 m; always at least 8 dB under the grass"
+   "when": "bird state (the butterfly): beating, with the listener within 0.6 m; always at least 8 dB under the grass",
+   "rise": [
+    [
+     0.0042,
+     0.0123,
+     0.017
+    ]
+   ]
   },
   "meadow.grass": {
    "author": "felix.blume",
@@ -3412,7 +3475,14 @@
    "says": "A gust: the one loud thing in a butterfly's world.",
    "source": "Tidewater's own recordings (wind.ogg), from Freesound: \"strong wind on coastal path.wav\"",
    "url": "https://freesound.org/people/bruno.auzet/sounds/706471/",
-   "when": "bird:gust (the butterfly)"
+   "when": "bird:gust (the butterfly)",
+   "rise": [
+    [
+     0.0031,
+     0.1553,
+     0.3356
+    ]
+   ]
   },
   "meadow.land": {
    "author": "SilentStrikeZ",
@@ -3430,7 +3500,14 @@
    "says": "A stem taking half a gram.",
    "source": "Tidewater's own recordings (step_grass.ogg), from Freesound: \"Footsteps_Grass_1.wav\"",
    "url": "https://freesound.org/people/SilentStrikeZ/sounds/389625/",
-   "when": "bird:land (the butterfly): almost nothing"
+   "when": "bird:land (the butterfly): almost nothing",
+   "rise": [
+    [
+     0.0,
+     0.0029,
+     0.0044
+    ]
+   ]
   },
   "move.apex": {
    "bus": "effects",
@@ -3444,7 +3521,14 @@
    "origin": "synthesised",
    "peak": -15.57,
    "says": "One high, far bell in the quiet at the top of a leap.",
-   "when": "air:apex of a leap of 1.2 m or more"
+   "when": "air:apex of a leap of 1.2 m or more",
+   "rise": [
+    [
+     0.0,
+     0.0011,
+     0.0018
+    ]
+   ]
   },
   "move.burst": {
    "author": "Pfannkuchn",
@@ -3462,7 +3546,14 @@
    "says": "A rush that rises: the water let go.",
    "source": "Tidewater's own recordings (boat_rush.ogg), from Freesound: \"Sailing boat, bow wave (close perspective)\"",
    "url": "https://freesound.org/people/Pfannkuchn/sounds/360631/",
-   "when": "burst (the fast stand); louder, higher and faster with its power"
+   "when": "burst (the fast stand); louder, higher and faster with its power",
+   "rise": [
+    [
+     0.0056,
+     0.1495,
+     0.2366
+    ]
+   ]
   },
   "move.coil": {
    "bus": "effects",
@@ -3476,7 +3567,14 @@
    "origin": "synthesised",
    "peak": -18.38,
    "says": "A held fifth that hangs while the coil is full.",
-   "when": "coil:full, until the stand (cut after 3.2 s)"
+   "when": "coil:full, until the stand (cut after 3.2 s)",
+   "rise": [
+    [
+     0.0008,
+     0.0624,
+     0.1376
+    ]
+   ]
   },
   "move.dive": {
    "bus": "effects",
@@ -3490,7 +3588,14 @@
    "origin": "synthesised",
    "peak": -12.76,
    "says": "A low press, as of water closing overhead.",
-   "when": "dive:start (the squat begins)"
+   "when": "dive:start (the squat begins)",
+   "rise": [
+    [
+     0.0004,
+     0.0055,
+     0.0101
+    ]
+   ]
   },
   "move.hop": {
    "bus": "effects",
@@ -3504,7 +3609,14 @@
    "origin": "synthesised",
    "peak": -11.67,
    "says": "Two quick light bars: a skip.",
-   "when": "porpoise (a skip)"
+   "when": "porpoise (a skip)",
+   "rise": [
+    [
+     0.0,
+     0.0004,
+     0.0012
+    ]
+   ]
   },
   "move.kick": {
    "bus": "effects",
@@ -3518,7 +3630,14 @@
    "origin": "synthesised",
    "peak": -10.06,
    "says": "A soft low drum on the music's pulse: every counted kick.",
-   "when": "kick (quality 0.3 or better); stroke (rowing, a fourth higher)"
+   "when": "kick (quality 0.3 or better); stroke (rowing, a fourth higher)",
+   "rise": [
+    [
+     0.0,
+     0.0004,
+     0.0005
+    ]
+   ]
   },
   "move.kick.weak": {
    "bus": "effects",
@@ -3532,7 +3651,14 @@
    "origin": "synthesised",
    "peak": -2.75,
    "says": "A dull tick: counted, barely.",
-   "when": "kick with quality under 0.3"
+   "when": "kick with quality under 0.3",
+   "rise": [
+    [
+     0.0,
+     0.0008,
+     0.001
+    ]
+   ]
   },
   "move.run": {
    "bus": "effects",
@@ -3546,7 +3672,14 @@
    "origin": "synthesised",
    "peak": -15.26,
    "says": "Three quick rising bells: a chain of three.",
-   "when": "verb:run (a chain reached a multiple of three)"
+   "when": "verb:run (a chain reached a multiple of three)",
+   "rise": [
+    [
+     0.0,
+     0.0013,
+     0.0028
+    ]
+   ]
   },
   "move.step": {
    "bus": "effects",
@@ -3560,7 +3693,14 @@
    "origin": "synthesised",
    "peak": -13.3,
    "says": "One soft wooden note: the sea trial moved on.",
-   "when": "trial:step; body:calibrated"
+   "when": "trial:step; body:calibrated",
+   "rise": [
+    [
+     0.0,
+     0.0003,
+     0.0011
+    ]
+   ]
   },
   "move.tier.1": {
    "bus": "effects",
@@ -3574,7 +3714,14 @@
    "origin": "synthesised",
    "peak": -15.76,
    "says": "A rising run of 2 small bells: tier 1 (ripple).",
-   "when": "surge:tier up to 1; row:run up to 1"
+   "when": "surge:tier up to 1; row:run up to 1",
+   "rise": [
+    [
+     0.0,
+     0.0011,
+     0.0022
+    ]
+   ]
   },
   "move.tier.2": {
    "bus": "effects",
@@ -3588,7 +3735,14 @@
    "origin": "synthesised",
    "peak": -14.25,
    "says": "A rising run of 3 small bells: tier 2 (swell).",
-   "when": "surge:tier up to 2; row:run up to 2"
+   "when": "surge:tier up to 2; row:run up to 2",
+   "rise": [
+    [
+     0.0,
+     0.0011,
+     0.0022
+    ]
+   ]
   },
   "move.tier.3": {
    "bus": "effects",
@@ -3602,7 +3756,14 @@
    "origin": "synthesised",
    "peak": -15.25,
    "says": "A rising run of 4 small bells: tier 3 (surge).",
-   "when": "surge:tier up to 3; row:run up to 3"
+   "when": "surge:tier up to 3; row:run up to 3",
+   "rise": [
+    [
+     0.0,
+     0.0022,
+     0.0036
+    ]
+   ]
   },
   "move.tier.down": {
    "bus": "effects",
@@ -3616,7 +3777,14 @@
    "origin": "synthesised",
    "peak": -15.98,
    "says": "Two soft notes stepping down: the surge thinning.",
-   "when": "surge:tier down; row:run down"
+   "when": "surge:tier down; row:run down",
+   "rise": [
+    [
+     0.0,
+     0.0005,
+     0.0013
+    ]
+   ]
   },
   "music.bed": {
    "bus": "music",
@@ -3661,7 +3829,14 @@
    "peak": -15.72,
    "says": "The ending: the line comes down to D and the pad lets go.",
    "source": "original music, composed and synthesised for this game (make/music.py); not generated by a music model",
-   "when": "outing:end, once"
+   "when": "outing:end, once",
+   "rise": [
+    [
+     0.0103,
+     0.3684,
+     0.7332
+    ]
+   ]
   },
   "music.events": {
    "bus": "music",
@@ -3855,7 +4030,24 @@
    ],
    "source": "Tidewater's own recordings (plop.ogg, swim.ogg), from Freesound: \"Fishing Lure-Sinker Hitting water\"; \"fishingreel_throw.wav\"; \"POOL SWIMMING R-L\"",
    "url": "https://freesound.org/people/JoelMcDaniel/sounds/849752/ https://freesound.org/people/BranndyBottle/sounds/464697/ https://freesound.org/people/tbsounddesigns/sounds/530158/",
-   "when": "row:catch"
+   "when": "row:catch",
+   "rise": [
+    [
+     0.0172,
+     0.09,
+     0.1561
+    ],
+    [
+     0.0005,
+     0.0163,
+     0.0532
+    ],
+    [
+     0.0146,
+     0.0595,
+     0.1896
+    ]
+   ]
   },
   "oar.hull": {
    "author": "Pfannkuchn",
@@ -3898,7 +4090,14 @@
    "says": "A puddle: the swirl a blade leaves, going by.",
    "source": "Tidewater's own recordings (uw_swim.ogg), from Freesound: \"Underwater recording of aquatic movement, bubbles and drops.\"",
    "url": "https://freesound.org/people/felix.blume/sounds/384218/",
-   "when": "row:release, a moment later, left and right (the puddles sliding astern)"
+   "when": "row:release, a moment later, left and right (the puddles sliding astern)",
+   "rise": [
+    [
+     0.0131,
+     0.194,
+     0.1942
+    ]
+   ]
   },
   "oar.release": {
    "author": "felix.blume, paulprit",
@@ -3930,7 +4129,24 @@
    ],
    "source": "Tidewater's own recordings (emerge.ogg, fish_splash.ogg), from Freesound: \"Water Splash\"; \"Fish Splashing Release 1.wav\"; \"Fish Splashing Release 2.wav\"",
    "url": "https://freesound.org/people/felix.blume/sounds/434978/ https://freesound.org/people/paulprit/sounds/507094/ https://freesound.org/people/paulprit/sounds/507093/",
-   "when": "row:release"
+   "when": "row:release",
+   "rise": [
+    [
+     0.0001,
+     0.0086,
+     0.0119
+    ],
+    [
+     0.0013,
+     0.0072,
+     0.01
+    ],
+    [
+     0.0001,
+     0.0022,
+     0.0026
+    ]
+   ]
   },
   "oar.swirl": {
    "author": "Pfannkuchn",
@@ -3969,7 +4185,14 @@
    "origin": "synthesised",
    "peak": -13.59,
    "says": "A low chord and five bells climbing through it: a chapter opens.",
-   "when": "chapter:open"
+   "when": "chapter:open",
+   "rise": [
+    [
+     0.0015,
+     0.1367,
+     0.2882
+    ]
+   ]
   },
   "progress.lighthouse": {
    "bus": "effects",
@@ -3983,7 +4206,14 @@
    "origin": "synthesised",
    "peak": -15.32,
    "says": "The chord, and two high bells over it: the lighthouse lit.",
-   "when": "tide:lighthouse"
+   "when": "tide:lighthouse",
+   "rise": [
+    [
+     0.0019,
+     0.1112,
+     0.1796
+    ]
+   ]
   },
   "progress.mark.1": {
    "bus": "effects",
@@ -3997,7 +4227,14 @@
    "origin": "synthesised",
    "peak": -16.35,
    "says": "1 bright bell: a mark earned.",
-   "when": "mark:earned with mark 1"
+   "when": "mark:earned with mark 1",
+   "rise": [
+    [
+     0.0,
+     0.0008,
+     0.0016
+    ]
+   ]
   },
   "progress.mark.2": {
    "bus": "effects",
@@ -4011,7 +4248,14 @@
    "origin": "synthesised",
    "peak": -15.33,
    "says": "2 bright bells: a mark earned.",
-   "when": "mark:earned with mark 2"
+   "when": "mark:earned with mark 2",
+   "rise": [
+    [
+     0.0,
+     0.0009,
+     0.0025
+    ]
+   ]
   },
   "progress.mark.3": {
    "bus": "effects",
@@ -4025,7 +4269,14 @@
    "origin": "synthesised",
    "peak": -16.31,
    "says": "3 bright bells: a mark earned.",
-   "when": "mark:earned with mark 3"
+   "when": "mark:earned with mark 3",
+   "rise": [
+    [
+     0.0,
+     0.0016,
+     0.0025
+    ]
+   ]
   },
   "progress.offer": {
    "bus": "effects",
@@ -4039,7 +4290,14 @@
    "origin": "synthesised",
    "peak": -17.14,
    "says": "Two airy bells: something is offered.",
-   "when": "event:offer; passage:start"
+   "when": "event:offer; passage:start",
+   "rise": [
+    [
+     0.0,
+     0.0015,
+     0.0023
+    ]
+   ]
   },
   "progress.place": {
    "bus": "effects",
@@ -4053,7 +4311,14 @@
    "origin": "synthesised",
    "peak": -16.94,
    "says": "Two soft notes: somewhere you know.",
-   "when": "place:arrive (a place already found)"
+   "when": "place:arrive (a place already found)",
+   "rise": [
+    [
+     0.0,
+     0.0006,
+     0.0016
+    ]
+   ]
   },
   "progress.place.first": {
    "bus": "effects",
@@ -4067,7 +4332,14 @@
    "origin": "synthesised",
    "peak": -15.47,
    "says": "Three rising bells left to ring: a place found.",
-   "when": "place:first"
+   "when": "place:first",
+   "rise": [
+    [
+     0.0,
+     0.0016,
+     0.0027
+    ]
+   ]
   },
   "progress.pylon": {
    "bus": "effects",
@@ -4081,7 +4353,14 @@
    "origin": "synthesised",
    "peak": -11.98,
    "says": "A small high tick: a pylon rounded.",
-   "when": "fly:pylon, rounded outside"
+   "when": "fly:pylon, rounded outside",
+   "rise": [
+    [
+     0.0,
+     0.0003,
+     0.0008
+    ]
+   ]
   },
   "progress.pylon.cut": {
    "bus": "effects",
@@ -4095,7 +4374,14 @@
    "origin": "synthesised",
    "peak": -14.58,
    "says": "A dull low knock: a pylon cut.",
-   "when": "fly:pylon, cut inside"
+   "when": "fly:pylon, cut inside",
+   "rise": [
+    [
+     0.0,
+     0.0005,
+     0.0008
+    ]
+   ]
   },
   "progress.rival": {
    "bus": "effects",
@@ -4109,7 +4395,14 @@
    "origin": "synthesised",
    "peak": -13.8,
    "says": "A quick run up four bars: a rival passed.",
-   "when": "rival:beaten"
+   "when": "rival:beaten",
+   "rise": [
+    [
+     0.0001,
+     0.0013,
+     0.0026
+    ]
+   ]
   },
   "progress.small": {
    "bus": "effects",
@@ -4123,7 +4416,14 @@
    "origin": "synthesised",
    "peak": -16.37,
    "says": "One soft note: done.",
-   "when": "event:end with no mark; passage:end"
+   "when": "event:end with no mark; passage:end",
+   "rise": [
+    [
+     0.0,
+     0.0004,
+     0.0012
+    ]
+   ]
   },
   "progress.ten": {
    "bus": "effects",
@@ -4179,7 +4479,59 @@
      1.7
     ]
    ],
-   "when": "row:powerten, one slice for each of the ten strokes"
+   "when": "row:powerten, one slice for each of the ten strokes",
+   "rise": [
+    [
+     0.0,
+     0.0003,
+     0.0007
+    ],
+    [
+     0.0,
+     0.0003,
+     0.0007
+    ],
+    [
+     0.0,
+     0.0004,
+     0.0008
+    ],
+    [
+     0.0,
+     0.0003,
+     0.0006
+    ],
+    [
+     0.0,
+     0.0003,
+     0.0006
+    ],
+    [
+     0.0,
+     0.0004,
+     0.0011
+    ],
+    [
+     0.0,
+     0.0003,
+     0.001
+    ],
+    [
+     0.0,
+     0.0003,
+     0.0009
+    ],
+    [
+     0.0,
+     0.0003,
+     0.0008
+    ],
+    [
+     0.0,
+     0.0016,
+     0.0027
+    ]
+   ]
   },
   "progress.tide": {
    "bus": "effects",
@@ -4193,7 +4545,14 @@
    "origin": "synthesised",
    "peak": -14.55,
    "says": "A warm chord that swells and goes: the tide kept.",
-   "when": "tide:kept; outing:end (lower)"
+   "when": "tide:kept; outing:end (lower)",
+   "rise": [
+    [
+     0.0014,
+     0.0683,
+     0.1225
+    ]
+   ]
   },
   "ptero.air": {
    "author": "bruno.auzet",
@@ -4240,7 +4599,14 @@
    "says": "Feet and the folded wings' knuckles coming down on rock.",
    "source": "Tidewater's own recordings (step_rock.ogg), from Freesound: \"Footsteps - Stone, Rock, Concrete, Cement\"",
    "url": "https://freesound.org/people/SecureSubset/sounds/813622/",
-   "when": "bird:land on ground (louder when not clean)"
+   "when": "bird:land on ground (louder when not clean)",
+   "rise": [
+    [
+     0.0227,
+     0.0524,
+     0.0525
+    ]
+   ]
   },
   "ptero.flare": {
    "author": "felix.blume",
@@ -4287,7 +4653,14 @@
    "says": "The wings folding: a short dry rustle.",
    "source": "Tidewater's own recordings (palms.ogg), from Freesound: \"Wind through the palm trees and some crickets chirping in the day (Gran Sabana, Venezuela)\"",
    "url": "https://freesound.org/people/felix.blume/sounds/384550/",
-   "when": "bird:land on ground, half a second after the feet"
+   "when": "bird:land on ground, half a second after the feet",
+   "rise": [
+    [
+     0.0001,
+     0.0099,
+     0.0183
+    ]
+   ]
   },
   "ptero.luff": {
    "author": "felix.blume",
@@ -4307,7 +4680,14 @@
    "says": "The membrane loose for a moment: a soft, quick spill of air.",
    "source": "Tidewater's own recordings (palms.ogg), from Freesound: \"Wind through the palm trees and some crickets chirping in the day (Gran Sabana, Venezuela)\"",
    "url": "https://freesound.org/people/felix.blume/sounds/384550/",
-   "when": "bird:stall (it stalled); bird:gust (lower)"
+   "when": "bird:stall (it stalled); bird:gust (lower)",
+   "rise": [
+    [
+     0.0,
+     0.0053,
+     0.0096
+    ]
+   ]
   },
   "ptero.stroke": {
    "author": "Mrthenoronha, mwchristian95",
@@ -4341,7 +4721,24 @@
    ],
    "source": "Tidewater's own recordings (rod_swish.ogg), from Freesound: \"Fishing Rod Swish Swoosh.wav\"; \"Fishing Rod Cast - Swoosh\"",
    "url": "https://freesound.org/people/Mrthenoronha/sounds/371313/ https://freesound.org/people/mwchristian95/sounds/725426/",
-   "when": "bird:beat (each of the player's wing strokes), louder and a little quicker with its strength"
+   "when": "bird:beat (each of the player's wing strokes), louder and a little quicker with its strength",
+   "rise": [
+    [
+     0.0038,
+     0.0149,
+     0.0464
+    ],
+    [
+     0.0383,
+     0.3235,
+     0.3583
+    ],
+    [
+     0.0406,
+     0.332,
+     0.3549
+    ]
+   ]
   },
   "ptero.vault": {
    "author": "SecureSubset, Mrthenoronha, mwchristian95",
@@ -4361,7 +4758,14 @@
    "says": "The vault: weight thrown off rock, and the wings taking the air.",
    "source": "Tidewater's own recordings (step_rock.ogg, rod_swish.ogg), from Freesound: \"Footsteps - Stone, Rock, Concrete, Cement\"; \"Fishing Rod Swish Swoosh.wav\"; \"Fishing Rod Cast - Swoosh\"",
    "url": "https://freesound.org/people/SecureSubset/sounds/813622/ https://freesound.org/people/Mrthenoronha/sounds/371313/ https://freesound.org/people/mwchristian95/sounds/725426/",
-   "when": "bird:vault (the push that launches it from all fours)"
+   "when": "bird:vault (the push that launches it from all fours)",
+   "rise": [
+    [
+     0.0405,
+     0.0809,
+     0.0811
+    ]
+   ]
   },
   "ptero.voice": {
    "author": "florianreichelt",
@@ -4382,7 +4786,14 @@
    "source": "Tidewater's own recordings (step_wood.ogg), from Freesound: \"Footsteps on hollow wood\"",
    "speculative": true,
    "url": "https://freesound.org/people/florianreichelt/sounds/459970/",
-   "when": "SPECULATIVE, and off unless the player turns it on: at rest only, after 12 s of rest, at most once in 55 s, and then only half the time"
+   "when": "SPECULATIVE, and off unless the player turns it on: at rest only, after 12 s of rest, at most once in 55 s, and then only half the time",
+   "rise": [
+    [
+     0.0011,
+     0.0841,
+     0.1864
+    ]
+   ]
   },
   "sea.lap": {
    "author": "kyles",
@@ -4422,7 +4833,14 @@
    "says": "One heavy fall of water and a hull's knock. A mishap, not a horror.",
    "source": "Tidewater's own recordings (hull_slap.ogg, big_splash.ogg), from Freesound: \"boat knocks fiberglass water laps on hull.flac\"; \"Big Water Splash\"; \"Large Splash\"",
    "url": "https://freesound.org/people/kyles/sounds/637206/ https://freesound.org/people/qubodup/sounds/442773/ https://freesound.org/people/roboroo/sounds/436792/",
-   "when": "craft:mishap"
+   "when": "craft:mishap",
+   "rise": [
+    [
+     0.003,
+     0.0267,
+     0.0386
+    ]
+   ]
   },
   "sea.slap": {
    "author": "kyles",
@@ -4472,7 +4890,34 @@
    ],
    "source": "Tidewater's own recordings (hull_slap.ogg), from Freesound: \"boat knocks fiberglass water laps on hull.flac\"",
    "url": "https://freesound.org/people/kyles/sounds/637206/",
-   "when": "telemetry: on the water above 2 m/s, quickening with speed, lighter and faster as craft.planing rises"
+   "when": "telemetry: on the water above 2 m/s, quickening with speed, lighter and faster as craft.planing rises",
+   "rise": [
+    [
+     0.0004,
+     0.0152,
+     0.0247
+    ],
+    [
+     0.0008,
+     0.0263,
+     0.1081
+    ],
+    [
+     0.0,
+     0.0013,
+     0.0029
+    ],
+    [
+     0.0014,
+     0.0269,
+     0.0953
+    ],
+    [
+     0.001,
+     0.0209,
+     0.0273
+    ]
+   ]
   },
   "sea.spray": {
    "author": "Pfannkuchn",
@@ -4515,7 +4960,14 @@
    "says": "The floats meeting the water.",
    "source": "Tidewater's own recordings (hull_slap.ogg, splash.ogg), from Freesound: \"boat knocks fiberglass water laps on hull.flac\"; \"SPLASH (by blaukreuz)\"; \"Foley_Natural_Water_Jump_Mono.wav\"",
    "url": "https://freesound.org/people/kyles/sounds/637206/ https://freesound.org/people/qubodup/sounds/212143/ https://freesound.org/people/Nox_Sound/sounds/585744/",
-   "when": "fly:touch; craft:alight (lower and heavier when hard; a second, lighter one 0.55 s later after a hard arrival: the skip)"
+   "when": "fly:touch; craft:alight (lower and heavier when hard; a second, lighter one 0.55 s later after a hard arrival: the skip)",
+   "rise": [
+    [
+     0.0012,
+     0.0416,
+     0.0495
+    ]
+   ]
   },
   "sea.wash": {
    "author": "Pfannkuchn",
@@ -4555,7 +5007,14 @@
    "says": "A trail of bubbles going down with the dolphin.",
    "source": "Tidewater's own recordings (uw_swim.ogg, submerge.ogg), from Freesound: \"Underwater recording of aquatic movement, bubbles and drops.\"",
    "url": "https://freesound.org/people/felix.blume/sounds/384218/",
-   "when": "entry (heard only below the surface)"
+   "when": "entry (heard only below the surface)",
+   "rise": [
+    [
+     0.002,
+     0.0155,
+     0.016
+    ]
+   ]
   },
   "under.deep": {
    "author": "KaleidacousticsAudio",
@@ -4599,7 +5058,14 @@
    "says": "A body meeting stone under water: one soft dull knock.",
    "source": "Tidewater's own recordings (step_rock.ogg), from Freesound: \"Footsteps - Stone, Rock, Concrete, Cement\"",
    "url": "https://freesound.org/people/SecureSubset/sounds/813622/",
-   "when": "deep:touch (prompt 19: the dolphin's body has just met stone, under water), louder with the speed of the meeting, lower for the flukes than the nose"
+   "when": "deep:touch (prompt 19: the dolphin's body has just met stone, under water), louder with the speed of the meeting, lower for the flukes than the nose",
+   "rise": [
+    [
+     0.072,
+     0.1028,
+     0.1065
+    ]
+   ]
   },
   "under.temple": {
    "author": "KaleidacousticsAudio",
@@ -4647,7 +5113,14 @@
    "says": "Spoken: \"The sea laughed. So can you.\"",
    "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"George\" (JBFqnCBsd6RMkjVDRZzb), generated 2026-12-20 on the account's free plan",
    "url": "https://elevenlabs.io",
-   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES"
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
+   "rise": [
+    [
+     0.0244,
+     0.0656,
+     0.0715
+    ]
+   ]
   },
   "voice.glide": {
    "author": "ElevenLabs (synthetic voice)",
@@ -4670,7 +5143,14 @@
    "says": "Spoken: \"Home is this way. Let the bay carry you.\"",
    "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"George\" (JBFqnCBsd6RMkjVDRZzb), generated 2026-12-20 on the account's free plan",
    "url": "https://elevenlabs.io",
-   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES"
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
+   "rise": [
+    [
+     0.0229,
+     0.0565,
+     0.08
+    ]
+   ]
   },
   "voice.offer": {
    "author": "ElevenLabs (synthetic voice)",
@@ -4693,7 +5173,14 @@
    "says": "Spoken: \"There is a line of light ahead.\"",
    "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"George\" (JBFqnCBsd6RMkjVDRZzb), generated 2026-12-20 on the account's free plan",
    "url": "https://elevenlabs.io",
-   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES"
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
+   "rise": [
+    [
+     0.0021,
+     0.1142,
+     0.1266
+    ]
+   ]
   },
   "voice.peak": {
    "author": "ElevenLabs (synthetic voice)",
@@ -4716,7 +5203,14 @@
    "says": "Spoken: \"The water is with you. Take it.\"",
    "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"George\" (JBFqnCBsd6RMkjVDRZzb), generated 2026-12-20 on the account's free plan",
    "url": "https://elevenlabs.io",
-   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES"
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
+   "rise": [
+    [
+     0.0277,
+     0.0455,
+     0.0549
+    ]
+   ]
   },
   "voice.start": {
    "author": "ElevenLabs (synthetic voice)",
@@ -4739,7 +5233,14 @@
    "says": "Spoken: \"The current is waiting.\"",
    "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"George\" (JBFqnCBsd6RMkjVDRZzb), generated 2026-12-20 on the account's free plan",
    "url": "https://elevenlabs.io",
-   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES"
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
+   "rise": [
+    [
+     0.0284,
+     0.0607,
+     0.0609
+    ]
+   ]
   },
   "voice.swell": {
    "author": "ElevenLabs (synthetic voice)",
@@ -4762,7 +5263,14 @@
    "says": "Spoken: \"The swell is still there, if you want it.\"",
    "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"George\" (JBFqnCBsd6RMkjVDRZzb), generated 2026-12-20 on the account's free plan",
    "url": "https://elevenlabs.io",
-   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES"
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
+   "rise": [
+    [
+     0.0002,
+     0.091,
+     0.1176
+    ]
+   ]
   },
   "water.entry.clean": {
    "author": "JoelMcDaniel, BranndyBottle, felix.blume",
@@ -4780,7 +5288,14 @@
    "says": "A neat stitch of water: one tight plunge and the rush closing behind it.",
    "source": "Tidewater's own recordings (plop.ogg, submerge.ogg), from Freesound: \"Fishing Lure-Sinker Hitting water\"; \"fishingreel_throw.wav\"; \"Underwater recording of aquatic movement, bubbles and drops.\"",
    "url": "https://freesound.org/people/JoelMcDaniel/sounds/849752/ https://freesound.org/people/BranndyBottle/sounds/464697/ https://freesound.org/people/felix.blume/sounds/384218/",
-   "when": "entry, clean"
+   "when": "entry, clean",
+   "rise": [
+    [
+     0.0005,
+     0.0226,
+     0.0776
+    ]
+   ]
   },
   "water.entry.flat": {
    "author": "kyles, qubodup, roboroo",
@@ -4798,7 +5313,14 @@
    "says": "A slap: flat water struck hard, and a wall of spray after it. Meant to be funny.",
    "source": "Tidewater's own recordings (hull_slap.ogg, big_splash.ogg), from Freesound: \"boat knocks fiberglass water laps on hull.flac\"; \"Big Water Splash\"; \"Large Splash\"",
    "url": "https://freesound.org/people/kyles/sounds/637206/ https://freesound.org/people/qubodup/sounds/442773/ https://freesound.org/people/roboroo/sounds/436792/",
-   "when": "entry, flat"
+   "when": "entry, flat",
+   "rise": [
+    [
+     0.0012,
+     0.0261,
+     0.0342
+    ]
+   ]
   },
   "water.hop": {
    "author": "tbsounddesigns",
@@ -4816,7 +5338,14 @@
    "says": "A small quick splash: a skip landing.",
    "source": "Tidewater's own recordings (swim.ogg), from Freesound: \"POOL SWIMMING R-L\"",
    "url": "https://freesound.org/people/tbsounddesigns/sounds/530158/",
-   "when": "porpoise, 0.72 s after it (the skip lands); the pteranodon's dip and its landing on water"
+   "when": "porpoise, 0.72 s after it (the skip lands); the pteranodon's dip and its landing on water",
+   "rise": [
+    [
+     0.0,
+     0.0021,
+     0.0023
+    ]
+   ]
   },
   "water.tear": {
    "author": "felix.blume, paulprit",
@@ -4834,7 +5363,14 @@
    "says": "The sheet of water tearing and falling back as drops, over Tidewater's own splash.",
    "source": "Tidewater's own recordings (emerge.ogg, fish_splash.ogg), from Freesound: \"Water Splash\"; \"Fish Splashing Release 1.wav\"; \"Fish Splashing Release 2.wav\"",
    "url": "https://freesound.org/people/felix.blume/sounds/434978/ https://freesound.org/people/paulprit/sounds/507094/ https://freesound.org/people/paulprit/sounds/507093/",
-   "when": "air:start of a leap (not a skip)"
+   "when": "air:start of a leap (not a skip)",
+   "rise": [
+    [
+     0.0014,
+     0.0092,
+     0.0167
+    ]
+   ]
   },
   "wind.cockpit": {
    "author": "bruno.auzet",
@@ -4902,7 +5438,14 @@
    "says": "Two steps on hollow wood: aboard.",
    "source": "Tidewater's own recordings (step_wood.ogg), from Freesound: \"Footsteps on hollow wood\"",
    "url": "https://freesound.org/people/florianreichelt/sounds/459970/",
-   "when": "craft:board; craft:leave (lower)"
+   "when": "craft:board; craft:leave (lower)",
+   "rise": [
+    [
+     0.0276,
+     0.0497,
+     0.0514
+    ]
+   ]
   }
  }
 }

@@ -32,13 +32,14 @@ On this branch alone the game has only what Keel had (the dolphin's old kick, bo
 ```
 src/arcade/audio/
   module.ts        the game adapter: attaches the driver to kernel.sound, gives it the world read-only, mirrors Tidewater's volume and mute
+  adapter.ts       what is read of a craft, typed against the kernel's own contract (section 7, item 6)
   driver.ts        ArcadeAudio: every bus event to the parts; one frame() a frame; what is answered and what is silent, with reasons
   parts/           moves · music · seaplane · rowing · animals · underwater · progress · voice
   engine/model.ts  the engine sound model (pure arithmetic, tested): telemetry to what every loop should be doing
   engine/voice.ts  that model on loops: every loop locked to the telemetry's speed
   graph/core.ts    buses, the output gate, the safety, the bank (files by group), one-shots, loops
   graph/placed.ts  a source somewhere in the world: distance, the air's low-pass, pan, the pitch of things passing
-  graph/onset.ts   when a sound really began (a worklet; only under ?soundProbe)
+  graph/onset.ts   when each sound really began (a worklet with a tap for every sound; only under ?soundProbe)
   acoustics.ts     the laws themselves, as plain functions
   mix.ts           every level, the order of what gives way to what, the settings, the tempo rule
   manifest.ts      what a sound's record is, and the labelling rules
@@ -51,6 +52,8 @@ src/arcade/audio/
 **What Tidewater already plays is never played again.** Its soundscape has the splash at the dolphin's breach and re-entry, the two transitions when the camera crosses the surface, the low-pass on its own sounds under water, the reef's crackle, the humpback, surf, wind, birds. The arcade adds only what is missing at those moments: the *character* of an entry (a neat stitch, or a slap), bubbles going down, the weight of water with depth, the drowned temple. It does not duck Tidewater's soundscape and cannot change it.
 
 **Sound is a consumer.** It reads `telemetry()`, `pose()` and `velocity()` of the craft in hand, the state blocks `bird`, `flight`, `flyCourse` and `current`, the place `temple`, and the camera. It writes nothing, moves nothing, and reads no name of a node or clip in any model.
+
+**A fault in sound cannot stop the game.** The adapter's two entries (the frame and an event) are each caught: a fault is counted, said once on the console and shown in the `audio` state block (`faults`, `fault`); after half a second of nothing but faults the sound closes its output and stands down (`phase: 'failed'`). This was added after the first in-game sortie (section 7, item 6), when a fault of sound's own stopped the game's frame.
 
 ## 4. What each kind of sound is meant to do
 
@@ -146,6 +149,8 @@ Looked at by me: two of the fourteen pictures. **Listened to by anyone: nothing.
 3. **The water's stop at unstick was a 1 dB change**, because the wash had already faded on the step; then 3 dB, because a sound of water falling from the floats, added to mark the instant, filled the gap. Now the planing hiss holds until she lifts and the instant is one last light skip and then nothing: 5 to 7.6 dB.
 4. **The ear's easing never emptied after a throttle change**, so a take-off could arrive already eased down (found by the model's test).
 5. A negative airspeed made the wind's level not-a-number; a world without a temple kept its temple sound; the counter of events nobody had told sound about broke once its list filled; the butterfly asked for an insects loop that was never made; "Quieter" left the loudest half minute of a sortie 1 dB down; a mark's bell stood 3 dB over the music's top layers (the music now gives way for it).
+6. **Boarding any craft broke the game** (found by the first sortie played in the game, `tw-fly-a`, 2026-12-20 07:48 EST; the rowing run that followed failed the same way). The adapter handed `Craft.velocity(out)` a plain `{ x, y, z }`; every craft answers with `out.set(…)`, so the first frame aboard threw *inside the craft* (`out.set is not a function`), every frame, the rest of the frame was lost and the engine never started. The adapter had a loose craft type of its own, so the compiler said nothing; the tests fed the driver a world of their own, so they said nothing either. Now: the adapter is `adapter.ts`, typed against the kernel's `Craft`; a test reads a craft that answers the way the real ones do, and another reads every craft's `velocity()` in the tree for what it calls on `out`; and a fault of sound's own is caught (section 3). **Every commit of this branch before `3306739` has this fault.**
+7. **The harness keeps only the plain fields of an event's payload over 700 characters**, so the first run's sound record came back empty (the probe's two events now carry one JSON string each); **the first onset probe listened on the shared effects bus**, so it took the next sound's start for a late one (two readings of 1.5 s) and could not time a burst or an entry under a bell still ringing, nor anything placed at an aircraft. It now taps each sound on an input of its own, and is itself checked in a real browser against 64 sounds whose onset is known (`make/onset-check.mjs`: all 64 measured, each to the sample).
 
 ## 8. What only a person can judge
 

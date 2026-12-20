@@ -19,6 +19,7 @@
 
 import { ACROSS_SURFACE_DB, clamp, dB, underwaterCutoffHz } from '../acoustics';
 import type { BusName, SoundEntry, SoundManifest } from '../manifest';
+import { startAt } from '../mix';
 
 export type Ctx = BaseAudioContext;
 
@@ -257,7 +258,9 @@ export interface ShotOpts {
   maxS?: number;
 }
 
-export interface Shot { stop(fade?: number): void; readonly gain: GainNode; readonly startedAt: number; done: boolean }
+export interface Shot { stop(fade?: number): void; readonly gain: GainNode; readonly startedAt: number; done: boolean;
+  /** seconds from its start to its body (within 12 dB of its own peak), as measured of the file and where it was started */
+  readonly bodyIn: number }
 
 /** the most voices of a category at once: the oldest is faded out beyond this */
 export const SHOT_LIMITS: Record<string, number> = { kick: 3, move: 4, water: 4, oar: 4, wing: 3, engine: 2, progress: 2, voice: 1, animal: 3, default: 4 };
@@ -282,7 +285,6 @@ export class Shots {
     const g = ctx.createGain();
     const level = this.bank.gain(id, o.lufs);
     const t0 = ctx.currentTime + (o.delay ?? 0);
-    if (o.attack && o.attack > 0) { g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(level, t0 + o.attack); } else g.gain.value = level;
     let tail: AudioNode = g;
     let pan: StereoPannerNode | null = null;
     if (o.pan !== undefined && Math.abs(o.pan) > 0.01 && typeof ctx.createStereoPanner === 'function') {
@@ -291,7 +293,7 @@ export class Shots {
     }
     src.connect(g); tail.connect(o.dest ?? this.core.bus.effects);
     c.sources++; c.nodes++; c.shots++; c.started++;
-    let off = 0, dur: number | undefined;
+    let off = 0, dur: number | undefined, sliceAt = 0;
     if (e.slices && e.slices.length) {
       let k = o.slice ?? -1;
       if (k < 0) {
@@ -301,9 +303,15 @@ export class Shots {
       k = clamp(k, 0, e.slices.length - 1);
       this.lastSlice.set(id, k);
       [off, dur] = e.slices[k];
+      sliceAt = k;
     }
+    // started where the sound is, not where its file begins (mix.ts: a confirmation's body comes at once)
+    const at = startAt(id, e, sliceAt);
+    if (at.lead > 0) { off += at.lead; if (dur !== undefined) dur = Math.max(0.02, dur - at.lead); }
+    const attack = Math.max(o.attack ?? 0, at.fade);
+    if (attack > 0) { g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(level, t0 + attack); } else g.gain.value = level;
     const shot: Shot = {
-      gain: g, startedAt: t0, done: false,
+      gain: g, startedAt: t0, done: false, bodyIn: Math.max(0, (e.rise ? e.rise[Math.min(sliceAt, e.rise.length - 1)][2] : 0) - at.lead, attack) / Math.max(0.05, o.rate ?? 1),
       stop: (fade = 0.05) => {
         if (shot.done) return;
         const t = ctx.currentTime;

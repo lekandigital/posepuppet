@@ -129,3 +129,43 @@ export function tempoFor(perSecond: number): { bpm: number; ratio: number; words
   const pick = whole.miss <= TEMPO_PULL ? whole : cross.miss <= TEMPO_PULL ? cross : whole.miss <= cross.miss ? whole : cross;
   return { bpm: pick.bpm, ratio: pick.ratio, words: pick.words, exact: pick.miss < 1e-6, invites: pick.bpm / 60 / pick.ratio };
 }
+
+// ---- where in its file a sound is started
+//
+// Being started on time is not being heard on time. The first sortie played in the game (2026-12-20) showed an
+// engine's catch beginning 149 ms after the call that started it, with nothing late anywhere: the file itself held
+// 149 ms of silence before the first cylinder fired. Measured across every sound: the breach's burst came within
+// 12 dB of its own peak 237 ms into its file, an oar's catch 190 ms, two of the Pteranodon's three wing strokes
+// 355 ms (most of a 2 Hz stroke late). So the manifest carries each one-shot's measured rise (make/manifest.py), and:
+//
+//   every sound    skips the silence at its head
+//   a confirmation (anything that answers a move or marks a physical instant) starts where its body is no more
+//                  than BODY.withinS away, and never earlier than BODY.beforeS before it is within 20 dB of its
+//                  peak, with a short fade so that starting inside the sound does not click
+//
+// Music, the phrases of progress, speech, a gust and the Pteranodon's guessed voice keep their own attack: a swell
+// is what they are.
+export const BODY = {
+  /** the body (within 12 dB of the sound's own peak) is heard no later than this after the start */
+  withinS: 0.06,
+  /** and the start is at least this long before the sound is within 20 dB of its peak, when that is later */
+  beforeS: 0.01,
+  /** the fade when the start falls inside the sound */
+  fadeS: 0.008,
+  classes: ['move', 'water', 'oars', 'engine', 'airframe', 'animal', 'world'] as string[],
+  not: ['ptero.voice'] as string[],
+};
+
+/** is this sound a confirmation: something whose body must come at once? */
+export function bodyFirst(id: string, cls: string): boolean { return BODY.classes.includes(cls) && !BODY.not.includes(id); }
+
+/** how far into its file (or its slice) a sound is started, and the fade that needs */
+export function startAt(id: string, e: { class: string; rise?: [number, number, number][] }, slice = 0): { lead: number; fade: number } {
+  const r = e.rise ? e.rise[Math.min(slice, e.rise.length - 1)] : undefined;
+  if (!r) return { lead: 0, fade: 0 };
+  const [silent, p20, p12] = r;
+  const head = Math.max(0, silent - 0.002);
+  if (!bodyFirst(id, e.class)) return { lead: head, fade: 0 };
+  const lead = Math.max(head, p20 - BODY.beforeS, p12 - BODY.withinS);
+  return { lead, fade: lead > silent + 0.001 ? BODY.fadeS : 0 };
+}

@@ -2,7 +2,13 @@
 """Gather every sound's fragment (manifest.d/*.json, written by the other scripts here) into the
 one manifest the game reads, and write the credits from the same records.
 
-    python3 manifest.py --out=<folder> [--skip=id,id] [--skip-why="..."]
+    python3 manifest.py --out=<folder> [--tidewater=<Tidewater's audio folder>] [--skip=id,id] [--skip-why="..."]
+
+For every sound that is played once (not a loop) it also measures, from the file as it ships, how long
+into the file (or each of its slices) the sound really begins: `rise` is, for each slice, three times in
+seconds: the end of any silence at the head, the first sample within 20 dB of the sound's own peak, and
+the first within 12 dB. A sound started on time whose body arrives 240 ms into its file is 240 ms late;
+the game starts a confirmation at its body from these numbers (graph/core.ts, mix.ts).
 
 Writes <out>/manifest.json and <out>/CREDITS.md. Fails (exit 1) if a file is missing, if an
 engine, propeller or animal sound has no kind, if anything generated or synthesised is called
@@ -10,9 +16,11 @@ authentic or related, or if a recording has no source, licence and address: the 
 test/arcade/audio/manifest.ts, checked here first so that a bad label never reaches the repository.
 """
 import argparse
+import array
 import glob
 import json
 import os
+import subprocess
 import sys
 
 KIND_REQUIRED = ('engine', 'propeller', 'animal')
@@ -44,6 +52,44 @@ def faults(sounds, root):
     return out
 
 
+def decode(path):
+    """the file as a browser will decode it: mono, 48 kHz, floats"""
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-f', 'f32le', '-ac', '1', '-ar', '48000', '-'], capture_output=True, check=True).stdout
+    a = array.array('f')
+    a.frombytes(raw[:len(raw) // 4 * 4])
+    return a
+
+
+def rise_of(seg):
+    """[end of the silent head, first sample within 20 dB of the peak, first within 12 dB], in seconds"""
+    peak = max((abs(x) for x in seg), default=0.0)
+    if peak <= 0:
+        return [0.0, 0.0, 0.0]
+    out = []
+    for th in (peak * 10 ** (-60 / 20), peak * 10 ** (-20 / 20), peak * 10 ** (-12 / 20)):
+        i = next((k for k, x in enumerate(seg) if abs(x) > th), 0)
+        out.append(round(i / 48000, 4))
+    return out
+
+
+def measure_rise(sounds, root, tidewater):
+    """`rise` for every sound that is not a loop (of a region, or of its whole file); a sound in Tidewater's own folder is read from there"""
+    missing = []
+    for sid, s in sounds.items():
+        if s.get('loop') or (s.get('meta') or {}).get('wholeLoop'):
+            continue
+        path = os.path.join(root, s['file'])
+        if (s.get('meta') or {}).get('inPlace'):
+            path = os.path.join(tidewater, os.path.basename(s['file'])) if tidewater else ''
+        if not path or not os.path.exists(path):
+            missing.append(sid)
+            continue
+        a = decode(path)
+        slices = s.get('slices') or [[0, len(a) / 48000]]
+        s['rise'] = [rise_of(a[int(off * 48000):int((off + dur) * 48000)]) for off, dur in slices]
+    return missing
+
+
 def kind_line(s):
     spec = ' Speculative: nobody knows what this sounded like.' if s.get('speculative') else ''
     if s.get('kind') == 'authentic':
@@ -62,6 +108,7 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--skip', default='')
     ap.add_argument('--skip-why', default='')
+    ap.add_argument('--tidewater', default='')
     o = ap.parse_args()
     skip = [x for x in o.skip.split(',') if x]
     sounds, figures, figures_from = {}, None, ''
@@ -77,6 +124,10 @@ def main():
     bad = faults(sounds, o.out)
     if bad:
         print('\n'.join(bad), file=sys.stderr)
+        sys.exit(1)
+    unmeasured = measure_rise(sounds, o.out, o.tidewater)
+    if unmeasured:
+        print('rise not measured (give --tidewater=<its audio folder> for the sounds played in place): ' + ', '.join(unmeasured), file=sys.stderr)
         sys.exit(1)
     man = {'version': 1, 'sampleRate': 48000, 'figures': figures, 'figuresFrom': figures_from, 'held': {s: o.skip_why for s in skip}, 'sounds': dict(sorted(sounds.items()))}
     with open(os.path.join(o.out, 'manifest.json'), 'w', encoding='utf-8') as fh:

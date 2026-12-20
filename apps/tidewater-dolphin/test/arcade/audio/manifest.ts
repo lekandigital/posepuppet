@@ -6,7 +6,7 @@ import { join, relative } from 'node:path';
 import { ok, done } from '../_t';
 import { KIND_REQUIRED, kindLine, labelFaults, type SoundEntry, type SoundManifest } from '../../../src/arcade/audio/manifest';
 import { LINES } from '../../../src/arcade/audio/parts/voice';
-import { MUSIC_BPM } from '../../../src/arcade/audio/mix';
+import { BODY, bodyFirst, MUSIC_BPM, startAt } from '../../../src/arcade/audio/mix';
 import { APP, AUDIO_DIR, VENDOR_AUDIO, readManifest } from './_fakeaudio';
 
 const man = readManifest();
@@ -102,6 +102,32 @@ ok(`the code asks for ${asked.size} sounds by name; each has a file, except thos
 const orphans = all.map(([id]) => id).filter((id) => !asked.has(id) && !families.includes(id));
 ok('every sound in the manifest is asked for by the code (no file ships that can never play)', orphans.length === 0, orphans);
 ok('a sound made and held back says why, and has no file', held.every((id) => !man.sounds[id] && (man.held![id] ?? '').length > 20), man.held);
+
+// ---- being started on time is not being heard on time: where in its file each sound really begins
+// (The first sortie played in the game showed an engine's catch 149 ms late with nothing late anywhere: the file held
+// 149 ms of silence. Measured across every sound, four confirmations had their body 150 to 360 ms into the file.)
+const once = all.filter(([, s]) => !s.loop && !s.meta?.wholeLoop);
+const noRise = once.filter(([, s]) => !Array.isArray(s.rise) || s.rise.length !== (s.slices?.length ?? 1) || s.rise.some((r) => r.length !== 3 || !(r[0] <= r[1] + 1e-9 && r[1] <= r[2] + 1e-9) || r[2] > s.duration)).map(([id]) => id);
+ok(`every sound played once carries its measured rise (${once.length} sounds: the silent head, within 20 dB of its peak, within 12 dB; one set for each slice)`, noRise.length === 0, noRise);
+const confirm = once.filter(([id, s]) => bodyFirst(id, s.class));
+const lateBody: string[] = [];
+let worstBefore = ['', 0] as [string, number], worstAfter = ['', 0] as [string, number];
+for (const [id, s] of confirm) s.rise!.forEach((r, k) => {
+  const at = startAt(id, s, k), body = r[2] - at.lead;
+  if (r[2] > worstBefore[1]) worstBefore = [`${id}${s.slices ? '#' + k : ''}`, r[2]];
+  if (body > worstAfter[1]) worstAfter = [`${id}${s.slices ? '#' + k : ''}`, body];
+  if (!(at.lead >= 0 && at.lead <= r[2] && body <= BODY.withinS + 1e-6) || (at.lead > r[0] + 0.0011 && at.fade <= 0)) lateBody.push(`${id}#${k}: body ${Math.round(body * 1000)} ms after the start`);
+});
+ok(`a confirmation's body (within 12 dB of its own peak) comes no later than ${BODY.withinS * 1000} ms after it is started: all ${confirm.length} of them, every slice (move, water, oars, engine, airframe, animal, world)`, lateBody.length === 0,
+  lateBody.length ? lateBody : { 'latest body in a file as it ships': `${worstBefore[0]} ${Math.round(worstBefore[1] * 1000)} ms`, 'latest after the start is moved': `${worstAfter[0]} ${Math.round(worstAfter[1] * 1000)} ms` });
+const four = (['move.burst', 'oar.catch', 'ptero.stroke', 'eng.m33.catch'] as const).map((id) => {
+  const s = man.sounds[id];
+  return { id, inTheFileMs: Math.round(Math.max(...s.rise!.map((r) => r[2])) * 1000), afterTheStartMs: Math.round(Math.max(...s.rise!.map((r, k) => r[2] - startAt(id, s, k).lead)) * 1000) };
+});
+ok('the four that were late inside their files (the breach\'s burst, an oar\'s catch, the Pteranodon\'s wing stroke, the M.33 catching) now have their body within 60 ms', four.every((f) => f.inTheFileMs >= 140 && f.afterTheStartMs <= 60), four);
+const kept = once.filter(([id, s]) => !bodyFirst(id, s.class));
+ok(`what is a swell by nature keeps its own attack and loses only the silence at its head (music, the phrases of progress, speech, a gust, the Pteranodon's guessed voice: ${kept.length} sounds)`,
+  kept.every(([id, s]) => s.rise!.every((r, k) => { const at = startAt(id, s, k); return at.lead <= r[0] + 1e-9 && at.fade === 0; })) && kept.some(([id]) => id === 'ptero.voice') && kept.some(([id]) => id === 'music.ending') && !kept.some(([, s]) => s.class === 'move'));
 
 // ---- the credits are written from the same records
 const credits = readFileSync(join(AUDIO_DIR, 'CREDITS.md'), 'utf8');

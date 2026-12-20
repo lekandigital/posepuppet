@@ -70,8 +70,8 @@ export class ArcadeAudio {
   readonly heard: Heard[] = [];
   private pendingEvent: { type: string; ms: number } | null = null;
   events = 0;
-  /** told of every sound started: (id, the event that asked, ms from its publication to the start, the event's own ms, whether it began at once (no deliberate delay), the sound's own output) */
-  onPlayed: ((id: string, by: string, scheduledMs: number, eventMs: number, atOnce: boolean, from: AudioNode) => void) | null = null;
+  /** told of every sound started: (id, the event that asked, ms from its publication to the start, the event's own ms, whether it began at once (no deliberate delay), the sound's own output, seconds from its start to its body) */
+  onPlayed: ((id: string, by: string, scheduledMs: number, eventMs: number, atOnce: boolean, from: AudioNode, bodyIn: number) => void) | null = null;
   /** events that arrived and that no part answers and no reason covers (SILENT below): a new event from another owner */
   readonly unknown = new Map<string, number>();
 
@@ -86,7 +86,7 @@ export class ArcadeAudio {
           const l = this.late(), lateMs = l.ms + (o.delay ?? 0) * 1000;
           this.heard.push({ id, by: l.by, lateMs, t: this.t });
           if (this.heard.length > 400) this.heard.shift();
-          this.onPlayed?.(id, l.by, lateMs, this.pendingEvent?.ms ?? 0, !o.delay, shot.gain);
+          this.onPlayed?.(id, l.by, lateMs, this.pendingEvent?.ms ?? 0, !o.delay, shot.gain, shot.bodyIn);
         }
         return shot;
       },

@@ -9,7 +9,7 @@ import { APP } from './_fakeaudio';
 import { PTERO_VOICE, FLUTTER_WITHIN_M } from '../../../src/arcade/audio/parts/animals';
 import { LINE_GAP_S } from '../../../src/arcade/audio/parts/voice';
 import { TEMPLE_RANGE_M } from '../../../src/arcade/audio/parts/underwater';
-import { MIX, WINGS_UNDER_GRASS_DB } from '../../../src/arcade/audio/mix';
+import { startAt, MIX, WINGS_UNDER_GRASS_DB } from '../../../src/arcade/audio/mix';
 import { flyTelemetry, makeRig } from './_rig';
 
 const S = (o: unknown): Record<string, unknown> => o as Record<string, unknown>;
@@ -68,6 +68,12 @@ rig.emit('dive:start', { depth: 1 });
 rig.step(0.1);
 ok('0.1 s after dive:start the world\'s top end has closed most of the way (the cue is sound\'s, ahead of the camera going under)', rig.audio.core.closeIn > 0.9, { closeIn: +rig.audio.core.closeIn.toFixed(2) });
 rig.emit('burst', { power: 1, tier: 1, coil: 1, reach: 0 });
+{
+  // started where the sound is, not where its file begins: the burst's body is 237 ms into its file
+  const src = rig.ctx.lastSource, e = rig.manifest.sounds['move.burst'], at = startAt('move.burst', e, 0);
+  ok('the burst is started at its body (177 ms into its file, with a short fade), so the rush is heard at the stand and not a quarter of a second after it',
+    !!src && Math.abs(src.startOffset - at.lead) < 1e-6 && at.lead > 0.15 && at.fade > 0 && e.rise![0][2] - at.lead <= 0.0601, { startedAtMs: src ? Math.round(src.startOffset * 1000) : null, bodyInFileMs: Math.round(e.rise![0][2] * 1000) });
+}
 rig.step(0.5);
 ok('and opens again after the stand', rig.audio.core.closeIn < 0.1);
 

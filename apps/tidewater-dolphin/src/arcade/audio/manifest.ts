@@ -39,6 +39,10 @@ export interface SoundEntry {
   loop?: { start: number; end: number };
   /** a sprite: [start, duration] in seconds for each slice */
   slices?: [number, number][];
+  /** measured, of the file as shipped, for a sound played once: for each slice (or the whole file), seconds from its
+   *  start to the end of any silent head, to the first sample within 20 dB of its own peak, and to the first within
+   *  12 dB. A sound started on time whose body arrives 240 ms into its file is 240 ms late (make/manifest.py). */
+  rise?: [number, number, number][];
   /** measured, of the file as shipped: integrated loudness (LUFS), true peak (dBTP), seconds, bytes */
   lufs: number;
   peak: number;

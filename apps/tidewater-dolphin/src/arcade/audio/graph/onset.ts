@@ -10,6 +10,8 @@
 //   graph       the event's publication to the first samples of it in the graph (this file; the context's clock)
 //   rendered    the same, moved to the page's clock by the browser's own estimate of when those samples
 //               reach the output: the browser's figure for the device's delay is inside this one
+//   body        the sound's own rise: how long after its first sample it is within 12 dB of its peak (measured of the
+//               file, make/manifest.py). A sound that begins on time and swells for a quarter of a second is late.
 //   device      the context's own reported output delay (baseLatency + outputLatency): REPORTED by
 //               the browser, not measured here. What a speaker and a room add is not known to a page at all.
 //
@@ -58,11 +60,11 @@ registerProcessor('tw-onset', Onset);
  *  in the graph (context time, to the sample). renderedMs: to when the browser estimates those samples reach the output
  *  device (its own estimate of the device's delay is in this one). null: not measured (every tap in use, or the sound
  *  never rose above the floor in half a second). */
-export interface OnsetResult { type: string; id: string; scheduledMs: number; graphMs: number | null; renderedMs: number | null }
+export interface OnsetResult { type: string; id: string; scheduledMs: number; graphMs: number | null; renderedMs: number | null; bodyInMs: number }
 
 export class OnsetProbe {
   private node: AudioWorkletNode | null = null;
-  private pending = new Map<number, { type: string; id: string; ms: number; sched: number; at: number; slot: number; from: AudioNode }>();
+  private pending = new Map<number, { type: string; id: string; ms: number; sched: number; at: number; slot: number; from: AudioNode; body: number }>();
   private busy = new Array<boolean>(SLOTS).fill(false);
   private next = 0;
   private seq = 0;
@@ -80,18 +82,19 @@ export class OnsetProbe {
   }
 
   /** a confirmation was just started for an event published at `eventMs` (performance.now); `from` is that sound's own output */
-  arm(type: string, id: string, eventMs: number, scheduledMs: number, from: AudioNode): void {
+  arm(type: string, id: string, eventMs: number, scheduledMs: number, from: AudioNode, bodyIn = 0): void {
     if (!this.node) return;
+    const bodyInMs = Math.round(bodyIn * 10000) / 10;
     // the next tap that is free (they are used in turn, so one is not reused in the block it was freed in)
     let slot = -1;
     for (let k = 0; k < SLOTS; k++) { const i = (this.next + k) % SLOTS; if (!this.busy[i]) { slot = i; break; } }
-    if (slot < 0) { this.push({ type, id, scheduledMs, graphMs: null, renderedMs: null }); return; }
+    if (slot < 0) { this.push({ type, id, scheduledMs, graphMs: null, renderedMs: null, bodyInMs }); return; }
     this.next = (slot + 1) % SLOTS;
-    try { from.connect(this.node, 0, slot); } catch { this.push({ type, id, scheduledMs, graphMs: null, renderedMs: null }); return; }
+    try { from.connect(this.node, 0, slot); } catch { this.push({ type, id, scheduledMs, graphMs: null, renderedMs: null, bodyInMs }); return; }
     this.busy[slot] = true;
     const n = ++this.seq;
     const at = this.ctx.currentTime;
-    this.pending.set(n, { type, id, ms: eventMs, sched: scheduledMs, at, slot, from });
+    this.pending.set(n, { type, id, ms: eventMs, sched: scheduledMs, at, slot, from, body: bodyInMs });
     this.node.port.postMessage({ arm: n, slot, at });
   }
 
@@ -101,7 +104,7 @@ export class OnsetProbe {
     this.pending.delete(m.id);
     try { if (this.node) p.from.disconnect(this.node, 0, p.slot); } catch { /* the sound ended and took its connections with it */ }
     this.busy[p.slot] = false;
-    if (m.t === null) { this.push({ type: p.type, id: p.id, scheduledMs: p.sched, graphMs: null, renderedMs: null }); return; }
+    if (m.t === null) { this.push({ type: p.type, id: p.id, scheduledMs: p.sched, graphMs: null, renderedMs: null, bodyInMs: p.body }); return; }
     // context time to the page's clock
     const ts = this.ctx.getOutputTimestamp ? this.ctx.getOutputTimestamp() : null;
     const at = ts && typeof ts.contextTime === 'number' && typeof ts.performanceTime === 'number' && ts.performanceTime > 0
@@ -109,7 +112,7 @@ export class OnsetProbe {
       : performance.now() - (this.ctx.currentTime - m.t) * 1000;
     // in the graph: the context's own clock from the start call to the first samples, on top of the scheduling
     const graphMs = Math.round((p.sched + Math.max(0, m.t - p.at) * 1000) * 10) / 10;
-    this.push({ type: p.type, id: p.id, scheduledMs: p.sched, graphMs, renderedMs: Math.round((at - p.ms) * 10) / 10 });
+    this.push({ type: p.type, id: p.id, scheduledMs: p.sched, graphMs, renderedMs: Math.round((at - p.ms) * 10) / 10, bodyInMs: p.body });
   }
 
   private push(r: OnsetResult): void { this.results.push(r); if (this.results.length > 400) this.results.shift(); }
