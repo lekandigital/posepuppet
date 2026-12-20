@@ -143,15 +143,15 @@ try {
   ok('the lens again goes back to where you were', s.title === 'Animals' && s.chosen === 'Animals', s.title);
 
   // ---- choosing what to be
-  await page.locator('.rf-feed [data-body]').nth(1).click(); await page.waitForTimeout(300);
+  await page.locator('.rf-feed [data-be]').first().click(); await page.waitForTimeout(300);
   s = await st(page);
-  const chosenRow = await page.evaluate(() => document.querySelector('.rf-feed [data-body][aria-pressed="true"]')?.dataset.body);
+  const chosenRow = await page.evaluate(() => document.querySelector('.rf-feed [data-body][data-current="true"]')?.dataset.body);
   ok('Animals: one press and you are it; the row and the feature beside the list say so', s.who !== 'Dolphin' && !!chosenRow && s.open, { who: s.who, row: chosenRow });
   await nav(page, 'Aircraft and boats').click(); await page.waitForTimeout(250);
   s = await st(page);
   const craft = await page.locator('.rf-feed [data-body]').count();
   ok('Aircraft and boats is its own destination, one press from anywhere', s.page === 'craft' && s.chosen === 'Aircraft and boats' && craft > 0, { craft });
-  await page.locator('.rf-feed [data-body]').first().click(); await page.waitForTimeout(300);
+  await page.locator('.rf-feed [data-be]').first().click(); await page.waitForTimeout(300);
   const who2 = (await st(page)).who;
   ok('an aircraft or a boat is chosen the same way', who2 !== s.who, { was: s.who, now: who2 });
   await page.screenshot({ path: join(out, '04-craft-chosen.jpg'), type: 'jpeg', quality: 88 });
@@ -171,8 +171,10 @@ try {
     ok(`Esc from ${from} goes back to the bay`, closed);
     await page.evaluate(() => window.__GALLERY.hud.card.show({ kind: 'menu', data: { page: 'menu' }, plain: { title: 'Menu' } })); await page.waitForTimeout(200);
   }
+  await nav(page, 'Controls').click(); await page.waitForTimeout(300);
+  const backIs = await page.evaluate(() => { const b = document.querySelector('.rf-back'); return { primary: b.hasAttribute('data-primary'), ready: b.classList.contains('ready'), word: b.textContent.trim(), name: b.getAttribute('aria-label') }; });
   await page.locator('.rf-back').click(); await page.waitForTimeout(250);
-  ok('"Back to the bay" does the same as Esc', (await st(page)).card === 'none');
+  ok('the way back is the source\'s small button beside the gear ("Back", named "Back to the bay"); where a page has no composer it is the page\'s one action, and it does the same as Esc', backIs.primary && backIs.ready && backIs.word === 'Back' && backIs.name === 'Back to the bay' && (await st(page)).card === 'none', backIs);
   await page.evaluate(() => window.__GALLERY.hud.card.show({ kind: 'menu', data: { page: 'gear' }, plain: { title: 'Menu' } })); await page.waitForTimeout(250);
   await page.keyboard.press('Enter'); await page.waitForTimeout(250);
   ok('Enter, away from Today, is the way back (its one action)', (await st(page)).card === 'none');
@@ -392,7 +394,7 @@ try {
   await page.evaluate(() => window.__GALLERY.arms(1)); await page.waitForTimeout(1400);
   ok('both arms raised fills a ring round the composer\'s small action; lowering them cancels; held, it starts', ring && still === 'today' && (await st(page)).card === 'none', { ring, still });
   await page.close();
-  for (const [board, title, action, want] of [['ending', 'Today\'s swim', 'Done for now', 'frame'], ['notice', 'Make a little room', 'Ready', 'solo'], ['plain', 'Welcome back', null, 'solo'], ['credits', 'Credits', 'Back to the bay', 'nav'], ['log', 'The log', 'Back to the bay', 'nav']]) {
+  for (const [board, title, action, want] of [['ending', 'Today\'s swim', 'Done', 'frame'], ['notice', 'Make a little room', 'Ready', 'solo'], ['plain', 'Welcome back', null, 'solo'], ['credits', 'Credits', 'Back', 'nav'], ['log', 'The log', 'Back', 'nav']]) {
     page = await open(ctx, board);
     s = await st(page);
     ok(`${board}: drawn in the same view, with its own one action`, s.open && s.title === title && (action === null || s.action === action), { title: s.title, action: s.action });
@@ -479,6 +481,62 @@ try {
   ok('and its navigation works there too', (await st(page)).title === 'Animals');
   await page.screenshot({ path: join(out, '11-css-fallback.jpg'), type: 'jpeg', quality: 88 });
   await none.close();
+  // ---- approved buttons only: every button of every page is one of the source's own or the Hubs lens, at its own size and type
+  {
+    const audit = (pg) => pg.evaluate(() => {
+      const k = window.__GALLERY.shell.unit(), kt = document.documentElement.getAttribute('data-ba-size') === 'large' ? 1.2 : 1;
+      const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && (!e.checkVisibility || e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })); };
+      const near = (a, b, t = 0.7) => Math.abs(a - b) <= t;
+      const counts = {}, bad = [];
+      for (const e of Array.from(document.querySelectorAll('.rf button, .rf select, .rf [role="button"], .rf a')).filter(vis)) {
+        const r = e.getBoundingClientRect(), w = r.width / k, h = r.height / k, cs = getComputedStyle(e);
+        const text = (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 24);
+        let kind = null, fault = '';
+        if (e.matches('.rf-post')) {
+          kind = e.matches('.ready') ? 'post, ready' : 'post';
+          const cap = e.querySelector('.cap'), cc = getComputedStyle(cap);
+          if (!near(w, 87) || !near(h, 42)) fault = `size ${w.toFixed(1)} x ${h.toFixed(1)}`;
+          else if (!near(parseFloat(cc.fontSize), 14 * kt, 0.05) || cc.fontWeight !== '600') fault = `caption ${cc.fontSize}/${cc.fontWeight}`;
+          else if (!e.querySelector('.vis[data-glass="primary"]')) fault = 'no lens';
+          else if (cap.scrollWidth > cap.clientWidth + 1) fault = 'its word does not fit';
+        } else if (e.matches('.rf-pill')) {
+          kind = 'dropdown';
+          const cc = getComputedStyle(e.querySelector('.cap'));
+          if (!near(w, 135) || !near(h, 42)) fault = `size ${w.toFixed(1)} x ${h.toFixed(1)}`;
+          else if (!near(parseFloat(cc.fontSize), 12 * kt, 0.05) || cc.fontWeight !== '600' || !e.querySelector('.chev svg')) fault = `caption ${cc.fontSize}/${cc.fontWeight}`;
+        } else if (e.matches('.rf-seg.col > button')) kind = 'navigation row';
+        else if (e.matches('.rf-seg > button')) {
+          kind = 'Hubs label';
+          if (cs.padding !== '10px 22px' || !near(parseFloat(cs.fontSize), 14 * kt, 0.05) || cs.fontWeight !== '400') fault = `padding ${cs.padding}, type ${cs.fontSize}/${cs.fontWeight}`;
+        } else if (e.matches('.rf-cap')) {
+          kind = 'Hubs capsule';
+          if (!near(h, 46) || cs.padding !== '0px 26px' || !near(parseFloat(cs.fontSize), 14 * kt, 0.05) || cs.fontWeight !== '400') fault = `height ${h.toFixed(1)}, padding ${cs.padding}, type ${cs.fontSize}/${cs.fontWeight}`;
+        } else if (e.matches('.rf-gear')) { kind = 'gear'; if (!near(w, 46, 1) || !near(h, 45, 1)) fault = `size ${w.toFixed(1)} x ${h.toFixed(1)}`; }
+        else if (e.matches('.rf-more')) kind = 'round "more" lens';
+        else if (e.matches('.rf-who')) kind = 'account';
+        else if (e.matches('.rf-clear, .rf-pop-x')) { kind = 'round close'; if (!near(w, 28) || !near(h, 28)) fault = `size ${w.toFixed(1)} x ${h.toFixed(1)}`; }
+        else if (e.matches('.rf-opt')) kind = 'menu option';
+        else if (e.matches('.rf-act.solo.primary')) { kind = 'form button'; if (cs.padding !== '8px 11px' || cs.borderRadius !== '22px' || cs.fontWeight !== '600') fault = `padding ${cs.padding}, radius ${cs.borderRadius}`; }
+        else if (e.matches('.rf-hit') && e.querySelector('.rf-g, .rf-ico')) kind = 'the source\'s picture button';
+        if (!kind) bad.push(`not an approved button: <${e.tagName.toLowerCase()} class="${e.className}"> "${text}"`);
+        else { counts[kind] = (counts[kind] || 0) + 1; if (fault) bad.push(`${kind} "${text}": ${fault}`); }
+      }
+      return { counts, bad, primaries: Array.from(document.querySelectorAll('.rf .rf-post.ready, .rf .rf-act.solo.primary')).filter(vis).length };
+    });
+    const totals = {}, faults = [], blues = {};
+    for (const [board, extra] of [['today', ''], ['today-body', ''], ['bodies', ''], ['keys', ''], ['help', ''], ['gear', ''], ['log', ''], ['log-keel', ''], ['ending', ''], ['ending-keel', ''], ['notice', ''], ['plain', ''], ['credits', ''], ['gear', '&size=large'], ['today', '&size=large']]) {
+      const pg = await open(late, board, extra);
+      await pg.waitForTimeout(500);
+      const a = await audit(pg);
+      for (const [kind, n] of Object.entries(a.counts)) totals[kind] = (totals[kind] || 0) + n;
+      for (const b of a.bad) faults.push(`${board}${extra}: ${b}`);
+      blues[`${board}${extra}`] = a.primaries;
+      if (board === 'today' && !extra) { await pg.locator('.rf-pill').click(); await pg.waitForTimeout(350); const m = await audit(pg); for (const b of m.bad) faults.push(`today, menu open: ${b}`); totals['menu option'] = (totals['menu option'] || 0) + (m.counts['menu option'] || 0); }
+      await pg.close();
+    }
+    ok('every button on every page is one of the approved ones (the source\'s small Post button, its dropdown, the Hubs lens and capsule, the gear and the source\'s other controls), at its own size, padding and type', faults.length === 0 && (totals.post || 0) > 10 && (totals.dropdown || 0) >= 4 && (totals['Hubs label'] || 0) > 30, { faults: faults.slice(0, 8), totals });
+    ok('one button in its ready (blue) state on each page: the page\'s one action', Object.values(blues).every((n) => n === 1), blues);
+  }
   // ---- the composer's text field: a real one that narrows the list; its well deepens when pointed at and when typed in
   const late = await browser.newContext({ viewport: { width: 1535, height: 1024 }, deviceScaleFactor: 1 });
   {
