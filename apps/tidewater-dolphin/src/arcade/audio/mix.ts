@@ -27,14 +27,19 @@ export const MIX = {
   offer: -31, accept: -27, small: -28, page: -32, lap: -24, pylon: -30, ten: -26, board: -28,
   // ---- music (music bus): the bed is always there; the layers enter with the surge
   bed: -31, ripple: -30, swell: -28, surge: -27, phase: -30,
-  // ---- the aircraft on the water (air)
-  hullLap: -34, wash: -23, spray: -20, slap: -22, touch: -19, touchHard: -15, mishap: -14, shed: -21,
+  // ---- the aircraft on the water (air). The water sits UNDER the engine at full power: a sortie played in the game
+  // and rendered from its own telemetry (2026-12-20) measured the water alone after the touch 3.7 dB over the engine
+  // at full power in the climb, so on the take-off run spray hid the engine it should have been under. Wash, spray
+  // and slaps came down 3 to 4 dB; the step at unstick is still 5 dB or more (make/measure.py unstick).
+  hullLap: -34, wash: -26, spray: -24, slap: -24, touch: -19, touchHard: -15, mishap: -14, shed: -21,
   // ---- wind (air): the first thing heard to change in a dive, the last thing left when the engine stops
-  windCockpit: -25, windOutside: -31, windWing: -26, gust: -24,
+  // (from outside it was 6 dB under the cockpit's and a closed-throttle glide measured -36 LUFS, nearly nothing: now 3 under)
+  windCockpit: -25, windOutside: -28, windWing: -26, gust: -24,
   // ---- the airframe (air)
   creak: -27, flutter: -22, crack: -14,
   // ---- the engine's moments (air; the continuous engine's own levels are in engine/voice.ts)
-  starter: -25, catch: -21, tick: -38,
+  // (the catch is all peaks: at -21 it reached the safety's bend once the craft in hand was held at her own level)
+  starter: -25, catch: -24, tick: -38,
   // ---- oars (air)
   catch_: -26, release: -30, swirl: -31, hullRun: -31, puddle: -37, strokeTick: -26,
   // ---- the pteranodon (air)
