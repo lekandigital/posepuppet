@@ -28,7 +28,7 @@ is written to it until the player chooses.
 | Original | Original Tidewater, as it stood on 2026-12-09: a clear shell with a six-pixel inset frost, nested pills, hairlines, round controls. Frozen: `test/arcade/ui/original-frozen.ts` fails if one of its four stylesheets changes, and `gallery/reference/original/` holds its reference captures | CSS (`tokens.css`, `glass.css`, `play.css`, `cards.css`) |
 | Astra | Tidewater's own layout in the Astra material, ported from the GPT-6.3 Astra Twitter-style page | a WebGPU pass on the engine's own device (`ui/astra/`) |
 | Enhanced | Astra exactly at rest (0 differing pixels on four boards). While something moves: the chosen lens of a few travels and stretches to the new choice, a pressed control gives and springs back once, an edge bends its rays harder and carries a thin light | the same pass, plus `astra/motion.ts` |
-| Astra Reference | The whole interface laid out as the Astra source page is, with nothing nested in glass | the same pass, plus `ui/reference/` |
+| Astra Reference | The interface laid out after the Astra source page: its panes of glass stacked as it stacks them, each carrying something of its own, and each page given the composition it needs | the same pass, plus `ui/reference/` |
 
 Light or dark, the reading size and reduced motion are separate from the style. Astra, Enhanced
 and Astra Reference are not darkened in the dark theme (no dark variant of them was asked for).
@@ -40,49 +40,59 @@ focus goes back to the choice that was pressed, and the game and the progress ar
 Where the source is, what was taken, every change and how the port is checked against it:
 `apps/tidewater-dolphin/src/arcade/ui/astra/PROVENANCE.md`.
 
-## Astra Reference: where everything lives
+## Astra Reference: how it is put together
 
-The source is one 1535 by 1024 artboard fitted in the window. Astra Reference is the same
-artboard at the same coordinates.
+The source is one 1535 by 1024 artboard fitted in the window. Astra Reference uses the same
+artboard, the same panes at the same coordinates where a page uses them, the same glass, buttons,
+type and icons. What each page is made of is decided page by page.
 
-| Place (as in the source) | In Tidewater |
-|---|---|
-| Navigation frame, left | The six destinations: **Today, Animals, Aircraft and boats, Controls, The log, Help**. The chosen one is under the source's blue lens |
-| The blue action at its foot (the source's Compose) | The one action: **Swim** (or Fly, Row) on Today; **Back to the bay** elsewhere; a card's own (Done for now, Ready). Enter, a press, or both arms raised and held |
-| Account frame under it | Who you are now and how you are playing (keys, or your body). A press goes to Animals; its three dots turn the camera on, or go to Controls |
-| Main frame, header | The page's name, **Back to the bay** (Esc), and the **settings lens in the upper right** |
-| Upper pane (the source's composer) | What this page is, and a few quick choices as the source's clear buttons |
-| Large pane (the source's feed) | The page: rows with a hairline between them. Choices, switches and buttons sit on the pane as the source's own buttons do |
-| Side pane, with its one inset tile | Who you are, and what belongs beside the page (this week's tide, the moves, the keys) |
-| Clear pane under it | One line (the camera stays on this computer) or three links |
+### The rules for stacking glass (Lekan, 2026-12-20; read off the source)
 
-What moved where:
+1. **Every pane of glass carries something of its own.** Take away what is set into it and it
+   still holds a heading, a list, a control. A pane that would be only a border round other panes
+   is not drawn. Nothing is added to a pane to earn it a place.
+2. **The frame** (clear, thick lip) carries its header directly (the page's name, the way back,
+   the settings lens) and holds the panes, with the source's gutters: 15 at the sides and between
+   panes, 72 for the header.
+3. **A pane** (milky) carries its rows directly, with a hairline between them. The panes that are
+   read are the milkiest; the column beside them is clearer; the pane under that is the clearest.
+4. **One feature may be set into a pane as a tile**, about 21 inside the pane's edge, and **a
+   picture into the tile as a square**, about 11 inside that. Corners tighten with depth (32, 22,
+   21, 14). The deepest stack is four: frame, pane, tile, picture, each with its own content.
+5. **A control has glass of its own** when it is the chosen destination, the one action, a value
+   held in a pill, a single round utility on clear glass, or a row's picture. Every other control
+   sits on the pane as the source's clear and pale buttons do.
+6. **Empty glass is left empty.**
 
-| Before | Now |
-|---|---|
-| Today card (bottom of the screen) | Today |
-| Menu sheet, first page | Today (the bay's own buttons such as Places, Breach, Finish are a row there) |
-| Menu, "what to be" | Animals; Aircraft and boats |
-| Gear sheet: how you play, wings, aircraft | Controls (with every key) |
-| Gear sheet: appearance, sound, today's current, your progress | Settings, from the lens in the upper right |
-| Help sheet; keys page | Help; Controls |
-| Log card, field guide | The log |
-| Ending card | The same view: what you did, the best moment, the tide, the log, the two questions; its one action in the blue lens |
-| Notice, credits, any owner's plain card | The same view |
+`ui/checks/reference.mjs` holds rule 1 as a check: every visible piece of content is given to the
+deepest pane it lies in, and a pane left with nothing fails. It does not forbid nesting and does
+not ask every page for one arrangement.
 
-During play the interface is the corner alone: who you are with the active time, and the same
-gear lens in the upper right (it opens Settings; Esc opens Today). Cues, the one number and
-prompts appear only when the game shows them.
+### What each page is made of
 
-Only elements that say `data-glass` are glass in this style, and they are the source's own panes
-(`astra/regions.ts`). A row, a choice, a button or a picture is never given glass of its own.
+| Page | Composition | What each pane carries |
+|---|---|---|
+| **Today** | The whole of the source's arrangement: navigation, the account frame, the main frame with all four panes | Navigation: the six destinations and the one action (Swim). Account: who you are and how you are playing. Upper pane: today's current, how long, how lively (only when a current is laid). Large pane: what to be, the log, what the bay offers this minute. Side pane "This week": the week's figure as a feature tile with the next mark's picture set into it, the bar, the three marks. Clear pane: the camera |
+| **Animals**, **Aircraft and boats** | Navigation and the main frame; a list pane and a side pane | The list, one press each. Beside it "You are now": the body as a feature tile with its picture, and how it moves |
+| **Controls** | Navigation and the main frame; two panes | How you play (steering, help, wings, aircraft). Beside it every key, and the body's moves |
+| **Settings** (the gear) | Navigation and the main frame; two panes | Appearance and sound in the large pane. Today's current and your progress file in the pane beside it |
+| **The log** | Navigation and the main frame; upper, large and side panes | Upper: how much is found, and jumps to each part. Large: the entries. Beside: the bay itself, drawn on a tile, and the marks |
+| **Help** | Navigation and the main frame; two panes | The moves as pictures. Beside: "Before you move", with a figure set into its tile |
+| **Credits** | Navigation and the main frame; one wide pane | The list |
+| **The end of a session** | The main frame alone, no navigation | Header: its name. Upper pane: what you did and the figures. Large pane: the best moment as a tile with its picture set into it, the log, the two questions. Side pane: this week. The frame's own foot: the one action (Done for now) |
+| **A notice, another owner's card** | One standalone pane | A heading, what there is to read, the source's blue dialog button |
+
+During play the interface is the corner alone: who you are with the active time, and the gear lens
+in the upper right (it opens Settings; Esc opens Today).
 
 While the view is open the bay is held still (`pauses: true`), the play display is put away, a
 key goes to the control it was pressed on and then no further, a press or drag on the open water
 reaches nothing, and the dolphin's body gate is closed.
 
-Below a window width to height of five to four the right column is put away so the rest stays
-readable. Nothing is laid out for a phone held upright: the artboard is fitted and becomes small.
+In a window too narrow for the side column (below a width to height of about five to four for the
+full arrangement) the column and the clear pane are put away and what they carried is drawn as
+rows at the end of the large pane, so nothing becomes unreachable. Nothing is laid out for a phone
+held upright: the artboard is fitted and becomes small.
 
 ## How it is built
 
@@ -140,7 +150,7 @@ engine's device; this is for the gallery in other browsers. Checked by removing 
 | Every mechanical check, golden signals included | `tools/arcade/check.sh` | 12 of 12; golden signals 23 of 23 byte-identical |
 | Port against source, pane by pane | `node src/arcade/ui/gallery/parity.mjs --out=<new> --bgs=surf,dark,coast,ruins` | four backdrops: everything inside the main frame within 1 level of 255 at the worst pixel; the navigation and account frames within 9 (mean 0.01 to 0.03) |
 | Source page beside Astra Reference | `node src/arcade/ui/gallery/compare.mjs --out=<new>` | pictures; a judgment for a person |
-| Astra Reference, every flow, no engine | `node src/arcade/ui/checks/reference.mjs --out=<new>` | 49 of 49 |
+| Astra Reference, every flow and the stacking rule, no engine | `node src/arcade/ui/checks/reference.mjs --out=<new>` | 66 of 66 |
 | The interface in the real game | `node apps/tidewater-dolphin/src/arcade/ui/checks/game.mjs --out=<new>` | see the run record |
 | Original unchanged | `node src/arcade/ui/gallery/shots.mjs --out=<new> --boards=materials --styles=original --themes=light,dark --bgs=surf,dark,coast,ruins --against=src/arcade/ui/gallery/reference/original` | every glass region 0.00 |
 | Each style moving | `node src/arcade/ui/gallery/motion.mjs --out=<new>` | filmstrips |

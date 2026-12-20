@@ -13,8 +13,22 @@
 // notice): the card slot stays the single owner of what is open, so the other three styles show
 // the same thing in their own way and a switch of style keeps the page.
 //
-// Glass: only the elements that carry data-glass are glass, and they are the source's own panes.
-// Rows, choices, buttons and pictures sit directly on a pane's surface.
+// Glass, and how it is stacked (Lekan, 2026-12-20; the rules are read off the source):
+//   - Every pane of glass carries something of its own. Take away what is set into it and it still
+//     holds a heading, a list, a control: if it would be only a border round other panes, it is not
+//     drawn. Nothing is added to a pane to earn it a place.
+//   - The frame (clear, thick lip) carries its header directly and holds the panes; its gutters are
+//     the source's (15 at the sides and between panes).
+//   - A pane (milky) carries its rows directly. The milkiest are the ones that are read; the column
+//     beside them is clearer; the pane under that is the clearest.
+//   - One feature may be set into a pane as a tile, about 21 inside the pane's edge, and a picture
+//     into the tile as a square about 11 inside that: corners tighten with depth (32, 22, 21, 14).
+//   - A control has glass of its own when it is the chosen one, the one action, a value in a pill,
+//     or a single round utility on clear glass. Every other control sits on the pane.
+//   - Empty glass is left empty.
+// Each page takes the composition it needs: the whole of the source's arrangement (Today), the
+// navigation with the main frame, the main frame alone (the end of a session), or one standalone
+// pane (a notice, another owner's card). Only elements that say data-glass are glass.
 
 import type { CardData } from '../../kernel/hud';
 import type { CardEnv, CardView } from '../cards';
@@ -24,12 +38,12 @@ import type { LogCardData } from '../cards/log';
 import { chartSvg } from '../cards/log';
 import type { CreditsData } from '../cards/plain';
 import type { Control, GearSection } from '../logic/gear';
-import { endingModel, logModel, type EndingDataLike } from '../logic/models';
+import { endingModel, logModel, type EndingDataLike, type TideModel as TideCardModel } from '../logic/models';
 import { HoldToConfirm } from '../logic/hold';
 import { dotSvg, dotForBody, dotForEntry } from '../logic/dots';
 import { figureSvg } from '../logic/figure';
 import { esc, dayWords } from '../logic/format';
-import { h, icon } from '../dom';
+import { h } from '../dom';
 import { tideBar } from '../parts';
 import { SOURCE } from '../astra/tables';
 
@@ -93,17 +107,29 @@ const pane = (parent: HTMLElement, kind: string, rect: number[], cls = ''): HTML
   return el;
 };
 
+/** which panes a page is made of */
+interface Comp { nav: boolean; account: boolean; lead: boolean; side: boolean; foot: boolean; solo: boolean }
+const comp = (o: Partial<Comp>): Comp => ({ nav: true, account: false, lead: false, side: false, foot: false, solo: false, ...o });
+
+interface SideSpec {
+  title: string;
+  /** the one feature set into the pane: a picture in its square, a few words beside it; or something of its own drawn on the tile */
+  tile?: { pic?: string; big?: string; title: string; text: string; custom?: HTMLElement; height?: number } | null;
+  /** drawn directly on the pane, under the tile */
+  block?: HTMLElement | null;
+  items: { b: string; t: string; run?: () => void }[];
+}
 interface PageSpec {
+  comp: Comp;
   nav: number | null;
   title: string; sub?: string;
-  lead: { h: string; p?: string };
+  lead?: { h: string; p?: string; extra?: HTMLElement } | null;
   tools?: HTMLElement[];
   pill?: { text: string; run(): void } | null;
   go?: { text: string; run(): void } | null;
   rows: HTMLElement[];
-  tile: { pic: string; title: string; text: string };
-  side: { title: string; items: { b: string; t: string; run?: () => void }[] };
-  foot: (string | HTMLElement)[];
+  side?: SideSpec | null;
+  foot?: (string | HTMLElement)[];
   primary: { label: string; icon: string; run(): void };
   /** a key the page takes (the ending's 1 to 5) */
   key?(e: KeyboardEvent): boolean;
@@ -156,7 +182,7 @@ function control(c: Control, redraw: () => void): HTMLElement | null {
   if (c.kind === 'button') return opts([opt(c.text, () => c.press(), { attrs: { 'data-ctl': c.id } })]);
   return null;
 }
-function gearRows(sections: GearSection[], redraw: () => void): HTMLElement[] {
+function gearRows(sections: GearSection[], redraw: () => void, stack = false): HTMLElement[] {
   const out: HTMLElement[] = [];
   for (const s of sections) {
     const sec = head(s.title);
@@ -165,7 +191,7 @@ function gearRows(sections: GearSection[], redraw: () => void): HTMLElement[] {
     for (const c of s.controls) {
       const el = control(c, redraw);
       // a long explanation, or many choices: the words take the row's width and the choices sit under them
-      const wide = (c.note ?? '').length > 120 || (c.kind === 'choice' && c.options.reduce((n, o) => n + o.label.length + 4, 0) > 38);
+      const wide = stack || (c.note ?? '').length > 120 || (c.kind === 'choice' && c.options.reduce((n, o) => n + o.label.length + 4, 0) > 38);
       if (wide && el) { el.classList.add('left'); const r = row(`<h3>${esc(c.label)}</h3>${c.note ? `<p class="dim">${esc(c.note)}</p>` : ''}`); r.querySelector('.txt')!.appendChild(el); out.push(r); }
       else out.push(row(`<h3>${esc(c.label)}</h3>${c.note ? `<p class="dim">${esc(c.note)}</p>` : ''}`, { right: el }));
     }
@@ -174,6 +200,11 @@ function gearRows(sections: GearSection[], redraw: () => void): HTMLElement[] {
 }
 
 // ------------------------------------------------------------------ the shell
+
+const P = SOURCE.panels.map((p) => p.rect);   // the source's four panes: upper, large, side, the clear one under it
+const F = SOURCE.frame.rect;
+const FOOTER_Y = 955.2;                        // where the one action sits when a frame carries it in its own foot
+const FEED_SHORT = 908.5;                      // and where the panes end above it
 
 export class ReferenceShell {
   readonly el: HTMLElement;
@@ -185,6 +216,8 @@ export class ReferenceShell {
   private spec: PageSpec | null = null;
   private hold = new HoldToConfirm({ readS: 1.4, holdS: 0.8 });
   private navBtns: HTMLButtonElement[] = [];
+  private gNav: HTMLElement; private gAccount: HTMLElement; private gMain: HTMLElement; private gSide: HTMLElement; private gFoot: HTMLElement;
+  private solo: HTMLElement; private soloBody: HTMLElement;
   private chosen: HTMLElement;
   private act: HTMLButtonElement;
   private actLabel: HTMLElement; private actIcon: HTMLElement; private ring: SVGRectElement;
@@ -192,41 +225,35 @@ export class ReferenceShell {
   private whoBtn: HTMLButtonElement;
   private title: HTMLElement;
   private back: HTMLButtonElement; private gear: HTMLButtonElement; private gearLens: HTMLElement;
-  private frame: HTMLElement;
+  private frame: HTMLElement; private leadPane: HTMLElement; private feedPane: HTMLElement; private sidePane: HTMLElement;
   private lead: HTMLElement; private tools: HTMLElement; private pill: HTMLButtonElement; private go: HTMLButtonElement;
   private feed: HTMLElement;
-  private sideTitle: HTMLElement; private tileText: HTMLElement; private square: HTMLElement; private side: HTMLElement; private more: HTMLButtonElement; private foot: HTMLElement;
+  private sideTitle: HTMLElement; private tile: HTMLElement; private tileText: HTMLElement; private tileCustom: HTMLElement; private square: HTMLElement;
+  private sideBody: HTMLElement; private moreLens: HTMLElement; private more: HTMLButtonElement; private foot: HTMLElement;
   private sideAt = 0;
   private scale = 1;
   private compact = false;
+  private wantCraft = false;
   private ro: ResizeObserver | null = null;
 
   constructor(private api: ReferenceApi) {
     const el = this.el = h('div', 'rf');
     const art = this.art = h('div', 'rf-art');
     el.appendChild(art);
+    const group = (cls: string): HTMLElement => { const g = h('div', `rf-group ${cls}`); art.appendChild(g); return g; };
 
-    // ---- the source's panes, where the source has them: frames first, then what is set in the main frame
-    pane(art, 'nav', SOURCE.nav.rect, 'clear');
-    pane(art, 'account', SOURCE.account.rect, 'clear');
-    this.frame = pane(art, 'frame', SOURCE.frame.rect, 'clear');
-    pane(art, 'panel0', SOURCE.panels[0].rect);
-    pane(art, 'panel1', SOURCE.panels[1].rect);
-    pane(art, 'panel2', SOURCE.panels[2].rect, 'rf-right');
-    pane(art, 'panel3', SOURCE.panels[3].rect, 'rf-right');
-
-    // ---- the navigation
+    // ---- the navigation frame: the destinations and, at its foot, the one action
+    const gNav = this.gNav = group('rf-g-nav');
+    pane(gNav, 'nav', SOURCE.nav.rect, 'clear');
     const nav = h('nav', '', { 'aria-label': 'Tidewater' });
-    art.appendChild(nav);
+    this.chosen = h('span', 'rf-chosen', { 'data-glass': 'chosen', 'aria-hidden': 'true' });
+    gNav.append(this.chosen, nav);
     const mark = hit(nav, 'Tidewater: today', 53, 43, 70, 65);
     mark.appendChild(place(h('span', 'rf-ico', { html: GLYPHS.wave }), 9, 8, 50, 50));
     mark.addEventListener('click', () => this.goTo('today'));
-    this.chosen = h('span', 'rf-chosen', { 'data-glass': 'chosen', 'aria-hidden': 'true' });
-    art.insertBefore(this.chosen, nav);
     const N = SOURCE.navItems;
     NAV.forEach((d, i) => {
-      const y = N.y + i * N.pitch;
-      const b = hit(nav, d.label, N.x, y, N.w, N.h);
+      const b = hit(nav, d.label, N.x, N.y + i * N.pitch, N.w, N.h);
       b.classList.add('rf-nav', 'rf-on-clear');
       if (typeof d.glyph === 'string') b.appendChild(place(h('span', 'rf-ico', { html: GLYPHS[d.glyph] }), 21, 10, 28, 28));
       else glyph(b, [d.glyph[0], d.glyph[1], 47, 47], d.glyph[0] - N.x, 1);
@@ -239,103 +266,177 @@ export class ReferenceShell {
       });
       this.navBtns.push(b);
     });
-    // the one action (the source's Compose)
-    const P = SOURCE.post;
-    this.act = h('button', 'rf-act rf-on-clear', { type: 'button', 'data-glass': 'action' });
-    place(this.act, P.centre[0] - P.radius[0], P.centre[1] - P.radius[1], P.radius[0] * 2, P.radius[1] * 2);
-    this.actIcon = h('span', 'rf-ico');
-    this.actLabel = h('span', 'lab');
-    this.act.append(this.actIcon, this.actLabel);
-    this.act.insertAdjacentHTML('beforeend', '<svg class="ba-hold" preserveAspectRatio="none" aria-hidden="true"><rect x="1.5" y="1.5" rx="36" pathLength="100" stroke-dasharray="0 100"/></svg>');
-    this.ring = this.act.querySelector('.ba-hold rect') as SVGRectElement;
-    this.act.addEventListener('click', (e) => { e.stopPropagation(); this.spec?.primary.run(); });
-    nav.appendChild(this.act);
-    this.hint = h('div', 'rf-hint rf-on-clear', { text: 'or raise both arms' });
-    nav.appendChild(this.hint);
-    // who you are (the source's account)
+
+    // ---- who you are (the source's account frame)
+    const gAccount = this.gAccount = group('rf-g-account');
+    pane(gAccount, 'account', SOURCE.account.rect, 'clear');
     const A = SOURCE.profile;
-    art.appendChild(place(h('span', 'rf-abs', { 'data-glass': 'profile', 'aria-hidden': 'true' }), A.centre[0] - A.radius[0], A.centre[1] - A.radius[1], A.radius[0] * 2, A.radius[1] * 2));
+    gAccount.appendChild(place(h('span', 'rf-abs', { 'data-glass': 'profile', 'aria-hidden': 'true' }), A.centre[0] - A.radius[0], A.centre[1] - A.radius[1], A.radius[0] * 2, A.radius[1] * 2));
     this.whoBtn = h('button', 'rf-hit rf-who rf-on-clear', { type: 'button' });
     this.whoBtn.addEventListener('click', () => this.goTo('animals'));
-    nav.appendChild(this.whoBtn);
-    const more = hit(nav, 'Your body and the camera', 287, 908, 60, 58, [292, 920, 49, 34]);
+    gAccount.appendChild(this.whoBtn);
+    const more = hit(gAccount, 'Your body and the camera', 287, 908, 60, 58, [292, 920, 49, 34]);
     more.addEventListener('click', () => {
       const s = api.camera.state();
       if (api.camera.allowed && s.source === 'none') { this.env?.dismiss(); api.camera.want(); } else this.goTo('controls');
     });
 
-    // ---- the main frame's header: where you are, the way back, settings
+    // ---- the main frame: its header is its own (where you are, the way back, settings); panes are set into it
+    const gMain = this.gMain = group('rf-g-main');
+    this.frame = pane(gMain, 'frame', F, 'clear');
+    this.leadPane = pane(gMain, 'panel0', P[0]);
+    this.feedPane = pane(gMain, 'panel1', P[1]);
     this.title = h('h1', 'rf-title rf-on-clear');
-    art.appendChild(this.title);
     this.back = h('button', 'rf-hit rf-back rf-on-clear', { type: 'button', html: `<span class="rf-ico">${GLYPHS.back}</span><span>Back to the bay</span><kbd>Esc</kbd>` });
     this.back.addEventListener('click', () => this.env?.dismiss());
-    art.appendChild(this.back);
-    const G = SOURCE.gear;
-    this.gearLens = place(h('span', 'rf-abs', { 'data-glass': 'gear', 'aria-hidden': 'true' }), G.centre[0] - G.radius[0], G.centre[1] - G.radius[1], G.radius[0] * 2, G.radius[1] * 2);
-    art.appendChild(this.gearLens);
-    this.gear = hit(art, 'Settings', 1412, 41, 46, 45, [1415, 44, 40, 40]);
+    this.gearLens = h('span', 'rf-abs', { 'data-glass': 'gear', 'aria-hidden': 'true' });
+    gMain.append(this.title, this.back, this.gearLens);
+    this.gear = hit(gMain, 'Settings', 1412, 41, 46, 45, [1415, 44, 40, 40]);
     this.gear.addEventListener('click', () => this.goTo(this.page === 'settings' ? (this.last === 'settings' ? 'today' : this.last) : 'settings'));
-
-    // ---- the upper pane
     this.lead = h('div', 'rf-lead');
     this.tools = h('div', 'rf-tools', { role: 'group' });
     this.pill = h('button', 'rf-hit rf-pill', { type: 'button', 'data-glass': 'pill', html: `<span class="cap"></span><span class="chev">${GLYPHS.chev}</span>` });
     this.go = h('button', 'rf-hit rf-go', { type: 'button', 'data-glass': 'primary', html: '<span class="cap"></span>' });
     this.pill.addEventListener('click', () => this.spec?.pill?.run());
     this.go.addEventListener('click', () => this.spec?.go?.run());
-    art.append(this.lead, this.tools, this.pill, this.go);
-
-    // ---- the large pane
     this.feed = h('section', 'rf-feed', { tabindex: '0', 'aria-label': 'This page' });
-    art.appendChild(this.feed);
+    gMain.append(this.lead, this.tools, this.pill, this.go, this.feed);
 
-    // ---- the side pane (one inset tile, as the source has) and the clear pane under it
-    const right = h('aside', 'rf-right', { 'aria-label': 'Beside it' });
-    art.appendChild(right);
+    // ---- the side pane: a heading, at most one feature set into it as a tile (a picture set into that), and its own rows
+    const gSide = this.gSide = h('aside', 'rf-group rf-g-side', { 'aria-label': 'Beside it' });
+    gMain.appendChild(gSide);
+    this.sidePane = pane(gSide, 'panel2', P[2]);
     this.sideTitle = h('div', 'rf-side-title');
-    right.appendChild(this.sideTitle);
-    right.appendChild(place(h('div', 'rf-tile', { 'data-glass': 'tile', 'aria-hidden': 'true' }), SOURCE.tile.rect[0], SOURCE.tile.rect[1], SOURCE.tile.rect[2] - SOURCE.tile.rect[0], SOURCE.tile.rect[3] - SOURCE.tile.rect[1]));
-    this.square = place(h('div', 'rf-square', { 'data-glass': 'square', 'aria-hidden': 'true' }), SOURCE.square.rect[0], SOURCE.square.rect[1], SOURCE.square.rect[2] - SOURCE.square.rect[0], SOURCE.square.rect[3] - SOURCE.square.rect[1]);
-    right.appendChild(this.square);
+    this.tile = h('div', 'rf-tile', { 'data-glass': 'tile', 'aria-hidden': 'true' });
+    this.square = h('div', 'rf-square', { 'data-glass': 'square', 'aria-hidden': 'true' });
     this.tileText = h('div', 'rf-tile-text');
-    right.appendChild(this.tileText);
-    this.side = h('div', 'rf-side');
-    right.appendChild(this.side);
-    const D = SOURCE.down;
-    right.appendChild(place(h('span', 'rf-abs', { 'data-glass': 'lens', 'aria-hidden': 'true' }), D.centre[0] - D.radius[0], D.centre[1] - D.radius[1], D.radius[0] * 2, D.radius[1] * 2));
-    this.more = hit(right, 'More', 1402, 775, 38, 37, [1405, 781, 32, 25]);
+    this.tileCustom = h('div', 'rf-tile-custom');
+    this.sideBody = h('div', 'rf-side');
+    this.moreLens = h('span', 'rf-abs', { 'data-glass': 'lens', 'aria-hidden': 'true' });
+    gSide.append(this.sideTitle, this.tile, this.square, this.tileText, this.tileCustom, this.sideBody, this.moreLens);
+    this.more = hit(gSide, 'More', 1402, 775, 38, 37, [1405, 781, 32, 25]);
     this.more.classList.add('rf-more');
-    this.more.addEventListener('click', () => { this.sideAt += 4; this.drawSide(); });
-    // (the pane under the side pane is the clearest of the four: its words are the white of words on clear glass)
+    this.more.addEventListener('click', () => { this.sideAt += this.perSide; this.drawSide(); });
+
+    // ---- the clear pane under it
+    const gFoot = this.gFoot = group('rf-g-foot');
+    gMain.appendChild(gFoot);
+    pane(gFoot, 'panel3', P[3]);
     this.foot = h('div', 'rf-foot rf-on-clear');
-    right.appendChild(this.foot);
+    gFoot.appendChild(this.foot);
+
+    // ---- one standalone pane, for a card that is a single thing to read and answer
+    this.solo = h('div', 'rf-solo', { 'data-glass': 'panel0' });
+    this.soloBody = h('div', 'rf-solo-in');
+    this.solo.appendChild(this.soloBody);
+    art.appendChild(this.solo);
+
+    // ---- the one action (the source's Compose): on the navigation frame, in a frame's foot, or a standalone pane's own button
+    this.act = h('button', 'rf-act rf-on-clear', { type: 'button', 'data-glass': 'action' });
+    this.actIcon = h('span', 'rf-ico');
+    this.actLabel = h('span', 'lab');
+    this.act.append(this.actIcon, this.actLabel);
+    this.act.insertAdjacentHTML('beforeend', '<svg class="ba-hold" preserveAspectRatio="none" aria-hidden="true"><rect x="1.5" y="1.5" rx="36" pathLength="100" stroke-dasharray="0 100"/></svg>');
+    this.ring = this.act.querySelector('.ba-hold rect') as SVGRectElement;
+    this.act.addEventListener('click', (e) => { e.stopPropagation(); this.spec?.primary.run(); });
+    this.hint = h('div', 'rf-hint rf-on-clear', { text: 'or raise both arms' });
+    art.append(this.act, this.hint);
 
     // (a press on the open water around the panes goes nowhere: nothing of the game is under the pointer while this is open)
-    el.addEventListener('pointerdown', (e) => { if (e.target === el || e.target === art) e.stopPropagation(); });
-    for (const t of ['mousedown', 'mousemove', 'wheel', 'touchstart', 'touchmove', 'contextmenu'] as const) el.addEventListener(t, (e) => e.stopPropagation());
-    if (typeof ResizeObserver === 'function') { this.ro = new ResizeObserver(() => this.fit()); this.ro.observe(el); }
+    for (const t of ['pointerdown', 'mousedown', 'mousemove', 'wheel', 'touchstart', 'touchmove', 'contextmenu'] as const) el.addEventListener(t, (e) => e.stopPropagation());
+    // (a window that crosses the width at which the side column is put away is drawn again: what the column carried moves into the large pane)
+    if (typeof ResizeObserver === 'function') { this.ro = new ResizeObserver(() => { if (!this.spec || !this.env) return; const was = this.compact; this.layout(this.spec); if (was !== this.compact) this.refresh(false); }); this.ro.observe(el); }
   }
 
   /** CSS pixels for one unit of the artboard: the glass is drawn at this scale while the shell is open */
   unit(): number { return this.scale; }
   get isOpen(): boolean { return !!this.env; }
   get current(): RefPage { return this.page; }
+  /** which panes the open page is made of (for a check to read) */
+  get composition(): Comp | null { return this.spec ? { ...this.spec.comp, side: this.spec.comp.side && !this.compact, foot: this.spec.comp.foot && !this.compact } : null; }
+  private get perSide(): number { return this.spec && this.spec.side && (this.spec.side.tile || this.spec.side.block) ? 3 : 5; }
 
-  private fit(): void {
+  /** place every pane for this page's composition, and fit what it uses of the artboard into the window */
+  private layout(s: PageSpec): void {
+    const c = s.comp;
     const W = this.el.clientWidth || window.innerWidth, H = this.el.clientHeight || window.innerHeight;
-    this.compact = W / H < ART.compactBelow;
+    // what of the artboard this composition uses; a window too narrow for it loses the side column, not its legibility
+    const left = c.solo || c.nav ? 0 : F[0] - 28;
+    const fullRight = c.solo || c.nav ? ART.w : F[2] + 28;
+    this.compact = !c.solo && W / H < 0.833 * (fullRight - left) / ART.h;
     this.el.classList.toggle('compact', this.compact);
-    const aw = this.compact ? ART.compactW : ART.w;
-    const s = this.scale = Math.min(W / aw, H / ART.h);
-    this.art.style.transform = `translate(${((W - aw * s) / 2).toFixed(2)}px, ${((H - ART.h * s) / 2).toFixed(2)}px) scale(${s.toFixed(5)})`;
-    // without the right column the main frame ends just past the large pane, and its header follows
-    const F = SOURCE.frame.rect, right = this.compact ? SOURCE.panels[1].rect[2] + 15 : F[2];
-    this.frame.style.width = `${right - F[0]}px`;
-    const dx = right - F[2];
-    this.gear.style.left = `${1412 + dx}px`;
-    this.gearLens.style.left = `${SOURCE.gear.centre[0] - SOURCE.gear.radius[0] + dx}px`;
-    this.back.style.right = `${ART.w - (1396 + dx)}px`;
+    const side = c.side && !this.compact, foot = c.foot && side;
+    const frameRight = this.compact ? P[1][2] + 15 : F[2];
+    const right = c.solo ? ART.w : frameRight + (c.nav && !this.compact ? ART.w - F[2] : 28);
+    const sc = this.scale = Math.min(W / (right - left), H / ART.h);
+    this.art.style.transform = `translate(${((W - (right - left) * sc) / 2 - left * sc).toFixed(2)}px, ${((H - ART.h * sc) / 2).toFixed(2)}px) scale(${sc.toFixed(5)})`;
     this.art.style.setProperty('--rf-k', this.api.large() ? '1.2' : '1');
+
+    this.gNav.hidden = c.solo || !c.nav;
+    this.gAccount.hidden = c.solo || !c.account;
+    this.gMain.hidden = c.solo;
+    this.solo.hidden = !c.solo;
+    this.gSide.hidden = !side;
+    this.gFoot.hidden = !foot;
+
+    // ---- the one action, and where it lives
+    const lens = SOURCE.post;
+    const inFoot = !c.solo && !c.nav;
+    if (c.solo) {
+      this.act.removeAttribute('data-glass'); this.act.classList.add('solo'); this.act.removeAttribute('style');
+      if (this.act.parentElement !== this.solo) this.solo.appendChild(this.act);
+      this.solo.appendChild(this.hint); this.hint.classList.add('solo'); this.hint.removeAttribute('style');
+    } else {
+      this.act.setAttribute('data-glass', 'action'); this.act.classList.remove('solo'); this.hint.classList.remove('solo');
+      if (this.act.parentElement !== this.art) this.art.append(this.act, this.hint);
+      const cx = inFoot ? (F[0] + frameRight) / 2 : lens.centre[0], cy = inFoot ? FOOTER_Y : lens.centre[1];
+      place(this.act, cx - lens.radius[0], cy - lens.radius[1], lens.radius[0] * 2, lens.radius[1] * 2);
+      if (inFoot) place(this.hint, cx + lens.radius[0] + 18, cy - 10, 220, 20); else place(this.hint, 54, 806, 276, 20);
+      this.hint.style.textAlign = inFoot ? 'left' : 'center';
+    }
+    if (c.solo) return;
+
+    // ---- the frame and its header
+    this.frame.style.width = `${frameRight - F[0]}px`;
+    place(this.gearLens, frameRight - 72.54, SOURCE.gear.centre[1] - SOURCE.gear.radius[1], SOURCE.gear.radius[0] * 2, SOURCE.gear.radius[1] * 2);
+    this.gear.style.left = `${frameRight - 73.21}px`;
+    this.back.style.left = `${frameRight - 89.21}px`;
+
+    // ---- the panes set into it: each present only when this page gives it something of its own
+    const x1 = side ? P[1][2] : this.compact ? P[1][2] : P[2][2];
+    const bottom = inFoot ? FEED_SHORT : P[1][3];
+    const top = c.lead ? P[1][1] : P[0][1];
+    this.leadPane.hidden = this.lead.hidden = this.tools.hidden = !c.lead;
+    if (c.lead) {
+      place(this.leadPane, P[0][0], P[0][1], x1 - P[0][0], P[0][3] - P[0][1]);
+      place(this.lead, P[0][0] + 13.1, P[0][1] + 9, x1 - P[0][0] - 26.2, (s.tools && s.tools.length) || s.pill || s.go ? 84 : 142);
+      this.tools.style.left = `${P[0][0] + 13.1}px`;
+      this.pill.style.left = `${x1 - (s.go ? 258.93 : 258.93)}px`;
+      this.go.style.left = `${x1 - 109.93}px`;
+    }
+    this.pill.hidden = !c.lead || !s.pill; this.go.hidden = !c.lead || !s.go;
+    place(this.feedPane, P[1][0], top, x1 - P[1][0], bottom - top);
+    place(this.feed, P[1][0] - 0.8, top, x1 - P[1][0] + 1.6, bottom - top);
+    if (side) {
+      const sb = foot ? P[2][3] : inFoot ? FEED_SHORT : P[3][3];
+      place(this.sidePane, P[2][0], P[2][1], P[2][2] - P[2][0], sb - P[2][1]);
+      const sd = s.side!;
+      this.sideTitle.hidden = !sd.title;
+      const t = sd.tile ?? null;
+      const ty = sd.title ? SOURCE.tile.rect[1] : P[2][1] + 21.5, th = t ? (t.height ?? SOURCE.tile.rect[3] - SOURCE.tile.rect[1]) : 0;
+      this.tile.hidden = !t; this.tileText.hidden = !t || !!t.custom; this.tileCustom.hidden = !t || !t.custom; this.square.hidden = !t || !!t.custom || !t.pic;
+      if (t) {
+        place(this.tile, SOURCE.tile.rect[0], ty, SOURCE.tile.rect[2] - SOURCE.tile.rect[0], th);
+        place(this.square, SOURCE.square.rect[0], ty + 12.95, SOURCE.square.rect[2] - SOURCE.square.rect[0], SOURCE.square.rect[3] - SOURCE.square.rect[1]);
+        place(this.tileText, t.pic ? 1260 : SOURCE.tile.rect[0] + 22, ty + 12, t.pic ? 172 : 268, th - 24);
+        place(this.tileCustom, SOURCE.tile.rect[0] + 10, ty + 10, SOURCE.tile.rect[2] - SOURCE.tile.rect[0] - 20, th - 20);
+      }
+      const by = t ? ty + th + 13 : sd.title ? P[2][1] + 62 : P[2][1] + 14;
+      const many = sd.items.length > this.perSide;
+      place(this.sideBody, P[2][0] + 8.5, by, P[2][2] - P[2][0] - 17, sb - by - (many ? 62 : 12));
+      this.moreLens.hidden = this.more.hidden = !many;
+      if (many) { place(this.moreLens, 1402.99, sb - 57.42, SOURCE.down.radius[0] * 2, SOURCE.down.radius[1] * 2); this.more.style.top = `${sb - 58.14}px`; }
+    }
   }
 
   /** the view of a card (cards.ts mounts it; the same element every time, so nothing blinks between pages) */
@@ -362,8 +463,8 @@ export class ReferenceShell {
     if (card.kind === 'notice') return 'notice';
     if (card.kind === 'credits') return 'credits';
     if (card.kind === 'menu') {
-      const p = ((card.data ?? {}) as { page?: MenuPage; group?: string }).page ?? 'menu';
-      if (p === 'bodies') return ((card.data ?? {}) as { group?: string }).group === 'craft' || this.wantCraft ? 'craft' : 'animals';
+      const p = ((card.data ?? {}) as { page?: MenuPage }).page ?? 'menu';
+      if (p === 'bodies') return this.wantCraft ? 'craft' : 'animals';
       if (p === 'help') return 'help';
       if (p === 'keys') return 'controls';
       if (p === 'gear') return 'settings';
@@ -371,7 +472,6 @@ export class ReferenceShell {
     }
     return 'plain';
   }
-  private wantCraft = false;
 
   /** go to a destination: through the card slot, so every style shows the same page */
   goTo(p: RefPage): void {
@@ -384,7 +484,7 @@ export class ReferenceShell {
     else if (p === 'help') m.go('help');
     else if (p === 'settings') m.go('gear');
     const i = NAV.findIndex((n) => n.id === p);
-    if (i >= 0) this.navBtns[i].focus({ preventScroll: true });
+    if (i >= 0 && !this.gNav.hidden) this.navBtns[i].focus({ preventScroll: true });
     else if (p === 'settings') this.gear.focus({ preventScroll: true });
   }
 
@@ -394,80 +494,108 @@ export class ReferenceShell {
     const a = document.activeElement as HTMLElement | null;
     const ctl = keepFocus && a ? (a.closest('[data-ctl]') as HTMLElement | null) : null;
     const key = ctl ? ctl.dataset.ctl : null, v = a ? a.dataset.v : undefined;
-    const top = this.feed.scrollTop;
+    const top = this.feed.scrollTop, sideTop = this.sideBody.scrollTop;
     this.render();
-    this.feed.scrollTop = top;
+    this.feed.scrollTop = top; this.sideBody.scrollTop = sideTop;
     if (key) {
-      const again = this.feed.querySelector(`[data-ctl="${key}"]`) as HTMLElement | null;
+      const again = this.art.querySelector(`[data-ctl="${key}"]`) as HTMLElement | null;
       const target = again ? ((v !== undefined ? again.querySelector(`[data-v="${v}"]`) : null) ?? (again.matches('button, input') ? again : again.querySelector('button, input'))) as HTMLElement | null : null;
       target?.focus({ preventScroll: true });
     }
   }
   /** put the focus on a control of the page (after a change of style, on the choice that changed it) */
   focusControl(id: string): boolean {
-    const el = this.feed.querySelector(`[data-ctl="${id}"]`) as HTMLElement | null;
+    const el = this.art.querySelector(`[data-ctl="${id}"]`) as HTMLElement | null;
     const t = el ? ((el.querySelector('[aria-pressed="true"]') ?? (el.matches('button, input') ? el : el.querySelector('button, input'))) as HTMLElement | null) : null;
     if (t) { t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'nearest' }); }
     return !!t;
   }
 
   private render(): void {
-    this.fit();
     const s = this.spec = this.build();
-    // navigation: the chosen destination under the blue lens
-    NAV.forEach((_, i) => { if (s.nav === i) this.navBtns[i].setAttribute('aria-current', 'page'); else this.navBtns[i].removeAttribute('aria-current'); });
-    if (s.nav !== null) {
-      const H = SOURCE.home, y = SOURCE.navItems.y + s.nav * SOURCE.navItems.pitch + SOURCE.navItems.h / 2;
-      place(this.chosen, H.centre[0] - H.radius[0], y - H.radius[1], H.radius[0] * 2, H.radius[1] * 2);
-      this.chosen.hidden = false;
-    } else this.chosen.hidden = true;
-    this.gear.setAttribute('aria-pressed', String(this.page === 'settings'));
+    const c = s.comp;
     // the one action
     this.actIcon.innerHTML = GLYPHS[s.primary.icon] ?? GLYPHS.play;
     this.actLabel.textContent = s.primary.label;
     this.act.setAttribute('aria-label', s.primary.label);
-    // who you are
-    const who = this.api.menu.who(), cam = this.api.camera.state();
-    const body = cam.source === 'none' ? 'Keys and pointer' : cam.phase === 'ready' ? 'Your body is playing' : 'Finding you…';
-    this.whoBtn.setAttribute('aria-label', `You are the ${who.name}. Be something else`);
-    this.whoBtn.innerHTML = `<span class="pic">${dotSvg(dotForBody(who.id, who.kind))}</span><span class="n">${esc(who.name)}</span><span class="s">${esc(body)}</span>`;
     this.hint.hidden = !this.api.menu.bodyLive();
+    if (c.solo) {
+      this.soloBody.replaceChildren(h('h2', '', { text: s.title }), ...(s.lead && s.lead.p ? [h('p', 'sub', { text: s.lead.p })] : []), ...s.rows);
+      this.layout(s);
+      return;
+    }
+    // navigation: the chosen destination under the blue lens
+    NAV.forEach((_, i) => { if (s.nav === i) this.navBtns[i].setAttribute('aria-current', 'page'); else this.navBtns[i].removeAttribute('aria-current'); });
+    if (s.nav !== null) {
+      const Hm = SOURCE.home, y = SOURCE.navItems.y + s.nav * SOURCE.navItems.pitch + SOURCE.navItems.h / 2;
+      place(this.chosen, Hm.centre[0] - Hm.radius[0], y - Hm.radius[1], Hm.radius[0] * 2, Hm.radius[1] * 2);
+      this.chosen.hidden = false;
+    } else this.chosen.hidden = true;
+    this.gear.setAttribute('aria-pressed', String(this.page === 'settings'));
+    // who you are
+    if (c.account) {
+      const who = this.api.menu.who(), cam = this.api.camera.state();
+      const body = cam.source === 'none' ? 'Keys and pointer' : cam.phase === 'ready' ? 'Your body is playing' : 'Finding you…';
+      this.whoBtn.setAttribute('aria-label', `You are the ${who.name}. Be something else`);
+      this.whoBtn.innerHTML = `<span class="pic">${dotSvg(dotForBody(who.id, who.kind))}</span><span class="n">${esc(who.name)}</span><span class="s">${esc(body)}</span>`;
+    }
     // header
     this.title.innerHTML = `<span>${esc(s.title)}</span>${s.sub ? `<small>${esc(s.sub)}</small>` : ''}`;
     // upper pane
-    this.lead.innerHTML = `<h2>${esc(s.lead.h)}</h2>${s.lead.p ? `<p>${esc(s.lead.p)}</p>` : ''}`;
-    this.tools.replaceChildren(...(s.tools ?? []));
-    this.tools.classList.toggle('wide', !s.pill && !s.go);
-    this.pill.hidden = !s.pill; this.go.hidden = !s.go;
-    if (s.pill) { (this.pill.querySelector('.cap') as HTMLElement).textContent = s.pill.text; this.pill.setAttribute('aria-label', s.pill.text); }
-    this.pill.classList.toggle('wide', !!s.pill && !s.go);
-    if (s.go) { (this.go.querySelector('.cap') as HTMLElement).textContent = s.go.text; this.go.setAttribute('aria-label', s.go.text); }
-    // large pane
-    this.feed.replaceChildren(...s.rows);
+    if (c.lead && s.lead) {
+      this.lead.replaceChildren(h('h2', '', { text: s.lead.h }), ...(s.lead.p ? [h('p', '', { text: s.lead.p })] : []), ...(s.lead.extra ? [s.lead.extra] : []));
+      this.tools.replaceChildren(...(s.tools ?? []));
+      this.tools.classList.toggle('wide', !s.pill && !s.go);
+      if (s.pill) { (this.pill.querySelector('.cap') as HTMLElement).textContent = s.pill.text; this.pill.setAttribute('aria-label', s.pill.text); }
+      this.pill.classList.toggle('wide', !!s.pill && !s.go);
+      if (s.go) { (this.go.querySelector('.cap') as HTMLElement).textContent = s.go.text; this.go.setAttribute('aria-label', s.go.text); }
+    }
+    // large pane (in a window too narrow for the side column, what that column and the pane under it carry is here instead: nothing is lost)
+    this.layout(s);
+    this.feed.replaceChildren(...s.rows, ...(this.compact ? this.folded(s) : []));
     this.feed.setAttribute('aria-label', s.title);
     this.feed.scrollTop = 0;
     // side
-    this.sideTitle.textContent = s.side.title;
-    this.square.innerHTML = s.tile.pic;
-    this.tileText.innerHTML = `<b>${esc(s.tile.title)}</b><span>${esc(s.tile.text)}</span>`;
-    this.drawSide();
-    this.foot.replaceChildren(...s.foot.map((f) => (typeof f === 'string' ? h('span', '', { text: f }) : f)));
+    if (c.side && s.side) {
+      const sd = s.side;
+      this.sideTitle.textContent = sd.title;
+      if (sd.tile) {
+        this.square.innerHTML = sd.tile.pic ?? '';
+        this.tileText.innerHTML = `${sd.tile.big ? `<i>${esc(sd.tile.big)}</i>` : ''}<b>${esc(sd.tile.title)}</b><span>${esc(sd.tile.text)}</span>`;
+        this.tileCustom.replaceChildren(...(sd.tile.custom ? [sd.tile.custom] : []));
+      }
+    }
+    if (c.foot && !this.compact) this.foot.replaceChildren(...(s.foot ?? []).map((f) => (typeof f === 'string' ? h('span', '', { text: f }) : f)));
+    if (c.side && s.side && !this.compact) this.drawSide();
+  }
+
+  /** the side pane's and the clear pane's content as rows of the large pane */
+  private folded(s: PageSpec): HTMLElement[] {
+    const out: HTMLElement[] = [];
+    const sd = s.comp.side ? s.side : null;
+    if (sd) {
+      if (sd.title) out.push(head(sd.title));
+      if (sd.tile && sd.tile.custom) { const r = row(''); r.querySelector('.txt')!.appendChild(sd.tile.custom); out.push(r); }
+      else if (sd.tile) out.push(row(`<h3>${sd.tile.big ? `${esc(sd.tile.big)} ` : ''}${esc(sd.tile.title)}</h3><p class="dim">${esc(sd.tile.text)}</p>`, { av: sd.tile.pic ?? '' }));
+      if (sd.block && sd.block.classList.contains('rf-side-rows')) out.push(...(Array.from(sd.block.children) as HTMLElement[]));
+      else if (sd.block) { const r = h('div', 'rf-row'); r.appendChild(sd.block); out.push(r); }
+      for (const it of sd.items) out.push(row(`<h3>${esc(it.b)}</h3><p>${esc(it.t)}</p>`, { right: it.run ? opts([opt('Open', it.run)]) : null }));
+    }
+    if (s.comp.foot && s.foot) { const r = h('div', 'rf-row'); for (const f of s.foot) r.appendChild(typeof f === 'string' ? h('p', '', { text: f }) : f); out.push(r); }
+    return out;
   }
 
   private drawSide(): void {
     const s = this.spec;
-    if (!s) return;
-    const items = s.side.items;
+    if (!s || !s.side) return;
+    const items = s.side.items, per = this.perSide;
     if (this.sideAt >= items.length) this.sideAt = 0;
-    const show = items.slice(this.sideAt, this.sideAt + 4);
-    this.side.replaceChildren(...show.map((it) => {
+    const show = items.slice(this.sideAt, this.sideAt + per);
+    this.sideBody.replaceChildren(...(s.side.block ? [s.side.block] : []), ...show.map((it) => {
       const el = h('div', 'it', { html: `<b>${esc(it.b)}</b><span>${esc(it.t)}</span>` });
       if (it.run) { const b = hit(el, it.b, 0, 0, 45, 38, [1406, 340, 34, 18]); b.style.left = 'auto'; const g = b.querySelector('.rf-g') as HTMLElement; g.style.left = '5px'; g.style.top = '10px'; b.addEventListener('click', it.run); }
       return el;
     }));
-    const many = items.length > 4;
-    this.more.hidden = !many;
-    (this.more.previousElementSibling as HTMLElement).hidden = !many;
   }
 
   /** once a frame while open: both arms raised and held presses the one action */
@@ -480,135 +608,145 @@ export class ReferenceShell {
     if (fired) this.spec?.primary.run();
   }
 
-  // ------------------------------------------------------------------ the pages
+  // ------------------------------------------------------------------ the pages: what each is made of, and what each pane carries
 
   private build(): PageSpec {
     const api = this.api, m = api.menu, env = this.env!, card = this.card!;
     const who = m.who();
     const verb = who.kind === 'fly' || who.kind === 'bird' ? 'Fly' : who.kind === 'row' ? 'Row' : 'Swim';
-    const resume = { label: `Back to the bay`, icon: 'play', run: () => env.dismiss() };
-    const whoTile = { pic: dotSvg(dotForBody(who.id, who.kind)), title: `You are the ${who.name.toLowerCase()}`, text: m.activeLine() };
-    const tideSide = (): { b: string; t: string }[] => { const t = m.tide(); return [{ b: `${t.minutes} active minutes this week`, t: t.words }, ...t.marks.map((k) => ({ b: `${k.minutes} minutes: ${k.label}`, t: k.reached ? 'Reached this week.' : 'Still ahead this week. Nothing is lost by leaving it.' }))]; };
-    const privacy = api.camera.allowed ? 'The camera picture stays on this computer. Nothing of it is sent or kept.' : 'No camera is used here. Keys and the pointer do everything.';
-    const footLinks = (): HTMLElement => opts([opt('Help', () => this.goTo('help')), opt('Controls', () => this.goTo('controls')), opt('Settings', () => this.goTo('settings'))], 'left');
+    const resume = { label: 'Back to the bay', icon: 'play', run: () => env.dismiss() };
+    const cap = (x: string): string => x.charAt(0).toUpperCase() + x.slice(1);
+    /** "This week": a heading, the week's figure as the feature with the next mark's picture set into it, the bar and the marks on the pane */
+    const week = (t: TideCardModel, extra: { b: string; t: string }[] = []): SideSpec => {
+      const next = t.marks.find((k) => !k.reached) ?? t.marks[t.marks.length - 1];
+      return {
+        title: 'This week',
+        tile: { pic: next.id === 'lighthouse' ? dotSvg('lighthouse') : next.id === 'harbour' ? dotSvg('harbour') : dotSvg(dotForEntry('mark')), big: String(t.minutes), title: 'active minutes', text: t.weeks > 1 ? `${t.weeks} weeks kept` : t.kept ? 'The tide is in' : 'this week' },
+        block: tideBar(t, { big: false, days: true, words: true }),
+        items: [...extra, ...t.marks.map((k) => ({ b: `${k.minutes} minutes: ${k.label}`, t: k.reached ? 'Reached this week.' : 'Still ahead. Nothing is lost by leaving it.' }))],
+      };
+    };
 
     switch (this.page) {
+      // ---- Today: the whole of the source's arrangement. Navigation, who you are, today's current in the upper pane,
+      // what there is to do in the large one, this week beside it, the camera under that.
       case 'today': {
         const d = card.kind === 'today' && card.data ? (card.data as TodayCardData) : api.today();
         const t = d.model;
-        const start = (): void => { if (card.kind === 'today') env.act(d.bodyLive || !d.camera ? 'start' : 'start', {}); else env.dismiss(); };
+        const start = (): void => { if (card.kind === 'today') env.act('start', {}); else env.dismiss(); };
+        const camera = (): void => { if (card.kind === 'today') env.act('camera', {}); else { env.dismiss(); api.camera.want(); } };
         const rows: HTMLElement[] = [];
-        const tide = row('');
-        tide.querySelector('.txt')!.appendChild(tideBar(t.tide, { big: true, days: true, words: false }));
-        rows.push(tide);
-        if (t.hasCurrent) {
-          rows.push(row(`<h3>Today's current</h3><p class="dim">${esc(t.conditions || 'How long, and how lively. Change it any time.')}</p>`, {
-            right: opts([...t.lengths.map((l) => opt(l.id.charAt(0).toUpperCase() + l.id.slice(1), () => { d.setLength(l.id); m.openToday(); }, { pressed: l.id === t.length, sub: `${l.minutes} min` }))]),
-          }));
-          if (t.moods.length > 1) rows.push(row(`<h3>How lively</h3>${t.offer ? `<p class="dim">A ${esc(t.offer)} current is on offer today, only if you want it.</p>` : ''}`, { right: opts(t.moods.map((mood) => opt(mood.charAt(0).toUpperCase() + mood.slice(1), () => { d.setMood(mood); m.openToday(); }, { pressed: mood === t.mood }))) }));
-        }
         rows.push(row(`<h3>You are the ${esc(d.who.name.toLowerCase())}</h3><p class="dim">${d.canChoose ? 'Be any animal or take any craft, whenever you like. Nothing has to be earned first.' : 'The dolphin is here in every build.'}</p>`, {
           av: dotSvg(dotForBody(d.who.id, d.who.kind)), right: d.canChoose ? opts([opt('Animals', () => this.goTo('animals')), opt('Aircraft and boats', () => this.goTo('craft'))]) : null,
         }));
         if (t.logLine || t.next) rows.push(row(`<h3>The log</h3><p>${esc(t.logLine || t.next)}</p>${t.logLine && t.next ? `<p class="dim">${esc(t.next)}</p>` : ''}`, { av: dotSvg(dotForEntry('place')), right: opts([opt('Open the log', () => this.goTo('log'))]) }));
-        const acts = m.actions();
-        if (acts.length) rows.push(row('<h3>In the bay now</h3><p class="dim">What the bay offers this minute.</p>', { right: opts(acts.filter(([, a]) => a.visible !== false).map(([id, a]) => opt(id === 'finish' ? 'Finish, and see what you did' : a.label, () => { env.dismiss(); a.onPress(); }, { ...(a.pressed !== undefined ? { pressed: a.pressed } : {}), attrs: { 'data-act': id } }))) }));
-        if (d.camera && !d.bodyLive) rows.push(row('<h3>Play with your body</h3><p class="dim">Turn the camera on and the game follows your shoulders, your kick and your arms. Seated works too.</p>', { av: icon('camera'), right: opts([opt('Turn the camera on', () => { if (card.kind === 'today') env.act('camera', {}); else { env.dismiss(); api.camera.want(); } })]) }));
+        const acts = m.actions().filter(([, a]) => a.visible !== false);
+        if (acts.length) rows.push(row('<h3>In the bay now</h3><p class="dim">What the bay offers this minute.</p>', { right: opts(acts.map(([id, a]) => opt(id === 'finish' ? 'Finish, and see what you did' : a.label, () => { env.dismiss(); a.onPress(); }, { ...(a.pressed !== undefined ? { pressed: a.pressed } : {}), attrs: { 'data-act': id } }))) }));
         if (t.coming) rows.push(row(`<p class="dim">${esc(t.coming)}</p>`));
+        const moods = t.moods;
         return {
+          comp: comp({ account: true, lead: t.hasCurrent, side: true, foot: d.camera }),
           nav: 0, title: 'Today', sub: /^\d{4}-\d\d-\d\d$/.test(t.date) ? dayWords(t.date) : t.date,
-          lead: { h: t.hasCurrent ? 'Today\'s current' : t.welcomeBack ? 'Welcome back to the bay' : 'The bay', p: t.tide.words },
-          tools: [tool('Help', () => this.goTo('help')), tool('The log', () => this.goTo('log')), tool('Controls', () => this.goTo('controls'))],
-          pill: d.canChoose ? { text: `${d.who.name}`, run: () => this.goTo('animals') } : null,
-          go: null, rows, tile: whoTile, side: { title: 'This week', items: tideSide() }, foot: [privacy],
+          lead: t.hasCurrent ? { h: 'Today\'s current', p: t.conditions || (t.offer ? `A ${t.offer} current is on offer today, only if you want it.` : 'How long, and how lively. Change it any time.') } : null,
+          tools: t.lengths.map((l) => tool(cap(l.id), () => { d.setLength(l.id); m.openToday(); }, { pressed: l.id === t.length, sub: `${l.minutes} min` })),
+          pill: moods.length > 1 ? { text: cap(t.mood), run: () => { d.setMood(moods[(moods.indexOf(t.mood) + 1) % moods.length]); m.openToday(); } } : null,
+          go: null, rows, side: week(t.tide),
+          foot: d.bodyLive ? ['Your body is playing. The camera picture stays on this computer: nothing of it is sent or kept.']
+            : [h('span', '', { text: 'Play with your body: the game follows your shoulders, your kick and your arms. The picture stays on this computer.' }), opts([opt('Turn the camera on', camera)], 'left')],
           primary: { label: verb, icon: 'play', run: start },
         };
       }
+      // ---- What to be: the navigation and the frame; the list in one pane, who you are now as the feature beside it
       case 'animals': case 'craft': {
         const all = m.bodies();
         const isCraft = (b: { kind: string }): boolean => b.kind === 'fly' || b.kind === 'row';
         const list = all.filter((b) => (this.page === 'craft' ? isCraft(b) : !isCraft(b)));
+        const now = all.find((b) => b.current) ?? null;
         const rows: HTMLElement[] = list.map((b) => row(`<h3>${esc(b.name)}${b.current ? '<span class="meta">you, now</span>' : ''}</h3><p>${esc(b.line)}</p>`, {
           av: dotSvg(dotForBody(b.id, b.kind)),
           right: opts([opt(b.current ? 'You are this' : `Be the ${b.name.toLowerCase()}`, () => { if (!b.current) { m.chooseBody(b.id); m.go('bodies'); } }, { pressed: b.current, attrs: { 'data-body': b.id } })]),
         }));
         if (!list.length) rows.push(row(this.page === 'craft' ? '<h3>No aircraft or boats in this build</h3><p class="dim">The seaplanes and the rowing boat arrive with their own parts of the game. The dolphin is always here.</p>' : '<h3>No other animals in this build</h3>'));
+        rows.push(row('<p class="dim">Choose anything here at any time. Nothing has to be earned, and no exercise is asked for first.</p>'));
         return {
+          comp: comp({ side: true }),
           nav: this.page === 'craft' ? 2 : 1, title: this.page === 'craft' ? 'Aircraft and boats' : 'Animals', sub: 'What to be',
-          lead: { h: `You are the ${who.name.toLowerCase()}`, p: 'Choose anything here at any time. Nothing has to be earned, and no exercise is asked for first.' },
-          tools: [tool('Animals', () => this.goTo('animals'), { pressed: this.page === 'animals' }), tool('Aircraft and boats', () => this.goTo('craft'), { pressed: this.page === 'craft' })],
-          pill: null, go: null, rows, tile: whoTile,
-          side: { title: 'How it moves', items: m.help().body.slice(0, 8).map((f) => ({ b: f.move, t: f.does })) },
-          foot: [footLinks()], primary: resume,
+          rows,
+          side: { title: 'You are now', tile: { pic: dotSvg(dotForBody(who.id, who.kind)), title: who.name, text: now ? now.line : m.activeLine() }, items: m.help().body.map((f) => ({ b: f.move, t: f.does })) },
+          primary: resume,
         };
       }
+      // ---- Controls: how you play in the large pane, every key beside it
       case 'controls': {
         const g = m.gear().filter((s) => s.id === 'play' || s.id === 'wings' || s.id === 'aircraft');
         const help = m.help();
-        const rows = gearRows(g, () => this.refresh());
-        rows.push(head('Keys, mouse and pad', `for the ${who.name.toLowerCase()}`));
-        const keys = h('div', 'rf-row');
-        keys.appendChild(h('dl', 'rf-keys', { html: help.keys.map((k) => `<dt>${esc(k.keys)}</dt><dd>${esc(k.does)}</dd>`).join('') || '<dd>Everything is done with the body in this build.</dd>' }));
-        rows.push(keys);
+        const keys = h('dl', 'rf-keys', { html: help.keys.map((k) => `<dt>${esc(k.keys)}</dt><dd>${esc(k.does)}</dd>`).join('') || '<dd>Everything is done with the body in this build.</dd>' });
         return {
+          comp: comp({ side: true }),
           nav: 3, title: 'Controls', sub: `for the ${who.name.toLowerCase()}`,
-          lead: { h: 'How you play', p: 'Your shoulders steer in every body. A keyboard always works beside it.' },
-          tools: g.map((s) => tool(s.title, () => this.feed.querySelector(`#rf-sec-${s.id}`)?.scrollIntoView({ block: 'start' }))).concat([tool('Keys', () => keys.scrollIntoView({ block: 'start' }))]),
-          pill: null, go: null, rows, tile: whoTile,
-          side: { title: 'With your body', items: help.body.map((f) => ({ b: f.move, t: f.does })) },
-          foot: [privacy], primary: resume,
+          rows: gearRows(g, () => this.refresh()),
+          // (beside the settings: every key for this body, then what the body itself does, which is how most of it is steered)
+          side: { title: 'Keys and moves', block: h('div', 'rf-side-pad', {}, keys), items: help.body.map((f) => ({ b: f.move, t: f.does })) },
+          primary: resume,
         };
       }
+      // ---- Help: the moves as pictures; "before you move" beside them as the feature, a figure set into it
       case 'help': {
         const help = m.help();
         const figs = h('div', 'rf-figs');
-        for (const f of help.body) { const r = h('div', 'rf-row', { html: `<span class="fig">${figureSvg(f.figure)}</span><h3>${esc(f.move)}</h3><p>${esc(f.does)}</p>` }); figs.appendChild(r); }
+        for (const f of help.body) figs.appendChild(h('div', 'rf-row', { html: `<span class="fig">${figureSvg(f.figure)}</span><h3>${esc(f.move)}</h3><p>${esc(f.does)}</p>` }));
         const rows: HTMLElement[] = [head(help.title || `The ${who.name.toLowerCase()}`, 'what your body does'), figs];
         if (help.note) rows.push(row(`<p>${esc(help.note)}</p>`));
-        rows.push(row('<h3>Before you move</h3><p class="dim">Two steps of clear floor all round you. Stand back until the camera can see your knees; seated works too. Go as gently as you like, and stop if anything hurts.</p>', { av: figureSvg('arms-out') }));
         return {
+          comp: comp({ side: true }),
           nav: 5, title: 'Help', sub: `the ${who.name.toLowerCase()}`,
-          lead: { h: 'What to do, in pictures', p: 'Every move is shown as a body. Keys are under Controls.' },
-          tools: [tool('Keys and controls', () => this.goTo('controls')), tool('Credits', () => m.gear().find((s) => s.id === 'progress')?.controls.find((c) => c.id === 'credits' && c.kind === 'button') ? (m.gear().find((s) => s.id === 'progress')!.controls.find((c) => c.id === 'credits') as { press(): void }).press() : undefined)],
-          pill: null, go: null, rows, tile: whoTile,
-          side: { title: 'Keys', items: help.keys.slice(0, 12).map((k) => ({ b: k.keys, t: k.does })) },
-          foot: [privacy], primary: resume,
+          rows,
+          side: {
+            title: 'Before you move', tile: { pic: figureSvg('arms-out'), title: 'Make a little room', text: 'Two steps of clear floor all round you.' },
+            items: [{ b: 'Stand back', t: 'Until the camera can see your knees. Seated works too.' }, { b: 'Go as gently as you like', t: 'Stop if anything hurts. The first minute is easy on purpose.' }, { b: 'Keys', t: 'Every key, and how you steer, is under Controls.', run: () => this.goTo('controls') }],
+          },
+          primary: resume,
         };
       }
+      // ---- Settings: how it looks and sounds in the large pane; today's current and your own progress file beside it
       case 'settings': {
-        const order = ['look', 'sound', 'current', 'progress'];
-        const g = m.gear().filter((s) => s.id !== 'play' && s.id !== 'wings' && s.id !== 'aircraft').sort((a, b) => (order.indexOf(a.id) + 99) % 99 - (order.indexOf(b.id) + 99) % 99);
+        const all = m.gear();
+        const main = ['look', 'sound'].map((id) => all.find((s) => s.id === id)).filter((s): s is GearSection => !!s);
+        const beside = ['current', 'progress'].map((id) => all.find((s) => s.id === id)).filter((s): s is GearSection => !!s);
+        const block = h('div', 'rf-side-rows');
+        for (const r of gearRows(beside, () => this.refresh(), true)) block.appendChild(r);
         return {
+          comp: comp({ side: beside.length > 0 }),
           nav: null, title: 'Settings', sub: 'kept on this computer',
-          lead: { h: 'Settings', p: 'How it looks and sounds, today\'s current, and your own progress file.' },
-          tools: g.map((s) => tool(s.title, () => this.feed.querySelector(`#rf-sec-${s.id}`)?.scrollIntoView({ block: 'start' }))),
-          pill: null, go: null, rows: gearRows(g, () => this.refresh()), tile: whoTile,
-          side: { title: 'Also here', items: [{ b: 'Controls', t: 'Steering, help with the dolphin, aircraft and wings, and every key.', run: () => this.goTo('controls') }, { b: 'Help', t: 'What your body does, in pictures.', run: () => this.goTo('help') }, { b: 'The log', t: 'What you have found around the bay.', run: () => this.goTo('log') }] },
-          foot: ['Glass Style changes only how the interface is drawn. The game, your progress and light or dark stay as they are.'], primary: resume,
+          rows: gearRows(main, () => this.refresh()),
+          side: beside.length ? { title: '', block, items: [] } : null,
+          primary: resume,
         };
       }
+      // ---- The log: what is found so far in the upper pane, the entries in the large one, the bay itself as the feature beside them
       case 'log': {
-        const d = card.data && (card.kind === 'log') ? (card.data as LogCardData) : api.log();
+        const d = card.data && card.kind === 'log' ? (card.data as LogCardData) : api.log();
         const L = logModel({ view: d.view ?? null, guide: d.guide ?? null, pages: d.pages });
         const rows: HTMLElement[] = [];
-        if (d.chart) { const r = row(`<h3>The bay</h3><p class="dim">${L.found} of ${L.total} places found. ${esc(L.nextLine)}</p>`); r.querySelector('.txt')!.appendChild(h('div', 'rf-chart', { html: chartSvg(d.chart) })); rows.push(r); }
-        else rows.push(row(`<h3>${L.found} of ${L.total} places found</h3><p class="dim">${esc(L.nextLine)}</p>`));
         for (const c of L.chapters) {
           rows.push(head(c.name, `${c.found} of ${c.total}`));
           for (const e of c.entries) rows.push(row(`<h3>${esc(e.name ?? e.shape)}${e.when ? `<span class="meta">${esc(/^\d{4}-\d\d-\d\d$/.test(e.when) ? dayWords(e.when) : e.when)}</span>` : ''}</h3><p${e.text ? '' : ' class="dim"'}>${esc(e.text ?? 'Not found yet.')}</p>`, { av: dotSvg(dotForEntry(e.kind, e.id)) }));
         }
-        for (const p of L.pages) {
-          rows.push(head(p.title));
-          rows.push(row(`<dl class="rf-keys">${p.rows.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`));
-        }
+        if (!rows.length) rows.push(row('<p class="dim">Nothing is written here yet. The bay fills it in as you find things.</p>'));
+        const items = L.pages.flatMap((p) => p.rows.map(([a, b]) => ({ b: a, t: `${p.title}: ${b}` })));
+        const chart = d.chart ? h('div', 'rf-chart', { html: chartSvg(d.chart) }) : null;
         return {
-          nav: 4, title: 'The log', sub: `${L.found} of ${L.total} places`,
-          lead: { h: 'What you have found', p: L.nextLine },
+          comp: comp({ lead: true, side: !!chart || items.length > 0 }),
+          nav: 4, title: 'The log', sub: '',
+          lead: { h: `${L.found} of ${L.total} places found`, p: L.nextLine },
           tools: L.chapters.slice(0, 4).map((c) => tool(c.name, () => Array.from(this.feed.querySelectorAll('.rf-head')).find((x) => x.textContent?.startsWith(c.name))?.scrollIntoView({ block: 'start' }))),
-          pill: null, go: null, rows, tile: { pic: dotSvg(dotForEntry('place')), title: `${L.found} of ${L.total}`, text: 'places found around the bay' },
-          side: { title: 'This week', items: tideSide() }, foot: [footLinks()], primary: resume,
+          rows,
+          side: { title: chart ? 'The bay' : 'Marks and records', tile: chart ? { title: '', text: '', custom: chart, height: 268 } : null, items },
+          primary: resume,
         };
       }
+      // ---- The end of a session: one frame, no navigation. What you did in the upper pane, the moment and the two
+      // questions in the large one, this week beside it, and the one action in the frame's own foot.
       case 'ending': {
         const d = (card.data ?? {}) as EndingDataLike;
         const E = endingModel(d);
@@ -616,32 +754,51 @@ export class ReferenceShell {
         const actions = card.actions && card.actions.length ? card.actions : [{ id: 'done', label: 'Done for now', primary: true }];
         const main = actions.find((a) => a.primary) ?? actions[actions.length - 1];
         const rows: HTMLElement[] = [];
-        if (E.did.stats.length) rows.push(row(`<div class="rf-stats" style="margin-top:0">${E.did.stats.map((s) => `<div><b>${esc(s.value)}</b><span>${esc(s.label)}</span></div>`).join('')}</div>`));
-        if (E.moment) rows.push(row(`<h3>${esc(E.moment.value)} ${esc(E.moment.unit)}<span class="meta">${esc(E.moment.what)}</span></h3>${E.moment.image ? `<img class="rf-moment" alt="" src="${esc(E.moment.image)}">` : ''}`));
-        const tide = row('');
-        tide.querySelector('.txt')!.appendChild(tideBar(E.tide, { big: true, days: true, words: true }));
-        rows.push(tide);
+        if (E.moment) {
+          // the best moment is the feature of this pane: a tile set into it, its picture set into the tile
+          const t = h('div', 'rf-mtile', { 'data-glass': 'tile' });
+          if (E.moment.image) t.appendChild(h('div', 'pic', { 'data-glass': 'square' }, h('img', '', { alt: '', src: E.moment.image })));
+          t.appendChild(h('div', 'cap', { html: `<i>${esc(E.moment.value)} <small>${esc(E.moment.unit)}</small></i><span>${esc(E.moment.what)}</span>` }));
+          const r = h('div', 'rf-row'); r.appendChild(t); rows.push(r);
+        }
         if (E.log.lines.length || E.log.nextLine) rows.push(row(`${E.log.lines.map((l) => `<p><b>${esc(l.text)}</b></p>`).join('')}${E.log.nextLine ? `<p class="dim">${esc(E.log.nextLine)}</p>` : ''}`, { av: dotSvg(dotForEntry('place')) }));
+        const asks: Record<string, HTMLElement> = {};
         const ask = (key: string, q: string, words: string[]): HTMLElement => {
-          const el = opts([]);
+          const el = asks[key] = opts([]);
           words.forEach((w, i) => el.appendChild(opt(w, () => { got[key] = i + 1; for (const b of Array.from(el.querySelectorAll('button'))) b.setAttribute('aria-pressed', String(b.textContent === w)); }, { pressed: false })));
           return row(`<h3>${esc(q)}</h3><p class="dim">Only if you care to say.</p>`, { right: el });
         };
         rows.push(ask('felt', 'How did that feel?', ['Bad', 'Meh', 'Fine', 'Good', 'Great']));
         rows.push(ask('effort', 'How hard was it?', ['Easy', 'Light', 'Some', 'Hard', 'Max']));
         const ch = E.sealegs && E.sealegs.choice;
-        if (ch && d.chooseLook) rows.push(row(`<h3>${esc(ch.title)}</h3>`, { right: opts(ch.options.map((o) => opt(o.name, () => { d.chooseLook!(ch.level, o.id); }, { pressed: false }))) }));
+        if (ch && d.chooseLook) { const el = opts(ch.options.map((o) => opt(o.name, () => { if (d.chooseLook!(ch.level, o.id)) for (const b of Array.from(el.querySelectorAll('button'))) b.setAttribute('aria-pressed', String(b.textContent === o.name)); }, { pressed: false }))); rows.push(row(`<h3>${esc(ch.title)}</h3>`, { right: el })); }
         const others = actions.filter((a) => a !== main);
         if (others.length) rows.push(row('<h3>Or</h3>', { right: opts(others.map((a) => opt(a.label, () => env.act(a.id, got)))) }));
         if (E.next) rows.push(row(`<p class="dim">${esc(E.next)}</p>`));
+        const stats = h('div', 'rf-stats', { html: E.did.stats.map((s) => `<div><b>${esc(s.value)}</b><span>${esc(s.label)}</span></div>`).join('') });
         return {
+          comp: comp({ nav: false, lead: true, side: true }),
           nav: null, title: E.welcomeBack ? 'Welcome back' : 'Today\'s swim', sub: '',
-          lead: { h: `${E.did.value} ${E.did.unit}`, p: E.did.sub }, tools: [], pill: null, go: null, rows,
-          tile: whoTile, side: { title: 'The tide', items: [{ b: `${E.tide.minutes} active minutes this week`, t: E.tide.words }, ...E.crossed.map((c) => ({ b: c, t: 'Reached with this swim.' }))] },
-          foot: [E.next || privacy], primary: { label: main.label, icon: 'check', run: () => env.act(main.id, got) },
-          key: (e) => { if (e.key >= '1' && e.key <= '5') { const k = got.felt === undefined ? 'felt' : 'effort'; got[k] = Number(e.key); const groups = this.feed.querySelectorAll('.rf-row .rf-opts'); const g = groups[k === 'felt' ? groups.length - (others.length ? 3 : 2) - (ch && d.chooseLook ? 1 : 0) : groups.length - (others.length ? 2 : 1) - (ch && d.chooseLook ? 1 : 0)]; if (g) Array.from(g.querySelectorAll('button')).forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === Number(e.key)))); return true; } return false; },
+          lead: { h: `${E.did.value} ${E.did.unit}`, p: E.did.sub, extra: E.did.stats.length ? stats : undefined }, tools: [],
+          rows, side: week(E.tide, E.crossed.map((c) => ({ b: c, t: 'Reached with this swim.' }))),
+          primary: { label: main.label, icon: 'check', run: () => env.act(main.id, got) },
+          key: (e) => {
+            if (e.key < '1' || e.key > '5') return false;
+            const k = got.felt === undefined ? 'felt' : 'effort';
+            got[k] = Number(e.key);
+            Array.from(asks[k].querySelectorAll('button')).forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === Number(e.key))));
+            return true;
+          },
         };
       }
+      // ---- Credits: a long list, the width of the frame
+      case 'credits': {
+        const groups = (card.data ? (card.data as CreditsData).groups : null) ?? api.credits();
+        const rows: HTMLElement[] = [];
+        for (const g of groups) { rows.push(head(g.title)); for (const r of g.rows) rows.push(row(`<h3>${esc(r.what)}${r.kind ? `<span class="meta">${esc(r.kind)}</span>` : ''}</h3><p>${esc(r.who)}</p>`)); }
+        return { comp: comp({}), nav: null, title: 'Credits', sub: 'who made what', rows, primary: resume };
+      }
+      // ---- A notice: one thing to read and answer, in one standalone pane
       case 'notice': {
         const rows = [
           row('<h3>Two steps of clear floor</h3><p>All round you, and nothing to trip on.</p>', { av: figureSvg('arms-out') }),
@@ -649,14 +806,9 @@ export class ReferenceShell {
           row('<h3>Go as gently as you like</h3><p>Stop if anything hurts. The first minute is easy on purpose.</p>', { av: figureSvg('rest') }),
         ];
         const a = (card.actions ?? []).find((x) => x.primary) ?? { id: 'ok', label: 'Ready' };
-        return { nav: null, title: 'Before you move', lead: { h: 'Make a little room', p: 'Read once, before the camera is first turned on.' }, tools: [], pill: null, go: null, rows, tile: whoTile, side: { title: 'The camera', items: [{ b: 'It stays here', t: privacy }] }, foot: [privacy], primary: { label: a.label, icon: 'check', run: () => env.act(a.id, {}) } };
+        return { comp: comp({ nav: false, solo: true }), nav: null, title: 'Make a little room', lead: { h: '', p: 'Before you move. Read once, before the camera is first turned on.' }, rows, primary: { label: a.label, icon: 'check', run: () => env.act(a.id, {}) } };
       }
-      case 'credits': {
-        const groups = (card.data ? (card.data as CreditsData).groups : null) ?? api.credits();
-        const rows: HTMLElement[] = [];
-        for (const g of groups) { rows.push(head(g.title)); for (const r of g.rows) rows.push(row(`<h3>${esc(r.what)}${r.kind ? `<span class="meta">${esc(r.kind)}</span>` : ''}</h3><p>${esc(r.who)}</p>`)); }
-        return { nav: null, title: 'Credits', lead: { h: 'Who made what', p: 'Every model, sound and material in the bay, and where it came from.' }, tools: [tool('Settings', () => this.goTo('settings'))], pill: null, go: null, rows, tile: whoTile, side: { title: 'This week', items: tideSide() }, foot: [footLinks()], primary: resume };
-      }
+      // ---- Another owner's card: the same standalone pane
       default: {
         const p = card.plain ?? { title: 'Tidewater' };
         const rows: HTMLElement[] = [];
@@ -665,8 +817,8 @@ export class ReferenceShell {
         const actions = card.actions ?? [];
         const main = actions.find((a) => a.primary) ?? actions[0] ?? null;
         const others = actions.filter((a) => a !== main);
-        if (others.length) rows.push(row('<h3>Or</h3>', { right: opts(others.map((a) => opt(a.label, () => env.act(a.id, {})))) }));
-        return { nav: null, title: p.title, sub: p.kicker ?? '', lead: { h: p.title, p: p.sub ?? '' }, tools: [], pill: null, go: null, rows, tile: whoTile, side: { title: 'This week', items: tideSide() }, foot: [privacy], primary: main ? { label: main.label, icon: 'check', run: () => env.act(main.id, {}) } : resume };
+        if (others.length) rows.push(row('', { right: opts(others.map((a) => opt(a.label, () => env.act(a.id, {})))) }));
+        return { comp: comp({ nav: false, solo: true }), nav: null, title: p.title, lead: { h: '', p: [p.kicker, p.sub].filter(Boolean).join(' · ') }, rows, primary: main ? { label: main.label, icon: 'check', run: () => env.act(main.id, {}) } : resume };
       }
     }
   }

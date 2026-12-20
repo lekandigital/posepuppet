@@ -1,7 +1,8 @@
 // Which glass style shows (07 Glass). Pure: tested in Node.
 
 /** original: Original Tidewater. astra, enhanced: Tidewater's own layout in the Astra material. reference: Astra
- *  Reference, the whole interface laid out as the Astra source page is, with nothing nested in glass. */
+ *  Reference, the interface laid out after the Astra source page: panes of glass stacked as it stacks them, each
+ *  carrying something of its own, and each page given the composition it needs. */
 export type GlassStyle = 'original' | 'astra' | 'enhanced' | 'reference';
 export const GLASS_STYLES: GlassStyle[] = ['original', 'astra', 'enhanced', 'reference'];
 export const GLASS_NAMES: Record<GlassStyle, string> = { original: 'Original', astra: 'Astra', enhanced: 'Enhanced', reference: 'Astra Reference' };

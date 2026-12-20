@@ -144,7 +144,8 @@ export function collectRegions(root: HTMLElement, dt: number, max = 48): GlassRe
     if (k.kind === 10) glares.add(el);
   }
   for (const rule of RULES) {
-    // Astra Reference: a pane carries its rows, choices and buttons on its own surface. Only what stands alone over the bay is glass besides.
+    // Astra Reference says for itself which of its elements are panes (data-glass), stacked as its source stacks them;
+    // nothing is made glass because of its class. Besides those, only what stands alone over the bay while playing.
     if (reference && !rule.play) continue;
     for (const el of Array.from(root.querySelectorAll(rule.sel))) {
       if ((el as HTMLElement).dataset.glass !== undefined) continue;

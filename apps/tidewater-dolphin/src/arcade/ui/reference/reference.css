@@ -6,8 +6,10 @@
    ready Post button), its type and its ink. Words, destinations and actions are Tidewater's.
    Every rule is under html[data-ba-glass='reference']: no other style can see this file.
    The glass itself is drawn under these elements by the compositor (ui/astra/), from the
-   data-glass attributes alone: a pane carries its words, icons, dividers and clear buttons
-   directly on its surface, and nothing set into it is given glass of its own. */
+   data-glass attributes alone. Panes are stacked as the source stacks them, and each one carries
+   something of its own (the rules are at the top of reference/shell.ts): the frame its header, a
+   pane its rows, a tile its feature, a square its picture. Each page takes the composition it
+   needs; reference/shell.ts places the panes, so the positions below are only starting places. */
 
 html[data-ba-glass='reference'] .rf { position: absolute; inset: 0; pointer-events: auto; overflow: hidden; opacity: 0; transition: opacity 0.13s ease-out; }
 html[data-ba-glass='reference'] .is-on > .rf, html[data-ba-glass='reference'] .rf.is-on { opacity: 1; }
@@ -21,6 +23,7 @@ html[data-ba-glass='reference'] :where(.rf-art) button:disabled { cursor: defaul
 html[data-ba-glass='reference'] .rf-art button:focus-visible, html[data-ba-glass='reference'] .rf-art [tabindex]:focus-visible, html[data-ba-glass='reference'] .rf-art input:focus-visible { outline: 2px solid #0876de; outline-offset: 2px; box-shadow: 0 0 0 5px #ffffffca; }
 html[data-ba-glass='reference'] .rf-abs { position: absolute; display: block; }
 html[data-ba-glass='reference'] .rf-pane { position: absolute; pointer-events: none; }
+html[data-ba-glass='reference'] .rf-group { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 
 /* ---- the source's clear button: nothing at rest, its coating under the pointer, pressed when chosen */
 html[data-ba-glass='reference'] .rf-hit { position: absolute; display: block; border-radius: 100px; }
@@ -66,7 +69,7 @@ html[data-ba-glass='reference'] .rf-who .s { position: absolute; left: 92px; top
 /* ---- the header of the main frame */
 html[data-ba-glass='reference'] .rf-title { position: absolute; left: 412px; top: 40px; height: 46px; display: flex; align-items: center; gap: 14px; margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -0.005em; white-space: nowrap; }
 html[data-ba-glass='reference'] .rf-title small { font-size: 15px; font-weight: 400; opacity: 0.95; }
-html[data-ba-glass='reference'] .rf-back { position: absolute; right: 140px; top: 42px; height: 42px; padding: 0 18px 0 14px !important; display: flex !important; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; white-space: nowrap; left: auto; }
+html[data-ba-glass='reference'] .rf-back { position: absolute; left: 1396px; top: 42px; height: 42px; transform: translateX(-100%); padding: 0 18px 0 14px !important; display: flex !important; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; white-space: nowrap; }
 html[data-ba-glass='reference'] .rf-back kbd { font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 4px 6px; border-radius: 6px; border: 1px solid #ffffffb0; text-shadow: none; }
 html[data-ba-glass='reference'] .rf-back .rf-ico { position: static; width: 20px; height: 20px; }
 
@@ -74,6 +77,7 @@ html[data-ba-glass='reference'] .rf-back .rf-ico { position: static; width: 20px
 html[data-ba-glass='reference'] .rf-lead { position: absolute; left: 411px; top: 106px; width: 670px; height: 84px; padding: 4px 14px; color: #0d345d; overflow: hidden; }
 html[data-ba-glass='reference'] .rf-lead h2 { margin: 0; font-size: calc(22px * var(--rf-k)); line-height: 1.25; font-weight: 650; }
 html[data-ba-glass='reference'] .rf-lead p { margin: 3px 0 0; font-size: calc(16px * var(--rf-k)); line-height: 1.35; }
+html[data-ba-glass='reference'] .rf-lead .rf-stats { margin-top: 14px; }
 html[data-ba-glass='reference'] .rf-tools.wide { width: 664px; }
 html[data-ba-glass='reference'] .rf-tools { position: absolute; left: 411px; top: 194px; width: 412px; height: 42px; display: flex; gap: 6px; align-items: stretch; }
 html[data-ba-glass='reference'] .rf-tools .rf-hit { position: relative; padding: 0 15px; display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; color: #14578a; white-space: nowrap; }
@@ -147,11 +151,24 @@ html[data-ba-glass='reference'] .rf-tile { position: absolute; left: 1131px; top
 html[data-ba-glass='reference'] .rf-square { position: absolute; left: 1141px; top: 191px; width: 105px; height: 107px; border-radius: 13.5px; display: grid; place-items: center; color: #1c5a96; pointer-events: none; }
 html[data-ba-glass='reference'] .rf-square svg { width: 70px; height: 70px; }
 html[data-ba-glass='reference'] .rf-tile-text { position: absolute; left: 1260px; top: 196px; width: 172px; height: 98px; display: flex; flex-direction: column; justify-content: center; pointer-events: none; }
+html[data-ba-glass='reference'] .rf-tile-text i { font-style: normal; font-size: 42px; font-weight: 650; line-height: 1; letter-spacing: -0.02em; color: #0d345d; }
 html[data-ba-glass='reference'] .rf-tile-text b { font-size: 18px; font-weight: 650; line-height: 1.2; }
+html[data-ba-glass='reference'] .rf-tile-custom { position: absolute; display: grid; place-items: center; color: #1c5a96; pointer-events: none; }
+html[data-ba-glass='reference'] .rf-tile-custom .rf-chart { margin: 0; max-width: none; width: 100%; height: 100%; }
+html[data-ba-glass='reference'] .rf-tile-custom svg { width: 100%; height: 100%; }
 html[data-ba-glass='reference'] .rf-tile-text span { font-size: 13px; line-height: 1.35; margin-top: 4px; opacity: 0.9; }
 html[data-ba-glass='reference'] .rf-side-title { position: absolute; left: 1132px; top: 124px; width: 300px; font-size: 19px; font-weight: 650; }
-html[data-ba-glass='reference'] .rf-side { position: absolute; left: 1118px; top: 322px; width: 338px; height: 444px; overflow: hidden; }
-html[data-ba-glass='reference'] .rf-side .it { position: relative; padding: 12px 52px 12px 16px; min-height: 100px; }
+html[data-ba-glass='reference'] .rf-side { position: absolute; left: 1118px; top: 322px; width: 338px; height: 444px; overflow: auto; scrollbar-width: none; overscroll-behavior: contain; }
+html[data-ba-glass='reference'] .rf-side::-webkit-scrollbar { display: none; }
+html[data-ba-glass='reference'] .rf-side > .ba-tide { margin: 4px 14px 14px; }
+html[data-ba-glass='reference'] .rf-side > .ba-tide .head { display: none; }
+html[data-ba-glass='reference'] .rf-side > .ba-tide .words { font-size: calc(15px * var(--rf-k)); line-height: 1.4; margin-top: 10px; }
+html[data-ba-glass='reference'] .rf-side-pad { padding: 4px 16px 14px; }
+html[data-ba-glass='reference'] .rf-side-rows .rf-row { padding: 12px 16px 14px; min-height: 0; font-size: calc(15px * var(--rf-k)); }
+html[data-ba-glass='reference'] .rf-side-rows .rf-row h3 { font-size: calc(15px * var(--rf-k)); }
+html[data-ba-glass='reference'] .rf-side-rows .rf-head { padding: 14px 16px 2px; font-size: calc(18px * var(--rf-k)); }
+html[data-ba-glass='reference'] .rf-side-rows .rf-opts { max-width: none; }
+html[data-ba-glass='reference'] .rf-side .it { position: relative; padding: 12px 52px 14px 16px; min-height: 74px; }
 html[data-ba-glass='reference'] .rf-side .it::before { content: ""; position: absolute; left: 14px; right: 14px; top: 0; height: 1px; background: linear-gradient(90deg, transparent, #4a86c040 5%, #4a86c040 95%, transparent); box-shadow: 0 1px 0 #ffffff80; }
 html[data-ba-glass='reference'] .rf-side .it b { display: block; font-size: 15px; font-weight: 650; }
 html[data-ba-glass='reference'] .rf-side .it span { display: block; font-size: 14px; line-height: 1.4; margin-top: 3px; }
@@ -163,7 +180,24 @@ html[data-ba-glass='reference'] .rf-foot .rf-opts { justify-content: flex-start;
 /* ---- a smaller window: the source keeps its artboard whole and fits it. Below a width to height of
    five to four the right column would make everything too small to read, so it is put away and the
    main frame ends where the large pane does. */
-html[data-ba-glass='reference'] .rf.compact .rf-right { display: none !important; }
+/* ---- one standalone pane: a card that is a single thing to read and answer (the source's dialog button is its action) */
+html[data-ba-glass='reference'] .rf-solo { position: absolute; left: 447.5px; top: 50%; width: 640px; transform: translateY(-50%); padding: 34px 14px 32px; border-radius: 22px; color: #17395f; }
+html[data-ba-glass='reference'] .rf-solo h2 { margin: 0 26px 2px; font-size: calc(26px * var(--rf-k)); font-weight: 650; color: #0d345d; }
+html[data-ba-glass='reference'] .rf-solo .sub { margin: 0 26px 10px; font-size: calc(16px * var(--rf-k)); opacity: 0.85; }
+html[data-ba-glass='reference'] .rf-solo .rf-row { min-height: 0; }
+html[data-ba-glass='reference'] .rf-solo .rf-row.has-av { min-height: 98px; }
+html[data-ba-glass='reference'] .rf-solo .rf-row:last-child::after { display: block; }
+html[data-ba-glass='reference'] .rf-art button.rf-act.solo { position: relative; display: inline-flex !important; margin: 22px 0 0 26px; height: 50px; padding: 0 30px 0 24px; border-radius: 25px; font-size: 18px; font-weight: 600; border: 1px solid #fffe; background: linear-gradient(170deg, #ffffff73, transparent 38%), linear-gradient(#26b4fc, #0065cc 75%, #0e9dea); box-shadow: inset 0 1px 1px #fff8, 0 2px 4px #00438543; text-shadow: 0 1px 2px #004390; }
+html[data-ba-glass='reference'] .rf-act.solo .rf-ico { width: 20px; height: 20px; }
+html[data-ba-glass='reference'] .rf-art .rf-hint.solo { position: static; display: inline-block; width: auto; margin-left: 16px; color: #17395f; text-shadow: none; font-size: 14px; }
+
+/* ---- a feature set into the large pane (the best moment of a session): a tile, its picture set into the tile */
+html[data-ba-glass='reference'] .rf-mtile { position: relative; border-radius: 21px; padding: 12px 20px 12px 12px; display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 20px; align-items: center; }
+html[data-ba-glass='reference'] .rf-mtile .pic { border-radius: 13.5px; padding: 5px; }
+html[data-ba-glass='reference'] .rf-mtile .pic img { display: block; width: 100%; height: auto; border-radius: 9px; }
+html[data-ba-glass='reference'] .rf-mtile .cap i { display: block; font-style: normal; font-size: calc(38px * var(--rf-k)); font-weight: 650; line-height: 1; letter-spacing: -0.02em; color: #0d345d; }
+html[data-ba-glass='reference'] .rf-mtile .cap i small { font-size: 0.45em; font-weight: 600; letter-spacing: 0; }
+html[data-ba-glass='reference'] .rf-mtile .cap span { display: block; margin-top: 8px; font-size: calc(15px * var(--rf-k)); line-height: 1.4; }
 
 /* ---- no device to draw the glass (the gallery in a browser without WebGPU): the source's own CSS coating, and it says so */
 html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-pane {
@@ -171,6 +205,7 @@ html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-pane {
   -webkit-backdrop-filter: blur(10px) saturate(1.24); backdrop-filter: blur(10px) saturate(1.24); border: 1px solid #ffffffe6;
   box-shadow: inset 0 1px 1px white, inset 0 -2px 4px #ffffffc2, inset 0 0 11px #558cba3b, 0 1px 2px #0c467942, 0 6px 18px #022d5b35;
 }
+html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-solo, html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-tile, html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-mtile { background: linear-gradient(160deg, #fff6, transparent 36%), linear-gradient(178deg, #def0ffc7, #d6edffb8 69%, #effdffc9); border: 1px solid #ffffffe6; box-shadow: inset 0 1px 1px white, 0 1px 2px #0c467942, 0 6px 18px #022d5b35; }
 html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-pane.clear { background: linear-gradient(160deg, #ffffff3d, transparent 40%), linear-gradient(178deg, #bfe1ff3d, #9fd0ff2e); }
 html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-chosen, html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-act { background: linear-gradient(170deg, #ffffff73, transparent 38%), linear-gradient(#26b4fc, #0065cc 75%, #0e9dea); border: 1px solid #fffe; box-shadow: inset 0 1px 1px #fff8, 0 2px 4px #00438543; }
 

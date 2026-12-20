@@ -35,13 +35,26 @@ const st = (page) => page.evaluate(() => {
   const cr = cur ? cur.getBoundingClientRect() : null, lr = lens && !lens.hidden ? lens.getBoundingClientRect() : null;
   return {
     open: !!q('.ba-shell.is-on .rf'), card: window.__GALLERY.hud.card.open, page: window.__GALLERY.shell.current,
-    title: (q('.rf-title span') || {}).textContent || '', chosen: cur ? cur.querySelector('.lab').textContent : null,
+    title: (window.__GALLERY.shell.composition && window.__GALLERY.shell.composition.solo ? (q('.rf-solo h2') || {}).textContent : (q('.rf-title span') || {}).textContent) || '', comp: window.__GALLERY.shell.composition, chosen: cur ? cur.querySelector('.lab').textContent : null,
     lensOver: cr && lr ? Math.abs((cr.top + cr.height / 2) - (lr.top + lr.height / 2)) < 1.5 : lr === null && cr === null,
-    action: (q('.rf-act .lab') || {}).textContent || '', who: (q('.rf-who .n') || {}).textContent || '',
+    action: (q('.rf-act .lab') || {}).textContent || '', who: (window.__GALLERY.shell.composition && window.__GALLERY.shell.composition.account ? (q('.rf-who .n') || {}).textContent : (q('.rf-tile-text b') || {}).textContent) || '',
     focusIn: !!(a && a.closest && a.closest('.rf')), focus: a && a !== document.body ? (a.getAttribute('aria-label') || a.textContent || '').trim().slice(0, 40) : null,
     style: document.documentElement.getAttribute('data-ba-glass'), drawn: document.documentElement.getAttribute('data-ba-glass-draw'),
     compact: !!q('.rf.compact'), regions: window.__GALLERY.glass.regionCount,
   };
+});
+/** Lekan's test for stacked glass, as a check: take away what is set into a pane, and does the pane still hold
+ *  something of its own? Every visible piece of content (words, a picture, a control) is given to the deepest
+ *  pane it lies in; a pane left with nothing is only a border round other panes. */
+const ownContent = (page) => page.evaluate(() => {
+  const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && (!e.checkVisibility || e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })); };
+  const panes = Array.from(document.querySelectorAll('.rf [data-glass]')).filter(vis).map((e) => { const r = e.getBoundingClientRect(); return { kind: e.dataset.glass, r, area: r.width * r.height, n: 0 }; });
+  const give = (r) => { const x = r.left + r.width / 2, y = r.top + r.height / 2; let best = null; for (const p of panes) if (x >= p.r.left && x <= p.r.right && y >= p.r.top && y <= p.r.bottom && (!best || p.area < best.area)) best = p; if (best) best.n++; };
+  const walk = document.createTreeWalker(document.querySelector('.rf'), NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) { if (!n.textContent.trim() || !n.parentElement || !vis(n.parentElement)) continue; const rg = document.createRange(); rg.selectNodeContents(n); const r = rg.getBoundingClientRect(); if (r.width > 1) give(r); }
+  for (const e of Array.from(document.querySelectorAll('.rf svg, .rf img, .rf input, .rf .rf-g'))) if (vis(e) && !e.closest('.ba-hold')) give(e.getBoundingClientRect());
+  const holds = new Set(['frame', 'nav', 'account', 'panel0', 'panel1', 'panel2', 'panel3', 'tile', 'square']);
+  return { panes: panes.map((p) => p.kind).sort().join(','), empty: panes.filter((p) => holds.has(p.kind) && p.n === 0).map((p) => p.kind), depth: (() => { let d = 0; for (const p of panes) { let k = 0; for (const o of panes) if (o !== p && holds.has(o.kind) && o.r.left <= p.r.left + 1 && o.r.top <= p.r.top + 1 && o.r.right >= p.r.right - 1 && o.r.bottom >= p.r.bottom - 1) k++; d = Math.max(d, k + 1); } return d; })() };
 });
 const nav = (page, label) => page.locator('.rf-nav', { hasText: new RegExp(`^${label}$`) });
 const ctl = (page, id, text) => page.locator(`.rf-feed [data-ctl="${id}"] button`, { hasText: new RegExp(`^${text}`) }).first();
@@ -52,15 +65,14 @@ try {
   let s = await st(page);
   ok('Today opens in the one view, drawn by the ported material', s.open && s.card === 'today' && s.drawn === 'gpu', s);
   const shape = await page.evaluate(() => ({
-    panes: Array.from(document.querySelectorAll('.rf [data-glass]')).map((e) => e.dataset.glass).sort().join(','),
-    nested: Array.from(document.querySelectorAll('.rf-feed [data-glass]')).filter((e) => e.dataset.glass !== 'avatar').length + document.querySelectorAll('.rf .ba-seg, .rf .ba-tile, .rf .ba-panel, .rf .ba-sheet, .rf .ba-btn, .rf .stat').length,
     nav: Array.from(document.querySelectorAll('.rf-nav .lab')).map((e) => e.textContent),
     art: (() => { const r = document.querySelector('.rf-art').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })(),
     frame: (() => { const r = document.querySelector('[data-glass="frame"]').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map((v) => Math.round(v * 100) / 100); })(),
   }));
   ok('the six destinations, in order', shape.nav.join('|') === 'Today|Animals|Aircraft and boats|Controls|The log|Help', shape.nav);
-  ok('at 1535 x 1024 the artboard is the source\'s, one to one, and its main frame is where the source\'s is', shape.art.join('x') === '1535x1024' && [383.02, 24.94, 1485.21, 1001.62].every((v, i) => Math.abs(shape.frame[i] - v) < 0.03), shape);
-  ok('nothing set into a pane has glass of its own (the row pictures\' lenses apart, as the source\'s avatars)', shape.nested === 0, shape.panes);
+  ok('Today is the whole of the source\'s arrangement: at 1535 x 1024 its artboard one to one, its main frame where the source\'s is', s.comp.nav && s.comp.account && s.comp.lead && s.comp.side && s.comp.foot && shape.art.join('x') === '1535x1024' && [383.02, 24.94, 1485.21, 1001.62].every((v, i) => Math.abs(shape.frame[i] - v) < 0.03), { comp: s.comp, ...shape });
+  let own = await ownContent(page);
+  ok('Today: every pane carries something of its own, four deep (frame, side pane, feature tile, picture)', own.empty.length === 0 && own.depth >= 4, own);
   ok('the chosen destination is Today, under the blue lens; the one action says Swim', s.chosen === 'Today' && s.lensOver && s.action === 'Swim', s);
   await page.screenshot({ path: join(out, '01-today.jpg'), type: 'jpeg', quality: 88 });
 
@@ -70,12 +82,17 @@ try {
     s = await st(page);
     ok(`pointer: ${label} goes there, the lens follows, the focus stays in the view`, s.title === title && s.page === pg && s.chosen === label && s.lensOver && s.focusIn && s.open, { title: s.title, page: s.page, chosen: s.chosen, lens: s.lensOver });
     if (pg !== 'today') await page.screenshot({ path: join(out, `02-${pg}.jpg`), type: 'jpeg', quality: 88 });
+    own = await ownContent(page);
+    ok(`${label}: no pane is only a border round other panes`, own.empty.length === 0, own);
+    if (pg !== 'today') ok(`${label}: the navigation and the frame, without the account frame it has no use for`, s.comp.nav && !s.comp.account && !s.comp.solo, s.comp);
   }
   // ---- settings, from the lens in the upper right, and back the same way
   await nav(page, 'Animals').click(); await page.waitForTimeout(200);
   await page.locator('.rf-hit[aria-label="Settings"]').click(); await page.waitForTimeout(250);
   s = await st(page);
   ok('the lens in the upper right opens Settings (no destination is chosen while it is open)', s.title === 'Settings' && s.chosen === null && s.open, s);
+  own = await ownContent(page);
+  ok('Settings: the large pane and the pane beside it each carry settings of their own', own.empty.length === 0 && s.comp.side && (await page.locator('.rf-side [data-ctl]').count()) > 0 && (await page.locator('.rf-feed [data-ctl]').count()) > 0, own);
   await page.screenshot({ path: join(out, '03-settings.jpg'), type: 'jpeg', quality: 88 });
   const four = await page.locator('.rf-feed [data-ctl="glass"] button').allTextContents();
   ok('Glass Style offers the four, with Astra Reference chosen', four.join('|') === 'Original|Astra|Enhanced|Astra Reference' && await ctl(page, 'glass', 'Astra Reference').getAttribute('aria-pressed') === 'true', four);
@@ -98,11 +115,11 @@ try {
   await page.locator('.rf-feed [data-body]').nth(1).click(); await page.waitForTimeout(300);
   s = await st(page);
   const chosenRow = await page.evaluate(() => document.querySelector('.rf-feed [data-body][aria-pressed="true"]')?.dataset.body);
-  ok('Animals: one press and you are it; the row and the account frame say so', s.who !== 'Dolphin' && !!chosenRow && s.open, { who: s.who, row: chosenRow });
-  await page.locator('.rf-tools .rf-hit', { hasText: 'Aircraft and boats' }).click(); await page.waitForTimeout(250);
+  ok('Animals: one press and you are it; the row and the feature beside the list say so', s.who !== 'Dolphin' && !!chosenRow && s.open, { who: s.who, row: chosenRow });
+  await nav(page, 'Aircraft and boats').click(); await page.waitForTimeout(250);
   s = await st(page);
   const craft = await page.locator('.rf-feed [data-body]').count();
-  ok('Aircraft and boats is its own destination, one press from Animals', s.page === 'craft' && s.chosen === 'Aircraft and boats' && craft > 0, { craft });
+  ok('Aircraft and boats is its own destination, one press from anywhere', s.page === 'craft' && s.chosen === 'Aircraft and boats' && craft > 0, { craft });
   await page.locator('.rf-feed [data-body]').first().click(); await page.waitForTimeout(300);
   const who2 = (await st(page)).who;
   ok('an aircraft or a boat is chosen the same way', who2 !== s.who, { was: s.who, now: who2 });
@@ -151,10 +168,13 @@ try {
   await page.evaluate(() => window.__GALLERY.arms(1)); await page.waitForTimeout(1400);
   ok('both arms raised fills a ring round the one action; lowering them cancels; held, it starts', ring && still === 'today' && (await st(page)).card === 'none', { ring, still });
   await page.close();
-  for (const [board, title, action] of [['ending', 'Today\'s swim', 'Done for now'], ['notice', 'Before you move', 'Ready'], ['plain', 'Welcome back', null], ['credits', 'Credits', 'Back to the bay'], ['log', 'The log', 'Back to the bay']]) {
+  for (const [board, title, action, want] of [['ending', 'Today\'s swim', 'Done for now', 'frame'], ['notice', 'Make a little room', 'Ready', 'solo'], ['plain', 'Welcome back', null, 'solo'], ['credits', 'Credits', 'Back to the bay', 'nav'], ['log', 'The log', 'Back to the bay', 'nav']]) {
     page = await open(ctx, board);
     s = await st(page);
     ok(`${board}: drawn in the same view, with its own one action`, s.open && s.title === title && (action === null || s.action === action), { title: s.title, action: s.action });
+    own = await ownContent(page);
+    const made = want === 'solo' ? s.comp.solo && own.panes.split(',').filter((k) => k !== 'avatar').join() === 'panel0' : want === 'frame' ? !s.comp.nav && !s.comp.solo && !s.comp.account : s.comp.nav;
+    ok(`${board}: ${want === 'solo' ? 'one standalone pane, nothing round it' : want === 'frame' ? 'one frame with its panes and the action in its own foot, no navigation' : 'the navigation and the frame'}; every pane with something of its own`, made && own.empty.length === 0, { comp: s.comp, ...own });
     await page.screenshot({ path: join(out, `07-${board}.jpg`), type: 'jpeg', quality: 88 });
     if (board === 'ending') {
       await page.keyboard.press('4'); await page.keyboard.press('2'); await page.waitForTimeout(150);
@@ -180,16 +200,19 @@ try {
   await touch.close();
 
   // ---- smaller windows, larger type, less motion
+  let allControls = null;
   for (const [w, h, name] of [[1280, 720, 'a 720p screen'], [1024, 600, 'a small laptop'], [1000, 900, 'a window nearly square'], [820, 1180, 'a tablet held upright'], [3840, 2160, 'a 4K screen']]) {
     const c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
     page = await open(c, 'gear');
     const fit = await page.evaluate(() => {
       const inWin = (e) => { const r = e.getBoundingClientRect(); return r.width === 0 || (r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5); };
-      const all = Array.from(document.querySelectorAll('.rf [data-glass], .rf-nav, .rf-act, .rf-back, .rf-hit[aria-label="Settings"]')).filter((e) => e.offsetParent !== null);
+      const all = Array.from(document.querySelectorAll('.rf [data-glass], .rf-nav, .rf-act, .rf-back, .rf-hit[aria-label="Settings"]')).filter((e) => e.getBoundingClientRect().width > 0);
       const row = document.querySelector('.rf-row h3');
-      return { inside: all.every(inWin), compact: !!document.querySelector('.rf.compact'), right: !!document.querySelector('aside.rf-right') && getComputedStyle(document.querySelector('aside.rf-right')).display !== 'none', scale: +window.__GALLERY.shell.unit().toFixed(3), rowPx: row ? +(parseFloat(getComputedStyle(row).fontSize) * window.__GALLERY.shell.unit()).toFixed(1) : 0 };
+      const shown = (e) => e.getBoundingClientRect().width > 0;
+      return { inside: all.every(inWin), compact: !!document.querySelector('.rf.compact'), right: window.__GALLERY.shell.composition.side, controls: Array.from(document.querySelectorAll('.rf [data-ctl]')).filter(shown).length, scale: +window.__GALLERY.shell.unit().toFixed(3), rowPx: row ? +(parseFloat(getComputedStyle(row).fontSize) * window.__GALLERY.shell.unit()).toFixed(1) : 0 };
     });
-    ok(`${name} (${w} x ${h}): everything is inside the window${w / h < 1.25 ? ', the right column put away' : ''}`, fit.inside && fit.compact === (w / h < 1.25) && fit.right === !(w / h < 1.25), fit);
+    if (allControls === null) allControls = fit.controls;
+    ok(`${name} (${w} x ${h}): everything is inside the window${w / h < 1.25 ? ', the side column put away and every setting it carried now in the large pane' : ''}`, fit.inside && fit.compact === (w / h < 1.25) && fit.right === !(w / h < 1.25) && fit.controls === allControls && allControls > 8, fit);
     await page.screenshot({ path: join(out, `09-${w}x${h}.jpg`), type: 'jpeg', quality: 84 });
     await page.close(); await c.close();
   }

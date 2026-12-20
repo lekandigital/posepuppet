@@ -164,7 +164,7 @@ export function gearSections(s: GearSources): GearSection[] {
     {
       kind: 'choice', id: 'glass', label: 'Glass Style',
       note: s.glassAvailable('astra')
-        ? 'Original Tidewater is the game\'s first glass. Astra is a milkier, more luminous pane that bends the bay at its edges. Enhanced is Astra with more life in its edges when something moves. Astra Reference lays the whole interface out as the Astra page itself is: a navigation down the left, one pane for each thing, and nothing nested in glass.'
+        ? 'Original Tidewater is the game\'s first glass. Astra is a milkier, more luminous pane that bends the bay at its edges. Enhanced is Astra with more life in its edges when something moves. Astra Reference lays the interface out after the Astra page itself: a navigation down the left, and panes of glass set into one another, each carrying something of its own.'
         : 'Original Tidewater is the game\'s first glass. Astra, Enhanced and Astra Reference need a renderer this page does not have: here they show a plain stand-in.',
       options: GLASS_STYLES.map((g) => ({ value: g, label: GLASS_NAMES[g] })),
       get: () => s.glassStyle(), set: (v) => { s.prefs.glass = v as UiPrefs['glass']; s.prefsChanged('glass'); },
