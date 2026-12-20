@@ -577,7 +577,9 @@ export class SwimSim {
           s.speed = Math.min(s.speed, Math.max(mag, s.speed * D.KEEP));
         }
       }
-      deep.last = { x: P[which * 3]!, y: P[which * 3 + 1]!, z: P[which * 3 + 2]!, nx: fnx, ny: fny, nz: fnz, sphere: which, t: s.time };
+      // (written in place: nothing is allocated on a step, touching or not)
+      const L = deep.last;
+      L.x = P[which * 3]!; L.y = P[which * 3 + 1]!; L.z = P[which * 3 + 2]!; L.nx = fnx; L.ny = fny; L.nz = fnz; L.sphere = which; L.t = s.time;
       // the nose eases away from stone it is pointed into. Above or below (a roof, a slab): by pitch.
       // Beside (a wall, a pillar): by yaw, in Full Assist only and only while the player is not turning.
       const cp = Math.cos(s.pitch);
