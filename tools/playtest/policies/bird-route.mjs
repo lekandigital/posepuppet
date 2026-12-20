@@ -154,20 +154,25 @@ try {
     let r = await fly(4, () => ({ mouse: [0, 0] }), 'aim-on');
     ok('the pointer locked (the test\'s stand-in): Mouse Aim has it, and with a still hand it glides on as it was', !!r.st.bird.aim && r.st.bird.source === 'mouse' && r.st.bird.mode === 'air', r.st.bird.aim);
     const psi0 = r.st.bird.psi; let bankMax = 0, viewAt = null, hdgAt = null;
+    // (a movement of the hand is so many counts over so long, however many times the driver is asked in that time:
+    // until 2026-12-20 it was a sixth of the whole at each asking, and on a loaded box with five askings in the time
+    // the aim went 75 degrees and three checks failed on the missing fifteen)
+    const sweep = (total, secs) => { let sent = 0; return (t) => { const want = total * Math.min(1, t / secs), d = want - sent; sent = want; return d; }; };
+    const left = sweep(-(Math.PI / 2) / K, 0.6), down = sweep(0.2 / K, 0.5), back = sweep(-0.2 / K, 0.5);
     // the hand moves the aim 90 degrees to the left in six tenths of a second, then holds still
     r = await fly(16, async (s, t) => {
       bankMax = Math.max(bankMax, Math.abs(s.bird.bank));
       if (t > 1 && viewAt === null) { viewAt = await camBearing(); hdgAt = s.bird.psi; }
-      return { mouse: [t < 0.6 ? -(Math.PI / 2) / K / 6 : 0, 0] };
+      return { mouse: [left(t), 0] };
     }, 'aim-left-90');
     const want = wrap(psi0 + Math.PI / 2);
     ok('the hand moves the aim 90° to the left: a second later the VIEW has gone with it (within 12°) while its HEADING has hardly begun (under 35°)', Math.abs(wrap(viewAt - want)) < 0.21 && Math.abs(wrap(hdgAt - psi0)) < 0.61, { viewOffAimDeg: Math.round(wrap(viewAt - want) * 57.3), headingTurnedDeg: Math.round(wrap(hdgAt - psi0) * 57.3) });
     ok('it banks round to the aim, never past its 35°, and lies on it sixteen seconds on (within 8°)', bankMax <= 0.62 && Math.abs(wrap(r.st.bird.psi - want)) < 0.14 && r.st.bird.mode === 'air', { bankMaxDeg: Math.round(bankMax * 57.3), offDeg: Math.round(wrap(r.st.bird.psi - want) * 57.3) });
     await shot('on-the-aim');
     const v0 = r.st.bird.airspeed;
-    r = await fly(7, (s, t) => ({ mouse: [0, t < 0.5 ? (0.2 / K) / 5 : 0] }), 'aim-down');
+    r = await fly(7, (s, t) => ({ mouse: [0, down(t)] }), 'aim-down');
     ok('the aim lowered 11°: it dives after it and flies faster', r.st.bird.airspeed > v0 + 1 && !r.st.bird.stalled, { from: v0, to: r.st.bird.airspeed });
-    r = await fly(9, (s, t) => ({ mouse: [0, t < 0.5 ? -(0.2 / K) / 5 : 0] }), 'aim-back');
+    r = await fly(9, (s, t) => ({ mouse: [0, back(t)] }), 'aim-back');
     ok('the aim raised again: it slows again, and is not stalled', r.st.bird.airspeed < v0 + 1.2 && !r.st.bird.stalled, r.st.bird.airspeed);
     const res0 = r.st.bird.reserve, beats0 = events.filter((e) => e.type === 'bird:beat').length;
     r = await fly(3, () => ({ mouse: [0, 0], button: true }), 'button-beats');
@@ -351,7 +356,9 @@ try {
     writeFileSync(`${out}/trace.json`, JSON.stringify(T));
     const C = Object.fromEntries(T.columns.map((c, i) => [c, i])), rows = T.rows, AIR = T.modes.indexOf('air'), TAKE = T.modes.indexOf('takeoff');
     const inside = await page.evaluate((pts) => pts.map(([x, y, z]) => window.__BIRD.insideTower(x, y, z)), rows.filter((_, i) => i % 3 === 0).flatMap((x) => [[x[C.x], x[C.y], x[C.z]], [x[C.camX], x[C.camY], x[C.camZ]]]));
-    ok('neither the monarch nor the camera was ever inside the lighthouse\'s walls', Math.max(...inside) === 0, { worst: r3(Math.max(...inside)), samples: inside.length });
+    // (held AT a wall it is within a hair of it: in the Moanara world, on the way home, it slid along the lantern for a
+    // quarter of a second and was "inside" by five thousandths of a millimetre, which a check for exactly nothing failed)
+    ok('neither the monarch nor the camera was ever inside the lighthouse\'s walls (by a millimetre or more)', Math.max(...inside) < 0.001, { deepestMm: Math.round(Math.max(...inside) * 1e6) / 1e3, touchedIn: inside.filter((v) => v > 0).length, samples: inside.length });
     // steps of the animal and of the camera from one frame to the next, outside R and outside a settling
     let stepA = 0, stepC = 0, yawC = 0, dtMax = 0, n = 0, fpsDt = 0;
     for (let i = 1; i < rows.length; i++) {
