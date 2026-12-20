@@ -137,6 +137,14 @@ export class CardHost {
       if (a && this.root.contains(a) && a.tagName === 'BUTTON') { e.stopPropagation(); return; }
       const p = this.view.primary ? this.view.primary() : null;
       if (e.key === 'Enter' && p) { e.preventDefault(); e.stopPropagation(); p.click(); }
+      return;
     }
+    // One action per input: while a card is open its keys are the card's. The game's own key
+    // handler claims Tab, Space, the arrows and the letters (and cancels what the browser would do
+    // with them), which would leave a card with no way to move the focus by key. The browser keeps
+    // the key (Tab moves the focus, the arrows scroll the sheet); the game does not hear it.
+    // Browser chords stay the browser's, and a key's release always reaches the game, so a key
+    // held when the card opened is let go there.
+    if (!(e.ctrlKey || e.metaKey || e.altKey)) e.stopPropagation();
   }
 }
