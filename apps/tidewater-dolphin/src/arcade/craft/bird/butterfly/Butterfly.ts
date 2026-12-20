@@ -411,7 +411,7 @@ export class ButterflyCraft extends FlyingAnimal {
       { move: 'Arms wide while it sits', does: 'Open the wings to the sun. A warm butterfly flies better.' },
       { move: 'Both arms straight up, held, at rest', does: 'Leave it.' },
       { move: 'Mouse (click the picture)', does: 'Mouse Aim: point where to go. The view follows your hand and it turns to it as fast as a butterfly can. The left button beats. Esc lets the pointer go.' },
-      { move: 'Keys', does: 'Space burst of beats / lift off (held: it flies level) · A D turn · W S climb / dip · Q settle, close the wings · Shift open the wings at rest · V view · hold C to look round · R home · Backspace leave' },
+      { move: 'Keys', does: 'Space burst of beats / lift off (held: it flies level) · A D turn · W S climb / dip · Q settle, close the wings · Shift open the wings at rest · V view · hold C to look round · hold X to look back · R home · Backspace leave' },
     ] };
   }
 

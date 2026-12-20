@@ -302,7 +302,7 @@ export class PteranodonCraft extends FlyingAnimal {
       { move: 'Arms down', does: 'Wings swept back: faster, and it sinks.' },
       { move: 'Both arms straight up, held, at rest', does: 'Leave it.' },
       { move: 'Mouse (click the picture)', does: 'Mouse Aim: point where to go. The view follows your hand and it banks round to it, wide and slow. The left button beats. Esc lets the pointer go.' },
-      { move: 'Keys', does: 'Space vault / beat · A D turn · W S nose up / down · Shift flare · Q sweep the wings · V view · hold C to look round · R home · Backspace leave' },
+      { move: 'Keys', does: 'Space vault / beat · A D turn · W S nose up / down · Shift flare · Q sweep the wings · V view · hold C to look round · hold X to look back · R home · Backspace leave' },
     ] };
   }
 

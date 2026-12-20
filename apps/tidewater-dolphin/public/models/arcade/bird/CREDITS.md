@@ -29,10 +29,11 @@ stand. What follows is the record prompt 05 asks for.
 | Clips | `stand`, `walk`, `launch`, `flap`, `glide`, `bite`, `landing` | `flutter`, `flight`, `glide`, `land`, `takeoff`, `rest`, `perched`, `spread` |
 | Size in the game | span 6.0 m (the model's 5.43 m × 1.105) | span 0.099 m (life size) |
 
-**Licence flag (for Lekan).** For both, the paper that came with the download says CC-BY-4.0 and
-the lab's own record says unknown and local-only. Nothing found says the downloads' licence is
-wrong; the lab's line was never reconciled. Until it is, these two files are for this machine and
-the box, and must not be published. The question is in `COORDINATION/LEKAN.md`.
+**Licence: settled (Lekan, 2026-12-20).** Lekan has the approvals and the licensing rights to use
+these models. The question raised on 2026-12-09 is closed: each download's own `license.txt` says
+CC-BY-4.0, and the model lab's pack record said "unknown: keep local" only because it had never
+been reconciled with it. Both records are kept in the table above as the history of where the
+files came from. The credit to the author (the first table) travels with the files wherever they go.
 
 **What was changed** (by `tools/assets/bird/pack-animal.mjs`, run on the box; each file's
 `*.pack-report.json` beside it has the numbers):

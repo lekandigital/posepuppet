@@ -16,7 +16,7 @@ import { r2, r3 } from './_fly';
 {
   const d = defaultSettings();
   ok('defaults: realism on, arm steering on, the near view, Mouse Aim on at sensitivity 1, not inverted', d.realism && d.armSteer && d.view === 0 && d.mouseAim && d.aimSensitivity === 1 && !d.aimInvertY);
-  ok('every action has a key, and the keys are the ones the animals have always had (with V for the view and C held to look round)', BIRD_ACTIONS.every((a) => d.bindings[a].length > 0) && d.bindings.beat.join() === 'Space,Mouse0' && d.bindings.view.join() === 'KeyV' && d.bindings.freeLook.join() === 'KeyC' && d.bindings.turnLeft.join() === 'KeyA,ArrowLeft' && d.bindings.tuck.join() === 'KeyQ' && d.bindings.home.join() === 'KeyR');
+  ok('every action has a key, and the keys are the ones the animals have always had (with V for the view and C held to look round)', BIRD_ACTIONS.every((a) => d.bindings[a].length > 0) && d.bindings.beat.join() === 'Space,Mouse0' && d.bindings.view.join() === 'KeyV' && d.bindings.freeLook.join() === 'KeyC' && d.bindings.turnLeft.join() === 'KeyA,ArrowLeft' && d.bindings.tuck.join() === 'KeyQ' && d.bindings.home.join() === 'KeyR' && d.bindings.lookBack.join() === 'KeyX');
   const used: Record<string, string[]> = {};
   for (const a of BIRD_ACTIONS) for (const c of d.bindings[a]) (used[c] = used[c] || []).push(a);
   ok('no key does two things (a press of V or C cannot fire twice)', Object.values(used).every((v) => v.length === 1), Object.entries(used).filter(([, v]) => v.length > 1));
@@ -33,8 +33,8 @@ import { r2, r3 } from './_fly';
   const mine = sanitize({ bindings: { beat: ['KeyF'], view: ['KeyB'], tuck: [], noseUp: [5], turnLeft: ['KeyJ', 'KeyK', 'KeyL', 'KeyM'] } } as never);
   ok('a key the player rebound is kept; an empty or broken one goes back to its default; at most three keys an action', mine.bindings.beat.join() === 'KeyF' && mine.bindings.view.join() === 'KeyB' && mine.bindings.tuck.join() === 'KeyQ' && mine.bindings.noseUp.join() === 'KeyW,ArrowUp' && mine.bindings.turnLeft.length === 3);
   // the aircraft's saved keys (18 Flight keeps them in progress.section('flight')): view and free look moved there move here
-  const withFlight = sanitize({}, { bindings: { view: ['KeyB'], freeLook: ['Mouse1', 'KeyG'], rollLeft: ['KeyZ'] } });
-  ok('the aircraft\'s "Change view" and "Free look", rebound by the player, are the animals\' too', withFlight.bindings.view.join() === 'KeyB' && withFlight.bindings.freeLook.join() === 'Mouse1,KeyG' && withFlight.bindings.turnLeft.join() === 'KeyA,ArrowLeft');
+  const withFlight = sanitize({}, { bindings: { view: ['KeyB'], freeLook: ['Mouse1', 'KeyG'], lookBack: ['KeyY'], rollLeft: ['KeyZ'] } });
+  ok('the aircraft\'s "Change view", "Free look" and "Look back", rebound by the player, are the animals\' too', withFlight.bindings.view.join() === 'KeyB' && withFlight.bindings.freeLook.join() === 'Mouse1,KeyG' && withFlight.bindings.lookBack.join() === 'KeyY' && withFlight.bindings.turnLeft.join() === 'KeyA,ArrowLeft');
   const both = sanitize({ bindings: { view: ['KeyH'] } } as never, { bindings: { view: ['KeyB'] } });
   ok('  unless the player set the animals\' own: then theirs stands', both.bindings.view.join() === 'KeyH');
   const same = sanitize({}, { bindings: { view: ['KeyV'], freeLook: ['KeyC'] } });

@@ -258,7 +258,11 @@ export abstract class FlyingAnimal implements Craft {
     if (aimOn && !A.on) seedAim(A, this.s, true);
     A.on = aimOn;
     L.held = K.action('freeLook');
-    if (L.held) {
+    if (K.action('lookBack')) {
+      // look back (the aircraft's X): round to the front of it, looking the way it came, for as long as it is held
+      const k = 1 - Math.exp(-dt / 0.07);
+      L.yaw += ((L.yaw < 0 ? -Math.PI : Math.PI) - L.yaw) * k; L.pitch += (0 - L.pitch) * k;
+    } else if (L.held) {
       const k = AIM_RAD_PER_COUNT * S.aimSensitivity;
       L.yaw = Math.max(-Math.PI, Math.min(Math.PI, L.yaw - P.dx * k));
       L.pitch = Math.max(-1.2, Math.min(1.2, L.pitch - P.dy * k * (S.aimInvertY ? -1 : 1)));

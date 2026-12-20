@@ -4,7 +4,7 @@
 // fields, a hand-edited value, nothing) is made whole here without losing what was set.
 // Pure: no DOM, no engine.
 
-export type BirdAction = 'turnLeft' | 'turnRight' | 'noseUp' | 'noseDown' | 'beat' | 'tuck' | 'flare' | 'view' | 'freeLook' | 'home';
+export type BirdAction = 'turnLeft' | 'turnRight' | 'noseUp' | 'noseDown' | 'beat' | 'tuck' | 'flare' | 'view' | 'freeLook' | 'lookBack' | 'home';
 
 export interface BindingInfo { label: string; codes: string[]; hold: boolean; note: string }
 
@@ -20,6 +20,7 @@ export const BIRD_BINDINGS: Record<BirdAction, BindingInfo> = {
   flare: { label: 'Flare (at rest: open the wings)', codes: ['ShiftLeft', 'ShiftRight'], hold: true, note: '' },
   view: { label: 'Change view', codes: ['KeyV'], hold: false, note: 'Near, then far. It was C until 2026-12-20; V is the key the aircraft use (18 Flight)' },
   freeLook: { label: 'Free look', codes: ['KeyC'], hold: true, note: 'Held: the mouse looks round the animal without steering it; let go and the view comes back' },
+  lookBack: { label: 'Look back', codes: ['KeyX'], hold: true, note: 'Held: the view from in front of the animal, looking back the way it came. The aircraft\'s key (18 Flight)' },
   home: { label: 'Go home', codes: ['KeyR'], hold: false, note: '' },
 };
 export const BIRD_ACTIONS = Object.keys(BIRD_BINDINGS) as BirdAction[];
@@ -69,7 +70,7 @@ export function sanitize(raw: Record<string, unknown>, flight?: { bindings?: Rec
   const out = d.bindings;
   const codes = (v: unknown): string[] | null => (Array.isArray(v) && v.length > 0 && v.every((c) => typeof c === 'string' && c.length > 0 && c.length < 24) ? (v as string[]).slice(0, 3) : null);
   for (const a of BIRD_ACTIONS) { const v = codes(saved[a]); if (v) out[a] = v; }
-  if (flight && flight.bindings && typeof flight.bindings === 'object') for (const a of ['view', 'freeLook'] as const) {
+  if (flight && flight.bindings && typeof flight.bindings === 'object') for (const a of ['view', 'freeLook', 'lookBack'] as const) {
     const theirs = codes(flight.bindings[a]);
     // (the aircraft's free look has the same default, C, and their view the same, V: only a real remap there differs)
     if (theirs && sameCodes(out[a], BIRD_BINDINGS[a].codes) && !sameCodes(theirs, BIRD_BINDINGS[a].codes)) out[a] = theirs.filter((c) => !c.startsWith('Mouse') || a === 'freeLook');
