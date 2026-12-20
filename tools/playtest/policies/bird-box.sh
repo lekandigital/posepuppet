@@ -14,6 +14,8 @@
 #   bird-box.sh serve <id> [port]      the game from that copy on 127.0.0.1, on a free port (5405 upward)
 #   bird-box.sh stop <id>              stop that server (its own process id, checked to be it)
 #   bird-box.sh run <id> <command …>   a command in that copy, in the box's environment (AMD card only)
+#   bird-box.sh toolset                tools/ and packages/ of HEAD as a small new directory; then
+#                                      BIRD_TOOLS=<its id> bird-box.sh run <id> …   runs from it against <id>'s server
 #   bird-box.sh fetch <name>           out/<name> to .local/evidence/r20/<name> here (never over a folder that exists;
 #                                      samples.json and player.json stay there)
 #   bird-box.sh status                 trees, servers, slots, disk
@@ -39,7 +41,7 @@ export VK_DRIVER_FILES=\$VK_ICD_FILENAMES
 export CUDA_VISIBLE_DEVICES=
 export FLY_MIRROR=1
 [ -d "\$HOME/Dev/posepuppet/public/mediapipe-wasm" ] && export POSEPUPPET_PUBLIC="\$HOME/Dev/posepuppet/public"   # read only
-mkdir -p "\$W/trees" "\$W/servers" "\$W/out" "\$W/tmp" "\$TIDEWATER_COORDINATION/locks"
+mkdir -p "\$W/trees" "\$W/toolsets" "\$W/servers" "\$W/out" "\$W/tmp" "\$TIDEWATER_COORDINATION/locks"
 EOF
 box() { "${SSH[@]}" "bash -s" <<EOF
 $ENVIRONMENT
@@ -86,15 +88,35 @@ fi
 echo "'"$id"' · $(du -sh --exclude node_modules . | cut -f1) · '"$made"'"'
     [ -z "$kept" ] || echo "kept from this branch where both sides changed:$kept"
     echo "$id" ;;
+  toolset)
+    # the harness, the policies and the packages they read, from HEAD, as a small new directory (a few MB): a changed
+    # probe or policy does not need a new copy of the whole game. Used with: BIRD_TOOLS=<toolset id> bird-box.sh run <tree id> …
+    cd "$ROOT"
+    [ -z "$(git status --short tools packages)" ] || { echo "commit first: a toolset is made from a commit" >&2; exit 2; }
+    ts="tools-$(git rev-parse --short HEAD)-$(date +%H%M%S)"
+    "${SSH[@]}" "mkdir -p $AREA/toolsets && mkdir $AREA/toolsets/$ts"
+    git archive HEAD tools packages package.json package-lock.json | "${SSH[@]}" "tar -x -C $AREA/toolsets/$ts"
+    box '
+cd "$W/toolsets/'"$ts"'"
+want="$(cat package-lock.json | sha1sum | cut -c1-12)"
+d=""; for f in "$W"/deps-*.path; do [ -f "$f" ] && [ "$(sha1sum < "$(cat "$f")/package-lock.json" | cut -c1-12)" = "$want" ] && d="$(cat "$f")"; done
+[ -n "$d" ] || { echo "no installed copy has this root lock file ($want): make a tree first"; exit 1; }
+ln -s "$d/node_modules" node_modules
+echo "'"$ts"' · $(du -sh --exclude node_modules . | cut -f1) · node_modules of $(basename "$d")"'
+    echo "$ts" ;;
   verify)
     id="${1:?usage: bird-box.sh verify <id>}"
     cd "$ROOT"
     tree="$("${SSH[@]}" "cat $AREA/trees/$id.json" | sed -n 's/.*"tree": "\([0-9a-f]*\)".*/\1/p')"
     git cat-file -e "$tree^{tree}" || { echo "this repository does not have the tree $tree" >&2; exit 1; }
-    git -c core.quotepath=off ls-tree -r "$tree" | awk -F'\t' '{split($1,a," "); if (a[2]=="blob" && a[1]!="120000") print a[3] "  " $2}' | sort -k2 > "${TMPDIR:-/tmp}/bird-box-want.$$"
-    box 'cd "$W/trees/'"$id"'" && find . -type f -not -path "./node_modules/*" -not -path "./apps/tidewater-dolphin/node_modules/*" -not -path "*/.vite/*" -not -name bird-build.json -print0 | xargs -0 git hash-object --no-filters -- 2>/dev/null | paste - <(find . -type f -not -path "./node_modules/*" -not -path "./apps/tidewater-dolphin/node_modules/*" -not -path "*/.vite/*" -not -name bird-build.json | sed "s|^\./||") | awk "{h=\$1; \$1=\"\"; sub(/^ /,\"\"); print h \"  \" \$0}" | sort -k2' > "${TMPDIR:-/tmp}/bird-box-have.$$"
+    git -c core.quotepath=off ls-tree -r "$tree" | awk -F'\t' '{split($1,a," "); if (a[2]=="blob" && a[1]!="120000") print a[3] "  " $2}' | LC_ALL=C sort > "${TMPDIR:-/tmp}/bird-box-want.$$"
+    box 'cd "$W/trees/'"$id"'" && find . -type f -not -path "./node_modules/*" -not -path "./apps/tidewater-dolphin/node_modules/*" -not -path "*/.vite/*" -not -name bird-build.json -print0 | xargs -0 git hash-object --no-filters -- 2>/dev/null | paste - <(find . -type f -not -path "./node_modules/*" -not -path "./apps/tidewater-dolphin/node_modules/*" -not -path "*/.vite/*" -not -name bird-build.json | sed "s|^\./||") | awk "{h=\$1; \$1=\"\"; sub(/^ /,\"\"); print h \"  \" \$0}" | LC_ALL=C sort' > "${TMPDIR:-/tmp}/bird-box-have.$$"
     n="$(wc -l < "${TMPDIR:-/tmp}/bird-box-want.$$" | tr -d ' ')"
-    if diff -q "${TMPDIR:-/tmp}/bird-box-want.$$" "${TMPDIR:-/tmp}/bird-box-have.$$" > /dev/null; then echo "verified: all $n files of $id are byte for byte the tree $tree"; else echo "DIFFERENT from the tree $tree:"; diff "${TMPDIR:-/tmp}/bird-box-want.$$" "${TMPDIR:-/tmp}/bird-box-have.$$" | head -20; exit 1; fi ;;
+    # every file of the tree must be there and the same; a file that is only on the box (an install's marker, a cache) is named
+    missing="$(LC_ALL=C comm -23 "${TMPDIR:-/tmp}/bird-box-want.$$" "${TMPDIR:-/tmp}/bird-box-have.$$")"
+    extra="$(LC_ALL=C comm -13 "${TMPDIR:-/tmp}/bird-box-want.$$" "${TMPDIR:-/tmp}/bird-box-have.$$" | sed 's/^[0-9a-f]*  //')"
+    [ -z "$extra" ] || echo "only on the box (not of the tree): $(printf '%s' "$extra" | tr '\n' ' ')"
+    if [ -z "$missing" ]; then echo "verified: all $n files of $id are byte for byte the tree $tree"; else echo "DIFFERENT from the tree $tree:"; printf '%s\n' "$missing" | head -20; exit 1; fi ;;
   serve)
     id="${1:?usage: bird-box.sh serve <id> [port]}"; port="${2:-}"
     box '
@@ -124,6 +146,7 @@ if kill -0 "$p" 2>/dev/null && readlink "/proc/$p/cwd" | grep -q "/trees/'"$id"'
     [ $# -gt 0 ] || { echo "usage: bird-box.sh run <id> <command …>" >&2; exit 2; }
     box '
 cd "$W/trees/'"$id"'" || exit 1
+[ -z "'"${BIRD_TOOLS:-}"'" ] || cd "$W/toolsets/'"${BIRD_TOOLS:-}"'" || exit 1
 S="$W/servers/'"$id"'"
 [ -f "$S.port" ] && export FLY_URL="http://127.0.0.1:$(cat "$S.port")" TIDEWATER_URL="http://127.0.0.1:$(cat "$S.port")"
 export TMPDIR="$W/tmp/'"$id"'"; mkdir -p "$TMPDIR"
