@@ -20,6 +20,7 @@
 import { defineModule } from '../kernel';
 import type { Envelope } from '../kernel/bus';
 import type { Arcade } from '../index';
+import { craftNow, scratchVector, type CraftRead } from './adapter';
 import { ArcadeAudio, type AudioWorld, type CraftNow } from './driver';
 import { Bank } from './graph/core';
 import { OnsetProbe } from './graph/onset';
@@ -37,13 +38,12 @@ declare module '../kernel/events' {
     'audio:tape': { to: number; frames: number; json: string };
     /** what the sound did in that time. Plain fields for a quick look; `json` is `{ state, onsets, heard }` as a string:
      *  the whole state block, each confirmation's lateness (scheduled and rendered), the last sounds started */
-    'audio:probe': { t: number; phase: string; sources: number; nodes: number; shots: number; loops: number; started: number; ended: number; events: number; under: number; memory: number | null; json: string };
+    'audio:probe': { t: number; phase: string; faults: number; sources: number; nodes: number; shots: number; loops: number; started: number; ended: number; events: number; under: number; memory: number | null; json: string };
   }
 }
 
 /** what is read of Tidewater's own soundscape (vendor/tidewater/src/audio/SoundScape.js); never written */
 interface HostAudio { ctx?: AudioContext | null; muted?: boolean; volume?: number }
-interface CraftLike { id: string; kind: string; pose(): { x: number; y: number; z: number }; velocity(out: { x: number; y: number; z: number }): { x: number; y: number; z: number }; telemetry?(): Record<string, unknown> }
 
 /** the keys prompt 07's gear sheet binds (ui/logic/gear.ts SOUND_DEFAULTS); `world`, `voice`, `voiceOn` are read when present */
 const SECTION_DEFAULTS = { master: 1, music: 0.8, effects: 1, quieter: false, pteranodonVoice: false };
@@ -71,7 +71,15 @@ export default defineModule({
     let settingsKey = '';
     let settingsIn = 0;
     const vel = { x: 0, y: 0, z: 0 }, last = { x: 0, y: 0, z: 0, has: false };
-    const tmp = { x: 0, y: 0, z: 0 };
+    const tmp = scratchVector();
+    // a fault of sound's own must never stop the game: it is caught, counted and said, and after half a second of
+    // nothing but faults the sound closes its output and stands down (phase 'failed', with the reason in the state block)
+    let faults = 0, faultRun = 0, faultWhy = '';
+    const fault = (where: string, err: unknown): void => {
+      faults++; faultRun++;
+      if (faults === 1) { faultWhy = `${where}: ${String((err as Error)?.message ?? err)}`; console.error('[arcade audio] a fault in sound (the game goes on):', err); }
+      if (faultRun >= 30 && phase !== 'failed') { phase = 'failed'; why = `stood down after repeated faults (${faultWhy})`; try { audio?.core.output(false, 0.05); } catch { /* a closed context */ } }
+    };
 
     const settings = (): AudioSettings => {
       const s = readSettings(section.data);
@@ -83,10 +91,8 @@ export default defineModule({
 
     const world: AudioWorld = {
       craft(): CraftNow | null {
-        const c = app.playerMode === 'arcade' ? (arcade.fleet.active as unknown as CraftLike | null) : null;
-        if (!c) return null;
-        const p = c.pose(), v = c.velocity(tmp);
-        return { id: c.id, kind: c.kind, t: c.telemetry ? c.telemetry() : {}, pos: { x: p.x, y: p.y, z: p.z }, vel: { x: v.x, y: v.y, z: v.z } };
+        const c: CraftRead | null = app.playerMode === 'arcade' ? arcade.fleet.active : null;
+        return c ? craftNow(c, tmp) : null;
       },
       block(name: string): Record<string, unknown> | null {
         if (!k.registry.state.names().includes(name)) return null;
@@ -131,6 +137,10 @@ export default defineModule({
     };
 
     const frame = (dt: number, at: { x: number; y: number; z: number; underwater: boolean; depth: number }): void => {
+      if (phase === 'failed') return;
+      try { frameOf(dt, at); faultRun = 0; } catch (err) { fault('frame', err); }
+    };
+    const frameOf = (dt: number, at: { x: number; y: number; z: number; underwater: boolean; depth: number }): void => {
       if (!audio) { if (phase === 'waiting') start(); return; }
       // ---- the listener: where the seam says, facing and moving as the game's camera does
       const e = app.camera.matrixWorldInverse.elements;
@@ -188,7 +198,7 @@ export default defineModule({
         const res = onset ? onset.results.slice(tape.onsets) : [];
         tape.onsets = onset ? onset.results.length : 0;
         const st = api.state() as Record<string, unknown>, n = (key: string): number => (typeof st[key] === 'number' ? (st[key] as number) : 0);
-        k.bus.emit('audio:probe', { t, phase, sources: n('sources'), nodes: n('nodes'), shots: n('shots'), loops: n('loops'), started: n('started'), ended: n('ended'), events: n('events'), under: n('under'),
+        k.bus.emit('audio:probe', { t, phase, faults, sources: n('sources'), nodes: n('nodes'), shots: n('shots'), loops: n('loops'), started: n('started'), ended: n('ended'), events: n('events'), under: n('under'),
           memory: (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null,
           json: JSON.stringify({ state: st, onsets: res, heard: audio ? audio.heard.slice(-60).map((h) => [h.id, h.by, Math.round(h.lateMs * 10) / 10]) : [] }) });
       }
@@ -197,8 +207,11 @@ export default defineModule({
     const onEvent = (ev: Envelope): void => {
       const type = ev.type as string;
       if (type === 'audio:tape' || type === 'audio:probe') return;
-      if (probing && tape.t0 >= 0) tape.events.push([Math.round((k.time.t - tape.t0) * 1000) / 1000, type, ev.data]);
-      audio?.onEvent(ev as unknown as { type: string; t: number; ms: number; data: unknown });
+      if (phase === 'failed') return;
+      try {
+        if (probing && tape.t0 >= 0) tape.events.push([Math.round((k.time.t - tape.t0) * 1000) / 1000, type, ev.data]);
+        audio?.onEvent(ev as unknown as { type: string; t: number; ms: number; data: unknown });
+      } catch (err) { fault(`event ${type}`, err); }
     };
 
     if (!silent) {
@@ -225,7 +238,7 @@ export default defineModule({
     const api = {
       get driver(): ArcadeAudio | null { return audio; },
       get onset(): OnsetProbe | null { return onset; },
-      state: (): Record<string, unknown> => (audio ? { ...audio.state(), phase, own, silent, device: onset ? onset.deviceMs() : null, sampleRate: audio.core.ctx.sampleRate } : { phase, why, silent }),
+      state: (): Record<string, unknown> => (audio ? { ...audio.state(), phase, faults, ...(faults ? { fault: faultWhy } : {}), own, silent, device: onset ? onset.deviceMs() : null, sampleRate: audio.core.ctx.sampleRate } : { phase, why, silent }),
     };
     (arcade as unknown as Record<string, unknown>).audio = api;
     k.registry.state.add('audio', api.state);
