@@ -102,7 +102,9 @@ hud.help.attach({ set: (t, l) => bodyUI.setHelp(t, l), show: (ms) => bodyUI.show
 cards.onChange = (open) => { play.setQuiet(open !== 'none'); bodyUI.setQuiet(open !== 'none'); };
 
 // ---- the glass style (the gallery's own scene canvas is what Astra samples)
-const flag = qs.get('glass');
+// (opened with no style named, the gallery shows Astra Reference: it is the style under review. Nothing is saved here;
+// the capture tools always name the style they want.)
+const flag = qs.get('glass') ?? 'reference';
 let chosen: GlassStyle | null = null;
 const glass = new GlassStyleHost({ root, flag: isGlassStyle(flag) ? flag : null, choice: () => chosen, engine: () => null, scene: () => scene, debug: qs.has('glassDebug') });
 
