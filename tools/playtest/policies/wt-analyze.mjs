@@ -110,6 +110,25 @@ export function summarize(trace, { real = false } = {}) {
   // the camera lifted off the boom by the sea or the ground
   let lifted = 0, liftMax = 0; for (let i = 0; i < n; i++) { const l = g(i, 'floorUp'); if (l > 0.01) lifted++; liftMax = Math.max(liftMax, l); }
 
+  // ---- the two marks against the camera that drew the frame: her nose's cross and the aim's ring, worked out again here
+  // from the attitude she was drawn at and the camera as it was finally placed (after the floor, the boom, the push out
+  // of the float and the turn that keeps her on the picture). The picture's shape is found from the rows themselves.
+  let markErr = 0, markFrames = 0, aspect = trace.aspect || 0;
+  {
+    const cam = (i) => { const f = [g(i, 'cfx'), g(i, 'cfy'), g(i, 'cfz')], u = [g(i, 'cux'), g(i, 'cuy'), g(i, 'cuz')]; const rt = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]]; return { f, u, rt, t: Math.tan((g(i, 'fov') * DEG) / 2) }; };
+    const noseDir = (i) => { const x = g(i, 'rqx'), y = g(i, 'rqy'), z = g(i, 'rqz'), w = g(i, 'rqw'); return [2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)]; };
+    const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    // (the shape: from a frame whose nose mark is well off the centre line)
+    for (let i = 0; i < n && !aspect; i++) { const c = cam(i), d = noseDir(i), zf = dot3(d, c.f), nx = g(i, 'noseX'); if (zf > 0.3 && Math.abs(nx) > 0.2 && Math.abs(nx) < 0.9) aspect = dot3(d, c.rt) / zf / c.t / nx; }
+    if (!aspect && !trace.aspect) aspect = 16 / 9; // (no frame to tell it from: the harness's ordinary picture)
+    if (aspect > 0.3 && aspect < 4) for (let i = 0; i < n; i++) {
+      const c = cam(i), d = noseDir(i), zf = dot3(d, c.f); if (zf < 0.1) continue;
+      const x = dot3(d, c.rt) / zf / (c.t * aspect), y = dot3(d, c.u) / zf / c.t;
+      if (Math.abs(x) > 1.5 || Math.abs(y) > 1.5) continue;
+      markErr = Math.max(markErr, Math.hypot(x - g(i, 'noseX'), y - g(i, 'noseY'))); markFrames++;
+    }
+  }
+
   // ---- free look: the aim must not move while C is held, nor in the frame it is pressed or let go
   let aimMoved = 0, lookFrames = 0, edge = 0;
   for (let i = 1; i < n; i++) {
@@ -156,6 +175,7 @@ export function summarize(trace, { real = false } = {}) {
     steps: steady,
     handOvers: hand,
     outline, cameraLifted: { frames: lifted, mostM: r(liftMax, 2) },
+    marks: { what: 'her nose\'s cross against the camera that drew each frame, worked out again from the row: the largest difference, in half-pictures', framesChecked: markFrames, largest: r(markErr, 5), pictureShape: r(aspect, 3) },
     freeLook: { framesHeld: lookFrames, aimMovedWhileHeldRad: r(aimMoved, 6), aimMovedAtPressOrReleaseRad: r(edge, 6), edges: lookEdges },
     inputDelay: { movements: delays.length, aimMs: { p50: r(med(dms('aim')), 1), worst: r(Math.max(0, ...dms('aim')), 1) }, surfaceMs: { p50: r(med(dms('surface')), 1), worst: r(Math.max(0, ...dms('surface')), 1) }, drawnAttitudeMs: { p50: r(med(dms('drawnAttitude')), 1), worst: r(Math.max(0, ...dms('drawnAttitude')), 1) }, each: delays.slice(0, 24) },
   };

@@ -374,7 +374,7 @@ try {
   if (D.owner) result.owner = D.owner;
   const trace = await page.evaluate(() => window.__FLIGHT.trace.dump());
   const s = await page.evaluate(() => { const x = window.__ARCADE.state(['flight', 'craft', 'bus']); return { f: x.flight, c: x.craft, bus: (x.bus || []).map((e) => `${e.type}${e.data && e.data.what ? ':' + e.data.what : ''}`) }; });
-  writeFileSync(`${out}/trace.json`, JSON.stringify({ ...trace, cadence, real, plane, preset, piece, variant, url, build: result.build }));
+  writeFileSync(`${out}/trace.json`, JSON.stringify({ ...trace, cadence, real, plane, preset, piece, variant, url, build: result.build, aspect: viewport.width / viewport.height }));
   const sum = summarize(trace, { real });
   const hard = !!(s.f && s.f.damage && (s.f.damage.airframe > 0 || s.f.damage.engine > 0));
   result = { ...result, ok: errors.length === 0 && !hard, ended: D.result, gameSeconds: Math.round(D.t * 10) / 10, frames: D.i, end: { mode: s.c && s.c.mode, phase: s.c && s.c.phase, kmh: s.c && s.c.kmh, height: s.c && s.c.height }, arrival: D.result === 'landed' ? { hard, firmCountedBy04: s.c && s.c.stats ? s.c.stats.firm : null } : null,
