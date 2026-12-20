@@ -10,6 +10,13 @@ account for `game/18-flight` and the Moanara world; extend the existing harness,
 reuse 04's `fly-box.sh` and `fly-mirror.mjs`; review 18's `wt-fly.mjs`; coordinate with 05; box
 first.
 
+**Resumed 2026-12-20** (Claude Fable 5.2; one read-only helper, also Fable 5.2, to read the
+other owners' state) on Lekan's instructions of that day, which take precedence over the brief
+where they differ: recover the test record first and say which build actually ran; make the
+harness safe for the other chats (nothing deleted, nothing overwritten, no service stopped); then
+finish the lab, with focused tests for the flight, animal, swimming, glass and sound feedback.
+What that changed is section 1b; the results of both sittings are in section 3, kept apart.
+
 ## 1. What was built
 
 | Asked for | What exists | Where |
@@ -31,6 +38,28 @@ What was reused, not rebuilt: `play.mjs`'s loop and outputs, the performer, the 
 locks and limits (Keel); the box work area, environment and snapshot server (04's `fly-box.sh`,
 which still works beside `box.sh`); the frame mirror (04); the ghost format and the five rival
 names (02); the personas' reference figures (01's `verb-personas.mjs`, the package's table).
+
+### 1b. What changed on 2026-12-20
+
+Three rows of the table above are no longer true, on purpose:
+
+| On 2026-12-09 | Since 2026-12-20 |
+|---|---|
+| The whole video and all frames deleted unless `--keep-video`; a passing run leaves about a megabyte | **Nothing is deleted or overwritten by any command.** The video (one file, written through a pipe: no frames on disk), the stills and the frames of the contact sheets are kept; raw samples are kept whenever a run did not pass. A run refuses a folder that holds a run; a scenario played again goes into `<step>~2` and `SCENARIO-2.md` |
+| `clean.mjs` removes what runs left; `box.sh clean` removes the work area | `clean.mjs` lists and removes nothing; `box.sh` has no `clean`, no snapshot, no "stale file" removal |
+| `box.sh`: one copy per worktree, frozen as hard-linked snapshots, served on a fixed port | `box.sh`, second design: the source is fingerprinted (SHA-256 of every file, a game layer and a harness layer); a layer is copied only into a new folder named by its fingerprint, as real files, and checked against every hash each time it is used; served on a free loopback port; a server is stopped only by the id this runner started it with and only when no run holds it. `--from=<worktree>` plays another owner's game, their policies laid over the lab's harness |
+
+And these are new:
+
+| | Where |
+|---|---|
+| **Which build ran is checked**: before playing, every source file and asset the server gives is hashed against the fingerprinted source (488 files, 101.6 MB, under a second); another build is not played | `lib/source.mjs`, `lib/served.mjs`, `play.mjs` |
+| **The exit status is the result** (0 pass, 1 fail, 3 refused, 4 inconclusive, 5 not the meant build, 6 the harness broke), and every result has a class: about the game (`pass`, `fail`) or not (`harness`, `environment`, `unavailable`, `inconclusive`) | `play.mjs`, `scenario.mjs` |
+| **A PASS must be borne out by the game**: facts read from its own bus and state can be required (`--require=takeoff,soft-arrival`); a PASS without them is a FALSE SUCCESS | `lib/facts.mjs` |
+| **One line to play any result again**, with source and served hashes, browser, adapter, flags, world, input, seed, contention, expected, observed and evidence in the record | `run.json`: `repro`, `context` |
+| **The video is checked against the record**: a run-clock stamp in a corner of a captured run, read back from the finished video; black or frozen is said | `lib/footage.mjs` |
+| **The harness tests itself end to end** against a stand-in game in a folder of its own | `tests/lab-pipeline.mjs`, `tests/fixture/` |
+| Focus tests for the feedback of 2026-12-20 | `scenarios/focus-*.mjs`, `policies/lab-*.mjs` |
 
 ## 2. Level 1: mechanical correctness
 
@@ -92,11 +121,124 @@ A "known" miss is reported on every run and fails the check only if it gets wors
 
 ## 3. Level 2: automated play
 
-*(Results are added below as each scenario finishes on the box: sections 3.1 onward.)*
+Three things are kept apart here and must not be added together: the Keel tag (3.1, 3.3), the
+feature branches as their owners had them on the day (3.2, 3.4), and merged trial trees, which are
+what First Light will meet (3.2, 3.5). Every figure taken on the box is the box's; none is a frame
+rate of the game.
+
+### 3.1 The Keel baseline of 2026-12-09 (historical; not replayed over, not edited)
+
+Scenario `baseline` on the box, run folder `keel-baseline` (old area `09-lab/out/`, copied to
+`~/tidewater-store/evidence/09-lab/recovered-2026-12-09-out/`), tree marker `game/09-lab 3f0ab2b`.
+The game's files at that commit are byte for byte the Keel tag's (same fingerprint,
+`cf110a535ea32ee8`), but that sitting had no check of what was served, so which build was served
+is **unverified** for every row.
+
+**A correction.** The status of that day and the session's last message say "23 steps: 14 passed,
+9 failed". The run folders say **22 steps: 14 passed and 8 failed** in the first full run, and
+**15 and 7** after the two first-minutes steps were played again with a corrected `tw-first`.
+
+| Step | Policy, as | 2026-12-09 | What kind of result (classified 2026-12-20, from the records) |
+|---|---|---|---|
+| tour, eager, seams, breach | Keel's own, as Regular | PASS × 4 | |
+| row-scull, row-rowboat | `tw-row`, `tw-row-boat` | PASS × 2 | |
+| fly-m33 | `tw-fly` as Regular | PASS | Borne out by the bus (`craft:takeoff` 106.1 s, `craft:alight` `hard: false` 122 km/h). But see 3.3: this policy passes by luck |
+| fly-s6b | `tw-fly-s6b` as Regular | FAIL | Took off (618 km/h), "still turning after 120 s", never alighted. **Not classified**: the policy's turn back and the aircraft's turn at that speed were not told apart |
+| fly-mc72 | `tw-fly-mc72` as Regular | FAIL | The bus shows a `craft:board` at 15.6 s with prompts naming the single scull: the player was put aboard another craft than the one swum to. **Suspected game or handover defect; replayed in 3.3 with `--require=boarded:mc72`** |
+| first-regular | `tw-first` as Regular | FAIL, then PASS on replay (29 s) | The first FAIL was the lab's policy (it climbed without the burst): **harness defect, fixed** (`89a00af`) |
+| first-newcomer | `tw-first` as Newcomer | FAIL (300 s, no breach), again on replay | The Newcomer body never breached in five minutes at the Keel tag. A finding for 01, not a defect by itself: whether a first-timer should is a person's call |
+| tour-chaser, -seated, -seated-chair, -tired-45, -erratic, -keyboard; breach-chaser | Keel's tour and Breach | PASS × 7 | |
+| tour-newcomer, tour-lazy, tour-lazy-always | Keel's tour | FAIL × 3 (3 of 4 each) | The goal missed is the breach. **Not a defect**: the tour counts a breach as its fourth goal and a Lazy or Newcomer body does not reach one at the Keel tag |
+| breach-lazy | `tw-breach` as Lazy | FAIL (0, 0, 0 m) | The same: what lazy effort earns, reported |
+
+Also that day, all at the Keel tag: `m1-tw-tour`, `m2-tour-plain`, `m2-tour-keys` 4 of 4;
+`m2-tour-lazy` 2 of 4 (lean then × 0.5); `keel-look` (four captured steps) PASS × 4, packs kept,
+videos deleted by the harness's default of that day (**confirmed lost**); `soak-short2` PASS with 9
+of 9 stills good; `keel-fly-plain` and `keel-fly-plain2` (`tw-fly` with no persona) FAIL with a
+shell exit of 0.
+
+### 3.2 Feature branches and trial trees on 2026-12-09 (historical)
+
+Played from trial merges of the lab (at `6633aa2`) with a branch, on the box; what was served is
+unverified.
+
+| Tree | Scenario or run | Result |
+|---|---|---|
+| lab + `game/01-verb` (`cd3e34e`) | `verb-skill-spread` | exit 1: lab Lazy over 01's `verb-regular` FAIL (no leap); lab Regular FAIL by 01's verdict though five clean leaps of 2.7 to 3.5 m (its cue measure, on a shared card: **inconclusive**, not a game failure); lab Chaser PASS; 01's own three personas PASS |
+| lab + `game/01-verb` | `verb-first-five` | exit 0: Newcomer first breach 31 s after upright, Regular 24 s, 01's own 33.8 s |
+| lab + `game/02-current` (`64e189a`) | `current-standard-outing` | **inconclusive**: two of three outings played and passed by 02's verdict (564 s, 515 s); the third and the table were cut off |
+| lab + 01 + 02 + 03 + 18 + Moanara | mechanical checks only | types, unit 101, controls 99, arcade 2,150 in 55 files, golden 18 of 18 pass; only the generated flag list fails. **Whether that tree plays was never tested** |
+| the `flight` tree, the `all` tree, the rival ladder on the box, `planted-faults.sh` | | **never run** |
+
+### 3.3 The Keel tag on 2026-12-20 (today's harness; every served build verified)
+
+Game fingerprint `cf110a535ea32ee8`, served `fab8d16ac6a744e9`, adapter `amd/gcn-4`, Chrome 149,
+the card shared with other sessions throughout. Runs under `.local/box/` and on the box in
+`09-lab-r2/runs/`.
+
+| Run | Policy, as | Class | What the game's own record shows |
+|---|---|---|---|
+| `r2-tour-regular-02` | `tw-tour`, Regular | **pass** | 4 of 4: wreck 17.4 s, temple 12.1 s, breach, dock |
+| `m33x-01-plain-s1`, `m33x-03-plain-s2` | `tw-fly`, no persona, seeds 1 and 2 | **fail** | boarded at 19 s; never took off; χ = −0.392 held from 30 s to 70 s |
+| `m33x-02-regular-s1` | `tw-fly`, Regular (cut at 150 s on purpose) | fail by the cut; the required fact met | `craft:takeoff` 107.1 s, 45 s airborne, top 165 m |
+| `m33y-01-labtaxi-plain` | `lab-fly-taxi` (= `tw-fly`, one number changed), no persona | **pass** | `craft:takeoff` 104.0 s, 76.4 s airborne, top 172 m, `craft:alight` 183.3 s `hard: false` 125 km/h, stepped off unforced |
+
+**Why `tw-fly` passed as Regular and failed plain** (the question from 2026-12-09). Leaving the
+float the policy steers for a heading of −0.3 rad and goes on only within 0.08 rad of it. Its own
+steering stops turning her at 0.092 rad off: the lean it asks for there, 2.5 degrees, is inside
+the game's dead zone. With the plain body her heading sits at −0.392, 0.012 rad outside, and she
+taxis straight out to sea until the policy gives up ("still beside the float after 50 s"; she is
+200 m from it). With the Regular body the heading swings through the window on the way. Held
+fixed: the game (one fingerprint), the aircraft, the flags, the seed, capture off, the harness
+(one frozen copy). Changed, one at a time: the body (fails plain, flies Regular), then with the
+plain body the one number (0.08 → 0.12): it flies the whole circuit. So: **a defect of the
+policy, not of the game and not of the harness**; a failure of `tw-fly` says nothing about the
+seaplane, and a pass says only that the heading swung the right way. Reported to 04 in
+`COORDINATION/REQUESTS.md`; their policy is not changed. Not run (dropped to leave the shared box
+to the focus tests): plain with the measured stillness, Regular with white noise, the URL flag
+alone.
+
+*(Rows are added below as today's queue finishes: the whole flight as Regular, the M.C.72's
+boarding, the full `baseline` table.)*
+
+### 3.4 The owners' branches as they stood on 2026-12-20 (the focus scenarios)
+
+Each is the owner's worktree as it was when it was copied (tracked and new files; a fingerprint
+names it), with the lab's harness and the owner's own policies laid over it. Owners were working
+while this was played: a result is about that fingerprint, and each is to be played again when
+the owner's verified commit arrives.
+
+*(Filled in from the tables of `focus-flight`, `focus-swimming`, `focus-animals` and
+`focus-glass-sound` as they finish.)*
+
+### 3.5 Trial trees on 2026-12-20, and the two worlds
+
+Moanara is only on `bodyarcade-tidewater-archipelago` (`aa4cfad`); no game branch has it, so
+"both worlds" means a trial worktree of a branch merged with it. *(Filled in if the box has room.)*
 
 ## 4. Level 3: looked at
 
-*(Added with the baseline: the contact sheets looked at, and what was seen.)*
+What was opened and looked at, by an agent, and what was seen. A caption on a sheet is made from
+the game's state at that frame, so "agrees" below means the picture shows what its caption says.
+
+**Does the recorded outcome agree with the footage? (looked at 2026-12-20)** The whole videos of
+2026-12-09 are lost (the harness deleted them by its default of that day); the contact sheets and
+five-second clips survive in `.local/box/keel-look/`.
+
+| Sheet | What the record says | What the twelve frames show |
+|---|---|---|
+| `keel-look/fly-m33/contact.jpg` (`tw-fly` as Regular, PASS) | boarded 19.0 s, take-off run, off the water 106.3 s at 169 km/h, 130 m up, turned back, alighted 190.5 s at 124 km/h, taxied in 253.6 s | **Agrees.** Under the float and the red hull at 17.6 and 19.0 s; on the water beside the float with the throttle read-out at 34.6 s; a wake behind her at 43.5 s; clear of the water with no wake at 106.3 s; small and high against the sky at 122.3 s; banked steeply at 130.5 s; the island ahead and far at 142.9 and 145.4 s; on the water with a wake at 190.5 and 217.5 s; back at the dock at 253.6 s. In the frames from 106 s to 146 s she is small and near the middle or lower middle of the picture: nothing here contradicts, or by itself confirms, the take-off framing complaint (that is 18's camera, which the Keel tag does not have) |
+| `keel-look/row-scull/contact.jpg` (PASS) | offered the scull at 15.6 s, aboard 17.1 s, rounded the mark 50.4 s, back at the float 88.4 s, stepped off 94.9 s | **Agrees.** And it shows why the M.C.72 step failed that day: the scull's berth is on the same dock as the three seaplanes, and the caption at 15.6 s reads "offers on the way in: s6b > scull". A player swimming to the M.C.72 passes through the scull's offer |
+| `keel-look/breach/contact.jpg` (PASS, rounds 1.1, 0.4, 1.9 m) | three rounds of Breach | The card in the picture reads "1.1 m of air" at 22.0 s and "1.9 m of air" at 59.6 to 66.7 s: **the numbers agree.** No frame shows the dolphin out of the water: every frame is from below the surface (evenly spaced frames miss a leap of under a second). The sheet does not show a breach; the five-second clip is where one would be seen, and I did not open it |
+
+**Since 2026-12-20 the agreement is also measured**, not only looked at: a captured run is stamped
+with the run's clock and the stamp is read back from the video's own frames (`run.footage`). On
+the fixture (run `lab-pipeline-02/runs/captured`) the stamp agreed with the record on every frame
+read. *(The first captured runs of the real game with a stamp are in the focus scenarios: their
+`footage` lines are added in 3.4 as they finish.)*
+
+Not looked at by anyone yet: whether the glass styles look right, the shadows under the aircraft,
+and the animals' landings as pictures. Each has a video or stills to open (3.4 says where).
 
 ## 5. Level 4: what only a person can say
 
@@ -117,6 +259,20 @@ whether the gentlest rival is beatable, and twenty seconds of standing still.
   rowing tapes; 2 and 4 under 03's rowing profile). 03 had asked 01 and 02 about kicks aboard a
   craft; the tape test now holds the figures.
 
+- **(2026-12-20) Keel's `tw-fly` passes or fails on a heading window its own steering cannot
+  reach** (section 3.3): a policy defect. `REQUESTS.md`, to 04.
+- **(2026-12-20) The lab's keyboard player sent every held key twice** (to the window and to the
+  document, which bubbles to the window). A key that toggles would have toggled twice. A harness
+  defect, fixed; Keel's single `key:` still does it and is left as Keel wrote it. `DECISIONS.md`.
+- **(2026-12-20) 04's `fly-box.sh` and the lab's first `box.sh` remove directories** (`rm -rf` of
+  snapshots, of the temporary folder, of trial trees; `clean` of the whole area). The owners have
+  stopped using the first; the second is replaced. Neither is to be run.
+- **(2026-12-20) `tools/arcade/bundle.sh` prunes older bundles of a branch.** The lab makes its
+  bundles by hand with unique names and does not call it. For Keel to decide.
+- **(2026-12-20) The box's two play slots are not handed out in order of arrival**: with five
+  sessions playing, a run of the lab's waited twelve minutes while runs started later went first.
+  For Keel (`tools/arcade/lib/locks.mjs`) to decide; the lab has not changed it.
+
 ## 7. Decisions, and why
 
 - **A persona is a filter, not a parameter of each policy.** It is the only way "any policy as any
@@ -135,6 +291,32 @@ whether the gentlest rival is beatable, and twenty seconds of standing still.
   removed after a merge, and the existing tapes folder is read-only to the lab.
 - **Known misses on real tapes are a ratchet**, not a failure: a regression test has to be green on
   the day it is written and red the day something gets worse.
+
+- **(2026-12-20, replaces "a passing run keeps about a megabyte") Nothing a run makes is removed.**
+  Lekan: nothing is deleted without his word, and evidence is never overwritten. So the harness
+  has no deleting code at all: a video is written once through a pipe, frames for a sheet are
+  extracted into a folder that is kept, a replay goes into a new folder. The cost is disk: about
+  18 MB a minute of video, 110 MB for each different game copied to the box. Limits are checked
+  before, not cleaned up after.
+- **(2026-12-20) A copy on the box is named by what it contains.** A marker file says what someone
+  wrote in it; a fingerprint is recomputed from the files each time. With that, "is this the
+  build I meant" has one answer whatever was synced, linked or edited in between, and it is asked
+  twice: of the copy on disk before it is served, and of the bytes the server gives before a run.
+- **(2026-12-20) No hard links.** They were how a served snapshot came to say it was something it
+  was not. Copies are real files; the check counts links and refuses any.
+- **(2026-12-20) A result has a class, and the exit status is the class.** "FAIL" used to mean
+  five different things (the game, the policy, the harness, the machine, a feature that is not
+  there). Only two of them are about the game.
+- **(2026-12-20) A policy's verdict is an opinion; the game's bus is the record.** A pass can be
+  made to depend on facts the game itself published. `arrival.hard === false` is one.
+- **(2026-12-20) Owners' own tools are used, not rebuilt.** 18's traced flight, 05's filmed
+  route and 19's divers are better at their own features than anything the lab would write in
+  a day. The lab's part is what they cannot do for themselves: check the build, require facts
+  from the game, read their results a second time from what was recorded, and put it in one
+  table with one line to play each step again.
+- **(2026-12-20) A frozen copy of the harness for any series of runs.** Editing the worktree
+  while its `box.sh` runs changes what is being copied (it happened once: the box refused the
+  half-changed copy, as it should). A series is run from `~/.local/state/posepuppet/lab-harness/<sha>/`.
 
 ## 8. What is left
 
