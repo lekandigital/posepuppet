@@ -16,10 +16,23 @@ import { clamp, wrapPi } from '../core/types';
 export interface CamSpec {
   /** metres behind, above, and how far ahead and above the animal it looks */
   dist: number; height: number; lookAhead: number; lookUp: number;
-  /** seconds: how slowly the view's heading follows the animal's, and how slowly its place does */
+  /** seconds: how slowly the view's heading follows the animal's, and how slowly its distance and height ease when the view changes */
   yawLag: number; posLag: number;
-  /** seconds over which the animal's own place is smoothed before the camera follows it (the bob filter) */
+  /** seconds over which the animal's speed is smoothed before the camera is carried along at it (the bob filter:
+   *  what is quicker than this stays on the animal and does not move the view) */
   bobLag: number;
+  /** seconds over which the camera is drawn back to the animal's true place (default: 2.5 × bobLag) */
+  pathLag?: number;
+  /** the same two for its place ACROSS and ALONG the ground, when they should differ from its height's (default: the
+   *  same). A butterfly's bob, the lift of a burst and most of a gust are up and down; its turns are across. With these
+   *  short and `bobLag` long, the view keeps a steady height and stays behind the animal through a turn */
+  sideLag?: number; sidePathLag?: number;
+  /** a share 0..1: how much quicker the view's heading follows a LARGE change of the animal's heading than a small
+   *  one (0 = always `yawLag`). Small wanderings of the heading are then smoothed out; a real turn is followed */
+  yawQuick?: number;
+  /** how far the animal may be from where the camera takes it to be, as a share of `dist`, before the camera is
+   *  pulled after it (default 0.35). Past it the pull is soft: it grows with how far past */
+  leash?: number;
   /** least height above the ground and above the sea, m */
   clear: number; clearSea: number;
   fov: number; near: number;
@@ -27,8 +40,23 @@ export interface CamSpec {
 
 export interface CamTarget { x: number; y: number; z: number; psi: number; vx: number; vy: number; vz: number }
 
+/** where the view looks, when it is not simply along the animal's heading */
+export interface CamView {
+  /** the view's heading (Mouse Aim: the aim's), or null to follow the animal's own; and its slope, radians (+ up) */
+  yaw: number | null; pitch: number;
+  /** free look: turned and tilted away from that by this much (held C; it comes back when let go) */
+  lookYaw: number; lookPitch: number;
+}
+const NO_VIEW: CamView = { yaw: null, pitch: 0, lookYaw: 0, lookPitch: 0 };
+/** how quickly the view takes up the aim's heading and slope, s (the hand moves the view at once, a little eased) */
+const AIM_VIEW_LAG = 0.07;
+
 export class ChaseCam {
-  x = 0; y = 0; z = 0; yaw = 0;
+  x = 0; y = 0; z = 0;
+  /** the view's own heading and slope, before the free look is added */
+  yaw = 0; pitch = 0;
+  /** the direction the camera looks along this frame (with the free look) */
+  oy = 0; op = 0;
   // the smoothed animal: where it is taken to be, and how fast it is taken to be going
   fx = 0; fy = 0; fz = 0;
   vx = 0; vy = 0; vz = 0;
@@ -36,46 +64,80 @@ export class ChaseCam {
 
   reset(): void { this.ready = false; }
 
-  update(dt: number, t: CamTarget, s: CamSpec, ground: (x: number, z: number) => number, seaH: number): void {
-    const dx = Math.sin, dz = Math.cos;
+  update(dt: number, t: CamTarget, s: CamSpec, ground: (x: number, z: number) => number, seaH: number, view: CamView = NO_VIEW): void {
     if (!this.ready) {
-      this.ready = true; this.yaw = t.psi; this.fx = t.x; this.fy = t.y; this.fz = t.z; this.vx = t.vx; this.vy = t.vy; this.vz = t.vz;
-      this.x = t.x - dx(t.psi) * s.dist; this.z = t.z - dz(t.psi) * s.dist; this.y = t.y + s.height;
+      this.ready = true; this.yaw = view.yaw ?? t.psi; this.pitch = view.yaw !== null ? view.pitch : 0;
+      this.fx = t.x; this.fy = t.y; this.fz = t.z; this.vx = t.vx; this.vy = t.vy; this.vz = t.vz;
+      this.dist = s.dist; this.height = s.height; this.ahead = s.lookAhead; this.up = s.lookUp;
     }
     // The smoothed animal is carried along at its own SMOOTHED velocity and drawn gently to its true
     // place. Smoothing the place alone would leave the camera a lag's worth of distance behind anything
     // that moves steadily (a first try sat a metre behind a butterfly meant to be a quarter of a metre
-    // ahead of it); this way steady flight has no lag at all, and only what changes faster than `bobLag`
-    // (the bob of a beat, the throw of a wander) is taken out of the view.
+    // ahead of it); this way steady flight has no lag at all, and what changes faster than `bobLag`
+    // (the bob of a beat, the lift of a burst, the throw of a gust or a wander) stays on the animal:
+    // it moves in the picture, the picture does not move.
     if (s.bobLag > 0) {
-      const kv = 1 - Math.exp(-dt / s.bobLag);
-      this.vx += (t.vx - this.vx) * kv; this.vy += (t.vy - this.vy) * kv; this.vz += (t.vz - this.vz) * kv;
+      const side = s.sideLag ?? s.bobLag, pathLag = s.pathLag ?? 2.5 * s.bobLag, sidePath = s.sidePathLag ?? (s.sideLag !== undefined ? 2.5 * s.sideLag : pathLag);
+      const kv = 1 - Math.exp(-dt / s.bobLag), kh = 1 - Math.exp(-dt / Math.max(side, 1e-3));
+      this.vx += (t.vx - this.vx) * kh; this.vy += (t.vy - this.vy) * kv; this.vz += (t.vz - this.vz) * kh;
       this.fx += this.vx * dt; this.fy += this.vy * dt; this.fz += this.vz * dt;
-      const kp = 1 - Math.exp(-dt / (2.5 * s.bobLag));
-      this.fx += (t.x - this.fx) * kp; this.fy += (t.y - this.fy) * kp; this.fz += (t.z - this.fz) * kp;
-    } else { this.fx = t.x; this.fy = t.y; this.fz = t.z; }
-    // never let the smoothing lose the animal (a teleport, a sudden stop on a perch)
-    const lag = Math.hypot(t.x - this.fx, t.y - this.fy, t.z - this.fz), maxLag = 0.35 * s.dist;
-    if (lag > maxLag) { const k = maxLag / lag; this.fx = t.x - (t.x - this.fx) * k; this.fy = t.y - (t.y - this.fy) * k; this.fz = t.z - (t.z - this.fz) * k; }
-    this.yaw += wrapPi(t.psi - this.yaw) * (1 - Math.exp(-dt / Math.max(s.yawLag, 1e-3)));
-    // behind it along the smoothed heading; the distance and height ease when the view changes (ground to air)
+      const kp = 1 - Math.exp(-dt / pathLag), kq = 1 - Math.exp(-dt / Math.max(sidePath, 1e-3));
+      this.fx += (t.x - this.fx) * kq; this.fy += (t.y - this.fy) * kp; this.fz += (t.z - this.fz) * kq;
+      // never let the smoothing lose the animal. Inside the leash nothing more is done; past it the camera is pulled
+      // after it, harder the further past (a hard stop at the leash made the camera follow every lump: the first
+      // traced flight, 2026-12-20, had 89 % of the animal's quick movement in the camera), and a teleport or a
+      // sudden stop on a perch is simply caught up with
+      const lag = Math.hypot(t.x - this.fx, t.y - this.fy, t.z - this.fz), leash = (s.leash ?? 0.35) * s.dist;
+      if (lag > leash) {
+        const over = lag - leash, hard = 3 * leash;
+        const pull = lag > hard ? (lag - leash * 1.5) / lag : (1 - Math.exp(-dt / 0.18)) * (over / lag);
+        this.fx += (t.x - this.fx) * pull; this.fy += (t.y - this.fy) * pull; this.fz += (t.z - this.fz) * pull;
+      }
+    } else { this.fx = t.x; this.fy = t.y; this.fz = t.z; this.vx = t.vx; this.vy = t.vy; this.vz = t.vz; }
+    // the view's heading: the aim's when there is one (taken up at once, a little eased), else the animal's own, slowly
+    if (view.yaw !== null) {
+      const k = 1 - Math.exp(-dt / AIM_VIEW_LAG);
+      this.yaw += wrapPi(view.yaw - this.yaw) * k; this.pitch += (view.pitch - this.pitch) * k;
+    } else {
+      const e = wrapPi(t.psi - this.yaw), q = s.yawQuick ?? 0;
+      // (a heading that wanders a few degrees is followed slowly; one that has really changed, up to 1 + 2q times as fast)
+      const big = q > 0 ? clamp((Math.abs(e) - 0.2) / 0.7, 0, 1) : 0;
+      this.yaw += e * (1 - Math.exp(-dt * (1 + 2 * q * big) / Math.max(s.yawLag, 1e-3)));
+      this.pitch += (0 - this.pitch) * (1 - Math.exp(-dt / 0.25));
+    }
+    this.oy = this.yaw + view.lookYaw; this.op = clamp(this.pitch + view.lookPitch, -1.35, 1.35);
+    // behind it along the view; the distance and height ease when the view changes (ground to air)
     const kd = 1 - Math.exp(-dt / Math.max(s.posLag, 1e-3));
-    this.dist += (s.dist - this.dist) * (this.dist > 0 ? kd : 1);
-    this.height += (s.height - this.height) * (this.height !== 0 ? kd : 1);
-    this.x = this.fx - dx(this.yaw) * this.dist; this.z = this.fz - dz(this.yaw) * this.dist; this.y = this.fy + this.height;
+    this.dist += (s.dist - this.dist) * kd;
+    this.height += (s.height - this.height) * kd;
+    // (and where it looks: a change of view from rest to flight must not snap the picture's tilt)
+    this.ahead += (s.lookAhead - this.ahead) * kd;
+    this.up += (s.lookUp - this.up) * kd;
+    const cp = Math.cos(this.op), sp = Math.sin(this.op);
+    this.x = this.fx - Math.sin(this.oy) * cp * this.dist; this.z = this.fz - Math.cos(this.oy) * cp * this.dist;
+    this.y = this.fy - sp * this.dist + this.height * cp;
     const floor = Math.max(ground(this.x, this.z) + s.clear, seaH + s.clearSea);
     if (this.y < floor) this.y = floor;
   }
   private dist = 0;
   private height = 0;
+  private ahead = 0;
+  private up = 0;
+
+  /** the point the camera looks at */
+  target(_s: CamSpec, out: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 }): { x: number; y: number; z: number } {
+    const cp = Math.cos(this.op), sp = Math.sin(this.op);
+    out.x = this.fx + Math.sin(this.oy) * cp * this.ahead; out.z = this.fz + Math.cos(this.oy) * cp * this.ahead; out.y = this.fy + this.up + sp * this.ahead;
+    return out;
+  }
 
   /** write it into the engine's camera */
   apply(cam: EngineCamera, s: CamSpec): void {
-    const ax = this.fx + Math.sin(this.yaw) * s.lookAhead, az = this.fz + Math.cos(this.yaw) * s.lookAhead, ay = this.fy + s.lookUp;
+    const a = this.target(s);
     if (Math.abs(cam.fov - s.fov) > 0.01 || Math.abs(cam.near - s.near) > 1e-6) { cam.fov = s.fov; cam.near = s.near; cam.updateProjectionMatrix(); }
     cam.position.set(this.x, this.y, this.z);
     cam.up.set(0, 1, 0);
-    cam.lookAt(ax, ay, az);
+    cam.lookAt(a.x, a.y, a.z);
     cam.updateMatrixWorld(true);
   }
 }
@@ -92,5 +154,5 @@ export interface EngineCamera {
 /** blend two specs (for easing between the view on the ground and the view in the air) */
 export function mixSpec(a: CamSpec, b: CamSpec, t: number): CamSpec {
   const k = clamp(t, 0, 1), m = (p: number, q: number) => p + (q - p) * k;
-  return { dist: m(a.dist, b.dist), height: m(a.height, b.height), lookAhead: m(a.lookAhead, b.lookAhead), lookUp: m(a.lookUp, b.lookUp), yawLag: m(a.yawLag, b.yawLag), posLag: m(a.posLag, b.posLag), bobLag: m(a.bobLag, b.bobLag), clear: m(a.clear, b.clear), clearSea: m(a.clearSea, b.clearSea), fov: m(a.fov, b.fov), near: m(a.near, b.near) };
+  return { dist: m(a.dist, b.dist), height: m(a.height, b.height), lookAhead: m(a.lookAhead, b.lookAhead), lookUp: m(a.lookUp, b.lookUp), yawLag: m(a.yawLag, b.yawLag), posLag: m(a.posLag, b.posLag), bobLag: m(a.bobLag, b.bobLag), pathLag: m(a.pathLag ?? 2.5 * a.bobLag, b.pathLag ?? 2.5 * b.bobLag), sideLag: m(a.sideLag ?? a.bobLag, b.sideLag ?? b.bobLag), sidePathLag: m(a.sidePathLag ?? 2.5 * (a.sideLag ?? a.bobLag), b.sidePathLag ?? 2.5 * (b.sideLag ?? b.bobLag)), leash: m(a.leash ?? 0.35, b.leash ?? 0.35), yawQuick: m(a.yawQuick ?? 0, b.yawQuick ?? 0), clear: m(a.clear, b.clear), clearSea: m(a.clearSea, b.clearSea), fov: m(a.fov, b.fov), near: m(a.near, b.near) };
 }

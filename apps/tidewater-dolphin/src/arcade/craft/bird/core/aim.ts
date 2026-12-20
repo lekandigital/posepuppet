@@ -1,0 +1,82 @@
+// Mouse Aim for a flying animal: the player moves an AIM (a direction in the world), the VIEW looks
+// along it, and the animal's HEADING is brought round to it by the animal itself, as fast as its
+// kind can turn and no faster. The three are kept apart, as 18 Flight keeps them for the aircraft
+// (src/arcade/flight/controls.ts on game/18-flight: the aim, the Instructor, the camera).
+//
+// What this file adds to a flight is two numbers of the player's intent, `turn` and `pitch`, each
+// −1..1: exactly what the A/D and W/S keys or a lean give. The flight core takes them as it takes
+// those: it is still the core that decides the speed, the lift, the stamina and where the wing
+// stalls. A beat, a glide, drawn-in wings, the flare and settling stay the player's own keys.
+// Pure numbers.
+
+import { clamp, wrapPi, type Flight, type Species } from './types';
+
+/** radians of aim per mouse count at sensitivity 1 (a thousand counts is 126 degrees): the aircraft's figure */
+export const AIM_RAD_PER_COUNT = 0.0022;
+/** the aim never points more steeply than this, up or down */
+export const AIM_PITCH_MAX = 1.15;
+
+export interface Aim {
+  /** the aim is steering (the pointer is locked and Mouse Aim is on) */
+  on: boolean;
+  /** where it points: a heading (as the flight's psi: from +z toward +x) and a slope (+ up), radians */
+  yaw: number; pitch: number;
+  /** the slope the animal is really flying, smoothed over a wingbeat or two */
+  gamma: number;
+  /** the nose it has found it needs to hold a slope (what a hand would hold on the key, learned as it flies) */
+  trim: number;
+  /** seconds since the hand last moved it */
+  idle: number;
+}
+
+export const newAim = (): Aim => ({ on: false, yaw: 0, pitch: 0, gamma: 0, trim: 0, idle: 9 });
+
+/** the aim onto the animal's own path (taking it up, a reset, the pointer just locked) */
+export function seedAim(a: Aim, s: Flight, flying: boolean): void {
+  const vh = Math.hypot(s.vx, s.vz);
+  a.yaw = s.psi; a.gamma = flying && vh > 0.3 ? Math.atan2(s.vy, vh) : 0; a.pitch = clamp(a.gamma, -0.5, 0.5); a.trim = 0; a.idle = 9;
+}
+
+/** the hand moved the mouse (counts: right and DOWN positive, as the browser gives them) */
+export function moveAim(a: Aim, dx: number, dy: number, sensitivity: number, invertY: boolean): void {
+  if (dx === 0 && dy === 0) return;
+  const k = AIM_RAD_PER_COUNT * sensitivity;
+  // (a turn to the right lowers the heading: psi runs from +z toward +x, which is to the left of a view along +z)
+  a.yaw = wrapPi(a.yaw - dx * k);
+  a.pitch = clamp(a.pitch - dy * k * (invertY ? -1 : 1), -AIM_PITCH_MAX, AIM_PITCH_MAX);
+  a.idle = 0;
+}
+
+/** per species: how far off its heading the aim must be for it to turn as hard as it can; and how hard it leans its
+ *  nose on a slope that is not the aim's (per radian, at once) and how fast it learns the nose that holds one (per
+ *  radian a second) */
+export function aimLaw(sp: Species): { fullTurn: number; lean: number; learn: number } {
+  // a 'yaw' animal (the butterfly) turns its body: it closes on the aim in about a third of a second, so "as hard as
+  // it can" begins where a third of a second of its turning rate would not be enough. A 'bank' animal (the Pteranodon)
+  // rolls and lets the lift pull it round: full bank when the aim is 40 degrees off. Its path answers its nose slowly
+  // (its long, slow rise and fall), so it learns slowly; the butterfly's answers within a wingbeat or two.
+  return sp.control.turn === 'yaw'
+    ? { fullTurn: sp.control.yawRate * 0.35, lean: 1.6, learn: 2.2 }
+    : { fullTurn: 0.7, lean: 2.4, learn: 0.5 };
+}
+
+/**
+ * What the animal asks of its own wings to bring its path to the aim: `turn` (+ = to the right) and `pitch` (+ = nose
+ * up), each −1..1 and never more. `dt` smooths the slope it measures and paces what it learns.
+ *   turn    in proportion to how far the aim is off its heading, saturating: its turning rate and its bank stay its own
+ *   pitch   it leans its nose by how far its real path is from the aim's slope, and keeps what it finds it needs: an
+ *           animal with its wings working ends on the slope the aim has; one without the power for it (a glider aimed
+ *           at the horizon) ends with its nose as high as its kind allows, and no higher, sinking below the aim
+ */
+export function steerToAim(sp: Species, s: Flight, a: Aim, dt: number): { turn: number; pitch: number } {
+  const L = aimLaw(sp);
+  const e = wrapPi(a.yaw - s.psi); // + = the aim is to the left
+  const turn = clamp(-e / L.fullTurn, -1, 1);
+  const vh = Math.hypot(s.vx, s.vz);
+  const g = vh > 0.3 ? Math.atan2(s.vy, vh) : 0;
+  a.gamma += (g - a.gamma) * (1 - Math.exp(-dt / 0.3));
+  const off = a.pitch - a.gamma, raw = a.trim + L.lean * off;
+  // (what it has learned stops growing when the nose is already as far as it goes that way)
+  if (!((raw >= 1 && off > 0) || (raw <= -1 && off < 0))) a.trim = clamp(a.trim + L.learn * off * dt, -1, 1);
+  return { turn, pitch: clamp(a.trim + L.lean * off, -1, 1) };
+}

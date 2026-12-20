@@ -13,10 +13,12 @@
 import type { Craft, CraftCamera, CraftContext, CraftHelp, CraftPose, CraftSample, Vec3Like } from '../../../kernel/craft';
 import type { ArcadeEvents } from '../../../kernel/events';
 import { Air, type AirWorld, type Thermal } from '../core/air';
+import { moveAim, newAim, seedAim, steerToAim, AIM_RAD_PER_COUNT, type Aim } from '../core/aim';
 import { IntentReader, armTilt } from '../core/intent';
 import { polarOf, type Polar } from '../core/polar';
 import { newFlight, noIntent, seeded, stillAir, wrapPi, type AirSample, type Flight, type Intent, type Species } from '../core/types';
-import { ChaseCam, type CamSpec, type EngineCamera } from './camera';
+import { ChaseCam, type CamSpec, type CamView, type EngineCamera } from './camera';
+import { BoundKeys, defaultSettings, type BirdSettings } from './settings';
 import type { RestState, Surface } from './events';
 import { AnimalModel } from './AnimalModel.js';
 import { MODES, SOURCES, type Trace } from './trace';
@@ -54,17 +56,19 @@ export interface AnimalHost {
 
 export interface Home { x: number; y: number; z: number; psi: number; on: Surface; plant?: string }
 
-/** what the player may set (the gear sheet is 07's; these are the data it will bind) */
-export interface BirdSettings {
-  /** realism: true = the wings do what the arms do and the air is the game's; false = generous
-   *  (wings stay spread when the arms rest; the wind and its lumps are gentled) */
-  realism: boolean;
-  /** steer with a tilt of the arms as well as with the shoulders */
-  armSteer: boolean;
-  /** 0 = close, 1 = far */
-  view: number;
+export { defaultSettings, type BirdSettings } from './settings';
+
+/** the mouse for one frame, as the module gathered it (it is asked for once a frame by the animal in hand) */
+export interface Pointer {
+  /** the pointer is locked to the picture (or a test is standing in for that) */
+  locked: boolean;
+  /** movement since last asked, counts (right and DOWN positive) */
+  dx: number; dy: number;
+  /** buttons held, and pressed since last asked (left, middle, right) */
+  down: boolean[]; hit: boolean[];
 }
-export const defaultSettings = (): BirdSettings => ({ realism: true, armSteer: true, view: 0 });
+const NO_POINTER: Pointer = { locked: false, dx: 0, dy: 0, down: [false, false, false], hit: [false, false, false] };
+const NO_BUTTONS = [false, false, false];
 
 /** what the module hands every animal once the arcade exists */
 export interface AnimalLinks {
@@ -72,9 +76,15 @@ export interface AnimalLinks {
   /** count a wingbeat made by the body toward the session's honest counters */
   work(): void;
   emit<K extends keyof ArcadeEvents>(type: K, data: ArcadeEvents[K]): void;
+  /** this frame's mouse (taken: asking again in the same frame gives nothing) */
+  pointer?(): Pointer;
+  /** a setting was changed from the keys (the view): keep it */
+  saved?(): void;
 }
 
 const wind0 = { x: 0, z: 0 };
+/** how much of the aim's slope the view takes on (all of it would put a climbing animal at the bottom of the picture) */
+const AIM_VIEW_PITCH = 0.85;
 
 export abstract class FlyingAnimal implements Craft {
   readonly kind = 'bird';
@@ -100,6 +110,13 @@ export abstract class FlyingAnimal implements Craft {
   readonly polar: Polar;
   thermals: Thermal[] = [];
   readonly cam = new ChaseCam();
+  /** the keys as bound (shared/settings.ts): what the intent reader is given */
+  readonly keys = new BoundKeys();
+  /** Mouse Aim (core/aim.ts): where the player points; the view looks along it and the animal steers to it */
+  readonly aim: Aim = newAim();
+  /** free look (held C): the view turned away from where it would look, by this much; it comes back when let go */
+  readonly freeLook = { yaw: 0, pitch: 0, held: false };
+  private readonly camView: CamView = { yaw: null, pitch: 0, lookYaw: 0, lookPitch: 0 };
   links: AnimalLinks | null = null;
   settings: BirdSettings = defaultSettings();
   /** seconds on its own clock; seconds since it was boarded */
@@ -196,17 +213,24 @@ export abstract class FlyingAnimal implements Craft {
     if (Number.isFinite(w.h)) this.seaH = w.h;
     if (this.aboard && active) {
       this.aboardT += dt;
-      const it = this.reader.read(ctx.keys, ctx.signal, ctx.now, dt, {
+      // the keys as the player has bound them, and this frame's mouse (its buttons count only while it is locked)
+      const K = this.keys, P = this.links?.pointer ? this.links.pointer() : NO_POINTER;
+      K.raw = ctx.keys; K.bindings = this.settings.bindings;
+      K.mouseDown = P.locked ? P.down : NO_BUTTONS; K.mouseHit = P.locked ? P.hit : NO_BUTTONS;
+      const it = this.reader.read(K, ctx.signal, ctx.now, dt, {
         grounded: this.grounded(),
         armTilt: this.settings.armSteer ? armTilt(ctx.frame?.norm as never) : null,
         wingsStayOpen: !this.settings.realism,
         keyBeatHz: this.keyBeatHz(),
+        ...this.keyRamp(),
       });
       this.intent = it;
       ctx.source = it.source;
       ctx.keyboardUntil = Math.max(ctx.keyboardUntil ?? 0, this.reader.keyboardUntil);
-      if (ctx.keys.hit('KeyC')) this.settings.view = (this.settings.view + 1) % 2;
-      if (ctx.keys.hit('KeyR')) { this.toHome(); this.cam.reset(); }
+      // V: the next view (it was C until 2026-12-20). C, held: free look
+      if (K.action('view', true)) { this.settings.view = (this.settings.view + 1) % 2; this.links?.saved?.(); }
+      if (K.action('home', true)) { this.toHome(); this.cam.reset(); }
+      this.pointing(dt, it, P);
       this.air.sample(this.s.x, this.s.y, this.s.z, this.t, this.airNow);
       this.step(dt, ctx, it);
       this.tell(dt, it);
@@ -220,6 +244,44 @@ export abstract class FlyingAnimal implements Craft {
     this.model.place(d.x, d.y, d.z, d.psi, d.theta, d.bank);
     this.speed = this.mode === 'air' ? Math.hypot(this.s.vx, this.s.vy, this.s.vz) : this.groundSpeed();
   }
+
+  /**
+   * The mouse: free look while its key is held, else (Mouse Aim on, the pointer locked, in the air) the aim. With the
+   * aim steering, `turn` and `pitch` of the intent are the animal's own answer to it (core/aim.ts), each still −1..1:
+   * the flight core has them as it has a key's or a lean's. A turn or nose key that is held takes its channel back
+   * for as long as it is held, and the aim is carried along so that letting go changes nothing.
+   */
+  private pointing(dt: number, it: Intent, P: Pointer): void {
+    const K = this.keys, S = this.settings, L = this.freeLook, A = this.aim;
+    const flying = this.steerable();
+    const aimOn = S.mouseAim && P.locked && flying;
+    if (aimOn && !A.on) seedAim(A, this.s, true);
+    A.on = aimOn;
+    L.held = K.action('freeLook');
+    if (L.held) {
+      const k = AIM_RAD_PER_COUNT * S.aimSensitivity;
+      L.yaw = Math.max(-Math.PI, Math.min(Math.PI, L.yaw - P.dx * k));
+      L.pitch = Math.max(-1.2, Math.min(1.2, L.pitch - P.dy * k * (S.aimInvertY ? -1 : 1)));
+    } else {
+      // let go: the view comes back, quickly and without a jump
+      const back = Math.exp(-dt / 0.2);
+      L.yaw *= back; L.pitch *= back;
+      if (Math.abs(L.yaw) < 1e-4) L.yaw = 0;
+      if (Math.abs(L.pitch) < 1e-4) L.pitch = 0;
+      if (aimOn) moveAim(A, P.dx, P.dy, S.aimSensitivity, S.aimInvertY);
+    }
+    if (aimOn) {
+      A.idle += dt;
+      const st = steerToAim(this.species, this.s, A, dt);
+      if (K.action('turnLeft') || K.action('turnRight')) A.yaw = this.s.psi; else it.turn = st.turn;
+      if (K.action('noseUp') || K.action('noseDown')) A.pitch = Math.max(-0.5, Math.min(0.5, A.gamma)); else it.pitch = st.pitch;
+    }
+  }
+
+  /** may the aim steer it now? (in the air; a species may add its own launch) */
+  protected steerable(): boolean { return this.mode === 'air'; }
+  /** how its turn and nose keys come on (nothing: at once, all or nothing) */
+  protected keyRamp(): { keyRampOn?: number; keyRampOff?: number } { return {}; }
 
   /** the species' own state machine for one frame aboard */
   protected abstract step(dt: number, ctx: CraftContext, it: Intent): void;
@@ -255,7 +317,10 @@ export abstract class FlyingAnimal implements Craft {
   view(dt: number): void {
     const spec = this.camSpec();
     const p = this.pose(), air = this.mode === 'air', s = this.s;
-    this.cam.update(dt, { ...p, vx: air ? s.vx : 0, vy: air ? s.vy : 0, vz: air ? s.vz : 0 }, spec, (x, z) => this.ground(x, z), this.seaH);
+    const V = this.camView;
+    V.yaw = this.aim.on ? this.aim.yaw : null; V.pitch = this.aim.on ? this.aim.pitch * AIM_VIEW_PITCH : 0;
+    V.lookYaw = this.freeLook.yaw; V.lookPitch = this.freeLook.pitch;
+    this.cam.update(dt, { ...p, vx: air ? s.vx : 0, vy: air ? s.vy : 0, vz: air ? s.vz : 0 }, spec, (x, z) => this.ground(x, z), this.seaH, V);
     this.clearCamera();
     this.cam.apply(this.host.camera, spec);
     if (this.trace && this.trace.on) this.trace.push(this.traceRow(dt, spec));
@@ -266,15 +331,15 @@ export abstract class FlyingAnimal implements Craft {
 
   private traceRow(dt: number, spec: CamSpec): number[] {
     const s = this.s, d = this.draw, it = this.intent, a = this.airNow, c = this.cam, air = this.mode === 'air';
-    const q = (v: number) => Math.round(v * 1e5) / 1e5;
+    const q = (v: number) => Math.round(v * 1e5) / 1e5, look = c.target(spec);
     return [
       q(this.t), q(dt), Math.max(0, MODES.indexOf(this.mode)),
       q(air ? s.x : d.x), q(air ? s.y : d.y), q(air ? s.z : d.z), q(s.psi), q(s.theta), q(s.bank), q(s.vx), q(s.vy), q(s.vz), q(s.airspeed), s.beatsLeft > 0 ? 1 : 0, q(s.phase % 1), q(s.open),
       q(d.y), q(d.theta),
-      q(it.turn), q(it.pitch), it.beats, q(it.hold), it.fold ? 1 : 0, q(it.flare), Math.max(0, SOURCES.indexOf(it.source)),
+      q(it.turn), q(it.pitch), it.beats, q(it.hold), it.fold ? 1 : 0, q(it.flare), this.aim.on ? SOURCES.indexOf('mouse') : Math.max(0, SOURCES.indexOf(it.source)),
       q(a.x), q(a.y), q(a.z), q(a.gust),
-      q(c.x), q(c.y), q(c.z), q(c.yaw), q(c.fx + Math.sin(c.yaw) * spec.lookAhead), q(c.fy + spec.lookUp), q(c.fz + Math.cos(c.yaw) * spec.lookAhead), q(c.fx), q(c.fy), q(c.fz),
-      0, 0, 0, 0, 0,
+      q(c.x), q(c.y), q(c.z), q(c.oy), q(look.x), q(look.y), q(look.z), q(c.fx), q(c.fy), q(c.fz),
+      this.aim.on ? 1 : 0, q(this.aim.yaw), q(this.aim.pitch), q(this.freeLook.yaw), q(this.freeLook.pitch),
     ];
   }
 
@@ -289,12 +354,14 @@ export abstract class FlyingAnimal implements Craft {
     this.aboard = true; this.aboardT = 0;
     this.reader.reset();
     this.cam.reset();
+    this.aim.on = false; this.freeLook.yaw = 0; this.freeLook.pitch = 0; this.freeLook.held = false;
     this.restSaid = '';
   }
 
   leave(_ctx: CraftContext): void {
     this.aboard = false;
     this.intent = noIntent();
+    this.aim.on = false; this.freeLook.yaw = 0; this.freeLook.pitch = 0; this.freeLook.held = false;
   }
 
   canLeave(): { ok: boolean; why?: string } {
@@ -403,7 +470,11 @@ export abstract class FlyingAnimal implements Craft {
       underwater: false,
       reserve: r(s.reserve), vigor: r(s.vigor),
       beats: this.beatsSeen, wingbeats: s.beatCount,
-      source: this.intent.source, realism: this.settings.realism,
+      source: this.aim.on ? 'mouse' : this.intent.source, realism: this.settings.realism,
+      // Mouse Aim: is it steering, where it points (a heading and a slope), and how far the free look is turned
+      aim: this.aim.on ? { yaw: r(this.aim.yaw, 3), pitch: r(this.aim.pitch, 3) } : null,
+      look: this.freeLook.held || this.freeLook.yaw !== 0 || this.freeLook.pitch !== 0 ? { yaw: r(this.freeLook.yaw, 3), pitch: r(this.freeLook.pitch, 3), held: this.freeLook.held } : null,
+      view: this.settings.view,
     };
   }
 

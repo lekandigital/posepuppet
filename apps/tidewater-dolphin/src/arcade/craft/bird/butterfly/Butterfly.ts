@@ -52,6 +52,11 @@ export const MODELS: Record<string, ButterflyModel> = {
 
 export { REACH, AIM, OVER, DROP } from './flowers';
 
+/** by keys, wings beating, no nose key: the nose that holds a monarch level, and how hard it leans against a climb or a sink */
+const LEVEL_NOSE = -0.29, LEVEL_GAIN = 0.5;
+/** the nose asked for to hold height, from its smoothed rate of climb (m/s) */
+export const steadyNose = (climb: number): number => clamp(LEVEL_NOSE - LEVEL_GAIN * climb, -0.8, 0.4);
+
 /** its first moment in the air: nothing is settled on, and a body's dropped arms do not close the wings, s */
 export const LIFT_OFF_S = 1.2;
 /** how far from the perch it left before that perch is somewhere to settle again, m */
@@ -203,7 +208,7 @@ export class ButterflyCraft extends FlyingAnimal {
       }
       case 'air': {
         this.aloftT += dt;
-        it = this.launching(it);
+        it = this.steady(this.launching(it), dt);
         flightStep(sp, s, it, this.airNow, dt, this.rand);
         this.keepOutOfTower();
         const surf = this.surface(s.x, s.z), h = s.y - surf.h;
@@ -263,6 +268,20 @@ export class ButterflyCraft extends FlyingAnimal {
     if (this.aloftT >= LIFT_OFF_S || it.source !== 'body' || !it.fold) return it;
     return { ...it, fold: false, spread: Math.max(it.spread, 0.85) };
   }
+
+  /**
+   * By KEYS, with Space held and neither nose key: it keeps the height it has. Steady wingbeats at full strength lift a
+   * monarch about two thirds of a metre a second, so level flight by keys meant a jab at S twice a second: the first
+   * traced flight (2026-12-20) had 69 mm of up-and-down from that hand alone, against 3 mm of the animal's own bob.
+   * Now W climbs, S dips, and neither is needed to go level. A lean and the aim are not all-or-nothing and are left alone.
+   */
+  private steady(it: Intent, dt: number): Intent {
+    const s = this.s;
+    this.vyS += (s.vy - this.vyS) * (1 - Math.exp(-dt / 0.3));
+    if (it.source !== 'keyboard' || this.aim.on || it.hold <= 0 || it.fold || this.keys.action('noseUp') || this.keys.action('noseDown')) return it;
+    return { ...it, pitch: steadyNose(this.vyS) };
+  }
+  private vyS = 0;
 
   /** the lighthouse's stonework and lantern: it does not fly through them (nothing else in the game is changed:
    *  the lighthouse stays non-solid for everything but the animal that lives on it) */
@@ -363,12 +382,22 @@ export class ButterflyCraft extends FlyingAnimal {
   camSpec(): CamSpec {
     const far = this.settings.view === 1;
     if (this.mode === 'air' || this.mode === 'takeoff') {
-      const dist = far ? 0.55 : 0.26;
-      return { dist, height: 0.3 * dist, lookAhead: 1.6 * dist, lookUp: 0.01, yawLag: 0.4, posLag: 0.1, bobLag: 0.22, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
+      // In flight the view keeps its own height and lets the animal move in the picture: the bob of a beat, the lift of
+      // a burst and the throw of a gust are up and down, and are left on the insect (bobLag, pathLag: long). Across and
+      // along the ground it stays close behind (sideLag: short), so a turn does not leave the camera beside it. The
+      // view's heading follows a real turn and not the wander of the heading (yawLag, yawQuick). Figures from replaying
+      // the traced flight of 2026-12-20 through this camera (docs/arcade/05-bird.md, "The camera").
+      const dist = far ? 0.7 : 0.36;
+      return { dist, height: 0.3 * dist, lookAhead: 1.6 * dist, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
     }
-    const dist = far ? 0.6 : 0.3;
-    return { dist, height: 0.42 * dist, lookAhead: 0.05, lookUp: 0.01, yawLag: 0.6, posLag: 0.25, bobLag: 0.2, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
+    // at rest: a little above it, looking at it (on the lighthouse's rail higher still: from the walkway behind it the
+    // rail's own inner edge hid its feet)
+    const dist = far ? 0.6 : 0.32;
+    return { dist, height: (this.on === 'lighthouse' ? 0.66 : 0.42) * dist, lookAhead: 0.05, lookUp: 0.01, yawLag: 0.6, posLag: 0.3, bobLag: 0.2, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
   }
+
+  /** its turn and nose keys come on over an eighth of a second: a tap is a small correction, not a lurch */
+  protected keyRamp(): { keyRampOn: number; keyRampOff: number } { return { keyRampOn: 8, keyRampOff: 12 }; }
 
   // ------------------------------------------------------------------ words
 
@@ -381,7 +410,8 @@ export class ButterflyCraft extends FlyingAnimal {
       { move: 'Arms down, flying at a flower, over one, or low over the ground', does: 'It settles there and closes its wings.' },
       { move: 'Arms wide while it sits', does: 'Open the wings to the sun. A warm butterfly flies better.' },
       { move: 'Both arms straight up, held, at rest', does: 'Leave it.' },
-      { move: 'Keys', does: 'Space burst of beats / lift off · A D turn · W S climb / dip · Q settle, close the wings · Shift open the wings at rest · C view · R home · Backspace leave' },
+      { move: 'Mouse (click the picture)', does: 'Mouse Aim: point where to go. The view follows your hand and it turns to it as fast as a butterfly can. The left button beats. Esc lets the pointer go.' },
+      { move: 'Keys', does: 'Space burst of beats / lift off (held: it flies level) · A D turn · W S climb / dip · Q settle, close the wings · Shift open the wings at rest · V view · hold C to look round · R home · Backspace leave' },
     ] };
   }
 

@@ -23,7 +23,9 @@ import { insideTower, lighthouseHome, lighthousePlaced, type Placed } from './bu
 import { Plants } from './butterfly/plants';
 import { PteranodonCraft } from './pteranodon/Pteranodon';
 import { SCALE as PTERANODON_SCALE } from './pteranodon/species';
-import { FlyingAnimal, defaultSettings, type AnimalHost, type BirdSettings, type Home } from './shared/FlyingAnimal';
+import { FlyingAnimal, type AnimalHost, type Home } from './shared/FlyingAnimal';
+import { MousePointer } from './shared/pointer';
+import { defaultSettings, sanitize, type BirdSettings } from './shared/settings';
 import { findLedge, findPatch } from './shared/home';
 import { animals } from './shared/roster';
 import './shared/events';
@@ -137,15 +139,28 @@ export default defineModule({
 
     // ---- the player's settings (07's gear sheet will bind these); a flag overrides for the visit
     const sec = arcade.progress.section('bird', defaultSettings() as unknown as Record<string, unknown>);
-    const settings = sec.data as unknown as BirdSettings;
+    // (whatever was saved is made whole in place: an older save has three fields; the keys a player rebound are kept.
+    // The aircraft's own saved keys, where this build has 18's layer, are read and never written: a "Change view" or
+    // "Free look" moved there is moved here too)
+    const flightSaved = (arcade.progress as unknown as { data?: { sections?: Record<string, { settings?: { bindings?: Record<string, unknown> } }> } }).data?.sections?.flight?.settings ?? null;
+    const settings: BirdSettings = sanitize(sec.data as unknown as Record<string, unknown>, flightSaved);
     const flag = k.flags.get('birdRealism');
     if (flag === 'off') settings.realism = false; else if (flag === 'on') settings.realism = true;
+    const aimFlag = k.flags.get('birdAim');
+    if (aimFlag === 'off') settings.mouseAim = false; else if (aimFlag === 'on') settings.mouseAim = true;
+    // ---- the mouse: Mouse Aim while the pointer is locked to the picture, free look while its key is held
+    const input = (app as unknown as { input?: { dom?: HTMLCanvasElement } }).input;
+    const pointer = new MousePointer(input?.dom ?? (typeof document !== 'undefined' ? document.querySelector('canvas') : null));
+    pointer.wanted = () => fleet.active instanceof FlyingAnimal && settings.mouseAim && !app.freeCam && !arcade.modalOpen();
+    pointer.looking = () => fleet.active instanceof FlyingAnimal && fleet.active.freeLook.held && !app.freeCam;
     for (const c of animals) {
       c.settings = settings;
       c.links = {
         settings,
         work: () => arcade.session.work('flap'),
         emit: (type, data) => k.bus.emit(type as never, data as never),
+        pointer: () => pointer.take(),
+        saved: () => sec.save(),
       };
       // become it from the float's west end, or where it lives: whichever the player is near
       const spot = CHOOSE[c.id];
@@ -172,9 +187,11 @@ export default defineModule({
       drive(dt, paused) {
         const c = fleet.active;
         if (!(c instanceof FlyingAnimal)) {
-          if (wasNear !== null) { app.camera.near = wasNear; app.camera.updateProjectionMatrix(); wasNear = null; }
+          if (wasNear !== null) { app.camera.near = wasNear; app.camera.updateProjectionMatrix(); wasNear = null; pointer.release(); }
           return;
         }
+        // (the pointer is the picture's only while an animal is the player with Mouse Aim on, no sheet open, no free camera)
+        if (pointer.isLocked && !pointer.wanted()) pointer.release();
         if (wasNear === null) { wasNear = app.camera.near; dryFor = 1.5; }
         // the dolphin's lens may be wet from the sea: this is not that lens. (Held dry for a moment, not once: the lens
         // wets itself on the frame after its camera leaves the water, which is the frame after the player became the animal)
@@ -216,6 +233,8 @@ export default defineModule({
       for (const c of animals) c.trace = trace;
       (window as unknown as { __BIRD: unknown }).__BIRD = {
         animals, thermals: () => thermals, settings, CHOOSE, trace,
+        /** a test's stand-in for a locked pointer: set `locked`, add counts to `dx`, `dy` (shared/pointer.ts) */
+        mouse: pointer.standIn,
         lighthouse: () => lighthousePlaced(app.additions),
         /** how far a point is inside the lighthouse's walls (0 = outside, or no lighthouse) */
         insideTower: (x: number, y: number, z: number) => { const L = lighthousePlaced(app.additions); return L ? insideTower(L, x, y, z) : 0; },

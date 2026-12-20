@@ -1,0 +1,161 @@
+// The chase camera (src/arcade/craft/bird/shared/camera.ts), as numbers: it follows the flight path
+// and leaves the bob of a beat, the lift of a burst and the throw of a gust on the animal; it stays
+// behind through a turn; it follows an aim at once; a free look comes back without a jump; and for
+// the Pteranodon it is what it was at the checkpoint of 2026-12-09.
+//   npx tsx test/arcade/bird/camera.ts
+import { ok, done } from '../_t';
+import { ChaseCam, type CamSpec, type CamTarget, type CamView } from '../../../src/arcade/craft/bird/shared/camera';
+import { clamp, wrapPi } from '../../../src/arcade/craft/bird/core/types';
+import { r2, r3 } from './_fly';
+
+// the specs the two animals fly with (butterfly/Butterfly.ts and pteranodon/Pteranodon.ts camSpec(), near view, in the air)
+const MONARCH_AIR: CamSpec = { dist: 0.36, height: 0.108, lookAhead: 0.576, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
+const MONARCH_REST: CamSpec = { dist: 0.32, height: 0.1344, lookAhead: 0.05, lookUp: 0.01, yawLag: 0.6, posLag: 0.3, bobLag: 0.2, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
+const PTERANODON_AIR: CamSpec = { dist: 9, height: 2.34, lookAhead: 7.2, lookUp: 0.4, yawLag: 0.9, posLag: 0.22, bobLag: 0.06, clear: 0.9, clearSea: 0.6, fov: 60, near: 0.1 };
+const NONE = () => -1e9;
+const DEG = Math.PI / 180;
+
+type Path = (t: number) => { x: number; y: number; z: number; psi: number };
+/** a camera run along a path (velocities by difference, as the flight has them) */
+function run(spec: CamSpec | ((t: number) => CamSpec), path: Path, seconds: number, hz = 60, view?: (t: number) => CamView) {
+  const cam = new ChaseCam(), rows: { t: number; ax: number; ay: number; az: number; psi: number; cx: number; cy: number; cz: number; yaw: number; lx: number; ly: number; lz: number }[] = [];
+  const dt = 1 / hz;
+  for (let i = 0; i < Math.round(seconds * hz); i++) {
+    const t = i * dt, p = path(t), q = path(t + 1e-4), s = typeof spec === 'function' ? spec(t) : spec;
+    const tg: CamTarget = { ...p, vx: (q.x - p.x) / 1e-4, vy: (q.y - p.y) / 1e-4, vz: (q.z - p.z) / 1e-4 };
+    cam.update(dt, tg, s, NONE, -1e9, view ? view(t) : undefined);
+    const a = cam.target(s);
+    rows.push({ t, ax: p.x, ay: p.y, az: p.z, psi: p.psi, cx: cam.x, cy: cam.y, cz: cam.z, yaw: cam.oy, lx: a.x, ly: a.y, lz: a.z });
+  }
+  return rows;
+}
+const amp = (v: number[]): number => (Math.max(...v) - Math.min(...v)) / 2;
+const straight = (v: number, bob: (t: number) => number = () => 0, side: (t: number) => number = () => 0): Path => (t) => ({ x: side(t), y: 10 + bob(t), z: v * t, psi: 0 });
+
+// ---- steady flight: no lag
+{
+  const r = run(MONARCH_AIR, straight(4.4), 8).at(-1)!;
+  ok('the monarch in steady flight: the camera is its distance behind and its height above, to the millimetre (no lag)', Math.abs(r.az - r.cz - 0.36) < 0.001 && Math.abs(r.cy - r.ay - 0.108) < 0.001 && Math.abs(r.cx) < 1e-6, { behind: r3(r.az - r.cz), above: r3(r.cy - r.ay) });
+}
+// ---- what is quick stays on the animal
+{
+  // (each movement is brought in over two seconds, as any real one begins, and measured once the camera has settled)
+  const on = (t: number) => { const k = clamp(t / 2, 0, 1); return k * k * (3 - 2 * k); };
+  const tail = <T extends { t: number }>(rows: T[]) => rows.filter((r) => r.t > 14);
+  const beat = tail(run(MONARCH_AIR, straight(4.4, (t) => on(t) * 0.005 * Math.sin(2 * Math.PI * 9.8 * t)), 20, 120));
+  ok('its wingbeat (5 mm, 9.8 a second): under a twentieth reaches the camera', amp(beat.map((r) => r.cy)) < 0.05 * 0.005, r3(amp(beat.map((r) => r.cy)) * 1000));
+  const burst = tail(run(MONARCH_AIR, straight(4.4, (t) => on(t) * 0.034 * Math.sin(2 * Math.PI * 1.5 * t)), 20));
+  ok('the rise and fall of its bursts (34 mm, 1.5 a second): under a fifth reaches the camera', amp(burst.map((r) => r.cy)) < 0.2 * 0.034, r2(amp(burst.map((r) => r.cy)) / 0.034));
+  const hand = tail(run(MONARCH_AIR, straight(4.4, (t) => on(t) * 0.069 * Math.sin(2 * Math.PI * 1.0 * t)), 20));
+  ok('a hand that jabs the nose key once a second (69 mm): under a third', amp(hand.map((r) => r.cy)) < 0.33 * 0.069, r2(amp(hand.map((r) => r.cy)) / 0.069));
+  const slow = run(MONARCH_AIR, straight(4.4, (t) => on(t) * 1.5 * Math.sin(2 * Math.PI * 0.08 * t)), 40).filter((r) => r.t > 14);
+  ok('a climb and a dip over twelve seconds (the flight path itself): the camera goes with it (85 to 118 %: it floats a little past the top and the bottom)', amp(slow.map((r) => r.cy)) > 0.85 * 1.5 && amp(slow.map((r) => r.cy)) < 1.18 * 1.5, r2(amp(slow.map((r) => r.cy)) / 1.5));
+  const gust = tail(run(MONARCH_AIR, straight(4.4, () => 0, (t) => on(t) * 0.012 * Math.sin(2 * Math.PI * 3 * t)), 20));
+  ok('a sideways shiver (12 mm, 3 a second) is mostly the animal\'s too (under two thirds)', amp(gust.map((r) => r.cx)) < 0.67 * 0.012, r2(amp(gust.map((r) => r.cx)) / 0.012));
+  // seen from the camera, the animal still moves: its bob is in the picture
+  const inPicture = amp(burst.map((r) => Math.atan2(r.ay - r.cy, Math.hypot(r.ax - r.cx, r.az - r.cz)))) / DEG;
+  ok('  so the burst shows on the insect: it rises and falls in the picture by 3° or more', inPicture > 3, r2(inPicture));
+}
+// ---- the leash: lost for a moment, never for long, and without a snap
+{
+  // thrown up 0.8 m in a sixth of a second (a hard gust on half a gram), and left there
+  const up = (t: number) => { const k = clamp((t - 3) / 0.16, 0, 1); return 0.8 * k * k * (3 - 2 * k); };
+  const rows = run(MONARCH_AIR, straight(4.4, up), 9);
+  const lagAt = (t: number) => { const r = rows[Math.round(t * 60)]; return r.ay + 0.108 - r.cy; };
+  let step = 0; for (let i = 181; i < rows.length; i++) step = Math.max(step, Math.abs(rows[i].cy - rows[i - 1].cy) * 60);
+  ok('thrown 0.8 m in a sixth of a second: the camera is within its leash again inside a second, and never itself moves faster than 3 m/s', Math.abs(lagAt(4.2)) < 0.9 * 0.36 + 0.02 && step < 3, { after1s: r3(lagAt(4.2)), fastest: r2(step) });
+  ok('  it floats past by under a quarter of the throw and is back with it (within 5 cm) five seconds on', Math.abs(lagAt(8.2)) < 0.05 && Math.min(...rows.filter((r) => r.t > 3).map((r) => r.ay + 0.108 - r.cy)) > -0.2, { after5s: r3(lagAt(8.2)), past: r3(Math.min(...rows.filter((r) => r.t > 3).map((r) => r.ay + 0.108 - r.cy))) });
+}
+// ---- a turn: it stays behind
+{
+  // 4 m/s, turning 150° a second for 0.8 s (a butterfly's turn), then straight
+  const psiAt = (t: number) => (t < 2 ? 0 : t < 2.8 ? (t - 2) * 150 * DEG : 120 * DEG);
+  const pts: { x: number; z: number }[] = [{ x: 0, z: 0 }]; for (let i = 1; i <= 60 * 8; i++) { const p = pts[i - 1], a = psiAt(i / 60); pts.push({ x: p.x + Math.sin(a) * 4 / 60, z: p.z + Math.cos(a) * 4 / 60 }); }
+  const path: Path = (t) => { const i = Math.min(pts.length - 2, Math.floor(t * 60)), f = t * 60 - i; return { x: pts[i].x + (pts[i + 1].x - pts[i].x) * f, y: 10, z: pts[i].z + (pts[i + 1].z - pts[i].z) * f, psi: psiAt(t) }; };
+  const rows = run(MONARCH_AIR, path, 7.9);
+  let worstAhead = 1e9, far = 0, across = 0;
+  for (const r of rows) {
+    const dx = r.ax - r.cx, dz = r.az - r.cz, d = Math.hypot(dx, dz);
+    worstAhead = Math.min(worstAhead, (dx * Math.sin(r.yaw) + dz * Math.cos(r.yaw)) / Math.max(d, 1e-6)); far = Math.max(far, d);
+    across = Math.max(across, Math.abs(Math.atan2(dx * Math.cos(r.yaw) - dz * Math.sin(r.yaw), dx * Math.sin(r.yaw) + dz * Math.cos(r.yaw))) / DEG);
+  }
+  ok('through a 120° turn in 0.8 s the animal stays in front of the camera, within 35° of the middle of the picture and 1.5 distances away', worstAhead > 0.8 && across < 35 && far < 1.5 * 0.36, { across: r2(across), far: r3(far) });
+  const settle = rows.find((r) => r.t > 2.8 && Math.abs(wrapPi(r.yaw - 120 * DEG)) < 15 * DEG);
+  ok('  and the view has come round to within 15° of the new heading a second after the turn ends', !!settle && settle.t < 3.8, settle && r2(settle.t - 2.8));
+}
+// ---- a heading that wanders is not the view's
+{
+  const wander: Path = (t) => ({ x: 0, y: 10, z: 4.4 * t, psi: 3 * DEG * Math.sin(2 * Math.PI * 2 * t) });
+  const rows = run(MONARCH_AIR, wander, 10).filter((r) => r.t > 5);
+  ok('its heading wandering 3° twice a second: the view turns by under a seventh of it', amp(rows.map((r) => r.yaw)) < (3 * DEG) / 7, r2(amp(rows.map((r) => r.yaw)) / DEG));
+}
+// ---- the aim: the view is the hand's, at once; free look turns it and gives it back
+{
+  const view = (t: number): CamView => ({ yaw: t < 2 ? 0 : 60 * DEG, pitch: t < 2 ? 0 : -0.3, lookYaw: 0, lookPitch: 0 });
+  const rows = run(MONARCH_AIR, straight(4.4), 5, 60, view);
+  const at = (t: number) => rows[Math.round(t * 60)];
+  ok('the aim moved 60°: the view is within 3° of it a quarter of a second later, though the animal has not turned', Math.abs(wrapPi(at(2.25).yaw - 60 * DEG)) < 3 * DEG && at(2.25).psi === 0, r2(wrapPi(at(2.25).yaw - 60 * DEG) / DEG));
+  const r = at(4), dx = r.lx - r.cx, dy = r.ly - r.cy, dz = r.lz - r.cz;
+  ok('  it looks along the aim: 60° round and down the aim\'s slope', Math.abs(Math.atan2(dx, dz) - 60 * DEG) < 2 * DEG && Math.atan2(dy, Math.hypot(dx, dz)) < -0.2, { round: r2(Math.atan2(dx, dz) / DEG), slope: r2(Math.atan2(dy, Math.hypot(dx, dz)) / DEG) });
+  ok('  and the animal is still in the picture, a camera\'s distance away', Math.abs(Math.hypot(r.ax - r.cx, r.ay - r.cy, r.az - r.cz) - Math.hypot(0.36, 0.108)) < 0.05);
+  // free look: held from 2 s to 4 s (turned 90° and 20° up), then let go and decaying as the craft decays it
+  let ly = 0, lp = 0;
+  const look = (t: number): CamView => { if (t >= 2 && t < 4) { ly = 90 * DEG; lp = 0.35; } else { const k = Math.exp(-(1 / 60) / 0.2); ly *= k; lp *= k; } return { yaw: null, pitch: 0, lookYaw: ly, lookPitch: lp }; };
+  const fl = run(MONARCH_AIR, straight(4.4), 7, 60, look);
+  const held = fl[Math.round(3.5 * 60)], back = fl[Math.round(5.5 * 60)], before = fl[Math.round(1.9 * 60)];
+  ok('free look held: the view is turned 90° round the animal and the animal has not turned', Math.abs(wrapPi(held.yaw - 90 * DEG)) < 1 * DEG && held.psi === 0);
+  ok('  let go: a second and a half later the view is where it was (within 0.2° and a millimetre of height)', Math.abs(back.yaw) < 0.2 * DEG && Math.abs((back.cy - back.ay) - (before.cy - before.ay)) < 0.001, r3(back.yaw / DEG));
+  let turn = 0; for (let i = Math.round(4 * 60) + 1; i < fl.length; i++) turn = Math.max(turn, Math.abs(wrapPi(fl[i].yaw - fl[i - 1].yaw)) * 60 / DEG);
+  ok('  coming back it never turns faster than 500° a second (no snap), and it is a smooth easing', turn < 500, r2(turn));
+}
+// ---- from rest to flight: the picture does not snap
+{
+  const lift: Path = (t) => ({ x: 0, y: 10 + (t > 2 ? Math.min(t - 2, 1) * 0.9 : 0), z: t > 2 ? (t - 2) * 2.5 : 0, psi: 0 });
+  const rows = run((t) => (t > 2 ? MONARCH_AIR : MONARCH_REST), lift, 6);
+  let tilt = 0, move = 0;
+  for (let i = 1; i < rows.length; i++) {
+    const a = rows[i - 1], b = rows[i];
+    const pa = Math.atan2(a.ly - a.cy, Math.hypot(a.lx - a.cx, a.lz - a.cz)), pb = Math.atan2(b.ly - b.cy, Math.hypot(b.lx - b.cx, b.lz - b.cz));
+    tilt = Math.max(tilt, Math.abs(pb - pa) * 60 / DEG); move = Math.max(move, Math.hypot(b.cx - a.cx, b.cy - a.cy, b.cz - a.cz) * 60);
+  }
+  ok('lifting off (the resting view becomes the flying view): the picture never tilts faster than 120° a second nor the camera moves faster than 4 m/s', tilt < 120 && move < 4, { tilt: r2(tilt), move: r2(move) });
+}
+// ---- the same at any frame rate
+{
+  const on = (t: number) => { const k = clamp(t / 2, 0, 1); return k * k * (3 - 2 * k); };
+  const path = straight(4.4, (t) => on(t) * (0.034 * Math.sin(2 * Math.PI * 1.5 * t) + 0.4 * Math.sin(0.5 * t)), (t) => on(t) * 0.3 * Math.sin(0.9 * t));
+  // (the same instant in each: 1440 is a whole number of frames at all four rates)
+  const at = [30, 60, 120, 144].map((hz) => { const r = run(MONARCH_AIR, path, 12, hz); return r[r.length - 1 - Math.round(hz / 30) + 1]; });
+  const spread = (f: (r: typeof at[number]) => number) => Math.max(...at.map(f)) - Math.min(...at.map(f));
+  ok('at 30, 60, 120 and 144 frames a second the camera is in the same place relative to the animal, within 6 mm', spread((r) => r.cy - r.ay) < 0.006 && spread((r) => r.cx - r.ax) < 0.006 && spread((r) => r.cz - r.az) < 0.012, { y: r3(spread((r) => r.cy - r.ay) * 1000), x: r3(spread((r) => r.cx - r.ax) * 1000), z: r3(spread((r) => r.cz - r.az) * 1000) });
+}
+// ---- the Pteranodon's camera is what it was at the checkpoint
+{
+  // the camera of 2026-12-09 (commit 7de5276), kept here word for word as the reference
+  const old = (() => { let x = 0, y = 0, z = 0, yaw = 0, fx = 0, fy = 0, fz = 0, vx = 0, vy = 0, vz = 0, ready = false, dist = 0, height = 0; return (dt: number, t: CamTarget, s: CamSpec) => {
+    if (!ready) { ready = true; yaw = t.psi; fx = t.x; fy = t.y; fz = t.z; vx = t.vx; vy = t.vy; vz = t.vz; }
+    const kv = 1 - Math.exp(-dt / s.bobLag); vx += (t.vx - vx) * kv; vy += (t.vy - vy) * kv; vz += (t.vz - vz) * kv; fx += vx * dt; fy += vy * dt; fz += vz * dt;
+    const kp = 1 - Math.exp(-dt / (2.5 * s.bobLag)); fx += (t.x - fx) * kp; fy += (t.y - fy) * kp; fz += (t.z - fz) * kp;
+    const lag = Math.hypot(t.x - fx, t.y - fy, t.z - fz), maxLag = 0.35 * s.dist; if (lag > maxLag) { const k = maxLag / lag; fx = t.x - (t.x - fx) * k; fy = t.y - (t.y - fy) * k; fz = t.z - (t.z - fz) * k; }
+    yaw += wrapPi(t.psi - yaw) * (1 - Math.exp(-dt / Math.max(s.yawLag, 1e-3)));
+    const kd = 1 - Math.exp(-dt / Math.max(s.posLag, 1e-3)); dist += (s.dist - dist) * (dist > 0 ? kd : 1); height += (s.height - height) * (height !== 0 ? kd : 1);
+    x = fx - Math.sin(yaw) * dist; z = fz - Math.cos(yaw) * dist; y = fy + height;
+    return { x, y, z, yaw, lx: fx + Math.sin(yaw) * s.lookAhead, ly: fy + s.lookUp, lz: fz + Math.cos(yaw) * s.lookAhead };
+  }; })();
+  // a glide at 12 m/s sinking 1 m/s, a 30° banked turn for 12 s in the middle of it, gusts on it
+  const psiAt = (t: number) => (t < 8 ? 0 : t < 20 ? (t - 8) * 0.47 : 12 * 0.47);
+  const pts: { x: number; z: number }[] = [{ x: 0, z: 0 }]; for (let i = 1; i <= 60 * 31; i++) { const p = pts[i - 1], a = psiAt(i / 60); pts.push({ x: p.x + Math.sin(a) * 12 / 60, z: p.z + Math.cos(a) * 12 / 60 }); }
+  const cam = new ChaseCam(); let worst = 0, worstLook = 0;
+  for (let i = 0; i < 60 * 30; i++) {
+    const t = i / 60, p = pts[i], q = pts[i + 1], bump = 0.25 * Math.sin(1.7 * t) + 0.08 * Math.sin(5.3 * t);
+    const tg: CamTarget = { x: p.x, y: 150 - t + bump, z: p.z, psi: psiAt(t), vx: (q.x - p.x) * 60, vy: -1 + 0.25 * 1.7 * Math.cos(1.7 * t) + 0.08 * 5.3 * Math.cos(5.3 * t), vz: (q.z - p.z) * 60 };
+    const o = old(1 / 60, tg, PTERANODON_AIR);
+    cam.update(1 / 60, tg, PTERANODON_AIR, NONE, -1e9);
+    const a = cam.target(PTERANODON_AIR);
+    worst = Math.max(worst, Math.hypot(cam.x - o.x, cam.y - o.y, cam.z - o.z)); worstLook = Math.max(worstLook, Math.hypot(a.x - o.lx, a.y - o.ly, a.z - o.lz));
+  }
+  ok('the Pteranodon, gliding, turning and in gusts for thirty seconds: this camera and the checkpoint\'s are the same camera (within a hair: 1 mm of place, 1 mm of where it looks)', worst < 0.001 && worstLook < 0.001, { place: r3(worst * 1000), look: r3(worstLook * 1000) });
+  void clamp;
+}
+
+done();

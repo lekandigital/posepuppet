@@ -34,10 +34,19 @@ export interface ReadOptions {
   wingsStayOpen: boolean;
   /** the species' own beat rhythm for a held key, beats a second (a key cannot be beaten like an arm) */
   keyBeatHz: number;
+  /** how fast a turn or nose key comes on and goes off, per second (absent or 0: at once, all or nothing). With these
+   *  a tap is a small correction and a held key is the whole of it a moment later */
+  keyRampOn?: number; keyRampOff?: number;
 }
 
 const FLIGHT_KEYS = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'];
 const dead = (v: number, d: number): number => (Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d));
+/** a key on an axis: toward `to` at `on` a second, back toward nothing (or through it) at `off`; no rates: at once */
+function ramp(now: number, to: number, on: number | undefined, off: number | undefined, dt: number): number {
+  if (!on) return to;
+  const leaving = Math.abs(to) < Math.abs(now) || to * now < 0, step = (leaving ? off || on : on) * dt;
+  return now + clamp(to - now, -step, step);
+}
 
 export class IntentReader {
   readonly intent: Intent = noIntent();
@@ -48,13 +57,16 @@ export class IntentReader {
   private squatT = -10;
   private squatHiT = -10;
   private prevCrouch = 0;
+  // the turn and nose keys as they have come on so far (see ReadOptions.keyRampOn)
+  private keyTurn = 0;
+  private keyPitch = 0;
   // a key held on the ground: since when
   private keyDownT = -1;
   private keyBeatT = 0;
   keyboardUntil = 0;
 
   reset(): void {
-    this.lastCount = -1; this.flare = 0; this.squat = 0; this.squatT = -10; this.prevCrouch = 0; this.keyDownT = -1; this.keyBeatT = 0;
+    this.lastCount = -1; this.flare = 0; this.squat = 0; this.squatT = -10; this.prevCrouch = 0; this.keyDownT = -1; this.keyBeatT = 0; this.keyTurn = 0; this.keyPitch = 0;
     Object.assign(this.intent, noIntent());
   }
 
@@ -99,11 +111,14 @@ export class IntentReader {
       // on the ground a full beat of the arms is a push too (the forelimbs do the launching)
       if (o.grounded && c.beats > 0 && c.vault === 0) c.vault = clamp(0.35 + 0.6 * c.strength, 0.35, 0.9);
       this.prevCrouch = ax.crouch;
-      this.keyDownT = -1;
+      this.keyDownT = -1; this.keyTurn = 0; this.keyPitch = 0;
     } else {
       c.source = 'keyboard';
-      c.turn = (keys.down('KeyD') || keys.down('ArrowRight') ? 1 : 0) - (keys.down('KeyA') || keys.down('ArrowLeft') ? 1 : 0);
-      c.pitch = (keys.down('KeyW') || keys.down('ArrowUp') ? 1 : 0) - (keys.down('KeyS') || keys.down('ArrowDown') ? 1 : 0);
+      const kt = (keys.down('KeyD') || keys.down('ArrowRight') ? 1 : 0) - (keys.down('KeyA') || keys.down('ArrowLeft') ? 1 : 0);
+      const kp = (keys.down('KeyW') || keys.down('ArrowUp') ? 1 : 0) - (keys.down('KeyS') || keys.down('ArrowDown') ? 1 : 0);
+      this.keyTurn = ramp(this.keyTurn, kt, o.keyRampOn, o.keyRampOff, dt);
+      this.keyPitch = ramp(this.keyPitch, kp, o.keyRampOn, o.keyRampOff, dt);
+      c.turn = this.keyTurn; c.pitch = this.keyPitch;
       c.fold = keys.down('KeyQ');
       c.spread = c.fold ? 0 : 1;
       const shift = keys.down('ShiftLeft') || keys.down('ShiftRight');
