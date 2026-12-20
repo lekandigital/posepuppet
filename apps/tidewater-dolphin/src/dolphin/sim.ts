@@ -47,6 +47,19 @@
 //    back up toward cruising depth.
 // Every constant is in VERB_SIM. All of it is deterministic: no clock, no randomness.
 
+//
+// Tidewater 19, underwater exploration (2026-12-20) — OPT-IN additions: setDeep(). Until it is called
+// nothing below runs and `step()` takes exactly the path it took (the digest in
+// test/arcade/verb/sim.ts and the page's default replay still hold). With it on:
+//  - the ground is asked for at the body's own depth: the seabed and reef are a floor (DeepWorld.groundAt)
+//    and the ruins are solid volumes with sides and undersides (DeepWorld.solid), met by the visible
+//    body (DEEP_SIM.BODY: five spheres, nose to flukes), not by one point;
+//  - a body that has been steered down below the squat's own depth stays down: no float back to the
+//    surface there, and Full Assist's depth share gives way to a clearance over the bed;
+//  - near the bed the nose comes level as the water runs out, so a held dive ends in a skim along the
+//    sand instead of a dolphin standing on its nose in it.
+// Every constant is in DEEP_SIM. Deterministic: no clock, no randomness.
+
 import type { WorldSampler } from './worldSampler';
 
 export type AssistMode = 'full' | 'standard' | 'expert';
@@ -210,6 +223,84 @@ export const VERB_SIM = {
   CRUISE_MAX: 9,             // the surge never raises cruise beyond the old burst cap
 } as const;
 
+/**
+ * What the arcade dolphin asks of a world that has depth (Tidewater 19). Both answers are pure
+ * functions of the committed world, so a run replays.
+ */
+export interface DeepWorld {
+  /** the seabed or the top of Tidewater's own reef under x, z: the ground WITHOUT the structures `solid` answers for */
+  groundAt(x: number, z: number): number;
+  /** signed distance to the nearest solid structure, m: positive in the water, negative in stone, large where
+   *  there is none. When the answer is small the unit way out is written to `out`. */
+  solid(x: number, y: number, z: number, out: { x: number; y: number; z: number }): number;
+}
+
+/** The underwater feel constants (opt-in path only). Metres, seconds, radians. */
+export const DEEP_SIM = {
+  // the deep layer: below it a body stays down. The squat's own sink parks 5.8 to 6.9 m below the
+  // resting ceiling (measured), so nothing a breach does reaches it
+  LAYER_ON_M: 8.0,
+  LAYER_OFF_M: 7.0,
+  // the reference point's clearance over the bed while skimming. The belly is 0.39 m below the
+  // reference point (the pectoral fins; measured on the model), so this is 0.36 m of water under it
+  SKIM_CLEAR: 0.75,
+  // after a deliberate descent ends in shallow water, Full Assist's depth share comes back over this long
+  RELAX_S: 1.5,
+  // the flare: within this height of the skimming line the nose may point down only in proportion
+  FLARE_M: 3.0,
+  // … looking this many seconds ahead along the heading for rising ground (and never less than FLARE_AHEAD_MIN m)
+  FLARE_AHEAD_S: 0.5,
+  FLARE_AHEAD_MIN: 2.0,
+  FLARE_UP_MAX: 0.6,         // rad: at the skimming line the nose is brought up this far to follow rising ground
+  FLARE_RATE: 4.0,           // rad/s at most: the nose is turned, not snapped
+  // tracking lost this long in the deep layer: the dolphin comes up by itself (never left down there)
+  LOST_RISE_S: 3.0,
+  LOST_RISE: 1.5,            // m/s
+  // the visible body about the reference point: [ along the nose, up, radius ]. Measured on the model
+  // at rest (SwimForward, frame 0): nose +1.19, flukes −1.67, belly −0.39, dorsal fin +0.63,
+  // half-width 0.33 (flukes 0.42)
+  BODY: [
+    [0.92, -0.08, 0.28],     // nose and melon
+    [0.28, -0.02, 0.40],     // chest and pectoral fins
+    [-0.40, 0.10, 0.36],     // back
+    [-0.25, 0.42, 0.22],     // dorsal fin
+    [-1.25, 0.0, 0.32],      // peduncle and flukes
+  ] as readonly (readonly [number, number, number])[],
+  SKIN: 0.05,                // water kept between the body and stone
+  TOUCH: 0.04,               // a sphere this close beyond its skin is touching (velocity into the stone is removed)
+  GROUND_SKIN: 0.10,         // water kept between any part of the body and the bed
+  PUSH_ITERS: 4,
+  KEEP: 0.85,                // tangential speed kept at the first touch (as SIM.CONTACT_KEEP)
+  ENTRY_MIN: 0.2,            // m/s into the stone that counts as an impact
+  PITCH_RATE: 0.5,           // rad/s the nose eases away from stone above or below it
+  YAW_ASSIST: 0.9,           // rad/s Full Assist turns the nose along a wall it is pressed against (no turn input held)
+  ROOF_REACH_M: 30,          // a leap is refused under stone this close above
+} as const;
+
+/** What the opt-in path keeps (sim.deep; null until setDeep). */
+export interface DeepState {
+  world: DeepWorld;
+  /** in the deep layer: the body stays down */
+  on: boolean;
+  /** 1 while a descent is deliberate or the body is in the layer; falls to 0 over RELAX_S afterwards */
+  relax: number;
+  /** seconds of lost tracking while in the layer */
+  lostS: number;
+  /** a body sphere is touching stone this step */
+  touching: boolean;
+  // ---- instrumentation (never read back into the motion)
+  /** touches begun; steps on which the body had to be moved out of stone, and off the bed; the deepest overlap with
+   *  stone ever found before the body was moved (how much the position correction, not the slide, had to do) */
+  touches: number; pushes: number; bedPushes: number; worstPenM: number;
+  /** the last touch: where, the way out, which sphere */
+  last: { x: number; y: number; z: number; nx: number; ny: number; nz: number; sphere: number; t: number };
+  /** least water between the body's spheres and stone, and between them and the bed, as the last step left
+   *  them (m; a large number: nothing near) */
+  solidClearM: number; groundClearM: number;
+  /** leaps refused under a roof */
+  roofRefused: number;
+}
+
 export interface VerbLaunch {
   /** vertical speed the dolphin is to leave the water with */
   vy: number;
@@ -328,6 +419,11 @@ export class SwimSim {
   /** Prompt 01 The Verb: null (the default) = every path below is the one it always was. */
   verb: VerbState | null = null;
 
+  /** Tidewater 19 (underwater): null (the default) = every path below is the one it always was. */
+  deep: DeepState | null = null;
+  private readonly bodyP = new Float64Array(DEEP_SIM.BODY.length * 3);
+  private readonly tmpN = { x: 0, y: 0, z: 0 };
+
   constructor(readonly sampler: WorldSampler) {
     this.band = Math.min(SIM.SHORE_BAND, sampler.containmentBand ?? SIM.SHORE_BAND);
     this.th = sampler.terrainHeight ? sampler.terrainHeight.bind(sampler) : null;
@@ -370,6 +466,145 @@ export class SwimSim {
     this.wedgeT = 0;
     this.lastDispSpeed = 0;
     if (this.verb) this.verb = SwimSim.freshVerb();
+    if (this.deep) this.deep = SwimSim.freshDeep(this.deep.world);
+  }
+
+  // ------------------------------------------------------------------ underwater (opt-in)
+
+  private static freshDeep(world: DeepWorld): DeepState {
+    return {
+      world, on: false, relax: 0, lostS: 0, touching: false,
+      touches: 0, pushes: 0, bedPushes: 0, worstPenM: 0,
+      last: { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, sphere: -1, t: -1 },
+      solidClearM: Infinity, groundClearM: Infinity, roofRefused: 0,
+    };
+  }
+
+  /** Give the simulation a world with depth, or take it away (null: the simulation exactly as it was). */
+  setDeep(world: DeepWorld | null): void {
+    if (!world) this.deep = null;
+    else if (!this.deep) this.deep = SwimSim.freshDeep(world);
+    else this.deep.world = world;
+  }
+
+  /** the body's spheres in the world, for the state as it stands (x, y, z per sphere, into bodyP) */
+  private placeBody(): Float64Array {
+    const s = this.state, P = this.bodyP, B = DEEP_SIM.BODY;
+    const sy = Math.sin(s.yaw), cy = Math.cos(s.yaw), sp = Math.sin(s.pitch), cp = Math.cos(s.pitch);
+    // forward (the nose), and up in the body's own frame, banked by the roll
+    const fx = sy * cp, fy = -sp, fz = cy * cp;
+    const cr = Math.cos(s.roll), sr = Math.sin(s.roll);
+    const ux = sy * sp * cr + cy * sr, uy = cp * cr, uz = cy * sp * cr - sy * sr;
+    for (let i = 0; i < B.length; i++) {
+      const b = B[i]!;
+      P[i * 3] = s.x + fx * b[0] + ux * b[1];
+      P[i * 3 + 1] = s.y + fy * b[0] + uy * b[1];
+      P[i * 3 + 2] = s.z + fz * b[0] + uz * b[1];
+    }
+    return P;
+  }
+
+  /** where the body's spheres are now (a copy; for tests and reports) */
+  bodySpheres(): { x: number; y: number; z: number; r: number }[] {
+    const P = this.placeBody();
+    return DEEP_SIM.BODY.map((b, i) => ({ x: P[i * 3]!, y: P[i * 3 + 1]!, z: P[i * 3 + 2]!, r: b[2] }));
+  }
+
+  /**
+   * Before the step moves the body: wherever a sphere is touching stone, the part of the velocity that
+   * goes into the stone is removed (the slide law, as at the seabed), so pressing on a wall is a glide
+   * along it and a head-on meeting is a stop. The first touch costs a little speed.
+   */
+  private touchSolids(intent: SwimIntent, dt: number): void {
+    const deep = this.deep!, s = this.state, D = DEEP_SIM, B = D.BODY, n = this.tmpN;
+    const P = this.placeBody();
+    let touching = false;
+    let fnx = 0, fny = 0, fnz = 0, deepest = -Infinity, which = -1;
+    let into = 0;
+    for (let i = 0; i < B.length; i++) {
+      const r = B[i]![2];
+      const d = deep.world.solid(P[i * 3]!, P[i * 3 + 1]!, P[i * 3 + 2]!, n);
+      if (d >= r + D.SKIN + D.TOUCH) continue;
+      touching = true;
+      const vDotN = s.wvx * n.x + s.wvy * n.y + s.wvz * n.z;
+      if (vDotN < 0) { s.wvx -= n.x * vDotN; s.wvy -= n.y * vDotN; s.wvz -= n.z * vDotN; if (-vDotN > into) into = -vDotN; }
+      const pen = r + D.SKIN - d;
+      if (pen > deepest) { deepest = pen; fnx = n.x; fny = n.y; fnz = n.z; which = i; }
+    }
+    if (touching) {
+      if (!deep.touching) {
+        deep.touches++;
+        if (into > D.ENTRY_MIN) {
+          // the meeting: a little of the speed along the stone is lost, and the speed the tail makes follows it down
+          s.wvx *= D.KEEP; s.wvy *= D.KEEP; s.wvz *= D.KEEP;
+          const mag = Math.hypot(s.wvx, s.wvy, s.wvz);
+          s.speed = Math.min(s.speed, Math.max(mag, s.speed * D.KEEP));
+        }
+      }
+      deep.last = { x: P[which * 3]!, y: P[which * 3 + 1]!, z: P[which * 3 + 2]!, nx: fnx, ny: fny, nz: fnz, sphere: which, t: s.time };
+      // the nose eases away from stone it is pointed into. Above or below (a roof, a slab): by pitch.
+      // Beside (a wall, a pillar): by yaw, in Full Assist only and only while the player is not turning.
+      const cp = Math.cos(s.pitch);
+      const fDotN = Math.sin(s.yaw) * cp * fnx - Math.sin(s.pitch) * fny + Math.cos(s.yaw) * cp * fnz;
+      if (fDotN < 0) {
+        if (Math.abs(fny) > 0.5) {
+          const at = (p: number): number => Math.sin(s.yaw) * Math.cos(p) * fnx - Math.sin(p) * fny + Math.cos(s.yaw) * Math.cos(p) * fnz;
+          const dir = at(s.pitch + 1e-3) - at(s.pitch - 1e-3) > 0 ? 1 : -1;
+          s.pitch = clamp(s.pitch + dir * D.PITCH_RATE * dt, -SIM.PITCH_MAX, SIM.PITCH_MAX);
+        } else if (this.assist === 'full' && Math.abs(intent.roll) < 0.1 && !intent.autopilot) {
+          // turn toward whichever way along the wall is nearer the heading (dead on: the right hand)
+          const side = Math.cos(s.yaw) * fnx - Math.sin(s.yaw) * fnz;
+          s.yaw += (side >= 0 ? 1 : -1) * D.YAW_ASSIST * Math.min(1, -fDotN * 2) * dt;
+        }
+      }
+    }
+    deep.touching = touching;
+  }
+
+  /**
+   * After the step has moved the body: no sphere is left inside stone or the bed. The whole body is
+   * moved out along the way out of whichever sphere is deepest, a few times over (a corner takes two).
+   */
+  private clearSolids(): void {
+    const deep = this.deep!, s = this.state, D = DEEP_SIM, B = D.BODY, n = this.tmpN;
+    let stone = false, bed = false, worst = 0;
+    let solidLeast = Infinity, groundLeast = Infinity;
+    for (let it = 0; it <= D.PUSH_ITERS; it++) {
+      const P = this.placeBody();
+      let pen = 0, nx = 0, ny = 0, nz = 0, isBed = false;
+      solidLeast = Infinity; groundLeast = Infinity;
+      for (let i = 0; i < B.length; i++) {
+        const r = B[i]![2];
+        const x = P[i * 3]!, y = P[i * 3 + 1]!, z = P[i * 3 + 2]!;
+        const d = deep.world.solid(x, y, z, n);
+        if (d - r < solidLeast) solidLeast = d - r;
+        const p = r + D.SKIN - d;
+        if (p > pen) { pen = p; nx = n.x; ny = n.y; nz = n.z; isBed = false; }
+        // the bed under this part of the body (straight up is the way out of sand)
+        const g = y - deep.world.groundAt(x, z) - r;
+        if (g < groundLeast) groundLeast = g;
+        const pg = D.GROUND_SKIN - g;
+        if (pg > pen) { pen = pg; nx = 0; ny = 1; nz = 0; isBed = true; }
+      }
+      if (pen <= 1e-4 || it === D.PUSH_ITERS) break;
+      if (isBed) bed = true; else { stone = true; if (it === 0) worst = pen; }
+      s.x += nx * pen; s.y += ny * pen; s.z += nz * pen;
+      const vDotN = s.wvx * nx + s.wvy * ny + s.wvz * nz;
+      if (vDotN < 0) { s.wvx -= nx * vDotN; s.wvy -= ny * vDotN; s.wvz -= nz * vDotN; }
+    }
+    deep.solidClearM = solidLeast;
+    deep.groundClearM = groundLeast;
+    if (stone) { deep.pushes++; if (worst > deep.worstPenM) deep.worstPenM = worst; }
+    if (bed) deep.bedPushes++;
+    if ((stone || bed) && s.y > SIM.SURFACE_Y) s.y = SIM.SURFACE_Y;
+  }
+
+  /** stone straight above the body within `reach` m (a roof): a leap from here would meet it */
+  private roofAbove(reach: number): boolean {
+    const deep = this.deep!, s = this.state, n = this.tmpN;
+    const top = Math.min(SIM.SURFACE_Y, s.y + reach);
+    for (let y = s.y + 0.5; y < top; y += 0.4) if (deep.world.solid(s.x, y, s.z, n) < 0.4) return true;
+    return false;
   }
 
   // ------------------------------------------------------------------ the verb (opt-in)
@@ -405,6 +640,7 @@ export class SwimSim {
     const v = this.verb, s = this.state;
     if (!v || s.phase !== 'swim' || v.launch || v.hopping) return false;
     if (this.ceilAt && this.ceilAt(s.x, s.z) < 1e6) return false; // inside a cave: no leap
+    if (this.deep && this.roofAbove(DEEP_SIM.ROOF_REACH_M)) { this.deep.roofRefused++; return false; } // under a roof: no leap
     const depth = Math.max(0, SIM.SURFACE_Y - s.y);
     const angle = VERB_SIM.LAUNCH_ANGLE;
     // a leap needs water to build in: from the surface it is a small one
@@ -517,9 +753,10 @@ export class SwimSim {
       }
       return;
     }
-    const floor = -this.depthAt(nx, nz) + SIM.SEABED_CLEAR;
+    const floor = (this.deep ? this.deep.world.groundAt(nx, nz) : -this.depthAt(nx, nz)) + SIM.SEABED_CLEAR;
     s.x = nx; s.z = nz;
     s.y = Math.max(ny, Math.min(floor, s.y));
+    if (this.deep) this.clearSolids(); // the climb goes round stone, not through it
     if (L.t > V.LAUNCH_MAX_S) v.launch = null;
   }
 
@@ -596,8 +833,8 @@ export class SwimSim {
    * (planar-slope approximation (y − h)·n_y). Contact within CONTACT_PROBE
    * (× the exit hysteresis while already touching).
    */
-  private contactAt(x: number, y: number, z: number, threshold: number): ContactInfo | null {
-    const th = this.th!;
+  private contactAt(x: number, y: number, z: number, threshold: number, ground?: (x: number, z: number) => number): ContactInfo | null {
+    const th = ground ?? this.th!;
     const e = SIM.CONTACT_NORMAL_EPS;
     const h = th(x, z);
     let nx = th(x - e, z) - th(x + e, z);
@@ -634,6 +871,22 @@ export class SwimSim {
       if (verb.hopping) { this.stepHop(dt); return; }
     }
 
+    // Tidewater 19 (opt-in): is the body in the deep layer, is the descent deliberate, and how close to
+    // the bed may it go. With `deep` null, `clear` is SEABED_CLEAR and everything below is as it was.
+    const deep = this.deep;
+    let clear: number = SIM.SEABED_CLEAR;
+    let groundAt: ((x: number, z: number) => number) | undefined;
+    if (deep) {
+      const below = SIM.SURFACE_Y - s.y;
+      if (!deep.on && below > DEEP_SIM.LAYER_ON_M) deep.on = true;
+      else if (deep.on && below < DEEP_SIM.LAYER_OFF_M) deep.on = false;
+      const deliberate = intent.pitch > 0.15 && !intent.autopilot;
+      deep.relax = deep.on || deliberate ? 1 : Math.max(0, deep.relax - dt / DEEP_SIM.RELAX_S);
+      deep.lostS = deep.on && intent.autopilot ? deep.lostS + dt : 0;
+      clear = SIM.SEABED_CLEAR + (DEEP_SIM.SKIM_CLEAR - SIM.SEABED_CLEAR) * deep.relax;
+      groundAt = deep.world.groundAt;
+    }
+
     // step-start position (cp05: actual-displacement speed for anti-wedge)
     const px0 = s.x;
     const py0 = s.y;
@@ -646,6 +899,20 @@ export class SwimSim {
     s.pitch += intent.pitch * SIM.PITCH_RATE * dt;
     if (Math.abs(intent.pitch) < 0.15 || intent.autopilot) s.pitch -= s.pitch * levelK * dt;
     s.pitch = clamp(s.pitch, -SIM.PITCH_MAX, SIM.PITCH_MAX);
+    if (deep && s.pitch > -DEEP_SIM.FLARE_UP_MAX) {
+      // the flare: as the water under the body runs out the nose may point down only in proportion, so
+      // a held dive ends level along the bed (and follows it down a slope) instead of nose first in the sand
+      // At the skimming line itself the nose may point as far down as the bed ahead falls away (and must
+      // come up as it rises), so the body follows a slope instead of hunting above it.
+      const ahead = Math.max(DEEP_SIM.FLARE_AHEAD_MIN, s.speed * DEEP_SIM.FLARE_AHEAD_S);
+      const g0 = groundAt!(s.x, s.z);
+      const g1 = groundAt!(s.x + Math.sin(s.yaw) * ahead * 0.5, s.z + Math.cos(s.yaw) * ahead * 0.5);
+      const g2 = groundAt!(s.x + Math.sin(s.yaw) * ahead, s.z + Math.cos(s.yaw) * ahead);
+      const slope = Math.atan2(g0 - Math.max(g1, g2), ahead * (g1 > g2 ? 0.5 : 1)); // + = the bed falls away ahead
+      const k = clamp((s.y - Math.max(g0, g1) - clear) / DEEP_SIM.FLARE_M, 0, 1);
+      const maxDown = clamp(slope, -DEEP_SIM.FLARE_UP_MAX, SIM.PITCH_MAX) * (1 - k) + SIM.PITCH_MAX * k;
+      if (s.pitch > maxDown) s.pitch = Math.max(maxDown, s.pitch - DEEP_SIM.FLARE_RATE * dt);
+    }
 
     // bank: spring toward auto-bank + manual-roll target (Track E merge:
     // BANK_AUTO_MAX at any deflection, up to ROLL_MAX at full deflection),
@@ -712,11 +979,13 @@ export class SwimSim {
     // the verb: a squat's sink eases out by DIVE_MAX_M (nothing is gained by holding it, and a leap from the sea bed is late)
     if (verb && intent.depthTrim > 0) trimSink *= clamp((VERB_SIM.DIVE_MAX_M - (SIM.SURFACE_Y - s.y)) / VERB_SIM.DIVE_EASE_M, 0, 1);
     let dy = -Math.sin(s.pitch) * s.speed - trimSink;
-    if (verb && verb.float && intent.depthTrim <= 0 && Math.abs(intent.pitch) < 0.15 && !intent.autopilot) {
+    if (verb && verb.float && intent.depthTrim <= 0 && Math.abs(intent.pitch) < 0.15 && !intent.autopilot && !(deep && deep.on)) {
       // the verb: a standing player's dolphin drifts back up to cruising depth (never stranded deep)
       const below = SIM.SURFACE_Y - VERB_SIM.FLOAT_DEPTH - s.y;
       if (below > 0) dy += VERB_SIM.FLOAT_UP * Math.min(1, below / VERB_SIM.FLOAT_BAND);
     }
+    // (deep: nobody is steering and has not been for a while: the dolphin comes up out of the layer by itself)
+    if (deep && deep.on && deep.lostS > DEEP_SIM.LOST_RISE_S) dy += DEEP_SIM.LOST_RISE;
     const dmag = Math.hypot(dx, dy, dz);
     const tau = velFollowTau(s.speed);
     const k = 1 - Math.exp(-dt / tau);
@@ -749,10 +1018,12 @@ export class SwimSim {
     // while yaw stays fully under player control (Track E §14).
     let wedgeEscape: { x: number; y: number; z: number } | null = null;
     if (this.th) {
+      // (deep: the bed is met at the skimming clearance, and it is the bed, not a roof above it)
+      const probe = deep ? clear : SIM.CONTACT_PROBE;
       const threshold = this.inContact
-        ? SIM.CONTACT_PROBE * SIM.CONTACT_EXIT_FACTOR
-        : SIM.CONTACT_PROBE;
-      const c = this.contactAt(s.x, s.y, s.z, threshold);
+        ? probe * SIM.CONTACT_EXIT_FACTOR
+        : probe;
+      const c = this.contactAt(s.x, s.y, s.z, threshold, groundAt);
       if (c) {
         const vDotN = s.wvx * c.nx + s.wvy * c.ny + s.wvz * c.nz;
         if (vDotN < 0) {
@@ -834,9 +1105,11 @@ export class SwimSim {
         ];
         const normals: ContactInfo[] = [];
         for (const [px, pz] of probePts) {
-          const pc = this.contactAt(px, s.y, pz, SIM.CONTACT_PROBE);
+          const pc = this.contactAt(px, s.y, pz, probe, groundAt);
           if (pc) normals.push(pc);
         }
+        // (deep: stone the body is touching is a wall of the wedge too)
+        if (deep && deep.touching) normals.push({ nx: deep.last.nx, ny: deep.last.ny, nz: deep.last.nz, d: 0 });
         let separated = false;
         for (let a = 0; a < normals.length && !separated; a++) {
           for (let b = a + 1; b < normals.length; b++) {
@@ -875,6 +1148,9 @@ export class SwimSim {
         this.wedgeT = 0;
       }
     }
+
+    // Tidewater 19 (opt-in): the ruins. Velocity into stone a body sphere is touching is removed.
+    if (deep) this.touchSolids(intent, dt);
 
     // step velocity (containment modifies the step's copy, as the dolphin
     // original did with its per-step velocity)
@@ -952,10 +1228,14 @@ export class SwimSim {
       }
     }
     if (ny2 > ceiling) ny2 = s.y + (ceiling - s.y) * Math.min(1, dt * 8); // soft surface spring
-    const floor = -this.depthAt(nx2, nz2) + SIM.SEABED_CLEAR;
+    // (deep: the bed under the body, not the top of whatever stands over it; `clear` is SEABED_CLEAR unless relaxed)
+    const bed = deep ? Math.min(0, groundAt!(nx2, nz2)) : -this.depthAt(nx2, nz2);
+    const floor = bed + clear;
     if (ny2 < floor) ny2 = s.y + (floor - s.y) * Math.min(1, dt * 8);
     if (this.assist === 'full') {
-      let assistFloor = -this.depthAt(nx2, nz2) * SIM.ASSIST_DEPTH_FRAC;
+      let assistFloor = bed * SIM.ASSIST_DEPTH_FRAC;
+      // (deep: a deliberate descent, or a body already in the deep layer, is let down to the bed's own clearance)
+      if (deep) assistFloor += (floor - assistFloor) * deep.relax;
       // cp09: under a cave ceiling the assist depth rule must never press
       // the dolphin into the roof — cap it below the ceiling clamp
       if (caveCeiling && assistFloor > ceiling - 0.8) assistFloor = ceiling - 0.8;
@@ -977,6 +1257,7 @@ export class SwimSim {
     s.x = nx2;
     s.y = ny2;
     s.z = nz2;
+    if (deep) this.clearSolids(); // no part of the body is left in stone or in the bed
     this.lastDispSpeed = Math.hypot(s.x - px0, s.y - py0, s.z - pz0) / dt;
   }
 
