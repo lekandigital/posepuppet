@@ -148,7 +148,8 @@ function buildSettings(): void {
   sw('pteranodonVoice', 'A voice for the Pteranodon', 'Nobody knows what one sounded like. This is a guess, labelled as one. Off unless you turn it on.');
   const m = el('div', { class: 'ctl' });
   const i = el('input', { type: 'checkbox' });
-  i.onchange = () => runner?.audio.setMaster(0.8, i.checked);
+  // the page plays at the host's full volume, muted or not (it was 0.8 after the first toggle and 1 before it)
+  i.onchange = () => runner?.audio.setMaster(1, i.checked);
   m.append(el('label', {}, 'Mute'), i, el('small', {}, 'What the game\'s M key and its Sound switch do.')); box.append(m);
 }
 

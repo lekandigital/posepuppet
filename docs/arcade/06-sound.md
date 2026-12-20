@@ -107,27 +107,30 @@ That soak runs on a counting stand-in for Web Audio in Node. It proves the code 
 
 ### 6.2 Offline renders in real Chrome, measured (box, CPU only; 2026-12-20)
 
-The sequences were rendered through the real driver into an `OfflineAudioContext` in headless Chrome 149 on the box (`make/render.mjs`), and the files measured (`make/measure.py`). Five rounds: the first four each found something (section 7). Round five, on `70bae02`:
+The sequences were rendered through the real driver into an `OfflineAudioContext` in headless Chrome 149 on the box (`make/render.mjs`), and the files measured (`make/measure.py`). Six rounds. The first four each found something (section 7, items 1 to 5); the fifth was clean; then the runs in the game changed the mix (items 8 and 9) and the sixth was made on the result, `8510b26`:
 
-| | Integrated LUFS | Loudest 3 s | Median 3 s | True peak dB | Samples clipped | Above the safety's knee |
+| Scripted sequence | Integrated LUFS | Loudest 3 s | Median 3 s | True peak dB | Samples clipped | Above the safety's knee |
 |---|---|---|---|---|---|---|
-| A full breach | -22.5 | -17.8 | -23.8 | -2.2 | 0 | 0.024 % |
-| An outing in three minutes | -24.0 | -17.1 | -25.4 | -1.7 | 0 | 0.003 % |
+| A full breach | -22.5 | -17.8 | -23.6 | -2.3 | 0 | 0.024 % |
+| An outing in three minutes | -24.0 | -17.1 | -25.4 | -2.1 | 0 | 0.004 % |
 | A power ten | -23.3 | -20.8 | -23.3 | -3.7 | 0 | 0.006 % |
-| Sortie, M.33, cockpit / outside | -20.0 / -20.6 | -13.2 / -13.6 | -24.1 / -25.5 | -1.1 / -1.3 | 0 | under 0.01 % |
-| Sortie, S.6B, cockpit / outside | -18.6 / -19.5 | -12.8 / -12.8 | -19.4 / -23.0 | -1.2 / -1.3 | 0 | 0.02 % |
-| Sortie, M.C.72, cockpit / outside | -18.4 / -19.1 | -12.9 / -12.6 | -18.9 / -22.2 | -1.5 / -1.6 | 0 | 0.02 to 0.04 % |
+| Surface to depth and the temple | -28.5 | -23.4 | -28.7 | -2.6 | 0 | 0.001 % |
+| Sortie, M.33, cockpit / outside | -20.7 / -21.3 | -15.0 / -15.3 | -24.3 / -26.1 | -1.7 / -1.6 | 0 | 0.004 % |
+| Sortie, S.6B, cockpit / outside | -19.3 / -19.9 | -14.9 / -14.6 | -19.0 / -21.2 | -2.2 / -2.9 | 0 | 0.005 % |
+| Sortie, M.C.72, cockpit / outside | -19.1 / -19.3 | -14.6 / -14.2 | -18.8 / -20.2 | -2.2 / -2.8 | 0 | 0.008 to 0.022 % |
+| The Pteranodon (a minute) | -25.2 | -19.0 | -25.9 | -1.2 | 0 | 0.010 % |
+| The butterfly (a minute) | -26.0 | -21.9 | -25.7 | -8.6 | 0 | 0 |
 
-- **Nothing clips, and the safety at the end of the graph is idle** (a straight line below half of full scale; under 0.05 % of samples ever reach its bend). The first round, before the mix was brought down, put a sortie at -13 LUFS with peaks at full scale: section 7.
-- **Liveable:** the loudest stretch of a sortie is the take-off run (10 or 11 seconds within 1 dB of its loudest, of 104); full power in the air is 5 dB under that. A scripted sortie holds full power for only ten seconds, so the easing itself is shown by the model's test (5 dB after about half a minute), not by these files. **A ten-minute sortie from the game's own recorded telemetry has not been rendered** (6.3).
-- **Confirmations stand clear:** in the breach a kick rises 10.4 dB (median) over the half second before it, a tier bell 10.5, the burst 11.4, an entry 14.3. In the outing under all layers of music a kick is 7.8 dB up (the least, a weak kick under a tier bell, is 2 dB *under*); with "Quieter" on, 12.8. A stroke's confirmation is 6.0 dB over the hull and a catch 8.7.
-- **The water stops at unstick:** the band where wash and spray live (2 to 9 kHz) falls **5.1 to 7.6 dB within a tenth of a second of `craft:takeoff`** in all six sorties, and the trace shows wash 0.75 and spray 0.7 going to exactly 0 with no water sound until the touch, which brings the band back up 21 to 24 dB.
-- **The propeller's line is where the mechanics put it:** through the powered sweep its second harmonic sits 1.4 to 2.3 cents (median) from `rpm / 60 x blades x 2`, 95 % of frames within 4.4 to 6.4 cents, and moves from frame to frame by at most 5 to 6 cents (S.6B, M.C.72; the M.33's has one stray frame). **The firing line** is 3.3 cents off at the median for the M.33, 16 for the S.6B and 26 for the M.C.72 (whose two engines are deliberately up to 16 cents apart) *in the frames where it stands 8 dB out of its surroundings*, which is 22 to 45 % of them; in the rest this method could not follow it, so "no jumps at the joins between layers" is shown for the propeller's line and by the model's lock, and only partly for the exhaust's.
-- **A pass shifts by what its speed predicts:** M.33 at 304 km/h, predicted 1.324 coming and 0.803 going, heard within 0.10 % (median, 209 frames, all of them on the approach); M.C.72 within 0.15 % (its 2.09 is held at the bound of an octave); S.6B within 2.3 % on only 32 frames. She is 19 to 20 dB louder abeam (71 m) than 600 m out, and moves from 5 to 6.6 dB left-heavy coming to 2 to 4 dB right-heavy going.
-- **The two views differ:** the cockpit carries 3 to 8.6 dB more between 160 and 630 Hz and is 9 to 10 dB wider between the ears than the outside mix of the same seconds.
-- **Narration, switched on:** four of the six lines are spoken in the three-minute outing, at 1.0 s (start), 40.0 (the first offer), 90.1 (the peak) and 130.1 (home), never closer than 25 s. Switched off (the default): none.
+- **Nothing clips, and the safety at the end of the graph is idle** (a straight line below half of full scale; under 0.03 % of samples ever reach its bend). The first round, before the mix was brought down, put a sortie at -13 LUFS with peaks at full scale.
+- **The loudest stretch of a sortie is the take-off run**, now 1.5 to 2 dB under where round five had it (-12.6 to -13.6), because the water came down under the engine.
+- **Confirmations stand clear:** in the breach a kick rises 10.4 dB (median) over the half second before it, a tier bell 10.5, the burst 11.7, an entry 14.3. In the outing under all layers of music a kick is 7.8 dB up (the least, a weak kick under a tier bell, is 2 dB *under*). A stroke's confirmation is 6.0 dB over the hull and a catch 8.7. (With "Quieter" on, round five: a kick in the outing 12.8 dB up.)
+- **The water stops at unstick.** In these scripted sorties the band where wash and spray live (2 to 9 kHz) falls 3.0 to 4.8 dB within a tenth of a second of `craft:takeoff`. That understates it: the script let the spray die away before she lifted, which the game does not (it has been corrected since this round, `af5f688`). **On the game's own telemetry the step is 5.7 dB** (6.3). The touch brings the band back up 20 to 22 dB.
+- **The propeller's line is where the mechanics put it:** through the powered sweep its second harmonic sits 1.4 to 2.2 cents (median) from `rpm / 60 x blades x 2`, 95 % of frames within 4.6 to 6.4 cents. **The firing line** is 3.2 cents off at the median for the M.33, 18 for the S.6B and 26 for the M.C.72 (whose two engines are deliberately up to 16 cents apart) *in the frames where it stands 8 dB out of its surroundings*, which is 23 to 45 % of them; in the rest this method could not follow it, so "no jumps at the joins between layers" is shown for the propeller's line and by the model's lock, and only partly for the exhaust's.
+- **A pass shifts by what its speed predicts:** M.33 at 304 km/h, predicted 1.324 coming and 0.803 going, heard within 0.10 % (median, 238 frames, all on the approach); M.C.72 within 0.14 % (its 2.09 is held at the bound of an octave); S.6B within 0.36 % on only 47 frames. She is 16 to 17 dB louder abeam (71 m) than 600 m out, and moves from 10 to 12 dB left-heavy coming to 10 dB right-heavy going.
+- **The two views differ:** the cockpit carries 2.5 to 6.5 dB more between 160 and 630 Hz and is 10 to 11 dB wider between the ears than the outside mix of the same seconds.
+- **Narration, switched on** (round five; not rendered again): four of the six lines are spoken in the three-minute outing, at 1.0 s (start), 40.0 (the first offer), 90.1 (the peak) and 130.1 (home), never closer than 25 s. Switched off (the default): none.
 
-Pictures (spectrogram over loudness, events marked, light and dark) of fourteen of the renders are in the run folder; I looked at the S.6B sortie from outside and the M.C.72's sweep. In the first the phases are plain (start, tick-over, the run's broadband water with the lines rising through it, **a step down in the broadband at take-off**, cruise, full power, the lines falling at the throttle cut, the touch, the run-down, ticks). In the second the lines rise and fall smoothly with no step where one loop hands to the next, and the low band shows slow dark stripes on the way down: the two propellers beating.
+Pictures (spectrogram over loudness, events marked, light and dark) of fourteen of round five's renders are in the run folder; I looked at the S.6B sortie from outside and the M.C.72's sweep, and at the picture of the sortie played in the game (6.3).
 
 ### 6.3 Automated play in the game (box, the AMD card)
 

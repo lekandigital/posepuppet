@@ -394,5 +394,7 @@ ok('while a card has the game stopped the world\'s bus is shut and the music, mo
 stop.audio.core.hold(false); stop.audio.setMaster(0.8, true); stop.step(0.5);
 ok('muted (Tidewater\'s M, or 07\'s Sound switch through the seam): the master is at zero', (stop.audio.core.master.gain as unknown as { value: number }).value === 0);
 stop.audio.setMaster(0.8, false); stop.audio.setSettings({ ...stop.audio.settings, master: 0.5 }); stop.step(0.5);
-ok('the player\'s own Master sits under the host\'s volume (0.8 x 0.5)', Math.abs((stop.audio.core.master.gain as unknown as { value: number }).value - 0.4) < 1e-9);
+ok('the player\'s own Master sits under the host\'s volume, which is tapered as Tidewater tapers its own (0.8 squared, x 0.5)', Math.abs((stop.audio.core.master.gain as unknown as { value: number }).value - 0.32) < 1e-9);
+stop.audio.setSettings({ ...stop.audio.settings, master: 1 }); stop.audio.setMaster(0.5, false); stop.step(0.2);
+ok('the game turned down to 0.5: the arcade\'s master is 0.25, the gain Tidewater gives its own soundscape there (12 dB down, not 6)', Math.abs((stop.audio.core.master.gain as unknown as { value: number }).value - 0.25) < 1e-9);
 done();

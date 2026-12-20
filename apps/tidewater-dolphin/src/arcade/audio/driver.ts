@@ -132,10 +132,18 @@ export class ArcadeAudio {
   }
 
   private hostVolume = 1; private hostMuted = false;
-  /** the host's own volume and mute (Tidewater's M key; 07's Sound switch through the seam), under the player's own Master */
+  /**
+   * The host's own volume and mute (Tidewater's M key; 07's Sound switch through the seam), under the player's own Master.
+   * `volume` is Tidewater's own value, 0 to 1 as its slider has it. Tidewater's soundscape turns that into a gain by
+   * SQUARING it (a perceptual taper: SoundScape._applyVolume), and the arcade's sound does the same. It did not: at
+   * the default 0.8 the arcade's sound sat 1.9 dB over the sea it is in, and turning the game down to 0.5 turned the
+   * arcade's sound UP against it by 6 dB (read in Tidewater's source on 2026-12-20, while writing a check of the
+   * controls in a real browser).
+   */
   setMaster(volume: number, muted: boolean): void {
     this.hostVolume = volume; this.hostMuted = muted;
-    this.core.setMaster(volume * this.settingsNow.master, muted);
+    const v = Math.min(1, Math.max(0, volume));
+    this.core.setMaster(v * v * this.settingsNow.master, muted);
   }
 
   state(): Record<string, unknown> {
