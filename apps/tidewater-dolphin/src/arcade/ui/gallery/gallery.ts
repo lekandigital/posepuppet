@@ -328,13 +328,14 @@ syncBar();
 
 let last = performance.now();
 const t0 = last;
+/** a script is stepping the interface itself, a sixtieth at a time (ui/gallery/motion.mjs) */
+let held = false;
 function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (motion && frozen === null) drawScene((now - t0) / 1000);
   else if (!sceneReady || scene.width !== Math.round(window.innerWidth * (window.devicePixelRatio || 1))) drawScene(frozen ?? 0);
-  cards.frame(dt);
-  glass.frame(dt);
+  if (!held) { cards.frame(dt); glass.frame(dt); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -348,6 +349,9 @@ requestAnimationFrame(frame);
   /** hand the page a backdrop (a data URL or a same-origin URL): resolves when it is drawn */
   backdrop: (src: string) => new Promise<void>((ok) => { sceneReady = false; img.onload = () => { drawScene(frozen ?? 0); ok(); }; img.src = src; }),
   drawnFrames: () => (glass.compositor ? glass.compositor.passes : 0),
+  /** stop the page stepping the interface by the clock, and step it by hand: exact frames for a filmstrip */
+  hold: (on: boolean) => { held = on; },
+  step: (dt: number) => { cards.frame(dt); glass.frame(dt); },
   glass, hud, cards,
   regions: () => Array.from(root.querySelectorAll<HTMLElement>('.ba-panel, .ba-sheet, .ba-pill, .ba-round, .ba-number.is-on')).filter((e) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed').map((e) => { const r = e.getBoundingClientRect(); return { cls: e.className, x: r.x, y: r.y, w: r.width, h: r.height }; }).filter((r) => r.w > 2 && r.h > 2),
 };

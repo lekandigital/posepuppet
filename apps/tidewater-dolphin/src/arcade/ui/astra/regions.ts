@@ -29,11 +29,13 @@ export interface GlassRegion {
   state: number;
   /** what may show: the element's scroller, CSS pixels */
   clip: [number, number, number, number] | null;
+  /** Enhanced: [spare, spare, edge bend, rim light] while the pane moves */
+  more?: [number, number, number, number];
   el: Element;
 }
 
 type StageN = 0 | 1 | 2 | 3;
-interface Rule { sel: string; stage: StageN; kind: number; bezel?: number; inside?: string; outside?: string }
+interface Rule { sel: string; stage: StageN; kind: number; bezel?: number; inside?: string; outside?: string; glare?: boolean }
 
 /** a card: its shell (the source's frame) stands this far around its milky panel, artboard units.
  *  The source's panels sit 14.8 inside its frame at the sides. */
@@ -56,9 +58,9 @@ const RULES: Rule[] = [
   { sel: '.ba-round', stage: 1, kind: 20, outside: SURFACES },
   // ---- controls set into a surface
   { sel: '.ba-sheet', stage: 2, kind: 10, inside: '.ba-panel' },
-  { sel: '.ba-tile, .ba-body, .stat, .ba-log .entry.found, .ba-help .fig, .ba-help .keys li, .ba-log .page li, .ba-credits .page li, .gx-figs .cell, .ba-chart', stage: 2, kind: 10 },
+  { sel: '.ba-tile, .ba-body, .stat, .ba-log .entry.found, .ba-help .fig, .ba-help .keys li, .ba-log .page li, .ba-credits .page li, .gx-figs .cell, .ba-chart', stage: 2, kind: 10, glare: true },
   { sel: '.ba-seg', stage: 2, kind: 10 },
-  { sel: '.ba-btn.primary', stage: 2, kind: 25 },
+  // (the one primary action is the source's own CSS button.primary, blue with white type: styles/astra.css)
   { sel: '.ba-btn:not(.primary):not(.quiet)', stage: 2, kind: 24 },
   { sel: '.ba-pill', stage: 2, kind: 24, inside: SURFACES },
   { sel: '.ba-round', stage: 2, kind: 22, inside: SURFACES },
@@ -79,6 +81,7 @@ export function collectRegions(root: HTMLElement, dt: number, max = 48): GlassRe
   const out: GlassRegion[] = [];
   const seen = new Set<Element>();
   const W = window.innerWidth, H = window.innerHeight;
+  const glares = new Set<Element>();
   const add = (el: Element, stage: StageN, kind: number, bezel: number): GlassRegion | null => {
     if (seen.has(el)) return null;
     const r = el.getBoundingClientRect();
@@ -109,7 +112,7 @@ export function collectRegions(root: HTMLElement, dt: number, max = 48): GlassRe
   };
   for (const el of Array.from(root.querySelectorAll('[data-glass]'))) {
     const k = KINDS[(el as HTMLElement).dataset.glass ?? ''];
-    if (k) surface(el, add(el, k.stage, k.kind, k.bezel ?? 0));
+    if (k) { surface(el, add(el, k.stage, k.kind, k.bezel ?? 0)); if (k.kind === 10) glares.add(el); }
   }
   for (const rule of RULES) {
     for (const el of Array.from(root.querySelectorAll(rule.sel))) {
@@ -117,13 +120,14 @@ export function collectRegions(root: HTMLElement, dt: number, max = 48): GlassRe
       if (rule.inside && !(el.parentElement && el.parentElement.closest(rule.inside))) continue;
       if (rule.outside && el.parentElement && el.parentElement.closest(rule.outside)) continue;
       surface(el, add(el, rule.stage, rule.kind, rule.bezel ?? 0));
+      if (rule.glare) glares.add(el);
       if (out.length >= max * 3) return out;
     }
   }
   // the source's one inset tile carries a glare in its corner: here the first tile of each surface does
   const lit = new Set<Element>();
   for (const g of out.slice()) {
-    if (g.kind !== 10 || g.stage !== 2) continue;
+    if (g.kind !== 10 || g.stage !== 2 || !glares.has(g.el)) continue;
     const host = g.el.parentElement?.closest(SURFACES) ?? root;
     if (lit.has(host)) continue;
     lit.add(host);

@@ -19,6 +19,8 @@
 .ba-card .ba-actions { flex: none; }
 /* a card or the menu is open: the two corner buttons stand down (the card has its own way out) */
 .ba-layer[data-card='card'] .ba-corner, .ba-layer[data-card='sheet'] .ba-corner { visibility: hidden; }
+/* (the corner's pill shows itself with its own visibility once the bar is set: put its children away too) */
+.ba-layer[data-card='card'] .ba-corner > *, .ba-layer[data-card='sheet'] .ba-corner > * { visibility: hidden !important; }
 
 .ba-layer .top { margin-bottom: calc(var(--ba-u) * 2); }
 .ba-layer .sub { margin: 0.4em 0 0; color: var(--ba-ink-2); font-size: calc(var(--ba-u) * 2.1); max-width: 46em; }

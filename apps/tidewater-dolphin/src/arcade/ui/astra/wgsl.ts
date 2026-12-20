@@ -25,7 +25,7 @@ struct Region {
   radii: vec4f,   // corner radii of the outer bounds: top-left, top-right, bottom-left, bottom-right
   iradii: vec4f,  // corner radii of the inner lip
   misc: vec4f,    // kind, presence 0..1, state 0..1 (selected, pressed), aux (a shell's glints: 1 = the source's scattered dew glints too)
-  more: vec4f,    // enhanced: stretch.xy (a lens reaching toward a new choice), rim gain, spare
+  more: vec4f,    // enhanced: spare, spare, how much harder the edge bends while it moves (0 = Astra), a thin light on the rim while it moves (0 = Astra)
   clip: vec4f,    // what may show (its scroller's bounds): x0, y0, x1, y1
   host: vec4f,    // a lens set on a shell: that shell's bounds (no area: it sits on no shell)
 };
@@ -116,6 +116,10 @@ export const BLUR = /* wgsl */ `
 
 /** the materials: live.glsl, bevel.glsl, panels.glsl, controls.glsl, small.glsl, overlay.glsl */
 export const MATERIALS = /* wgsl */ `
+// Enhanced only: how much harder this pane's edge bends its rays just now (1 = Astra exactly). Set
+// per pane by the stage from the pane's own motion; every pane at rest has 1.
+var<private> EDGE: f32 = 1.0;
+
 // ---- live.glsl: transmitted()
 // An inward-facing meniscus changes to outward bending just inside the lip.
 // Keep sharp rays through the thickest part of the edge, even on frosted glass.
@@ -124,7 +128,7 @@ fn transmitted(p: vec2f, n: vec2f, d: f32, depth: f32, haze: f32, pos: vec2f) ->
   let slope = gauss(d + 4.1, 5.6);
   let tangent = pos - n * dot(n, pos);
   let bend = n * (0.77 * gauss(d + 9.5, 5.3) - 1.23 * lip - 0.35 * slope) - tangent * (0.73 * gauss(d + 5.0, 5.5) + 0.15 * lip);
-  let z = p + depth * (bend * ramp(-18.0, -12.0, d) - 0.14 * pos);
+  let z = p + depth * (bend * EDGE * ramp(-18.0, -12.0, d) - 0.14 * pos);
   return mix(scene(z), soft(z), haze * (1.0 - 0.67 * lip));
 }
 
@@ -389,7 +393,7 @@ fn liveSquare(p: vec2f, c0: vec3f, R: Region) -> vec3f {
   let off = rr(p - vec2f(0.45, 2.4), b, r);
   c = ink(c, 0.064 * gauss(max(0.0, off), 2.81) + 0.067 * band(d, 0.79, 0.58));
   let n = normalAt(p, b, r);
-  let z = p + n * ramp(-13.0, -10.0, d) * (2.6 * gauss(d + 6.0, 3.0) - 4.4 * gauss(d + 1.0, 2.0));
+  let z = p + n * EDGE * ramp(-13.0, -10.0, d) * (2.6 * gauss(d + 6.0, 3.0) - 4.4 * gauss(d + 1.0, 2.0));
   var a = 0.4 * scene(z) + 0.15 * (scene(z + vec2f(2.0, 0.0)) + scene(z - vec2f(2.0, 0.0)) + scene(z + vec2f(0.0, 2.0)) + scene(z - vec2f(0.0, 2.0)));
   a = mix(a, vec3f(0.78, 0.87, 0.97), 0.20);
   a = shine(a, 0.81 * band(d, 0.0, 0.57) + 0.094 * band(d, -1.0, 2.0) + 0.07 * max(0.0, -n.y) * ramp(-13.0, -7.0, d));
@@ -400,7 +404,7 @@ fn liveSquare(p: vec2f, c0: vec3f, R: Region) -> vec3f {
 fn lensPoint(p: vec2f, delta: vec2f, halfLength: f32, radius: f32, inside: f32) -> vec2f {
   let q = delta - vec2f(clamp(delta.x, -halfLength, halfLength), 0.0);
   let n = q / max(length(q), 0.001);
-  var z = p - q * 0.11 - n * (5.3 * gauss(inside - 2.1, 2.65) - 1.9 * gauss(inside - 8.0, 3.5));
+  var z = p - q * 0.11 - n * EDGE * (5.3 * gauss(inside - 2.1, 2.65) - 1.9 * gauss(inside - 8.0, 3.5));
   z.x -= delta.x / (halfLength + radius) * 3.8 * gauss(inside - 4.0, 5.0);
   return z;
 }
@@ -700,6 +704,7 @@ fn regionDist(p: vec2f, R: Region, kind: i32) -> f32 {
     if (p.x < R.rect.x - reach || p.y < R.rect.y - reach || p.x > R.rect.z + reach || p.y > R.rect.w + reach) { continue; }
     if (p.x < R.clip.x || p.y < R.clip.y || p.x > R.clip.z || p.y > R.clip.w) { continue; }
     var o = c;
+    EDGE = 1.0 + R.more.z;
     switch kind {
       case 0, 1, 2, 3 { o = plate(p, c, R, kind); }
       case 4 { o = shell(p, c, R); }
@@ -717,6 +722,7 @@ fn regionDist(p: vec2f, R: Region, kind: i32) -> f32 {
       case 51 { o = tileGlare(p, c, R); }
       default { }
     }
+    if (R.more.w > 0.0) { o = shine(o, R.more.w * band(regionDist(p, R, kind), -0.9, 0.85)); }
     o = clamp(o, vec3f(0.0), vec3f(1.0));
     let presence = R.misc.y;
     c = mix(c, o, presence);

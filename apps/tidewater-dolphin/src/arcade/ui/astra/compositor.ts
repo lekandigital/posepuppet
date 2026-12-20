@@ -25,6 +25,7 @@
 import { COMMON, BLUR, MATERIALS, STAGE, PRESENT } from './wgsl';
 import { packTables } from './tables';
 import { collectRegions } from './regions';
+import { EnhancedMotion } from './enhanced';
 // (read, never edited: the engine's device holder and its texture wrapper)
 import { GPU } from '../../../../vendor/tidewater/src/engine/gpu/GPU.js';
 import { Texture as EngineTexture } from '../../../../vendor/tidewater/src/engine/gpu/Texture.js';
@@ -181,6 +182,9 @@ export class AstraCompositor {
   passes = 0;
   private active = false;
   private enhanced = false;
+  private motion = new EnhancedMotion();
+  /** Enhanced only: is anything moving (for the page that wants to know) */
+  moving = false;
   private backend: Backend | null = null;
   private device!: GPUDevice;
   private sampler!: GPUSampler;
@@ -313,8 +317,13 @@ export class AstraCompositor {
 
   /** the page's panes, as stages in artboard units */
   private fromPage(dt: number, unit: number): Stage[] {
-    const regions = collectRegions(this.root, dt);
+    let regions = collectRegions(this.root, dt);
     this.regionCount = regions.length;
+    if (this.enhanced) {
+      const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      regions = this.motion.apply(regions, dt, reduced, unit);
+      this.moving = regions.some((r) => !!r.more && (r.more[2] > 0 || r.more[3] > 0));
+    } else this.moving = false;
     const stages: Stage[] = STAGE_BLUR.map((blur) => ({ blur, panes: [] }));
     for (const r of regions) {
       const o = r.outset;
@@ -329,7 +338,7 @@ export class AstraCompositor {
         inner: lens ? [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2] : shell ? [x0 + 5.18, y0 + 5.48, x1 - 4.54, y1 - 5.52] : [x0 + bz, y0 + bz, x1 - bz, y1 - bz],
         radii: [rad, rad, rad, rad],
         iradii: shell ? [Math.max(0, rad - 4.48), Math.max(0, rad - 4.61), Math.max(0, rad - 5.5), Math.max(0, rad - 8.26)] : [ir, ir, ir, ir],
-        presence: r.presence, state: r.state,
+        presence: r.presence, state: r.state, more: r.more,
         clip: r.clip ? [r.clip[0] / unit, r.clip[1] / unit, r.clip[2] / unit, r.clip[3] / unit] : undefined,
       };
       stages[r.stage].panes.push(pane);
