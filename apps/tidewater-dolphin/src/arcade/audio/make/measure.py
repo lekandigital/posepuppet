@@ -122,14 +122,14 @@ def cmd_lines(o):
         got = ridge(f, mag, want)
         # the engine under power is the up-sweep (3 to 22 s of the sweep sequence); coming back down on a closed
         # throttle the firing is weak and uneven by design, and its line is not there to be tracked
-        ok = np.isfinite(got) & (want > 25) & (t > 3) & (t < min(22.0, t.max() - 2))
+        ok = np.isfinite(got) & (want > 25) & (t > o.t0) & (t < min(o.t1, t.max() - 2))
         cents = 1200 * np.log2(got[ok] / want[ok])
         # smoothness: the line's own movement from frame to frame, less the movement the telemetry asked for
         step = np.abs(np.diff(cents))
         if ok.sum() < 20:
             res[name] = {'atFullHz': round(hz_full, 2), 'frames': int(ok.sum()), 'note': 'the line does not stand out of its surroundings often enough to be tracked'}
             continue
-        res[name] = {'atFullHz': round(hz_full, 2), 'frames': int(ok.sum()), 'ofFrames': int(((want > 25) & (t > 3) & (t < min(22.0, t.max() - 2))).sum()), 'medianOffCents': round(float(np.median(np.abs(cents))), 1), 'p95OffCents': round(float(np.percentile(np.abs(cents), 95)), 1),
+        res[name] = {'atFullHz': round(hz_full, 2), 'frames': int(ok.sum()), 'ofFrames': int(((want > 25) & (t > o.t0) & (t < min(o.t1, t.max() - 2))).sum()), 'medianOffCents': round(float(np.median(np.abs(cents))), 1), 'p95OffCents': round(float(np.percentile(np.abs(cents), 95)), 1),
                      'worstJumpCents': round(float(step.max()), 1) if len(step) else None, 'p95JumpCents': round(float(np.percentile(step, 95)), 1) if len(step) else None}
     print(json.dumps(res))
     return res
@@ -180,7 +180,8 @@ def event_times(meta, type_):
 def cmd_unstick(o):
     x, meta = load(o.base)
     at = event_times(meta, 'craft:takeoff')
-    touch = event_times(meta, 'fly:touch')
+    # the scripted sorties publish fly:touch; the game, played, published craft:alight (a smooth arrival has no skip)
+    touch = sorted(t for t in event_times(meta, 'fly:touch') + event_times(meta, 'craft:alight') if at and t > at[0])
     res = {'name': os.path.basename(o.base), 'takeoffAt': at[0] if at else None, 'touchAt': touch[0] if touch else None}
     if not at:
         print(json.dumps(res))
@@ -249,6 +250,37 @@ def cmd_order(o):
     return res
 
 
+def cmd_phases(o):
+    """a long render by its parts: --marks=name:from:to,... (seconds). Loudness, peak and the engine's own level in each."""
+    x, meta = load(o.base)
+    t, mom = curve(x, 0.4, 0.1)
+    ts, short = curve(x, 3.0, 1.0)
+    a = np.abs(x)
+    rows = []
+    marks = [m.split(':') for m in o.marks.split(',') if m] or [['all', '0', str(len(x) / SR)]]
+    for name, a0, a1 in marks:
+        a0, a1 = float(a0), float(a1)
+        sel = (t >= a0) & (t < a1) & (mom > -60)
+        seg = a[int(a0 * SR):int(a1 * SR)]
+        integ = -0.691 + 10 * np.log10(max(np.mean(10 ** ((mom[sel] + 0.691) / 10)), 1e-12)) if sel.any() else -99
+        s3 = short[(ts >= a0) & (ts < a1)]
+        row = {'part': name, 'from': a0, 'to': a1, 'integratedLufs': round(float(integ), 1), 'shortTermMax': round(float(s3.max()), 1) if len(s3) else None,
+               'first10sLufs': None, 'last10sLufs': None, 'samplePeakDb': round(float(20 * np.log10(max(seg.max(), 1e-9))), 2) if len(seg) else None, 'clipped': int(np.sum(seg >= 0.99997))}
+        for key, b0, b1 in (('first10sLufs', a0, min(a1, a0 + 10)), ('last10sLufs', max(a0, a1 - 10), a1)):
+            q = (t >= b0) & (t < b1) & (mom > -60)
+            row[key] = round(float(-0.691 + 10 * np.log10(max(np.mean(10 ** ((mom[q] + 0.691) / 10)), 1e-12))), 1) if q.any() else None
+        for path in ('seaplane.rev', 'seaplane.eased', 'seaplane.open'):
+            tt, v = trace_series(meta, path)
+            q = (tt >= a0) & (tt < a1)
+            if q.any():
+                row[path.split('.')[1]] = [round(float(v[q][0]), 3), round(float(v[q][-1]), 3)]
+        rows.append(row)
+        print(json.dumps(row))
+    if o.out:
+        json.dump(rows, open(o.out, 'w'), indent=1)
+    return rows
+
+
 def cmd_picture(o):
     import matplotlib
     matplotlib.use('Agg')
@@ -288,11 +320,14 @@ def cmd_picture(o):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['summary', 'picture', 'lines', 'pass', 'unstick', 'views', 'order'])
+    ap.add_argument('cmd', choices=['summary', 'picture', 'lines', 'pass', 'unstick', 'views', 'order', 'phases'])
     ap.add_argument('base')
     ap.add_argument('other', nargs='?')
     ap.add_argument('--craft', default='m33')
     ap.add_argument('--out', default='')
+    ap.add_argument('--from', dest='t0', type=float, default=3.0, help='lines: the window in which the engine is under power (the sweep sequence: 3 to 22 s)')
+    ap.add_argument('--to', dest='t1', type=float, default=22.0)
+    ap.add_argument('--marks', default='', help='phases: name:from:to,...')
     o = ap.parse_args()
     if o.cmd == 'summary':
         rows = [summarise(p[:-4]) for p in sorted(glob.glob(os.path.join(o.base, '*.wav')))]

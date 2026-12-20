@@ -21,7 +21,7 @@ import { EngineVoice } from '../engine/voice';
 import { inputFromTelemetry, type EngineFigures } from '../engine/model';
 import { Loop, type Shot } from '../graph/core';
 import type { Listener } from '../graph/placed';
-import { MIX, QUIETER } from '../mix';
+import { MIX, OWN_CRAFT_HOLD_M, QUIETER } from '../mix';
 import { num, str, type CraftNow, type Data, type Deps, type Part } from '../driver';
 
 interface Ghost { voice: EngineVoice; label: string; last: Vec3 }
@@ -65,6 +65,8 @@ export class Seaplane implements Part {
       for (const g of d.bank.groups()) if (g.startsWith('engine:') && g !== `engine:${craft}` && d.bank.ready(g) && !this.drop.includes(g)) this.drop.push(g);
       this.craft = craft;
       this.voice = new EngineVoice(d.core, d.bank, craft, fig);
+      // the craft in hand: the chase camera's distance is framing, not a listening place (a ghost keeps the law of distance)
+      this.voice.placed.holdM = OWN_CRAFT_HOLD_M;
       const when = d.core.ctx.currentTime + 0.05;
       for (const [key, id, lufs] of [['lap', 'sea.lap', MIX.hullLap], ['wash', 'sea.wash', MIX.wash], ['spray', 'sea.spray', MIX.spray], ['windIn', 'wind.cockpit', MIX.windCockpit], ['windOut', 'wind.outside', MIX.windOutside], ['creak', 'air.creak', MIX.creak], ['flutter', 'air.flutter', MIX.flutter]] as [string, string, number][]) {
         if (!d.bank.has(id)) continue;

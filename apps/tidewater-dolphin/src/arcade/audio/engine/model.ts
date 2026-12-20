@@ -44,6 +44,8 @@ export interface EngineInput {
   cockpit: boolean;
   /** how rough she is running, 0..1 (18-flight's engine damage); 0 when there is none */
   rough: number;
+  /** she is in the air. The ear's easing is for steady flight: never on the take-off run, where the engine is the event */
+  airborne?: boolean;
 }
 
 /** a family of loops: the fraction of full speed each was made at, ascending */
@@ -144,7 +146,7 @@ export const ENGINE_TUNE = {
   /** the same for a supercharger's whine */
   CHARGE_DB_PER_OCTAVE: 12,
   /** the ear's easing: after EASE_AFTER_S of steady power the level falls EASE_DB over EASE_OVER_S, and the top closes a little */
-  EASE_AFTER_S: 6, EASE_OVER_S: 18, EASE_DB: 5, EASE_TOP: 0.72,
+  EASE_AFTER_S: 10, EASE_OVER_S: 30, EASE_DB: 3, EASE_TOP: 0.8,
   /** a change of power of this much counts as "not steady" and brings the thrill back */
   EASE_BREAK: 0.12,
   /** seconds for the reference the power is measured against to follow it */
@@ -190,7 +192,7 @@ export function engineStep(s: EngineState, i: EngineInput, dt: number, trims: En
   // change the follower takes a few seconds to arrive, the easing empties meanwhile, and the
   // count toward easing begins again from there.
   s.easedAt = follow(s.easedAt, i.power, dt, T.EASE_REF_S);
-  if (firing && Math.abs(i.power - s.easedAt) <= T.EASE_BREAK) s.eased = clamp(s.eased + dt / (T.EASE_AFTER_S + T.EASE_OVER_S), 0, 1);
+  if (firing && i.airborne !== false && Math.abs(i.power - s.easedAt) <= T.EASE_BREAK) s.eased = clamp(s.eased + dt / (T.EASE_AFTER_S + T.EASE_OVER_S), 0, 1);
   else s.eased = follow(s.eased, 0, dt, 0.5);
   const easeAmt = smoothstep(T.EASE_AFTER_S / (T.EASE_AFTER_S + T.EASE_OVER_S), 1, s.eased) * smoothstep(0.3, 0.7, i.power);
   const ease = dB(-T.EASE_DB * easeAmt);
@@ -249,7 +251,7 @@ export function inputFromTelemetry(t: Record<string, unknown>, fig: EngineFigure
     load = clamp(power * (1.15 - 0.6 * clamp(rev, 0, 1)), 0, 1);
     derived.push('load');
   }
-  return { input: { engine, starting, rev, power, load, cockpit: t.view === 'cockpit', rough }, derived };
+  return { input: { engine, starting, rev, power, load, cockpit: t.view === 'cockpit', rough, airborne: t.mode === undefined ? undefined : t.mode === 'air' }, derived };
 }
 
 /** the frequencies the mechanics put the lines at, for a speed: what the spectrogram test looks for */

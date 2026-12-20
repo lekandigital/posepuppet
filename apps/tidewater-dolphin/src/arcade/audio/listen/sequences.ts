@@ -85,9 +85,13 @@ function sortie(craft: string, view: 'cockpit' | 'chase'): Sequence {
     ],
     world(t) {
       const f = fly(t), v = f.kmh / 3.6;
-      // she flies north (z falling); the chase camera is 14 m behind and a little above, the cockpit is aboard
+      // she flies north (z falling); the cockpit is aboard. The chase camera is the game's own, as measured in a sortie
+      // played in the game (tw-fly-b, 2026-12-20, prompt 18's camera): 17 m behind and 4.6 m above on the water, drawing
+      // back to 37 m and 7 m by about 220 km/h. (The first version of this put it 14 m behind throughout, which is why
+      // these sequences never showed that the law of distance took 8 dB off the player's own engine in flight.)
       const z = -v * 0.5, pos = { x: 0, y: 1 + f.height, z };
-      const l = view === 'cockpit' ? still({ x: 0, y: pos.y + 0.8, z: z + 1.5, vz: -v }) : still({ x: 0, y: pos.y + 3, z: z + 14, vz: -v });
+      const back = ramp(f.kmh, 30, 220);
+      const l = view === 'cockpit' ? still({ x: 0, y: pos.y + 0.8, z: z + 1.5, vz: -v }) : still({ x: 0, y: pos.y + 4.6 + 2.4 * back, z: z + 17 + 20 * back, vz: -v });
       return { craft: { id: craft, kind: 'fly', t: tele(craft, f, view), pos, vel: { x: 0, y: 0, z: -v } }, blocks: {}, listener: l };
     },
   };

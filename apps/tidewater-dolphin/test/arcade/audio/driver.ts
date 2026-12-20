@@ -9,7 +9,8 @@ import { APP } from './_fakeaudio';
 import { PTERO_VOICE, FLUTTER_WITHIN_M } from '../../../src/arcade/audio/parts/animals';
 import { LINE_GAP_S } from '../../../src/arcade/audio/parts/voice';
 import { TEMPLE_RANGE_M } from '../../../src/arcade/audio/parts/underwater';
-import { startAt, MIX, WINGS_UNDER_GRASS_DB } from '../../../src/arcade/audio/mix';
+import { OWN_CRAFT_HOLD_M, startAt, MIX, WINGS_UNDER_GRASS_DB } from '../../../src/arcade/audio/mix';
+import { Placed } from '../../../src/arcade/audio/graph/placed';
 import { flyTelemetry, makeRig } from './_rig';
 
 const S = (o: unknown): Record<string, unknown> => o as Record<string, unknown>;
@@ -76,6 +77,22 @@ rig.emit('burst', { power: 1, tier: 1, coil: 1, reach: 0 });
 }
 rig.step(0.5);
 ok('and opens again after the stand', rig.audio.core.closeIn < 0.1);
+
+// ---- the chase camera's distance is framing, not a place to listen from
+// (The first sortie played in the game: the camera sat 17 m behind the M.33 on the water and 30 to 37 m behind her in
+// flight, and the law of distance took 8 dB off the player's own engine exactly when she was flying.)
+{
+  const core = rig.audio.core;
+  const own = new Placed(core, 14), other = new Placed(core, 14);
+  own.holdM = OWN_CRAFT_HOLD_M;
+  const zero = { x: 0, y: 0, z: 0 }, ear = { ...rig.listener, x: 0, y: 0, z: 0 };
+  const at = (p: Placed, d: number): number => { p.update({ x: 0, y: 0, z: -d }, zero, ear); return 20 * Math.log10((p.input as unknown as { gain: { value: number } }).gain.value); };
+  const ownDb = [17, 31, 37].map((d) => +at(own, d).toFixed(2)), otherDb = [17, 31, 37].map((d) => +at(other, d).toFixed(2));
+  ok('the craft in hand is at her own level at every distance the game\'s chase camera keeps (17 m on the water, 31 and 37 m in flight); another aircraft at those distances is 1.7, 6.9 and 8.4 dB down by the law',
+    ownDb.every((x) => Math.abs(x) < 0.01) && Math.abs(otherDb[0] + 1.69) < 0.05 && Math.abs(otherDb[1] + 6.9) < 0.05 && Math.abs(otherDb[2] + 8.44) < 0.05, { ownDb, otherDb });
+  ok('beyond the held distance the law goes on from there, with no step (left at her mooring, 90 m off: 6 dB down)', Math.abs(at(own, 90) + 6.02) < 0.05 && Math.abs(at(own, OWN_CRAFT_HOLD_M + 0.01)) < 0.01);
+  own.dispose?.(); other.dispose?.();
+}
 
 // ---- silence, on purpose
 ok(`${Object.keys(SILENT).length} events have no sound on purpose, each with its reason in a sentence`, Object.values(SILENT).every((r) => r.length > 25));

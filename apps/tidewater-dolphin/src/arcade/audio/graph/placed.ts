@@ -67,6 +67,14 @@ export class Placed {
   rate = 1;
   /** metres to the listener at the last update */
   distance = 0;
+  /**
+   * For the craft the player has in hand: inside this distance she is heard at her own level. The chase camera's
+   * distance is framing, not a place to listen from: the game's own camera sits 17 m behind an aircraft on the water
+   * and 30 to 37 m behind her in flight (measured in the first sortie played in the game), and by the law of distance
+   * that took 8 dB off the player's own engine exactly when she was flying. Beyond it the law goes on from here.
+   * 0 (the default): a thing in the world, heard by the law from its own reference distance.
+   */
+  holdM = 0;
   private count = 0;
 
   /**
@@ -93,10 +101,13 @@ export class Placed {
     const d = Math.hypot(src.x - l.x, src.y - l.y, src.z - l.z);
     this.distance = d;
     const out = 1 - clamp(inside, 0, 1);
-    const g = 1 - out + out * distanceGain(d, this.refM, this.rolloff);
+    const ref = Math.max(this.refM, this.holdM);
+    const g = 1 - out + out * distanceGain(d, ref, this.rolloff);
+    // the air between: counted from the edge of the held distance, so that her top end is not closed by the framing either
+    const dAir = d <= ref ? Math.min(d, this.refM) : this.refM + (d - ref);
     const behind = behindOf(src, l, l.fx, l.fz);
     // the air's low-pass, a little lower for something behind the head; open when aboard
-    const hz = 20000 * (1 - out) + out * airCutoffHz(d) * (1 - 0.3 * behind);
+    const hz = 20000 * (1 - out) + out * airCutoffHz(dAir) * (1 - 0.3 * behind);
     this.gain.to(g, 0.05);
     this.hz.to(clamp(hz, 350, 20000), 0.08);
     this.panP?.to(out * panOf(src, l, l.fx, l.fz, Math.max(this.refM * 0.25, 1.5)) * 0.85, 0.08);

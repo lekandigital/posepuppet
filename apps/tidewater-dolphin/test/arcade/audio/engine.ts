@@ -93,10 +93,19 @@ ok('a telemetry step from full speed to stopped is a fade, not a cut: over a thi
 
 // ---- liveable: a steady engine eases, a change brings it back
 const e2 = newEngineState();
-const steady: EngineInput = { engine: true, starting: false, rev: 1, power: 1, load: 0.5, cockpit: true, rough: 0 };
+const steady: EngineInput = { engine: true, starting: false, rev: 1, power: 1, load: 0.5, cockpit: true, rough: 0, airborne: true };
 let first = 0, after = 0, topFirst = 0, topAfter = 0;
 for (let t = 0; t < 60; t += dt) { const o = engineStep(e2, steady, dt); if (Math.abs(t - 3) < dt / 2) { first = o.pull; topFirst = o.exhaustHz; } if (Math.abs(t - 45) < dt / 2) { after = o.pull; topAfter = o.exhaustHz; } }
-ok(`full power held steady: within 45 s the engine is ${ENGINE_TUNE.EASE_DB} dB down and its top has closed a little (the ear's easing)`, Math.abs(toDb(after) - toDb(first) + ENGINE_TUNE.EASE_DB) < 0.6 && topAfter < topFirst * 0.8, { dropDb: +(toDb(first) - toDb(after)).toFixed(2), topBefore: Math.round(topFirst), topAfter: Math.round(topAfter) });
+ok(`steady power in the air: within 45 s the engine is ${ENGINE_TUNE.EASE_DB} dB down and its top has closed a little (the ear's easing)`, Math.abs(toDb(after) - toDb(first) + ENGINE_TUNE.EASE_DB) < 0.6 && topAfter < topFirst * 0.85, { dropDb: +(toDb(first) - toDb(after)).toFixed(2), topBefore: Math.round(topFirst), topAfter: Math.round(topAfter) });
+{
+  // on the water the engine is the event: a take-off run of half a minute at full power must not fade under the player
+  // (in the first sortie played in the game the run took 30.5 s, and the old easing had the engine 4.5 dB down at lift-off)
+  const e3 = newEngineState();
+  const run: EngineInput = { ...steady, cockpit: false, load: 1, airborne: false };
+  let a = 0, b = 0;
+  for (let t = 0; t < 45; t += dt) { const o = engineStep(e3, run, dt); if (Math.abs(t - 3) < dt / 2) a = o.pull; if (Math.abs(t - 44) < dt / 2) b = o.pull; }
+  ok('full power on the water for 45 s (a long take-off run): the engine does not ease at all', Math.abs(toDb(b) - toDb(a)) < 0.05 && e3.eased === 0, { db: +(toDb(b) - toDb(a)).toFixed(3) });
+}
 let back = 0;
 for (let t = 0; t < 12; t += dt) { const o = engineStep(e2, { ...steady, power: t < 4 ? 0.4 : 1, load: t < 4 ? 0.2 : 0.5 }, dt); if (Math.abs(t - 7) < dt / 2) back = o.pull; }
 ok('throttle back and open again: the thrill is back (within 1 dB of fresh)', Math.abs(toDb(back) - toDb(first)) < 1, { db: +(toDb(back) - toDb(first)).toFixed(2) });

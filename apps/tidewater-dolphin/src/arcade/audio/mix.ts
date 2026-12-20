@@ -130,6 +130,10 @@ export function tempoFor(perSecond: number): { bpm: number; ratio: number; words
   return { bpm: pick.bpm, ratio: pick.ratio, words: pick.words, exact: pick.miss < 1e-6, invites: pick.bpm / 60 / pick.ratio };
 }
 
+/** the craft the player has in hand is heard at its own level inside this many metres (graph/placed.ts: holdM): the
+ *  game's chase camera is 17 m behind an aircraft on the water and up to 37 m behind her in flight */
+export const OWN_CRAFT_HOLD_M = 45;
+
 // ---- where in its file a sound is started
 //
 // Being started on time is not being heard on time. The first sortie played in the game (2026-12-20) showed an
