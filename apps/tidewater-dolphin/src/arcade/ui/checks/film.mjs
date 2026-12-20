@@ -135,7 +135,7 @@ await page.keyboard.press('Escape'); await page.mouse.move(40, H - 30, { steps: 
 mark('end');
 await cdp.send('Page.stopScreencast');
 await page.waitForTimeout(200);
-const still = await page.evaluate((API) => ({ card: window[API].hud ? window[API].hud.card.open : null, style: document.documentElement.getAttribute('data-ba-glass') }), API);
+const still = await page.evaluate(() => ({ card: window.__GALLERY ? window.__GALLERY.hud.card.open : window.__ARCADE ? window.__ARCADE.state().ui.card : null, style: document.documentElement.getAttribute('data-ba-glass') }));
 await browser.close();
 
 // ---- two films from the same frames

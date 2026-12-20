@@ -105,6 +105,52 @@ pixel; the account frame within 9, at its lower edge beside a wallpaper sparkle 
 page (its own words and controls showing) and Astra Reference side by side at the same window
 size over the same picture.
 
+## Astra Reference: what its buttons, movement and optics come from (2026-12-20)
+
+Lekan's instructions of 2026-12-20 name each source. All are his own repositories; he holds the
+rights and approvals for everything in them. Read-only copies were used
+(`/Users/lekan/Dev/glass-projects-lab` at `d67831c`, `/Users/lekan/Dev/button-projects-lab` at
+`2d26d95`); nothing in them was changed, and no file of theirs is in this repository. What is here
+is code written for this view from their figures.
+
+| Source | What was taken | Where it is |
+|---|---|---|
+| **Hubs lens**: `lekandigital/glass-projects-lab` `d67831cbb59f0769e0708e7e3aaa633384fa52cf`, `liquid-glass-web-react/demo/src/App.tsx` (ToggleDemo, "As a component primitive"), `demo/src/styles.css` (`.toggle`), `src/core/displacementMap.ts`, `engine.ts`, `types.ts`. Live: glass-projects-lab-liquid-glass-web-react.vercel.app | The button itself (approved as a button): lens 46 high and 8 wider than its label; labels 14 px with padding 10 by 22, track padding 6 and gap 4; spring 170 and 20; only the glass grabbed, grab offset kept, nearest centre on release, 4 px before a press is a drag; bending 0.020 at rest to 0.042 held, easing 0.18 a frame at 60 Hz with the elapsed time; the displacement profile (dome curvature 0.85, depth 8 with an error-function falloff, glow 0.15, edge highlight 0.35 over 3 px, a 1 px hairline of white at 14 %) | `reference/hubs.ts`; shader kind 32 `hubs()` in `wgsl.ts` |
+| **Liquid toggle**: the same commit, `cross-browser-liquid-toggle-drag-tap/src/script.js` and `style.css`. Live: glass-projects-lab-cross-browser-to.vercel.app | Movement and shape only (its switch, colours and artwork are not used): the pressed shape on its 600 ms `linear()` bounce, point for point; `1.65 ± 0.025 × delta` with delta at most 12; active until 50 ms after landing; clears and lights at its edge while active | `LIQUID` and `bounce()` in `reference/hubs.ts`; the pressed figure `A` in `hubs()` |
+| **Web Glass Effect**: the same commit, `web-glass-effect/apps/next-demo/app/components/liquid-glass-demo.tsx` (`GLASS_EFFECTS`), `packages/web-glass-effect/src/motion/liquid/liquid-lib.ts`. Live: glass-projects-lab-wge-next.vercel.app | Deeper glass on hover and focus: index 1.4, 2 and 3 on a spring of 300 and 30; a convex bezel bending toward the middle; a thin light on the two edges facing a light at 60 degrees | `reference/depth.ts`; shader kind 33 `well()` |
+| **liquidGL**: the same commit, `liquidGL-main 2/scripts/liquidGL.js` and `demos/demo-5.html` (Reveal); liquidgl.naughtyduk.com/demos/fluid-interaction | The reveal fade for an opening menu (there one second from nothing; here the source page's own 130 ms `appear`, drawn out to 220 ms); glass that gives as it is carried, for a moving piece of the play display | `.rf-pop` in `reference.css`; `FLEX` in `regions.ts` |
+| **Petr Knoll's glass button**: `lekandigital/button-projects-lab` `2d26d95eb667a99093487aa3d3702395e2e140cd`, `glass-button/dist/style.css` | Movement only, on the composer's action: 0.975 under the pointer, 25 degrees about its width when pressed, the contact shadow drawing in, a glint crossing, 400 ms on cubic-bezier(.25, 1, .5, 1), the glint 500 ms | `.rf-post[data-primary]` in `reference.css` |
+| **Mario button**: the same commit, `mario-button/dist/style.css` | Movement only, on the gear, the dropdown and every small action: 0.92 when pressed, 400 ms on cubic-bezier(.55, 1, .15, 1) | `.rf-gear`, `.rf-pill`, `.rf-post` in `reference.css` |
+| **The source page itself** (above) | Every other button: `#post` and its ready state, `#audience` with its caret, its popover menu and option rows, the 28 px round close, `button.primary`, the gear, the round lens, the dots | `post()`, the pill, `openMenu()` in `reference/shell.ts`; `reference.css` |
+
+Read for comparison and not ported as such: `react-bits-glass-surface-showcase` (its "upstream" and
+"convex" rims are one displacement map with the sign of its scale reversed; the lens here bends
+toward its middle, the convex case), `react-bits-fluid-glass-showcase` (its lens samples the live
+scene from a buffer each frame, which is what the compositor does with the engine's own frame; its
+"fluid" preset moves at rest and was left alone), `liquid-glass-main` and
+`liquid-glass-scroll-drag-configure-chromium`.
+
+### Where the lens here differs from the Hubs demo, on purpose
+
+- **No colour splitting.** The demo's engine offsets red, green and blue apart at the rim. Lekan
+  asked for a neutral palette: one displacement for all three.
+- **It bends the bay, not the letters.** In the demo the labels lie under the lens and are bent by
+  it. Here the labels are the page's own text over the compositor's picture, so they stay crisp and
+  only the scenery bends. (Filmed over the same picture, the demo's lens does nothing to a page
+  background: it refracts page elements only.)
+- **It looks through its pane.** The demo's lens lies on a dark opaque track. A milky pane would
+  hide any bending, so the lens's interior is half the pane it lies on and half the engine's own
+  frame, both bent alike (0.5, rising to 0.8 while pressed).
+- **Its shadow is the bay's navy at 20 %**, not black at 45 % on a dark page; its track is white at
+  12 % with a border of white at 35 %, not near-black. Colour only.
+- **Its strength is measured against 370 px at the least.** The demo scales its bending by the size
+  of its group of five labels (about 370); a group of two labels would otherwise bend far less.
+- **Its travel is Hubs' spring**, as asked: about 250 ms for a hop the liquid toggle crosses in 120
+  (and 150 for its drag snap). Its recovery is a spring with one small overshoot, as asked, where
+  the liquid toggle eases home in 200 ms without one.
+- **Its swell is a margin, not 1.65 of itself.** The toggle's knob has an empty track to grow into;
+  a label has neighbours. At most 8 px a side, and the stretch the same 18 % of that.
+
 ## What was changed, and why
 
 1. **GLSL to WGSL.** Tidewater's engine is its own WebGPU renderer. The shader text is rewritten

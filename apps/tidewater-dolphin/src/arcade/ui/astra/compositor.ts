@@ -351,7 +351,8 @@ export class AstraCompositor {
         // (a shell's lip is the source frame's: a little wider at the top and the bottom than at the sides, its lower corners tighter)
         inner: lens ? [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2] : sh ? [x0 + sh.insets[0], y0 + sh.insets[1], x1 - sh.insets[2], y1 - sh.insets[3]] : shell ? [x0 + 5.18, y0 + 5.48, x1 - 4.54, y1 - 5.52] : [x0 + bz, y0 + bz, x1 - bz, y1 - bz],
         radii: sh ? sh.radii : [rad, rad, rad, rad],
-        iradii: sh ? sh.iradii : shell ? [Math.max(0, rad - 4.48), Math.max(0, rad - 4.61), Math.max(0, rad - 5.5), Math.max(0, rad - 8.26)] : [ir, ir, ir, ir],
+        // (a lens has no inner lip: where it is a button's opaque face, these four carry its solid base, marked by a negative last figure)
+        iradii: lens && r.solid ? [r.solid[0], r.solid[1], r.solid[2], -1] : sh ? sh.iradii : shell ? [Math.max(0, rad - 4.48), Math.max(0, rad - 4.61), Math.max(0, rad - 5.5), Math.max(0, rad - 8.26)] : [ir, ir, ir, ir],
         presence: r.presence, state: r.state, more: r.more, aux: r.aux,
         host: r.host ? [r.host[0] / unit, r.host[1] / unit, r.host[2] / unit, r.host[3] / unit] : undefined,
         clip: r.clip ? [r.clip[0] / unit, r.clip[1] / unit, r.clip[2] / unit, r.clip[3] / unit] : undefined,

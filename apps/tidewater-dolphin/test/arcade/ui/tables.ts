@@ -35,6 +35,8 @@ ok('the shader has no leftover GLSL', !/\bvec[234]\(|\bfloat \w+\s*=|#ifdef|#def
 // "Glass that bends the light" off it is 0 and nothing bends. The Hubs lens is the Hubs lens until it is pressed.)
 ok('at rest the edge multiplier is exactly 1, and 0 with bending switched off', /var<private> EDGE: f32 = 1\.0;/.test(MATERIALS) && /let bendOn = select\(1\.0, 0\.0, \(U\.flags & 8u\) != 0u\);/.test(STAGE) && /EDGE = bendOn \+ R\.more\.z;/.test(STAGE));
 ok('the Hubs lens\'s pressed figure and a field\'s depth are 0 at rest, where each draws exactly what it drew before', /let A = clamp\(R\.more\.y, 0\.0, 1\.5\);/.test(MATERIALS) && /if \(depth <= 0\.002\) \{ return c; \}/.test(MATERIALS));
+// (Astra Reference: a button's face is shaded over a solid base in place of the scene; nothing else is, in any style)
+ok('only a lens marked as a button\'s face is shaded over a solid base, and what lies behind it is then never sampled', /var<private> SOLID: vec4f = vec4f\(0\.0\);/.test(COMMON) && /fn scene\(p: vec2f\) -> vec3f \{ if \(SOLID\.a > 0\.5\) \{ return SOLID\.rgb; \}/.test(COMMON) && /fn soft\(p: vec2f\) -> vec3f \{ if \(SOLID\.a > 0\.5\) \{ return SOLID\.rgb; \}/.test(COMMON) && /SOLID = vec4f\(0\.0\);\s*if \(kind >= 20 && kind < 33 && R\.iradii\.w < -0\.5\) \{ SOLID = vec4f\(R\.iradii\.xyz, 1\.0\); \}/.test(STAGE));
 ok('the source frame\'s geometry is the source\'s (glass.glsl outerBounds)', SOURCE.frame.rect.join() === '383.02,24.94,1485.21,1001.62' && SOURCE.artboard.w === 1535 && SOURCE.artboard.h === 1024);
 
 // ---- against the source itself, when its read-only copy is here (.local/ref, not in the repository)

@@ -31,13 +31,18 @@ const open = async (ctx, board, extra = '') => {
 const st = (page) => page.evaluate(() => {
   const q = (s) => document.querySelector(s);
   const a = document.activeElement;
-  const cur = q('.rf-nav[aria-current="page"]'), lens = q('.rf-navlist .rf-lens');
+  const curs = Array.from(document.querySelectorAll('.rf-nav[aria-current="page"]')), cur = curs[0] || null;
+  // (anything in the navigation that is a pill: a lens, a piece of glass, or a row with a face or a border of its own)
+  const pills = Array.from(document.querySelectorAll('.rf-navlist .rf-lens, .rf-navlist [data-glass], .rf-chosen, .rf-act.twitter')).filter((e) => e.getBoundingClientRect().width > 0).length
+    + Array.from(document.querySelectorAll('.rf-navlist > button')).filter((b) => { const c = getComputedStyle(b), d = getComputedStyle(b, '::before'); return c.backgroundImage !== 'none' || c.backgroundColor !== 'rgba(0, 0, 0, 0)' || parseFloat(c.borderTopWidth) > 0 || c.boxShadow !== 'none' || (d.content !== 'none' && d.content !== 'normal' && parseFloat(d.opacity) > 0); }).length;
   const prim = Array.from(document.querySelectorAll('.rf [data-primary]')).filter((e) => e.getBoundingClientRect().width > 0);
-  const cr = cur ? cur.getBoundingClientRect() : null, lr = lens && !lens.hidden ? lens.getBoundingClientRect() : null;
+  const lined = cur ? /underline/.test(getComputedStyle(cur.querySelector('.lab')).textDecorationLine) : false;
+  const others = Array.from(document.querySelectorAll('.rf-nav:not([aria-current])')).filter((b) => !b.matches(':hover')).some((b) => /underline/.test(getComputedStyle(b.querySelector('.lab')).textDecorationLine));
   return {
     open: !!q('.ba-shell.is-on .rf'), card: window.__GALLERY.hud.card.open, page: window.__GALLERY.shell.current,
     title: (window.__GALLERY.shell.composition && window.__GALLERY.shell.composition.solo ? (q('.rf-solo h2') || {}).textContent : (q('.rf-title span') || {}).textContent) || '', comp: window.__GALLERY.shell.composition, chosen: cur ? cur.querySelector('.lab').textContent : null,
-    lensOver: cr && lr ? Math.abs((cr.top + cr.height / 2) - (lr.top + lr.height / 2)) < 1.5 : lr === null && cr === null,
+    // one row at most says it is the present page, by the line under its word; no other row is underlined; no pill anywhere in the panel
+    marked: curs.length <= 1 && (cur ? lined : true) && !others && pills === 0, currents: curs.length, pills,
     action: prim[0] ? ((prim[0].querySelector('.cap, .lab, span:not(.rf-ico):not(.vis)') || prim[0]).textContent || '').trim() : '', primaries: prim.length, who: (window.__GALLERY.shell.composition && window.__GALLERY.shell.composition.account ? (q('.rf-who .n') || {}).textContent : (q('.rf-tile-text b') || {}).textContent) || '',
     focusIn: !!(a && a.closest && a.closest('.rf')), focus: a && a !== document.body ? (a.getAttribute('aria-label') || a.textContent || '').trim().slice(0, 40) : null,
     style: document.documentElement.getAttribute('data-ba-glass'), drawn: document.documentElement.getAttribute('data-ba-glass-draw'),
@@ -74,7 +79,7 @@ try {
   ok('Today is the whole of the source\'s arrangement: at 1535 x 1024 its artboard one to one, its main frame where the source\'s is', s.comp.nav && s.comp.account && s.comp.lead && s.comp.side && s.comp.foot && shape.art.join('x') === '1535x1024' && [383.02, 24.94, 1485.21, 1001.62].every((v, i) => Math.abs(shape.frame[i] - v) < 0.03), { comp: s.comp, ...shape });
   let own = await ownContent(page);
   ok('Today: every pane carries something of its own, four deep (frame, side pane, feature tile, picture)', own.empty.length === 0 && own.depth >= 4, own);
-  ok('the chosen destination is Today, under the one Hubs lens; the one action says Swim', s.chosen === 'Today' && s.lensOver && s.action === 'Swim' && s.primaries === 1, s);
+  ok('the chosen destination is Today: its own row says so with a line under its word, and nothing is laid over it (no lens, no pill); the one action says Swim', s.chosen === 'Today' && s.currents === 1 && s.marked && s.action === 'Swim' && s.primaries === 1, s);
   // ---- the Astra composer's pair, together: the dropdown and the small action beside it
   const pair = await page.evaluate(() => { const k = window.__GALLERY.shell.unit(); const r = (e) => { const b = e.getBoundingClientRect(); return { x: b.left / k, w: b.width / k, h: b.height / k, r: b.right / k }; }; const p = r(document.querySelector('.rf-pill')), g = r(document.querySelector('.rf-go')); const pill = document.querySelector('.rf-pill'); return { pill: [Math.round(p.w), Math.round(p.h)], go: [Math.round(g.w), Math.round(g.h)], gap: Math.round(g.x - p.r), tag: pill.tagName, popup: pill.getAttribute('aria-haspopup'), expanded: pill.getAttribute('aria-expanded'), caret: !!pill.querySelector('.chev svg'), cap: document.querySelector('.rf-pill .cap').textContent, text: !!document.querySelector('.rf-lead .rf-composer h2'), old: Array.from(document.querySelectorAll('.rf-act, .rf-chosen')).filter((e) => e.getBoundingClientRect().width > 0).length }; });
   ok('Today has the composer: its text area, the dropdown (135 x 42) and the small action (87 x 42) 14 apart', pair.text && pair.pill.join('x') === '135x42' && pair.go.join('x') === '87x42' && pair.gap === 14, pair);
@@ -111,7 +116,7 @@ try {
   for (const [label, title, pg] of [['Animals', 'Animals', 'animals'], ['Aircraft and boats', 'Aircraft and boats', 'craft'], ['Controls', 'Controls', 'controls'], ['The log', 'The log', 'log'], ['Help', 'Help', 'help'], ['Today', 'Today', 'today']]) {
     await nav(page, label).click(); await page.waitForTimeout(900);
     s = await st(page);
-    ok(`pointer: ${label} goes there, the Hubs lens travels to it, the focus stays in the view`, s.title === title && s.page === pg && s.chosen === label && s.lensOver && s.focusIn && s.open, { title: s.title, page: s.page, chosen: s.chosen, lens: s.lensOver });
+    ok(`pointer: ${label} goes there, its row is the one marked, the focus stays in the view`, s.title === title && s.page === pg && s.chosen === label && s.currents === 1 && s.marked && s.focusIn && s.open, { title: s.title, page: s.page, chosen: s.chosen, lens: s.lensOver });
     if (pg !== 'today') await page.screenshot({ path: join(out, `02-${pg}.jpg`), type: 'jpeg', quality: 88 });
     own = await ownContent(page);
     ok(`${label}: no pane is only a border round other panes`, own.empty.length === 0, own);
@@ -121,7 +126,7 @@ try {
   await nav(page, 'Animals').click(); await page.waitForTimeout(200);
   await page.locator('.rf-hit[aria-label="Settings"]').click(); await page.waitForTimeout(250);
   s = await st(page);
-  ok('the lens in the upper right opens Settings (no destination is chosen while it is open)', s.title === 'Settings' && s.chosen === null && s.open, s);
+  ok('the gear in the upper right opens Settings (no destination is marked while it is open, and still no pill)', s.title === 'Settings' && s.chosen === null && s.currents === 0 && s.marked && s.open, s);
   own = await ownContent(page);
   ok('Settings: the large pane and the pane beside it each carry settings of their own', own.empty.length === 0 && s.comp.side && (await page.locator('.rf-side [data-ctl]').count()) > 0 && (await page.locator('.rf-feed [data-ctl]').count()) > 0, own);
   await page.screenshot({ path: join(out, '03-settings.jpg'), type: 'jpeg', quality: 88 });
@@ -190,17 +195,23 @@ try {
   const geo = () => page.evaluate(() => { const g = document.querySelector('.rf-feed [data-ctl="size"]'); const l = g.querySelector('.rf-lens').getBoundingClientRect(); const b = Array.from(g.querySelectorAll('button')).map((e) => { const r = e.getBoundingClientRect(); return { c: r.left + r.width / 2, w: r.width, t: e.textContent, on: e.getAttribute('aria-pressed') === 'true' }; }); return { lens: { c: l.left + l.width / 2, w: l.width, h: l.height, x: l.left, y: l.top }, b, k: parseFloat(g.querySelector('.rf-lens').dataset.k), size: document.documentElement.getAttribute('data-ba-size') || 'standard' }; });
   let g0 = await geo();
   ok('the lens is the source\'s: 46 high, the chosen label\'s width plus 8, centred on it, 0.020 at rest', Math.abs(g0.lens.h - 46) < 0.6 && Math.abs(g0.lens.w - (g0.b[0].w + 8)) < 0.8 && Math.abs(g0.lens.c - g0.b[0].c) < 0.8 && Math.abs(g0.k - 0.02) < 0.0006 && g0.b[0].on, g0);
-  // where a line of the grid is seen through the lens's left rim, at rest, held, and with bending switched off
-  const lineAt = async () => { const png = await page.screenshot({ clip: { x: Math.round(g0.lens.x) - 1, y: Math.round(g0.lens.y + g0.lens.h / 2) - 3, width: 22, height: 6 }, type: 'png' }); return page.evaluate(async (b64) => { const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; const col = []; for (let i = 0; i < c.width; i++) { let s = 0; for (let j = 0; j < c.height; j++) { const o = (j * c.width + i) * 4; s += d[o] + d[o + 1] + d[o + 2]; } col.push(s / (c.height * 3)); } const mins = []; for (let i = 1; i < col.length - 1; i++) if (col[i] < col[i - 1] && col[i] <= col[i + 1]) { const a = col[i - 1], b = col[i], cc = col[i + 1]; mins.push(+(i + 0.5 * (a - cc) / (a - 2 * b + cc)).toFixed(2)); } return { mins, mean: +(col.reduce((p, q) => p + q, 0) / col.length).toFixed(1) }; }, png.toString('base64')); };
+  // Where the grid's lines are seen in a strip of the page. A button's face is opaque, so none shows inside the lens, at rest or
+  // held; the frame is glass, so they show at its rim, bent while "Glass that bends the light" is on and straight when it is off.
+  const linesAt = async (clip) => { const png = await page.screenshot({ clip, type: 'png' }); return page.evaluate(async (b64) => { const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; const col = []; for (let i = 0; i < c.width; i++) { let s = 0; for (let j = 0; j < c.height; j++) { const o = (j * c.width + i) * 4; s += d[o] + d[o + 1] + d[o + 2]; } col.push(s / (c.height * 3)); } const mins = []; for (let i = 1; i < col.length - 1; i++) if (col[i] < col[i - 1] && col[i] <= col[i + 1]) { const a = col[i - 1], b = col[i], cc = col[i + 1]; mins.push(+(i + 0.5 * (a - cc) / (a - 2 * b + cc)).toFixed(2)); } return { mins, mean: +(col.reduce((p, q) => p + q, 0) / col.length).toFixed(1), range: +(Math.max(...col) - Math.min(...col)).toFixed(1) }; }, png.toString('base64')); };
+  const inLens = async () => { const g = await geo(); return linesAt({ x: Math.round(g.lens.x) + 7, y: Math.round(g.lens.y + g.lens.h / 2) - 3, width: 15, height: 6 }); };
+  const rimClip = await page.evaluate(() => { const b = document.querySelector('.rf-pane[data-glass="frame"]').getBoundingClientRect(); return { x: Math.round(b.left) - 3, y: Math.round(b.top + b.height * 0.42), width: 22, height: 6 }; });
+  const lineAt = () => linesAt(rimClip);
+  const restIn = await inLens();
   const rest = await lineAt();
   await page.screenshot({ path: join(out, '12-lens-rest.png'), clip: { x: g0.lens.x - 40, y: g0.lens.y - 20, width: 320, height: g0.lens.h + 40 } });
   await page.mouse.move(g0.lens.c, g0.lens.y + g0.lens.h / 2); await page.mouse.down(); await page.waitForTimeout(700);
   const heldK = (await geo()).k;
   const held = await lineAt();
+  const heldIn = await inLens();
   await page.screenshot({ path: join(out, '12-lens-held.png'), clip: { x: g0.lens.x - 40, y: g0.lens.y - 20, width: 320, height: g0.lens.h + 40 } });
   ok('held, its strength eases up to 0.042', Math.abs(heldK - 0.042) < 0.002, heldK);
   const shift = (a, b) => { const n = Math.min(a.mins.length, b.mins.length); let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(a.mins[i] - b.mins[i])); return +m.toFixed(2); };
-  ok('held, the grid\'s lines seen through its rim have moved: bending, not shade (a line\'s own place is measured)', shift(rest, held) >= 0.4, { rest: rest.mins, held: held.mins, moved: shift(rest, held) });
+  ok('the lens\'s face is opaque: nothing of the grid behind it shows inside it, at rest or held (the glass of the frame beside it still shows the grid)', restIn.range < 9 && heldIn.range < 9 && rest.range > 25 && rest.mins.length >= 1, { insideAtRest: restIn.range, insideHeld: heldIn.range, atTheFramesRim: rest.range, lines: rest.mins });
   // slide it across, look half way, and let go
   const sizes = await page.evaluate(() => { window.__sizes = []; new MutationObserver(() => window.__sizes.push(document.documentElement.getAttribute('data-ba-size') || 'standard')).observe(document.documentElement, { attributes: true, attributeFilter: ['data-ba-size'] }); return true; });
   const to = g0.b[1].c;
@@ -505,7 +516,7 @@ try {
           const cc = getComputedStyle(e.querySelector('.cap'));
           if (!near(w, 135) || !near(h, 42)) fault = `size ${w.toFixed(1)} x ${h.toFixed(1)}`;
           else if (!near(parseFloat(cc.fontSize), 12 * kt, 0.05) || cc.fontWeight !== '600' || !e.querySelector('.chev svg')) fault = `caption ${cc.fontSize}/${cc.fontWeight}`;
-        } else if (e.matches('.rf-seg.col > button')) kind = 'navigation row';
+        } else if (e.matches('.rf-navlist > button')) kind = 'navigation row';
         else if (e.matches('.rf-seg > button')) {
           kind = 'Hubs label';
           if (cs.padding !== '10px 22px' || !near(parseFloat(cs.fontSize), 14 * kt, 0.05) || cs.fontWeight !== '400') fault = `padding ${cs.padding}, type ${cs.fontSize}/${cs.fontWeight}`;
@@ -517,12 +528,13 @@ try {
         else if (e.matches('.rf-who')) kind = 'account';
         else if (e.matches('.rf-clear, .rf-pop-x')) { kind = 'round close'; if (!near(w, 28) || !near(h, 28)) fault = `size ${w.toFixed(1)} x ${h.toFixed(1)}`; }
         else if (e.matches('.rf-opt')) kind = 'menu option';
-        else if (e.matches('.rf-act.solo.primary')) { kind = 'form button'; if (cs.padding !== '8px 11px' || cs.borderRadius !== '22px' || cs.fontWeight !== '600') fault = `padding ${cs.padding}, radius ${cs.borderRadius}`; }
         else if (e.matches('.rf-hit') && e.querySelector('.rf-g, .rf-ico')) kind = 'the source\'s picture button';
         if (!kind) bad.push(`not an approved button: <${e.tagName.toLowerCase()} class="${e.className}"> "${text}"`);
         else { counts[kind] = (counts[kind] || 0) + 1; if (fault) bad.push(`${kind} "${text}": ${fault}`); }
       }
-      return { counts, bad, primaries: Array.from(document.querySelectorAll('.rf .rf-post.ready, .rf .rf-act.solo.primary')).filter(vis).length };
+      // (the source's long blue buttons, the form button included, are not to be seen in any dress: a gradient face on anything but the small Post button is one)
+      const wideBlue = Array.from(document.querySelectorAll('.rf button')).filter(vis).filter((b) => !b.matches('.rf-post') && getComputedStyle(b).backgroundImage.includes('gradient')).map((b) => b.className);
+      return { counts, bad: bad.concat(wideBlue.map((c) => `a gradient face on a button that is not the small Post button: ${c}`)), ready: Array.from(document.querySelectorAll('.rf .rf-post.ready')).filter(vis).length, primaries: Array.from(document.querySelectorAll('.rf [data-primary]')).filter(vis).length };
     });
     const totals = {}, faults = [], blues = {};
     for (const [board, extra] of [['today', ''], ['today-body', ''], ['bodies', ''], ['keys', ''], ['help', ''], ['gear', ''], ['log', ''], ['log-keel', ''], ['ending', ''], ['ending-keel', ''], ['notice', ''], ['plain', ''], ['credits', ''], ['gear', '&size=large'], ['today', '&size=large']]) {
@@ -531,12 +543,98 @@ try {
       const a = await audit(pg);
       for (const [kind, n] of Object.entries(a.counts)) totals[kind] = (totals[kind] || 0) + n;
       for (const b of a.bad) faults.push(`${board}${extra}: ${b}`);
-      blues[`${board}${extra}`] = a.primaries;
+      blues[`${board}${extra}`] = `${a.primaries} action, ${a.ready} ready`;
       if (board === 'today' && !extra) { await pg.locator('.rf-pill').click(); await pg.waitForTimeout(350); const m = await audit(pg); for (const b of m.bad) faults.push(`today, menu open: ${b}`); totals['menu option'] = (totals['menu option'] || 0) + (m.counts['menu option'] || 0); }
       await pg.close();
     }
-    ok('every button on every page is one of the approved ones (the source\'s small Post button, its dropdown, the Hubs lens and capsule, the gear and the source\'s other controls), at its own size, padding and type', faults.length === 0 && (totals.post || 0) > 10 && (totals.dropdown || 0) >= 4 && (totals['Hubs label'] || 0) > 30, { faults: faults.slice(0, 8), totals });
-    ok('one button in its ready (blue) state on each page: the page\'s one action', Object.values(blues).every((n) => n === 1), blues);
+    ok('every button on every page is one of the approved ones (the source\'s small Post button, its dropdown, the Hubs lens and capsule, the gear and the source\'s other controls), at its own size, padding and type; none wears the left panel\'s long blue', faults.length === 0 && (totals.post || 0) > 10 && (totals.dropdown || 0) >= 4 && (totals['Hubs label'] || 0) > 30 && !totals['form button'], { faults: faults.slice(0, 8), totals });
+    ok('each page has one action, and never more than one button in its ready (blue) state', Object.values(blues).every((v) => /^1 action, [01] ready$/.test(v)), blues);
+  }
+  // ---- a button's face is opaque: over two very different pictures the inside of every button is the same picture, while the
+  // panes round them change. With the ported glass and with the CSS stand-in; at rest and with the lens held.
+  {
+    const rects = (pg) => pg.evaluate(() => {
+      const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && (!e.checkVisibility || e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })); };
+      const whole = (e) => { const sc = e.closest('.rf-feed, .rf-side'); if (!sc) return true; const r = e.getBoundingClientRect(), q = sc.getBoundingClientRect(); return r.top >= q.top + 2 && r.bottom <= q.bottom - 2; };
+      const faces = [];
+      // (the inside of each face: a rectangle that lies wholly within its rounded shape, clear of its antialiased edge)
+      const add = (sel, kind, n = 5) => { for (const e of Array.from(document.querySelectorAll(sel)).filter(vis).filter(whole)) { const r = e.getBoundingClientRect(); const round = Math.min(r.width, r.height) / 2; const nx = Math.max(n, round * (r.width > r.height * 1.3 ? 0.62 : 0.34) + 2), ny = Math.max(n, r.width > r.height * 1.3 ? n : round * 0.34 + 2); const f = { kind, x: Math.ceil(r.left + nx), y: Math.ceil(r.top + ny), w: Math.floor(r.width - 2 * nx), h: Math.floor(r.height - 2 * ny) }; if (f.w > 3 && f.h > 3) faces.push(f); } };
+      add('.rf .rf-post .vis', 'the small Post button'); add('.rf .rf-pill .vis', 'the dropdown'); add('.rf .rf-seg', 'a Hubs control (track, lens and labels)', 3); add('.rf .rf-cap', 'a Hubs capsule'); add('.rf .rf-gear .vis', 'the gear', 9); add('.rf [data-glass="lens"]', 'the round lens', 9); add('.rf [data-glass="profile"]', 'the account picture', 12);
+      const at = (sel, f) => { const e = document.querySelector(sel); if (!e || !vis(e)) return null; return f(e.getBoundingClientRect()); };
+      const panes = [
+        at('.rf-pane[data-glass="frame"]', (r) => ({ kind: 'the frame, above its panes', x: Math.round(r.left + 300), y: Math.round(r.top + 10), w: 320, h: 12 })),
+        at('.rf-pane[data-glass="nav"]', (r) => ({ kind: 'the navigation panel, under its rows', x: Math.round(r.left + 40), y: Math.round(r.top + 470), w: 220, h: 160 })),
+        at('.rf-pane[data-glass="panel2"]', (r) => ({ kind: 'the side pane, at its foot', x: Math.round(r.left + 14), y: Math.round(r.bottom - 26), w: 200, h: 12 })),
+      ].filter(Boolean);
+      return { faces, panes };
+    });
+    const compare = (pg, a, b, list) => pg.evaluate(async ([x, y, list]) => { const load = async (b64) => { const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return { d: g.getImageData(0, 0, c.width, c.height).data, w: c.width }; }; const p = await load(x), q = await load(y); return list.map((r) => { let worst = 0, sum = 0, n = 0; for (let j = r.y; j < r.y + r.h; j++) for (let i = r.x; i < r.x + r.w; i++) { const o = (j * p.w + i) * 4; const d = Math.max(Math.abs(p.d[o] - q.d[o]), Math.abs(p.d[o + 1] - q.d[o + 1]), Math.abs(p.d[o + 2] - q.d[o + 2])); if (d > worst) worst = d; sum += d; n++; } return { kind: r.kind, worst, mean: +(sum / Math.max(1, n)).toFixed(1) }; }); }, [a.toString('base64'), b.toString('base64'), list]);
+    const noGpu = await browser.newContext({ viewport: { width: 1535, height: 1024 }, deviceScaleFactor: 1 });
+    await noGpu.addInitScript(() => { try { Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined, configurable: true }); } catch { /* it stays */ } });
+    for (const [how, cx] of [['the ported glass', late], ['the CSS stand-in', noGpu]]) {
+      for (const board of ['today', 'gear']) {
+        const pages = [];
+        for (const bg of ['dark', 'sun']) {
+          const pg = await cx.newPage();
+          pg.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
+          await pg.goto(`${url}/src/arcade/ui/gallery/index.html?board=${board}&bare=1&glass=reference&bg=${bg}&motion=0`, { waitUntil: 'load' });
+          await pg.waitForFunction(() => window.__GALLERY && window.__GALLERY.ready(), null, { timeout: 30000 });
+          await pg.locator('.rf-nav').nth(5).focus(); await pg.mouse.move(700, 1010); await pg.waitForTimeout(1300);
+          pages.push(pg);
+        }
+        const r = await rects(pages[0]);
+        const shots = [await pages[0].screenshot({ type: 'png' }), await pages[1].screenshot({ type: 'png' })];
+        if (how === 'the ported glass' || board === 'today') { await pages[0].screenshot({ path: join(out, `16-opaque-${how === 'the ported glass' ? 'glass' : 'css'}-${board}-dark.jpg`), type: 'jpeg', quality: 86 }); await pages[1].screenshot({ path: join(out, `16-opaque-${how === 'the ported glass' ? 'glass' : 'css'}-${board}-sun.jpg`), type: 'jpeg', quality: 86 }); }
+        const f = await compare(pages[0], shots[0], shots[1], r.faces), p = await compare(pages[0], shots[0], shots[1], r.panes);
+        const leaks = f.filter((x) => x.worst > 2);
+        ok(`${how}, ${board === 'gear' ? 'Settings' : 'Today'}: a dark picture behind it and a bright one, and the inside of all ${f.length} button faces is the same picture, while the panes have changed`, f.length >= 9 && leaks.length === 0 && p.length >= 2 && p.every((x) => x.mean > 6), { faces: f.length, showingTheScene: leaks.slice(0, 5), panes: p });
+        if (board === 'gear') {
+          // the same with the lens held under a finger, in both
+          const pos = await pages[0].evaluate(() => { const l = document.querySelector('.rf-feed [data-ctl="size"] .rf-lens').getBoundingClientRect(); return { x: l.left + l.width / 2, y: l.top + l.height / 2 }; });
+          for (const pg of pages) { await pg.mouse.move(pos.x, pos.y); await pg.mouse.down(); }
+          await pages[1].waitForTimeout(1100);
+          const r2 = await rects(pages[0]);
+          const held = [await pages[0].screenshot({ type: 'png' }), await pages[1].screenshot({ type: 'png' })];
+          const f2 = await compare(pages[0], held[0], held[1], r2.faces.filter((x) => /Hubs control/.test(x.kind)));
+          const lens = await pages[0].evaluate(() => { const l = document.querySelector('.rf-feed [data-ctl="size"] .rf-lens'); return { a: parseFloat(l.dataset.a || '0'), h: l.getBoundingClientRect().height }; });
+          ok(`${how}: held under a finger the lens is still opaque (and still swollen: its shape moves, its face does not let the scene in)`, f2.length >= 5 && f2.every((x) => x.worst <= 2) && (how === 'the CSS stand-in' || lens.a > 0.9) && lens.h > 55, { controls: f2.length, worst: Math.max(...f2.map((x) => x.worst)), lens });
+          for (const pg of pages) await pg.mouse.up();
+        }
+        for (const pg of pages) await pg.close();
+      }
+    }
+    await noGpu.close();
+  }
+  // ---- a standalone card: the small Post button with a concise verb where the action's meaning allows one, the Hubs capsule with
+  // the whole words where it does not; never the long blue button; a held pose presses it, and two presses at once are one
+  {
+    const pg = await open(late, 'plain');
+    const act = () => pg.evaluate(() => { const b = document.querySelector('.rf [data-primary]'); if (!b) return null; const r = b.getBoundingClientRect(), k = window.__GALLERY.shell.unit(); return { post: b.matches('.rf-post.ready'), capsule: b.matches('.rf-cap'), word: (b.querySelector('.cap, span') || b).textContent.trim(), name: b.getAttribute('aria-label') || b.textContent.trim(), w: +(r.width / k).toFixed(1), h: +(r.height / k).toFixed(1), gradients: Array.from(document.querySelectorAll('.rf button')).filter((e) => !e.matches('.rf-post') && getComputedStyle(e).backgroundImage.includes('gradient')).length, ring: !!b.querySelector('.ba-hold'), focus: document.activeElement === b }; });
+    await pg.waitForTimeout(300);
+    const a1 = await act();
+    ok('"Into the water": the small Post button, 87 x 42, with a concise verb for what its id says it does ("Go on"); its full words are its name; no long blue button anywhere', !!a1 && a1.post && Math.abs(a1.w - 87) < 0.7 && Math.abs(a1.h - 42) < 0.7 && a1.word === 'Go on' && a1.name === 'Into the water' && a1.gradients === 0 && a1.focus, a1);
+    await pg.screenshot({ path: join(out, '17-standalone-card.jpg'), type: 'jpeg', quality: 88 });
+    await pg.close();
+    const pb = await open(late, 'today-body');
+    const show = () => pb.evaluate(() => { window.__acted = []; window.__GALLERY.hud.card.show({ kind: 'welcome', plain: { title: 'The harbour bar', sub: 'A card of another owner\'s', lines: ['The tide is right for it, and the bar is quiet.'] }, actions: [{ id: 'cross-the-bar', label: 'Row out past the harbour bar', primary: true }], onAction: (id) => { window.__acted.push(id); } }); });
+    const actB = () => pb.evaluate(() => { const b = document.querySelector('.rf [data-primary]'); if (!b) return null; const r = b.getBoundingClientRect(), k = window.__GALLERY.shell.unit(); return { post: b.matches('.rf-post'), capsule: b.matches('.rf-cap') && b.dataset.glass === 'hubs', text: b.textContent.trim(), h: +(r.height / k).toFixed(1), pad: getComputedStyle(b).padding, gradients: Array.from(document.querySelectorAll('.rf button')).filter((e) => !e.matches('.rf-post') && getComputedStyle(e).backgroundImage.includes('gradient')).length, ring: !!b.querySelector('.ba-hold.is-on'), focus: document.activeElement === b, acted: window.__acted.slice(), card: window.__GALLERY.hud.card.open }; });
+    await show(); await pb.waitForTimeout(500);
+    const l1 = await actB();
+    ok('words that cannot be shortened without hiding the action ("Row out past the harbour bar"): the Hubs capsule with the whole label, 46 high, the page\'s one action and under the focus; no long blue button', !!l1 && l1.capsule && !l1.post && l1.text === 'Row out past the harbour bar' && Math.abs(l1.h - 46) < 0.7 && l1.pad === '0px 26px' && l1.gradients === 0 && l1.focus, l1);
+    await pb.screenshot({ path: join(out, '17-standalone-card-long-label.jpg'), type: 'jpeg', quality: 88 });
+    await pb.evaluate(() => { const b = document.querySelector('.rf [data-primary]'); b.click(); b.click(); }); await pb.keyboard.press('Enter'); await pb.waitForTimeout(400);
+    const l2 = await pb.evaluate(() => window.__acted.slice());
+    ok('two presses and a key at once are one action', l2.length === 1 && l2[0] === 'cross-the-bar', l2);
+    await show(); await pb.evaluate(() => window.__GALLERY.arms(0)); await pb.waitForTimeout(1800);
+    await pb.evaluate(() => window.__GALLERY.arms(1)); await pb.waitForTimeout(380);
+    const mid = await actB();
+    await pb.evaluate(() => window.__GALLERY.arms(0)); await pb.waitForTimeout(600);
+    const dropped = await actB();
+    await pb.evaluate(() => window.__GALLERY.arms(1)); await pb.waitForTimeout(1500);
+    const l3 = await pb.evaluate(() => window.__acted.slice());
+    ok('both arms raised fills the ring round it; lowered, nothing happens; held, it is pressed once', !!mid && mid.ring && mid.acted.length === 0 && !!dropped && dropped.acted.length === 0 && l3.length === 1, { ringWhileHeld: mid && mid.ring, afterLowering: dropped && dropped.acted, afterHolding: l3 });
+    await pb.evaluate(() => window.__GALLERY.arms(null));
+    await pb.close();
   }
   // ---- the composer's text field: a real one that narrows the list; its well deepens when pointed at and when typed in
   {

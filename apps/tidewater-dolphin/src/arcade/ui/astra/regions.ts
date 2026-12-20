@@ -38,6 +38,8 @@ export interface GlassRegion {
   /** a lens set on a shell: that shell's bounds, CSS pixels */
   host?: [number, number, number, number];
   aux?: number;
+  /** a button's face: the solid colour its lens is shaded over, in place of the scene (Astra Reference) */
+  solid?: [number, number, number];
   el: Element;
 }
 
@@ -82,7 +84,22 @@ const RULES: Rule[] = [
   { sel: '.ba-seg button[aria-pressed="true"]', stage: 3, kind: 11 },
 ];
 
-interface Kind { stage: StageN; kind: number; bezel?: number; shape?: PaneShape; also?: { stage: StageN; kind: number }; hostIn?: string }
+interface Kind { stage: StageN; kind: number; bezel?: number; shape?: PaneShape; also?: { stage: StageN; kind: number }; hostIn?: string; solid?: [number, number, number] }
+// Astra Reference: a button's face is opaque (Lekan, 2026-12-20: "the scene never shows through a button"). Its lens is
+// shaded exactly as before, with every one of the source's layers, but over a solid base in place of what lies behind
+// it: the colour that lies behind that button in the source page as it opens (its composer pane for the dropdown and
+// the small Post button, the blue above its header for the gear), so its face is the source's own colour. Panels are
+// untouched: they stay glass, and go on showing and bending the bay.
+export const SOLID = {
+  /** behind #audience and #post in the source: its composer pane */
+  composer: [226 / 255, 238 / 255, 249 / 255] as [number, number, number],
+  /** behind the source's gear: the blue over its header */
+  header: [45 / 255, 131 / 255, 204 / 255] as [number, number, number],
+  /** a pane beside the list, for the round lens set into it */
+  side: [205 / 255, 228 / 255, 241 / 255] as [number, number, number],
+  /** the Hubs lens: the face it has shown in this view over the bay */
+  hubs: [108 / 255, 177 / 255, 220 / 255] as [number, number, number],
+};
 const KINDS: Record<string, Kind> = {
   // (a pane that says panelN has the source's own lip and corners for that pane)
   panel0: { stage: 1, kind: 0, bezel: 5.6, shape: shapeOf(SOURCE.panels[0]) }, panel1: { stage: 1, kind: 1, bezel: 5.2, shape: shapeOf(SOURCE.panels[1]) },
@@ -92,10 +109,12 @@ const KINDS: Record<string, Kind> = {
   nav: { stage: 0, kind: 5, shape: shapeOf(SOURCE.nav), also: { stage: 3, kind: 52 } },
   account: { stage: 0, kind: 6, shape: shapeOf(SOURCE.account), also: { stage: 3, kind: 53 } },
   tile: { stage: 2, kind: 10 }, square: { stage: 3, kind: 11 },
-  gear: { stage: 2, kind: 20, hostIn: '[data-glass="frame"]' }, dot: { stage: 2, kind: 21 }, lens: { stage: 2, kind: 22 }, profile: { stage: 2, kind: 23 }, avatar: { stage: 2, kind: 26 },
-  pill: { stage: 2, kind: 24 }, primary: { stage: 2, kind: 25 }, chosen: { stage: 2, kind: 30 }, action: { stage: 2, kind: 31 }, edge: { stage: 3, kind: 40 },
+  gear: { stage: 2, kind: 20, hostIn: '[data-glass="frame"]', solid: SOLID.header }, dot: { stage: 2, kind: 21 }, lens: { stage: 2, kind: 22, solid: SOLID.side }, profile: { stage: 2, kind: 23, solid: SOLID.header }, avatar: { stage: 2, kind: 26 },
+  pill: { stage: 2, kind: 24, solid: SOLID.composer }, primary: { stage: 2, kind: 25, solid: SOLID.composer }, chosen: { stage: 2, kind: 30 }, action: { stage: 2, kind: 31 }, edge: { stage: 3, kind: 40 },
   // the Hubs lens (reference/hubs.ts): drawn last, over whatever it lies on; its strength is on the element, its scale its group's
-  hubs: { stage: 3, kind: 32 },
+  // the trough a Hubs lens travels in: opaque, and drawn before its lens (it is the lens's parent in the page)
+  track: { stage: 3, kind: 34 },
+  hubs: { stage: 3, kind: 32, solid: SOLID.hubs },
   // a text field's well (reference/shell.ts): nothing at all until it is pointed at or typed in, then a rim that bends
   well: { stage: 3, kind: 33 },
 };
@@ -115,7 +134,7 @@ export function collectRegions(root: HTMLElement, dt: number, max = 48): GlassRe
   const seen = new Set<Element>();
   const W = window.innerWidth, H = window.innerHeight;
   const glares = new Set<Element>();
-  const add = (el: Element, stage: StageN, kind: number, bezel: number): GlassRegion | null => {
+  const add = (el: Element, stage: StageN, kind: number, bezel: number, whole = false): GlassRegion | null => {
     if (seen.has(el)) return null;
     const r = el.getBoundingClientRect();
     if (r.width < 6 || r.height < 6 || r.right < 0 || r.bottom < 0 || r.left > W || r.top > H) { presence.delete(el); return null; }
@@ -125,7 +144,8 @@ export function collectRegions(root: HTMLElement, dt: number, max = 48): GlassRe
     const shown = cs.visibility !== 'hidden' && cs.display !== 'none' && (vis ? vis.call(el, { checkOpacity: true, checkVisibilityCSS: true }) : true);
     // a pane arrives and leaves over the time its words do (the stylesheets' --ba-med, 260 ms)
     const had = presence.get(el) ?? 0;
-    const p = Math.min(1, Math.max(0, had + (shown ? 1 : -1) * dt / 0.22));
+    // (a button's face is there or it is not: it never fades as a whole, so the scene never shows through it on the way)
+    const p = whole ? (shown ? 1 : 0) : Math.min(1, Math.max(0, had + (shown ? 1 : -1) * dt / 0.22));
     if (p <= 0.001) { presence.delete(el); return null; }
     presence.set(el, p);
     seen.add(el);
@@ -147,8 +167,9 @@ export function collectRegions(root: HTMLElement, dt: number, max = 48): GlassRe
   for (const el of Array.from(root.querySelectorAll('[data-glass]'))) {
     const k = KINDS[(el as HTMLElement).dataset.glass ?? ''];
     if (!k) continue;
-    const g = add(el, k.stage, k.kind, k.bezel ?? 0);
+    const g = add(el, k.stage, k.kind, k.bezel ?? 0, !!k.solid || k.kind === 34);
     if (g && k.shape) g.shape = k.shape;
+    if (g && k.solid) g.solid = k.solid;
     if (g && k.kind === 32) { const hr = (el.closest('.rf-seg') ?? el).getBoundingClientRect(); g.host = [hr.left, hr.top, hr.right, hr.bottom]; g.more = [parseFloat((el as HTMLElement).dataset.k ?? '') || 0.02, parseFloat((el as HTMLElement).dataset.a ?? '') || 0, 0, 0]; }
     // (Astra Reference: a control may say how deep its glass is just now, on hover, focus or press: reference/depth.ts)
     else if (g && reference) { const bend = parseFloat((el as HTMLElement).dataset.bend ?? ''); if (bend > 0) g.more = [0, 0, bend, 0]; }
@@ -165,7 +186,10 @@ export function collectRegions(root: HTMLElement, dt: number, max = 48): GlassRe
       if ((el as HTMLElement).dataset.glass !== undefined) continue;
       if (rule.inside && !(el.parentElement && el.parentElement.closest(rule.inside))) continue;
       if (rule.outside && el.parentElement && el.parentElement.closest(rule.outside)) continue;
-      const g = add(el, rule.stage, rule.kind, rule.bezel ?? 0);
+      // (Astra Reference at play: the round buttons in the corner are buttons, and as opaque as the gear they are)
+      const face = reference && rule.kind === 20;
+      const g = add(el, rule.stage, rule.kind, rule.bezel ?? 0, face);
+      if (g && face) g.solid = SOLID.header;
       if (g && reference && rule.play) {
         const cx = g.x + g.w / 2, cy = g.y + g.h / 2, f = flex.get(el);
         if (!f) flex.set(el, { x: cx, y: cy, g: 0 });

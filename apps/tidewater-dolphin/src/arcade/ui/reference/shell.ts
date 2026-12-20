@@ -143,7 +143,7 @@ interface PageSpec {
   rows: HTMLElement[];
   side?: SideSpec | null;
   foot?: (string | HTMLElement)[];
-  primary: { label: string; icon: string; run(): void };
+  primary: { label: string; short?: string; icon: string; run(): void };
   /** a key the page takes (the ending's 1 to 5) */
   key?(e: KeyboardEvent): boolean;
   /** the way back is shown in the header although the composer has an action of its own (Today, where to swim and to leave are two things) */
@@ -197,6 +197,8 @@ function opt(label: string, run: () => void, o: { pressed?: boolean; short?: str
 }
 /** this view's own short words for the settings' actions (their full words are the other styles' and stay as the button's name) */
 const SHORT: Record<string, string> = { trial: 'Again', restand: 'Again', flightSheet: 'Open', export: 'Save', import: 'Load', credits: 'Read' };
+/** a concise verb for a card's action when its own words do not fit #post: only for actions whose id says what they do */
+const VERB: Record<string, string> = { ok: 'Go on', continue: 'Go on', keep: 'Go on', next: 'Go on', start: 'Start', go: 'Go', done: 'Done', close: 'Close', back: 'Back', again: 'Again', yes: 'Yes', no: 'No', cancel: 'Cancel', save: 'Save', open: 'Open' };
 const opts = (kids: HTMLElement[], cls = ''): HTMLElement => { const el = h('div', `rf-opts${cls ? ' ' + cls : ''}`, { role: 'group' }); for (const k of kids) el.appendChild(k); return el; };
 
 /** one control of the settings, set directly on the pane: the source's buttons, a plain range */
@@ -246,7 +248,6 @@ export class ReferenceShell {
   private spec: PageSpec | null = null;
   private hold = new HoldToConfirm({ readS: 1.4, holdS: 0.8 });
   private navBtns: HTMLButtonElement[] = [];
-  private navGroup!: HubsGroup;
   private ringSvg!: SVGElement;
   private pillDepth!: Depth;
   private menuEl: HTMLElement | null = null;
@@ -286,29 +287,26 @@ export class ReferenceShell {
     const mark = hit(nav, 'Tidewater: today', 53, 43, 70, 65);
     mark.appendChild(place(h('span', 'rf-ico', { html: GLYPHS.wave }), 9, 8, 50, 50));
     mark.addEventListener('click', () => this.goTo('today'));
-    // the destinations: quiet rows, and one Hubs lens that travels down them to the chosen one
-    this.navGroup = hubsGroup<RefPage | ''>({
-      id: 'rf-nav', label: 'Destinations', axis: 'y', swell: 5,
-      options: NAV.map((d) => ({ value: d.id, label: d.label })),
-      get: () => (this.spec && this.spec.nav !== null ? NAV[this.spec.nav].id : ''),
-      set: (v) => { if (v) this.goTo(v); },
-      dress: (b, v) => {
-        const d = NAV.find((n) => n.id === v)!, i = NAV.indexOf(d);
-        b.classList.add('rf-nav', 'rf-on-clear');
-        b.setAttribute('aria-label', d.label);
-        b.innerHTML = `<span class="lab">${esc(d.label)}</span>`;
-        if (typeof d.glyph === 'string') b.appendChild(place(h('span', 'rf-ico', { html: GLYPHS[d.glyph] }), 21, 10, 28, 28));
-        else glyph(b, [d.glyph[0], d.glyph[1], 47, 47], d.glyph[0] - SOURCE.navItems.x, 1);
-        b.addEventListener('keydown', (e) => {
-          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-          e.preventDefault(); e.stopPropagation();
-          this.navBtns[(i + (e.key === 'ArrowDown' ? 1 : NAV.length - 1)) % NAV.length].focus();
-        });
-        this.navBtns.push(b);
-      },
+    // The destinations: the source's quiet rows of a picture and a word, and nothing laid over the chosen one.
+    // (Lekan, 2026-12-20: the two designs he likes least are both in this panel of the source, the wide blue lens on
+    // the chosen row and the large blue action at its foot. Neither is drawn, in blue or as anything of the same
+    // outline: a Hubs lens across the row was that outline again and is gone. The chosen row is said by the line under
+    // its word and by aria-current. The source's own two stay in the code, switched off: TWITTER_NAV.)
+    const list = h('div', 'rf-navlist', { role: 'group', 'aria-label': 'Destinations' });
+    NAV.forEach((d, i) => {
+      const b = h('button', 'rf-nav rf-on-clear', { type: 'button', 'aria-label': d.label, html: `<span class="lab">${esc(d.label)}</span>` });
+      if (typeof d.glyph === 'string') b.appendChild(place(h('span', 'rf-ico', { html: GLYPHS[d.glyph] }), 21, 10, 28, 28));
+      else glyph(b, [d.glyph[0], d.glyph[1], 47, 47], d.glyph[0] - SOURCE.navItems.x, 1);
+      b.addEventListener('click', (e) => { e.stopPropagation(); this.goTo(d.id); });
+      b.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        e.preventDefault(); e.stopPropagation();
+        this.navBtns[(i + (e.key === 'ArrowDown' ? 1 : NAV.length - 1)) % NAV.length].focus();
+      });
+      this.navBtns.push(b);
+      list.appendChild(b);
     });
-    this.navGroup.el.classList.add('rf-navlist');
-    nav.appendChild(this.navGroup.el);
+    nav.appendChild(list);
 
     // ---- who you are (the source's account frame)
     const gAccount = this.gAccount = group('rf-g-account');
@@ -331,7 +329,7 @@ export class ReferenceShell {
     this.feedPane = pane(gMain, 'panel1', P[1]);
     this.title = h('h1', 'rf-title rf-on-clear');
     // (the way back: the source's #post beside the gear. Pale where the composer has the page's action, ready where it is that action.)
-    this.back = post('Back', () => this.env?.dismiss(), { full: 'Back to the bay', attrs: { 'aria-keyshortcuts': 'Escape' } });
+    this.back = post('Back', () => this.fire(() => this.env?.dismiss()), { full: 'Back to the bay', attrs: { 'aria-keyshortcuts': 'Escape' } });
     this.back.classList.add('rf-back', 'rf-on-clear');
     // (the gear: its lens and its glyph are one piece inside the button, so a press moves glass and picture together)
     this.gear = hit(gMain, 'Settings', 1412, 41, 46, 45);
@@ -351,7 +349,7 @@ export class ReferenceShell {
     this.pillDepth = depth(this.pill, this.pill.querySelector('.vis') as HTMLElement, DEPTH, () => !!this.menuEl);
     // (a press anywhere else puts the menu away, as the source's does)
     el.addEventListener('pointerdown', (e) => { if (this.menuEl && e.target instanceof Node && !this.menuEl.contains(e.target) && !this.pill.contains(e.target)) this.closeMenu(false); }, true);
-    this.go = post('', () => this.spec?.go?.run(), { ready: true });
+    this.go = post('', () => this.fire(this.spec?.go?.run), { ready: true });
     this.go.classList.add('rf-go');
     this.feed = h('section', 'rf-feed', { tabindex: '0', 'aria-label': 'This page' });
     gMain.append(this.lead, this.tools, this.pill, this.go, this.feed);
@@ -392,7 +390,7 @@ export class ReferenceShell {
     this.act.insertAdjacentHTML('beforeend', '<svg class="ba-hold" preserveAspectRatio="none" aria-hidden="true"><rect x="1.5" y="1.5" rx="36" pathLength="100" stroke-dasharray="0 100"/></svg>');
     this.ringSvg = this.act.querySelector('.ba-hold') as SVGElement;
     this.ring = this.ringSvg.querySelector('rect') as SVGRectElement;
-    this.act.addEventListener('click', (e) => { e.stopPropagation(); this.spec?.primary.run(); });
+    this.act.addEventListener('click', (e) => { e.stopPropagation(); this.fire(this.spec?.primary.run); });
     this.hint = h('div', 'rf-hint rf-on-clear', { text: 'or raise both arms' });
     art.append(this.act, this.hint);
 
@@ -439,7 +437,7 @@ export class ReferenceShell {
     this.hint.hidden = true;
     if (c.solo) {
       this.act.hidden = false;
-      this.act.removeAttribute('data-glass'); this.act.removeAttribute('style');
+      this.act.removeAttribute('style');
       if (this.act.parentElement !== this.solo) this.solo.appendChild(this.act);
     } else if (TWITTER_NAV && c.nav) {
       this.act.hidden = false;
@@ -508,6 +506,7 @@ export class ReferenceShell {
   /** the view of a card (cards.ts mounts it; the same element every time, so nothing blinks between pages) */
   view(card: CardData, env: CardEnv): CardView {
     this.card = card; this.env = env;
+    this.shown++;
     const was = this.page;
     this.page = this.pageOf(card);
     if (was !== this.page) this.filterText = '';
@@ -656,14 +655,22 @@ export class ReferenceShell {
       this.actLabel.textContent = s.primary.label;
       this.act.replaceChildren(this.actIcon, this.actLabel, this.ringSvg);
     } else if (!c.solo) {
+      if (this.act.matches('.solo')) { const plain = h('button', 'rf-act', { type: 'button', hidden: true }); this.act.replaceWith(plain); this.act = plain; }
       this.act.className = 'rf-act';
-      this.act.replaceChildren(this.ringSvg);
-    } else if (fits(s.primary.label)) {
-      this.act.className = 'rf-act solo rf-post ready';
-      this.act.replaceChildren(h('span', 'vis', { 'data-glass': 'primary', html: `<span class="cap ready">${esc(s.primary.label)}</span>` }), this.ringSvg);
     } else {
-      this.act.className = 'rf-act solo primary';
-      this.act.replaceChildren(h('span', 'lab', { text: s.primary.label }), this.ringSvg);
+      // The source's small #post in its ready state: with the action's own word when it fits, or with a concise verb for an
+      // action whose meaning its id gives (the full words stay its name). Words that cannot be shortened without hiding
+      // what the action is take the Hubs capsule, whole. (Never the source's long blue form button: it is the large
+      // blue action of the left panel again.)
+      const word = fits(s.primary.label) ? s.primary.label : s.primary.short && fits(s.primary.short) ? s.primary.short : null;
+      const old = this.act;
+      const b = word
+        ? post(word, () => this.fire(this.spec?.primary.run), { ready: true, full: s.primary.label })
+        : hubsButton(s.primary.label, () => this.fire(this.spec?.primary.run));
+      b.classList.add('rf-act', 'solo');
+      b.appendChild(this.ringSvg);
+      this.act = b;
+      if (old.isConnected) old.replaceWith(b); else old.remove();
     }
     this.hint.hidden = !this.api.menu.bodyLive();
     if (c.solo) {
@@ -671,9 +678,8 @@ export class ReferenceShell {
       this.layout(s);
       return;
     }
-    // navigation: one Hubs lens travels to the chosen destination (none while Settings or a card of its own is open)
+    // navigation: the chosen destination is marked on its own row (none while Settings or a card of its own is open)
     NAV.forEach((_, i) => { if (s.nav === i) this.navBtns[i].setAttribute('aria-current', 'page'); else this.navBtns[i].removeAttribute('aria-current'); });
-    this.navGroup.sync();
     if (TWITTER_NAV && s.nav !== null) {
       const Hm = SOURCE.home, y = SOURCE.navItems.y + s.nav * SOURCE.navItems.pitch + SOURCE.navItems.h / 2;
       place(this.chosen, Hm.centre[0] - Hm.radius[0], y - Hm.radius[1], Hm.radius[0] * 2, Hm.radius[1] * 2);
@@ -779,6 +785,18 @@ export class ReferenceShell {
     }));
   }
 
+  /** the page's one action, from whichever input: a press and a held pose together, or a double press, are one */
+  private firedAt = -1e9;
+  private firedIn = -1;
+  private shown = 0;
+  private fire(run: (() => void) | undefined): void {
+    const now = performance.now();
+    // (the same card, within six tenths of a second: the same press. A card shown since then is another matter.)
+    if (!run || (this.firedIn === this.shown && now - this.firedAt < 600)) return;
+    this.firedAt = now; this.firedIn = this.shown;
+    run();
+  }
+
   /** once a frame while open: both arms raised and held presses the one action */
   private tick(dt: number, arms: { raised: number; confidence: number } | null): void {
     const live = this.api.menu.bodyLive();
@@ -786,7 +804,7 @@ export class ReferenceShell {
     const p = this.hold.progress;
     this.ring.setAttribute('stroke-dasharray', `${(p * 100).toFixed(1)} 100`);
     this.ringSvg.classList.toggle('is-on', p > 0.02);
-    if (fired) this.spec?.primary.run();
+    if (fired) this.fire(this.spec?.primary.run);
   }
 
   // ------------------------------------------------------------------ the pages: what each is made of, and what each pane carries
@@ -985,7 +1003,7 @@ export class ReferenceShell {
           comp: comp({ nav: false, lead: true, side: true }),
           nav: null, title: E.welcomeBack ? 'Welcome back' : 'Today\'s swim', sub: '',
           // (its one action is the composer's #post: this view's own word when the action is the plain one, the owner's when it fits)
-          lead: { h: `${E.did.value} ${E.did.unit}`, p: E.did.sub }, tools: E.did.stats.length ? [stats] : [], go: { text: main.id === 'done' ? 'Done' : fits(main.label) ? main.label : 'Go on', full: main.label, run: () => env.act(main.id, got) },
+          lead: { h: `${E.did.value} ${E.did.unit}`, p: E.did.sub }, tools: E.did.stats.length ? [stats] : [], go: { text: fits(main.label) ? main.label : VERB[main.id] ?? 'Go on', full: main.label, run: () => env.act(main.id, got) },
           rows, side: week(E.tide, E.crossed.map((c) => ({ b: c, t: 'Reached with this swim.' }))),
           primary: { label: main.label, icon: 'check', run: () => env.act(main.id, got) },
           key: (e) => {
@@ -1012,7 +1030,7 @@ export class ReferenceShell {
           row('<h3>Go as gently as you like</h3><p>Stop if anything hurts. The first minute is easy on purpose.</p>', { av: figureSvg('rest') }),
         ];
         const a = (card.actions ?? []).find((x) => x.primary) ?? { id: 'ok', label: 'Ready' };
-        return { comp: comp({ nav: false, solo: true }), nav: null, title: 'Make a little room', lead: { h: '', p: 'Before you move. Read once, before the camera is first turned on.' }, rows, primary: { label: a.label, icon: 'check', run: () => env.act(a.id, {}) } };
+        return { comp: comp({ nav: false, solo: true }), nav: null, title: 'Make a little room', lead: { h: '', p: 'Before you move. Read once, before the camera is first turned on.' }, rows, primary: { label: a.label, short: VERB[a.id], icon: 'check', run: () => env.act(a.id, {}) } };
       }
       // ---- Another owner's card: the same standalone pane
       default: {
@@ -1024,7 +1042,7 @@ export class ReferenceShell {
         const main = actions.find((a) => a.primary) ?? actions[0] ?? null;
         const others = actions.filter((a) => a !== main);
         if (others.length) rows.push(row('', { right: opts(others.map((a) => opt(a.label, () => env.act(a.id, {})))) }));
-        return { comp: comp({ nav: false, solo: true }), nav: null, title: p.title, lead: { h: '', p: [p.kicker, p.sub].filter(Boolean).join(' · ') }, rows, primary: main ? { label: main.label, icon: 'check', run: () => env.act(main.id, {}) } : resume };
+        return { comp: comp({ nav: false, solo: true }), nav: null, title: p.title, lead: { h: '', p: [p.kicker, p.sub].filter(Boolean).join(' · ') }, rows, primary: main ? { label: main.label, short: VERB[main.id], icon: 'check', run: () => env.act(main.id, {}) } : { ...resume, short: 'Back' } };
       }
     }
   }

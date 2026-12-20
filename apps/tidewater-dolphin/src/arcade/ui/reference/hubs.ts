@@ -87,7 +87,7 @@ export interface HubsGroup { el: HTMLElement; lens: HTMLElement; sync(): void; d
 /** a choice of a few: quiet labels, one glass lens over the chosen one */
 export function hubsGroup<T extends string>(o: HubsOptions<T>): HubsGroup {
   const y = o.axis === 'y';
-  const el = h('div', `rf-seg${y ? ' col' : ''}`, { role: 'group', 'aria-label': o.label, 'data-ctl': o.id });
+  const el = h('div', `rf-seg${y ? ' col' : ''}`, { role: 'group', 'aria-label': o.label, 'data-ctl': o.id, 'data-glass': 'track' });
   const lens = h('span', 'rf-lens', { 'data-glass': 'hubs', 'aria-hidden': 'true', 'data-k': String(HUBS.rest), 'data-a': '0' });
   el.appendChild(lens);
   const buttons = o.options.map((op) => {

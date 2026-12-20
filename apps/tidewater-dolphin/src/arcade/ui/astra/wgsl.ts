@@ -60,8 +60,11 @@ fn pixel(fc: vec4f) -> vec2f { return fc.xy * (U.span / U.size); }
 fn uvOf(p: vec2f) -> vec2f { return p / U.span; }
 fn param(i: i32) -> vec4f { return textureLoad(paramTex, vec2i(i & 255, i >> 8), 0); }
 fn last(row: i32) -> i32 { return i32(param(row).x); }
-fn scene(p: vec2f) -> vec3f { return textureSampleLevel(srcTex, smp, uvOf(p), 0.0).rgb; }
-fn soft(p: vec2f) -> vec3f { return textureSampleLevel(softTex, smp, uvOf(p), 0.0).rgb; }
+// What lies behind a piece of glass: the picture so far, and the same blurred. For a button's opaque face (Astra
+// Reference) both are one solid colour instead, so the face is shaded as it always was and nothing of the scene shows.
+var<private> SOLID: vec4f = vec4f(0.0);
+fn scene(p: vec2f) -> vec3f { if (SOLID.a > 0.5) { return SOLID.rgb; } return textureSampleLevel(srcTex, smp, uvOf(p), 0.0).rgb; }
+fn soft(p: vec2f) -> vec3f { if (SOLID.a > 0.5) { return SOLID.rgb; } return textureSampleLevel(softTex, smp, uvOf(p), 0.0).rgb; }
 fn sq(x: f32) -> f32 { return x * x; }
 fn gauss(x: f32, spread: f32) -> f32 { return exp(-0.5 * sq(x / spread)); }
 fn glow(p: vec2f, center: vec2f, radius: vec2f) -> f32 { let d = (p - center) / radius; return exp(-0.5 * dot(d, d)); }
@@ -889,6 +892,8 @@ fn hubs(p: vec2f, c: vec3f, R: Region, bendOn: f32) -> vec3f {
   o += vec3f(light * 0.498);
   // (active, the liquid toggle's knob is lit all the way round its inner edge: a thin line, gone at rest)
   o += vec3f(0.20 * A * (1.0 - smoothstep(0.0, 2.5, -sdf)));
+  // (an opaque face cannot clear as the liquid toggle's knob does: pressed, it is a little lighter all over instead)
+  if (SOLID.a > 0.5) { o = mix(o, vec3f(1.0), 0.10 * min(A, 1.0)); }
   return mix(c, o, 1.0 - smoothstep(-1.0, 0.0, sdf));
 }
 
@@ -908,6 +913,20 @@ fn well(p: vec2f, c: vec3f, R: Region, bendOn: f32) -> vec3f {
   var o = scene(p - n * 7.0 * depth * bendOn * pow(1.0 - t, 3.0));
   o += vec3f(0.5 * depth * abs(dot(n, vec2f(-0.5, -0.8660254))) * (1.0 - smoothstep(0.0, 2.0, -d)));
   return mix(c, o, 1.0 - smoothstep(-1.0, 0.0, d));
+}
+
+// The Hubs control's track (Astra Reference): the trough its lens travels in. Opaque, as the demo's own is (there a
+// 120 degree gradient from #17171d to #101015 with a 1 px border; here the same structure in the pane's pale blues).
+// Drawn here and not by the page, because the lens is drawn here and must lie on top of it.
+fn track(p: vec2f, c: vec3f, R: Region) -> vec3f {
+  let d = rr(p, R.rect, R.radii.x);
+  if (d >= 1.0) { return c; }
+  let mid = 0.5 * (R.rect.xy + R.rect.zw); let size = R.rect.zw - R.rect.xy;
+  let dir = vec2f(0.8660254, 0.5);
+  let t = clamp(dot(p - mid, dir) / (abs(size.x * dir.x) + abs(size.y * dir.y)) + 0.5, 0.0, 1.0);
+  var o = mix(vec3f(0.8431, 0.9098, 0.9647), vec3f(0.7843, 0.8667, 0.9373), t);
+  o = mix(o, vec3f(0.9451, 0.9725, 0.9961), 1.0 - smoothstep(0.0, 1.0, -d - 0.5));
+  return mix(c, o, 1.0 - smoothstep(-0.5, 0.5, d));
 }
 
 // ---- accents.glsl (the LIVE branches): the glints that belong to the glass. acTop(): the lights
@@ -1079,6 +1098,9 @@ fn regionDist(p: vec2f, R: Region, kind: i32) -> f32 {
     // ("Glass that bends the light" off: every pane keeps its milk, rim and light and bends nothing)
     let bendOn = select(1.0, 0.0, (U.flags & 8u) != 0u);
     EDGE = bendOn + R.more.z;
+    // (a lens whose inner-lip figures end in a negative one is a button's face: they are its solid base)
+    SOLID = vec4f(0.0);
+    if (kind >= 20 && kind < 33 && R.iradii.w < -0.5) { SOLID = vec4f(R.iradii.xyz, 1.0); }
     switch kind {
       case 0, 1, 2, 3 { o = plate(p, c, R, kind); }
       case 4 { o = shell(p, c, R); }
@@ -1097,6 +1119,7 @@ fn regionDist(p: vec2f, R: Region, kind: i32) -> f32 {
       case 31 { o = ppPost(p, c, R); }
       case 32 { o = hubs(p, c, R, bendOn); }
       case 33 { o = well(p, c, R, bendOn); }
+      case 34 { o = track(p, c, R); }
       case 40 { o = sheetEdge(p, c, R); }
       case 50 { o = shellGlints(p, c, R); }
       case 51 { o = tileGlare(p, c, R); }

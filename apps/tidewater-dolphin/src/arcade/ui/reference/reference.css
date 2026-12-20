@@ -19,7 +19,10 @@ html[data-ba-glass='reference'] .rf-art {
 }
 html[data-ba-glass='reference'] .rf-art * { box-sizing: border-box; }
 html[data-ba-glass='reference'] :where(.rf-art) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: background-color 0.12s, box-shadow 0.12s, color 0.12s, filter 0.12s; }
-html[data-ba-glass='reference'] :where(.rf-art) button:disabled { cursor: default; opacity: 0.55; }
+/* (a button that cannot be pressed is said by muted solid colours, never by fading the whole control: nothing shows through a button) */
+html[data-ba-glass='reference'] :where(.rf-art) button:disabled { cursor: default; opacity: 1; }
+html[data-ba-glass='reference'] .rf-art button:disabled .cap { color: #7d93a8; text-shadow: none; }
+html[data-ba-glass='reference'] .rf-art button:disabled .cap.ready { color: #eef4fa; background: linear-gradient(162deg, #ffffff92, transparent 45%), linear-gradient(#9fb6cb, #7f9ab4 73%, #93abc2), #8aa3bb; }
 html[data-ba-glass='reference'] .rf-art button:focus-visible, html[data-ba-glass='reference'] .rf-art [tabindex]:focus-visible, html[data-ba-glass='reference'] .rf-art input:focus-visible { outline: 2px solid #0876de; outline-offset: 2px; box-shadow: 0 0 0 5px #ffffffca; }
 html[data-ba-glass='reference'] .rf-abs { position: absolute; display: block; }
 html[data-ba-glass='reference'] .rf-pane { position: absolute; pointer-events: none; }
@@ -35,6 +38,16 @@ html[data-ba-glass='reference'] .rf-hit::before {
 @media (hover: hover) { html[data-ba-glass='reference'] .rf-hit:hover::before { opacity: 0.8; } }
 html[data-ba-glass='reference'] .rf-hit:focus-visible::before, html[data-ba-glass='reference'] .rf-hit[aria-expanded='true']::before { opacity: 0.8; }
 html[data-ba-glass='reference'] .rf-hit:active::before, html[data-ba-glass='reference'] .rf-hit[aria-pressed='true']::before { opacity: 1; box-shadow: inset 0 1px 5px #00348366, 0 1px 1px #fffc; background-color: #49adff5c; }
+/* (The coat above is see-through, which is right over a button that has an opaque lens of its own: the gear, the dropdown, the
+   round "more" lens. A picture button with no face of its own, a row's three dots or the mark, takes the same coat on a solid
+   base and without a fade, so nothing shows through it under the pointer either. The account row takes no coat at all: under the
+   pointer its name is underlined, as a destination's is.) */
+html[data-ba-glass='reference'] .rf-hit:not(.rf-gear):not(.rf-pill):not(.rf-more):not(.rf-who)::before { transition: none; background: linear-gradient(155deg, #ffffff8c, transparent 40%), linear-gradient(#b8e7ff61, #2382ea38 68%, #a2e7fd6e), #b7dbf7; }
+@media (hover: hover) { html[data-ba-glass='reference'] .rf-hit:not(.rf-gear):not(.rf-pill):not(.rf-more):not(.rf-who):hover::before { opacity: 1; } }
+html[data-ba-glass='reference'] .rf-hit:not(.rf-gear):not(.rf-pill):not(.rf-more):not(.rf-who):focus-visible::before { opacity: 1; }
+html[data-ba-glass='reference'] .rf-hit:not(.rf-gear):not(.rf-pill):not(.rf-more):not(.rf-who):active::before { background: linear-gradient(#8cc8fb, #6db4f2), #7fbff7; }
+html[data-ba-glass='reference'] .rf-who::before { display: none; }
+@media (hover: hover) { html[data-ba-glass='reference'] .rf-who:hover .n { text-decoration: underline; text-decoration-color: #ffffff80; text-underline-offset: 4px; } }
 html[data-ba-glass='reference'] .rf-hit > * { position: relative; }
 
 /* ---- its icons: one drawing of the artboard, each shown through its own window */
@@ -85,7 +98,7 @@ html[data-ba-glass='reference'] .rf-composer.typing input::placeholder { color: 
 @media (hover: hover) { html[data-ba-glass='reference'] .rf-composer.typing:hover { background-color: #f6fdff33; box-shadow: inset 0 1px 4px #10447b33; } }
 html[data-ba-glass='reference'] .rf-composer.typing:focus-within { background-color: #f6fdff61; box-shadow: 0 1px 2px white, inset 0 0 0 1px #2c83cb8c, inset 0 2px 7px #10447b30; }
 html[data-ba-glass='reference'] .rf-art .rf-composer input:focus-visible { outline: 0; box-shadow: none; }
-html[data-ba-glass='reference'] .rf-art button.rf-clear { position: absolute; right: 10px; top: 8px; width: 28px; height: 28px; border-radius: 50%; font-size: 21px; line-height: 1; background: #ffffff54; color: #1a578c; transition: transform 400ms cubic-bezier(0.55, 1, 0.15, 1); }
+html[data-ba-glass='reference'] .rf-art button.rf-clear { position: absolute; right: 10px; top: 8px; width: 28px; height: 28px; border-radius: 50%; font-size: 21px; line-height: 1; background: #e8f3fc; color: #1a578c; transition: transform 400ms cubic-bezier(0.55, 1, 0.15, 1); }
 html[data-ba-glass='reference'] .rf-art button.rf-clear:active { transform: scale(0.92); }
 html[data-ba-glass='reference'] .rf-tools { position: absolute; left: 411px; top: 190px; width: 412px; height: 54px; display: flex; gap: 14px; align-items: center; overflow: hidden; }
 html[data-ba-glass='reference'] .rf-tools .rf-stats { margin: 0; }
@@ -111,13 +124,13 @@ html[data-ba-glass='reference'] .rf-pop { position: absolute; z-index: 5; width:
 @keyframes rf-appear { from { opacity: 0; } to { opacity: 1; } }
 html[data-ba-glass='reference'] .rf-pop header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 0 8px 7px; }
 html[data-ba-glass='reference'] .rf-pop header h2 { font-size: calc(16px * var(--rf-k)); font-weight: 650; margin: 0; }
-html[data-ba-glass='reference'] .rf-art .rf-pop button.rf-pop-x { width: 28px; height: 28px; border-radius: 50%; font-size: 21px; line-height: 1; background: #ffffff54; color: #1a578c; transition: transform 400ms cubic-bezier(0.55, 1, 0.15, 1); }
+html[data-ba-glass='reference'] .rf-art .rf-pop button.rf-pop-x { width: 28px; height: 28px; border-radius: 50%; font-size: 21px; line-height: 1; background: #eef7fe; color: #1a578c; transition: transform 400ms cubic-bezier(0.55, 1, 0.15, 1); }
 html[data-ba-glass='reference'] .rf-art .rf-pop button.rf-pop-x:active { transform: scale(0.92); }
 html[data-ba-glass='reference'] .rf-pop-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
 html[data-ba-glass='reference'] .rf-pop-body h3 { margin: 6px 0 0 8px; font-size: calc(12px * var(--rf-k)); font-weight: 650; letter-spacing: 0.02em; color: #2d5f92; }
-html[data-ba-glass='reference'] .rf-art .rf-pop button.rf-opt { padding: 8px 11px; border-radius: 12px; text-align: left; min-height: 35px; background-color: #fcffff47; overflow-wrap: anywhere; color: #0d345d; font-size: inherit; }
-@media (hover: hover) { html[data-ba-glass='reference'] .rf-art .rf-pop button:hover { background-color: #fff9; box-shadow: 0 1px 3px #1867c02b; } }
-html[data-ba-glass='reference'] .rf-art .rf-pop button.rf-opt:active { background-color: #9cd4ff9e; box-shadow: inset 0 1px 4px #0f68cc55; }
+html[data-ba-glass='reference'] .rf-art .rf-pop button.rf-opt { padding: 8px 11px; border-radius: 12px; text-align: left; min-height: 35px; background-color: #e9f4fd; overflow-wrap: anywhere; color: #0d345d; font-size: inherit; }
+@media (hover: hover) { html[data-ba-glass='reference'] .rf-art .rf-pop button:hover { background-color: #f6fbff; box-shadow: 0 1px 3px #1867c02b; } }
+html[data-ba-glass='reference'] .rf-art .rf-pop button.rf-opt:active { background-color: #b3dcfb; box-shadow: inset 0 1px 4px #0f68cc55; }
 html[data-ba-glass='reference'] .rf-pop .rf-opt[aria-pressed='true']::after { content: "\2713"; float: right; color: #006cd5; }
 @media (prefers-reduced-motion: reduce) { html[data-ba-glass='reference'] .rf-pop { animation: none; } }
 /* the source's #post, ready: the one action. Its hit area keeps still; what is seen (glass and caption together) moves.
@@ -132,10 +145,9 @@ html[data-ba-glass='reference'] .rf-post .cap { position: absolute; inset: 0; di
 html[data-ba-glass='reference'] .rf-post .cap.ready {
   inset: 1px; color: white; text-shadow: 0 1px 2px #004390; border-radius: 23px;
   box-shadow: inset 0 1px 1px #fff, inset 0 -1px 2px #ceffffd9, 0 2px 5px #10447b59;
-  background: linear-gradient(162deg, #ffffff92, transparent 45%), linear-gradient(#18bafaed, #0061d1f7 73%, #159df2df);
+  /* (the source's two layers, stop for stop, with a solid blue under them: the face is opaque whatever is drawn beneath it) */
+  background: linear-gradient(162deg, #ffffff92, transparent 45%), linear-gradient(#18bafaed, #0061d1f7 73%, #159df2df), #0c74dc;
 }
-/* (on a clear pane, over the bay itself, its pale caption takes the ready caption's colours: colour only) */
-html[data-ba-glass='reference'] .rf-on-clear .rf-post .cap:not(.ready), html[data-ba-glass='reference'] .rf-post.rf-on-clear .cap:not(.ready) { color: #fff; text-shadow: 0 1px 2px #004390; }
 @media (hover: hover) { html[data-ba-glass='reference'] .rf-post.ready:hover .cap { filter: brightness(1.14); } }
 html[data-ba-glass='reference'] .rf-post.ready:active .cap { filter: brightness(0.9); }
 /* How it moves (movement only; at rest it is the source's button exactly).
@@ -165,7 +177,9 @@ html[data-ba-glass='reference'] .rf-gear:active .vis { transform: scale(0.92); }
 /* ---- the Hubs lens (glass-projects-lab d67831c, liquid-glass-web-react demo, styles.css .toggle): quiet labels in a row,
    one glass capsule over the chosen one. Its optics are drawn by the compositor; these are its labels and its track,
    in Tidewater's light palette (the source's track is near black). */
-html[data-ba-glass='reference'] .rf-seg { position: relative; display: inline-flex; gap: 4px; padding: 6px; border-radius: 999px; border: 1px solid #ffffff59; background: #ffffff1f; touch-action: none; flex: none; }
+/* (Hubs' track is opaque, as the demo's is: a 120 degree gradient of two stops and a 1 px border, in the pane's pale blues. The
+   compositor draws it, under the lens it also draws; without WebGPU the page draws the same track and the lens over it.) */
+html[data-ba-glass='reference'] .rf-seg { position: relative; display: inline-flex; gap: 4px; padding: 6px; border-radius: 999px; border: 1px solid transparent; background: none; touch-action: none; flex: none; }
 html[data-ba-glass='reference'] .rf-art .rf-seg > button { position: relative; z-index: 1; padding: 10px 22px; border-radius: 999px; font-size: calc(14px * var(--rf-k)); line-height: 1.4; color: #2d5f92; white-space: nowrap; transition: color 160ms ease; }
 html[data-ba-glass='reference'] .rf-art .rf-seg > button[aria-pressed='true'] { color: #062a52; }
 html[data-ba-glass='reference'] .rf-lens { position: absolute; border-radius: 999px; pointer-events: none; z-index: 0; }
@@ -175,10 +189,12 @@ html[data-ba-glass='reference'] .rf-seg.under { margin-top: 10px; }
 html[data-ba-glass='reference'] .rf-art button.rf-cap { position: relative; height: 46px; padding: 0 26px; border-radius: 999px; display: inline-flex; align-items: center; font-size: calc(14px * var(--rf-k)); line-height: 1.4; color: #062a52; white-space: nowrap; flex: none; }
 html[data-ba-glass='reference'] .rf-on-clear .rf-cap, html[data-ba-glass='reference'] .rf-art .rf-on-clear button.rf-cap { color: #fff; }
 /* the destinations: a quiet list, the same lens travelling down it */
-html[data-ba-glass='reference'] .rf-seg.col { flex-direction: column; align-items: stretch; gap: 6.6px; padding: 0; border: 0; background: none; border-radius: 0; }
-html[data-ba-glass='reference'] .rf-navlist { position: absolute; left: 54px; top: 122px; width: 284px; }
-html[data-ba-glass='reference'] .rf-art .rf-navlist > button { height: 49px; padding: 0; text-align: left; color: #fff; }
-html[data-ba-glass='reference'] .rf-art .rf-navlist > button[aria-pressed='true'] { color: #fff; }
+/* The navigation: the source's quiet rows. Nothing is laid over the chosen row (no lens, no pill, in any colour): the line under
+   its word says which it is. A row's whole width is still its hit area; its keyboard focus is a plain ring, not a capsule. */
+html[data-ba-glass='reference'] .rf-navlist { position: absolute; left: 54px; top: 122px; width: 284px; display: flex; flex-direction: column; gap: 6.6px; }
+html[data-ba-glass='reference'] .rf-art .rf-navlist > button { position: relative; height: 49px; padding: 0; text-align: left; color: #fff; border-radius: 12px; background: none; }
+html[data-ba-glass='reference'] .rf-art .rf-navlist > button[aria-current='page'] .lab { text-decoration: underline; text-decoration-color: #fff; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+html[data-ba-glass='reference'] .rf-art .rf-navlist > button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; box-shadow: none; }
 @media (hover: hover) { html[data-ba-glass='reference'] .rf-art .rf-navlist > button:hover .lab { text-decoration: underline; text-decoration-color: #ffffff80; text-underline-offset: 5px; } }
 
 /* ---- the large pane (the source's feed): rows, a hairline between them, nothing boxed */
@@ -273,9 +289,6 @@ html[data-ba-glass='reference'] .rf-solo .rf-row { min-height: 0; }
 html[data-ba-glass='reference'] .rf-solo .rf-row.has-av { min-height: 98px; }
 html[data-ba-glass='reference'] .rf-solo .rf-row:last-child::after { display: block; }
 html[data-ba-glass='reference'] .rf-art button.rf-act.solo:not([hidden]) { position: relative; display: block !important; margin: 22px 0 0 26px; }
-html[data-ba-glass='reference'] .rf-art button.rf-act.solo.primary { width: calc(100% - 52px); padding: 8px 11px; min-height: 35px; border-radius: 22px; font-size: calc(15px * var(--rf-k)); text-align: center; font-weight: 600; color: white; text-shadow: 0 1px 2px #004390; box-shadow: inset 0 1px 1px #fff8, 0 2px 4px #00438543; border: 1px solid #fffe; background: linear-gradient(170deg, #ffffff73, transparent 38%), linear-gradient(#26b4fc, #0065cc 75%, #0e9dea); }
-@media (hover: hover) { html[data-ba-glass='reference'] .rf-art button.rf-act.solo.primary:hover { filter: brightness(1.12); } }
-html[data-ba-glass='reference'] .rf-art button.rf-act.solo.primary:active { filter: brightness(0.89); }
 html[data-ba-glass='reference'] .rf-art .rf-hint.solo { position: static; display: inline-block; width: auto; margin-left: 16px; color: #17395f; text-shadow: none; font-size: 14px; }
 
 /* ---- a feature set into the large pane (the best moment of a session): a tile, its picture set into the tile */
@@ -294,8 +307,11 @@ html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-pane {
 }
 html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-solo, html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-tile, html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-mtile { background: linear-gradient(160deg, #fff6, transparent 36%), linear-gradient(178deg, #def0ffc7, #d6edffb8 69%, #effdffc9); border: 1px solid #ffffffe6; box-shadow: inset 0 1px 1px white, 0 1px 2px #0c467942, 0 6px 18px #022d5b35; }
 html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-pane.clear { background: linear-gradient(160deg, #ffffff3d, transparent 40%), linear-gradient(178deg, #bfe1ff3d, #9fd0ff2e); }
-html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-lens, html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-cap { background: #ffffff59; box-shadow: 0 0 0 1px #ffffff8c, 0 4px 14px #08285a33; }
-html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-post .vis, html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-pill .vis { background: linear-gradient(#ffffffc4, #d3ebffa8); box-shadow: 0 0 0 1px #ffffffd9, 0 2px 5px #10447b40; }
+html[data-ba-glass='reference'][data-ba-astra='fallback'] [data-glass='profile'] { border-radius: 50%; background: linear-gradient(155deg, #ffffff8c, transparent 40%), linear-gradient(#b8e7ff, #5aa6ee 68%, #a2e7fd), #88b0e0; box-shadow: inset 0 1px 1px white, 0 2px 5px #0a40844a; }
+html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-seg { border-color: #f1f8fe; background: linear-gradient(120deg, #d7e8f6, #c8ddef); }
+html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-lens, html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-cap { background: linear-gradient(#ffffff38, #ffffff00 60%), #6cb1dc; box-shadow: 0 0 0 1px #ffffff8c, 0 4px 14px #08285a33; }
+html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-post .vis, html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-pill .vis { background: linear-gradient(#ffffffc4, #d3ebffa8), #e2eef9; box-shadow: 0 0 0 1px #ffffffd9, 0 2px 5px #10447b40; }
+html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-gear .vis, html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-more { background: linear-gradient(155deg, #ffffff8c, transparent 40%), linear-gradient(#b8e7ff, #5aa6ee 68%, #a2e7fd), #88b0e0; box-shadow: inset 0 1px 1px white, 0 2px 5px #0a40844a; }
 html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-chosen, html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-act.twitter { background: linear-gradient(170deg, #ffffff73, transparent 38%), linear-gradient(#26b4fc, #0065cc 75%, #0e9dea); border: 1px solid #fffe; box-shadow: inset 0 1px 1px #fff8, 0 2px 4px #00438543; }
 
 @media (prefers-reduced-motion: reduce) { html[data-ba-glass='reference'] .rf, html[data-ba-glass='reference'] .rf *, html[data-ba-glass='reference'] .rf *::before { transition: none !important; animation: none !important; } }

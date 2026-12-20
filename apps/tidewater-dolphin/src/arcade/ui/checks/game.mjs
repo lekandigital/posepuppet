@@ -327,9 +327,13 @@ try {
       if (e.matches('.rf-post')) { posts++; if (Math.abs(w - 87) > 0.8 || Math.abs(h - 42) > 0.8) bad.push(`post "${text}" is ${w.toFixed(1)} x ${h.toFixed(1)}`); const c = e.querySelector('.cap'); if (c.scrollWidth > c.clientWidth + 1) bad.push(`post "${text}": its word does not fit`); }
       else if (e.matches('.rf-pill')) { if (Math.abs(w - 135) > 0.8 || Math.abs(h - 42) > 0.8) bad.push(`dropdown is ${w.toFixed(1)} x ${h.toFixed(1)}`); }
       else if (e.matches('.rf-seg:not(.col) > button')) { if (getComputedStyle(e).padding !== '10px 22px') bad.push(`Hubs label "${text}" padding ${getComputedStyle(e).padding}`); }
-      else if (!e.matches('.rf-seg.col > button, .rf-cap, .rf-gear, .rf-more, .rf-who, .rf-clear, .rf-pop-x, .rf-opt, .rf-act.solo.primary') && !(e.matches('.rf-hit') && e.querySelector('.rf-g, .rf-ico'))) bad.push(`not an approved button: ${e.className} "${text}"`);
+      else if (!e.matches('.rf-navlist > button, .rf-cap, .rf-gear, .rf-more, .rf-who, .rf-clear, .rf-pop-x, .rf-opt') && !(e.matches('.rf-hit') && e.querySelector('.rf-g, .rf-ico'))) bad.push(`not an approved button: ${e.className} "${text}"`);
+      if (!e.matches('.rf-post') && getComputedStyle(e).backgroundImage.includes('gradient')) bad.push(`a gradient face on a button that is not the small Post button: ${e.className}`);
     }
-    return { n, posts, bad, ready: Array.from(document.querySelectorAll('.rf .rf-post.ready, .rf .rf-act.solo.primary')).filter(vis).length };
+    // (the navigation: plain rows, one marked by the line under its word where a destination is open, and nothing laid over any of them)
+    const cur = Array.from(document.querySelectorAll('.rf-nav[aria-current="page"]'));
+    const pills = Array.from(document.querySelectorAll('.rf-navlist .rf-lens, .rf-navlist [data-glass], .rf-chosen, .rf-act.twitter')).filter(vis).length;
+    return { n, posts, bad, ready: Array.from(document.querySelectorAll('.rf .rf-post.ready')).filter(vis).length, current: cur.length, lined: cur.length ? /underline/.test(getComputedStyle(cur[0].querySelector('.lab')).textDecorationLine) : null, pills };
   });
   const audits = {};
   for (const [name, go] of [['today', () => window.__GLASS.today()], ['settings', () => window.__GLASS.menu('gear')], ['animals', () => window.__GLASS.menu('bodies')], ['controls', () => window.__GLASS.menu('keys')], ['the log', () => window.__GLASS.log()]]) {
@@ -337,6 +341,34 @@ try {
     audits[name] = await auditG();
   }
   ok('in the game every button of Today, Settings, Animals, Controls and the log is an approved one at its own size, with one ready (blue) button a page', Object.values(audits).every((a) => a.bad.length === 0 && a.ready === 1 && a.n > 6), Object.fromEntries(Object.entries(audits).map(([k, a]) => [k, { buttons: a.n, posts: a.posts, ready: a.ready, bad: a.bad.slice(0, 4) }])));
+  ok('in the game the navigation is plain rows: one marked by the line under its word on each destination, none in Settings, and no lens or pill in the panel', Object.entries(audits).every(([k, a]) => a.pills === 0 && (k === 'settings' ? a.current === 0 : a.current === 1 && a.lined === true)), Object.fromEntries(Object.entries(audits).map(([k, a]) => [k, { current: a.current, underlined: a.lined, pills: a.pills }])));
+  // a button's face is opaque in the game: with the bay moved on behind it, the inside of every face is the same picture and the panes are not
+  {
+    const facesG = () => ref.evaluate(() => {
+      const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && (!e.checkVisibility || e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })); };
+      const whole = (e) => { const sc = e.closest('.rf-feed, .rf-side'); if (!sc) return true; const r = e.getBoundingClientRect(), q = sc.getBoundingClientRect(); return r.top >= q.top + 2 && r.bottom <= q.bottom - 2; };
+      const faces = [];
+      const add = (sel, kind, n = 4) => { for (const e of Array.from(document.querySelectorAll(sel)).filter(vis).filter(whole)) { const r = e.getBoundingClientRect(); const round = Math.min(r.width, r.height) / 2; const nx = Math.max(n, round * (r.width > r.height * 1.3 ? 0.62 : 0.34) + 2), ny = Math.max(n, r.width > r.height * 1.3 ? n : round * 0.34 + 2); const f = { kind, x: Math.ceil(r.left + nx), y: Math.ceil(r.top + ny), w: Math.floor(r.width - 2 * nx), h: Math.floor(r.height - 2 * ny) }; if (f.w > 2 && f.h > 2) faces.push(f); } };
+      add('.rf .rf-post .vis', 'post'); add('.rf .rf-pill .vis', 'dropdown'); add('.rf .rf-seg', 'Hubs control', 3); add('.rf .rf-gear .vis', 'gear', 6); add('.rf [data-glass="profile"]', 'account picture', 8);
+      const nv = document.querySelector('.rf-pane[data-glass="nav"]').getBoundingClientRect(), fr = document.querySelector('.rf-pane[data-glass="frame"]').getBoundingClientRect();
+      return { faces, panes: [{ kind: 'navigation panel', x: Math.round(nv.left + 30), y: Math.round(nv.top + nv.height * 0.6), w: Math.round(nv.width - 60), h: Math.round(nv.height * 0.3) }, { kind: 'frame', x: Math.round(fr.left + fr.width * 0.3), y: Math.round(fr.top + 6), w: Math.round(fr.width * 0.3), h: 8 }] };
+    });
+    const cmp = (a, b, list) => ref.evaluate(async ([x, y, list]) => { const load = async (b64) => { const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return { d: g.getImageData(0, 0, c.width, c.height).data, w: c.width }; }; const p = await load(x), q = await load(y); return list.map((r) => { let worst = 0, sum = 0, n = 0; for (let j = r.y; j < r.y + r.h; j++) for (let i = r.x; i < r.x + r.w; i++) { const o = (j * p.w + i) * 4; const d = Math.max(Math.abs(p.d[o] - q.d[o]), Math.abs(p.d[o + 1] - q.d[o + 1]), Math.abs(p.d[o + 2] - q.d[o + 2])); if (d > worst) worst = d; sum += d; n++; } return { kind: r.kind, worst, mean: +(sum / Math.max(1, n)).toFixed(1) }; }); }, [a.toString('base64'), b.toString('base64'), list]);
+    const full = async () => { if (MIRROR) await ref.evaluate(mirrorFresh).catch(() => -1); return ref.screenshot({ type: 'png' }); };
+    await ref.evaluate(() => window.__GLASS.today()); await ref.waitForTimeout(900);
+    await ref.locator('.rf-nav').nth(5).focus(); await ref.mouse.move(8, 8); await ref.waitForTimeout(500);
+    const rg = await facesG();
+    const one = await full();
+    // (let the bay run on for a few seconds, turning, then open the same page over what it has become)
+    await ref.keyboard.press('Escape'); await ref.waitForTimeout(400);
+    await ref.keyboard.down('d'); await ref.waitForTimeout(3200); await ref.keyboard.up('d'); await ref.waitForTimeout(300);
+    await ref.evaluate(() => window.__GLASS.today()); await ref.waitForTimeout(900);
+    await ref.locator('.rf-nav').nth(5).focus(); await ref.mouse.move(8, 8); await ref.waitForTimeout(500);
+    const two = await full();
+    const fg = await cmp(one, two, rg.faces), pg = await cmp(one, two, rg.panes);
+    await shot(ref, '28-reference-today-after-turning.jpg');
+    ok('in the game, with the bay turned to another view behind the same page, the inside of every button face is unchanged and the panes are not', fg.length >= 6 && fg.every((x) => x.worst <= 3) && pg.some((x) => x.mean > 3), { faces: fg.length, worstInsideAFace: Math.max(...fg.map((x) => x.worst)), showing: fg.filter((x) => x.worst > 3).slice(0, 4), panes: pg });
+  }
   await shot(ref, '27-reference-the-log.jpg');
 
   // the same page in the other styles, and back
