@@ -170,7 +170,10 @@ The probe was itself checked against 64 sounds whose onset is known, in Chrome 1
 | `tw-fly-s6b-a` 09:02 | `d1489af` | **PASS**: the same sortie in the S.6B (304 s, 6.8 km out at 381 km/h) | clean. 24 confirmations to the body 50 ms (median), 65 worst; lift-off 63, the touch 51. 53 sources at most |
 | `tw-fly-mc72-a` 09:12 | `74da27c` | **PASS**: the same in the M.C.72 (318 s, 7.4 km out at 383 km/h) | clean. 30 confirmations to the body 48 ms (median), 66 worst; lift-off 49, the touch 66. **86 sources at most, 114 nodes** (two engines) |
 | `bird-pteranodon-b` 09:28 | `1c3df8e` | **PASS**: chosen freely, 175 s in the air over three minutes, nothing asked of the player (the record is written now that the probe's bulk is off the bus) | clean. 86 confirmations, all timed. **A wing stroke's body 89 ms after `bird:beat` (median; 100 worst)**: it was about 400 for two strokes in three. The vault 61. No voice |
-| `cur-outing-a` 08:27 | `8510b26` | **PASS**: a whole outing from the standing start to the ending, by body (457 s, four events finished, 48.7 fps) | clean. **400 confirmations, all timed**: below. Narration said nothing (off by default). The music ended with the outing |
+| `tw-soak-b` 09:28 | `1c3df8e` | **PASS: 47 laps in half an hour, no stuck state, no frame-time creep, no memory growth** (the lab's own reading of the page: 504 to 539 MB; 50.2 fps) | clean for 1,817 s: below |
+| `row-outing-c` 09:32, `bird-butterfly-b` 09:43 | `1c3df8e` | **PASS** both (the butterfly: chosen freely, 177 s in the air, nothing asked) | clean. Rowing: the catch's body 104 ms after `row:catch` (median; 116 worst). The butterfly: 39 gusts and nothing else; rendered from this run its three minutes are now **-26.7 LUFS** (they were -21.1) |
+| `tw-fly-mc72-sound-a` 09:52, `row-sound-a` 09:52 | `1c3df8e` | **PASS** both, with the game's sound ON | clean; metered: below |
+| `cur-outing-a` 08:27 | `8510b26` | **PASS**: a whole outing from the standing start to the ending, by body (457 s, four events finished, 48.7 fps) | clean. **The first 400 of its 507 sounds timed** (the probe's reader stopped at 400: section 7, item 13): below. Narration said nothing (off by default). The music ended with the outing |
 
 The two verb runs that failed did so on the policy's own rule that every cue of the *game* comes within 150 ms, which it counts in frames; at 25 and 43 frames a second on a shared box a frame is 24 to 40 ms. The same policy passed at 58. Nothing of the sound is in that verdict.
 
@@ -184,7 +187,7 @@ The two verb runs that failed did so on the policy's own rule that every cue of 
 | `kick` (swimming to the boat) | `move.kick` | 14 | 51 / 60 | 51 / 61 |
 | all 101 | | | 45 / 60 | **51 median, 107 at the 95th, 112 worst; none over 150** |
 
-And through a whole outing (`cur-outing-a`, 400 confirmations): 366 kicks, 45 ms to the body at the median, 59 at worst; the tier bells 48 / 56; the trial's steps 47 / 52; an offer 45 to 50 / 52; a place 49 / 51; a mark 48 / 50. All 400: at the output 44.7 ms (median), 50.8 at the 95th, 58.6 worst. One phrase of progress (the tide kept) swells for 122 ms by its nature and is not a confirmation.
+And through a whole outing (`cur-outing-a`, the first 400 of its sounds): 366 kicks, 45 ms to the body at the median, 59 at worst; the tier bells 48 / 56; the trial's steps 47 / 52; an offer 45 to 50 / 52; a place 49 / 51; a mark 48 / 50. All 400: at the output 44.7 ms (median), 50.8 at the 95th, 58.6 worst. One phrase of progress (the tide kept) swells for 122 ms by its nature and is not a confirmation.
 
 The aircraft's own moments, to the body, in `tw-fly-c`: **`craft:takeoff` to the last light skip 55 ms; `craft:alight` to the touch 64 ms**; the starter and the catch 55 ms (in `tw-fly-b`, before confirmations started at their body, the catch was 191 ms: its file's silent head); boarding 75 ms; stepping off 57 ms.
 
@@ -200,8 +203,23 @@ The aircraft's own moments, to the body, in `tw-fly-c`: **`craft:takeoff` to the
 | `cur-outing-a` (457 s) | 4, 9 or 10 throughout, 10 | 12 | 25 | 471 to 511 MB, no trend (479 to 537 between readings) |
 | `tw-fly-s6b-a` (307 s) | 4; 47 in flight; 4 | 53 | 83 | 492 to 512 MB |
 | `tw-fly-mc72-a` (321 s) | 5; 80 in flight; 9 | **86** | **114** | 490 to 503 MB |
+| **`tw-soak-b` (1,817 s)** | 4; **9 to 11 for half an hour**; 4 | 12 | 25 | see below |
 
 Every shot that started ended (174 of 174 in the sortie; 506 of 507 in the outing, the last still sounding when it closed). An aircraft holds 41 sources because every loop of every family runs all the time, most at no level, so that they stay locked to each other: section 9.
+
+**The half-hour soak** (`tw-soak-b`: 47 rounds of the bay as the dolphin, down to 11 m and past the temple; 362 readings, one every five seconds):
+
+| | Over 1,817 seconds |
+|---|---|
+| Faults of the sound's; page errors | none; none |
+| Sources | 9 to 11 throughout (12 at most); back to the 4 it began with when the outing closed |
+| Nodes | 22 to 24 throughout (25 at most); back to 17 |
+| One-shots started / ended | 2,525 / 2,525 |
+| Decoded sound held | the same 426 seconds from the first reading to the last (nothing was decoded again) |
+| Depth | the low layer on for 1,060 of the 1,800 seconds, to 0.82 of its level at 11.3 m; the temple's stillness to 0.99 on the rounds that pass it; each surface crossing closes and opens the top |
+| Lateness (the first 400 sounds only: item 13) | 354 kicks, to the body 45 ms (median), 51 at the 95th, 56 worst; none over 150 |
+| The page's memory | the lab's verdict is "no memory growth" (504 to 539 MB by its readings). By the probe's own: 496 MB (median of the first six minutes) to 550 (of the last six). **The probe kept every chunk it had sent in the page, about 0.2 MB each: 362 of them is about 70 MB, which is all of that rise and more.** It lets them go now (`3129a0e`); a half hour without that weight has not been played |
+| Rendered from its own telemetry (30 minutes of the arcade's sound) | **-22.1 LUFS in every five-minute stretch (-22.0 to -22.1)**; loudest three seconds -20.4; true peak -7.0 dB; nothing clipped; nothing at the safety's bend |
 
 **Which sounds the game has actually started** (every one-shot the driver started in every run above, from the runs' own records; `evidence/in-game-runs/which-sounds-were-started-in-the-game.json`): **39 of the 64 sounds that are played once.** The 25 that no run started: the six narration lines and the Pteranodon's guessed voice (off by default, as they should be); and eighteen that need something the lab's policies did not do: a flat entry and a skip (`water.entry.flat`, `water.hop`, `move.hop`), a held run (`move.run`), an animal landing (`ptero.feet`, `ptero.fold`, `meadow.land`), a mishap or an overstressed airframe (`sea.mishap`, `air.crack`), the pylon course and a power ten (`progress.pylon`, `progress.pylon.cut`, `progress.ten`), a third mark, a chapter, the lighthouse and a small unlock (`progress.mark.3`, `progress.chapter`, `progress.lighthouse`, `progress.small`), 19's ruins (`under.stone`: 19 is not in the trial), and **`eng.tick`, the cooling metal, which the game's own flow never reached**: the engine stops as the player steps off, and the aircraft's voice ended with the stepping off (mended after these runs, `43c4291`: it now ticks from the float as her voice goes; shown on the stand-in, not yet in a run). Those eighteen have sounded only on the stand-in and, some of them, in the scripted renders. The other 131 sounds are loops (the engines' families, water, wind, music, the places): which of them ran is in each run's state (an aircraft's all do; the music's layers by tier; `under.deep` only below a few metres).
 
@@ -278,7 +296,17 @@ Not in that check: a card that pauses the game (the sound's hold is reached thro
 | Confirmations in the shared context (29, all timed) | to the body 49 ms (median), 71 worst; the browser reported `baseLatency` 10 ms and `outputLatency` 32 ms |
 | Sources, nodes | as in the silent runs: 47 and 76 at most |
 
-Nothing limits the *sum* of the two soundscapes: each has its own limiter and they meet at the destination, in a graph that is not the arcade's to re-route. At the game's full volume that peak would have been -0.5 dBFS, and the two racers are hotter than the M.33. So in the game the arcade's output now sits 2.5 dB under its own level (`BESIDE_TIDEWATER_DB`, `74da27c`, after this run): **a sortie with both on has not been metered again since, nor at full volume, nor in the S.6B or the M.C.72.**
+Nothing limits the *sum* of the two soundscapes: each has its own limiter and they meet at the destination, in a graph that is not the arcade's to re-route. At the game's full volume that peak would have been -0.5 dBFS, and the two racers are hotter than the M.33. So in the game the arcade's output now sits 2.5 dB under its own level (`BESIDE_TIDEWATER_DB`, `74da27c`, after this run).
+
+**And after that, with both on** (`1c3df8e`, the game's volume at its default 0.8):
+
+| Run | The two together, the whole run | A second's level: the arcade's / Tidewater's own (median) | Confirmations to the body |
+|---|---|---|---|
+| The leap (`verb-sound-a`, before the room was added) | peak -6.7 dBFS, none over | -29.7 / -42.1 dB RMS | 48 ms median, 134 worst (a coil's swell) |
+| **The M.C.72's sortie** (`tw-fly-mc72-sound-a`), the loudest aircraft | **peak -7.4 dBFS, none over** (so about -3.5 at the game's full volume) | -35.4 / -41.5 | 47 median, 63 worst |
+| Rowing the scull (`row-sound-a`) | peak -6.6 dBFS, none over | -32.1 / -33.2 | 52 median, 108 worst |
+
+One context in each, at 44.1 kHz, two things connected to it. Tidewater's own level rises while rowing because the scull is rowed past its pier and its moored boat (its own sounds of that place, read in its source: its boat's engine and wash are driven by its own boat being driven, which an arcade craft never does). **Not metered: anything at the game's full volume; the S.6B with both on.**
 
 ### 6.4 Which browsers decode the files
 
@@ -308,6 +336,8 @@ For Lekan's ears, without starting anything, in the run folder's `evidence/`: `t
 
 12. **Nothing limits the sum of the two soundscapes**, and at the game's full volume a sortie would have peaked half a decibel under full scale (section 6.3). The arcade's output now leaves 2.5 dB of room in the game.
 
+13. **The probe reported only the first 400 timed sounds of a run.** Its reader kept an index into a list that holds the last 400; at 400 the index stood at the end. A whole outing was reported as 400 of 507 and the half-hour soak as 400 of 2,525, each with nothing to show that the rest were missing. Mended (`78b95d6`), and the tests read 2,525 through it. **Every lateness figure in 6.3 from a run of more than 400 sounds is of its first 400.**
+
 ## 8. What only a person can judge
 
 Everything about how it sounds. The list, with what to listen for in each, is in `COORDINATION/HUMAN_TEST_ADDITIONS.md` (06-sound, 2026-12-20: S1 to S18). The four I would hear first: **whether the three aircraft can be told apart with eyes shut, and whether they sound like engines at all** (they are synthesised; S18); **whether the instant of unstick is heard**, the M.C.72's most of all (S14); **whether the engine is right in cruise** now that it is 8 dB up, and whether a minute and a half of it is a drone (S13); **whether the music is something to swim to for ten minutes** (S10).
@@ -317,7 +347,7 @@ And four judgements I made without ears, each of which could reasonably go the o
 ## 9. Known limits and unresolved
 
 - **A device's delay is in none of the lateness figures.** They end at the browser's own estimate of its output. A loudspeaker, a television or a Bluetooth headset adds what it adds (often more than everything else here together), and a page cannot measure it.
-- **Not run since the changes they would test:** a sortie with both soundscapes on after the arcade's output was given 2.5 dB of room (the M.C.72 with the game's sound on is queued); anything at the game's full volume; the butterfly in the game after its world came down; the two animals for a verdict (their first runs have none: section 7, item 10).
+- **Not run since the changes they would test:** anything at the game's full volume; a half hour with the probe no longer keeping its chunks in the page (so the page's memory under the sound is known only with the probe's own weight in it: 6.3); a run of more than 400 sounds with every one of them timed, and the cooling tick in the game's own flow (an outing and a sortie were queued for both when this was written: `cur-outing-b`, `tw-fly-d`).
 - **No ten-minute sortie.** The lab's sorties are four to five minutes; no policy flies for ten and I wrote none.
 - **A card that pauses the game has not been checked in a real browser** (only on the stand-in). Nor has 07's Sound sheet: its switches are read from the same settings the tests set, but nobody has moved one in the game.
 - **An aircraft keeps every loop of every family running** (most at no level) so that they stay locked to each other: 41 sources for the M.33, 47 for the S.6B, **80 for the M.C.72** (86 at most, 114 nodes). The box held 41 to 47 frames a second with it under load from other sessions; it has not been measured on a slow machine, and it is the first thing to change if it costs too much there (stop the loops more than two steps from the present speed and restart them in phase).
