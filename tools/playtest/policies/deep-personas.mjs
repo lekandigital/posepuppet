@@ -18,6 +18,7 @@
 //             temple → a slow turn round it → past the ruined wall → up to open water
 //   'column'  straight at a standing column at half its height, held for G.seconds (a solid must stop or turn it)
 //   'pillar'  straight at one of the temple's pillars from outside
+//   'wall'    straight at the ruined wall (a target wide enough to be hit at the burst's nine metres a second)
 //   'roof'    under the temple's roof, then the climb held (the roof must hold it down)
 //   'bed'     the dive held all the way down over open sand, then held on (the bed must hold it up)
 // What it measured is in mem (legs, the deepest point, the least water under the body and to stone,
@@ -35,8 +36,11 @@ const DIVER = function (s, t, mem, P, G) {
   const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const A = s.arcade;
-  if (!A || !A.deep) return { tag: 'no underwater layer', done: true };
-  const D = A.deep, Rn = A.ruins, V = A.verb;
+  if (!A) return { tag: 'no arcade layer', done: true };
+  // (with ?deep=off there is no `deep` block: the same route is then swum on what the parent build offers, by the
+  // host's own depth reading, so the two can be compared)
+  const D = A.deep || { off: true, on: false, depth: -s.y, bed: (s.depthHere ?? 0) + s.y, bodyBed: 99, stone: 99, touches: 0, pushes: 0 };
+  const Rn = A.ruins, V = A.verb;
   const keys = P.input === 'keys';
   if (mem.i === undefined) {
     Object.assign(mem, { i: 0, legAt: t, legs: [], maxDepth: 0, minBed: 99, minBodyBed: 99, minStone: 99, minEye: 99, minBoom: 1, touches0: D.touches || 0, pushes0: D.pushes || 0, blocked: [], through: false, holdAt: null, said: {}, seq: 0, trail: [], stuckS: 0, deepS: 0, layerOn: [], startT: null, floorHit: null, speedAtBed: [] });
@@ -91,6 +95,10 @@ const DIVER = function (s, t, mem, P, G) {
         { tag: 'line up on the pillar', x: T.x + Math.sin(T.heading + Math.PI + Math.PI / 8) * 18, z: T.z + Math.cos(T.heading + Math.PI + Math.PI / 8) * 18, clear: 2, r: 2.5 },
         { tag: 'straight at the pillar', x: T.x + Math.sin(T.heading + Math.PI + Math.PI / 8) * 4.9, z: T.z + Math.cos(T.heading + Math.PI + Math.PI / 8) * 4.9, clear: 2, r: 0.1, press: G.seconds || 5, fast: !!G.fast },
       ],
+      wall: Rn.ruin ? [
+        { tag: 'line up on the ruined wall', x: Rn.ruin.x - 17, z: Rn.ruin.z - 12, clear: 2.2, r: 3 },
+        { tag: 'straight at the ruined wall', x: Rn.ruin.x, z: Rn.ruin.z, clear: 2.2, r: 0.1, press: G.seconds || 5, fast: !!G.fast },
+      ] : [],
       roof: [
         { tag: 'down to the temple', x: T.in.x, z: T.in.z - 6, clear: 1.6, r: 2.5 },
         { tag: 'under the roof', x: T.x, z: T.z, clear: 1.8, r: 1.2, slow: true },
@@ -110,6 +118,11 @@ const DIVER = function (s, t, mem, P, G) {
   if (typeof D.stone === 'number') mem.minStone = Math.min(mem.minStone, D.stone);
   if (D.cam) { mem.minEye = Math.min(mem.minEye, D.cam.eye); mem.minBoom = Math.min(mem.minBoom, D.cam.boom); }
   if (D.on) mem.deepS += 1 / 30;
+  mem.floor = Rn.temple.floor;
+  if (D.min) mem.cum = D.min; // the page's own minima over every frame (a look 30 times a second can miss a touch)
+  mem.layerOff = !!D.off; mem.touches = (D.touches || 0) - mem.touches0; mem.pushes = (D.pushes || 0) - mem.pushes0; mem.worstPen = D.worstPen || 0; mem.roofRefused = D.roofRefused || 0;
+  // how high over the bed the body was carried inside the temple's plan (a lift over the roof shows here)
+  { const T = Rn.temple; if (Math.hypot(s.x - T.x, s.z - T.z) < 3.5) { const h = s.y - T.floor; mem.inTempleMax = Math.max(mem.inTempleMax ?? -99, h); mem.inTempleMin = Math.min(mem.inTempleMin ?? 99, h); } }
   if (mem.trail.length === 0 || t - mem.trail[mem.trail.length - 1].t >= 1) mem.trail.push({ t: +t.toFixed(1), x: +s.x.toFixed(1), y: +s.y.toFixed(1), z: +s.z.toFixed(1), bed: D.bed, leg: mem.i });
 
   const leg = mem.route[mem.i];
@@ -144,23 +157,35 @@ const DIVER = function (s, t, mem, P, G) {
     else { const err = D.bed - leg.clear; pitchWant = clamp(err * 0.45, -0.9, 1.1); }
     if (leg.slow) swim = dist > 2 ? 0.6 : 0.35;
     if (leg.coast) swim = 0.3;
+    // the pace a person keeps: slower where the way is narrow, slower still to come round a tight turn
+    // (the dolphin turns in half the room at half the speed), the full pace in open water
+    mem.pace = leg.fast ? 99 : leg.slow ? 2.6 : leg.coast ? 2.0 : Math.abs(turn) > 0.7 ? 2.8 : dist < 6 ? 3.6 : 5.4;
   }
-  // stuck: no progress for a while (reported, and the leg is given up)
+  // stuck: no progress for a second (reported). A person held up against stone turns away and comes round
+  // again: so does the diver (a turn held one way for a second and a half, the other way the next time)
   const moved = mem.lastP ? Math.hypot(s.x - mem.lastP.x, s.z - mem.lastP.z, s.y - mem.lastP.y) : 1;
-  if (!mem.lastP || t - mem.lastP.t > 1) { if (mem.lastP && moved < 0.25 && leg.hold === undefined && leg.press === undefined) mem.stuckS += t - mem.lastP.t; mem.lastP = { x: s.x, y: s.y, z: s.z, t }; }
+  if (!mem.lastP || t - mem.lastP.t > 1) {
+    if (mem.lastP && moved < 0.25 && leg.hold === undefined && leg.press === undefined) { mem.stuckS += t - mem.lastP.t; mem.awayUntil = t + 1.5; mem.awaySide = -(mem.awaySide || -1); mem.turnedAway = (mem.turnedAway || 0) + 1; }
+    mem.lastP = { x: s.x, y: s.y, z: s.z, t };
+  }
+  if (mem.awayUntil && t < mem.awayUntil && leg.hold === undefined && leg.press === undefined) { turn = mem.awaySide * 1.2; swim = 1; }
+  // near the surface the climb is eased off, so that coming up is not a leap (holding the climb through the surface
+  // is the old breach, as it always was)
+  if (pitchWant !== null && pitchWant < 0 && s.y > -5 && !leg.climb) pitchWant = Math.max(pitchWant, -0.35 * Math.min(1, (-s.y - 1.2) / 3.8));
 
   const steerSign = s.steer ?? 1;
   if (keys) {
     const k = [];
     // turn: tap toward the bearing (a key is all or nothing; small errors are left alone)
     const tr = turn * steerSign;
-    if (Math.abs(turn) > 0.07) k.push(tr > 0 ? 'KeyD' : 'KeyA');
+    if (Math.abs(turn) > (leg.press !== undefined ? 0.02 : 0.07)) k.push(tr > 0 ? 'KeyD' : 'KeyA'); // (aimed with care when the point is to hit something)
     if (pitchWant !== null) {
       const e = pitchWant - s.pitch;
       if (e > 0.1) k.push('KeyW'); else if (e < -0.1) k.push('KeyS');
     }
-    if (brake) k.push('KeyX');
-    else if (swim >= 0.5 || (swim > 0 && Math.floor(t * 2) % 2 === 0)) k.push('Space'); // (slow: Space on and off)
+    const pace = mem.pace ?? 5.4;
+    if (brake || (leg.hold === undefined && s.speed > pace + 2.2)) k.push('KeyX'); // (the brake, to come down from a fast run)
+    else if (swim > 0 && s.speed < pace) k.push('Space'); // (Space while under the pace: on and off, as a hand does)
     if (leg.fast) k.push('ShiftLeft');
     return { tag: leg.tag, keys: k, noBody: true };
   }
@@ -174,7 +199,9 @@ const DIVER = function (s, t, mem, P, G) {
   }
   const leanX = clamp(steerSign * turn * 14, -8, 8);
   const pose = brake ? {} : { leanX, leanY };
-  const kick = swim > 0 && !brake ? { hz: P.kick.hz * (swim < 0.5 ? 0.7 : 1), amp: P.kick.amp * (swim < 0.7 ? 0.7 : 1) } : undefined;
+  // a body keeps its pace by kicking or gliding (a steady rhythm at speed builds the surge: nine metres a second
+  // is no pace for a doorway)
+  const kick = swim > 0 && !brake && s.speed < (mem.pace ?? 5.4) ? { hz: P.kick.hz, amp: P.kick.amp } : undefined;
   return { tag: leg.tag, pose, kick, point: point && !brake };
 };
 
@@ -198,9 +225,61 @@ export function summary(mem) {
     'seconds in the deep layer': f(mem.deepS, 1),
     'the layer (on / off, depth)': (mem.layerOn ?? []).map((l) => `${l.on ? 'on' : 'off'} ${l.depth} m @${l.t}`).join(', '),
     'under the temple roof': !!mem.through,
+    'height over the temple floor while inside its plan (m, least to most; the roof\'s underside is 4.7)': mem.inTempleMin !== undefined ? `${f(mem.inTempleMin, 1)} to ${f(mem.inTempleMax, 1)}` : 'never inside',
+    'touches of stone / corrections out of stone / deepest overlap before one (m)': `${mem.touches ?? 0} / ${mem.pushes ?? 0} / ${f(mem.worstPen ?? 0, 3)}`,
+    'the page\'s own minima over every frame': mem.cum ? `stone ${mem.cum.stone} m, bed ${mem.cum.bodyBed} m, eye ${mem.cum.eye} m, boom ${mem.cum.boom}, deepest ${mem.cum.maxDepth} m` : '(none: the layer is off)',
     'legs given up (blocked)': (mem.blocked ?? []).length ? mem.blocked : 0,
+    'times held up and turned away': mem.turnedAway ?? 0,
     'seconds without moving (outside a pause)': f(mem.stuckS, 1),
     'leaps': mem.leapt ?? 0,
     'bursts': mem.bursts ?? 0,
+  };
+}
+
+/** the verdict of a route, from what the diver measured (a negative passes when the solid held) */
+export function verdict(mem, route, body) {
+  const c = mem.cum || {}, blocked = (mem.blocked ?? []).length;
+  const stone = typeof c.stone === 'number' ? c.stone : mem.minStone, bodyBed = typeof c.bodyBed === 'number' ? c.bodyBed : mem.minBodyBed;
+  const fail = [];
+  if (mem.layerOff) fail.push('the underwater layer is off (deep=off): this is the parent build\'s behaviour');
+  if (!mem.said || !mem.said.done) fail.push(`the route was not finished (at leg ${mem.i ?? 0}: ${(mem.route && mem.route[mem.i] && mem.route[mem.i].tag) || '?'})`);
+  if (stone < 0) fail.push(`a part of the body was ${(-stone).toFixed(2)} m inside stone`);
+  if (bodyBed < 0.03) fail.push(`a part of the body came within ${bodyBed.toFixed(2)} m of the bed`);
+  if (route === 'tour') {
+    if (blocked) fail.push(`${blocked} leg(s) given up: ${mem.blocked.map((b) => b.leg).join(', ')}`);
+    if (!mem.through) fail.push('it did not pass under the temple roof');
+    if (mem.maxDepth < -mem.floor - 2) fail.push(`deepest ${mem.maxDepth.toFixed(1)} m: not within 2 m of the basin floor (${(-mem.floor).toFixed(1)} m)`);
+    const leaps = mem.leapt ?? 0, allowed = body === 'keys' ? 0 : 2; // a body's sea trial has one leap in it; its climb out may end in one
+    if (leaps > allowed) fail.push(`${leaps} leaps (at most ${allowed} expected)`);
+    return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: the tour in ${(mem.legs ?? []).reduce((a, l) => a + l.s, 0).toFixed(0)} s, to ${mem.maxDepth.toFixed(1)} m (the basin floor is ${(-mem.floor).toFixed(1)} m), under the roof, no leg given up; least water to stone ${Number(stone).toFixed(2)} m, under the body ${Number(bodyBed).toFixed(2)} m`;
+  }
+  if (route === 'column' || route === 'pillar' || route === 'wall') {
+    if (!(mem.touches > 0)) fail.push('it never met the stone (the line missed)');
+    return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: held against the ${route} for ${(mem.legs ?? []).slice(-1)[0]?.s ?? '?'} s: never inside it (least water to stone ${Number(stone).toFixed(2)} m), ${mem.touches} touch(es), ${mem.pushes} correction(s)`;
+  }
+  if (route === 'roof') {
+    if (mem.inTempleMax === undefined) fail.push('it never got inside the temple');
+    else if (mem.inTempleMax > 4.6) fail.push(`inside the temple's plan it was ${mem.inTempleMax.toFixed(1)} m over the floor: through or over the roof (underside 4.7 m)`);
+    return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: the climb held under the roof: never higher than ${mem.inTempleMax.toFixed(1)} m over the floor inside the temple (underside 4.7 m), never inside stone (${Number(stone).toFixed(2)} m)`;
+  }
+  if (route === 'bed') {
+    return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: the dive held to the bed and on: deepest ${mem.maxDepth.toFixed(1)} m, least water under the body ${Number(bodyBed).toFixed(2)} m, under the reference point ${Number(mem.minBed).toFixed(2)} m`;
+  }
+  return fail.length ? `FAIL: ${fail.join('; ')}` : 'PASS';
+}
+
+/** a policy object for a route and a body (the files beside this one are one line each) */
+export function deepPolicy(name, body, route, o = {}) {
+  const B = BODIES[body];
+  return {
+    name,
+    describe: o.describe,
+    seconds: o.seconds ?? 170,
+    ...(body === 'keys' ? { persona: 'keyboard' } : {}),
+    ...(o.flags ? { flags: o.flags } : {}),
+    state: ['deep', 'ruins', 'verb', 'bus'],
+    performer: B.performer,
+    policy: diverFor(body, { route, seconds: o.press ?? 6, fast: !!o.fast }),
+    score({ mem }) { return { ...summary(mem), verdict: verdict(mem, route, body) }; },
   };
 }

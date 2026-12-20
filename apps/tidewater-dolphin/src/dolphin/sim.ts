@@ -269,10 +269,14 @@ export const DEEP_SIM = {
   SKIN: 0.05,                // water kept between the body and stone
   TOUCH: 0.04,               // a sphere this close beyond its skin is touching (velocity into the stone is removed)
   GROUND_SKIN: 0.10,         // water kept between any part of the body and the bed
-  PUSH_ITERS: 4,
+  PUSH_ITERS: 8,
+  EASE_OUT_M: 0.012,         // a held body is eased out of a pinch this far a step (1.4 m/s)
+  BACK_OUT_M: 0.4,           // a body the pushes cannot free (a pinch narrower than itself) is backed out tail first, this far at most
   KEEP: 0.85,                // tangential speed kept at the first touch (as SIM.CONTACT_KEEP)
   ENTRY_MIN: 0.2,            // m/s into the stone that counts as an impact
   PITCH_RATE: 0.5,           // rad/s the nose eases away from stone above or below it
+  PITCH_OVER: 1.0,           // … and this much faster than the player's own full order turns it in
+  NOSE_FLARE_M: 0.7,         // the nose within this of stone below or above it: the flare (the solid volumes know distances this far)
   YAW_ASSIST: 0.9,           // rad/s Full Assist turns the nose along a wall it is pressed against (no turn input held)
   ROOF_REACH_M: 30,          // a leap is refused under stone this close above
 } as const;
@@ -292,6 +296,8 @@ export interface DeepState {
   /** touches begun; steps on which the body had to be moved out of stone, and off the bed; the deepest overlap with
    *  stone ever found before the body was moved (how much the position correction, not the slide, had to do) */
   touches: number; pushes: number; bedPushes: number; worstPenM: number;
+  /** times the body was backed out of a pinch tail first, and steps on which it was held as it was (no way to move or turn that was not into stone) */
+  backOuts: number; holds: number; easedOut: number;
   /** the last touch: where, the way out, which sphere */
   last: { x: number; y: number; z: number; nx: number; ny: number; nz: number; sphere: number; t: number };
   /** least water between the body's spheres and stone, and between them and the bed, as the last step left
@@ -422,6 +428,9 @@ export class SwimSim {
   /** Tidewater 19 (underwater): null (the default) = every path below is the one it always was. */
   deep: DeepState | null = null;
   private readonly bodyP = new Float64Array(DEEP_SIM.BODY.length * 3);
+  /** the ways out of every sphere that is touching stone this step (x, y, z each), for the anti-wedge */
+  private readonly touchN = new Float64Array(DEEP_SIM.BODY.length * 3);
+  private touchCount = 0;
   private readonly tmpN = { x: 0, y: 0, z: 0 };
 
   constructor(readonly sampler: WorldSampler) {
@@ -474,7 +483,7 @@ export class SwimSim {
   private static freshDeep(world: DeepWorld): DeepState {
     return {
       world, on: false, relax: 0, lostS: 0, touching: false,
-      touches: 0, pushes: 0, bedPushes: 0, worstPenM: 0,
+      touches: 0, pushes: 0, bedPushes: 0, worstPenM: 0, backOuts: 0, holds: 0, easedOut: 0,
       last: { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, sphere: -1, t: -1 },
       solidClearM: Infinity, groundClearM: Infinity, roofRefused: 0,
     };
@@ -515,22 +524,43 @@ export class SwimSim {
    * goes into the stone is removed (the slide law, as at the seabed), so pressing on a wall is a glide
    * along it and a head-on meeting is a stop. The first touch costs a little speed.
    */
-  private touchSolids(intent: SwimIntent, dt: number): void {
+  private touchSolids(intent: SwimIntent, dt: number, wx: number, wy: number, wz: number): void {
     const deep = this.deep!, s = this.state, D = DEEP_SIM, B = D.BODY, n = this.tmpN;
     const P = this.placeBody();
     let touching = false;
     let fnx = 0, fny = 0, fnz = 0, deepest = -Infinity, which = -1;
     let into = 0;
-    for (let i = 0; i < B.length; i++) {
+    this.touchCount = 0;
+    // (wx, wy, wz) is where the body is trying to go this step (its heading at its speed, and any sink or float).
+    // What the stone refuses of it is taken off, sphere by sphere, twice round (a corner is two refusals).
+    let refused = false;
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < B.length; i++) {
       const r = B[i]![2];
       const d = deep.world.solid(P[i * 3]!, P[i * 3 + 1]!, P[i * 3 + 2]!, n);
+      if (pass === 0 && i === 0 && d < D.NOSE_FLARE_M) {
+        // the flare over stone, as over the bed: as the water between the nose and stone below it (or above
+        // it) runs out, the nose may point at it only in proportion, so a dive held onto a roof or a slab
+        // ends level along it, and a climb held under a roof ends level under it
+        const k = clamp((d - r - D.SKIN - D.TOUCH) / (D.NOSE_FLARE_M - r - D.SKIN - D.TOUCH), 0, 1);
+        if (n.y > 0.5 && s.pitch > SIM.PITCH_MAX * k) s.pitch = Math.max(SIM.PITCH_MAX * k, s.pitch - D.FLARE_RATE * dt);
+        else if (n.y < -0.5 && s.pitch < -SIM.PITCH_MAX * k) s.pitch = Math.min(-SIM.PITCH_MAX * k, s.pitch + D.FLARE_RATE * dt);
+      }
       if (d >= r + D.SKIN + D.TOUCH) continue;
+      const wDotN = wx * n.x + wy * n.y + wz * n.z;
+      if (wDotN < 0) { wx -= n.x * wDotN; wy -= n.y * wDotN; wz -= n.z * wDotN; refused = true; }
+      if (pass > 0) continue;
       touching = true;
+      this.touchN[this.touchCount * 3] = n.x; this.touchN[this.touchCount * 3 + 1] = n.y; this.touchN[this.touchCount * 3 + 2] = n.z; this.touchCount++;
       const vDotN = s.wvx * n.x + s.wvy * n.y + s.wvz * n.z;
       if (vDotN < 0) { s.wvx -= n.x * vDotN; s.wvy -= n.y * vDotN; s.wvz -= n.z * vDotN; if (-vDotN > into) into = -vDotN; }
       const pen = r + D.SKIN - d;
       if (pen > deepest) { deepest = pen; fnx = n.x; fny = n.y; fnz = n.z; which = i; }
     }
+    // Pressed into stone, the body moves as its heading runs ALONG the stone and no faster: square on it is
+    // still, a corner is still, a glancing meeting is nearly the whole speed. (Left to itself the velocity's
+    // chase of the heading restores the full speed along whatever direction is left over, so a dolphin
+    // nose-on to a wall slid along it sideways at five metres a second: seen in the corner test, 2026-12-20.)
+    if (refused) { s.wvx = wx; s.wvy = wy; s.wvz = wz; }
     if (touching) {
       if (!deep.touching) {
         deep.touches++;
@@ -550,7 +580,9 @@ export class SwimSim {
         if (Math.abs(fny) > 0.5) {
           const at = (p: number): number => Math.sin(s.yaw) * Math.cos(p) * fnx - Math.sin(p) * fny + Math.cos(s.yaw) * Math.cos(p) * fnz;
           const dir = at(s.pitch + 1e-3) - at(s.pitch - 1e-3) > 0 ? 1 : -1;
-          s.pitch = clamp(s.pitch + dir * D.PITCH_RATE * dt, -SIM.PITCH_MAX, SIM.PITCH_MAX);
+          // (faster than the player's own order turns it in, so a dive held onto a roof ends level along
+          // the roof, as it does along the bed, and a climb held under one ends level under it)
+          s.pitch = clamp(s.pitch + dir * (D.PITCH_RATE + Math.abs(intent.pitch) * (SIM.PITCH_RATE + D.PITCH_OVER)) * dt, -SIM.PITCH_MAX, SIM.PITCH_MAX);
         } else if (this.assist === 'full' && Math.abs(intent.roll) < 0.1 && !intent.autopilot) {
           // turn toward whichever way along the wall is nearer the heading (dead on: the right hand)
           const side = Math.cos(s.yaw) * fnx - Math.sin(s.yaw) * fnz;
@@ -565,7 +597,7 @@ export class SwimSim {
    * After the step has moved the body: no sphere is left inside stone or the bed. The whole body is
    * moved out along the way out of whichever sphere is deepest, a few times over (a corner takes two).
    */
-  private clearSolids(): void {
+  private clearSolids(x0 = NaN, y0 = NaN, z0 = NaN, yaw0 = 0, pitch0 = 0, roll0 = 0): void {
     const deep = this.deep!, s = this.state, D = DEEP_SIM, B = D.BODY, n = this.tmpN;
     let stone = false, bed = false, worst = 0;
     let solidLeast = Infinity, groundLeast = Infinity;
@@ -591,6 +623,59 @@ export class SwimSim {
       s.x += nx * pen; s.y += ny * pen; s.z += nz * pen;
       const vDotN = s.wvx * nx + s.wvy * ny + s.wvz * nz;
       if (vDotN < 0) { s.wvx -= nx * vDotN; s.wvy -= ny * vDotN; s.wvz -= nz * vDotN; }
+    }
+    if (solidLeast < D.SKIN - 0.02) {
+      // The pushes did not free it: a pinch narrower than the body, the ways out of its two sides fighting.
+      // It came in nose first, so the water it came through is behind it: it is backed out along its own
+      // length until it is clear (never forward, never through).
+      const fx = Math.sin(s.yaw) * Math.cos(s.pitch), fy = -Math.sin(s.pitch), fz = Math.cos(s.yaw) * Math.cos(s.pitch);
+      const bx = s.x, by = s.y, bz = s.z;
+      let freed = false;
+      for (let b = 0.05; b <= D.BACK_OUT_M + 1e-9; b += 0.05) {
+        s.x = bx - fx * b; s.y = by - fy * b; s.z = bz - fz * b;
+        const P = this.placeBody();
+        let least = Infinity;
+        for (let i = 0; i < B.length; i++) { const d = deep.world.solid(P[i * 3]!, P[i * 3 + 1]!, P[i * 3 + 2]!, n) - B[i]![2]; if (d < least) least = d; }
+        if (least >= D.SKIN - 0.005) { solidLeast = least; freed = true; break; }
+      }
+      if (!freed) { s.x = bx; s.y = by; s.z = bz; } else { s.wvx = 0; s.wvy = 0; s.wvz = 0; deep.backOuts++; }
+    }
+    if (solidLeast < D.SKIN - 0.02 && x0 === x0) {
+      // Still not free: the turn itself is what swept a part of the body into stone (a body pinched, turning).
+      // If where and how it was at the start of this step was better, it stays exactly so for this step: it
+      // does not move and it does not turn into the stone. (A body that STARTED worse, put inside stone or
+      // with a structure switched on around it, keeps what the pushes gained and works its way out.)
+      const ax = s.x, ay = s.y, az = s.z, ayaw = s.yaw, apitch = s.pitch, aroll = s.roll;
+      s.x = x0; s.y = y0; s.z = z0; s.yaw = yaw0; s.pitch = pitch0; s.roll = roll0;
+      const P = this.placeBody();
+      let was = Infinity;
+      for (let i = 0; i < B.length; i++) { const d = deep.world.solid(P[i * 3]!, P[i * 3 + 1]!, P[i * 3 + 2]!, n) - B[i]![2]; if (d < was) was = d; }
+      if (was > solidLeast + 1e-4) {
+        solidLeast = was; s.wvx = 0; s.wvy = 0; s.wvz = 0; deep.holds++;
+        // …and from there it is eased out of the pinch, a centimetre a step, whichever of three ways opens the
+        // most water round it: back along its own length (the way it came), straight up, or the way the
+        // stone it is touching points. Never left held: a body that cannot turn can always slip out.
+        const f0x = Math.sin(yaw0) * Math.cos(pitch0), f0y = -Math.sin(pitch0), f0z = Math.cos(yaw0) * Math.cos(pitch0);
+        let mx = 0, my = 0, mz = 0;
+        for (let i = 0; i < this.touchCount; i++) { mx += this.touchN[i * 3]!; my += this.touchN[i * 3 + 1]!; mz += this.touchN[i * 3 + 2]!; }
+        const ml = Math.hypot(mx, my, mz);
+        let bestX = x0, bestY = y0, bestZ = z0, best = was;
+        for (let c = 0; c < 3; c++) {
+          let cx = -f0x, cy = -f0y, cz = -f0z;
+          if (c === 1) { cx = 0; cy = 1; cz = 0; } else if (c === 2) { if (ml < 0.2) continue; cx = mx / ml; cy = my / ml; cz = mz / ml; }
+          s.x = x0 + cx * D.EASE_OUT_M; s.y = y0 + cy * D.EASE_OUT_M; s.z = z0 + cz * D.EASE_OUT_M;
+          const Q = this.placeBody();
+          let least = Infinity;
+          for (let i = 0; i < B.length; i++) {
+            const d = deep.world.solid(Q[i * 3]!, Q[i * 3 + 1]!, Q[i * 3 + 2]!, n) - B[i]![2];
+            const g = Q[i * 3 + 1]! - deep.world.groundAt(Q[i * 3]!, Q[i * 3 + 2]!) - B[i]![2] - D.GROUND_SKIN + D.SKIN;
+            if (d < least) least = d; if (g < least) least = g;
+          }
+          if (least > best + 1e-5) { best = least; bestX = s.x; bestY = s.y; bestZ = s.z; }
+        }
+        s.x = bestX; s.y = Math.min(bestY, SIM.SURFACE_Y); s.z = bestZ;
+        if (best > was) { solidLeast = best; deep.easedOut++; }
+      } else { s.x = ax; s.y = ay; s.z = az; s.yaw = ayaw; s.pitch = apitch; s.roll = aroll; }
     }
     deep.solidClearM = solidLeast;
     deep.groundClearM = groundLeast;
@@ -887,6 +972,7 @@ export class SwimSim {
       groundAt = deep.world.groundAt;
     }
 
+    const yaw0 = s.yaw, pitch0 = s.pitch, roll0 = s.roll;
     // step-start position (cp05: actual-displacement speed for anti-wedge)
     const px0 = s.x;
     const py0 = s.y;
@@ -1108,8 +1194,8 @@ export class SwimSim {
           const pc = this.contactAt(px, s.y, pz, probe, groundAt);
           if (pc) normals.push(pc);
         }
-        // (deep: stone the body is touching is a wall of the wedge too)
-        if (deep && deep.touching) normals.push({ nx: deep.last.nx, ny: deep.last.ny, nz: deep.last.nz, d: 0 });
+        // (deep: every piece of stone the body was touching on the last step is a wall of the wedge too)
+        if (deep && deep.touching) for (let i = 0; i < this.touchCount; i++) normals.push({ nx: this.touchN[i * 3]!, ny: this.touchN[i * 3 + 1]!, nz: this.touchN[i * 3 + 2]!, d: 0 });
         let separated = false;
         for (let a = 0; a < normals.length && !separated; a++) {
           for (let b = a + 1; b < normals.length; b++) {
@@ -1150,7 +1236,7 @@ export class SwimSim {
     }
 
     // Tidewater 19 (opt-in): the ruins. Velocity into stone a body sphere is touching is removed.
-    if (deep) this.touchSolids(intent, dt);
+    if (deep) this.touchSolids(intent, dt, dx, dy, dz);
 
     // step velocity (containment modifies the step's copy, as the dolphin
     // original did with its per-step velocity)
@@ -1257,7 +1343,7 @@ export class SwimSim {
     s.x = nx2;
     s.y = ny2;
     s.z = nz2;
-    if (deep) this.clearSolids(); // no part of the body is left in stone or in the bed
+    if (deep) this.clearSolids(px0, py0, pz0, yaw0, pitch0, roll0); // no part of the body is left in stone or in the bed
     this.lastDispSpeed = Math.hypot(s.x - px0, s.y - py0, s.z - pz0) / dt;
   }
 
