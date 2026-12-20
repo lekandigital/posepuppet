@@ -37,6 +37,21 @@ export const LAUNCH = {
   /** seconds from the player's push to leaving the ground */
   windUp: 0.25,
 };
+/**
+ * The vault's clock, one frame on: still gathering, the frame of the push, or flying. The push is given ONCE, on the
+ * first frame at or past the wind-up, and that is remembered, not worked out.
+ * (Until 2026-12-20 it was worked out: "the push is this frame if the clock less this frame's time is under the
+ * wind-up". Fifteen frames of a sixtieth of a second add up to a hair UNDER a quarter of a second in floating point,
+ * the sixteenth less its own time comes to a quarter exactly, and the push was never given: at a steady 60 frames a
+ * second the Pteranodon gathered itself, did not leave the ground, and dropped back onto its feet. Frames of 16.7,
+ * 16.7 and 16.6 ms did the same. Found in a page on a quiet moment of the box; uneven frames had hidden it.)
+ */
+export function vaultClock(c: { t: number; pushed: boolean }, dt: number): 'gathering' | 'push' | 'flying' {
+  c.t += dt;
+  if (c.t < LAUNCH.windUp) return 'gathering';
+  if (!c.pushed) { c.pushed = true; return 'push'; }
+  return 'flying';
+}
 /** in the landing clip (the launch reversed): the reach for the ground, the touch, and standing folded */
 export const LANDING = { reachAt: 2.85, touchAt: 3.05, end: 4.5 };
 
@@ -47,6 +62,8 @@ export class PteranodonCraft extends FlyingAnimal {
   leaveText = 'Leave the Pteranodon';
   private crouch = 0;
   private launchT = 0;
+  /** the vault's clock (vaultClock) */
+  private launch = { t: 0, pushed: false };
   private launchPower = 0;
   private landT = 0;
   private landClean = true;
@@ -165,9 +182,10 @@ export class PteranodonCraft extends FlyingAnimal {
         break;
       }
       case 'launch': {
-        this.launchT += dt;
-        if (this.launchT < LAUNCH.windUp) break; // gathering: still on the surface
-        if (this.launchT - dt < LAUNCH.windUp) {
+        const due = vaultClock(this.launch, dt);
+        this.launchT = this.launch.t;
+        if (due === 'gathering') break; // still on the surface
+        if (due === 'push') {
           // the push: it leaves the surface along its heading, up at about forty degrees
           const v = 6.4 + 3.4 * this.launchPower, up = 40 * DEG;
           s.vx = Math.sin(s.psi) * v * Math.cos(up); s.vz = Math.cos(s.psi) * v * Math.cos(up); s.vy = v * Math.sin(up);
@@ -199,7 +217,7 @@ export class PteranodonCraft extends FlyingAnimal {
   }
 
   private vault(power: number, from: 'ground' | 'water'): void {
-    this.mode = 'launch'; this.launchT = 0; this.launchPower = clamp(power, 0, 1);
+    this.mode = 'launch'; this.launchT = 0; this.launch.t = 0; this.launch.pushed = false; this.launchPower = clamp(power, 0, 1);
     this.model.restart('launch').time = LAUNCH.pushAt - LAUNCH.windUp;
     this.emit('bird:vault', { species: this.species.id, craft: this.id, power: Math.round(this.launchPower * 100) / 100, from });
   }

@@ -7,6 +7,7 @@ import { G0 } from '../../../src/arcade/craft/bird/core/types';
 import { PTERANODON, FIGURES as PF, BEHAVIOUR as PB, SPAN_M, SCALE } from '../../../src/arcade/craft/bird/pteranodon/species';
 import { MONARCH, FIGURES as MF, BEHAVIOUR as MB } from '../../../src/arcade/craft/bird/butterfly/species';
 import { aloft, beatsAt, fly, mean, r2, r3 } from './_fly';
+import { LAUNCH, vaultClock } from '../../../src/arcade/craft/bird/pteranodon/Pteranodon';
 
 // ---------------------------------------------------------------- Pteranodon
 {
@@ -130,6 +131,32 @@ import { aloft, beatsAt, fly, mean, r2, r3 } from './_fly';
   ok('and turns four times more slowly at its tightest than the butterfly does at will', PTERANODON.control.turn === 'bank' && MONARCH.control.turn === 'yaw' && MONARCH.control.yawRate > 4 * (G0 * Math.tan(PTERANODON.control.bankMaxRad) / P.bestV));
   ok('the butterfly\'s beats carry its weight; the pterosaur\'s buy speed and height with muscle', MONARCH.beat.liftG > 1 && MONARCH.beat.burstW === 0 && PTERANODON.beat.liftG === 0 && PTERANODON.beat.burstW > 0);
   ok('their wing loadings differ fifty-fold', P.loading / M.loading > 45, r2(P.loading / M.loading));
+}
+
+// ---------------------------------------------------------------- the vault is given at every frame cadence
+{
+  // frame times as a browser gives them: a steady 60 (to the tenth of a millisecond and exactly), 120, 50, 30, 144, a
+  // slowed machine, and a hitch in the middle of the wind-up
+  const cadences: [string, number[]][] = [
+    ['60 a second (16.7, 16.7, 16.6 ms)', [0.0167, 0.0167, 0.0166]], ['60 a second exactly', [1 / 60]], ['16.6, 16.7, 16.7 ms', [0.0166, 0.0167, 0.0167]],
+    ['120 a second', [1 / 120]], ['8.3, 8.4, 8.3 ms', [0.0083, 0.0084, 0.0083]], ['50 a second', [1 / 50]], ['30 a second', [1 / 30]], ['144 a second', [1 / 144]],
+    ['a slowed machine (50 ms)', [0.05]], ['a hitch (16.7, 100, 16.7 ms)', [0.0167, 0.1, 0.0167]], ['a quarter of a second in one frame', [0.25]],
+  ];
+  const bad: unknown[] = [], oldBad: string[] = [];
+  for (const [name, pat] of cadences) for (let off = 0; off < pat.length; off++) {
+    const c = { t: 0, pushed: false }; let pushes = 0, at = -1, flewBefore = false, T = 0, oldPushed = false, oldFlew = false;
+    for (let i = 0; i < 400; i++) {
+      const dt = pat[(i + off) % pat.length], r = vaultClock(c, dt);
+      if (r === 'push') { pushes++; if (at < 0) at = c.t; }
+      if (r === 'flying' && pushes === 0) flewBefore = true;
+      // the test as it was written until 2026-12-20
+      T += dt; if (T >= LAUNCH.windUp && !oldPushed && !oldFlew) { if (T - dt < LAUNCH.windUp) oldPushed = true; else oldFlew = true; }
+    }
+    if (pushes !== 1 || flewBefore || at < LAUNCH.windUp || at > LAUNCH.windUp + Math.max(...pat) + 1e-9) bad.push({ name, off, pushes, at: r3(at), flewBefore });
+    if (oldFlew && !oldBad.includes(name)) oldBad.push(name);
+  }
+  ok('the vault\'s push is given once, on the first frame at or past the wind-up, at every frame cadence (60, 120, 50, 30 and 144 a second, a slowed machine, a hitch)', bad.length === 0, bad.slice(0, 3));
+  ok('  as it was written before, a steady 60 frames a second never gave it (the Pteranodon gathered itself and dropped back onto its feet)', oldBad.includes('60 a second exactly') && oldBad.includes('60 a second (16.7, 16.7, 16.6 ms)'), oldBad);
 }
 
 done();
