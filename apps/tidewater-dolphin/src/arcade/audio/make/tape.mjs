@@ -32,8 +32,9 @@ const by = new Map();
 for (const o of onsets) { if (!by.has(o.type)) by.set(o.type, []); by.get(o.type).push(o); }
 const pct = (a, q) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : null; };
 const rows = [...by.entries()].map(([type, list]) => {
-  const sched = list.map((o) => o.scheduledMs), rend = list.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs);
-  return { event: type, n: list.length, scheduledMedianMs: pct(sched, 0.5), scheduledMaxMs: Math.max(...sched), renderedMedianMs: pct(rend, 0.5), renderedP95Ms: pct(rend, 0.95), renderedMaxMs: rend.length ? Math.max(...rend) : null, over150: rend.filter((x) => x > 150).length, unmeasured: list.length - rend.length };
+  const sched = list.map((o) => o.scheduledMs), rend = list.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs), graph = list.filter((o) => o.graphMs !== null && o.graphMs !== undefined).map((o) => o.graphMs);
+  const r1 = (x) => (x === null ? null : Math.round(x * 10) / 10);
+  return { event: type, n: list.length, scheduledMedianMs: r1(pct(sched, 0.5)), scheduledMaxMs: r1(Math.max(...sched)), graphMedianMs: r1(pct(graph, 0.5)), graphMaxMs: graph.length ? r1(Math.max(...graph)) : null, renderedMedianMs: pct(rend, 0.5), renderedP95Ms: pct(rend, 0.95), renderedMaxMs: rend.length ? Math.max(...rend) : null, over150: rend.filter((x) => x > 150).length, unmeasured: list.length - rend.length };
 }).sort((a, b) => b.n - a.n);
 const withState = probes.filter((p) => p.data.state);
 if (!withState.length) { console.error('the probes in this run carry no state (an older build of the sound, whose payloads the harness trimmed)'); process.exit(1); }
@@ -43,7 +44,7 @@ const report = {
   run: src, seconds: Math.round(seconds), probes: probes.length, frames: frames.length, events: evs.length,
   device: last.state.device, sampleRate: last.state.sampleRate, own: last.state.own, silent: last.state.silent,
   lateness: rows,
-  all: { n: onsets.length, renderedMedianMs: pct(onsets.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs), 0.5), renderedP95Ms: pct(onsets.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs), 0.95), over150: onsets.filter((o) => o.renderedMs !== null && o.renderedMs > 150).length },
+  all: { n: onsets.length, measured: onsets.filter((o) => o.renderedMs !== null).length, scheduledMaxMs: Math.max(...onsets.map((o) => o.scheduledMs)), graphMedianMs: pct(onsets.filter((o) => o.graphMs != null).map((o) => o.graphMs), 0.5), graphP95Ms: pct(onsets.filter((o) => o.graphMs != null).map((o) => o.graphMs), 0.95), graphMaxMs: Math.max(...onsets.filter((o) => o.graphMs != null).map((o) => o.graphMs)), renderedMaxMs: Math.max(...onsets.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs)), renderedMedianMs: pct(onsets.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs), 0.5), renderedP95Ms: pct(onsets.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs), 0.95), over150: onsets.filter((o) => o.renderedMs !== null && o.renderedMs > 150).length },
   census: { first: census[0], last: census[census.length - 1], maxSources: Math.max(...census.map((c) => c.sources)), maxNodes: Math.max(...census.map((c) => c.nodes)), series: census.filter((_, i) => i % Math.max(1, Math.floor(census.length / 12)) === 0) },
   startedAndEnded: { started: last.state.started, ended: last.state.ended },
   parts: { seaplane: last.state.seaplane, music: last.state.music, underwater: last.state.underwater, animals: last.state.animals, rowing: last.state.rowing, voice: last.state.voice },

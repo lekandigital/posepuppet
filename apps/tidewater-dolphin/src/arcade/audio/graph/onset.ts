@@ -12,27 +12,41 @@
 
 const CODE = `
 class Onset extends AudioWorkletProcessor {
-  constructor() { super(); this.armed = 0; this.quiet = 0; this.port.onmessage = (e) => { if (e.data && e.data.arm) { this.armed = e.data.arm; } }; }
+  constructor() {
+    super(); this.armed = 0; this.deadline = 0; this.quiet = 99; this.lastRise = -1;
+    this.port.onmessage = (e) => {
+      const m = e.data; if (!m || !m.arm) return;
+      // the sound may have begun before this message arrived: a rise since the event is that onset
+      if (this.lastRise >= m.at - 0.004) this.port.postMessage({ id: m.arm, t: this.lastRise });
+      else if (this.quiet >= 8) { this.armed = m.arm; this.deadline = currentTime + 0.3; }
+      // the bus was already sounding (a bell still ringing): this onset cannot be told from it
+      else this.port.postMessage({ id: m.arm, t: null });
+    };
+  }
   process(inputs) {
     const ch = inputs[0] && inputs[0][0];
     let peak = 0;
     if (ch) for (let i = 0; i < ch.length; i++) { const v = ch[i] < 0 ? -ch[i] : ch[i]; if (v > peak) peak = v; }
     if (peak < 0.0006) this.quiet++; else {
       // a rise out of at least 20 ms of quiet is an onset
-      if (this.armed && this.quiet >= 8) { this.port.postMessage({ id: this.armed, t: currentTime, peak }); this.armed = 0; }
+      if (this.quiet >= 8) { this.lastRise = currentTime; if (this.armed) { this.port.postMessage({ id: this.armed, t: currentTime }); this.armed = 0; } }
       this.quiet = 0;
     }
+    if (this.armed && currentTime > this.deadline) { this.port.postMessage({ id: this.armed, t: null }); this.armed = 0; }
     return true;
   }
 }
 registerProcessor('tw-onset', Onset);
 `;
 
-export interface OnsetResult { type: string; id: string; scheduledMs: number; renderedMs: number | null }
+/** scheduledMs: the event's publication to the call that started the sound. graphMs: to the first samples of it in the
+ *  graph (context time). renderedMs: to when the browser estimates those samples reach the output device (its own
+ *  estimate of the device's delay is in this one). null: the bus was already sounding, so the onset could not be told. */
+export interface OnsetResult { type: string; id: string; scheduledMs: number; graphMs: number | null; renderedMs: number | null }
 
 export class OnsetProbe {
   private node: AudioWorkletNode | null = null;
-  private pending = new Map<number, { type: string; id: string; ms: number; sched: number }>();
+  private pending = new Map<number, { type: string; id: string; ms: number; sched: number; at: number }>();
   private seq = 0;
   readonly results: OnsetResult[] = [];
   ready = false;
@@ -43,7 +57,7 @@ export class OnsetProbe {
     ctx.audioWorklet.addModule(url).then(() => {
       this.node = new AudioWorkletNode(ctx, 'tw-onset', { numberOfInputs: 1, numberOfOutputs: 0 });
       this.tapped.connect(this.node);
-      this.node.port.onmessage = (e: MessageEvent) => this.heard(e.data as { id: number; t: number });
+      this.node.port.onmessage = (e: MessageEvent) => this.heard(e.data as { id: number; t: number | null });
       this.ready = true;
     }).catch(() => { /* no worklets here: scheduling is still measured */ });
   }
@@ -52,21 +66,25 @@ export class OnsetProbe {
   arm(type: string, id: string, eventMs: number, scheduledMs: number): void {
     if (!this.node) return;
     const n = ++this.seq;
-    this.pending.set(n, { type, id, ms: eventMs, sched: scheduledMs });
-    this.node.port.postMessage({ arm: n });
-    if (this.pending.size > 8) { const first = this.pending.keys().next().value as number; const p = this.pending.get(first)!; this.pending.delete(first); this.push({ type: p.type, id: p.id, scheduledMs: p.sched, renderedMs: null }); }
+    const at = this.ctx.currentTime;
+    this.pending.set(n, { type, id, ms: eventMs, sched: scheduledMs, at });
+    this.node.port.postMessage({ arm: n, at });
+    if (this.pending.size > 8) { const first = this.pending.keys().next().value as number; const p = this.pending.get(first)!; this.pending.delete(first); this.push({ type: p.type, id: p.id, scheduledMs: p.sched, graphMs: null, renderedMs: null }); }
   }
 
-  private heard(m: { id: number; t: number }): void {
+  private heard(m: { id: number; t: number | null }): void {
     const p = this.pending.get(m.id);
     if (!p) return;
     this.pending.delete(m.id);
+    if (m.t === null) { this.push({ type: p.type, id: p.id, scheduledMs: p.sched, graphMs: null, renderedMs: null }); return; }
     // context time to the page's clock
     const ts = this.ctx.getOutputTimestamp ? this.ctx.getOutputTimestamp() : null;
     const at = ts && typeof ts.contextTime === 'number' && typeof ts.performanceTime === 'number' && ts.performanceTime > 0
       ? ts.performanceTime + (m.t - ts.contextTime) * 1000
       : performance.now() - (this.ctx.currentTime - m.t) * 1000;
-    this.push({ type: p.type, id: p.id, scheduledMs: p.sched, renderedMs: Math.round((at - p.ms) * 10) / 10 });
+    // in the graph: the context's own clock from the start call to the first samples, on top of the scheduling
+    const graphMs = Math.round((p.sched + Math.max(0, m.t - p.at) * 1000) * 10) / 10;
+    this.push({ type: p.type, id: p.id, scheduledMs: p.sched, graphMs, renderedMs: Math.round((at - p.ms) * 10) / 10 });
   }
 
   private push(r: OnsetResult): void { this.results.push(r); if (this.results.length > 400) this.results.shift(); }
