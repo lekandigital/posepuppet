@@ -98,7 +98,7 @@ for (const f of [...readdirSync(join(SRC, 'parts')).map((n) => join(SRC, 'parts'
   for (const m of text.matchAll(/['`]((?:move|water|progress|music|sea|wind|air|eng|oar|ptero|meadow|under|world|voice)\.[A-Za-z0-9_.${}]+)['`]/g)) for (const id of expand(m[1])) asked.add(id);
 }
 // narration is asked for through the narrators' table (parts/voice.ts NARRATOR_SETS), not by a literal name
-asked.delete('voice.naturalist.');
+asked.delete('voice.naturalist.'); asked.delete('voice.naturalist'); // (the prefix and the group's name, which read like ids)
 for (const n of NARRATORS) for (const l of LINES) asked.add(lineId(n, l.id));
 const families = all.filter(([, s]) => !!s.meta?.family && s.meta.family !== 'shot').map(([id]) => id);
 const held = Object.keys(man.held ?? {});
