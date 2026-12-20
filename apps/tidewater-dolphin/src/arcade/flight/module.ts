@@ -223,7 +223,13 @@ export default defineModule({
       const update = p.update.bind(p), hint = p.hint.bind(p), help = p.help.bind(p);
       let wasFree = false;
       p.update = (dt, ctx, active) => {
-        if (!active) { update(dt, ctx, false); f.cmd.source = 'body'; return; }
+        if (!active) {
+          // (the craft in hand with nobody at her controls: a card that pauses the game is open. What the mouse does
+          // meanwhile is thrown away, not kept for the first frame afterwards: 07's request of 2026-12-20, nothing of the
+          // game done behind an open card)
+          if ((arcade.fleet.active as unknown) === p) mouse.dx = mouse.dy = 0;
+          update(dt, ctx, false); f.cmd.source = 'body'; return;
+        }
         // (whoever is flying her: a body's flight shows the same shadows)
         shadowsFor(core.wreck > 0 ? 0 : core.speed);
         // the sheet opens whoever is flying and whichever keys are chosen (or "use the old keys" could not be undone)
