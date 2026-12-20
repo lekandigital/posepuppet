@@ -26,7 +26,8 @@ import { Bank } from './graph/core';
 import { OnsetProbe } from './graph/onset';
 import type { Listener } from './graph/placed';
 import type { SoundManifest } from './manifest';
-import { BESIDE_TIDEWATER_DB, readSettings, type AudioSettings } from './mix';
+import { BESIDE_TIDEWATER_DB, narratorOf, readSettings, type AudioSettings, type Narrator } from './mix';
+import { narratorsIn } from './parts/voice';
 
 // Two events of sound's own, published only under ?soundProbe: a few plain numbers every five seconds, so that any
 // harness run holds the sound's census. Nobody else need listen to them.
@@ -50,7 +51,7 @@ declare module '../kernel/events' {
 /** what is read of Tidewater's own soundscape (vendor/tidewater/src/audio/SoundScape.js); never written */
 interface HostAudio { ctx?: AudioContext | null; muted?: boolean; volume?: number }
 
-/** the keys prompt 07's gear sheet binds (ui/logic/gear.ts SOUND_DEFAULTS); `world`, `voice`, `voiceOn` are read when present */
+/** the keys prompt 07's gear sheet binds (ui/logic/gear.ts SOUND_DEFAULTS); `world`, `voice`, `voiceOn` and `narrator` are read when present */
 const SECTION_DEFAULTS = { master: 1, music: 0.8, effects: 1, quieter: false, pteranodonVoice: false };
 
 export default defineModule({
@@ -90,6 +91,7 @@ export default defineModule({
       const s = readSettings(section.data);
       if (k.flags.has('soundQuiet')) s.quieter = true;
       if (k.flags.has('soundVoice')) s.voiceOn = true;
+      if (k.flags.has('soundNarrator')) s.narrator = narratorOf(k.flags.get('soundNarrator'));
       if (k.flags.has('soundPteroVoice')) s.pteranodonVoice = true;
       return s;
     };
@@ -114,6 +116,13 @@ export default defineModule({
     };
     let swim: { x: number; y: number; z: number; speed: number } | null = null;
 
+    // The manifest is read as the game loads, before there is any sound to make: it says which narrators this build
+    // can speak with, and an interface must know that before it offers the choice (a build without the second set
+    // never offers a silent one). The audio context still waits for the player's first click.
+    let manifest: SoundManifest | null = null;
+    const manifestRead: Promise<SoundManifest> = fetch(`${base}manifest.json`).then((r) => { if (!r.ok) throw new Error(`manifest.json: ${r.status}`); return r.json() as Promise<SoundManifest>; }).then((m) => (manifest = m));
+    manifestRead.catch(() => { /* said when the sound tries to start */ });
+
     const start = (): void => {
       let ctx: AudioContext | null = null;
       if (silent || k.flags.has('soundAuto')) {
@@ -126,8 +135,8 @@ export default defineModule({
       if (!ctx) return;
       phase = 'loading'; why = 'reading the manifest';
       const use = ctx;
-      fetch(`${base}manifest.json`).then((r) => { if (!r.ok) throw new Error(`manifest.json: ${r.status}`); return r.json() as Promise<SoundManifest>; }).then((manifest) => {
-        const bank = new Bank(use, manifest, base);
+      manifestRead.then((read) => {
+        const bank = new Bank(use, read, base);
         audio = new ArcadeAudio(use, bank, world, settings());
         // beside Tidewater's own soundscape: room for the sum of the two (not in a silent probe run's own context, which reaches nothing)
         if (!own) audio.setHostTrim(BESIDE_TIDEWATER_DB);
@@ -262,9 +271,14 @@ export default defineModule({
     const api = {
       get driver(): ArcadeAudio | null { return audio; },
       get onset(): OnsetProbe | null { return onset; },
+      /** the narrators this build can speak with ('george' always first; 'naturalist' only when all six of its
+       *  lines are in the manifest). Known as soon as the manifest is read, before the first click. */
+      narrators: (): Narrator[] => (manifest ? narratorsIn(manifest) : ['george']),
       /** under ?soundProbe: every five-second chunk of the last hour (tape and measurements); the last half minute when a receiver has the rest */
       record: (): Record<string, unknown>[] => record,
-      state: (): Record<string, unknown> => (audio ? { ...audio.state(), phase, faults, ...(faults ? { fault: faultWhy } : {}), own, silent, device: onset ? onset.deviceMs() : null, sampleRate: audio.core.ctx.sampleRate } : { phase, why, silent }),
+      // `narrators` is in the block from the moment the manifest is read, with or without a running context: it is
+      // what the interface reads to decide whether to offer the choice of narrator
+      state: (): Record<string, unknown> => (audio ? { ...audio.state(), narrators: api.narrators(), phase, faults, ...(faults ? { fault: faultWhy } : {}), own, silent, device: onset ? onset.deviceMs() : null, sampleRate: audio.core.ctx.sampleRate } : { phase, why, silent, narrators: api.narrators() }),
     };
     (arcade as unknown as Record<string, unknown>).audio = api;
     k.registry.state.add('audio', api.state);

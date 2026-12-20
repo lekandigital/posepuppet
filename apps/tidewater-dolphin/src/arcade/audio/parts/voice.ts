@@ -1,17 +1,31 @@
-// A voice, as an option that is OFF until Lekan says otherwise (settings.voiceOn).
+// Narration: six short spoken lines, OFF unless the player turns it on (settings.voiceOn), read by the narrator
+// the player has chosen (settings.narrator).
 //
-// A handful of short lines in the game's own words, about the world and never about the player's
-// body, phrased as invitations, tied to the outing's hard moments. The research says brief
-// invitational cues help effort in hard moments and says nothing about whether they bring anyone
-// back: this is an option to test, not an assumption.
+// A handful of lines in the game's own words, about the world and never about the player's body, phrased as
+// invitations, tied to an outing's hard moments. The research says brief invitational cues help effort in hard
+// moments and says nothing about whether they bring anyone back: this is an option to test, not an assumption.
 //
-// THE FILES DO NOT EXIST YET. The lines are spoken by ElevenLabs, and the account is on the Free
-// plan (no commercial licence): nothing is generated until Lekan has answered that
-// (COORDINATION/LEKAN.md, 2026-12-09). The wiring is complete: when files named voice.<id> are in
-// the manifest and the switch is on, the lines play. Until then this part is silent by construction.
+// THE CLIPS ARE FILES IN THE GAME. Every line is a recording made ahead of time (make/elevenlabs.py on the Mac,
+// make/generated.py on the box) and shipped in public/audio/arcade/voice/ with its record in the manifest: who
+// (which synthetic voice), with what settings, when, and what a speech recogniser heard it say. Nothing is
+// synthesised while the game runs and nothing here reaches a network.
+//
+//   narrator 'george'      the original set: the sounds voice.<id>            (group `voice`, loaded with the game)
+//   narrator 'naturalist'  the second set:   the sounds voice.naturalist.<id>  (group `voice.naturalist`, loaded the
+//                          first time narration is on with this narrator chosen)
+//
+// The rules, whoever reads:
+//   - nothing is said while narration is off, in free exploration, or to a player flying an animal or an aircraft;
+//   - at least LINE_GAP_S between two lines, so two readings never overlap;
+//   - a line that has begun is never cut by a change of narrator: the new voice reads the NEXT cue. A cue is never
+//     said again because the narrator changed;
+//   - if the chosen narrator's clip for a cue is not there (a build without that set, a file that failed to load,
+//     a set still loading), the original reads that cue, the fact is logged once, and play goes on.
+// Turning narration off, or muting, silences a line at once: that is the voice bus and the master (mix.ts, driver.ts).
 
-import { MIX } from '../mix';
+import { MIX, NARRATORS, type Narrator } from '../mix';
 import { str, type Data, type Deps, type Part } from '../driver';
+import type { Shot } from '../graph/core';
 
 export interface Line { id: string; text: string; when: string }
 
@@ -28,8 +42,23 @@ export const LINES: Line[] = [
 /** the least time between two lines, seconds */
 export const LINE_GAP_S = 25;
 
+/** where each narrator's clips are: the sound ids' prefix, and the group they are fetched as */
+export const NARRATOR_SETS: Record<Narrator, { prefix: string; group: string }> = {
+  george: { prefix: 'voice.', group: 'voice' },
+  naturalist: { prefix: 'voice.naturalist.', group: 'voice.naturalist' },
+};
+
+/** the sound a narrator reads a line with */
+export const lineId = (n: Narrator, id: string): string => `${NARRATOR_SETS[n].prefix}${id}`;
+
+/** the narrators a build can actually speak with: every one of the six lines is in its manifest. (An interface
+ *  offers only these, so a build without a set never offers a silent choice.) */
+export function narratorsIn(manifest: { sounds: Record<string, unknown> }): Narrator[] {
+  return NARRATORS.filter((n) => LINES.every((l) => lineId(n, l.id) in manifest.sounds));
+}
+
 export class Voice implements Part {
-  groups = ['voice'];
+  groups = [NARRATOR_SETS.george.group];
   private last = -99;
   private offered = false;
   private inEvent = false;
@@ -37,17 +66,44 @@ export class Voice implements Part {
   private flats = 0;
   private free = true;
   private flying = false;
+  /** the line being read, if one is */
+  private shot: Shot | null = null;
+  private asked = new Set<string>();
+  private warned = new Set<string>();
   said = 0;
+  /** cues the original read because the chosen narrator's clip was not there */
+  fellBack = 0;
+  /** the last sound read (which narrator's, which line) */
+  lastRead = '';
 
   constructor(private d: Deps) {}
 
+  /** the chosen narrator's set is fetched the first time narration is on with that narrator chosen */
+  frame(): void {
+    const s = this.d.settings();
+    if (!s.voiceOn || s.narrator === 'george') return;
+    const g = NARRATOR_SETS[s.narrator].group;
+    if (this.asked.has(g) || !this.d.bank.ids(g).length) return;
+    this.asked.add(g);
+    void this.d.bank.load(g);
+  }
+
   private say(id: string): void {
-    const d = this.d;
+    const d = this.d, s = d.settings();
     // off by default; nothing is asked of a player who is flying an animal for its own sake, or resting in an aircraft
-    if (!d.settings().voiceOn || this.free || this.flying) return;
+    if (!s.voiceOn || this.free || this.flying) return;
     if (d.now() - this.last < LINE_GAP_S) return;
-    const shot = d.play(`voice.${id}`, { lufs: MIX.line, dest: d.core.bus.voice, cat: 'voice' });
+    let sid = lineId(s.narrator, id);
+    if (s.narrator !== 'george' && !d.bank.has(sid)) {
+      // the chosen narrator cannot read this cue: the original does, and it is said once in the console why
+      const why = !d.bank.entry(sid) ? 'is not in this build' : this.asked.has(NARRATOR_SETS[s.narrator].group) ? 'has not loaded (still loading, or it failed)' : 'was not loaded yet';
+      if (!this.warned.has(sid)) { this.warned.add(sid); console.warn(`[arcade audio] narration: ${sid} ${why}; the original voice reads this cue`); }
+      this.fellBack++;
+      sid = lineId('george', id);
+    }
+    const shot = d.play(sid, { lufs: MIX.line, dest: d.core.bus.voice, cat: 'voice' });
     if (!shot) return;
+    this.shot = shot; this.lastRead = sid;
     this.last = d.now(); this.said++;
     // music gives way to a voice
     d.core.duckBus('music', 6, 2.2, 0.15, 0.8);
@@ -71,5 +127,9 @@ export class Voice implements Part {
     }
   }
 
-  state(): Record<string, unknown> { return { on: this.d.settings().voiceOn, files: LINES.filter((l) => this.d.bank.has(`voice.${l.id}`)).length, said: this.said }; }
+  state(): Record<string, unknown> {
+    const d = this.d, s = d.settings();
+    const loaded = (n: Narrator): number => LINES.filter((l) => d.bank.has(lineId(n, l.id))).length;
+    return { on: s.voiceOn, narrator: s.narrator, files: loaded('george'), naturalist: loaded('naturalist'), said: this.said, fellBack: this.fellBack, last: this.lastRead, speaking: !!this.shot && !this.shot.done };
+  }
 }

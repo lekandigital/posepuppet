@@ -12,7 +12,7 @@
 import type { Vec3 } from './acoustics';
 import { Bank, Core, Shots, type Census, type Shot, type ShotOpts } from './graph/core';
 import type { Listener } from './graph/placed';
-import { busLevels, type AudioSettings } from './mix';
+import { busLevels, type AudioSettings, type Narrator } from './mix';
 import { Animals } from './parts/animals';
 import { Moves } from './parts/moves';
 import { Music } from './parts/music';
@@ -20,7 +20,7 @@ import { Progress } from './parts/progress';
 import { Rowing } from './parts/rowing';
 import { Seaplane } from './parts/seaplane';
 import { Underwater } from './parts/underwater';
-import { Voice } from './parts/voice';
+import { narratorsIn, Voice } from './parts/voice';
 
 /** the craft the player is aboard: what it says of itself, where it is, how it moves */
 export interface CraftNow { id: string; kind: string; t: Record<string, unknown>; pos: Vec3; vel: Vec3 }
@@ -95,6 +95,9 @@ export class ArcadeAudio {
     this.list = Object.values(this.parts) as Part[];
     this.applySettings();
   }
+
+  /** the narrators this build can speak with (every line of the set is in the manifest): what an interface may offer */
+  narrators(): Narrator[] { return narratorsIn(this.bank.manifest); }
 
   /** the groups to fetch before anything can sound (the rest load when they are first wanted) */
   coreGroups(): string[] { return [...new Set(this.list.flatMap((p) => p.groups ?? []))]; }

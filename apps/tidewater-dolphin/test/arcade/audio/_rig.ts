@@ -4,6 +4,7 @@ import { ArcadeAudio, type AudioWorld, type CraftNow } from '../../../src/arcade
 import { Bank } from '../../../src/arcade/audio/graph/core';
 import type { Listener } from '../../../src/arcade/audio/graph/placed';
 import { DEFAULT_SETTINGS, type AudioSettings } from '../../../src/arcade/audio/mix';
+import type { SoundManifest } from '../../../src/arcade/audio/manifest';
 import { FakeContext, fakeFetcher, readManifest, seeded } from './_fakeaudio';
 
 export interface Rig {
@@ -16,10 +17,15 @@ export interface Rig {
   heardSince(n: number): string[];
 }
 
-export async function makeRig(settings: Partial<AudioSettings> = {}, groups: string[] | 'all' = 'all', seed = 7): Promise<Rig> {
+/** `groups`: 'all' (everything decoded, as most tests want), 'core' (only what the game fetches at its start: the rest
+ *  loads when a part first wants it, as in the game), or a list. `opts.manifest` edits this rig's own copy of the
+ *  manifest (a build without some sounds, or with labelled fixtures); `opts.failFiles` are files whose fetch fails. */
+export async function makeRig(settings: Partial<AudioSettings> = {}, groups: string[] | 'all' | 'core' = 'all', seed = 7, opts: { manifest?: (m: SoundManifest) => void; failFiles?: string[] } = {}): Promise<Rig> {
   const ctx = new FakeContext();
   const manifest = readManifest();
-  const bank = new Bank(ctx as unknown as BaseAudioContext, manifest, 'base/', fakeFetcher(manifest));
+  opts.manifest?.(manifest);
+  const fetchFake = fakeFetcher(manifest), fail = new Set(opts.failFiles ?? []);
+  const bank = new Bank(ctx as unknown as BaseAudioContext, manifest, 'base/', (url) => (fail.has(url.replace(/^base\//, '')) ? Promise.reject(new Error('a fetch made to fail by the test')) : fetchFake(url)));
   const rig = { ms: 0 } as Rig;
   rig.world = { craft: null, blocks: {}, places: { temple: { x: 120, y: -14, z: 300 } } };
   const world: AudioWorld = {
@@ -29,7 +35,7 @@ export async function makeRig(settings: Partial<AudioSettings> = {}, groups: str
     swimmer: () => (rig.world.craft ? null : { x: rig.listener.x, y: rig.listener.y, z: rig.listener.z, speed: 3 }),
   };
   const audio = new ArcadeAudio(ctx as unknown as BaseAudioContext, bank, world, { ...DEFAULT_SETTINGS, ...settings }, seeded(seed), () => rig.ms);
-  for (const g of groups === 'all' ? bank.groups() : groups) await bank.load(g);
+  for (const g of groups === 'all' ? bank.groups() : groups === 'core' ? audio.coreGroups() : groups) await bank.load(g);
   rig.ctx = ctx; rig.audio = audio; rig.manifest = manifest;
   rig.listener = { x: 0, y: 2, z: 0, vx: 0, vy: 0, vz: 0, fx: 0, fz: -1, underwater: false, depth: 0 };
   rig.emit = (type, data = {}) => {

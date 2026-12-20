@@ -68,9 +68,18 @@ export const WINGS_UNDER_GRASS_DB = 8;
  * and the key names are the ones prompt 07's gear sheet already binds (`ui/logic/gear.ts`,
  * SOUND_DEFAULTS: master, music, effects, quieter, pteranodonVoice). 07's sheet has one row for
  * "the bay, the engines, your own moves": while `world` is absent from the section it follows
- * `effects`, so that row works as labelled. `world`, `voice` and `voiceOn` are the rows asked of
+ * `effects`, so that row works as labelled. `world`, `voice`, `voiceOn` and `narrator` are the rows asked of
  * 07 in REQUESTS.md (2026-12-20); they work the moment they are written.
  */
+/**
+ * Who reads the narration. The values are what a save holds, so they do not change: 'george' is the original set
+ * (the sounds voice.<id>), 'naturalist' the second (voice.naturalist.<id>). Nothing, or anything else, is 'george':
+ * a save from before there was a choice hears what it always heard.
+ */
+export type Narrator = 'george' | 'naturalist';
+export const NARRATORS: readonly Narrator[] = ['george', 'naturalist'];
+export const narratorOf = (v: unknown): Narrator => (v === 'naturalist' ? 'naturalist' : 'george');
+
 export interface AudioSettings {
   /** everything (on top of the host's own volume and mute) */
   master: number;
@@ -79,11 +88,13 @@ export interface AudioSettings {
   quieter: boolean;
   /** narration: spoken lines. Off unless the player turns it on */
   voiceOn: boolean;
+  /** who reads them. Independent of voiceOn and of the level: it is kept while narration is off */
+  narrator: Narrator;
   /** the pteranodon's voice is unknown; the game's guess at it is OFF unless the player turns it on (Lekan, 2026-12-20) */
   pteranodonVoice: boolean;
 }
 
-export const DEFAULT_SETTINGS: AudioSettings = { master: 1, music: 0.8, effects: 1, world: 1, voice: 1, quieter: false, voiceOn: false, pteranodonVoice: false };
+export const DEFAULT_SETTINGS: AudioSettings = { master: 1, music: 0.8, effects: 1, world: 1, voice: 1, quieter: false, voiceOn: false, narrator: 'george', pteranodonVoice: false };
 
 /** what "quieter" takes off, dB */
 export const QUIETER = { engineDb: -8, musicDb: -6, windDb: -4, waterDb: -5 } as const;
@@ -103,7 +114,7 @@ export function readSettings(raw: unknown): AudioSettings {
   const b = (v: unknown, d: boolean): boolean => (typeof v === 'boolean' ? v : d);
   const D = DEFAULT_SETTINGS;
   const effects = n(r.effects, D.effects);
-  return { master: n(r.master, D.master), music: n(r.music, D.music), effects, world: n(r.world, effects), voice: n(r.voice, D.voice), quieter: b(r.quieter, D.quieter), voiceOn: b(r.voiceOn, D.voiceOn), pteranodonVoice: b(r.pteranodonVoice, D.pteranodonVoice) };
+  return { master: n(r.master, D.master), music: n(r.music, D.music), effects, world: n(r.world, effects), voice: n(r.voice, D.voice), quieter: b(r.quieter, D.quieter), voiceOn: b(r.voiceOn, D.voiceOn), narrator: narratorOf(r.narrator), pteranodonVoice: b(r.pteranodonVoice, D.pteranodonVoice) };
 }
 
 // ------------------------------------------------------------------ tempo

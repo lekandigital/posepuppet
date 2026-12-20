@@ -5,8 +5,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { ok, done } from '../_t';
 import { KIND_REQUIRED, kindLine, labelFaults, type SoundEntry, type SoundManifest } from '../../../src/arcade/audio/manifest';
-import { LINES } from '../../../src/arcade/audio/parts/voice';
-import { BODY, bodyFirst, MUSIC_BPM, startAt } from '../../../src/arcade/audio/mix';
+import { lineId, LINES } from '../../../src/arcade/audio/parts/voice';
+import { BODY, bodyFirst, MUSIC_BPM, NARRATORS, startAt } from '../../../src/arcade/audio/mix';
 import { APP, AUDIO_DIR, VENDOR_AUDIO, readManifest } from './_fakeaudio';
 
 const man = readManifest();
@@ -87,6 +87,8 @@ const expand = (id: string): string[] => {
   if (id.startsWith('eng.$')) return crafts.map((c) => id.replace(/\$\{[^}]+\}/, c));
   if (id.startsWith('music.$')) return ['bed', 'glide', 'ripple', 'swell', 'surge', 'events', 'peak'].map((s) => `music.${s}`);
   if (id.startsWith('voice.$')) return LINES.map((l) => `voice.${l.id}`);
+  // parts/voice.ts names a narrator's clips by a prefix (NARRATOR_SETS): the second set is asked for by that prefix
+  if (id === 'voice.naturalist.') return LINES.map((l) => `voice.naturalist.${l.id}`);
   return [`?${id}`];
 };
 const asked = new Set<string>();
@@ -95,10 +97,15 @@ for (const f of [...readdirSync(join(SRC, 'parts')).map((n) => join(SRC, 'parts'
   const text = readFileSync(f, 'utf8').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
   for (const m of text.matchAll(/['`]((?:move|water|progress|music|sea|wind|air|eng|oar|ptero|meadow|under|world|voice)\.[A-Za-z0-9_.${}]+)['`]/g)) for (const id of expand(m[1])) asked.add(id);
 }
+// narration is asked for through the narrators' table (parts/voice.ts NARRATOR_SETS), not by a literal name
+asked.delete('voice.naturalist.');
+for (const n of NARRATORS) for (const l of LINES) asked.add(lineId(n, l.id));
 const families = all.filter(([, s]) => !!s.meta?.family && s.meta.family !== 'shot').map(([id]) => id);
 const held = Object.keys(man.held ?? {});
 const unbuilt = [...asked].filter((id) => !man.sounds[id]);
-ok(`the code asks for ${asked.size} sounds by name; each has a file, except those held back with a reason (${unbuilt.join(', ') || 'none'})`, unbuilt.every((id) => id === 'under.whistle' || held.includes(id)) && ![...asked].some((id) => id.startsWith('?')), unbuilt);
+// the second narrator's set may be absent from a build as a whole (then the build does not offer it): never in part
+const secondAbsent = LINES.every((l) => !man.sounds[lineId('naturalist', l.id)]);
+ok(`the code asks for ${asked.size} sounds by name; each has a file, except those held back with a reason and a second narrator's set that is absent as a whole (${unbuilt.join(', ') || 'none'})`, unbuilt.every((id) => id === 'under.whistle' || held.includes(id) || (secondAbsent && id.startsWith('voice.naturalist.'))) && ![...asked].some((id) => id.startsWith('?')), unbuilt);
 const orphans = all.map(([id]) => id).filter((id) => !asked.has(id) && !families.includes(id));
 ok('every sound in the manifest is asked for by the code (no file ships that can never play)', orphans.length === 0, orphans);
 ok('a sound made and held back says why, and has no file', held.every((id) => !man.sounds[id] && (man.held![id] ?? '').length > 20), man.held);
