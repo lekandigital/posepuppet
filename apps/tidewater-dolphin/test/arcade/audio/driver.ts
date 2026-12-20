@@ -90,7 +90,7 @@ ok('and opens again after the stand', rig.audio.core.closeIn < 0.1);
   const ownDb = [17, 31, 37].map((d) => +at(own, d).toFixed(2)), otherDb = [17, 31, 37].map((d) => +at(other, d).toFixed(2));
   ok('the craft in hand is at her own level at every distance the game\'s chase camera keeps (17 m on the water, 31 and 37 m in flight); another aircraft at those distances is 1.7, 6.9 and 8.4 dB down by the law',
     ownDb.every((x) => Math.abs(x) < 0.01) && Math.abs(otherDb[0] + 1.69) < 0.05 && Math.abs(otherDb[1] + 6.9) < 0.05 && Math.abs(otherDb[2] + 8.44) < 0.05, { ownDb, otherDb });
-  ok('beyond the held distance the law goes on from there, with no step (left at her mooring, 90 m off: 6 dB down)', Math.abs(at(own, 90) + 6.02) < 0.05 && Math.abs(at(own, OWN_CRAFT_HOLD_M + 0.01)) < 0.01);
+  ok('beyond the held distance the law goes on from there, with no step (twice the held distance off: 6 dB down), and the racers\' camera at 45 m is inside it', Math.abs(at(own, 2 * OWN_CRAFT_HOLD_M) + 6.02) < 0.05 && Math.abs(at(own, OWN_CRAFT_HOLD_M + 0.01)) < 0.01 && Math.abs(at(own, 45.2)) < 0.01 && OWN_CRAFT_HOLD_M >= 50);
   own.dispose?.(); other.dispose?.();
 }
 

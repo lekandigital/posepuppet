@@ -31,8 +31,9 @@ export const MIX = {
   // played in the game and rendered from its own telemetry (2026-12-20). The engine must not be lost under the water
   // on the take-off run: at -23 / -20 / -22 the water alone after the touch was 3.7 dB over the engine at full power.
   // And the instant she leaves the water must be heard, which is the water stopping: at those levels the spray band
-  // fell 8.6 dB in a tenth of a second; 3 to 4 dB lower it fell 5.7, and only 3.0 for the M.C.72, whose engines fill
-  // that band. The second is the thing asked for first, so the water is 1 to 2 dB under where it began, not 3 to 4.
+  // was 8.6 dB down a fifth of a second after she lifted (6.6 already in the second tenth); 3 to 4 dB lower it was 5.7
+  // (3.7), and less for the M.C.72, whose engines fill that band. The second is the thing asked for first, so the
+  // water is 1 to 2 dB under where it began, not 3 to 4: 7.1 dB down from a fifth of a second on (5.1 in the second tenth).
   hullLap: -34, wash: -24.5, spray: -22, slap: -23, touch: -19, touchHard: -15, mishap: -14, shed: -21,
   // ---- wind (air): the first thing heard to change in a dive, the last thing left when the engine stops
   // (from outside it was 6 dB under the cockpit's and a closed-throttle glide measured -36 LUFS, nearly nothing: now 3 under)
@@ -151,8 +152,9 @@ export function tempoFor(perSecond: number): { bpm: number; ratio: number; words
 export const BESIDE_TIDEWATER_DB = -2.5;
 
 /** the craft the player has in hand is heard at its own level inside this many metres (graph/placed.ts: holdM): the
- *  game's chase camera is 17 m behind an aircraft on the water and up to 37 m behind her in flight */
-export const OWN_CRAFT_HOLD_M = 45;
+ *  game's chase camera is 17 m behind an aircraft on the water, up to 37 m behind the M.33 in flight and 45 m behind
+ *  the two racers at 380 km/h (measured in sorties played in the game); 60 leaves room */
+export const OWN_CRAFT_HOLD_M = 60;
 
 // ---- where in its file a sound is started
 //

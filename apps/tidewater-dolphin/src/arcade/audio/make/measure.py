@@ -199,8 +199,13 @@ def cmd_unstick(o):
     def db(a, b):
         seg = band[int(a * SR):int(b * SR)]
         return 10 * np.log10(max(np.mean(seg * seg), 1e-18))
-    res['band2to9kHz'] = {'secondBeforeDb': round(db(T - 1.0, T - 0.02), 1), 'first100msAfterDb': round(db(T + 0.1, T + 0.2), 1), 'secondAfterDb': round(db(T + 0.2, T + 1.2), 1)}
-    res['band2to9kHz']['dropDb'] = round(res['band2to9kHz']['secondBeforeDb'] - res['band2to9kHz']['secondAfterDb'], 1)
+    # Three windows, named for what they are. (Until 2026-12-20 the middle one was called 'first100msAfterDb' and the
+    # record quoted dropDb as the fall "within a tenth of a second": it is the fall to the second that BEGINS a fifth
+    # of a second after. The fall already there in the second tenth is the smaller figure, dropByATenthDb.)
+    b = {'secondBeforeDb': round(db(T - 1.0, T - 0.02), 1), 'from100To200msAfterDb': round(db(T + 0.1, T + 0.2), 1), 'secondFrom200msAfterDb': round(db(T + 0.2, T + 1.2), 1)}
+    b['dropByATenthDb'] = round(b['secondBeforeDb'] - b['from100To200msAfterDb'], 1)
+    b['dropDb'] = round(b['secondBeforeDb'] - b['secondFrom200msAfterDb'], 1)
+    res['band2to9kHz'] = b
     if touch:
         K = touch[0]
         res['band2to9kHzAtTouch'] = {'secondBeforeDb': round(db(K - 1.0, K - 0.02), 1), 'secondAfterDb': round(db(K + 0.05, K + 1.05), 1)}
