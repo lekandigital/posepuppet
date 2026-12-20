@@ -19,8 +19,11 @@ const events = Array.isArray(raw) ? raw : raw.events ?? raw.bus ?? [];
 const tapes = events.filter((e) => e.type === 'audio:tape'), probes = events.filter((e) => e.type === 'audio:probe');
 if (!probes.length) { console.error(`no audio:probe events in ${file}: was the run played with &soundProbe, and is the sound in the tree?`); process.exit(1); }
 
+// the harness records an event as { type, t, g, d }; the bus itself as { type, t, ms, data }. The large parts travel as a JSON string.
+const body = (e) => { const d = e.d ?? e.data ?? {}; let j = {}; try { j = d.json ? JSON.parse(d.json) : {}; } catch { /* a cut-off string */ } return { ...d, ...j }; };
+for (const e of [...tapes, ...probes]) e.data = body(e);
 const frames = [], evs = [];
-for (const t of tapes) { frames.push(...t.data.frames); evs.push(...t.data.events); }
+for (const t of tapes) { frames.push(...(t.data.frames ?? [])); evs.push(...(t.data.events ?? [])); }
 const seconds = frames.length ? frames[frames.length - 1].t : 0;
 
 // ---- lateness
@@ -32,8 +35,10 @@ const rows = [...by.entries()].map(([type, list]) => {
   const sched = list.map((o) => o.scheduledMs), rend = list.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs);
   return { event: type, n: list.length, scheduledMedianMs: pct(sched, 0.5), scheduledMaxMs: Math.max(...sched), renderedMedianMs: pct(rend, 0.5), renderedP95Ms: pct(rend, 0.95), renderedMaxMs: rend.length ? Math.max(...rend) : null, over150: rend.filter((x) => x > 150).length, unmeasured: list.length - rend.length };
 }).sort((a, b) => b.n - a.n);
-const last = probes[probes.length - 1].data, first = probes[0].data;
-const census = probes.map((p) => ({ t: p.data.t, sources: p.data.state.sources, nodes: p.data.state.nodes, shots: p.data.state.shots, loops: p.data.state.loops, heapMB: p.data.memory ? Math.round(p.data.memory / 1048576) : null }));
+const withState = probes.filter((p) => p.data.state);
+if (!withState.length) { console.error('the probes in this run carry no state (an older build of the sound, whose payloads the harness trimmed)'); process.exit(1); }
+const last = withState[withState.length - 1].data, first = withState[0].data;
+const census = withState.map((p) => ({ t: p.data.t, sources: p.data.state.sources, nodes: p.data.state.nodes, shots: p.data.state.shots, loops: p.data.state.loops, heapMB: p.data.memory ? Math.round(p.data.memory / 1048576) : null }));
 const report = {
   run: src, seconds: Math.round(seconds), probes: probes.length, frames: frames.length, events: evs.length,
   device: last.state.device, sampleRate: last.state.sampleRate, own: last.state.own, silent: last.state.silent,

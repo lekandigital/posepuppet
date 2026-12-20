@@ -31,10 +31,13 @@ import { readSettings, type AudioSettings } from './mix';
 // bus) holds a record of what the sound was told and what it did. Nobody else need listen to them.
 declare module '../kernel/events' {
   interface ArcadeEvents {
-    /** five seconds of what the sound was told: the bus events and, twenty times a second, the craft's telemetry, the state blocks it reads and the listener */
-    'audio:tape': { to: number; frames: unknown[]; events: unknown[] };
-    /** what the sound did in that time: its state block, each confirmation's lateness (scheduled and rendered), the page's memory */
-    'audio:probe': { t: number; state: Record<string, unknown>; onsets: unknown[]; heard: unknown[]; memory: number | null };
+    /** five seconds of what the sound was told. `json` is `{ frames, events }` as a string: the bus events and, twenty
+     *  times a second, the craft's telemetry, the state blocks sound reads and the listener. (A string, because the
+     *  playtest harness keeps only the plain fields of a payload over 700 characters.) */
+    'audio:tape': { to: number; frames: number; json: string };
+    /** what the sound did in that time. Plain fields for a quick look; `json` is `{ state, onsets, heard }` as a string:
+     *  the whole state block, each confirmation's lateness (scheduled and rendered), the last sounds started */
+    'audio:probe': { t: number; phase: string; sources: number; nodes: number; shots: number; loops: number; started: number; ended: number; events: number; under: number; memory: number | null; json: string };
   }
 }
 
@@ -180,11 +183,14 @@ export default defineModule({
       }
       if (tape.since >= 5) {
         tape.since = 0;
-        k.bus.emit('audio:tape', { to: t, frames: tape.frames, events: tape.events });
+        k.bus.emit('audio:tape', { to: t, frames: tape.frames.length, json: JSON.stringify({ frames: tape.frames, events: tape.events }) });
         tape.frames = []; tape.events = [];
         const res = onset ? onset.results.slice(tape.onsets) : [];
         tape.onsets = onset ? onset.results.length : 0;
-        k.bus.emit('audio:probe', { t, state: api.state(), onsets: res, heard: audio ? audio.heard.slice(-60).map((h) => [h.id, h.by, Math.round(h.lateMs * 10) / 10]) : [], memory: (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null });
+        const st = api.state() as Record<string, unknown>, n = (key: string): number => (typeof st[key] === 'number' ? (st[key] as number) : 0);
+        k.bus.emit('audio:probe', { t, phase, sources: n('sources'), nodes: n('nodes'), shots: n('shots'), loops: n('loops'), started: n('started'), ended: n('ended'), events: n('events'), under: n('under'),
+          memory: (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null,
+          json: JSON.stringify({ state: st, onsets: res, heard: audio ? audio.heard.slice(-60).map((h) => [h.id, h.by, Math.round(h.lateMs * 10) / 10]) : [] }) });
       }
     };
 
