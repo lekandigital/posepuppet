@@ -265,7 +265,7 @@ export class AstraCompositor {
   setActive(on: boolean): void {
     if (this.active === on) return;
     this.active = on;
-    if (!on) { this.backend?.release(); this.regionCount = 0; }
+    if (!on) { this.backend?.release(); this.regionCount = 0; this.passes = 0; this.lastMs = 0; }
   }
   setEnhanced(on: boolean): void { this.enhanced = on; }
 
@@ -348,7 +348,7 @@ export class AstraCompositor {
 
   /** once a frame, after the engine has drawn */
   frame(dt: number): void {
-    if (!this.active || !this.ready || !this.backend || this.failed) return;
+    if (!this.active || !this.ready || !this.backend || this.failed) { this.passes = 0; this.lastMs = 0; return; }
     const t0 = performance.now();
     this.t += dt;
     const unitCss = this.unit();
