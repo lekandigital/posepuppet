@@ -113,25 +113,30 @@ export async function buildWorld(): Promise<World> {
   const { mulberry32, Noise2D } = await import('../../../vendor/tidewater/src/util/Noise.js');
   const { SceneryAdditions, MODELS, ADDITION_CATEGORIES } = await import('../../../src/additions/SceneryAdditions.js');
   const { StructureField, recordMatrix } = await import('../../../src/additions/GLBScenery.js');
-  // the world this tree offers: the Moanara Isles where the archipelago branch is present, else the original island
+  // the world this tree offers: the Moanara Isles where the archipelago branch is present (a trial tree), else
+  // the original island. TW_WORLD=legacy asks for the original island in a tree that has both.
   let name = 'legacy';
   let T: World['terrain'];
-  let reefCenter = WORLD.reef.center.clone();
-  const arch = resolve(APP, 'src', 'archipelago');
-  if (existsSync(arch) && process.env.TW_WORLD !== 'legacy') {
-    const m = await import('../../../src/archipelago/node-world.js').catch(() => null) as { makeWorld?: () => { terrain: World['terrain']; reefCenter?: { clone(): unknown } } } | null;
-    if (m && m.makeWorld) { const w = m.makeWorld(); T = w.terrain; name = 'moanara'; if (w.reefCenter) reefCenter = w.reefCenter.clone() as typeof reefCenter; } else {
-      const { TerrainData } = await import('../../../vendor/tidewater/src/world/TerrainData.js');
-      T = new TerrainData() as World['terrain'];
-    }
+  let ReefClass = Reef;
+  const layoutFile = resolve(APP, 'src', 'archipelago', 'layout.js');
+  if (existsSync(layoutFile) && process.env.TW_WORLD !== 'legacy') {
+    // (paths in variables: this tree's own type check must not look for files only a trial tree has)
+    const lay = await import(layoutFile) as { applyMoanaraLayout(W: unknown, pkg: unknown): void; COAST_URL?: string };
+    const terr = await import(resolve(APP, 'src', 'archipelago', 'ArchipelagoTerrainData.js')) as { ArchipelagoTerrainData: new (pkg: unknown) => World['terrain'] };
+    const rf = await import(resolve(APP, 'src', 'archipelago', 'ArchipelagoReef.js')) as { ArchipelagoReef: typeof Reef };
+    const pkg = JSON.parse(readFileSync(resolve(APP, 'public', lay.COAST_URL ?? 'archipelago/coast.json'), 'utf8'));
+    lay.applyMoanaraLayout(WORLD, pkg); // (moves the reef and widens the domain, as DolphinApp does before anything reads WORLD)
+    T = new terr.ArchipelagoTerrainData(pkg);
+    ReefClass = rf.ArchipelagoReef;
+    name = 'moanara';
   } else {
     const { TerrainData } = await import('../../../vendor/tidewater/src/world/TerrainData.js');
     T = new TerrainData() as World['terrain'];
   }
   const tTerrain = performance.now() - t0;
   // the reef's solid structures, as the headless survey and test/unit.ts build them
-  const reef = Object.create(Reef.prototype);
-  reef.terrain = T; reef.center = reefCenter; reef.radius = WORLD.reef.radius;
+  const reef = Object.create(ReefClass.prototype);
+  reef.terrain = T; reef.center = WORLD.reef.center.clone(); reef.radius = WORLD.reef.radius;
   reef.rng = mulberry32(20260923); reef.noise = new Noise2D(4242); reef.noise2 = new Noise2D(977); reef.timings = {};
   reef.buildKinds(); reef.initFields(); reef.items = { hard: [], soft: [] }; reef.placeLayers();
   const t1 = performance.now();
