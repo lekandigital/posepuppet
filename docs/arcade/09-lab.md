@@ -447,25 +447,23 @@ whether the gentlest rival is beatable, and twenty seconds of standing still.
 
 ## 8. What is left
 
-**Queued on the box when this was written, in this order** (`.local/trials/queue4-20261220.log`;
-one run at a time; with the box shared each run waits about ten minutes for a slot, so the whole
-queue is hours). Each writes its own table; nothing here has been reported as passing:
+**Not played, with the command for each** (the last queue was stopped by the lab at 09:58 EST on
+2026-12-20 because the Mac was down to 2 GiB of free disk and every table brings its reports back
+to it; nothing below has been reported as passing):
 
 ```
-F=~/.local/state/posepuppet/lab-harness/43c4427/tools/playtest/box.sh      # a frozen copy of the harness
+F=~/.local/state/posepuppet/lab-harness/6d5ccd3/tools/playtest/box.sh      # a frozen copy of the harness
 export TW_LAB_FETCH=/Users/lekan/Dev/tidewater-game/09-lab/.local/box
-$F scenario focus-glass-sound --from=06-sound --name=focus-sound-02 --only=sound
-$F scenario focus-flight --from=18-flight-polish --name=focus-flight-01            # the M.33, the S.6B, the M.C.72, captured
-/Users/lekan/Dev/tidewater-game/trial-flight-red/tools/playtest/box.sh scenario focus-flight --name=focus-flight-red-01 --only=m33-red
-$F play tw-fly-mc72 --from=00-keel --name=keel-mc72-boarding-02 --persona=regular --seconds=60 --require=boarded:mc72
-$F scenario focus-swimming --from=19-underwater --name=focus-swimming-02
-$F scenario focus-animals --from=05-bird --name=focus-animals-02
-$F scenario baseline --from=00-keel --name=keel-followup-01
+$F scenario focus-swimming --from=19-underwater --name=focus-swimming-02          # finishes it: roof (in flight when stopped), bed, the layer off
+$F scenario focus-animals --from=05-bird --name=focus-animals-02                  # Mouse Aim, the body and seated routes, the free flights
+$F scenario baseline --from=00-keel --name=keel-followup-01                       # the Keel tag's 22 steps with today's harness
 ```
 
 A table that was interrupted is finished by giving the same command again: steps that have a
 result are kept and read, the rest are played, and a new `SCENARIO-<n>.md` is written beside the
-old one. To read what a half-played table holds without playing anything, add `--dry`.
+old one. To read what a half-played table holds without playing anything, add `--dry`. With the
+box shared by five sessions each run waited 10 to 30 minutes for a play slot today; these three
+are several hours.
 
 **Not done, and why:**
 
@@ -496,9 +494,10 @@ shadows, how each glass style looks, the sound, the camera under water, and whet
 should be able to breach in five minutes.
 
 **Left on disk by this work, none of it removed** (what may go is Lekan's decision):
-on the box `~/tidewater-store/work/09-lab-r2/` (about 1.5 GB: seven or eight copies of a game at
+on the box `~/tidewater-store/work/09-lab-r2/` (about 2 GB: ten copies of a game at
 110 MB each, one install of the packages at 390 MB, harness copies of 4 MB each, the runs and
 their videos); two unfinished harness copies there (`tree/*.part`, from the README edit described
-in section 7); on the Mac the trial worktree `trial-flight-red` (294 MB), frozen harness copies
-in `~/.local/state/posepuppet/lab-harness/` (4 MB each), two bundles, and a scratch copy of the
-game in the system's temporary folder (112 MB, the served-build test).
+in section 7); on the Mac the trial worktree `trial-flight-red` (294 MB), nine frozen harness copies
+in `~/.local/state/posepuppet/lab-harness/` (35 MB in all), four bundles (1 MB), what was brought
+back in `.local/` (94 MB), and a scratch copy of the game in the system's temporary folder
+(110 MB, the served-build test): about 0.55 GB in all.
