@@ -72,10 +72,7 @@ export default defineModule({
     if (k.flags.get('deep') === 'off') {
       // nothing is constructed; only where the ruins are is said (plain data), so that the same route can be swum
       // on the parent build's behaviour and the two compared
-      const g = (additions as unknown as { ground?: { structureAt(x: number, z: number): number } }).ground;
-      const ground = (x: number, z: number): number => Math.max(app.terrainData.heightAt(x, z), g ? g.structureAt(x, z) : -Infinity);
       const off = ruinsOf((additions as unknown as { placed?: Record<string, RuinsPlaced | undefined> }).placed?.drownedTemple, (x, z) => Math.max(app.terrainData.heightAt(x, z), app.reef ? app.reef.structureAt(x, z) : -Infinity), !!additions.enabled.drownedTemple);
-      void ground;
       k.registry.state.add('ruins', () => off);
       return;
     }
@@ -155,7 +152,10 @@ export default defineModule({
 
     // ---- where the ruins are in THIS world (the placement is deterministic but world by world): what a
     // route is laid from. Static; read by policies as s.arcade.ruins.
-    const ruins = ruinsOf((additions as unknown as { placed?: Record<string, RuinsPlaced | undefined> }).placed?.drownedTemple, builder.ground, !!additions.enabled.drownedTemple);
+    // (over the BARE bed: the seabed and Tidewater's own reef. builder.ground still counts a category's height field
+    // until its volumes are built, and the temple's "floor" would be its roof's top: seen in 09's first play, 2026-12-20)
+    const bare = (x: number, z: number): number => Math.max(app.terrainData.heightAt(x, z), app.reef ? app.reef.structureAt(x, z) : -Infinity);
+    const ruins = ruinsOf((additions as unknown as { placed?: Record<string, RuinsPlaced | undefined> }).placed?.drownedTemple, bare, !!additions.enabled.drownedTemple);
     k.registry.state.add('ruins', () => ruins);
 
     const api: UnderwaterApi = {

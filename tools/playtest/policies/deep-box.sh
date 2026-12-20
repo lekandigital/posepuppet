@@ -15,7 +15,7 @@
 #   deep-box.sh serve <id> [port]      the game from that copy on 127.0.0.1, on a free port (5450 upward)
 #   deep-box.sh stop <id>              stop that server (its own process id, checked to be it)
 #   deep-box.sh run <id> <command …>   a command in that copy, in the box's environment (AMD card only)
-#   deep-box.sh toolset                tools/ and packages/ of HEAD as a small new directory; then
+#   deep-box.sh toolset [ref …]        tools/ and packages/ of HEAD (merged with each ref) as a small new directory; then
 #                                      DEEP_TOOLS=<its id> deep-box.sh run <id> …   runs from it against <id>'s server
 #   deep-box.sh fetch <name>           out/<name> to .local/evidence/r20/<name> here (never over a folder that exists;
 #                                      samples.json, player.json and videos stay on the box)
@@ -88,20 +88,29 @@ echo "'"$id"' · $(du -sh --exclude node_modules . | cut -f1) · '"$made"'"'
     [ -z "$kept" ] || echo "kept from this branch where both sides changed:$kept"
     echo "$id" ;;
   toolset)
-    # the harness, the policies and the packages they read, from HEAD, as a small new directory (a few MB): a changed
-    # probe or policy does not need a new copy of the whole game. Used with: DEEP_TOOLS=<toolset id> deep-box.sh run <tree id> …
+    # the harness, the policies and the packages they read, from HEAD (merged with each ref given, as `tree` merges:
+    # `toolset game/09-lab` has 09's harness, which presses the keys), as a small new directory (a few MB): a changed
+    # policy does not need a new copy of the whole game. Used with: DEEP_TOOLS=<toolset id> deep-box.sh run <tree id> …
     cd "$ROOT"
     [ -z "$(git status --short tools packages)" ] || { echo "commit first: a toolset is made from a commit" >&2; exit 2; }
+    tree="$(git rev-parse 'HEAD^{tree}')"; base="$(git rev-parse HEAD)"; made="HEAD $(git rev-parse --short HEAD)"
+    for ref in "$@"; do
+      merged="$(git merge-tree --write-tree --name-only "$base" "$ref")" || { echo "the merge with $ref has conflicts: make a tree instead" >&2; exit 1; }
+      tree="$(printf '%s\n' "$merged" | sed -n 1p)"
+      base="$(git commit-tree "$tree" -p "$base" -p "$(git rev-parse "$ref")" -m "trial: $made + $ref (deep-box.sh toolset; on no branch)")"
+      made="$made + $ref $(git rev-parse --short "$ref")"
+    done
     ts="tools-$(git rev-parse --short HEAD)-$(date +%H%M%S)"
     "${SSH[@]}" "mkdir -p $AREA/toolsets && mkdir $AREA/toolsets/$ts"
-    git archive HEAD tools packages package.json package-lock.json | "${SSH[@]}" "tar -x -C $AREA/toolsets/$ts"
+    git archive "$tree" tools packages package.json package-lock.json | "${SSH[@]}" "tar -x -C $AREA/toolsets/$ts"
+    printf '{ "id": "%s", "made": "%s", "tree": "%s", "at": "%s" }\n' "$ts" "$made" "$tree" "$(date -u +%FT%TZ)" | "${SSH[@]}" "cat > $AREA/toolsets/$ts.json"
     box '
 cd "$W/toolsets/'"$ts"'"
 want="$(cat package-lock.json | sha1sum | cut -c1-12)"
 d=""; for f in "$W"/deps-*.path; do [ -f "$f" ] && [ "$(sha1sum < "$(cat "$f")/package-lock.json" | cut -c1-12)" = "$want" ] && d="$(cat "$f")"; done
 [ -n "$d" ] || { echo "no installed copy has this root lock file ($want): make a tree first"; exit 1; }
 ln -s "$d/node_modules" node_modules
-echo "'"$ts"' · $(du -sh --exclude node_modules . | cut -f1) · node_modules of $(basename "$d")"'
+echo "'"$ts"' · $(du -sh --exclude node_modules . | cut -f1) · '"$made"' · node_modules of $(basename "$d")"'
     echo "$ts" ;;
   verify)
     id="${1:?usage: deep-box.sh verify <id>}"
