@@ -305,4 +305,6 @@ html[data-ba-glass='reference'] .ba-layer[data-card='shell'] > :not(.ba-shell), 
 
 /* ---- while playing: the same settings entry in the upper right, the source's gear on its round lens */
 html[data-ba-glass='reference'] .ba-menu-btn .ba-ico { visibility: hidden; }
+/* (the round button beside it is the same lens with another picture: the picture takes the gear's own white, colour only) */
+html[data-ba-glass='reference'] .ba-body-btn .ba-ico, html[data-ba-glass='reference'] .ba-body-btn svg { color: #fff; }
 html[data-ba-glass='reference'] .ba-menu-btn::after { content: ""; position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; background: url('./assets/icons.svg') no-repeat -1415px -44px / 1535px 1024px; transform: scale(calc(var(--ba-u) / 7.6px)); pointer-events: none; }

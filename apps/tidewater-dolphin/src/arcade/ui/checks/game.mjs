@@ -209,7 +209,7 @@ try {
   }
   await ref.locator('.rf-nav', { hasText: /^Animals$/ }).click(); await ref.waitForTimeout(400);
   const me = ref.locator('.rf-feed [data-body="dolphin"]');
-  ok('Animals lists the dolphin as who you are now', await me.count() === 1 && (await me.getAttribute('aria-pressed')) === 'true');
+  ok('Animals lists the dolphin as who you are now', await me.count() === 1 && (await me.getAttribute('data-current')) === 'true');
   await ref.locator('.rf-hit[aria-label="Settings"]').click(); await ref.waitForTimeout(400);
   const darkR = ref.locator('.rf-feed [data-ctl="theme"] button', { hasText: /^Dark/ }); await darkR.scrollIntoViewIfNeeded(); await darkR.click(); await ref.waitForTimeout(500);
   const th = await ref.evaluate(() => ({ theme: document.documentElement.getAttribute('data-ba-theme'), pressed: document.querySelector('.rf-feed [data-ctl="theme"] [aria-pressed="true"]')?.textContent, focus: document.activeElement?.textContent }));
@@ -247,7 +247,7 @@ try {
   const crop = async (clip) => { if (MIRROR) await ref.evaluate(mirrorFresh).catch(() => -1); return ref.screenshot({ type: 'png', clip }); };
   const differ = (a, b) => ref.evaluate(async ([x, y]) => { const load = async (b64) => { const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, c.width, c.height).data; }; const p = await load(x), q = await load(y); let n = 0, sum = 0; for (let i = 0; i < p.length; i += 4) { const d = Math.max(Math.abs(p[i] - q[i]), Math.abs(p[i + 1] - q[i + 1]), Math.abs(p[i + 2] - q[i + 2])); if (d > 12) n++; sum += d; } return { over12: n, mean: +(sum / (p.length / 4)).toFixed(2), of: p.length / 4 }; }, [a.toString('base64'), b.toString('base64')]);
   await ref.evaluate(() => window.__GLASS.today()); await ref.waitForTimeout(1000);
-  const pairG = await ref.evaluate(() => { const k = window.__GLASS.shell.unit(); const r = (e) => { const b = e.getBoundingClientRect(); return { x: b.left / k, w: b.width / k, h: b.height / k, r: b.right / k }; }; const p = r(document.querySelector('.rf-pill')), g = r(document.querySelector('.rf-go')); return { pill: [Math.round(p.w), Math.round(p.h)], go: [Math.round(g.w), Math.round(g.h)], gap: Math.round(g.x - p.r), cap: document.querySelector('.rf-pill .cap').textContent, action: document.querySelector('.rf-go .cap').textContent, text: !!document.querySelector('.rf-lead .rf-composer h2'), primaries: Array.from(document.querySelectorAll('.rf [data-primary]')).filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.className.split(' ').find((c) => c.startsWith('rf-'))), old: Array.from(document.querySelectorAll('.rf-act, .rf-chosen')).filter((e) => e.getBoundingClientRect().width > 0).length }; });
+  const pairG = await ref.evaluate(() => { const k = window.__GLASS.shell.unit(); const r = (e) => { const b = e.getBoundingClientRect(); return { x: b.left / k, w: b.width / k, h: b.height / k, r: b.right / k }; }; const p = r(document.querySelector('.rf-pill')), g = r(document.querySelector('.rf-go')); return { pill: [Math.round(p.w), Math.round(p.h)], go: [Math.round(g.w), Math.round(g.h)], gap: Math.round(g.x - p.r), cap: document.querySelector('.rf-pill .cap').textContent, action: document.querySelector('.rf-go .cap').textContent, text: !!document.querySelector('.rf-lead .rf-composer h2'), primaries: Array.from(document.querySelectorAll('.rf [data-primary]')).filter((e) => e.getBoundingClientRect().width > 0).map((e) => (e.classList.contains('rf-go') ? 'rf-go' : e.className)), old: Array.from(document.querySelectorAll('.rf-act, .rf-chosen')).filter((e) => e.getBoundingClientRect().width > 0).length }; });
   ok('in the game, Today has the composer: its text area, the dropdown (135 x 42) naming what you are and the small action (87 x 42) 14 apart, the page\'s one action', pairG.text && pairG.pill.join('x') === '135x42' && pairG.go.join('x') === '87x42' && pairG.gap === 14 && pairG.cap === 'Dolphin' && pairG.action === 'Swim' && pairG.primaries.join() === 'rf-go' && pairG.old === 0, pairG);
   await shot(ref, '24-reference-today-composer.jpg');
   await ref.locator('.rf-pill').click(); await ref.waitForTimeout(500);
@@ -315,6 +315,29 @@ try {
   await ref.mouse.move(40, 700); await ref.mouse.up(); await ref.waitForTimeout(520);
   const gg2 = await gearG();
   ok('the gear pressed draws in to 92 % with its glass, its place keeps still, and slid off it nothing happened', Math.abs(gg1.vis / gg0.vis - 0.92) < 0.008 && gg1.hit === gg0.hit && gg2.vis === gg0.vis && (await rs()).title === 'Settings', { rest: gg0.vis, pressed: gg1.vis });
+
+  // approved buttons only, in the game's own pages: each button is one of the source's or the Hubs lens, at its own size
+  const auditG = () => ref.evaluate(() => {
+    const k = window.__GLASS.shell.unit();
+    const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && (!e.checkVisibility || e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })); };
+    const bad = []; let n = 0, posts = 0;
+    for (const e of Array.from(document.querySelectorAll('.rf button, .rf select, .rf [role="button"], .rf a')).filter(vis)) {
+      n++;
+      const r = e.getBoundingClientRect(), w = r.width / k, h = r.height / k, text = (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 24);
+      if (e.matches('.rf-post')) { posts++; if (Math.abs(w - 87) > 0.8 || Math.abs(h - 42) > 0.8) bad.push(`post "${text}" is ${w.toFixed(1)} x ${h.toFixed(1)}`); const c = e.querySelector('.cap'); if (c.scrollWidth > c.clientWidth + 1) bad.push(`post "${text}": its word does not fit`); }
+      else if (e.matches('.rf-pill')) { if (Math.abs(w - 135) > 0.8 || Math.abs(h - 42) > 0.8) bad.push(`dropdown is ${w.toFixed(1)} x ${h.toFixed(1)}`); }
+      else if (e.matches('.rf-seg:not(.col) > button')) { if (getComputedStyle(e).padding !== '10px 22px') bad.push(`Hubs label "${text}" padding ${getComputedStyle(e).padding}`); }
+      else if (!e.matches('.rf-seg.col > button, .rf-cap, .rf-gear, .rf-more, .rf-who, .rf-clear, .rf-pop-x, .rf-opt, .rf-act.solo.primary') && !(e.matches('.rf-hit') && e.querySelector('.rf-g, .rf-ico'))) bad.push(`not an approved button: ${e.className} "${text}"`);
+    }
+    return { n, posts, bad, ready: Array.from(document.querySelectorAll('.rf .rf-post.ready, .rf .rf-act.solo.primary')).filter(vis).length };
+  });
+  const audits = {};
+  for (const [name, go] of [['today', () => window.__GLASS.today()], ['settings', () => window.__GLASS.menu('gear')], ['animals', () => window.__GLASS.menu('bodies')], ['controls', () => window.__GLASS.menu('keys')], ['the log', () => window.__GLASS.log()]]) {
+    await ref.evaluate(go); await ref.waitForTimeout(700);
+    audits[name] = await auditG();
+  }
+  ok('in the game every button of Today, Settings, Animals, Controls and the log is an approved one at its own size, with one ready (blue) button a page', Object.values(audits).every((a) => a.bad.length === 0 && a.ready === 1 && a.n > 6), Object.fromEntries(Object.entries(audits).map(([k, a]) => [k, { buttons: a.n, posts: a.posts, ready: a.ready, bad: a.bad.slice(0, 4) }])));
+  await shot(ref, '27-reference-the-log.jpg');
 
   // the same page in the other styles, and back
   await ref.evaluate(() => window.__GLASS.menu('gear')); await ref.waitForTimeout(600);

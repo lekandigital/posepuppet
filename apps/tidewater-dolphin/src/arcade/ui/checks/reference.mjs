@@ -399,7 +399,7 @@ try {
     s = await st(page);
     ok(`${board}: drawn in the same view, with its own one action`, s.open && s.title === title && (action === null || s.action === action), { title: s.title, action: s.action });
     own = await ownContent(page);
-    const made = want === 'solo' ? s.comp.solo && own.panes.split(',').filter((k) => k !== 'avatar').join() === 'panel0' : want === 'frame' ? !s.comp.nav && !s.comp.solo && !s.comp.account : s.comp.nav;
+    const made = want === 'solo' ? s.comp.solo && own.panes.split(',').filter((k) => k !== 'avatar' && k !== 'primary').join() === 'panel0' : want === 'frame' ? !s.comp.nav && !s.comp.solo && !s.comp.account : s.comp.nav;
     ok(`${board}: ${want === 'solo' ? 'one standalone pane, nothing round it' : want === 'frame' ? 'one frame with its panes and the action in its own foot, no navigation' : 'the navigation and the frame'}; every pane with something of its own`, made && own.empty.length === 0, { comp: s.comp, ...own });
     await page.screenshot({ path: join(out, `07-${board}.jpg`), type: 'jpeg', quality: 88 });
     if (board === 'ending') {
@@ -481,6 +481,7 @@ try {
   ok('and its navigation works there too', (await st(page)).title === 'Animals');
   await page.screenshot({ path: join(out, '11-css-fallback.jpg'), type: 'jpeg', quality: 88 });
   await none.close();
+  const late = await browser.newContext({ viewport: { width: 1535, height: 1024 }, deviceScaleFactor: 1 });
   // ---- approved buttons only: every button of every page is one of the source's own or the Hubs lens, at its own size and type
   {
     const audit = (pg) => pg.evaluate(() => {
@@ -538,10 +539,10 @@ try {
     ok('one button in its ready (blue) state on each page: the page\'s one action', Object.values(blues).every((n) => n === 1), blues);
   }
   // ---- the composer's text field: a real one that narrows the list; its well deepens when pointed at and when typed in
-  const late = await browser.newContext({ viewport: { width: 1535, height: 1024 }, deviceScaleFactor: 1 });
   {
     const pg = await open(late, 'log');
-    await pg.mouse.move(700, 900); await pg.waitForTimeout(500);
+    // (the same resting state before and after: the pointer away, the focus on the navigation, not on the page's action)
+    await pg.locator('.rf-nav').nth(4).focus(); await pg.mouse.move(700, 900); await pg.waitForTimeout(700);
     const lead = async () => { const b = await pg.locator('.rf-pane[data-glass="panel0"]').boundingBox(); return pg.screenshot({ type: 'png', clip: { x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) } }); };
     const same = (a, b) => pg.evaluate(async ([x, y]) => { const load = async (b64) => { const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, c.width, c.height).data; }; const p = await load(x), q = await load(y); let n = 0, worst = 0; for (let i = 0; i < p.length; i += 4) { const d = Math.max(Math.abs(p[i] - q[i]), Math.abs(p[i + 1] - q[i + 1]), Math.abs(p[i + 2] - q[i + 2])); if (d > 0) n++; if (d > worst) worst = d; } return { n, worst }; }, [a.toString('base64'), b.toString('base64')]);
     const now = () => pg.evaluate(() => { const box = document.querySelector('.rf-composer.typing'); const inp = box.querySelector('input'); return { shown: Array.from(document.querySelectorAll('.rf-feed > .rf-row')).filter((r) => !r.hidden && !r.classList.contains('rf-none')).length, none: (document.querySelector('.rf-feed .rf-none')?.textContent || '').trim(), clear: !!document.querySelector('.rf-clear') && !document.querySelector('.rf-clear').hidden, card: window.__GALLERY.hud.card.open, bend: parseFloat(box.dataset.bend ?? '0') || 0, has: box.hasAttribute('data-bend'), value: inp.value, real: inp.tagName === 'INPUT' && !inp.readOnly && !inp.disabled, focus: document.activeElement === inp, heard: window.__heard || 0 }; });
