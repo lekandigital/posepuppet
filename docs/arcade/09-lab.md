@@ -198,18 +198,77 @@ seaplane, and a pass says only that the heading swung the right way. Reported to
 to the focus tests): plain with the measured stillness, Regular with white noise, the URL flag
 alone.
 
-*(Rows are added below as today's queue finishes: the whole flight as Regular, the M.C.72's
-boarding, the full `baseline` table.)*
+Two more rows on the Keel tag, same conditions:
+
+| Run | Policy, as | Class | What the game's own record shows |
+|---|---|---|---|
+| `m33y-02-twfly-regular-full` | `tw-fly`, Regular, the whole flight, `--require=takeoff,soft-arrival` | **pass** | `craft:takeoff` 105.7 s, 80.2 s airborne, top 162 m, `craft:alight` 188.6 s `hard: false` 126 km/h, stepped off unforced |
+| `keel-mc72-boarding-01` | `tw-fly-mc72`, no persona, cut at 60 s, `--require=boarded:mc72` | fail by the cut; the required fact met | the first craft boarded WAS the M.C.72. The wrong boarding of 2026-12-09 (the scull, as Regular) **did not happen again with the plain body**; as Regular it is queued (`keel-mc72-boarding-02`). Until then: **unverified**, not a confirmed defect |
+
+*(The full `baseline` table with today's harness is queued as `keel-followup-01`; its rows are added
+when it has been played.)*
 
 ### 3.4 The owners' branches as they stood on 2026-12-20 (the focus scenarios)
 
 Each is the owner's worktree as it was when it was copied (tracked and new files; a fingerprint
 names it), with the lab's harness and the owner's own policies laid over it. Owners were working
-while this was played: a result is about that fingerprint, and each is to be played again when
-the owner's verified commit arrives.
+while this was played: a result is about that fingerprint and no other, and each is to be played
+again when the owner's verified commit arrives (the command is in each record's `repro`, and in
+section 8). Every served build was verified. All on the box, the card shared.
 
-*(Filled in from the tables of `focus-flight`, `focus-swimming`, `focus-animals` and
-`focus-glass-sound` as they finish.)*
+**Flight** (`game/18-flight-polish`; policy `lab-flight`: 18's traced flight flown through the
+lab's harness by keys and mouse on the browser's own clock, the aircraft boarded directly by a
+labelled test hook).
+
+| Run | Build | Result | Each check |
+|---|---|---|---|
+| `flight-m33-01` (uncaptured) | `2868506`, game `f9b63dc16f0e730a` | **harness** (classed "fail" by the run: the lab's own views check was wrong and is fixed, `db68560`) | model: `m33.glb` loaded · profile: scheme `wt`, `mouseAim`, `arcade` · **take-off framing: never wholly off the picture from rotation to the climb (1,174 frames); fuselage partly off for 0 s; lowest edge −0.64** · **pitch ripple 2 %, bank ripple 1 %** of the turn rate (the lab's proposed limit 15 %) · **C held 188 frames with 1,983 mouse counts: the aim moved 0°; the view went 254° round; back within 2° in 0.4 s; largest single-frame camera turn 8.3°** · views: close → cockpit → chase as pressed (the game was right) · **landing: `craft:alight` 165.6 s, `hard: false`, 147 km/h, no mishap** · frame times p50 16.7, p95 16.7, p99 16.8, longest 33 ms over 10,311 frames (the box's, shared, uncaptured) |
+
+Captured flights in all three aircraft (`focus-flight-01`), and the red M.33 from a trial
+worktree (`trial-flight-red`: the lab + `game/18-flight-polish` `e8cefde` +
+`asset/m33-porco-rosso` `34833f8`, no file in conflict), are queued; their rows and the videos'
+`footage` lines are added when played. The shadow is judged by none of these checks.
+
+**Swimming** (`game/19-underwater`; 19's own routes and divers, with the lab's requirements read
+from the game's `deep` state at every sampled frame).
+
+| Step | Build | Result | What the `deep` state showed |
+|---|---|---|---|
+| `focus-swimming-01/tour-keys` (keyboard, captured) | `78290cd` +1, game `c6ac918eae905305` | **pass** | deepest 19.2 m (required 12); least water between body and stone 0.05 m, the simulation's skin (30 touches, 113 pushes, its own worst overlap 0.04 m): never inside stone; camera's eye never nearer stone than 0.45 m; ended at 1.1 m. Video: the stamp agrees with the record (12 frames read, at most 50 ms apart); the game's picture reached the video 1.05 s late (median), so a moment in the record is that much later in the video. The boom was drawn in to 0.06 of its length at the least |
+| `focus-swimming-01/column` (keyboard, straight at a column) | the same | **fail** | 19's own verdict: "it never met the stone (the line missed)"; the lab's `touched-stone` agrees: 0 touches, least water to stone 0.26 m. **The run says nothing about whether a column stops the dolphin: a policy defect or an assist effect, for 19** (`REQUESTS.md`) |
+
+The body tours, the fast column, the pillar, the roof, the bed, assist off and the layer off are
+queued against 19's later tip (`88a9e1e`) as `focus-swimming-02`. No route meets stone at an
+angle: asked of 19.
+
+**Flying animals** (`game/05-bird`; 05's own filmed route and policies; each script's result read
+again by the lab from the bus it recorded).
+
+| Step | Build | Result | The lab's second reading |
+|---|---|---|---|
+| `focus-animals-01/monarch-keys` (05's `bird-route.mjs monarch`, filmed) | `5eb99ac`, game `3244c11da831a027` | **pass** (27 of 27 of its own checks: at rest on the lighthouse's rail, one beat and away outward, the missed approach, the landing on the flower flown at, home to the rail, R from the air, V and C, never inside the lighthouse's walls, no teleport, nothing asked of the player) | from the 305 bus events the script recorded: left the lighthouse yes; settled on a flower yes; 2 landings; no outing or event started |
+| `focus-animals-01/glide` (`bird-route.mjs glide`: the Pteranodon left alone from 120 m) | the same | **pass** (6 of 6) | no wingbeat on the bus; steady glide 11.81 m/s through the air, sinking 1.2 m/s, 5.99 m/s over the ground (a head wind) |
+| `focus-animals-01/choose` (`bird-choose`, by body) | the same | **pass** | became the Pteranodon by raising both arms at its spot; **no outing started** (required) |
+
+"The glide as it did" is a comparison of two builds, which has not been made: this is the glide
+of `5eb99ac`. Mouse Aim, the seated body and the two free flights are queued (`focus-animals-02`).
+
+**Glass** (`game/07-glass`; the lab's own policies).
+
+| Step | Build | Result | What the page said |
+|---|---|---|---|
+| `focus-glass-02/glass` (stills every 2 s) | `59e6afc` +6, game `41dca6389e262cc6` | **pass** (8 of 8) | through Escape, the Settings tile and each style's own button: Astra and Enhanced drawn by `gpu` (11 passes, 13 regions), Original by `css`, never `fallback`; the button pressed; each choice in the saved document; ended in Astra |
+| `focus-glass-02/glass-restore` | the same | **pass** | "enhanced" in storage before the game loaded, no `?glass=`: started in Enhanced, drawn by `gpu` |
+
+Seen on the way and reported to 07: `ui:glass` published twice for the first change; one still
+(17.1 s) with a panel and no words in it (possibly only the mirror's lag); Escape after the choice
+did not read as closing the menu (not established).
+
+**Sound** (`game/06-sound`): the first attempt of both the glass and the sound tables was refused
+as "not the meant build". **A harness defect, the lab's:** the served check asked for HTML pages
+under `src/` (07's gallery, 06's listening page), which the dev server rewrites on the way out.
+Fixed (`43c4427`); the refusals' records are kept (`focus-glass-01`, `focus-sound-01`). `lab-sound`
+is queued as `focus-sound-02`. Mute is not covered by any automated check.
 
 ### 3.5 Trial trees on 2026-12-20, and the two worlds
 
