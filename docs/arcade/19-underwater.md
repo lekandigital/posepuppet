@@ -219,7 +219,7 @@ this is the summary on the branch.)
 
 ### 6.1 Mechanical
 
-`tools/arcade/check.sh` on the Mac at `78290cd`: types; unit 101 (the default replay digest among
+`tools/arcade/check.sh` on the Mac at `78290cd` and again at `6887e15`: types; unit 101 (the default replay digest among
 them); controls 99; **arcade 640 checks in 23 files, of which underwater 166 in five**; golden signals
 23 of 23 byte-identical; kick v2; local assets; flags (27); tools parse.
 
@@ -268,7 +268,9 @@ reached, 0.10 m of water under the body.
 
 **In the browser** (the box's AMD card: `WebGPU amd/gcn-4`, headless Chrome 149; 09's harness, which
 presses real keys for the keyboard player; the game from copies made from commit `78290cd` and checked
-file by file against it; `noCamera`, `noSave`). Each run's folder is in `EVIDENCE.md` in the run folder.
+file by file against it; `noCamera`, `noSave`). Two commits touch the game after `78290cd`: `8eb7fbf`
+(the site's record over the bare bed) and `e42e685` (the last touch written in place, no change in
+behaviour); neither was played in the browser, both pass the 166 checks in both worlds. Each run's folder is in `EVIDENCE.md` in the run folder.
 
 | Run | World | Result |
 |---|---|---|
@@ -276,9 +278,9 @@ file by file against it; `noCamera`, `noSave`). Each run's folder is in `EVIDENC
 | `deep-tour-keys`, captured | Moanara | **PASS**: 63 s, to 23.5 m of 23.9, under the roof; stone 0.05, body 0.10, eye 0.45; no leap |
 | `deep-tour-keys --flags=deep=off` (the parent's behaviour), captured | original bay | FAIL, as it should: deepest 15.9 m; the leg under the roof given up at (9.1, −11.5, 152.4) |
 | the same | Moanara | FAIL, as it should: deepest 18.7 m of 23.9; inside the temple's plan the dolphin is 10.8 m over the floor (the roof's top is 6.3) |
-| `deep-tour-lean` (a standing body, its sea trial first) | original bay | **PASS**: 77 s, to 20.1 m, under the roof; stone 0.05, body 0.10; one leap (the sea trial's own) |
+| `deep-tour-lean` (a standing body, its sea trial first) | original bay | **PASS**: 77 s, to 20.1 m, under the roof; stone 0.05, body 0.10; one leap (the sea trial's own). Again with the trial swum toward open water: 71 s, to 19.7 m |
 | `deep-tour-lean` | Moanara | **PASS**: 74 s, to 24.0 m, under the roof; stone 0.05, body 0.10; one leap (the trial's). (A first run never began: section 5, item 6) |
-| `deep-block-column` | both | **PASS**: met (2 and 3 touches), never inside (0.07 and 0.05 m) |
+| `deep-block-column` | both | **PASS**: met (2 and 3 touches), never inside (0.07 and 0.05 m); again in the original bay with the closer line-up: met, 0.05 m |
 | `deep-block-pillar`, `deep-block-wall-fast` (9 m/s) | original bay | **PASS**: met (5 and 14 touches), never inside (0.05 m) |
 | `deep-block-roof` | both | **PASS**: inside the temple's plan never higher than 3.8 and 3.9 m over the floor (underside 4.75); never inside stone; it slides out from under and comes up, no leap |
 | `deep-block-bed` | original bay | **PASS**: the bed reached (12.5 m), 0.10 m of water under the body |
@@ -297,7 +299,7 @@ keyboard player's aim, since tightened): a miss is now reported as a SKIP, not a
 | `verb-regular` | PASS: four clean leaps 3.0 to 3.4 m, stand to surface 1.00 to 1.03 s | 3.2 to 3.7 m; 0.97 to 1.08 s offline |
 | `verb-seated` | PASS: top tier, best 5.5 m, stand to surface 1.07 to 1.24 s | top tier, 4.8 m, 1.14 to 1.17 s |
 | `verb-probe` (tier 3) | PASS: 5.16 and 4.83 m, cue 63 and 88 ms, surface 0.95 and 0.98 s | 5.27 m, 101 ms, 0.99 s |
-| `verb-hinge` | PASS twice (3.1 to 3.4 m, 0.97 to 1.04 s; 2.9 to 3.4 m, 1.02 to 1.16 s), and PASS with `deep=off` between them (3.0 to 3.4 m, 1.00 to 1.09 s). **The first run FAILED** while two other sessions were playing (one leap of 2.4 m at stand power 0.85; every stand to surface within 1.14 s): the stand's measured speed is the synthetic body's own signal, which my layer does not touch. (Further pairs were queued when this was written: `EVIDENCE.md` has them) | 3.2 to 3.4 m, 0.99 to 1.04 s |
+| `verb-hinge` | PASS twice with the layer (3.1 to 3.4 m, 0.97 to 1.04 s; 2.9 to 3.4 m, 1.02 to 1.16 s) and PASS twice with `deep=off`, played alternately (3.0 to 3.4 m, 1.00 to 1.09 s; 3.1 to 3.5 m, 1.00 to 1.03 s). **The first run FAILED** while two other sessions were playing (one leap of 2.4 m at stand power 0.85; every stand to surface within 1.14 s): the stand's measured speed is the synthetic body's own signal, which my layer does not touch. (A third pair was still queued when this was written: the run folder's `REPORT.md` has it if it came) | 3.2 to 3.4 m, 0.99 to 1.04 s |
 | `verb-deep-hold` | PASS: 9.7 s, mark 1 | 9.9 s, mark 1 |
 | `tw-breach`, `tw-tour` (Keel's) | PASS; 4 of 4 | PASS; 4 of 4 |
 
