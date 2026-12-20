@@ -125,4 +125,23 @@ const rail = railPerches(P);
   ok('the first moment in the air is 1.2 s and the perch left is clear at 1.6 m (what the guard waits for)', LIFT_OFF_S === 1.2 && CLEAR_M === 1.6);
 }
 
+// ---- on a slope the tower's foot stands clear of the ground: nothing gets under it and is thrown out as it rises
+{
+  // the Moanara Isles' placing (read from that world's manifest in a page, 2026-12-20)
+  const M: Placed = { x: 378, y: 61.192, z: 30, yaw: 1.1485, s: 1 };
+  const ax = axisOf(M);
+  // a monarch flying in toward the tower's axis a metre under its base, then up past the base, kept out each frame as
+  // the craft keeps it out: the furthest it is moved in any one frame
+  let x = ax.x + 9, y = M.y - 1, z = ax.z + 0.3, worst = 0, nearest = 9;
+  for (let i = 0; i < 600; i++) {
+    const vx = i < 300 ? -2.5 : 0, vy = i < 300 ? 0 : 1.3;
+    x += vx / 60; y += vy / 60;
+    const inside = insideTower(M, x, y, z);
+    if (inside > 0) { let nx = x - ax.x, nz = z - ax.z; const n = Math.hypot(nx, nz) || 1; nx /= n; nz /= n; x += nx * inside; z += nz * inside; worst = Math.max(worst, inside); }
+    nearest = Math.min(nearest, Math.hypot(x - ax.x, z - ax.z));
+  }
+  ok('a monarch that comes in a metre under the tower\'s base and then rises past it is never moved more than its own step in a frame (it was put 2.6 m away in one, in the Moanara Isles)', worst < 0.06, { furthestInOneFrameM: Math.round(worst * 1000) / 1000 });
+  ok('  it is held outside the foot, as wide as the base (it never comes nearer the axis than 3.9 m down there)', nearest > 3.9, Math.round(nearest * 100) / 100);
+  ok('  far under the tower (the foot reaches fifteen metres) and beside it, nothing is kept out', insideTower(M, ax.x, M.y - 16, ax.z) === 0 && insideTower(M, ax.x + 4.2, M.y - 1, ax.z) === 0);
+}
 done();

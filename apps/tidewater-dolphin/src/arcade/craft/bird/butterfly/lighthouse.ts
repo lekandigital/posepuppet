@@ -121,14 +121,22 @@ export function axisOf(p: Placed): { x: number; z: number } {
  *  butterfly's flight path and its camera out of the walls. The tower as a cone from its base to
  *  the deck, the lantern and its roof as a drum above it and a cone to the finial: measured radii,
  *  rounded outward by a hand's width. The walkway and the rail are outside it. */
+/** how far under its base the tower's foot is taken to reach, m (model units) */
+export const FOOT_M = 15;
+
 export function insideTower(p: Placed, x: number, y: number, z: number): number {
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   // into the model's frame
   const dx = (x - p.x) / p.s, dz = (z - p.z) / p.s, ly = (y - p.y) / p.s;
   const lx = dx * c - dz * s, lz = dx * s + dz * c;
-  if (ly < 0 || ly > 19) return 0;
+  // (under its base the shaft is taken to go on down, as wide as the base, for FOOT_M: on a slope the tower's foot
+  // stands clear of the ground on the downhill side, and an insect that came in under it and then rose past the base
+  // was inside the stonework all at once and was put outside it in one frame, 2.6 m away: in the Moanara Isles,
+  // 2026-12-20. Kept out from the side there is nothing to be put out of)
+  if (ly < -FOOT_M || ly > 19) return 0;
   const r = Math.hypot(lx - RAIL.axisX, lz - RAIL.axisZ);
   // base 3.85 m at the ground narrowing to 2.5 m under the deck; the lantern's glass; its roof to the eave; the cap
-  const wall = ly < RAIL.deckY ? 3.95 - (3.95 - 2.6) * (ly / RAIL.deckY) : ly < 16.4 ? RAIL.glassR + 0.08 : ly < 17.5 ? RAIL.eaveR + 0.08 : (RAIL.eaveR + 0.08) * Math.max(0, (19 - ly) / 1.5);
+  const up = Math.max(ly, 0);
+  const wall = up < RAIL.deckY ? 3.95 - (3.95 - 2.6) * (up / RAIL.deckY) : ly < 16.4 ? RAIL.glassR + 0.08 : ly < 17.5 ? RAIL.eaveR + 0.08 : (RAIL.eaveR + 0.08) * Math.max(0, (19 - ly) / 1.5);
   return r < wall ? (wall - r) * p.s : 0;
 }

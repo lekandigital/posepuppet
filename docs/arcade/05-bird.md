@@ -724,7 +724,107 @@ generated `FLAGS.md`.
 
 ### 2. Automated play (the box, AMD, a page)
 
-@@PLAY@@
+Every run below is one page on the box's AMD card (`amd gcn-4`), loaded with `noCamera` and
+`noSave`. "Build" is the commit the page said it was served from (`/bird-build.json`), a copy
+checked byte for byte against that commit. The box was shared all day with other sessions' runs:
+frame rates are what a shared card gave, not the product's.
+
+**The monarch's route** (`bird-route.mjs`): at rest on the rail; one beat and nothing more; down
+to the hill's flowers; a missed approach (flown at the flower and past it, wings not drawn in: it
+does not land); round again and down on it, feet first; wings open to the sun; off again, and not
+back onto the flower it left; home onto the rail; R from the air; V twice; C held and let go;
+never inside the lighthouse's walls; never out of its own picture; no jump of animal or camera;
+nothing asked of the player; no page error.
+
+| Run | Build | Flown by | Verdict | To the flowers | Two seconds after the one beat | Out of its picture |
+|---|---|---|---|---|---|---|
+| `n-route-keys` (filmed) | `aaf2fb2` | keys | PASS, 27 checks | 60.3 s | 3.0 m out, 1.6 m above the rail | never |
+| `n-route-mouse` (filmed) | `aaf2fb2` | Mouse Aim (the aim steering for 95 % of the flight) | PASS, 28 | 53.6 s | 2.8 m out, 1.7 m above | never |
+| `n-route-keys-cpu3` | `aaf2fb2` | keys, the page's processor slowed threefold | PASS, 27 | 59.9 s | 2.8 m out, 1.6 m above | never |
+| `q-chapter1-route-keys` | `38c4040` merged with `game/02-current`, `?journey`, a fresh profile | keys | PASS, 27 | 73.1 s | 2.7 m out, 2.5 m above | 0.1 % of frames (0.08 s) |
+| `q-moanara-route-keys` (filmed) | `38c4040` merged with the archipelago | keys | 26 of 27 | 26.8 s (130 m away, 54 m down) | 3.5 m out, 2.3 m BELOW (the air falls there) | never |
+| `n-bird-route-body` | `aaf2fb2` | a standing synthetic body | PASS | 107.6 s | 3.3 m out, 1.4 m above | 0.8 % (0.47 s at the longest, in a drop with the wings drawn in) |
+| `h-bird-route-body-seated` | `98a75d9` (before the camera's two limits) | a seated synthetic body, framed from the waist up | PASS (the flight; that build's camera lost it for 62 % of the frames) | 115.6 s | 3.3 m out, 1.45 m above | (that camera) |
+| `s-bird-route-body-seated` | `38c4040` | a seated synthetic body, on the final camera | PASS (187 lifts of the arms) | 112.2 s | 3.3 m out, 1.4 m above | 0.5 % (0.28 s at the longest) |
+
+The one check of the Moanara run that failed asked that nothing was ever inside the lighthouse's
+walls by any amount at all; held AT the lantern's wall for a quarter of a second on the way
+home, the monarch was inside it by five thousandths of a millimetre (measured from the run's
+trace). The check now allows a millimetre. WAITING-MOANARA
+
+**Frame cadences.** The route's pages ran at 39 to 60 frames a second with single frames of up to
+100 ms; `--cpu=3` slows the page's processor threefold. Offline, `aim.ts` and `camera.ts` fly at
+30, 60, 120 and 144 frames a second and `species.ts` gives the vault at eleven cadences. And in a
+page with every frame told an exact time step (`bird-vault.mjs`):
+
+| Run | Build | 60 a second exactly | 16.7, 16.7, 16.6 ms | 120, 50 and 30 a second; uneven |
+|---|---|---|---|---|
+| `u-vault-before-fix` | `38c4040` (the vault as it had been since 2026-12-09) | **FAIL: a vault, then a landing at 2.4 m/s; never higher than it stood** | vaults (it depends on the frame the hold ends on) | vaults |
+| `u-vault-after-fix` | `d02bdd1` (the push remembered) | WAITING-VAULT | | |
+
+**The traces compared** (the longest flight in each run; "quick" is what is faster than 0.6 s):
+
+| | Keys (`n-route-keys`) | Mouse Aim (`n-route-mouse`) | Body (`n-bird-route-body`) |
+|---|---|---|---|
+| Wings beating, share of the flight | 93 % | 93 % | 58 % (and drawn in, dropping, for a quarter of it) |
+| The monarch's quick up-and-down, rms | 52 mm | 24 mm | 50 mm |
+| The camera's | 38 mm | 21 mm | 48 mm |
+| Its quick sideways movement, rms | 41 mm | 66 mm | 25 mm |
+| The view's heading, quick, rms | 1.0° | 0.7° (the view is the hand's) | 0.03° |
+| Where it sits in the picture (bottom −1, top +1): 2 %, middle, 98 % | −0.75, −0.15, +0.71 | −0.72, −0.10, +0.64 | −0.79, −0.09, +0.85 |
+| The camera's distance behind it | 0.29 to 0.58 m | 0.28 to 0.54 m | 0.29 to 0.56 m |
+
+Mouse Aim flies the smoothest path of the three (half the keyboard's up-and-down): the hand asks
+for a direction and the animal's own steering makes the corrections. The body's flight has the
+largest single movements, its own drops. The same measures on the first camera of the day
+(`r20-route-keys-1`, 0.26 m behind) and on the one that lost it (`f-route-keys`) are in the run's
+`PROGRESS.md`.
+
+**The Pteranodon.**
+
+| Run | Build | What | Verdict |
+|---|---|---|---|
+| `r20-glide-checkpoint-1` | the checkpoint's code | left alone from 120 m over the bay mouth | 11.82 m/s through the air, sinking 1.18; 506 m in 85.3 s |
+| `n-pteranodon-glide` (filmed) | `aaf2fb2` | the same | PASS, 6 checks: 11.82 m/s, sinking 1.19; 507 m in 83.9 s; in its picture throughout |
+WAITING-GLIDE
+| `s-pteranodon-mouse` | `38c4040` | Mouse Aim: the aim moved 90° in 0.6 s; lowered 11°; raised; the left button; C; V | PASS, 14: the view on the aim a second later with the heading 10° round; never past 34° of bank, on the aim sixteen seconds on; lowered, 10.2 to 13.3 m/s; raised, slower again and not stalled; in its picture throughout |
+| `t-keys-pteranodon` | `d02bdd1` | the whole keyboard flight (30 checks) | 27 of 30: vault, climb on beats (23 to 79 m), the rising air found and 84 m gained in it wings still, glide 11.84 m/s sinking 1.06, turns of 159° and 126°, 9.98 m/s nose up and 14.5 down, the crossing, the flare, a clean touch at 9.4 m/s. Failed: it touched down in the sea short of the sand (the driver flared three metres over the bay), so did not walk; and a passage clock of 02's came up |
+| `v-keys-pteranodon` | `d02bdd1`, the driver flaring for the sand | the same flight again | **29 of 30: every check of the animal's own.** In the air 1.6 s after Space is let go; 23 to 83 m on beats; 90 m gained circling; glide 11.6 m/s sinking 0.9; turns of 153° and 108°; 10.5 m/s nose up, 14.8 down; **a clean landing on the sand at 10 m/s with the flare**; walks; a vault and a burst from flat ground; the sea and off it again. Failed: a passage clock of 02's ("Home to the pier") |
+| `t-bird-fly` | `d02bdd1` | the whole flight by a standing synthetic body | PASS: vaulted by a squat and a stand, 23 m on beats, glide 12.8 m/s sinking 0.8, turned 142° and 69° by a lean, 60 m gained circling, crossed, flared and landed on its feet, left by both arms |
+| `t-bird-seated` | `d02bdd1` | the whole flight by a seated synthetic body (the one that had no clean landing on 2026-12-09) | PASS: vaulted by a beat of the arms, glide 11.4 m/s sinking 1.3, turned 146° and 76°, 60 m gained circling, crossed, flared and landed standing |
+| `q-base-keys-pteranodon` | the checkpoint's code, today's driver | the same flight, for comparison | 28 of 30: landed on the sand at 9.5 m/s with the flare. Failed: nose up read 11.0 m/s for "about 10"; a passage clock of 02's |
+
+**Choosing, the events, and the first day's failures flown again.**
+
+| Run | Build | What | Verdict |
+|---|---|---|---|
+| `k-bird-choose`, `k-bird-choose-butterfly` | `c05b28b` | a synthetic dolphin swims to each animal's spot and raises both arms | PASS: offered it after 13.7 and 12.1 s, became it 1.4 s after the arms went up |
+| `q-bird-event-flowers` | `38c4040` | the flower round, by body | PASS: 2 flowers, mark 1 (the round began 30 m from the flowers; one plant is in reach there) |
+| `p-bird-event-warm-air` | `5eb99ac` | the warm air, by body | PASS: 44 m gained in rising air with the wings still, mark 1; no page error |
+| `q-bird-butterfly-lazy` | `38c4040` | a third of a lift of the arms | PASS: 24 m up in twenty seconds while the air itself rose 29 m: nothing of its own |
+| `h-bird-butterfly`, `h-bird-butterfly-seated` | `98a75d9` | the monarch's whole body flight, standing and seated | PASS: basked, lifted off, 5.2 m/s on bursts, glided, turned by a lean, settled on a heliconia where it aimed, rested, basked, came down, left by both arms |
+| `r20-chapter1-bird-free-butterfly-2`, `-pteranodon-2` | `d3121ba` merged with `game/02-current`, chapter one | three minutes of free flight | PASS: 176 s in the air each; chosen by `fleet.board(id)` with nothing in the way; nothing asked |
+
+**What failed during the day, and why** (each of these runs is kept): `r20-route-keys-1` and `-2`,
+`r20-route-mouse-1` (the driver's own first checks: a tail wind counted as a teleport, a look of
+0.000 as "not back", the test's mouse button left down); `r20-route-body-1`, `f-bird-route-body`,
+`f-bird-route-body-seated`, `f2-bird-route-body` (findings 14 and 15); `g-bird-choose*` (16);
+`f-bird-event-flowers`, `p-bird-event-flowers` (21, and the next flower 86 m off);
+`h-bird-butterfly-lazy` (23); `n-pteranodon-mouse` (22), `q-pteranodon-mouse` (23);
+`f-keys-pteranodon` (the driver's approach: a touch at 12.8 m/s from a dive), `q-keys-pteranodon`
+(20: the vault); `f-bird-fly` and `f-bird-seated` (`7a286a4`: the Pteranodon by body: a left turn
+of 19° in six seconds where 50 is asked, and no clean landing seated: neither came back on
+`d02bdd1`, with the same players; two flights of each do not say which it is, the animal's
+variety in gusts or a fault that comes and goes).
+
+**2026-12-09** (33 run folders; their verdicts as read from each run's own report on the 20th):
+the keyboard flights `keys-pteranodon-3` PASS, 30 checks (a clean landing on the sand at 9.5 m/s)
+and `keys-butterfly-6` 15 of 16; by body `body-pteranodon-2` PASS, `b-bird-lazy` PASS,
+`b-bird-event-warm-air` PASS (46 m, mark 2), `t02-bird-free-pteranodon` and `-butterfly` PASS
+(176 and 143 s in the air, nothing asked); and failed that day: `body-butterfly-4`,
+`b-bird-butterfly-seated`, `b-bird-butterfly-lazy`, `b-bird-event-flowers`, `b-bird-choose`,
+`b-bird-seated`. All but the last are flown again and pass above; why each failed is in the
+findings (8, 16, 21, 23).
 
 ### 3. Looked at
 
