@@ -339,9 +339,14 @@ not rendered). The
 target was no crossing a player can see; an order of magnitude was the least worth keeping.
 Neither repair comes near it. **The membrane needs modelling, not weighting:** folded skin that is
 gathered into pleats in the mesh, or a second, folded wing swapped in on the ground. That is work
-on the model in Blender by someone who can look at it, and it is in `COORDINATION/LEKAN.md`.
+on the model in Blender by someone who can look at it (`COORDINATION/LEKAN.md`, 2026-12-20).
 
-**What a player sees of it** is under "Looked at" below, with pictures. The game file has the
+**What a player sees of it** (stills `wing1`, 2026-12-09, looked at on 2026-12-20: each pose from
+where the chase camera is, from two metres and from one). From the player's camera, on the ground
+7.5 m behind it and in the air 9 m, nothing of it can be seen. From two metres the folded wing reads
+as creased leather: the crossings look like wrinkles. From one metre there is a dark slit and a
+sharp fold beside the wrist, where the membrane passes through itself; no camera of the game goes
+that near (the far and near views are 2 and 1.25 spans on the ground). The game file has the
 author's poses, unchanged.
 
 ## What the first flights showed
@@ -392,3 +397,146 @@ real page on the box, by keys or by a synthetic body, and reading what happened.
 
 The offline tests now hold each of these: `species.ts` (2, 3), `soar.ts` and `air.ts` (4),
 `approach.ts` and `flowers.ts` (8).
+
+## The monarch on the lighthouse (2026-12-20)
+
+**Where.** The headland's lighthouse is one of the scenery additions (`src/additions/
+SceneryAdditions.js`, model `lighthouse`, placed by `_placeHeadland`, marked `solid: false`). Its
+gallery has a handrail: a ring 2.855 m from the tower's axis whose top is 14.152 m above the model's
+base and five centimetres wide, on eight posts; the deck lies 0.83 m below it and reaches 2.7 m
+out; inside is the lantern's glass at 2.0 m; outside is open air, except over the keeper's house.
+The monarch sits on the rail midway between two posts, facing out: its feet on the rail's top,
+the chase camera over the walkway behind it. In the home bay that is 35.0 m above the sea, on the
+side that looks toward the nearest flowers (a heliconia 165 m off and 14 m lower).
+
+**How it is found.** Nothing of the scenery is changed and nothing in the game collides with the
+lighthouse any more than before. `butterfly/lighthouse.ts` knows where the rail is in the model's
+own frame, and `test/arcade/bird/lighthouse.ts` holds those figures to the model file itself
+(`public/models/additions/lighthouse.glb`: a ray down onto each of the eight places meets the
+rail's top within a centimetre; the walkway is behind; the air in front is open). The lighthouse's
+place in the world is read from the scenery's own manifest (the record the Places list reads), so
+the perch is where the lighthouse is in whichever world was built.
+
+**Home is asked, not stored.** Changing where it starts would have sent it back to the village's
+flowers at the first reset: `toHome()` is what a fresh choice of it, R, leaving it and being let go
+all call. So where it lives is asked each time (`module.ts` `findHome`): the rail while the
+headland stands; the flower it lived on before when there are no scenery additions, when the
+`headland` category is switched off, or when the world has no site for the lighthouse. The rail's
+eight places are perches like any flower (`Perches.setExtras`): it can fly home and settle, and
+they vanish as perches when the lighthouse does.
+
+**Leaving it.** A beat lifts it off as from any perch: up and out along the way it faces. Three
+things were added for every perch, because a body showed they were needed: nothing is settled on
+in its first 1.2 s in the air; a body's dropped arms do not close its wings in that time (the beat
+that launches it ends with the arms down, and arms down is "wings drawn in"); and the perch it
+left is nowhere to settle until it is 1.6 m from it. Its path and its camera are kept out of the
+tower's stonework and lantern (`insideTower`): for the butterfly only.
+
+**Not done.** If the headland is switched off while the player is sitting on the rail, the
+monarch sits in the air where the rail was until it flies or goes home.
+
+## Mouse Aim (2026-12-20)
+
+After 18 Flight's separation, which its entry of 2026-12-20 in `COORDINATION/DECISIONS.md` sets
+out for the aircraft: three things kept apart.
+
+- **The aim** is a direction in the world that the hand moves (`core/aim.ts`: 0.126° a count at
+  sensitivity 1, the aircraft's figure; never steeper than 66°).
+- **The view** looks along the aim, at once (`shared/camera.ts`).
+- **The heading** is the animal's, and the animal brings it to the aim: a turn in proportion to how
+  far off the aim is, saturating at what its kind can do (the butterfly's turning rate; the
+  Pteranodon's 35° of bank), and its nose leaned by how far its real path is from the aim's slope,
+  keeping what it learns it needs.
+
+What that writes is two numbers of the player's intent, `turn` and `pitch`, each within −1..1:
+what a key or a lean writes. **The flight core is not touched**: it still decides speed, lift,
+stamina and the stall. So an aim on the horizon does not make a Pteranodon fly level (it has no
+power for that: it slows toward its least sink and is never stalled), and an aim straight up
+does not make a gliding monarch climb. A beat (Space or the left button), a glide, drawn-in wings,
+the flare and settling stay the player's own keys. A turn or nose key that is held takes its
+channel back while it is held, and the aim is carried along so that letting go changes nothing.
+
+It is on by default and does nothing until the player clicks the picture (the pointer is then
+locked to it; Esc gives it back; so do leaving the animal, a sheet of the interface, the free
+camera, and switching it off). A window that loses focus forgets every button and count.
+`aim.ts` (28 checks) flies it on the real core: the monarch is within 10° of an aim moved a
+quarter turn one second later and does not hunt; with its wings working it flies the slope the aim
+has within 3 to 4°; the Pteranodon comes round in 4.3 s inside its bank, lies on the aim with
+wings level, and is not pumped by an aim moved down and up; at 30, 60, 120 and 144 frames a second
+the flight is the same.
+
+## The camera (2026-12-20)
+
+**What was wrong.** The first flight written down frame by frame (keys, lighthouse to the
+flowers, 116 s; `out/r20-route-keys-1/trace.json`) showed the camera carrying 89 % of the
+monarch's quick up-and-down movement and 83 % of its sideways movement: the picture shook with
+it. The smoothing was there; a 9 cm leash overrode it.
+
+**What moves a monarch quickly**, one cause at a time, on the flight core without a page
+(movement quicker than 0.6 s, root mean square):
+
+| Cause | Up and down | Sideways |
+|---|---|---|
+| Its own bob, wings beating steadily | 3 mm | 3 mm |
+| The bay's gusts (7 m/s at ten metres) | 14 mm | 10 mm |
+| Bursts tapped one and a half times a second | 34 mm | 2 mm |
+| **A hand on the nose key twice a second (how level flight was held by keys)** | **69 mm** | 3 mm |
+| A weave on the turn keys | 3 mm | 65 mm |
+
+Most of the shake was the keyboard itself. Two changes to the keys, for the butterfly only: a turn
+or nose key comes on over an eighth of a second (a tap of 80 ms is a small correction), and Space
+held with neither nose key holds the height it has (W climbs 1.6 m/s, S dips 2 m/s; before, held
+beats climbed two thirds of a metre a second and level flight meant jabbing S).
+
+**The camera now.** It follows a smoothed animal: carried along at the animal's smoothed speed
+and drawn gently to its true place, so steady flight has no lag at all. Height is smoothed long
+(0.8 s, and 1.8 s to its true place): the bob of a beat, the lift of a burst and most of a gust
+are up and down and stay on the insect. Place over the ground is smoothed short (0.12 s), so a
+turn does not leave the camera beside it. The leash is soft (it pulls harder the further past, and
+catches up with a teleport). The view's heading follows a real turn up to three times as fast as
+the wander of the heading. The look point eases between the resting and the flying view. The
+monarch's near view is 0.36 m behind it (it was 0.26 m; 18's rule for aircraft, "do not push a
+flying camera back to look tidy", is why it is no further: at 0.26 m a burst moved the insect
+across a quarter of the picture's height). At rest on the rail the camera is higher, so the
+rail's inner edge does not hide its feet.
+
+`camera.ts` (21 checks): under a twentieth of the wingbeat reaches the camera, under a fifth of
+the bursts, under a third of a hand's jabs; a climb over twelve seconds is followed; through a
+120° turn in 0.8 s the animal stays in front of the camera; thrown 0.8 m it is back inside its
+leash within a second without the camera moving faster than 3 m/s; an aim moved 60° has the view
+within 3° a quarter of a second later; free look turns the view and gives it back without a snap;
+the same at four frame rates. **For the Pteranodon this camera and the checkpoint's are the same
+camera to the millimetre** (the old one is kept in the test, word for word, and flown beside it).
+
+**V, C and X.** V steps the view (near, far). C, held, is free look: the mouse turns the view
+round the animal and the animal is not steered; let go and it comes back in about half a second.
+X, held, looks back. They are read only while an animal is the player and the free camera is not
+out, so the dolphin's C, the walker's V and the Fly camera's keys are as they were.
+
+## The Pteranodon's glide, held (2026-12-20)
+
+"Keep the Pteranodon's excellent glide intact." Before anything else was changed, six of its
+unpowered flights were recorded from the checkpoint's own code (commit `7de5276`: the core, the
+air, its species file) and kept as numbers: still air; the bay's wind and gusts; a bank asked for
+and released; nose up and down; wings swept and flared; a steady circle in rising air.
+`test/arcade/bird/glide.ts` flies the same six from the same initial conditions on every run and
+compares them number for number (to two millionths). In those traces: it sinks 1.03 m/s at 12 m/s
+hands off, covers 11.6 m for each metre lost, is past 30° of bank three seconds after a lean and
+at its 35° by eight, is level five seconds after letting go, and gains 199 m in two minutes of
+circling in a 4.6 m/s plume. Nothing of its definition, its craft's flying, or the shared core was
+changed on 2026-12-20; its keys are all-or-nothing as before; its camera is the checkpoint's.
+What is new for it is only what a player may add: Mouse Aim, V, held C and X.
+
+In the page, from one start (120 m over the bay mouth, heading up the bay, left alone) on the
+checkpoint build and on the new one: 11.82 m/s through the air in both, sinking 1.18 and 1.12 m/s,
+506 and 499 m over the ground in 85 and 89 s (two runs in the same gusts are never quite the same
+run).
+
+## The wind over a wood (2026-12-20)
+
+The monarch's way from the lighthouse to the nearest flowers is up the wind (the default breeze
+blows off the land) and over a wood of seven-metre trees. Until this day `canopyShelter` joined the
+lifted wind profile over plants to the open one at ten metres, which gave the whole 7 m/s three
+metres over those trees. It is joined at thirty metres now: a metre over the trees 3.5 m/s, three
+metres over them 4.7, eight over them 6.3. A monarch cruises at 4.3 m/s. It is still a slow
+crossing in the default breeze, and that is the animal: see "What is left".
