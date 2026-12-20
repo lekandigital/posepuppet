@@ -40,7 +40,7 @@ export function fromTape(tape: Tape, id = 'tape', name = 'recorded in the game')
   };
 }
 
-export interface RenderResult { id: string; seconds: number; frames: number; clipped: number; peak: number; trace: unknown[]; heard: { t: number; type: string; ids: string[] }[]; census: unknown; limiterReductionDb: number; unknown: string[] }
+export interface RenderResult { id: string; seconds: number; frames: number; clipped: number; peak: number; trace: unknown[]; heard: { t: number; type: string; ids: string[] }[]; census: unknown; unknown: string[] }
 
 async function render(seq: Sequence, settings: Partial<AudioSettings> = {}, traceEvery = 0.1): Promise<{ wav: ArrayBuffer; result: RenderResult }> {
   const base = new URL('/audio/arcade/', location.href).href; // the dev server serves the app's public folder at the root
@@ -55,12 +55,10 @@ async function render(seq: Sequence, settings: Partial<AudioSettings> = {}, trac
   const heard: RenderResult['heard'] = [];
   runner.onEvent = (t, type, ids) => { heard.push({ t: Math.round(t * 1000) / 1000, type, ids }); };
   runner.start(seq);
-  let worstReduction = 0;
   const dt = FRAME / SR;
   for (let f = 1; f < frames; f++) {
     void ctx.suspend((f * FRAME) / SR).then(() => {
       runner.frame(dt);
-      worstReduction = Math.min(worstReduction, runner.audio.core.limiter.reduction);
       void ctx.resume();
     });
   }
@@ -69,7 +67,7 @@ async function render(seq: Sequence, settings: Partial<AudioSettings> = {}, trac
   let peak = 0;
   for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) { const a = d[i] < 0 ? -d[i] : d[i]; if (a > peak) peak = a; } }
   const bytes = wav(buf);
-  return { wav: bytes, result: { id: seq.id, seconds: seq.seconds, frames, clipped: (wav as unknown as { clipped: number }).clipped, peak: Math.round(20 * Math.log10(Math.max(peak, 1e-9)) * 100) / 100, trace: runner.trace, heard, census: { ...runner.audio.core.census }, limiterReductionDb: Math.round(worstReduction * 100) / 100, unknown: [...runner.audio.unknown.keys()] } };
+  return { wav: bytes, result: { id: seq.id, seconds: seq.seconds, frames, clipped: (wav as unknown as { clipped: number }).clipped, peak: Math.round(20 * Math.log10(Math.max(peak, 1e-9)) * 100) / 100, trace: runner.trace, heard, census: { ...runner.audio.core.census }, unknown: [...runner.audio.unknown.keys()] } };
 }
 
 const api = {

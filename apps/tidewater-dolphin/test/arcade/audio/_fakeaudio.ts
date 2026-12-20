@@ -84,6 +84,7 @@ export class FakeContext {
   createStereoPanner(): Panner { return new Panner(this); }
   createDynamicsCompressor(): Comp { return new Comp(this); }
   createChannelSplitter(): FakeNode { return new FakeNode(this, 'splitter'); }
+  createWaveShaper(): FakeNode & { curve: Float32Array | null; oversample: string } { return Object.assign(new FakeNode(this, 'shaper'), { curve: null as Float32Array | null, oversample: 'none' }); }
   createChannelMerger(): FakeNode { return new FakeNode(this, 'merger'); }
   createBufferSource(): FakeSource { return new FakeSource(this); }
   /** a "file" here is eight bytes: its duration and its channel count (see fakeFetcher) */

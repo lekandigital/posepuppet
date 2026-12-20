@@ -6,7 +6,7 @@
 //   voice lines ─────────────────────────────────→ voice ───┤
 //   engines, water, wind, wings, placed sources → air ─→ close-in LP ─→ world ─┤
 //   bubbles, clicks, things heard only below ───→ under (× under water) ──────→┘
-//                                              master (the host's volume and mute) → limiter → out
+//                                              master (the player's and the host's volume, mute) → safety → gate → out
 //
 // "air" is everything that is in the world above the surface: when the listener goes under, its
 // top end closes (acoustics.underwaterCutoffHz) and it drops (ACROSS_SURFACE_DB). The same filter
@@ -24,6 +24,22 @@ export type Ctx = BaseAudioContext;
 
 /** a count of what is alive, for the soak test and the `audio` state block */
 export interface Census { sources: number; nodes: number; shots: number; loops: number; started: number; ended: number }
+
+/** the safety is a straight line below this (half of full scale, -6 dBFS) and can never pass SAFETY_CEILING */
+export const SAFETY_KNEE = 0.5, SAFETY_CEILING = 0.97, SAFETY_RANGE = 4;
+
+/** the safety's curve, over inputs from -SAFETY_RANGE to +SAFETY_RANGE of full scale */
+export function safetyAt(x: number): number {
+  const a = Math.abs(x);
+  if (a <= SAFETY_KNEE) return x;
+  const room = SAFETY_CEILING - SAFETY_KNEE;
+  return Math.sign(x) * (SAFETY_KNEE + room * Math.tanh((a - SAFETY_KNEE) / room));
+}
+function safetyCurve(n = 8193): Float32Array<ArrayBuffer> {
+  const c = new Float32Array(new ArrayBuffer(n * 4));
+  for (let i = 0; i < n; i++) c[i] = safetyAt(((2 * i) / (n - 1) - 1) * SAFETY_RANGE);
+  return c;
+}
 
 const TAU = 0.03; // the default smoothing of any gain or rate change, seconds: no steps, no zipper noise
 
@@ -47,7 +63,9 @@ export class Param {
 export class Core {
   readonly ctx: Ctx;
   readonly master: GainNode;
-  readonly limiter: DynamicsCompressorNode;
+  readonly safety: WaveShaperNode;
+  /** what goes to the device, before the output gate: meters and probes listen here */
+  readonly tap: GainNode;
   readonly out: GainNode;
   private outGain: Param;
   private level: Record<BusName, number> = { music: 1, effects: 1, world: 1, voice: 1 };
@@ -68,15 +86,21 @@ export class Core {
 
   constructor(ctx: Ctx) {
     this.ctx = ctx;
-    this.limiter = ctx.createDynamicsCompressor();
-    // a safety limiter, not a loudness maximiser: it should be idle in ordinary play (tested offline)
-    this.limiter.threshold.value = -3; this.limiter.knee.value = 0; this.limiter.ratio.value = 20;
-    this.limiter.attack.value = 0.002; this.limiter.release.value = 0.12;
+    // The safety at the end: not a compressor (the browser's adds make-up gain and lets peaks through), and not
+    // a loudness maximiser. A fixed curve that is a straight line up to half of full scale (SAFETY_KNEE) and
+    // bends smoothly to a ceiling just under full scale above that, so nothing can clip the device however
+    // many things sound at once. In ordinary play the mix stays under the knee and this does nothing at all
+    // (measured on every render: make/measure.py, "above the knee").
     this.master = ctx.createGain();
+    const pre = ctx.createGain(); pre.gain.value = 1 / SAFETY_RANGE;
+    this.safety = ctx.createWaveShaper();
+    this.safety.curve = safetyCurve();
+    this.safety.oversample = '2x';
     // the last gain before the device: closed while the page is hidden (no frames arrive to steer anything),
     // and held shut in a silent probe run (?noAudio&soundProbe), where everything is still made and measured
     this.out = ctx.createGain();
-    this.master.connect(this.limiter); this.limiter.connect(this.out); this.out.connect(ctx.destination);
+    this.tap = ctx.createGain();
+    this.master.connect(pre); pre.connect(this.safety); this.safety.connect(this.tap); this.tap.connect(this.out); this.out.connect(ctx.destination);
     this.outGain = new Param(this.out.gain, ctx);
     this.masterGain = new Param(this.master.gain, ctx);
     const mk = (): GainNode => { const g = ctx.createGain(); this.census.nodes++; return g; };

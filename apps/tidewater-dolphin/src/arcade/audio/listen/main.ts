@@ -56,7 +56,7 @@ async function ensure(): Promise<Runner> {
   ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
   runner = new Runner(ctx, manifest, BASE, settings);
   analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
-  runner.audio.core.limiter.connect(analyser);
+  runner.audio.core.tap.connect(analyser);
   $('status').textContent = 'loading the first sounds…';
   await runner.audio.loadCore();
   if (ctx.state !== 'running') await ctx.resume();

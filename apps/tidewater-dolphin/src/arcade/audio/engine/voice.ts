@@ -22,7 +22,7 @@ import { DEFAULT_TRIMS, engineStep, familyMix, newEngineState, type EngineFigure
 export type Family = 'pull' | 'coast' | 'motor' | 'prop' | 'cross' | 'charge';
 
 /** target loudness (LUFS) of each family at full speed, full load, from its reference place */
-export const ENGINE_MIX: Record<Family, number> = { pull: -15, coast: -15, motor: -22, prop: -18, cross: -21, charge: -25 };
+export const ENGINE_MIX: Record<Family, number> = { pull: -21, coast: -21, motor: -26, prop: -23, cross: -26, charge: -29 };
 
 interface Set { revs: number[]; loops: Loop[]; mix: FamilyMix; second?: Loop[] }
 

@@ -2,6 +2,7 @@
 // water; and the tempo rule. Numbers a person can check against a physics book.
 import { ok, done } from '../_t';
 import { airCutoffHz, bladePassHz, dB, distanceGain, dopplerPass, dopplerRate, equalPower, firingHz, panOf, toDb, underwaterCutoffHz, SOUND_AIR } from '../../../src/arcade/audio/acoustics';
+import { safetyAt, SAFETY_CEILING, SAFETY_KNEE } from '../../../src/arcade/audio/graph/core';
 import { BPM_RANGE, busLevels, DEFAULT_SETTINGS, MIX, readSettings, tempoFor, WINGS_UNDER_GRASS_DB } from '../../../src/arcade/audio/mix';
 
 const near = (a: number, b: number, tol: number): boolean => Math.abs(a - b) <= tol;
@@ -54,4 +55,7 @@ ok('07\'s single "effects" row moves the world too until a world row exists', re
 ok('settings read from an old or damaged save fall back to the defaults', JSON.stringify(readSettings({ music: 'loud', quieter: 1 })) === JSON.stringify(d));
 ok('a butterfly\'s wings are set at least 8 dB under the grass it flies through', MIX.flutter_ <= MIX.meadow - WINGS_UNDER_GRASS_DB, { flutter: MIX.flutter_, grass: MIX.meadow });
 ok('a move\'s confirmation is never set under the music it sits on', MIX.kick > MIX.bed && MIX.tierUp > MIX.surge);
+// ---- the safety at the end of the graph
+ok('the safety is a straight line up to half of full scale: in ordinary play it changes nothing', [-0.5, -0.2, 0, 0.1, 0.5].every((x) => safetyAt(x) === x));
+ok('above that it bends, never passes its ceiling, and never folds back (a peak of four times full scale comes out at 0.97)', safetyAt(0.8) < 0.8 && safetyAt(0.8) > 0.7 && Math.abs(safetyAt(4) - SAFETY_CEILING) < 1e-3 && [0.5, 0.6, 0.8, 1, 1.5, 2, 3, 4].every((x, i, a) => i === 0 || safetyAt(x) > safetyAt(a[i - 1])) && safetyAt(-2) === -safetyAt(2), { at0p8: +safetyAt(0.8).toFixed(3), at1: +safetyAt(1).toFixed(3), at2: +safetyAt(2).toFixed(3), knee: SAFETY_KNEE });
 done();

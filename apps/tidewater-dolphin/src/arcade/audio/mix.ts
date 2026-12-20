@@ -20,21 +20,21 @@ import type { BusName } from './manifest';
 export const MIX = {
   // ---- the verb (effects bus)
   kick: -27, kickWeak: -34, tierUp: -24, tierDown: -31,
-  dive: -27, coil: -29, burst: -18, burstRange: 7, tear: -17, apexNote: -33,
-  entryClean: -22, entryFlat: -13, hop: -25, hopLand: -27, run: -23, step: -30,
+  dive: -27, coil: -29, burst: -20, burstRange: 6, tear: -20, apexNote: -33,
+  entryClean: -23, entryFlat: -16, hop: -25, hopLand: -27, run: -23, step: -30,
   // ---- places and progress (effects bus): small, and never a fanfare for nothing
   place: -30, placeFirst: -25, mark: -24, rival: -24, tide: -24, lighthouse: -23, chapter: -23,
   offer: -31, accept: -27, small: -28, page: -32, lap: -24, pylon: -30, ten: -26, board: -28,
   // ---- music (music bus): the bed is always there; the layers enter with the surge
   bed: -31, ripple: -30, swell: -28, surge: -27, phase: -30,
   // ---- the aircraft on the water (air)
-  hullLap: -34, wash: -25, spray: -21, slap: -22, touch: -16, touchHard: -12, mishap: -11, settle: -30,
+  hullLap: -34, wash: -28, spray: -26, slap: -25, touch: -19, touchHard: -15, mishap: -14, settle: -30,
   // ---- wind (air): the first thing heard to change in a dive, the last thing left when the engine stops
-  windCockpit: -19, windOutside: -27, windWing: -24, gust: -22,
+  windCockpit: -25, windOutside: -31, windWing: -26, gust: -24,
   // ---- the airframe (air)
   creak: -27, flutter: -22, crack: -14,
   // ---- the engine's moments (air; the continuous engine's own levels are in engine/voice.ts)
-  starter: -22, catch: -17, tick: -38,
+  starter: -25, catch: -21, tick: -38,
   // ---- oars (air)
   catch_: -26, release: -30, swirl: -31, hullRun: -31, puddle: -37, strokeTick: -29,
   // ---- the pteranodon (air)
