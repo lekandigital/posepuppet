@@ -7,6 +7,7 @@ import { ok, done } from '../_t';
 import { ChaseCam, type CamSpec, type CamTarget, type CamView } from '../../../src/arcade/craft/bird/shared/camera';
 import { clamp, wrapPi } from '../../../src/arcade/craft/bird/core/types';
 import { r2, r3 } from './_fly';
+import { POSE_EASE_S } from '../../../src/arcade/craft/bird/butterfly/Butterfly';
 
 // the specs the two animals fly with (butterfly/Butterfly.ts and pteranodon/Pteranodon.ts camSpec(), near view, in the air)
 const MONARCH_AIR: CamSpec = { dist: 0.36, height: 0.108, lookAhead: 0.576, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
@@ -158,4 +159,30 @@ const straight = (v: number, bob: (t: number) => number = () => 0, side: (t: num
   void clamp;
 }
 
+// ---- lift-off from the lighthouse's rail: the view's change from rest to flight is eased, not snapped
+{
+  const REST_RAIL: CamSpec = { ...MONARCH_REST, height: 0.66 * 0.32 };
+  /** the view's tilt (degrees) through a change from the rest view to the flight view, the animal held still */
+  const tilt = (ease: number | undefined, hz: number): { peak: number; first: number; at1: number; at2: number; start: number; end: number; over: number } => {
+    const cam = new ChaseCam(), dt = 1 / hz, t0 = { x: 0, y: 10, z: 0, psi: 0, vx: 0, vy: 0, vz: 0 };
+    const rest = ease ? { ...REST_RAIL, poseEase: ease } : REST_RAIL, air = ease ? { ...MONARCH_AIR, poseEase: ease } : MONARCH_AIR;
+    const deg = (sp: CamSpec): number => { const a = cam.target(sp); return Math.atan2(a.y - cam.y, Math.hypot(a.x - cam.x, a.z - cam.z)) * 180 / Math.PI; };
+    for (let i = 0; i < hz; i++) cam.update(dt, t0, rest, () => 0, -100);
+    const start = deg(rest);
+    let last = start, peak = 0, first = 0, at1 = 0, at2 = 0, lo = 1e9, hi = -1e9;
+    for (let i = 1; i <= 3 * hz; i++) {
+      cam.update(dt, t0, air, () => 0, -100);
+      const p = deg(air), rate = Math.abs(p - last) / dt;
+      if (i === 1) first = rate;
+      peak = Math.max(peak, rate); last = p; lo = Math.min(lo, p); hi = Math.max(hi, p);
+      if (i === hz) at1 = p; if (i === 2 * hz) at2 = p;
+    }
+    return { peak: r2(peak), first: r2(first), at1: r2(at1), at2: r2(at2), start: r2(start), end: r2(last), over: r2(Math.max(0, hi - Math.max(start, last), Math.min(start, last) - lo)) };
+  };
+  const snap = tilt(undefined, 60), eased = tilt(POSE_EASE_S, 60), slow = tilt(POSE_EASE_S, 30), fast = tilt(POSE_EASE_S, 120);
+  ok('on the rail the view looks down at the monarch (28 degrees); in flight nearly level (6): 22 degrees of tilt to make at lift-off', Math.abs(eased.start + 28.5) < 0.6 && Math.abs(eased.end + 6) < 0.3, eased);
+  ok('  eased as a spring it never tilts faster than 35 degrees a second, and begins from standing still (the plain ease began at 150)', eased.peak < 35 && eased.first < 4 && snap.peak > 100 && snap.first > 100, { eased: eased.peak, first: eased.first, plain: snap.peak });
+  ok('  it is most of the way in a second and there in two and a half, and never tilts past where it is going', Math.abs(eased.at1 - eased.end) < 6 && Math.abs(eased.at2 - eased.end) < 1 && eased.over < 0.05, eased);
+  ok('  the same at 30, 60 and 120 frames a second (within a fifth of a degree a second after)', Math.abs(slow.at1 - eased.at1) < 0.2 && Math.abs(fast.at1 - eased.at1) < 0.2, { at30: slow.at1, at60: eased.at1, at120: fast.at1 });
+}
 done();

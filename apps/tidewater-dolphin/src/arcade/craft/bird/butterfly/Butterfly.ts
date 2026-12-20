@@ -61,6 +61,9 @@ export const steadyNose = (climb: number): number => clamp(LEVEL_NOSE - LEVEL_GA
 export const LIFT_OFF_S = 1.2;
 /** how far from the perch it left before that perch is somewhere to settle again, m */
 export const CLEAR_M = 1.6;
+/** the view's change from rest to flight and back (its height over the animal, how far ahead it looks: 22 degrees of
+ *  tilt on the lighthouse's rail) is made as a spring of this period: about two seconds, from still to still, never faster than 35 degrees a second */
+export const POSE_EASE_S = 0.4;
 /** flown by a body: arms that came down with the beat that launched it, and have not moved since, are not a decision
  *  to draw the wings in for this long (then they are: arms down is "fold", as everywhere) */
 export const BODY_OPEN_S = 3.0;
@@ -406,12 +409,12 @@ export class ButterflyCraft extends FlyingAnimal {
       // view's heading follows a real turn and not the wander of the heading (yawLag, yawQuick). Figures from replaying
       // the traced flight of 2026-12-20 through this camera (docs/arcade/05-bird.md, "The camera").
       const dist = far ? 0.7 : 0.36;
-      return { dist, height: 0.3 * dist, lookAhead: 1.6 * dist, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
+      return { dist, height: 0.3 * dist, lookAhead: 1.6 * dist, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, poseEase: POSE_EASE_S, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
     }
     // at rest: a little above it, looking at it (on the lighthouse's rail higher still: from the walkway behind it the
     // rail's own inner edge hid its feet)
     const dist = far ? 0.6 : 0.32;
-    return { dist, height: (this.on === 'lighthouse' ? 0.66 : 0.42) * dist, lookAhead: 0.05, lookUp: 0.01, yawLag: 0.6, posLag: 0.3, bobLag: 0.2, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
+    return { dist, height: (this.on === 'lighthouse' ? 0.66 : 0.42) * dist, lookAhead: 0.05, lookUp: 0.01, yawLag: 0.6, posLag: 0.3, poseEase: POSE_EASE_S, bobLag: 0.2, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
   }
 
   /** its turn and nose keys come on over an eighth of a second: a tap is a small correction, not a lurch */

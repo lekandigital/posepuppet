@@ -33,6 +33,11 @@ export interface CamSpec {
   /** how far the animal may be from where the camera takes it to be, as a share of `dist`, before the camera is
    *  pulled after it (default 0.35). Past it the pull is soft: it grows with how far past */
   leash?: number;
+  /** seconds: when given, the camera's distance, height and where it looks move to a new view (rest to flight, near to
+   *  far) as a critically damped spring of this period: from standing still, to standing still, never past. Without
+   *  it they ease exponentially over `posLag` (fastest at the first instant: on the monarch's lift-off the picture
+   *  tilted 22 degrees up at 75 degrees a second at once, and the engine's motion blur smeared it) */
+  poseEase?: number;
   /** least height above the ground and above the sea, m */
   clear: number; clearSea: number;
   fov: number; near: number;
@@ -69,6 +74,7 @@ export class ChaseCam {
       this.ready = true; this.yaw = view.yaw ?? t.psi; this.pitch = view.yaw !== null ? view.pitch : 0;
       this.fx = t.x; this.fy = t.y; this.fz = t.z; this.vx = t.vx; this.vy = t.vy; this.vz = t.vz;
       this.dist = s.dist; this.height = s.height; this.ahead = s.lookAhead; this.up = s.lookUp;
+      this.pose[0] = this.pose[1] = this.pose[2] = this.pose[3] = 0;
     }
     // The smoothed animal is carried along at its own SMOOTHED velocity and drawn gently to its true
     // place. Smoothing the place alone would leave the camera a lag's worth of distance behind anything
@@ -107,12 +113,20 @@ export class ChaseCam {
     }
     this.oy = this.yaw + view.lookYaw; this.op = clamp(this.pitch + view.lookPitch, -1.35, 1.35);
     // behind it along the view; the distance and height ease when the view changes (ground to air)
-    const kd = 1 - Math.exp(-dt / Math.max(s.posLag, 1e-3));
-    this.dist += (s.dist - this.dist) * kd;
-    this.height += (s.height - this.height) * kd;
-    // (and where it looks: a change of view from rest to flight must not snap the picture's tilt)
-    this.ahead += (s.lookAhead - this.ahead) * kd;
-    this.up += (s.lookUp - this.up) * kd;
+    if (s.poseEase && s.poseEase > 0) {
+      const w = 1 / s.poseEase, e = Math.exp(-w * dt), P = this.pose;
+      // (the exact step of a critically damped spring: the same at any frame rate)
+      const go = (x: number, i: number, to: number): number => { const c1 = x - to, c2 = P[i] + w * c1; P[i] = (c2 - w * (c1 + c2 * dt)) * e; return to + (c1 + c2 * dt) * e; };
+      this.dist = go(this.dist, 0, s.dist); this.height = go(this.height, 1, s.height); this.ahead = go(this.ahead, 2, s.lookAhead); this.up = go(this.up, 3, s.lookUp);
+    } else {
+      const kd = 1 - Math.exp(-dt / Math.max(s.posLag, 1e-3));
+      this.dist += (s.dist - this.dist) * kd;
+      this.height += (s.height - this.height) * kd;
+      // (and where it looks: a change of view from rest to flight must not snap the picture's tilt)
+      this.ahead += (s.lookAhead - this.ahead) * kd;
+      this.up += (s.lookUp - this.up) * kd;
+      this.pose[0] = this.pose[1] = this.pose[2] = this.pose[3] = 0;
+    }
     const cp = Math.cos(this.op), sp = Math.sin(this.op);
     this.x = this.fx - Math.sin(this.oy) * cp * this.dist; this.z = this.fz - Math.cos(this.oy) * cp * this.dist;
     this.y = this.fy - sp * this.dist + this.height * cp;
@@ -123,6 +137,8 @@ export class ChaseCam {
   private height = 0;
   private ahead = 0;
   private up = 0;
+  /** how fast each of those four is moving (poseEase) */
+  private pose = [0, 0, 0, 0];
 
   /** the point the camera looks at */
   target(_s: CamSpec, out: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 }): { x: number; y: number; z: number } {

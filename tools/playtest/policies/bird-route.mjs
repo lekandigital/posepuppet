@@ -291,13 +291,14 @@ try {
     const camOf = () => page.evaluate(() => { const c = window.__app.camera.position, b = window.__ARCADE.state(['bird']).bird; return { d: Math.hypot(c.x - b.x, c.y - b.y, c.z - b.z), view: b.view, look: b.look, bearing: Math.atan2(b.x - c.x, b.z - c.z) }; });
     await page.waitForTimeout(900);
     const v0 = await camOf();
-    await tap('KeyV', 70); await page.waitForTimeout(1300);
+    // (the monarch's view changes as a spring of 0.4 s: 97 % there in 2.2 s)
+    await tap('KeyV', 70); await page.waitForTimeout(2200);
     const v1 = await camOf();
     await tap('KeyC', 70); await page.waitForTimeout(500);
     const v1c = await camOf();
     ok('V: the far view (once: one press, one step), and a tap of C changes no view', v0.view === 0 && v1.view === 1 && v1.d > v0.d * 1.5 && v1c.view === 1, { near: r2(v0.d), far: r2(v1.d) });
     await shot('the-far-view');
-    await tap('KeyV', 70); await page.waitForTimeout(1300);
+    await tap('KeyV', 70); await page.waitForTimeout(2200);
     const v2 = await camOf();
     ok('V again: the near view', v2.view === 0 && Math.abs(v2.d - v0.d) < 0.05, { d: r2(v2.d) });
     // free look in the air: off the rail, C held, the mouse moved a quarter turn's worth, let go
