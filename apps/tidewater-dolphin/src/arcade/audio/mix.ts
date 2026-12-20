@@ -46,7 +46,8 @@ export const MIX = {
   // ---- oars (air)
   catch_: -26, release: -30, swirl: -31, hullRun: -31, puddle: -37, strokeTick: -26,
   // ---- the pteranodon (air)
-  stroke: -22, flare: -23, vault: -20, feet: -33, fold: -31, luff: -24, dip: -27, voice: -28,
+  // (the vault is all peak: at -20 it was the one sound in the game that reached the safety's bend, -1 dBTP in a run)
+  stroke: -22, flare: -23, vault: -23, feet: -33, fold: -31, luff: -24, dip: -27, voice: -28,
   // ---- the butterfly (air): the place, heard from ten centimetres up. The wings sit under the grass.
   // (Played in the game the butterfly's three minutes measured -21 LUFS, louder than the dolphin's whole outing: the
   // game sends a gust about every five seconds, where the scripted minute had one, and the breeze sat on top of
