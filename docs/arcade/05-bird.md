@@ -98,8 +98,10 @@ losing what was set.
 **Choosing one.** `fleet.board('pteranodon' | 'butterfly')`, from anywhere and at any chapter: what
 07's menu will call. The player becomes the animal where it lives: the Pteranodon on its sea
 stack, the monarch on the lighthouse's rail. Until there is a menu, `?animal=<id>` does it from the
-address bar, and two spots on the water off the float's west end carry the fleet's own boarding
-prompt. (`?fly=` could not be used: Tidewater's free camera answers to it.)
+address bar, and two spots on the water seaward of the float's west end carry the fleet's own
+boarding prompt (Enter, or both arms up): the Pteranodon's ten metres west of the float's end and
+five out, the monarch's twelve metres further out to sea. They were beside the float's end until
+2026-12-20, inside a moored seaplane's reach, and a swimmer was offered the seaplane. (`?fly=` could not be used: Tidewater's free camera answers to it.)
 
 **Free flight asks nothing.** Outside an event no cue, number, card, timer, target or ending is
 put up. The read-out bar (height, airspeed, climb, the air, strength; for the butterfly the breeze

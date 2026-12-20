@@ -19,5 +19,5 @@ What the murre needs when its wings open, and what is already here for it:
 - **Events** are declared and waiting: the kernel's `plunge` and `pullout`, and `bird:surface`
   (`shared/events.ts`). The `bird` state block has `underwater`.
 - **Its perch** is kept free at the west end of the float (`PERCH` in `world/DockSite.js`); the two
-  animals that exist are chosen from just off it and do not stand on it.
+  animals that exist are chosen from the water seaward of it (`CHOOSE` in `module.ts`) and do not stand on it.
 - **The flap detector** already gives a tuck (arms down), which is the murre's fold.

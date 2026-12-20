@@ -10,6 +10,7 @@
 //     that is not "nobody aboard" (03). The animal hangs where it is until the camera comes back;
 //   - a craft is built before the renderer and the water query exist: nothing here asks for either.
 
+import { CHOOSE_REACH_M } from './choose';
 import type { Craft, CraftCamera, CraftContext, CraftHelp, CraftPose, CraftSample, Vec3Like } from '../../../kernel/craft';
 import type { ArcadeEvents } from '../../../kernel/events';
 import { Air, type AirWorld, type Thermal } from '../core/air';
@@ -88,7 +89,7 @@ const AIM_VIEW_PITCH = 0.85;
 
 export abstract class FlyingAnimal implements Craft {
   readonly kind = 'bird';
-  boardRadius = 3.5;
+  boardRadius = CHOOSE_REACH_M;
   boardSpan = 0;
   homeRadius = 14;
   boardText = '';

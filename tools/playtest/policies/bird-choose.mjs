@@ -1,7 +1,9 @@
-// Choosing an animal by body, where every body is chosen: at the float. The dolphin swims to the water off the float's
-// west end and raises both arms; it is the Pteranodon. (Five metres further west it would be the butterfly: goal.animal.)
-// Until 07's menu exists this is how a player with no keyboard becomes one.
+// Choosing an animal by body, where every body is chosen: at the float. The dolphin swims to the animal's spot on the
+// water seaward of the float's west end and raises both arms; it is the Pteranodon. (bird-choose-butterfly: the monarch,
+// twelve metres further out.) Until 07's menu exists this is how a player with no keyboard becomes one.
 //   node tools/playtest/play.mjs tidewater --policy=bird-choose --inject
+// The swimmer of 2026-12-09 kicked all the way in at four metres a second and circled the spot without ever being
+// nearer than four metres; this one stops kicking nine metres off and glides in, as a person does.
 export default {
   name: 'bird-choose',
   describe: 'Swim to the water off the float\'s west end and raise both arms: the player becomes the animal offered there.',
@@ -12,7 +14,7 @@ export default {
     const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
     const A = s.arcade;
     if (!A) return { tag: 'no arcade layer', done: true };
-    if (mem.stage === undefined) { mem.stage = 'swim'; mem.t0 = t; mem.offers = []; mem.log = {}; }
+    if (mem.stage === undefined) { mem.stage = 'swim'; mem.t0 = t; mem.offers = []; mem.log = { want: goal.animal }; }
     if (s.body && s.body.source !== 'none' && !s.body.calibrated) return { tag: 'standing start' };
     const me = (A.birds || []).find((c) => c.id === goal.animal);
     if (!me || !me.choose) return { tag: 'no such animal', done: true };
@@ -22,7 +24,7 @@ export default {
       if (t - mem.t0 > 100) return { tag: 'never offered', done: true };
       let e = Math.atan2(me.choose.x - s.x, me.choose.z - s.z) - s.yaw; e = Math.atan2(Math.sin(e), Math.cos(e));
       const d = Math.hypot(me.choose.x - s.x, me.choose.z - s.z), depth = -s.y, wantPitch = clamp((1.2 - depth) * 0.25, -0.35, 0.35);
-      return { tag: 'swimming to the float\'s west end', pose: { leanX: clamp((s.steer ?? 1) * e * 22, -12, 12), leanY: clamp((wantPitch - s.pitch) * 25, -8, 10) }, kick: d > 18 ? { hz: 1.3, amp: 0.25 } : { hz: 0.7, amp: 0.2 } };
+      return { tag: 'swimming to the float\'s west end', pose: { leanX: clamp((s.steer ?? 1) * e * 22, -12, 12), leanY: clamp((wantPitch - s.pitch) * 25, -8, 10) }, kick: d > 18 ? { hz: 1.3, amp: 0.25 } : d > 9 || s.speed < 1.1 ? { hz: 0.7, amp: 0.2 } : undefined };
     }
     if (mem.stage === 'board') {
       if (A.mode === 'arcade' && A.craft) { mem.log.became = A.craft.id; mem.log.heldS = +(t - mem.t1).toFixed(1); mem.log.bird = A.bird ? { species: A.bird.species, mode: A.bird.mode, on: A.bird.on } : null; mem.stage = 'there'; mem.t2 = t; return { tag: 'became it' }; }
@@ -33,7 +35,7 @@ export default {
   },
   score({ mem }) {
     const L = mem.log || {};
-    const ok = L.became === 'pteranodon' && L.bird && L.bird.species === 'pteranodon';
-    return { ...L, offers: (mem.offers || []).join(' > '), verdict: ok ? `PASS: offered the Pteranodon off the float's west end after ${L.swimS} s of swimming, and became it by raising both arms (${L.heldS} s); it stands ${L.bird.mode} on its ${L.bird.on}` : `FAIL: became ${L.became || 'nothing'} (offered: ${(mem.offers || []).join(' > ') || 'nothing'})` };
+    const ok = L.became === L.want && L.bird && L.bird.species === L.want;
+    return { ...L, offers: (mem.offers || []).join(' > '), verdict: ok ? `PASS: offered the ${L.want} at its spot off the float's west end after ${L.swimS} s of swimming, and became it by raising both arms (${L.heldS} s); it is ${L.bird.mode} on its ${L.bird.on}` : `FAIL: wanted the ${L.want}, became ${L.became || 'nothing'} (offered: ${(mem.offers || []).join(' > ') || 'nothing'})` };
   },
 };

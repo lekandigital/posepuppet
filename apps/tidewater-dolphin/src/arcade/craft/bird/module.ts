@@ -8,8 +8,8 @@
 //
 // Where they live is found in the world the app built, so it holds in the original island and in
 // the Moanara Isles alike (shared/home.ts). Until 07's menu exists a player can also become either
-// from the west end of the float, where the bird's perch is kept: both arms up there, N for the
-// other one; or with ?animal=<id>; or by arcade.fleet.board(id), which has no gate.
+// from the water seaward of the float's west end (CHOOSE below: the fleet's own prompt, Enter or both
+// arms up); or with ?animal=<id>; or by arcade.fleet.board(id), which has no gate.
 
 import { defineModule } from '../../kernel';
 import type { CraftWorld } from '../../kernel/craft';
@@ -26,19 +26,14 @@ import { SCALE as PTERANODON_SCALE } from './pteranodon/species';
 import { FlyingAnimal, type AnimalHost, type Home } from './shared/FlyingAnimal';
 import { MousePointer } from './shared/pointer';
 import { defaultSettings, sanitize, type BirdSettings } from './shared/settings';
+import { chooseSpots } from './shared/choose';
 import { findLedge, findPatch } from './shared/home';
 import { animals } from './shared/roster';
 import './shared/events';
 import { Trace } from './shared/trace';
 
 const SEAWARD = 0; // heading: out to sea (+z)
-/** where a player at the float can become an animal: in the water off its west end, beyond the perch
- *  kept there for the murre. Along the float chooses, as it does for every craft: the pterosaur nearer
- *  the float's end, the butterfly five metres further west. */
-const CHOOSE: Record<string, { x: number; z: number }> = {
-  pteranodon: { x: FLOAT.xWest - 2.0, z: FLOAT.z + 2.0 },
-  butterfly: { x: FLOAT.xWest - 7.0, z: FLOAT.z + 2.0 },
-};
+const CHOOSE = chooseSpots(FLOAT);
 
 let thermals: Thermal[] | null = null;
 
@@ -162,7 +157,7 @@ export default defineModule({
         pointer: () => pointer.take(),
         saved: () => sec.save(),
       };
-      // become it from the float's west end, or where it lives: whichever the player is near
+      // become it from its spot off the float's west end, or where it lives: whichever the player is near
       const spot = CHOOSE[c.id];
       (c as unknown as { boardAt: (o: { set(x: number, y: number, z: number): unknown }) => unknown }).boardAt = (o) => {
         const p = app.playerMode === 'arcade' ? null : fleet.playerPos();
