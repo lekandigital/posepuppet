@@ -7,7 +7,8 @@
 //   taxiing           wash along the hull, the odd slap                       sea.wash, sea.slap
 //   the take-off run  the slaps quicken, spray rises; on the step the wash    sea.spray, sea.slap
 //                     lightens and hisses; at craft:takeoff ALL the water
-//                     noise stops inside a tenth of a second (the moment)
+//                     noise stops inside a tenth of a second (the moment),
+//                     and the water the floats carried falls from them     water.tear
 //   alighting         the touch by speed and hardness, a skip, the run-out,   sea.touch, sea.wash
 //                     the settling, and the lapping coming back
 //   a mishap          one heavy fall of water and the engine gone             sea.mishap
@@ -100,9 +101,11 @@ export class Seaplane implements Part {
         break;
       }
       case 'craft:takeoff':
-        // unstick: the water lets go of her. Nothing is added: the wash, the spray and the slaps stop at once.
+        // unstick: the water lets go of her. The wash, the spray and the slaps stop at once, and what the floats
+        // were carrying falls back off them for a moment: the one sound that marks the instant.
         this.wet = 0;
         for (const k of ['lap', 'wash', 'spray'] as const) { this.g[k] = 0; this.loops.get(k)?.gain(0, 0.025); }
+        d.play('water.tear', { lufs: MIX.shed, dest: this.at(), cat: 'water', rate: 1.12 });
         break;
       case 'fly:touch': {
         const kmh = num(e, 'kmh', 120);

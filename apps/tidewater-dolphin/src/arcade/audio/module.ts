@@ -27,6 +27,17 @@ import type { Listener } from './graph/placed';
 import type { SoundManifest } from './manifest';
 import { readSettings, type AudioSettings } from './mix';
 
+// Two events of sound's own, published only under ?soundProbe so that a harness run (which keeps the whole
+// bus) holds a record of what the sound was told and what it did. Nobody else need listen to them.
+declare module '../kernel/events' {
+  interface ArcadeEvents {
+    /** five seconds of what the sound was told: the bus events and, twenty times a second, the craft's telemetry, the state blocks it reads and the listener */
+    'audio:tape': { to: number; frames: unknown[]; events: unknown[] };
+    /** what the sound did in that time: its state block, each confirmation's lateness (scheduled and rendered), the page's memory */
+    'audio:probe': { t: number; state: Record<string, unknown>; onsets: unknown[]; heard: unknown[]; memory: number | null };
+  }
+}
+
 /** what is read of Tidewater's own soundscape (vendor/tidewater/src/audio/SoundScape.js); never written */
 interface HostAudio { ctx?: AudioContext | null; muted?: boolean; volume?: number }
 interface CraftLike { id: string; kind: string; pose(): { x: number; y: number; z: number }; velocity(out: { x: number; y: number; z: number }): { x: number; y: number; z: number }; telemetry?(): Record<string, unknown> }
@@ -169,12 +180,11 @@ export default defineModule({
       }
       if (tape.since >= 5) {
         tape.since = 0;
-        const emit = k.bus.emit.bind(k.bus) as unknown as (type: string, data: unknown) => void;
-        emit('audio:tape', { to: t, frames: tape.frames, events: tape.events });
+        k.bus.emit('audio:tape', { to: t, frames: tape.frames, events: tape.events });
         tape.frames = []; tape.events = [];
         const res = onset ? onset.results.slice(tape.onsets) : [];
         tape.onsets = onset ? onset.results.length : 0;
-        emit('audio:probe', { t, state: api.state(), onsets: res, heard: audio ? audio.heard.slice(-60).map((h) => [h.id, h.by, Math.round(h.lateMs * 10) / 10]) : [], memory: (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null });
+        k.bus.emit('audio:probe', { t, state: api.state(), onsets: res, heard: audio ? audio.heard.slice(-60).map((h) => [h.id, h.by, Math.round(h.lateMs * 10) / 10]) : [], memory: (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null });
       }
     };
 

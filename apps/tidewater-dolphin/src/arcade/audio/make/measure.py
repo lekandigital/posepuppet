@@ -105,8 +105,7 @@ def ridge(f, mag, want, tol=0.06, stand=8.0):
             a, b, c = np.log(mag[k - 1, i] + 1e-12), np.log(mag[k, i] + 1e-12), np.log(mag[k + 1, i] + 1e-12)
             d = 0.5 * (a - c) / (a - 2 * b + c) if (a - 2 * b + c) != 0 else 0
             out[i] = f[k] + d * (f[1] - f[0])
-        else:
-            out[i] = f[k]
+        # (a strongest point that is not a peak is the skirt of a line outside the band searched: not counted)
     return out
 
 
@@ -166,8 +165,8 @@ def cmd_pass(o):
     # which ear: left before she passes, right after
     if x.ndim == 2:
         k = len(x) // 2
-        res['leftMinusRightDbComing'] = round(float(10 * np.log10(np.mean(x[SR:k - SR, 0] ** 2) / max(np.mean(x[SR:k - SR, 1] ** 2), 1e-18))), 1)
-        res['leftMinusRightDbGoing'] = round(float(10 * np.log10(np.mean(x[k + SR:-SR, 0] ** 2) / max(np.mean(x[k + SR:-SR, 1] ** 2), 1e-18))), 1)
+        res['leftMinusRightDbComing'] = round(float(10 * np.log10(np.mean(x[2 * SR:k - SR, 0] ** 2) / max(np.mean(x[2 * SR:k - SR, 1] ** 2), 1e-18))), 1)
+        res['leftMinusRightDbGoing'] = round(float(10 * np.log10(np.mean(x[k + SR:-3 * SR, 0] ** 2) / max(np.mean(x[k + SR:-3 * SR, 1] ** 2), 1e-18))), 1)
     print(json.dumps(res))
     return res
 

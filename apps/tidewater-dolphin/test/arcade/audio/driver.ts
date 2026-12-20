@@ -125,7 +125,8 @@ ok('the take-off run: open-throttle loops, wash and spray, and the floats slappi
 ok('no loop is being moved in pitch by more than a third', Number(st.stretch) <= 1.36, { stretch: st.stretch });
 // unstick
 f.world.craft.t = flyTelemetry({ engine: true, rev: 1, power: 1, load: 0.9, mode: 'air', kmh: 160 });
-f.emit('craft:takeoff', { craft: 'm33' });
+const shed = f.emit('craft:takeoff', { craft: 'm33' });
+ok('unstick has its own sound: the water the floats carried falling from them', shed.join() === 'water.tear');
 st = S(f.audio.parts.seaplane.state());
 ok('THE MOMENT: at craft:takeoff the lapping, the wash and the spray are all at zero in the same call (the water lets go of her)', Number(S(st.water).lap) === 0 && Number(S(st.water).wash) === 0 && Number(S(st.water).spray) === 0, st.water);
 const heardAir = f.audio.heard.length;
