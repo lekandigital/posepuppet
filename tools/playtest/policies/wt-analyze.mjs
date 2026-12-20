@@ -88,7 +88,12 @@ export function summarize(trace, { real = false } = {}) {
 
   // ---- her outline on the picture (chase and close views, the view not turned away by free look or look back)
   const lo = markAt('run'), lf = markAt('liftoff');
-  const watching = (i) => g(i, 'view') !== 2 && (g(i, 'held') & 3) === 0 && Math.abs(g(i, 'lookYaw')) < 0.02 && Math.abs(g(i, 'lookPitch')) < 0.02;
+  // (not in the cockpit, not turned away by free look or look back, and not in the second after a change of view, which
+  // carries the camera through her)
+  const changes = marks.filter((m) => m.what.startsWith('view:')).map((m) => m.t);
+  const settledView = (i) => { const t = g(i, 't'); for (const c of changes) if (t >= c - 0.05 && t < c + 1.0) return false; return true; };
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const watching = (i) => g(i, 'view') !== 2 && (g(i, 'held') & 3) === 0 && Math.abs(wrap(g(i, 'lookYaw'))) < 0.02 && Math.abs(g(i, 'lookPitch')) < 0.02 && settledView(i);
   const off = (i) => g(i, 'outF') + g(i, 'outW') + g(i, 'outT');
   const view = (from, to, name) => {
     let frames = 0, bad = 0, run = 0, longest = 0, secs = 0, worstAt = -1, low = 9, high = -9, parts = { fuselage: 0, wing: 0, tail: 0 };
@@ -105,6 +110,25 @@ export function summarize(trace, { real = false } = {}) {
   // the camera lifted off the boom by the sea or the ground
   let lifted = 0, liftMax = 0; for (let i = 0; i < n; i++) { const l = g(i, 'floorUp'); if (l > 0.01) lifted++; liftMax = Math.max(liftMax, l); }
 
+  // ---- the two marks against the camera that drew the frame: her nose's cross and the aim's ring, worked out again here
+  // from the attitude she was drawn at and the camera as it was finally placed (after the floor, the boom, the push out
+  // of the float and the turn that keeps her on the picture). The picture's shape is found from the rows themselves.
+  let markErr = 0, markFrames = 0, aspect = trace.aspect || 0;
+  {
+    const cam = (i) => { const f = [g(i, 'cfx'), g(i, 'cfy'), g(i, 'cfz')], u = [g(i, 'cux'), g(i, 'cuy'), g(i, 'cuz')]; const rt = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]]; return { f, u, rt, t: Math.tan((g(i, 'fov') * DEG) / 2) }; };
+    const noseDir = (i) => { const x = g(i, 'rqx'), y = g(i, 'rqy'), z = g(i, 'rqz'), w = g(i, 'rqw'); return [2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)]; };
+    const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    // (the shape: from a frame whose nose mark is well off the centre line)
+    for (let i = 0; i < n && !aspect; i++) { const c = cam(i), d = noseDir(i), zf = dot3(d, c.f), nx = g(i, 'noseX'); if (zf > 0.3 && Math.abs(nx) > 0.2 && Math.abs(nx) < 0.9) aspect = dot3(d, c.rt) / zf / c.t / nx; }
+    if (!aspect && !trace.aspect) aspect = 16 / 9; // (no frame to tell it from: the harness's ordinary picture)
+    if (aspect > 0.3 && aspect < 4) for (let i = 0; i < n; i++) {
+      const c = cam(i), d = noseDir(i), zf = dot3(d, c.f); if (zf < 0.1) continue;
+      const x = dot3(d, c.rt) / zf / (c.t * aspect), y = dot3(d, c.u) / zf / c.t;
+      if (Math.abs(x) > 1.5 || Math.abs(y) > 1.5) continue;
+      markErr = Math.max(markErr, Math.hypot(x - g(i, 'noseX'), y - g(i, 'noseY'))); markFrames++;
+    }
+  }
+
   // ---- free look: the aim must not move while C is held, nor in the frame it is pressed or let go
   let aimMoved = 0, lookFrames = 0, edge = 0;
   for (let i = 1; i < n; i++) {
@@ -116,8 +140,11 @@ export function summarize(trace, { real = false } = {}) {
   // the view's own turn at each press and release: the largest change of free-look angle in one frame around it
   const lookEdges = [];
   for (const m of marks) if (m.what === 'look:on' || m.what === 'look:off') {
-    let worst = 0, at = m.i; for (let i = Math.max(1, m.i - 1); i < Math.min(n, m.i + 20); i++) { const d = Math.hypot(g(i, 'lookYaw') - g(i - 1, 'lookYaw'), g(i, 'lookPitch') - g(i - 1, 'lookPitch')) / g(i, 'dt'); if (d > worst) { worst = d; at = i; } }
-    lookEdges.push({ what: m.what, t: m.t, lookYawDeg: r(g(Math.min(n - 1, m.i), 'lookYaw') / DEG, 1), fastestTurnDegPerS: r(worst / DEG, 0), framesAfter: at - m.i });
+    let worst = 0, at = m.i; for (let i = Math.max(1, m.i - 1); i < Math.min(n, m.i + 20); i++) { const d = Math.hypot(wrap(g(i, 'lookYaw') - g(i - 1, 'lookYaw')), g(i, 'lookPitch') - g(i - 1, 'lookPitch')) / g(i, 'dt'); if (d > worst) { worst = d; at = i; } }
+    // (for a release: how far the view travelled coming back, and how long it took to be within a degree of ahead)
+    let travel = 0, back = null;
+    if (m.what === 'look:off') for (let i = Math.max(1, m.i); i < Math.min(n, m.i + 400); i++) { if (g(i, 'held') & 1) break; travel += Math.abs(wrap(g(i, 'lookYaw') - g(i - 1, 'lookYaw'))); if (Math.abs(wrap(g(i, 'lookYaw'))) < DEG && Math.abs(g(i, 'lookPitch')) < DEG) { back = r(g(i, 't') - m.t, 2); break; } }
+    lookEdges.push({ what: m.what, t: m.t, lookYawDeg: r(wrap(g(Math.min(n - 1, m.i), 'lookYaw')) / DEG, 1), fastestTurnDegPerS: r(worst / DEG, 0), framesAfter: at - m.i, ...(m.what === 'look:off' ? { returnTravelDeg: r(travel / DEG, 0), backAheadAfterS: back } : {}) });
   }
 
   // ---- the hand to the aircraft: from the first frame of a mouse movement (after a quiet third of a second) to the
@@ -148,6 +175,7 @@ export function summarize(trace, { real = false } = {}) {
     steps: steady,
     handOvers: hand,
     outline, cameraLifted: { frames: lifted, mostM: r(liftMax, 2) },
+    marks: { what: 'her nose\'s cross against the camera that drew each frame, worked out again from the row: the largest difference, in half-pictures', framesChecked: markFrames, largest: r(markErr, 5), pictureShape: r(aspect, 3) },
     freeLook: { framesHeld: lookFrames, aimMovedWhileHeldRad: r(aimMoved, 6), aimMovedAtPressOrReleaseRad: r(edge, 6), edges: lookEdges },
     inputDelay: { movements: delays.length, aimMs: { p50: r(med(dms('aim')), 1), worst: r(Math.max(0, ...dms('aim')), 1) }, surfaceMs: { p50: r(med(dms('surface')), 1), worst: r(Math.max(0, ...dms('surface')), 1) }, drawnAttitudeMs: { p50: r(med(dms('drawnAttitude')), 1), worst: r(Math.max(0, ...dms('drawnAttitude')), 1) }, each: delays.slice(0, 24) },
   };

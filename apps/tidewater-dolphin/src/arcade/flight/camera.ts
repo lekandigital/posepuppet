@@ -59,6 +59,8 @@ export interface CameraTune {
   /** her outline is kept on the picture: the view begins to turn after her when an edge of her outline passes `frameSoft`
    *  of the half-picture, and never lets it pass `frameHard` (1 is the picture's edge) */
   frameSoft: number; frameHard: number;
+  /** ...and the same two for a camera that is where its boom put it: only the picture's very edge is kept */
+  frameSoftFree: number; frameHardFree: number;
 }
 
 export const CAMERA: CameraTune = {
@@ -68,7 +70,7 @@ export const CAMERA: CameraTune = {
   hAim: 0.045, hLag: 0.26, hLevel: 0.22, hLook: 0.1, hZoom: 0.11, hBoom: 0.3, viewS: 0.4,
   lagMax: 0.3, hFollow: 0.2, lookUp: 80, lookDown: 70,
   seaClear: 0.6, seaLead: 0.35, seaFall: 0.5, seaRateMax: 4,
-  hSea: 0.07, seaLeast: 0.15, lookFar: 0.6, frameSoft: 0.78, frameHard: 0.95,
+  hSea: 0.07, seaLeast: 0.15, lookFar: 0.6, frameSoft: 0.78, frameHard: 0.95, frameSoftFree: 0.93, frameHardFree: 0.995,
 };
 
 /** what of the follow-up of 2026-12-20 the camera does (all on; ?flyWithout=… leaves one out, for a flight before and after) */
@@ -443,12 +445,15 @@ const eased = (v: number, soft: number, hard: number): number => (v <= soft ? v 
  * only the view, by just enough that her outline stays inside the picture. While her outline is well inside, it does
  * nothing at all. (Traced 2026-12-20: with the ring lifted 32 degrees on a take-off run the camera wanted to be under
  * the sea, was lifted 6 m by its floor, went on looking along the ring, and she was wholly off the bottom of the
- * picture for ten seconds.) `share` is how much of the turn is made, 0 to 1: the caller gives the share by which the
- * camera was MOVED off its boom, so that a camera where its boom put it is never turned and her framing in ordinary
- * flight is exactly what it was. Returns how far it turned the view, rad (0: it did nothing).
+ * picture for ten seconds.) `share` is how far the camera was MOVED off its boom, 0 to 1 (the caller knows). At 1 her
+ * outline is kept well inside the picture (`frameSoft` to `frameHard`). At 0, a camera where its boom put it, only
+ * the picture's very edge is kept (`frameSoftFree` to `frameHardFree`): her framing in ordinary flight is what it
+ * was, but for a wing tip that would have left the picture in a hard bank (a level turn at her limit holds her at 87
+ * degrees with a tip straight down: 5 % past the bottom edge for 13 frames, traced), which the view now follows by
+ * under two degrees. Returns how far it turned the view, rad (0: it did nothing).
  */
-export function keepInFrame(o: CamPose, aspect: number, pos: V3, q: Quat, span: number, share = 1, soft = CAMERA.frameSoft, hard = CAMERA.frameHard): number {
-  if (share <= 0) return 0;
+export function keepInFrame(o: CamPose, aspect: number, pos: V3, q: Quat, span: number, share = 1, T: CameraTune = CAMERA): number {
+  const k = clamp(share, 0, 1), soft = T.frameSoftFree + (T.frameSoft - T.frameSoftFree) * k, hard = T.frameHardFree + (T.frameHard - T.frameHardFree) * k;
   const t = Math.tan((o.fov * DEG) / 2), ta = t * aspect;
   let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
   for (const p of OUTLINE) {
@@ -466,7 +471,7 @@ export function keepInFrame(o: CamPose, aspect: number, pos: V3, q: Quat, span: 
     const down = -eased(-lo, soft, hard), upTo = eased(hi, soft, hard);
     return (Math.atan(lo * k) - Math.atan(down * k)) + (Math.atan(hi * k) - Math.atan(upTo * k));
   };
-  const pitch = shift(y0, y1, t) * Math.min(share, 1), yaw = shift(x0, x1, ta) * Math.min(share, 1);
+  const pitch = shift(y0, y1, t), yaw = shift(x0, x1, ta);
   if (Math.abs(pitch) < 1e-7 && Math.abs(yaw) < 1e-7) return 0;
   // (+pitch: she is too high on the picture, the view turns up after her; +yaw: too far right, it turns right)
   if (pitch !== 0) { rotAbout(o.fwd, o.fwd, o.right, pitch); rotAbout(o.up, o.up, o.right, pitch); }

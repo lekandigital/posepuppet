@@ -7,8 +7,10 @@
 //
 //   node tools/playtest/policies/wt-trace.mjs <new out dir> <url> [m33|s6b|mc72] [arcade|realistic] [flight|short|look|takeoff|shadow]
 //        [--cadence=60|120|30|80|uneven|drift|hitch] [--flags=a=b&c] [--variant=nolook] [--stills] [--film=takeoff,look,…]
-//        [--real] [--debug] [--aspect=wide|narrow] [--sea=calm|high] [--eval=<script run in the page once it is up>]
+//        [--real] [--debug] [--aspect=wide|narrow] [--sea=calm|choppy|storm] [--eval=<script run in the page once it is up>]
 //
+//   owner    (a piece) one owner of the camera and of the renderer's settings: flown fast on the water, then left for the
+//            dolphin with C held: what the camera, the field of view and the shadow maps' periods were at each moment
 //   shadow   (a piece) the take-off run and a low pass with the ring on the horizon: eight stills of eight frames
 //            running at each of three moments, to lay a frame beside the next. One thing is varied between two runs
 //            with --eval, e.g. --eval='window.__app.shadows.periods=[1,1,1]' (every shadow map redrawn every frame)
@@ -24,11 +26,14 @@
 //   --real   the game's own loop on the browser's own clock; the same hand by the clock; frame intervals are the
 //            machine's. Uncaptured (no stills, no film): this is the one for p50 / p95 / p99.
 //
+// --film=<names> films the named stretches of the flight (takeoff, manoeuvres, look, landing, or all) at --filmFps
+// frames of GAME time a second (30); --filmRate plays them back at another rate (film every frame of an 80 Hz
+// cadence with --filmFps=80 and play it at --filmRate=20 to see each drawn frame for four times as long).
 // Stills and film are taken BETWEEN frames with the clock stopped, so they cost the flight nothing and a film is
 // frame-exact. A film is piped straight into ffmpeg: no frames are written to disk and nothing is removed.
 // The out dir must not exist: this never writes over a run.
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { launch, environment } from '../lib/browser.mjs';
 import { installMirror, mirrorFresh } from './fly-mirror.mjs';
 import { summarize } from './wt-analyze.mjs';
@@ -85,7 +90,9 @@ function installDriver(cfg) {
     /** the mouse moved so that the aim (or the view) travels (right, up) degrees over `seconds`, at an even speed whatever the frame rate */
     *drag(right, up, seconds = 0.4) {
       const cx = (right * DEG) / COUNT, cy = (-up * DEG) / COUNT; let done = 0; const start = D.t;
-      for (;;) { yield; const share = Math.min(1, (D.t - start) / seconds); F.mouse(cx * (share - done), cy * (share - done)); done = share; if (share >= 1) return; }
+      // (the last counts are given a frame to be read in before anything else is done: a key let go in the same step
+      // as the hand's last movement would hand that movement to whatever the key had been keeping it from)
+      for (;;) { yield; const share = Math.min(1, (D.t - start) / seconds); F.mouse(cx * (share - done), cy * (share - done)); done = share; if (share >= 1) { yield; return; } }
     },
     /** the aim's elevation brought to `elev` degrees (from where the page says it is), over `seconds` */
     *elevTo(elev, seconds = 0.6) { const now = (st().f.aim ? st().f.aim.elev : 0) / DEG; yield* H.drag(0, elev - now, seconds); },
@@ -153,6 +160,25 @@ function program(H, cfg) {
     H.key('KeyW', true); yield* H.until((x) => x.f.throttle >= 0.98, 8, 'lever open'); H.key('KeyW', false);
     yield* H.until((x) => x.c.kmh > stall * 0.6, 60, 'speed on the water');
     yield* H.still('run');
+    if (cfg.piece === 'owner') {
+      // one owner of the camera and of the renderer's settings at a time: fast on the water with this layer flying her,
+      // then left for the dolphin, with C held as the dolphin's own key
+      const app = window.__app, snap = () => ({ flightCamera: !!st().f.camera, on: !!st().f.on, fov: Math.round(app.camera.fov * 10) / 10, shadowPeriods: app.shadows && app.shadows.periods ? [...app.shadows.periods] : null, mode: app.playerMode, craft: A.fleet.active ? A.fleet.active.id : null, freeLook: !!F.controls.freeLook, rows: F.trace.rows.length });
+      const R = { moored: snap() };
+      yield* H.until((x) => x.c.kmh > 60, 60, 'fast on the water');
+      R.fastOnTheWater = snap();
+      H.key('KeyC', true); yield* H.drag(60, 0, 0.4); R.lookingAboard = snap(); H.key('KeyC', false); yield* H.wait(0.8);
+      A.fleet.leave(true);
+      yield* H.wait(1.0);
+      R.left = snap();
+      const rows0 = F.trace.rows.length, aim0 = st().f.aim ? { ...st().f.aim } : null;
+      H.key('KeyC', true); yield* H.wait(0.2);
+      R.dolphinHoldingC = { ...snap(), engineSeesC: app.input.down('KeyC'), flightRowsAdded: F.trace.rows.length - rows0, aimMoved: JSON.stringify(st().f.aim || null) !== JSON.stringify(aim0) };
+      yield* H.wait(1.0); H.key('KeyC', false); yield* H.wait(0.5);
+      R.after = snap();
+      window.__WTT.owner = R;
+      return 'owner';
+    }
     if (cfg.piece === 'shadow') {
       // eight frames running at speed on the water; off the water and held low with the ring on the horizon, eight more
       // in the chase view and eight in the close one. Nothing else: the frames are for laying beside each other
@@ -305,11 +331,14 @@ try {
   await page.waitForTimeout(800);
   result.env = await environment(page);
   // which build the page is: the file the tree was given when it was made (wt-box.sh), and the page's own flags
-  result.build = await page.evaluate(async () => { try { const r = await fetch('/wt-build.json', { cache: 'no-store' }); return r.ok ? await r.json() : { missing: r.status }; } catch (e) { return { error: String(e) }; } });
+  result.build = await page.evaluate(async () => { try { const r = await fetch('/wt-build.json', { cache: 'no-store' }); const t = await r.text(); return r.ok && t.trim().startsWith('{') ? JSON.parse(t) : { none: true }; } catch (e) { return { error: String(e) }; } });
+  // (a worktree served as it stands has no build file: it is named by the commit this script itself was run from)
+  if (result.build.none) { try { result.build = { servedFromWorktree: true, head: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), branch: execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8' }).trim(), uncommitted: execFileSync('git', ['status', '--short'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).length }; } catch { /* not a repository */ } }
   // (which aircraft files the page really asked for: the red M.33 is m33-porco-rosso.glb, the blue one m33.glb)
   result.models = models.filter((m) => m.includes(`/${plane}`));
   note(`page up: ${JSON.stringify(result.build)} · ${result.env.webgpu ? result.env.webgpu.vendor + '/' + result.env.webgpu.architecture : 'no webgpu'} · ${viewport.width}x${viewport.height}`);
-  if (opt('sea')) note('sea: ' + JSON.stringify(await page.evaluate((sea) => { const a = window.__app, s = a.settings; const before = { wind: s.windSpeed, preset: s.weather ?? s.preset ?? null }; if (sea === 'calm') { if ('windSpeed' in s) s.windSpeed = 0.5; } else if (sea === 'high') { if ('windSpeed' in s) s.windSpeed = 16; } return { before, after: { wind: s.windSpeed } }; }, String(opt('sea')))));
+  // (the sea, by the engine's own preset buttons: Calm, Breezy (its default), Choppy, Storm)
+  if (opt('sea')) { result.sea = await page.evaluate((want) => { const el = [...document.querySelectorAll('button, [role=button], .preset, li, div')].find((e) => e.children.length <= 2 && (e.textContent || '').trim().toLowerCase() === want); const before = window.__app.fft && window.__app.fft.local ? window.__app.fft.local.windSpeed : null; if (el) el.click(); return { asked: want, found: !!el, windBefore: before, windAfter: window.__app.fft && window.__app.fft.local ? window.__app.fft.local.windSpeed : null }; }, String(opt('sea')).toLowerCase()); note('sea: ' + JSON.stringify(result.sea)); }
   if (opt('eval')) { result.eval = String(opt('eval')); note('eval: ' + result.eval + ' -> ' + JSON.stringify(await page.evaluate(String(opt('eval'))))); }
   result.shadows = await page.evaluate(() => { const s = window.__app.shadows; return s ? { enabled: s.enabled, periods: s.periods ? [...s.periods] : null } : null; });
   const wantPicture = stills || filmOf.length > 0;
@@ -330,7 +359,7 @@ try {
       if (r.pause) {
         const k = r.pause.kind;
         if (k === 'still') { writeFileSync(`${out}/${String(++shots).padStart(2, '0')}-${r.pause.name}.jpg`, await grab()); }
-        else if (k === 'film:on') { filmName = `${out}/film-${r.pause.name}.mp4`; ff = spawn('ffmpeg', ['-nostdin', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(filmFps), '-i', 'pipe:0', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', filmName], { stdio: ['pipe', 'inherit', 'inherit'] }); }
+        else if (k === 'film:on') { filmName = `${out}/film-${r.pause.name}.mp4`; ff = spawn('ffmpeg', ['-nostdin', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(opt('filmRate') || filmFps), '-i', 'pipe:0', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', filmName], { stdio: ['pipe', 'inherit', 'inherit'] }); }
         else if (k === 'film:off') await endFilm();
         else if (k === 'frame' && ff) { const b = await grab(); if (!ff.stdin.write(b)) await new Promise((res) => ff.stdin.once('drain', res)); }
         continue;
@@ -341,10 +370,11 @@ try {
     }
     await endFilm();
   }
-  const D = await page.evaluate(() => ({ t: window.__WTT.t, i: window.__WTT.i, log: window.__WTT.log, result: window.__WTT.result, realDts: window.__WTT.realDts }));
+  const D = await page.evaluate(() => ({ t: window.__WTT.t, i: window.__WTT.i, log: window.__WTT.log, result: window.__WTT.result, realDts: window.__WTT.realDts, owner: window.__WTT.owner || null }));
+  if (D.owner) result.owner = D.owner;
   const trace = await page.evaluate(() => window.__FLIGHT.trace.dump());
   const s = await page.evaluate(() => { const x = window.__ARCADE.state(['flight', 'craft', 'bus']); return { f: x.flight, c: x.craft, bus: (x.bus || []).map((e) => `${e.type}${e.data && e.data.what ? ':' + e.data.what : ''}`) }; });
-  writeFileSync(`${out}/trace.json`, JSON.stringify({ ...trace, cadence, real, plane, preset, piece, variant, url, build: result.build }));
+  writeFileSync(`${out}/trace.json`, JSON.stringify({ ...trace, cadence, real, plane, preset, piece, variant, url, build: result.build, aspect: viewport.width / viewport.height }));
   const sum = summarize(trace, { real });
   const hard = !!(s.f && s.f.damage && (s.f.damage.airframe > 0 || s.f.damage.engine > 0));
   result = { ...result, ok: errors.length === 0 && !hard, ended: D.result, gameSeconds: Math.round(D.t * 10) / 10, frames: D.i, end: { mode: s.c && s.c.mode, phase: s.c && s.c.phase, kmh: s.c && s.c.kmh, height: s.c && s.c.height }, arrival: D.result === 'landed' ? { hard, firmCountedBy04: s.c && s.c.stats ? s.c.stats.firm : null } : null,

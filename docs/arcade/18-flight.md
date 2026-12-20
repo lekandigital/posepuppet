@@ -14,9 +14,154 @@ is built that way, what each level of evidence shows, and what is left.
 
 **Status: Phase 1 (controls, camera, the flying itself) and Phase 2 (Arcade and Realistic flight,
 engine and feedback, simple damage) are built, tested without a screen and flown in the browser on
-the box. No person has flown it, and nothing was measured against War Thunder.** Phase 3 is a plan
+the box. No person had flown it when this was written, and nothing was measured against War Thunder.**
+**Lekan flew it afterwards, and a follow-up of 2026-12-20 (the next section) changed what is drawn, the
+camera on take-off, free look, the Instructor's dive, turn and climb, and the aircraft's shadows.** Phase 3 is a plan
 only (at the end). The Phase 1 checkpoint is tag `flight-phase1` (`0b23c25`). What each research
 report asked for and what became of it is `18-flight-coverage.md`.
+
+## The follow-up of 2026-12-20: what is drawn, the camera on take-off, free look, the Instructor's dive and turn, shadows
+
+Lekan flew it, and asked (2026-12-20) for a focused follow-up: keep the responsive controls, the close
+chase view and the way she carries her weight; fix the choppiness, awkward climbs, dives and banks,
+the moment the aircraft leaves the picture on take-off, rough C free look, and a shadow glitch on the
+aircraft; use the red M.33. Phase 3 stays deferred. Branch `game/18-flight-polish`, made from
+`game/18-flight` at `a43c5d9`, which is left as it was. Claude Fable 5.2; one reading helper (the
+engine's shadows).
+
+**Each fault was reproduced and measured before anything was changed**, with one thing varied at a
+time, and each change can be left out again: `?flyWithout=between,handover,floor,frame,look,push,turn,climb,shadows`
+(or `all`: the layer exactly as it was on 2026-12-09). That flag is how "before" and "after" were flown
+on one build, and how a person can feel any one change by itself.
+
+### How it was traced
+
+- `?flyTrace` (`flight/trace.ts`): one row for every frame that is DRAWN: the hand (mouse counts, keys
+  held), the flight model's fixed steps that frame and what its accumulator kept, the model's pose, the
+  pose she was drawn at, the camera as finally placed (after the sea's floor, the boom, the push out of
+  the float), the two marks, and where eight points of her outline (fuselage, wing, tail) fell on the
+  picture. It records and changes nothing. The ten samples a second of `wt-fly.mjs` cannot see a hitch
+  of a frame or two.
+- `tools/playtest/policies/wt-trace.mjs`: ONE scripted flight (taxi with two small corrections, the
+  run, the ring lifted, lift-off, a climb eased into and then steepened, level, small corrections each
+  way, a dive and out of it, a bank and an abrupt reversal, free look four ways, the three views, an
+  approach and an alighting) on a frame clock of its own. The page is loaded with `?bench` (Tidewater's
+  seeded mode, in which nothing draws a frame by itself) and every frame is `app.frame(dt)` from the
+  script with the time step the cadence names: 30, 60, 80 and 120 Hz, a mix of 8.3, 12.5 and 16.7 ms
+  frames, a clock 0.1 % off the model's, and a 100 ms hitch every eight seconds. The same hand at the
+  same moment, frame for frame, before and after. Stills and film are taken between frames with the
+  clock stopped and piped; nothing is written over and nothing is removed.
+- `wt-analyze.mjs` reads a trace; `wt-box.sh` puts a tree on the box and plays it with no `rm` in it
+  (every copy is a new directory made from a commit, verified byte for byte against git, and served on
+  a free loopback port; `fly-box.sh`, whose `sync`, `serve`, `stop` and `trial` each remove a directory,
+  was not used).
+
+### What was found, and what was changed
+
+| | Measured, as it was | The cause | Now | As it was again |
+|---|---|---|---|---|
+| **Choppiness** | With 12.5 ms frames (a 120 Hz adaptive display running at 80) the flight model took one step, then two, every frame; aircraft, camera and world were drawn to move 0.43 m, then 0.87 m, in equal frames: drawn speed 36 % rms about its mean, half the frames twice the one before. Mixed frames: 20 % rms, worst 39 %. A display clock 0.1 % off the model's: frames that stand still and then double. Even 60 Hz: none | 04's `Sortie.step` advances her in whole steps of 1/120 s from an accumulator, and the frame drew the last whole step. The hand and the flight model were even; the first discontinuity was between the model's steps and the frame drawn | She is drawn where the model WILL be at the frame's own time: its last step carried on by its own velocity and turn rate for what the accumulator still holds (under 8.4 ms): `flight/draw.ts`. 12.5 ms frames: 0.0 % rms, worst 0.2 %; mixed frames 0.0 %, worst 3 %; the drifting clock 0.0 %, no frame standing still. Never behind the model, so no delay is added | `flyWithout=between` |
+| **The hand-over** | At unstick the drawn aircraft and the camera hopped 7 to 20 cm in one frame, with 0.4 to 0.5 degrees of attitude; at touchdown 0.6 degrees | On the water she is drawn at 04's sprung height and eased pitch and bank, in the air at the rigid body's own; the change was made in one frame | The step is kept at that frame and let go by half every 0.09 s (drawing only). 0 cm, 0 degrees at the frame of the hand-over | `flyWithout=handover` |
+| **Take-off** | Ring lifted 32 degrees on the run: she was wholly or partly off the bottom of the picture for 608 frames running (10.1 s). The camera standing on its floor jumped 0.65 m in one frame when a new sea height arrived (three times in nine seconds) | The camera wanted to be under the sea, was lifted up to 6.4 m by its floor, and went on looking along the ring; the floor copied each reading of the sea, which arrives in steps | The floor is followed, not copied (never nearer the last sea height read than 15 cm). When the sea, the ground or the float has MOVED the camera off its boom, the view is turned after her by just enough to keep her outline on the picture: 0 frames off in the same flight, the ring still on the picture above her. The distance is the same 1.5 spans; nothing zooms. (A camera where its boom put it is turned only to keep the picture's very edge: under two degrees in a hard bank, nothing when level) | `flyWithout=frame`, `floor` |
+| **Free look (C)** | An orbit stopped dead at a half turn and came back the long way (179 degrees, at up to 1,112 degrees a second). Pressed again while the view was still coming back, it whipped to dead ahead first (619 degrees a second). With mouse smoothing on, the tail of a look was played into the aim on release (7.7 degrees in the test) | The wanted angle was clamped at a half turn and zeroed on release; a second press started from zero; one smoothing filter served both the aim and the view | It starts from where the view is, goes all the way round, and comes back the short way (106 degrees, 506 degrees a second at most, 0.47 s). The aim and the view each keep their own smoothing. The aim never moved while C was held, before or after | `flyWithout=look` |
+| **A dive** | Asked for a dive of 45 degrees she began to push, gave it up a third of a second later, rolled through 360 degrees pulling 3.6 g, and wobbled level two seconds after arriving (M.33 Arcade: settled in 4.9 s) | A correction downward over 24 degrees was rolled over and pulled for; the hand always passes through smaller angles first, so she began one manoeuvre and changed to the other | An ordinary dive (to 55 degrees of correction) is pushed into with the wings level, at up to 1.6 times the preset's push. M.33 Arcade: on the aim in 3.1 s, settled in 3.0. The racers in Realistic are on the aim about a second later than the roll was and settled half a second sooner. Beyond 74 degrees she still rolls over and pulls | `flyWithout=push` |
+| **A turn** | A level turn of 45 degrees ballooned her nose 17.6 degrees above the horizon and took her to 113 degrees of bank; a racer climbed 25 to 33 m in it | The turn asked for is often far more than her wing can give (a 25 degree error asks for eight g); the whole of her limit was pulled at once along wherever her lift then pointed, which at the start of a turn is mostly up | The turn is cut down first to what is left of her wing after holding her up, and while she is still rolling onto it only half of the pull beyond what holds her path level is made. Nose within 5 degrees of the horizon, 87 degrees of bank, 0 to 6 m. On the aim 0.2 to 1.3 s later than before: the old time was made by climbing | `flyWithout=turn` |
+| **A climb** | Held on a ring 45 degrees up at full power the M.33 kept her nose there while her speed fell to 0.81 of her stalling speed, then nodded 11 degrees every 18 seconds for as long as the ring was left (31 degrees in Realistic; the racers 42 to 45, down to 0.64 of their stalling speed) | The Instructor brought her NOSE onto the ring whatever her speed, until her wing gave out; nothing asked whether the climb could be held | The ring is flown no higher than her nose can be held without losing speed: the path she can hold now (thrust less drag against her weight) plus her angle of attack, plus slack for speed in hand above 1.2 times her stalling speed. She settles to a steady climb at 1.18 of it (M.33 Arcade: 17.3 m/s, against 12.9 on average before), with no nod. A closed throttle with the ring left high is a steady glide. A climb she can sustain is flown to the last digit as before; a ring the hand is carrying over the top is not held back | `flyWithout=climb` |
+| **Shadows** | Her own shadows flashed every other frame. Eight frames running at 65 m/s in the close view: the port float's brightness read 39 56 37 57 40 61 45 64 | The engine redraws its nearest shadow map every frame, the next every 2nd and the far one every 4th (`periods`, vendored `Shadows.js`; splits at 10, 60, 400 m). She moves over a metre a frame, 14 m from the camera on the boundary of the first two, so every other frame she was shaded from a map drawn with her a frame behind | While an aircraft is the craft in hand and faster than 10 m/s every map is redrawn every frame; slower than 6, moored, wrecked or left, the engine's own periods are put back. 38 36 37 39 41 43 45 42. No vendored file is edited | `flyWithout=shadows` |
+
+The one-variable test for the shadows: the same eight frames with `window.__app.shadows.periods = [1, 1, 1]`
+set in the page and nothing else changed read 38 36 37 39 41 43 45 43 on the Mac (Metal), and on the box
+(AMD) 41 59 41 61 46 64 43 59 as the engine is against 42 47 52 50 48 48 48 48. It is where her wing's
+shadow falls on her own port float in the close view; the starboard float, which that shadow does not
+reach, is steady in every run. The cause is the caster's speed and not its model, so the other two
+aircraft and the blue M.33 are expected to show the same; only the red M.33 was photographed.
+
+### What was not changed
+
+- The flight model, its fixed step and 04's loop. `Sortie.step` is as it was (the five lines of
+  2026-12-09 and no more); its private accumulator is READ, to know how far into a step the frame is.
+  If that field is ever renamed the carry quietly stops and she is drawn as before.
+- The water, the touchdown rule, body flight and 04's own camera: a body-flown aircraft is drawn and
+  framed by 04's code exactly as before (the shadow rule alone also acts for a body: it is the same
+  aircraft at the same speed).
+- The chase distance (1.5 spans), the field of view, the horizon's share of her bank, shake.
+- How eagerly the nose is brought onto the aim, her inertia, her stall and recovery, her energy, the
+  difference between Arcade and Realistic, direct controls and the mouse as a stick.
+- The time the hand waits: the aim moves in the frame the mouse does and a control surface in the next
+  step, as before; nothing was smoothed to hide the judder.
+- `state().flight`, `telemetry()` and every event: they are the flight model's, not the drawn pose's.
+  One value is new: `limiter` may say `speed` (the climb she cannot sustain).
+
+### What is a judgement, and whose
+
+Four of the changes trade one thing for another, and a person has to say whether the trade is right:
+the turn (level and on the horizon, against 0.2 to 1.3 s later on the aim); the dive (pushed at up to
+1.9 g negative in Arcade, against a roll); the climb (the best climb there is, with the nose BELOW a
+ring she cannot reach, against a nose held on the ring until she mushes); and how fast free look comes
+back. Each has its flag; `GAINS.early` in `instructor.ts` is the one number for the turn (1 is as it
+was) and `KEEP_SPEED` in `flyer.ts` the one for the climb.
+
+### Evidence of the follow-up, by its level
+
+**1. Proven without a screen (Node, on the Mac).** The nine mechanical steps of `tools/arcade/check.sh`,
+run directly (the script removes its own log folder on success; the direct steps keep theirs): types;
+unit 101; controls 99; arcade, every area; golden signals 23 of 23 byte-identical; kick v2; local assets;
+the flag list (29); the harness parses. The flight area is 364 checks in 11 files (279 in 8 on
+2026-12-09); 04's own seaplane checks are 312 in 8, unchanged.
+
+- `flight/draw.ts` (11): 12.5 ms frames, mixed frames and a clock 0.1 % off, drawn at the model's last
+  step (two speeds, one twice the other) and carried on between steps (even to fourteen places); never
+  behind the model and never more than one step ahead; a hand-over's step of 20 cm eased to under 3 cm
+  a frame, the same at 30, 60 and 120 frames a second; a step of sixty metres is not eased.
+- `flight/camera.ts` (38, was 24): the traced take-off (ring 32 degrees up on the water: her whole
+  outline on the picture, the ring still above her); level at height nothing is turned; no corner where
+  the turn begins; a reading of the sea 47 cm higher moves a camera on its floor 9 cm a frame, not 66;
+  free look round past astern, back the short way, pressed again in mid return; a change of view in mid
+  orbit; a cliff that closes on the boom draws the camera in by centimetres.
+- `flight/controls.ts` (41, was 36): the aim gets exactly the counts made for it with smoothing on; an
+  unlocked pointer moves neither aim nor view; free look on a player's own key.
+- `flight/polish.ts` (48, new): the dive, the turn and the climb, each flown as it was and as it is, in
+  all three aircraft and both presets.
+- `flight/trace.ts` (7, new): the recorder records what it says.
+
+**2. Flown in a browser on a frame clock of the script's own** (headless Chrome, hardware WebGPU: the
+box's AMD card, `amd/gcn-4`; the Mac's M5, `apple/metal-3`; the red M.33, the page asking for
+`m33-porco-rosso.glb`). The same scripted flight; "as it was" is the build of 2026-12-09 plus the
+recorder on the box, and the same build with `?flyWithout=all` on the Mac.
+
+| Frames | Machine | As it was: drawn speed about its mean, in the air | With the changes |
+|---|---|---|---|
+| 12.5 ms (80 Hz) | box, and the Mac | 36.4 % rms; 1,906 frames at twice the speed of the one before (both machines, to the figure) | 0.0 % rms, worst 0.2 %; none |
+| 8.3, 12.5, 16.7 ms mixed | box, and the Mac | 20.2 % rms, worst 39.2 % | 0.0 % rms, worst 3.1 % |
+| 120 Hz, the clock 0.1 % off | box / the Mac | 5.8 % rms; 8 frames standing still, 19 at twice the one before | 0.0 % rms, worst 0.4 %; none |
+| 60 Hz, a 100 ms frame every 8 s | the Mac | 0.0 % (the long frame holds twelve whole steps) | 0.0 % |
+| 30, 60, 120 Hz even | box / the Mac | 0.0 % at 60 | 0.0 % at each |
+
+The whole flight in mixed frames on the Mac, as it was and with the changes (both alighted, neither
+hard, no mishap, no page error): the hop at unstick 7 cm and 0.38 degrees, then none; 365 frames whose
+drawn turn rate jumped, then 1; free look let go after an orbit of 240 degrees came back 179 degrees
+at up to 1,112 degrees a second, then 106 degrees at up to 506; the aim did not move while C was held
+in either. The hand reaches the aim in the frame it moves, and a control surface in the next step, in
+both; her drawn attitude answers no later (58 ms against 104 by the same test, the old figure inflated
+by the judder it was measuring through). Her nose's cross, worked out again from each row, lies where
+the camera that drew the frame puts it to within 0.0001 of the half-picture over 14,333 frames, the
+frames in which the view was turned to keep her on the picture included.
+
+The take-off with the ring lifted 32 degrees, on the box, baseline build against the build with the
+changes: 608 frames partly off the picture (10.1 s), then 0; lowest edge of her outline at -1.75 of
+the half-picture, then -0.95; the camera's worst jump against her 0.64 m in a frame, then 0.23.
+
+Two box runs carry a wrong name and are NOT "as it was": `c2off-flight-m33-uneven` and
+`c2off-short-m33-80` lost their `flyWithout=all` to an unquoted `&` in my driver, and flew with every
+change on (their `result.json` shows the address). They are kept as second runs of the same thing
+(the 80 Hz figures agree to the last digit).
+
+**3. Looked at.** Stills of both flights at every stage; the take-off pair (as it was: the top of her
+wing at the bottom of a picture of sky; now: all of her, the sea, the ring above her); sheets of eight
+frames running for the shadows (`shadow-sheets/`: a float that flashes, and one that does not).
+
+**4. Not done by anyone.** No person has flown it since the changes. Nothing is measured against War
+Thunder. Whether the turn, the dive, the climb and free look's return FEEL right is a person's to say.
 
 ## What was built
 
@@ -33,7 +178,10 @@ report asked for and what became of it is `18-flight-coverage.md`.
 | The two marks (the aim's ring, her nose's cross), behind a renderer seam | `flight/reticle.ts` |
 | The flight controls sheet (K) | `flight/sheet.ts` |
 | The page: wraps each `fly` craft, places the camera, state block, harness hook | `flight/module.ts` |
-| URL flags | `flight/flight.flags.ts`: `flyControls`, `flyProfile`, `flyMode`, `flyBody`, `flyHarness`, `flyDebug` |
+| What is drawn between the flight model's steps and across a hand-over (2026-12-20) | `flight/draw.ts` |
+| A row for every drawn frame, behind `?flyTrace` (2026-12-20) | `flight/trace.ts` |
+| URL flags | `flight/flight.flags.ts`: `flyControls`, `flyProfile`, `flyMode`, `flyBody`, `flyHarness`, `flyDebug`, and since 2026-12-20 `flyTrace`, `flyWithout` |
+| One scripted flight on a frame clock of its own; what a trace says; the box with no `rm` (2026-12-20) | `tools/playtest/policies/wt-trace.mjs`, `wt-analyze.mjs`, `wt-box.sh` |
 | A flight by mouse and keys in the browser: stills, samples, a film | `tools/playtest/policies/wt-fly.mjs` |
 | Tests | `test/arcade/flight/{mouseaim,controls,camera,modes,damage,energy,body,handling}.ts` and `_fly.ts` (a real `Sortie` with a flyer, no screen): 279 checks |
 
