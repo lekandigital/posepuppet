@@ -91,7 +91,8 @@ export function hubsGroup<T extends string>(o: HubsOptions<T>): HubsGroup {
   const lens = h('span', 'rf-lens', { 'data-glass': 'hubs', 'aria-hidden': 'true', 'data-k': String(HUBS.rest), 'data-a': '0' });
   el.appendChild(lens);
   const buttons = o.options.map((op) => {
-    const b = h('button', '', { type: 'button', 'data-v': op.value, 'aria-pressed': String(op.value === o.get()), html: `<span>${op.label.replace(/[&<>]/g, (c) => (c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'))}</span>${op.sub ? `<small>${op.sub.replace(/[&<>]/g, '')}</small>` : ''}` });
+    // (a label is one size of type, as Hubs' labels are: what `sub` adds is said to a screen reader, not drawn smaller beside it)
+    const b = h('button', '', { type: 'button', 'data-v': op.value, 'aria-pressed': String(op.value === o.get()), ...(op.sub ? { 'aria-label': `${op.label}, ${op.sub}` } : {}), html: `<span>${op.label.replace(/[&<>]/g, (c) => (c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'))}</span>` });
     b.addEventListener('click', (e) => { e.stopPropagation(); choose(op.value); });
     o.dress?.(b, op.value);
     el.appendChild(b);

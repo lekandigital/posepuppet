@@ -50,10 +50,10 @@ html[data-ba-glass='reference'] .rf-art .rf-on-clear, html[data-ba-glass='refere
 html[data-ba-glass='reference'] .rf-nav .lab { position: absolute; left: 66px; top: 0; height: 100%; display: flex; align-items: center; font-size: 18px; font-weight: 600; letter-spacing: 0.005em; white-space: nowrap; }
 html[data-ba-glass='reference'] .rf-nav[aria-current='page']::before { opacity: 0 !important; }
 html[data-ba-glass='reference'] .rf-chosen { position: absolute; pointer-events: none; border-radius: 100px; }
-html[data-ba-glass='reference'] .rf-act { position: absolute; border-radius: 100px; display: flex !important; align-items: center; justify-content: center; gap: 12px; font-size: 21px; font-weight: 650; }
-html[data-ba-glass='reference'] .rf-act .rf-ico { position: static; width: 26px; height: 26px; }
-@media (hover: hover) { html[data-ba-glass='reference'] .rf-act:hover { filter: brightness(1.12); } }
-html[data-ba-glass='reference'] .rf-act:active { filter: brightness(0.89); }
+html[data-ba-glass='reference'] .rf-act.twitter { position: absolute; border-radius: 100px; display: flex !important; align-items: center; justify-content: center; gap: 12px; font-size: 21px; font-weight: 650; }
+html[data-ba-glass='reference'] .rf-act.twitter .rf-ico { position: static; width: 26px; height: 26px; }
+@media (hover: hover) { html[data-ba-glass='reference'] .rf-act.twitter:hover { filter: brightness(1.12); } }
+html[data-ba-glass='reference'] .rf-act.twitter:active { filter: brightness(0.89); }
 html[data-ba-glass='reference'] .rf-act .ba-hold { position: absolute; inset: -7px; width: calc(100% + 14px); height: calc(100% + 14px); pointer-events: none; opacity: 0; transition: opacity 0.12s; }
 html[data-ba-glass='reference'] .rf-act .ba-hold.is-on { opacity: 1; }
 html[data-ba-glass='reference'] .rf-act .ba-hold rect { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
@@ -69,9 +69,7 @@ html[data-ba-glass='reference'] .rf-who .s { position: absolute; left: 92px; top
 /* ---- the header of the main frame */
 html[data-ba-glass='reference'] .rf-title { position: absolute; left: 412px; top: 40px; height: 46px; display: flex; align-items: center; gap: 14px; margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -0.005em; white-space: nowrap; }
 html[data-ba-glass='reference'] .rf-title small { font-size: 15px; font-weight: 400; opacity: 0.95; }
-html[data-ba-glass='reference'] .rf-back { position: absolute; left: 1396px; top: 42px; height: 42px; transform: translateX(-100%); padding: 0 18px 0 14px !important; display: flex !important; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; white-space: nowrap; }
-html[data-ba-glass='reference'] .rf-back kbd { font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 4px 6px; border-radius: 6px; border: 1px solid #ffffffb0; text-shadow: none; }
-html[data-ba-glass='reference'] .rf-back .rf-ico { position: static; width: 20px; height: 20px; }
+html[data-ba-glass='reference'] .rf-art button.rf-back { position: absolute; left: 1222px; top: 42.5px; }
 
 /* ---- the upper pane (the source's composer): what this page is, and its few quick choices */
 html[data-ba-glass='reference'] .rf-lead { position: absolute; left: 411px; top: 106px; width: 670px; height: 84px; }
@@ -100,7 +98,7 @@ html[data-ba-glass='reference'] .rf-pill:active .vis { transform: scale(0.92); }
 html[data-ba-glass='reference'] .rf-pill .ico { position: absolute; left: 13px; top: 12px; width: 18px; height: 18px; color: #1672c4; pointer-events: none; }
 html[data-ba-glass='reference'] .rf-pill .ico svg { width: 100%; height: 100%; display: block; }
 html[data-ba-glass='reference'] .rf-pill.bare .cap { left: 16px; }
-html[data-ba-glass='reference'] .rf-pill .cap { position: absolute; inset: 0 28px 0 36px; display: grid; place-items: center; font-size: calc(13px * var(--rf-k)); font-weight: 600; color: #14578a; text-shadow: 0 1px 1px white; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+html[data-ba-glass='reference'] .rf-pill .cap { position: absolute; inset: 0 28px 0 36px; display: block; line-height: 42px; text-align: center; font-size: calc(12px * var(--rf-k)); font-weight: 600; color: #14578a; text-shadow: 0 1px 1px white; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 html[data-ba-glass='reference'] .rf-pill .chev { position: absolute; right: 13px; top: 15px; width: 12px; height: 12px; color: #14578a; pointer-events: none; }
 html[data-ba-glass='reference'] .rf-art button.rf-pill:focus-visible { outline: 2px solid #0876de; outline-offset: 2px; box-shadow: 0 0 0 5px #ffffffca; }
 /* the pill's menu: the source's popover (ui.css `.glass` and `.popover`, composer.css `.audience-option`), its own CSS glass.
@@ -125,26 +123,40 @@ html[data-ba-glass='reference'] .rf-pop .rf-opt[aria-pressed='true']::after { co
 /* the source's #post, ready: the one action. Its hit area keeps still; what is seen (glass and caption together) moves.
    Movement after Petr Knoll's glass button: 0.975 under the pointer, tipped 25 degrees about its width when pressed,
    its contact shadow drawing in and its highlight sliding, 400 ms on cubic-bezier(.25, 1, .5, 1), the glint 500 ms. */
-html[data-ba-glass='reference'] .rf-art button.rf-go { position: absolute; left: 984px; top: 194px; width: 87px; height: 42px; border-radius: 100px; perspective: 260px; }
-html[data-ba-glass='reference'] .rf-go .vis { position: absolute; inset: 0; border-radius: 100px; transform-origin: 50% 50%; transition: transform 400ms cubic-bezier(0.25, 1, 0.5, 1); }
-html[data-ba-glass='reference'] .rf-go .cap {
-  position: absolute; inset: 1px; display: grid; place-items: center; overflow: hidden; font-size: calc(14px * var(--rf-k)); font-weight: 600; color: white; text-shadow: 0 1px 2px #004390; border-radius: 23px; white-space: nowrap;
+/* The source's #post (composer.js `send`; composer.css `.composer-caption` and `#post.ready .composer-caption`), used for every
+   single action: 87 x 42, its lens drawn by the compositor, its caption 14 px at weight 600. Pale as it is before it is ready, for an
+   action beside others; ready (the source's blue) for a page's one action. Nothing of it is changed but its word. */
+html[data-ba-glass='reference'] .rf-art button.rf-post { position: relative; width: 87px; height: 42px; flex: none; border-radius: 100px; padding: 0; perspective: 260px; }
+html[data-ba-glass='reference'] .rf-post .vis { position: absolute; inset: 0; border-radius: 100px; transform-origin: 50% 50%; transition: transform 400ms cubic-bezier(0.55, 1, 0.15, 1); }
+html[data-ba-glass='reference'] .rf-post .cap { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; white-space: nowrap; font-size: calc(14px * var(--rf-k)); font-weight: 600; color: #14578a; text-shadow: 0 1px 1px white; transition: box-shadow 400ms cubic-bezier(0.25, 1, 0.5, 1), filter 120ms; }
+html[data-ba-glass='reference'] .rf-post .cap.ready {
+  inset: 1px; color: white; text-shadow: 0 1px 2px #004390; border-radius: 23px;
   box-shadow: inset 0 1px 1px #fff, inset 0 -1px 2px #ceffffd9, 0 2px 5px #10447b59;
   background: linear-gradient(162deg, #ffffff92, transparent 45%), linear-gradient(#18bafaed, #0061d1f7 73%, #159df2df);
-  transition: box-shadow 400ms cubic-bezier(0.25, 1, 0.5, 1), filter 400ms cubic-bezier(0.25, 1, 0.5, 1);
 }
-html[data-ba-glass='reference'] .rf-go .cap::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(105deg, transparent 30%, #ffffff66 45%, #ffffff00 58%) 0% 50% / 300% 300% no-repeat; transition: background-position 500ms cubic-bezier(0.25, 1, 0.5, 1); }
+/* (on a clear pane, over the bay itself, its pale caption takes the ready caption's colours: colour only) */
+html[data-ba-glass='reference'] .rf-on-clear .rf-post .cap:not(.ready), html[data-ba-glass='reference'] .rf-post.rf-on-clear .cap:not(.ready) { color: #fff; text-shadow: 0 1px 2px #004390; }
+@media (hover: hover) { html[data-ba-glass='reference'] .rf-post.ready:hover .cap { filter: brightness(1.14); } }
+html[data-ba-glass='reference'] .rf-post.ready:active .cap { filter: brightness(0.9); }
+/* How it moves (movement only; at rest it is the source's button exactly).
+   A small action draws in to 92 % under a press and comes back eased, after the Mario button.
+   A page's one action tips under a press, after Petr Knoll's glass button: 0.975 under the pointer, 25 degrees about its width when
+   pressed, its contact shadow drawing in and a glint crossing it, 400 ms on cubic-bezier(.25, 1, .5, 1), the glint 500 ms. The glint
+   is not there at rest. */
+html[data-ba-glass='reference'] .rf-post:active .vis { transform: scale(0.92); }
+html[data-ba-glass='reference'] .rf-post[data-primary] .vis { transition: transform 400ms cubic-bezier(0.25, 1, 0.5, 1); }
+html[data-ba-glass='reference'] .rf-post[data-primary] .cap.ready::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; background: linear-gradient(105deg, transparent 30%, #ffffff66 45%, #ffffff00 58%) 0% 50% / 300% 300% no-repeat; transition: background-position 500ms cubic-bezier(0.25, 1, 0.5, 1), opacity 160ms; }
 @media (hover: hover) {
-  html[data-ba-glass='reference'] .rf-go:hover .vis { transform: scale(0.975); }
-  html[data-ba-glass='reference'] .rf-go:hover .cap::after { background-position: 25% 50%; }
+  html[data-ba-glass='reference'] .rf-post[data-primary]:hover .vis { transform: scale(0.975); }
+  html[data-ba-glass='reference'] .rf-post[data-primary]:hover .cap.ready::after { opacity: 1; background-position: 25% 50%; }
 }
-html[data-ba-glass='reference'] .rf-go:active .vis { transform: rotate3d(1, 0, 0, 25deg) scale(0.975); }
-html[data-ba-glass='reference'] .rf-go:active .cap { box-shadow: inset 0 1px 1px #fff, inset 0 -1px 2px #ceffffd9, 0 0 1px #10447b8c; filter: brightness(0.94); }
-html[data-ba-glass='reference'] .rf-go:active .cap::after { background-position: 50% 15%; }
-html[data-ba-glass='reference'] .rf-go .ba-hold, html[data-ba-glass='reference'] .rf-back .ba-hold { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); pointer-events: none; opacity: 0; transition: opacity 0.12s; }
-html[data-ba-glass='reference'] .rf-go .ba-hold.is-on, html[data-ba-glass='reference'] .rf-back .ba-hold.is-on { opacity: 1; }
-html[data-ba-glass='reference'] .rf-go .ba-hold rect { fill: none; stroke: #0876de; stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-html[data-ba-glass='reference'] .rf-back .ba-hold rect { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+html[data-ba-glass='reference'] .rf-post[data-primary]:active .vis { transform: rotate3d(1, 0, 0, 25deg) scale(0.975); }
+html[data-ba-glass='reference'] .rf-post[data-primary]:active .cap.ready { box-shadow: inset 0 1px 1px #fff, inset 0 -1px 2px #ceffffd9, 0 0 1px #10447b8c; }
+html[data-ba-glass='reference'] .rf-post[data-primary]:active .cap.ready::after { opacity: 1; background-position: 50% 15%; }
+html[data-ba-glass='reference'] .rf-art button.rf-go { position: absolute; left: 984px; top: 194px; }
+html[data-ba-glass='reference'] .rf-post .ba-hold { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); pointer-events: none; opacity: 0; transition: opacity 0.12s; }
+html[data-ba-glass='reference'] .rf-post .ba-hold.is-on { opacity: 1; }
+html[data-ba-glass='reference'] .rf-post .ba-hold rect { fill: none; stroke: #0876de; stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 
 /* ---- the gear: its lens and glyph are one piece, and a press is the Mario button's (0.92, back in 400 ms on cubic-bezier(.55, 1, .15, 1)) */
 html[data-ba-glass='reference'] .rf-gear .vis { position: absolute; left: 0.67px; top: 0.53px; width: 45.44px; height: 43.28px; border-radius: 50%; transition: transform 400ms cubic-bezier(0.55, 1, 0.15, 1); }
@@ -155,18 +167,12 @@ html[data-ba-glass='reference'] .rf-gear:active .vis { transform: scale(0.92); }
    in Tidewater's light palette (the source's track is near black). */
 html[data-ba-glass='reference'] .rf-seg { position: relative; display: inline-flex; gap: 4px; padding: 6px; border-radius: 999px; border: 1px solid #ffffff59; background: #ffffff1f; touch-action: none; flex: none; }
 html[data-ba-glass='reference'] .rf-art .rf-seg > button { position: relative; z-index: 1; padding: 10px 22px; border-radius: 999px; font-size: calc(14px * var(--rf-k)); line-height: 1.4; color: #2d5f92; white-space: nowrap; transition: color 160ms ease; }
-html[data-ba-glass='reference'] .rf-art .rf-seg > button[aria-pressed='true'] { color: #062a52; text-shadow: 0 0 3px #ffffffd9, 0 1px 1px #ffffff; }
-html[data-ba-glass='reference'] .rf-seg > button small { margin-left: 6px; font-size: 0.8em; opacity: 0.8; }
+html[data-ba-glass='reference'] .rf-art .rf-seg > button[aria-pressed='true'] { color: #062a52; }
 html[data-ba-glass='reference'] .rf-lens { position: absolute; border-radius: 999px; pointer-events: none; z-index: 0; }
 html[data-ba-glass='reference'] .rf-row.split > .rf-seg { justify-self: end; }
 html[data-ba-glass='reference'] .rf-seg.under { margin-top: 10px; }
-html[data-ba-glass='reference'] .rf-tools .rf-seg > button { padding: 8px 14px; }
-html[data-ba-glass='reference'] .rf-art .rf-side-rows .rf-seg > button { padding: 9px 10px; font-size: calc(13px * var(--rf-k)); }
-html[data-ba-glass='reference'] .rf-side-rows .rf-seg > button small { margin-left: 4px; }
 /* a single secondary action in the same capsule */
-html[data-ba-glass='reference'] .rf-art button.rf-cap { position: relative; height: 46px; padding: 0 22px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; font-size: calc(14px * var(--rf-k)); color: #062a52; text-shadow: 0 0 3px #ffffffd9, 0 1px 1px #ffffff; white-space: nowrap; flex: none; }
-html[data-ba-glass='reference'] .rf-art button.rf-cap[aria-pressed='true'] { font-weight: 650; }
-html[data-ba-glass='reference'] .rf-cap small { font-size: 0.8em; opacity: 0.8; }
+html[data-ba-glass='reference'] .rf-art button.rf-cap { position: relative; height: 46px; padding: 0 26px; border-radius: 999px; display: inline-flex; align-items: center; font-size: calc(14px * var(--rf-k)); line-height: 1.4; color: #062a52; white-space: nowrap; flex: none; }
 html[data-ba-glass='reference'] .rf-on-clear .rf-cap, html[data-ba-glass='reference'] .rf-art .rf-on-clear button.rf-cap { color: #fff; }
 /* the destinations: a quiet list, the same lens travelling down it */
 html[data-ba-glass='reference'] .rf-seg.col { flex-direction: column; align-items: stretch; gap: 6.6px; padding: 0; border: 0; background: none; border-radius: 0; }
@@ -266,8 +272,10 @@ html[data-ba-glass='reference'] .rf-solo .sub { margin: 0 26px 10px; font-size: 
 html[data-ba-glass='reference'] .rf-solo .rf-row { min-height: 0; }
 html[data-ba-glass='reference'] .rf-solo .rf-row.has-av { min-height: 98px; }
 html[data-ba-glass='reference'] .rf-solo .rf-row:last-child::after { display: block; }
-html[data-ba-glass='reference'] .rf-art button.rf-act.solo { position: relative; display: inline-flex !important; margin: 22px 0 0 26px; height: 50px; padding: 0 30px 0 24px; border-radius: 25px; font-size: 18px; font-weight: 600; border: 1px solid #fffe; background: linear-gradient(170deg, #ffffff73, transparent 38%), linear-gradient(#26b4fc, #0065cc 75%, #0e9dea); box-shadow: inset 0 1px 1px #fff8, 0 2px 4px #00438543; text-shadow: 0 1px 2px #004390; }
-html[data-ba-glass='reference'] .rf-act.solo .rf-ico { width: 20px; height: 20px; }
+html[data-ba-glass='reference'] .rf-art button.rf-act.solo:not([hidden]) { position: relative; display: block !important; margin: 22px 0 0 26px; }
+html[data-ba-glass='reference'] .rf-art button.rf-act.solo.primary { width: calc(100% - 52px); padding: 8px 11px; min-height: 35px; border-radius: 22px; font-size: calc(15px * var(--rf-k)); text-align: center; font-weight: 600; color: white; text-shadow: 0 1px 2px #004390; box-shadow: inset 0 1px 1px #fff8, 0 2px 4px #00438543; border: 1px solid #fffe; background: linear-gradient(170deg, #ffffff73, transparent 38%), linear-gradient(#26b4fc, #0065cc 75%, #0e9dea); }
+@media (hover: hover) { html[data-ba-glass='reference'] .rf-art button.rf-act.solo.primary:hover { filter: brightness(1.12); } }
+html[data-ba-glass='reference'] .rf-art button.rf-act.solo.primary:active { filter: brightness(0.89); }
 html[data-ba-glass='reference'] .rf-art .rf-hint.solo { position: static; display: inline-block; width: auto; margin-left: 16px; color: #17395f; text-shadow: none; font-size: 14px; }
 
 /* ---- a feature set into the large pane (the best moment of a session): a tile, its picture set into the tile */
@@ -287,7 +295,8 @@ html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-pane {
 html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-solo, html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-tile, html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-mtile { background: linear-gradient(160deg, #fff6, transparent 36%), linear-gradient(178deg, #def0ffc7, #d6edffb8 69%, #effdffc9); border: 1px solid #ffffffe6; box-shadow: inset 0 1px 1px white, 0 1px 2px #0c467942, 0 6px 18px #022d5b35; }
 html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-pane.clear { background: linear-gradient(160deg, #ffffff3d, transparent 40%), linear-gradient(178deg, #bfe1ff3d, #9fd0ff2e); }
 html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-lens, html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-cap { background: #ffffff59; box-shadow: 0 0 0 1px #ffffff8c, 0 4px 14px #08285a33; }
-html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-chosen, html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-act { background: linear-gradient(170deg, #ffffff73, transparent 38%), linear-gradient(#26b4fc, #0065cc 75%, #0e9dea); border: 1px solid #fffe; box-shadow: inset 0 1px 1px #fff8, 0 2px 4px #00438543; }
+html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-post .vis, html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-pill .vis { background: linear-gradient(#ffffffc4, #d3ebffa8); box-shadow: 0 0 0 1px #ffffffd9, 0 2px 5px #10447b40; }
+html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-chosen, html[data-ba-glass='reference'][data-ba-astra='fallback'] .rf-act.twitter { background: linear-gradient(170deg, #ffffff73, transparent 38%), linear-gradient(#26b4fc, #0065cc 75%, #0e9dea); border: 1px solid #fffe; box-shadow: inset 0 1px 1px #fff8, 0 2px 4px #00438543; }
 
 @media (prefers-reduced-motion: reduce) { html[data-ba-glass='reference'] .rf, html[data-ba-glass='reference'] .rf *, html[data-ba-glass='reference'] .rf *::before { transition: none !important; animation: none !important; } }
 

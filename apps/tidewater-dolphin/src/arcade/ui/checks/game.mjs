@@ -287,6 +287,7 @@ try {
   trG = traceG(2600);
   for (let i = 1; i <= 8; i++) { await ref.mouse.move(lg.c + (toG - lg.c) * 0.5 * i / 8, lg.y); await ref.waitForTimeout(16); }
   const midG = await geoG();
+  if (MIRROR) await ref.evaluate(mirrorFresh).catch(() => -1); // (the hand is still: the picture is the bay's newest frame, the lens where it now is)
   await ref.screenshot({ path: join(out, '25-lens-mid-drag.png'), clip: clipG });
   for (let i = 5; i <= 8; i++) { await ref.mouse.move(lg.c + (toG - lg.c) * i / 8 + 2, lg.y); await ref.waitForTimeout(16); }
   await ref.mouse.up(); await ref.waitForTimeout(1900);
@@ -294,7 +295,9 @@ try {
   const endG = await geoG();
   let stepG = 0; for (let i = 1; i < gotG.rows.length; i++) stepG = Math.max(stepG, Math.abs(gotG.rows[i].c - gotG.rows[i - 1].c));
   const changesG = await ref.evaluate(() => window.__sizes.slice());
-  await ref.screenshot({ path: join(out, '25-lens-settled.png'), clip: { ...clipG, x: Math.round(endG.group[0]) - 14, width: Math.round(endG.group[2]) + 28 } });
+  // (the larger type moved the row: the picture is taken where the group is now, after a fresh frame of the bay)
+  if (MIRROR) await ref.evaluate(mirrorFresh).catch(() => -1);
+  await ref.screenshot({ path: join(out, '25-lens-settled.png'), clip: { x: Math.round(endG.group[0]) - 14, y: Math.round(endG.group[1]) - 14, width: Math.round(endG.group[2]) + 28, height: Math.round(endG.group[3]) + 28 } });
   ok('slid across and let go: it follows the hand, lands on Larger as one piece (the page is drawn again under it and it carries on), one change, and is the resting lens again', midG.c > lg.c + 4 && midG.c < toG - 4 && midG.size === 'standard' && endG.size === 'large' && endG.bs[1].on && Math.abs(endG.c - endG.bs[1].c) < 1 && Math.abs(endG.h - 46) < 0.8 && endG.a === 0 && Math.abs(endG.k - 0.02) < 0.0006 && changesG.join() === 'large' && stepG < 60, { mid: midG.c, end: [endG.w, endG.h, endG.a, endG.k], changes: changesG, biggestStep: stepG, rebuilt: gotG.swaps });
   await ref.locator('.rf-feed [data-ctl="size"] button', { hasText: /^Standard/ }).click(); await ref.waitForTimeout(1300);
   // "Glass that bends the light": the preference reaches the renderer at once
