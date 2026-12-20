@@ -224,10 +224,23 @@ labelled test hook).
 |---|---|---|---|
 | `flight-m33-01` (uncaptured) | `2868506`, game `f9b63dc16f0e730a` | **harness** (classed "fail" by the run: the lab's own views check was wrong and is fixed, `db68560`) | model: `m33.glb` loaded · profile: scheme `wt`, `mouseAim`, `arcade` · **take-off framing: never wholly off the picture from rotation to the climb (1,174 frames); fuselage partly off for 0 s; lowest edge −0.64** · **pitch ripple 2 %, bank ripple 1 %** of the turn rate (the lab's proposed limit 15 %) · **C held 188 frames with 1,983 mouse counts: the aim moved 0°; the view went 254° round; back within 2° in 0.4 s; largest single-frame camera turn 8.3°** · views: close → cockpit → chase as pressed (the game was right) · **landing: `craft:alight` 165.6 s, `hard: false`, 147 km/h, no mishap** · frame times p50 16.7, p95 16.7, p99 16.8, longest 33 ms over 10,311 frames (the box's, shared, uncaptured) |
 
-Captured flights in all three aircraft (`focus-flight-01`), and the red M.33 from a trial
-worktree (`trial-flight-red`: the lab + `game/18-flight-polish` `e8cefde` +
-`asset/m33-porco-rosso` `34833f8`, no file in conflict), are queued; their rows and the videos'
-`footage` lines are added when played. The shadow is judged by none of these checks.
+Captured, with the corrected check, on 18's later commit (`focus-flight-01`, build `9537bb8`,
+game `4a04d3bf286ec2fa`; every video's stamp agrees with its record):
+
+| Step | Result | Take-off framing | Pitch / bank ripple | Free look (C) | Views | Landing (the game's own) |
+|---|---|---|---|---|---|---|
+| `m33` (`m33.glb` loaded; wt, mouseAim, arcade) | **pass**, 8 of 8 | never wholly off the picture (1,114 frames); fuselage partly off 0 s; lowest edge −0.65 | 6 % / 4 % | aim moved 0° over 131 frames and 1,983 counts; 254° round; back in 0.4 s; largest single-frame camera turn 8.3° | chase → close → cockpit → chase | `craft:takeoff` 50 s; `craft:alight` 166 s, `hard: false`, 146 km/h |
+| `s6b` (`s6b.glb`) | **pass**, 8 of 8 | never wholly off (713 frames); 0 s; lowest edge −0.64 | 7 % / 1 % | 0°; 250° round; back in 0.42 s; 8.5° | chase → close → cockpit → chase | `craft:takeoff` 50.8 s; top 495 m; `craft:alight` 171 s, `hard: false`, 216 km/h |
+| `mc72` | *(waiting for a play slot when this was written)* | | | | | |
+| `m33-red` | not in this tree (the red M.33 is on `asset/m33-porco-rosso`): played from the trial worktree, 3.5 | | | | | |
+
+Frame times in these captured runs (p95 33 to 50 ms, single frames of up to 1.4 s) are the cost of
+capturing through the mirror on a shared card. They are not the game's and not even the box's:
+the uncaptured run above is the box's (p99 16.8 ms).
+
+The S.6B and the M.C.72 are compared by flying the same hand in each; no check here compares one
+aircraft's handling with another's as better or worse. The shadow is judged by none of these
+checks.
 
 **Swimming** (`game/19-underwater`; 19's own routes and divers, with the lab's requirements read
 from the game's `deep` state at every sampled frame).
@@ -314,6 +327,14 @@ with the run's clock and the stamp is read back from the video's own frames (`ru
 the fixture (run `lab-pipeline-02/runs/captured`) the stamp agreed with the record on every frame
 read. *(The first captured runs of the real game with a stamp are in the focus scenarios: their
 `footage` lines are added in 3.4 as they finish.)*
+
+**Looked at on 2026-12-20, from today's runs** (each sheet carries the stamp in its top-left corner):
+
+| Sheet | What the record says | What the frames show |
+|---|---|---|
+| `focus-flight-01/m33/contact.jpg` (the M.33 on 18's build `9537bb8`, captured) | cast off 12.4 s, the run from 19.8 s, rotation 41.4 s, off the water 51.2 s, climbing to 61.2 s and on, descending at 143.8 s | **Agrees.** Seen from behind and a little above in every frame after the float: a wake on the run, spray at rotation, clear of the water at 51.2 s. **From rotation through the climb her whole outline is on the picture in each of the five frames, a little below the middle at lift-off and at the middle in the climb**: what the trace's take-off check says. This `m33.glb` has silver wings and a red hull; it is not the red livery. A shadow cannot be made out on frames this size: nothing is said about it |
+| `focus-swimming-01/tour-keys/contact.jpg` (19's keyboard tour, `78290cd` +1) | down to 19.2 m at the temple and back to 1.1 m in 65 s | **Agrees**: near the surface at 3 and 9 s; standing columns ahead at 15.3 s (9.9 m) with the toast "Deep water. The dolphin stays down"; the temple's roofed pavilion at 33.7 s (17.0 m); the stone head at 52.0 s; columns again on the way up at 58.2 s; near the surface at 64 s. **At 39.8 s the dolphin fills the picture, and at 45.9 s (18.0 m) a stone fills the middle of it and the dolphin cannot be made out**: the camera's boom was drawn in to 0.06 of its length. The numbers pass (the eye is never in stone); whether that view is acceptable is for a person |
+| `focus-glass-02/glass/contact.jpg` (fifteen stills, one every 2 s, the dolphin over the same reef throughout) | Astra 4.4 s, Enhanced 8.0 s, Original 11.5 s, Astra 15.0 s, menu closed after 18.5 s | **Agrees for three of the four changes**: the gear sheet as a frosted, see-through panel with bright edges from 4.4 s to 10.7 s (Astra, then Enhanced: I cannot tell those two apart at this size), and as a flat pale panel at 12.9 s (Original). **Two stills do not look right**: at 15.0 s the sheet's words with no panel behind them, and at 17.1 s a glass panel with empty controls and no words. On the box the picture comes through the mirror about 1.2 s late while the words are the page's own, so one still mixes two instants; that may be all it is. Reported to 07 |
 
 Not looked at by anyone yet: whether the glass styles look right, the shadows under the aircraft,
 and the animals' landings as pictures. Each has a video or stills to open (3.4 says where).
