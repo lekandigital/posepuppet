@@ -235,6 +235,15 @@ function program(H, cfg) {
 
       use(plane);
       R.seaPoints = st().f.skim ? st().f.skim.seaPoints : null; R.skimOn = fl.skimOn;
+      // ---- (--variant=survey) the sea itself: flown level four metres up from inside the bay out to sea, and nothing else.
+      // The trace then holds the sea's height under her keel all the way (her height less her keel's clearance)
+      if (cfg.variant === 'survey') {
+        begin('survey', { kmh: cfg.kmh[0], z: 110, height: 4 });
+        yield* H.wait(0.2); snap('start');
+        for (let i = 0; i < 12; i++) { yield* ring(0, 3); snap('z' + Math.round(core.s.z)); }
+        end();
+        return 'survey';
+      }
       for (const kmh of cfg.kmh) yield* whole('pass' + kmh, kmh, { film: true });
       // ---- the ground assistance off: the same gentle touch. As it was, this is 04's hard arrival at the first speed and its crash at the second
       if (want('noassist')) for (const kmh of cfg.kmh) {
