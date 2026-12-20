@@ -168,7 +168,7 @@ try {
   await shot(page, '06-astra-today.jpg');
   await page.evaluate(() => { window.__arms = 1; }); await page.waitForTimeout(380);
   const ring = await page.evaluate(() => !!document.querySelector('.ba-hold.is-on'));
-  await shot(page, '07-astra-today-arms-held.jpg');
+  await page.screenshot({ path: join(out, '07-astra-today-arms-held.jpg'), type: 'jpeg', quality: 86 }); // (taken at once: waiting for a mirror frame here would outlast the hold)
   await page.evaluate(() => { window.__arms = 0; }); await page.waitForTimeout(700);
   s = await ui(page);
   ok('both arms raised shows the hold filling on the one action', ring);
@@ -236,7 +236,7 @@ try {
   await ref.waitForTimeout(1900);
   await ref.evaluate(() => { window.__arms = 1; }); await ref.waitForTimeout(380);
   const ringR = await ref.evaluate(() => !!document.querySelector('.rf-act .ba-hold.is-on'));
-  await shot(ref, '23-reference-arms-held.jpg');
+  await ref.screenshot({ path: join(out, '23-reference-arms-held.jpg'), type: 'jpeg', quality: 86 }); // (taken at once, as above)
   await ref.evaluate(() => { window.__arms = 0; }); await ref.waitForTimeout(700);
   const stillR = (await rs()).card;
   await ref.evaluate(() => { window.__arms = 1; }); await ref.waitForTimeout(1500);
