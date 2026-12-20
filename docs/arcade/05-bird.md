@@ -979,9 +979,13 @@ soon it is met.
 - **The resting view on the rail**, and whether the near or the far view is the first.
 - **The passage clock over an animal** (02).
 - **On the box, left where it is** (nothing was deleted; Lekan's word is needed to remove any of
-  it): `~/tidewater-store/work/05-bird-r20/` with its copies of commits (`trees/`, about 280 MB
-  each without dependencies, one of them holding the installed dependencies), `toolsets/`, `out/`
-  (every run of the 20th with its film and samples) and `tmp/`. `bird-box.sh status` gives the
-  list and the size. Nine run folders in `out/` are empty (runs that could not start, or that I
-  stopped while they waited for a slot); they are named in the run's `PROGRESS.md`.
+  it): `~/tidewater-store/work/05-bird-r20/`, 7.4 GB in all: eighteen copies of commits in
+  `trees/` (278 MB each; one holds the installed dependencies the rest link to), nine `toolsets/`
+  (63 MB), `out/` (75 run folders, 2.0 GB: every run of the 20th with its film and samples) and
+  `tmp/`. `bird-box.sh status` gives the list. Twelve of the run folders are empty (runs that
+  could not start, gave up waiting for a play slot, or that I stopped while they waited); they
+  are named in the run's `PROGRESS.md`. Every server of mine there is stopped. The box had 36 GB
+  free at the end. On the Mac: a full bundle of the branch (208 MB), made by mistake for a small
+  one, was moved out of the worktree to `/Users/lekan/Dev/tidewater-game/05-bird-backups/`; the
+  small ones in `.local/` are enough.
 - **Nothing is pushed, merged or deployed.** The branch is local from `7de5276` on.
