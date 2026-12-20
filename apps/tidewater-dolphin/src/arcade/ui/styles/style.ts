@@ -46,7 +46,10 @@ export class GlassStyleHost {
   private comp: AstraCompositor | null = null;
   private compFailed = false;
 
+  private flag: GlassStyle | null;
+
   constructor(private opts: GlassStyleOptions) {
+    this.flag = opts.flag;
     this.refresh(true);
   }
 
@@ -55,6 +58,10 @@ export class GlassStyleHost {
   /** glass regions drawn last frame (0 for the CSS styles) */
   get regionCount(): number { return this.comp ? this.comp.regionCount : 0; }
   get compositor(): AstraCompositor | null { return this.comp; }
+
+  /** The player has just chosen a style in Settings: that is what shows from now on. A ?glass= on the
+   *  address was for arriving, not for overruling what the player then picks during the visit. */
+  playerChose(): void { this.flag = null; this.over = null; this.refresh(); }
 
   /** this visit only; null gives the choice back to the flag and the player */
   override(s: GlassStyle | null): void { this.over = s; this.refresh(); }
@@ -66,7 +73,7 @@ export class GlassStyleHost {
   }
 
   refresh(force = false): void {
-    const s = resolveGlass({ override: this.over, flag: this.opts.flag, choice: this.opts.choice() });
+    const s = resolveGlass({ override: this.over, flag: this.flag, choice: this.opts.choice() });
     if (s === this.current && !force) return;
     this.current = s;
     const html = document.documentElement;

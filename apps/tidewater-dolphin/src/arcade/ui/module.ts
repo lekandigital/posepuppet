@@ -233,7 +233,8 @@ export default defineModule({
         sec.save();
         if (key === 'theme') theme.refresh();
         if (key === 'size') applySize();
-        if (key === 'glass' || key === 'liquid') glass.refresh();
+        if (key === 'glass') glass.playerChose();
+        if (key === 'liquid') glass.refresh();
         k.bus.emit('settings:change', { area: 'ui', key, value: (prefs as unknown as Rec)[key] });
       },
       canRefract: canRefract(),
