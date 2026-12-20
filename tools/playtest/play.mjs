@@ -16,28 +16,46 @@
 //        [--stills=<seconds>]  a still of the page every so many seconds (for a soak: never capture one)
 //        [--sample-every=<n>]  keep the game's state for one frame in n (default: every frame up to three
 //                     minutes of play, then fewer); every frame's time is still recorded
-//        [--keep-video]    keep the whole video.mp4 of a captured run (default: the pack is kept and the video deleted)
+//        [--capture-max=<seconds>]  a capture stops taking frames after this long (default 900); refused when the disk
+//                     could not hold it twice over
+//        [--manifest=<file>]  the manifest of the source that is MEANT to be served (lib/source.mjs; box.sh gives it):
+//                     before playing, what the server serves is hashed against it (lib/served.mjs) and a run of some
+//                     other build is refused (exit 5) unless --allow-unverified
+//        [--body=<json>]  change the synthetic body's own options (seed, stillness: 'white' | 'real', noise, framing)
+//                     without changing anything else: for experiments that vary one thing
 //        [--keep-samples]  keep samples.json and every step of the player (default: kept only when the run failed)
 //        [--highlights=<n>] cut this many highlight clips (default 1: best.mp4)
-//        [--strict]   exit 1 when the policy's verdict is not a PASS
+//
+// THE EXIT STATUS IS THE RESULT (since 2026-12-20; it was 0 whatever happened):
+//   0  the policy's verdict was a PASS          1  it was a FAIL
+//   3  refused before starting (disk, arguments, a folder that already holds a run)
+//   4  inconclusive: no verdict, a SKIP, or the run was cut short        5  the served build is not the meant build
+//   6  the harness itself failed
+// A shell exit is still never the whole answer: read `verdict`, `class` and `outcome` in run.json.
+// (--exit-zero gives the old behaviour to a script that needs it.)
+//
+// NOTHING IS DELETED OR OVERWRITTEN by a run: the folder it writes must not already hold a run; the
+// video, the stills and the pack's frames are all kept; there is no scratch to clean up.
 //
 // Every run takes one of the machine's two play slots (COORDINATION/locks) and waits when both are
-// held. --capture records the page at 30 frames a second in rolling pieces (never more than tens
-// of megabytes of scratch), is refused when the disk is under the capture limit, and always
-// deletes its frames. A policy may declare `flags` (URL query for the game), `state` (extra blocks
-// of the game's state to sample), `persona` and `sampleEvery`; see games/tidewater.mjs.
+// held. --capture records the page at 30 frames a second straight into one video file (no frame is
+// ever written to disk), is refused when the disk is under the capture limit or could not hold the
+// video twice over, and stops taking frames after --capture-max seconds. A policy may declare
+// `flags` (URL query for the game), `state` (extra blocks of the game's state to sample),
+// `persona`, `sampleEvery` and `requires` (facts the game's own bus must show for a pass to stand:
+// lib/facts.mjs); see games/tidewater.mjs.
 //
 // <game> is an adapter in games/, <name> a policy in policies/. The policy sees the game's own
 // state `reaction` ms late (human reaction time) and returns what the body should do; the body is
 // rate-limited (lib/performer.mjs). No control keys are pressed and no test hook is called (the
 // keyboard persona presses the keys a keyboard player would).
 //
-// Left behind (a megabyte or two): run.json, report.md (the run, then what it says about the game),
+// Left behind: run.json, report.md (the run, then what it says about the game),
 // player.json (the policy's memory and notes), events.json (every event the game published), and
 // ghosts.json (each route the run completed, as a ghost in 02's format), and for a captured run the looked-at
 // pack: contact.jpg, distance-480.jpg, best.mp4.
 
-import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdirSync, writeFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { hostname, loadavg, cpus } from 'node:os';
 import { bundle, PT, REPO } from './lib/bundle.mjs';
@@ -48,8 +66,11 @@ import { cutClip } from './lib/report.mjs';
 import { makePack, listStills } from './lib/pack.mjs';
 import { personaFor, describePersona } from './lib/personas.mjs';
 import { judge, renderLab } from './lib/judge.mjs';
+import { factsFromRun, checkRequires } from './lib/facts.mjs';
 import { ghostsFromRun } from './lib/ghosts.mjs';
 import { mirrorWanted, installMirror, still } from './lib/mirror.mjs';
+import { verifyServed, servedLine } from './lib/served.mjs';
+import { describeSource, sourceLine } from './lib/source.mjs';
 import { machineState, machineLine, pressure } from '../arcade/lib/machine.mjs';
 
 const argv = process.argv.slice(2);
@@ -58,15 +79,25 @@ const flag = (k) => argv.includes(`--${k}`);
 const gameId = argv.find((a) => !a.startsWith('--'));
 if (!gameId || !opt('policy')) { console.error('usage: play.mjs <game> --policy=<name> [--persona=<id>] [--seconds=90] [--capture]'); process.exit(2); }
 
+const fail = (msg) => { console.error(`[play] ${msg}`); process.exit(3); };
+// a policy or a game that is not in this tree is refused by name (exit 3): it is neither a pass nor a failure of anything
+if (!existsSync(resolve(PT, 'games', `${gameId}.mjs`))) fail(`refused: no game adapter "${gameId}" in this tree (tools/playtest/games/${gameId}.mjs)`);
+if (!existsSync(resolve(PT, 'policies', `${opt('policy')}.mjs`))) fail(`refused: no policy "${opt('policy')}" in this tree (tools/playtest/policies/${opt('policy')}.mjs): its owner's branch has not landed here`);
 const adapter = (await import(resolve(PT, 'games', `${gameId}.mjs`))).default;
 const pol = (await import(resolve(PT, 'policies', `${opt('policy')}.mjs`))).default;
-const fail = (msg) => { console.error(`[play] ${msg}`); process.exit(3); };
+for (const ev of ['uncaughtException', 'unhandledRejection']) process.on(ev, (e) => { console.error(`[play] the harness failed: ${e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : e}`); process.exit(6); });
 let persona = null;
 try { persona = personaFor(opt('persona', pol.persona ?? null)); } catch (e) { fail(e.message); }
+// --body: the synthetic body's own options, changed without changing anything else (an experiment's one variable)
+let bodyOver = null;
+if (opt('body')) { try { bodyOver = JSON.parse(opt('body')); } catch (e) { fail(`--body is not JSON: ${e.message}`); } }
+if (bodyOver && persona && persona.performer) persona.performer = { ...persona.performer, ...bodyOver };
 const seconds = Number(opt('seconds', String(pol.seconds ?? 90)));
 const reactionMs = Number(opt('reaction', String(persona ? persona.reactionMs : 220)));
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 const outDir = resolve(opt('out', resolve(REPO, '.local', 'playtest', `${gameId}-play-${pol.name}${persona ? '-' + persona.id : ''}-${stamp}`)));
+// a folder that already holds a run is never written into: evidence is not overwritten
+if (existsSync(resolve(outDir, 'run.json')) || (existsSync(outDir) && readdirSync(outDir).some((f) => /^(report\.md|video\.mp4|samples\.json|player\.json|events\.json)$/.test(f)))) { console.error(`[play] refused: ${outDir} already holds a run, and a run is never overwritten. Give this one a folder of its own (--out=…).`); process.exit(3); }
 mkdirSync(outDir, { recursive: true });
 const capture = flag('capture');
 const measure = flag('measure');
@@ -75,7 +106,8 @@ const [vw, vh] = opt('viewport', '1280x720').split('x').map(Number);
 const r = (x, d = 2) => (Number.isFinite(x) ? Number(x.toFixed(d)) : null);
 if (capture && measure) fail('--measure and --capture cannot be combined: recording the page costs frames. Measure uncaptured; capture to look.');
 if (stillEvery && measure) fail('--measure and --stills cannot be combined: a still costs a frame or two.');
-if (capture) { try { captureAllowed(); } catch (e) { fail(e.message); } }
+const captureMax = Math.max(5, Number(opt('capture-max', '900')));
+if (capture) { try { captureAllowed(Math.min(captureMax, seconds)); } catch (e) { fail(e.message); } }
 // the game's URL query: the policy's own flags, then --flags, then --date; a persona is named to the game too
 // (the game's `persona` flag), unless the policy or the command line already names one
 const polFlags = typeof pol.flags === 'string' ? pol.flags : '';
@@ -84,6 +116,19 @@ const sampler = adapter.samplerFor ? adapter.samplerFor(pol) : adapter.sampler;
 // one state sample for every frame is fine for a few minutes; a long run keeps fewer (every frame's time is kept regardless)
 const sampleEvery = Math.max(1, Number(opt('sample-every', String(pol.sampleEvery ?? (seconds <= 180 ? 1 : seconds <= 600 ? 3 : 6)))) | 0);
 const where = process.env.PLAYTEST_WHERE || (process.platform === 'darwin' ? 'mac' : hostname());
+// which build is this? the manifest of the meant source, and the bytes the server really serves
+const manifestPath = opt('manifest', process.env.PLAYTEST_SOURCE_MANIFEST ?? null);
+let manifest = null, served = null;
+if (manifestPath) { try { manifest = JSON.parse(readFileSync(manifestPath, 'utf8')); } catch (e) { fail(`the manifest ${manifestPath} could not be read: ${e.message}`); } }
+if (manifest && adapter.verifiable !== false) {
+  served = await verifyServed({ url: adapter.base(), manifest, addressOf: adapter.addressOf ?? null }).catch((e) => ({ url: adapter.base(), verified: false, checked: 0, asked: 0, different: [], differentCount: 0, unreadable: [String(e.message || e)], unreadableCount: 1, error: String(e.message || e) }));
+  if (!served.verified && !flag('allow-unverified')) {
+    const rec = { game: { id: adapter.id }, policy: { name: pol.name }, started: new Date().toISOString(), where, source: describeSource(manifest), served, verdict: null, passed: null, class: 'environment', outcome: 'not played: the served build is not the meant build', outDir };
+    writeFileSync(resolve(outDir, 'run.json'), JSON.stringify(rec, null, 1), { flag: 'wx' });
+    console.error(`[play] refused: ${servedLine(served)}`);
+    process.exit(5);
+  }
+}
 
 const { browser, context, others, lock } = await launch({ viewport: { width: vw, height: vh }, slot: measure ? 'measure' : 'play', label: `play ${gameId} ${pol.name}${persona ? ' as ' + persona.id : ''}${capture ? ' (captured)' : ''}` }).catch((e) => fail(e.message));
 const errors = [];
@@ -118,11 +163,11 @@ try {
   if (capture && mirrorWanted()) mirror = await page.evaluate(installMirror, { fps: Number(process.env.PLAYTEST_MIRROR_FPS ?? process.env.FLY_MIRROR_FPS ?? 30) }).catch((e) => ({ error: String(e.message || e) }));
 
   const t0 = await page.evaluate(([src, n]) => window.__PLAYTEST.sampleOnly(src, n), [sampler, sampleEvery]);
-  await page.evaluate((o) => window.__PLAYER.start(o), { policySrc: pol.policy.toString(), samplerSrc: sampler, goal: pol.goal ?? null, reactionMs, ppc: !flag('no-ppc'), performer: pol.performer ?? {}, inject: flag('inject'),
+  await page.evaluate((o) => window.__PLAYER.start(o), { policySrc: pol.policy.toString(), samplerSrc: sampler, goal: pol.goal ?? null, reactionMs, ppc: !flag('no-ppc'), performer: { ...(pol.performer ?? {}), ...(bodyOver ?? {}) }, inject: flag('inject'),
     persona, keymapSrc: persona && persona.keys && adapter.keymap ? adapter.keymap.toString() : undefined });
   const origin = await page.evaluate(() => performance.timeOrigin);
   const t0Epoch = origin + t0;
-  if (capture) cap = await startCapture({ context, page, outDir, width: vw, height: vh, t0Epoch });
+  if (capture) cap = await startCapture({ context, page, outDir, width: vw, height: vh, t0Epoch, maxSeconds: captureMax });
   if (stillEvery) mkdirSync(resolve(outDir, 'stills'), { recursive: true });
   let last = 0, doneAt = null, lastStill = -Infinity, lastMem = -Infinity;
   for (;;) {
@@ -154,8 +199,15 @@ try {
   run.blockedRequests = blocked;
   noteOthers();
 } catch (e) {
-  if (cap) cap.cleanup(); // frames never outlive a failed run
-  throw e;
+  if (cap) await cap.abort(); // the video so far is closed and kept
+  // the run broke before it could be judged (the game never became ready, the page died): a record is left all the same.
+  // It says nothing about the game either way, so it is inconclusive, never a failure and never a pass.
+  const msg = String(e && e.message ? e.message : e).split('\n')[0].slice(0, 300);
+  const rec = { ...run, source: describeSource(manifest), served, verdict: null, passed: null, class: 'inconclusive', outcome: `the run did not finish: ${msg}`, errors: [...new Set(errors)].slice(0, 12), video: cap ? 'video.mp4' : null };
+  try { writeFileSync(resolve(outDir, 'run.json'), JSON.stringify(rec, null, 1), { flag: 'wx' }); } catch { /* a record is already there */ }
+  console.error(`[play] INCONCLUSIVE: the run did not finish: ${msg}`);
+  await browser.close().catch(() => {});
+  process.exit(4);
 } finally {
   await browser.close().catch(() => {});
 }
@@ -261,33 +313,77 @@ if (cap) {
   run.captureStats = cap.stats();
   if (v.video) {
     run.videoStartMs = v.firstT;
+    run.video = 'video.mp4'; // always kept
     const pack = await makePack({ outDir, video: v.video, firstT: v.firstT, items, best: a.highlights[0] ?? { fromS: Math.max(0, durS / 2 - 2.5), toS: durS / 2 + 2.5 } }).catch((e) => { run.errors.push(`pack: ${String(e.message || e).slice(0, 160)}`); return null; });
     run.pack = pack;
+    if (pack && pack.errors && pack.errors.length) run.errors.push(...pack.errors.slice(0, 3));
     if (pack && pack.best && a.highlights[0]) a.highlights[0].clip = pack.best;
     a.highlights.slice(1, nHighlights).forEach((h, i) => { h.clip = cutClip(outDir, `highlight-${i + 2}`, h.fromS, h.toS, v.firstT) ? `highlight-${i + 2}.mp4` : null; });
-    if (!flag('keep-video') && !process.env.PLAYTEST_KEEP_VIDEO) { rmSync(v.video, { force: true }); run.video = null; } else run.video = 'video.mp4';
   }
-  cap.cleanup();
 } else if (stillEvery) {
   const stills = listStills(outDir);
   if (stills.length) {
     const want = stills.length <= 24 ? stills.map((s) => ({ t: s.t, label: caption(s.t) })) : Array.from({ length: 24 }, (_, i) => { const s = stills[Math.round((i / 23) * (stills.length - 1))]; return { t: s.t, label: caption(s.t) }; });
     run.pack = await makePack({ outDir, stills, items: want }).catch((e) => { run.errors.push(`pack: ${String(e.message || e).slice(0, 160)}`); return null; });
-    run.stills = { taken: stills.length, everyS: stillEvery, mirrorLagMs: stillLags.length ? Math.max(...stillLags) : null };
-    rmSync(resolve(outDir, 'stills'), { recursive: true, force: true }); // the sheet is kept; the stills were its material
+    run.stills = { taken: stills.length, everyS: stillEvery, mirrorLagMs: stillLags.length ? Math.max(...stillLags) : null, dir: 'stills' }; // every still is kept
   }
 }
 a.highlights = a.highlights.slice(0, Math.max(nHighlights, 3));
-rmSync(resolve(outDir, '_sheet.html'), { force: true });
 
-// ---------------------------------------------------------------- outputs: the record
-const keepRaw = flag('keep-samples') || !!process.env.PLAYTEST_KEEP_SAMPLES || passed === false || run.errors.length > 0;
-if (ghosts.length) { writeFileSync(resolve(outDir, 'ghosts.json'), JSON.stringify(ghosts)); run.ghosts = ghosts.map((g) => ({ on: g.on, kind: g.kind, number: g.number, unit: g.unit, samples: g.samples.length / 5 })); }
-writeFileSync(resolve(outDir, 'events.json'), JSON.stringify({ t0: pdump.t0, events: pdump.events, told: pdump.told, outings: pdump.outings, heard: pdump.lab ? pdump.lab.bus : null }));
-writeFileSync(resolve(outDir, 'player.json'), JSON.stringify({ t0: pdump.t0, notes: pdump.notes, errors: pdump.errors, mem: pdump.mem, lab: pdump.lab, ...(keepRaw ? { log: L } : { logKept: false, steps: L.length }) }));
-if (keepRaw) writeFileSync(resolve(outDir, 'samples.json'), JSON.stringify(dump)); else rmSync(resolve(outDir, 'samples.json'), { force: true });
-run.kept = { samples: keepRaw, video: !!run.video };
-writeFileSync(resolve(outDir, 'run.json'), JSON.stringify(run, null, 1));
+// ---------------------------------------------------------------- what the game itself said, against what the policy claims
+const requires = [...new Set([...(pol.requires ?? []), ...opt('require', '').split(',').filter(Boolean)])];
+let facts = null, required = [];
+try { facts = factsFromRun({ events: pdump.events, samples: Sj }); required = checkRequires(requires, facts); } catch (e) { run.errors.push(`facts: ${String(e.message || e)}`); }
+run.facts = facts; run.required = required;
+const unmet = required.filter((q) => !q.met);
+
+// ---------------------------------------------------------------- what kind of result this is
+// pass · fail · harness (the policy or the harness broke: no evidence about the game) · environment (this machine could
+// not run it properly) · unavailable (the build does not have the thing) · inconclusive (no verdict, or cut short)
+const broke = run.errors.filter((e) => /^(policy|sampler|persona|keymap|judge|score|facts):/.test(e));
+const cutShort = /\bdone\s*:\s*true/.test(pol.policy.toString()) && !pdump.done && durS >= seconds - 0.6;
+let cls, outcome;
+if (adapter.needsWebGPU !== false && (!run.env.webgpu || run.env.webgpu.fallback)) { cls = 'environment'; outcome = 'no hardware WebGPU adapter: the engine cannot be judged on this browser'; }
+else if (!S.length) { cls = 'harness'; outcome = 'no state was sampled: the adapter saw no game'; }
+else if (verdict !== null && /^SKIP/.test(verdict)) { cls = 'unavailable'; outcome = verdict; }
+else if (verdict === null) { cls = 'inconclusive'; outcome = pol.score ? 'the policy gave no verdict' : 'the policy has no verdict (it only plays)'; }
+else if (passed && unmet.length) { cls = 'fail'; outcome = `FALSE SUCCESS: the policy said "${verdict.slice(0, 80)}", but ${unmet.map((q) => `${q.fact}: ${q.why}`).join('; ')}`; }
+else if (passed) { cls = 'pass'; outcome = verdict; }
+else if (broke.length) { cls = 'harness'; outcome = `the policy or the harness threw (${broke[0].slice(0, 120)}): this failure is not evidence about the game`; }
+else { cls = 'fail'; outcome = `${verdict}${required.length && !unmet.length ? ' (every required fact IS on the bus: suspect the policy)' : ''}${cutShort ? ' (the run reached its time limit)' : ''}`; }
+if (served && !served.verified) { outcome += ' · PLAYED ON AN UNVERIFIED BUILD (--allow-unverified)'; if (cls === 'pass') cls = 'inconclusive'; }
+run.class = cls; run.outcome = outcome;
+// (`passed` keeps its old meaning for old readers, except that a false success is no longer a pass)
+if (cls === 'fail' && passed) run.passed = false;
+
+// ---------------------------------------------------------------- which build, and how to play it again
+run.source = describeSource(manifest);
+run.served = served;
+const tree = process.env.PLAYTEST_SOURCE_TREE ?? null;
+const q1 = (x) => (/^[\w@%+=:,./-]+$/.test(x) ? x : `'${String(x).replace(/'/g, `'\\''`)}'`);
+const envUsed = Object.entries(process.env).filter(([k]) => /^(FLY|LAB|CUR|ROW|VERB|BIRD|UI|BAY)_[A-Z0-9_]+$/.test(k) && k !== 'FLY_MIRROR' && k !== 'FLY_URL' && k !== 'FLY_MIRROR_FPS').map(([k, v]) => `${k}=${q1(v)}`);
+const again = [`--persona=${persona ? persona.spec : ''}`, opt('flags') ? `--flags=${opt('flags')}` : '', opt('date') ? `--date=${opt('date')}` : '', `--seconds=${seconds}`, capture ? '--capture' : '', stillEvery ? `--stills=${stillEvery}` : '', opt('body') ? `--body=${opt('body')}` : '', requires.length ? `--require=${requires.join(',')}` : '', opt('reaction') ? `--reaction=${opt('reaction')}` : '', flag('inject') ? '' : '--no-inject', measure ? '--measure' : ''].filter((x) => x && x !== '--persona=');
+run.repro = `${envUsed.length ? envUsed.join(' ') + ' ' : ''}tools/playtest/box.sh play ${pol.name}${again.length ? ' ' + again.map(q1).join(' ') : ''}${tree ? ` --from=${q1(tree)}` : ''}`;
+run.context = {
+  source: run.source, served: served ? { verified: served.verified, sha: served.sha, expected: served.expected, checked: served.checked } : null,
+  browser: (/Chrome\/[\d.]+/.exec(run.env.ua ?? '') ?? ['?'])[0], adapter: run.env.webgpu ? `${run.env.webgpu.vendor}/${run.env.webgpu.architecture}` : 'none', where,
+  flags: gameFlags, world: (/(?:^|&)world=([^&]+)/.exec(gameFlags) ?? [null, 'the build\'s default'])[1],
+  input: { persona: persona ? persona.spec : null, body: persona ? persona.performer : { ...(pol.performer ?? {}), ...(bodyOver ?? {}) }, reactionMs, inject: flag('inject'), keys: !!(persona && persona.keys) },
+  seed: final && final.clock ? { date: final.clock.date ?? null, seed: final.clock.seed ?? null } : null,
+  contention: { pressure: run.pressure, others: run.machine.others.length }, expected: { policy: pol.describe, requires }, observed: { verdict, class: cls, outcome },
+};
+
+// ---------------------------------------------------------------- outputs: the record (new files only: nothing is overwritten)
+const keepRaw = flag('keep-samples') || !!process.env.PLAYTEST_KEEP_SAMPLES || cls !== 'pass';
+const put = (name, text) => writeFileSync(resolve(outDir, name), text, { flag: 'wx' });
+if (ghosts.length) { put('ghosts.json', JSON.stringify(ghosts)); run.ghosts = ghosts.map((g) => ({ on: g.on, kind: g.kind, number: g.number, unit: g.unit, samples: g.samples.length / 5 })); }
+put('events.json', JSON.stringify({ t0: pdump.t0, events: pdump.events, told: pdump.told, outings: pdump.outings, heard: pdump.lab ? pdump.lab.bus : null }));
+put('player.json', JSON.stringify({ t0: pdump.t0, notes: pdump.notes, errors: pdump.errors, mem: pdump.mem, lab: pdump.lab, ...(keepRaw ? { log: L } : { logKept: false, steps: L.length }) }));
+if (keepRaw) put('samples.json', JSON.stringify(dump));
+run.kept = { samples: keepRaw, video: !!run.video, stills: run.stills ? run.stills.taken : 0 };
+run.evidence = ['run.json', 'report.md', 'events.json', 'player.json', ...(keepRaw ? ['samples.json'] : []), ...(run.video ? ['video.mp4'] : []), ...(run.pack ? [run.pack.contact, run.pack.distance, run.pack.best].filter(Boolean) : []), ...(run.stills ? ['stills/'] : [])];
+run.context.evidence = run.evidence.map((f) => `${outDir}/${f}`);
+put('run.json', JSON.stringify(run, null, 1));
 
 const onMac = where === 'mac';
 const adapterLine = run.env.webgpu ? `WebGPU ${run.env.webgpu.vendor}/${run.env.webgpu.architecture}` : 'no WebGPU';
@@ -299,10 +395,18 @@ M.push(`- Where: ${onMac ? 'the Mac' : `**${where === 'box' ? 'the box' : where}
 M.push(`- Body: ${persona ? describePersona(persona) : 'the policy\'s own (no persona given): the reference body unless the policy says otherwise'}`);
 M.push(`- The player sees the game ${reactionMs} ms late${persona && persona.keys ? ' and presses keys; there is no body and no camera' : ' and moves a rate-limited synthetic body; signals come from the real body-input chain. No control keys, no test hooks'}.`);
 M.push(`- Machine: ${machineLine(machineStart, machineEnd)}${run.machine.others.length ? ` · sharing with ${run.machine.others.length} other run(s) or transfer(s)` : ''}`);
-M.push(`- ${measure ? 'A measurement (the machine alone, uncaptured)' : capture ? `Captured at ${run.captureStats?.fps ?? '?'} frames a second in ${run.captureStats?.pieces ?? '?'} rolling pieces (${run.captureStats?.frameMB ?? '?'} MB of frames written and deleted; at most ${run.captureStats?.peakScratchMB ?? '?'} MB on disk at once)${run.mirror && run.mirror.installed ? `, the picture through the frame mirror (${run.mirror.lagMs} ms late at the end)` : ''}` : stillEvery ? `Not captured; a still every ${stillEvery} s` : 'Not captured'}${run.pressure.length ? ` — **taken under pressure (${run.pressure.join(', ')}): frame times are not product numbers; repeat before relying on them**` : onMac ? ' · machine quiet: frame times can be used' : ' · machine quiet'}`);
+M.push(`- ${measure ? 'A measurement (the machine alone, uncaptured)' : capture ? `Captured at ${run.captureStats?.fps ?? '?'} frames a second into one video (${run.captureStats?.videoMB ?? '?'} MB, kept; ${run.captureStats?.held ?? 0} frames held where the browser was late, ${run.captureStats?.dropped ?? 0} dropped${run.captureStats?.truncated ? `; STOPPED at the ${run.captureStats.maxSeconds} s limit` : ''})${run.mirror && run.mirror.installed ? `, the picture through the frame mirror (${run.mirror.lagMs} ms late at the end)` : ''}` : stillEvery ? `Not captured; a still every ${stillEvery} s` : 'Not captured'}${run.pressure.length ? ` — **taken under pressure (${run.pressure.join(', ')}): frame times are not product numbers; repeat before relying on them**` : onMac ? ' · machine quiet: frame times can be used' : ' · machine quiet'}`);
 if (gameFlags) M.push(`- Game flags: \`${gameFlags}\``);
 M.push(`- Played ${a.durationS} s · ready after ${r(run.loadSeconds, 1)} s · state kept for one frame in ${sampleEvery}`, '');
-if (a.score) { M.push('## Result'); for (const [k, v] of Object.entries(a.score)) M.push(`- ${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`); M.push(''); }
+M.push('## Result', `- **${cls.toUpperCase()}**: ${outcome}`);
+if (required.length) for (const q of required) M.push(`- required, from the game's own bus: ${q.fact}: ${q.met ? 'yes' : '**NO**'} (${q.why})`);
+if (a.score) for (const [k, v] of Object.entries(a.score)) M.push(`- ${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`);
+M.push('', '## Which build this was, and how to play it again');
+M.push(`- Source meant: ${manifest ? sourceLine(manifest) : 'not recorded (no manifest was given)'}`);
+if (run.source && run.source.shadowed && run.source.shadowed.length) M.push(`- Harness files the game's branch changed and this run did NOT use (the lab's were used): ${run.source.shadowed.map((x) => `\`${x}\``).join(', ')}`);
+M.push(`- Served: ${servedLine(served)}`);
+M.push(`- Browser ${run.context.browser} · adapter ${run.context.adapter} · world: ${run.context.world} · game date and seed: ${run.context.seed ? `${run.context.seed.date} / ${run.context.seed.seed}` : 'not read'}`);
+M.push(`- Again: \`${run.repro}\``, '');
 M.push('## What happened (the policy\'s own log)');
 if (a.notes.length) for (const n of a.notes) M.push(`- ${n.tS} s — ${n.note}`); else M.push('- (no goal events)');
 if (pdump.lab && pdump.lab.filter) {
@@ -328,10 +432,13 @@ if (ghosts.length) M.push('', '## Routes completed (kept as ghosts: ghosts.json)
 if (run.pack) { M.push('', '## To look at (level 3: an agent must look before it says how this looks)'); if (run.pack.contact) M.push(`- \`${run.pack.contact}\`: ${run.pack.frames} frames at even intervals and at the policy's notes, captioned`); if (run.pack.distance) M.push(`- \`${run.pack.distance}\`: the same frames 480 pixels wide, for the three-metre check`); if (run.pack.best) M.push(`- \`${run.pack.best}\`: the best five seconds${a.highlights[0] ? ` (${a.highlights[0].fromS}–${a.highlights[0].toS} s: ${a.highlights[0].tags.join(', ')})` : ''}`); if (run.stills) M.push(`- from ${run.stills.taken} stills, one every ${run.stills.everyS} s`); }
 if (a.highlights.length) { M.push('', '## Moments worth replaying'); for (const h of a.highlights) M.push(`- ${h.fromS}–${h.toS} s (score ${h.score}): ${h.tags.join(', ')}${h.clip ? ` → \`${h.clip}\`` : ''}`); }
 if (run.errors.length) { M.push('', '## Page errors'); for (const e of run.errors) M.push(`- ${e}`); }
-writeFileSync(resolve(outDir, 'report.md'), M.join('\n') + '\n');
+put('report.md', M.join('\n') + '\n');
 console.log(`[play] ${a.notes.length} goal events · ${a.frame?.fps} fps${onMac ? '' : ` (on ${where}: not the game's)`} · report ${resolve(outDir, 'report.md')}`);
 for (const n of a.notes) console.log(`   ${n.tS} s  ${n.note}`);
 if (run.pressure.length) console.log(`   pressure: ${run.pressure.join(', ')} (${machineLine(machineStart, machineEnd)})`);
 if (lab && lab.warnings.length) for (const w of lab.warnings) console.log(`   warning: ${w.text}`);
 if (a.score) console.log('   score', JSON.stringify(a.score));
-if (flag('strict') && passed === false) process.exit(1);
+console.log(`[play] ${cls.toUpperCase()}: ${outcome}`);
+console.log(`[play] again: ${run.repro}`);
+// the exit status is the result (see the header); --exit-zero for a script that needs the old behaviour
+if (!flag('exit-zero')) process.exitCode = cls === 'pass' ? 0 : cls === 'fail' ? 1 : cls === 'harness' ? 6 : 4;

@@ -12,9 +12,9 @@
 //   --landmarks  a landmark tape from lib/extract.mjs (real MediaPipe on a clip) → PPC → body-input
 //   --choreo     a synthetic performer routine from lib/choreo.mjs (default: the game's own)
 // Outputs (default .local/playtest/<game>-<choreo>-<stamp>/): run.json, report.md, signals.json, samples.json,
-// and for a captured run contact.jpg, distance-480.jpg, best.mp4, highlight-N.mp4 (the whole video.mp4 only with --keep-video).
+// and for a captured run video.mp4, contact.jpg, distance-480.jpg, best.mp4, highlight-N.mp4. Nothing is deleted or overwritten.
 
-import { mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { resolve, basename } from 'node:path';
 import { hostname, loadavg, cpus } from 'node:os';
 import { bundle, loadOffline, PT, REPO } from './lib/bundle.mjs';
@@ -26,7 +26,6 @@ import { machineState, machineLine, pressure } from '../arcade/lib/machine.mjs';
 import { analyze } from './lib/analyze.mjs';
 import { cutClip, markdown } from './lib/report.mjs';
 import { makePack } from './lib/pack.mjs';
-import { resheet } from './lib/resheet.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const a = argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
@@ -38,6 +37,7 @@ const adapter = (await import(resolve(PT, 'games', `${gameId}.mjs`))).default;
 const choreoName = opt('choreo', adapter.defaultChoreo);
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 const outDir = resolve(opt('out', resolve(REPO, '.local', 'playtest', `${gameId}-${opt('signals') ? 'signals' : opt('landmarks') ? basename(opt('landmarks'), '.json') : choreoName}-${stamp}`)));
+if (existsSync(resolve(outDir, 'run.json'))) { console.error(`[playtest] refused: ${outDir} already holds a run, and a run is never overwritten. Give this one a folder of its own (--out=…).`); process.exit(3); }
 mkdirSync(outDir, { recursive: true });
 const capture = flag('capture');
 const measure = flag('measure');
@@ -82,7 +82,7 @@ writeFileSync(resolve(outDir, 'signals.json'), JSON.stringify({ segments: tape.s
 const agentPath = await bundle('inject');
 const { browser, context, others } = await launch({ viewport: { width: vw, height: vh }, slot: measure ? 'measure' : 'play', label: `playtest ${gameId} ${motion.name}${capture ? ' (captured)' : ''}` }).catch((e) => fail(e.message));
 const errors = [];
-let cap = null;
+let cap = null, dumpForSheet = null;
 const machineStart = machineState();
 const othersSeen = new Map();
 const noteOthers = () => { for (const o of others()) othersSeen.set(`${o.kind}:${o.pid}`, o); };
@@ -124,11 +124,12 @@ try {
   if (cap) await cap.stop();
   noteOthers();
   const dump = await page.evaluate(() => window.__PLAYTEST.dump());
+  dumpForSheet = dump;
   errors.push(...dump.errors);
   writeFileSync(resolve(outDir, 'samples.json'), JSON.stringify(dump));
   run.analysis = analyze({ tape, signals, dump, adapter, latencyFloorMs: Number(opt('detector-ms', '0')) });
 } catch (e) {
-  if (cap) cap.cleanup(); // frames never outlive a failed run
+  if (cap) await cap.abort(); // the video so far is closed and kept
   throw e;
 } finally {
   await browser.close().catch(() => {});
@@ -140,13 +141,18 @@ run.pressure = pressure(machineStart, machineEnd, { captured: capture, others: r
 run.errors = errors;
 let video = null;
 if (cap) {
-  // (09: the frames were encoded in rolling pieces as the run played; here the pieces are joined)
+  // (09: the frames went straight into one video as the run played; nothing was written beside it and nothing is removed)
   const v = await cap.finish();
   run.captureStats = cap.stats();
   if (v.video) {
     video = v.video;
     run.videoStartMs = v.firstT;
-    const items = tape.segments.map((s) => ({ t: (s.start + 0.8 * (s.end - s.start)) * 1000, label: s.label }));
+    // a routine: one frame for each of its moves. A tape of real footage has one segment: twelve frames at even
+    // intervals instead, each captioned with what the game was doing then
+    const S0 = (dumpForSheet && dumpForSheet.samples ? dumpForSheet.samples : []).filter((x) => x.s);
+    const cap0 = (t) => { const x = S0.find((q) => q.t >= t); try { return x && adapter.caption ? adapter.caption(x.s) : ''; } catch { return ''; } };
+    const items = tape.segments.length >= 4 ? tape.segments.map((s) => ({ t: (s.start + 0.8 * (s.end - s.start)) * 1000, label: s.label }))
+      : Array.from({ length: 12 }, (_, i) => { const t = ((i + 0.5) / 12) * tape.duration * 1000; return { t, label: cap0(t) }; });
     run.pack = await makePack({ outDir, video: v.video, firstT: v.firstT, items, best: run.analysis.highlights[0] ?? null });
     run.analysis.highlights.forEach((h, i) => { h.clip = basename(cutClip(outDir, `highlight-${i + 1}`, h.fromS, h.toS, v.firstT) ?? ''); });
     run.capturedFrames = run.captureStats.frames;
@@ -157,10 +163,6 @@ run.loadEnd = machineEnd.load;
 if (run.pressure.length) console.log(`[playtest] WARNING: taken under pressure (${run.pressure.join(', ')}) — frame times are not product numbers · ${machineLine(machineStart, machineEnd)}`);
 writeFileSync(resolve(outDir, 'run.json'), JSON.stringify(run, null, 1));
 writeFileSync(resolve(outDir, 'report.md'), markdown(run));
-// real-footage tapes have one segment: rebuild the sheet at even intervals from the video, captioned with game state
-if (video && tape.segments.length < 4) await resheet(outDir).catch((e) => console.log('[playtest] resheet failed', String(e)));
-if (cap) cap.cleanup();
-if (video && !flag('keep-video') && !process.env.PLAYTEST_KEEP_VIDEO) rmSync(video, { force: true }); // the pack and the clips are kept
-rmSync(resolve(outDir, '_sheet.html'), { force: true });
+// (the video is kept; nothing is removed)
 const a = run.analysis;
 console.log(`[playtest] ${a.checks.filter((c) => c.ok).length}/${a.checks.length} checks · ${a.frame?.fps} fps (p95 ${a.frame?.p95ms} ms) · report ${resolve(outDir, 'report.md')}`);

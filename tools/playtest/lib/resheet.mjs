@@ -4,7 +4,7 @@
 // Used automatically for single-segment runs (real footage), and by hand for older runs:
 //   node tools/playtest/lib/resheet.mjs <runDir> [--n=12]
 
-import { readFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
+import { readFileSync, mkdirSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { contactSheet } from './report.mjs';
@@ -19,14 +19,17 @@ export async function resheet(runDir, n = 12) {
   const S = dump.samples.filter((x) => x.s);
   const dur = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', video]).toString().trim());
   const t0Video = run.videoStartMs ?? 0; // run-clock ms of the video's first frame
-  const tmp = resolve(runDir, '_resheet');
+  // (09, 2026-12-20: nothing is removed or written over: the frames go into a folder of their own and stay, and the
+  // sheet gets a name no earlier sheet has)
+  let k = 1; while (existsSync(resolve(runDir, `resheet-${k}`))) k++;
+  const tmp = resolve(runDir, `resheet-${k}`);
   mkdirSync(tmp, { recursive: true });
   const frames = [];
   const items = [];
   for (let k = 0; k < n; k++) {
     const tv = ((k + 0.5) / n) * dur;
     const file = resolve(tmp, `${String(k).padStart(3, '0')}.jpg`);
-    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-ss', tv.toFixed(2), '-i', video, '-frames:v', '1', '-q:v', '3', file]);
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-n', '-i', video, '-ss', tv.toFixed(2), '-frames:v', '1', '-q:v', '3', file]);
     const t = t0Video + tv * 1000;
     let best = S[0];
     for (const x of S) if (Math.abs(x.t - t) < Math.abs(best.t - t)) best = x;
@@ -34,9 +37,7 @@ export async function resheet(runDir, n = 12) {
     frames.push({ file, t });
     items.push({ t, label: cap });
   }
-  const out = await contactSheet(runDir, frames, items);
-  rmSync(tmp, { recursive: true, force: true });
-  return out;
+  return contactSheet(runDir, frames, items, `contact-resheet-${k}.jpg`);
 }
 
 function defaultCaption(s, adapter) {

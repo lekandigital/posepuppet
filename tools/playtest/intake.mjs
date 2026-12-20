@@ -32,7 +32,7 @@
 // for the detector that should COUNT it, the count given with =<count> (or, with none given, a
 // printed reminder that the clip has no positive target yet).
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { resolve, dirname, basename, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
@@ -82,15 +82,15 @@ if (cmd === 'add') {
   const stem = (opt('name') ?? basename(real, extname(real))).replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40);
   mkdirSync(OUT, { recursive: true });
   const from = Math.min(...cuts.map((c) => c.from)), to = Math.max(...cuts.map((c) => c.to));
-  const whole = join(OUT, `_intake-${stem}-${process.pid}.json`);
   console.log(`[intake] ${basename(real)}: detecting ${from} to ${to} s with the ${model} model (the video is read in place; nothing but landmark tapes is written) …`);
-  const args = [resolve(PT, 'lib/extract.mjs'), real, `--model=${model}`, `--fps=${fps}`, `--from=${from}`, `--to=${to}`, `--out=${whole}`];
+  // the extractor hands the whole span back on its standard output: no temporary file, nothing to remove afterwards
+  const args = [resolve(PT, 'lib/extract.mjs'), real, `--model=${model}`, `--fps=${fps}`, `--from=${from}`, `--to=${to}`, '--out=-'];
   if (opt('rotate')) args.push(`--rotate=${opt('rotate')}`);
-  const r = spawnSync('node', args, { cwd: REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  if (r.status !== 0 || !existsSync(whole)) { rmSync(whole, { force: true }); die(`the extractor failed: ${(r.stderr || r.stdout || '').trim().split('\n').slice(-2).join(' ')}`); }
-  console.log(`[intake] ${(r.stdout || '').trim().split('\n').slice(-1)[0].replace(real, basename(real)).replace(whole, 'the tape')}`);
-  const tape = JSON.parse(readFileSync(whole, 'utf8'));
-  rmSync(whole, { force: true });
+  const r = spawnSync('node', args, { cwd: REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 2 ** 31 - 1 });
+  let tape = null;
+  try { tape = r.status === 0 ? JSON.parse(r.stdout) : null; } catch { tape = null; }
+  if (!tape || !Array.isArray(tape.frames)) die(`the extractor failed: ${(r.stderr || '').trim().split('\n').slice(-2).join(' ')}`);
+  console.log(`[intake] ${(r.stderr || '').trim().split('\n').slice(-1)[0].replace(real, basename(real))}`);
   const extra = existsSync(EXTRA) ? JSON.parse(readFileSync(EXTRA, 'utf8')) : [];
   for (const c of cuts) {
     // the extractor's timestamps are milliseconds from `from`
@@ -99,7 +99,9 @@ if (cmd === 'add') {
     if (frames.length < fps) { console.log(`[intake] ${c.label} ${c.from}-${c.to}: only ${frames.length} frames, skipped`); continue; }
     const name = `${c.label}-${stem}-${Math.round(c.from)}-${Math.round(c.to)}-${model}`;
     const file = join(OUT, `${name}.json`);
-    writeFileSync(file, JSON.stringify({ kind: 'landmark-tape', v: 1, source: basename(real), label: c.label, made: c.count, model, delegate: tape.delegate, fps, from: c.from, to: c.to, size: tape.size, detected: frames.filter((f) => f.world).length, frames }));
+    // a tape is never overwritten: the same clip taken in again keeps the tape it has (another --name= makes a second one)
+    if (existsSync(file)) console.log(`[intake] ${name}: this tape exists and is kept as it is; only its targets are brought up to date`);
+    else writeFileSync(file, JSON.stringify({ kind: 'landmark-tape', v: 1, source: basename(real), label: c.label, made: c.count, model, delegate: tape.delegate, fps, from: c.from, to: c.to, size: tape.size, detected: frames.filter((f) => f.world).length, frames }), { flag: 'wx' });
     const n = await countsOf(file);
     const lines = [];
     for (const what of IGNORE[c.label]) if (n[what] !== null) lines.push({ tape: name, profile: PROFILE[what] ?? 'dolphin', what, target: 0, tolerance: 0, known: n[what] });

@@ -7,7 +7,8 @@ import { resolve } from 'node:path';
 
 
 function ff(args) {
-  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { stdio: ['ignore', 'ignore', 'pipe'] });
+  // -n: an existing file is never written over (09, 2026-12-20: nothing this harness writes replaces evidence)
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-n', ...args], { stdio: ['ignore', 'ignore', 'pipe'] });
 }
 
 /** frames: [{ file, t }] with t = ms on the run clock. Writes video.mp4 (constant 30 fps resample). */
@@ -32,7 +33,8 @@ export function cutClip(outDir, name, fromS, toS, firstFrameT) {
   if (!existsSync(src)) return null;
   const ss = Math.max(0, fromS - firstFrameT / 1000);
   const out = resolve(outDir, `${name}.mp4`);
-  ff(['-ss', ss.toFixed(2), '-i', src, '-t', (toS - fromS).toFixed(2), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '25', out]);
+  if (existsSync(out)) return null;
+  ff(['-i', src, '-ss', ss.toFixed(2), '-t', (toS - fromS).toFixed(2), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '25', out]);
   return out;
 }
 
@@ -51,7 +53,7 @@ export async function contactSheet(outDir, frames, items, name = 'contact.jpg', 
     main{display:grid;grid-template-columns:repeat(3,${width}px);gap:4px;padding:4px;width:max-content}
     figure{margin:0;position:relative}img{width:${width}px;display:block}
     figcaption{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.62);padding:4px 7px}</style><main>${cells.join('')}</main>`;
-  const htmlPath = resolve(outDir, '_sheet.html');
+  const htmlPath = resolve(outDir, `${name.replace(/\.jpg$/, '')}.html`); // kept beside the picture it was a page of
   writeFileSync(htmlPath, html);
   // installed Google Chrome first (the run itself uses it); Playwright's bundled browser only as a fallback
   const b = await chromium.launch({ channel: process.platform === 'darwin' ? 'chrome' : undefined }).catch(() => chromium.launch());
@@ -60,6 +62,7 @@ export async function contactSheet(outDir, frames, items, name = 'contact.jpg', 
     await p.goto(`file://${htmlPath}`);
     await p.waitForLoadState('load');
     const out = resolve(outDir, name);
+    if (existsSync(out)) return null; // never written over
     await p.locator('main').screenshot({ path: out, type: 'jpeg', quality: 82 });
     return out;
   } finally {

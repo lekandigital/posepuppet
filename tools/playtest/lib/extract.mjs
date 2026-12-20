@@ -26,8 +26,11 @@ const fps = Number(opt('fps', '30'));
 const from = Number(opt('from', '0'));
 const to = opt('to') ? Number(opt('to')) : null;
 const rotate = Number(opt('rotate', '0'));
-const out = resolve(opt('out', resolve(REPO, '.local', 'playtest', 'tapes', `${basename(clip, extname(clip))}-${model}.json`)));
-mkdirSync(resolve(out, '..'), { recursive: true });
+// --out=- : the tape goes to standard output and nothing is written to disk (intake.mjs reads it there)
+const toStdout = opt('out') === '-';
+const out = toStdout ? null : resolve(opt('out', resolve(REPO, '.local', 'playtest', 'tapes', `${basename(clip, extname(clip))}-${model}.json`)));
+if (out && existsSync(out)) { console.error(`[extract] refused: ${out} exists, and a tape is never overwritten`); process.exit(3); }
+if (out) mkdirSync(resolve(out, '..'), { recursive: true });
 
 const require = createRequire(resolve(REPO, 'package.json'));
 const tvDir = resolve(require.resolve('@mediapipe/tasks-vision'), '..');
@@ -113,8 +116,8 @@ try {
   const pct = (p) => times[Math.min(times.length - 1, Math.round(p * (times.length - 1)))].toFixed(1);
   const tape = { kind: 'landmark-tape', v: 1, source: clip, model, delegate: r.delegate, fps, from, to, size: [r.width, r.height], detected: det, frames: r.frames,
     inferenceMs: { p50: Number(pct(0.5)), p95: Number(pct(0.95)) } };
-  writeFileSync(out, JSON.stringify(tape));
-  console.log(`[extract] ${basename(clip)} · ${r.frames.length} frames (${(r.frames.length / fps).toFixed(1)} s) · pose found in ${det} (${((100 * det) / r.frames.length).toFixed(1)}%) · ${model} model on ${r.delegate} · inference p50 ${pct(0.5)} ms p95 ${pct(0.95)} ms · ${((Date.now() - t) / 1000).toFixed(0)} s → ${out}`);
+  if (toStdout) process.stdout.write(JSON.stringify(tape) + '\n'); else writeFileSync(out, JSON.stringify(tape), { flag: 'wx' });
+  (toStdout ? console.error : console.log)(`[extract] ${basename(clip)} · ${r.frames.length} frames (${(r.frames.length / fps).toFixed(1)} s) · pose found in ${det} (${((100 * det) / r.frames.length).toFixed(1)}%) · ${model} model on ${r.delegate} · inference p50 ${pct(0.5)} ms p95 ${pct(0.95)} ms · ${((Date.now() - t) / 1000).toFixed(0)} s → ${out ?? 'standard output'}`);
 } finally {
   await browser.close();
 }
