@@ -188,8 +188,10 @@ try {
         if (b.mode !== 'air') return { done: true };
         const keys = steer(b.psi, bearing(b, T.x, T.z), 0.08);
         const want = Math.min(40, 1.2 + d * 0.11); // a slope down to the sand
-        if (d < 40 || b.agl < 3.2) { keys.push('ShiftLeft'); flared = true; if (b.agl < 2.2) keys.push('KeyW'); else if (b.agl > want + 2) keys.push('KeyS'); }
-        else if (b.agl < want - 1.5) { if (b.reserve > 0.05) keys.push('Space'); keys.push('KeyW'); }
+        // (the flare is for the sand: low over the water and still far out, it beats back up to the slope. On 2026-12-20
+        // it flared at three metres over the bay a hundred metres out and came down, cleanly and at 9.4 m/s, in the sea)
+        if (d < 40 || (b.agl < 3.2 && d < 60)) { keys.push('ShiftLeft'); flared = true; if (b.agl < 2.2) keys.push('KeyW'); else if (b.agl > want + 2) keys.push('KeyS'); }
+        else if (b.agl < Math.max(want - 1.5, 4.5)) { if (b.reserve > 0.05) keys.push('Space'); keys.push('KeyW'); }
         else if (b.agl > want + 4) keys.push('KeyS', 'KeyQ');
         return { keys };
       }, 'the approach');
