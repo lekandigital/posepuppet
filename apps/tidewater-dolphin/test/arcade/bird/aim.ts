@@ -80,6 +80,14 @@ for (const [deg, tol] of [[-20, 4], [-10, 3], [0, 3], [12, 4]] as const) {
   const dn = flown(MONARCH, 6, (_t, a) => { a.pitch = -1.1; }, { hold: 1 });
   ok('the aim straight down, wings beating: no faster than the nose key held down gives (under 6 m/s)', Math.max(...dn.rows.map((r) => r.v)) < 6, r2(Math.max(...dn.rows.map((r) => r.v))));
 }
+// ---- the Pteranodon: an aim lowered after a glide at the horizon is followed (the nose it had learned is given up)
+{
+  const { rows } = flown(PTERANODON, 32, (t, a) => { a.pitch = (t < 20 ? 1.6 : -9.9) * DEG; });
+  const before = rows.find((r) => r.t >= 19.9)!, on7 = rows.find((r) => r.t >= 27)!, first = rows.find((r) => r.t >= 20 && Math.abs(r.gamma / DEG + 9.9) < 2);
+  ok('the Pteranodon aimed at the horizon for twenty seconds flies as slowly as it cleanly can, its nose as high as it goes, and is not stalled', before.v < 10.4 && before.v > 9.6 && before.pitch > 0.95 && !rows.some((r) => r.stalled), { speed: r2(before.v), nose: r2(before.pitch) });
+  ok('  the aim then lowered 11.5°: seven seconds on its path is at least 2° steeper and it is 2 m/s faster, its nose below the middle (it was a third up and 0.5 m/s faster, in a page)', on7.gamma / DEG < before.gamma / DEG - 2 && on7.v > before.v + 2 && on7.pitch < 0, { pathBefore: r2(before.gamma / DEG), path: r2(on7.gamma / DEG), speed: r2(on7.v), nose: r2(on7.pitch) });
+  ok('  and its path first lies within 2° of the lowered aim inside five seconds', !!first && first.t - 20 < 5, first && r2(first.t - 20));
+}
 // ---- the Pteranodon: it banks round, wide and slow, inside its own limits
 {
   const { rows } = flown(PTERANODON, 40, (t, a) => { if (t >= 2 && t < 2.02) a.yaw = 90 * DEG; a.pitch = -5 * DEG; });

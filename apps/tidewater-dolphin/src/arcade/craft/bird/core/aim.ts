@@ -50,14 +50,18 @@ export function moveAim(a: Aim, dx: number, dy: number, sensitivity: number, inv
 /** per species: how far off its heading the aim must be for it to turn as hard as it can; and how hard it leans its
  *  nose on a slope that is not the aim's (per radian, at once) and how fast it learns the nose that holds one (per
  *  radian a second) */
-export function aimLaw(sp: Species): { fullTurn: number; lean: number; learn: number } {
+export function aimLaw(sp: Species): { fullTurn: number; lean: number; learn: number; forget: number } {
   // a 'yaw' animal (the butterfly) turns its body: it closes on the aim in about a third of a second, so "as hard as
   // it can" begins where a third of a second of its turning rate would not be enough. A 'bank' animal (the Pteranodon)
   // rolls and lets the lift pull it round: full bank when the aim is 40 degrees off. Its path answers its nose slowly
   // (its long, slow rise and fall), so it learns slowly; the butterfly's answers within a wingbeat or two.
+  // `forget`: how many times faster it gives up a nose it had learned for a slope the aim has left (what it holds
+  // pushes one way, the aim now asks the other). A glider aimed at the horizon ends with its nose as high as it goes;
+  // without this, an aim then lowered ten degrees found the nose still a third up seven seconds later and the path
+  // hardly steeper (in a page, 2026-12-20: 10.5 to 10.9 m/s): learned at 0.5 it was unlearned at 0.5.
   return sp.control.turn === 'yaw'
-    ? { fullTurn: sp.control.yawRate * 0.35, lean: 1.6, learn: 2.2 }
-    : { fullTurn: 0.7, lean: 2.4, learn: 0.5 };
+    ? { fullTurn: sp.control.yawRate * 0.35, lean: 1.6, learn: 2.2, forget: 1 }
+    : { fullTurn: 0.7, lean: 2.4, learn: 0.8, forget: 6 };
 }
 
 /**
@@ -77,6 +81,6 @@ export function steerToAim(sp: Species, s: Flight, a: Aim, dt: number): { turn: 
   a.gamma += (g - a.gamma) * (1 - Math.exp(-dt / 0.3));
   const off = a.pitch - a.gamma, raw = a.trim + L.lean * off;
   // (what it has learned stops growing when the nose is already as far as it goes that way)
-  if (!((raw >= 1 && off > 0) || (raw <= -1 && off < 0))) a.trim = clamp(a.trim + L.learn * off * dt, -1, 1);
+  if (!((raw >= 1 && off > 0) || (raw <= -1 && off < 0))) a.trim = clamp(a.trim + L.learn * (a.trim * off < 0 ? L.forget : 1) * off * dt, -1, 1);
   return { turn, pitch: clamp(a.trim + L.lean * off, -1, 1) };
 }

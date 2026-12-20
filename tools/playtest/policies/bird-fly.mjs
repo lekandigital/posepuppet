@@ -254,7 +254,9 @@ export function policy(s, t, mem, goal) {
     case 'bursts': {
       if (b.mode !== 'air') { if (b.mode === 'perched') { F.downEarly = b.on; go('lift'); } return { tag: 'not flying', pose: OUT }; }
       F.vmax = Math.max(F.vmax || 0, b.airspeed); F.beatHz = b.beatHz || F.beatHz; F.y0 = F.y0 === undefined ? b.y : F.y0; F.yBursts = b.y;
-      if (persona === 'lazy') { F.lazyStart = F.lazyStart === undefined ? b.agl : F.lazyStart; F.lazyEnd = b.agl; if (dtp > 20) go('over'); return { tag: 'lazy lifts', pose: { leanY: -6 }, flap: beat(0.17, 1.4) }; }
+      // (how far the AIR rose in the same time is kept beside it: over the lighthouse's headland the breeze rises faster
+      // than a monarch sinks, and everything climbs there, beaten or not)
+      if (persona === 'lazy') { F.lazyStart = F.lazyStart === undefined ? b.asl : F.lazyStart; F.lazyEnd = b.asl; F.lazyAir = r1((F.lazyAir || 0) + (b.rising || 0) * Math.min(0.2, t - (mem.lazyT || t))); mem.lazyT = t; if (dtp > 20) go('over'); return { tag: 'lazy lifts', pose: { leanY: -6 }, flap: beat(0.17, 1.4) }; }
       if (dtp > 3.5) go('glide');
       return { tag: 'bursts', pose: { leanY: dtp < 1.2 ? -8 : 0 }, flap: beat(mem.amp, 1.6) };
     }
@@ -320,12 +322,16 @@ export function policy(s, t, mem, goal) {
       // (it sits a moment, then lifts its arms and lets them fall UNTIL it is off: until 2026-12-20 this asked for a
       // lift for one frame in every 1.2 s, which is no beat at all, and it sat on its first flower to the end of the
       // round: the "one flower" of both days' runs)
-      if (b.mode === 'perched') { mem.visited = mem.visited || []; if (mem.fl && mem.visited.indexOf(mem.flKey) < 0) mem.visited.push(mem.flKey); mem.fl = null; if (!mem.satAt) mem.satAt = t; return t - mem.satAt > 1.2 ? { tag: 'lift off', flap: beat(mem.amp, 1) } : { tag: 'on a flower' }; }
+      const key = (p) => p.plant + ':' + Math.round(p.x * 5) + ':' + Math.round(p.z * 5);
+      // (where it sits is visited, whichever flower it had flown at: a plant's flowers are a third of a metre apart)
+      if (b.mode === 'perched') { mem.visited = mem.visited || []; for (const k of [mem.fl && mem.flKey, b.on === 'flower' && key(b)]) if (k && mem.visited.indexOf(k) < 0) mem.visited.push(k); mem.fl = null; if (!mem.satAt) mem.satAt = t; return t - mem.satAt > 1.2 ? { tag: 'lift off', flap: beat(mem.amp, 1) } : { tag: 'on a flower' }; }
       mem.satAt = 0;
       if (b.mode !== 'air') return { tag: b.mode, pose: OUT };
       if (!mem.fl) {
-        const key = (p) => p.plant + ':' + Math.round(p.x * 5) + ':' + Math.round(p.z * 5);
-        const all = perches().filter((p) => (mem.visited || []).indexOf(key(p)) < 0 && Math.hypot(p.x - b.x, p.z - b.z) > 0.6).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z));
+        // (the nearest flower it has not sat on, however near: the next flower of the same plant is a hop. Until
+        // 2026-12-20 nothing within 0.6 m was looked at, which in the home garden of 12-09 meant the next plant and at
+        // the hill's heliconia means one 86 m away)
+        const all = perches().filter((p) => p.on !== 'lighthouse' && (mem.visited || []).indexOf(key(p)) < 0).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z));
         if (!all[0]) return { tag: 'no more flowers', pose: OUT };
         mem.fl = { x: all[0].x, y: all[0].y, z: all[0].z, plant: all[0].plant }; mem.flKey = key(all[0]);
       }

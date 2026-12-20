@@ -170,11 +170,15 @@ try {
       const gate = { x: T.x, z: T.z + 170 };
       r = await fly(240, (s) => {
         const b = s.bird, d = Math.hypot(gate.x - b.x, gate.z - b.z);
+        // (at the gate it must be low enough for the run in: 22 m or under. Arriving higher, it goes round over the
+        // gate with its wings swept until it is. On 2026-12-20 it came off a 150 m climb, was let through the gate
+        // at 34 m, dived to the sand at 15 m/s and touched at 12.8: the driver's approach, not the animal's flare)
+        if (d < 70 && b.asl > 22) return { keys: ['KeyD', 'KeyQ'], done: b.mode !== 'air' };
         const keys = steer(b.psi, bearing(b, gate.x, gate.z));
         // lose height on the way: nose down and wings swept while far too high
         if (b.asl > 30 + d * 0.1) keys.push('KeyS', 'KeyQ');
         else if (b.asl < 14 && b.reserve > 0.1) keys.push('Space');
-        return { keys, done: (d < 45 && b.asl < 40) || b.mode !== 'air' };
+        return { keys, done: (d < 45 && b.asl <= 22) || b.mode !== 'air' };
       }, 'the crossing');
       ok('it crosses the water to the bay', r.st.bird.mode === 'air', { asl: r.st.bird.asl, x: r.st.bird.x, z: r.st.bird.z });
       await shot('over-the-bay');
