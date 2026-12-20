@@ -271,6 +271,8 @@ export class AstraCompositor {
   setEnhanced(on: boolean): void { this.enhanced = on; }
   /** "Glass that bends the light": off draws the same panes without bending anything */
   setLiquid(on: boolean): void { this.flat = !on; }
+  /** is the glass bending just now ("Glass that bends the light"): what the renderer itself is using, for a check to read */
+  get bending(): boolean { return !this.flat; }
   private flat = false;
 
   /** draw exactly these panes instead of reading the page (the comparison with the source) */

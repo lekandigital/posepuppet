@@ -185,7 +185,7 @@ try {
   await ref.waitForFunction('!!window.__GLASS', null, { timeout: 30000 });
   await ref.waitForFunction(() => document.documentElement.getAttribute('data-ba-glass-draw') === 'gpu', null, { timeout: 10000 }).catch(() => {});
   await ref.waitForTimeout(1200);
-  const rs = () => ref.evaluate(() => { const u = window.__ARCADE.state().ui; const a = document.activeElement; return { glass: u.glass, drawn: u.glassDrawn, card: u.card, shell: u.shell, pauses: !!(window.__ARCADE.state().hud.card && window.__ARCADE.state().hud.card.pauses), title: document.querySelector('.rf-title span')?.textContent ?? null, action: document.querySelector('.rf-act .lab')?.textContent ?? null, focus: a && a !== document.body ? (a.getAttribute('aria-label') || a.textContent || '').trim().slice(0, 40) : null, focusIn: !!(a && a.closest && a.closest('.rf')) }; });
+  const rs = () => ref.evaluate(() => { const u = window.__ARCADE.state().ui; const a = document.activeElement; return { glass: u.glass, drawn: u.glassDrawn, card: u.card, shell: u.shell, pauses: !!(window.__ARCADE.state().hud.card && window.__ARCADE.state().hud.card.pauses), title: document.querySelector('.rf-title span')?.textContent ?? null, action: document.querySelector('.rf-go .cap')?.textContent ?? null, focus: a && a !== document.body ? (a.getAttribute('aria-label') || a.textContent || '').trim().slice(0, 40) : null, focusIn: !!(a && a.closest && a.closest('.rf')) }; });
   s = await rs();
   ok('Astra Reference: at play nothing is open (a run without a camera goes straight to the bay)', s.glass === 'reference' && s.drawn === 'gpu' && s.card === 'none', s);
   const showing = await ref.evaluate(() => Array.from(document.querySelectorAll('.ba-play > *')).filter((e) => { const c = getComputedStyle(e); const r = e.getBoundingClientRect(); return c.visibility !== 'hidden' && c.display !== 'none' && Number(c.opacity) > 0.05 && r.width > 0 && Array.from(e.querySelectorAll('*')).concat([e]).some((x) => x.matches('.ba-pill.is-on, .ba-round, .ba-number.is-on, .ba-ring.is-on')); }).map((e) => e.className.split(' ')[0]));
@@ -220,12 +220,12 @@ try {
   ok('Esc goes back to the bay from anywhere in it', s.card === 'none');
   await ref.keyboard.press('Escape'); await ref.waitForTimeout(700);
   s = await rs();
-  ok('and Esc from the bay opens it on Today, where the one action says Swim', s.shell === 'today' && s.action === 'Swim' && s.focus === 'Swim', s);
+  ok('and Esc from the bay opens it on Today as a pause: the one action, the composer\'s small button, says Resume and has the focus', s.shell === 'today' && s.action === 'Resume' && s.focus === 'Resume', s);
   const tA = await ref.evaluate(() => window.__ARCADE.state().time ?? performance.now());
   await ref.keyboard.press('Enter'); await ref.waitForTimeout(900);
   s = await rs();
   const tB = await ref.evaluate(() => window.__ARCADE.state().time ?? performance.now());
-  ok('Enter on the one action starts, and the bay runs on', s.card === 'none' && tB > tA, { card: s.card });
+  ok('Enter on the one action goes on, and the bay runs on', s.card === 'none' && tB > tA, { card: s.card });
   // a body answers here too
   await ref.evaluate(() => {
     const b = window.__ARCADE.body; window.__armsWas = b.latestSignal.bind(b); window.__stateWas = b.state.bind(b); window.__arms = 0;
@@ -235,14 +235,84 @@ try {
   });
   await ref.waitForTimeout(1900);
   await ref.evaluate(() => { window.__arms = 1; }); await ref.waitForTimeout(380);
-  const ringR = await ref.evaluate(() => !!document.querySelector('.rf-act .ba-hold.is-on'));
+  const ringR = await ref.evaluate(() => !!document.querySelector('.rf-go[data-primary] .ba-hold.is-on'));
   await ref.screenshot({ path: join(out, '23-reference-arms-held.jpg'), type: 'jpeg', quality: 86 }); // (taken at once, as above)
   await ref.evaluate(() => { window.__arms = 0; }); await ref.waitForTimeout(700);
   const stillR = (await rs()).card;
   await ref.evaluate(() => { window.__arms = 1; }); await ref.waitForTimeout(1500);
   s = await rs();
-  ok('Astra Reference: both arms raised and held presses the one action; lowering them cancels', ringR && stillR === 'today' && s.card === 'none', { ring: ringR, still: stillR, after: s.card });
+  ok('Astra Reference: both arms raised and held presses the one action (the ring is on the composer\'s small button); lowering them cancels', ringR && stillR === 'today' && s.card === 'none', { ring: ringR, still: stillR, after: s.card });
   await ref.evaluate(() => { window.__ARCADE.body.latestSignal = window.__armsWas; window.__ARCADE.body.state = window.__stateWas; });
+  // ---- the composer's pair, its menu, and the travelling lens: in the game itself, the bay behind them
+  const crop = async (clip) => { if (MIRROR) await ref.evaluate(mirrorFresh).catch(() => -1); return ref.screenshot({ type: 'png', clip }); };
+  const differ = (a, b) => ref.evaluate(async ([x, y]) => { const load = async (b64) => { const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, c.width, c.height).data; }; const p = await load(x), q = await load(y); let n = 0, sum = 0; for (let i = 0; i < p.length; i += 4) { const d = Math.max(Math.abs(p[i] - q[i]), Math.abs(p[i + 1] - q[i + 1]), Math.abs(p[i + 2] - q[i + 2])); if (d > 12) n++; sum += d; } return { over12: n, mean: +(sum / (p.length / 4)).toFixed(2), of: p.length / 4 }; }, [a.toString('base64'), b.toString('base64')]);
+  await ref.evaluate(() => window.__GLASS.today()); await ref.waitForTimeout(1000);
+  const pairG = await ref.evaluate(() => { const k = window.__GLASS.shell.unit(); const r = (e) => { const b = e.getBoundingClientRect(); return { x: b.left / k, w: b.width / k, h: b.height / k, r: b.right / k }; }; const p = r(document.querySelector('.rf-pill')), g = r(document.querySelector('.rf-go')); return { pill: [Math.round(p.w), Math.round(p.h)], go: [Math.round(g.w), Math.round(g.h)], gap: Math.round(g.x - p.r), cap: document.querySelector('.rf-pill .cap').textContent, action: document.querySelector('.rf-go .cap').textContent, text: !!document.querySelector('.rf-lead .rf-composer h2'), primaries: Array.from(document.querySelectorAll('.rf [data-primary]')).filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.className.split(' ').find((c) => c.startsWith('rf-'))), old: Array.from(document.querySelectorAll('.rf-act, .rf-chosen')).filter((e) => e.getBoundingClientRect().width > 0).length }; });
+  ok('in the game, Today has the composer: its text area, the dropdown (135 x 42) naming what you are and the small action (87 x 42) 14 apart, the page\'s one action', pairG.text && pairG.pill.join('x') === '135x42' && pairG.go.join('x') === '87x42' && pairG.gap === 14 && pairG.cap === 'Dolphin' && pairG.action === 'Swim' && pairG.primaries.join() === 'rf-go' && pairG.old === 0, pairG);
+  await shot(ref, '24-reference-today-composer.jpg');
+  await ref.locator('.rf-pill').click(); await ref.waitForTimeout(500);
+  const menuG = await ref.evaluate(() => { const m = document.querySelector('.rf-pop'); if (!m) return null; const heads = Array.from(m.querySelectorAll('h3')).map((h) => { let n = 0; for (let e = h.nextElementSibling; e && e.tagName === 'BUTTON'; e = e.nextElementSibling) n++; return `${h.textContent}:${n}`; }); return { heads, on: Array.from(m.querySelectorAll('.rf-opt[aria-pressed="true"]')).map((o) => o.textContent), focus: (document.activeElement?.textContent || '').trim(), bend: parseFloat(document.querySelector('.rf-pill .vis').dataset.bend ?? '0') }; });
+  ok('its menu holds the game\'s animals and its aircraft and boats, the dolphin marked and under the focus; the pill\'s glass is deeper while it is open', !!menuG && menuG.heads.length === 2 && /^Animals:[1-9]/.test(menuG.heads[0]) && /^Aircraft and boats:[1-9]/.test(menuG.heads[1]) && menuG.on.join() === 'Dolphin' && menuG.focus === 'Dolphin' && menuG.bend > 1.2, menuG);
+  await shot(ref, '24-reference-menu.jpg');
+  await ref.locator('.rf-pop-body h3:nth-of-type(2) + .rf-opt').click(); await ref.waitForTimeout(1100);
+  const craftG = await ref.evaluate(() => ({ cap: document.querySelector('.rf-pill .cap').textContent, action: document.querySelector('.rf-go .cap').textContent, menu: !!document.querySelector('.rf-pop'), card: window.__ARCADE.state().ui.card, focusOnPill: document.activeElement === document.querySelector('.rf-pill') }));
+  ok('a craft chosen there: you are it, the action beside it says what it does, the menu is away and the focus is back on the pill', craftG.cap !== 'Dolphin' && /^(Fly|Row)$/.test(craftG.action) && !craftG.menu && craftG.card !== 'none' && craftG.focusOnPill, craftG);
+  await ref.locator('.rf-pill').click(); await ref.waitForTimeout(400);
+  await ref.locator('.rf-pop .rf-opt', { hasText: /^Dolphin$/ }).click(); await ref.waitForTimeout(1100);
+  await ref.locator('.rf-pill').click(); await ref.waitForTimeout(300); await ref.keyboard.press('Escape'); await ref.waitForTimeout(300);
+  const escG = await ref.evaluate(() => ({ cap: document.querySelector('.rf-pill .cap').textContent, menu: !!document.querySelector('.rf-pop'), card: window.__ARCADE.state().ui.card, focusOnPill: document.activeElement === document.querySelector('.rf-pill') }));
+  ok('the dolphin again; Esc puts the open menu away, keeps the page and gives the focus back to the pill', escG.cap === 'Dolphin' && !escG.menu && escG.card !== 'none' && escG.focusOnPill, escG);
+  // the lens under a hand: Settings, What you read while moving
+  await ref.evaluate(() => window.__GLASS.menu('gear')); await ref.waitForTimeout(900);
+  await ref.locator('.rf-feed [data-ctl="size"]').scrollIntoViewIfNeeded(); await ref.waitForTimeout(500);
+  const geoG = () => ref.evaluate(() => { const g = document.querySelector('.rf-feed [data-ctl="size"]'); const l = g.querySelector('.rf-lens'), r = l.getBoundingClientRect(); const k = window.__GLASS.shell.unit(); const gr = g.getBoundingClientRect(); return { c: r.left + r.width / 2, y: r.top + r.height / 2, w: +(r.width / k).toFixed(2), h: +(r.height / k).toFixed(2), a: parseFloat(l.dataset.a), k: parseFloat(l.dataset.k), bs: Array.from(g.querySelectorAll('button')).map((e) => { const q = e.getBoundingClientRect(); return { c: q.left + q.width / 2, w: +(q.width / k).toFixed(2), on: e.getAttribute('aria-pressed') === 'true' }; }), group: [gr.left, gr.top, gr.width, gr.height], size: document.documentElement.getAttribute('data-ba-size') || 'standard', drawn: document.documentElement.getAttribute('data-ba-glass-draw'), bending: window.__GLASS.glass.compositor ? window.__GLASS.glass.compositor.bending : null, liquid: document.documentElement.getAttribute('data-ba-liquid') }; });
+  const traceG = (ms) => ref.evaluate((ms) => new Promise((res) => { const rows = []; const t0 = performance.now(); const k = window.__GLASS.shell.unit(); let el0 = null, swaps = 0; const f = () => { const l = document.querySelector('.rf-feed [data-ctl="size"] .rf-lens'); if (l) { if (el0 && l !== el0) swaps++; el0 = l; const r = l.getBoundingClientRect(); rows.push({ t: Math.round(performance.now() - t0), c: +(r.left + r.width / 2).toFixed(1), w: +(r.width / k).toFixed(1), h: +(r.height / k).toFixed(1), a: parseFloat(l.dataset.a), k: parseFloat(l.dataset.k) }); } if (performance.now() - t0 < ms) requestAnimationFrame(f); else res({ rows, swaps }); }; requestAnimationFrame(f); }), ms);
+  await ref.locator('.rf-feed [data-ctl="size"] button', { hasText: /^Standard/ }).click(); await ref.mouse.move(40, 700); await ref.waitForTimeout(1200);
+  let lg = await geoG();
+  const clipG = { x: Math.round(lg.group[0]) - 14, y: Math.round(lg.group[1]) - 14, width: Math.round(lg.group[2]) + 28, height: Math.round(lg.group[3]) + 28 };
+  ok('in the game the lens is the Hubs lens at rest: 46 high, its label\'s width plus 8, 0.020, drawn by the renderer, bending on', Math.abs(lg.h - 46) < 0.8 && Math.abs(lg.w - (lg.bs[0].w + 8)) < 1 && Math.abs(lg.c - lg.bs[0].c) < 1 && Math.abs(lg.k - 0.02) < 0.0006 && lg.a === 0 && lg.drawn === 'gpu' && lg.bending === true && lg.size === 'standard', lg);
+  const restG = await crop(clipG);
+  await ref.screenshot({ path: join(out, '25-lens-rest.png'), clip: clipG });
+  await ref.evaluate(() => { window.__sizes = []; new MutationObserver(() => window.__sizes.push(document.documentElement.getAttribute('data-ba-size') || 'standard')).observe(document.documentElement, { attributes: true, attributeFilter: ['data-ba-size'] }); });
+  let trG = traceG(1400);
+  await ref.mouse.move(lg.c, lg.y); await ref.mouse.down(); await ref.waitForTimeout(1500);
+  let gotG = await trG;
+  const heldG = await geoG();
+  const heldPicG = await crop(clipG);
+  await ref.screenshot({ path: join(out, '25-lens-held.png'), clip: clipG });
+  const peakG = Math.max(...gotG.rows.map((r) => r.h));
+  const dG = await differ(restG, heldPicG);
+  ok('grabbed and held still: it swells on the bounce (past its held size, then 8 px a side larger), bends more (0.042), and the picture under it has changed', peakG > 46 + 16 * 1.15 && Math.abs(heldG.h - 62) < 1 && Math.abs(heldG.k - 0.042) < 0.002 && Math.abs(heldG.a - 1) < 0.03 && dG.over12 > 200, { peak: peakG, held: [heldG.w, heldG.h, heldG.k, heldG.a], picture: dG, frames: gotG.rows.length });
+  const toG = lg.bs[1].c;
+  trG = traceG(2600);
+  for (let i = 1; i <= 8; i++) { await ref.mouse.move(lg.c + (toG - lg.c) * 0.5 * i / 8, lg.y); await ref.waitForTimeout(16); }
+  const midG = await geoG();
+  await ref.screenshot({ path: join(out, '25-lens-mid-drag.png'), clip: clipG });
+  for (let i = 5; i <= 8; i++) { await ref.mouse.move(lg.c + (toG - lg.c) * i / 8 + 2, lg.y); await ref.waitForTimeout(16); }
+  await ref.mouse.up(); await ref.waitForTimeout(1900);
+  gotG = await trG;
+  const endG = await geoG();
+  let stepG = 0; for (let i = 1; i < gotG.rows.length; i++) stepG = Math.max(stepG, Math.abs(gotG.rows[i].c - gotG.rows[i - 1].c));
+  const changesG = await ref.evaluate(() => window.__sizes.slice());
+  await ref.screenshot({ path: join(out, '25-lens-settled.png'), clip: { ...clipG, x: Math.round(endG.group[0]) - 14, width: Math.round(endG.group[2]) + 28 } });
+  ok('slid across and let go: it follows the hand, lands on Larger as one piece (the page is drawn again under it and it carries on), one change, and is the resting lens again', midG.c > lg.c + 4 && midG.c < toG - 4 && midG.size === 'standard' && endG.size === 'large' && endG.bs[1].on && Math.abs(endG.c - endG.bs[1].c) < 1 && Math.abs(endG.h - 46) < 0.8 && endG.a === 0 && Math.abs(endG.k - 0.02) < 0.0006 && changesG.join() === 'large' && stepG < 60, { mid: midG.c, end: [endG.w, endG.h, endG.a, endG.k], changes: changesG, biggestStep: stepG, rebuilt: gotG.swaps });
+  await ref.locator('.rf-feed [data-ctl="size"] button', { hasText: /^Standard/ }).click(); await ref.waitForTimeout(1300);
+  // "Glass that bends the light": the preference reaches the renderer at once
+  const liquidOff = ref.locator('.rf-feed [data-ctl="liquid"] button', { hasText: /^Off$/ }); await liquidOff.scrollIntoViewIfNeeded(); await liquidOff.click(); await ref.waitForTimeout(300);
+  const offG = await geoG();
+  await shot(ref, '26-reference-bending-off.jpg');
+  await ref.locator('.rf-feed [data-ctl="liquid"] button', { hasText: /^On$/ }).click(); await ref.waitForTimeout(300);
+  const onG = await geoG();
+  ok('"Glass that bends the light" off and on again reaches the renderer at once, in the game', offG.bending === false && offG.liquid === 'off' && onG.bending === true && onG.liquid === 'on', { off: [offG.bending, offG.liquid], on: [onG.bending, onG.liquid] });
+  // the gear squeezes, its place does not move
+  const gearG = async () => ref.evaluate(() => { const e = document.querySelector('.rf-gear'), v = e.querySelector('.vis'); const r = e.getBoundingClientRect(), q = v.getBoundingClientRect(); return { hit: [r.left, r.top, r.width, r.height].map((n) => +n.toFixed(2)).join(), vis: +q.width.toFixed(2) }; });
+  const gg0 = await gearG(); const gbb = await ref.locator('.rf-gear').boundingBox();
+  await ref.mouse.move(gbb.x + gbb.width / 2, gbb.y + gbb.height / 2); await ref.mouse.down(); await ref.waitForTimeout(520);
+  const gg1 = await gearG();
+  await ref.mouse.move(40, 700); await ref.mouse.up(); await ref.waitForTimeout(520);
+  const gg2 = await gearG();
+  ok('the gear pressed draws in to 92 % with its glass, its place keeps still, and slid off it nothing happened', Math.abs(gg1.vis / gg0.vis - 0.92) < 0.008 && gg1.hit === gg0.hit && gg2.vis === gg0.vis && (await rs()).title === 'Settings', { rest: gg0.vis, pressed: gg1.vis });
+
   // the same page in the other styles, and back
   await ref.evaluate(() => window.__GLASS.menu('gear')); await ref.waitForTimeout(600);
   const toAstra = ref.locator('.rf-feed [data-ctl="glass"] button', { hasText: /^Astra$/ }); await toAstra.scrollIntoViewIfNeeded(); await toAstra.click(); await ref.waitForTimeout(900);
