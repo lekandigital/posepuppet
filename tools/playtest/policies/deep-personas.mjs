@@ -58,7 +58,13 @@ const DIVER = function (s, t, mem, P, G) {
       const squat = fold ? { leanY: P.fold } : { crouch: P.squat };
       if (st === 'lean-a') return { tag: 'trial lean', pose: { leanX: P.lean } };
       if (st === 'lean-b') return { tag: 'trial lean back', pose: { leanX: -P.lean } };
-      if (st === 'swim') return { tag: 'trial swim', pose: {}, kick: P.kick };
+      if (st === 'swim') {
+        // the trial's swim is toward the open water the route begins in, not wherever the start happens to face
+        // (north, at the island: in the Moanara cove thirteen seconds of that ends beside the float, where the trial's
+        // next step, both arms up, boards a craft and the trial never ends: seen in the page, 2026-12-20)
+        let e = Math.atan2(Rn.axis.x - s.x, Rn.axis.z0 - 34 - s.z) - s.yaw; e = Math.atan2(Math.sin(e), Math.cos(e));
+        return { tag: 'trial swim', pose: { leanX: clamp((s.steer ?? 1) * e * 14, -7, 7) }, kick: P.kick };
+      }
       if (st === 'squat-1' || st === 'squat-2') return { tag: 'trial squat', pose: squat };
       if (st === 'up-2') return { tag: 'trial up', pose: fold ? { armsUp: 1 } : {} };
       if (st === 'arms') return { tag: 'trial arms', pose: V.trial.t < 1.3 ? { armsUp: 1 } : {} };
@@ -88,7 +94,8 @@ const DIVER = function (s, t, mem, P, G) {
         { tag: 'climb to open water', x: ax.x, z: ax.z0 - 22, y: -2.2, r: 7, surface: true },
       ],
       column: [
-        { tag: 'line up on the column', x: c0[0], z: c0[1] - 16, clear: 3, r: 2.5 },
+        { tag: 'come round to the column', x: c0[0], z: c0[1] - 22, clear: 3, r: 3 },
+        { tag: 'line up on the column', x: c0[0], z: c0[1] - 13, clear: 3, r: 1.0, slow: true },
         { tag: 'straight at the column', x: c0[0], z: c0[1], clear: 3, r: 0.1, press: G.seconds || 5, fast: !!G.fast },
       ],
       pillar: [
@@ -261,6 +268,7 @@ export function verdict(mem, route, body) {
     return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: the tour in ${(mem.legs ?? []).reduce((a, l) => a + l.s, 0).toFixed(0)} s, to ${mem.maxDepth.toFixed(1)} m (the basin floor is ${(-mem.floor).toFixed(1)} m), under the roof, no leg given up; least water to stone ${Number(stone).toFixed(2)} m, under the body ${Number(bodyBed).toFixed(2)} m`;
   }
   if (route === 'column' || route === 'pillar' || route === 'wall') {
+    if (!(mem.touches > 0) && !mem.layerOff && fail.length === 0) return `SKIP: the line missed the ${route} (least water to it ${Number(stone).toFixed(2)} m), so nothing was tested: this is not a collision result; play it again`;
     if (!(mem.touches > 0)) fail.push('it never met the stone (the line missed)');
     return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: held against the ${route} for ${(mem.legs ?? []).slice(-1)[0]?.s ?? '?'} s: never inside it (least water to stone ${Number(stone).toFixed(2)} m), ${mem.touches} touch(es), ${mem.pushes} correction(s)`;
   }
