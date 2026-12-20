@@ -62,6 +62,11 @@ function rawText(body) {
  */
 function addressOf(path, gameDir, files) {
   const app = 'apps/tidewater-dolphin/', vpub = `${app}vendor/tidewater/public/`;
+  // An HTML page under src/ (07's gallery, 06's listening page) is rewritten by the dev server on its way out (its own
+  // client script is put in), so its bytes can never match the file: it is not asked for. It is still checked where it
+  // lies: box.sh hashes every file of the copy the server reads from, each time. (Found 2026-12-20: two tables were
+  // refused as "not the meant build" for exactly these pages. The lab's defect, not the owners'.)
+  if (path.endsWith('.html')) return null;
   if (path.startsWith(`${app}src/`) || path.startsWith(`${app}vendor/tidewater/src/`)) return { path: `/${path.slice(app.length)}`, raw: true };
   if (path.startsWith(`${app}public/`)) return { path: `/${path.slice(app.length + 7)}`, raw: false };
   if (path.startsWith(vpub)) return files[`${app}public/${path.slice(vpub.length)}`] ? null : { path: `/${path.slice(vpub.length)}`, raw: false };
