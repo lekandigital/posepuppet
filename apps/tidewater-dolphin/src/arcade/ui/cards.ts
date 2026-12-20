@@ -146,8 +146,8 @@ export class CardHost {
 
   private onKey(e: KeyboardEvent): void {
     if (!this.view) return;
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.hud.card.close(true); return; }
     if (this.view.key && this.view.key(e)) { e.preventDefault(); e.stopPropagation(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.hud.card.close(true); return; }
     // Enter and Space belong to the button that has the focus, never to the game behind a card
     if (e.key === 'Enter' || e.key === ' ') {
       const a = document.activeElement as HTMLElement | null;

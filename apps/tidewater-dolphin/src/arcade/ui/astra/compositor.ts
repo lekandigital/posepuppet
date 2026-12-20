@@ -183,8 +183,9 @@ export class AstraCompositor {
   private active = false;
   private enhanced = false;
   private motion = new EnhancedMotion();
-  /** Enhanced only: is anything moving (for the page that wants to know) */
+  /** is any piece's glass deeper than at rest just now (for the page that wants to know), and by how much at most */
   moving = false;
+  deepest = 0;
   private backend: Backend | null = null;
   private device!: GPUDevice;
   private sampler!: GPUSampler;
@@ -268,6 +269,9 @@ export class AstraCompositor {
     if (!on) { this.backend?.release(); this.regionCount = 0; this.passes = 0; this.lastMs = 0; }
   }
   setEnhanced(on: boolean): void { this.enhanced = on; }
+  /** "Glass that bends the light": off draws the same panes without bending anything */
+  setLiquid(on: boolean): void { this.flat = !on; }
+  private flat = false;
 
   /** draw exactly these panes instead of reading the page (the comparison with the source) */
   get fixedPanes(): boolean { return !!this.fixed; }
@@ -327,14 +331,16 @@ export class AstraCompositor {
     if (this.enhanced) {
       const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
       regions = this.motion.apply(regions, dt, reduced, unit);
-      this.moving = regions.some((r) => !!r.more && (r.more[2] > 0 || r.more[3] > 0));
-    } else this.moving = false;
+    }
+    // (Enhanced's springs, and in Astra Reference a control whose glass is deeper just now or a piece of the play display giving as it moves)
+    this.moving = regions.some((r) => !!r.more && (r.more[2] > 0 || r.more[3] > 0));
+    this.deepest = regions.reduce((m, r) => Math.max(m, r.more ? r.more[2] : 0), 0);
     const stages: Stage[] = STAGE_BLUR.map((blur) => ({ blur, panes: [] }));
     for (const r of regions) {
       const o = r.outset;
       const x0 = r.x / unit - o, y0 = r.y / unit - o, x1 = (r.x + r.w) / unit + o, y1 = (r.y + r.h) / unit + o;
       const rad = r.radius / unit + o, bz = r.bezel;
-      const lens = r.kind >= 20 && r.kind < 32;
+      const lens = r.kind >= 20 && r.kind < 33;
       const shell = (r.kind === 4 || r.kind === 50) && !r.shape;
       const ir = Math.max(0, rad - 0.7 * bz);
       const sh = r.shape;
@@ -368,7 +374,7 @@ export class AstraCompositor {
     const { w, h } = scene;
     const span: [number, number] = this.fixed ? this.fixed.span : [window.innerWidth / unitCss, window.innerHeight / unitCss];
     const pxPerUnit = w / span[0];
-    const flags = (this.fixed ? this.fixed.flags : 0) | (this.enhanced ? 2 : 0) | (this.debug ? 4 : 0);
+    const flags = (this.fixed ? this.fixed.flags : 0) | (this.enhanced ? 2 : 0) | (this.debug ? 4 : 0) | (this.flat ? 8 : 0);
     if (stages.length * 3 + 1 > this.ubufs.length) stages.length = Math.floor((this.ubufs.length - 1) / 3);
     let n = 0, ub = 0;
     const run = (pipe: GPURenderPipeline, target: GPUTextureView, src: GPUTexture, soft: GPUTexture, buf: GPUBuffer): void => {
@@ -392,7 +398,7 @@ export class AstraCompositor {
         if (st.blur > 0) {
           run(this.blurPipe, this.softs[0].createView(), cur, cur, this.writeUniforms(ub++, { span, size: [bw, bh], dir: [st.blur, 0], flags, unit: pxPerUnit }));
           run(this.blurPipe, this.softs[1].createView(), this.softs[0], this.softs[0], this.writeUniforms(ub++, { span, size: [bw, bh], dir: [0, st.blur], flags, unit: pxPerUnit }));
-        } else soft = cur;
+        } else soft = scene.tex; // (a stage that scatters nothing is handed the engine's own frame instead: the Hubs lens looks through to it)
         const dst = this.comps[flip];
         run(this.stagePipe, dst.createView(), cur, soft, this.writeUniforms(ub++, { span, size: [w, h], flags, unit: pxPerUnit, panes: st.panes }));
         cur = dst; flip = 1 - flip;

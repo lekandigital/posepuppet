@@ -94,9 +94,20 @@ const KINDS: Record<string, Kind> = {
   tile: { stage: 2, kind: 10 }, square: { stage: 3, kind: 11 },
   gear: { stage: 2, kind: 20, hostIn: '[data-glass="frame"]' }, dot: { stage: 2, kind: 21 }, lens: { stage: 2, kind: 22 }, profile: { stage: 2, kind: 23 }, avatar: { stage: 2, kind: 26 },
   pill: { stage: 2, kind: 24 }, primary: { stage: 2, kind: 25 }, chosen: { stage: 2, kind: 30 }, action: { stage: 2, kind: 31 }, edge: { stage: 3, kind: 40 },
+  // the Hubs lens (reference/hubs.ts): drawn last, over whatever it lies on; its strength is on the element, its scale its group's
+  hubs: { stage: 3, kind: 32 },
+  // a text field's well (reference/shell.ts): nothing at all until it is pointed at or typed in, then a rim that bends
+  well: { stage: 3, kind: 33 },
 };
 
 const presence = new WeakMap<Element, number>();
+// Astra Reference, at play: a piece of the display that is moving over the bay (a marker following its buoy, a pill
+// sliding in) gives a little as it goes: its rim bends more the faster it moves and eases back when it stops, after
+// liquidGL's fluid interaction, where the glass yields as it is carried. Only its own rim; nothing of the bay, the
+// camera or the animals is touched, and a piece that is still is drawn exactly as it always is.
+export const FLEX = { fullAt: 300, most: 0.8, attack: 0.06, release: 0.28 };
+const flex = new WeakMap<Element, { x: number; y: number; g: number }>();
+const stillAsked = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** every pane on screen now (bounds in CSS pixels; bezels and outsets in artboard units) */
 export function collectRegions(root: HTMLElement, dt: number, max = 48): GlassRegion[] {
@@ -121,7 +132,7 @@ export function collectRegions(root: HTMLElement, dt: number, max = 48): GlassRe
     const rad = Math.min(parseFloat(cs.borderTopLeftRadius) || 0, r.width / 2, r.height / 2);
     // what its scroller lets show
     let clip: GlassRegion['clip'] = null;
-    const sc = el.closest('.scroll, .body, .ba-side > div, .ba-today-in, .gx-figs .gx-in, .rf-feed');
+    const sc = el.closest('.scroll, .body, .ba-side > div, .ba-today-in, .gx-figs .gx-in, .rf-feed, .rf-side');
     if (sc && sc !== el) { const c = sc.getBoundingClientRect(); clip = [c.left, c.top, c.right, c.bottom]; if (r.bottom < c.top || r.top > c.bottom) return null; }
     const g: GlassRegion = { stage, kind, x: r.left, y: r.top, w: r.width, h: r.height, radius: rad, bezel, outset: 0, presence: p, state: el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-checked') === 'true' ? 1 : 0, clip, el };
     out.push(g);
@@ -138,6 +149,9 @@ export function collectRegions(root: HTMLElement, dt: number, max = 48): GlassRe
     if (!k) continue;
     const g = add(el, k.stage, k.kind, k.bezel ?? 0);
     if (g && k.shape) g.shape = k.shape;
+    if (g && k.kind === 32) { const hr = (el.closest('.rf-seg') ?? el).getBoundingClientRect(); g.host = [hr.left, hr.top, hr.right, hr.bottom]; g.more = [parseFloat((el as HTMLElement).dataset.k ?? '') || 0.02, parseFloat((el as HTMLElement).dataset.a ?? '') || 0, 0, 0]; }
+    // (Astra Reference: a control may say how deep its glass is just now, on hover, focus or press: reference/depth.ts)
+    else if (g && reference) { const bend = parseFloat((el as HTMLElement).dataset.bend ?? ''); if (bend > 0) g.more = [0, 0, bend, 0]; }
     if (g && k.hostIn) { const hostEl = (el.closest('.rf-art, .ba-layer') ?? root).querySelector(k.hostIn); if (hostEl) { const hr = hostEl.getBoundingClientRect(); g.host = [hr.left, hr.top, hr.right, hr.bottom]; } }
     if (g && k.also) out.push({ ...g, stage: k.also.stage, kind: k.also.kind, clip: null });
     if (!k.shape) surface(el, g);
@@ -151,7 +165,21 @@ export function collectRegions(root: HTMLElement, dt: number, max = 48): GlassRe
       if ((el as HTMLElement).dataset.glass !== undefined) continue;
       if (rule.inside && !(el.parentElement && el.parentElement.closest(rule.inside))) continue;
       if (rule.outside && el.parentElement && el.parentElement.closest(rule.outside)) continue;
-      surface(el, add(el, rule.stage, rule.kind, rule.bezel ?? 0));
+      const g = add(el, rule.stage, rule.kind, rule.bezel ?? 0);
+      if (g && reference && rule.play) {
+        const cx = g.x + g.w / 2, cy = g.y + g.h / 2, f = flex.get(el);
+        if (!f) flex.set(el, { x: cx, y: cy, g: 0 });
+        else {
+          if (dt > 0 && !stillAsked()) {
+            const want = FLEX.most * Math.min(1, Math.hypot(cx - f.x, cy - f.y) / dt / FLEX.fullAt);
+            f.g += (want - f.g) * (1 - Math.exp(-dt / (want > f.g ? FLEX.attack : FLEX.release)));
+            if (f.g < 0.01 && want === 0) f.g = 0;
+          } else if (stillAsked()) f.g = 0;
+          f.x = cx; f.y = cy;
+          if (f.g > 0) g.more = [0, 0, f.g, 0];
+        }
+      }
+      surface(el, g);
       if (rule.glare) glares.add(el);
       if (out.length >= max * 3) return out;
     }

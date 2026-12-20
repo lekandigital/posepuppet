@@ -63,6 +63,10 @@ export class GlassStyleHost {
    *  address was for arriving, not for overruling what the player then picks during the visit. */
   playerChose(): void { this.flag = null; this.over = null; this.refresh(); }
 
+  /** "Glass that bends the light" reaches the renderer at once (it is not a change of style) */
+  setLiquid(on: boolean): void { this.liquid = on; this.comp?.setLiquid(on); document.documentElement.setAttribute('data-ba-liquid', on ? 'on' : 'off'); }
+  private liquid = true;
+
   /** this visit only; null gives the choice back to the flag and the player */
   override(s: GlassStyle | null): void { this.over = s; this.refresh(); }
 
@@ -90,7 +94,7 @@ export class GlassStyleHost {
           made.onReady(() => { if (made.failed) { this.compFailed = true; this.comp = null; console.warn('[glass] no device for the Astra material:', made.failed); } this.refresh(true); });
         } catch (err) { this.compFailed = true; console.warn('[glass] the Astra material cannot be drawn here; the CSS stand-in is used and marked as a fallback', err); }
       }
-      if (this.comp && this.comp.ready && !this.comp.failed) { this.comp.setActive(true); this.comp.setEnhanced(s === 'enhanced'); this.drawn = 'gpu'; }
+      if (this.comp && this.comp.ready && !this.comp.failed) { this.comp.setActive(true); this.comp.setLiquid(this.liquid); this.comp.setEnhanced(s === 'enhanced'); this.drawn = 'gpu'; }
       else this.drawn = 'fallback';
     }
     html.setAttribute('data-ba-glass-draw', this.drawn);

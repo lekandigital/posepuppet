@@ -34,7 +34,7 @@ struct Uni {
   size: vec2f,    // the target in pixels
   dir: vec2f,     // blur direction, artboard units
   count: u32,
-  flags: u32,     // 2: enhanced  4: outline regions
+  flags: u32,     // 2: enhanced  4: outline regions  8: no bending ("Glass that bends the light" is off: the same panes, flat)
   time: f32,
   unit: f32,      // device pixels per artboard unit
   pad0: f32,
@@ -840,6 +840,76 @@ fn ppPost(world: vec2f, bg: vec3f, R: Region) -> vec3f {
   return clamp(c / 255.0, vec3f(0.0), vec3f(1.0));
 }
 
+// ---- the Hubs lens: lekandigital/glass-projects-lab d67831c, liquid-glass-web-react
+// src/core/displacementMap.ts (computeDisplacementMap) and src/core/engine.ts, as one function.
+// A capsule whose rim bends what is under it toward its centre and whose interior is clear: a dome
+// profile (curvature 0.85) weighted by an error-function falloff over the outer 8 units (depth),
+// a soft glow toward two opposite corners (0.15) and a light on the rim (0.35, 3 units wide), a
+// hairline of white at 14 % and a soft shadow under it. The source builds a displacement image and
+// hands it to an SVG filter; here the same field is evaluated for each pixel. Its strength is the
+// source's: a fraction of the control group's own size (host), 0.020 at rest and 0.042 while held
+// (more.x, set by the lens that is being moved). The source's colour fringe is left out.
+fn erfApprox(x: f32) -> f32 { let a = abs(x); let t = 1.0 + 0.278393 * a + 0.230389 * a * a + 0.000972 * a * a * a + 0.078108 * a * a * a * a; return sign(x) * (1.0 - 1.0 / (t * t * t * t)); }
+fn capsuleSdf(a: vec2f, hw: f32, hh: f32, r: f32) -> f32 { let q = vec2f(a.x - hw + r, a.y - hh + r); return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - r; }
+fn domeSlope(x: f32, R: f32, half: f32) -> f32 { let s = min(x, 0.999 * R); return (s / sqrt(R * R - s * s)) * (0.5 * half / (R - sqrt(max(R * R - half * half, 0.0)))); }
+fn hubs(p: vec2f, c: vec3f, R: Region, bendOn: f32) -> vec3f {
+  let hw = R.inner.z; let hh = R.inner.w;
+  let d = p - R.inner.xy; let a = abs(d);
+  let r = min(hw, hh);
+  let sdf = capsuleSdf(a, hw, hh, r);
+  // How far it is into its pressed shape (the liquid toggle's "active": reference/hubs.ts). Pressed, or on its way, it
+  // is lifted (its shadow falls further and wider), clearer, and its edge catches the light. At rest this is 0 and
+  // every figure below is the Hubs lens's own.
+  let A = clamp(R.more.y, 0.0, 1.5);
+  if (sdf >= 0.0) {
+    // (the source's shadow is black at 45 % on a dark page; over the bay's pale glass it is the bay's own navy, lighter)
+    let under = capsuleSdf(abs(d - vec2f(0.0, 4.0 + 3.0 * A)), hw, hh, r);
+    var o = mix(c, vec3f(0.02, 0.10, 0.22), (0.20 + 0.07 * A) * exp(-0.5 * sq(max(under, 0.0) / (7.0 + 3.0 * A))) * step(sdf, 24.0));
+    o = mix(o, vec3f(1.0), (0.14 + 0.12 * A) * (1.0 - smoothstep(0.0, 1.2, sdf)));
+    return o;
+  }
+  let depth = 8.0;
+  let iw = max(0.0, hw - depth); let ih = max(0.0, hh - depth);
+  let fall = 0.5 * (1.0 + erfApprox(capsuleSdf(a, iw, ih, max(0.0, min(r, min(iw, ih)))) / (depth * 1.41421356)));
+  let dome = max(0.01, min(0.85 * r, r - 1.0));
+  let hx = 0.5 * domeSlope(a.x, (hw * hw + dome * dome) / (2.0 * dome), hw) * fall;
+  let hy = 0.5 * domeSlope(a.y, (hh * hh + dome * dome) / (2.0 * dome), hh) * fall;
+  let G = R.host;
+  // (the source's strength is a fraction of its control group's size, and its group of five labels measures about 370
+  // this way. A group of two or three would bend far less than the lens it is modelled on, so that figure is the least.)
+  let S = R.more.x * bendOn * max(370.0, sqrt((sq(G.z - G.x) + sq(G.w - G.y)) * 0.5));
+  // Its interior is clear, as the source's is: through it the bay itself shows (the frame as the engine drew it, which
+  // the last stage is handed as its second picture), half and half with the pane the lens lies on, both bent alike.
+  // So a line of the scenery curves at the rim and shifts when the lens is held, which milk alone would hide.
+  let z = p - sign(d) * S * vec2f(hx, hy);
+  var o = mix(scene(z), soft(z), min(0.9, 0.5 + 0.3 * A));
+  let px = min(a.x / hw, 1.0) * 0.70710678; let py = min(a.y / hh, 1.0) * 0.70710678;
+  let proj = select(abs(px - py), px + py, (d.x < 0.0) == (d.y < 0.0));
+  let light = min(1.0, 0.15 * pow(clamp(proj / 1.41421356, 0.0, 1.0), 1.5) * fall + (0.35 + 0.30 * A) * max(0.0, 1.0 + sdf / 3.0) * pow(proj, 1.5));
+  o += vec3f(light * 0.498);
+  // (active, the liquid toggle's knob is lit all the way round its inner edge: a thin line, gone at rest)
+  o += vec3f(0.20 * A * (1.0 - smoothstep(0.0, 2.5, -sdf)));
+  return mix(c, o, 1.0 - smoothstep(-1.0, 0.0, sdf));
+}
+
+// A text field's well (Astra Reference; after the fields of the Web Glass Effect demo, whose glass grows deeper when it
+// is pointed at and deeper again when it is typed in). At rest it draws nothing at all: the pane under it is untouched.
+// R.more.z is how deep: 0 none, about 0.45 pointed at, 1 with the caret in it. Its rim then bends what is under it
+// toward its middle over a 10 px bezel (convex, steepest at the rim), and a thin light runs along the two edges that
+// face the light (from the upper left, at 60 degrees, as that demo places it).
+fn well(p: vec2f, c: vec3f, R: Region, bendOn: f32) -> vec3f {
+  let depth = R.more.z;
+  if (depth <= 0.002) { return c; }
+  let d = rr(p, R.rect, R.radii.x);
+  if (d >= 0.0) { return c; }
+  let e = 0.75;
+  let n = normalize(vec2f(rr(p + vec2f(e, 0.0), R.rect, R.radii.x) - rr(p - vec2f(e, 0.0), R.rect, R.radii.x), rr(p + vec2f(0.0, e), R.rect, R.radii.x) - rr(p - vec2f(0.0, e), R.rect, R.radii.x)) + vec2f(0.00001));
+  let t = clamp(-d / 10.0, 0.0, 1.0);
+  var o = scene(p - n * 7.0 * depth * bendOn * pow(1.0 - t, 3.0));
+  o += vec3f(0.5 * depth * abs(dot(n, vec2f(-0.5, -0.8660254))) * (1.0 - smoothstep(0.0, 2.0, -d)));
+  return mix(c, o, 1.0 - smoothstep(-1.0, 0.0, d));
+}
+
 // ---- accents.glsl (the LIVE branches): the glints that belong to the glass. acTop(): the lights
 // along the shell's upper lip, its crown star and its corner star. lowerGlints(): the sparks on its
 // lower lip. rightGlints(): the glare in the corner of the inset tile. Left where they are: the
@@ -987,9 +1057,9 @@ fn tileGlare(p: vec2f, c: vec3f, R: Region) -> vec3f {
 /** one stage: every region of this stage over the composite so far (main.js `stage()`) */
 export const STAGE = /* wgsl */ `
 fn regionDist(p: vec2f, R: Region, kind: i32) -> f32 {
-  if (kind >= 20 && kind < 32) {
+  if (kind >= 20 && kind < 33) {
     let c = R.inner.xy; let r = R.inner.zw;
-    if (kind == 24 || kind == 25 || kind == 30 || kind == 31) { return rr(p, vec4f(c - r, c + r), r.y); }
+    if (kind == 24 || kind == 25 || kind == 30 || kind == 31 || kind == 32) { return rr(p, vec4f(c - r, c + r), r.y); }
     return (length((p - c) / r) - 1.0) * r.y;
   }
   return rr(p, R.rect, roundCorner(p, R.rect, R.radii));
@@ -1006,7 +1076,9 @@ fn regionDist(p: vec2f, R: Region, kind: i32) -> f32 {
     if (p.x < R.rect.x - reach || p.y < R.rect.y - reach || p.x > R.rect.z + reach || p.y > R.rect.w + reach) { continue; }
     if (p.x < R.clip.x || p.y < R.clip.y || p.x > R.clip.z || p.y > R.clip.w) { continue; }
     var o = c;
-    EDGE = 1.0 + R.more.z;
+    // ("Glass that bends the light" off: every pane keeps its milk, rim and light and bends nothing)
+    let bendOn = select(1.0, 0.0, (U.flags & 8u) != 0u);
+    EDGE = bendOn + R.more.z;
     switch kind {
       case 0, 1, 2, 3 { o = plate(p, c, R, kind); }
       case 4 { o = shell(p, c, R); }
@@ -1023,6 +1095,8 @@ fn regionDist(p: vec2f, R: Region, kind: i32) -> f32 {
       case 26 { o = inlay(p, c, R, T_AvatarA, false); }
       case 30 { o = ppHome(p, c, R); }
       case 31 { o = ppPost(p, c, R); }
+      case 32 { o = hubs(p, c, R, bendOn); }
+      case 33 { o = well(p, c, R, bendOn); }
       case 40 { o = sheetEdge(p, c, R); }
       case 50 { o = shellGlints(p, c, R); }
       case 51 { o = tileGlare(p, c, R); }

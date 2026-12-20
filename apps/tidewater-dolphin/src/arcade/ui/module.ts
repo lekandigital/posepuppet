@@ -111,6 +111,7 @@ export default defineModule({
     /** Astra Reference holds the bay still behind it: its one view covers the window, and nothing of the game is to be done by accident under it */
     const holds = (): boolean => glass.current === 'reference';
     let wasReference = glass.current === 'reference';
+    glass.setLiquid(prefs.liquid !== false);
     let toldStyle: GlassStyle | null = null;
     glass.onChange((s) => {
       // (09, REQUESTS.md 2026-12-20 07:45: one event for one change; the same style arriving as drawn by the card is not a change)
@@ -234,7 +235,8 @@ export default defineModule({
         if (key === 'theme') theme.refresh();
         if (key === 'size') applySize();
         if (key === 'glass') glass.playerChose();
-        if (key === 'liquid') glass.refresh();
+        // (it used to call refresh(), which returns early when the style has not changed: the renderer never heard)
+        if (key === 'liquid') { glass.setLiquid(prefs.liquid !== false); glass.refresh(); }
         k.bus.emit('settings:change', { area: 'ui', key, value: (prefs as unknown as Rec)[key] });
       },
       canRefract: canRefract(),

@@ -24,7 +24,10 @@ for (const m of css.matchAll(/([^{}]+)\{[^{}]*\}/g)) {
 }
 ok('every rule of the Astra stylesheet is under html[data-ba-astra…]', rules > 20 && loose.length === 0, { rules, loose: loose.slice(0, 5) });
 // ---- Astra Reference is scoped the same way, under its own style's attribute
-const ref = readFileSync(resolve(ui, 'reference/reference.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const refAll = readFileSync(resolve(ui, 'reference/reference.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+// (its own animations are named for it and used only by its own rules: their steps are not rules of the page)
+const refFrames = Array.from(refAll.matchAll(/@keyframes\s+([\w-]+)/g)).map((m) => m[1]);
+const ref = refAll.replace(/@keyframes\s+[\w-]+\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
 const looseRef: string[] = [];
 let refRules = 0;
 for (const m of ref.matchAll(/([^{}]+)\{[^{}]*\}/g)) {
@@ -33,6 +36,7 @@ for (const m of ref.matchAll(/([^{}]+)\{[^{}]*\}/g)) {
   for (const sel of head.split(',').map((x) => x.trim()).filter(Boolean)) { refRules++; if (!/^html\[data-ba-glass='reference'\]/.test(sel)) looseRef.push(sel); }
 }
 ok('every rule of the Astra Reference stylesheet is under html[data-ba-glass=\'reference\']', refRules > 60 && looseRef.length === 0, { rules: refRules, loose: looseRef.slice(0, 5) });
+ok('and any animation it defines carries its own name (rf-…)', refFrames.every((n) => n.startsWith('rf-')), refFrames);
 for (const f of Object.keys(frozen.files)) {
   const src = readFileSync(resolve(ui, f), 'utf8');
   ok(`${f} knows nothing of the other styles`, !/data-ba-astra|data-ba-glass/.test(src));

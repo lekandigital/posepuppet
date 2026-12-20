@@ -111,7 +111,7 @@ const glass = new GlassStyleHost({ root, flag: isGlassStyle(flag) ? flag : null,
 // ---- the one menu, on fixtures
 let helpBody = qs.get('body') ?? 'dolphin';
 let who = { id: 'dolphin', name: 'Dolphin', kind: 'swim' };
-const gear = FX.gearFixture(() => {}, () => glass.current, (s) => { chosen = s; glass.override(s); syncBar(); }, () => glass.available('astra'));
+const gear: ReturnType<typeof FX.gearFixture> = FX.gearFixture((key) => { if (key === 'liquid') glass.setLiquid(gear.prefs.liquid !== false); if (key === 'size') { if (gear.prefs.size === 'large') document.documentElement.setAttribute('data-ba-size', 'large'); else document.documentElement.removeAttribute('data-ba-size'); } }, () => glass.current, (s) => { chosen = s; glass.override(s); syncBar(); }, () => glass.available('astra'));
 const api: MenuApi = {
   who: () => who,
   activeLine: () => '7:27 active this time',

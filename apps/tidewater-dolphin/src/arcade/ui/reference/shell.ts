@@ -46,6 +46,15 @@ import { esc, dayWords } from '../logic/format';
 import { h } from '../dom';
 import { tideBar } from '../parts';
 import { SOURCE } from '../astra/tables';
+import { hubsGroup, hubsButton, type HubsGroup } from './hubs';
+import { depth, DEPTH, WELL, type Depth } from './depth';
+
+/** The source's own left-hand selection (its blue lens over the chosen destination) and its large blue action at the
+ *  navigation's foot. Kept whole (the elements below, `.rf-chosen` and `.rf-act` in reference.css, `ppHome()` and
+ *  `ppPost()` in ui/astra/wgsl.ts, their geometry in SOURCE.home and SOURCE.post) and switched off: since Lekan's brief
+ *  of 2026-12-20 the chosen destination is under one Hubs lens and the one action is the composer's small button.
+ *  Set to true to see the Twitter-style pair again; there is no switch for it in the game. */
+const TWITTER_NAV = false;
 
 export type RefPage = 'today' | 'animals' | 'craft' | 'controls' | 'log' | 'help' | 'settings' | 'ending' | 'notice' | 'credits' | 'plain';
 
@@ -125,8 +134,12 @@ interface PageSpec {
   title: string; sub?: string;
   lead?: { h: string; p?: string; extra?: HTMLElement } | null;
   tools?: HTMLElement[];
-  pill?: { text: string; run(): void } | null;
+  /** the upper pane's dropdown (the source's #audience): a real selector */
+  pill?: { title: string; text: string; icon?: string; value: string; groups: { label: string; options: { value: string; label: string }[] }[]; choose(v: string): void } | null;
+  /** the upper pane's small action (the source's #post, ready) */
   go?: { text: string; run(): void } | null;
+  /** the upper pane's text field (the source's #composer): typing narrows the rows of the large pane */
+  filter?: { placeholder: string } | null;
   rows: HTMLElement[];
   side?: SideSpec | null;
   foot?: (string | HTMLElement)[];
@@ -146,8 +159,8 @@ function row(html: string, o: { av?: string; right?: HTMLElement | null; cls?: s
 }
 const head = (text: string, small = ''): HTMLElement => h('div', 'rf-head', { html: `<span>${esc(text)}</span>${small ? `<small>${esc(small)}</small>` : ''}` });
 function opt(label: string, run: () => void, o: { pressed?: boolean; sub?: string; primary?: boolean; attrs?: Record<string, string> } = {}): HTMLButtonElement {
-  const b = h('button', `rf-opt${o.primary ? ' primary' : ''}`, { type: 'button', ...(o.pressed !== undefined ? { 'aria-pressed': String(o.pressed) } : {}), ...(o.attrs ?? {}), html: `${esc(label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}` });
-  b.addEventListener('click', (e) => { e.stopPropagation(); run(); });
+  const b = hubsButton(label, run, { ...(o.pressed !== undefined ? { 'aria-pressed': String(o.pressed) } : {}), ...(o.attrs ?? {}) });
+  if (o.sub) b.appendChild(h('small', '', { text: o.sub }));
   return b;
 }
 const opts = (kids: HTMLElement[], cls = ''): HTMLElement => { const el = h('div', `rf-opts${cls ? ' ' + cls : ''}`, { role: 'group' }); for (const k of kids) el.appendChild(k); return el; };
@@ -159,18 +172,8 @@ function tool(label: string, run: () => void, o: { pressed?: boolean; sub?: stri
 
 /** one control of the settings, set directly on the pane: the source's buttons, a plain range */
 function control(c: Control, redraw: () => void): HTMLElement | null {
-  if (c.kind === 'choice') {
-    const el = opts([]);
-    el.dataset.ctl = c.id;
-    el.setAttribute('aria-label', c.label);
-    const draw = (): void => { for (const b of Array.from(el.querySelectorAll('button'))) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.v === c.get())); };
-    for (const o of c.options) el.appendChild(opt(o.label, () => { c.set(o.value); draw(); redraw(); }, { pressed: o.value === c.get(), sub: o.sub, attrs: { 'data-v': o.value } }));
-    return el;
-  }
-  if (c.kind === 'switch') {
-    const b = opt(c.get() ? 'On' : 'Off', () => { c.set(!c.get()); b.textContent = c.get() ? 'On' : 'Off'; b.setAttribute('aria-checked', String(c.get())); redraw(); }, { attrs: { role: 'switch', 'aria-checked': String(c.get()), 'aria-label': c.label, 'data-ctl': c.id } });
-    return opts([b]);
-  }
+  if (c.kind === 'choice') return hubsGroup({ id: c.id, label: c.label, options: c.options, get: () => c.get(), set: (v) => { c.set(v); redraw(); } }).el;
+  if (c.kind === 'switch') return hubsGroup({ id: c.id, label: c.label, options: [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }], get: () => (c.get() ? 'on' : 'off'), set: (v) => { c.set(v === 'on'); redraw(); } }).el;
   if (c.kind === 'range') {
     const fmt = c.format ?? ((v: number) => String(Math.round(v * 100)));
     const out = h('output', '', { text: fmt(c.get()) });
@@ -192,7 +195,7 @@ function gearRows(sections: GearSection[], redraw: () => void, stack = false): H
       const el = control(c, redraw);
       // a long explanation, or many choices: the words take the row's width and the choices sit under them
       const wide = stack || (c.note ?? '').length > 120 || (c.kind === 'choice' && c.options.reduce((n, o) => n + o.label.length + 4, 0) > 38);
-      if (wide && el) { el.classList.add('left'); const r = row(`<h3>${esc(c.label)}</h3>${c.note ? `<p class="dim">${esc(c.note)}</p>` : ''}`); r.querySelector('.txt')!.appendChild(el); out.push(r); }
+      if (wide && el) { el.classList.add('under'); const r = row(`<h3>${esc(c.label)}</h3>${c.note ? `<p class="dim">${esc(c.note)}</p>` : ''}`); r.querySelector('.txt')!.appendChild(el); out.push(r); }
       else out.push(row(`<h3>${esc(c.label)}</h3>${c.note ? `<p class="dim">${esc(c.note)}</p>` : ''}`, { right: el }));
     }
   }
@@ -203,8 +206,6 @@ function gearRows(sections: GearSection[], redraw: () => void, stack = false): H
 
 const P = SOURCE.panels.map((p) => p.rect);   // the source's four panes: upper, large, side, the clear one under it
 const F = SOURCE.frame.rect;
-const FOOTER_Y = 955.2;                        // where the one action sits when a frame carries it in its own foot
-const FEED_SHORT = 908.5;                      // and where the panes end above it
 
 export class ReferenceShell {
   readonly el: HTMLElement;
@@ -216,6 +217,11 @@ export class ReferenceShell {
   private spec: PageSpec | null = null;
   private hold = new HoldToConfirm({ readS: 1.4, holdS: 0.8 });
   private navBtns: HTMLButtonElement[] = [];
+  private navGroup!: HubsGroup;
+  private ringSvg!: SVGElement;
+  private pillDepth!: Depth;
+  private menuEl: HTMLElement | null = null;
+  private filterText = '';
   private gNav: HTMLElement; private gAccount: HTMLElement; private gMain: HTMLElement; private gSide: HTMLElement; private gFoot: HTMLElement;
   private solo: HTMLElement; private soloBody: HTMLElement;
   private chosen: HTMLElement;
@@ -246,26 +252,34 @@ export class ReferenceShell {
     const gNav = this.gNav = group('rf-g-nav');
     pane(gNav, 'nav', SOURCE.nav.rect, 'clear');
     const nav = h('nav', '', { 'aria-label': 'Tidewater' });
-    this.chosen = h('span', 'rf-chosen', { 'data-glass': 'chosen', 'aria-hidden': 'true' });
+    this.chosen = h('span', 'rf-chosen', { 'data-glass': 'chosen', 'aria-hidden': 'true', hidden: true });
     gNav.append(this.chosen, nav);
     const mark = hit(nav, 'Tidewater: today', 53, 43, 70, 65);
     mark.appendChild(place(h('span', 'rf-ico', { html: GLYPHS.wave }), 9, 8, 50, 50));
     mark.addEventListener('click', () => this.goTo('today'));
-    const N = SOURCE.navItems;
-    NAV.forEach((d, i) => {
-      const b = hit(nav, d.label, N.x, N.y + i * N.pitch, N.w, N.h);
-      b.classList.add('rf-nav', 'rf-on-clear');
-      if (typeof d.glyph === 'string') b.appendChild(place(h('span', 'rf-ico', { html: GLYPHS[d.glyph] }), 21, 10, 28, 28));
-      else glyph(b, [d.glyph[0], d.glyph[1], 47, 47], d.glyph[0] - N.x, 1);
-      b.appendChild(h('span', 'lab', { text: d.label }));
-      b.addEventListener('click', () => this.goTo(d.id));
-      b.addEventListener('keydown', (e) => {
-        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-        e.preventDefault(); e.stopPropagation();
-        this.navBtns[(i + (e.key === 'ArrowDown' ? 1 : NAV.length - 1)) % NAV.length].focus();
-      });
-      this.navBtns.push(b);
+    // the destinations: quiet rows, and one Hubs lens that travels down them to the chosen one
+    this.navGroup = hubsGroup<RefPage | ''>({
+      id: 'rf-nav', label: 'Destinations', axis: 'y', swell: 5,
+      options: NAV.map((d) => ({ value: d.id, label: d.label })),
+      get: () => (this.spec && this.spec.nav !== null ? NAV[this.spec.nav].id : ''),
+      set: (v) => { if (v) this.goTo(v); },
+      dress: (b, v) => {
+        const d = NAV.find((n) => n.id === v)!, i = NAV.indexOf(d);
+        b.classList.add('rf-nav', 'rf-on-clear');
+        b.setAttribute('aria-label', d.label);
+        b.innerHTML = `<span class="lab">${esc(d.label)}</span>`;
+        if (typeof d.glyph === 'string') b.appendChild(place(h('span', 'rf-ico', { html: GLYPHS[d.glyph] }), 21, 10, 28, 28));
+        else glyph(b, [d.glyph[0], d.glyph[1], 47, 47], d.glyph[0] - SOURCE.navItems.x, 1);
+        b.addEventListener('keydown', (e) => {
+          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+          e.preventDefault(); e.stopPropagation();
+          this.navBtns[(i + (e.key === 'ArrowDown' ? 1 : NAV.length - 1)) % NAV.length].focus();
+        });
+        this.navBtns.push(b);
+      },
     });
+    this.navGroup.el.classList.add('rf-navlist');
+    nav.appendChild(this.navGroup.el);
 
     // ---- who you are (the source's account frame)
     const gAccount = this.gAccount = group('rf-g-account');
@@ -289,16 +303,26 @@ export class ReferenceShell {
     this.title = h('h1', 'rf-title rf-on-clear');
     this.back = h('button', 'rf-hit rf-back rf-on-clear', { type: 'button', html: `<span class="rf-ico">${GLYPHS.back}</span><span>Back to the bay</span><kbd>Esc</kbd>` });
     this.back.addEventListener('click', () => this.env?.dismiss());
-    this.gearLens = h('span', 'rf-abs', { 'data-glass': 'gear', 'aria-hidden': 'true' });
-    gMain.append(this.title, this.back, this.gearLens);
-    this.gear = hit(gMain, 'Settings', 1412, 41, 46, 45, [1415, 44, 40, 40]);
+    // (the gear: its lens and its glyph are one piece inside the button, so a press moves glass and picture together)
+    this.gear = hit(gMain, 'Settings', 1412, 41, 46, 45);
+    this.gear.classList.add('rf-gear');
+    this.gearLens = h('span', 'vis', { 'data-glass': 'gear', 'aria-hidden': 'true' });
+    glyph(this.gearLens, [1415, 44, 40, 40], 2.3, 1.6);
+    this.gear.appendChild(this.gearLens);
+    gMain.append(this.title, this.back);
     this.gear.addEventListener('click', () => this.goTo(this.page === 'settings' ? (this.last === 'settings' ? 'today' : this.last) : 'settings'));
     this.lead = h('div', 'rf-lead');
     this.tools = h('div', 'rf-tools', { role: 'group' });
-    this.pill = h('button', 'rf-hit rf-pill', { type: 'button', 'data-glass': 'pill', html: `<span class="cap"></span><span class="chev">${GLYPHS.chev}</span>` });
-    this.go = h('button', 'rf-hit rf-go', { type: 'button', 'data-glass': 'primary', html: '<span class="cap"></span>' });
-    this.pill.addEventListener('click', () => this.spec?.pill?.run());
-    this.go.addEventListener('click', () => this.spec?.go?.run());
+    // (the source's #audience and #post: 135 x 42 and 87 x 42, 14 apart. The selector is a real one, laid over the pill.)
+    // Its glass, picture, caption and caret are one piece inside the button, so a press moves them together and the
+    // place that is pressed keeps still. It opens the source's own menu (controls.js `open`, ui.css `.popover`).
+    this.pill = h('button', 'rf-hit rf-pill', { type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', html: `<span class="vis" data-glass="pill"><span class="ico"></span><span class="cap"></span><span class="chev">${GLYPHS.chev}</span></span>` });
+    this.pill.addEventListener('click', (e) => { e.stopPropagation(); if (this.menuEl) this.closeMenu(true); else this.openMenu(); });
+    this.pillDepth = depth(this.pill, this.pill.querySelector('.vis') as HTMLElement, DEPTH, () => !!this.menuEl);
+    // (a press anywhere else puts the menu away, as the source's does)
+    el.addEventListener('pointerdown', (e) => { if (this.menuEl && e.target instanceof Node && !this.menuEl.contains(e.target) && !this.pill.contains(e.target)) this.closeMenu(false); }, true);
+    this.go = h('button', 'rf-go', { type: 'button', html: '<span class="vis" data-glass="primary"><span class="cap ready"></span></span>' });
+    this.go.addEventListener('click', (e) => { e.stopPropagation(); this.spec?.go?.run(); });
     this.feed = h('section', 'rf-feed', { tabindex: '0', 'aria-label': 'This page' });
     gMain.append(this.lead, this.tools, this.pill, this.go, this.feed);
 
@@ -337,7 +361,8 @@ export class ReferenceShell {
     this.actLabel = h('span', 'lab');
     this.act.append(this.actIcon, this.actLabel);
     this.act.insertAdjacentHTML('beforeend', '<svg class="ba-hold" preserveAspectRatio="none" aria-hidden="true"><rect x="1.5" y="1.5" rx="36" pathLength="100" stroke-dasharray="0 100"/></svg>');
-    this.ring = this.act.querySelector('.ba-hold rect') as SVGRectElement;
+    this.ringSvg = this.act.querySelector('.ba-hold') as SVGElement;
+    this.ring = this.ringSvg.querySelector('rect') as SVGRectElement;
     this.act.addEventListener('click', (e) => { e.stopPropagation(); this.spec?.primary.run(); });
     this.hint = h('div', 'rf-hint rf-on-clear', { text: 'or raise both arms' });
     art.append(this.act, this.hint);
@@ -379,46 +404,53 @@ export class ReferenceShell {
     this.gSide.hidden = !side;
     this.gFoot.hidden = !foot;
 
-    // ---- the one action, and where it lives
+    // ---- the one action: the composer's small button (Today, the end of a session), a standalone pane's own button,
+    // the way back elsewhere. (With TWITTER_NAV the source's large blue lens at the navigation's foot is used instead.)
     const lens = SOURCE.post;
-    const inFoot = !c.solo && !c.nav;
+    this.hint.hidden = true;
     if (c.solo) {
+      this.act.hidden = false;
       this.act.removeAttribute('data-glass'); this.act.classList.add('solo'); this.act.removeAttribute('style');
       if (this.act.parentElement !== this.solo) this.solo.appendChild(this.act);
-      this.solo.appendChild(this.hint); this.hint.classList.add('solo'); this.hint.removeAttribute('style');
-    } else {
-      this.act.setAttribute('data-glass', 'action'); this.act.classList.remove('solo'); this.hint.classList.remove('solo');
-      if (this.act.parentElement !== this.art) this.art.append(this.act, this.hint);
-      const cx = inFoot ? (F[0] + frameRight) / 2 : lens.centre[0], cy = inFoot ? FOOTER_Y : lens.centre[1];
-      place(this.act, cx - lens.radius[0], cy - lens.radius[1], lens.radius[0] * 2, lens.radius[1] * 2);
-      if (inFoot) place(this.hint, cx + lens.radius[0] + 18, cy - 10, 220, 20); else place(this.hint, 54, 806, 276, 20);
-      this.hint.style.textAlign = inFoot ? 'left' : 'center';
-    }
+    } else if (TWITTER_NAV && c.nav) {
+      this.act.hidden = false;
+      this.act.setAttribute('data-glass', 'action'); this.act.classList.remove('solo');
+      if (this.act.parentElement !== this.art) this.art.append(this.act);
+      place(this.act, lens.centre[0] - lens.radius[0], lens.centre[1] - lens.radius[1], lens.radius[0] * 2, lens.radius[1] * 2);
+    } else this.act.hidden = true;
+    const primary = c.solo || (TWITTER_NAV && c.nav) ? this.act : s.go ? this.go : this.back;
+    for (const e of [this.act, this.go, this.back]) { if (e === primary) e.setAttribute('data-primary', ''); else e.removeAttribute('data-primary'); }
+    if (this.ringSvg.parentElement !== primary) primary.appendChild(this.ringSvg);
     if (c.solo) return;
 
     // ---- the frame and its header
     this.frame.style.width = `${frameRight - F[0]}px`;
-    place(this.gearLens, frameRight - 72.54, SOURCE.gear.centre[1] - SOURCE.gear.radius[1], SOURCE.gear.radius[0] * 2, SOURCE.gear.radius[1] * 2);
     this.gear.style.left = `${frameRight - 73.21}px`;
     this.back.style.left = `${frameRight - 89.21}px`;
 
     // ---- the panes set into it: each present only when this page gives it something of its own
     const x1 = side ? P[1][2] : this.compact ? P[1][2] : P[2][2];
-    const bottom = inFoot ? FEED_SHORT : P[1][3];
+    const bottom = P[1][3];
     const top = c.lead ? P[1][1] : P[0][1];
     this.leadPane.hidden = this.lead.hidden = this.tools.hidden = !c.lead;
     if (c.lead) {
       place(this.leadPane, P[0][0], P[0][1], x1 - P[0][0], P[0][3] - P[0][1]);
       place(this.lead, P[0][0] + 13.1, P[0][1] + 9, x1 - P[0][0] - 26.2, (s.tools && s.tools.length) || s.pill || s.go ? 84 : 142);
+      // the pair sits at the pane's right as in the source (135 x 42 and 87 x 42, 14 apart); a longer word widens its own button
+      const k = this.api.large() ? 1.2 : 1;
+      const goW = s.go ? Math.max(87, Math.round((s.go.text.length * 8.6 + 36) * k)) : 0;
+      const pillW = s.pill ? Math.max(135, Math.round((s.pill.text.length * 7.4 + 66) * k)) : 0;
+      const goX = x1 - 22.93 - goW, pillX = (s.go ? goX - 14 : x1 - 22.93) - pillW;
+      Object.assign(this.go.style, { left: `${goX}px`, width: `${goW}px` });
+      Object.assign(this.pill.style, { left: `${pillX}px`, width: `${pillW}px` });
       this.tools.style.left = `${P[0][0] + 13.1}px`;
-      this.pill.style.left = `${x1 - (s.go ? 258.93 : 258.93)}px`;
-      this.go.style.left = `${x1 - 109.93}px`;
+      this.tools.style.width = `${(s.pill ? pillX : s.go ? goX : x1 - 10) - 14 - (P[0][0] + 13.1)}px`;
     }
     this.pill.hidden = !c.lead || !s.pill; this.go.hidden = !c.lead || !s.go;
     place(this.feedPane, P[1][0], top, x1 - P[1][0], bottom - top);
     place(this.feed, P[1][0] - 0.8, top, x1 - P[1][0] + 1.6, bottom - top);
     if (side) {
-      const sb = foot ? P[2][3] : inFoot ? FEED_SHORT : P[3][3];
+      const sb = foot ? P[2][3] : P[3][3];
       place(this.sidePane, P[2][0], P[2][1], P[2][2] - P[2][0], sb - P[2][1]);
       const sd = s.side!;
       this.sideTitle.hidden = !sd.title;
@@ -442,7 +474,9 @@ export class ReferenceShell {
   /** the view of a card (cards.ts mounts it; the same element every time, so nothing blinks between pages) */
   view(card: CardData, env: CardEnv): CardView {
     this.card = card; this.env = env;
+    const was = this.page;
     this.page = this.pageOf(card);
+    if (was !== this.page) this.filterText = '';
     if (this.page !== 'settings' && this.page !== 'ending' && this.page !== 'notice' && this.page !== 'credits' && this.page !== 'plain') this.last = this.page;
     this.hold.reset();
     this.sideAt = 0;
@@ -450,9 +484,24 @@ export class ReferenceShell {
     return {
       el: this.el, layout: 'shell', label: this.spec ? this.spec.title : 'Tidewater',
       frame: (dt, arms) => this.tick(dt, arms),
-      key: (e) => (this.spec?.key ? this.spec.key(e) : false),
-      primary: () => this.act,
-      dispose: () => { this.env = null; },
+      key: (e) => {
+        if (this.menuEl) {
+          // the open menu's keys: Esc puts it away and gives the focus back to its button; the arrows walk its choices
+          if (e.key === 'Escape') { this.closeMenu(true); return true; }
+          if (e.target instanceof Node && this.menuEl.contains(e.target) && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End')) {
+            const all = Array.from(this.menuEl.querySelectorAll('button')) as HTMLElement[], i = all.indexOf(document.activeElement as HTMLElement);
+            const to = e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : (i + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length;
+            all[to]?.focus({ preventScroll: true }); all[to]?.scrollIntoView({ block: 'nearest' });
+            return true;
+          }
+          if (e.target instanceof Node && this.menuEl.contains(e.target)) return false;
+        }
+        if (e.key === 'Escape' && this.filterText && this.spec?.filter) { this.filterText = ''; const i = this.lead.querySelector('input'); if (i) (i as HTMLInputElement).value = ''; this.applyFilter(); return true; }
+        if ((e.target as HTMLElement | null)?.tagName === 'INPUT' || (e.target as HTMLElement | null)?.tagName === 'SELECT') return false;
+        return this.spec?.key ? this.spec.key(e) : false;
+      },
+      primary: () => (this.el.querySelector('[data-primary]') as HTMLButtonElement | null) ?? this.back,
+      dispose: () => { this.closeMenu(false); this.env = null; },
     };
   }
 
@@ -511,9 +560,59 @@ export class ReferenceShell {
     return !!t;
   }
 
+  /** the pill's menu: the source's popover, under the pill. Its choices are real buttons; one is marked as the present one. */
+  private openMenu(): void {
+    const p = this.spec?.pill;
+    if (!p || this.menuEl) return;
+    const pop = h('section', 'rf-pop', { role: 'dialog', id: 'rf-pop', 'aria-labelledby': 'rf-pop-title' });
+    const head = h('header');
+    const shut = h('button', 'rf-pop-x', { type: 'button', 'aria-label': 'Close', text: '\u00d7' });
+    shut.addEventListener('click', (e) => { e.stopPropagation(); this.closeMenu(true); });
+    head.append(h('h2', '', { id: 'rf-pop-title', text: p.title }), shut);
+    const body = h('div', 'rf-pop-body');
+    for (const g of p.groups) {
+      if (!g.options.length) continue;
+      body.appendChild(h('h3', '', { text: g.label }));
+      for (const o of g.options) {
+        const b = h('button', 'rf-opt', { type: 'button', 'data-v': o.value, 'aria-pressed': String(o.value === p.value), text: o.label });
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.closeMenu(true);
+          if (o.value === p.value) return;
+          p.choose(o.value);
+          // (the page is drawn again for what you now are, and a page newly drawn puts the focus on its one action: the
+          // choice was made from the pill, so the focus goes back to the pill, as it does when its menu is put away)
+          window.setTimeout(() => { const a = document.activeElement; if (this.env && !this.pill.hidden && (!a || a === document.body || a === this.go || !this.el.contains(a))) this.pill.focus({ preventScroll: true }); }, 90);
+        });
+        body.appendChild(b);
+      }
+    }
+    pop.append(head, body);
+    const px = parseFloat(this.pill.style.left) || 835, pw = parseFloat(this.pill.style.width) || 135;
+    const top = 194 + 42 + 9;
+    Object.assign(pop.style, { left: `${Math.max(P[0][0] + 8, px + pw - 290)}px`, top: `${top}px`, maxHeight: `${ART.h - top - 40}px` });
+    this.gMain.appendChild(pop);
+    this.menuEl = pop;
+    this.pill.setAttribute('aria-expanded', 'true'); this.pill.setAttribute('aria-controls', 'rf-pop');
+    const first = (body.querySelector('[aria-pressed="true"]') ?? body.querySelector('button')) as HTMLElement | null;
+    first?.focus({ preventScroll: true }); first?.scrollIntoView({ block: 'nearest' });
+    this.pillDepth.sync();
+  }
+  private closeMenu(restore: boolean): void {
+    const pop = this.menuEl;
+    if (!pop) return;
+    this.menuEl = null;
+    pop.remove();
+    this.pill.setAttribute('aria-expanded', 'false'); this.pill.removeAttribute('aria-controls');
+    if (restore && this.pill.isConnected && !this.pill.hidden) this.pill.focus({ preventScroll: true });
+    this.pillDepth.sync();
+  }
+  get menuOpen(): boolean { return !!this.menuEl; }
+
   private render(): void {
     const s = this.spec = this.build();
     const c = s.comp;
+    if (this.menuEl && !s.pill) this.closeMenu(false);
     // the one action
     this.actIcon.innerHTML = GLYPHS[s.primary.icon] ?? GLYPHS.play;
     this.actLabel.textContent = s.primary.label;
@@ -524,9 +623,10 @@ export class ReferenceShell {
       this.layout(s);
       return;
     }
-    // navigation: the chosen destination under the blue lens
+    // navigation: one Hubs lens travels to the chosen destination (none while Settings or a card of its own is open)
     NAV.forEach((_, i) => { if (s.nav === i) this.navBtns[i].setAttribute('aria-current', 'page'); else this.navBtns[i].removeAttribute('aria-current'); });
-    if (s.nav !== null) {
+    this.navGroup.sync();
+    if (TWITTER_NAV && s.nav !== null) {
       const Hm = SOURCE.home, y = SOURCE.navItems.y + s.nav * SOURCE.navItems.pitch + SOURCE.navItems.h / 2;
       place(this.chosen, Hm.centre[0] - Hm.radius[0], y - Hm.radius[1], Hm.radius[0] * 2, Hm.radius[1] * 2);
       this.chosen.hidden = false;
@@ -540,14 +640,31 @@ export class ReferenceShell {
       this.whoBtn.innerHTML = `<span class="pic">${dotSvg(dotForBody(who.id, who.kind))}</span><span class="n">${esc(who.name)}</span><span class="s">${esc(body)}</span>`;
     }
     // header
-    this.title.innerHTML = `<span>${esc(s.title)}</span>${s.sub ? `<small>${esc(s.sub)}</small>` : ''}`;
+    const sub = [s.sub, this.api.menu.bodyLive() && s.go ? 'or raise both arms' : ''].filter(Boolean).join(' · ');
+    this.title.innerHTML = `<span>${esc(s.title)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}`;
     // upper pane
     if (c.lead && s.lead) {
-      this.lead.replaceChildren(h('h2', '', { text: s.lead.h }), ...(s.lead.p ? [h('p', '', { text: s.lead.p })] : []), ...(s.lead.extra ? [s.lead.extra] : []));
+      // the source's #composer: its airy text area. Here it says where things stand, or takes what is typed to narrow the list.
+      const box = h('div', 'rf-composer');
+      if (s.filter) {
+        const input = h('input', '', { type: 'search', placeholder: s.filter.placeholder, 'aria-label': s.filter.placeholder, autocomplete: 'off', spellcheck: 'false', value: this.filterText });
+        const clear = h('button', 'rf-clear', { type: 'button', 'aria-label': 'Clear', text: '\u00d7' });
+        input.addEventListener('input', () => { this.filterText = input.value; this.applyFilter(); });
+        clear.addEventListener('click', (e) => { e.stopPropagation(); this.filterText = input.value = ''; this.applyFilter(); input.focus(); });
+        box.classList.add('typing');
+        box.dataset.glass = 'well';
+        depth(box, box, WELL);
+        box.append(input, clear);
+        if (s.lead.h) box.appendChild(h('p', 'status', { text: s.lead.p ? `${s.lead.h}. ${s.lead.p}` : s.lead.h }));
+      } else box.append(h('h2', '', { text: s.lead.h }), ...(s.lead.p ? [h('p', '', { text: s.lead.p })] : []), ...(s.lead.extra ? [s.lead.extra] : []));
+      this.lead.replaceChildren(box);
       this.tools.replaceChildren(...(s.tools ?? []));
-      this.tools.classList.toggle('wide', !s.pill && !s.go);
-      if (s.pill) { (this.pill.querySelector('.cap') as HTMLElement).textContent = s.pill.text; this.pill.setAttribute('aria-label', s.pill.text); }
-      this.pill.classList.toggle('wide', !!s.pill && !s.go);
+      if (s.pill) {
+        (this.pill.querySelector('.cap') as HTMLElement).textContent = s.pill.text;
+        (this.pill.querySelector('.ico') as HTMLElement).innerHTML = GLYPHS[s.pill.icon ?? ''] ?? '';
+        this.pill.classList.toggle('bare', !GLYPHS[s.pill.icon ?? '']);
+        this.pill.setAttribute('aria-label', `${s.pill.title}: ${s.pill.text}`);
+      }
       if (s.go) { (this.go.querySelector('.cap') as HTMLElement).textContent = s.go.text; this.go.setAttribute('aria-label', s.go.text); }
     }
     // large pane (in a window too narrow for the side column, what that column and the pane under it carry is here instead: nothing is lost)
@@ -555,6 +672,7 @@ export class ReferenceShell {
     this.feed.replaceChildren(...s.rows, ...(this.compact ? this.folded(s) : []));
     this.feed.setAttribute('aria-label', s.title);
     this.feed.scrollTop = 0;
+    if (s.filter) this.applyFilter();
     // side
     if (c.side && s.side) {
       const sd = s.side;
@@ -567,6 +685,21 @@ export class ReferenceShell {
     }
     if (c.foot && !this.compact) this.foot.replaceChildren(...(s.foot ?? []).map((f) => (typeof f === 'string' ? h('span', '', { text: f }) : f)));
     if (c.side && s.side && !this.compact) this.drawSide();
+  }
+
+  /** typing in the upper pane's field narrows the rows of the large pane to those that hold the words */
+  private applyFilter(): void {
+    const q = this.filterText.trim().toLowerCase();
+    let shown = 0;
+    for (const r of Array.from(this.feed.children) as HTMLElement[]) {
+      if (r.classList.contains('rf-none')) { r.remove(); continue; }
+      const isHead = r.classList.contains('rf-head');
+      const hit = !q || (!isHead && (r.textContent ?? '').toLowerCase().includes(q));
+      r.hidden = !hit || (isHead && !!q);
+      if (hit && !isHead) shown++;
+    }
+    if (q && !shown) this.feed.appendChild(h('div', 'rf-row rf-none', { html: `<p class="dim">Nothing here holds "${esc(this.filterText.trim())}". Esc clears it.</p>` }));
+    this.lead.querySelector('.rf-clear')?.toggleAttribute('hidden', !this.filterText);
   }
 
   /** the side pane's and the clear pane's content as rows of the large pane */
@@ -604,7 +737,7 @@ export class ReferenceShell {
     const fired = this.hold.update(dt, live && arms ? arms.raised : null, arms ? arms.confidence : 0);
     const p = this.hold.progress;
     this.ring.setAttribute('stroke-dasharray', `${(p * 100).toFixed(1)} 100`);
-    (this.ring.parentNode as SVGElement).classList.toggle('is-on', p > 0.02);
+    this.ringSvg.classList.toggle('is-on', p > 0.02);
     if (fired) this.spec?.primary.run();
   }
 
@@ -644,16 +777,23 @@ export class ReferenceShell {
         if (acts.length) rows.push(row('<h3>In the bay now</h3><p class="dim">What the bay offers this minute.</p>', { right: opts(acts.map(([id, a]) => opt(id === 'finish' ? 'Finish, and see what you did' : a.label, () => { env.dismiss(); a.onPress(); }, { ...(a.pressed !== undefined ? { pressed: a.pressed } : {}), attrs: { 'data-act': id } }))) }));
         if (t.coming) rows.push(row(`<p class="dim">${esc(t.coming)}</p>`));
         const moods = t.moods;
+        if (t.hasCurrent && moods.length > 1) rows.unshift(row(`<h3>How lively</h3>${t.offer ? `<p class="dim">A ${esc(t.offer)} current is on offer today, only if you want it.</p>` : ''}`, {
+          right: hubsGroup({ id: 'mood', label: 'How lively', options: moods.map((x) => ({ value: x, label: cap(x) })), get: () => t.mood, set: (v) => { d.setMood(v); m.openToday(); } }).el,
+        }));
+        const bodies = m.bodies();
+        const craft = (b: { kind: string }): boolean => b.kind === 'fly' || b.kind === 'row';
+        // (opened from the bay with Esc it is a pause: the action says Resume)
+        const word = card.kind === 'today' ? verb : 'Resume';
         return {
-          comp: comp({ account: true, lead: t.hasCurrent, side: true, foot: d.camera }),
+          comp: comp({ account: true, lead: true, side: true, foot: d.camera }),
           nav: 0, title: 'Today', sub: /^\d{4}-\d\d-\d\d$/.test(t.date) ? dayWords(t.date) : t.date,
-          lead: t.hasCurrent ? { h: 'Today\'s current', p: t.conditions || (t.offer ? `A ${t.offer} current is on offer today, only if you want it.` : 'How long, and how lively. Change it any time.') } : null,
-          tools: t.lengths.map((l) => tool(cap(l.id), () => { d.setLength(l.id); m.openToday(); }, { pressed: l.id === t.length, sub: `${l.minutes} min` })),
-          pill: moods.length > 1 ? { text: cap(t.mood), run: () => { d.setMood(moods[(moods.indexOf(t.mood) + 1) % moods.length]); m.openToday(); } } : null,
-          go: null, rows, side: week(t.tide),
+          lead: { h: t.hasCurrent ? 'Today\'s current' : t.welcomeBack ? 'Welcome back to the bay' : 'The bay', p: (t.hasCurrent && t.conditions) || t.tide.words },
+          tools: t.hasCurrent ? [hubsGroup({ id: 'length', label: 'How long', options: t.lengths.map((l) => ({ value: l.id, label: cap(l.id), sub: `${l.minutes} min` })), get: () => t.length, set: (v) => { d.setLength(v); m.openToday(); } }).el] : [],
+          pill: { title: 'What to be', text: d.who.name, icon: craft(d.who) ? 'plane' : 'animal', value: d.who.id, groups: [{ label: 'Animals', options: bodies.filter((b) => !craft(b)).map((b) => ({ value: b.id, label: b.name })) }, { label: 'Aircraft and boats', options: bodies.filter(craft).map((b) => ({ value: b.id, label: b.name })) }], choose: (id) => { m.chooseBody(id); m.openToday(); } },
+          go: { text: word, run: start }, rows, side: week(t.tide),
           foot: d.bodyLive ? ['Your body is playing. The camera picture stays on this computer: nothing of it is sent or kept.']
             : [h('span', '', { text: 'Play with your body: the game follows your shoulders, your kick and your arms. The picture stays on this computer.' }), opts([opt('Turn the camera on', camera)], 'left')],
-          primary: { label: verb, icon: 'play', run: start },
+          primary: { label: word, icon: 'play', run: start },
         };
       }
       // ---- What to be: the navigation and the frame; the list in one pane, who you are now as the feature beside it
@@ -669,8 +809,9 @@ export class ReferenceShell {
         if (!list.length) rows.push(row(this.page === 'craft' ? '<h3>No aircraft or boats in this build</h3><p class="dim">The seaplanes and the rowing boat arrive with their own parts of the game. The dolphin is always here.</p>' : '<h3>No other animals in this build</h3>'));
         rows.push(row('<p class="dim">Choose anything here at any time. Nothing has to be earned, and no exercise is asked for first.</p>'));
         return {
-          comp: comp({ side: true }),
+          comp: comp({ lead: true, side: true }),
           nav: this.page === 'craft' ? 2 : 1, title: this.page === 'craft' ? 'Aircraft and boats' : 'Animals', sub: 'What to be',
+          lead: { h: '' }, filter: { placeholder: this.page === 'craft' ? 'Find an aircraft or a boat' : 'Find an animal' },
           rows,
           side: { title: 'You are now', tile: { pic: dotSvg(dotForBody(who.id, who.kind)), title: who.name, text: now ? now.line : m.activeLine() }, items: m.help().body.map((f) => ({ b: f.move, t: f.does })) },
           primary: resume,
@@ -738,7 +879,7 @@ export class ReferenceShell {
         return {
           comp: comp({ lead: true, side: !!chart || items.length > 0 }),
           nav: 4, title: 'The log', sub: '',
-          lead: { h: `${L.found} of ${L.total} places found`, p: L.nextLine },
+          lead: { h: `${L.found} of ${L.total} places found`, p: L.nextLine }, filter: { placeholder: 'Find in the log' },
           tools: L.chapters.slice(0, 4).map((c) => tool(c.name, () => Array.from(this.feed.querySelectorAll('.rf-head')).find((x) => x.textContent?.startsWith(c.name))?.scrollIntoView({ block: 'start' }))),
           rows,
           side: { title: chart ? 'The bay' : 'Marks and records', tile: chart ? { title: '', text: '', custom: chart, height: 268 } : null, items },
@@ -762,11 +903,10 @@ export class ReferenceShell {
           const r = h('div', 'rf-row'); r.appendChild(t); rows.push(r);
         }
         if (E.log.lines.length || E.log.nextLine) rows.push(row(`${E.log.lines.map((l) => `<p><b>${esc(l.text)}</b></p>`).join('')}${E.log.nextLine ? `<p class="dim">${esc(E.log.nextLine)}</p>` : ''}`, { av: dotSvg(dotForEntry('place')) }));
-        const asks: Record<string, HTMLElement> = {};
+        const asks: Record<string, HubsGroup> = {};
         const ask = (key: string, q: string, words: string[]): HTMLElement => {
-          const el = asks[key] = opts([]);
-          words.forEach((w, i) => el.appendChild(opt(w, () => { got[key] = i + 1; for (const b of Array.from(el.querySelectorAll('button'))) b.setAttribute('aria-pressed', String(b.textContent === w)); }, { pressed: false })));
-          return row(`<h3>${esc(q)}</h3><p class="dim">Only if you care to say.</p>`, { right: el });
+          const g = asks[key] = hubsGroup({ id: `ask-${key}`, label: q, options: words.map((w, i) => ({ value: String(i + 1), label: w })), get: () => (got[key] ? String(got[key]) : ''), set: (v) => { got[key] = Number(v); } });
+          return row(`<h3>${esc(q)}</h3><p class="dim">Only if you care to say.</p>`, { right: g.el });
         };
         rows.push(ask('felt', 'How did that feel?', ['Bad', 'Meh', 'Fine', 'Good', 'Great']));
         rows.push(ask('effort', 'How hard was it?', ['Easy', 'Light', 'Some', 'Hard', 'Max']));
@@ -779,14 +919,14 @@ export class ReferenceShell {
         return {
           comp: comp({ nav: false, lead: true, side: true }),
           nav: null, title: E.welcomeBack ? 'Welcome back' : 'Today\'s swim', sub: '',
-          lead: { h: `${E.did.value} ${E.did.unit}`, p: E.did.sub, extra: E.did.stats.length ? stats : undefined }, tools: [],
+          lead: { h: `${E.did.value} ${E.did.unit}`, p: E.did.sub }, tools: E.did.stats.length ? [stats] : [], go: { text: main.label, run: () => env.act(main.id, got) },
           rows, side: week(E.tide, E.crossed.map((c) => ({ b: c, t: 'Reached with this swim.' }))),
           primary: { label: main.label, icon: 'check', run: () => env.act(main.id, got) },
           key: (e) => {
             if (e.key < '1' || e.key > '5') return false;
             const k = got.felt === undefined ? 'felt' : 'effort';
             got[k] = Number(e.key);
-            Array.from(asks[k].querySelectorAll('button')).forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === Number(e.key))));
+            asks[k].sync();
             return true;
           },
         };

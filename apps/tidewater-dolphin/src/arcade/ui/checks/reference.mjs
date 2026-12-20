@@ -31,13 +31,14 @@ const open = async (ctx, board, extra = '') => {
 const st = (page) => page.evaluate(() => {
   const q = (s) => document.querySelector(s);
   const a = document.activeElement;
-  const cur = q('.rf-nav[aria-current="page"]'), lens = q('.rf-chosen');
+  const cur = q('.rf-nav[aria-current="page"]'), lens = q('.rf-navlist .rf-lens');
+  const prim = Array.from(document.querySelectorAll('.rf [data-primary]')).filter((e) => e.getBoundingClientRect().width > 0);
   const cr = cur ? cur.getBoundingClientRect() : null, lr = lens && !lens.hidden ? lens.getBoundingClientRect() : null;
   return {
     open: !!q('.ba-shell.is-on .rf'), card: window.__GALLERY.hud.card.open, page: window.__GALLERY.shell.current,
     title: (window.__GALLERY.shell.composition && window.__GALLERY.shell.composition.solo ? (q('.rf-solo h2') || {}).textContent : (q('.rf-title span') || {}).textContent) || '', comp: window.__GALLERY.shell.composition, chosen: cur ? cur.querySelector('.lab').textContent : null,
     lensOver: cr && lr ? Math.abs((cr.top + cr.height / 2) - (lr.top + lr.height / 2)) < 1.5 : lr === null && cr === null,
-    action: (q('.rf-act .lab') || {}).textContent || '', who: (window.__GALLERY.shell.composition && window.__GALLERY.shell.composition.account ? (q('.rf-who .n') || {}).textContent : (q('.rf-tile-text b') || {}).textContent) || '',
+    action: prim[0] ? ((prim[0].querySelector('.cap, .lab, span:not(.rf-ico):not(.vis)') || prim[0]).textContent || '').trim() : '', primaries: prim.length, who: (window.__GALLERY.shell.composition && window.__GALLERY.shell.composition.account ? (q('.rf-who .n') || {}).textContent : (q('.rf-tile-text b') || {}).textContent) || '',
     focusIn: !!(a && a.closest && a.closest('.rf')), focus: a && a !== document.body ? (a.getAttribute('aria-label') || a.textContent || '').trim().slice(0, 40) : null,
     style: document.documentElement.getAttribute('data-ba-glass'), drawn: document.documentElement.getAttribute('data-ba-glass-draw'),
     compact: !!q('.rf.compact'), regions: window.__GALLERY.glass.regionCount,
@@ -48,7 +49,7 @@ const st = (page) => page.evaluate(() => {
  *  pane it lies in; a pane left with nothing is only a border round other panes. */
 const ownContent = (page) => page.evaluate(() => {
   const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && (!e.checkVisibility || e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })); };
-  const panes = Array.from(document.querySelectorAll('.rf [data-glass]')).filter(vis).map((e) => { const r = e.getBoundingClientRect(); return { kind: e.dataset.glass, r, area: r.width * r.height, n: 0 }; });
+  const panes = Array.from(document.querySelectorAll('.rf [data-glass]:not([data-glass="well"])')).filter(vis).map((e) => { const r = e.getBoundingClientRect(); return { kind: e.dataset.glass, r, area: r.width * r.height, n: 0 }; });
   const give = (r) => { const x = r.left + r.width / 2, y = r.top + r.height / 2; let best = null; for (const p of panes) if (x >= p.r.left && x <= p.r.right && y >= p.r.top && y <= p.r.bottom && (!best || p.area < best.area)) best = p; if (best) best.n++; };
   const walk = document.createTreeWalker(document.querySelector('.rf'), NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) { if (!n.textContent.trim() || !n.parentElement || !vis(n.parentElement)) continue; const rg = document.createRange(); rg.selectNodeContents(n); const r = rg.getBoundingClientRect(); if (r.width > 1) give(r); }
@@ -73,14 +74,44 @@ try {
   ok('Today is the whole of the source\'s arrangement: at 1535 x 1024 its artboard one to one, its main frame where the source\'s is', s.comp.nav && s.comp.account && s.comp.lead && s.comp.side && s.comp.foot && shape.art.join('x') === '1535x1024' && [383.02, 24.94, 1485.21, 1001.62].every((v, i) => Math.abs(shape.frame[i] - v) < 0.03), { comp: s.comp, ...shape });
   let own = await ownContent(page);
   ok('Today: every pane carries something of its own, four deep (frame, side pane, feature tile, picture)', own.empty.length === 0 && own.depth >= 4, own);
-  ok('the chosen destination is Today, under the blue lens; the one action says Swim', s.chosen === 'Today' && s.lensOver && s.action === 'Swim', s);
+  ok('the chosen destination is Today, under the one Hubs lens; the one action says Swim', s.chosen === 'Today' && s.lensOver && s.action === 'Swim' && s.primaries === 1, s);
+  // ---- the Astra composer's pair, together: the dropdown and the small action beside it
+  const pair = await page.evaluate(() => { const k = window.__GALLERY.shell.unit(); const r = (e) => { const b = e.getBoundingClientRect(); return { x: b.left / k, w: b.width / k, h: b.height / k, r: b.right / k }; }; const p = r(document.querySelector('.rf-pill')), g = r(document.querySelector('.rf-go')); const pill = document.querySelector('.rf-pill'); return { pill: [Math.round(p.w), Math.round(p.h)], go: [Math.round(g.w), Math.round(g.h)], gap: Math.round(g.x - p.r), tag: pill.tagName, popup: pill.getAttribute('aria-haspopup'), expanded: pill.getAttribute('aria-expanded'), caret: !!pill.querySelector('.chev svg'), cap: document.querySelector('.rf-pill .cap').textContent, text: !!document.querySelector('.rf-lead .rf-composer h2'), old: Array.from(document.querySelectorAll('.rf-act, .rf-chosen')).filter((e) => e.getBoundingClientRect().width > 0).length }; });
+  ok('Today has the composer: its text area, the dropdown (135 x 42) and the small action (87 x 42) 14 apart', pair.text && pair.pill.join('x') === '135x42' && pair.go.join('x') === '87x42' && pair.gap === 14, pair);
+  ok('the source\'s blue lens on the left and its large blue action are not in the layout', pair.old === 0, pair.old);
+  // the dropdown: the source's own menu, opened by the pill with its caret
+  const paneRect = () => page.evaluate(() => { const r = document.querySelector('.rf-pane[data-glass="panel0"]').getBoundingClientRect(), f = document.querySelector('.rf-pane[data-glass="panel1"]').getBoundingClientRect(); return [r.left, r.top, r.width, r.height, f.left, f.top, f.width, f.height].map((v) => +v.toFixed(2)).join(); });
+  const panes0 = await paneRect();
+  const menuState = () => page.evaluate(() => { const m = document.querySelector('.rf-pop'); const pill = document.querySelector('.rf-pill'); if (!m) return { open: false, expanded: pill.getAttribute('aria-expanded'), focusOnPill: document.activeElement === pill, card: window.__GALLERY.hud.card.open }; const opts = Array.from(m.querySelectorAll('.rf-opt')); const mr = m.getBoundingClientRect(); const heads = Array.from(m.querySelectorAll('h3')).map((h) => { let n = 0; for (let e = h.nextElementSibling; e && e.tagName === 'BUTTON'; e = e.nextElementSibling) n++; return `${h.textContent}:${n}`; }); return { open: true, heads, on: opts.filter((o) => o.getAttribute('aria-pressed') === 'true').map((o) => o.textContent), focus: (document.activeElement?.textContent || '').trim(), focusIn: m.contains(document.activeElement), expanded: pill.getAttribute('aria-expanded'), role: m.getAttribute('role'), inside: mr.left >= 0 && mr.top >= 0 && mr.right <= innerWidth && mr.bottom <= innerHeight, opacity: +getComputedStyle(m).opacity, anim: getComputedStyle(m).animationName, card: window.__GALLERY.hud.card.open }; });
+  await page.locator('.rf-pill').click();
+  const early = await menuState();
+  await page.waitForTimeout(450);
+  let menu = await menuState();
+  ok('the dropdown is a real control with its caret: it opens the source\'s own menu, holding the animals and the craft, the one you are marked and under the focus', pair.tag === 'BUTTON' && pair.caret && pair.popup === 'dialog' && menu.open && menu.role === 'dialog' && menu.heads.length === 2 && /^Animals:[1-9]/.test(menu.heads[0]) && /^Aircraft and boats:[1-9]/.test(menu.heads[1]) && menu.on.join() === 'Dolphin' && menu.focus === 'Dolphin' && menu.expanded === 'true' && menu.inside && pair.cap === 'Dolphin', { ...pair, ...menu });
+  ok('it opens on a fade (not yet whole at once, whole 450 ms on) and the panes under it keep their place', early.open && early.anim === 'rf-appear' && early.opacity < 1 && menu.opacity === 1 && (await paneRect()) === panes0, { early: early.opacity, after: menu.opacity });
+  await page.screenshot({ path: join(out, '01b-menu.jpg'), type: 'jpeg', quality: 88 });
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowUp');
+  const walked = await menuState();
+  await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  menu = await menuState();
+  ok('its keys: the arrows walk its choices; Esc puts it away, gives the focus back to the pill and leaves the page open', walked.open && walked.focusIn && walked.focus !== 'Dolphin' && !menu.open && menu.focusOnPill && menu.expanded === 'false' && menu.card === 'today', { walked: walked.focus, ...menu });
+  await page.locator('.rf-pill').click(); await page.waitForTimeout(200);
+  await page.mouse.click(700, 600); await page.waitForTimeout(150);
+  ok('a press anywhere else puts it away too', !(await menuState()).open);
+  await page.locator('.rf-pill').click(); await page.waitForTimeout(250);
+  await page.locator('.rf-pop-body h3:nth-of-type(2) + .rf-opt').click(); await page.waitForTimeout(700);
+  s = await st(page);
+  const cap2 = await page.evaluate(() => ({ cap: document.querySelector('.rf-pill .cap').textContent, menu: !!document.querySelector('.rf-pop'), focusOnPill: document.activeElement === document.querySelector('.rf-pill') }));
+  ok('choosing a craft there makes you it, and the action beside it says what it does; the menu is away and the focus back on the pill', cap2.cap !== 'Dolphin' && /^(Fly|Row)$/.test(s.action) && s.primaries === 1 && !cap2.menu && cap2.focusOnPill, { ...cap2, action: s.action });
+  await page.locator('.rf-pill').click(); await page.waitForTimeout(250);
+  await page.locator('.rf-pop .rf-opt[data-v="dolphin"]').click(); await page.waitForTimeout(500);
   await page.screenshot({ path: join(out, '01-today.jpg'), type: 'jpeg', quality: 88 });
 
   // ---- every destination by pointer
   for (const [label, title, pg] of [['Animals', 'Animals', 'animals'], ['Aircraft and boats', 'Aircraft and boats', 'craft'], ['Controls', 'Controls', 'controls'], ['The log', 'The log', 'log'], ['Help', 'Help', 'help'], ['Today', 'Today', 'today']]) {
-    await nav(page, label).click(); await page.waitForTimeout(250);
+    await nav(page, label).click(); await page.waitForTimeout(900);
     s = await st(page);
-    ok(`pointer: ${label} goes there, the lens follows, the focus stays in the view`, s.title === title && s.page === pg && s.chosen === label && s.lensOver && s.focusIn && s.open, { title: s.title, page: s.page, chosen: s.chosen, lens: s.lensOver });
+    ok(`pointer: ${label} goes there, the Hubs lens travels to it, the focus stays in the view`, s.title === title && s.page === pg && s.chosen === label && s.lensOver && s.focusIn && s.open, { title: s.title, page: s.page, chosen: s.chosen, lens: s.lensOver });
     if (pg !== 'today') await page.screenshot({ path: join(out, `02-${pg}.jpg`), type: 'jpeg', quality: 88 });
     own = await ownContent(page);
     ok(`${label}: no pane is only a border round other panes`, own.empty.length === 0, own);
@@ -100,10 +131,10 @@ try {
   const size = ctl(page, 'size', 'Larger'); await size.scrollIntoViewIfNeeded(); await size.click(); await page.waitForTimeout(250);
   const k = await page.evaluate(() => ({ pressed: document.querySelector('.rf-feed [data-ctl="size"] [aria-pressed="true"]')?.textContent, focus: document.activeElement?.textContent }));
   ok('a choice: the pressed one is shown and keeps the focus', /^Larger/.test(k.pressed || '') && /^Larger/.test(k.focus || ''), k);
-  const sw = page.locator('.rf-feed [role="switch"]').first(); await sw.scrollIntoViewIfNeeded();
-  const before = await sw.getAttribute('aria-checked'); await sw.click(); await page.waitForTimeout(200);
-  const sw2 = page.locator('.rf-feed [role="switch"]').first();
-  ok('a switch flips and says On or Off', (await sw2.getAttribute('aria-checked')) !== before && /^(On|Off)$/.test((await sw2.textContent()) || ''), { before, after: await sw2.getAttribute('aria-checked') });
+  const swOff = page.locator('.rf-feed [data-ctl="sound"] button', { hasText: /^Off$/ }); await swOff.scrollIntoViewIfNeeded(); await swOff.click(); await page.waitForTimeout(300);
+  const swNow = await page.evaluate(() => document.querySelector('.rf-feed [data-ctl="sound"] [aria-pressed="true"]')?.textContent);
+  ok('a switch is the same lens over Off and On', swNow === 'Off', swNow);
+  await page.locator('.rf-feed [data-ctl="sound"] button', { hasText: /^On$/ }).click(); await page.waitForTimeout(200);
   const range = page.locator('.rf-feed input[type="range"]').first(); await range.scrollIntoViewIfNeeded();
   const v0 = await range.inputValue(); await range.focus(); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft');
   ok('a range moves by key and the view stays open (the key did not leave the control)', (await range.inputValue()) !== v0 && (await st(page)).open, { v0, v1: await range.inputValue() });
@@ -143,8 +174,201 @@ try {
   await page.locator('.rf-back').click(); await page.waitForTimeout(250);
   ok('"Back to the bay" does the same as Esc', (await st(page)).card === 'none');
   await page.evaluate(() => window.__GALLERY.hud.card.show({ kind: 'menu', data: { page: 'gear' }, plain: { title: 'Menu' } })); await page.waitForTimeout(250);
-  await page.locator('.rf-act').click(); await page.waitForTimeout(250);
-  ok('the one action, away from Today, is the way back too', (await st(page)).card === 'none');
+  await page.keyboard.press('Enter'); await page.waitForTimeout(250);
+  ok('Enter, away from Today, is the way back (its one action)', (await st(page)).card === 'none');
+
+  // ---- the Hubs lens under a hand: Settings, What you read while moving
+  await page.evaluate(() => window.__GALLERY.hud.card.show({ kind: 'menu', data: { page: 'gear' }, plain: { title: 'Menu' } })); await page.waitForTimeout(900);
+  // (a grid behind it, so that bending can be told from blur, shade or brightness)
+  await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 1535; c.height = 1024; const g = c.getContext('2d'); g.fillStyle = '#d9e8f5'; g.fillRect(0, 0, 1535, 1024); g.fillStyle = '#0b3d78'; for (let x = 0; x < 1535; x += 7) g.fillRect(x, 0, 2, 1024); return window.__GALLERY.backdrop(c.toDataURL()); });
+  await page.waitForTimeout(500);
+  const sizeGroup = page.locator('.rf-feed [data-ctl="size"]');
+  await sizeGroup.scrollIntoViewIfNeeded();
+  await page.locator('.rf-feed [data-ctl="size"] button', { hasText: /^Standard/ }).click(); await page.waitForTimeout(1100);
+  const geo = () => page.evaluate(() => { const g = document.querySelector('.rf-feed [data-ctl="size"]'); const l = g.querySelector('.rf-lens').getBoundingClientRect(); const b = Array.from(g.querySelectorAll('button')).map((e) => { const r = e.getBoundingClientRect(); return { c: r.left + r.width / 2, w: r.width, t: e.textContent, on: e.getAttribute('aria-pressed') === 'true' }; }); return { lens: { c: l.left + l.width / 2, w: l.width, h: l.height, x: l.left, y: l.top }, b, k: parseFloat(g.querySelector('.rf-lens').dataset.k), size: document.documentElement.getAttribute('data-ba-size') || 'standard' }; });
+  let g0 = await geo();
+  ok('the lens is the source\'s: 46 high, the chosen label\'s width plus 8, centred on it, 0.020 at rest', Math.abs(g0.lens.h - 46) < 0.6 && Math.abs(g0.lens.w - (g0.b[0].w + 8)) < 0.8 && Math.abs(g0.lens.c - g0.b[0].c) < 0.8 && Math.abs(g0.k - 0.02) < 0.0006 && g0.b[0].on, g0);
+  // where a line of the grid is seen through the lens's left rim, at rest, held, and with bending switched off
+  const lineAt = async () => { const png = await page.screenshot({ clip: { x: Math.round(g0.lens.x) - 1, y: Math.round(g0.lens.y + g0.lens.h / 2) - 3, width: 22, height: 6 }, type: 'png' }); return page.evaluate(async (b64) => { const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; const col = []; for (let i = 0; i < c.width; i++) { let s = 0; for (let j = 0; j < c.height; j++) { const o = (j * c.width + i) * 4; s += d[o] + d[o + 1] + d[o + 2]; } col.push(s / (c.height * 3)); } const mins = []; for (let i = 1; i < col.length - 1; i++) if (col[i] < col[i - 1] && col[i] <= col[i + 1]) { const a = col[i - 1], b = col[i], cc = col[i + 1]; mins.push(+(i + 0.5 * (a - cc) / (a - 2 * b + cc)).toFixed(2)); } return { mins, mean: +(col.reduce((p, q) => p + q, 0) / col.length).toFixed(1) }; }, png.toString('base64')); };
+  const rest = await lineAt();
+  await page.screenshot({ path: join(out, '12-lens-rest.png'), clip: { x: g0.lens.x - 40, y: g0.lens.y - 20, width: 320, height: g0.lens.h + 40 } });
+  await page.mouse.move(g0.lens.c, g0.lens.y + g0.lens.h / 2); await page.mouse.down(); await page.waitForTimeout(700);
+  const heldK = (await geo()).k;
+  const held = await lineAt();
+  await page.screenshot({ path: join(out, '12-lens-held.png'), clip: { x: g0.lens.x - 40, y: g0.lens.y - 20, width: 320, height: g0.lens.h + 40 } });
+  ok('held, its strength eases up to 0.042', Math.abs(heldK - 0.042) < 0.002, heldK);
+  const shift = (a, b) => { const n = Math.min(a.mins.length, b.mins.length); let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(a.mins[i] - b.mins[i])); return +m.toFixed(2); };
+  ok('held, the grid\'s lines seen through its rim have moved: bending, not shade (a line\'s own place is measured)', shift(rest, held) >= 0.4, { rest: rest.mins, held: held.mins, moved: shift(rest, held) });
+  // slide it across, look half way, and let go
+  const sizes = await page.evaluate(() => { window.__sizes = []; new MutationObserver(() => window.__sizes.push(document.documentElement.getAttribute('data-ba-size') || 'standard')).observe(document.documentElement, { attributes: true, attributeFilter: ['data-ba-size'] }); return true; });
+  const to = g0.b[1].c;
+  for (let i = 1; i <= 8; i++) { await page.mouse.move(g0.lens.c + (to - g0.lens.c) * i / 8 * 0.5, g0.lens.y + g0.lens.h / 2); await page.waitForTimeout(16); }
+  const mid = await geo();
+  await page.screenshot({ path: join(out, '12-lens-mid-drag.png'), clip: { x: g0.lens.x - 40, y: g0.lens.y - 20, width: 320, height: g0.lens.h + 40 } });
+  for (let i = 5; i <= 8; i++) { await page.mouse.move(g0.lens.c + (to - g0.lens.c) * i / 8 + 3, g0.lens.y + g0.lens.h / 2); await page.waitForTimeout(16); }
+  await page.mouse.up(); await page.waitForTimeout(1100);
+  const g1 = await geo();
+  // (the larger type moved the row: the picture is taken where the group is now)
+  await page.screenshot({ path: join(out, '12-lens-settled.png'), clip: { x: g1.b[0].c - g1.b[0].w / 2 - 44, y: g1.lens.y - 20, width: 320, height: g1.lens.h + 40 } });
+  const changes = await page.evaluate(() => window.__sizes);
+  ok('grabbed and slid, it follows the hand (half way at half way) and is still held', mid.lens.c > g0.lens.c + 8 && mid.lens.c < to - 8 && mid.k > 0.035 && mid.size === 'standard', { c: mid.lens.c, k: mid.k });
+  ok('let go, it settles over the nearest label, which is chosen once, and eases back to rest', g1.b[1].on && Math.abs(g1.lens.c - g1.b[1].c) < 1 && Math.abs(g1.k - 0.02) < 0.001 && g1.size === 'large' && changes.length === 1, { c: g1.lens.c, want: g1.b[1].c, k: g1.k, changes });
+  // back by a click on the label; a drag that is cancelled changes nothing; quick reversals end on the last
+  await page.locator('.rf-feed [data-ctl="size"] button', { hasText: /^Standard/ }).click(); await page.waitForTimeout(1000);
+  const g2 = await geo();
+  ok('a click on a label sends the lens there on its spring', g2.b[0].on && Math.abs(g2.lens.c - g2.b[0].c) < 1 && g2.size === 'standard', { c: g2.lens.c });
+  await page.mouse.move(g2.lens.c, g2.lens.y + g2.lens.h / 2); await page.mouse.down(); await page.mouse.move(g2.b[1].c, g2.lens.y + g2.lens.h / 2, { steps: 6 });
+  await page.evaluate(() => document.querySelector('.rf-feed [data-ctl="size"]').dispatchEvent(new PointerEvent('pointercancel', { bubbles: true })));
+  await page.mouse.up(); await page.waitForTimeout(900);
+  const g3 = await geo();
+  ok('a drag that is cancelled goes back and chooses nothing', g3.b[0].on && g3.size === 'standard' && Math.abs(g3.lens.c - g3.b[0].c) < 1.5, { size: g3.size, c: g3.lens.c });
+  for (const t of ['Larger', 'Standard', 'Larger', 'Standard', 'Larger']) { await page.locator('.rf-feed [data-ctl="size"] button', { hasText: new RegExp('^' + t) }).click(); await page.waitForTimeout(60); }
+  await page.waitForTimeout(1100);
+  const g4 = await geo();
+  ok('five quick reversals end on the last one, the lens over it', g4.b[1].on && g4.size === 'large' && Math.abs(g4.lens.c - g4.b[1].c) < 1.5, { c: g4.lens.c, want: g4.b[1].c });
+  await page.locator('.rf-feed [data-ctl="size"] button', { hasText: /^Standard/ }).click(); await page.waitForTimeout(900);
+  // "Glass that bends the light": off is the same glass, flat, at once
+  g0 = await geo();
+  const on = await lineAt();
+  await page.locator('.rf-feed [data-ctl="liquid"] button', { hasText: /^Off$/ }).click(); await page.waitForTimeout(700);
+  g0 = await geo();
+  const off = await lineAt();
+  await page.screenshot({ path: join(out, '12-lens-bending-off.png'), clip: { x: g0.lens.x - 40, y: g0.lens.y - 20, width: 320, height: g0.lens.h + 40 } });
+  ok('"Glass that bends the light" off reaches the renderer at once: the same lines are straight again', shift(on, off) >= 0.4 && (await page.evaluate(() => document.documentElement.getAttribute('data-ba-liquid'))) === 'off', { on: on.mins, off: off.mins, moved: shift(on, off) });
+  await page.locator('.rf-feed [data-ctl="liquid"] button', { hasText: /^On$/ }).click(); await page.waitForTimeout(500);
+  const on2 = await lineAt();
+  ok('and on again bends them again', shift(on2, off) >= 0.4, { moved: shift(on2, off) });
+
+  // ---- the liquid shape of the same lens (the liquid toggle's press, stretch and recovery; one piece of glass throughout)
+  const lensSel = '.rf-feed [data-ctl="size"] .rf-lens';
+  const trace = (ms) => page.evaluate(({ ms, lensSel }) => new Promise((res) => { const rows = []; const t0 = performance.now(); let el0 = null, swaps = 0; const f = () => { const l = document.querySelector(lensSel); if (l) { if (el0 && l !== el0) swaps++; el0 = l; const r = l.getBoundingClientRect(); rows.push({ t: Math.round(performance.now() - t0), c: +(r.left + r.width / 2).toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1), a: parseFloat(l.dataset.a), k: parseFloat(l.dataset.k) }); } if (performance.now() - t0 < ms) requestAnimationFrame(f); else res({ rows, swaps }); }; requestAnimationFrame(f); }), { ms, lensSel });
+  const span = (rows, key) => ({ min: Math.min(...rows.map((r) => r[key])), max: Math.max(...rows.map((r) => r[key])) });
+  const cropRest = async () => { const g = await geo(); return page.screenshot({ type: 'png', clip: { x: Math.round(g.b[0].c - g.b[0].w / 2) - 30, y: Math.round(g.lens.y) - 24, width: Math.round(g.b[1].c + g.b[1].w / 2 - (g.b[0].c - g.b[0].w / 2)) + 60, height: Math.round(g.lens.h) + 48 } }); };
+  const differing = (a, b) => page.evaluate(async ([x, y]) => { const load = async (b64) => { const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, c.width, c.height).data; }; const p = await load(x), q = await load(y); let n = 0, worst = 0; for (let i = 0; i < p.length; i += 4) { const d = Math.max(Math.abs(p[i] - q[i]), Math.abs(p[i + 1] - q[i + 1]), Math.abs(p[i + 2] - q[i + 2])); if (d > 0) n++; if (d > worst) worst = d; } return { n, worst, of: p.length / 4 }; }, [a.toString('base64'), b.toString('base64')]);
+  await page.mouse.move(700, 900); await page.waitForTimeout(900);
+  g0 = await geo();
+  const restPic = await cropRest();
+  const restPic2 = await cropRest();
+  // press and hold still: it swells on the demo's bounce (past its held size, then back to it), clears and lights; held still it is not as it rests
+  let tr = trace(1500);
+  await page.mouse.move(g0.lens.c, g0.lens.y + g0.lens.h / 2); await page.mouse.down(); await page.waitForTimeout(950);
+  const heldPic = await cropRest();
+  const heldGeo = await geo();
+  await page.waitForTimeout(700);
+  let got = await tr;
+  const pk = span(got.rows, 'h'), pa = span(got.rows, 'a');
+  const lateHeld = got.rows.filter((r) => r.t > 1000);
+  ok('pressed, it swells on the liquid toggle\'s bounce: past its held size (1.4 of the way), then back to 8 px a side larger, and stays so while held', pk.max > 46 + 16 * 1.2 && pk.max < 46 + 16 * 1.5 && Math.abs(lateHeld[lateHeld.length - 1].h - 62) < 0.8 && Math.abs(lateHeld[lateHeld.length - 1].w - (g0.lens.w + 16)) < 0.8 && pa.max > 1.2 && Math.abs(lateHeld[lateHeld.length - 1].a - 1) < 0.02, { peakH: pk.max, heldH: lateHeld[lateHeld.length - 1].h, heldW: lateHeld[lateHeld.length - 1].w, peakA: pa.max });
+  const restVsHeld = await differing(restPic, heldPic);
+  ok('held still it visibly differs from resting (larger, clearer, lit at the edge, bending more)', restVsHeld.n > 1500 && restVsHeld.worst > 40 && Math.abs(heldGeo.k - 0.042) < 0.002, restVsHeld);
+  await page.screenshot({ path: join(out, '13-press-held-still.png'), clip: { x: g0.lens.x - 60, y: g0.lens.y - 30, width: 340, height: g0.lens.h + 60 } });
+  // let go without moving: back through one small overshoot (smaller than rest once) to exactly the resting lens
+  tr = trace(1300);
+  await page.mouse.up(); await page.waitForTimeout(1350);
+  got = await tr;
+  const rel = span(got.rows, 'h');
+  const endRow = got.rows[got.rows.length - 1];
+  let dips = 0; for (let i = 1; i < got.rows.length; i++) if (got.rows[i - 1].h >= 46 && got.rows[i].h < 46 - 0.05) dips++;
+  ok('let go, its outline recovers with one restrained overshoot (once a little smaller than rest, never by more than 3 px) and ends at 46 exactly', rel.min < 46 - 0.3 && rel.min > 46 - 3 && dips === 1 && endRow.h === 46 && endRow.a === 0 && Math.abs(endRow.k - 0.02) < 0.0001 && Math.abs(endRow.w - g0.lens.w) < 0.05, { min: rel.min, dips, end: endRow });
+  const afterPic = await cropRest();
+  const same = await differing(restPic, afterPic), noise = await differing(restPic, restPic2);
+  ok('and at rest again it is the picture it was before, pixel for pixel', same.n <= noise.n && same.worst <= noise.worst, { after: same, twoPicturesOfRest: noise });
+  // tap the other label: the one lens gathers (swells at contact), stretches toward it, lands and settles on its width; one change
+  await page.evaluate(() => { window.__sizes = []; });
+  tr = trace(1700);
+  await page.mouse.move(g0.b[1].c, g0.lens.y + g0.lens.h / 2); await page.mouse.down(); await page.waitForTimeout(40);
+  const contact = await geo();
+  await page.mouse.up(); await page.waitForTimeout(1700);
+  got = await tr;
+  let g5 = await geo();
+  const flight = got.rows.filter((r) => r.a > 0.5);
+  // (held still and swollen it is (w + 16) by 62; on its way it is longer and thinner than that)
+  const stretched = Math.max(...flight.map((r) => r.w / Math.max(1, r.h))), restAspect = (g0.lens.w + 16) / 62;
+  let jump = 0; for (let i = 1; i < got.rows.length; i++) jump = Math.max(jump, Math.abs(got.rows[i].c - got.rows[i - 1].c));
+  const tapChanges = await page.evaluate(() => window.__sizes.slice());
+  ok('a tap on the other label: it answers at contact, travels as one piece (no jump, no second lens), longer along its way than at rest, and settles on the new label\'s width; one change', contact.lens.h > 46.5 && flight.length > 5 && jump < 45 && (await page.locator('.rf-feed [data-ctl="size"] .rf-lens').count()) === 1 && stretched > restAspect * 1.08 && g5.b[1].on && Math.abs(g5.lens.c - g5.b[1].c) < 1 && Math.abs(g5.lens.w - (g5.b[1].w + 8)) < 0.8 && g5.lens.h === 46 && tapChanges.length === 1, { atContact: contact.lens.h, flightFrames: flight.length, biggestStep: jump, aspect: [+restAspect.toFixed(2), +stretched.toFixed(2)], changes: tapChanges, redrawnGroups: got.swaps });
+  ok('the lens lived through the page being drawn again by that change (the group was rebuilt under it and it carried on)', got.swaps >= 1 && jump < 45, { rebuilt: got.swaps });
+  // a fast drag is longer and thinner than a slow one; a reversal answers from the shape it has; let go, it snaps to the nearest
+  g0 = await geo();
+  const y0 = g0.lens.y + g0.lens.h / 2, from = g0.lens.c, toward = g0.b[0].c;
+  await page.evaluate(() => { window.__sizes = []; });
+  await page.mouse.move(from, y0); await page.mouse.down(); await page.waitForTimeout(700);
+  tr = trace(900);
+  for (let i = 1; i <= 40; i++) { await page.mouse.move(from + (toward - from) * 0.45 * i / 40, y0); await page.waitForTimeout(18); }
+  got = await tr;
+  const slow = { w: span(got.rows.filter((r) => r.t > 200), 'w'), h: span(got.rows.filter((r) => r.t > 200), 'h') };
+  await page.waitForTimeout(400);
+  const stillGeo = await geo();
+  tr = trace(420);
+  for (let i = 1; i <= 5; i++) { await page.mouse.move(from + (toward - from) * (0.45 + 0.5 * i / 5), y0); await page.waitForTimeout(16); }
+  for (let i = 1; i <= 5; i++) { await page.mouse.move(from + (toward - from) * (0.95 - 0.6 * i / 5), y0); await page.waitForTimeout(16); }
+  await page.screenshot({ path: join(out, '13-fast-drag.png'), clip: { x: g0.b[0].c - g0.b[0].w / 2 - 60, y: g0.lens.y - 30, width: 340, height: g0.lens.h + 60 } });
+  got = await tr;
+  const fast = { w: span(got.rows, 'w'), h: span(got.rows, 'h') };
+  ok('a slow drag hardly changes its shape; a fast one makes it longer along its way and thinner across it', slow.w.max < stillGeo.lens.w * 1.05 && slow.h.min > stillGeo.lens.h * 0.95 && fast.w.max > stillGeo.lens.w * 1.07 && fast.h.min < stillGeo.lens.h * 0.94, { held: [stillGeo.lens.w, stillGeo.lens.h], slow, fast });
+  let rev = 0; for (let i = 1; i < got.rows.length; i++) rev = Math.max(rev, Math.abs(got.rows[i].w - got.rows[i - 1].w));
+  ok('reversed half way, the same piece answers from the shape it has (its length never jumps)', rev < 14 && got.swaps === 0, { biggestStepInLength: rev });
+  tr = trace(1500);
+  await page.mouse.up(); await page.waitForTimeout(1500);
+  got = await tr;
+  g5 = await geo();
+  const dragChanges = await page.evaluate(() => window.__sizes.slice());
+  const nearest = Math.abs((from + (toward - from) * 0.35) - g0.b[0].c) < Math.abs((from + (toward - from) * 0.35) - g0.b[1].c) ? 0 : 1;
+  ok('let go, it snaps to the nearest choice and ends as the resting lens; never more than one change', g5.b[nearest].on && Math.abs(g5.lens.c - g5.b[nearest].c) < 1 && g5.lens.h === 46 && Math.abs(g5.k - 0.02) < 0.0001 && dragChanges.length <= 1, { nearest: g5.b[nearest].t, changes: dragChanges, end: [g5.lens.w, g5.lens.h] });
+  // repeated presses: each is answered at once, none is lost, and it ends at rest
+  await page.locator('.rf-feed [data-ctl="size"] button', { hasText: /^Standard/ }).click(); await page.waitForTimeout(1100);
+  g0 = await geo();
+  await page.evaluate(() => { window.__sizes = []; });
+  tr = trace(1900);
+  for (let i = 0; i < 4; i++) { await page.mouse.move(g0.lens.c, g0.lens.y + g0.lens.h / 2); await page.mouse.down(); await page.waitForTimeout(70); await page.mouse.up(); await page.waitForTimeout(90); }
+  await page.waitForTimeout(1300);
+  got = await tr; g5 = await geo();
+  ok('four quick presses on the glass: it answers each, chooses nothing new, and ends exactly at rest', span(got.rows, 'h').max > 50 && g5.lens.h === 46 && g5.b[0].on && (await page.evaluate(() => window.__sizes.length)) === 0 && Math.abs(g5.k - 0.02) < 0.0001, { peak: span(got.rows, 'h').max, end: g5.lens.h });
+  // by key: the focus on a label, Enter chooses it, the lens goes there, one change
+  await page.locator('.rf-feed [data-ctl="size"] button', { hasText: /^Larger/ }).focus();
+  await page.keyboard.press('Enter'); await page.waitForTimeout(1300);
+  g5 = await geo();
+  ok('by key: Enter on a label chooses it once and the lens settles over it; the focus stays on that label', g5.b[1].on && Math.abs(g5.lens.c - g5.b[1].c) < 1 && (await page.evaluate(() => window.__sizes.length)) === 1 && (await page.evaluate(() => (document.activeElement?.textContent || '').trim())) === 'Larger', { changes: await page.evaluate(() => window.__sizes) });
+  await page.locator('.rf-feed [data-ctl="size"] button', { hasText: /^Standard/ }).click(); await page.waitForTimeout(1100);
+  // the composer's action (Knoll's tip) and the gear (Mario's squeeze): what is seen moves, what is pressed keeps still
+  const boxes = (sel) => page.evaluate((sel) => { const e = document.querySelector(sel), v = e.querySelector('.vis'); const r = e.getBoundingClientRect(), q = v.getBoundingClientRect(); return { hit: [r.left, r.top, r.width, r.height].map((n) => +n.toFixed(2)), vis: [q.width, q.height].map((n) => +n.toFixed(2)), transform: getComputedStyle(v).transform }; }, sel);
+  const gear0 = await boxes('.rf-gear');
+  const gb = await page.locator('.rf-gear').boundingBox();
+  await page.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2); await page.mouse.down(); await page.waitForTimeout(520);
+  const gear1 = await boxes('.rf-gear');
+  await page.screenshot({ path: join(out, '14-gear-pressed.png'), clip: { x: gb.x - 30, y: gb.y - 30, width: gb.width + 60, height: gb.height + 60 } });
+  await page.mouse.move(gb.x - 200, gb.y + 300); await page.mouse.up(); await page.waitForTimeout(520);
+  const gear2 = await boxes('.rf-gear');
+  ok('the gear pressed: its glass and picture draw in to 92 % together, its hit area does not move; slid off and let go it comes back and nothing happened', Math.abs(gear1.vis[0] / gear0.vis[0] - 0.92) < 0.006 && gear1.hit.join() === gear0.hit.join() && gear2.vis.join() === gear0.vis.join() && (await st(page)).title === 'Settings', { rest: gear0.vis, pressed: gear1.vis, after: gear2.vis });
+  await page.evaluate(() => window.__GALLERY.hud.card.close(true)); await page.waitForTimeout(200);
+  await page.evaluate(() => window.__GALLERY.hud.card.show({ kind: 'menu', data: { page: 'menu' }, plain: { title: 'Menu' } })); await page.waitForTimeout(600);
+  const go0 = await boxes('.rf-go');
+  const ob = await page.locator('.rf-go').boundingBox();
+  await page.mouse.move(ob.x + ob.width / 2, ob.y + ob.height / 2); await page.waitForTimeout(450);
+  const goHover = await boxes('.rf-go');
+  await page.mouse.down(); await page.waitForTimeout(520);
+  const go1 = await boxes('.rf-go');
+  await page.screenshot({ path: join(out, '14-action-pressed.png'), clip: { x: ob.x - 40, y: ob.y - 30, width: ob.width + 80, height: ob.height + 60 } });
+  await page.mouse.move(ob.x - 300, ob.y + 400); await page.mouse.up(); await page.waitForTimeout(520);
+  const go2 = await boxes('.rf-go');
+  const stillOpen = (await st(page)).open;
+  // (tipped 25 degrees about its width at 0.975: its seen height is 0.975 x cos 25 = 0.884 of rest, a little more with the perspective)
+  ok('the composer\'s action: 0.975 under the pointer; pressed it tips about its width (25 degrees) with its glass, its hit area still; slid off and let go, nothing started', Math.abs(goHover.vis[0] / go0.vis[0] - 0.975) < 0.006 && /matrix3d/.test(go1.transform) && go1.vis[1] / go0.vis[1] < 0.93 && go1.vis[1] / go0.vis[1] > 0.84 && go1.hit.join() === go0.hit.join() && go2.vis.join() === go0.vis.join() && stillOpen, { rest: go0.vis, hover: goHover.vis, pressed: go1.vis, transform: go1.transform.slice(0, 60) });
+  // the dropdown's glass deepens when it is pointed at and again when it is in use; left alone it is as it was
+  const bendOf = (sel) => page.evaluate((sel) => parseFloat(document.querySelector(sel)?.dataset.bend ?? '0') || 0, sel);
+  const pb = await page.locator('.rf-pill').boundingBox();
+  const pill0 = await bendOf('.rf-pill .vis');
+  await page.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2); await page.waitForTimeout(500);
+  const pillHover = await bendOf('.rf-pill .vis');
+  await page.mouse.down(); await page.waitForTimeout(450);
+  const pillDown = await boxes('.rf-pill');
+  await page.mouse.up(); await page.waitForTimeout(550);
+  const pillOpen = await bendOf('.rf-pill .vis');
+  await page.screenshot({ path: join(out, '14-dropdown-open.jpg'), type: 'jpeg', quality: 88 });
+  await page.keyboard.press('Escape'); await page.mouse.move(700, 900); await page.locator('.rf-nav').first().focus(); await page.waitForTimeout(700);
+  const pillAfter = await page.evaluate(() => document.querySelector('.rf-pill .vis').hasAttribute('data-bend'));
+  ok('the dropdown: deeper glass under the pointer (+0.75), deeper again in use (+1.33), squeezed to 92 % when pressed; left alone, exactly as before', pill0 === 0 && Math.abs(pillHover - 0.75) < 0.03 && Math.abs(pillOpen - 1.33) < 0.03 && Math.abs(pillDown.vis[0] / pb.width - 0.92) < 0.01 && !pillAfter, { rest: pill0, hover: pillHover, open: pillOpen, pressed: pillDown.vis });
+  await page.evaluate(() => window.__GALLERY.hud.card.close(true)); await page.waitForTimeout(200);
 
   // ---- a change of style with a page open keeps the page and the focus
   await page.evaluate(() => window.__GALLERY.hud.card.show({ kind: 'menu', data: { page: 'gear' }, plain: { title: 'Menu' } })); await page.waitForTimeout(250);
@@ -161,12 +385,12 @@ try {
   page = await open(ctx, 'today-body');
   await page.evaluate(() => window.__GALLERY.arms(0)); await page.waitForTimeout(1700);
   await page.evaluate(() => window.__GALLERY.arms(1)); await page.waitForTimeout(350);
-  const ring = await page.evaluate(() => !!document.querySelector('.rf-act .ba-hold.is-on'));
+  const ring = await page.evaluate(() => !!document.querySelector('.rf-go[data-primary] .ba-hold.is-on'));
   await page.screenshot({ path: join(out, '06-arms-held.jpg'), type: 'jpeg', quality: 88 });
   await page.evaluate(() => window.__GALLERY.arms(0)); await page.waitForTimeout(600);
   const still = (await st(page)).card;
   await page.evaluate(() => window.__GALLERY.arms(1)); await page.waitForTimeout(1400);
-  ok('both arms raised fills a ring round the one action; lowering them cancels; held, it starts', ring && still === 'today' && (await st(page)).card === 'none', { ring, still });
+  ok('both arms raised fills a ring round the composer\'s small action; lowering them cancels; held, it starts', ring && still === 'today' && (await st(page)).card === 'none', { ring, still });
   await page.close();
   for (const [board, title, action, want] of [['ending', 'Today\'s swim', 'Done for now', 'frame'], ['notice', 'Make a little room', 'Ready', 'solo'], ['plain', 'Welcome back', null, 'solo'], ['credits', 'Credits', 'Back to the bay', 'nav'], ['log', 'The log', 'Back to the bay', 'nav']]) {
     page = await open(ctx, board);
@@ -180,7 +404,7 @@ try {
       await page.keyboard.press('4'); await page.keyboard.press('2'); await page.waitForTimeout(150);
       const picks = await page.evaluate(() => Array.from(document.querySelectorAll('.rf-feed [aria-pressed="true"]')).map((b) => b.textContent));
       ok('the ending: 1 to 5 answers how it felt, then how hard it was', picks.join('|') === 'Good|Light', picks);
-      await page.locator('.rf-act').click(); await page.waitForTimeout(250);
+      await page.locator('.rf [data-primary]').click(); await page.waitForTimeout(250);
       ok('the ending: its one action closes it', (await st(page)).card === 'none');
     }
     await page.close();
@@ -192,10 +416,10 @@ try {
   page = await open(touch, 'today');
   await nav(page, 'Help').tap(); await page.waitForTimeout(300);
   s = await st(page);
-  const hov = await page.evaluate(() => getComputedStyle(document.querySelector('.rf-nav'), '::before').opacity);
-  ok('touch: a tap goes there, and nothing is left looking hovered', s.title === 'Help' && s.chosen === 'Help' && hov === '0', { title: s.title, hov });
-  await page.locator('.rf-act').tap(); await page.waitForTimeout(300);
-  ok('touch: a tap on the one action goes back to the bay', (await st(page)).card === 'none');
+  ok('touch: a tap goes there', s.title === 'Help' && s.chosen === 'Help', { title: s.title });
+  await nav(page, 'Today').tap(); await page.waitForTimeout(500);
+  await page.locator('.rf-go').tap(); await page.waitForTimeout(300);
+  ok('touch: a tap on the one action starts', (await st(page)).card === 'none');
   await page.screenshot({ path: join(out, '08-touch-1180x820.jpg'), type: 'jpeg', quality: 88 });
   await touch.close();
 
@@ -206,7 +430,7 @@ try {
     page = await open(c, 'gear');
     const fit = await page.evaluate(() => {
       const inWin = (e) => { const r = e.getBoundingClientRect(); return r.width === 0 || (r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5); };
-      const all = Array.from(document.querySelectorAll('.rf [data-glass], .rf-nav, .rf-act, .rf-back, .rf-hit[aria-label="Settings"]')).filter((e) => e.getBoundingClientRect().width > 0);
+      const all = Array.from(document.querySelectorAll('.rf [data-glass], .rf-nav, .rf-go, .rf-back, .rf-hit[aria-label="Settings"]')).filter((e) => e.getBoundingClientRect().width > 0 && !e.closest('.rf-feed, .rf-side'));
       const row = document.querySelector('.rf-row h3');
       const shown = (e) => e.getBoundingClientRect().width > 0;
       return { inside: all.every(inWin), compact: !!document.querySelector('.rf.compact'), right: window.__GALLERY.shell.composition.side, controls: Array.from(document.querySelectorAll('.rf [data-ctl]')).filter(shown).length, scale: +window.__GALLERY.shell.unit().toFixed(3), rowPx: row ? +(parseFloat(getComputedStyle(row).fontSize) * window.__GALLERY.shell.unit()).toFixed(1) : 0 };
@@ -221,6 +445,24 @@ try {
   const lg = await page.evaluate(() => ({ k: getComputedStyle(document.querySelector('.rf-art')).getPropertyValue('--rf-k').trim(), row: parseFloat(getComputedStyle(document.querySelector('.rf-row h3')).fontSize), motion: getComputedStyle(document.querySelector('.rf')).transitionDuration, coat: getComputedStyle(document.querySelector('.rf-hit'), '::before').transitionDuration }));
   ok('the larger reading size makes a pane\'s words a fifth larger', lg.k === '1.2' && lg.row > 20, lg);
   ok('less motion asked for: nothing in the view eases or fades', /^0s/.test(lg.motion) && /^0s/.test(lg.coat), { motion: lg.motion, coat: lg.coat });
+  // less motion: the lens still says it is pressed (it clears and lights) and still says what is chosen, with no swell and no travel
+  {
+    const lensNow = () => page.evaluate(() => { const g = document.querySelector('.rf-feed [data-ctl="size"]'); const l = g.querySelector('.rf-lens'), r = l.getBoundingClientRect(); const bs = Array.from(g.querySelectorAll('button')).map((e) => { const q = e.getBoundingClientRect(); return { c: q.left + q.width / 2, on: e.getAttribute('aria-pressed') === 'true' }; }); return { c: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, a: parseFloat(l.dataset.a), k: parseFloat(l.dataset.k), bs }; });
+    await page.locator('.rf-feed [data-ctl="size"]').scrollIntoViewIfNeeded(); await page.waitForTimeout(500);
+    const r0 = await lensNow();
+    const onI = r0.bs.findIndex((b) => b.on), offI = onI === 0 ? 1 : 0;
+    await page.evaluate(() => { window.__sizes = []; new MutationObserver(() => window.__sizes.push(document.documentElement.getAttribute('data-ba-size') || 'standard')).observe(document.documentElement, { attributes: true, attributeFilter: ['data-ba-size'] }); });
+    await page.mouse.move(r0.c, r0.y); await page.mouse.down(); await page.waitForTimeout(500);
+    const r1 = await lensNow();
+    await page.mouse.up(); await page.waitForTimeout(500);
+    const r2 = await lensNow();
+    await page.mouse.move(r0.bs[offI].c, r0.y); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(120);
+    const r3 = await lensNow();
+    await page.waitForTimeout(600);
+    const r4 = await lensNow();
+    const n = await page.evaluate(() => window.__sizes.length);
+    ok('less motion asked for: pressed, the lens keeps its size and still answers (clearer, lit, bending more); a tap puts it over the new label at once, no travel, one change', Math.abs(r1.h - r0.h) < 0.2 && Math.abs(r1.w - r0.w) < 0.2 && r1.a > 0.9 && r1.k > 0.04 && r2.a < 0.02 && r3.bs[offI].on && Math.abs(r3.c - r3.bs[offI].c) < 1.5 && Math.abs(r4.h - r0.h) < 0.2 && r4.a === 0 && n === 1, { rest: [r0.w, r0.h], pressed: [r1.w, r1.h, r1.a, r1.k], after: r2.a, tapped: [r3.c, r3.bs[offI].c], changes: n });
+  }
   await page.screenshot({ path: join(out, '10-large-text.jpg'), type: 'jpeg', quality: 88 });
   await big.close();
 
@@ -231,12 +473,65 @@ try {
   await page.goto(`${url}/src/arcade/ui/gallery/index.html?board=today&bare=1&glass=reference&bg=dark&motion=0`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__GALLERY && window.__GALLERY.ready(), null, { timeout: 30000 });
   await page.waitForTimeout(800);
-  const fb = await page.evaluate(() => ({ drawn: document.documentElement.getAttribute('data-ba-glass-draw'), pane: getComputedStyle(document.querySelector('.rf-pane:not(.clear)')).backgroundImage !== 'none', open: !!document.querySelector('.ba-shell.is-on .rf'), act: getComputedStyle(document.querySelector('.rf-act')).backgroundImage !== 'none', said: Array.from(document.querySelectorAll('.ba-layer, .ba-layer *')).some((e) => /stand-in/.test(getComputedStyle(e, '::after').content + getComputedStyle(e, '::before').content)) }));
+  const fb = await page.evaluate(() => ({ drawn: document.documentElement.getAttribute('data-ba-glass-draw'), pane: getComputedStyle(document.querySelector('.rf-pane:not(.clear)')).backgroundImage !== 'none', open: !!document.querySelector('.ba-shell.is-on .rf'), act: getComputedStyle(document.querySelector('.rf-lens')).backgroundColor !== 'rgba(0, 0, 0, 0)', said: Array.from(document.querySelectorAll('.ba-layer, .ba-layer *')).some((e) => /stand-in/.test(getComputedStyle(e, '::after').content + getComputedStyle(e, '::before').content)) }));
   ok('with no WebGPU the view still works, on the source\'s CSS coating, and says it is a stand-in', fb.drawn === 'fallback' && fb.pane && fb.open && fb.act && fb.said, fb);
   await nav(page, 'Animals').click(); await page.waitForTimeout(250);
   ok('and its navigation works there too', (await st(page)).title === 'Animals');
   await page.screenshot({ path: join(out, '11-css-fallback.jpg'), type: 'jpeg', quality: 88 });
   await none.close();
+  // ---- the composer's text field: a real one that narrows the list; its well deepens when pointed at and when typed in
+  const late = await browser.newContext({ viewport: { width: 1535, height: 1024 }, deviceScaleFactor: 1 });
+  {
+    const pg = await open(late, 'log');
+    await pg.mouse.move(700, 900); await pg.waitForTimeout(500);
+    const lead = async () => { const b = await pg.locator('.rf-pane[data-glass="panel0"]').boundingBox(); return pg.screenshot({ type: 'png', clip: { x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) } }); };
+    const same = (a, b) => pg.evaluate(async ([x, y]) => { const load = async (b64) => { const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, c.width, c.height).data; }; const p = await load(x), q = await load(y); let n = 0, worst = 0; for (let i = 0; i < p.length; i += 4) { const d = Math.max(Math.abs(p[i] - q[i]), Math.abs(p[i + 1] - q[i + 1]), Math.abs(p[i + 2] - q[i + 2])); if (d > 0) n++; if (d > worst) worst = d; } return { n, worst }; }, [a.toString('base64'), b.toString('base64')]);
+    const now = () => pg.evaluate(() => { const box = document.querySelector('.rf-composer.typing'); const inp = box.querySelector('input'); return { shown: Array.from(document.querySelectorAll('.rf-feed > .rf-row')).filter((r) => !r.hidden && !r.classList.contains('rf-none')).length, none: (document.querySelector('.rf-feed .rf-none')?.textContent || '').trim(), clear: !!document.querySelector('.rf-clear') && !document.querySelector('.rf-clear').hidden, card: window.__GALLERY.hud.card.open, bend: parseFloat(box.dataset.bend ?? '0') || 0, has: box.hasAttribute('data-bend'), value: inp.value, real: inp.tagName === 'INPUT' && !inp.readOnly && !inp.disabled, focus: document.activeElement === inp, heard: window.__heard || 0 }; });
+    await pg.evaluate(() => { window.__heard = 0; window.addEventListener('keydown', () => { window.__heard++; }); });
+    const rest1 = await lead(), rest2 = await lead();
+    const f0 = await now();
+    const fb = await pg.locator('.rf-composer.typing').boundingBox();
+    await pg.mouse.move(fb.x + 60, fb.y + fb.height / 2); await pg.waitForTimeout(500);
+    const hov = await now();
+    await pg.mouse.down(); await pg.mouse.up(); await pg.waitForTimeout(500);
+    const foc = await now();
+    await pg.screenshot({ path: join(out, '15-field-focused.png'), clip: { x: fb.x - 20, y: fb.y - 20, width: fb.width + 40, height: fb.height + 40 } });
+    ok('the text field is a real one; its well is nothing at rest, deeper when pointed at (0.45) and deeper again with the caret in it (1)', f0.real && !f0.has && Math.abs(hov.bend - 0.45) < 0.03 && Math.abs(foc.bend - 1) < 0.03 && foc.focus, { rest: f0.bend, hover: hov.bend, focus: foc.bend });
+    const word = await pg.evaluate(() => { const r = Array.from(document.querySelectorAll('.rf-feed > .rf-row')).filter((e) => !e.hidden); const t = (r[Math.min(2, r.length - 1)].textContent || '').match(/[A-Za-z]{5,}/); return t ? t[0] : ''; });
+    await pg.keyboard.type(word, { delay: 20 }); await pg.waitForTimeout(200);
+    const typed = await now();
+    ok('typing narrows the list to the rows that hold the words, and a way to clear it appears', !!word && typed.value === word && typed.shown >= 1 && typed.shown < f0.shown && typed.clear && typed.card === 'log', { word, before: f0.shown, after: typed.shown });
+    await pg.keyboard.type(' m p n', { delay: 20 }); await pg.waitForTimeout(150);
+    const keys = await now();
+    ok('the game\'s own keys are only letters while typing: they go into the field, the page stays, nothing behind it hears them', keys.value === `${word} m p n` && keys.card === 'log' && keys.heard === 0, { value: keys.value, heard: keys.heard });
+    await pg.keyboard.press('Meta+A'); await pg.keyboard.type('zzqqxx', { delay: 15 }); await pg.waitForTimeout(200);
+    const none = await now();
+    ok('words that nothing holds: the list says so plainly', none.shown === 0 && /Nothing here holds/.test(none.none), none.none);
+    await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
+    const esc1 = await now();
+    ok('Esc clears what was typed first, and the page stays open', esc1.value === '' && esc1.shown === f0.shown && esc1.card === 'log' && !esc1.clear, { value: esc1.value, shown: esc1.shown, card: esc1.card });
+    await pg.keyboard.type(word.slice(0, 4), { delay: 15 }); await pg.locator('.rf-clear').click(); await pg.waitForTimeout(200);
+    const cleared = await now();
+    ok('the clear button empties it and leaves the caret in the field', cleared.value === '' && cleared.focus && cleared.shown === f0.shown, cleared);
+    await pg.locator('.rf-nav').nth(4).focus(); await pg.mouse.move(700, 900); await pg.waitForTimeout(900);
+    const left = await now();
+    const after = await lead();
+    const d = await same(rest1, after), noise = await same(rest1, rest2);
+    ok('left alone, the field and the pane it lies on are exactly as they were: no depth left over, the same picture pixel for pixel', !left.has && d.n <= noise.n && d.worst <= noise.worst, { after: d, twoPicturesOfRest: noise });
+    await pg.close();
+  }
+  // ---- at play: a piece of the display that moves gives a little at its rim, and is itself again when it stops
+  {
+    const pg = await open(late, 'play');
+    await pg.waitForTimeout(900);
+    const deep = () => pg.evaluate(() => window.__GALLERY.glass.compositor.deepest);
+    const d0 = await deep();
+    const moved = await pg.evaluate(() => new Promise((res) => { const m = Array.from(document.querySelectorAll('.ba-mark')).find((e) => { const sp = e.querySelector('span'); return sp && sp.getBoundingClientRect().width > 6; }); if (!m) { res(null); return; } const base = m.style.transform; const t0 = performance.now(); let peak = 0; const f = () => { const t = performance.now() - t0; if (t < 520) { m.style.transform = `${base} translate(${Math.round(t * 0.5)}px, 0px)`; peak = Math.max(peak, window.__GALLERY.glass.compositor.deepest); requestAnimationFrame(f); } else { res({ peak, kept: m.style.transform !== base }); } }; requestAnimationFrame(f); }));
+    await pg.waitForTimeout(1500);
+    const d1 = await deep();
+    ok('at play, a marker carried across the bay bends more at its rim while it moves (up to 0.8) and not at all once it is still', d0 === 0 && !!moved && moved.peak > 0.5 && moved.peak <= 0.81 && d1 === 0, { before: d0, moving: moved, after: d1 });
+    await pg.close();
+  }
   ok('no page error in the whole run', errors.length === 0, errors.slice(0, 5));
 } catch (e) { ok('the run finished', false, String(e).slice(0, 500)); }
 await browser.close();
