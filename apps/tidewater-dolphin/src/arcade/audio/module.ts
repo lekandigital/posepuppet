@@ -140,9 +140,50 @@ export default defineModule({
       }
       audio.core.hold(paused);
       audio.frame(dt, l);
+      if (probing) tapeFrame(dt, l);
     };
 
-    const onEvent = (ev: Envelope): void => { audio?.onEvent(ev as unknown as { type: string; t: number; ms: number; data: unknown }); };
+    // ---- ?soundProbe: a tape of what the sound was told (events, telemetry, the listener, twenty times a second)
+    // and what it did with it, published on the bus every five seconds as `audio:tape` and `audio:probe`. A
+    // harness run keeps the whole bus (events.json), so any owner's policy played with &soundProbe leaves a
+    // record this sound can be measured from and rendered again offline (listen/render.ts, make/tape.mjs).
+    const KEEP = ['mode', 'phase', 'kmh', 'height', 'engine', 'starting', 'power', 'rev', 'rpm', 'engineRpm', 'load', 'planing', 'spray', 'waterDrag', 'view', 'u', 'wet', 'rowing', 'stalled', 'g'];
+    const tape = { frames: [] as unknown[], events: [] as unknown[], t0: -1, since: 0, nextFrame: 0, onsets: 0 };
+    const tapeFrame = (dt: number, l: Listener): void => {
+      if (tape.t0 < 0) tape.t0 = k.time.t;
+      const t = Math.round((k.time.t - tape.t0) * 1000) / 1000;
+      tape.since += dt; tape.nextFrame -= dt;
+      if (tape.nextFrame <= 0) {
+        tape.nextFrame = 0.05;
+        const c = world.craft();
+        const pick: Record<string, unknown> = {};
+        if (c) { for (const key of KEEP) if (c.t[key] !== undefined) pick[key] = c.t[key]; const air = c.t.air as Record<string, unknown> | undefined; if (air) pick.air = { kmh: air.kmh }; }
+        const r3 = (v: number): number => Math.round(v * 100) / 100;
+        const blocks: Record<string, unknown> = {};
+        const bird = world.block('bird'); if (bird) blocks.bird = bird;
+        const flight = world.block('flight'); if (flight) blocks.flight = { damage: flight.damage, buffet: flight.buffet };
+        const course = world.block('flyCourse'); if (course && Array.isArray(course.ghosts) && course.ghosts.length) blocks.flyCourse = { ghosts: course.ghosts };
+        const cur = world.block('current'); if (cur && cur.luma) blocks.current = { luma: cur.luma };
+        tape.frames.push({ t, craft: c ? { id: c.id, kind: c.kind, t: pick, pos: { x: r3(c.pos.x), y: r3(c.pos.y), z: r3(c.pos.z) }, vel: { x: r3(c.vel.x), y: r3(c.vel.y), z: r3(c.vel.z) } } : null, blocks,
+          listener: { x: r3(l.x), y: r3(l.y), z: r3(l.z), vx: r3(l.vx), vy: r3(l.vy), vz: r3(l.vz), fx: r3(l.fx), fz: r3(l.fz), underwater: l.underwater, depth: r3(l.depth) }, paused });
+      }
+      if (tape.since >= 5) {
+        tape.since = 0;
+        const emit = k.bus.emit.bind(k.bus) as unknown as (type: string, data: unknown) => void;
+        emit('audio:tape', { to: t, frames: tape.frames, events: tape.events });
+        tape.frames = []; tape.events = [];
+        const res = onset ? onset.results.slice(tape.onsets) : [];
+        tape.onsets = onset ? onset.results.length : 0;
+        emit('audio:probe', { t, state: api.state(), onsets: res, heard: audio ? audio.heard.slice(-60).map((h) => [h.id, h.by, Math.round(h.lateMs * 10) / 10]) : [], memory: (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null });
+      }
+    };
+
+    const onEvent = (ev: Envelope): void => {
+      const type = ev.type as string;
+      if (type === 'audio:tape' || type === 'audio:probe') return;
+      if (probing && tape.t0 >= 0) tape.events.push([Math.round((k.time.t - tape.t0) * 1000) / 1000, type, ev.data]);
+      audio?.onEvent(ev as unknown as { type: string; t: number; ms: number; data: unknown });
+    };
 
     if (!silent) {
       k.sound.attach({ onEvent, update: frame, setMuted: (m) => { seamMuted = m; }, dispose: () => { audio?.core.output(false, 0.05); } });

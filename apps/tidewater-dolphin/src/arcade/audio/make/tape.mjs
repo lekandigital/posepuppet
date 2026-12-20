@@ -1,0 +1,53 @@
+#!/usr/bin/env node
+// From a harness run played with &soundProbe to what the sound did in it.
+//
+//   node src/arcade/audio/make/tape.mjs <run folder or events.json> [--tape=<out tape.json>]
+//
+// Reads the run's whole bus (events.json: the harness keeps it for every run), takes the
+// `audio:tape` and `audio:probe` events the sound's adapter published, and prints: how late each
+// confirmation was scheduled and rendered against the 150 ms target, by event; the sources, nodes
+// and page memory over the run; anything that arrived that sound had not been told about. With
+// --tape it writes the telemetry tape for an offline render (make/render.mjs --tape=...).
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const src = process.argv[2];
+if (!src) { console.error('usage: tape.mjs <run folder or events.json> [--tape=out.json]'); process.exit(2); }
+const file = statSync(src).isDirectory() ? join(src, 'events.json') : src;
+const raw = JSON.parse(readFileSync(file, 'utf8'));
+const events = Array.isArray(raw) ? raw : raw.events ?? raw.bus ?? [];
+const tapes = events.filter((e) => e.type === 'audio:tape'), probes = events.filter((e) => e.type === 'audio:probe');
+if (!probes.length) { console.error(`no audio:probe events in ${file}: was the run played with &soundProbe, and is the sound in the tree?`); process.exit(1); }
+
+const frames = [], evs = [];
+for (const t of tapes) { frames.push(...t.data.frames); evs.push(...t.data.events); }
+const seconds = frames.length ? frames[frames.length - 1].t : 0;
+
+// ---- lateness
+const onsets = probes.flatMap((p) => p.data.onsets ?? []);
+const by = new Map();
+for (const o of onsets) { if (!by.has(o.type)) by.set(o.type, []); by.get(o.type).push(o); }
+const pct = (a, q) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : null; };
+const rows = [...by.entries()].map(([type, list]) => {
+  const sched = list.map((o) => o.scheduledMs), rend = list.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs);
+  return { event: type, n: list.length, scheduledMedianMs: pct(sched, 0.5), scheduledMaxMs: Math.max(...sched), renderedMedianMs: pct(rend, 0.5), renderedP95Ms: pct(rend, 0.95), renderedMaxMs: rend.length ? Math.max(...rend) : null, over150: rend.filter((x) => x > 150).length, unmeasured: list.length - rend.length };
+}).sort((a, b) => b.n - a.n);
+const last = probes[probes.length - 1].data, first = probes[0].data;
+const census = probes.map((p) => ({ t: p.data.t, sources: p.data.state.sources, nodes: p.data.state.nodes, shots: p.data.state.shots, loops: p.data.state.loops, heapMB: p.data.memory ? Math.round(p.data.memory / 1048576) : null }));
+const report = {
+  run: src, seconds: Math.round(seconds), probes: probes.length, frames: frames.length, events: evs.length,
+  device: last.state.device, sampleRate: last.state.sampleRate, own: last.state.own, silent: last.state.silent,
+  lateness: rows,
+  all: { n: onsets.length, renderedMedianMs: pct(onsets.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs), 0.5), renderedP95Ms: pct(onsets.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs), 0.95), over150: onsets.filter((o) => o.renderedMs !== null && o.renderedMs > 150).length },
+  census: { first: census[0], last: census[census.length - 1], maxSources: Math.max(...census.map((c) => c.sources)), maxNodes: Math.max(...census.map((c) => c.nodes)), series: census.filter((_, i) => i % Math.max(1, Math.floor(census.length / 12)) === 0) },
+  startedAndEnded: { started: last.state.started, ended: last.state.ended },
+  parts: { seaplane: last.state.seaplane, music: last.state.music, underwater: last.state.underwater, animals: last.state.animals, rowing: last.state.rowing, voice: last.state.voice },
+  firstState: { phase: first.state.phase, running: first.state.running },
+};
+console.log(JSON.stringify(report, null, 1));
+const tapeOut = (process.argv.find((a) => a.startsWith('--tape=')) ?? '').slice(7);
+if (tapeOut) {
+  if (existsSync(tapeOut)) { console.error(`REFUSED: ${tapeOut} exists`); process.exit(1); }
+  writeFileSync(tapeOut, JSON.stringify({ seconds, events: evs, frames }));
+  console.error(`tape: ${frames.length} frames, ${evs.length} events, ${seconds} s -> ${tapeOut}`);
+}

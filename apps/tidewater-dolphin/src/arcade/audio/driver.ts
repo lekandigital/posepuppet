@@ -197,6 +197,8 @@ export const SILENT: Record<string, string> = {
   'breach:round': 'Keel-era side game; the leap itself has its sounds.',
   'craft:refuse': 'Being refused is said in the prompt; a sound would scold.',
   'fly:lap:start': 'Crossing the line starts a clock the interface shows.',
+  'audio:tape': 'The sound\'s own record of what it was told, published only under ?soundProbe for the harness to keep.',
+  'audio:probe': 'The sound\'s own measurements, published only under ?soundProbe for the harness to keep.',
 };
 const SILENT_BY_DESIGN = new Set(Object.keys(SILENT));
 

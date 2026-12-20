@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tidewater sound: the listening page</title>
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="./listen.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Tidewater sound</h1>
+    <p class="sub">Everything the arcade layer can play, through the same driver the game uses. Ten minutes: start the sound, run the sequences marked <b>first</b>, then the A/B pairs, and write a word beside anything that is wrong.</p>
+  </div>
+  <div class="bar">
+    <button id="start" class="primary">Start sound</button>
+    <button id="stop" disabled>Stop</button>
+    <label class="pick">Theme <select id="theme"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+    <div class="meter" title="Level at the output, loudest of the last half second"><i id="level"></i></div>
+    <span id="status" class="mono">not started</span>
+  </div>
+</header>
+<main>
+  <section id="settings"><h2>Settings <small>the ones the game's gear sheet has, and each one works</small></h2><div class="grid" id="controls"></div></section>
+  <section><h2>Sequences <small>events and telemetry in order and on time, as the game publishes them</small></h2><div id="now" class="now" hidden></div><div id="sequences"></div></section>
+  <section><h2>A/B at matched level <small>what ships against its runner-up, both at the same loudness</small></h2><div id="ab"></div></section>
+  <section><h2>Every sound <small id="count"></small></h2>
+    <p class="legend"><span class="kind approximation">approximation</span> synthesised, generated, or a recording of something else standing in &nbsp; <span class="kind related">related</span> a named relative's recording (none yet) &nbsp; <span class="kind authentic">authentic</span> the thing itself (none yet) &nbsp; <span class="kind speculative">speculative</span> nobody knows</p>
+    <div id="sounds"></div></section>
+  <section><h2>Your notes</h2><p><button id="copy">Copy all notes</button> <button id="save">Download notes</button> <span id="saved" class="mono"></span></p><p class="sub">Notes are kept in this browser only. Nothing leaves the machine.</p></section>
+</main>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
