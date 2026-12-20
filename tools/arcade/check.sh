@@ -5,6 +5,8 @@
 #   tools/arcade/check.sh             the mechanical checks (about a minute)
 #   tools/arcade/check.sh --smoke     then the short smoke scenario by body (a Regular player swims the tour: about a minute and a half)
 #   tools/arcade/check.sh --play      then the body policies (tour, Breach, both rowing boats, the kernel seams); each takes a play slot
+#   tools/arcade/check.sh --pipeline  then the harness itself, end to end, against the lab's fixture (a stand-in game, its own
+#                                     folder and servers; needs Chrome and ffmpeg, no game server and no play slot; three minutes)
 #
 # --smoke and --play need the game served: TIDEWATER_URL, or this worktree's dev server
 # (tools/arcade/dev-server.sh). Box first: `tools/playtest/box.sh check --smoke` copies the
@@ -19,7 +21,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 while IFS='=' read -r k v; do [[ "$k" =~ ^[A-Z][A-Z0-9_]*$ ]] || continue; if eval "[ -z \"\${$k+x}\" ]"; then printf -v "$k" '%s' "$v"; fi; done < "$HERE/limits.env"
 ROOT="$(cd "$HERE/../.." && pwd)"
 APP="$ROOT/apps/tidewater-dolphin"
-PLAY=0; SMOKE=0; for a in "$@"; do case "$a" in --play) PLAY=1 ;; --smoke) SMOKE=1 ;; *) echo "check.sh: unknown argument $a" >&2; exit 2 ;; esac; done
+PLAY=0; SMOKE=0; PIPE=0; for a in "$@"; do case "$a" in --play) PLAY=1 ;; --smoke) SMOKE=1 ;; --pipeline) PIPE=1 ;; *) echo "check.sh: unknown argument $a" >&2; exit 2 ;; esac; done
 LOG="$(mktemp -d "${TMPDIR:-/tmp}/tw-check.XXXXXX")"
 FAILED=0; RAN=0; CHECKS=0; T_START=$SECONDS; BODY="not asked for (--smoke, --play)"; NOTES=""
 row() { printf '%-4s %-34s %s\n' "$1" "$2" "$3"; }
@@ -67,6 +69,8 @@ else row ok 'worktree output' "${OUT_MB:-0} MB in .local/ (limit ${TW_WORKTREE_O
 [ -d "$APP/dist" ] && { FAILED=$(( FAILED + 1 )); row FAIL 'no kept build' "apps/tidewater-dolphin/dist exists ($(du -sh "$APP/dist" | cut -f1)): delete it"; }
 
 MECH_RAN=$RAN; MECH_FAILED=$FAILED; T_MECH=$(( SECONDS - T_START ))
+# the harness against its own fixture (09): nothing of the game is touched; everything it makes is kept in a folder of its own
+if [ "$PIPE" = 1 ] && [ -f "$ROOT/tools/playtest/tests/lab-pipeline.mjs" ]; then run 'lab: the harness end to end' "$ROOT" node tools/playtest/tests/lab-pipeline.mjs "--dir=$LOG/pipeline"; fi
 NN="$(basename "$ROOT" | sed -n 's/^\([0-9][0-9]\)-.*/\1/p')"
 URL="${TIDEWATER_URL:-http://127.0.0.1:$(( 5200 + 10#${NN:-0} ))}"
 if [ "$SMOKE" = 1 ]; then
