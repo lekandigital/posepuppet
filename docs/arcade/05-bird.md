@@ -46,7 +46,7 @@ person, and what the other prompts need from it.
 | Two events | `src/arcade/events/bird/cards.ts`, `module.ts` |
 | The models, reduced; how they were made; the membrane audit | `public/models/arcade/bird/`; `tools/assets/bird/` |
 | Where a swimmer chooses an animal at the float | `shared/choose.ts`; one line of `world/Fleet.js`, the commit labelled `kernel(request)`, `14467c7` |
-| Tests (343 checks in 14 files) | `test/arcade/bird/{flap,species,air,flowers,intent,home,approach,soar,glide,lighthouse,aim,camera,settings,choose}.ts` |
+| Tests (345 checks in 14 files) | `test/arcade/bird/{flap,species,air,flowers,intent,home,approach,soar,glide,lighthouse,aim,camera,settings,choose}.ts` |
 | Policies and drivers | `tools/playtest/policies/bird-*.mjs` (listed under "Evidence"); the box runner that deletes nothing, `bird-box.sh` |
 | Credits | `public/models/arcade/bird/CREDITS.md` |
 
@@ -454,8 +454,34 @@ left frame by frame, and looking at the film.
     look at the film sheets took its absence for leaves in the way. See "The camera", In the
     picture. The route driver now asks, frame by frame.
 
+20. **The Pteranodon's vault was never given at a steady sixty frames a second.** In the code
+    since 2026-12-09, and the worst thing found: the push was worked out from the frame's time
+    ("this frame, if the clock less this frame's time is under the wind-up"). Fifteen frames of a
+    sixtieth of a second add up to a hair under a quarter of a second in floating point, the
+    sixteenth less its own time comes to a quarter exactly, and the push was skipped: it gathered
+    itself, did not leave the ground, and dropped back onto its feet. Frames of 16.7, 16.7 and
+    16.6 ms did the same. Every flight of both days had been made on a box sharing its card, with
+    uneven frames; it showed in one keyboard flight on the final build in a quiet minute
+    (`q-keys-pteranodon`: a vault, no take-off, a landing half a second later at 2.4 m/s, which is
+    a quarter of a second of free fall from standing height), and then by arithmetic. Now the
+    push is remembered, not worked out (`vaultClock`). **On a quiet 60 Hz machine, which is how
+    Lekan plays, the vault may have failed often before this**: unverified, since no flight was
+    recorded on such a machine.
+21. **An event's last read-out threw in the page** at the end of every round since 2026-12-09
+    (`TypeError: s.replace is not a function`): the runner handed the interface `true` where its
+    contract asks for a string. And **the flower round's test player never left its first
+    flower**: it asked for one frame of a lift every 1.2 s. That was the "one flower" of both
+    days' runs; the round itself was sound.
+22. **The Pteranodon by Mouse Aim hardly followed an aim that was lowered** after gliding with
+    the aim on the horizon. See "Mouse Aim", What it had learned.
+23. **Three checks failed on a loaded box that pass on a quiet one, and one that asked for
+    exactly nothing failed on five thousandths of a millimetre.** The tests' own: a movement of
+    the test's hand given as so much a tick (fewer ticks, a smaller movement); a "left alone"
+    test of lazy lifts flown where the air itself rises; an approach to the beach begun from
+    whatever height the thermal had given. Each is mended in the tests and named where it sits.
+
 The offline tests hold these: `camera.ts` (11, 17, 19), `air.ts` and `flowers.ts` (12),
-`settings.ts` (13, 15), `choose.ts` (16).
+`settings.ts` (13, 15), `choose.ts` (16), `species.ts` (20), `aim.ts` (22).
 
 ## The monarch on the lighthouse (2026-12-20)
 
@@ -646,7 +672,8 @@ blows off the land) and over a wood of seven-metre trees. Until this day `canopy
 lifted wind profile over plants to the open one at ten metres, which gave the whole 7 m/s three
 metres over those trees. It is joined at thirty metres now: a metre over the trees 3.5 m/s, three
 metres over them 4.7, eight over them 6.3. A monarch cruises at 4.3 m/s. It is still a slow
-crossing in the default breeze, and that is the animal: see "What is left".
+crossing in the default breeze (53 to 73 s in the final runs), and that is the animal: see
+"Remaining visible faults" and "What is left".
 
 ## Evidence
 
@@ -668,9 +695,17 @@ and never written). `ledger.py` in the run's Context Dumps folder lists every ru
 
 At the final commit, on the Mac, each command of `tools/arcade/check.sh` run by hand with its log
 kept (`.local/evidence/r20/checks-*/`; `check.sh` itself removes its logs when it passes):
-@@MECH@@
+| Check | Result at `d02bdd1` (the vault fix; later commits change only this record and the tests' players) |
+|---|---|
+| Type check (`npx tsc --noEmit`) | clean |
+| `test/unit.ts`, `test/controls.ts` | all passed |
+| `test/arcade.ts` (every area on this branch) | 549 checks in 26 files, all passed |
+| `test/arcade.ts bird` | 345 checks in 14 files, all passed |
+| Golden signals | 23 of 23 streams byte-identical to the baseline |
+| Kick v2; local assets only; flag list current (25 flags); every tool parses | all passed |
+| Untracked output in the worktree | 173 MB of the 300 MB allowed |
 
-`npx tsx test/arcade.ts bird`: 343 checks in 14 files. New on the 20th: `glide.ts` (11: the
+`npx tsx test/arcade.ts bird`: 345 checks in 14 files. New on the 20th: the vault at eleven frame cadences (in `species.ts`), `glide.ts` (11: the
 Pteranodon's six unpowered flights against the checkpoint's numbers), `lighthouse.ts` (36: the
 rail read from the model file), `aim.ts` (31), `camera.ts` (29, with the checkpoint's camera kept
 word for word beside the new one), `settings.ts` (27), `choose.ts` (10, against the fleet's own
@@ -693,7 +728,38 @@ generated `FLAGS.md`.
 
 ### 3. Looked at
 
-@@LOOKED@@
+**2026-12-20** (each opened as an image and read):
+
+- **The lighthouse as a perch, both worlds.** Eight stills each of `r20-lighthouse-look-1` (the
+  original island) and `r20-moanara-lighthouse-look-2` (the Moanara Isles, where the same
+  lighthouse stands elsewhere, its rail 75 m up): the tower from 34 m, the gallery from 6 m, the
+  monarch on the rail from 1 m and from the side, where the chase camera rests, from above, wings
+  open, the way it faces. Seen in both: its feet on the top of the rail, the open wings clear of
+  the lantern, the bay beyond it. Seen and not liked: at rest the rail is a bar across the lower
+  third of the picture.
+- **The route, filmed.** Contact sheets of `f-route-keys` and `f-route-mouse` (`7a286a4`: the
+  whole film, its first twelve seconds, the lift-off at ten frames a second). **This is where two
+  faults were found**: a lift-off that stands for a second on one smeared frame (findings 17 and
+  18), and whole stretches of open air with no butterfly in the picture (finding 19), which at
+  first sight I took for leaves in the way. Then `m-route-keys` (`a044c4d`, the eased lift-off),
+  and on the final camera `n-route-keys` and `n-route-mouse` (`aaf2fb2`: 48 frames across each
+  film): the monarch is in every frame of flight, small among the trees in two or three of them;
+  on the rail, away from it over the wood, on the heliconia, off it again, the lighthouse growing
+  on the way home, on the rail. Frames in a fast turn of the view are smeared by the engine's own
+  motion blur.
+- **The Pteranodon's glide, filmed** (`n-pteranodon-glide`, 48 frames across ninety seconds): in
+  the same place in its picture from 120 m over the bay mouth to standing on the ground among
+  trees; wings spread throughout; nothing of the folded wing to be seen from there.
+- **The folded wing** (`wing1`, 18 stills of 2026-12-09, looked at on the 20th): under "The folded
+  membrane".
+
+**2026-12-09:** the stills of every keyboard flight (`keys-*`: chosen, gathered, airborne, in the
+thermal, banked, over the bay, touchdown, standing) and three sets of clips (`clips1` to
+`clips3`), looked at that day while the first flights were mended.
+
+**Not looked at:** any film of a body flight (they are not filmed; their traces are read); the
+Moanara route's film (`q-moanara-route-keys/route.mp4`: made, and its trace read); anything on the
+Mac's own screen, where the picture is presented directly and smoothness can be seen.
 
 ### 4. For a person
 
@@ -722,12 +788,85 @@ removed by me; its size is in "What is left".
 
 ## Remaining visible faults
 
-@@FAULTS@@
+What a player can see that is not right, or that I could not make right. In rough order of how
+soon it is met.
+
+1. **For a few seconds after lift-off, near home, a line of the fleet's is on the screen**:
+   "Come down and settle first (or Backspace to leave from the air)". It is what the fleet shows
+   within 14 m of a craft's home when it cannot be left; it is the first thing over the first
+   flight. In every film.
+2. **At rest on the rail the rail is a grey bar across the lower third of the picture.**
+3. **The picture goes with every real climb and dip of the monarch** (three quarters of its quick
+   up-and-down by keys, nine tenths by Mouse Aim and body). That is the price of keeping it in the
+   picture from a third of a metre. The further view moves half as much.
+4. **In a drop with the wings drawn in** (falling four or five metres a second) **the monarch can
+   be under the bottom of the picture for up to half a second** (twice in 107 s by body; never by
+   keys or Mouse Aim).
+5. **Low among trees, leaves hide the monarch, and a leaf the camera is inside smears across the
+   picture.** The plants are not solid and are the vendored engine's.
+6. **A fast turn of the view smears the picture for a frame or a few** (the engine's motion blur):
+   the go-round at a flower, the turn for home.
+7. **Coming down from the lighthouse takes a deliberate nose-down**: over the headland the default
+   breeze rises faster than a monarch sinks. In the Moanara Isles the same launch goes out and
+   DOWN (3.5 m out and 2.3 m under the rail two seconds after one beat): the air falls there.
+8. **The crossing to the flowers is a minute against the default breeze** (53 to 73 s in the
+   final runs; 165 m).
+9. **A passage clock can start over a flying animal** (02's "Home to the pier" over a Pteranodon
+   that had left the temple: seen on the checkpoint build). Asked of 02 in `REQUESTS.md`; not
+   mine to change.
+10. **"The lighthouse", the Keel's place card, comes up as the monarch comes home to it.** A
+    place found is the game's own; it is over the top of the picture for a few seconds.
+11. **The flower round at the hill's heliconia has one plant in reach** (three flowers a third of
+    a metre apart; the next plant is 86 m off): two flowers in eighty seconds by body. The round
+    needs flowers nearer one another: 08's.
+12. **The Pteranodon's folded wing passes through itself** (not visible from the game's cameras;
+    a slit by the wrist from one metre). Under "The folded membrane".
+13. **Not checked: the Pteranodon's own shadows.** 18 found that the engine redraws its further
+    shadow maps every second and fourth frame, and an aircraft ten metres or more from the camera
+    flashes; the Pteranodon's far view is nine metres behind a six-metre animal. Nothing was seen
+    in the glide film's sheet, which is not a test of it. 18's cure acts on aircraft only.
+14. **A 404 in the console** on the stills pages only (`bird-look.mjs`; the address was not
+    recorded). No route, flight or event run has it.
 
 ## What the other prompts need
 
-@@OTHERS@@
+- **07 Glass.** The settings table of 2026-12-20 03:21 in `REQUESTS.md` stands unchanged
+  (`mouseAim`, `aimSensitivity`, `aimInvertY`, the eleven bindings with `lookBack`, labels and
+  help text). Choosing: call `fleet.board('pteranodon' | 'butterfly')`; the two spots on the
+  water are a stand-in until you do. One thing to say on the sheet: while the pointer is locked,
+  the aim steers and a lean does not.
+- **08 (the world).** Flowers within a monarch's reach of the lighthouse, or more than one plant
+  at the hill's stand, would make the first flight shorter and the flower round a round. The
+  lighthouse is read from `additions.manifest()` and its model file: if the model changes,
+  `butterfly/lighthouse.ts` (`RAIL`) and `test/arcade/bird/lighthouse.ts` say at once.
+- **02 The Current.** The passage clock (above). The animals are `chapter: 0` and the route
+  passes on a fresh chapter-one profile merged with `game/02-current` (27 checks). The flower
+  round has `ready()` for a runner with no gate; your director's gate should stand among flowers.
+- **06 Sound.** `bird:land` can be `on: 'lighthouse'` (`plant: 'lighthouse rail'`); `Surface` has
+  `'lighthouse'`. A `bird:vault` is always followed by `bird:takeoff` now.
+- **09 Lab.** `bird-box.sh` (deletes nothing; a copy is a commit, verified); `pictureOf` in
+  `bird-route.mjs`; the caveats under "What the flights of 2026-12-20 showed", 18; a movement of
+  a test's hand must be so much over so long, not so much a tick.
+- **00 Keel / 10 First Light.** Two commits labelled `kernel(request)`: `154c4fd` (the flap
+  detector wired in `pipeline.ts`, 2026-12-09) and `14467c7` (one line of `world/Fleet.js`,
+  2026-12-20). Merging with the archipelago, with 02 and with 18 conflicts only in
+  `tools/playtest/lib/browser.mjs` and the generated `docs/arcade/FLAGS.md`.
+- **18 Flight.** Followed: V the view, C held free look, X held look back, a camera not pushed
+  back. Not taken: your shadow periods (they act on aircraft).
 
 ## What is left
 
-@@LEFT@@
+- **The murre**: deferred by Lekan; `murre/README.md` says what its scan needs.
+- **The folded membrane**: re-modelling, or accepting.
+- **A person**: everything under "For a person", and a recording of real arms beating as wings.
+- **Flowers nearer the lighthouse**, or a gentler default breeze for the animals, if a minute's
+  crossing is not what was meant (Lekan's to say; `LEKAN.md`).
+- **The resting view on the rail**, and whether the near or the far view is the first.
+- **The passage clock over an animal** (02).
+- **On the box, left where it is** (nothing was deleted; Lekan's word is needed to remove any of
+  it): `~/tidewater-store/work/05-bird-r20/` with its copies of commits (`trees/`, about 280 MB
+  each without dependencies, one of them holding the installed dependencies), `toolsets/`, `out/`
+  (every run of the 20th with its film and samples) and `tmp/`. `bird-box.sh status` gives the
+  list and the size. Nine run folders in `out/` are empty (runs that could not start, or that I
+  stopped while they waited for a slot); they are named in the run's `PROGRESS.md`.
+- **Nothing is pushed, merged or deployed.** The branch is local from `7de5276` on.
