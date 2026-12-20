@@ -88,8 +88,9 @@ def stft(x, n=16384, hop=2400):
     return f, t, np.abs(z)
 
 
-def ridge(f, mag, want, tol=0.06):
-    """the strongest line within tol of an expected frequency, frame by frame"""
+def ridge(f, mag, want, tol=0.06, stand=8.0):
+    """the strongest line within tol of an expected frequency, frame by frame; only where a line
+    really stands out of what is round it (by `stand` dB over the median of the band searched)"""
     out = np.full(len(want), np.nan)
     for i, w in enumerate(want):
         if not np.isfinite(w) or w < 12:
@@ -98,7 +99,9 @@ def ridge(f, mag, want, tol=0.06):
         if hi - lo < 2:
             continue
         k = lo + int(np.argmax(mag[lo:hi, i]))
-        if 0 < k < len(f) - 1:  # parabolic refinement
+        if 20 * np.log10((mag[k, i] + 1e-12) / (np.median(mag[lo:hi, i]) + 1e-12)) < stand:
+            continue
+        if 0 < k < len(f) - 1 and mag[k, i] >= mag[k - 1, i] and mag[k, i] >= mag[k + 1, i]:  # parabolic refinement
             a, b, c = np.log(mag[k - 1, i] + 1e-12), np.log(mag[k, i] + 1e-12), np.log(mag[k + 1, i] + 1e-12)
             d = 0.5 * (a - c) / (a - 2 * b + c) if (a - 2 * b + c) != 0 else 0
             out[i] = f[k] + d * (f[1] - f[0])
@@ -122,7 +125,10 @@ def cmd_lines(o):
         cents = 1200 * np.log2(got[ok] / want[ok])
         # smoothness: the line's own movement from frame to frame, less the movement the telemetry asked for
         step = np.abs(np.diff(cents))
-        res[name] = {'atFullHz': round(hz_full, 2), 'frames': int(ok.sum()), 'medianOffCents': round(float(np.median(np.abs(cents))), 1), 'p95OffCents': round(float(np.percentile(np.abs(cents), 95)), 1),
+        if ok.sum() < 20:
+            res[name] = {'atFullHz': round(hz_full, 2), 'frames': int(ok.sum()), 'note': 'the line does not stand out of its surroundings often enough to be tracked'}
+            continue
+        res[name] = {'atFullHz': round(hz_full, 2), 'frames': int(ok.sum()), 'ofFrames': int(((want > 25) & (t > 3) & (t < t.max() - 2)).sum()), 'medianOffCents': round(float(np.median(np.abs(cents))), 1), 'p95OffCents': round(float(np.percentile(np.abs(cents), 95)), 1),
                      'worstJumpCents': round(float(step.max()), 1) if len(step) else None, 'p95JumpCents': round(float(np.percentile(step, 95)), 1) if len(step) else None}
     print(json.dumps(res))
     return res

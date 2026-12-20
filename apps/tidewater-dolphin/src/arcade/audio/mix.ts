@@ -28,7 +28,7 @@ export const MIX = {
   // ---- music (music bus): the bed is always there; the layers enter with the surge
   bed: -31, ripple: -30, swell: -28, surge: -27, phase: -30,
   // ---- the aircraft on the water (air)
-  hullLap: -34, wash: -28, spray: -26, slap: -25, touch: -19, touchHard: -15, mishap: -14, settle: -30,
+  hullLap: -34, wash: -25, spray: -23, slap: -23, touch: -19, touchHard: -15, mishap: -14, settle: -30,
   // ---- wind (air): the first thing heard to change in a dive, the last thing left when the engine stops
   windCockpit: -25, windOutside: -31, windWing: -26, gust: -24,
   // ---- the airframe (air)
@@ -36,7 +36,7 @@ export const MIX = {
   // ---- the engine's moments (air; the continuous engine's own levels are in engine/voice.ts)
   starter: -25, catch: -21, tick: -38,
   // ---- oars (air)
-  catch_: -26, release: -30, swirl: -31, hullRun: -31, puddle: -37, strokeTick: -29,
+  catch_: -26, release: -30, swirl: -31, hullRun: -31, puddle: -37, strokeTick: -26,
   // ---- the pteranodon (air)
   stroke: -22, flare: -23, vault: -20, feet: -33, fold: -31, luff: -24, dip: -27, voice: -28,
   // ---- the butterfly (air): the place, heard from ten centimetres up. The wings sit under the grass.

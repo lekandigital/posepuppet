@@ -44,6 +44,9 @@ export class Seaplane implements Part {
 
   constructor(private d: Deps) {}
 
+  /** where the aircraft's own sounds play: at the aircraft */
+  private at(): AudioNode { return this.voice?.placed.input ?? this.d.core.air; }
+
   private figures(craft: string): EngineFigures | null {
     const f = this.d.bank.manifest.figures?.[craft];
     return f ? { cylinders: f.cylinders, engineRpm: f.engineRpm, propRpm: f.propRpm, blades: f.blades } : null;
@@ -64,7 +67,8 @@ export class Seaplane implements Part {
       const when = d.core.ctx.currentTime + 0.05;
       for (const [key, id, lufs] of [['lap', 'sea.lap', MIX.hullLap], ['wash', 'sea.wash', MIX.wash], ['spray', 'sea.spray', MIX.spray], ['windIn', 'wind.cockpit', MIX.windCockpit], ['windOut', 'wind.outside', MIX.windOutside], ['creak', 'air.creak', MIX.creak], ['flutter', 'air.flutter', MIX.flutter]] as [string, string, number][]) {
         if (!d.bank.has(id)) continue;
-        const l = new Loop(d.core, d.bank, id, d.core.air, lufs);
+        // at the aircraft: it falls away with distance and sits where she is. Only the cockpit's wind is at the listener.
+        const l = new Loop(d.core, d.bank, id, key === 'windIn' ? d.core.air : this.voice.placed.input, lufs);
         l.start(when, d.rnd());
         this.loops.set(key, l);
       }
@@ -102,21 +106,21 @@ export class Seaplane implements Part {
         break;
       case 'fly:touch': {
         const kmh = num(e, 'kmh', 120);
-        d.play('sea.touch', { lufs: MIX.touch + 4 * (clamp(kmh / 160, 0.3, 1.3) - 1) - (e.clean ? 3 : 0), dest: d.core.air, cat: 'water', rate: e.clean ? 1.08 : 0.94 });
+        d.play('sea.touch', { lufs: MIX.touch + 4 * (clamp(kmh / 160, 0.3, 1.3) - 1) - (e.clean ? 3 : 0), dest: this.at(), cat: 'water', rate: e.clean ? 1.08 : 0.94 });
         break;
       }
       case 'craft:alight': {
         const hard = !!e.hard, kmh = num(e, 'kmh', 110);
-        d.play('sea.touch', { lufs: (hard ? MIX.touchHard : MIX.touch) + 3 * (clamp(kmh / 150, 0.4, 1.3) - 1), dest: d.core.air, cat: 'water', rate: hard ? 0.86 : 1 });
+        d.play('sea.touch', { lufs: (hard ? MIX.touchHard : MIX.touch) + 3 * (clamp(kmh / 150, 0.4, 1.3) - 1), dest: this.at(), cat: 'water', rate: hard ? 0.86 : 1 });
         // a hard arrival skips: a second, lighter touch
-        if (hard) d.play('sea.touch', { lufs: MIX.touch - 4, dest: d.core.air, cat: 'water', rate: 1.12, delay: 0.55 });
+        if (hard) d.play('sea.touch', { lufs: MIX.touch - 4, dest: this.at(), cat: 'water', rate: 1.12, delay: 0.55 });
         break;
       }
-      case 'craft:mishap': d.play('sea.mishap', { lufs: MIX.mishap, dest: d.core.air, cat: 'water' }); break;
+      case 'craft:mishap': d.play('sea.mishap', { lufs: MIX.mishap, dest: this.at(), cat: 'water' }); break;
       case 'flight:strain': this.strain = !!e.on; break;
       case 'flight:flutter': this.fluttering = !!e.on; break;
-      case 'flight:damage': d.play('air.crack', { lufs: MIX.crack - 6 + 5 * clamp(num(e, 'level', 0.5), 0, 1), dest: d.core.air, cat: 'engine', rate: 1.15 }); break;
-      case 'flight:failure': d.play('air.crack', { lufs: MIX.crack, dest: d.core.air, cat: 'engine', rate: 0.8 }); break;
+      case 'flight:damage': d.play('air.crack', { lufs: MIX.crack - 6 + 5 * clamp(num(e, 'level', 0.5), 0, 1), dest: this.at(), cat: 'engine', rate: 1.15 }); break;
+      case 'flight:failure': d.play('air.crack', { lufs: MIX.crack, dest: this.at(), cat: 'engine', rate: 0.8 }); break;
     }
   }
 
@@ -141,10 +145,13 @@ export class Seaplane implements Part {
     const planing = typeof t.planing === 'number' ? clamp(t.planing as number, 0, 1) : onWater ? smoothstep(14, 26, v) : 0;
     const spray = typeof t.spray === 'number' ? clamp(t.spray as number, 0, 1) : onWater ? smoothstep(6, 20, v) * (1 - 0.5 * planing) : 0;
     this.wet = follow(this.wet, onWater ? 1 : 0, dt, onWater ? 0.12 : 0.03);
+    // On the step she rides on a hand's breadth of float: the wash thins and the hiss of planing takes over. It does
+    // not fade as she gathers speed; it stays until the instant she lifts, which is what makes that instant heard.
+    const hiss = planing * smoothstep(8, 20, v);
     const want = {
       lap: this.wet * (1 - smoothstep(0.8, 3.5, v)),
-      wash: this.wet * smoothstep(1.2, 13, v) * (1 - 0.5 * planing),
-      spray: this.wet * Math.pow(spray, 1.2),
+      wash: this.wet * smoothstep(1.2, 13, v) * (1 - 0.25 * planing),
+      spray: this.wet * Math.max(Math.pow(spray, 1.2), 0.7 * hiss),
     };
     this.g.lap = follow(this.g.lap, want.lap, dt, 0.6);
     this.g.wash = follow(this.g.wash, want.wash, dt, 0.25);
@@ -158,7 +165,7 @@ export class Seaplane implements Part {
       if (this.slapIn <= 0) {
         const per = clamp(2.4 / (v / 4), 0.11, 1.6) * (1 - 0.35 * planing) * (0.7 + 0.6 * d.rnd());
         this.slapIn = per;
-        d.play('sea.slap', { lufs: MIX.slap + 6 * (clamp(v / 22, 0.2, 1.1) - 1) - 5 * planing, dest: d.core.air, cat: 'water', rate: 0.95 + 0.25 * planing + 0.1 * d.rnd(), pan: (d.rnd() - 0.5) * 0.6 * (1 - this.voice.state.cockpit * 0.3) });
+        d.play('sea.slap', { lufs: MIX.slap + 6 * (clamp(v / 22, 0.2, 1.1) - 1) - 5 * planing, dest: this.at(), cat: 'water', rate: 0.95 + 0.25 * planing + 0.1 * d.rnd(), pan: (d.rnd() - 0.5) * 0.6 * (1 - this.voice.state.cockpit * 0.3) });
       }
     } else this.slapIn = 0.2;
 
