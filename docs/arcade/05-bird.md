@@ -19,8 +19,9 @@ Pteranodon's excellent glide intact." With it: the lighthouse as a real perch; a
 the flight path and not every wingbeat; an animal Mouse Aim after 18's separation of aim, heading
 and view; V for the view and held C for free look; proof in play. Licensing is settled (he has the
 approvals and rights; provenance and credits stay). The murre stays deferred. Nothing on the box
-is deleted or overwritten. The sections "The monarch on the lighthouse", "Mouse Aim", "The camera"
-and "The Pteranodon's glide, held" are that day's work; "Evidence" covers both days and says which.
+is deleted or overwritten. The sections "What the flights of 2026-12-20 showed", "The monarch on
+the lighthouse", "Mouse Aim", "The camera", "The Pteranodon's glide, held" and "The wind over a
+wood" are that day's work; "Evidence" covers both days and says which.
 
 The rules everyone works to are in `CONTRACT.md`. This file is the record: what was built, the
 species and where each figure comes from, what each level of evidence shows, what is left for a
@@ -44,7 +45,8 @@ person, and what the other prompts need from it.
 | Registration (`chapter: 0`), choosing, settings, the `bird` state block | `craft/bird/module.ts`, `bird.flags.ts` |
 | Two events | `src/arcade/events/bird/cards.ts`, `module.ts` |
 | The models, reduced; how they were made; the membrane audit | `public/models/arcade/bird/`; `tools/assets/bird/` |
-| Tests (316 checks in 13 files) | `test/arcade/bird/{flap,species,air,flowers,intent,home,approach,soar,glide,lighthouse,aim,camera,settings}.ts` |
+| Where a swimmer chooses an animal at the float | `shared/choose.ts`; one line of `world/Fleet.js`, the commit labelled `kernel(request)`, `14467c7` |
+| Tests (336 checks in 14 files) | `test/arcade/bird/{flap,species,air,flowers,intent,home,approach,soar,glide,lighthouse,aim,camera,settings,choose}.ts` |
 | Policies and drivers | `tools/playtest/policies/bird-*.mjs` (listed under "Evidence"); the box runner that deletes nothing, `bird-box.sh` |
 | Credits | `public/models/arcade/bird/CREDITS.md` |
 
@@ -400,6 +402,52 @@ real page on the box, by keys or by a synthetic body, and reading what happened.
 The offline tests now hold each of these: `species.ts` (2, 3), `soar.ts` and `air.ts` (4),
 `approach.ts` and `flowers.ts` (8).
 
+## What the flights of 2026-12-20 showed
+
+As on the first day: none of these was found by a test that existed beforehand. Each came from
+flying the route in a page on the box (keys, Mouse Aim, a synthetic body), reading the trace it
+left frame by frame, and looking at the film.
+
+11. **The camera carried the insect's every lurch.** In the first traced flight 89 % of the
+    monarch's quick up-and-down and 83 % of its quick sideways movement was in the camera. See
+    "The camera".
+12. **The whole breeze blew three metres over the trees.** See "The wind over a wood".
+13. **A hand on a nose key was the largest cause of its bobbing** (69 mm, against 3 mm of its own
+    wingbeat and 14 mm from the bay's gusts): keys now come on over an eighth of a second for the
+    butterfly, and Space held holds its height. See "The camera".
+14. **A body could not come down.** The synthetic body beat without a pause and leaned forward to
+    descend; a lean is 0.6 of a nose key at most, and the beats and the air rising over the
+    headland more than made it up: it hung thirty metres over the wood for four minutes, then rose
+    to 74 m over its own lighthouse. A body keeps height with its wings (arms out to glide down,
+    beats to climb): that was a fault of the test's player, and is mended there
+    (`bird-fly.mjs`, `toPoint`). Its next flight folded its wings to come down while "higher than
+    the flower" over ground that rises toward the hill, and went into the headland: also the
+    player's, also mended (it keeps a metre and a half of air under it on the way).
+15. **A body's launch sagged.** One lift of the arms took it off the rail; with the arms then left
+    at the player's sides it was 0.3 to 0.7 m under the rail two seconds later, and falling: after
+    the first 1.2 s arms down meant "fold", as everywhere. A game fault: `bodyLaunch`, under
+    "Leaving it".
+16. **Neither animal could ever be chosen at the float.** The choosing test of 2026-12-09 failed
+    and its cause was not found that day. Two causes, read from that run's samples and reproduced:
+    the fleet measured a swimmer's reach to the animal at the animal's own height (20 and 35 m up;
+    the boarding rule allows six), so it was never in reach at all; and the Pteranodon's spot lay
+    inside a moored seaplane's reach. Mended: one line of `world/Fleet.js`
+    (`kernel(request)`, `14467c7`) and the two spots moved (`shared/choose.ts`, with a test against
+    the fleet's own rule). See "How each is flown", Choosing.
+17. **Lift-off snapped the picture's tilt** (150° a second in its first frame). See "The camera",
+    From rest to flight.
+18. **A film made on the box can stand still while the game does not.** The box's headless
+    browser presents no picture; a film there is made from a copy of each finished frame read
+    back from the card (`fly-mirror.mjs`, 04's), and under load the copies arrive late or are
+    skipped. In `f-route-keys/route.mp4` the picture stands for 1.1 s at lift-off, on one
+    motion-blurred frame, while the read-out in the same film goes on counting: that second is
+    the capture's, not the game's (the trace of the same flight has a frame every 17 ms through
+    it, and the camera moving smoothly). A film from the box shows what is in the picture, not how
+    smoothly it moved; smoothness is judged from traces here, and by Lekan on the Mac.
+
+The offline tests hold these: `camera.ts` (11, 17), `air.ts` and `flowers.ts` (12), `settings.ts`
+(13, 15), `choose.ts` (16).
+
 ## The monarch on the lighthouse (2026-12-20)
 
 **Where.** The headland's lighthouse is one of the scenery additions (`src/additions/
@@ -429,10 +477,18 @@ they vanish as perches when the lighthouse does.
 
 **Leaving it.** A beat lifts it off as from any perch: up and out along the way it faces. Three
 things were added for every perch, because a body showed they were needed: nothing is settled on
-in its first 1.2 s in the air; a body's dropped arms do not close its wings in that time (the beat
-that launches it ends with the arms down, and arms down is "wings drawn in"); and the perch it
-left is nowhere to settle until it is 1.6 m from it. Its path and its camera are kept out of the
-tower's stonework and lantern (`insideTower`): for the butterfly only.
+in its first 1.2 s in the air; a body's dropped arms do not close its wings then (the beat that
+launches it ends with the arms down, and arms down is "wings drawn in"), nor for three seconds if
+the arms simply stay where that beat left them (`bodyLaunch`: the first time they move the hold is
+over, and the next arms-down is the player's fold); and the perch it left is nowhere to settle
+until it is 1.6 m from it. Its path and its camera are kept out of the tower's stonework and
+lantern (`insideTower`): for the butterfly only.
+
+In the page, one tap of Space and hands off: 1.3 m above the rail a second later and 2.9 m out
+from it after two, still rising gently (the breeze rises over the headland at up to 1.7 m/s
+there), its heading unchanged. By one lift of a synthetic body's arms: 3.3 m out and 1.4 m above
+the rail after two seconds (before the three-second hold it was 0.3 to 0.7 m under the rail by
+then, and falling).
 
 **Not done.** If the headland is switched off while the player is sitting on the rail, the
 monarch sits in the air where the rail was until it flies or goes home.
@@ -503,7 +559,14 @@ flying camera back to look tidy", is why it is no further: by reckoning, at 0.26
 follow it; at 0.36 m, a quarter). At rest on the rail the camera is higher, so the
 rail's inner edge does not hide its feet.
 
-`camera.ts` (21 checks): under a twentieth of the wingbeat reaches the camera, under a fifth of
+**From rest to flight.** On the rail the view looks down at the monarch (28°); in flight it is
+nearly level (6°). That change, and the change between the near and far views, is made as a
+critically damped spring of 0.4 s (`poseEase`: from still, to still, never past; about two
+seconds in all, never faster than 35° a second). With the plain ease it had before, the tilt
+began at 150° a second in the first frame of lift-off, and the engine's own motion blur smeared
+the picture: seen in the film of the first lift-off. Only the monarch asks for it.
+
+`camera.ts` (25 checks): under a twentieth of the wingbeat reaches the camera, under a fifth of
 the bursts, under a third of a hand's jabs; a climb over twelve seconds is followed; through a
 120° turn in 0.8 s the animal stays in front of the camera; thrown 0.8 m it is back inside its
 leash within a second without the camera moving faster than 3 m/s; an aim moved 60° has the view
