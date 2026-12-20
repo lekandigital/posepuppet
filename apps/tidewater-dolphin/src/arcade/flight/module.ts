@@ -214,6 +214,8 @@ export default defineModule({
       wakeSpeed: 9, wakeAmp: 0.6, wakeFoam: 1, wakeSource: 1, wakeWash: 0.5, keepS: 30,
     };
     const skimFx = { owed: [0, 0, 0], turn: 0, alive: 0, x: 0, y: 0, z: 0, source: false, said: false, wake: 0 };
+    /** (the harness only) the aircraft in hand feels no wind: a pass flown twice is then the same pass */
+    let stillAir = false;
     const _sp = new Vector3(), _sv = new Vector3(), _st = new Vector3();
     const CLEAR_AHEAD = [0, 0.4, 0.8, 1.3, 1.9];
     interface FleetWater { waterAt(c: unknown): { h: number; nx: number; ny: number; nz: number } }
@@ -363,6 +365,7 @@ export default defineModule({
         shadowsFor(core.wreck > 0 ? 0 : core.speed);
         seaFor(p, f, dt, ctx.now);
         // the sheet opens whoever is flying and whichever keys are chosen (or "use the old keys" could not be undone)
+        if (stillAir) { const w = (ctx as unknown as { wind: { x: number; z: number } }).wind; w.x = 0; w.z = 0; }
         cardHolds = k.hud.card.pauses;
         if (!cardHolds && settings.bindings.settings.some((c) => app.input.hit(c))) openSheet();
         // the player's hands (none of them while a card holds the game)
@@ -625,9 +628,10 @@ export default defineModule({
       /** what is drawn of a skim (figures a run may change) */
       skimFx: fx,
       /** (the harness only) put the aircraft in hand in the air: a place, a heading, a height over the sea, a speed, the lever. She is then flown by the hands like any other */
-      place(o: { x?: number; z?: number; psi?: number; height?: number; kmh?: number; throttle?: number }) {
+      place(o: { x?: number; z?: number; psi?: number; height?: number; kmh?: number; throttle?: number; stillAir?: boolean }) {
         const p = arcade.fleet.active as unknown as Plane | null, f = p ? flyers.get(p) : undefined;
         if (!harness || !p || !f) return false;
+        stillAir = !!o.stillAir;
         const core = p.core, s = core.s, A = aero(core.a), V = (o.kmh ?? 200) / 3.6, thr = o.throttle ?? 0.5;
         core.phase = 'free'; core.wreck = 0;
         s.mode = 'air'; s.x = o.x ?? s.x; s.z = o.z ?? s.z; s.chi = o.psi ?? s.chi; s.gamma = 0; s.phi = 0; s.p = 0;

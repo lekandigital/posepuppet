@@ -142,6 +142,160 @@ function program(H, cfg) {
     F.trace.start();
     H.mark('aboard');
     yield* H.still('aboard');
+    if (cfg.piece === 'skim') {
+      // ---- a skim (2026-12-20): begun in the air over open water, in still air, and flown from there by the mouse and
+      // the lever's keys. For each speed asked for: a dry near miss, a brief graze, a longer brush and a pull away; the
+      // wake seen looking back; a brush seen from the side with C held. Then (--variant=all, or one of them) a gentle
+      // touch with the ground assistance off (04's two speed penalties, as they were), a steep one that is not a skim,
+      // the same brush at other frame rates, in the other preset, by direct controls, on rougher seas, in the racers.
+      // What happened at each named moment goes into result.skim; every drawn frame is in the trace.
+      const W2 = window.__WTT, COUNT = 0.0022, R = W2.skim = { passes: [] };
+      const want = (name) => cfg.variant === 'all' || String(cfg.variant).split('+').includes(name);
+      const r2 = (x, d = 2) => Math.round(x * 10 ** d) / 10 ** d;
+      let fl = null, core = null, id = plane, wKey = false, sKey = false, speed = 200, P = null;
+      const use = (which) => { id = which; fl = F.flyers().find((x) => x.id === which).flyer; core = A.fleet.active.core; };
+      const elev = () => Math.asin(Math.max(-1, Math.min(1, fl.cmd.aim.y))) / DEG;
+      /** her keel over the water: the flight model's own figure where it has one (every hull point, at her attitude, over the sea
+       *  there), else her reference point's height less her draught (a build without the skim, or she is slow) */
+      const clr = () => (fl.skim && fl.skim.clearance < 90 ? fl.skim.clearance : core.s.y - core.env.waterH + core.spec.ride - core.spec.draft);
+      const wetNow = () => !!(fl.skim && fl.skim.wet);
+      const level = () => { const V = Math.max(fl.air.V, 20); return core.A.W / (0.5 * 1.225 * V * V * core.a.wingArea * core.A.clAlpha) / DEG - 2; };
+      const keys = (w, s2) => { if (w !== wKey) { wKey = w; H.key('KeyW', w); } if (s2 !== sKey) { sKey = s2; H.key('KeyS', s2); } };
+      const lever = () => { const v = fl.air.V * 3.6; keys(v < speed - 2, v > speed + 2); };
+      const bus = () => (A.state(['bus']).bus || []).map((e) => e.type + (e.data && e.data.what ? ':' + e.data.what : '') + (e.type === 'flight:skim' ? (e.data.on ? ':on' : ':off') : '')).filter((e) => /^(craft:(alight|takeoff|mishap)|flight:skim|fly:touch)/.test(e));
+      const snap = (what) => {
+        const K = fl.skim, s = st(), row = { what, t: r2(W2.t), kmh: r2(fl.air.V * 3.6, 1), mode: s.c.mode, rigid: fl.rigid, keelOverWaterM: r2(clr(), 3), wet: K.wet, weights: r2(K.load, 3), contacts: K.contacts, contactS: r2(K.wetT > 0 ? K.wetT : K.lastT), lostToWaterKmh: r2(K.speedLost * 3.6), open: r2(fl.inst.open), clear: r2(fl.clear), limiter: fl.inst.limiter, damage: r2(fl.damage.airframe), g: r2(fl.air.n), seaReadings: s.f.skim ? s.f.skim.seaReadings : null, wake: s.f.skim ? s.f.skim.wake : null, bus: bus(), stats: core.stats ? { flights: core.stats.flights, alightings: core.stats.alightings, firm: core.stats.firm, mishaps: core.stats.mishaps } : null };
+        if (P) P.rows.push(row); H.mark(what); return row;
+      };
+      /** the ring held `under` degrees below where her nose sits in level flight (a quarter of what is left to go, each frame), the
+       *  lever kept on the speed, for `seconds` or until `stop` says so. `low` and `peak` keep the lowest she got and the most g */
+      const ring = function* (under, seconds, stop) {
+        const end = W2.t + seconds;
+        while (W2.t < end) {
+          lever(); F.mouse(0, (-((level() - under - elev()) * DEG) / COUNT) * 0.25);
+          watch();
+          if (stop && stop()) return true;
+          if (st().c.mode !== 'air' || st().c.wreck) return false;
+          yield;
+        }
+        return false;
+      };
+      const watch = () => { if (!P) return; const K = fl.skim, c = clr(); if (st().c.mode === 'air' && c < P.low) P.low = c; if (fl.air.n > P.peakG) P.peakG = fl.air.n; if (K.load > P.most) P.most = K.load; if (K.depth > P.deepest) P.deepest = K.depth; };
+      /** the hand off the mouse (the ring stays where it is), the lever still kept on the speed */
+      const hold = function* (seconds, stop) { const end = W2.t + seconds; while (W2.t < end) { lever(); watch(); if (stop && stop()) return true; if (st().c.mode !== 'air') return false; yield; } return false; };
+      const begin = (name, o) => { keys(false, false); P = { name, plane: id, kmh: o.kmh, low: 99, peakG: 0, most: 0, deepest: 0, rows: [] }; R.passes.push(P); speed = o.kmh; if (!F.place({ x: o.x ?? 20, z: o.z ?? 700, psi: 0, height: o.height ?? 6, kmh: o.kmh, throttle: o.throttle ?? 0.4, stillAir: true })) throw new Error('place refused (is ?flyHarness on?)'); };
+      const end = () => { keys(false, false); if (P) { P.low = r2(P.low, 3); P.peakG = r2(P.peakG); P.most = r2(P.most, 3); P.deepestCm = r2(P.deepest * 100, 1); delete P.deepest; P.end = snap('end:' + P.name); } P = null; };
+      /** one whole pass at a speed: near miss, graze, brush, pull away, the wake behind, the brush from the side */
+      const whole = function* (name, kmh, o = {}) {
+        begin(name, { kmh });
+        yield* H.wait(0.2); snap('start');
+        yield* ring(0, 3);
+        if (o.film) yield* H.film('chase' + kmh, true);
+        // a dry near miss: down to a metre and a half, eased down to half a metre, then held level
+        yield* ring(1, 8, () => clr() < 1.6); yield* ring((0.35 / Math.max(fl.air.V, 20)) / DEG, 8, () => clr() < 0.5);
+        snap('near-miss:down'); yield* ring(0, 1.8); yield* H.still(name + '-near-miss'); yield* ring(0, 1.8); snap('near-miss:held');
+        // a brief graze: eased down until she touches, and the ring lifted at once
+        const g = yield* ring((0.5 / Math.max(fl.air.V, 20)) / DEG, 9, wetNow);
+        snap(g ? 'graze:touch' : 'graze:none'); yield* ring(-1.5, 0.12); yield* H.still(name + '-graze'); yield* ring(-1.5, 2.2); snap('graze:away');
+        // a longer brush: level again, a degree under, three seconds on the water, and away
+        yield* ring(0, 1.5);
+        const b = yield* ring(1, 10, wetNow);
+        snap(b ? 'brush:touch' : 'brush:none'); yield* ring(1, 1.5); yield* H.still(name + '-brush'); yield* ring(1, 1.5); snap('brush:held');
+        yield* ring(-2, 0.5); yield* H.still(name + '-pull-away'); yield* ring(-2, 2.5); snap('brush:away');
+        if (o.film) yield* H.film('chase' + kmh, false);
+        // the wake she left, looking back over her tail (X held)
+        H.key('KeyX', true); yield* H.wait(0.7); yield* H.still(name + '-wake-behind'); H.key('KeyX', false); yield* H.wait(0.8);
+        // the brush from the side: the ring set for it first, then C and a quarter turn of the view
+        yield* ring(1, 6, () => clr() < 2.2); yield* ring(1, 0.3); keys(false, false);
+        H.key('KeyC', true); yield* H.drag(88, 4, 0.5);
+        if (o.film) yield* H.film('side' + kmh, true);
+        const s3 = yield* hold(8, wetNow);
+        snap(s3 ? 'side:touch' : 'side:none'); yield* hold(0.25); yield* H.still(name + '-side-touch'); yield* hold(1.6); yield* H.still(name + '-side-brush'); snap('side:held');
+        yield* hold(0.8);
+        if (o.film) yield* H.film('side' + kmh, false);
+        keys(false, false); H.key('KeyC', false); yield* H.wait(0.4);
+        yield* ring(-2, 3);
+        end();
+      };
+      /** just a brush and away (for the other frame rates, presets, profiles, seas and aircraft) */
+      const brush = function* (name, kmh, o = {}) {
+        begin(name, { kmh, height: 3, z: o.z });
+        yield* H.wait(0.2); yield* ring(0, 2.5);
+        const b = yield* ring(o.under ?? 1, 10, wetNow);
+        snap(b ? 'brush:touch' : 'brush:none'); yield* ring(o.under ?? 1, 1.5); if (o.still) yield* H.still(name + '-brush'); yield* ring(o.under ?? 1, 1.5); snap('brush:held');
+        yield* ring(-2, 3); snap('brush:away');
+        end();
+      };
+      const sea = (label) => { const el = [...document.querySelectorAll('button, [role=button], .preset, li, div')].find((e) => e.children.length <= 2 && (e.textContent || '').trim().toLowerCase() === label); if (el) el.click(); const f = window.__app.fft; return { asked: label, found: !!el, wind: f && f.local ? f.local.windSpeed : null }; };
+
+      use(plane);
+      R.seaPoints = st().f.skim ? st().f.skim.seaPoints : null; R.skimOn = fl.skimOn;
+      for (const kmh of cfg.kmh) yield* whole('pass' + kmh, kmh, { film: true });
+      // ---- the ground assistance off: the same gentle touch. As it was, this is 04's hard arrival at the first speed and its crash at the second
+      if (want('noassist')) for (const kmh of cfg.kmh) {
+        F.set({ groundAssist: false });
+        begin('noassist' + kmh, { kmh, height: 2.5 });
+        yield* H.wait(0.2); yield* ring(0, 2);
+        const t = yield* ring((0.5 / Math.max(fl.air.V, 20)) / DEG, 14, () => wetNow() || st().c.mode !== 'air');
+        snap(t ? 'noassist:touch' : 'noassist:none'); yield* ring((0.5 / Math.max(fl.air.V, 20)) / DEG, 1.5); snap('noassist:held'); yield* H.still('noassist' + kmh);
+        if (st().c.mode === 'air') { yield* ring(-2, 2.5); snap('noassist:away'); } else yield* H.wait(3.5);
+        end();
+        F.set({ groundAssist: true });
+        if (st().c.mode !== 'air') { yield* H.until((x) => x.c.phase === 'aboard' || x.c.phase === 'free', 12, 'back from the arrival'); }
+      }
+      // ---- not a skim: flown into the sea at ten degrees with the assistance off. 04's rule decides, as it always did
+      if (want('unsafe')) {
+        F.set({ groundAssist: false });
+        begin('unsafe' + cfg.kmh[cfg.kmh.length - 1], { kmh: cfg.kmh[cfg.kmh.length - 1], height: 40 });
+        yield* H.wait(0.2); yield* ring(0, 1.5);
+        yield* ring(10, 14, () => st().c.mode !== 'air' || !!st().c.wreck);
+        snap('unsafe:met'); yield* H.wait(0.4); yield* H.still('unsafe'); yield* H.wait(3.2);
+        end();
+        F.set({ groundAssist: true });
+      }
+      // ---- the same brush at other frame rates (the script's own clock)
+      if (want('cadences')) { const was = cfg.cadence; for (const c of ['30', '120', 'uneven']) { cfg.cadence = c; yield* brush('at-' + c, cfg.kmh[0]); } cfg.cadence = was; }
+      // ---- in the other preset, and by direct controls (the stick: keys S and W are the lever's, so the lever is left where it is put)
+      if (want('modes')) {
+        const other = cfg.preset === 'arcade' ? 'realistic' : 'arcade';
+        F.set({ preset: other }); yield* brush(other, cfg.kmh[0]); F.set({ preset: cfg.preset });
+        F.set({ profile: 'direct' });
+        begin('direct' + cfg.kmh[0], { kmh: cfg.kmh[0], height: 1.5 });
+        yield* H.wait(0.3);
+        // (direct controls: the up arrow is stick forward, the down arrow stick back; tapped to keep a sink of about half a metre a second until she touches)
+        const dEnd = W2.t + 20; let touchedD = false;
+        while (W2.t < dEnd && st().c.mode === 'air') { const sink = -fl.air.v.y, wet = wetNow(); if (wet) touchedD = true; H.key('ArrowUp', !wet && sink < 0.4); H.key('ArrowDown', !wet && sink > 0.8); watch(); if (touchedD && fl.skim.wetT > 1.5) break; yield; }
+        H.key('ArrowDown', false); H.key('ArrowUp', false);
+        snap(touchedD ? 'direct:touch' : 'direct:none'); yield* H.still('direct');
+        H.key('ArrowDown', true); yield* H.wait(0.5); H.key('ArrowDown', false); yield* H.wait(2); snap('direct:away');
+        end();
+        F.set({ profile: 'mouseAim' });
+      }
+      // ---- rougher seas (the game's own presets): crest after crest
+      for (const label of cfg.seas) {
+        R['sea:' + label] = sea(label);
+        yield* H.wait(4);   // (the sea takes a few seconds to become what was asked for)
+        begin('sea-' + label, { kmh: cfg.kmh[0], height: 3.5 });
+        yield* H.wait(0.2); yield* ring(0, 2.5);
+        // the ring a little under level flight for ten seconds: down onto the crests
+        const t = yield* ring(0.5, 12, wetNow); snap(t ? 'crests:first' : 'crests:none');
+        yield* ring(0.5, 2); yield* H.still('sea-' + label + '-crests'); yield* ring(0.5, 3); yield* H.still('sea-' + label + '-crests-2'); yield* ring(0.5, 4); snap('crests:after-ten-seconds');
+        // and held level a metre and a half up: dry
+        yield* ring(-1.5, 1.5); const c0 = fl.skim.contacts; yield* ring(0, 4); snap('over-the-crests'); P.contactsWhileHeldOver = fl.skim.contacts - c0;
+        end();
+      }
+      // ---- the two racers: each float its own trail
+      if (want('racers')) for (const other of ['s6b', 'mc72']) {
+        if (other === plane) continue;
+        A.fleet.leave(true); yield* H.wait(0.6); A.fleet.board(other); yield* H.wait(1.2); use(other);
+        const k1 = Math.round(1.8 * core.A.stall * 3.6);
+        yield* brush(other + '-' + k1, k1, { still: true });
+        // (and a look back at her two trails)
+        H.key('KeyX', true); yield* H.wait(0.7); yield* H.still(other + '-wake-behind'); H.key('KeyX', false); yield* H.wait(0.5);
+      }
+      keys(false, false);
+      return 'skim';
+    }
     H.key('KeyW', true); yield* H.wait(1.7); H.key('KeyW', false);
     if (!(yield* H.until((x) => x.c.phase === 'free', 60, 'cast off'))) throw new Error('never cast off');
     H.mark('cast-off');
@@ -370,7 +524,7 @@ try {
   if (wantPicture && process.env.FLY_MIRROR) note('mirror: ' + JSON.stringify(await page.evaluate(installMirror, { fps: 30 })));
 
   const filmFps = Number(opt('filmFps') || 30);
-  await page.evaluate(`(${installDriver.toString()})({ cadence: ${JSON.stringify(cadence)}, real: ${real}, plane: ${JSON.stringify(plane)}, piece: ${JSON.stringify(piece)}, variant: ${JSON.stringify(variant)}, stills: ${stills}, film: ${JSON.stringify(filmOf)}, filmFps: ${filmFps}, program: ${program.toString()} })`);
+  await page.evaluate(`(${installDriver.toString()})({ cadence: ${JSON.stringify(cadence)}, real: ${real}, plane: ${JSON.stringify(plane)}, piece: ${JSON.stringify(piece)}, variant: ${JSON.stringify(variant)}, stills: ${stills}, film: ${JSON.stringify(filmOf)}, filmFps: ${filmFps}, preset: ${JSON.stringify(preset)}, kmh: ${JSON.stringify(String(opt('kmh') || '200,280').split(',').map(Number))}, seas: ${JSON.stringify(opt('seas') ? String(opt('seas')).split(',') : [])}, program: ${program.toString()} })`);
 
   let shots = 0;
   const grab = async () => { if (process.env.FLY_MIRROR) await page.evaluate(mirrorFresh); return page.screenshot({ type: 'jpeg', quality: 86 }); };
@@ -395,9 +549,10 @@ try {
     }
     await endFilm();
   }
-  const D = await page.evaluate(() => ({ t: window.__WTT.t, i: window.__WTT.i, log: window.__WTT.log, result: window.__WTT.result, realDts: window.__WTT.realDts, owner: window.__WTT.owner || null, paused: window.__WTT.paused || null }));
+  const D = await page.evaluate(() => ({ t: window.__WTT.t, i: window.__WTT.i, log: window.__WTT.log, result: window.__WTT.result, realDts: window.__WTT.realDts, owner: window.__WTT.owner || null, paused: window.__WTT.paused || null, skim: window.__WTT.skim || null }));
   if (D.owner) result.owner = D.owner;
   if (D.paused) result.paused = D.paused;
+  if (D.skim) result.skim = D.skim;
   const trace = await page.evaluate(() => window.__FLIGHT.trace.dump());
   const s = await page.evaluate(() => { const x = window.__ARCADE.state(['flight', 'craft', 'bus']); return { f: x.flight, c: x.craft, bus: (x.bus || []).map((e) => `${e.type}${e.data && e.data.what ? ':' + e.data.what : ''}`) }; });
   writeFileSync(`${out}/trace.json`, JSON.stringify({ ...trace, cadence, real, plane, preset, piece, variant, url, build: result.build, aspect: viewport.width / viewport.height }));
