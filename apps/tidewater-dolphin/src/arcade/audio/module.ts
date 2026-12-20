@@ -36,8 +36,8 @@ import { BESIDE_TIDEWATER_DB, readSettings, type AudioSettings } from './mix';
 // string each. The kernel keeps the last events in a ring that the playtest harness copies into every sample a policy
 // asks `bus` for, so those strings were copied five times a second: sample files of 60 to 140 MB for a two-minute run,
 // and two three-minute runs whose record the harness could not write at all (found 2026-12-20). They now go, when
-// ?soundTapeTo=<port> is given, to a receiver on this machine (make/tape-receiver.mjs, 127.0.0.1 only), and are kept
-// in the page besides (window.__TW_SOUND.record(), the last hour).
+// ?soundTapeTo=<port> is given, to a receiver on this machine (make/tape-receiver.mjs, 127.0.0.1 only); without one
+// they are kept in the page (window.__TW_SOUND.record(), the last hour).
 declare module '../kernel/events' {
   interface ArcadeEvents {
     /** five seconds of tape were taken: up to what time on the sound's clock, and how many frames */
@@ -216,7 +216,10 @@ export default defineModule({
         // with the game's sound on, the meter on everything that reaches the loudspeakers (make/harness/tidewater-sound.mjs)
         chunk.probe = { t, phase, faults, memory, state: st, onsets: res, sum: (window as unknown as { __TW_SUM?: { now: unknown } }).__TW_SUM?.now ?? null,
           heard: audio ? audio.heard.filter((h) => h.t > tape.heardTo).slice(-400).map((h) => [h.id, h.by, Math.round(h.lateMs * 10) / 10]) : [] };
-        record.push(chunk); if (record.length > 720) record.shift();
+        // kept in the page only when there is no receiver: with one, a chunk is sent and let go. (Keeping the last hour
+        // of them made the page's memory rise by about 0.2 MB every five seconds in the half-hour soak: the probe's own
+        // weight, read as if it were the game's.)
+        record.push(chunk); if (record.length > (tapeTo ? 6 : 720)) record.shift();
         if (tapeTo) {
           // to the receiver on this machine; a chunk that cannot be sent is counted, and is still in the page
           tape.sent++;
@@ -260,7 +263,7 @@ export default defineModule({
     const api = {
       get driver(): ArcadeAudio | null { return audio; },
       get onset(): OnsetProbe | null { return onset; },
-      /** under ?soundProbe: every five-second chunk of the last hour (tape and measurements) */
+      /** under ?soundProbe: every five-second chunk of the last hour (tape and measurements); the last half minute when a receiver has the rest */
       record: (): Record<string, unknown>[] => record,
       state: (): Record<string, unknown> => (audio ? { ...audio.state(), phase, faults, ...(faults ? { fault: faultWhy } : {}), own, silent, device: onset ? onset.deviceMs() : null, sampleRate: audio.core.ctx.sampleRate } : { phase, why, silent }),
     };
