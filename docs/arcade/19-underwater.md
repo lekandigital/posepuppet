@@ -1,0 +1,284 @@
+# 19 Underwater: exploration and ruin collision (record)
+
+Lekan's brief of 2026-12-20, "Tidewater 19 — underwater exploration and ruin collision", run by Claude
+Fable 5.2 on 2026-12-20. Branch `game/19-underwater`, from `game/01-verb` at
+`cd3e34e7e8942473e8740e297c036f2588994615`. No helpers were used. A narrow extension of 01 The Verb's
+opt-in behaviour: nothing here runs unless `src/arcade/underwater/module.ts` switches it on, and
+`?deep=off` leaves all of it off.
+
+What was asked: dive from the surface, swim between the drowned columns, follow the slope into the
+basin, skim the actual seabed, circle the ruins and return to open water; a gap big enough for the
+dolphin is swum through; stone and the seabed stop or redirect; the movement, surface swimming, breach
+timing and camera feel that work are kept.
+
+**Nothing here says it is a pleasure to swim.** No person has played it. Every result is from unit
+tests, from synthetic players through the real input chain, or from frames I looked at. Section 6 says
+which is which.
+
+## 1. The two problems, as measured on the parent build
+
+Measured offline against the REAL site (Tidewater's own terrain and reef, the scenery additions'
+deterministic placement, the imported models' real triangles, the additions' own max-height fields:
+`test/arcade/underwater/_world.ts`), with the dolphin's own simulation, sampler and obstacle
+correction. Full output: `evidence/offline …/PARENT baseline at the ruins.txt` in the run folder.
+
+**The site** (original bay; from `additions.placed.drownedTemple`): the colonnade's axis is x 4.5 from
+z 124 (bed −14.1) to z 139 (bed −17.3), rows at x −0.5 and 9.5; six columns stand (four whole, two
+broken), four lie fallen; the temple is at (4.5, 156), yaw 0.3, on a floor at −19.87; the ruined wall
+is at (19, 150). In the Moanara Isles the same site lies four metres deeper (temple floor −23.88, four
+columns standing).
+
+### 1.1 The controller (why a dive did not reach the bed)
+
+| What was done | What happened | Which rule bound |
+|---|---|---|
+| **W held** from the surface, Full Assist (the default), 12.8 m of water | stalls at **9.6 m**, nose down 85°, creeping at 0.45 m/s, 3.2 to 3.9 m short of the bed | `SIM.ASSIST_DEPTH_FRAC` (Full Assist keeps the dolphin above 75 % of the local depth) |
+| …then **W let go** | levels in a second, then floats back to 1.3 m at 1.5 m/s | the verb's float (`VERB_SIM.FLOAT_UP`), by design: a standing player is never left deep |
+| **C held** (the squat), 8 s | parks at **6.86 m** | `VERB_SIM.DIVE_MAX_M` (the six-metre coil limit; keeps the leap's timing) |
+| W held, Standard assist | reaches the reference point's floor 1.2 m over the bed, nose down 85° | `SIM.SEABED_CLEAR`; and the nose (1.19 m ahead of that point) is then in the sand |
+| A **standing body** leans forward 2° or more | dives as W does (no squat is read: 0.02) | the same two rules |
+| A **waist-up body** leans forward 2° | already read as the start of its squat (0.21); 10° is the coil dive; parks 5.7 to 7.4 m; the un-fold is a burst | the fold IS the squat, and the lean is faded out as the squat deepens (`swimControls.bodyIntent`): it has no lean to dive deeper with. This is the seated limit in `01-verb.md` section 6, confirmed |
+
+The swim mask (`MIN_SWIM_DEPTH` 1.8 m) does not bind at the ruins: every solid top is below −2.5 m.
+
+### 1.2 The collision (why the ruins could not be entered)
+
+The additions' contact surface is `GLBScenery.StructureField`: the highest solid at each 0.25 m of plan.
+The dolphin's sampler takes `max(terrain, reef, field)` as "the ground", the simulation holds the
+reference point 1.2 m above it with a spring, and the camera does the same.
+
+| Route (Expert assist, level, so that only collision acts) | First wrong thing, where | Then |
+|---|---|---|
+| Straight at the standing column at (−0.5, 124), 3 m over the sand | t 2.16 s: the **nose is inside the stone** at (−0.53, −9.76, 123.34), 9.8 m down; the stone's way out there (−0.11, 0.05, −0.99) | worst 0.54 m inside; the body is thrown **6.8 m upward** at up to 14.7 m/s and comes out over the column's top |
+| Into the temple by its north gap, 2 m over its floor | t 1.78 s: the nose is inside the roof's edge, from below, at (4.03, −15.24, 151.48), 15.2 m down; way out (0, −1, 0) | worst 0.67 m inside; carried **10.2 m up** and over the roof. The temple is never entered |
+| A close pass along the ruined wall | no penetration | lifted 2.15 m |
+| The same line 40 m west, open basin | nothing | nothing |
+
+So: the body is a point with a floor under it. A column is a floor that jumps six metres (the body is
+in the stone before the floor lifts it); a roof is a floor at the roof's top with nothing under it.
+
+**Rendered geometry against the collision data** (`test/arcade/underwater/site.ts`): water that the
+field calls solid and that a body fits in (0.45 m clear of the real triangles and of the bed), by model:
+
+| Model | Closed by the field | Tallest closed column of water | What it is |
+|---|---|---|---|
+| `temple` | **332 m³** | 5.75 m | eight pillars on a ring of radius 4.1 m with 2.87 m gaps, a roof 4.75 m over the floor: **a gap, and an overhang** |
+| `ruin_wall` | 26.7 m³ | 4.75 m | walls with openings |
+| `rock_lump`, `rock_slab`, `rock_cluster` | 6 to 7 m³ each | 2.75 to 3.25 m | overhangs between leaning rocks |
+| `statue_head` | 3.2 m³ | 1.75 m | a scan with holes (a shell with water in it; a wall all the same) |
+| `column` | 0.7 m³ each | (the field's 0.25 m cells round its foot) | **a real pillar**: the field is right about where it is and wrong about how it is met |
+| `boulder_layered`, `rock_tall` | 0 to 0.1 m³ | | solid |
+
+## 2. What was built
+
+| Part | Where | In one line |
+|---|---|---|
+| Solid volumes | `src/arcade/underwater/solids.ts` | A grid of signed distances to each solid instance's real, transformed triangles (the level of detail drawn up close): exact within 0.75 m, stone inside found by flooding from outside, the seabed sealing a scan with no bottom. Pure |
+| Building them | `src/arcade/underwater/build.ts` | A category at a time, a few milliseconds a frame; a category's own height field goes on answering until all of it is built, then stops counting as ground (met once, never twice, never not at all). Follows the Play tab's switches |
+| The simulation with depth | `src/dolphin/sim.ts`: `setDeep`, `DEEP_SIM`, `DeepWorld` | Opt-in. The bed is asked for under the body; the ruins are met by five spheres along the visible body; the deep layer; the flare; pinches |
+| The pointing arm | `src/input/swimControls.ts`: `setDeepModel`, `DEEP_POINT` | Opt-in. One arm held out ahead = nose down (the signal's own `handPoint` axis, unused until now) |
+| The camera at the ruins | `src/arcade/underwater/camera.ts`; `cameraRig.setCollision` | The rig's three collision questions answered from the bed (the host's own class) and from the volumes at the eye's own depth. The rig's motion, lens and smoothing are untouched |
+| The wiring | `src/arcade/underwater/module.ts`, `site.ts`, `underwater.flags.ts` | Builds, switches on, publishes state blocks `deep` and `ruins`, bus events `deep:layer` and `deep:touch`, `arcade.underwater` |
+| Help | `src/arcade/verb/module.ts` (`HELP`, `HELP_FOLD`) | Two lines each |
+| Tests | `test/arcade/underwater/{solids,sim,site,route,ordinary}.ts`; helpers `_world.ts`, `_play.ts`, `_shapes.ts` | 166 checks; they build whichever world the tree has |
+| The offline player, extended | `test/arcade/verb/_loop.ts` | `playOffline(policy, { world })`: a real world, real keys, the real camera collision, a one-arm pose. Its own 56 checks unchanged |
+| Policies | `tools/playtest/policies/deep-*.mjs` | The diver (`deep-personas.mjs`): `deep-tour-{keys,lean,point}`, `deep-block-{column,pillar,wall-fast,roof,bed}` |
+| The box runner | `tools/playtest/policies/deep-box.sh` | 05's `bird-box.sh` with this prompt's names: no `rm`; a copy is a new directory made from a commit |
+
+### 2.1 The controls
+
+| Player | Dive deeper | Level off | Climb | Unchanged beside it |
+|---|---|---|---|---|
+| **Keyboard** | hold **W** | let go | hold **S** | Space swim, A / D turn, X brake, Shift burst; **C** held = the squat (coils; parks about 6.5 m), let go = the burst |
+| **Standing body** | **lean forward** (or point one arm ahead) | stand upright | **lean back** | squat = the coil dive; stand up fast = the burst |
+| **Waist-up, seated** | **point one arm ahead**, the other down | lower the arm | **lean back** | forward fold = the coil dive; sit tall fast = the burst |
+
+- **The deep layer.** Steered down past **8 m** the dolphin stays down when the input is let go (it
+  levels off and holds its depth) until it is climbed above **7 m**; above that it is exactly as it
+  was. A squat's own dive parks 5.8 to 6.9 m down, so breach play never enters the layer.
+- **Full Assist's depth share gives way** to a clearance over the bed (0.75 m for the reference point:
+  0.36 m of water under the belly) while the descent is deliberate or the body is in the layer, and
+  comes back over 1.5 s. A descent is deliberate when the nose has been ordered down for 0.35 s with
+  no squat: a squat's passing forward tip of the trunk is not one.
+- **The flare.** Over the bed, and over stone below or above the nose, the nose may point at it only
+  in proportion to the water left: a held dive ends level along the sand (and follows a slope down, and
+  comes up with a rising one) instead of standing on its nose in it.
+- **Predictable ends.** Let go: level, and stay. Tracking lost 3 s in the layer: the dolphin rises out
+  of it at 1.5 m/s and stops there. A burst under a roof is refused (as in a cave). A burst in open
+  deep water is the burst it always was, from wherever it is. Holding the climb right through the
+  surface is the old breach, as it always was; letting go below the surface floats the dolphin up.
+  Stepping off a craft puts the dolphin at the surface, as before: the layer is a matter of depth,
+  not a mode, so there is nothing to be left in.
+- **Both hands forward is still the burst of speed** (Keel's help line; `tw-tour` uses it). The dive is ONE arm.
+
+### 2.2 The collision
+
+- **Terrain and reef are as they were**: a height field, a floor, the cp05 contact slide. What changed
+  is that the floor is the bed under the body, not the top of a roof over it.
+- **The ruins are volumes.** Each body sphere is asked its distance to stone (one lookup in a plan
+  index, then eight cells; 46 ns in a grid, 9 ns in open water). Touching, the part of the body's
+  intended motion that goes into the stone is refused, so it moves as its heading runs ALONG the stone
+  and no faster: square on to a wall is a stop, 45° is 3.5 of 5 m/s, a glancing 20° is 4.7. Then no
+  sphere is left inside stone or bed (a position correction, up to eight passes).
+- **The body** (measured on the model at rest: nose +1.19 m, flukes −1.67, belly −0.39, dorsal fin
+  +0.63, 0.66 m across the pectoral fins): five spheres, nose 0.28, chest 0.40, back 0.36, fin 0.22,
+  flukes 0.32, with 5 cm of water kept to stone and 10 cm to the bed. It passes a gap 1.2 m wide and
+  is stopped by one of 0.8 m; it passes a slot 1.5 m high and is stopped by one of 0.7 m.
+- **No tunnelling.** The simulation only ever steps 1/120 s (a frame hitch is up to twelve such steps,
+  each corrected): at the fastest the dolphin goes (10.5 m/s) that is 9 cm, and nothing can be met
+  nearer than a sphere's own radius.
+- **Corners and pinches.** A corner is a stop, without shaking (0 mm over two seconds). A place
+  narrower than the body: the pushes are followed by a back-out tail first; if a turn is what would
+  sweep a part into stone the body is held as it was for that step and eased out toward open water a
+  centimetre a step. Stone joins the cp05 anti-wedge. Full Assist, with no turn held, turns the nose
+  along a wall it is pressed against (as the shore's yaw assist does).
+- **Switched off is gone.** A category hidden in the Play tab has no volume and no field in the bed; a
+  category whose models never loaded has nothing to build. A body found inside stone (put there, or a
+  category switched on around it) is let out.
+- **Cost** (Mac M5, Node): building all 46 instances of the bay (173,828 triangles, 958,420 cells,
+  3.8 MB) takes about a second, spread at 3 ms a frame; a simulation step pressed against stone costs
+  0.7 µs more than the parent's 0.15 µs (ten questions about stone a step).
+
+## 3. Where it departs from what was asked, and why
+
+| Asked | Built | Why |
+|---|---|---|
+| "Prefer existing inputs if they are unambiguous" | W / S and the standing lean are existing; waist-up and seated got a new one (one arm ahead) | Measured: a waist-up lean of 2° is already the squat's beginning. Both hands forward is taken (the burst of speed) |
+| "A bounded spatial index and swept body volumes are options" | Distance grids and a per-step test, no sweep | With fixed 1/120 s steps the body moves at most 9 cm between tests: a sweep would add nothing a test finds |
+| "Keep contact changes local to the active arcade dolphin and camera" | Yes: the additions, their fields, the walker, boats and fish are read and never written | The walker and the fish still meet the temple as a block (08's to decide) |
+| The flare | Acts only on a deliberate descent or in the layer | At first it lifted the nose over any rising bed; in the Moanara cove a swimmer then ran further up the beach (found by the route test; section 5) |
+| (not asked) | A leap that lands in water too shallow to swim in is brought back to the water it flew over, on the opt-in path | The parent build holds the dolphin there for good; see section 5 and the request to 01 |
+
+## 4. How to run it
+
+```
+tools/arcade/check.sh                                        # every mechanical check (it deletes only its own temp folder)
+cd apps/tidewater-dolphin
+npx tsx test/arcade.ts underwater                            # the 166 checks (about 15 s)
+npx tsx test/arcade/underwater/_baseline.ts                  # the PARENT build at the ruins, measured
+npx tsx test/arcade/underwater/_tour.ts keys tour            # one route, printed: <keys|lean|point> <tour|column|pillar|wall|roof|bed> [off] [assist]
+
+# by hand (the Mac; one game at a time; the layer is on by default)
+tools/arcade/dev-server.sh --port=5229 &                     # (5219 is this worktree's number and also 19 Birds': use another)
+#   http://127.0.0.1:5229/                keys: Space swim, W dive, S climb, A / D turn, X brake, C squat and burst
+#   ?deepDebug   depth, water under the body, water to stone, the camera's boom, once a second
+#   ?deep=off    the parent build's behaviour, to compare          ?deepBuild=now   build the volumes behind the loading screen
+
+# in the browser on the box (nothing there is deleted or overwritten)
+tools/playtest/policies/deep-box.sh tree lab game/09-lab     # HEAD merged with 09's harness (it presses the keys), as a new directory; prints its id
+tools/playtest/policies/deep-box.sh verify <id> && tools/playtest/policies/deep-box.sh serve <id>
+tools/playtest/policies/deep-box.sh run <id> 'node tools/playtest/play.mjs tidewater --policy=deep-tour-keys --persona=keyboard --inject --capture --out="$W/out/<a new name>"'
+#   policies: deep-tour-keys  deep-tour-lean  deep-tour-point  deep-block-column  -pillar  -wall-fast  -roof  -bed
+#   any of them with --flags=deep=off plays the parent build's behaviour
+```
+
+**A route to follow by hand** (original bay, keyboard): from the start turn round (the ruins are
+south, away from the island) and swim 55 m with Space; over the first columns hold **W** until the bed
+comes up and the nose levels (about 13 m down); let go and swim down the middle of the colonnade
+(columns 5 m to each side); the bed falls away into the basin, tap W to follow it to 19 m; ahead is the
+temple, eight pillars and a roof: swim in between two pillars, under the roof, out the far side; turn
+round it; hold **S** to climb, let go a few metres under the surface.
+
+## 5. What the tests found that I had built wrong
+
+Each of these was in a commit and was caught by a test before any browser play.
+
+1. **Pressed obliquely against a wall the dolphin slid along it at full swimming speed, and out of a
+   corner it could reverse and leave sideways at 5 m/s** (the velocity's chase of the heading restores
+   the full speed along whatever is left after the stone's refusal). Found by the corner test. Fixed:
+   the body moves as its heading runs along the stone.
+2. **A standing-body run in Standard assist ended 12 cm inside the ruined wall**, in a nook narrower
+   than the body, turning. Found by the route test. Fixed: more passes, the tail-first back-out, the
+   hold-and-ease-out.
+3. **The flare lifted the nose over any rising bed**, deliberate descent or not. Fixed: it acts only on
+   a deliberate descent or in the layer.
+4. **A waist-up player's fold counted as a deliberate descent for a few frames**, which relaxed the
+   bed's clearance during its sea trial's squats; the swimmer crept 2.6 m further up the Moanara beach,
+   leapt, and came down in 1.6 m of water. Found by the route test in that world. Fixed: a descent is
+   deliberate only after 0.35 s of nose-down with no squat. With that, the verb's own policies in 7 m
+   of water are identical event for event with the layer on.
+5. **Found in the parent build, not made by 19:** a leap that comes down in water shallower than the
+   swim mask's 1.8 m leaves the dolphin held there for good (every step from there is "out of the
+   water" and refused). `test/arcade/underwater/sim.ts` shows it on a synthetic shelf. On the opt-in
+   path the landing is brought back to the water it flew over; the parent's own landing is unchanged.
+   Reported to 01 and First Light (`REQUESTS.md`, 2026-12-20).
+
+## 6. Evidence, by kind
+
+(Section 6 is completed in the run folder's `REPORT.md` and `EVIDENCE.md`, which name every file;
+this is the summary on the branch.)
+
+### 6.1 Mechanical
+
+`tools/arcade/check.sh` on the Mac at `78290cd`: types; unit 101 (the default replay digest among
+them); controls 99; **arcade 640 checks in 23 files, of which underwater 166 in five**; golden signals
+23 of 23 byte-identical; kick v2; local assets; flags (27); tools parse.
+
+- `solids.ts` (22): distance to a block right within 1.4 cm; stone inside by flooding; an open-bottomed
+  scan is stone when the bed closes it and a shell with water in it when it hangs clear; a sheet is met
+  from both sides; a pavilion (the temple's case) is open under its roof; groups; determinism; slices.
+- `sim.ts` (60): the layer, the bed, the squat unchanged to the last digit, open water unchanged to the
+  last digit, lost tracking, the other assists, a slope followed down and up; a wall head on at 5, 9 and
+  10.5 m/s with a frame hitch; the slide at 20°, 45° and 80°; Full Assist's turn along a wall; a corner
+  held without shaking and left by a turn; gaps of 0.6, 0.8 (stopped), 1.2 and 2.0 m (through); slots;
+  a roof from below, a burst refused under it and allowed beside it, the roof from above; a body put
+  inside stone let out; a category switched off; a squat's lean not a deliberate descent; the landing;
+  off is off; the cost.
+- `site.ts` (19): the table of section 1.2; 4.75 m of water under the temple roof; eight pillars and
+  2.87 m gaps; the way through clear by 0.75 m; what is stone at heart; built in slices with no gap and
+  no double; switched off; a site that never loaded.
+- `ordinary.ts` (19): eleven of the verb's policies in 14 m of water and four in 7 m: **identical, event
+  for event, with the layer on**; three in the real bay clear of the ruins: the same leaps within 15 cm
+  and 0.05 s (two of the three identical).
+
+### 6.2 Automated play
+
+**Offline, real inputs** (`route.ts`, 46 checks; the game's own controls, simulation, verb and camera
+rig at the real site; keys are real key events; a body is the harness's performer through the game's
+body layer and its own sea trial). In BOTH worlds (the original bay; a disposable merge with the
+Moanara Isles), all seven tours pass:
+
+| Input | Assist | Original bay (basin floor 19.9 m) | Moanara (23.9 m) |
+|---|---|---|---|
+| Keyboard | Full / Standard / Expert | 64 / 62 / 63 s, deepest 19.9 / 19.1 / 19.3 m | 69 / 64 / 68 s, 23.5 / 23.2 / 23.5 m |
+| Standing body | Full / Standard | 71 / 82 s, 19.6 / 19.6 m | 75 / 79 s, 23.4 / 23.5 m |
+| Waist-up body (one arm) | Full / Standard | 73 / 79 s, 20.5 / 19.9 m | 71 / 86 s, 23.7 / 23.7 m |
+
+Every one: every leg reached; under the temple roof; least water between the body and stone 0.05 m
+(the skin), and under the body 0.10 m (the skin), on every step; the camera's eye never in stone or
+sand on any frame (least 0.45 m to stone, 0.75 m to the bed); no leap but a body's sea-trial leap.
+The keyboard tour replays byte for byte.
+
+The negatives (keyboard, six seconds held): a standing column, a temple pillar, the ruined wall at
+9 m/s: met, never inside (0.05 m). The climb held under the roof: never higher than 2.3 to 4.5 m over
+the floor inside the temple's plan (underside 4.75 m). The dive held to the bed and on: the bed
+reached, 0.10 m of water under the body.
+
+**The same keys on the parent build's behaviour** (`deep: false`): deepest 15.9 m of 19.9 (18.7 of
+23.9 in Moanara); the leg under the roof is given up, or the dolphin is carried over the roof.
+
+**In the browser** (box, AMD card, headless Chrome with WebGPU, 09's harness pressing the keys): see
+`EVIDENCE.md` in the run folder for each run's folder, verdict and video.
+
+### 6.3 Looked at, and 6.4 what only a person can judge
+
+In the run folder's `REPORT.md`.
+
+## 7. Limits, and what is left
+
+- **No person has played it.** The pointing arm is tuned on a synthetic body that has no one-arm pose of
+  its own (the offline player splices one arm from a twin body with both hands forward); no real arm
+  has made the gesture, and a real player's arm swings while kicking have not been measured against it.
+- **`deep-tour-point` cannot pass in the browser** until 09's synthetic body has a one-arm pose
+  (requested). The waist-up path is proven offline only.
+- **Seated in full view** is read as waist-up by the harness, as in 01.
+- **The walker and the fish still meet the temple as a solid block** (they use the additions' own
+  field, which 19 does not touch). A fish community is authored "at the temple"; whether fish should
+  swim under its roof is 08's.
+- **The statue head is a shell with water in it** (a scan with holes): a wall from outside; nothing can
+  get in through its holes.
+- **The camera under the roof.** Its boom is cut to 5 % of its length at the tightest (the eye is then
+  just behind the dolphin). It is never in stone; whether that close view reads well is a person's call.
+- **Burst from the deep.** A burst from 20 m takes about two seconds to surface (the climb is capped at
+  10 m/s) and is given up after 2.4 s: from below about 22 m a burst may not reach the air. Not changed.
+- **The number 19 and port 5219** are also the unstarted "19 Birds" brief's.
