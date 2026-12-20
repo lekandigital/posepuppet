@@ -208,7 +208,10 @@ export function policy(s, t, mem, goal) {
     if (!mem.away && d < 2.5 && toward < 0.2) mem.away = true; else if (mem.away && (d > 4.5 || toward > 0.8)) mem.away = false;
     // a breeze it cannot make way against is flown under: a couple of metres up among the trees, where the canopy keeps
     // most of it off; within fifteen metres of where it is going it comes up to it. And never into rising ground
-    const low = !mem.away && d > 15 && b.wind > 2.2, over = low ? b.agl - 2.2 : dy;
+    // (far from where it is going it keeps a metre and a half of air under it whatever the target's height: the
+    // ground rises on the way from the lighthouse to the hill's flowers, and "higher than the flower" there is not
+    // "too high": the second traced body flight folded its wings from the rail and went straight into the headland)
+    const low = !mem.away && d > 15 && b.wind > 2.2, over = Math.min(low ? b.agl - 2.2 : dy, d > 6 ? b.agl - 1.5 : 1e9);
     void e;
     const steer = { leanX: mem.away ? 0 : lx };
     // Height is kept with the WINGS, as a body keeps it (the first traced body flight, 2026-12-20, beat without a pause
@@ -217,7 +220,7 @@ export function policy(s, t, mem, goal) {
     // own lighthouse). Too high by far: arms down, and it drops. Too high: arms held out, leaning forward, a glide down.
     // Too low: beats, leaning back. Where it wants to be: beats, a little forward.
     if (b.agl < 0.8 && d > 4) return { tag: tag + ': up off the ground', pose: Object.assign({ leanY: -9 }, steer), flap: beat(mem.amp, 1.7) };
-    if (over > 6 && d > 5) return { tag: tag + ': far too high: arms down, a drop', pose: steer };
+    if (over > 6 && d > 5 && b.agl > 9) return { tag: tag + ': far too high: arms down, a drop', pose: steer };
     if (over > (low ? 0.8 : 0.35)) return { tag: tag + ': gliding down', pose: Object.assign({ armsOut: 1, leanY: 7 }, steer) };
     if (over < (low ? -0.7 : -0.15)) return { tag: tag + ': beats, leaning back', pose: Object.assign({ leanY: -9 }, steer), flap: beat(mem.amp, 1.7) };
     return { tag: tag + (mem.away ? ': past it, going round' : ': beats'), pose: Object.assign({ leanY: 4 }, steer), flap: beat(mem.amp, 1.7) };
@@ -264,7 +267,16 @@ export function policy(s, t, mem, goal) {
       return { tag: 'lean: a new heading', pose: { leanX: 12 }, flap: beat(mem.amp, 1.7) };
     }
     case 'toFlower': {
-      if (b.mode === 'perched') { F.landedOn = { on: b.on, plant: b.plant, off: mem.fl ? Math.round(Math.hypot(b.x - mem.fl.x, b.z - mem.fl.z) * 100) / 100 : null, after: r1(dtp) }; go('rest'); return { tag: 'settled' }; }
+      if (b.mode === 'perched') {
+        const off = mem.fl ? Math.round(Math.hypot(b.x - mem.fl.x, b.z - mem.fl.z) * 100) / 100 : null;
+        // down somewhere on the way (the ground, a leaf): a player lifts off again and flies on; counted, and told
+        if (plan === 'route' && off !== null && off > 8 && dtp < 250) {
+          if (!mem.strayAt) { mem.strayAt = t; F.strays = (F.strays || []).concat([{ on: b.on, plant: b.plant, off, after: r1(dtp) }]); }
+          return t - mem.strayAt > 1 ? { tag: 'down short of the flowers: lift off again', flap: beat(mem.amp, 1) } : { tag: 'down short of the flowers' };
+        }
+        F.landedOn = { on: b.on, plant: b.plant, off, after: r1(dtp) }; go('rest'); return { tag: 'settled' };
+      }
+      mem.strayAt = 0;
       if (b.mode === 'landing') return { tag: 'settling' };
       if (!mem.fl) { const all = perches().filter((p) => Math.hypot(p.x - F.home.x, p.z - F.home.z) > 2.5).sort((p, q) => Math.hypot(p.x - F.home.x, p.z - F.home.z) - Math.hypot(q.x - F.home.x, q.z - F.home.z)); mem.fl = all[0] ? { x: all[0].x, y: all[0].y, z: all[0].z, plant: all[0].plant } : null; if (!mem.fl) { go('toGround'); return {}; } }
       if (dtp > (plan === 'route' ? 260 : 110)) { F.flowerMissed = true; go(plan === 'route' ? 'toHome' : 'toGround'); }

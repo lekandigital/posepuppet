@@ -496,8 +496,9 @@ turn does not leave the camera beside it. The leash is soft (it pulls harder the
 catches up with a teleport). The view's heading follows a real turn up to three times as fast as
 the wander of the heading. The look point eases between the resting and the flying view. The
 monarch's near view is 0.36 m behind it (it was 0.26 m; 18's rule for aircraft, "do not push a
-flying camera back to look tidy", is why it is no further: at 0.26 m a burst moved the insect
-across a quarter of the picture's height). At rest on the rail the camera is higher, so the
+flying camera back to look tidy", is why it is no further: by reckoning, at 0.26 m a burst of
+34 mm moves the insect through about a third of the picture's height when the camera does not
+follow it; at 0.36 m, a quarter). At rest on the rail the camera is higher, so the
 rail's inner edge does not hide its feet.
 
 `camera.ts` (21 checks): under a twentieth of the wingbeat reaches the camera, under a fifth of
