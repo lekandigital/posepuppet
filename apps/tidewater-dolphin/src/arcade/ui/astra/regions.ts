@@ -121,7 +121,7 @@ export function collectRegions(root: HTMLElement, dt: number, max = 48): GlassRe
     const rad = Math.min(parseFloat(cs.borderTopLeftRadius) || 0, r.width / 2, r.height / 2);
     // what its scroller lets show
     let clip: GlassRegion['clip'] = null;
-    const sc = el.closest('.scroll, .body, .ba-side > div, .ba-today-in, .gx-figs .gx-in');
+    const sc = el.closest('.scroll, .body, .ba-side > div, .ba-today-in, .gx-figs .gx-in, .rf-feed');
     if (sc && sc !== el) { const c = sc.getBoundingClientRect(); clip = [c.left, c.top, c.right, c.bottom]; if (r.bottom < c.top || r.top > c.bottom) return null; }
     const g: GlassRegion = { stage, kind, x: r.left, y: r.top, w: r.width, h: r.height, radius: rad, bezel, outset: 0, presence: p, state: el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-checked') === 'true' ? 1 : 0, clip, el };
     out.push(g);

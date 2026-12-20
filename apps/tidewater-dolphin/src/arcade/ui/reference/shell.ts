@@ -595,7 +595,7 @@ export class ReferenceShell {
         else rows.push(row(`<h3>${L.found} of ${L.total} places found</h3><p class="dim">${esc(L.nextLine)}</p>`));
         for (const c of L.chapters) {
           rows.push(head(c.name, `${c.found} of ${c.total}`));
-          for (const e of c.entries) rows.push(row(`<h3>${esc(e.name ?? e.shape)}${e.when ? `<span class="meta">${esc(e.when)}</span>` : ''}</h3><p${e.text ? '' : ' class="dim"'}>${esc(e.text ?? 'Not found yet.')}</p>`, { av: dotSvg(dotForEntry(e.kind, e.id)) }));
+          for (const e of c.entries) rows.push(row(`<h3>${esc(e.name ?? e.shape)}${e.when ? `<span class="meta">${esc(/^\d{4}-\d\d-\d\d$/.test(e.when) ? dayWords(e.when) : e.when)}</span>` : ''}</h3><p${e.text ? '' : ' class="dim"'}>${esc(e.text ?? 'Not found yet.')}</p>`, { av: dotSvg(dotForEntry(e.kind, e.id)) }));
         }
         for (const p of L.pages) {
           rows.push(head(p.title));
