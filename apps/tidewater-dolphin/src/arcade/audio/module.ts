@@ -200,7 +200,8 @@ export default defineModule({
         const st = api.state() as Record<string, unknown>, n = (key: string): number => (typeof st[key] === 'number' ? (st[key] as number) : 0);
         k.bus.emit('audio:probe', { t, phase, faults, sources: n('sources'), nodes: n('nodes'), shots: n('shots'), loops: n('loops'), started: n('started'), ended: n('ended'), events: n('events'), under: n('under'),
           memory: (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null,
-          json: JSON.stringify({ state: st, onsets: res, heard: audio ? audio.heard.slice(-60).map((h) => [h.id, h.by, Math.round(h.lateMs * 10) / 10]) : [] }) });
+          // a trial run with the game's sound on puts a meter on everything that reaches the loudspeakers (make/harness/tidewater-sound.mjs)
+          json: JSON.stringify({ state: st, onsets: res, sum: (window as unknown as { __TW_SUM?: { now: unknown; failed: unknown } }).__TW_SUM?.now ?? null, heard: audio ? audio.heard.slice(-60).map((h) => [h.id, h.by, Math.round(h.lateMs * 10) / 10]) : [] }) });
       }
     };
 

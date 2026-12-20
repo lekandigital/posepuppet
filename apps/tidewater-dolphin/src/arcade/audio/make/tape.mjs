@@ -62,8 +62,23 @@ const health = {
   kinds: [...new Set(frames.map((f) => (f.craft ? `${f.craft.kind}:${f.craft.id}` : 'swim')))],
 };
 health.ok = faults === 0 && !health.stoppedEarly && !phases.includes('failed') && !(run?.errors ?? []).length;
+// ---- a run with the game's sound ON (make/harness/tidewater-sound.mjs): everything that reached a destination, metered
+const sums = withState.map((p) => p.data.sum).filter(Boolean);
+let together = null;
+if (sums.length) {
+  const lastSum = sums[sums.length - 1], med = (a) => pct(a.filter((x) => x > -190), 0.5);
+  const who = (w) => sums.flatMap((x) => x.second.each.filter((e) => e.who === w).map((e) => e.rmsDb));
+  const whoPeak = (w) => Math.max(-200, ...sums.flatMap((x) => x.second.each.filter((e) => e.who === w).map((e) => e.peakDb)));
+  together = {
+    contextsMade: lastSum.contexts, sampleRates: lastSum.rates, destinations: lastSum.destinations, connectedToADestination: lastSum.second.each.map((e) => `${e.who} (${e.node})`),
+    wholeRunPeakDbFS: lastSum.totalPeakDb, samplesOverFullScale: lastSum.totalOver,
+    // one reading in five (a probe carries the meter's last second)
+    sampledSeconds: sums.length, sumRmsDbMedian: med(sums.map((x) => x.second.rmsDb)), sumRmsDbLoudest: Math.max(...sums.map((x) => x.second.rmsDb)),
+    arcadeRmsDbMedian: med(who('arcade')), arcadePeakDb: whoPeak('arcade'), tidewaterRmsDbMedian: med(who('tidewater')), tidewaterPeakDb: whoPeak('tidewater'),
+  };
+}
 const report = {
-  run: src, health, seconds: Math.round(seconds), probes: probes.length, frames: frames.length, events: evs.length,
+  run: src, health, together, seconds: Math.round(seconds), probes: probes.length, frames: frames.length, events: evs.length,
   device: last.state.device, sampleRate: last.state.sampleRate, own: last.state.own, silent: last.state.silent,
   lateness: rows,
   all: { n: onsets.length, measured: onsets.filter((o) => o.renderedMs !== null).length, scheduledMaxMs: Math.max(...onsets.map((o) => o.scheduledMs)), graphMedianMs: pct(onsets.filter((o) => o.graphMs != null).map((o) => o.graphMs), 0.5), graphP95Ms: pct(onsets.filter((o) => o.graphMs != null).map((o) => o.graphMs), 0.95), graphMaxMs: Math.max(...onsets.filter((o) => o.graphMs != null).map((o) => o.graphMs)), renderedMaxMs: Math.max(...onsets.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs)), renderedMedianMs: pct(onsets.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs), 0.5), renderedP95Ms: pct(onsets.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs), 0.95), over150: onsets.filter((o) => o.renderedMs !== null && o.renderedMs > 150).length },
