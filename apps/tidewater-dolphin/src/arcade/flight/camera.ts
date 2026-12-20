@@ -162,6 +162,8 @@ export class FlightCamera {
   looking = false;
   /** how far the camera was lifted this frame to clear the sea or the ground, m (0: it was where the boom put it) */
   lifted = 0;
+  /** a change of view is still being eased (the camera is on its way from one seat to another, through her if it must) */
+  get changing(): boolean { return this.viewT < 1; }
   /** free look as it is now, rad (yaw right +, pitch up +): for the trace and the tests */
   get lookNow(): { yaw: number; pitch: number } { return { yaw: this.lookYaw.x, pitch: this.lookPitch.x }; }
 
@@ -455,23 +457,29 @@ const eased = (v: number, soft: number, hard: number): number => (v <= soft ? v 
 export function keepInFrame(o: CamPose, aspect: number, pos: V3, q: Quat, span: number, share = 1, T: CameraTune = CAMERA): number {
   const k = clamp(share, 0, 1), soft = T.frameSoftFree + (T.frameSoft - T.frameSoftFree) * k, hard = T.frameHardFree + (T.frameHard - T.frameHardFree) * k;
   const t = Math.tan((o.fov * DEG) / 2), ta = t * aspect;
-  let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+  let x0 = 9, x1 = -9, y0 = 9, y1 = -9, nearest = 9e9;
   for (const p of OUTLINE) {
     _op.x = p.x * span; _op.y = p.y * span; _op.z = p.z * span; rot(_ow, q, _op);
     const dx = pos.x + _ow.x - o.pos.x, dy = pos.y + _ow.y - o.pos.y, dz = pos.z + _ow.z - o.pos.z;
     const zf = dx * o.fwd.x + dy * o.fwd.y + dz * o.fwd.z;
     // (a point beside or behind the camera has no place on the picture: the view is inside her, and is left alone)
     if (zf < 0.05 * span) return 0;
+    if (zf < nearest) nearest = zf;
     const x = (dx * o.right.x + dy * o.right.y + dz * o.right.z) / zf / ta, y = (dx * o.up.x + dy * o.up.y + dz * o.up.z) / zf / t;
     if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
   }
-  // how far each pair of edges must be shifted, as an angle; an outline too large for the picture is centred
+  // How far each pair of edges must be shifted, as an angle. An outline too large for the picture (the close view in
+  // a narrow window; a camera on its way through her) is left where it is: there is no turn that would fit it, and
+  // centring it was a jump (traced 2026-12-20: V pressed in mid orbit threw the view 50 degrees down for one frame
+  // as the camera came out of the cockpit).
   const shift = (lo: number, hi: number, k: number): number => {
-    if (hi - lo > 2 * hard) return Math.atan(((lo + hi) / 2) * k);
+    if (hi - lo > 2 * hard) return 0;
     const down = -eased(-lo, soft, hard), upTo = eased(hi, soft, hard);
     return (Math.atan(lo * k) - Math.atan(down * k)) + (Math.atan(hi * k) - Math.atan(upTo * k));
   };
-  const pitch = shift(y0, y1, t), yaw = shift(x0, x1, ta);
+  // (and with any part of her close to the lens the turn is let go: a lens that near sees her whole or not at all)
+  const close = sstep(0.05 * span, 0.4 * span, nearest);
+  const pitch = shift(y0, y1, t) * close, yaw = shift(x0, x1, ta) * close;
   if (Math.abs(pitch) < 1e-7 && Math.abs(yaw) < 1e-7) return 0;
   // (+pitch: she is too high on the picture, the view turns up after her; +yaw: too far right, it turns right)
   if (pitch !== 0) { rotAbout(o.fwd, o.fwd, o.right, pitch); rotAbout(o.up, o.up, o.right, pitch); }
