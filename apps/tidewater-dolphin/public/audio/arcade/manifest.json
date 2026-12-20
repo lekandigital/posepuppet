@@ -4582,6 +4582,25 @@
    "url": "https://freesound.org/people/KaleidacousticsAudio/sounds/630436/",
    "when": "the listener's depth: in below about three metres, full at fourteen"
   },
+  "under.stone": {
+   "author": "SecureSubset",
+   "bus": "world",
+   "bytes": 4611,
+   "class": "world",
+   "duration": 1.008,
+   "file": "underwater/under_stone.ogg",
+   "group": "underwater",
+   "licence": "CC0 1.0",
+   "lufs": -23.24,
+   "made": "make/recordings.py: step_rock.ogg slice 2 (a step on stone) slowed to half speed and low-passed at 700 Hz, as heard through water",
+   "origin": "recording",
+   "peak": -0.99,
+   "recorded": "a footstep on stone, slowed",
+   "says": "A body meeting stone under water: one soft dull knock.",
+   "source": "Tidewater's own recordings (step_rock.ogg), from Freesound: \"Footsteps - Stone, Rock, Concrete, Cement\"",
+   "url": "https://freesound.org/people/SecureSubset/sounds/813622/",
+   "when": "deep:touch (prompt 19: the dolphin's body has just met stone, under water), louder with the speed of the meeting, lower for the flukes than the nose"
+  },
   "under.temple": {
    "author": "KaleidacousticsAudio",
    "bus": "world",

@@ -184,6 +184,8 @@ def main():
     made = 'make/recordings.py'
 
     def put(sid, x, group, cls, bus, when, says, names, how, loop=False, slices=None, target=-23, kbps=64, kind=None, recorded=None, speculative=False, origin='recording', extra_source=None):
+        if ONLY and sid not in ONLY:
+            return
         e = {'file': f'{group.split(":")[-1]}/{sid.replace(".", "_")}.ogg', 'group': group, 'class': cls, 'bus': bus, 'origin': origin, 'when': when, 'says': says,
              'made': f'{made}: {how}'}
         e.update(prov(*names))
@@ -201,6 +203,8 @@ def main():
         say(f'  {sid:20s} {e["lufs"]:6.1f} LUFS  peak {e["peak"]:5.1f}  {e["duration"]:.2f} s  {e["bytes"]:6d} B' + (f'  join {e["meta"]["joinStep"]}' if loop else '') + (f'  [{kind}]' if kind else ''))
 
     def inplace(sid, name, group, cls, bus, when, says):
+        if ONLY and sid not in ONLY:
+            return
         b = BANK[name]
         e = {'file': f'../{b["file"]}', 'group': group, 'class': cls, 'bus': bus, 'origin': 'recording', 'when': when, 'says': says,
              'made': 'played in place from Tidewater\'s own audio folder (no copy, no second encoding)'}
@@ -209,6 +213,8 @@ def main():
         e = save_inplace(root, sid, e, x, os.path.join(ARGS.tidewater, b['file']), loop=b['loop'], slices=b.get('slices'))
         say(f'  {sid:20s} {e["lufs"]:6.1f} LUFS  in place: {b["file"]}')
 
+    # RECORDINGS_ONLY=id,id makes just those (a sound added later, without writing the others again)
+    ONLY = [x for x in os.environ.get('RECORDINGS_ONLY', '').split(',') if x]
     r = rng('recordings')
     W = 'world'
 
@@ -261,6 +267,12 @@ def main():
     put('under.temple', unit(make_loop(room, 14.0, 1.5)), 'underwater', 'world', 'world',
         'under water within about forty metres of the drowned temple (place `temple`)', 'The temple\'s own stillness: water heard inside stone.', ['under_reef'],
         '14 s of under_reef.ogg (80 Hz to 1.2 kHz) through five narrow resonances at 97, 141, 188, 263 and 337 Hz (a stone room; deliberately not a chord), looped', loop=True, kbps=48)
+
+    # the dolphin's body meeting stone at the ruins (prompt 19's deep:touch): a step on stone, slowed and heard through water
+    put('under.stone', env(lp(pitch(sl('step_rock', 1), 0.5), 700, 4), 0.002, 0.35), 'underwater', 'world', 'world',
+        'deep:touch (prompt 19: the dolphin\'s body has just met stone, under water), louder with the speed of the meeting, lower for the flukes than the nose',
+        'A body meeting stone under water: one soft dull knock.', ['step_rock'], 'step_rock.ogg slice 2 (a step on stone) slowed to half speed and low-passed at 700 Hz, as heard through water',
+        recorded='a footstep on stone, slowed', kbps=48)
 
     # ================================================================ the seaplanes on the water (group seaplane)
     S = 'seaplane'

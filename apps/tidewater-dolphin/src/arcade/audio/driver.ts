@@ -197,6 +197,7 @@ export const SILENT: Record<string, string> = {
   'breach:round': 'Keel-era side game; the leap itself has its sounds.',
   'craft:refuse': 'Being refused is said in the prompt; a sound would scold.',
   'fly:lap:start': 'Crossing the line starts a clock the interface shows.',
+  'deep:layer': 'Going into the deep layer and coming out of it (prompt 19) is heard as depth itself: the weight of water follows the listener\'s depth continuously, and a signal at one depth would be a step in it.',
   'audio:tape': 'The sound\'s own record of what it was told, published only under ?soundProbe for the harness to keep.',
   'audio:probe': 'The sound\'s own measurements, published only under ?soundProbe for the harness to keep.',
 };
@@ -210,7 +211,7 @@ const SILENT_BY_DESIGN = new Set(Object.keys(SILENT));
 export const ANSWERED: readonly string[] = [
   'air:apex', 'air:start', 'bird:beat', 'bird:dip', 'bird:gust', 'bird:land', 'bird:rest', 'bird:stall', 'bird:takeoff', 'bird:vault',
   'body:calibrated', 'burst', 'chapter:open', 'coil:full', 'craft:alight', 'craft:board', 'craft:engine', 'craft:leave', 'craft:mishap',
-  'craft:takeoff', 'dive:end', 'dive:start', 'entry', 'event:accept', 'event:end', 'event:offer', 'flight:damage', 'flight:failure',
+  'craft:takeoff', 'deep:touch', 'dive:end', 'dive:start', 'entry', 'event:accept', 'event:end', 'event:offer', 'flight:damage', 'flight:failure',
   'flight:flutter', 'flight:strain', 'fly:lap', 'fly:pylon', 'fly:touch', 'jump', 'kick', 'mark:earned', 'outing:aside', 'outing:end',
   'outing:glide', 'outing:peak', 'outing:resume', 'outing:segment', 'outing:start', 'passage:end', 'passage:start', 'place:arrive', 'place:first',
   'porpoise', 'rival:beaten', 'row:catch', 'row:powerten', 'row:release', 'row:run', 'stroke', 'surge:tier', 'tide:kept', 'tide:lighthouse',

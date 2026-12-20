@@ -283,6 +283,9 @@ delete u.world.places.temple;
 u.listener = { ...u.listener, y: -10, underwater: true, depth: 10 };
 u.step(8);
 ok('in a world with no temple there is no temple sound (the original island, ?world=legacy)', Number(S(u.audio.parts.underwater.state()).temple) < 0.01);
+u.listener = { ...u.listener, y: -15, underwater: true, depth: 15 };
+u.step(1);
+ok('prompt 19\'s deep:touch (the dolphin\'s body meets stone at the ruins): one dull knock, and going into the deep layer is silent (it is heard as depth)', u.emit('deep:touch', { speed: 4, depthM: 15, part: 0 }).join() === 'under.stone' && u.emit('deep:layer', { on: true, depthM: 8 }).length === 0 && !u.audio.unknown.has('deep:layer'));
 ok('Luma\'s whistle and clicks are wired and silent: their recordings are held back, so no placed source is made for them', S(u.audio.parts.underwater.state()).luma === false);
 
 // ------------------------------------------------------------------ narration: off unless the player turns it on

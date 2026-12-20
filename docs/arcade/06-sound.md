@@ -9,10 +9,10 @@ Prompt 06 of the Tidewater package (version 3), by Claude Fable 5.2. Started 202
 | | |
 |---|---|
 | The engine | `apps/tidewater-dolphin/src/arcade/audio/`: one driver behind the kernel's sound seam, in the audio context Tidewater's own soundscape already makes |
-| The sounds | `public/audio/arcade/`: **194 sounds, 191 files, 10.7 MB**, Opus in Ogg at 48 kHz, with `manifest.json` and `CREDITS.md` written from the same records |
-| What answers what | 59 event types answered; 42 silent on purpose, each with its reason; six of the craft's and the world's states read every frame |
+| The sounds | `public/audio/arcade/`: **195 sounds, 192 files, 10.7 MB**, Opus in Ogg at 48 kHz, with `manifest.json` and `CREDITS.md` written from the same records |
+| What answers what | 60 event types answered; 43 silent on purpose, each with its reason; six of the craft's and the world's states read every frame |
 | The page to listen on | `src/arcade/audio/listen/` (section 2) |
-| Tests | `npx tsx test/arcade.ts audio`: **185 checks in 5 files** |
+| Tests | `npx tsx test/arcade.ts audio`: **186 checks in 5 files** |
 | Labels | 125 engine, propeller and animal sounds: **0 authentic, 0 related, 125 approximation**, each saying what it is |
 
 ## 2. How to hear it
@@ -64,7 +64,7 @@ src/arcade/audio/
 - **Oars**: the catch, water working round the blade while it is wet, the release and its two puddles sliding astern, the hull's hiss by her speed, and the counted stroke's confirmation (about 0.4 s after the release for a body). The same for both boats: sound binds to the events, not to a boat.
 - **The Pteranodon**: movement only. A heavy soft wing stroke, air over the wing by airspeed, the membrane filling in the flare, the vault, feet and folding wings. **No voice** unless the player switches the labelled guess on.
 - **The butterfly**: the place, not the insect. Leaves and the day's insects among plants, wind alone on the lighthouse's rail, a gust as the loud thing. Its wings only within 0.6 m and at least 8 dB under the grass.
-- **Under water**: the top closes and the world drops; a low layer comes in with depth; the temple has its own stillness within about forty metres.
+- **Under water**: the top closes and the world drops; a low layer comes in with depth; the temple has its own stillness within about forty metres; the dolphin's body meeting stone at the ruins (prompt 19's `deep:touch`) is one soft dull knock.
 - **Places and progress**: one short phrase each in the music's key; the music gives way for it.
 - **Narration**: six short lines about the world, phrased as invitations. Off unless the player turns it on; never to a player flying for its own sake.
 
@@ -90,12 +90,12 @@ An engine here is not a loop that gets louder. Each aircraft has four or six *fa
 | Check | Result on `game/06-sound` | In a trial merge with 09, 01, 02, 03, 18 (with 04) and 05 |
 |---|---|---|
 | Types | pass | pass |
-| `test/arcade.ts audio` | 185 checks in 5 files | the same, and there the figures check runs against 04's real `ENGINES` |
-| `test/arcade.ts` (every area) | 389 in 17 files | **2,590 in 70 files** (at 181 of mine; since then 4 more) |
+| `test/arcade.ts audio` | 186 checks in 5 files | the same, and there the figures check runs against 04's real `ENGINES` |
+| `test/arcade.ts` (every area) | 390 in 17 files | **2,590 in 70 files** (at 181 of mine; since then 5 more) |
 | Golden signals | 23 of 23 | 23 of 23 |
 | Unit, controls, kick v2, local assets, flag list | pass (24 flags) | flag list regenerated: 56 |
 
-What the 185 hold, in words: the distance, air, pan and passing laws give textbook numbers; the tempo rule; **every sound the code can ask for has a file and every file is asked for**; every file is Opus at 48 kHz, the size its record says, inside -34 to -17 LUFS, with its loop inside it and no step at its join; the seven music layers are 708,923 samples each (32 beats at 130); three planted false labels are each caught; the engine model through a whole sortie never moves a layer by more than a tenth in a frame; each event of the feedback table starts its sound **in the call that hears it** (0 ms of scheduling); no event starts a sound twice; boarding and leaving each body returns the graph to exactly what it was; narration and the Pteranodon's voice say nothing by default; and **a thirty-one-minute soak** (five laps of dolphin, outing, a sortie in each aircraft with ghosts, both boats, both animals; 1,745 events, 2,663 sounds) ends every lap with the same 26 nodes, no voice left running, at most 119 sources at once, and an aircraft's decoded sound released when she is left.
+What the 186 hold, in words: the distance, air, pan and passing laws give textbook numbers; the tempo rule; **every sound the code can ask for has a file and every file is asked for**; every file is Opus at 48 kHz, the size its record says, inside -34 to -17 LUFS, with its loop inside it and no step at its join; the seven music layers are 708,923 samples each (32 beats at 130); three planted false labels are each caught; the engine model through a whole sortie never moves a layer by more than a tenth in a frame; each event of the feedback table starts its sound **in the call that hears it** (0 ms of scheduling); no event starts a sound twice; boarding and leaving each body returns the graph to exactly what it was; narration and the Pteranodon's voice say nothing by default; and **a thirty-one-minute soak** (five laps of dolphin, outing, a sortie in each aircraft with ghosts, both boats, both animals; 1,745 events, 2,663 sounds) ends every lap with the same 26 nodes, no voice left running, at most 119 sources at once, and an aircraft's decoded sound released when she is left.
 
 That soak runs on a counting stand-in for Web Audio in Node. It proves the code frees what it makes. It says nothing of what a browser does: 6.2 and 6.3 are for that.
 
@@ -133,7 +133,7 @@ What these runs are for, and what none of the above shows: the lateness of a con
 
 ### 6.4 Which browsers decode the files
 
-Safari 26.5 on this Mac and Chrome 149 on the box each decoded **194 of 194** files at 48 kHz with the manifest's lengths and loops inside them (`make/decode-check.mjs`). The choice of Opus in Ogg rests on a probe of 2026-12-09 in the same two browsers: WAV, FLAC, AAC, Opus in Ogg and Opus in WebM all decode sample for sample in both; MP3, Vorbis and Opus in CAF do not in Safari.
+Safari 26.5 on this Mac and Chrome 149 on the box each decoded **194 of 194** files (the 195th, `under.stone`, was added afterwards by the same script and encoder and is covered by the format test, not by these two runs) at 48 kHz with the manifest's lengths and loops inside them (`make/decode-check.mjs`). The choice of Opus in Ogg rests on a probe of 2026-12-09 in the same two browsers: WAV, FLAC, AAC, Opus in Ogg and Opus in WebM all decode sample for sample in both; MP3, Vorbis and Opus in CAF do not in Safari.
 
 ### 6.5 What was looked at, and what was listened to
 

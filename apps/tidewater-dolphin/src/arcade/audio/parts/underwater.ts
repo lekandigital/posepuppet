@@ -8,6 +8,7 @@
 //
 // What it adds, all heard only below the surface (Core.under):
 //   entry          a trail of bubbles following the dolphin down            under.bubbles
+//   deep:touch     the dolphin's body meeting stone (prompt 19's ruins): one soft dull knock     under.stone
 //   depth          the weight of water: a low layer that comes in below about three metres and is
 //                  full at fourteen, while the Core's low-pass closes from 1,100 Hz to 500     under.deep
 //   the temple     the drowned temple's own stillness: a hollow, resonant layer placed at the
@@ -16,7 +17,7 @@
 //                  companion is (state block `current.luma`), when she is near and both are under
 //                  (only when recordings of bottlenose dolphins are in the manifest)   under.whistle, under.clicks
 
-import { follow, smoothstep } from '../acoustics';
+import { clamp, follow, smoothstep } from '../acoustics';
 import { Loop } from '../graph/core';
 import { Placed, type Listener } from '../graph/placed';
 import { MIX } from '../mix';
@@ -42,6 +43,13 @@ export class Underwater implements Part {
   constructor(private d: Deps) {}
 
   onEvent(type: string, e: Data): void {
+    if (type === 'deep:touch') {
+      // prompt 19: the dolphin's body has just met stone (a column, a wall, the temple's roof), once per meeting.
+      // One soft dull knock, heard only below: louder the faster it met it, lower for the flukes than for the nose.
+      const speed = clamp(num(e, 'speed', 2), 0, 9), part = clamp(Math.round(num(e, 'part', 1)), 0, 4);
+      this.d.play('under.stone', { lufs: MIX.stone + 7 * (clamp(speed / 5, 0.15, 1.3) - 0.6), dest: this.d.core.under, cat: 'water', rate: 1.12 - 0.07 * part });
+      return;
+    }
     if (type === 'entry') {
       // the bubbles a body takes down with it: more of them after a flat entry, which stops at the surface
       const flat = str(e, 'kind') === 'flat';
