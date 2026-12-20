@@ -41,8 +41,8 @@ export const MIX = {
   stroke: -22, flare: -23, vault: -20, feet: -33, fold: -31, luff: -24, dip: -27, voice: -28,
   // ---- the butterfly (air): the place, heard from ten centimetres up. The wings sit under the grass.
   meadow: -29, insects: -35, flutter_: -41, land: -46, breeze: -27,
-  // ---- under water (under)
-  bubbles: -27, clicks: -34, whistle: -31,
+  // ---- under water (under): what the dolphin's own world adds to Tidewater's reef bed
+  bubbles: -27, deep: -33, temple: -35, clicks: -34, whistle: -31, drops: -25,
   // ---- the voice (voice bus; off)
   line: -20,
 } as const;
@@ -50,18 +50,27 @@ export const MIX = {
 /** how far the butterfly's wings must sit under the grass it flies through, dB (a tested rule) */
 export const WINGS_UNDER_GRASS_DB = 8;
 
-/** the player's sound settings, kept with their progress (progress.section('audio')) */
+/**
+ * The player's sound settings, kept with their progress in `progress.section('sound')`: the section
+ * and the key names are the ones prompt 07's gear sheet already binds (`ui/logic/gear.ts`,
+ * SOUND_DEFAULTS: master, music, effects, quieter, pteranodonVoice). 07's sheet has one row for
+ * "the bay, the engines, your own moves": while `world` is absent from the section it follows
+ * `effects`, so that row works as labelled. `world`, `voice` and `voiceOn` are the rows asked of
+ * 07 in REQUESTS.md (2026-12-20); they work the moment they are written.
+ */
 export interface AudioSettings {
+  /** everything (on top of the host's own volume and mute) */
+  master: number;
   music: number; effects: number; world: number; voice: number;
-  /** one switch that tames engines and music and leaves the moves' confirmations alone */
+  /** one switch that tames engines, wind and music and leaves the moves' confirmations alone */
   quieter: boolean;
-  /** spoken lines: off until Lekan says otherwise */
+  /** narration: spoken lines. Off unless the player turns it on */
   voiceOn: boolean;
-  /** the pteranodon's voice is unknown; the game's guess at it can be switched off */
+  /** the pteranodon's voice is unknown; the game's guess at it is OFF unless the player turns it on (Lekan, 2026-12-20) */
   pteranodonVoice: boolean;
 }
 
-export const DEFAULT_SETTINGS: AudioSettings = { music: 0.8, effects: 1, world: 1, voice: 1, quieter: false, voiceOn: false, pteranodonVoice: true };
+export const DEFAULT_SETTINGS: AudioSettings = { master: 1, music: 0.8, effects: 1, world: 1, voice: 1, quieter: false, voiceOn: false, pteranodonVoice: false };
 
 /** what "quieter" takes off, dB */
 export const QUIETER = { engineDb: -8, musicDb: -6, windDb: -4 } as const;
@@ -80,7 +89,8 @@ export function readSettings(raw: unknown): AudioSettings {
   const n = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, 0, 1) : d);
   const b = (v: unknown, d: boolean): boolean => (typeof v === 'boolean' ? v : d);
   const D = DEFAULT_SETTINGS;
-  return { music: n(r.music, D.music), effects: n(r.effects, D.effects), world: n(r.world, D.world), voice: n(r.voice, D.voice), quieter: b(r.quieter, D.quieter), voiceOn: b(r.voiceOn, D.voiceOn), pteranodonVoice: b(r.pteranodonVoice, D.pteranodonVoice) };
+  const effects = n(r.effects, D.effects);
+  return { master: n(r.master, D.master), music: n(r.music, D.music), effects, world: n(r.world, effects), voice: n(r.voice, D.voice), quieter: b(r.quieter, D.quieter), voiceOn: b(r.voiceOn, D.voiceOn), pteranodonVoice: b(r.pteranodonVoice, D.pteranodonVoice) };
 }
 
 // ------------------------------------------------------------------ tempo

@@ -64,7 +64,7 @@ export class EngineVoice {
    * @param onlyRev a light voice for an aircraft that is not the player's (a ghost on the course):
    *                only the firing loops and the propeller, and only those made near this speed
    */
-  constructor(private core: Core, private bank: Bank, readonly craft: string, figures: EngineFigures, private character: EngineCharacter = CHARACTER[craft] ?? { trims: DEFAULT_TRIMS, refM: 14 }, onlyRev?: number) {
+  constructor(private core: Core, bank: Bank, readonly craft: string, figures: EngineFigures, private character: EngineCharacter = CHARACTER[craft] ?? { trims: DEFAULT_TRIMS, refM: 14 }, onlyRev?: number) {
     this.figures = figures;
     const ctx = core.ctx;
     this.placed = new Placed(core, character.refM);

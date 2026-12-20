@@ -48,6 +48,10 @@ export class Core {
   readonly ctx: Ctx;
   readonly master: GainNode;
   readonly limiter: DynamicsCompressorNode;
+  readonly out: GainNode;
+  private outGain: Param;
+  private level: Record<BusName, number> = { music: 1, effects: 1, world: 1, voice: 1 };
+  private held = false;
   readonly bus: Record<BusName, GainNode>;
   /** everything in the world above the surface plays into this */
   readonly air: GainNode;
@@ -69,7 +73,11 @@ export class Core {
     this.limiter.threshold.value = -3; this.limiter.knee.value = 0; this.limiter.ratio.value = 20;
     this.limiter.attack.value = 0.002; this.limiter.release.value = 0.12;
     this.master = ctx.createGain();
-    this.master.connect(this.limiter); this.limiter.connect(ctx.destination);
+    // the last gain before the device: closed while the page is hidden (no frames arrive to steer anything),
+    // and held shut in a silent probe run (?noAudio&soundProbe), where everything is still made and measured
+    this.out = ctx.createGain();
+    this.master.connect(this.limiter); this.limiter.connect(this.out); this.out.connect(ctx.destination);
+    this.outGain = new Param(this.out.gain, ctx);
     this.masterGain = new Param(this.master.gain, ctx);
     const mk = (): GainNode => { const g = ctx.createGain(); this.census.nodes++; return g; };
     this.bus = { music: mk(), effects: mk(), world: mk(), voice: mk() };
@@ -91,7 +99,20 @@ export class Core {
   /** the host's own volume and mute (Tidewater's M key and slider), mirrored each frame */
   setMaster(volume: number, muted: boolean): void { this.masterGain.to(muted ? 0 : clamp(volume, 0, 1), 0.05); }
 
-  setBus(name: BusName, level: number): void { this.busGain[name].to(clamp(level, 0, 2), 0.08); }
+  setBus(name: BusName, level: number): void {
+    this.level[name] = clamp(level, 0, 2);
+    this.busGain[name].to(name === 'world' && this.held ? 0 : this.level[name], 0.08);
+  }
+
+  /** the game is stopped behind a card (the ending): the world's own sound waits; music, moves and voice do not */
+  hold(on: boolean): void {
+    if (on === this.held) return;
+    this.held = on;
+    this.busGain.world.to(on ? 0 : this.level.world, on ? 0.12 : 0.25);
+  }
+
+  /** open or close the way to the device (page hidden, or a silent probe run) */
+  output(open: boolean, tau = 0.08): void { this.outGain.to(open ? 1 : 0, tau); }
 
   /** drop a bus by `db` for `hold` seconds, then let it back (the breath at the top of a leap).
    *  The return is made by tick(), so it works the same live, offline and in a test. */

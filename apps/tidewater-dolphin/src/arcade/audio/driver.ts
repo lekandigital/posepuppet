@@ -19,6 +19,7 @@ import { Music } from './parts/music';
 import { Progress } from './parts/progress';
 import { Rowing } from './parts/rowing';
 import { Seaplane } from './parts/seaplane';
+import { Underwater } from './parts/underwater';
 import { Voice } from './parts/voice';
 
 /** the craft the player is aboard: what it says of itself, where it is, how it moves */
@@ -28,6 +29,10 @@ export interface AudioWorld {
   craft(): CraftNow | null;
   /** another owner's state block by name (`bird`, `flight`, `flyCourse`, `current`, `outing`), or null when that owner is not in the build */
   block(name: string): Record<string, unknown> | null;
+  /** a place of the bay by id (the kernel's places registry), or null when it is not in this world */
+  place(id: string): Vec3 | null;
+  /** the player's own body when it is not a craft: where the dolphin is and how fast (null aboard a craft or ashore) */
+  swimmer(): { x: number; y: number; z: number; speed: number } | null;
 }
 
 export interface Deps {
@@ -57,7 +62,7 @@ export interface Heard { id: string; by: string; lateMs: number; t: number }
 
 export class ArcadeAudio {
   readonly core: Core; readonly bank: Bank; readonly shots: Shots;
-  readonly parts: { moves: Moves; music: Music; seaplane: Seaplane; rowing: Rowing; animals: Animals; progress: Progress; voice: Voice };
+  readonly parts: { moves: Moves; music: Music; seaplane: Seaplane; rowing: Rowing; animals: Animals; underwater: Underwater; progress: Progress; voice: Voice };
   private list: Part[];
   private t = 0;
   private settingsNow: AudioSettings;
@@ -65,6 +70,8 @@ export class ArcadeAudio {
   readonly heard: Heard[] = [];
   private pendingEvent: { type: string; ms: number } | null = null;
   events = 0;
+  /** told of every sound started: (id, the event that asked, ms from its publication to the start, the event's own ms, whether it went straight to the effects bus) */
+  onPlayed: ((id: string, by: string, scheduledMs: number, eventMs: number, plain: boolean) => void) | null = null;
   /** events that have no sound, with the reason (parts/silent.ts), counted */
   readonly unknown = new Map<string, number>();
 
@@ -75,12 +82,17 @@ export class ArcadeAudio {
       core: this.core, bank, shots: this.shots, world, settings: () => this.settingsNow, rnd, now: () => this.t,
       play: (id, o) => {
         const shot = this.shots.play(id, o);
-        if (shot) { const l = this.late(); this.heard.push({ id, by: l.by, lateMs: l.ms + (o.delay ?? 0) * 1000, t: this.t }); if (this.heard.length > 200) this.heard.shift(); }
+        if (shot) {
+          const l = this.late(), lateMs = l.ms + (o.delay ?? 0) * 1000;
+          this.heard.push({ id, by: l.by, lateMs, t: this.t });
+          if (this.heard.length > 400) this.heard.shift();
+          this.onPlayed?.(id, l.by, lateMs, this.pendingEvent?.ms ?? 0, !o.dest && !o.delay);
+        }
         return shot;
       },
     };
-    this.parts = { moves: new Moves(deps), music: new Music(deps), seaplane: new Seaplane(deps), rowing: new Rowing(deps), animals: new Animals(deps), progress: new Progress(deps), voice: new Voice(deps) };
-    this.list = Object.values(this.parts);
+    this.parts = { moves: new Moves(deps), music: new Music(deps), seaplane: new Seaplane(deps), rowing: new Rowing(deps), animals: new Animals(deps), underwater: new Underwater(deps), progress: new Progress(deps), voice: new Voice(deps) };
+    this.list = Object.values(this.parts) as Part[];
     this.applySettings();
   }
 
@@ -93,6 +105,7 @@ export class ArcadeAudio {
   private applySettings(): void {
     const b = busLevels(this.settingsNow);
     for (const name of Object.keys(b) as (keyof typeof b)[]) this.core.setBus(name, b[name]);
+    this.setMaster(this.hostVolume, this.hostMuted);
   }
 
   /** every bus event, as it is published */
@@ -119,8 +132,12 @@ export class ArcadeAudio {
     for (const p of this.list) p.frame?.(dt, l);
   }
 
-  /** the host's own volume and mute */
-  setMaster(volume: number, muted: boolean): void { this.core.setMaster(volume, muted); }
+  private hostVolume = 1; private hostMuted = false;
+  /** the host's own volume and mute (Tidewater's M key; 07's Sound switch through the seam), under the player's own Master */
+  setMaster(volume: number, muted: boolean): void {
+    this.hostVolume = volume; this.hostMuted = muted;
+    this.core.setMaster(volume * this.settingsNow.master, muted);
+  }
 
   state(): Record<string, unknown> {
     const c: Census = this.core.census;
@@ -130,7 +147,7 @@ export class ArcadeAudio {
       decodedS: Math.round(this.bank.decodedSeconds), under: Math.round(this.core.underwater * 100) / 100, closeIn: Math.round(this.core.closeIn * 100) / 100,
       last: this.heard.slice(-6).map((h) => `${h.id}<${h.by}+${Math.round(h.lateMs)}ms`),
     };
-    for (const [name, p] of Object.entries(this.parts)) { const s = p.state?.(); if (s) out[name] = s; }
+    for (const [name, p] of Object.entries(this.parts) as [string, Part][]) { const s = p.state?.(); if (s) out[name] = s; }
     return out;
   }
 }

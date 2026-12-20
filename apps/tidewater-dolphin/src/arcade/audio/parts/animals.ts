@@ -18,7 +18,7 @@
 // wing sound exists only with the listener within about half a metre, and always sits well under
 // the grass (mix.WINGS_UNDER_GRASS_DB, a tested rule). Landing on a flower is almost nothing.
 
-import { clamp, dB, follow, smoothstep } from '../acoustics';
+import { clamp, follow, smoothstep } from '../acoustics';
 import { Loop } from '../graph/core';
 import type { Listener } from '../graph/placed';
 import { MIX, WINGS_UNDER_GRASS_DB } from '../mix';
@@ -76,7 +76,7 @@ export class Animals implements Part {
       if (str(e, 'kind') === 'bird') {
         // 05 registers each animal under its species' name; the `bird` block confirms it each frame
         const id = str(e, 'craft');
-        this.begin(id === 'butterfly' || id === 'pteranodon' ? id : id);
+        this.begin(id);
       }
       return;
     }
@@ -175,6 +175,6 @@ export class Animals implements Part {
     const r = (x: number): number => Math.round(x * 100) / 100;
     return this.species === 'pteranodon'
       ? { species: this.species, air: r(this.g.air), flare: r(this.g.flare), resting: this.resting, voiced: this.voiced, sinceVoice: Math.round(this.sinceVoice) }
-      : { species: this.species, meadow: r(this.g.meadow), insects: r(this.g.insects), breeze: r(this.g.breeze), flutterLufs: this.flutterDb, grassLufs: r(MIX.meadow + 20 * Math.log10(Math.max(this.g.meadow, 1e-3))), under: dB(0) > 0 };
+      : { species: this.species, meadow: r(this.g.meadow), insects: r(this.g.insects), breeze: r(this.g.breeze), flutterLufs: this.flutterDb, grassLufs: r(MIX.meadow + 20 * Math.log10(Math.max(this.g.meadow, 1e-3))) };
   }
 }

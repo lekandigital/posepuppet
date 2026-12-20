@@ -79,7 +79,7 @@ export class Music implements Part {
           this.kickGap = this.kickGap > 0 ? this.kickGap + (gap - this.kickGap) * 0.3 : gap;
           // the rhythmic layers are sounding: lean the grid a few cents toward where the player's movements fall
           if (this.rhythmicIdle <= 0) {
-            const per = (60 / this.tempo.bpm) * this.tempo.ratio * (MUSIC_BPM / (this.rate * MUSIC_BPM));
+            const per = (60 / (this.rate * MUSIC_BPM)) * this.tempo.ratio; // seconds to a movement at the tempo now playing
             const ph = ((this.beats / this.tempo.ratio) % 1 + 1) % 1, err = ph > 0.5 ? ph - 1 : ph;
             if (Math.abs(gap - per) < 0.15 * per) this.nudge = clamp(-err * 0.03, -0.006, 0.006);
           }
@@ -150,7 +150,7 @@ export class Music implements Part {
     // under an engine and in free flight the music steps back to the bed alone
     const s = d.settings();
     const freeFlight = this.body === 'bird' && !this.accepted;
-    let trimDb = (s.quieter ? QUIETER.musicDb : 0) + (this.body === 'fly' ? MUSIC_UNDER_ENGINE_DB : freeFlight ? MUSIC_FREE_FLIGHT_DB : 0);
+    const trimDb = (s.quieter ? QUIETER.musicDb : 0) + (this.body === 'fly' ? MUSIC_UNDER_ENGINE_DB : freeFlight ? MUSIC_FREE_FLIGHT_DB : 0);
     if (this.body === 'fly' || freeFlight) for (const st of RHYTHMIC) want[st] = 0;
     this.trim = follow(this.trim, trimDb, dt, 0.8);
     const trim = dB(this.trim);
