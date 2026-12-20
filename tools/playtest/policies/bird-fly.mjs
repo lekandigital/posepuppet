@@ -10,6 +10,8 @@
 //   goal.plan      'flight' (the whole of it: lift off, every manoeuvre, a landing, leaving)
 //                  'event'  (the animal's event, begun by ?birdEvent=)
 //                  'free'   (free flight for goal.minutes, watching that nothing is asked)
+//                  'route'  (the monarch: from where it lives down to the nearest flowers, onto one, off again, home, leave;
+//                            the flight written down frame by frame in mem.trace)
 //   goal.choose    'flag' (?animal= has chosen it) | 'menu' (the policy calls the fleet's board(id), as 07's menu will)
 // The function runs in the page (the harness sends its source), so everything it uses is inside it.
 // It reads where the warm ground and the flowers are from window.__BIRD (?birdDebug): what a player
@@ -56,7 +58,7 @@ export function policy(s, t, mem, goal) {
 
   // ------------------------------------------------------------------ choosing it
   if (mem.phase === 'start') {
-    if (b && b.species === who) { F.chosenAt = r1(t); F.home = { x: b.x, y: b.y, z: b.z, on: b.on, plant: b.plant }; go(plan === 'free' ? 'idle' : who === 'pteranodon' ? 'gather' : 'bask'); return { tag: 'chosen' }; }
+    if (b && b.species === who) { F.chosenAt = r1(t); F.home = { x: b.x, y: b.y, z: b.z, on: b.on, plant: b.plant }; go(plan === 'free' ? 'idle' : who === 'pteranodon' ? 'gather' : plan === 'route' ? 'ready' : 'bask'); return { tag: 'chosen' }; }
     if (G.choose === 'menu' && dtp > 1.5 && !mem.asked0) { mem.asked0 = true; F.boarded = window.__ARCADE.fleet.board(who); }
     if (dtp > 25) return { tag: 'never became the animal', done: true };
     return { tag: 'waiting to become it' };
@@ -204,10 +206,11 @@ export function policy(s, t, mem, goal) {
     if (b.agl < 0.12) return { tag: tag + ': up off the ground', pose: { leanX: lx, leanY: -9 }, flap: beat(mem.amp, 1.6) };
     if (mem.awayOf !== tag) { mem.awayOf = tag; mem.away = false; }
     if (!mem.away && d < 2.5 && toward < 0.2) mem.away = true; else if (mem.away && (d > 4.5 || toward > 0.8)) mem.away = false;
-    const closing = d > 1e-3 ? (b.vx * dx + b.vz * dz) / d : 0;
-    let pitch = 0;
-    if (!mem.away && closing < 1 && d > 6 && Math.abs(e) < 0.5) pitch = b.agl > 0.9 ? -1 : b.agl < 0.4 ? 1 : 0;
-    else pitch = dy > 0.35 ? -1 : dy < -0.15 ? 1 : 0;
+    // a breeze it cannot make way against is flown under: a couple of metres up among the trees, where the canopy keeps
+    // most of it off; within fifteen metres of where it is going it comes up to it. And never into rising ground
+    const low = !mem.away && d > 15 && b.wind > 2.2, over = low ? b.agl - 2.2 : dy;
+    const pitch = b.agl < 0.8 && d > 4 ? 1 : over > (low ? 0.8 : 0.35) ? -1 : over < (low ? -0.7 : -0.15) ? 1 : 0;
+    void e;
     const pose = { leanX: mem.away ? 0 : lx, leanY: pitch > 0 ? -9 : pitch < 0 ? 7 : 0 };
     return { tag: tag + (mem.away ? ': past it, going round' : pitch > 0 ? ': beats, leaning back' : pitch < 0 ? ': beats, leaning forward' : ': beats'), pose, flap: beat(mem.amp, 1.7) };
   };
@@ -218,10 +221,24 @@ export function policy(s, t, mem, goal) {
       return { tag: 'arms wide: wings open to the sun', pose: OUT };
     }
     case 'close': { if (dtp > 1.5) { F.closed = A.craft ? A.craft.wingsOpen : 1; go('lift'); } return { tag: 'arms down: wings closed' }; }
+    case 'ready': {
+      // the route (lighthouse, flowers, home): at rest a moment first, the flight written down from here
+      if (dtp < 0.1 && W && W.trace && !mem.tracing) { mem.tracing = true; W.trace.start(); }
+      F.restY = b.y; F.restOn = b.on;
+      if (dtp > 2) go('lift');
+      return { tag: 'at rest where it lives' };
+    }
     case 'lift': {
-      if (b.mode === 'air' || b.mode === 'takeoff') { F.liftedFrom = F.home && F.home.on; go(plan === 'free' ? 'wander' : 'bursts'); return { tag: 'away', pose: OUT }; }
+      if (b.mode === 'air' || b.mode === 'takeoff') { F.liftedFrom = F.home && F.home.on; go(plan === 'free' ? 'wander' : plan === 'route' ? 'away' : 'bursts'); return { tag: 'away', pose: OUT }; }
       if (dtp > 12) { F.failed = 'never lifted off'; return { tag: 'never lifted off', done: true }; }
       return { tag: 'lift the arms and let them fall', flap: beat(mem.amp, 1) };
+    }
+    case 'away': {
+      // one beat and nothing more for two seconds (arms at the sides, as a player's are after one lift): is it away, or back on its perch, or falling?
+      F.awayLow = Math.min(F.awayLow === undefined ? 9 : F.awayLow, b.y - F.home.y);
+      if (b.mode !== 'air' && b.mode !== 'takeoff') { F.backDown = b.on; go('toFlower'); return {}; }
+      if (dtp > 2) { F.awayOut = Math.round(Math.hypot(b.x - F.home.x, b.z - F.home.z) * 100) / 100; F.awayY = Math.round((b.y - F.home.y) * 100) / 100; go('toFlower'); }
+      return { tag: 'arms at the sides after the one lift' };
     }
     case 'bursts': {
       if (b.mode !== 'air') { if (b.mode === 'perched') { F.downEarly = b.on; go('lift'); } return { tag: 'not flying', pose: OUT }; }
@@ -242,7 +259,7 @@ export function policy(s, t, mem, goal) {
       if (b.mode === 'perched') { F.landedOn = { on: b.on, plant: b.plant, off: mem.fl ? Math.round(Math.hypot(b.x - mem.fl.x, b.z - mem.fl.z) * 100) / 100 : null, after: r1(dtp) }; go('rest'); return { tag: 'settled' }; }
       if (b.mode === 'landing') return { tag: 'settling' };
       if (!mem.fl) { const all = perches().filter((p) => Math.hypot(p.x - F.home.x, p.z - F.home.z) > 2.5).sort((p, q) => Math.hypot(p.x - F.home.x, p.z - F.home.z) - Math.hypot(q.x - F.home.x, q.z - F.home.z)); mem.fl = all[0] ? { x: all[0].x, y: all[0].y, z: all[0].z, plant: all[0].plant } : null; if (!mem.fl) { go('toGround'); return {}; } }
-      if (dtp > 110) { F.flowerMissed = true; go('toGround'); }
+      if (dtp > (plan === 'route' ? 260 : 110)) { F.flowerMissed = true; go(plan === 'route' ? 'toHome' : 'toGround'); }
       return toPoint(mem.fl, true, 'to the flower');
     }
     case 'rest': {
@@ -253,9 +270,16 @@ export function policy(s, t, mem, goal) {
     case 'bask2': { F.open2 = Math.max(F.open2 || 0, A.craft ? A.craft.wingsOpen : 0); if (dtp > 3) go('close2'); return { tag: 'arms wide: basking', pose: OUT }; }
     case 'close2': { if (dtp > 1.5) go('lift2'); return { tag: 'arms down' }; }
     case 'lift2': {
-      if (b.mode === 'air' || b.mode === 'takeoff') { mem.G = { x: (b.x + F.home.x) / 2 + 1.5, z: (b.z + F.home.z) / 2 + 1.5 }; go('toGround'); return { tag: 'away', pose: OUT }; }
+      if (b.mode === 'air' || b.mode === 'takeoff') { mem.G = { x: (b.x + F.home.x) / 2 + 1.5, z: (b.z + F.home.z) / 2 + 1.5 }; go(plan === 'route' ? 'toHome' : 'toGround'); return { tag: 'away', pose: OUT }; }
       if (dtp > 12) { F.failed = 'never lifted off the second flower'; return { tag: 'stuck', done: true }; }
       return { tag: 'lift off again', flap: beat(mem.amp, 1) };
+    }
+    case 'toHome': {
+      // back to where it lives (the lighthouse's rail), and onto it
+      if (b.mode === 'perched') { F.homeOn = b.on; F.homeOff = Math.round(Math.hypot(b.x - F.home.x, b.z - F.home.z) * 100) / 100; F.homeAfter = r1(dtp); go('leave'); return { tag: 'home' }; }
+      if (b.mode === 'landing') return { tag: 'settling' };
+      if (dtp > 300) { F.homeMissed = true; go('over'); }
+      return toPoint(F.home, true, 'home');
     }
     case 'toGround': {
       if (b.mode === 'perched') { F.groundOn = b.on; go('leave'); return { tag: 'down' }; }
@@ -300,6 +324,7 @@ export function policy(s, t, mem, goal) {
     }
     case 'over': { F.endMode = b.mode; go('leave'); return {}; }
     case 'leave': {
+      if (mem.tracing && W && W.trace && !mem.trace) { W.trace.stop(); mem.trace = W.trace.take(); }
       if (b.mode !== 'perched') return { tag: 'ended in the air', done: true, pose: OUT };
       if (dtp < 1.2) return { tag: 'arms down first' };
       if (dtp > 9) return { tag: 'could not leave by body', done: true };

@@ -83,7 +83,7 @@ try {
   };
   const tap = async (k, ms = 70) => { await page.keyboard.down(k); await page.waitForTimeout(ms); await page.keyboard.up(k); };
   /** the mouse, as the page's stand-in for a locked pointer takes it (counts; right and down positive) */
-  const mouse = async (dx, dy) => page.evaluate(([dx, dy]) => { const m = window.__BIRD && window.__BIRD.mouse; if (m) { m.locked = true; m.dx += dx; m.dy += dy; } }, [dx, dy]);
+  const mouse = async (dx, dy, button = false) => page.evaluate(([dx, dy, button]) => { const m = window.__BIRD && window.__BIRD.mouse; if (m) { m.locked = true; m.dx += dx; m.dy += dy; if (button && !m.down[0]) m.hit[0] = true; m.down[0] = !!button; } }, [dx, dy, button]);
   const fly = async (seconds, fn, label = '') => {
     const s0 = Date.now(); let st = await read();
     for (;;) {
@@ -91,7 +91,7 @@ try {
       const r = (await fn(st, t)) || {};
       if (st.bird) track.push([label, r2((Date.now() - t0) / 1000), st.bird.mode, st.bird.x, st.bird.y, st.bird.z, st.bird.agl, st.bird.airspeed, st.bird.climb, st.bird.psi, st.bird.bank, st.bird.wind, st.bird.rising, (r.keys || []).map((k) => k.replace(/^Key/, '')).join('')]);
       await hold(new Set(r.keys || []));
-      if (r.mouse) await mouse(r.mouse[0], r.mouse[1]);
+      if (r.mouse) await mouse(r.mouse[0], r.mouse[1], !!r.button);
       if (r.done || t >= seconds) { await hold(new Set()); return { st, t, done: !!r.done }; }
       await page.waitForTimeout(90);
       st = await read();
@@ -153,21 +153,29 @@ try {
       const dx = P.x - b.x, dz = P.z - b.z, d = Math.hypot(dx, dz), dy = b.y - P.y;
       const fx = Math.sin(b.psi), fz = Math.cos(b.psi), e = wrap(Math.atan2(dx, dz) - b.psi), toward = d > 1e-3 ? (dx * fx + dz * fz) / d : 1;
       if (settle && aimed(b, P)) return { keys: ['KeyQ'] };
-      if (b.agl < 0.12) return { keys: ['KeyW', 'Space'] };
+      if (b.agl < 0.12) return byMouse ? { button: true, mouse: [0, -30] } : { keys: ['KeyW', 'Space'] };
       if (!mem.away && d < 2.5 && toward < 0.2) mem.away = true; else if (mem.away && (d > 4.5 || toward > 0.8)) mem.away = false;
-      const closing = d > 1e-3 ? (b.vx * dx + b.vz * dz) / d : 0;
-      const low = !mem.away && closing < 1 && d > 6 && Math.abs(e) < 0.5;
-      if (byMouse) {
-        // the mouse: move the aim toward the point (its bearing, and the slope down or up to it), a share of the way each look
-        const A = s.craft.aim || { yaw: b.psi, pitch: 0 };
-        const wantYaw = mem.away ? b.psi : Math.atan2(dx, dz), wantPitch = b.agl < 0.8 && d > 4 ? 0.5 : low ? (b.agl > 0.9 ? -0.5 : b.agl < 0.4 ? 0.4 : 0) : Math.max(-0.9, Math.min(0.9, Math.atan2(-dy + 0.1, Math.max(d, 1.5))));
-        const k = 0.0022, ey = wrap(wantYaw - A.yaw), ep = wantPitch - A.pitch;
-        return { keys: ['Space'], mouse: [Math.max(-60, Math.min(60, (-ey * 0.6) / k)), Math.max(-40, Math.min(40, (-ep * 0.6) / k))] };
-      }
-      const keys = mem.away ? [] : e < -0.15 ? ['KeyD'] : e > 0.15 ? ['KeyA'] : [];
+      // A breeze it cannot make way against is flown UNDER: among the trees, a couple of metres up, where the canopy
+      // keeps most of it off (the first traced flight held the flower's height across the valley, in 5 to 6 m/s of
+      // head wind, and took 108 s over 160 m). Within fifteen metres of where it is going it comes up to it.
+      const low = !mem.away && d > 15 && b.wind > 2.2;
+      mem.low = low;
+      // the height wanted: a couple of metres over the ground when keeping low, else the height of where it is going
+      const over = low ? b.agl - 2.2 : dy;                       // + = too high
       // (and never into rising ground on the way: under a metre above it and still far off, up)
-      const pitch = b.agl < 0.8 && d > 4 ? 1 : low ? (b.agl > 0.9 ? -1 : b.agl < 0.4 ? 1 : 0) : dy > 0.35 ? -1 : dy < -0.15 ? 1 : 0;
-      if (pitch > 0) keys.push('KeyW'); else if (pitch < 0) keys.push('KeyS');
+      const want = b.agl < 0.8 && d > 4 ? 1 : over > (low ? 0.8 : 0.35) ? -1 : over < (low ? -0.7 : -0.15) ? 1 : 0;
+      if (byMouse) {
+        // the mouse: lay the aim on the point (its bearing; the slope down or up to it, or to the height being kept),
+        // most of the way each look, as a hand does. The left button held: wings beating
+        const A = s.craft.aim || { yaw: b.psi, pitch: 0 };
+        const wantYaw = mem.away ? b.psi : Math.atan2(dx, dz);
+        const slope = low || (b.agl < 0.8 && d > 4) ? Math.max(-0.6, Math.min(0.6, -over * 0.25)) : Math.max(-0.9, Math.min(0.9, Math.atan2(-dy + 0.05, Math.max(d, 1.2))));
+        const k = 0.0022, ey = wrap(wantYaw - A.yaw), ep = slope - A.pitch;
+        return { button: true, mouse: [Math.max(-80, Math.min(80, (-ey * 0.5) / k)), Math.max(-50, Math.min(50, (-ep * 0.5) / k))] };
+      }
+      // the keys: Space held flies level; W and S only when it is out of the band it is keeping
+      const keys = mem.away ? [] : e < -0.15 ? ['KeyD'] : e > 0.15 ? ['KeyA'] : [];
+      if (want > 0) keys.push('KeyW'); else if (want < 0) keys.push('KeyS');
       keys.push('Space');
       return { keys };
     }; };
@@ -195,7 +203,7 @@ try {
     ok('it flies down to the flowers', !!missedAt && r.st.bird.mode === 'air', { seconds: r1(r.t), nearest: r2(nearest), from: Math.round(F.d) });
     await shot('at-the-flowers');
     // past it: straight on, wings working, nothing drawn in
-    r = await fly(1.6, () => ({ keys: ['Space'] }), 'missed-approach');
+    r = await fly(1.6, () => (byMouse ? { button: true, mouse: [0, 0] } : { keys: ['Space'] }), 'missed-approach');
     const pastD = Math.hypot(F.x - r.st.bird.x, F.z - r.st.bird.z);
     ok('the missed approach: flown at the flower and past it without the wings drawn in, it does not land', r.st.bird.mode === 'air' && !seen('bird:land'), { passedWithin: r2(nearest), nowPast: r2(pastD) });
     r = await fly(90, goTo(F, true), 'round-again');
@@ -215,7 +223,7 @@ try {
     await tap('Space', 80);
     r = await fly(3, (s) => ({ done: s.bird.mode === 'air' }), 'relaunch');
     ok('a beat: it flies again', r.done && events.filter((e) => e.type === 'bird:takeoff').length >= 2, r.st.bird.mode);
-    r = await fly(1.6, () => ({ keys: ['Space'] }), 'relaunch-clear');
+    r = await fly(1.6, () => (byMouse ? { button: true, mouse: [0, 0] } : { keys: ['Space'] }), 'relaunch-clear');
     ok('  and does not come straight back down on the flower it left', r.st.bird.mode === 'air' && events.filter((e) => e.type === 'bird:land').length === landsBefore);
     const homeP = { x: H.x, y: H.y, z: H.z };
     r = await fly(300, goTo(homeP, true), 'home');
@@ -228,11 +236,41 @@ try {
     // ---- R from the air
     await tap('Space', 80);
     r = await fly(3, (s) => ({ done: s.bird.mode === 'air' }), 'off-for-R');
-    r = await fly(2.5, () => ({ keys: ['Space'] }), 'out-for-R');
+    r = await fly(2.5, () => (byMouse ? { button: true, mouse: [0, 0] } : { keys: ['Space'] }), 'out-for-R');
     await tap('KeyR', 80); await page.waitForTimeout(400);
     st = await read();
     ok('R from the air: at rest on the rail where it lives (not on a village flower)', st.bird.mode === 'perched' && st.bird.on === 'lighthouse' && Math.hypot(st.bird.x - H.x, st.bird.z - H.z) < 0.01, { on: st.bird.on });
     await shot('after-R');
+
+    // ---- V: the other view. C held: look round, and back (from the rail, then in the air)
+    const camOf = () => page.evaluate(() => { const c = window.__app.camera.position, b = window.__ARCADE.state(['bird']).bird; return { d: Math.hypot(c.x - b.x, c.y - b.y, c.z - b.z), view: b.view, look: b.look, bearing: Math.atan2(b.x - c.x, b.z - c.z) }; });
+    await page.waitForTimeout(900);
+    const v0 = await camOf();
+    await tap('KeyV', 70); await page.waitForTimeout(1300);
+    const v1 = await camOf();
+    await tap('KeyC', 70); await page.waitForTimeout(500);
+    const v1c = await camOf();
+    ok('V: the far view (once: one press, one step), and a tap of C changes no view', v0.view === 0 && v1.view === 1 && v1.d > v0.d * 1.5 && v1c.view === 1, { near: r2(v0.d), far: r2(v1.d) });
+    await shot('the-far-view');
+    await tap('KeyV', 70); await page.waitForTimeout(1300);
+    const v2 = await camOf();
+    ok('V again: the near view', v2.view === 0 && Math.abs(v2.d - v0.d) < 0.05, { d: r2(v2.d) });
+    // free look in the air: off the rail, C held, the mouse moved a quarter turn's worth, let go
+    await tap('Space', 80);
+    r = await fly(3, (s) => ({ done: s.bird.mode === 'air' }), 'off-for-look');
+    r = await fly(1.8, () => ({ keys: ['Space'] }), 'out-for-look');
+    const psiBefore = r.st.bird.psi, b0 = await camOf();
+    await page.keyboard.down('KeyC');
+    for (let i = 0; i < 8; i++) { await page.mouse.move(400 + i * 12, 300); await page.evaluate(() => { const m = window.__BIRD.mouse; m.dx += 90; }); await page.waitForTimeout(60); await hold(new Set(['Space'])); }
+    const b1 = await camOf(); st = await read();
+    await shot('free-look-held');
+    ok('C held and the mouse moved: the view goes round the animal (over 60°) and the animal keeps its heading', !!b1.look && b1.look.held && Math.abs(b1.look.yaw) > 1.05 && Math.abs(wrap(st.bird.psi - psiBefore)) < 0.5, { lookDeg: b1.look && Math.round(b1.look.yaw * 57.3), headingMovedDeg: Math.round(wrap(st.bird.psi - psiBefore) * 57.3) });
+    await page.keyboard.up('KeyC');
+    r = await fly(1.6, () => ({ keys: ['Space'] }), 'look-returns');
+    const b2 = await camOf();
+    ok('C let go: the view comes back behind it (no look left a second and a half later)', !b2.look, b2.look);
+    void b0;
+    await tap('KeyR', 80); await page.waitForTimeout(500);
 
     // ---- what the frames say
     const T = await page.evaluate(() => { window.__BIRD.trace.stop(); return window.__BIRD.trace.take(); });
@@ -247,14 +285,16 @@ try {
       if (dt <= 0 || dt > 0.25) continue;
       fpsDt += dt; n++; dtMax = Math.max(dtMax, dt);
       const flying = (m) => m === AIR || m === TAKE;
-      if (!flying(a[C.mode]) && !flying(b[C.mode])) continue;
-      if (Math.hypot(b[C.x] - a[C.x], b[C.z] - a[C.z]) > 30) continue; // (R: a move by request)
+      if (!flying(a[C.mode]) || !flying(b[C.mode])) continue; // (in flight: R, and settling onto a perch, are moves by request)
       stepA = Math.max(stepA, Math.hypot(b[C.x] - a[C.x], b[C.y] - a[C.y], b[C.z] - a[C.z]) / dt);
       stepC = Math.max(stepC, Math.hypot(b[C.camX] - a[C.camX], b[C.camY] - a[C.camY], b[C.camZ] - a[C.camZ]) / dt);
       yawC = Math.max(yawC, Math.abs(wrap(b[C.camYaw] - a[C.camYaw])) / dt);
     }
     ok('in flight the monarch never moves faster than a monarch can between two frames (no teleport), and the camera never jumps', stepA < 9 && stepC < 14, { animalMax: r1(stepA), cameraMax: r1(stepC), cameraTurnMax: r1(yawC), fps: r1(n / fpsDt), slowestFrameMs: Math.round(dtMax * 1000) });
-    notes.push({ frames: rows.length, fps: r1(n / fpsDt), settings: world.settings, flowers: { plant: F.plant, metres: Math.round(F.d), below: r1(H.y - F.y) } });
+    const air = rows.filter((x) => x[C.mode] === AIR), aimOn = air.filter((x) => x[C.aimOn] === 1).length / Math.max(1, air.length);
+    if (byMouse) ok('Mouse Aim steered it: the aim was on for nearly all of its time in the air, and what it asked of the wings never left −1..1', aimOn > 0.9 && air.every((x) => Math.abs(x[C.turn]) <= 1 && Math.abs(x[C.pitch]) <= 1), { aimOn: r2(aimOn) });
+    else ok('by keys alone: the aim never steered', aimOn === 0);
+    notes.push({ frames: rows.length, fps: r1(n / fpsDt), settings: world.settings, flowers: { plant: F.plant, metres: Math.round(F.d), below: r1(H.y - F.y) }, aimOn: r2(aimOn) });
     ok('in all of it nothing was asked of the player: no event, no card, no cue, no number', !events.some((e) => /^event:|^craft:refuse/.test(e.type)) && !(st.cue && st.cue.text) && !(st.number && Object.keys(st.number).length));
   }
 
