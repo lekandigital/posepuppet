@@ -140,9 +140,14 @@ export default defineModule({
     });
     const locked = (): boolean => mouse.fakeLock || document.pointerLockElement === canvas;
 
+    // A card that holds the game (the kernel's `hud.card.pauses`: the ending, and every card of 07's that covers the
+    // bay) holds the hand too: while one is open no key, mouse count or pad of the flight's is seen, and nothing the
+    // mouse did meanwhile is kept for afterwards. The aim stays where it was and she is flown on to it (07's request of
+    // 2026-12-20: nothing of the game done behind an open card). The host's `paused` is the free camera, not a card.
+    let cardHolds = false;
     const raw: RawInput = {
-      down: (c) => (c === 'Mouse0' ? app.input.mouseDown : c === 'Mouse2' ? app.input.rightDown : app.input.down(c)),
-      hit: (c) => (c.startsWith('Mouse') ? false : app.input.hit(c)),
+      down: (c) => !cardHolds && (c === 'Mouse0' ? app.input.mouseDown : c === 'Mouse2' ? app.input.rightDown : app.input.down(c)),
+      hit: (c) => !cardHolds && (c.startsWith('Mouse') ? false : app.input.hit(c)),
       mouseDx: 0, mouseDy: 0, locked: false, pad: null, body: false,
     };
     const readPad = (): void => {
@@ -224,22 +229,24 @@ export default defineModule({
       let wasFree = false;
       p.update = (dt, ctx, active) => {
         if (!active) {
-          // (the craft in hand with nobody at her controls: a card that pauses the game is open. What the mouse does
-          // meanwhile is thrown away, not kept for the first frame afterwards: 07's request of 2026-12-20, nothing of the
-          // game done behind an open card)
+          // (the craft in hand with nobody at her controls: the free camera is on. What the mouse does meanwhile is
+          // thrown away, not kept for the first frame afterwards)
           if ((arcade.fleet.active as unknown) === p) mouse.dx = mouse.dy = 0;
           update(dt, ctx, false); f.cmd.source = 'body'; return;
         }
         // (whoever is flying her: a body's flight shows the same shadows)
         shadowsFor(core.wreck > 0 ? 0 : core.speed);
         // the sheet opens whoever is flying and whichever keys are chosen (or "use the old keys" could not be undone)
-        if (settings.bindings.settings.some((c) => app.input.hit(c))) openSheet();
-        // the player's hands
-        raw.mouseDx = mouse.dx; raw.mouseDy = mouse.dy; mouse.dx = mouse.dy = 0;
+        cardHolds = k.hud.card.pauses;
+        if (!cardHolds && settings.bindings.settings.some((c) => app.input.hit(c))) openSheet();
+        // the player's hands (none of them while a card holds the game)
+        raw.mouseDx = cardHolds ? 0 : mouse.dx; raw.mouseDy = cardHolds ? 0 : mouse.dy; mouse.dx = mouse.dy = 0;
         if (trace.on) { const T = trace.pending; T.mdx = raw.mouseDx; T.mdy = raw.mouseDy; T.dt = dt; T.steps = 0; T.rem = 0; f.steps = 0; }
-        raw.locked = locked() && !(sheet && sheet.isOpen);
-        raw.body = !!ctx.signal;
-        readPad();
+        raw.locked = locked() && !(sheet && sheet.isOpen) && !cardHolds;
+        // (nor does a body take her behind the card: a lean while reading turns nothing. With "use the old keys" she is
+        // 04's entirely, as 04 left her, and that case is 04's)
+        raw.body = !!ctx.signal && !cardHolds;
+        readPad(); if (cardHolds) raw.pad = null;
         const s = core.s, free = core.phase === 'free' && core.wreck <= 0;
         // (a mishap, a tow home or a warp back to her berth closes the lever, as 04 closes a body's: left open, she started
         // her engine again by herself the moment she was back at her mooring. Seen in the film of the dive that broke her up)
