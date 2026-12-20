@@ -23,6 +23,11 @@
 //                     other build is refused (exit 5) unless --allow-unverified
 //        [--body=<json>]  change the synthetic body's own options (seed, stillness: 'white' | 'real', noise, framing)
 //                     without changing anything else: for experiments that vary one thing
+//        [--fail-on=<kind>[,<kind>]]  a PASS becomes a failure when the report raises a warning sign of one of these kinds
+//                     (unanswered, slow, stuck, dead, rest, hard, peak, length, unfinished, unshown, creep, memory): for a step
+//                     whose whole point is that the sign must not be there
+//        [--no-stamp]  a captured run is stamped with the run's clock so that the video can be checked against the record
+//                     (lib/footage.mjs: a strip of cells in the top-left corner); this leaves it off
 //        [--keep-samples]  keep samples.json and every step of the player (default: kept only when the run failed)
 //        [--highlights=<n>] cut this many highlight clips (default 1: best.mp4)
 //
@@ -44,6 +49,17 @@
 // `flags` (URL query for the game), `state` (extra blocks of the game's state to sample),
 // `persona`, `sampleEvery` and `requires` (facts the game's own bus must show for a pass to stand:
 // lib/facts.mjs); see games/tidewater.mjs.
+//
+// A focused test's policy may also declare (09, 2026-12-20):
+//   setup(goal)   run ONCE in the page before the player starts, to put the player where the test begins (aboard an
+//                 aircraft, say). It IS a test hook, so the policy must say what it does in `setupSays`; the record
+//                 and the report carry that sentence. Nothing that is being tested may be done by it.
+//   collect       [{ name, count: <page function>, part: <page function (from, n)>, meta?: <page function> }]: a long
+//                 list the game keeps for itself (18 Flight's per-frame trace), read back in pieces at the end, kept
+//                 in collected.json and handed to score() as `collected`
+//   requires, failOn   what --require= and --fail-on= give on the command line
+// Every file the page asks for under /models/ or /audio/ is noted with its status (run.loaded): which livery really
+// loaded, which clip was missing.
 //
 // <game> is an adapter in games/, <name> a policy in policies/. The policy sees the game's own
 // state `reaction` ms late (human reaction time) and returns what the body should do; the body is
@@ -70,6 +86,7 @@ import { factsFromRun, checkRequires } from './lib/facts.mjs';
 import { ghostsFromRun } from './lib/ghosts.mjs';
 import { mirrorWanted, installMirror, still } from './lib/mirror.mjs';
 import { verifyServed, servedLine } from './lib/served.mjs';
+import { installStamp, checkFootage } from './lib/footage.mjs';
 import { describeSource, sourceLine } from './lib/source.mjs';
 import { machineState, machineLine, pressure } from '../arcade/lib/machine.mjs';
 
@@ -141,6 +158,8 @@ const run = { game: { id: adapter.id, label: adapter.label }, policy: { name: po
   reactionMs, started: new Date().toISOString(), capture, measurement: measure, flags: gameFlags, outDir, where, sampleEvery, loadStart: loadavg().map((x) => +x.toFixed(1)), cores: cpus().length };
 let dump, pdump, final = null, mirror = null;
 const memory = [], stillLags = [];
+const loaded = { ok: [], missing: [] };
+let collected = null;
 /** a long list out of the page, a piece at a time (one call for a whole run's record has killed the page: 02's finding) */
 const readParts = async (page, obj, name, count, chunk) => { const out = []; for (let from = 0; from < count; from += chunk) out.push(...(await page.evaluate(([o, n, f, c]) => window[o].part(n, f, c), [obj, name, from, chunk]))); return out; };
 try {
@@ -150,6 +169,7 @@ try {
   for (const re of adapter.block ?? []) await context.route(re, (rt) => { blocked++; return rt.abort(); });
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
+  page.on('response', (res) => { const u = res.url().replace(/^https?:\/\/[^/]+/, '').split('?')[0]; if (/^\/(models|audio)\//.test(u)) { if (res.status() >= 400) { if (loaded.missing.length < 60) loaded.missing.push(`${res.status()} ${u}`); } else if (loaded.ok.length < 600) loaded.ok.push(u); } });
   const url = adapter.url(adapter.base(), gameFlags);
   console.log(`[play] ${adapter.label} · ${url} · policy "${pol.name}"${persona ? ` as ${persona.spec}` : ''} (${seconds} s max, reaction ${reactionMs} ms)`);
   const tLoad = Date.now();
@@ -162,11 +182,18 @@ try {
   // where the browser presents nothing (the box), a captured run gets its picture from the frame mirror
   if (capture && mirrorWanted()) mirror = await page.evaluate(installMirror, { fps: Number(process.env.PLAYTEST_MIRROR_FPS ?? process.env.FLY_MIRROR_FPS ?? 30) }).catch((e) => ({ error: String(e.message || e) }));
 
+  if (pol.setup) {
+    if (!pol.setupSays) throw new Error('policy: a policy with a setup must say what it does (setupSays): the record has to carry it');
+    run.setup = { says: pol.setupSays, result: await page.evaluate(([src, goal]) => new Function(`return (${src})`)()(goal), [pol.setup.toString(), pol.goal ?? null]).catch((e) => ({ error: String(e.message || e).slice(0, 200) })) };
+    if (run.setup.result && run.setup.result.error) errors.push(`setup: ${run.setup.result.error}`);
+    if (pol.setupWaitMs) await page.waitForTimeout(pol.setupWaitMs);
+  }
   const t0 = await page.evaluate(([src, n]) => window.__PLAYTEST.sampleOnly(src, n), [sampler, sampleEvery]);
   await page.evaluate((o) => window.__PLAYER.start(o), { policySrc: pol.policy.toString(), samplerSrc: sampler, goal: pol.goal ?? null, reactionMs, ppc: !flag('no-ppc'), performer: { ...(pol.performer ?? {}), ...(bodyOver ?? {}) }, inject: flag('inject'),
     persona, keymapSrc: persona && persona.keys && adapter.keymap ? adapter.keymap.toString() : undefined });
   const origin = await page.evaluate(() => performance.timeOrigin);
   const t0Epoch = origin + t0;
+  if (capture && !flag('no-stamp')) await page.evaluate(installStamp).then(() => page.evaluate((z) => { window.__LAB_STAMP.t0 = z; }, t0)).catch((e) => errors.push(`stamp: ${String(e.message || e).slice(0, 120)}`));
   if (capture) cap = await startCapture({ context, page, outDir, width: vw, height: vh, t0Epoch, maxSeconds: captureMax });
   if (stillEvery) mkdirSync(resolve(outDir, 'stills'), { recursive: true });
   let last = 0, doneAt = null, lastStill = -Infinity, lastMem = -Infinity;
@@ -193,6 +220,17 @@ try {
   pdump = { ...pm, done: doneAt !== null };
   for (const name of ['log', 'events', 'notes', 'told', 'outings']) pdump[name] = await readParts(page, '__PLAYER', name, pm.counts[name] ?? 0, name === 'log' ? 3000 : 4000);
   if (adapter.finalSrc) final = await page.evaluate((src) => new Function(`return (${src})`)()(), adapter.finalSrc).catch(() => null);
+  if (pol.collect) {
+    collected = {};
+    for (const c of pol.collect) {
+      try {
+        const n = await page.evaluate((src) => new Function(`return (${src})`)()(), c.count.toString());
+        const rows = [];
+        for (let from = 0; from < n; from += 600) rows.push(...(await page.evaluate(([src, f, k]) => new Function(`return (${src})`)()(f, k), [c.part.toString(), from, 600])));
+        collected[c.name] = { rows, meta: c.meta ? await page.evaluate((src) => new Function(`return (${src})`)()(), c.meta.toString()) : null };
+      } catch (e) { collected[c.name] = { rows: [], meta: null, error: String(e.message || e).slice(0, 200) }; errors.push(`collect: ${c.name}: ${String(e.message || e).slice(0, 160)}`); }
+    }
+  }
   if (mirror && mirror.installed) run.mirror = { ...mirror, lagMs: await page.evaluate(() => (window.__FLY_MIRROR ? Math.round(window.__FLY_MIRROR.lagMs) : -1)).catch(() => -1) };
   else if (mirror) run.mirror = mirror;
   errors.push(...dump.errors, ...pdump.errors);
@@ -288,10 +326,11 @@ try {
   ghosts = ghostsFromRun({ events: pdump.events, samples: Sj, kinds, date: (final && final.clock && final.clock.date) || opt('date') || null, by: persona ? persona.spec : pol.name });
   for (const g of ghosts) if (persona && persona.skill) g.skill = persona.skill;
 } catch (e) { errors.push(`ghosts: ${String(e.message || e)}`); }
-if (pol.score) { try { a.score = pol.score({ samples: S, log: L, notes: a.notes, mem: pdump.mem, events: pdump.events, lab, ghosts }); } catch (e) { errors.push(`score: ${String(e)}`); } }
+if (pol.score) { try { a.score = pol.score({ samples: S, log: L, notes: a.notes, mem: pdump.mem, events: pdump.events, lab, ghosts, collected, loaded, frames: dump.frames, goal: pol.goal ?? null }); } catch (e) { errors.push(`score: ${String(e)}`); } }
 run.analysis = a;
 run.lab = lab;
 run.player = pdump.lab;
+run.loaded = { models: loaded.ok.filter((u) => u.startsWith('/models/')).length, audio: loaded.ok.filter((u) => u.startsWith('/audio/')).length, arcadeModels: loaded.ok.filter((u) => u.startsWith('/models/arcade/')), missing: loaded.missing };
 run.build = final ? { cards: final.cards.length, crafts: final.crafts, places: final.places, clock: final.clock } : null;
 run.errors = [...new Set(errors)].slice(0, 12);
 run.loadEnd = machineEnd.load;
@@ -319,6 +358,8 @@ if (cap) {
     if (pack && pack.errors && pack.errors.length) run.errors.push(...pack.errors.slice(0, 3));
     if (pack && pack.best && a.highlights[0]) a.highlights[0].clip = pack.best;
     a.highlights.slice(1, nHighlights).forEach((h, i) => { h.clip = cutClip(outDir, `highlight-${i + 2}`, h.fromS, h.toS, v.firstT) ? `highlight-${i + 2}.mp4` : null; });
+    // does the video show the run the record says it shows? (black, frozen, and the run-clock stamp read back from its own frames)
+    try { run.footage = checkFootage({ video: v.video, firstT: v.firstT, fps: run.captureStats?.targetFps ?? 30, viewportWidth: vw }); } catch (e) { run.footage = { verdict: 'unreadable', note: String(e.message || e).slice(0, 160) }; }
   }
 } else if (stillEvery) {
   const stills = listStills(outDir);
@@ -340,7 +381,8 @@ const unmet = required.filter((q) => !q.met);
 // ---------------------------------------------------------------- what kind of result this is
 // pass · fail · harness (the policy or the harness broke: no evidence about the game) · environment (this machine could
 // not run it properly) · unavailable (the build does not have the thing) · inconclusive (no verdict, or cut short)
-const broke = run.errors.filter((e) => /^(policy|sampler|persona|keymap|judge|score|facts):/.test(e));
+const broke = run.errors.filter((e) => /^(policy|sampler|persona|keymap|judge|score|facts|setup|collect):/.test(e));
+run.failOn = [...new Set([...(pol.failOn ?? []), ...opt('fail-on', '').split(',').filter(Boolean)])];
 const cutShort = /\bdone\s*:\s*true/.test(pol.policy.toString()) && !pdump.done && durS >= seconds - 0.6;
 let cls, outcome;
 if (adapter.needsWebGPU !== false && (!run.env.webgpu || run.env.webgpu.fallback)) { cls = 'environment'; outcome = 'no hardware WebGPU adapter: the engine cannot be judged on this browser'; }
@@ -351,6 +393,11 @@ else if (passed && unmet.length) { cls = 'fail'; outcome = `FALSE SUCCESS: the p
 else if (passed) { cls = 'pass'; outcome = verdict; }
 else if (broke.length) { cls = 'harness'; outcome = `the policy or the harness threw (${broke[0].slice(0, 120)}): this failure is not evidence about the game`; }
 else { cls = 'fail'; outcome = `${verdict}${required.length && !unmet.length ? ' (every required fact IS on the bus: suspect the policy)' : ''}${cutShort ? ' (the run reached its time limit)' : ''}`; }
+// a pass that the report itself contradicts, for a step that says which warning signs it will not accept
+const failOn = [...new Set([...(pol.failOn ?? []), ...opt('fail-on', '').split(',').filter(Boolean)])];
+const raised = lab ? lab.warnings.filter((w) => failOn.some((k) => w.id === k || w.id.startsWith(`${k}:`))) : [];
+if (cls === 'pass' && raised.length) { cls = 'fail'; outcome = `the policy said "${String(verdict).slice(0, 60)}", but the report raises ${raised.length} warning sign${raised.length > 1 ? 's' : ''} this step does not accept: ${raised.slice(0, 3).map((w) => w.text).join('; ')}`; }
+if (failOn.length && !lab && cls === 'pass') { cls = 'inconclusive'; outcome += ' · the report could not be made, so the warning signs this step must not show are unchecked'; }
 if (served && !served.verified) { outcome += ' · PLAYED ON AN UNVERIFIED BUILD (--allow-unverified)'; if (cls === 'pass') cls = 'inconclusive'; }
 run.class = cls; run.outcome = outcome;
 // (`passed` keeps its old meaning for old readers, except that a false success is no longer a pass)
@@ -362,7 +409,7 @@ run.served = served;
 const tree = process.env.PLAYTEST_SOURCE_TREE ?? null;
 const q1 = (x) => (/^[\w@%+=:,./-]+$/.test(x) ? x : `'${String(x).replace(/'/g, `'\\''`)}'`);
 const envUsed = Object.entries(process.env).filter(([k]) => /^(FLY|LAB|CUR|ROW|VERB|BIRD|UI|BAY)_[A-Z0-9_]+$/.test(k) && k !== 'FLY_MIRROR' && k !== 'FLY_URL' && k !== 'FLY_MIRROR_FPS').map(([k, v]) => `${k}=${q1(v)}`);
-const again = [`--persona=${persona ? persona.spec : ''}`, opt('flags') ? `--flags=${opt('flags')}` : '', opt('date') ? `--date=${opt('date')}` : '', `--seconds=${seconds}`, capture ? '--capture' : '', stillEvery ? `--stills=${stillEvery}` : '', opt('body') ? `--body=${opt('body')}` : '', requires.length ? `--require=${requires.join(',')}` : '', opt('reaction') ? `--reaction=${opt('reaction')}` : '', flag('inject') ? '' : '--no-inject', measure ? '--measure' : ''].filter((x) => x && x !== '--persona=');
+const again = [`--persona=${persona ? persona.spec : ''}`, opt('flags') ? `--flags=${opt('flags')}` : '', opt('date') ? `--date=${opt('date')}` : '', `--seconds=${seconds}`, capture ? '--capture' : '', stillEvery ? `--stills=${stillEvery}` : '', opt('body') ? `--body=${opt('body')}` : '', requires.length ? `--require=${requires.join(',')}` : '', failOn.length ? `--fail-on=${failOn.join(',')}` : '', opt('reaction') ? `--reaction=${opt('reaction')}` : '', flag('inject') ? '' : '--no-inject', measure ? '--measure' : ''].filter((x) => x && x !== '--persona=');
 run.repro = `${envUsed.length ? envUsed.join(' ') + ' ' : ''}tools/playtest/box.sh play ${pol.name}${again.length ? ' ' + again.map(q1).join(' ') : ''}${tree ? ` --from=${q1(tree)}` : ''}`;
 run.context = {
   source: run.source, served: served ? { verified: served.verified, sha: served.sha, expected: served.expected, checked: served.checked } : null,
@@ -380,8 +427,9 @@ if (ghosts.length) { put('ghosts.json', JSON.stringify(ghosts)); run.ghosts = gh
 put('events.json', JSON.stringify({ t0: pdump.t0, events: pdump.events, told: pdump.told, outings: pdump.outings, heard: pdump.lab ? pdump.lab.bus : null }));
 put('player.json', JSON.stringify({ t0: pdump.t0, notes: pdump.notes, errors: pdump.errors, mem: pdump.mem, lab: pdump.lab, ...(keepRaw ? { log: L } : { logKept: false, steps: L.length }) }));
 if (keepRaw) put('samples.json', JSON.stringify(dump));
+if (collected) put('collected.json', JSON.stringify(collected));
 run.kept = { samples: keepRaw, video: !!run.video, stills: run.stills ? run.stills.taken : 0 };
-run.evidence = ['run.json', 'report.md', 'events.json', 'player.json', ...(keepRaw ? ['samples.json'] : []), ...(run.video ? ['video.mp4'] : []), ...(run.pack ? [run.pack.contact, run.pack.distance, run.pack.best].filter(Boolean) : []), ...(run.stills ? ['stills/'] : [])];
+run.evidence = ['run.json', 'report.md', 'events.json', 'player.json', ...(keepRaw ? ['samples.json'] : []), ...(collected ? ['collected.json'] : []), ...(run.video ? ['video.mp4'] : []), ...(run.pack ? [run.pack.contact, run.pack.distance, run.pack.best].filter(Boolean) : []), ...(run.stills ? ['stills/'] : [])];
 run.context.evidence = run.evidence.map((f) => `${outDir}/${f}`);
 put('run.json', JSON.stringify(run, null, 1));
 
@@ -397,9 +445,12 @@ M.push(`- The player sees the game ${reactionMs} ms late${persona && persona.key
 M.push(`- Machine: ${machineLine(machineStart, machineEnd)}${run.machine.others.length ? ` · sharing with ${run.machine.others.length} other run(s) or transfer(s)` : ''}`);
 M.push(`- ${measure ? 'A measurement (the machine alone, uncaptured)' : capture ? `Captured at ${run.captureStats?.fps ?? '?'} frames a second into one video (${run.captureStats?.videoMB ?? '?'} MB, kept; ${run.captureStats?.held ?? 0} frames held where the browser was late, ${run.captureStats?.dropped ?? 0} dropped${run.captureStats?.truncated ? `; STOPPED at the ${run.captureStats.maxSeconds} s limit` : ''})${run.mirror && run.mirror.installed ? `, the picture through the frame mirror (${run.mirror.lagMs} ms late at the end)` : ''}` : stillEvery ? `Not captured; a still every ${stillEvery} s` : 'Not captured'}${run.pressure.length ? ` — **taken under pressure (${run.pressure.join(', ')}): frame times are not product numbers; repeat before relying on them**` : onMac ? ' · machine quiet: frame times can be used' : ' · machine quiet'}`);
 if (gameFlags) M.push(`- Game flags: \`${gameFlags}\``);
+if (run.setup) M.push(`- **Placed by a test hook before play began:** ${run.setup.says}`);
+if (run.loaded.missing.length) M.push(`- **Files the page asked for and did not get:** ${run.loaded.missing.slice(0, 8).join(', ')}`);
 M.push(`- Played ${a.durationS} s · ready after ${r(run.loadSeconds, 1)} s · state kept for one frame in ${sampleEvery}`, '');
 M.push('## Result', `- **${cls.toUpperCase()}**: ${outcome}`);
 if (required.length) for (const q of required) M.push(`- required, from the game's own bus: ${q.fact}: ${q.met ? 'yes' : '**NO**'} (${q.why})`);
+if (run.footage) M.push(`- the video against the record: ${run.footage.verdict === 'agrees' ? 'agrees' : `**${run.footage.verdict}**`}: ${run.footage.note}${run.footage.gameLateMs ? ` · the game's picture reached the video ${run.footage.gameLateMs.median} ms late (at most ${run.footage.gameLateMs.max} ms): a moment in the record is that much LATER in the video` : ''}`);
 if (a.score) for (const [k, v] of Object.entries(a.score)) M.push(`- ${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`);
 M.push('', '## Which build this was, and how to play it again');
 M.push(`- Source meant: ${manifest ? sourceLine(manifest) : 'not recorded (no manifest was given)'}`);

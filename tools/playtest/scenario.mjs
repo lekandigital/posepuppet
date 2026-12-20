@@ -154,7 +154,7 @@ M.push(`- ${R.filter((x) => x.run).length} of ${R.length} steps have a result; $
 M.push(`| Step | Policy | Persona | Result | Played s | ${cols.map((c) => c.title).join(' | ')}${cols.length ? ' | ' : ''}Warning signs | Frames a second | Build served |`);
 M.push(`|---|---|---|---|---|${cols.map(() => '---|').join('')}---|---|---|`);
 const RESULT = { pass: 'PASS', fail: '**FAIL**', harness: '**harness failed**', environment: 'not played: environment', unavailable: 'not in this build', inconclusive: 'inconclusive' };
-const servedCell = (x) => (!x.run ? '—' : x.run.served ? (x.run.served.verified ? `verified ${x.run.served.sha}` : '**NOT the meant build**') : 'not checked');
+const servedCell = (x) => (!x.run ? '—' : `${x.run.served ? (x.run.served.verified ? `verified ${x.run.served.sha}` : '**NOT the meant build**') : 'not checked'}${x.run.footage ? ` · video ${x.run.footage.verdict === 'agrees' ? 'agrees with the record' : `**${x.run.footage.verdict}**`}` : ''}`);
 for (const x of R) {
   const res = x.state === 'not run' && x.cls === 'unavailable' ? 'not in this tree' : x.state === 'not run' ? 'not run' : RESULT[x.cls] ?? x.cls;
   M.push(`| ${x.id} | ${x.step.script ? x.step.script.replace(/^policies\//, '') : x.step.policy} | ${x.run && x.run.persona ? x.run.persona.spec : x.step.persona ?? (x.step.says ?? 'the policy\'s own')} | ${res}${x.expect ? (x.expect.ok ? '' : ' · **check failed**') : ''} | ${x.run && x.run.analysis ? x.run.analysis.durationS : '—'} | ${cols.map((c) => cell(c.value, x)).join(' | ')}${cols.length ? ' | ' : ''}${x.lab ? x.lab.warnings.length : '—'} | ${fps(x)} | ${servedCell(x)} |`);

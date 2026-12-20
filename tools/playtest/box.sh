@@ -208,7 +208,9 @@ stop_server() { # <record>: by its id, only a server this runner started, only w
 release_server() { if [ "$STARTED" = 1 ] && [ "${KEEP:-0}" != 1 ]; then stop_server "$SRV"; elif [ -n "$SRV" ]; then say "(the server stays up on port $PORT: box.sh stop --from=$FROM_LABEL when you are done)"; fi; }
 EOF
 
-header() { printf 'AREA=%q; GFP=%q; HFP=%q; DFP=%q; GN=%q; HN=%q; STAMP=%q; MAN=%q; FROM_LABEL=%q; LABEL=%q; KEEP=%q\n' "$AREA" "$GFP" "$HFP" "$DFP" "$GN" "$HN" "$STAMP" "${MAN:-}" "$FROM_LABEL" "$LABEL" "$KEEP"; }
+# an experiment's own variables (the prefixes play.mjs writes into a record's "again" line) go to the box with the command
+forwarded() { local k; for k in $(compgen -e); do case "$k" in FLY_URL|FLY_MIRROR|FLY_MIRROR_FPS) ;; FLY_*|LAB_*|CUR_*|ROW_*|VERB_*|BIRD_*|UI_*|BAY_*|WT_*|DEEP_*) printf 'export %s=%q\n' "$k" "${!k}" ;; esac; done; }
+header() { forwarded; printf 'AREA=%q; GFP=%q; HFP=%q; DFP=%q; GN=%q; HN=%q; STAMP=%q; MAN=%q; FROM_LABEL=%q; LABEL=%q; KEEP=%q\n' "$AREA" "$GFP" "$HFP" "$DFP" "$GN" "$HN" "$STAMP" "${MAN:-}" "$FROM_LABEL" "$LABEL" "$KEEP"; }
 remote() { "${SSH[@]}" "bash -s" <<EOF
 $(header)
 $REMOTE_LIB

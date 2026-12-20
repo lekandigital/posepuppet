@@ -61,8 +61,11 @@ const KEY_NAMES: Record<string, string> = { Space: ' ', ShiftLeft: 'Shift', Shif
 function keyEvent(type: 'keydown' | 'keyup', code: string): void {
   const key = KEY_NAMES[code] ?? (code.startsWith('Key') ? code.slice(3).toLowerCase() : code.startsWith('Digit') ? code.slice(5) : code);
   const init = { code, key, bubbles: true, cancelable: true, shiftKey: st.held.has('ShiftLeft') || st.held.has('ShiftRight') };
+  // ONCE, on the window, where every listener of the game is. (Until 2026-12-20 it was sent to the window and to the
+  // document as well; the second bubbled up to the window, so every listener heard each key twice. A held key did not
+  // mind; a key that toggles, like a view change, toggled twice. The policy's single `key:` below is Keel's and is left
+  // as Keel wrote it: owners' policies were written against it.)
   window.dispatchEvent(new KeyboardEvent(type, init));
-  document.dispatchEvent(new KeyboardEvent(type, init));
 }
 function holdKeys(want: string[]): void {
   const w = new Set(want);
