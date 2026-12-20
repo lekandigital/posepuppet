@@ -3,7 +3,7 @@
 // kept here as the case that failed in play: the Pteranodon's was inside the S.6B's reach.
 //   npx tsx test/arcade/bird/choose.ts
 import { ok, done } from '../_t';
-import { chooseCraft, type BoardCandidate } from '../../../src/arcade/kernel/boarding';
+import { chooseCraft, scoreCraft, type BoardCandidate } from '../../../src/arcade/kernel/boarding';
 import { chooseSpots, CHOOSE_REACH_M, SWIMMER_REACH_M } from '../../../src/arcade/craft/bird/shared/choose';
 
 // the float and the berths as the running game reports them (state().arcade.berths, 2026-12-09 and 2026-12-20: the
@@ -58,6 +58,13 @@ for (const id of ['pteranodon', 'butterfly']) {
   const off = Math.hypot(a.x - (s6b.x - s6b.span), a.z - s6b.z);
   ok('the nearest moored craft (the S.6B, at the float\'s west end) cannot reach a swimmer at the Pteranodon\'s spot', off > s6b.radius + 1.5, { metres: Math.round(off * 10) / 10, itsReach: s6b.radius });
   ok('both are in water the dolphin can swim (seaward of the float, where the 2026-12-09 run sounded two metres and more)', a.z > FLOAT.z + 4 && b.z > a.z && a.x > 2 && a.x < FLOAT.xWest - 6, spots);
+}
+// ---- the height an animal is boarded at is its SPOT's (the water), not its own: it sits on a sea stack or a lighthouse's rail
+{
+  const swimmer = { x: spots.butterfly.x + 1, y: -1.2, z: spots.butterfly.z + 1, heading: 0 };
+  const atSpot: BoardCandidate = { id: 'butterfly', x: spots.butterfly.x, y: 0, z: spots.butterfly.z, psi: 0, span: 0, radius: CHOOSE_REACH_M + SWIMMER_REACH_M };
+  ok('a swimmer a metre and a half from the monarch\'s spot is in reach of it', scoreCraft(swimmer, atSpot).inReach);
+  ok('  and would not be if the fleet took the monarch\'s own height, 35 m up on the rail (it did until 2026-12-20: neither animal was ever offered at the float; world/Fleet.js candidate(), kernel(request))', !scoreCraft(swimmer, { ...atSpot, y: 35.0 }).inReach && !scoreCraft(swimmer, { ...atSpot, y: 19.97 }).inReach);
 }
 // ---- the spots of 2026-12-09, as they failed
 {
