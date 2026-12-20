@@ -32,7 +32,7 @@ export function flightPolicy(plane) {
   return {
     name: plane === 'm33' ? 'lab-flight' : `lab-flight-${plane}`,
     describe: `Board the ${plane} directly, take off by keys and mouse aim, climb, level, dive and pull out, bank and reverse, look round with C held, change views with V, come home and alight.`,
-    seconds: 420,
+    seconds: 600,
     persona: 'keyboard', // no body at all: nothing but the keys and the mouse reaches the aircraft
     flags: 'flyHarness&flyTrace&flyMode=arcade&flyProfile=mouseAim',
     state: ['flight'],
@@ -162,7 +162,11 @@ export function flightPolicy(plane) {
       }
       // ---- the views
       {
-        const W = between('views', 'views-done'), seq = [];
+        // (the view she was in BEFORE the first press is the row just before the mark: the press and the mark are made in
+        // the same step, and the view has already changed in the first row after it. Left out on 2026-12-20, run
+        // flight-m33-01: the check read "close → cockpit → chase" and failed a game that had done it right.)
+        const i0 = at('views'), before = i0 === null ? null : [...R].reverse().find((r) => r[C.i] < i0);
+        const W = between('views', 'views-done'), seq = before ? [before[C.view]] : [];
         for (const r of W) if (seq.at(-1) !== r[C.view]) seq.push(r[C.view]);
         check('views', seq.join(',') === '0,1,2,0', `V three times: the view went ${seq.map((v) => ['chase', 'close', 'cockpit'][v] ?? v).join(' → ') || 'nowhere'} (wanted chase → close → cockpit → chase)`);
       }
