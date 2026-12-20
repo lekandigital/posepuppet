@@ -272,8 +272,20 @@ is queued as `focus-sound-02`. Mute is not covered by any automated check.
 
 ### 3.5 Trial trees on 2026-12-20, and the two worlds
 
-Moanara is only on `bodyarcade-tidewater-archipelago` (`aa4cfad`); no game branch has it, so
-"both worlds" means a trial worktree of a branch merged with it. *(Filled in if the box has room.)*
+- **The red M.33.** A separate trial worktree, `/Users/lekan/Dev/tidewater-game/trial-flight-red`
+  (detached at `9dd891d`, on no branch): the lab (`43c4427`) + `game/18-flight-polish` (`e8cefde`)
+  + `asset/m33-porco-rosso` (`34833f8`), merged by git with no file in conflict. Queued:
+  `focus-flight --only=m33-red`, whose own check is that the page asked for
+  `m33-porco-rosso.glb` and not `m33.glb`.
+- **06's trial tree** (`06-sound-trial-20261220`: 06 merged with 09, 01, 02, 03, 18 and 05) is
+  06's and is read-only to the lab. It has not been played by the lab.
+- **Moanara.** It is only on `bodyarcade-tidewater-archipelago` (`aa4cfad`); no game branch has
+  it, so on every branch above `world=` does nothing and every result in 3.3 and 3.4 is of **the
+  original island only**. **Not played on Moanara: a missing dependency, not a pass.** To play
+  it, a trial worktree of a branch merged with the archipelago is needed for each feature
+  (`box.sh trial --as=<name> <branch> bodyarcade-tidewater-archipelago`); none was made, because
+  the Mac had 7 GiB free by 07:40 EST (each trial worktree is about 290 MB, each game copied to
+  the box about 110 MB) and the box's queue was hours long.
 
 ## 4. Level 3: looked at
 
@@ -379,4 +391,58 @@ whether the gentlest rival is beatable, and twenty seconds of standing still.
 
 ## 8. What is left
 
-*(Written at the end of the run.)*
+**Queued on the box when this was written, in this order** (`.local/trials/queue4-20261220.log`;
+one run at a time; with the box shared each run waits about ten minutes for a slot, so the whole
+queue is hours). Each writes its own table; nothing here has been reported as passing:
+
+```
+F=~/.local/state/posepuppet/lab-harness/43c4427/tools/playtest/box.sh      # a frozen copy of the harness
+export TW_LAB_FETCH=/Users/lekan/Dev/tidewater-game/09-lab/.local/box
+$F scenario focus-glass-sound --from=06-sound --name=focus-sound-02 --only=sound
+$F scenario focus-flight --from=18-flight-polish --name=focus-flight-01            # the M.33, the S.6B, the M.C.72, captured
+/Users/lekan/Dev/tidewater-game/trial-flight-red/tools/playtest/box.sh scenario focus-flight --name=focus-flight-red-01 --only=m33-red
+$F play tw-fly-mc72 --from=00-keel --name=keel-mc72-boarding-02 --persona=regular --seconds=60 --require=boarded:mc72
+$F scenario focus-swimming --from=19-underwater --name=focus-swimming-02
+$F scenario focus-animals --from=05-bird --name=focus-animals-02
+$F scenario baseline --from=00-keel --name=keel-followup-01
+```
+
+A table that was interrupted is finished by giving the same command again: steps that have a
+result are kept and read, the rest are played, and a new `SCENARIO-<n>.md` is written beside the
+old one. To read what a half-played table holds without playing anything, add `--dry`.
+
+**Not done, and why:**
+
+- **Moanara** (3.5): no trial worktree was made. Every result is of the original island.
+- **"The Pteranodon's glide unchanged under matched wind"**: this build's glide was measured
+  (3.4); the comparison with the build of 2026-12-09 was not made. The command:
+  `box.sh scenario focus-animals --only=glide --from=<a checkout of 7de5276> --policies=05-bird --name=<new>`,
+  then the two `result.json` side by side (the wind is in each `track.json`).
+- **Mute** has no automated check (no muted state to read under `?noAudio`). Asked of 06.
+- **An oblique impact under water**: no route. Asked of 19.
+- **The shadow under the aircraft**: no automated check; the captured flights are for looking.
+- **Frame-time distributions that are the game's**: every figure today is the box's, with the card
+  shared. A measurement is the Mac, alone, uncaptured (`play.mjs --measure`), and the Mac was
+  never free of memory pressure today, so none was taken.
+- **The S.6B's failure of 2026-12-09** ("still turning after 120 s") is not classified.
+- **Never played, either day:** `handover`, `decline-wander`, `week`, `seated-outing`,
+  `dip-voyage`, the half-hour `soak`, the `oars` tree, the rival ladder on the box (`rivals.mjs
+  make`), `planted-faults.sh` against the real engine (the fixture covers what it proves).
+- **The lab's persona over 05's `bird-fly`**, and a tape regression against the flap detector
+  (05's request of 2026-12-09): not done.
+- **Unmeasured timing.** Response-time limits (a cue within 150 ms) are not held to on a run that
+  shared the card, and every run today did: they are reported, marked "not judged", and need a
+  quiet machine.
+
+**What only a person can settle** is in `COORDINATION/HUMAN_TEST_ADDITIONS.md` (09-lab,
+2026-12-20): whether the take-off framing, the reversals and the free look FEEL right, the
+shadows, how each glass style looks, the sound, the camera under water, and whether a first-timer
+should be able to breach in five minutes.
+
+**Left on disk by this work, none of it removed** (what may go is Lekan's decision):
+on the box `~/tidewater-store/work/09-lab-r2/` (about 1.5 GB: seven or eight copies of a game at
+110 MB each, one install of the packages at 390 MB, harness copies of 4 MB each, the runs and
+their videos); two unfinished harness copies there (`tree/*.part`, from the README edit described
+in section 7); on the Mac the trial worktree `trial-flight-red` (294 MB), frozen harness copies
+in `~/.local/state/posepuppet/lab-harness/` (4 MB each), two bundles, and a scratch copy of the
+game in the system's temporary folder (112 MB, the served-build test).
