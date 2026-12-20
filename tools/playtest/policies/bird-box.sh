@@ -149,7 +149,7 @@ cd "$W/trees/'"$id"'" || exit 1
 [ -z "'"${BIRD_TOOLS:-}"'" ] || cd "$W/toolsets/'"${BIRD_TOOLS:-}"'" || exit 1
 S="$W/servers/'"$id"'"
 [ -f "$S.port" ] && export FLY_URL="http://127.0.0.1:$(cat "$S.port")" TIDEWATER_URL="http://127.0.0.1:$(cat "$S.port")"
-export TMPDIR="$W/tmp/'"$id"'"; mkdir -p "$TMPDIR"
+export TMPDIR="$W/tmp"   # (one short folder for every run: Chrome keeps a socket in its profile there, and a socket path may be 108 characters at most)
 export BIRD_BUILD="'"$id"'"
 '"$*" ;;
   fetch)

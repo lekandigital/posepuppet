@@ -13,6 +13,15 @@ Everything else in the prompt stands. The murre's rig will not do (the scan's wi
 `src/arcade/craft/bird/murre/README.md`), so **there are two animals here, not three**, and the
 dive through the surface, which was the murre's, is not built.
 
+**What Lekan asked on 2026-12-20, resuming it.** "Let me choose the monarch, take off from the
+lighthouse into open air, steer smoothly down to the flowers, land and fly again. Keep the
+Pteranodon's excellent glide intact." With it: the lighthouse as a real perch; a camera that follows
+the flight path and not every wingbeat; an animal Mouse Aim after 18's separation of aim, heading
+and view; V for the view and held C for free look; proof in play. Licensing is settled (he has the
+approvals and rights; provenance and credits stay). The murre stays deferred. Nothing on the box
+is deleted or overwritten. The sections "The monarch on the lighthouse", "Mouse Aim", "The camera"
+and "The Pteranodon's glide, held" are that day's work; "Evidence" covers both days and says which.
+
 The rules everyone works to are in `CONTRACT.md`. This file is the record: what was built, the
 species and where each figure comes from, what each level of evidence shows, what is left for a
 person, and what the other prompts need from it.
@@ -28,11 +37,15 @@ person, and what the other prompts need from it.
 | The craft every animal is; the model; the chase camera; where they live; what they publish | `shared/FlyingAnimal.ts`, `AnimalModel.js`, `camera.ts`, `home.ts`, `events.ts` |
 | The Pteranodon: its figures, the vault, the flare, the walk, the sea | `pteranodon/species.ts`, `Pteranodon.ts` |
 | The butterfly: its figures, flowers to settle on, warmth, plants that shelter and shade | `butterfly/species.ts`, `Butterfly.ts`, `flowers.ts`, `plants.ts` |
+| The lighthouse as where the monarch lives: the gallery's rail, home asked each time it goes home, the walls kept out of its path | `butterfly/lighthouse.ts`; `module.ts` (`findHome`) |
+| Mouse Aim: an aim, the animal's own steering to it | `core/aim.ts` |
+| Settings and rebindable keys; the mouse (pointer lock, focus loss, a test's stand-in) | `shared/settings.ts`, `shared/pointer.ts` |
+| A flight written down frame by frame, for tests | `shared/trace.ts` |
 | Registration (`chapter: 0`), choosing, settings, the `bird` state block | `craft/bird/module.ts`, `bird.flags.ts` |
 | Two events | `src/arcade/events/bird/cards.ts`, `module.ts` |
 | The models, reduced; how they were made; the membrane audit | `public/models/arcade/bird/`; `tools/assets/bird/` |
-| Tests (186 checks in 8 files) | `test/arcade/bird/{flap,species,air,flowers,intent,home,approach,soar}.ts` |
-| Policies | `tools/playtest/policies/bird-*.mjs` (listed under "Evidence") |
+| Tests (316 checks in 13 files) | `test/arcade/bird/{flap,species,air,flowers,intent,home,approach,soar,glide,lighthouse,aim,camera,settings}.ts` |
+| Policies and drivers | `tools/playtest/policies/bird-*.mjs` (listed under "Evidence"); the box runner that deletes nothing, `bird-box.sh` |
 | Credits | `public/models/arcade/bird/CREDITS.md` |
 
 A species is a definition (`species.ts`: mass, span, wing area, how lift and drag change with the
@@ -54,9 +67,17 @@ The same key and the same gesture do the same thing in both. What the animal mak
 | Arms wide and high, held | Shift, held | The flare: cambered wings, slow, for landing on its feet | At rest: opens its wings to the sun |
 | On the ground: squat, then stand fast; or one beat | Space (hold to gather, let go) | The vault from all fours | Lifts off |
 | Both arms straight up, held 1.2 s, at rest | Enter at rest; Backspace anywhere | Leave it: a dolphin again | The same |
-| | C, R | Change the view; go home | The same |
+| | V | The next view: near, far | The same |
+| | C, held (and the mouse) | Free look: the view turns round the animal and the animal is not steered; let go and the view comes back | The same |
+| | X, held | Look back | The same |
+| | R | Go home | The same: to the lighthouse's rail |
+| | The mouse, after a click on the picture (Mouse Aim) | Point where to go: the view follows the hand, and it banks round to the aim, wide and slow. The left button beats | Point where to go: it turns to the aim at once and flies the slope the aim has. The left button beats |
 
-On the ground the Pteranodon also walks (W) and turns (A / D).
+On the ground the Pteranodon also walks (W) and turns (A / D). Every key in the table can be
+rebound (`progress.section('bird').bindings`). Until 2026-12-20 C stepped the view; V and held C
+are the aircraft's keys (18 Flight), so a player meets one grammar. By keys the butterfly's turn
+and nose keys come on over an eighth of a second, and Space held with neither nose key holds the
+height it has (W climbs, S dips): see "What the traced flights showed".
 
 **It lands on what it aims at.** Drawing the wings in settles the butterfly on a flower within
 1.1 m all round, or within 3 m and no more than 35° off its heading (`butterfly/flowers.ts`,
@@ -67,14 +88,18 @@ invention for play, and it was needed: see "What the first flights showed" below
 legs in the picture: a player framed from the waist up, or sitting, launches with a beat instead of
 a squat and flies everything else the same way. The `seated` policies fly it that way.
 
-**A setting, not a difficulty.** `progress.section('bird')` holds `{ realism, armSteer, view }`
-for 07's gear sheet. With `realism` off (`?birdRealism=off`) the wings stay spread when the arms
-rest and the air is gentled to under half its lumps. Nothing else changes; nothing is scored.
+**Settings, not difficulties.** `progress.section('bird')` holds `realism`, `armSteer`, `view`,
+`mouseAim`, `aimSensitivity`, `aimInvertY` and `bindings` for 07's gear sheet (the exact table,
+with labels and help text, is in `COORDINATION/REQUESTS.md`, 2026-12-20). With `realism` off
+(`?birdRealism=off`) the wings stay spread when the arms rest and the air is gentled to under half
+its lumps. Nothing is scored by any of them. An older save (three fields) is made whole without
+losing what was set.
 
 **Choosing one.** `fleet.board('pteranodon' | 'butterfly')`, from anywhere and at any chapter: what
-07's menu will call. The player becomes the animal where it lives. Until there is a menu, two spots
-on the water off the float's west end carry the fleet's own boarding prompt, and `?animal=<id>`
-does it from the address bar. (`?fly=` could not be used: Tidewater's free camera answers to it.)
+07's menu will call. The player becomes the animal where it lives: the Pteranodon on its sea
+stack, the monarch on the lighthouse's rail. Until there is a menu, `?animal=<id>` does it from the
+address bar, and two spots on the water off the float's west end carry the fleet's own boarding
+prompt. (`?fly=` could not be used: Tidewater's free camera answers to it.)
 
 **Free flight asks nothing.** Outside an event no cue, number, card, timer, target or ending is
 put up. The read-out bar (height, airspeed, climb, the air, strength; for the butterfly the breeze
@@ -238,7 +263,10 @@ Both were made for the engine by `tools/assets/bird/pack-animal.mjs`, run on the
 skinned mesh with embedded buffers and no morph targets, so every skinned mesh is joined into one
 on the one skeleton; tangents and spare texture coordinates are dropped; textures are reduced;
 clips are renamed, and keys that add nothing are thinned. Shape, weights and poses are the
-authors'. The numbers are in each `*.pack-report.json` and in `CREDITS.md`.
+authors'. The numbers are in each `*.pack-report.json` and in `CREDITS.md`. Both are by Animal
+Animator under CC-BY-4.0 by their downloads' own licence files; the model lab's record said
+"unknown: keep local". Lekan settled it on 2026-12-20 (he has the approvals and rights); the
+credit and both records stay in `CREDITS.md`.
 
 | | Was | Is |
 |---|---|---|
