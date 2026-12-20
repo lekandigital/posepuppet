@@ -120,8 +120,8 @@ export default defineModule({
         audio = new ArcadeAudio(use, bank, world, settings());
         if (silent) audio.core.output(false, 0);
         if (probing) {
-          onset = new OnsetProbe(use, audio.core.bus.effects);
-          audio.onPlayed = (id, by, scheduledMs, eventMs, plain) => { if (plain && by !== 'frame') onset?.arm(by, id, eventMs, scheduledMs); };
+          onset = new OnsetProbe(use);
+          audio.onPlayed = (id, by, scheduledMs, eventMs, atOnce, from) => { if (atOnce && by !== 'frame') onset?.arm(by, id, eventMs, scheduledMs, from); };
           (window as unknown as Record<string, unknown>).__TW_SOUND = api;
         }
         phase = 'running'; why = '';

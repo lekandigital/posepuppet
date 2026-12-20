@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tidewater sound: does the onset probe measure what it says?</title>
+<meta name="color-scheme" content="light dark">
+<style>body { font: 15px/1.5 system-ui, sans-serif; margin: 2.5rem; max-width: 60rem; } pre { white-space: pre-wrap; }</style>
+</head>
+<body>
+<h1>Tidewater sound: the onset probe, checked against sounds whose onset is known</h1>
+<p>Starts sounds whose first sample is at a known time (at once, or after 50 or 100 ms of silence inside the file), over a tone that never stops, some of them three at a time, and compares what the probe reports with what is known. It plays nothing audible. Run by <code>make/onset-check.mjs</code>.</p>
+<pre id="out">waiting…</pre>
+<script type="module" src="./onset-check.ts"></script>
+</body>
+</html>
