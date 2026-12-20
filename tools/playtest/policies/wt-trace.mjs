@@ -185,12 +185,14 @@ function program(H, cfg) {
       // 600 counts are far more than that
       yield* H.until((x) => x.c.kmh > 60, 60, 'fast on the water');
       const aimOf = () => (st().f.aim ? { ...st().f.aim } : null), off = (a, b) => (a && b ? Math.round(Math.hypot(a.psi - b.psi, a.elev - b.elev) * 1000) / 1000 : null);
-      const R = { before: aimOf() };
+      const R = { before: aimOf(), leverBefore: st().f.throttle };
       A.kernel.hud.card.show({ kind: 'wt-paused', pauses: true, plain: { title: 'A card that pauses the game (wt-trace)' } });
       yield* H.wait(0.2);
       R.cardOpen = { open: A.kernel.hud.card.open, pauses: A.kernel.hud.card.pauses, flightCamera: !!st().f.camera };
+      H.key('KeyS', true);                                        // the lever's key held behind the card as well
       for (let i = 0; i < 30; i++) { F.mouse(20, -6); yield; }
-      R.behindTheCard = aimOf();
+      H.key('KeyS', false);
+      R.behindTheCard = aimOf(); R.leverBehindTheCard = st().f.throttle;
       A.kernel.hud.card.close();
       yield* H.wait(0.5);
       R.after = aimOf();
@@ -403,8 +405,8 @@ try {
   const hard = !!(s.f && s.f.damage && (s.f.damage.airframe > 0 || s.f.damage.engine > 0));
   result = { ...result, ok: errors.length === 0 && !hard, ended: D.result, gameSeconds: Math.round(D.t * 10) / 10, frames: D.i, end: { mode: s.c && s.c.mode, phase: s.c && s.c.phase, kmh: s.c && s.c.kmh, height: s.c && s.c.height }, arrival: D.result === 'landed' ? { hard, firmCountedBy04: s.c && s.c.stats ? s.c.stats.firm : null } : null,
     mishaps: s.bus.filter((e) => e.includes('mishap')).length, summary: sum, films, stills: shots, log: D.log, errors, missing, notes };
-  // (the paused piece passes only if the card did pause, the aim did not move behind it or afterwards, and the hand still reaches her)
-  if (result.paused) { const P = result.paused; if (!(P.cardOpen && P.cardOpen.pauses) || P.aimMovedBehindTheCardRad !== 0 || P.aimMovedAfterwardsRad !== 0 || !(P.aimMovedByTheHandAfterwardsRad > 0)) result.ok = false; }
+  // (the paused piece passes only if the card did pause, neither the aim nor the lever moved behind it or afterwards, and the hand still reaches her)
+  if (result.paused) { const P = result.paused; if (!(P.cardOpen && P.cardOpen.pauses) || P.aimMovedBehindTheCardRad !== 0 || P.aimMovedAfterwardsRad !== 0 || P.leverBehindTheCard !== P.leverBefore || !(P.aimMovedByTheHandAfterwardsRad > 0)) result.ok = false; }
 } catch (e) {
   result.error = String(e && e.message ? e.message : e);
   result.errors = errors; result.missing = missing; result.notes = notes;
