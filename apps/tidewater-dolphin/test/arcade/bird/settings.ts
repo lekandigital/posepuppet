@@ -9,7 +9,7 @@ import { IntentReader } from '../../../src/arcade/craft/bird/core/intent';
 import { flightStep, trimOf, wingOf } from '../../../src/arcade/craft/bird/core/flight';
 import { newFlight, seeded, stillAir } from '../../../src/arcade/craft/bird/core/types';
 import { MONARCH } from '../../../src/arcade/craft/bird/butterfly/species';
-import { steadyNose } from '../../../src/arcade/craft/bird/butterfly/Butterfly';
+import { steadyNose, bodyLaunch, BODY_OPEN_S, LIFT_OFF_S } from '../../../src/arcade/craft/bird/butterfly/Butterfly';
 import { r2, r3 } from './_fly';
 
 // ---- defaults
@@ -98,4 +98,27 @@ import { r2, r3 } from './_fly';
   ok('a butterfly sinking fast is not thrown onto its back: the nose asked for stays between 0.8 down and 0.4 up', steadyNose(5) === -0.8 && steadyNose(-5) === 0.4 && Math.abs(steadyNose(0) + 0.29) < 1e-9);
 }
 
+// ---- a body's launch: the arms that fell with the launching beat are not a fold
+{
+  /** arms over time (true = down at the sides, which the detector reads as "fold"); how long the wings are held open */
+  const held = (armsDown: (t: number) => boolean): { openUntil: number; foldAt: number | null } => {
+    let moved = false, openUntil = 0, foldAt: number | null = null;
+    for (let t = 0; t < 6; t += 1 / 60) {
+      const fold = armsDown(t), h = bodyLaunch(t, fold, moved);
+      moved = h.moved;
+      if (h.open) openUntil = t;
+      if (fold && !h.open && foldAt === null) foldAt = t;
+    }
+    return { openUntil: r2(openUntil), foldAt: foldAt === null ? null : r2(foldAt) };
+  };
+  const once = held((t) => t > 0.5); // one beat, the arms down by half a second and left there
+  ok('one lift of the arms and nothing more: the wings stay open for three seconds (it glides away from its perch; it does not sag off it)', Math.abs(once.openUntil - BODY_OPEN_S) < 0.05 && once.foldAt !== null && once.foldAt >= BODY_OPEN_S - 0.02, once);
+  const hop = held((t) => (t > 0.5 && t < 1.4) || t > 1.8); // the beat, then arms out for a moment, then down: a hop to the next flower
+  ok('  arms moved and then dropped: that is the player\'s fold, taken at once (a hop to the next flower does not wait three seconds)', hop.foldAt !== null && hop.foldAt < 1.9 && hop.foldAt > LIFT_OFF_S, hop);
+  const glide = held((t) => t > 0.5 && t < 1.0); // the beat, then arms held out
+  ok('  arms held out after the beat: nothing is held, nothing folds', glide.foldAt === null, glide);
+  const late = held((t) => t > 0.5 && t < 4 ? true : t >= 4.5); // down through the hold, up at four seconds, down again
+  ok('  arms left down past the three seconds: then it is a fold, as everywhere (arms down means wings in)', late.foldAt !== null && Math.abs(late.foldAt - BODY_OPEN_S) < 0.05, late);
+  ok('  in its first moment nothing folds it whatever the arms do (as before)', bodyLaunch(0.2, true, false).open && bodyLaunch(LIFT_OFF_S - 0.01, true, true).open);
+}
 done();

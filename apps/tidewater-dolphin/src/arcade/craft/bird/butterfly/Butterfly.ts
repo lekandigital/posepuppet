@@ -61,6 +61,21 @@ export const steadyNose = (climb: number): number => clamp(LEVEL_NOSE - LEVEL_GA
 export const LIFT_OFF_S = 1.2;
 /** how far from the perch it left before that perch is somewhere to settle again, m */
 export const CLEAR_M = 1.6;
+/** flown by a body: arms that came down with the beat that launched it, and have not moved since, are not a decision
+ *  to draw the wings in for this long (then they are: arms down is "fold", as everywhere) */
+export const BODY_OPEN_S = 3.0;
+
+/** A body's launch. The beat that lifts the monarch off ends with the arms down, and arms down is "wings drawn in":
+ *  taken at its word the monarch would fall off its perch. So for LIFT_OFF_S the wings stay open whatever the arms do,
+ *  and after that for as long as the arms simply stay where the launching beat left them, up to BODY_OPEN_S: a player
+ *  who lifts their arms once and watches sees it glide away, not sag (in a page on 2026-12-20 it was 0.3 to 0.7 m
+ *  under the rail two seconds after one beat, and falling). The first time the arms leave the sides (a beat, arms out)
+ *  the hold is over, and the next arms-down is the player's fold: a hop to the next flower is not made to wait. */
+export function bodyLaunch(aloftT: number, fold: boolean, moved: boolean): { open: boolean; moved: boolean } {
+  if (aloftT < LIFT_OFF_S) return { open: true, moved: false };
+  if (moved || !fold || aloftT >= BODY_OPEN_S) return { open: false, moved: true };
+  return { open: true, moved: false };
+}
 
 export class ButterflyCraft extends FlyingAnimal {
   boardText = 'Fly as the butterfly';
@@ -108,6 +123,8 @@ export class ButterflyCraft extends FlyingAnimal {
   /** the perch it has just left, and how long it has been in the air since */
   private leftPerch: Perch | null = null;
   private aloftT = 0;
+  /** since lift-off, have the arms left the sides? (bodyLaunch) */
+  private armsMoved = false;
   private homeLookT = 0;
 
   toHome(): void {
@@ -262,11 +279,12 @@ export class ButterflyCraft extends FlyingAnimal {
     }
   }
 
-  /** its first moment in the air, flown by a body: the wings stay open whatever the arms are doing (the beat that
-   *  launched it ends with the arms down, and arms down is "wings drawn in": it would fall off its perch) */
+  /** its first moments in the air, flown by a body: the wings stay open whatever the arms are doing (bodyLaunch below) */
   private launching(it: Intent): Intent {
-    if (this.aloftT >= LIFT_OFF_S || it.source !== 'body' || !it.fold) return it;
-    return { ...it, fold: false, spread: Math.max(it.spread, 0.85) };
+    if (it.source !== 'body') return it;
+    const h = bodyLaunch(this.aloftT, it.fold, this.armsMoved);
+    this.armsMoved = h.moved;
+    return h.open && it.fold ? { ...it, fold: false, spread: Math.max(it.spread, 0.85) } : it;
   }
 
   /**
