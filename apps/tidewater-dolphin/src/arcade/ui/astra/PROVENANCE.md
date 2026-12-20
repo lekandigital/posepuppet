@@ -98,8 +98,10 @@ round ends and stretches only its straight middle (`pillFit()`); an avatar lens 
 row (the source's table carries each avatar's own place on its artboard). The source's water
 drops on its frames are not ported.
 
-Checked against the source with the same tool: navigation frame, chosen lens, action lens and
-account frame are within 2 levels of 255 at the worst pixel. `gallery/compare.mjs` lays the source
+Checked against the source with the same tool over four backdrops (run of 2026-12-20): the
+chosen lens, the action lens and the navigation frame are within 2 levels of 255 at the worst
+pixel; the account frame within 9, at its lower edge beside a wallpaper sparkle that is not ported
+(mean difference 0.02 to 0.03). `gallery/compare.mjs` lays the source
 page (its own words and controls showing) and Astra Reference side by side at the same window
 size over the same picture.
 

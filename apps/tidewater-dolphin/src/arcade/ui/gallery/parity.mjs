@@ -65,6 +65,7 @@ const NOT_PORTED = [
   { what: 'the two water drops on the side panel', rect: [1420, 130, 1460, 177] },
   { what: 'the three avatars in the feed', rect: [416, 288, 486, 662] },
   { what: 'the water drops on the navigation frame', rect: [250, 584, 350, 664] },
+  { what: 'the water drop at the navigation frame\'s upper left corner', rect: [6, 16, 34, 44] },
   { what: 'the water drops below the navigation frame', rect: [120, 828, 260, 884] },
   { what: 'the sparkles on its wallpaper below the frame', rect: [376, 998, 1500, 1024] },
 ];

@@ -138,7 +138,7 @@ engine's device; this is for the gallery in other browsers. Checked by removing 
 | | Command | Result on 2026-12-20 |
 |---|---|---|
 | Every mechanical check, golden signals included | `tools/arcade/check.sh` | 12 of 12; golden signals 23 of 23 byte-identical |
-| Port against source, pane by pane | `node src/arcade/ui/gallery/parity.mjs --out=<new> --bgs=surf,dark,coast,ruins` | every ported pane within 1 or 2 levels of 255 |
+| Port against source, pane by pane | `node src/arcade/ui/gallery/parity.mjs --out=<new> --bgs=surf,dark,coast,ruins` | four backdrops: everything inside the main frame within 1 level of 255 at the worst pixel; the navigation and account frames within 9 (mean 0.01 to 0.03) |
 | Source page beside Astra Reference | `node src/arcade/ui/gallery/compare.mjs --out=<new>` | pictures; a judgment for a person |
 | Astra Reference, every flow, no engine | `node src/arcade/ui/checks/reference.mjs --out=<new>` | 49 of 49 |
 | The interface in the real game | `node apps/tidewater-dolphin/src/arcade/ui/checks/game.mjs --out=<new>` | see the run record |
