@@ -11,6 +11,7 @@ import { LINE_GAP_S } from '../../../src/arcade/audio/parts/voice';
 import { TEMPLE_RANGE_M } from '../../../src/arcade/audio/parts/underwater';
 import { BESIDE_TIDEWATER_DB, OWN_CRAFT_HOLD_M, startAt, MIX, WINGS_UNDER_GRASS_DB } from '../../../src/arcade/audio/mix';
 import { Placed } from '../../../src/arcade/audio/graph/placed';
+import { OnsetProbe, type OnsetResult } from '../../../src/arcade/audio/graph/onset';
 import { flyTelemetry, makeRig } from './_rig';
 
 const S = (o: unknown): Record<string, unknown> => o as Record<string, unknown>;
@@ -92,6 +93,21 @@ ok('and opens again after the stand', rig.audio.core.closeIn < 0.1);
     ownDb.every((x) => Math.abs(x) < 0.01) && Math.abs(otherDb[0] + 1.69) < 0.05 && Math.abs(otherDb[1] + 6.9) < 0.05 && Math.abs(otherDb[2] + 8.44) < 0.05, { ownDb, otherDb });
   ok('beyond the held distance the law goes on from there, with no step (twice the held distance off: 6 dB down), and the racers\' camera at 45 m is inside it', Math.abs(at(own, 2 * OWN_CRAFT_HOLD_M) + 6.02) < 0.05 && Math.abs(at(own, OWN_CRAFT_HOLD_M + 0.01)) < 0.01 && Math.abs(at(own, 45.2)) < 0.01 && OWN_CRAFT_HOLD_M >= 50);
   own.dispose?.(); other.dispose?.();
+}
+
+// ---- the probe's list of timed sounds is read to its end, however long the run
+// (Found 2026-12-20: the reader kept an index into a list that holds the last 400, so every run longer than 400 sounds
+// reported its first 400 and no more: a whole outing 400 of 507, the half-hour soak 400 of 2,525.)
+{
+  const probe = new OnsetProbe({} as unknown as AudioContext);
+  const push = (probe as unknown as { push(r: OnsetResult): void }).push.bind(probe);
+  const got: string[] = [];
+  for (let i = 0; i < 2525; i++) {
+    push({ type: 'kick', id: `s${i}`, scheduledMs: 0.1, graphMs: 0.2, renderedMs: 45, bodyInMs: 0.5, confirm: true });
+    if (i % 137 === 136) got.push(...probe.drain().map((r) => r.id));
+  }
+  got.push(...probe.drain().map((r) => r.id));
+  ok('2,525 timed sounds read in pieces (as the game reads them, every five seconds): every one is read, once, in order', got.length === 2525 && got.every((id, i) => id === `s${i}`) && probe.drain().length === 0 && probe.total === 2525, { read: got.length });
 }
 
 // ---- silence, on purpose

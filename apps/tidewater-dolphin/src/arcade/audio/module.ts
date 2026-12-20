@@ -207,8 +207,7 @@ export default defineModule({
         k.bus.emit('audio:tape', { to: t, frames: tape.frames.length });
         const chunk: Record<string, unknown> = { t, frames: tape.frames, events: tape.events };
         tape.frames = []; tape.events = [];
-        const res = onset ? onset.results.slice(tape.onsets) : [];
-        tape.onsets = onset ? onset.results.length : 0;
+        const res = onset ? onset.drain() : [];
         const st = api.state() as Record<string, unknown>, n = (key: string): number => (typeof st[key] === 'number' ? (st[key] as number) : 0);
         const memory = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null;
         k.bus.emit('audio:probe', { t, phase, faults, sources: n('sources'), nodes: n('nodes'), shots: n('shots'), loops: n('loops'), started: n('started'), ended: n('ended'), events: n('events'), under: n('under'), memory, sent: tape.sent });

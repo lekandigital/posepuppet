@@ -37,7 +37,11 @@ async function run(): Promise<Record<string, unknown>> {
   for (let i = 0; i < 8; i++) cases.push({ id: `after-100-${i}`, leadMs: 100, together: 1 });
   for (let i = 0; i < 8; i++) cases.push({ id: `three-at-once-${i}`, leadMs: 0, together: 3 });
   const lead = new Map<string, number>();
+  // the game's adapter reads the probe by drain(), every five seconds: read it the same way here, in pieces
+  const drained: OnsetResult[] = [];
+  let n = 0;
   for (const c of cases) {
+    if (++n % 9 === 0) drained.push(...probe.drain());
     for (let k = 0; k < c.together; k++) {
       const id = c.together > 1 ? `${c.id}.${k}` : c.id;
       lead.set(id, c.leadMs);
@@ -52,7 +56,9 @@ async function run(): Promise<Record<string, unknown>> {
     await sleep(60 + Math.random() * 90);
   }
   await sleep(900);
-  const rows: Row[] = probe.results.map((r) => { const l = lead.get(r.id) ?? 0; return { ...r, leadMs: l, offMs: r.graphMs === null ? null : Math.round((r.graphMs - l) * 10) / 10 }; });
+  drained.push(...probe.drain());
+  const again = probe.drain().length;
+  const rows: Row[] = drained.map((r) => { const l = lead.get(r.id) ?? 0; return { ...r, leadMs: l, offMs: r.graphMs === null ? null : Math.round((r.graphMs - l) * 10) / 10 }; });
   const off = rows.filter((r) => r.offMs !== null).map((r) => r.offMs as number).sort((a, b) => a - b);
   const device = probe.deviceMs();
   // the graph's own clock is read from the page a buffer at a time, so a start call can see a time up to one
@@ -64,7 +70,8 @@ async function run(): Promise<Record<string, unknown>> {
   bell.stop();
   await ctx.close();
   return {
-    ok: wrong.length === 0 && rows.length === lead.size, started: lead.size, reported: rows.length, unmeasured: rows.filter((r) => r.graphMs === null).length,
+    ok: wrong.length === 0 && rows.length === lead.size && again === 0 && probe.total === lead.size && new Set(rows.map((r) => r.id)).size === lead.size,
+    started: lead.size, reported: rows.length, readInPieces: true, leftAfterTheLastRead: again, measuredInAll: probe.total, unmeasured: rows.filter((r) => r.graphMs === null).length,
     allowMs, device, userAgent: navigator.userAgent,
     graphMinusKnownMs: { min: off[0] ?? null, median: pct(off, 0.5), p95: pct(off, 0.95), max: off[off.length - 1] ?? null },
     renderedMinusKnownMs: { min: rendered[0] ?? null, median: pct(rendered, 0.5), p95: pct(rendered, 0.95), max: rendered[rendered.length - 1] ?? null },

@@ -115,7 +115,21 @@ export class OnsetProbe {
     this.push({ type: p.type, id: p.id, scheduledMs: p.sched, graphMs, renderedMs: Math.round((at - p.ms) * 10) / 10, bodyInMs: p.body, confirm: p.confirm });
   }
 
-  private push(r: OnsetResult): void { this.results.push(r); if (this.results.length > 400) this.results.shift(); }
+  private push(r: OnsetResult): void { this.results.push(r); this.total++; if (this.results.length > 400) this.results.shift(); }
+
+  /** how many have been measured since the start */
+  total = 0;
+  private taken = 0;
+  /**
+   * The results since the last call. (The reader used to keep an index into `results`, which holds the last 400: once
+   * 400 had been measured the index stood at the end and nothing more was ever read. Every run longer than 400 sounds
+   * reported its first 400 and no more: an outing 400 of 507, the half-hour soak 400 of 2,525. Found 2026-12-20.)
+   */
+  drain(): OnsetResult[] {
+    const fresh = Math.min(this.total - this.taken, this.results.length);
+    this.taken = this.total;
+    return fresh > 0 ? this.results.slice(-fresh) : [];
+  }
 
   /** what the device adds, as the browser reports it (not measured) */
   deviceMs(): { base: number; output: number } {
