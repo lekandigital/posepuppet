@@ -85,7 +85,9 @@ function installDriver(cfg) {
     /** the mouse moved so that the aim (or the view) travels (right, up) degrees over `seconds`, at an even speed whatever the frame rate */
     *drag(right, up, seconds = 0.4) {
       const cx = (right * DEG) / COUNT, cy = (-up * DEG) / COUNT; let done = 0; const start = D.t;
-      for (;;) { yield; const share = Math.min(1, (D.t - start) / seconds); F.mouse(cx * (share - done), cy * (share - done)); done = share; if (share >= 1) return; }
+      // (the last counts are given a frame to be read in before anything else is done: a key let go in the same step
+      // as the hand's last movement would hand that movement to whatever the key had been keeping it from)
+      for (;;) { yield; const share = Math.min(1, (D.t - start) / seconds); F.mouse(cx * (share - done), cy * (share - done)); done = share; if (share >= 1) { yield; return; } }
     },
     /** the aim's elevation brought to `elev` degrees (from where the page says it is), over `seconds` */
     *elevTo(elev, seconds = 0.6) { const now = (st().f.aim ? st().f.aim.elev : 0) / DEG; yield* H.drag(0, elev - now, seconds); },

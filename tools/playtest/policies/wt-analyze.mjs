@@ -88,7 +88,12 @@ export function summarize(trace, { real = false } = {}) {
 
   // ---- her outline on the picture (chase and close views, the view not turned away by free look or look back)
   const lo = markAt('run'), lf = markAt('liftoff');
-  const watching = (i) => g(i, 'view') !== 2 && (g(i, 'held') & 3) === 0 && Math.abs(g(i, 'lookYaw')) < 0.02 && Math.abs(g(i, 'lookPitch')) < 0.02;
+  // (not in the cockpit, not turned away by free look or look back, and not in the second after a change of view, which
+  // carries the camera through her)
+  const changes = marks.filter((m) => m.what.startsWith('view:')).map((m) => m.t);
+  const settledView = (i) => { const t = g(i, 't'); for (const c of changes) if (t >= c - 0.05 && t < c + 1.0) return false; return true; };
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const watching = (i) => g(i, 'view') !== 2 && (g(i, 'held') & 3) === 0 && Math.abs(wrap(g(i, 'lookYaw'))) < 0.02 && Math.abs(g(i, 'lookPitch')) < 0.02 && settledView(i);
   const off = (i) => g(i, 'outF') + g(i, 'outW') + g(i, 'outT');
   const view = (from, to, name) => {
     let frames = 0, bad = 0, run = 0, longest = 0, secs = 0, worstAt = -1, low = 9, high = -9, parts = { fuselage: 0, wing: 0, tail: 0 };
@@ -116,8 +121,11 @@ export function summarize(trace, { real = false } = {}) {
   // the view's own turn at each press and release: the largest change of free-look angle in one frame around it
   const lookEdges = [];
   for (const m of marks) if (m.what === 'look:on' || m.what === 'look:off') {
-    let worst = 0, at = m.i; for (let i = Math.max(1, m.i - 1); i < Math.min(n, m.i + 20); i++) { const d = Math.hypot(g(i, 'lookYaw') - g(i - 1, 'lookYaw'), g(i, 'lookPitch') - g(i - 1, 'lookPitch')) / g(i, 'dt'); if (d > worst) { worst = d; at = i; } }
-    lookEdges.push({ what: m.what, t: m.t, lookYawDeg: r(g(Math.min(n - 1, m.i), 'lookYaw') / DEG, 1), fastestTurnDegPerS: r(worst / DEG, 0), framesAfter: at - m.i });
+    let worst = 0, at = m.i; for (let i = Math.max(1, m.i - 1); i < Math.min(n, m.i + 20); i++) { const d = Math.hypot(wrap(g(i, 'lookYaw') - g(i - 1, 'lookYaw')), g(i, 'lookPitch') - g(i - 1, 'lookPitch')) / g(i, 'dt'); if (d > worst) { worst = d; at = i; } }
+    // (for a release: how far the view travelled coming back, and how long it took to be within a degree of ahead)
+    let travel = 0, back = null;
+    if (m.what === 'look:off') for (let i = Math.max(1, m.i); i < Math.min(n, m.i + 400); i++) { if (g(i, 'held') & 1) break; travel += Math.abs(wrap(g(i, 'lookYaw') - g(i - 1, 'lookYaw'))); if (Math.abs(wrap(g(i, 'lookYaw'))) < DEG && Math.abs(g(i, 'lookPitch')) < DEG) { back = r(g(i, 't') - m.t, 2); break; } }
+    lookEdges.push({ what: m.what, t: m.t, lookYawDeg: r(wrap(g(Math.min(n - 1, m.i), 'lookYaw')) / DEG, 1), fastestTurnDegPerS: r(worst / DEG, 0), framesAfter: at - m.i, ...(m.what === 'look:off' ? { returnTravelDeg: r(travel / DEG, 0), backAheadAfterS: back } : {}) });
   }
 
   // ---- the hand to the aircraft: from the first frame of a mouse movement (after a quiet third of a second) to the
