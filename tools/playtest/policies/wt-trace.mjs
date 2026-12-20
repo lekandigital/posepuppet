@@ -26,6 +26,9 @@
 //   --real   the game's own loop on the browser's own clock; the same hand by the clock; frame intervals are the
 //            machine's. Uncaptured (no stills, no film): this is the one for p50 / p95 / p99.
 //
+// --film=<names> films the named stretches of the flight (takeoff, manoeuvres, look, landing, or all) at --filmFps
+// frames of GAME time a second (30); --filmRate plays them back at another rate (film every frame of an 80 Hz
+// cadence with --filmFps=80 and play it at --filmRate=20 to see each drawn frame for four times as long).
 // Stills and film are taken BETWEEN frames with the clock stopped, so they cost the flight nothing and a film is
 // frame-exact. A film is piped straight into ffmpeg: no frames are written to disk and nothing is removed.
 // The out dir must not exist: this never writes over a run.
@@ -356,7 +359,7 @@ try {
       if (r.pause) {
         const k = r.pause.kind;
         if (k === 'still') { writeFileSync(`${out}/${String(++shots).padStart(2, '0')}-${r.pause.name}.jpg`, await grab()); }
-        else if (k === 'film:on') { filmName = `${out}/film-${r.pause.name}.mp4`; ff = spawn('ffmpeg', ['-nostdin', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(filmFps), '-i', 'pipe:0', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', filmName], { stdio: ['pipe', 'inherit', 'inherit'] }); }
+        else if (k === 'film:on') { filmName = `${out}/film-${r.pause.name}.mp4`; ff = spawn('ffmpeg', ['-nostdin', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(opt('filmRate') || filmFps), '-i', 'pipe:0', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', filmName], { stdio: ['pipe', 'inherit', 'inherit'] }); }
         else if (k === 'film:off') await endFilm();
         else if (k === 'frame' && ff) { const b = await grab(); if (!ff.stdin.write(b)) await new Promise((res) => ff.stdin.once('drain', res)); }
         continue;
