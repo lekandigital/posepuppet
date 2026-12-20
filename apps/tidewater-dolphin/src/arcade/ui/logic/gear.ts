@@ -22,7 +22,9 @@ export type Control =
 export interface GearSection { id: string; title: string; controls: Control[] }
 
 /** the interface's own preferences (progress.section('ui')) */
-export interface UiPrefs { theme: 'auto' | 'light' | 'dark'; size: 'standard' | 'large'; liquid: boolean; seenNotice: boolean; toldFraming: boolean }
+/** `glass` is absent until the player chooses a glass style: a save from before the choice existed
+ *  keeps the appearance it had (Original Tidewater), and nothing is written for it. */
+export interface UiPrefs { theme: 'auto' | 'light' | 'dark'; size: 'standard' | 'large'; liquid: boolean; seenNotice: boolean; toldFraming: boolean; glass?: 'original' | 'astra' | 'enhanced' }
 export const defaultUiPrefs = (): UiPrefs => ({ theme: 'auto', size: 'standard', liquid: true, seenNotice: false, toldFraming: false });
 
 /** what the sheet needs from the running game (ui/sources.ts supplies it; a test supplies stand-ins) */
@@ -32,6 +34,10 @@ export interface GearSources {
   prefsChanged(key: keyof UiPrefs): void;
   /** this browser can bend light at a pane's edge */
   canRefract: boolean;
+  /** the glass style showing now (the player's choice, or ?glass= for the visit) */
+  glassStyle(): 'original' | 'astra' | 'enhanced';
+  /** can this style be drawn as itself here (false: a marked stand-in would be shown) */
+  glassAvailable(s: 'original' | 'astra' | 'enhanced'): boolean;
 
   assist(): string | null;
   setAssist(v: string): void;
@@ -143,13 +149,22 @@ export function gearSections(s: GearSources): GearSection[] {
     out.push({ id: 'sound', title: 'Sound', controls: c });
   }
 
-  // ---- how it looks
+  // ---- appearance: the glass style, light and dark, the size of what is read while moving. Each is
+  // independent of the others; changing one never changes another.
   const look: Control[] = [
+    {
+      kind: 'choice', id: 'glass', label: 'Glass Style',
+      note: s.glassAvailable('astra')
+        ? 'Original Tidewater is the game\'s first glass. Astra is a milkier, more luminous pane that bends the bay at its edges. Enhanced is Astra with more life in its edges when something moves.'
+        : 'Original Tidewater is the game\'s first glass. Astra and Enhanced need a renderer this page does not have: here they show a plain stand-in.',
+      options: [{ value: 'original', label: 'Original' }, { value: 'astra', label: 'Astra' }, { value: 'enhanced', label: 'Enhanced' }],
+      get: () => s.glassStyle(), set: (v) => { s.prefs.glass = v as UiPrefs['glass']; s.prefsChanged('glass'); },
+    },
     { kind: 'choice', id: 'theme', label: 'Light or dark', note: 'With the bay: light by day, dark at night or when your computer asks for dark.', options: [{ value: 'auto', label: 'With the bay' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], get: () => s.prefs.theme, set: (v) => { s.prefs.theme = v as UiPrefs['theme']; s.prefsChanged('theme'); } },
     { kind: 'choice', id: 'size', label: 'What you read while moving', note: 'Larger is for a small screen or a long room.', options: [{ value: 'standard', label: 'Standard' }, { value: 'large', label: 'Larger' }], get: () => s.prefs.size, set: (v) => { s.prefs.size = v as UiPrefs['size']; s.prefsChanged('size'); } },
   ];
   if (s.canRefract) look.push({ kind: 'switch', id: 'liquid', label: 'Glass that bends the light', note: 'A few small pieces refract the bay at their edges. Off is the plain glass, which is what other browsers draw.', get: () => s.prefs.liquid, set: (v) => { s.prefs.liquid = v; s.prefsChanged('liquid'); } });
-  out.push({ id: 'look', title: 'How it looks', controls: look });
+  out.push({ id: 'look', title: 'Appearance', controls: look });
 
   // ---- your progress
   const prog: Control[] = [{ kind: 'info', id: 'local', label: 'Kept in this browser', note: 'The tide, the log and your marks live here and nowhere else. There is no account.' }];

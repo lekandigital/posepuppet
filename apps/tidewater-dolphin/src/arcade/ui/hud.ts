@@ -63,7 +63,7 @@ export class GlassHud {
   /** called when the list of actions changes (the menu redraws itself) */
   onActions: () => void = () => {};
 
-  constructor(private root: HTMLElement, private hud: Hud, markers: Markers, private hooks: HudHooks) {
+  constructor(root: HTMLElement, private hud: Hud, markers: Markers, private hooks: HudHooks) {
     const el = this.el = h('div', 'ba-play');
     el.innerHTML = `
       <div class="ba-corner">

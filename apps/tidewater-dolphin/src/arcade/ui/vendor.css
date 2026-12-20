@@ -1,0 +1,53 @@
+/* Tidewater's own interface, stood down (07 Glass).
+
+   The vendored code is never edited. Its interface (a rail of tools, a frame-rate meter, a
+   wordmark and mode chip, a depth gauge, boat gauges, a prompt pill, a start overlay, a settings
+   panel and a controls card) was made for someone sitting at the keyboard building the ocean. With
+   the arcade layer on, the game's own interface replaces it; with ?twUI it stays as well, and with
+   ?noArcade none of this applies and the page is Tidewater's exactly: every rule below hangs off
+   <html data-ba-theme>, which only the arcade layer sets.
+
+   Also here: the two pieces of interface that other owners hang off <body> (18's flight sheet and
+   its two marks, the tracker's small display), given the theme's colours and nothing else: their
+   shapes, their rows and their behaviour are their owners'. */
+
+html[data-ba-theme]:not([data-ba-tw]) .tw-rail,
+html[data-ba-theme]:not([data-ba-tw]) .tw-stats,
+html[data-ba-theme]:not([data-ba-tw]) .tw-brand,
+html[data-ba-theme]:not([data-ba-tw]) .tw-depth,
+html[data-ba-theme]:not([data-ba-tw]) .tw-boat,
+html[data-ba-theme]:not([data-ba-tw]) .tw-panel,
+html[data-ba-theme]:not([data-ba-tw]) .tw-help,
+html[data-ba-theme]:not([data-ba-tw]) .tw-start,
+html[data-ba-theme]:not([data-ba-tw]) .tw-mode { display: none !important; }
+
+/* its prompt pill: the game's own prompt line says what the arcade layer has to say. In Tidewater's
+   own walking and boat modes (reached only from its settings panel) the pill is still its own. */
+html[data-ba-theme][data-ba-mode='dolphin']:not([data-ba-tw]) .tw-prompt,
+html[data-ba-theme][data-ba-mode='arcade']:not([data-ba-tw]) .tw-prompt { display: none !important; }
+
+/* its notices ("Sound off", "Time paused"): kept, in the game's own hand, top centre under an arrival */
+html[data-ba-theme]:not([data-ba-tw]) .tw-toasts { top: calc(var(--ba-safe) + var(--ba-u) * 15) !important; bottom: auto !important; left: 50% !important; right: auto !important; transform: translateX(-50%); align-items: center; }
+html[data-ba-theme]:not([data-ba-tw]) .tw-toast.tw-glass { font-family: var(--ba-font); font-size: calc(var(--ba-u) * 2.2); color: var(--ba-ink); background: var(--ba-glass); border: 1px solid var(--ba-rim); border-radius: 999px; padding: calc(var(--ba-u) * 1) calc(var(--ba-u) * 2.6); box-shadow: 0 calc(var(--ba-u) * 1) calc(var(--ba-u) * 2.6) var(--ba-drop); }
+html[data-ba-theme]:not([data-ba-tw]) .tw-toast .tw-toast-dot, html[data-ba-theme]:not([data-ba-tw]) .tw-toast .tw-toast-bar { display: none; }
+
+/* ?uiOff: clean frames of the bay */
+html[data-ba-off] .ba-layer { display: none !important; }
+
+/* ------------------------------------------------------------------ 18's flight sheet: the theme's colours */
+
+html[data-ba-theme] .fly-sheet {
+  --bg: var(--ba-sheet); --fg: var(--ba-ink); --dim: var(--ba-ink-3); --line: var(--ba-hair); --acc: var(--ba-olive); --chip: var(--ba-well);
+  font-family: var(--ba-font); border-radius: calc(var(--ba-u) * 3); border: 1px solid var(--ba-rim);
+  box-shadow: inset 0 1px 0 var(--ba-hair-lit), 0 calc(var(--ba-u) * 2.2) calc(var(--ba-u) * 4.6) var(--ba-drop);
+  -webkit-backdrop-filter: blur(calc(var(--ba-u) * 4)) saturate(var(--ba-sat)); backdrop-filter: blur(calc(var(--ba-u) * 4)) saturate(var(--ba-sat));
+  z-index: 9100;
+}
+html[data-ba-theme] .fly-sheet header h2 { font-family: var(--ba-display); font-weight: 540; font-size: 20px; }
+html[data-ba-theme] .fly-sheet button { border-radius: 999px; }
+html[data-ba-theme] .fly-sheet .seg button[aria-pressed='true'] { background: var(--ba-lime); border-color: transparent; color: var(--ba-lime-ink); }
+html[data-ba-theme] .fly-sheet kbd { font-family: var(--ba-mono); }
+
+/* ------------------------------------------------------------------ the tracker's small display (packages/pose-hud) */
+
+html[data-ba-theme] .pp-hud { font-family: var(--ba-mono); border-radius: calc(var(--ba-u) * 2); overflow: hidden; }

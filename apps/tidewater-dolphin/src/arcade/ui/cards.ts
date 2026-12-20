@@ -45,6 +45,8 @@ export class CardHost {
   private view: CardView | null = null;
   private trap: { release(): void } | null = null;
   private makers = new Map<string, CardMaker>();
+  /** the drawings this file started with (a kind that is re-registered can still reach the original) */
+  private builtin = new Map<string, CardMaker>();
   /** called when a card opens or closes (the play display stands back; the module tracks it) */
   onChange: (open: string) => void = () => {};
 
@@ -63,6 +65,7 @@ export class CardHost {
     this.makers.set('log', logCard);
     this.makers.set('notice', noticeCard);
     this.makers.set('credits', creditsCard);
+    for (const [kind, m] of this.makers) this.builtin.set(kind, m);
 
     hud.card.attach({ show: (c) => this.show(c), close: () => this.close() });
     window.addEventListener('keydown', (e) => this.onKey(e), true);
@@ -70,6 +73,9 @@ export class CardHost {
 
   /** add or replace the drawing of a kind of card (ui/sheet.ts adds 'menu'; 12 and 15 may add their own) */
   register(kind: string, maker: CardMaker): void { this.makers.set(kind, maker); }
+
+  /** draw a card as another kind draws it (the field guide is drawn as the log) */
+  make(kind: string, card: CardData, env: CardEnv): CardView { return (this.builtin.get(kind) ?? this.makers.get(kind) ?? plainCard)(card, env); }
 
   get open(): boolean { return !!this.view; }
 
