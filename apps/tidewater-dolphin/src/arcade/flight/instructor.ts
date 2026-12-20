@@ -182,6 +182,8 @@ export interface Surface {
   clear?: number;
   /** how far her lowest point is under the level of the crests, m (a skim; absent: 0) */
   under?: number;
+  /** how fast the sea ahead of her is rising to meet her, m/s (a swell's face at her speed; absent: 0) */
+  rise?: number;
 }
 
 /** What lets the hold-off go for a skim (each fades in between its two figures): power on (a closed throttle is an
@@ -255,7 +257,8 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
   // all (the climb away after lift-off).
   let ground = 0, bankMax = Math.PI, flare = 0;
   if (R.groundAssist) {
-    const sink = -s.v.y;
+    // (her sink, reckoned against a sea that is rising to meet her: a swell's face at her speed is a sink like any other)
+    const sink = -s.v.y + (surf.rise ?? 0);
     // (too fast to alight she is held off; the change from one to the other is made over a tenth of her stalling speed)
     const fast = sstep(ALIGHT_MAX, ALIGHT_MAX + 0.1, V / A.stall);
     // (a skim: the hold-off is let go, smoothly, for a powered, shallow, level approach over clear water. She is not then
@@ -271,14 +274,16 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
     const floor = fast * HOLD_OFF_M * (1 - st.open);
     // (...and let go, she may meet the water at up to SKIM_SINK: without that she would be flared to a stop just above it
     // and held there, which is the hold-off again, lower)
-    const kind = (1 - fast) * (power > 0.35 && aim.y > -0.01 ? 0.3 : SINK_KIND) + fast * st.open * SKIM_SINK;
+    // (...less what is taken back with her lowest point under the level of the crests: never less than nothing, so it
+    // stops her being let down further and never by itself hauls her up)
+    const kind = (1 - fast) * (power > 0.35 && aim.y > -0.01 ? 0.3 : SINK_KIND) + fast * st.open * Math.max(SKIM_SINK - SKIM_EASE * Math.max((surf.under ?? 0) - SKIM_FREE, 0), 0);
     const nAero = (qS * A.clAlpha * R.alpha * A.alphaStall) / A.W;
     const have = Math.max(0.8 * (Math.min(R.gMax, nAero) - 1) * G0, 0.5), brake = 0.4 * have;
     // (her path answers the stick a third of a second late: that much of the room is already spent)
     const room = Math.max(surf.height - floor - 0.3 * Math.max(sink, 0), 0);
     const byBrake = Math.sqrt(2 * brake * room), byFlare = room / FLARE_S;
     // (under the hold-off height the allowance is a climb back up to it)
-    const allowed = kind + Math.min(byBrake, byFlare) - 0.8 * Math.max(floor - surf.height, 0) - SKIM_EASE * fast * st.open * Math.max((surf.under ?? 0) - SKIM_FREE, 0);
+    const allowed = kind + Math.min(byBrake, byFlare) - 0.8 * Math.max(floor - surf.height, 0);
     // the flare proper: her sink has come to within two metres a second of what her height over FLARE_S allows
     flare = sstep(-2, 0, sink - (kind + byFlare));
     // The least upward acceleration of her path that keeps her inside that: back to the allowed sink within
