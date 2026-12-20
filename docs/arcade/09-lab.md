@@ -203,7 +203,7 @@ Two more rows on the Keel tag, same conditions:
 | Run | Policy, as | Class | What the game's own record shows |
 |---|---|---|---|
 | `m33y-02-twfly-regular-full` | `tw-fly`, Regular, the whole flight, `--require=takeoff,soft-arrival` | **pass** | `craft:takeoff` 105.7 s, 80.2 s airborne, top 162 m, `craft:alight` 188.6 s `hard: false` 126 km/h, stepped off unforced |
-| `keel-mc72-boarding-01` | `tw-fly-mc72`, no persona, cut at 60 s, `--require=boarded:mc72` | fail by the cut; the required fact met | the first craft boarded WAS the M.C.72. The wrong boarding of 2026-12-09 (the scull, as Regular) **did not happen again with the plain body**; as Regular it is queued (`keel-mc72-boarding-02`). Until then: **unverified**, not a confirmed defect |
+| `keel-mc72-boarding-01`, `keel-mc72-boarding-02` | `tw-fly-mc72`, no persona and as Regular, each cut at 60 s on purpose, `--require=boarded:mc72` | fail by the cut; the required fact met both times | the first craft boarded WAS the M.C.72 (as Regular: at 15.9 s, off the water at 58.4 s). **The wrong boarding of 2026-12-09 (the scull) did not happen again with either body.** It is not explained and not a confirmed defect: **unverified**. The dock does offer the scull and the seaplanes within a few metres of each other (section 4) |
 
 *(The full `baseline` table with today's harness is queued as `keel-followup-01`; its rows are added
 when it has been played.)*
@@ -232,7 +232,7 @@ game `4a04d3bf286ec2fa`; every video's stamp agrees with its record):
 | `m33` (`m33.glb` loaded; wt, mouseAim, arcade) | **pass**, 8 of 8 | never wholly off the picture (1,114 frames); fuselage partly off 0 s; lowest edge −0.65 | 6 % / 4 % | aim moved 0° over 131 frames and 1,983 counts; 254° round; back in 0.4 s; largest single-frame camera turn 8.3° | chase → close → cockpit → chase | `craft:takeoff` 50 s; `craft:alight` 166 s, `hard: false`, 146 km/h |
 | `s6b` (`s6b.glb`) | **pass**, 8 of 8 | never wholly off (713 frames); 0 s; lowest edge −0.64 | 7 % / 1 % | 0°; 250° round; back in 0.42 s; 8.5° | chase → close → cockpit → chase | `craft:takeoff` 50.8 s; top 495 m; `craft:alight` 171 s, `hard: false`, 216 km/h |
 | `mc72` (`mc72.glb`) | **pass**, 8 of 8 | never wholly off (789 frames); 0 s; lowest edge −0.59 | 5 % / 1 % | 0°; 251° round; back in 0.42 s; 8.4° | chase → close → cockpit → chase | `craft:takeoff` 42.9 s; top 644 m; `craft:alight` 172.5 s, `hard: false`, 224 km/h |
-| `m33-red` | not in this tree (the red M.33 is on `asset/m33-porco-rosso`): played from the trial worktree, 3.5 | | | | | |
+| `m33-red` | not in this tree (the red M.33 is on `asset/m33-porco-rosso`): played from the trial worktree, **passed there: 3.5** | | | | | |
 
 Frame times in these captured runs (p95 33 to 50 ms, single frames of up to 1.4 s) are the cost of
 capturing through the mirror on a shared card. They are not the game's and not even the box's:
@@ -294,11 +294,17 @@ automated check.
 
 ### 3.5 Trial trees on 2026-12-20, and the two worlds
 
-- **The red M.33.** A separate trial worktree, `/Users/lekan/Dev/tidewater-game/trial-flight-red`
-  (detached at `9dd891d`, on no branch): the lab (`43c4427`) + `game/18-flight-polish` (`e8cefde`)
-  + `asset/m33-porco-rosso` (`34833f8`), merged by git with no file in conflict. Queued:
-  `focus-flight --only=m33-red`, whose own check is that the page asked for
-  `m33-porco-rosso.glb` and not `m33.glb`.
+- **The red M.33: pass, 8 of 8, and it is the red one.** A separate trial worktree,
+  `/Users/lekan/Dev/tidewater-game/trial-flight-red` (detached at `9dd891d`, on no branch): the
+  lab (`43c4427`) + `game/18-flight-polish` (`e8cefde`) + `asset/m33-porco-rosso` (`34833f8`),
+  merged by git with no file in conflict; game fingerprint `57e0ba2f8a533d82`, the served build
+  verified. Run `focus-flight-red-01/m33-red` (`?m33Livery=porco-rosso`, captured): **the page
+  asked for `/models/arcade/m33-porco-rosso.glb` and not `m33.glb`** (the step's own check);
+  take-off framing never wholly off the picture from rotation to the climb (1,122 frames),
+  fuselage partly off 0 s; pitch ripple 2 %, bank 1 %; C held: the aim moved 0°, 254° round;
+  V: chase → close → cockpit → chase; `craft:takeoff` 50.8 s, `craft:alight` 166.9 s,
+  `hard: false`, 148 km/h; the video's stamp agrees with the record (12 frames, at most 50 ms).
+  Looked at (section 4): she is red all over in every frame.
 - **06's trial tree** (`06-sound-trial-20261220`: 06 merged with 09, 01, 02, 03, 18 and 05) is
   06's and is read-only to the lab. It has not been played by the lab.
 - **Moanara.** It is only on `bodyarcade-tidewater-archipelago` (`aa4cfad`); no game branch has
@@ -335,6 +341,7 @@ read. *(The first captured runs of the real game with a stamp are in the focus s
 | Sheet | What the record says | What the frames show |
 |---|---|---|
 | `focus-flight-01/m33/contact.jpg` (the M.33 on 18's build `9537bb8`, captured) | cast off 12.4 s, the run from 19.8 s, rotation 41.4 s, off the water 51.2 s, climbing to 61.2 s and on, descending at 143.8 s | **Agrees.** Seen from behind and a little above in every frame after the float: a wake on the run, spray at rotation, clear of the water at 51.2 s. **From rotation through the climb her whole outline is on the picture in each of the five frames, a little below the middle at lift-off and at the middle in the climb**: what the trace's take-off check says. This `m33.glb` has silver wings and a red hull; it is not the red livery. A shadow cannot be made out on frames this size: nothing is said about it |
+| `focus-flight-red-01/m33-red/contact.jpg` (the red M.33 from the trial worktree, captured) | the same flight; the page loaded `m33-porco-rosso.glb` | **Agrees, and she is red**: wings, hull and floats red in every frame from the float to the descent. From rotation (42.2 s) through lift-off (52.3 s) and the climb (53.5, 57.5, 62.3 s) her whole outline is on the picture, a little below the middle at lift-off, at the middle in the climb |
 | `focus-swimming-01/tour-keys/contact.jpg` (19's keyboard tour, `78290cd` +1) | down to 19.2 m at the temple and back to 1.1 m in 65 s | **Agrees**: near the surface at 3 and 9 s; standing columns ahead at 15.3 s (9.9 m) with the toast "Deep water. The dolphin stays down"; the temple's roofed pavilion at 33.7 s (17.0 m); the stone head at 52.0 s; columns again on the way up at 58.2 s; near the surface at 64 s. **At 39.8 s the dolphin fills the picture, and at 45.9 s (18.0 m) a stone fills the middle of it and the dolphin cannot be made out**: the camera's boom was drawn in to 0.06 of its length. The numbers pass (the eye is never in stone); whether that view is acceptable is for a person |
 | `focus-glass-02/glass/contact.jpg` (fifteen stills, one every 2 s, the dolphin over the same reef throughout) | Astra 4.4 s, Enhanced 8.0 s, Original 11.5 s, Astra 15.0 s, menu closed after 18.5 s | **Agrees for three of the four changes**: the gear sheet as a frosted, see-through panel with bright edges from 4.4 s to 10.7 s (Astra, then Enhanced: I cannot tell those two apart at this size), and as a flat pale panel at 12.9 s (Original). **Two stills do not look right**: at 15.0 s the sheet's words with no panel behind them, and at 17.1 s a glass panel with empty controls and no words. On the box the picture comes through the mirror about 1.2 s late while the words are the page's own, so one still mixes two instants; that may be all it is. Reported to 07 |
 
