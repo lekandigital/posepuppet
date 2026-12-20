@@ -28,17 +28,22 @@ import type { Listener } from './graph/placed';
 import type { SoundManifest } from './manifest';
 import { readSettings, type AudioSettings } from './mix';
 
-// Two events of sound's own, published only under ?soundProbe so that a harness run (which keeps the whole
-// bus) holds a record of what the sound was told and what it did. Nobody else need listen to them.
+// Two events of sound's own, published only under ?soundProbe: a few plain numbers every five seconds, so that any
+// harness run holds the sound's census. Nobody else need listen to them.
+//
+// THE BULK IS NOT ON THE BUS. The tape (the craft's telemetry twenty times a second, the events, the listener) and the
+// detail of the measurements (the state block, each confirmation's onset) were first published here as one long
+// string each. The kernel keeps the last events in a ring that the playtest harness copies into every sample a policy
+// asks `bus` for, so those strings were copied five times a second: sample files of 60 to 140 MB for a two-minute run,
+// and two three-minute runs whose record the harness could not write at all (found 2026-12-20). They now go, when
+// ?soundTapeTo=<port> is given, to a receiver on this machine (make/tape-receiver.mjs, 127.0.0.1 only), and are kept
+// in the page besides (window.__TW_SOUND.record(), the last hour).
 declare module '../kernel/events' {
   interface ArcadeEvents {
-    /** five seconds of what the sound was told. `json` is `{ frames, events }` as a string: the bus events and, twenty
-     *  times a second, the craft's telemetry, the state blocks sound reads and the listener. (A string, because the
-     *  playtest harness keeps only the plain fields of a payload over 700 characters.) */
-    'audio:tape': { to: number; frames: number; json: string };
-    /** what the sound did in that time. Plain fields for a quick look; `json` is `{ state, onsets, heard }` as a string:
-     *  the whole state block, each confirmation's lateness (scheduled and rendered), the last sounds started */
-    'audio:probe': { t: number; phase: string; faults: number; sources: number; nodes: number; shots: number; loops: number; started: number; ended: number; events: number; under: number; memory: number | null; json: string };
+    /** five seconds of tape were taken: up to what time on the sound's clock, and how many frames */
+    'audio:tape': { to: number; frames: number };
+    /** the sound's census at that moment: plain numbers only */
+    'audio:probe': { t: number; phase: string; faults: number; sources: number; nodes: number; shots: number; loops: number; started: number; ended: number; events: number; under: number; memory: number | null; sent: number };
   }
 }
 
@@ -127,7 +132,7 @@ export default defineModule({
         if (silent) audio.core.output(false, 0);
         if (probing) {
           onset = new OnsetProbe(use);
-          audio.onPlayed = (id, by, scheduledMs, eventMs, atOnce, from, bodyIn) => { if (atOnce && by !== 'frame') onset?.arm(by, id, eventMs, scheduledMs, from, bodyIn); };
+          audio.onPlayed = (id, by, scheduledMs, eventMs, atOnce, from, bodyIn, confirm) => { if (atOnce && by !== 'frame') onset?.arm(by, id, eventMs, scheduledMs, from, bodyIn, confirm); };
           (window as unknown as Record<string, unknown>).__TW_SOUND = api;
         }
         phase = 'running'; why = '';
@@ -172,7 +177,11 @@ export default defineModule({
     // harness run keeps the whole bus (events.json), so any owner's policy played with &soundProbe leaves a
     // record this sound can be measured from and rendered again offline (listen/render.ts, make/tape.mjs).
     const KEEP = ['mode', 'phase', 'kmh', 'height', 'engine', 'starting', 'power', 'rev', 'rpm', 'engineRpm', 'load', 'planing', 'spray', 'waterDrag', 'view', 'u', 'wet', 'rowing', 'stalled', 'g'];
-    const tape = { frames: [] as unknown[], events: [] as unknown[], t0: -1, since: 0, nextFrame: 0, onsets: 0, heardTo: -1 };
+    const tape = { frames: [] as unknown[], events: [] as unknown[], t0: -1, since: 0, nextFrame: 0, onsets: 0, heardTo: -1, sent: 0, unsent: 0 };
+    /** every chunk of the last hour, in the page (the receiver has them all when one was given) */
+    const record: Record<string, unknown>[] = [];
+    const tapePort = Number(k.flags.get('soundTapeTo'));
+    const tapeTo = probing && Number.isInteger(tapePort) && tapePort > 1023 && tapePort < 65536 ? tapePort : 0;
     const tapeFrame = (dt: number, l: Listener): void => {
       if (tape.t0 < 0) tape.t0 = k.time.t;
       const t = Math.round((k.time.t - tape.t0) * 1000) / 1000;
@@ -193,15 +202,24 @@ export default defineModule({
       }
       if (tape.since >= 5) {
         tape.since = 0;
-        k.bus.emit('audio:tape', { to: t, frames: tape.frames.length, json: JSON.stringify({ frames: tape.frames, events: tape.events }) });
+        k.bus.emit('audio:tape', { to: t, frames: tape.frames.length });
+        const chunk: Record<string, unknown> = { t, frames: tape.frames, events: tape.events };
         tape.frames = []; tape.events = [];
         const res = onset ? onset.results.slice(tape.onsets) : [];
         tape.onsets = onset ? onset.results.length : 0;
         const st = api.state() as Record<string, unknown>, n = (key: string): number => (typeof st[key] === 'number' ? (st[key] as number) : 0);
-        k.bus.emit('audio:probe', { t, phase, faults, sources: n('sources'), nodes: n('nodes'), shots: n('shots'), loops: n('loops'), started: n('started'), ended: n('ended'), events: n('events'), under: n('under'),
-          memory: (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null,
-          // a trial run with the game's sound on puts a meter on everything that reaches the loudspeakers (make/harness/tidewater-sound.mjs)
-          json: JSON.stringify({ state: st, onsets: res, sum: (window as unknown as { __TW_SUM?: { now: unknown; failed: unknown } }).__TW_SUM?.now ?? null, heard: audio ? audio.heard.filter((h) => h.t > tape.heardTo).slice(-120).map((h) => [h.id, h.by, Math.round(h.lateMs * 10) / 10]) : [] }) });
+        const memory = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null;
+        k.bus.emit('audio:probe', { t, phase, faults, sources: n('sources'), nodes: n('nodes'), shots: n('shots'), loops: n('loops'), started: n('started'), ended: n('ended'), events: n('events'), under: n('under'), memory, sent: tape.sent });
+        // the detail: the whole state block, each confirmation's onset, what was started and by what; and, in a trial run
+        // with the game's sound on, the meter on everything that reaches the loudspeakers (make/harness/tidewater-sound.mjs)
+        chunk.probe = { t, phase, faults, memory, state: st, onsets: res, sum: (window as unknown as { __TW_SUM?: { now: unknown } }).__TW_SUM?.now ?? null,
+          heard: audio ? audio.heard.filter((h) => h.t > tape.heardTo).slice(-400).map((h) => [h.id, h.by, Math.round(h.lateMs * 10) / 10]) : [] };
+        record.push(chunk); if (record.length > 720) record.shift();
+        if (tapeTo) {
+          // to the receiver on this machine; a chunk that cannot be sent is counted, and is still in the page
+          tape.sent++;
+          fetch(`http://127.0.0.1:${tapeTo}/chunk`, { method: 'POST', body: JSON.stringify(chunk), keepalive: false }).catch(() => { tape.sent--; tape.unsent++; });
+        }
         if (audio && audio.heard.length) tape.heardTo = audio.heard[audio.heard.length - 1].t;
       }
     };
@@ -240,6 +258,8 @@ export default defineModule({
     const api = {
       get driver(): ArcadeAudio | null { return audio; },
       get onset(): OnsetProbe | null { return onset; },
+      /** under ?soundProbe: every five-second chunk of the last hour (tape and measurements) */
+      record: (): Record<string, unknown>[] => record,
       state: (): Record<string, unknown> => (audio ? { ...audio.state(), phase, faults, ...(faults ? { fault: faultWhy } : {}), own, silent, device: onset ? onset.deviceMs() : null, sampleRate: audio.core.ctx.sampleRate } : { phase, why, silent }),
     };
     (arcade as unknown as Record<string, unknown>).audio = api;

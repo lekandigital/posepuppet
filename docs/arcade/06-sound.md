@@ -97,7 +97,7 @@ An engine here is not a loop that gets louder. Each aircraft has four or six *fa
 |---|---|---|
 | Types | pass | pass |
 | `test/arcade.ts audio` | 201 checks in 6 files | the same, and there the figures check runs against 04's real `ENGINES` and the craft check reads four craft, not two |
-| `test/arcade.ts` (every area) | 402 in 18 files | **2,590 in 70 files** (counted at 181 of mine; the whole merged tree was not counted again after the 20 added since, only its types and its sound tests) |
+| `test/arcade.ts` (every area) | 405 in 18 files | **2,610 in 71 files** (run again at `af5f688`) |
 | Golden signals | 23 of 23 | 23 of 23 |
 | Unit, controls, kick v2, local assets, flag list | pass (24 flags) | flag list regenerated: 56 |
 

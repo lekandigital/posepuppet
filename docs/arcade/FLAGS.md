@@ -29,11 +29,12 @@ Add them to the page URL: `http://127.0.0.1:5201/?open&date=2026-12-25`. The pla
 | `soundProbe` | nothing (present or absent) | 06-sound | Run the arcade sound and measure it (event to sound, rendered onset, voices, nodes) for automated play. With ?noAudio the whole sound engine still runs and nothing reaches the device. |
 | `soundPteroVoice` | nothing (present or absent) | 06-sound | The Pteranodon's speculative voice on for this visit (nobody knows what one sounded like; it is off unless the player turns it on). |
 | `soundQuiet` | nothing (present or absent) | 06-sound | The "Quieter" setting for this visit: engines, wind and music held down; the moves' confirmations as they are. |
+| `soundTapeTo` | a value | 06-sound | With ?soundProbe: a port on this machine (127.0.0.1) where make/tape-receiver.mjs is listening. The probe sends its tape and measurements there every five seconds, so that nothing large is put on the bus. |
 | `soundVoice` | nothing (present or absent) | 06-sound | Narration on for this visit (it is off unless the player turns it on). |
 | `persona` | newcomer | regular | chaser | lazy | seated | tired | erratic | 09-lab | The synthetic player the harness is running as (recorded with the run; the game may show it in development). |
 | `noAudio` | nothing (present or absent) | host | No sound at all: Tidewater's soundscape is not created, and the sound seam stays silent. |
 
-24 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/audio/audio.flags.ts`.
+25 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/audio/audio.flags.ts`.
 
 The Checkpoint 10 app has flags of its own that are not the arcade layer's (`noDolphin`, `noClouds`, `fly`, `scale`,
 `bench`, …); they are in `apps/tidewater-dolphin/README.md`.

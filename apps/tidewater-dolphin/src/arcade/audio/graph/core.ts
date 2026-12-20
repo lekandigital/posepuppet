@@ -19,7 +19,7 @@
 
 import { ACROSS_SURFACE_DB, clamp, dB, underwaterCutoffHz } from '../acoustics';
 import type { BusName, SoundEntry, SoundManifest } from '../manifest';
-import { startAt } from '../mix';
+import { bodyFirst, startAt } from '../mix';
 
 export type Ctx = BaseAudioContext;
 
@@ -260,7 +260,9 @@ export interface ShotOpts {
 
 export interface Shot { stop(fade?: number): void; readonly gain: GainNode; readonly startedAt: number; done: boolean;
   /** seconds from its start to its body (within 12 dB of its own peak), as measured of the file and where it was started */
-  readonly bodyIn: number }
+  readonly bodyIn: number;
+  /** a confirmation (its body must come at once), or a swell by nature */
+  readonly confirm: boolean }
 
 /** the most voices of a category at once: the oldest is faded out beyond this */
 export const SHOT_LIMITS: Record<string, number> = { kick: 3, move: 4, water: 4, oar: 4, wing: 3, engine: 2, progress: 2, voice: 1, animal: 3, default: 4 };
@@ -311,7 +313,7 @@ export class Shots {
     const attack = Math.max(o.attack ?? 0, at.fade);
     if (attack > 0) { g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(level, t0 + attack); } else g.gain.value = level;
     const shot: Shot = {
-      gain: g, startedAt: t0, done: false, bodyIn: Math.max(0, (e.rise ? e.rise[Math.min(sliceAt, e.rise.length - 1)][2] : 0) - at.lead, attack) / Math.max(0.05, o.rate ?? 1),
+      gain: g, startedAt: t0, done: false, confirm: bodyFirst(id, e.class), bodyIn: Math.max(0, (e.rise ? e.rise[Math.min(sliceAt, e.rise.length - 1)][2] : 0) - at.lead, attack) / Math.max(0.05, o.rate ?? 1),
       stop: (fade = 0.05) => {
         if (shot.done) return;
         const t = ctx.currentTime;
