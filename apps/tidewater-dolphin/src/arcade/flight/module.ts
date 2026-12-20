@@ -235,12 +235,16 @@ export default defineModule({
       }
       f.clear = clear;
       if (!query || qN < 3) { f.sea = null; return; }
-      // the engine's answers to what was asked a frame or three ago: a height and a slope at each place
+      // the engine's answers to what was asked a frame or three ago: a height and a slope at each place. The last two
+      // places are further off (a third and two thirds of a second ahead along her way): only how high the sea stands there
+      // is kept, for the level of the crests she is let down to
+      const far = qN >= 8 ? 2 : 0, near = qN - far;
       if (query.cpuValid && query.version !== qSeen) {
         qSeen = query.version;
         for (let i = 0; i < qN; i++) {
           const j = (qSlot + i) * 4, x = query.resultInputs[j], z = query.resultInputs[j + 1];
-          if (Math.hypot(x - s.x, z - s.z) > 60) continue;
+          if (Math.hypot(x - s.x, z - s.z) > 90) continue;
+          if (i >= near) { if (Number.isFinite(query.cpu[j])) f.far = Math.max(f.far, query.cpu[j]); continue; }
           const nx = query.cpu[j + 1], nz = query.cpu[j + 2], ny = Math.sqrt(Math.max(1 - nx * nx - nz * nz, 0.05));
           patch.add(x, z, query.cpu[j], -nx / ny, -nz / ny, now);
         }
@@ -251,13 +255,14 @@ export default defineModule({
       f.sea = patch;
       // what to ask now: points along each keel's track, about where she will be when the answer comes
       const vh = Math.hypot(air.v.x, air.v.z), hx = vh > 1 ? air.v.x / vh : Math.sin(air.psi), hz = vh > 1 ? air.v.z / vh : Math.cos(air.psi);
-      const lead = clamp(query.latency, 0.01, 0.12) + dt, lines = f.skim.hull.trails === 2 ? 2 : 1, n = Math.floor(qN / lines);
+      const lead = clamp(query.latency, 0.01, 0.12) + dt, lines = f.skim.hull.trails === 2 ? 2 : 1, n = Math.floor(near / lines);
       const span = 5.5 + vh * 0.06, step = span / Math.max(n - 1, 1), a0 = -1.5 + (qFlip ^= 1) * 0.5 * step + vh * lead;
       const side = lines === 2 ? Math.abs(f.skim.hull.points[0].x) : 0;
       for (let l = 0; l < lines; l++) for (let j = 0; j < n; j++) {
         const a = a0 + j * step, o = lines === 2 ? (l === 0 ? side : -side) : 0;
         query.setPoint(qSlot + l * n + j, s.x + hx * a + hz * o, s.z + hz * a - hx * o);
       }
+      for (let i = 0; i < far; i++) { const a = vh * (lead + 0.33 * (i + 1)); query.setPoint(qSlot + near + i, s.x + hx * a, s.z + hz * a); }
     };
     /** after her flight model has stepped: the spray of whatever touched, thrown out and up from the water where it
      *  touched and left behind her; and the word of it on the bus. One trail for a hull, one for each float */

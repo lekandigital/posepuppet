@@ -76,10 +76,11 @@ export interface FlyerHost {
 
 const NEUTRAL: FlightControls = { pitch: 0, roll: 0, yaw: 0, throttle: 0, turnG: 1.6 };
 /** The level of the crests under her (a skim over a sea that is running): the highest the sea has stood under her bottom
- *  lately, let fall at this many metres a second. The ground assistance lets her down to THAT, not to the sea's height at
+ *  lately (or stands a second ahead of her, where the page has looked: `far`), let fall at this many metres a second:
+ *  slowly, so that it stays at the height of a swell's crests while she crosses its troughs. The ground assistance lets her down to THAT, not to the sea's height at
  *  the one point under her this instant: over metre-high waves at 200 km/h the second is a wave's face a tenth of a second
  *  ahead (flown in the page, 2026-12-20: 36 cm into one, 2.2 g) */
-export const CREST_FALL = 1;
+export const CREST_FALL = 0.25;
 /** A sea that is rising to meet her (a swell's face, at her speed): the sea's level a tenth of a second ahead of her
  *  along her way (LOOK_S), smoothed (LEVEL_S), and how fast that is rising, smoothed again (RISE_S) and never counted as
  *  falling or as more than RISE_MOST. The ground assistance reckons her sink against it: a metre-high swell at 200 km/h
@@ -132,6 +133,8 @@ export class Flyer {
   crest = -99;
   /** the sea's level a little ahead of her, smoothed, and how fast it is rising to meet her, m/s (see LOOK_S) */
   level = -99; rise = 0;
+  /** the highest the sea stands up to a second ahead along her way, m (the page's, from its far readings; used once) */
+  far = -99;
   private readonly ahead = { h: 0, sx: 0, sz: 0 };
   /** her propeller's speed as a share of its full speed, with the air's effect on a fixed-pitch propeller */
   rev = 0;
@@ -225,8 +228,8 @@ export class Flyer {
     if (skimming) {
       let sea = this.sea;
       if (!sea) { this.flat.h = env.waterH - (host.spec ? host.spec.ride : 0.85 * env.floatDrop); sea = this.flat; }
-      K.step(a, air, sea, h);
-      this.crest = Math.max(K.seaTop, this.crest - CREST_FALL * h);
+      K.step(a, air, sea, h, this.rise);
+      this.crest = Math.max(K.seaTop, this.far, this.crest - CREST_FALL * h); this.far = -99;
       const ha = sea.at(air.p.x + air.v.x * LOOK_S, air.p.z + air.v.z * LOOK_S, this.ahead).h;
       if (this.level < -90) { this.level = ha; this.rise = 0; }
       else { const was = this.level; this.level += (ha - was) * (1 - Math.exp(-h / LEVEL_S)); this.rise += (clamp((this.level - was) / h, 0, RISE_MOST) - this.rise) * (1 - Math.exp(-h / RISE_S)); }

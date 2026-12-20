@@ -145,8 +145,11 @@ export class Skim {
   /**
    * One step: where her bottom is against the sea, and what the water does about it. Reads the rigid body as it is at
    * the start of the step and writes `f` (for airStep), the read-outs and the trails. Changes nothing of her.
+   * `rise`: how fast the sea is coming up under her as a whole (a swell's face at her speed, smoothed: flyer.ts), m/s:
+   * the damper works on her sink against THAT, so a swell that rises faster than she does is not let through her; the
+   * chop on top of it is felt through the spring alone, which is what keeps a crest a tap and not a blow.
    */
-  step(a: Airframe, s: AirState, sea: Sea, h: number): void {
+  step(a: Airframe, s: AirState, sea: Sea, h: number, rise = 0): void {
     const A = aero(a), W = A.W, m = a.massKg, K = SKIM, f = this.f;
     f.x = f.y = f.z = f.tx = f.ty = f.tz = 0;
     // her axes in the world (X port, Y up, Z along the zero-lift line), and the fuselage's, NOSE_DATUM below it
@@ -177,7 +180,7 @@ export class Skim {
       const vx = s.v.x + oy * rz - oz * ry, vy = s.v.y + oz * rx - ox * rz, vz = s.v.z + ox * ry - oy * rx;
       const un = (-vy + vx * _sea.sx + vz * _sea.sz) / Math.sqrt(1 + _sea.sx * _sea.sx + _sea.sz * _sea.sz);
       const k = kAll * p.share, cd = 2 * K.zeta * Math.sqrt(k * m * p.share);
-      let n = Math.max(0, k * d + cd * -vy * Math.min(1, d / K.onset));
+      let n = Math.max(0, k * d + cd * (rise - vy) * Math.min(1, d / K.onset));
       n = Math.min(n, K.cap * W * Math.min(1, p.share * 2.5));
       if (n <= 0 && d < 0.002) continue;
       wet = true;
@@ -206,7 +209,7 @@ export class Skim {
     this.unsafe = '';
     if (wet) {
       const draft = -Math.min(...this.hull.points.map((p) => p.y));
-      if (-s.v.y > K.sinkHard) this.unsafe = 'steep';
+      if (rise - s.v.y > K.sinkHard && s.v.y < 0) this.unsafe = 'steep';
       else if (keelWet && s.theta < K.noseHard) this.unsafe = 'nose';
       else if (Math.abs(s.phi) > K.bankHard) this.unsafe = 'bank';
       else if (deepest > draft) this.unsafe = 'deep';
