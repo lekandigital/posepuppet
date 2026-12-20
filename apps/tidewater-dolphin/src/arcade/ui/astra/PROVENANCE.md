@@ -75,6 +75,34 @@ EOF
 `test/arcade/ui/tables.ts` checks the file against the merged source value for value whenever
 the source copy is on the machine.
 
+## Astra Reference: what more was taken
+
+The fourth glass style lays the whole interface out as the source page is laid out. For it the
+port takes more of the same source, as directly as it can be taken:
+
+| Source | Here |
+|---|---|
+| `glass.glsl`: `leftFrame()`, `navWall()`, `navCorners()`, `navRim()`, `navLip()`, `accountCorners()`, `accountLip()`; `live.glsl` `liveFrame()` (its nav and account branches); `common.glsl` `reflection()` | `wgsl.ts` `navFrame()`, `accountFrame()`: the navigation frame and the small frame under it; kinds 5, 6 |
+| `pills.glsl`: `ppHome()`, `ppHomeContact()`, `ppHomeLip()`, `ppPost()`, `ppPostContact()`, `ppPostLip()`, `glares()`, `polish()`, `ppGlare()` (tables `Polish`, `Polish2`, `Glare2`, `Glare3`, `Glare5`, `Glare6`) | `ppHome()`, `ppPost()`: the blue lens over the chosen destination and the blue lens of the one action; kinds 30, 31 |
+| `accents.glsl`: `acTop()` (its part over the navigation frame), `leftGlints()` | `navGlints()`, `accountGlints()`; kinds 52, 53 |
+| `index.html`, `ui.js`, `controls.js`: the 1535 by 1024 artboard fitted in the window; `place()`, `button()` (a clear button placed absolutely), `glyph()` (an icon shown through a window onto one drawing of the artboard); where each pane, button and icon sits | `../reference/shell.ts`: the same construction at the same coordinates (`tables.ts` `SOURCE`) |
+| `icons.svg` (the drawing its `assets/icons.png` is rendered from; SHA-256 `f3bf3e0bfc37bfcc…`) | `../reference/assets/icons.svg`, unchanged. Used for Today (its Home), The log (its Lists), the settings gear, the three dots, the chevron. Its bird is not used |
+| `ui.css`: the type (15 px, Segoe UI then the system's), `.hit` and `.hit::before` (hover, focus, pressed, chosen), `.feed-panel button` and its pressed state, `.entry` type and the hairline between rows, `button.primary`, the focus ring, white type with a dark halo on clear glass (`#search input`); `composer.css`: `.composer-caption`, the ready Post button | `../reference/reference.css`, rule for rule, under `html[data-ba-glass='reference']` |
+
+Adaptations made for Tidewater, and only these: the destinations have words beside their icons
+(the source's are icons alone); four icons are drawn new in the weight of the source's (an
+animal, an aircraft, sliders, a question mark) and Tidewater's mark stands where the source's bird
+does; the main frame's header carries the page's name and the way back where the source has its
+search field (the search field's glass is not ported); a blue lens of another width keeps its
+round ends and stretches only its straight middle (`pillFit()`); an avatar lens is placed by its
+row (the source's table carries each avatar's own place on its artboard). The source's water
+drops on its frames are not ported.
+
+Checked against the source with the same tool: navigation frame, chosen lens, action lens and
+account frame are within 2 levels of 255 at the worst pixel. `gallery/compare.mjs` lays the source
+page (its own words and controls showing) and Astra Reference side by side at the same window
+size over the same picture.
+
 ## What was changed, and why
 
 1. **GLSL to WGSL.** Tidewater's engine is its own WebGPU renderer. The shader text is rewritten

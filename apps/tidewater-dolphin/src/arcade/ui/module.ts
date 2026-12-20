@@ -111,8 +111,10 @@ export default defineModule({
     /** Astra Reference holds the bay still behind it: its one view covers the window, and nothing of the game is to be done by accident under it */
     const holds = (): boolean => glass.current === 'reference';
     let wasReference = glass.current === 'reference';
+    let toldStyle: GlassStyle | null = null;
     glass.onChange((s) => {
-      k.bus.emit('ui:glass', { style: s });
+      // (09, REQUESTS.md 2026-12-20 07:45: one event for one change; the same style arriving as drawn by the card is not a change)
+      if (s !== toldStyle) { toldStyle = s; k.bus.emit('ui:glass', { style: s }); }
       const isRef = s === 'reference';
       if (isRef === wasReference) return;
       wasReference = isRef;

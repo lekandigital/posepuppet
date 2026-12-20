@@ -23,6 +23,8 @@ const source = resolve(arg('source', resolve(HERE, '../../../../../../.local/ref
 const [W, H] = arg('size', '1535x1024').split('x').map(Number);
 const boards = arg('boards', 'today,gear,bodies').split(',');
 const bgArg = arg('bg', 'source');
+// (which glass style the gallery is drawn in: reference by default; astra shows Tidewater's own layout in the same material)
+const style = arg('style', 'reference');
 let out = arg('out', '');
 if (!out) { console.error('compare.mjs: --out=<folder> is required'); process.exit(2); }
 if (!existsSync(join(source, 'index.html'))) { console.error(`compare.mjs: the source page is not at ${source}`); process.exit(2); }
@@ -60,20 +62,20 @@ const made = [];
 for (const board of boards) {
   const pp = await context.newPage();
   pp.on('pageerror', (e) => problems.push(`${board}: ${e}`));
-  await pp.goto(`${url}/src/arcade/ui/gallery/index.html?board=${board}&bare=1&glass=reference&bg=surf&motion=0`, { waitUntil: 'load' });
+  await pp.goto(`${url}/src/arcade/ui/gallery/index.html?board=${board}&bare=1&glass=${style}&bg=surf&motion=0`, { waitUntil: 'load' });
   await pp.waitForFunction(() => window.__GALLERY && window.__GALLERY.ready() && window.__GALLERY.glass.drawn !== 'css', null, { timeout: 30000 });
   await pp.evaluate((src) => window.__GALLERY.backdrop(src), bg);
   await pp.waitForFunction(() => window.__GALLERY.glass.drawn !== 'gpu' || window.__GALLERY.drawnFrames() > 0, null, { timeout: 30000 }).catch(() => {});
   await pp.waitForTimeout(900);
-  const f = join(out, `tidewater-${board}.png`);
+  const f = join(out, `tidewater-${style}-${board}.png`);
   await pp.screenshot({ path: f });
   const drawn = await pp.evaluate(() => window.__GALLERY.glass.drawn);
-  const beside = join(out, `beside-${board}.jpg`);
+  const beside = join(out, `beside-${style}-${board}.jpg`);
   execFileSync('ffmpeg', ['-loglevel', 'error', '-n', '-i', join(out, 'source.png'), '-i', f, '-filter_complex', '[0:v]pad=iw+16:ih:0:0:white[a];[a][1:v]hstack=inputs=2', '-q:v', '3', '-frames:v', '1', beside]);
   made.push({ board, drawn, file: f, beside });
   await pp.close();
 }
 await browser.close(); server.close();
-writeFileSync(join(out, 'COMPARE.json'), JSON.stringify({ made: new Date().toISOString(), size: [W, H], source, backdrop: bgFile, boards: made, problems }, null, 1));
+writeFileSync(join(out, 'COMPARE.json'), JSON.stringify({ made: new Date().toISOString(), size: [W, H], style, source, backdrop: bgFile, boards: made, problems }, null, 1));
 for (const m of made) console.log(`${m.board.padEnd(8)} drawn ${m.drawn}: ${m.beside}`);
 console.log(`the source: ${join(out, 'source.png')}${problems.length ? `\n${problems.length} page problems:\n  ` + problems.slice(0, 6).join('\n  ') : ''}`);

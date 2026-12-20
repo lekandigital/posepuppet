@@ -111,14 +111,18 @@ export function gearSections(s: GearSources): GearSection[] {
     });
   }
 
-  // ---- wings (05)
+  // ---- wings (05: progress.section('bird'); names, values, defaults and words as 05 gave them in REQUESTS.md, 2026-12-20 03:23)
   const bird = s.section('bird');
   if (bird) {
+    const sw = (key: string, id: string, label: string, note: string, dflt: boolean): Control => ({ kind: 'switch', id, label, note, get: () => (typeof bird[key] === 'boolean' ? (bird[key] as boolean) : dflt), set: (v) => { bird[key] = v; s.changed('bird', key, v); } });
     out.push({
       id: 'wings', title: 'Wings', controls: [
-        { kind: 'switch', id: 'realism', label: 'Realism', note: 'On: the wings do what your arms do, and the air is the bay\'s own. Off: wings stay spread while your arms rest, and the wind is gentler.', get: () => bird.realism !== false, set: (v) => { bird.realism = v; s.changed('bird', 'realism', v); } },
-        { kind: 'switch', id: 'armSteer', label: 'Arms may steer too', note: 'A tilt of the arms banks, as well as a lean of the shoulders.', get: () => bird.armSteer !== false, set: (v) => { bird.armSteer = v; s.changed('bird', 'armSteer', v); } },
-        { kind: 'range', id: 'birdView', label: 'How far back the view sits', min: 0, max: 1, step: 0.05, get: () => (typeof bird.view === 'number' ? bird.view : 0), set: (v) => { bird.view = v; s.changed('bird', 'view', v); }, format: (v) => (v < 0.2 ? 'close' : v > 0.8 ? 'far' : pct(v)) },
+        sw('mouseAim', 'birdMouseAim', 'Mouse Aim', 'Click the picture and the mouse steers: you point, the view follows your hand, and the animal turns to it as fast as its kind can. Esc lets the pointer go. Off: the mouse steers nothing.', true),
+        { kind: 'range', id: 'birdAimSensitivity', label: 'Mouse sensitivity', note: 'How far the aim moves for a movement of the mouse. 1 is the aircraft\'s own figure.', min: 0.2, max: 3, step: 0.1, get: () => (typeof bird.aimSensitivity === 'number' ? bird.aimSensitivity : 1), set: (v) => { bird.aimSensitivity = Math.round(v * 10) / 10; s.changed('bird', 'aimSensitivity', bird.aimSensitivity); }, format: (v) => v.toFixed(1) },
+        sw('aimInvertY', 'birdAimInvertY', 'Invert up and down', 'On: pulling the mouse toward you raises the aim.', false),
+        { kind: 'choice', id: 'birdView', label: 'View', note: 'Near or far. The V key steps it.', options: [{ value: '0', label: 'Near' }, { value: '1', label: 'Far' }], get: () => (bird.view === 1 ? '1' : '0'), set: (v) => { bird.view = v === '1' ? 1 : 0; s.changed('bird', 'view', bird.view); } },
+        sw('realism', 'realism', 'Realism', 'On: the wings do what your arms do (arms at your sides draw them in) and the air is the bay\'s own. Off: the wings stay spread when your arms rest, and the wind is gentled.', true),
+        sw('armSteer', 'armSteer', 'Steer with your arms', 'A tilt of your outstretched arms adds to the lean of your shoulders.', true),
       ],
     });
   }
@@ -146,6 +150,9 @@ export function gearSections(s: GearSources): GearSection[] {
       const level = (id: 'master' | 'music' | 'effects', label: string, note = ''): Control => ({ kind: 'range', id, label, note, min: 0, max: 1, step: 0.05, get: () => (typeof snd[id] === 'number' ? (snd[id] as number) : SOUND_DEFAULTS[id]), set: (v) => { snd[id] = v; s.changed('sound', id, v); }, format: pct });
       c.push(level('master', 'Everything'), level('music', 'Music'), level('effects', 'The bay, the engines, your own moves'));
       c.push({ kind: 'switch', id: 'quieter', label: 'Quieter', note: 'Engines and loud moments are held down, for a shared room or late at night.', get: () => !!snd.quieter, set: (v) => { snd.quieter = v; s.changed('sound', 'quieter', v); } });
+      // (06, REQUESTS.md 2026-12-20 03:43: narration is off unless asked for; its level means something only when it is on)
+      c.push({ kind: 'switch', id: 'voiceOn', label: 'Narration', note: 'Six short spoken lines at the moments of an outing. Off unless you ask.', get: () => snd.voiceOn === true, set: (v) => { snd.voiceOn = v; s.changed('sound', 'voiceOn', v); } });
+      if (snd.voiceOn === true) c.push({ kind: 'range', id: 'voice', label: 'Narration level', min: 0, max: 1, step: 0.05, get: () => (typeof snd.voice === 'number' ? (snd.voice as number) : 1), set: (v) => { snd.voice = v; s.changed('sound', 'voice', v); } });
       c.push({ kind: 'switch', id: 'pteranodonVoice', label: 'A voice for the Pteranodon', note: 'Nobody knows what one sounded like. This is a guess, labelled as one, and it is off unless you ask.', get: () => !!snd.pteranodonVoice, set: (v) => { snd.pteranodonVoice = v; s.changed('sound', 'pteranodonVoice', v); } });
     }
     out.push({ id: 'sound', title: 'Sound', controls: c });

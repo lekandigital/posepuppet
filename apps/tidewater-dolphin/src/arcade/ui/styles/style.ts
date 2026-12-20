@@ -89,8 +89,13 @@ export class GlassStyleHost {
     html.setAttribute('data-ba-glass-draw', this.drawn);
     // one attribute for the two styles that share the Astra material: "gpu" or "fallback"
     if (s === 'original') html.removeAttribute('data-ba-astra'); else html.setAttribute('data-ba-astra', this.drawn);
+    // (told once for each change of style or of how it is drawn: the compositor arriving a moment later is the second)
+    const now = `${s}:${this.drawn}`;
+    if (now === this.told) return;
+    this.told = now;
     for (const cb of this.subs) cb(s);
   }
+  private told = '';
 
   /** once a frame, after the engine has drawn the bay */
   frame(dt: number): void {
