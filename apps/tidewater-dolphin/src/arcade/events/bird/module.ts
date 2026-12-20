@@ -70,7 +70,7 @@ export default defineModule({
         if (left <= 0 || !mine) {
           const mark = dev.end(); lastMark = mark; over = 0;
           k.bus.emit('event:end', { event: dev.id, number: n, unit: dev.unit, mark });
-          k.hud.number.set('event', { style: 'big', label: dev.name, value: dev.format(n).replace(/ .*/, ''), unit: dev.unit, foot: ['Done', 'Low water', 'High water', 'Spring tide'][mark], footStrong: true as never });
+          k.hud.number.set('event', { style: 'big', label: dev.name, value: dev.format(n).replace(/ .*/, ''), unit: dev.unit, foot: '{}', footStrong: ['Done', 'Low water', 'High water', 'Spring tide'][mark] });
         }
       },
     });

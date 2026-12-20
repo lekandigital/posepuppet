@@ -317,7 +317,10 @@ export function policy(s, t, mem, goal) {
       const E = A.birdEvent;
       if (E && !E.running && E.mark >= 0) { F.eventNumber = E.number; F.eventMark = E.mark; go('over'); return { tag: 'event over' }; }
       if (dtp > 220) go('over');
-      if (b.mode === 'perched') { mem.visited = mem.visited || []; if (mem.fl && mem.visited.indexOf(mem.flKey) < 0) mem.visited.push(mem.flKey); mem.fl = null; if (t - (mem.satAt || (mem.satAt = t)) > 1.2) { mem.satAt = 0; return { tag: 'lift off', flap: beat(mem.amp, 1) }; } return { tag: 'on a flower' }; }
+      // (it sits a moment, then lifts its arms and lets them fall UNTIL it is off: until 2026-12-20 this asked for a
+      // lift for one frame in every 1.2 s, which is no beat at all, and it sat on its first flower to the end of the
+      // round: the "one flower" of both days' runs)
+      if (b.mode === 'perched') { mem.visited = mem.visited || []; if (mem.fl && mem.visited.indexOf(mem.flKey) < 0) mem.visited.push(mem.flKey); mem.fl = null; if (!mem.satAt) mem.satAt = t; return t - mem.satAt > 1.2 ? { tag: 'lift off', flap: beat(mem.amp, 1) } : { tag: 'on a flower' }; }
       mem.satAt = 0;
       if (b.mode !== 'air') return { tag: b.mode, pose: OUT };
       if (!mem.fl) {
