@@ -347,6 +347,23 @@ const outline = (o: CamPose, pos: V3, q: ReturnType<typeof quat>, span: number, 
   run(cam, I, 0.6, () => { const o = cam.out; const l = Math.hypot(o.fwd.x, o.fwd.y, o.fwd.z), ortho = Math.abs(dot(o.fwd, o.up)) + Math.abs(dot(o.fwd, o.right)); if (!(Math.abs(l - 1) < 1e-6) || !(ortho < 1e-6)) bad++; worst = Math.max(worst, Math.acos(Math.max(-1, Math.min(1, dot(o.fwd, prev)))) / DEG); prev = { ...o.fwd }; });
   ok('a change of view in mid orbit: the camera keeps a whole frame of reference every frame and turns no more than 20 degrees in any one', bad === 0 && worst < 20, { framesWithoutAFrame: bad, largestTurnDeg: r2(worst) });
 }
+{
+  // ...and the same with the picture's edge being kept for her, as the page does it every frame: from the cockpit back
+  // to the chase view in mid orbit (traced 2026-12-20: the view was thrown 50 degrees down for one frame)
+  const fly = (guard: boolean): number => {
+    const cam = new FlightCamera(), I = input(); I.q = qFromHPB(quat(), 0, 0, 20 * DEG); I.bank = 20 * DEG; run(cam, I, 1);
+    I.freeLook = true; run(cam, I, 0.6, () => { I.lookDx = 150 * DEG * I.dt; }); I.lookDx = 0;
+    I.view = 'cockpit'; run(cam, I, 0.8); I.view = 'chase';
+    let worst = 0; let prev = { ...cam.out.fwd };
+    for (let i = 0; i < 60; i++) { I.pos.z += I.vel.z * I.dt; I.eye.x = I.pos.x; I.eye.y = I.pos.y + 1; I.eye.z = I.pos.z; const o = cam.update(I); if (!guard || !cam.changing) keepInFrame(o, 16 / 9, I.pos, I.q, I.span, 0); worst = Math.max(worst, Math.acos(Math.max(-1, Math.min(1, dot(o.fwd, prev)))) / DEG); prev = { ...o.fwd }; }
+    return worst;
+  };
+  const guarded = fly(true);
+  ok('from the cockpit back to the chase view in mid orbit, the picture\'s edge kept as the page keeps it: no frame turns the view more than 12 degrees', guarded < 12, { largestTurnDeg: r2(guarded), withoutTheGuardDeg: r2(fly(false)) });
+  // her outline larger than the picture: nothing is turned (there is no turn that would fit her)
+  const cam = new FlightCamera(), I = input(); const o = run(cam, I, 1); const near = { ...o, pos: v3(I.pos.x, I.pos.y + 1.2, I.pos.z - 4.4), fwd: { ...o.fwd }, up: { ...o.up }, right: { ...o.right } }, was = { ...near.fwd };
+  ok('a camera so near that her outline is larger than the picture: the view is not turned', keepInFrame(near, 16 / 9, I.pos, I.q, I.span, 1) === 0 && near.fwd.y === was.y, { fwdY: r2(near.fwd.y) });
+}
 // ---- a rock that comes into the boom's way little by little draws the camera in little by little
 {
   const cam = new FlightCamera(), J = input(); J.pos = v3(0, 40, 0); J.vel = v3(0, 0, 0); run(cam, J, 1);
