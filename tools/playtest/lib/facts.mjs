@@ -28,7 +28,8 @@
 //   bird-took-off[:<from>] a bird:takeoff (from the lighthouse, …)
 //   -- sound (06): from its probe (?soundProbe: the whole engine running with its output shut)
 //   sound-running     the engine reported itself running, played at least one sound, and no audio file was missing
-//   sound-under       the engine went into its underwater state while the dolphin was down, and came out of it
+//   sound-under       the engine was in its underwater state while the dolphin was a metre or more down, and out of it
+//                     while the dolphin was in the air (a leap): both, in one run
 //   -- interface (07): from the `ui` block
 //   glass:<style>     the interface ended in this glass style, and the style was really drawn (not its fallback)
 //
@@ -76,8 +77,12 @@ export function factsFromRun({ events = [], samples = [], loaded = null }) {
   if (probes.length || audios.length) {
     const lastP = probes.at(-1), lastA = audios.at(-1);
     const underAt = samples.filter((x) => A(x) && A(x).audio && A(x).audio.under).map((x) => x.t);
+    // the engine's underwater state against where the dolphin really was: down (a metre or more under) and in the air
+    const withAudio = samples.filter((x) => A(x) && A(x).audio), down = withAudio.filter((x) => -x.s.y >= 1), air = withAudio.filter((x) => x.s.phase === 'air' && x.s.y > 0.3);
+    const share = (list) => (list.length ? Math.round((100 * list.filter((x) => A(x).audio.under).length) / list.length) : null);
+    let flips = 0; for (let i = 1; i < withAudio.length; i++) if (!!A(withAudio[i]).audio.under !== !!A(withAudio[i - 1]).audio.under) flips++;
     sound = { probes: probes.length, state: lastP && lastP.d ? lastP.d.state ?? null : null, phase: lastA ? lastA.phase ?? null : null, why: lastA ? lastA.why ?? null : null, events: lastA ? lastA.events ?? null : null, started: lastA ? lastA.started ?? null : null, heard: lastP && lastP.d ? lastP.d.heard ?? null : null,
-      underS: underAt.length ? [r(underAt[0] / 1000), r(underAt.at(-1) / 1000)] : null, underAtEnd: lastA ? !!lastA.under : null, missing: loaded ? (loaded.missing || []).filter((m) => m.includes('/audio/')) : null, files: loaded ? (loaded.ok || []).filter((u) => u.startsWith('/audio/')).length : null };
+      underS: underAt.length ? [r(underAt[0] / 1000), r(underAt.at(-1) / 1000)] : null, underAtEnd: lastA ? !!lastA.under : null, underWhileDownPct: share(down), underWhileInAirPct: share(air), airSamples: air.length, downSamples: down.length, underChanges: flips, missing: loaded ? (loaded.missing || []).filter((m) => m.includes('/audio/')) : null, files: loaded ? (loaded.ok || []).filter((u) => u.startsWith('/audio/')).length : null };
   }
   // ---- the interface: the `ui` block, and the style changes on the bus
   const uis = samples.map((x) => A(x) && A(x).ui).filter(Boolean);
@@ -118,7 +123,7 @@ export function checkRequires(requires = [], F) {
     if (name === 'bird-landed') { const L = F.bird ? F.bird.lands.filter((l) => l.clean && (!arg || l.on === arg)) : []; return { fact: q, met: L.length > 0, why: F.bird ? `landings the game called clean: ${F.bird.lands.filter((l) => l.clean).map((l) => `${l.on} at ${l.atS} s`).join(', ') || 'none'}; ${F.bird.dips} dips` : 'the bus carried no bird event at all' }; }
     if (name === 'bird-took-off') { const T = F.bird ? F.bird.takeoffs.filter((x) => !arg || x.from === arg) : []; return { fact: q, met: T.length > 0, why: F.bird ? `takeoffs: ${F.bird.takeoffs.map((x) => `${x.from ?? '?'} at ${x.atS} s`).join(', ') || 'none'}` : 'the bus carried no bird event at all' }; }
     if (name === 'sound-running') { const S = F.sound; return { fact: q, met: !!(S && (S.phase === 'running' || S.state === 'running') && (S.events > 0 || S.heard > 0 || S.started > 0) && !(S.missing && S.missing.length)), why: S ? `phase ${S.phase}${S.why ? ` (${S.why})` : ''}, ${S.events ?? '?'} events, ${S.started ?? '?'} sounds started, ${S.probes} probe reports${S.missing ? `, ${S.files} audio files loaded, ${S.missing.length} missing${S.missing.length ? ': ' + S.missing.slice(0, 3).join(', ') : ''}` : ''}` : 'no sound engine reported anything: with ?noAudio and no ?soundProbe the engine is not there at all (disabled, which is not a pass)' }; }
-    if (name === 'sound-under') { const S = F.sound; return { fact: q, met: !!(S && S.underS && S.underAtEnd === false), why: S ? (S.underS ? `underwater state from ${S.underS[0]} s to ${S.underS[1]} s; at the end: ${S.underAtEnd ? 'still under' : 'out of it'}` : 'the engine never went into its underwater state') : 'no sound engine reported anything' }; }
+    if (name === 'sound-under') { const S = F.sound; return { fact: q, met: !!(S && S.downSamples > 0 && S.airSamples > 0 && S.underWhileDownPct >= 90 && S.underWhileInAirPct <= 10), why: !S ? 'no sound engine reported anything' : !S.airSamples ? `the dolphin never left the water in this run, so "out of it" could not be seen (under for ${S.underWhileDownPct ?? '?'} % of the frames a metre or more down)` : `under for ${S.underWhileDownPct} % of the ${S.downSamples} sampled frames a metre or more down, and for ${S.underWhileInAirPct} % of the ${S.airSamples} frames in the air; it changed ${S.underChanges} times` }; }
     if (name === 'glass') { const U = F.ui; return { fact: q, met: !!(U && U.glass === arg && U.drawn && U.drawn !== 'fallback'), why: U ? `ended in "${U.glass}", drawn by "${U.drawn}"; in order: ${U.draws.join(' → ')}; style changes on the bus: ${U.changes.map((c) => c.style).join(', ') || 'none'}` : 'this build has no `ui` block, or the policy did not sample it' }; }
     return { fact: q, met: false, why: 'the harness knows no such requirement (see lib/facts.mjs)' };
   });
