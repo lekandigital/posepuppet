@@ -11,7 +11,9 @@
 # worktree to the box, serves it there, runs this script there and stops the server again.
 #
 # Exit 0 only when every check passed. None of the mechanical checks needs the box or a browser.
-# (Extended by 09 Playtest Lab, 2026-12-09: the lab's own tests, the smoke scenario, the summary.)
+# (Extended by 09 Playtest Lab, 2026-12-09: the lab's own tests, the smoke scenario, the summary.
+# 2026-12-20: the logs are kept, always, and their folder is printed; a body policy passes on
+# play.mjs's own result, never on a line found in its output.)
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 while IFS='=' read -r k v; do [[ "$k" =~ ^[A-Z][A-Z0-9_]*$ ]] || continue; if eval "[ -z \"\${$k+x}\" ]"; then printf -v "$k" '%s' "$v"; fi; done < "$HERE/limits.env"
@@ -60,7 +62,7 @@ run 'harness and tools parse' "$ROOT" bash -c 'for f in tools/playtest/*.mjs too
 
 # untracked output in the worktree, not counting caches (the limit keeps nine worktrees small)
 OUT_MB=$( { [ -d "$ROOT/.local" ] && du -sm "$ROOT/.local" | cut -f1; } || echo 0 )
-if [ "${OUT_MB:-0}" -gt "$TW_WORKTREE_OUTPUT_MB" ]; then FAILED=$(( FAILED + 1 )); row FAIL 'worktree output' "${OUT_MB} MB in .local/ (limit ${TW_WORKTREE_OUTPUT_MB}): push kept runs to the store with --remove-local, delete the rest"
+if [ "${OUT_MB:-0}" -gt "$TW_WORKTREE_OUTPUT_MB" ]; then FAILED=$(( FAILED + 1 )); row FAIL 'worktree output' "${OUT_MB} MB in .local/ (limit ${TW_WORKTREE_OUTPUT_MB}): node tools/playtest/clean.mjs lists it; what may be moved or removed is Lekan's decision"
 else row ok 'worktree output' "${OUT_MB:-0} MB in .local/ (limit ${TW_WORKTREE_OUTPUT_MB})"; fi
 [ -d "$APP/dist" ] && { FAILED=$(( FAILED + 1 )); row FAIL 'no kept build' "apps/tidewater-dolphin/dist exists ($(du -sh "$APP/dist" | cut -f1)): delete it"; }
 
@@ -85,9 +87,10 @@ if [ "$PLAY" = 1 ]; then
     PASSED_PLAY=0
     for pol in tw-tour tw-breach tw-row tw-row-boat tw-keel-seams; do
       log="$LOG/$pol.log"
-      ( cd "$ROOT" && TIDEWATER_URL="$URL" node tools/playtest/play.mjs tidewater --policy="$pol" --inject --out="$LOG/$pol" ) > "$log" 2>&1
-      verdict="$(grep -o '"verdict":"[^"]*"\|"goals reached":"[^"]*"' "$log" | tail -1)"
-      if grep -q '"verdict":"PASS\|"goals reached":"4 of 4"' "$log"; then row ok "play $pol" "$verdict"; PASSED_PLAY=$(( PASSED_PLAY + 1 )); else FAILED=$(( FAILED + 1 )); row FAIL "play $pol" "${verdict:-no result} · $log"; fi
+      ( cd "$ROOT" && TIDEWATER_URL="$URL" node tools/playtest/play.mjs tidewater --policy="$pol" --inject --out="$LOG/$pol" ) > "$log" 2>&1; pcode=$?
+      # play.mjs's exit status is the result: 0 a pass, 1 a failure, anything else neither (and so not a pass)
+      verdict="$(grep '^\[play\] [A-Z]*: ' "$log" | tail -1 | cut -c8-150)"
+      if [ "$pcode" = 0 ]; then row ok "play $pol" "$verdict"; PASSED_PLAY=$(( PASSED_PLAY + 1 )); else FAILED=$(( FAILED + 1 )); row FAIL "play $pol" "${verdict:-no result} (exit $pcode) · $log"; fi
     done
     if [ "$SMOKE" = 1 ]; then BODY="$BODY; body policies: $PASSED_PLAY of 5 passed"; else BODY="body policies: $PASSED_PLAY of 5 passed"; fi
   fi
@@ -95,12 +98,12 @@ fi
 
 # ---- the one-screen answer
 WHERE="${PLAYTEST_WHERE:-$( [ "$(uname)" = Darwin ] && echo mac || hostname )}"
-TREE="$(cat "$ROOT/.synced-from" 2>/dev/null || { cd "$ROOT" && printf '%s %s%s' "$(git rev-parse --abbrev-ref HEAD 2>/dev/null)" "$(git rev-parse --short HEAD 2>/dev/null)" "$( n=$(git status --short 2>/dev/null | wc -l | tr -d ' '); [ "$n" != 0 ] && printf ' (+%s uncommitted)' "$n" )"; })"
+TREE="$( [ -n "${PLAYTEST_SOURCE_LABEL:-}" ] && printf '%s' "$PLAYTEST_SOURCE_LABEL" || { cd "$ROOT" && printf '%s %s%s' "$(git rev-parse --abbrev-ref HEAD 2>/dev/null)" "$(git rev-parse --short HEAD 2>/dev/null)" "$( n=$(git status --short 2>/dev/null | wc -l | tr -d ' '); [ "$n" != 0 ] && printf ' (+%s uncommitted)' "$n" )"; })"
 echo
-echo "Tidewater check · $(printf '%s' "$TREE" | cut -c1-110) · on $( [ "$WHERE" = mac ] && echo 'the Mac' || echo "$WHERE" ) · $(date '+%Y-%m-%d %H:%M')"
+echo "Tidewater check · $(printf '%s' "$TREE" | cut -c1-170) · on $( [ "$WHERE" = mac ] && echo 'the Mac' || echo "$WHERE" ) · $(date '+%Y-%m-%d %H:%M')"
 echo "  mechanical  $(( MECH_RAN - MECH_FAILED )) of $MECH_RAN passed · $CHECKS checks counted · $T_MECH s"
 echo "  by body     $BODY"
 [ -n "$NOTES" ] && printf '%s' "$NOTES"
 echo "  not shown   whether the game is enjoyable (a person); its frame rate (the Mac, alone: play.mjs --measure)"
-if [ "$FAILED" = 0 ]; then echo "all checks passed"; rm -rf "$LOG"; exit 0; fi
+if [ "$FAILED" = 0 ]; then echo "all checks passed · logs kept in $LOG"; exit 0; fi
 echo "$FAILED check(s) FAILED · logs in $LOG"; exit 1
