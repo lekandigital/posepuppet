@@ -202,6 +202,15 @@ Each of these was in a commit and was caught by a test before any browser play.
    water" and refused). `test/arcade/underwater/sim.ts` shows it on a synthetic shelf. On the opt-in
    path the landing is brought back to the water it flew over; the parent's own landing is unchanged.
    Reported to 01 and First Light (`REQUESTS.md`, 2026-12-20).
+6. **Found in the page, not made by 19:** in the Moanara world a body's sea trial swims 13 s north from
+   the start and ends beside the float; the trial's next step, both arms up, then BOARDS A CRAFT, and
+   the trial never ends (the dolphin is no longer the player). My first standing-body tour there sat
+   in that state for 200 s. The diver now swims its trial toward open water, as a person would;
+   the trial itself is 01's and the boarding rule Keel's. Reported (`REQUESTS.md`, 2026-12-20).
+7. **In my own first plan of the site:** `ruins.temple.floor` was the temple's ROOF TOP until the
+   volumes were built (the site was described over a bed that still counted the height field). Seen in
+   09's first play ("the basin floor is 13.6 m"). Fixed at `8eb7fbf`; the copies of the game played in
+   the browser are of `78290cd`, and the diver measures the floor by being there, so their verdicts hold.
 
 ## 6. Evidence, by kind
 
@@ -257,12 +266,72 @@ reached, 0.10 m of water under the body.
 **The same keys on the parent build's behaviour** (`deep: false`): deepest 15.9 m of 19.9 (18.7 of
 23.9 in Moanara); the leg under the roof is given up, or the dolphin is carried over the roof.
 
-**In the browser** (box, AMD card, headless Chrome with WebGPU, 09's harness pressing the keys): see
-`EVIDENCE.md` in the run folder for each run's folder, verdict and video.
+**In the browser** (the box's AMD card: `WebGPU amd/gcn-4`, headless Chrome 149; 09's harness, which
+presses real keys for the keyboard player; the game from copies made from commit `78290cd` and checked
+file by file against it; `noCamera`, `noSave`). Each run's folder is in `EVIDENCE.md` in the run folder.
 
-### 6.3 Looked at, and 6.4 what only a person can judge
+| Run | World | Result |
+|---|---|---|
+| `deep-tour-keys`, captured | original bay | **PASS**: 66 s, to 19.6 m of 19.9, under the roof, no leg given up; over every frame: least water to stone 0.05 m, under the body 0.10 m, round the camera's eye 0.42 m; boom at its shortest 0.07; 47.7 s in the layer; no leap. Played again uncaptured on a quiet box: 63 s, 19.4 m, 59.9 fps mean, 99 % of frames within 16.8 ms |
+| `deep-tour-keys`, captured | Moanara | **PASS**: 63 s, to 23.5 m of 23.9, under the roof; stone 0.05, body 0.10, eye 0.45; no leap |
+| `deep-tour-keys --flags=deep=off` (the parent's behaviour), captured | original bay | FAIL, as it should: deepest 15.9 m; the leg under the roof given up at (9.1, −11.5, 152.4) |
+| the same | Moanara | FAIL, as it should: deepest 18.7 m of 23.9; inside the temple's plan the dolphin is 10.8 m over the floor (the roof's top is 6.3) |
+| `deep-tour-lean` (a standing body, its sea trial first) | original bay | **PASS**: 77 s, to 20.1 m, under the roof; stone 0.05, body 0.10; one leap (the sea trial's own) |
+| `deep-tour-lean` | Moanara | **PASS**: 74 s, to 24.0 m, under the roof; stone 0.05, body 0.10; one leap (the trial's). (A first run never began: section 5, item 6) |
+| `deep-block-column` | both | **PASS**: met (2 and 3 touches), never inside (0.07 and 0.05 m) |
+| `deep-block-pillar`, `deep-block-wall-fast` (9 m/s) | original bay | **PASS**: met (5 and 14 touches), never inside (0.05 m) |
+| `deep-block-roof` | both | **PASS**: inside the temple's plan never higher than 3.8 and 3.9 m over the floor (underside 4.75); never inside stone; it slides out from under and comes up, no leap |
+| `deep-block-bed` | original bay | **PASS**: the bed reached (12.5 m), 0.10 m of water under the body |
+| `deep-tour-point` (a waist-up body) | | not played: 09's synthetic body has no one-arm pose yet (requested) |
 
-In the run folder's `REPORT.md`.
+Session 09 also played `deep-tour-keys` itself, from its own copy, with its own pass conditions
+(`deep-reached:12`, `no-penetration`, `camera-clear`, `surfaced`): PASS, all four (its run
+`focus-swimming-01/tour-keys`). Its play of `deep-block-column` missed the column (the synthetic
+keyboard player's aim, since tightened): a miss is now reported as a SKIP, not a collision result.
+
+**What the verb did before, played again in the browser on this build** (original bay; baseline in
+`01-verb.md` section 4.2):
+
+| Policy | Now | Baseline (2026-12-09) |
+|---|---|---|
+| `verb-regular` | PASS: four clean leaps 3.0 to 3.4 m, stand to surface 1.00 to 1.03 s | 3.2 to 3.7 m; 0.97 to 1.08 s offline |
+| `verb-seated` | PASS: top tier, best 5.5 m, stand to surface 1.07 to 1.24 s | top tier, 4.8 m, 1.14 to 1.17 s |
+| `verb-probe` (tier 3) | PASS: 5.16 and 4.83 m, cue 63 and 88 ms, surface 0.95 and 0.98 s | 5.27 m, 101 ms, 0.99 s |
+| `verb-hinge` | PASS three times on a quiet box (3.1 to 3.4 m, 0.97 to 1.04 s; 2.9 to 3.4 m, 1.02 to 1.16 s), and PASS with `deep=off` beside each (3.0 to 3.4 m, 1.00 to 1.09 s). **One earlier run FAILED** while two other sessions were playing (one leap of 2.4 m at stand power 0.85; every stand to surface within 1.14 s): the stand's measured speed is the synthetic body's own signal, which my layer does not touch | 3.2 to 3.4 m, 0.99 to 1.04 s |
+| `verb-deep-hold` | PASS: 9.7 s, mark 1 | 9.9 s, mark 1 |
+| `tw-breach`, `tw-tour` (Keel's) | PASS; 4 of 4 | PASS; 4 of 4 |
+
+### 6.3 Looked at
+
+By me, as frames cut from the videos and the harness's stills (strips of 23 to 24 frames, one every
+3 s, and single frames): the three captured tours and the stills of the roof and standing-body runs.
+
+- **The keyboard tour, original bay** (`L-tour-keys-035938`): the surface swim; the dive with the
+  notice "Deep water. The dolphin stays down: S climbs, W dives."; the columns standing on the bed at
+  9 to 12 m; the place card "The drowned temple"; **the dolphin under the temple roof between its
+  pillars at 17.1 to 17.5 m**, the roof's dark underside across the top of the frame; the basin floor
+  at 18.9 and 19.4 m among the boulders; the carved head; the climb to 1.1 to 1.7 m. The dolphin is in
+  every frame. In no frame is the view from inside stone.
+- **The keyboard tour, Moanara** (`M-tour-keys-041341`): the same, deeper: the temple ahead at 18.4 m,
+  under its roof at 20.8 m, the basin at 22.4 m, up to 1.1 m.
+- **The parent build, the same keys** (`L-tour-keys-parent-042301`): after the temple's place card
+  every frame for the rest of the run shows the dolphin **over the octagonal roof**, seen from above,
+  between 9 and 13.6 m: round and round over it, never under. This is the fault as it was.
+- **The climb held under the roof** (`L-block-roof-043711`, stills): the pillars and the roof's
+  underside at 15.8 to 17.6 m, then the dolphin out from under its edge beside the ruined wall at
+  15.4 m, then open water, then the surface (no leap).
+- **What looks wrong, or that a person must judge:** under the roof and close to a boulder the chase
+  camera comes in very near (in two frames the dolphin fills more than half the picture: the boom is
+  cut to 5 to 13 % of its length); tall weed and kelp, which are not solid, cross the lens in several
+  frames near the bed; the light at 20 m and below is dim (Tidewater's own).
+- **Not looked at:** the standing-body tour as moving pictures (stills only); Safari; a Mac render.
+
+### 6.4 What only a person can judge
+
+Ten lines in `COORDINATION/HUMAN_TEST_ADDITIONS.md` ("19-underwater") and five choices in `LEKAN.md`.
+The three that matter most: whether staying down feels right or feels stuck; whether one arm pointed
+ahead is a gesture a seated person can make, hold and not make by accident; whether the close camera
+under the roof is a thrill or a wall of dolphin.
 
 ## 7. Limits, and what is left
 
