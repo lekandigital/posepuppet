@@ -99,7 +99,7 @@ export default defineModule({
     effective();
 
     const flyers = new Map<Plane, Flyer>();
-    for (const p of planes) { const f = new Flyer(p.id); flyers.set(p, f); p.core.flyer = f; }
+    for (const p of planes) { const f = new Flyer(p.id); f.pushWide = polish('push'); f.holdUp = polish('turn'); flyers.set(p, f); p.core.flyer = f; }
     const controls = new Controls(flyers.get(planes[0])!.cmd);
     controls.settings = settings;
     const cam = new FlightCamera();

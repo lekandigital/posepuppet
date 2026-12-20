@@ -24,7 +24,7 @@
 
 import { assist, flightStep, engineStep, swingRate, rudderAuthority, aero, type Airframe, type AssistLevel, type FlightControls, type FlightEnv, type FlightState, type PilotStick } from '../craft/seaplane/FlightPhysics';
 import { airState, airStep, airFromPath, HANDLING, type AirState, type Handling, type Surfaces, type Tune } from './model6';
-import { instructorAir, instructorWater, guardDirect, followAid, instructorState, type InstructorState, type InstructorRules, type Manual } from './instructor';
+import { instructorAir, instructorWater, guardDirect, followAid, instructorState, PUSH_UNDER_WIDE, type InstructorState, type InstructorRules, type Manual } from './instructor';
 import { PRESETS, type Preset } from './modes';
 import { STRUCTURE, DAMAGE_RULES, damageState, damageAir, damageHardArrival, capability, mend, revInAir, type Capability, type DamageEvent, type DamageState, type Structure } from './damage';
 import { type V3, v3, clamp, sstep } from './vec';
@@ -85,6 +85,10 @@ export class Flyer {
   /** player options (the Instructor's two switches), applied over the preset's rules */
   groundAssist = true;
   spinGuard = true;
+  /** the follow-up of 2026-12-20 (the page can leave either out: ?flyWithout=push,turn): an ordinary dive is pushed
+   *  into, not rolled over into; a turn is cut down to what her wing can give while holding her up */
+  pushWide = true;
+  holdUp = true;
   /** her propeller's speed as a share of its full speed, with the air's effect on a fixed-pitch propeller */
   rev = 0;
   /** fixed steps taken since this was last set to zero (the page counts them a frame at a time: trace.ts) */
@@ -182,6 +186,7 @@ export class Flyer {
     Object.assign(R, P.rules); Object.assign(T, P.tune);
     R.groundAssist = P.rules.groundAssist && this.groundAssist;
     R.spinGuard = P.rules.spinGuard && this.spinGuard;
+    R.pushUnder = this.pushWide ? PUSH_UNDER_WIDE : undefined; R.holdUp = this.holdUp;
     R.gMax = cap.gLimit * P.gShare; R.gMin = this.S.gNeg * P.gShare;
     // Arcade's help with the engine: more when she is slow than at her top speed, and brought in over her first
     // three seconds off the water (on the water she is 04's and unhelped: it must not arrive as a kick at lift-off)

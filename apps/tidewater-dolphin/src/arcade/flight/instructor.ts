@@ -49,6 +49,11 @@ export interface InstructorRules {
   groundAssist: boolean;
   /** how eagerly the nose is brought onto the aim, 1/s (the turn rate asked for per radian of error) */
   eager: number;
+  /** a correction downward smaller than this is pushed for, rad (absent: PUSH_UNDER, as it was on 2026-12-09) */
+  pushUnder?: number;
+  /** a turn that asks more than her wing can give is cut down to what it can give WHILE holding her up, before any of it
+   *  is pulled for (absent or false: as it was on 2026-12-09, when the whole of her limit was pulled for at once) */
+  holdUp?: boolean;
 }
 
 /** a key or an axis the player is holding on one channel takes that channel from the Instructor */
@@ -111,6 +116,10 @@ export const GAINS = {
   unload: 0.12,
   /** past the angle-of-attack limit the stick is moved forward by this much of the excess */
   guard: 4,
+  /** rolling into a turn, this share of the pull beyond what holds her path level is made at once (the rest waits for
+   *  the bank): 1 is the whole of it, as on 2026-12-09 (the nose starts round soonest, and she balloons); 0 is none of it
+   *  (she holds the horizon exactly and the nose waits most of a second) */
+  early: 0.5,
   /** a body's flying aid: 04's own gain from bank error to roll rate (FlightPhysics.ts, flightStep) */
   aidBank: 2.6,
 };
@@ -131,6 +140,15 @@ export const GROUND_S = 0.5;
 export const APPROACH_V = 1.3;
 /** a correction downward smaller than this is pushed for; a larger one is rolled over and pulled for (with a margin so it does not dither) */
 export const PUSH_UNDER = 24 * DEG;
+/** ...and since the follow-up of 2026-12-20, this: an ordinary dive is pushed into. (Traced: asked for a dive of 45
+ *  degrees, she began to push, gave it up a third of a second later as the ring passed 34 degrees, rolled right round
+ *  through 360 degrees pulling 3.6 g on the way, and wobbled level two seconds after arriving: six seconds and a barrel
+ *  roll to put her nose down. Pushed at her preset's negative load she is there in three, with her wings level.) Beyond
+ *  it, with the same margin, she still rolls over and pulls: a half roll and a pull through is the way down the far side */
+export const PUSH_UNDER_WIDE = 55 * DEG;
+/** ...and a dive that size is pushed for harder than a small correction is, by up to this much of her preset's push
+ *  (a racer at 400 km/h pushed at 0.8 g negative takes six seconds over 45 degrees; her structure is given for far more) */
+export const PUSH_DEEP = 1.6;
 
 const _d = v3(), _g = v3(), _up = v3(0, 1, 0);
 /** the fuselage's axis lies this far below the wing's zero-lift line (04 draws her so: "the wing is set at about 2 degrees on the fuselage") */
@@ -218,6 +236,22 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
     }
   }
   st.ground = ground;
+  // ---- what her wing can give, and the turn cut down to it. The turn asked for is often far more than she can make
+  // (a 25 degree error asks for eight g). Pulled for as it stood, the whole of her limit was hauled on at once along
+  // whatever way her lift then pointed, which at the start of a turn is mostly UP: asked for a level turn of 25
+  // degrees she ballooned twelve degrees nose-high, rolled past the vertical to 96 to get it down again, and dipped
+  // (traced 2026-12-20). So the turn is cut down first, to what is left of her wing after holding her up; the pull then
+  // grows as she rolls onto it, and a level turn at her limit is a bank of about 75 degrees with the nose on the horizon.
+  if (R.holdUp) {
+    const aLim0 = R.alpha * A.alphaStall, can = Math.max(Math.min(R.gMax, (qS * A.clAlpha * aLim0) / A.W), 1) * G0;
+    const gx = G0 * -_g.x, gy = G0 * _g.y, aa = aRight * aRight + aUp * aUp;
+    if (aa > 1e-6 && Math.hypot(aRight + gx, aUp + gy) > can) {
+      const ag = aRight * gx + aUp * gy, gg = gx * gx + gy * gy;
+      const disc = ag * ag - aa * (gg - can * can);
+      const k = disc > 0 ? clamp((-ag + Math.sqrt(disc)) / aa, 0, 1) : 0;
+      aRight *= k; aUp *= k;
+    }
+  }
   const fUp = aUp + G0 * _g.y, fRight = aRight + G0 * -_g.x;
 
   // ---- roll the lift onto that force; or, for a small correction downward, push instead of rolling over
@@ -225,8 +259,9 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
   let rollErr = Math.atan2(fRight, fUp);
   // the force is wanted below her wings: for a small correction she pushes (as far as R.pushG) with the wings as they
   // are; for a large one she rolls over and pulls
-  if (st.pushing) { if (Math.abs(rollErr) < 95 * DEG || err > PUSH_UNDER * 1.4 || _g.y < 0.1) st.pushing = false; }
-  else if (Math.abs(rollErr) > 120 * DEG && err < PUSH_UNDER && ground < 0.5 && _g.y > 0.25) st.pushing = true; // (only the right way up: on her back the answer is to roll level)
+  const pushUnder = R.pushUnder ?? PUSH_UNDER, pushOut = R.pushUnder ? 1.35 : 1.4;
+  if (st.pushing) { if (Math.abs(rollErr) < 95 * DEG || err > pushUnder * pushOut || _g.y < 0.1) st.pushing = false; }
+  else if (Math.abs(rollErr) > 120 * DEG && err < pushUnder && ground < 0.5 && _g.y > 0.25) st.pushing = true; // (only the right way up: on her back the answer is to roll level)
   if (st.pushing) rollErr = wrapPi(rollErr - Math.PI);
   // nearly weightless there is no direction to roll toward: leave the wings where they are
   rollErr *= sstep(GAINS.weightless[0] * G0, GAINS.weightless[1] * G0, fMag);
@@ -249,9 +284,18 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
   }
   const nAeroMax = (qS * A.clAlpha * aTop) / A.W, nAeroMin = -(qS * A.clAlpha * aLim * NEG_STALL) / A.W;
   let n = fUp / G0;
+  // ...and while she is still rolling onto that force, no more is pulled than holds her path's rise where the force
+  // itself would have it: banked less than the turn needs, her lift still points mostly up, and the turn's whole pull
+  // along it would be a climb. (Right way up, and not near knife-edge, where there is no "up" share of her lift to speak of.)
+  if (R.holdUp && !st.pushing && _g.y > 0.25) {
+    const rise = fRight * -_g.x + fUp * _g.y;
+    if (rise > 0) { const level = rise / (G0 * _g.y); if (n > level) n = level + GAINS.early * (n - level); }
+  }
   // while she is rolling toward a force that is beside or behind her lift, she waits unloaded
   if (!st.pushing) n = Math.max(n, GAINS.unload);
-  const nHi = Math.min(R.gMax, nAeroMax), nLo = Math.max(R.gMin, nAeroMin, st.pushing ? R.pushG : -99);
+  // (the deeper push is for a dive, not for a correction: it comes in between 12 and 24 degrees of error)
+  const pushG = R.pushUnder ? R.pushG * (1 + (PUSH_DEEP - 1) * sstep(0.5 * PUSH_UNDER, PUSH_UNDER, err)) : R.pushG;
+  const nHi = Math.min(R.gMax, nAeroMax), nLo = Math.max(R.gMin, nAeroMin, st.pushing ? pushG : -99);
   if (n > nHi) { st.limiter = st.limiter || (R.gMax < nAeroMax ? 'g' : approach > 0.5 ? 'approach' : 'alpha'); n = nHi; }
   if (n < nLo) n = nLo;
   st.nCmd = n;
