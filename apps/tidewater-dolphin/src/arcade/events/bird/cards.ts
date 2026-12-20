@@ -25,6 +25,8 @@ export interface BirdCard extends EventCard {
   format(n: number): string;
   /** the marks' thresholds when the runner has no par of the player's own: [low water, high water, spring tide] */
   marks: [number, number, number];
+  /** for the development runner, which has no gate: is the animal where this event is done? (absent: anywhere) */
+  ready?(): boolean;
 }
 
 const markOf = (n: number, m: [number, number, number]): 0 | 1 | 2 | 3 => (n >= m[2] ? 3 : n >= m[1] ? 2 : n >= m[0] ? 1 : 0);
@@ -64,7 +66,10 @@ export function flowerRound(get: () => FlyingAnimal | null): BirdCard & { landed
     better: 'higher', demo: 'none', peak: false, marks,
     par0: () => 4,
     format: (n) => `${Math.round(n)} ${Math.round(n) === 1 ? 'flower' : 'flowers'}`,
-    cue: () => { const a = get(); return a && a.grounded() ? 'Lift off, and settle on another flower' : 'Settle on a flower: draw your wings in beside it'; },
+    cue: () => { const a = get(); return a && a.grounded() ? 'Lift off, and settle on another flower' : 'Settle on a flower: draw your wings in when you are flying at it'; },
+    // (the monarch lives on the lighthouse now, and the nearest flowers are a minute's flight from it: the round
+    // is of flowers, so it begins among them)
+    ready() { const a = get() as (FlyingAnimal & { perches?: { nearest(x: number, y: number, z: number, reach: number): unknown } }) | null; return !!a && !!a.perches && a.perches.nearest(a.s.x, a.s.y, a.s.z, 30) !== null; },
     begin() { seen.clear(); },
     update() { /* it counts when a landing is published: see landed() */ },
     number: () => seen.size,

@@ -2,8 +2,9 @@
 //
 // The cards are registered for the director (kernel.registry.events): it offers one at a gate, and
 // begins, updates and ends it. Until that is merged, and for tests, `?birdEvent=<id>` begins a card
-// when its animal is in hand and runs it here: its own clock (the card's shortest time), a tick a
-// second, the number slot, the end and the mark.
+// when its animal is in hand, in the air and where the event is done (the flower round: among flowers)
+// and runs it here: its own clock (the card's shortest time), a tick a second, the number slot, the end
+// and the mark.
 //
 // The animals' BODIES are `chapter: 0`; an event names no chapter, so by 02's rule it belongs to
 // chapter three (FREE_BODY_PAGES_CHAPTER on game/02-current). Nothing here locks anything.
@@ -48,7 +49,7 @@ export default defineModule({
         const mine = c instanceof FlyingAnimal && c.id === dev.body;
         if (t < 0) {
           // begun once the animal is in hand and has left whatever it was on (an event is flown, not sat through)
-          if (mine && over < 0 && (c as FlyingAnimal).mode === 'air') {
+          if (mine && over < 0 && (c as FlyingAnimal).mode === 'air' && (!dev.ready || dev.ready())) {
             t = 0; tick = 0;
             dev.begin({ random: k.clock.stream('event:' + dev.id), player: () => ({ kind: 'bird', speed: 0, x: 0, y: 0, z: 0 }) as never, calibration: null });
             k.bus.emit('event:accept', { event: dev.id });

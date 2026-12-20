@@ -7,6 +7,8 @@
 //                        down to the nearest flowers; a first approach flown past on purpose (the missed approach), round
 //                        again, settled; wings opened to the sun; off again; home to the rail; R from the air; leave.
 //         monarch-mouse  the same route steered by MOUSE AIM (the page's stand-in for a locked pointer), beats by key.
+//         pteranodon-mouse  the Pteranodon from the same start by Mouse Aim: the aim moved a quarter turn (the view goes with
+//                        the hand, the heading follows within its bank), lowered and raised, the left button's beats, free look, V.
 //         glide          the Pteranodon put in the air at a fixed place, height, heading and speed and left alone: its
 //                        unpowered glide to the surface, by the game's own state (works on any build: no debug handle).
 //
@@ -34,10 +36,10 @@ const r1 = (x) => Math.round(x * 10) / 10, r2 = (x) => Math.round(x * 100) / 100
 const checks = [], events = [], track = [], notes = [];
 const ok = (name, cond, detail = null) => { checks.push({ name, ok: !!cond, detail }); console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${detail !== null ? ' — ' + JSON.stringify(detail) : ''}`); return !!cond; };
 
-const who = plan === 'glide' ? 'pteranodon' : 'butterfly';
+const who = plan === 'glide' || plan === 'pteranodon-mouse' ? 'pteranodon' : 'butterfly';
 // the glide: from 120 m over the bay mouth, heading up the bay, at its cruising speed
 const GLIDE = { x: 150, y: 120, z: 330, hdg: 215, v: 11.5 };
-const query = `noAudio&noCamera&noSave&birdDebug&animal=${who}${plan === 'glide' ? `&birdAt=${GLIDE.x},${GLIDE.y},${GLIDE.z},${GLIDE.hdg},${GLIDE.v}` : ''}${extra ? '&' + extra : ''}`;
+const query = `noAudio&noCamera&noSave&birdDebug&animal=${who}${who === 'pteranodon' ? `&birdAt=${GLIDE.x},${GLIDE.y},${GLIDE.z},${GLIDE.hdg},${GLIDE.v}` : ''}${extra ? '&' + extra : ''}`;
 
 const { browser, context } = await launch({ label: `bird-route ${plan} (05)` });
 let failed = false, ff = null, stopCast = null, build = null, env = null;
@@ -84,6 +86,7 @@ try {
   const tap = async (k, ms = 70) => { await page.keyboard.down(k); await page.waitForTimeout(ms); await page.keyboard.up(k); };
   /** the mouse, as the page's stand-in for a locked pointer takes it (counts; right and down positive) */
   const mouse = async (dx, dy, button = false) => page.evaluate(([dx, dy, button]) => { const m = window.__BIRD && window.__BIRD.mouse; if (m) { m.locked = true; m.dx += dx; m.dy += dy; if (button && !m.down[0]) m.hit[0] = true; m.down[0] = !!button; } }, [dx, dy, button]);
+  let buttonHeld = false;
   const fly = async (seconds, fn, label = '') => {
     const s0 = Date.now(); let st = await read();
     for (;;) {
@@ -91,7 +94,8 @@ try {
       const r = (await fn(st, t)) || {};
       if (st.bird) track.push([label, r2((Date.now() - t0) / 1000), st.bird.mode, st.bird.x, st.bird.y, st.bird.z, st.bird.agl, st.bird.airspeed, st.bird.climb, st.bird.psi, st.bird.bank, st.bird.wind, st.bird.rising, (r.keys || []).map((k) => k.replace(/^Key/, '')).join('')]);
       await hold(new Set(r.keys || []));
-      if (r.mouse) await mouse(r.mouse[0], r.mouse[1], !!r.button);
+      if (r.mouse) { await mouse(r.mouse[0], r.mouse[1], !!r.button); buttonHeld = !!r.button; }
+      else if (buttonHeld) { await mouse(0, 0, false); buttonHeld = false; } // (a step that asks nothing of the mouse lets its button go)
       if (r.done || t >= seconds) { await hold(new Set()); return { st, t, done: !!r.done }; }
       await page.waitForTimeout(90);
       st = await read();
@@ -117,6 +121,47 @@ try {
     ok('in the steady part: 10 to 13.5 m/s through the air, sinking under 2 m/s', v > 10 && v < 13.5 && sink > 0 && sink < 2, { airspeed: r2(v), sink: r2(sink), overGround: r2(dm / (mid.at(-1)[1] - mid[0][1])) });
     notes.push({ glide: { from: { x: a0.x, y: a0.y, z: a0.z }, seconds: r1(secs), distanceM: Math.round(dist), heightLostM: r1(first[4] - last[4]), groundRatio: r2(dist / Math.max(first[4] - last[4], 1e-3)), steady: { airspeed: r2(v), sink: r2(sink), seconds: r1(mid.length ? mid.at(-1)[1] - mid[0][1] : 0), ratioOverGround: r2(dm / Math.max(mid.length ? mid[0][4] - mid.at(-1)[4] : 1, 1e-3)) }, wind: r.st.bird.wind } });
     await page.waitForTimeout(600); await shot('down');
+  } else if (plan === 'pteranodon-mouse') {
+    // ================================================================ the Pteranodon by Mouse Aim (from the same start as the glide)
+    await page.evaluate(() => window.__BIRD.trace.start());
+    const K = 0.0022, camBearing = () => page.evaluate(() => { const c = window.__app.camera.position, b = window.__ARCADE.state(['bird']).bird; return Math.atan2(b.x - c.x, b.z - c.z); });
+    let r = await fly(4, () => ({ mouse: [0, 0] }), 'aim-on');
+    ok('the pointer locked (the test\'s stand-in): Mouse Aim has it, and with a still hand it glides on as it was', !!r.st.bird.aim && r.st.bird.source === 'mouse' && r.st.bird.mode === 'air', r.st.bird.aim);
+    const psi0 = r.st.bird.psi; let bankMax = 0, viewAt = null, hdgAt = null;
+    // the hand moves the aim 90 degrees to the left in six tenths of a second, then holds still
+    r = await fly(16, async (s, t) => {
+      bankMax = Math.max(bankMax, Math.abs(s.bird.bank));
+      if (t > 1 && viewAt === null) { viewAt = await camBearing(); hdgAt = s.bird.psi; }
+      return { mouse: [t < 0.6 ? -(Math.PI / 2) / K / 6 : 0, 0] };
+    }, 'aim-left-90');
+    const want = wrap(psi0 + Math.PI / 2);
+    ok('the hand moves the aim 90° to the left: a second later the VIEW has gone with it (within 12°) while its HEADING has hardly begun (under 35°)', Math.abs(wrap(viewAt - want)) < 0.21 && Math.abs(wrap(hdgAt - psi0)) < 0.61, { viewOffAimDeg: Math.round(wrap(viewAt - want) * 57.3), headingTurnedDeg: Math.round(wrap(hdgAt - psi0) * 57.3) });
+    ok('it banks round to the aim, never past its 35°, and lies on it sixteen seconds on (within 8°)', bankMax <= 0.62 && Math.abs(wrap(r.st.bird.psi - want)) < 0.14 && r.st.bird.mode === 'air', { bankMaxDeg: Math.round(bankMax * 57.3), offDeg: Math.round(wrap(r.st.bird.psi - want) * 57.3) });
+    await shot('on-the-aim');
+    const v0 = r.st.bird.airspeed;
+    r = await fly(7, (s, t) => ({ mouse: [0, t < 0.5 ? (0.2 / K) / 5 : 0] }), 'aim-down');
+    ok('the aim lowered 11°: it dives after it and flies faster', r.st.bird.airspeed > v0 + 1 && !r.st.bird.stalled, { from: v0, to: r.st.bird.airspeed });
+    r = await fly(9, (s, t) => ({ mouse: [0, t < 0.5 ? -(0.2 / K) / 5 : 0] }), 'aim-back');
+    ok('the aim raised again: it slows again, and is not stalled', r.st.bird.airspeed < v0 + 1.2 && !r.st.bird.stalled, r.st.bird.airspeed);
+    const res0 = r.st.bird.reserve, beats0 = events.filter((e) => e.type === 'bird:beat').length;
+    r = await fly(3, () => ({ mouse: [0, 0], button: true }), 'button-beats');
+    ok('the left button held: it beats its wings (its strength is spent, as by Space)', events.filter((e) => e.type === 'bird:beat').length > beats0 && r.st.bird.reserve < res0, { beats: events.filter((e) => e.type === 'bird:beat').length - beats0, reserve: r.st.bird.reserve });
+    const psiL = r.st.bird.psi;
+    await page.keyboard.down('KeyC');
+    for (let i = 0; i < 8; i++) { await page.evaluate(() => { window.__BIRD.mouse.dx += 90; }); await page.waitForTimeout(70); }
+    st = await read();
+    ok('C held and the mouse moved: the view looks round it, the aim and the heading stay where they were', !!st.bird.look && st.bird.look.held && Math.abs(st.bird.look.yaw) > 1 && Math.abs(wrap(st.bird.psi - psiL)) < 0.2, { lookDeg: st.bird.look && Math.round(st.bird.look.yaw * 57.3), headingMovedDeg: Math.round(wrap(st.bird.psi - psiL) * 57.3) });
+    await shot('free-look');
+    await page.keyboard.up('KeyC');
+    r = await fly(1.6, () => ({ mouse: [0, 0] }), 'look-returns');
+    ok('C let go: the view is back behind it', !r.st.bird.look || Math.abs(r.st.bird.look.yaw) < 0.02, r.st.bird.look);
+    await tap('KeyV', 70); await page.waitForTimeout(900); st = await read();
+    ok('V: the far view', st.bird.view === 1, st.bird.view);
+    await tap('KeyV', 70);
+    const T = await page.evaluate(() => { window.__BIRD.trace.stop(); return window.__BIRD.trace.take(); });
+    writeFileSync(`${out}/trace.json`, JSON.stringify(T));
+    const C = Object.fromEntries(T.columns.map((c, i) => [c, i]));
+    ok('what the aim asked of its wings never left −1..1', T.rows.every((x) => Math.abs(x[C.turn]) <= 1 && Math.abs(x[C.pitch]) <= 1));
   } else {
     // ================================================================ the monarch
     const byMouse = plan === 'monarch-mouse';

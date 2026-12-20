@@ -31,6 +31,8 @@ const CANOPY: Record<string, { r: number; h: number }> = {
 };
 
 const Z0_OPEN = 0.05; // core/air.ts: the open ground's roughness
+/** the height by which plants below no longer slow the wind: there the lifted profile meets the open one, m */
+const BLEND_M = 30;
 
 /**
  * 0..1 of the open ground's wind that a canopy keeps off a point at `agl` metres, for ground that is
@@ -38,20 +40,25 @@ const Z0_OPEN = 0.05; // core/air.ts: the open ground's roughness
  *
  * Over plants the wind's profile is lifted: it behaves as if the ground were at about two thirds of
  * their height (the displacement height, d = 0.7 h) and far rougher (z0 = 0.1 h), so at their tops
- * the wind is about a third of the ten-metre wind, not the three quarters it is at that height over
+ * the wind is about a third of the wind well above, not the three quarters it is at that height over
  * open ground. Down through them it dies away exponentially (Cionco's profile, attenuation 2.5).
  * Both are the standard first-order description of wind in and over vegetation [modelled: textbook
- * micrometeorology; the bay's plants are not a measured canopy]. Where only part of the ground is
- * covered the two profiles are mixed by the share covered [invention, plausible].
+ * micrometeorology; the bay's plants are not a measured canopy]. The lifted profile is joined to the
+ * open one thirty metres up [invention, plausible: a wood's drag is felt for several of its own
+ * heights above it. Until 2026-12-20 they were joined at ten metres, which gave the whole open wind
+ * three metres over seven-metre trees: a monarch crossing the headland's wood at treetop height met
+ * 7 m/s where a real one would meet four or five]. Where only part of the ground is covered the two
+ * profiles are mixed by the share covered [invention, plausible].
  */
 export function canopyShelter(agl: number, c: number, h: number): number {
-  if (c <= 0.02 || agl >= 10) return 0;
+  if (c <= 0.02 || agl >= BLEND_M) return 0;
   const z = Math.max(agl, 0);
-  const open = Math.log(z / Z0_OPEN + 1) / Math.log(10 / Z0_OPEN + 1);
+  const openAt = (y: number): number => Math.log(y / Z0_OPEN + 1) / Math.log(10 / Z0_OPEN + 1);
+  const open = openAt(z);
   if (open <= 1e-4) return c;
-  const d = 0.7 * h, z0 = 0.1 * h, ref = Math.log((10 - d) / z0);
-  const top = Math.log((h - d) / z0) / ref;
-  const over = z >= h ? Math.log((z - d) / z0) / ref : top * Math.exp(2.5 * (z / h - 1));
+  const d = 0.7 * h, z0 = 0.1 * h, ref = Math.log((BLEND_M - d) / z0), scale = openAt(BLEND_M);
+  const top = (scale * Math.log((h - d) / z0)) / ref;
+  const over = z >= h ? (scale * Math.log((z - d) / z0)) / ref : top * Math.exp(2.5 * (z / h - 1));
   const mixed = (1 - c) * open + c * Math.min(over, open);
   return Math.min(0.95, Math.max(0, 1 - mixed / open));
 }
