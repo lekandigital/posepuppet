@@ -209,10 +209,18 @@ export function policy(s, t, mem, goal) {
     // a breeze it cannot make way against is flown under: a couple of metres up among the trees, where the canopy keeps
     // most of it off; within fifteen metres of where it is going it comes up to it. And never into rising ground
     const low = !mem.away && d > 15 && b.wind > 2.2, over = low ? b.agl - 2.2 : dy;
-    const pitch = b.agl < 0.8 && d > 4 ? 1 : over > (low ? 0.8 : 0.35) ? -1 : over < (low ? -0.7 : -0.15) ? 1 : 0;
     void e;
-    const pose = { leanX: mem.away ? 0 : lx, leanY: pitch > 0 ? -9 : pitch < 0 ? 7 : 0 };
-    return { tag: tag + (mem.away ? ': past it, going round' : pitch > 0 ? ': beats, leaning back' : pitch < 0 ? ': beats, leaning forward' : ': beats'), pose, flap: beat(mem.amp, 1.7) };
+    const steer = { leanX: mem.away ? 0 : lx };
+    // Height is kept with the WINGS, as a body keeps it (the first traced body flight, 2026-12-20, beat without a pause
+    // and leaned forward to come down: a lean is 0.6 of a nose key at most, the beats and the air rising over the
+    // headland more than made it up, and it hung 30 m over the wood for four minutes and then rose to 74 m over its
+    // own lighthouse). Too high by far: arms down, and it drops. Too high: arms held out, leaning forward, a glide down.
+    // Too low: beats, leaning back. Where it wants to be: beats, a little forward.
+    if (b.agl < 0.8 && d > 4) return { tag: tag + ': up off the ground', pose: Object.assign({ leanY: -9 }, steer), flap: beat(mem.amp, 1.7) };
+    if (over > 6 && d > 5) return { tag: tag + ': far too high: arms down, a drop', pose: steer };
+    if (over > (low ? 0.8 : 0.35)) return { tag: tag + ': gliding down', pose: Object.assign({ armsOut: 1, leanY: 7 }, steer) };
+    if (over < (low ? -0.7 : -0.15)) return { tag: tag + ': beats, leaning back', pose: Object.assign({ leanY: -9 }, steer), flap: beat(mem.amp, 1.7) };
+    return { tag: tag + (mem.away ? ': past it, going round' : ': beats'), pose: Object.assign({ leanY: 4 }, steer), flap: beat(mem.amp, 1.7) };
   };
   switch (mem.phase) {
     case 'bask': {
