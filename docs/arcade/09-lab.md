@@ -250,9 +250,28 @@ from the game's `deep` state at every sampled frame).
 | `focus-swimming-01/tour-keys` (keyboard, captured) | `78290cd` +1, game `c6ac918eae905305` | **pass** | deepest 19.2 m (required 12); least water between body and stone 0.05 m, the simulation's skin (30 touches, 113 pushes, its own worst overlap 0.04 m): never inside stone; camera's eye never nearer stone than 0.45 m; ended at 1.1 m. Video: the stamp agrees with the record (12 frames read, at most 50 ms apart); the game's picture reached the video 1.05 s late (median), so a moment in the record is that much later in the video. The boom was drawn in to 0.06 of its length at the least |
 | `focus-swimming-01/column` (keyboard, straight at a column) | the same | **fail** | 19's own verdict: "it never met the stone (the line missed)"; the lab's `touched-stone` agrees: 0 touches, least water to stone 0.26 m. **The run says nothing about whether a column stops the dolphin: a policy defect or an assist effect, for 19** (`REQUESTS.md`) |
 
-The body tours, the fast column, the pillar, the roof, the bed, assist off and the layer off are
-queued against 19's later tip (`88a9e1e`) as `focus-swimming-02`. No route meets stone at an
-angle: asked of 19.
+Again on 19's final tip (`focus-swimming-02`, build `7d4ba60`, game `6270363daea27edb`; 19 had by
+then laid the column's line closer and made a miss a `SKIP`):
+
+| Step | Input | Result | Deepest m | Least water to stone m | Touches / pushes | Camera eye m / boom least | Ended at m |
+|---|---|---|---|---|---|---|---|
+| `tour-keys` (captured; the video's stamp agrees) | keyboard | **pass** | 19.4 | 0.05 | 43 / 50 | 0.41 / 0.06 | 1.2 |
+| `tour-lean` | a standing body | **pass** | 19.1 | 0.05 | 3 / 85 | 0.45 / 0.23 | 1.3 |
+| `tour-point` | a waist-up body | **harness** (classed "fail" by the run) | 6.5 | never near stone | 0 / 0 | | 1.3 |
+| `swim-point-with-pose-01` (the same policy, played alone with the pose) | a waist-up body, one arm pointed to dive | **pass** | 20.4 | 0.05 | 26 | 0.45 / 0.06 | 1.6 |
+| `tour-keys-expert` | keyboard, `assist=expert` | **pass** | 19.2 | 0.04 | 7 / 211 | 0.45 / 0.23 | 0.4 |
+| `column` | keyboard, straight at a standing column | **pass** | 11.1 | 0.05 | 2 / 70 | 0.46 / 0.23 | (held at 10.2) |
+| `pillar` | keyboard, straight at a temple pillar | **pass** | 17.7 | 0.08 | 3 / 0 | 0.45 / 0.37 | (held at 15.9) |
+| `column-fast` | | not in this tree (19's fast route is `deep-block-wall-fast`; the lab's table names a file that does not exist: the table's defect) | | | | | |
+| `roof`, `bed`, `tour-keys-old` (the layer off) | | *(waiting for play slots when this was written)* | | | | | |
+
+Every played step met every fact required of it: the depth, **the body never inside stone** (the
+least water to stone at any sampled frame is the simulation's own 5 cm skin, or 4 cm with assist
+off), **the camera's eye never inside stone**, a wall really met where a wall was swum at, and
+back to the surface on the tours. `tour-point` failed in the table because the lab's synthetic
+body had no one-arm pose for 19's "dive deeper" (19 had said it would); the pose was added the
+same morning (`f71a7c6`: `pointFwd`, with the body byte for byte unchanged where it is unused) and
+the same policy then passed. No route meets stone at an angle: asked of 19.
 
 **Flying animals** (`game/05-bird`; 05's own filmed route and policies; each script's result read
 again by the lab from the bus it recorded).
