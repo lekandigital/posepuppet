@@ -45,6 +45,8 @@
 #       (tools/playtest/ outside policies/, tools/arcade/) and the branch's otherwise; each is listed.
 #       Then: ../trial-<name>/tools/playtest/box.sh play <policy> …
 #   Options of this script: --from=<worktree or its name>  --name=<run folder>  --keep (leave the server up)
+#       --policies=<worktree>   take the policies laid over the harness from this tree instead of --from's (a branch's
+#                               policies of today against an older build of the same branch)
 #
 # What comes back (the exit status):
 #   0 pass · 1 the game failed the policy · 3 refused (a limit, a folder in use) · 4 inconclusive (no
@@ -67,11 +69,12 @@ die() { printf 'box.sh: %s\n' "$*" >&2; exit 2; }
 quoted() { local q="" a; for a in "$@"; do q="$q $(printf '%q' "$a")"; done; printf '%s' "$q"; }
 
 cmd="${1:-}"; shift || true
-FROM="$ROOT"; KEEP=0; OUTNAME=""; ALL=0; AS=""; RAW=0; VIDEO=0; SERVE=0
+FROM="$ROOT"; KEEP=0; OUTNAME=""; ALL=0; AS=""; RAW=0; VIDEO=0; SERVE=0; POLICIES=""
 REST=()
 for a in "$@"; do
   case "$a" in
     --from=*) FROM="${a#--from=}" ;;
+    --policies=*) POLICIES="${a#--policies=}" ;;
     --keep) KEEP=1 ;;
     --name=*) OUTNAME="${a#--name=}" ;;
     --as=*) AS="${a#--as=}" ;;
@@ -88,6 +91,7 @@ if [ ! -d "$FROM" ]; then if [ -d "$(dirname "$ROOT")/$FROM" ]; then FROM="$(dir
 FROM="$(cd "$FROM" && pwd)"
 [ -d "$FROM/apps/tidewater-dolphin" ] || die "--from: $FROM holds no apps/tidewater-dolphin"
 if [ "$(dirname "$FROM")" = "$(dirname "$ROOT")" ]; then FROM_LABEL="$(basename "$FROM")"; else FROM_LABEL="$FROM"; fi
+if [ -n "$POLICIES" ]; then if [ ! -d "$POLICIES" ] && [ -d "$(dirname "$ROOT")/$POLICIES" ]; then POLICIES="$(dirname "$ROOT")/$POLICIES"; fi; [ -d "$POLICIES/tools/playtest/policies" ] || die "--policies: $POLICIES holds no tools/playtest/policies"; POLICIES="$(cd "$POLICIES" && pwd)"; fi
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 GFP=""; HFP=""; DFP=""; GN=0; HN=0; LABEL=""; SHIP=""
 
@@ -221,7 +225,7 @@ EOF
 # ---------------------------------------------------------------- the source, and its copies on the box
 prepare() { # fingerprint the source here; copy to the box whatever layer is not there yet; check every layer there
   SHIP="$(mktemp -d "${TMPDIR:-/tmp}/box-sh.XXXXXX")/ship"            # a few small lists (left where the system keeps its throwaway files)
-  node "$HERE/lib/source.mjs" "$FROM" --harness="$ROOT" --ship="$SHIP" > /dev/null || { echo "box.sh: the source could not be fingerprinted" >&2; exit 7; }
+  node "$HERE/lib/source.mjs" "$FROM" --harness="$ROOT" ${POLICIES:+--policies="$POLICIES"} --ship="$SHIP" > /dev/null || { echo "box.sh: the source could not be fingerprinted" >&2; exit 7; }
   GFP="$(cat "$SHIP/game.fp")"; HFP="$(cat "$SHIP/harness.fp")"; DFP="$(cat "$SHIP/deps.fp")"; GN="$(cat "$SHIP/game.n")"; HN="$(cat "$SHIP/harness.n")"; LABEL="$(cat "$SHIP/line.txt")"
   MAN="$GFP-$HFP.$STAMP.json"
   echo "source: $LABEL"
@@ -239,7 +243,7 @@ prepare() { # fingerprint the source here; copy to the box whatever layer is not
   case "$have" in *tree=no*)
     [ "${avail:-0}" -ge "$floor" ] || { echo "box.sh: refused: $avail GiB free on the box (it keeps $floor free). Nothing was copied." >&2; exit 3; }
     rsync -a --files-from="$SHIP/harness.list" --temp-dir=/dev/shm/tw-lab-09/rsync "$ROOT/" "$BOX:$AREA/tree/$GFP-$HFP.part/"
-    [ ! -s "$SHIP/overlay.list" ] || rsync -a --files-from="$SHIP/overlay.list" --temp-dir=/dev/shm/tw-lab-09/rsync "$FROM/" "$BOX:$AREA/tree/$GFP-$HFP.part/" ;;
+    [ ! -s "$SHIP/overlay.list" ] || rsync -a --files-from="$SHIP/overlay.list" --temp-dir=/dev/shm/tw-lab-09/rsync "$(cat "$SHIP/policies.root")/" "$BOX:$AREA/tree/$GFP-$HFP.part/" ;;
   esac
   remote 'finalize' || { echo "box.sh: the box's copies could not be made or do not match the source: nothing was run" >&2; exit 7; }
 }

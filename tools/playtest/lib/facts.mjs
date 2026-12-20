@@ -17,6 +17,20 @@
 //   breach            a leap of 0.3 m or more (air:apex, or Keel's jump), or the dolphin's breach count rose
 //   outing-finished   an outing ended (outing:end)
 //   no-outing         no outing started and no event was accepted (free flight asks nothing)
+//   -- underwater (19): from the game's own `deep` block, sampled every frame (the policy must name it in `state`)
+//   deep-reached:<m>  the dolphin was at least <m> metres down
+//   no-penetration    at no sampled frame was the body further inside stone than the simulation's own skin (5 cm)
+//   camera-clear      at no sampled frame was the camera's eye inside stone
+//   touched-stone     the body met stone at least once (for a test that swims AT a wall: a wall never met proves nothing)
+//   surfaced          the run ended within two metres of the surface after having been five or more down
+//   -- flying animals (05): from the bus
+//   bird-landed[:<on>]     a bird:land the game called clean (on a flower, the lighthouse, the ground)
+//   bird-took-off[:<from>] a bird:takeoff (from the lighthouse, …)
+//   -- sound (06): from its probe (?soundProbe: the whole engine running with its output shut)
+//   sound-running     the engine reported itself running, played at least one sound, and no audio file was missing
+//   sound-under       the engine went into its underwater state while the dolphin was down, and came out of it
+//   -- interface (07): from the `ui` block
+//   glass:<style>     the interface ended in this glass style, and the style was really drawn (not its fallback)
 //
 // A PASS verdict with a required fact missing is a FALSE SUCCESS: the run is classed a failure and
 // says which fact was missing. A FAIL verdict with every required fact present is reported as
@@ -24,7 +38,7 @@
 // not pass).
 const r = (x, d = 1) => (Number.isFinite(x) ? Number(x.toFixed(d)) : null);
 
-export function factsFromRun({ events = [], samples = [] }) {
+export function factsFromRun({ events = [], samples = [], loaded = null }) {
   const ev = events.filter((e) => !e.early);
   const of = (t) => ev.filter((e) => e.type === t);
   const takeoffs = of('craft:takeoff'), alights = of('craft:alight'), mishaps = of('craft:mishap'), boards = of('craft:board'), leaves = of('craft:leave');
@@ -42,7 +56,34 @@ export function factsFromRun({ events = [], samples = [] }) {
   const leaps = ev.filter((e) => (e.type === 'air:apex' || e.type === 'jump') && e.d && e.d.metres >= 0.3).map((e) => e.d.metres);
   const first = samples.find((x) => x.s), last = [...samples].reverse().find((x) => x.s);
   const breaches = first && last && Number.isFinite(last.s.breaches) ? last.s.breaches - first.s.breaches : 0;
+  // ---- underwater: the `deep` block, where the build has one and the policy sampled it
+  const A = (x) => (x.s && x.s.arcade) || null;
+  const deeps = samples.map((x) => A(x) && A(x).deep).filter(Boolean);
+  let deep = null;
+  if (deeps.length) {
+    const on = deeps.filter((d) => d.ready !== false);
+    const min = (f) => on.reduce((m, d) => { const v = f(d); return Number.isFinite(v) && v < m ? v : m; }, Infinity);
+    deep = { ready: deeps.some((d) => d.ready), maxDepthM: r(Math.max(...deeps.map((d) => d.depth ?? 0))), endDepthM: r(deeps.at(-1).depth ?? 0), minStoneM: r(min((d) => d.stone), 2), minEyeM: r(min((d) => (d.cam ? d.cam.eye : NaN)), 2), minBoom: r(min((d) => (d.cam ? d.cam.boom : NaN)), 2),
+      touches: (deeps.at(-1).touches ?? 0) - (deeps[0].touches ?? 0), pushes: (deeps.at(-1).pushes ?? 0) - (deeps[0].pushes ?? 0), worstPenM: r(Math.max(...deeps.map((d) => d.worstPen ?? 0)), 2), roofRefused: (deeps.at(-1).roofRefused ?? 0) - (deeps[0].roofRefused ?? 0), layerOn: of('deep:layer').filter((e) => e.d && e.d.on).length };
+  }
+  // ---- flying animals: the bus
+  const lands = of('bird:land').map((e) => ({ atS: r(e.t / 1000), on: e.d ? e.d.on : null, clean: !!(e.d && e.d.clean) }));
+  const birdOff = of('bird:takeoff').map((e) => ({ atS: r(e.t / 1000), from: e.d ? e.d.from ?? null : null }));
+  const bird = lands.length || birdOff.length || of('bird:beat').length ? { lands, takeoffs: birdOff, dips: of('bird:dip').length, beats: of('bird:beat').length, stalls: of('bird:stall').length } : null;
+  // ---- sound: the probe's own reports, and the sampled `audio` block
+  const probes = of('audio:probe'), audios = samples.map((x) => A(x) && A(x).audio).filter(Boolean);
+  let sound = null;
+  if (probes.length || audios.length) {
+    const lastP = probes.at(-1), lastA = audios.at(-1);
+    const underAt = samples.filter((x) => A(x) && A(x).audio && A(x).audio.under).map((x) => x.t);
+    sound = { probes: probes.length, state: lastP && lastP.d ? lastP.d.state ?? null : null, phase: lastA ? lastA.phase ?? null : null, why: lastA ? lastA.why ?? null : null, events: lastA ? lastA.events ?? null : null, started: lastA ? lastA.started ?? null : null, heard: lastP && lastP.d ? lastP.d.heard ?? null : null,
+      underS: underAt.length ? [r(underAt[0] / 1000), r(underAt.at(-1) / 1000)] : null, underAtEnd: lastA ? !!lastA.under : null, missing: loaded ? (loaded.missing || []).filter((m) => m.includes('/audio/')) : null, files: loaded ? (loaded.ok || []).filter((u) => u.startsWith('/audio/')).length : null };
+  }
+  // ---- the interface: the `ui` block, and the style changes on the bus
+  const uis = samples.map((x) => A(x) && A(x).ui).filter(Boolean);
+  const ui = uis.length ? { glass: uis.at(-1).glass ?? null, drawn: uis.at(-1).glassDrawn ?? null, theme: uis.at(-1).theme ?? null, styles: [...new Set(uis.map((u) => u.glass))], draws: [...new Set(uis.map((u) => `${u.glass}:${u.glassDrawn}`))], changes: of('ui:glass').map((e) => ({ atS: r(e.t / 1000), style: e.d ? e.d.style : null })) } : null;
   return {
+    deep, bird, sound, ui,
     takeoffs: takeoffs.length, takeoffAtS: takeoffs.map((e) => r(e.t / 1000)), airborneS: r(airS), topM: r(topM),
     arrival: arrival ? { atS: r(arrival.t / 1000), hard: arrival.d ? arrival.d.hard : null, kmh: arrival.d && Number.isFinite(arrival.d.kmh) ? Math.round(arrival.d.kmh) : null } : null,
     alightings: alights.map((e) => ({ atS: r(e.t / 1000), hard: e.d ? e.d.hard : null })),
@@ -65,6 +106,20 @@ export function checkRequires(requires = [], F) {
     if (name === 'breach') return { fact: q, met: F.leaps > 0 || F.breaches > 0, why: `${F.leaps} leaps of 0.3 m or more${F.bestLeapM !== null ? ` (best ${F.bestLeapM} m)` : ''}; breach count rose by ${F.breaches}` };
     if (name === 'outing-finished') return { fact: q, met: F.outings.ended > 0, why: `${F.outings.started} started, ${F.outings.ended} ended` };
     if (name === 'no-outing') return { fact: q, met: F.outings.started === 0 && F.outings.accepted === 0, why: `${F.outings.started} outing(s) started, ${F.outings.accepted} event(s) accepted` };
+    if (name === 'deep-reached' || name === 'no-penetration' || name === 'camera-clear' || name === 'touched-stone' || name === 'surfaced') {
+      const D = F.deep;
+      if (!D) return { fact: q, met: false, why: 'this build has no `deep` block, or the policy did not sample it (state: [\'deep\'])' };
+      if (name === 'deep-reached') return { fact: q, met: D.maxDepthM >= Number(arg), why: `deepest ${D.maxDepthM} m` };
+      if (name === 'no-penetration') return { fact: q, met: Number.isFinite(D.minStoneM) && D.minStoneM >= -0.05, why: `least water between the body and stone at any sampled frame: ${D.minStoneM} m (the simulation's skin is 0.05; its own worst penetration before pushing out: ${D.worstPenM} m; ${D.touches} touches, ${D.pushes} pushes)` };
+      if (name === 'camera-clear') return { fact: q, met: Number.isFinite(D.minEyeM) && D.minEyeM >= 0, why: `least water round the camera's eye at any sampled frame: ${D.minEyeM} m; the boom drawn in to ${D.minBoom} of its length at the most` };
+      if (name === 'touched-stone') return { fact: q, met: D.touches > 0, why: `${D.touches} touches, ${D.pushes} pushes` };
+      return { fact: q, met: D.maxDepthM >= 5 && D.endDepthM < 2, why: `deepest ${D.maxDepthM} m; ended at ${D.endDepthM} m` };
+    }
+    if (name === 'bird-landed') { const L = F.bird ? F.bird.lands.filter((l) => l.clean && (!arg || l.on === arg)) : []; return { fact: q, met: L.length > 0, why: F.bird ? `landings the game called clean: ${F.bird.lands.filter((l) => l.clean).map((l) => `${l.on} at ${l.atS} s`).join(', ') || 'none'}; ${F.bird.dips} dips` : 'the bus carried no bird event at all' }; }
+    if (name === 'bird-took-off') { const T = F.bird ? F.bird.takeoffs.filter((x) => !arg || x.from === arg) : []; return { fact: q, met: T.length > 0, why: F.bird ? `takeoffs: ${F.bird.takeoffs.map((x) => `${x.from ?? '?'} at ${x.atS} s`).join(', ') || 'none'}` : 'the bus carried no bird event at all' }; }
+    if (name === 'sound-running') { const S = F.sound; return { fact: q, met: !!(S && (S.phase === 'running' || S.state === 'running') && (S.events > 0 || S.heard > 0 || S.started > 0) && !(S.missing && S.missing.length)), why: S ? `phase ${S.phase}${S.why ? ` (${S.why})` : ''}, ${S.events ?? '?'} events, ${S.started ?? '?'} sounds started, ${S.probes} probe reports${S.missing ? `, ${S.files} audio files loaded, ${S.missing.length} missing${S.missing.length ? ': ' + S.missing.slice(0, 3).join(', ') : ''}` : ''}` : 'no sound engine reported anything: with ?noAudio and no ?soundProbe the engine is not there at all (disabled, which is not a pass)' }; }
+    if (name === 'sound-under') { const S = F.sound; return { fact: q, met: !!(S && S.underS && S.underAtEnd === false), why: S ? (S.underS ? `underwater state from ${S.underS[0]} s to ${S.underS[1]} s; at the end: ${S.underAtEnd ? 'still under' : 'out of it'}` : 'the engine never went into its underwater state') : 'no sound engine reported anything' }; }
+    if (name === 'glass') { const U = F.ui; return { fact: q, met: !!(U && U.glass === arg && U.drawn && U.drawn !== 'fallback'), why: U ? `ended in "${U.glass}", drawn by "${U.drawn}"; in order: ${U.draws.join(' → ')}; style changes on the bus: ${U.changes.map((c) => c.style).join(', ') || 'none'}` : 'this build has no `ui` block, or the policy did not sample it' }; }
     return { fact: q, met: false, why: 'the harness knows no such requirement (see lib/facts.mjs)' };
   });
 }

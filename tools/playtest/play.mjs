@@ -58,6 +58,8 @@
 //                 list the game keeps for itself (18 Flight's per-frame trace), read back in pieces at the end, kept
 //                 in collected.json and handed to score() as `collected`
 //   requires, failOn   what --require= and --fail-on= give on the command line
+//   save: true    the game may save (no noSave), into this run's own throwaway browser profile: for what the game stores
+//   preload()     run in the page BEFORE the game boots (what an earlier visit left in storage); `preloadSays` says what
 // Every file the page asks for under /models/ or /audio/ is noted with its status (run.loaded): which livery really
 // loaded, which clip was missing.
 //
@@ -170,7 +172,10 @@ try {
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
   page.on('response', (res) => { const u = res.url().replace(/^https?:\/\/[^/]+/, '').split('?')[0]; if (/^\/(models|audio)\//.test(u)) { if (res.status() >= 400) { if (loaded.missing.length < 60) loaded.missing.push(`${res.status()} ${u}`); } else if (loaded.ok.length < 600) loaded.ok.push(u); } });
-  const url = adapter.url(adapter.base(), gameFlags);
+  const url = adapter.url(adapter.base(), gameFlags, { save: pol.save === true });
+  if (pol.save === true) run.saves = true;
+  // what a previous visit left in the browser's storage, for a policy that tests what the game restores (said in the record)
+  if (pol.preload) { if (!pol.preloadSays) throw new Error('policy: a policy with a preload must say what it does (preloadSays)'); await context.addInitScript(`(${pol.preload.toString()})()`); run.preload = pol.preloadSays; }
   console.log(`[play] ${adapter.label} · ${url} · policy "${pol.name}"${persona ? ` as ${persona.spec}` : ''} (${seconds} s max, reaction ${reactionMs} ms)`);
   const tLoad = Date.now();
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
@@ -374,7 +379,7 @@ a.highlights = a.highlights.slice(0, Math.max(nHighlights, 3));
 // ---------------------------------------------------------------- what the game itself said, against what the policy claims
 const requires = [...new Set([...(pol.requires ?? []), ...opt('require', '').split(',').filter(Boolean)])];
 let facts = null, required = [];
-try { facts = factsFromRun({ events: pdump.events, samples: Sj }); required = checkRequires(requires, facts); } catch (e) { run.errors.push(`facts: ${String(e.message || e)}`); }
+try { facts = factsFromRun({ events: pdump.events, samples: Sj, loaded }); required = checkRequires(requires, facts); } catch (e) { run.errors.push(`facts: ${String(e.message || e)}`); }
 run.facts = facts; run.required = required;
 const unmet = required.filter((q) => !q.met);
 
@@ -446,6 +451,8 @@ M.push(`- Machine: ${machineLine(machineStart, machineEnd)}${run.machine.others.
 M.push(`- ${measure ? 'A measurement (the machine alone, uncaptured)' : capture ? `Captured at ${run.captureStats?.fps ?? '?'} frames a second into one video (${run.captureStats?.videoMB ?? '?'} MB, kept; ${run.captureStats?.held ?? 0} frames held where the browser was late, ${run.captureStats?.dropped ?? 0} dropped${run.captureStats?.truncated ? `; STOPPED at the ${run.captureStats.maxSeconds} s limit` : ''})${run.mirror && run.mirror.installed ? `, the picture through the frame mirror (${run.mirror.lagMs} ms late at the end)` : ''}` : stillEvery ? `Not captured; a still every ${stillEvery} s` : 'Not captured'}${run.pressure.length ? ` — **taken under pressure (${run.pressure.join(', ')}): frame times are not product numbers; repeat before relying on them**` : onMac ? ' · machine quiet: frame times can be used' : ' · machine quiet'}`);
 if (gameFlags) M.push(`- Game flags: \`${gameFlags}\``);
 if (run.setup) M.push(`- **Placed by a test hook before play began:** ${run.setup.says}`);
+if (run.preload) M.push(`- **In the browser's storage before the game loaded:** ${run.preload}`);
+if (run.saves) M.push('- This run lets the game save (no noSave), into a browser profile made for this run alone.');
 if (run.loaded.missing.length) M.push(`- **Files the page asked for and did not get:** ${run.loaded.missing.slice(0, 8).join(', ')}`);
 M.push(`- Played ${a.durationS} s · ready after ${r(run.loadSeconds, 1)} s · state kept for one frame in ${sampleEvery}`, '');
 M.push('## Result', `- **${cls.toUpperCase()}**: ${outcome}`);

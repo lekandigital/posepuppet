@@ -17,7 +17,9 @@ export default {
   // noCamera: a playtest never offers the real camera; noSave: a playtest never writes the player's progress.
   // `flags` is the rest of the game's URL query: a policy's own (`flags: 'open&mood=calm'`), then
   // --flags=, then --date=YYYY-MM-DD (which sets the game's clock: the daily seed, the week).
-  url(base, flags = '') { return `${base}/?noAudio&noCamera&noSave${flags ? '&' + flags : ''}`; },
+  // (a policy that tests what the game SAVES declares `save: true`: the run then has no noSave. Every run has a
+  // browser profile of its own, made for it and thrown away by the browser, so the player's real progress is never near it.)
+  url(base, flags = '', { save = false } = {}) { return `${base}/?noAudio&noCamera${save ? '' : '&noSave'}${flags ? '&' + flags : ''}`; },
   readyExpr: '!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui)',
   readyTimeoutMs: 15 * 60 * 1000, // first load compiles several hundred shaders
   async begin(page) {

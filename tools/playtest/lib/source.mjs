@@ -93,28 +93,31 @@ function layerOf(root, wants) {
  *                                harness: { fp, n, bytes, from, files, overlay: [paths from the game tree], shadowed: [paths] } }, deps }
  * `git` is the game tree's (the name older readers look for). `ship` (not written into a record) says which tree each file comes from.
  */
-export function manifestOf(root, { harness = null } = {}) {
+export function manifestOf(root, { harness = null, policies = null } = {}) {
   root = resolve(root);
   const hroot = harness ? resolve(harness) : root;
+  // (the policies laid over the harness are the game tree's own, unless another tree is named: today's policies of a
+  // branch played against an older build of it)
+  const proot = policies ? resolve(policies) : root;
   const game = layerOf(root, LAYERS.game);
   const tools = layerOf(hroot, LAYERS.harness);
   const overlay = [], shadowed = [];
   const from = Object.fromEntries(Object.keys(tools).map((p) => [p, 'harness']));
-  if (hroot !== root) {
+  if (hroot !== proot) {
     // a file the two trees hold differently is "shadowed" only when the GAME tree changed it since the two parted
     // (the harness tree changing its own files is what a harness is for)
     let base = null;
-    try { base = execFileSync('git', ['-C', hroot, 'merge-base', 'HEAD', execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* no common history known: every difference is listed */ }
-    for (const [p, f] of Object.entries(layerOf(root, (q) => q.startsWith('tools/playtest/')))) {
+    try { base = execFileSync('git', ['-C', hroot, 'merge-base', 'HEAD', execFileSync('git', ['-C', proot, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* no common history known: every difference is listed */ }
+    for (const [p, f] of Object.entries(layerOf(proot, (q) => q.startsWith('tools/playtest/')))) {
       const policy = p.startsWith('tools/playtest/policies/');
       if (policy || !tools[p]) { if (!tools[p] || tools[p].sha !== f.sha) overlay.push(p); tools[p] = f; from[p] = 'game'; }
-      else if (tools[p].sha !== f.sha && changedSince(base, root, p, f.sha)) shadowed.push(p);
+      else if (tools[p].sha !== f.sha && changedSince(base, proot, p, f.sha)) shadowed.push(p);
     }
   }
   const pack = (files) => ({ fp: fpOf(Object.fromEntries(Object.entries(files).map(([p, f]) => [p, f.sha]))), n: Object.keys(files).length, bytes: Object.values(files).reduce((s, f) => s + f.size, 0), files: Object.fromEntries(Object.keys(files).sort().map((p) => [p, files[p].sha])) });
   const g = gitOf(root), h = hroot === root ? g : gitOf(hroot);
   const deps = sha(DEPS.map((p) => `${game[p] ? game[p].sha : 'none'}  ${p}`).join('\n')).slice(0, 16);
-  const m = { v: 2, made: new Date().toISOString(), git: g, layers: { game: { ...pack(game), from: g }, harness: { ...pack(tools), from: h, overlay: overlay.sort(), shadowed: shadowed.sort() } }, deps };
+  const m = { v: 2, made: new Date().toISOString(), git: g, layers: { game: { ...pack(game), from: g }, harness: { ...pack(tools), from: h, overlay: overlay.sort(), shadowed: shadowed.sort(), policiesFrom: proot === root ? null : gitOf(proot) } }, deps };
   Object.defineProperty(m, 'ship', { enumerable: false, value: { game: Object.keys(game).sort(), harness: Object.keys(tools).filter((p) => from[p] === 'harness').sort(), overlay: Object.keys(tools).filter((p) => from[p] === 'game').sort() } });
   return m;
 }
@@ -132,7 +135,7 @@ export function sourceLine(m) {
   if (!m) return 'unknown source';
   const one = (g) => (g ? `${g.branch === 'HEAD' ? 'detached' : g.branch} ${g.head.slice(0, 7)}${g.uncommitted ? ` +${g.uncommitted} uncommitted` : ''}` : 'not a git checkout');
   const H = m.layers.harness;
-  return `game ${m.layers.game.fp} (${one(m.layers.game.from ?? m.git)}) · harness ${H.fp} (${one(H.from ?? m.git)}${(H.overlay ?? []).length ? `, with ${H.overlay.length} policy files of the game tree` : ''}${(H.shadowed ?? []).length ? `; ${H.shadowed.length} harness files of the game tree NOT used` : ''})`;
+  return `game ${m.layers.game.fp} (${one(m.layers.game.from ?? m.git)}) · harness ${H.fp} (${one(H.from ?? m.git)}${(H.overlay ?? []).length ? `, with ${H.overlay.length} policy files of ${H.policiesFrom ? `${H.policiesFrom.branch} ${String(H.policiesFrom.head).slice(0, 7)}` : 'the game tree'}` : ''}${(H.shadowed ?? []).length ? `; ${H.shadowed.length} harness files of the game tree NOT used` : ''})`;
 }
 
 /** hash every file of a layer as it lies on disk under `root`, against a manifest: { ok, checked, missing, different } */
@@ -153,7 +156,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const opt = (k) => { const a = args.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : null; };
   if (!root || !existsSync(root)) { console.error('usage: source.mjs <game tree> [--harness=<tree>] [--ship=<new folder>] [--list] [--layer=game|harness]'); process.exit(2); }
   let m;
-  try { m = manifestOf(root, { harness: opt('harness') }); } catch (e) { console.error(`source.mjs: ${e.message}`); process.exit(1); }
+  try { m = manifestOf(root, { harness: opt('harness'), policies: opt('policies') }); } catch (e) { console.error(`source.mjs: ${e.message}`); process.exit(1); }
   if (opt('ship')) {
     // a new folder (never one that holds something): the manifest, and for each layer the list to copy and the list to check
     const dir = resolve(opt('ship'));
@@ -161,6 +164,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (readdirSync(dir).length) { console.error(`source.mjs: ${dir} is not empty: --ship takes a new folder`); process.exit(2); }
     const put = (name, text) => writeFileSync(join(dir, name), text, { flag: 'wx' });
     put('manifest.json', JSON.stringify(m));
+    put('policies.root', opt('policies') ? resolve(opt('policies')) : resolve(root));
     for (const k of ['game', 'harness', 'overlay']) put(`${k}.list`, m.ship[k].map((p) => `${p}\n`).join(''));
     for (const k of ['game', 'harness']) put(`${k}.sha256`, Object.entries(m.layers[k].files).map(([p, h]) => `${h}  ${p}\n`).join(''));
     put('game.fp', m.layers.game.fp); put('harness.fp', m.layers.harness.fp); put('deps.fp', m.deps);
