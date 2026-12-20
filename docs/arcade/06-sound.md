@@ -2,7 +2,9 @@
 
 Prompt 06 of the Tidewater package (version 3), by Claude Fable 5.2. Started 2026-12-09, cut off the same evening by a usage limit, resumed on 2026-12-20 on Lekan's instructions of that day, which take precedence over the brief where the two differ. Branch `game/06-sound` (from `game-keel-v1`). The research is its own record: `06-sound-research.md`.
 
-**One fact governs everything here: nobody has heard any of it.** I cannot hear. What follows is built, counted and measured; whether it is good is Lekan's to say, and section 8 is the list for his ears.
+**One fact governs everything here: nobody has heard any of it.** I cannot hear. What follows is built, counted, measured and, since the morning of 2026-12-20, played in the game by the playtest lab's policies; whether it is good is Lekan's to say, and section 8 is the list for his ears.
+
+**A second fact: twelve things were found wrong by measuring it and then by playing it** (section 7), **and the seven that mattered most were found only by playing it in the game** (items 6 to 12, and the butterfly's level in 6.3): no test and no scripted render had shown them. Every commit of this branch before `3306739` breaks the game when a craft is boarded with sound on.
 
 ## 1. What there is, in one screen
 
@@ -12,7 +14,7 @@ Prompt 06 of the Tidewater package (version 3), by Claude Fable 5.2. Started 202
 | The sounds | `public/audio/arcade/`: **195 sounds, 192 files, 10.7 MB**, Opus in Ogg at 48 kHz, with `manifest.json` and `CREDITS.md` written from the same records |
 | What answers what | 60 event types answered; 43 silent on purpose, each with its reason; six of the craft's and the world's states read every frame |
 | The page to listen on | `src/arcade/audio/listen/` (section 2) |
-| Tests | `npx tsx test/arcade.ts audio`: **201 checks in 6 files** |
+| Tests | `npx tsx test/arcade.ts audio`: **203 checks in 6 files** |
 | Labels | 125 engine, propeller and animal sounds: **0 authentic, 0 related, 125 approximation**, each saying what it is |
 
 ## 2. How to hear it
@@ -96,12 +98,12 @@ An engine here is not a loop that gets louder. Each aircraft has four or six *fa
 | Check | Result on `game/06-sound` | In a trial merge with 09, 01, 02, 03, 18 (with 04) and 05 |
 |---|---|---|
 | Types | pass | pass |
-| `test/arcade.ts audio` | 201 checks in 6 files | the same, and there the figures check runs against 04's real `ENGINES` and the craft check reads four craft, not two |
-| `test/arcade.ts` (every area) | 405 in 18 files | **2,610 in 71 files** (run again at `af5f688`) |
+| `test/arcade.ts audio` | 203 checks in 6 files | the same, and there the figures check runs against 04's real `ENGINES` and the craft check reads four craft, not two |
+| `test/arcade.ts` (every area) | 407 in 18 files | **2,612 in 71 files** (both run at the tip, `1c3df8e`, with its merge `764d7d2`) |
 | Golden signals | 23 of 23 | 23 of 23 |
-| Unit, controls, kick v2, local assets, flag list | pass (24 flags) | flag list regenerated: 56 |
+| Unit, controls, kick v2, local assets, flag list, every tool parses | pass (25 flags) | flag list regenerated: 57 |
 
-What the 201 hold, in words: the distance, air, pan and passing laws give textbook numbers; the tempo rule; **every sound the code can ask for has a file and every file is asked for**; every file is Opus at 48 kHz, the size its record says, inside -34 to -17 LUFS, with its loop inside it and no step at its join; the seven music layers are 708,923 samples each (32 beats at 130); three planted false labels are each caught; the engine model through a whole sortie never moves a layer by more than a tenth in a frame; each event of the feedback table starts its sound **in the call that hears it** (0 ms of scheduling); no event starts a sound twice; boarding and leaving each body returns the graph to exactly what it was; narration and the Pteranodon's voice say nothing by default; and **a thirty-one-minute soak** (five laps of dolphin, outing, a sortie in each aircraft with ghosts, both boats, both animals; 1,745 events, 2,663 sounds) ends every lap with the same 26 nodes, no voice left running, at most 119 sources at once, and an aircraft's decoded sound released when she is left. Added on 2026-12-20 after the runs in the game (section 7, items 6 to 9): a craft that answers `velocity()` the way every real craft does is read without a throw, and every craft's `velocity()` in the tree uses only what the handed vector has; every sound played once carries its measured rise; **every confirmation's body comes within 60 ms of its start** (all 41, every slice); the burst is started 177 ms into its file; the aircraft in hand is at her own level at 17, 31 and 37 m while another aircraft there is 1.7, 6.9 and 8.4 dB down; full power on the water for 45 s does not ease at all.
+What the 203 hold, in words: the distance, air, pan and passing laws give textbook numbers; the tempo rule; **every sound the code can ask for has a file and every file is asked for**; every file is Opus at 48 kHz, the size its record says, inside -34 to -17 LUFS, with its loop inside it and no step at its join; the seven music layers are 708,923 samples each (32 beats at 130); three planted false labels are each caught; the engine model through a whole sortie never moves a layer by more than a tenth in a frame; each event of the feedback table starts its sound **in the call that hears it** (0 ms of scheduling); no event starts a sound twice; boarding and leaving each body returns the graph to exactly what it was; narration and the Pteranodon's voice say nothing by default; and **a thirty-one-minute soak** (five laps of dolphin, outing, a sortie in each aircraft with ghosts, both boats, both animals; 1,745 events, 2,663 sounds) ends every lap with the same 26 nodes, no voice left running, at most 119 sources at once, and an aircraft's decoded sound released when she is left. Added on 2026-12-20 after the runs in the game (section 7, items 6 to 9): a craft that answers `velocity()` the way every real craft does is read without a throw, and every craft's `velocity()` in the tree uses only what the handed vector has; every sound played once carries its measured rise; **every confirmation's body comes within 60 ms of its start** (all 41, every slice); the burst is started 177 ms into its file; the aircraft in hand is at her own level at 17, 31 and 37 m while another aircraft there is 1.7, 6.9 and 8.4 dB down; full power on the water for 45 s does not ease at all.
 
 That soak runs on a counting stand-in for Web Audio in Node. It proves the code frees what it makes. It says nothing of what a browser does: 6.2 and 6.3 are for that.
 
@@ -281,7 +283,9 @@ Safari 26.5 and Chrome 159 on this Mac each decoded **195 of 195** files at 48 k
 
 ### 6.5 What was looked at, and what was listened to
 
-Looked at by me: two of the fourteen pictures. **Listened to by anyone: nothing.** The narration's words were checked by a speech recogniser on the box's CPU (all twelve generated clips transcribe word for word), which shows the words are there and not that they are well said.
+Looked at by me: three pictures (the S.6B's scripted sortie from outside; the M.C.72's sweep; the M.33's sortie played in the game, as it is now). **Listened to by anyone: nothing.** The narration's words were checked by a speech recogniser on the box's CPU (all twelve generated clips transcribe word for word), which shows the words are there and not that they are well said.
+
+For Lekan's ears, without starting anything, in the run folder's `evidence/`: `three-aircraft-from-the-game/` (each aircraft's sortie whole, her take-off, and twenty seconds of cruise and the full-power climb brought to one loudness); `sortie-from-the-game/` (the M.33's sortie as the sound was when she flew and as it is now); `played-in-the-game/` (the outing, the rowing, the two animals). All are the arcade's sound alone.
 
 ## 7. What measuring found (each of these was wrong, and is fixed)
 
@@ -303,19 +307,25 @@ Looked at by me: two of the fourteen pictures. **Listened to by anyone: nothing.
 
 ## 8. What only a person can judge
 
-Everything about how it sounds. The list, with what to listen for in each, is in `COORDINATION/HUMAN_TEST_ADDITIONS.md` (06-sound, 2026-12-20). The three I would hear first: **whether the three aircraft can be told apart with eyes shut, and whether they sound like engines at all** (they are synthesised); **whether the instant of unstick is heard**; **whether the music is something to swim to for ten minutes**.
+Everything about how it sounds. The list, with what to listen for in each, is in `COORDINATION/HUMAN_TEST_ADDITIONS.md` (06-sound, 2026-12-20: S1 to S18). The four I would hear first: **whether the three aircraft can be told apart with eyes shut, and whether they sound like engines at all** (they are synthesised; S18); **whether the instant of unstick is heard**, the M.C.72's most of all (S14); **whether the engine is right in cruise** now that it is 8 dB up, and whether a minute and a half of it is a drone (S13); **whether the music is something to swim to for ten minutes** (S10).
+
+And four judgements I made without ears, each of which could reasonably go the other way: how far the water sits under the engine (the instant of unstick against the engine on the run); starting a confirmation inside its sound (prompt, but is any now abrupt?); the butterfly's world brought down to the quietest in the game; the arcade's output closing when the page is hidden while Tidewater's own plays on.
 
 ## 9. Known limits and unresolved
 
-- **No in-game run had been measured when this was written** (6.3). So event-to-sound lateness in a real browser is known only as scheduling (0 ms in the code's own call) and not yet as rendered onset; node and memory growth are known only on the stand-in.
-- **The arcade's sound and Tidewater's own soundscape in one context has not been run by a harness** (its runs say `?noAudio`; a request to 09 is open). The two could sum to more than either: mine alone never passes -1 dB true peak.
-- **Every engine is an approximation.** Nobody who knows these engines has heard them.
+- **A device's delay is in none of the lateness figures.** They end at the browser's own estimate of its output. A loudspeaker, a television or a Bluetooth headset adds what it adds (often more than everything else here together), and a page cannot measure it.
+- **Not run since the changes they would test:** a sortie with both soundscapes on after the arcade's output was given 2.5 dB of room (the M.C.72 with the game's sound on is queued); anything at the game's full volume; the butterfly in the game after its world came down; the two animals for a verdict (their first runs have none: section 7, item 10).
+- **No ten-minute sortie.** The lab's sorties are four to five minutes; no policy flies for ten and I wrote none.
+- **A card that pauses the game has not been checked in a real browser** (only on the stand-in). Nor has 07's Sound sheet: its switches are read from the same settings the tests set, but nobody has moved one in the game.
+- **An aircraft keeps every loop of every family running** (most at no level) so that they stay locked to each other: 41 sources for the M.33, 47 for the S.6B, **80 for the M.C.72** (86 at most, 114 nodes). The box held 41 to 47 frames a second with it under load from other sessions; it has not been measured on a slow machine, and it is the first thing to change if it costs too much there (stop the loops more than two steps from the present speed and restart them in phase).
+- **The M.C.72 leaves the water less plainly than the other two** in the second tenth of a second (2.6 dB against 5.1 and 5.5); from a fifth of a second on she is as far down. I have not found what of hers is still in that band then.
+- **Every engine is an approximation.** Nobody who knows these engines has heard them. The exhaust's firing line could be followed in 20 to 45 % of frames only; the propeller's is where the mechanics put it.
 - **Luma is silent**: no usable recording of a bottlenose dolphin; the generated ones were held back.
-- **The firing line could be tracked in under half the frames** of a sweep (6.2).
-- **The scripted sequences are my reading of each owner's telemetry**, not recordings of it; real tapes replace them once runs are played (`make/tape.mjs`).
+- **The game sends the butterfly a gust about every five seconds** (05's): loud for a monarch even after its level came down. 05's to change, on Lekan's word.
+- **Tidewater's own soundscape was read, never changed.** Whether the arcade's music bed sits well over its sea (idle in the bay the arcade's output measured 5 dB over Tidewater's own; in a leap 12 dB) is for ears.
 - **Not built:** sounds for the float's moorings, the colony (08 is not started), `world:time` and `world:weather` (nobody publishes them), an offered sound for cockpit needles and covers (04 has not animated them), the murre (deferred), a phase lock of the music tighter than a few cents of lean toward the player's kicks.
 - The tempo rule cannot give every cadence an exact whole number of beats: at 54 kicks a minute the music asks for 60.
-- The Moanara world was not in the trial merge. The sound has no geography of its own except the place `temple`, which it reads by id.
+- **Not in the trial merge:** the Moanara world, 19's underwater ruins (so `deep:touch` has never sounded in a page), 07's interface. The sound has no geography of its own except the place `temple`, which it reads by id.
 
 ## 10. ElevenLabs
 
@@ -340,8 +350,9 @@ All are deterministic (fixed seeds) except what ElevenLabs returns. Masters (231
 
 | | |
 |---|---|
-| Run record, progress, evidence | `~/Downloads/Context Dumps/2026-12-20/Tidewater 06 Sound run - resumed (2026-12-20)/` (the first day's: `2026-12-09/Tidewater 06 Sound run (2026-12-09)/`, left as it was) |
-| Renders, measurements, pictures | box `~/tidewater-store/work/06-sound/trial-20261220/` (`renders` to `renders-5`, `renders-5x`, `measure-2` to `-5`, `pictures-5`); copies of the pictures and round five's numbers in the run folder |
-| The trial worktree | `/Users/lekan/Dev/tidewater-game/06-sound-trial-20261220` (detached; merges of 09, 01, 02, 03, 18, 05 into 06; nothing committed to any branch) |
+| Run record, progress, evidence | `~/Downloads/Context Dumps/2026-12-20/Tidewater 06 Sound run - resumed (2026-12-20)/` (the first day's: `2026-12-09/Tidewater 06 Sound run (2026-12-09)/`, left as it was). `evidence/`: the audio for Lekan's ears, each run's sound record and the lab's report, pictures, measurements, the decode results |
+| Every run played in the game | box `~/tidewater-store/work/06-sound/trial-20261220/play/` (a folder for each run, its `.sound.json`, its tape, and from 08:35 its `.chunks.ndjson`); `log/` (each play, each chain, each copy into the served tree) |
+| Renders, measurements, pictures | box `~/tidewater-store/work/06-sound/trial-20261220/` (`renders` to `renders-5`, `renders-5x`; `measure-2` to `measure-8`, `measure-tape-2` to `-4`; `pictures-5`, `pictures-tape`). From round six on the rendered sound itself is in memory-backed `/dev/shm/tw-sound-06/` (it empties at a restart; every file there can be rendered again from a tape or a sequence), because the store is over its limit |
+| The trial worktree | `/Users/lekan/Dev/tidewater-game/06-sound-trial-20261220` (detached; merges of 09, 01, 02, 03, 18, 05 into 06; nothing committed to any branch). Its copy on the box: `trial-20261220/checkout/`, served on 127.0.0.1:5466; `checkout/.synced-from` names what is served; `stage-*/` are the copies that went into it |
 | Runners-up | `src/arcade/audio/listen/candidates/` (not in Git) |
 | Coordination | `COORDINATION/STATUS/06-sound.md`, `DECISIONS.md`, `REQUESTS.md`, `LEKAN.md`, `HUMAN_TEST_ADDITIONS.md`, all dated 2026-12-20 |
