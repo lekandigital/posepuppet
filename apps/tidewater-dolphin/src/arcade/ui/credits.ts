@@ -24,7 +24,7 @@ export function creditGroups(arcade: Arcade): CreditsData['groups'] {
     rows: [
       { what: 'Glass: Original Tidewater', who: 'After two of Lekan\'s own glass experiments, E5 and E7 (aero-twitter-glass-lab).' },
       { what: 'Glass: Astra and Enhanced', who: 'Lekan\'s Astra material: the GPT-6.3 Astra Twitter-style result in Zestier Breeze (lekandigital/zestier-breeze, 3b61c4a), ported to this game\'s renderer.' },
-      { what: 'Typefaces', who: 'Inter (Rasmus Andersson), Fraunces (Undercase Type), JetBrains Mono (JetBrains): SIL Open Font License 1.1.' },
+      { what: 'Typefaces', who: 'None is shipped with the game: it is set in what the computer has. Where they are installed it uses Inter (Rasmus Andersson), Fraunces (Undercase Type) and JetBrains Mono (JetBrains); otherwise the system\'s own sans, serif and monospace.' },
     ],
   });
   return groups;

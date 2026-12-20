@@ -135,7 +135,7 @@ for (const bg of bgs) {
     for (const R of regions) {
       const [x0, y0, x1, y1] = R.rect, w = x1 - x0, h = y1 - y0;
       let s = 0, n = 0, worst = 0, sr = 0, sg = 0, sb = 0;
-      const z = 3, gap = 6;
+      const z = w * h > 150000 ? 1 : 3, gap = 6; // (a large pane at its own size: three times would be tens of megabytes)
       const c = document.createElement('canvas'); c.width = (w * z) * 3 + gap * 2; c.height = h * z;
       const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
       g.drawImage(A, x0, y0, w, h, 0, 0, w * z, h * z);

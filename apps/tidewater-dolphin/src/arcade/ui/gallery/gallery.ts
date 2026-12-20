@@ -43,7 +43,9 @@ const qs = new URLSearchParams(location.search);
 const html = document.documentElement;
 const BOARDS = ['parity', 'seed', 'materials', 'play', 'event', 'result', 'air', 'prompt', 'craft', 'stand', 'lost', 'framing', 'today', 'today-body', 'ending', 'ending-keel', 'log', 'log-keel', 'menu', 'bodies', 'help', 'keys', 'gear', 'notice', 'plain', 'credits', 'figures'] as const;
 type Board = typeof BOARDS[number];
-const BACKDROPS = ['surf', 'dark', 'coast', 'ruins', 'sun'];
+// (temple: the colonnade of the drowned temple, a frame of this game taken with tools/arcade/shot.mjs on 2026-12-20; ruins: an earlier
+// stand-in of rocks under water, kept because Original Tidewater's reference captures were frozen over it)
+const BACKDROPS = ['surf', 'dark', 'coast', 'ruins', 'temple', 'sun'];
 
 const board = (BOARDS as readonly string[]).includes(qs.get('board') ?? '') ? (qs.get('board') as Board) : 'materials';
 const theme = qs.get('theme') === 'dark' ? 'dark' : 'light';
