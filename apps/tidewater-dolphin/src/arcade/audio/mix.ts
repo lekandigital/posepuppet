@@ -27,11 +27,13 @@ export const MIX = {
   offer: -31, accept: -27, small: -28, page: -32, lap: -24, pylon: -30, ten: -26, board: -28,
   // ---- music (music bus): the bed is always there; the layers enter with the surge
   bed: -31, ripple: -30, swell: -28, surge: -27, phase: -30,
-  // ---- the aircraft on the water (air). The water sits UNDER the engine at full power: a sortie played in the game
-  // and rendered from its own telemetry (2026-12-20) measured the water alone after the touch 3.7 dB over the engine
-  // at full power in the climb, so on the take-off run spray hid the engine it should have been under. Wash, spray
-  // and slaps came down 3 to 4 dB; the step at unstick is still 5 dB or more (make/measure.py unstick).
-  hullLap: -34, wash: -26, spray: -24, slap: -24, touch: -19, touchHard: -15, mishap: -14, shed: -21,
+  // ---- the aircraft on the water (air). Two things pull against each other here, and both were measured on a sortie
+  // played in the game and rendered from its own telemetry (2026-12-20). The engine must not be lost under the water
+  // on the take-off run: at -23 / -20 / -22 the water alone after the touch was 3.7 dB over the engine at full power.
+  // And the instant she leaves the water must be heard, which is the water stopping: at those levels the spray band
+  // fell 8.6 dB in a tenth of a second; 3 to 4 dB lower it fell 5.7, and only 3.0 for the M.C.72, whose engines fill
+  // that band. The second is the thing asked for first, so the water is 1 to 2 dB under where it began, not 3 to 4.
+  hullLap: -34, wash: -24.5, spray: -22, slap: -23, touch: -19, touchHard: -15, mishap: -14, shed: -21,
   // ---- wind (air): the first thing heard to change in a dive, the last thing left when the engine stops
   // (from outside it was 6 dB under the cockpit's and a closed-throttle glide measured -36 LUFS, nearly nothing: now 3 under)
   windCockpit: -25, windOutside: -28, windWing: -26, gust: -29,

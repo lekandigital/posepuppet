@@ -162,6 +162,7 @@ The probe was itself checked against 64 sounds whose onset is known, in Chrome 1
 | `bird-pteranodon-a` 07:54 | `c352a0e` | none: the harness could not write the run's record (item 10) | clean, 181 s. 62 wing strokes, each timed: at the output 62 ms (median), worst 81. No voice (off by default). Music: the bed alone |
 | `row-outing-b` 08:01 | `241d4dd` | **PASS**: boarded, rowed out and back, stepped off | clean. 26 strokes, every catch, release and confirmation timed: below |
 | `bird-butterfly-a` 08:04 | `8510b26` | none (as the Pteranodon's) | clean, 181 s. The only sounds started: 35 gusts and the boarding. No flutter (the camera was never within 0.6 m). Six sources at the start and at the end |
+| `tw-fly-c` 08:35 | `08190db` | **PASS**: the same sortie, on the mix as it is now (263 s, 46.9 fps) | clean. 30 confirmations, all timed, **to the body: 46 ms (median), 75 worst**; the first run with the probe's bulk sent to the receiver (52 chunks, 3.3 MB; the lab's record written, no sample file) |
 | `cur-outing-a` 08:27 | `8510b26` | **PASS**: a whole outing from the standing start to the ending, by body (457 s, four events finished, 48.7 fps) | clean. **400 confirmations, all timed**: below. Narration said nothing (off by default). The music ended with the outing |
 
 The two verb runs that failed did so on the policy's own rule that every cue of the *game* comes within 150 ms, which it counts in frames; at 25 and 43 frames a second on a shared box a frame is 24 to 40 ms. The same policy passed at 58. Nothing of the sound is in that verdict.
@@ -178,7 +179,7 @@ The two verb runs that failed did so on the policy's own rule that every cue of 
 
 And through a whole outing (`cur-outing-a`, 400 confirmations): 366 kicks, 45 ms to the body at the median, 59 at worst; the tier bells 48 / 56; the trial's steps 47 / 52; an offer 45 to 50 / 52; a place 49 / 51; a mark 48 / 50. All 400: at the output 44.7 ms (median), 50.8 at the 95th, 58.6 worst. One phrase of progress (the tide kept) swells for 122 ms by its nature and is not a confirmation.
 
-In `tw-fly-b`: `craft:takeoff` to the last light skip 49 ms at the output; `craft:alight` to the touch 42 ms; the starter 76 ms; the catch 191 ms (its file's silent head, since removed).
+The aircraft's own moments, to the body, in `tw-fly-c`: **`craft:takeoff` to the last light skip 55 ms; `craft:alight` to the touch 64 ms**; the starter and the catch 55 ms (in `tw-fly-b`, before confirmations started at their body, the catch was 191 ms: its file's silent head); boarding 75 ms; stepping off 57 ms.
 
 **Voices, nodes and memory in a real browser** (probes every five seconds):
 
@@ -212,6 +213,31 @@ Every shot that started ended (174 of 174 in the sortie; 506 of 507 in the outin
 On this telemetry, now: **the band where wash and spray live falls 5.7 dB within a tenth of a second of `craft:takeoff`** (wash 0.75 and spray 0.9 to exactly 0, no water sound in the air) and rises 24.9 dB at the touch. **The propeller's second harmonic sits 2.3 cents (median) from `rpm / 60 x blades x 2` through the run, the climb and the cruise** (95 % within 7 cents; followed in 87 % of frames); the firing line 3.3 cents at the median where it could be followed (38 % of frames). 0.002 % of samples reach the safety's bend. I looked at the picture of this render: the kicks; the lines rising through broadband water on the run; a step down in the broadband at take-off; the lines falling to a steady set at the throttle change and holding for 95 seconds; the touch as a broadband burst; the taxi.
 
 **This is a four-minute sortie, not ten:** the policy flies out four kilometres and back. The half hour is the soak, below.
+
+**The outing, the rowing and the two animals, rendered the same way from their own runs** (`08190db`; the butterfly before its levels came down):
+
+| Run | Seconds | Integrated LUFS | Loudest 3 s | True peak dB | Clipped |
+|---|---|---|---|---|---|
+| A whole outing as the dolphin (`cur-outing-a`) | 458 | -22.5 | -20.4 | -6.4 | 0 |
+| Rowing the scull out and back (`row-outing-b`) | 82 | -23.8 | -22.0 | -5.2 | 0 |
+| The Pteranodon, free flight (`bird-pteranodon-a`) | 182 | -23.2 | -19.0 | -1.0 | 0 |
+| The butterfly, free flight (`bird-butterfly-a`) | 183 | **-21.1** | -19.3 | -7.4 | 0 |
+
+The butterfly's three minutes were the loudest of the four, over the dolphin's whole outing: the game sends it a gust about every five seconds (35 in this run; the scripted minute had one) and the breeze sat beside Tidewater's own wind. "Near silent" it was not. The place, the breeze, the gusts and the wings came down 4 to 6 dB after this (`e8f242b`); the scripted minute on the listening page measures the result, the game's has not been rendered again. The Pteranodon's peak is its vault, the one sound here that reaches the safety's bend (0.012 % of samples).
+
+**The game's sound ON: the controls, in a real browser** (`make/harness/sound-controls.mjs`, 08:45 EST, `08190db`; the lab's Tidewater adapter with `noAudio` left out and a meter on every connection to a destination). All eight checks pass:
+
+| | Measured |
+|---|---|
+| One AudioContext was made, and the arcade's sound is in it | one context, Tidewater's own, **at 44.1 kHz** (the files are 48 kHz: this is the resampled path, and nothing faulted); `own: false` |
+| What reaches the loudspeakers | two things: Tidewater's limiter and the arcade's output. Idle in the bay, ten seconds after the click: the arcade's -39 dB RMS, Tidewater's -45 |
+| Mute (the M key's own function) | both to silence; back within 1.2 dB |
+| The master volume at 0.5, then back | both down (the arcade's 6.9 dB, Tidewater's 4.8, the bay moving meanwhile), both back |
+| The page hidden, then shown | the arcade's output closes (Tidewater's own goes on: it does not close when hidden); it opens again within 2 dB |
+| Peaks | none over full scale; the loudest second -19.6 dBFS |
+| Faults | none of the sound's; the page threw nothing |
+
+Not in that check: a card that pauses the game (the sound's hold is reached through the game's frame; it is tested on the stand-in), and a real device.
 
 ### 6.4 Which browsers decode the files
 
