@@ -265,10 +265,12 @@ export class Fleet {
 	candidate( c, swimming ) {
 
 		const q = c.pose();
-		let x = q.x, z = q.z;
-		// a big craft supplies its own boarding point: the aircraft's dock-facing float
-		if ( c.boardAt ) { c.boardAt( _v ); x = _v.x; z = _v.z; }
-		return { id: c.id, x, y: q.y, z, psi: q.psi, span: c.boardSpan ?? 0, radius: c.boardRadius + ( swimming ? 2 : 0 ) };
+		let x = q.x, y = q.y, z = q.z;
+		// a big craft supplies its own boarding point: the aircraft's dock-facing float.
+		// (A flying animal's is on the water, while it sits on a cliff or a lighthouse's rail: it is boarded at its
+		// boarding point's HEIGHT too, or its own height puts it out of every swimmer's reach. kernel(request), 05.)
+		if ( c.boardAt ) { c.boardAt( _v ); x = _v.x; z = _v.z; if ( c.kind === 'bird' ) y = _v.y; }
+		return { id: c.id, x, y, z, psi: q.psi, span: c.boardSpan ?? 0, radius: c.boardRadius + ( swimming ? 2 : 0 ) };
 
 	}
 
