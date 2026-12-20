@@ -28,7 +28,9 @@ import { launch, environment } from '../lib/browser.mjs';
 import { installMirror } from './fly-mirror.mjs';
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-const opt = (name) => { const a = process.argv.find((x) => x.startsWith('--' + name)); return a ? (a.includes('=') ? a.split('=')[1] : true) : null; };
+// (everything after the FIRST equals sign is the value: --flags=m33Livery=porco-rosso was cut at the second, the page
+// was given "m33Livery" with no value, and every flight asked for in the red M.33 before 2026-12-20 08:30 flew the blue one)
+const opt = (name) => { const a = process.argv.find((x) => x === '--' + name || x.startsWith('--' + name + '=')); return a ? (a.includes('=') ? a.slice(a.indexOf('=') + 1) : true) : null; };
 const out = args[0] ?? '.local/wt';
 const base = args[1] ?? 'http://127.0.0.1:5318';
 const plane = args[2] ?? 'm33';
@@ -45,8 +47,8 @@ const page = await context.newPage();
 const errors = [], notes = [];
 page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text().slice(0, 200)); });
-const missing = [];
-page.on('response', (r) => { if (r.status() >= 400) missing.push(`${r.status()} ${r.url().replace(/^https?:\/\/[^/]+/, '')}`); });
+const missing = [], models = [];
+page.on('response', (r) => { const u = r.url().replace(/^https?:\/\/[^/]+/, ''); if (r.status() >= 400) missing.push(`${r.status()} ${u}`); else if (/\/models\/arcade\/[^/]+\.glb/.test(u)) models.push(u.replace(/^.*\/models\/arcade\//, '')); });
 const t0 = Date.now();
 const note = (s) => { const t = ((Date.now() - t0) / 1000).toFixed(1); notes.push({ t: Number(t), note: s }); console.log(`  [${t}s] ${s}`); };
 const wait = (ms) => page.waitForTimeout(ms);
@@ -70,7 +72,9 @@ if (video) {
 
 let result = { plane, preset, piece, profile, ok: false };
 try {
-  await page.goto(`${base}/?noAudio&noCamera&noSave${piece === 'lock' ? '' : '&flyHarness'}${opt('nodebug') ? '' : '&flyDebug'}&flyMode=${preset}&flyProfile=${profile}${piece === 'classic' ? '&flyControls=classic' : ''}${opt('flags') ? '&' + opt('flags') : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  const address = `${base}/?noAudio&noCamera&noSave${piece === 'lock' ? '' : '&flyHarness'}${opt('nodebug') ? '' : '&flyDebug'}&flyMode=${preset}&flyProfile=${profile}${piece === 'classic' ? '&flyControls=classic' : ''}${opt('flags') ? '&' + opt('flags') : ''}`;
+  result.url = address;
+  await page.goto(address, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction('!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui && window.__ARCADE && window.__FLIGHT)', null, { timeout: 15 * 60 * 1000, polling: 500 });
   await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 90000 }).catch(() => {});
   await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
@@ -361,6 +365,14 @@ if (video && existsSync(frames)) {
   try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '10', '-i', `${frames}/f%05d.jpg`, '-vf', 'scale=960:-2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30', '-pix_fmt', 'yuv420p', `${out}/flight.mp4`]); result.video = `${out}/flight.mp4`; }
   catch (e) { result.videoError = String(e.message || e).slice(0, 200); }
   rmSync(frames, { recursive: true, force: true });
+}
+// which aircraft file the page really asked for, and whether a finish that was asked for is the one that was loaded
+{
+  const want = /[?&]m33Livery=porco-rosso(&|$)/.test(result.url || '') && plane === 'm33' ? 'm33-porco-rosso.glb' : `${plane}.glb`;
+  result.models = [...new Set(models)].filter((m) => m.startsWith(plane));
+  result.livery = { wanted: want, loaded: result.models.includes(want) };
+  if (!result.livery.loaded && result.models.length) { result.ok = false; result.liveryError = `asked for ${want}; the page loaded ${result.models.join(', ')}`; }
+  try { result.build = JSON.parse(await (await fetch(`${base}/wt-build.json`)).text()); } catch { /* a worktree served as it stands has none */ }
 }
 writeFileSync(`${out}/result.json`, JSON.stringify(result, null, 1));
 console.log(JSON.stringify({ ...result, notes: undefined }, null, 1));

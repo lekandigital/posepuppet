@@ -4,7 +4,8 @@
 //
 //   node tools/playtest/policies/wt-analyze.mjs <run dir | trace.json>                 one run's figures
 //   node tools/playtest/policies/wt-analyze.mjs <run A> <run B> [--same-hand]          two runs side by side; with
-//        --same-hand also how far apart the two aircraft were, frame for frame (the same flight with and without C held)
+//        --same-hand also how far apart the two aircraft were, frame for frame (the same flight with and without C held);
+//        with --stretch=<mark>,<mark> the two are laid together at the first mark and compared to the second
 //
 // Every figure is of what was DRAWN, frame by frame. None is a frame rate: the virtual clock has none.
 
@@ -197,11 +198,35 @@ export function sameHand(a, b) {
   return { framesCompared: n, framesA: a.rows.length, framesB: b.rows.length, farthestApartM: r(pos, 4), atSeconds: at >= 0 ? a.rows[at][C.t] : null, mostAttitudeDifferenceDeg: r(ang / DEG, 4), mostAimDifferenceDeg: r(aim / DEG, 4), firstDifferenceAtSeconds: firstDiff >= 0 ? a.rows[firstDiff][C.t] : null };
 }
 
+/**
+ * Two runs of the same hand over one stretch of the flight, laid together at a mark both carry (the frame numbers of
+ * two runs cannot be compared after the take-off run: the sea's height reaches the page at a moment that depends on
+ * the card, so she leaves the water a few frames apart). From the mark `from` to the mark `to`: how far she went and
+ * how her heading, pitch, bank and aim changed, in each run, measured from where each was AT the mark.
+ */
+export function sameStretch(a, b, from, to) {
+  const C = Object.fromEntries(a.columns.map((c, i) => [c, i]));
+  const at = (t, what, nth = 0) => { const m = (t.marks || []).filter((x) => x.what === what)[nth]; return m ? Math.min(m.i, t.rows.length - 1) : -1; };
+  const a0 = at(a, from), a1 = at(a, to), b0 = at(b, from), b1 = at(b, to);
+  if (a0 < 0 || a1 < 0 || b0 < 0 || b1 < 0) return { error: `a mark is missing: ${from}, ${to}` };
+  const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
+  // (each run in its own frame at the mark: along her heading then, to her left, up)
+  const rel = (t, i0, i) => { const r0 = t.rows[i0], r = t.rows[i], ps = r0[C.psi], dx = r[C.sx] - r0[C.sx], dz = r[C.sz] - r0[C.sz]; return { along: dx * Math.sin(ps) + dz * Math.cos(ps), left: dx * Math.cos(ps) - dz * Math.sin(ps), up: r[C.sy] - r0[C.sy], psi: wrap(r[C.psi] - ps), theta: r[C.theta], phi: r[C.phi], aimPsi: wrap(r[C.aimPsi] - r0[C.aimPsi]), aimElev: r[C.aimElev] - r0[C.aimElev], t: r[C.t] - r0[C.t] }; };
+  const n = Math.min(a1 - a0, b1 - b0);
+  let apart = 0, head = 0, bank = 0, aim = 0, atS = 0;
+  for (let k = 0; k <= n; k++) { const x = rel(a, a0, a0 + k), y = rel(b, b0, b0 + k); const d = Math.hypot(x.along - y.along, x.left - y.left, x.up - y.up); if (d > apart) { apart = d; atS = x.t; } head = Math.max(head, Math.abs(wrap(x.psi - y.psi))); bank = Math.max(bank, Math.abs(x.phi - y.phi)); aim = Math.max(aim, Math.hypot(wrap(x.aimPsi - y.aimPsi), x.aimElev - y.aimElev)); }
+  const ea = rel(a, a0, a0 + n), eb = rel(b, b0, b0 + n);
+  const start = { speedA: r(a.rows[a0][C.V], 1), speedB: r(b.rows[b0][C.V], 1), bankADeg: r(a.rows[a0][C.phi] / DEG, 1), bankBDeg: r(b.rows[b0][C.phi] / DEG, 1) };
+  return { from, to, frames: n, seconds: r(ea.t, 1), atTheMark: start, farthestApartM: r(apart, 2), afterSeconds: r(atS, 1), wentM: { a: r(Math.hypot(ea.along, ea.left, ea.up), 1), b: r(Math.hypot(eb.along, eb.left, eb.up), 1) }, mostHeadingDifferenceDeg: r(head / DEG, 2), mostBankDifferenceDeg: r(bank / DEG, 2), mostAimDifferenceDeg: r(aim / DEG, 3), aimTurnedDeg: { a: r(Math.hypot(ea.aimPsi, ea.aimElev) / DEG, 3), b: r(Math.hypot(eb.aimPsi, eb.aimElev) / DEG, 3) } };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const files = process.argv.slice(2).filter((x) => !x.startsWith('--'));
   if (!files.length) { console.error('usage: wt-analyze.mjs <run dir | trace.json> [<another>] [--same-hand]'); process.exit(2); }
   const T = files.map(load);
   const out = T.map((t, k) => ({ run: files[k], cadence: t.cadence, real: !!t.real, build: t.build && (t.build.id || t.build), ...summarize(t, { real: !!t.real }) }));
   if (T.length === 2 && process.argv.includes('--same-hand')) out.push({ sameHand: sameHand(T[0], T[1]) });
+  const st = process.argv.find((x) => x.startsWith('--stretch='));
+  if (T.length === 2 && st) { const [from, to] = st.slice(10).split(','); out.push({ sameStretch: sameStretch(T[0], T[1], from, to) }); }
   console.log(JSON.stringify(out.length === 1 ? out[0] : out, null, 1));
 }

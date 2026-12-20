@@ -152,7 +152,10 @@ cd "$W/trees/'"$id"'" || exit 1
 [ -z "'"${WT_TOOLS:-}"'" ] || cd "$W/toolsets/'"${WT_TOOLS:-}"'" || exit 1
 S="$W/servers/'"$id"'"
 [ -f "$S.port" ] && export FLY_URL="http://127.0.0.1:$(cat "$S.port")" TIDEWATER_URL="http://127.0.0.1:$(cat "$S.port")"
-export TMPDIR="$W/tmp/'"$id"'"; mkdir -p "$TMPDIR"
+# (the throwaway profile of the browser is made under TMPDIR and holds a socket, whose whole path may be 107
+# characters: the folder is a short number made from the name of the copy, never the name itself; a copy named
+# final-e8cefde-073405 was one character too many and Chrome would not start)
+export TMPDIR="$W/tmp/$(printf %s "'"$id"'" | cksum | cut -d" " -f1)"; mkdir -p "$TMPDIR"
 export WT_BUILD="'"$id"'"
 '"$*" ;;
   fetch)
