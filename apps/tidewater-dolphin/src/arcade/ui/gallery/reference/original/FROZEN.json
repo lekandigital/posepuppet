@@ -1,0 +1,10 @@
+{
+ "what": "Original Tidewater: the stylesheets that define it, as they stood when the reference captures in this folder last matched",
+ "recorded": "2026-12-20T08:39:02.555Z",
+ "files": {
+  "tokens.css": "7559debd7d88417cda0e509d1b9d5bef95a8ccb6fe715548b9e64dac5f429f01",
+  "glass.css": "e6a957dd45aa02ba6fe31c6b064fa48722a1cbab03ca413486b229805ac94993",
+  "play.css": "6d724def4837c74d72ec07026e6302479a977881f10d4087dbf2a409e0a09da3",
+  "cards.css": "4136140e286966d0c57541dc0bfc0e022eb87fc112ac4f933ceed0c964a32fb5"
+ }
+}

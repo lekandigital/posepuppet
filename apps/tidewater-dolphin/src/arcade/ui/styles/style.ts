@@ -21,14 +21,8 @@
 
 import { AstraCompositor, type EngineLike } from '../astra/compositor';
 
-export type GlassStyle = 'original' | 'astra' | 'enhanced';
-export const GLASS_STYLES: GlassStyle[] = ['original', 'astra', 'enhanced'];
-export const isGlassStyle = (s: unknown): s is GlassStyle => s === 'original' || s === 'astra' || s === 'enhanced';
-
-/** pure: which style, from everything that has a say */
-export function resolveGlass(o: { override: GlassStyle | null; flag: GlassStyle | null; choice: GlassStyle | null }): GlassStyle {
-  return o.override ?? o.flag ?? o.choice ?? 'original';
-}
+import { resolveGlass, type GlassStyle } from '../logic/glassStyle';
+export { GLASS_STYLES, isGlassStyle, resolveGlass, type GlassStyle } from '../logic/glassStyle';
 
 export interface GlassStyleOptions {
   root: HTMLElement;
