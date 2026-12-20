@@ -985,7 +985,9 @@ export class SwimSim {
     s.pitch += intent.pitch * SIM.PITCH_RATE * dt;
     if (Math.abs(intent.pitch) < 0.15 || intent.autopilot) s.pitch -= s.pitch * levelK * dt;
     s.pitch = clamp(s.pitch, -SIM.PITCH_MAX, SIM.PITCH_MAX);
-    if (deep && s.pitch > -DEEP_SIM.FLARE_UP_MAX) {
+    // (Only while the descent is deliberate or the body is in the deep layer, and for RELAX_S after: with nothing
+    // asked, the nose is never touched, so ordinary swimming over a shelving bed or up a beach is what it was.)
+    if (deep && deep.relax > 0 && s.pitch > -DEEP_SIM.FLARE_UP_MAX) {
       // the flare: as the water under the body runs out the nose may point down only in proportion, so
       // a held dive ends level along the bed (and follows it down a slope) instead of nose first in the sand
       // At the skimming line itself the nose may point as far down as the bed ahead falls away (and must

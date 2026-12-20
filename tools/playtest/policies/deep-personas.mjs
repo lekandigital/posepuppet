@@ -171,7 +171,7 @@ const DIVER = function (s, t, mem, P, G) {
   if (mem.awayUntil && t < mem.awayUntil && leg.hold === undefined && leg.press === undefined) { turn = mem.awaySide * 1.2; swim = 1; }
   // near the surface the climb is eased off, so that coming up is not a leap (holding the climb through the surface
   // is the old breach, as it always was)
-  if (pitchWant !== null && pitchWant < 0 && s.y > -5 && !leg.climb) pitchWant = Math.max(pitchWant, -0.35 * Math.min(1, (-s.y - 1.2) / 3.8));
+  if (pitchWant !== null && pitchWant < 0 && s.y > -6 && !leg.climb) pitchWant = Math.max(pitchWant, -0.2 * Math.min(1, Math.max(0, (-s.y - 1.4) / 4.6)));
 
   const steerSign = s.steer ?? 1;
   if (keys) {

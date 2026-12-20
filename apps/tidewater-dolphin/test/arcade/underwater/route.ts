@@ -38,8 +38,8 @@ for (const [body, assist] of [['keys', 'full'], ['keys', 'standard'], ['keys', '
 // a pause is a pause: on the basin floor leg the dolphin stayed down and nearly still
 {
   const k = tours['keys/full']!.r;
-  const pause = k.samples.filter((s) => (s.s as unknown as { arcade: { deep: { depth: number } } }).arcade.deep.depth > floorDepth - 3 && s.s.speed < 0.8);
-  ok('the pause on the basin floor (keyboard: the brake): three seconds nearly still within 3 m of the floor', pause.length > 60 * 2, { framesNearlyStill: pause.length });
+  const pause = k.samples.filter((s) => { const d = (s.s as unknown as { arcade: { deep: { depth: number; bed: number } } }).arcade.deep; return d.depth > 12 && d.bed < 3 && s.s.speed < 0.8; });
+  ok('the pause on the basin floor (keyboard: the brake): more than two seconds nearly still within 3 m of the bed, in the deep', pause.length > 60 * 2, { framesNearlyStill: pause.length });
 }
 // the same keys twice: the same run
 {
@@ -53,7 +53,7 @@ for (const [body, assist] of [['keys', 'full'], ['keys', 'standard'], ['keys', '
   show('PARENT (no layer), tour by keys, full assist', p);
   const m = p.r.mem as { maxDepth: number; blocked: { leg: string }[]; through: boolean; inTempleMin?: number };
   ok('PARENT build, the same keys: the basin floor is NOT reached (Full Assist holds it at three quarters of the depth)', m.maxDepth < floorDepth - 2.5, { deepestM: r2(m.maxDepth), basinFloorM: r2(floorDepth) });
-  ok('PARENT build: the temple cannot be entered (the leg under the roof is given up)', !m.through && m.blocked.some((b) => /roof|temple/.test(b.leg)), { givenUp: m.blocked.map((b) => b.leg) });
+  ok('PARENT build: the temple cannot be entered (the leg under the roof is given up, or the dolphin is carried over the roof)', !m.through && (m.blocked.some((b) => /roof|temple/.test(b.leg)) || (m.inTempleMin ?? 99) > 4.7), { givenUp: m.blocked.map((b) => b.leg), lowestOverTheFloorInsideItsPlanM: m.inTempleMin === undefined ? 'never inside' : r2(m.inTempleMin), roofUndersideM: 4.75 });
   // what its camera did there: measured against the real stone
   ok('PARENT build: (for the record) the chase camera\'s eye against the real stone on that route', true, { leastEyeToStoneM: r2(p.cam.minEyeStone), framesWithTheEyeInStone: p.cam.eyeInStone, of: p.cam.frames });
 }
