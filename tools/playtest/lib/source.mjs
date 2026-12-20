@@ -107,7 +107,9 @@ export function manifestOf(root, { harness = null, policies = null } = {}) {
     // a file the two trees hold differently is "shadowed" only when the GAME tree changed it since the two parted
     // (the harness tree changing its own files is what a harness is for)
     let base = null;
-    try { base = execFileSync('git', ['-C', hroot, 'merge-base', 'HEAD', execFileSync('git', ['-C', proot, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* no common history known: every difference is listed */ }
+    // (asked of the POLICIES' tree, which is a git checkout of the same repository; the harness may be a frozen copy
+    // outside git that only knows the commit it was made from)
+    try { const hh = gitOf(hroot); base = hh ? execFileSync('git', ['-C', proot, 'merge-base', hh.head, 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() : null; } catch { /* no common history known: every difference is listed */ }
     for (const [p, f] of Object.entries(layerOf(proot, (q) => q.startsWith('tools/playtest/')))) {
       const policy = p.startsWith('tools/playtest/policies/');
       if (policy || !tools[p]) { if (!tools[p] || tools[p].sha !== f.sha) overlay.push(p); tools[p] = f; from[p] = 'game'; }
