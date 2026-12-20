@@ -53,7 +53,10 @@ function flySortie(top: number): (t: number) => Fly {
     kmh += (vWant - kmh) * (1 - Math.exp(-dt / 1.2));
     const onRun = t >= P.run && t < P.unstick, x = ramp(t, P.run, P.unstick);
     const planing = air ? 0 : onRun ? ramp(x, 0.45, 0.8) : t >= P.touch ? 1 - ramp(t, P.touch, P.touch + 3) : 0;
-    const spray = air ? 0 : onRun ? Math.sin(Math.PI * Math.min(1, x * 1.15)) ** 0.7 : t >= P.touch ? 0.8 * (1 - ramp(t, P.touch, P.touch + 4)) : t >= P.taxi && engine ? 0.08 : 0;
+    // spray as the game gives it (a sortie played in the game, tw-fly-b: 0.9 in the second before she lifted, with the
+    // wash at 0.75). The first version let it fall to nothing before unstick, which understated the step these
+    // sequences are there to show.
+    const spray = air ? 0 : onRun ? 0.9 * ramp(x, 0.08, 0.55) : t >= P.touch ? 0.9 * (1 - ramp(t, P.touch + 1, P.touch + 6)) : t >= P.taxi && engine ? 0.08 : 0;
     const load = !engine ? 0 : air ? (t < P.cruise ? 0.9 : 0.5) * power : Math.min(1, power * 1.05);
     const height = air ? (t < P.cruise ? lerp(0, 120, ramp(t, P.unstick, P.cruise)) : t < P.approach ? 120 : lerp(120, 0, ramp(t, P.approach, P.touch))) : 0;
     rows.push({ engine, starting, rev, power, load, mode: air ? 'air' : 'water', kmh, planing, spray, height });
