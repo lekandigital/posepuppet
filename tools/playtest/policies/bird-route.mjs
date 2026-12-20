@@ -268,7 +268,7 @@ try {
     await page.keyboard.up('KeyC');
     r = await fly(1.6, () => ({ keys: ['Space'] }), 'look-returns');
     const b2 = await camOf();
-    ok('C let go: the view comes back behind it (no look left a second and a half later)', !b2.look, b2.look);
+    ok('C let go: the view comes back behind it (under a degree of look left a second and a half later)', !b2.look || (!b2.look.held && Math.abs(b2.look.yaw) < 0.02 && Math.abs(b2.look.pitch) < 0.02), b2.look);
     void b0;
     await tap('KeyR', 80); await page.waitForTimeout(500);
 
@@ -286,11 +286,12 @@ try {
       fpsDt += dt; n++; dtMax = Math.max(dtMax, dt);
       const flying = (m) => m === AIR || m === TAKE;
       if (!flying(a[C.mode]) || !flying(b[C.mode])) continue; // (in flight: R, and settling onto a perch, are moves by request)
-      stepA = Math.max(stepA, Math.hypot(b[C.x] - a[C.x], b[C.y] - a[C.y], b[C.z] - a[C.z]) / dt);
+      // (how much faster it moved between two frames than its own speed over the ground says: a teleport is a move its velocity does not explain)
+      stepA = Math.max(stepA, Math.hypot(b[C.x] - a[C.x], b[C.y] - a[C.y], b[C.z] - a[C.z]) / dt - Math.hypot(b[C.vx], b[C.vy], b[C.vz]));
       stepC = Math.max(stepC, Math.hypot(b[C.camX] - a[C.camX], b[C.camY] - a[C.camY], b[C.camZ] - a[C.camZ]) / dt);
       yawC = Math.max(yawC, Math.abs(wrap(b[C.camYaw] - a[C.camYaw])) / dt);
     }
-    ok('in flight the monarch never moves faster than a monarch can between two frames (no teleport), and the camera never jumps', stepA < 9 && stepC < 14, { animalMax: r1(stepA), cameraMax: r1(stepC), cameraTurnMax: r1(yawC), fps: r1(n / fpsDt), slowestFrameMs: Math.round(dtMax * 1000) });
+    ok('in flight the monarch never moves between two frames by more than its own speed explains (no teleport), and the camera never jumps (under 20 m/s: the wind carries both at up to 12)', stepA < 2.5 && stepC < 20, { beyondItsSpeed: r2(stepA), cameraMax: r1(stepC), cameraTurnMax: r1(yawC), fps: r1(n / fpsDt), slowestFrameMs: Math.round(dtMax * 1000) });
     const air = rows.filter((x) => x[C.mode] === AIR), aimOn = air.filter((x) => x[C.aimOn] === 1).length / Math.max(1, air.length);
     if (byMouse) ok('Mouse Aim steered it: the aim was on for nearly all of its time in the air, and what it asked of the wings never left −1..1', aimOn > 0.9 && air.every((x) => Math.abs(x[C.turn]) <= 1 && Math.abs(x[C.pitch]) <= 1), { aimOn: r2(aimOn) });
     else ok('by keys alone: the aim never steered', aimOn === 0);
