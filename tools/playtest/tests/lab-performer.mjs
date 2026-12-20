@@ -206,5 +206,16 @@ const wristY = (f, j) => (f.world ? -f.world[j].y : NaN); // up is positive
   ok('an unknown persona is refused by name', threw);
 }
 
+// ---- the one-arm point (2026-12-20, asked for by 19 Underwater: a waist-up player's "dive deeper")
+{
+  const still = createPerformer({ seed: 1 }), point = createPerformer({ seed: 1 }), pose = createPerformer({ seed: 1 });
+  let a, b, c;
+  for (let i = 0; i < 60; i++) { a = still.step(DT, {}); b = point.step(DT, { point: true }); c = pose.step(DT, { pose: { pointFwd: 1 } }); }
+  const d = (x, y, i) => Math.hypot(x.frame.world[i].x - y.frame.world[i].x, x.frame.world[i].y - y.frame.world[i].y, x.frame.world[i].z - y.frame.world[i].z);
+  const moved = [15, 16].map((i) => d(a, b, i));
+  ok('`point: true` holds ONE arm straight out ahead (its wrist moves over half a metre) and leaves the other where it was', Math.max(...moved) > 0.5 && Math.min(...moved) < 0.01 && d(a, b, 23) < 0.01, moved.map((x) => +x.toFixed(2)));
+  ok('`pose: { pointFwd: 1 }` is the same body as `point: true`', JSON.stringify(b.frame.world) === JSON.stringify(c.frame.world));
+}
+
 console.log(`\nlab-performer: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

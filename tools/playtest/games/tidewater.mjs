@@ -19,7 +19,9 @@ export default {
   // --flags=, then --date=YYYY-MM-DD (which sets the game's clock: the daily seed, the week).
   // (a policy that tests what the game SAVES declares `save: true`: the run then has no noSave. Every run has a
   // browser profile of its own, made for it and thrown away by the browser, so the player's real progress is never near it.)
-  url(base, flags = '', { save = false } = {}) { return `${base}/?noAudio&noCamera${save ? '' : '&noSave'}${flags ? '&' + flags : ''}`; },
+  // (--audio, asked for by 06 Sound: the game's own sound left on, for the one path a probe run does not exercise, the two
+  // soundscapes sharing one context. Nothing hears it in a headless browser; it is for a run someone listens to.)
+  url(base, flags = '', { save = false, audio = false } = {}) { return `${base}/?${audio ? '' : 'noAudio&'}noCamera${save ? '' : '&noSave'}${flags ? '&' + flags : ''}`; },
   readyExpr: '!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui)',
   readyTimeoutMs: 15 * 60 * 1000, // first load compiles several hundred shaders
   async begin(page) {

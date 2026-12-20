@@ -19,6 +19,7 @@
 //   pose keys (unspecified → neutral): leanX (deg, + = toward own right), leanY (deg, + = toward
 //   camera), crouch (0..1), tall (0..1), armsOut (0..1), armsUp (0..1, above horizontal),
 //   handsFwd (0..1), yaw (deg, + = turn toward own right), stepX (m, + = own right)
+//   pointFwd (0..1; the performer's extra key): one arm straight out ahead, the other hanging (a waist-up player's "dive deeper")
 //   kick  { hz, amp = 0.18, pitchDeg = 4 }   torso wave (dolphin kick): chest–hip crunch
 //   row   { spm, amp = 1 }                    rowing stroke, 1:2 drive:recovery rhythm
 //   march { hz, liftDeg = 55 }                marching in place, hz = steps per second
@@ -133,7 +134,9 @@ export function bodyPoints(p) {
       if (out > 0) dir = slerp(D, O, out);
       if (up > 0) dir = slerp(dir, slerp(O, U, 0.95), Math.min(1, up));
       else if (up < 0) dir = slerp(dir, D, Math.min(1, -up));
-      const fwd = Math.max(0, Math.min(1, p.handsFwd ?? 0));
+      // (pointFwd, 2026-12-20, asked for by 19 Underwater: ONE arm, the body's own right, from hanging to straight out
+      // ahead, the other left as it is. With it unset the arm is exactly as it was.)
+      const fwd = Math.max(0, Math.min(1, Math.max(p.handsFwd ?? 0, s === 1 ? (p.pointFwd ?? 0) : 0)));
       if (fwd > 0) dir = slerp(dir, F, fwd);
       // (the three below are 09's additions; with none of them set the arm is exactly as it was)
       const sweep = p.sweep ?? 0;

@@ -50,7 +50,7 @@ import { bodyPoints, POSE_KEYS } from './synth.mjs';
 const DEG = Math.PI / 180;
 export const HUMAN_RATES = { leanX: 40, leanY: 40, crouch: 2, tall: 2, armsOut: 2.5, armsUp: 2.5, handsFwd: 2.5, yaw: 90, stepX: 0.8 };
 /** the lab's extra pose keys and how fast each can change, per second */
-export const EXTRA_RATES = { armOutR: 2.5, armUpR: 2.5, armOutL: 2.5, armUpL: 2.5, elbow: 3, sweep: 2.5, hop: 1.6, sit: 1.2 };
+export const EXTRA_RATES = { armOutR: 2.5, armUpR: 2.5, armOutL: 2.5, armUpL: 2.5, elbow: 3, sweep: 2.5, hop: 1.6, sit: 1.2, pointFwd: 2.5 };
 export const EXTRA_KEYS = Object.keys(EXTRA_RATES);
 const ARM_KEYS = ['armOutR', 'armUpR', 'armOutL', 'armUpL'];
 const B_FOOT = 0.07;
@@ -134,7 +134,8 @@ export function createPerformer({ seed = 1, noise = 0.001, stillness = 'white', 
       }
       for (const k of EXTRA_KEYS) {
         const pair = k.startsWith('armOut') ? target.armsOut : k.startsWith('armUp') ? target.armsUp : undefined;
-        const want = target[k] ?? pair ?? (k === 'sit' && seated ? 1 : 0);
+        // (`point: true` on a command is the one-arm point held out: 19's divers say it that way)
+        const want = target[k] ?? pair ?? (k === 'sit' && seated ? 1 : k === 'pointFwd' && cmd.point ? 1 : 0);
         const max = (rates[k] ?? EXTRA_RATES[k]) * dt;
         extra[k] += clamp(want - extra[k], -max, max);
       }
@@ -147,6 +148,7 @@ export function createPerformer({ seed = 1, noise = 0.001, stillness = 'white', 
       if (perArm) { p.armOutR = extra.armOutR; p.armUpR = extra.armUpR; p.armOutL = extra.armOutL; p.armUpL = extra.armUpL; }
       if (extra.elbow > 0) p.elbow = extra.elbow;
       if (extra.sweep !== 0) p.sweep = extra.sweep;
+      if (extra.pointFwd > 0) p.pointFwd = extra.pointFwd;
       if (gain.kick > 0) {
         ph.kick += last.kick.hz * dt;
         const w = (1 - Math.cos(2 * Math.PI * ph.kick)) / 2;

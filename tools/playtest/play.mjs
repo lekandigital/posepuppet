@@ -28,6 +28,7 @@
 //                     whose whole point is that the sign must not be there
 //        [--no-stamp]  a captured run is stamped with the run's clock so that the video can be checked against the record
 //                     (lib/footage.mjs: a strip of cells in the top-left corner); this leaves it off
+//        [--audio]  leave the game's own sound on (no noAudio in the URL): 06 Sound's request, for the shared-context path
 //        [--keep-samples]  keep samples.json and every step of the player (default: kept only when the run failed)
 //        [--highlights=<n>] cut this many highlight clips (default 1: best.mp4)
 //
@@ -172,7 +173,8 @@ try {
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
   page.on('response', (res) => { const u = res.url().replace(/^https?:\/\/[^/]+/, '').split('?')[0]; if (/^\/(models|audio)\//.test(u)) { if (res.status() >= 400) { if (loaded.missing.length < 60) loaded.missing.push(`${res.status()} ${u}`); } else if (loaded.ok.length < 600) loaded.ok.push(u); } });
-  const url = adapter.url(adapter.base(), gameFlags, { save: pol.save === true });
+  const url = adapter.url(adapter.base(), gameFlags, { save: pol.save === true, audio: flag('audio') });
+  if (flag('audio')) run.audioOn = true;
   if (pol.save === true) run.saves = true;
   // what a previous visit left in the browser's storage, for a policy that tests what the game restores (said in the record)
   if (pol.preload) { if (!pol.preloadSays) throw new Error('policy: a policy with a preload must say what it does (preloadSays)'); await context.addInitScript(`(${pol.preload.toString()})()`); run.preload = pol.preloadSays; }
@@ -414,7 +416,7 @@ run.served = served;
 const tree = process.env.PLAYTEST_SOURCE_TREE ?? null;
 const q1 = (x) => (/^[\w@%+=:,./-]+$/.test(x) ? x : `'${String(x).replace(/'/g, `'\\''`)}'`);
 const envUsed = Object.entries(process.env).filter(([k]) => /^(FLY|LAB|CUR|ROW|VERB|BIRD|UI|BAY)_[A-Z0-9_]+$/.test(k) && k !== 'FLY_MIRROR' && k !== 'FLY_URL' && k !== 'FLY_MIRROR_FPS').map(([k, v]) => `${k}=${q1(v)}`);
-const again = [`--persona=${persona ? persona.spec : ''}`, opt('flags') ? `--flags=${opt('flags')}` : '', opt('date') ? `--date=${opt('date')}` : '', `--seconds=${seconds}`, capture ? '--capture' : '', stillEvery ? `--stills=${stillEvery}` : '', opt('body') ? `--body=${opt('body')}` : '', requires.length ? `--require=${requires.join(',')}` : '', failOn.length ? `--fail-on=${failOn.join(',')}` : '', opt('reaction') ? `--reaction=${opt('reaction')}` : '', flag('inject') ? '' : '--no-inject', measure ? '--measure' : ''].filter((x) => x && x !== '--persona=');
+const again = [`--persona=${persona ? persona.spec : ''}`, opt('flags') ? `--flags=${opt('flags')}` : '', opt('date') ? `--date=${opt('date')}` : '', `--seconds=${seconds}`, capture ? '--capture' : '', stillEvery ? `--stills=${stillEvery}` : '', flag('audio') ? '--audio' : '', opt('body') ? `--body=${opt('body')}` : '', requires.length ? `--require=${requires.join(',')}` : '', failOn.length ? `--fail-on=${failOn.join(',')}` : '', opt('reaction') ? `--reaction=${opt('reaction')}` : '', flag('inject') ? '' : '--no-inject', measure ? '--measure' : ''].filter((x) => x && x !== '--persona=');
 run.repro = `${envUsed.length ? envUsed.join(' ') + ' ' : ''}tools/playtest/box.sh play ${pol.name}${again.length ? ' ' + again.map(q1).join(' ') : ''}${tree ? ` --from=${q1(tree)}` : ''}`;
 run.context = {
   source: run.source, served: served ? { verified: served.verified, sha: served.sha, expected: served.expected, checked: served.checked } : null,
