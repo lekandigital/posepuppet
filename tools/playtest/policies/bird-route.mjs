@@ -33,6 +33,28 @@ mkdirSync(out, { recursive: true });
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const r1 = (x) => Math.round(x * 10) / 10, r2 = (x) => Math.round(x * 100) / 100, r3 = (x) => Math.round(x * 1000) / 1000;
+/** Where the animal was in its own picture, frame by frame of a trace, while flying: the share of frames it was out of
+ *  it, the longest it was out for, and the middle and the ends of where it sat (−1 the bottom edge, +1 the top).
+ *  (Added 2026-12-20, after a film showed the monarch out of the bottom of its picture through a dive: for 43 % of a
+ *  flight by keys, which no check had asked about.) */
+function pictureOf(T, fovDeg) {
+  const C = Object.fromEntries(T.columns.map((c, i) => [c, i])), AIR = T.modes.indexOf('air'), TAKE = T.modes.indexOf('takeoff');
+  const tv = Math.tan(fovDeg * Math.PI / 360), th = tv * 16 / 9, ys = [];
+  let n = 0, out = 0, cur = 0, longest = 0, across = 0;
+  for (const r of T.rows) {
+    if (r[C.mode] !== AIR && r[C.mode] !== TAKE) { cur = 0; continue; }
+    const fx = r[C.lookX] - r[C.camX], fy = r[C.lookY] - r[C.camY], fz = r[C.lookZ] - r[C.camZ], L = Math.hypot(fx, fy, fz), H = Math.hypot(fx, fz);
+    if (!(L > 1e-6) || !(H > 1e-6)) continue;
+    const px = r[C.x] - r[C.camX], py = r[C.drawY] - r[C.camY], pz = r[C.z] - r[C.camZ];
+    const depth = (px * fx + py * fy + pz * fz) / L, up = (py * H - (px * fx + pz * fz) / H * fy) / L, right = (px * -fz + pz * fx) / H;
+    const yn = depth > 1e-4 ? up / (depth * tv) : 9, xn = depth > 1e-4 ? right / (depth * th) : 9;
+    n++; ys.push(yn); across = Math.max(across, Math.abs(xn));
+    if (Math.abs(yn) > 1 || Math.abs(xn) > 1) { out++; cur += r[C.dt]; longest = Math.max(longest, cur); } else cur = 0;
+  }
+  ys.sort((a, b) => a - b);
+  const q = (p) => (ys.length ? r2(ys[Math.min(ys.length - 1, Math.floor(p * ys.length))]) : null);
+  return { frames: n, outShare: n ? r3(out / n) : 0, longestOutS: r2(longest), low: q(0.02), middle: q(0.5), high: q(0.98), furthestAcross: r2(across) };
+}
 const checks = [], events = [], track = [], notes = [];
 const ok = (name, cond, detail = null) => { checks.push({ name, ok: !!cond, detail }); console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${detail !== null ? ' — ' + JSON.stringify(detail) : ''}`); return !!cond; };
 
@@ -109,7 +131,10 @@ try {
     // ================================================================ the Pteranodon, left alone
     await shot('in-the-air');
     const a0 = st.bird;
+    await page.evaluate(() => window.__BIRD.trace && window.__BIRD.trace.start());
     const r = await fly(400, (s) => ({ done: s.bird.mode !== 'air' }), 'glide');
+    const T = await page.evaluate(() => { if (!window.__BIRD.trace) return null; window.__BIRD.trace.stop(); return window.__BIRD.trace.take(); });
+    if (T) writeFileSync(`${out}/trace.json`, JSON.stringify(T));
     const rows = track.filter((x) => x[0] === 'glide' && x[2] === 'air');
     const first = rows[0], last = rows.at(-1), secs = last[1] - first[1];
     const dist = rows.slice(1).reduce((d, x, i) => d + Math.hypot(x[3] - rows[i][3], x[5] - rows[i][5]), 0);
@@ -120,6 +145,7 @@ try {
     ok('left alone from 120 m it glides to the surface without a wingbeat', r.done && !seen('bird:beat'), { seconds: r1(secs), endedOn: r.st.bird.on });
     ok('in the steady part: 10 to 13.5 m/s through the air, sinking under 2 m/s', v > 10 && v < 13.5 && sink > 0 && sink < 2, { airspeed: r2(v), sink: r2(sink), overGround: r2(dm / (mid.at(-1)[1] - mid[0][1])) });
     notes.push({ glide: { from: { x: a0.x, y: a0.y, z: a0.z }, seconds: r1(secs), distanceM: Math.round(dist), heightLostM: r1(first[4] - last[4]), groundRatio: r2(dist / Math.max(first[4] - last[4], 1e-3)), steady: { airspeed: r2(v), sink: r2(sink), seconds: r1(mid.length ? mid.at(-1)[1] - mid[0][1] : 0), ratioOverGround: r2(dm / Math.max(mid.length ? mid[0][4] - mid.at(-1)[4] : 1, 1e-3)) }, wind: r.st.bird.wind } });
+    if (T) { const pic = pictureOf(T, 60); ok('gliding, the Pteranodon is in its own picture throughout', pic.outShare < 0.01 && pic.longestOutS < 0.34, pic); }
     await page.waitForTimeout(600); await shot('down');
   } else if (plan === 'pteranodon-mouse') {
     // ================================================================ the Pteranodon by Mouse Aim (from the same start as the glide)
@@ -162,6 +188,8 @@ try {
     writeFileSync(`${out}/trace.json`, JSON.stringify(T));
     const C = Object.fromEntries(T.columns.map((c, i) => [c, i]));
     ok('what the aim asked of its wings never left −1..1', T.rows.every((x) => Math.abs(x[C.turn]) <= 1 && Math.abs(x[C.pitch]) <= 1));
+    const pic = pictureOf(T, 60);
+    ok('the Pteranodon is in its own picture throughout (out of it in under one frame in a hundred)', pic.outShare < 0.01 && pic.longestOutS < 0.34, pic);
   } else {
     // ================================================================ the monarch
     const byMouse = plan === 'monarch-mouse';
@@ -337,6 +365,8 @@ try {
       stepC = Math.max(stepC, Math.hypot(b[C.camX] - a[C.camX], b[C.camY] - a[C.camY], b[C.camZ] - a[C.camZ]) / dt);
       yawC = Math.max(yawC, Math.abs(wrap(b[C.camYaw] - a[C.camYaw])) / dt);
     }
+    const pic = pictureOf(T, 58);
+    ok('in flight the monarch is in its own picture: out of it in under one frame in a hundred, never for a third of a second (a dive, a climb, a gust)', pic.outShare < 0.01 && pic.longestOutS < 0.34, pic);
     ok('in flight the monarch never moves between two frames by more than its own speed explains (no teleport), and the camera never jumps (under 20 m/s: the wind carries both at up to 12)', stepA < 2.5 && stepC < 20, { beyondItsSpeed: r2(stepA), cameraMax: r1(stepC), cameraTurnMax: r1(yawC), fps: r1(n / fpsDt), slowestFrameMs: Math.round(dtMax * 1000) });
     const air = rows.filter((x) => x[C.mode] === AIR), aimOn = air.filter((x) => x[C.aimOn] === 1).length / Math.max(1, air.length);
     if (byMouse) ok('Mouse Aim steered it: the aim was on for nearly all of its time in the air, and what it asked of the wings never left −1..1', aimOn > 0.9 && air.every((x) => Math.abs(x[C.turn]) <= 1 && Math.abs(x[C.pitch]) <= 1), { aimOn: r2(aimOn) });

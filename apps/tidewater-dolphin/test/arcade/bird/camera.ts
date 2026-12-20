@@ -10,7 +10,7 @@ import { r2, r3 } from './_fly';
 import { POSE_EASE_S } from '../../../src/arcade/craft/bird/butterfly/Butterfly';
 
 // the specs the two animals fly with (butterfly/Butterfly.ts and pteranodon/Pteranodon.ts camSpec(), near view, in the air)
-const MONARCH_AIR: CamSpec = { dist: 0.36, height: 0.108, lookAhead: 0.576, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
+const MONARCH_AIR: CamSpec = { dist: 0.36, height: 0.108, lookAhead: 0.576, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, leashUp: 0.4, leashDown: 0.15, poseEase: 0.4, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
 const MONARCH_REST: CamSpec = { dist: 0.32, height: 0.1344, lookAhead: 0.05, lookUp: 0.01, yawLag: 0.6, posLag: 0.3, bobLag: 0.2, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
 const PTERANODON_AIR: CamSpec = { dist: 9, height: 2.34, lookAhead: 7.2, lookUp: 0.4, yawLag: 0.9, posLag: 0.22, bobLag: 0.06, clear: 0.9, clearSea: 0.6, fov: 60, near: 0.1 };
 const NONE = () => -1e9;
@@ -31,6 +31,13 @@ function run(spec: CamSpec | ((t: number) => CamSpec), path: Path, seconds: numb
   return rows;
 }
 const amp = (v: number[]): number => (Math.max(...v) - Math.min(...v)) / 2;
+/** where the animal is in the picture, up and down: −1 its bottom edge, +1 its top (the monarch's view: 58° tall) */
+const inPicture = (r: { ax: number; ay: number; az: number; cx: number; cy: number; cz: number; lx: number; ly: number; lz: number }, fov = 58): number => {
+  const fx = r.lx - r.cx, fy = r.ly - r.cy, fz = r.lz - r.cz, L = Math.hypot(fx, fy, fz), H = Math.hypot(fx, fz);
+  const px = r.ax - r.cx, py = r.ay - r.cy, pz = r.az - r.cz;
+  const depth = (px * fx + py * fy + pz * fz) / L, up = (py * H - (px * fx + pz * fz) / H * fy) / L;
+  return depth > 1e-4 ? up / (depth * Math.tan(fov * Math.PI / 360)) : 9;
+};
 const straight = (v: number, bob: (t: number) => number = () => 0, side: (t: number) => number = () => 0): Path => (t) => ({ x: side(t), y: 10 + bob(t), z: v * t, psi: 0 });
 
 // ---- steady flight: no lag
@@ -63,8 +70,9 @@ const straight = (v: number, bob: (t: number) => number = () => 0, side: (t: num
   const up = (t: number) => { const k = clamp((t - 3) / 0.16, 0, 1); return 0.8 * k * k * (3 - 2 * k); };
   const rows = run(MONARCH_AIR, straight(4.4, up), 9);
   const lagAt = (t: number) => { const r = rows[Math.round(t * 60)]; return r.ay + 0.108 - r.cy; };
-  let step = 0; for (let i = 181; i < rows.length; i++) step = Math.max(step, Math.abs(rows[i].cy - rows[i - 1].cy) * 60);
-  ok('thrown 0.8 m in a sixth of a second: the camera is within its leash again inside a second, and never itself moves faster than 3 m/s', Math.abs(lagAt(4.2)) < 0.9 * 0.36 + 0.02 && step < 3, { after1s: r3(lagAt(4.2)), fastest: r2(step) });
+  let step = 0, jolt = 0; for (let i = 181; i < rows.length; i++) { const v = Math.abs(rows[i].cy - rows[i - 1].cy) * 60; jolt = Math.max(jolt, Math.abs(v - Math.abs(rows[i - 1].cy - rows[i - 2].cy) * 60)); step = Math.max(step, v); }
+  const gone = rows.filter((r) => Math.abs(inPicture(r)) > 1).length / 60;
+  ok('thrown 0.8 m in a sixth of a second (7.5 m/s at its fastest): the camera goes after it no faster than it goes itself and without a snap (its speed changes by under 3 m/s in any frame; the monarch\'s own by 1.6), and the monarch is never past the top of the picture', step < 7.5 && jolt < 3 && gone < 0.02 && Math.abs(lagAt(4.2)) < 0.9 * 0.36 + 0.02, { after1s: r3(lagAt(4.2)), fastest: r2(step), jolt: r2(jolt), outOfPictureS: r2(gone) });
   ok('  it floats past by under a quarter of the throw and is back with it (within 5 cm) five seconds on', Math.abs(lagAt(8.2)) < 0.05 && Math.min(...rows.filter((r) => r.t > 3).map((r) => r.ay + 0.108 - r.cy)) > -0.2, { after5s: r3(lagAt(8.2)), past: r3(Math.min(...rows.filter((r) => r.t > 3).map((r) => r.ay + 0.108 - r.cy))) });
 }
 // ---- a turn: it stays behind
@@ -159,13 +167,27 @@ const straight = (v: number, bob: (t: number) => number = () => 0, side: (t: num
   void clamp;
 }
 
+// ---- it stays in its own picture
+{
+  // level flight, then a dive: sinking 2.5 m/s within four tenths of a second, held four seconds, then level again
+  const sink = (t: number): number => { const k = clamp((t - 3) / 0.4, 0, 1), e = clamp((t - 7) / 0.4, 0, 1); const v = (x: number) => x * x * (3 - 2 * x); return -2.5 * (Math.max(0, t - 3 - 0.2) * (k >= 1 ? 1 : 0) + (k < 1 ? 0.4 * (k * k * k - k * k * k * k / 2) : 0)) + 2.5 * (e >= 1 ? t - 7 - 0.2 : 0.4 * (e * e * e - e * e * e * e / 2)) * (t > 7 ? 1 : 0) + 0 * v(0); };
+  const dive = run(MONARCH_AIR, straight(4.4, sink), 12).filter((r) => r.t > 1).map((r) => inPicture(r));
+  const loose = run({ ...MONARCH_AIR, leashUp: undefined, leashDown: undefined }, straight(4.4, sink), 12).filter((r) => r.t > 1).map((r) => inPicture(r));
+  ok('a dive (sinking 2.5 m/s within half a second, for four seconds) and the pull out of it: the monarch never leaves its picture, nor comes within a twentieth of its edge', Math.min(...dive) > -0.95 && Math.max(...dive) < 0.95, { lowest: r2(Math.min(...dive)), highest: r2(Math.max(...dive)) });
+  ok('  without the two limits on its height it was under the bottom of the picture for over a second of that dive (as in the flights of 2026-12-20)', loose.filter((v) => v < -1).length / 60 > 1, { lowest: r2(Math.min(...loose)), secondsOut: r2(loose.filter((v) => Math.abs(v) > 1).length / 60) });
+  // a climb the same
+  const climb = run(MONARCH_AIR, straight(4.4, (t) => -sink(t) * 0.6), 12).filter((r) => r.t > 1).map((r) => inPicture(r));
+  ok('  a climb of 1.5 m/s the same', Math.min(...climb) > -0.95 && Math.max(...climb) < 0.95, { lowest: r2(Math.min(...climb)), highest: r2(Math.max(...climb)) });
+  const level = run(MONARCH_AIR, straight(4.4), 6).at(-1)!;
+  ok('  in level flight it sits a little under the middle of the picture (the way ahead is over it)', inPicture(level) < -0.15 && inPicture(level) > -0.45, r2(inPicture(level)));
+}
 // ---- lift-off from the lighthouse's rail: the view's change from rest to flight is eased, not snapped
 {
   const REST_RAIL: CamSpec = { ...MONARCH_REST, height: 0.66 * 0.32 };
   /** the view's tilt (degrees) through a change from the rest view to the flight view, the animal held still */
   const tilt = (ease: number | undefined, hz: number): { peak: number; first: number; at1: number; at2: number; start: number; end: number; over: number } => {
     const cam = new ChaseCam(), dt = 1 / hz, t0 = { x: 0, y: 10, z: 0, psi: 0, vx: 0, vy: 0, vz: 0 };
-    const rest = ease ? { ...REST_RAIL, poseEase: ease } : REST_RAIL, air = ease ? { ...MONARCH_AIR, poseEase: ease } : MONARCH_AIR;
+    const rest = { ...REST_RAIL, poseEase: ease }, air = { ...MONARCH_AIR, poseEase: ease };
     const deg = (sp: CamSpec): number => { const a = cam.target(sp); return Math.atan2(a.y - cam.y, Math.hypot(a.x - cam.x, a.z - cam.z)) * 180 / Math.PI; };
     for (let i = 0; i < hz; i++) cam.update(dt, t0, rest, () => 0, -100);
     const start = deg(rest);

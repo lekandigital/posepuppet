@@ -33,6 +33,12 @@ export interface CamSpec {
   /** how far the animal may be from where the camera takes it to be, as a share of `dist`, before the camera is
    *  pulled after it (default 0.35). Past it the pull is soft: it grows with how far past */
   leash?: number;
+  /** the same for its HEIGHT alone, above and below where the camera takes it to be (shares of `dist`; default: none,
+   *  the leash above is all there is). These keep it in the picture: a camera a third of a metre behind an insect sees
+   *  only a fifth of a metre above and below it, and a dive or a climb takes it further than that from a height that
+   *  is smoothed for seconds. Past either the camera is drawn after it: softly at the limit (over a tenth of a
+   *  second), harder the further past */
+  leashUp?: number; leashDown?: number;
   /** seconds: when given, the camera's distance, height and where it looks move to a new view (rest to flight, near to
    *  far) as a critically damped spring of this period: from standing still, to standing still, never past. Without
    *  it they ease exponentially over `posLag` (fastest at the first instant: on the monarch's lift-off the picture
@@ -93,6 +99,14 @@ export class ChaseCam {
       // after it, harder the further past (a hard stop at the leash made the camera follow every lump: the first
       // traced flight, 2026-12-20, had 89 % of the animal's quick movement in the camera), and a teleport or a
       // sudden stop on a perch is simply caught up with
+      // its height first: it stays in the picture (leashUp, leashDown)
+      const dy = t.y - this.fy, lim = (dy > 0 ? s.leashUp : s.leashDown);
+      if (lim !== undefined && Math.abs(dy) > lim * s.dist) {
+        // (drawn after it over a tenth of a second at the limit, and quicker the further past: nothing is ever
+        // snapped, and a dive of 2.5 m/s is held within about a third of the limit again)
+        const L = lim * s.dist, sign = dy > 0 ? 1 : -1, over = Math.abs(dy) - L;
+        this.fy += sign * over * (1 - Math.exp(-dt * (1 + 2 * over / L) / 0.1));
+      }
       const lag = Math.hypot(t.x - this.fx, t.y - this.fy, t.z - this.fz), leash = (s.leash ?? 0.35) * s.dist;
       if (lag > leash) {
         const over = lag - leash, hard = 3 * leash;
