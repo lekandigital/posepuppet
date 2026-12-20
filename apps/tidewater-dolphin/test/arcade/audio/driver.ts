@@ -235,6 +235,9 @@ ok('its wing beats, its take-off and its rest make no sound; landing on a flower
 b.world.blocks.bird = bird({ agl: 20 });
 b.step(4);
 ok('high above the grass the place falls away', Number(S(b.audio.parts.animals.state()).meadow) < 0.05);
+b.world.blocks.bird = bird({ mode: 'ground', on: 'lighthouse', agl: 0, wind: 5, shelter: 0 });
+b.step(4);
+ok('at rest on the lighthouse\'s rail (its home since 2026-12-20) there is no grass and no insects, only the wind; and settling on metal makes no sound', Number(S(b.audio.parts.animals.state()).meadow) < 0.05 && Number(S(b.audio.parts.animals.state()).breeze) > 0.5 && b.emit('bird:land', { species: 'butterfly', on: 'lighthouse', clean: true, speed: 0, plant: 'lighthouse rail' }).length === 0);
 
 const p = await makeRig();
 p.step(0.3);

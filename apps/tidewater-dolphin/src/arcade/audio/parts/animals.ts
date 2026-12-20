@@ -26,6 +26,8 @@ import { num, str, type Data, type Deps, type Part } from '../driver';
 
 /** the least time between two of the pteranodon's speculative calls, and how long it must have been resting first, seconds */
 export const PTERO_VOICE = { everyS: 55, afterRestS: 12, chance: 0.5 } as const;
+/** what a butterfly can be on that is among plants (prompt 05's Surface): there the place is leaves and insects */
+const GREEN = new Set(['flower', 'leaf', 'ground']);
 /** how near the listener must be for a butterfly's wings to be heard at all, metres */
 export const FLUTTER_WITHIN_M = 0.6;
 
@@ -111,8 +113,9 @@ export class Animals implements Part {
       switch (type) {
         // a gust is the one loud thing in a butterfly's world: the breeze that is suddenly large
         case 'bird:gust': d.play('meadow.gust', { lufs: MIX.gust + clamp(num(e, 'strength', 2), 0, 6) * 0.6 - 2, dest: d.core.air, cat: 'animal' }); break;
-        // landing on a flower is almost nothing: a stem takes a weight of half a gram
-        case 'bird:land': d.play('meadow.land', { lufs: MIX.land, dest: d.core.air, cat: 'animal' }); break;
+        // landing on a flower or a leaf is almost nothing: a stem takes a weight of half a gram. On anything that
+        // is not a plant (the lighthouse's rail, where prompt 05 has it live since 2026-12-20; rock; the float) it is nothing at all
+        case 'bird:land': if (GREEN.has(str(e, 'on', 'flower'))) d.play('meadow.land', { lufs: MIX.land, dest: d.core.air, cat: 'animal' }); break;
         // bird:beat, bird:takeoff, bird:dip, bird:rest: nothing. A butterfly's wings are not heard from where a camera is.
       }
     }
@@ -145,7 +148,8 @@ export class Animals implements Part {
       } else this.restT = 0;
     } else if (this.species === 'butterfly') {
       // the place, from ten centimetres up: loudest in the grass, fading as it climbs out of it
-      const low = flying ? smoothstep(7, 0.6, agl) : 1;
+      // (at rest it is the place it rests on: grass and insects among plants, none of that on the lighthouse's rail)
+      const low = flying ? smoothstep(7, 0.6, agl) : GREEN.has(str(b, 'on', 'flower')) ? 1 : 0;
       const shelter = clamp(num(b, 'shelter', 0), 0, 1), wind = num(b, 'wind', 0), gust = num(b, 'gust', 0);
       this.g.meadow = follow(this.g.meadow, low * (0.75 + 0.5 * clamp(wind / 4, 0, 1)), dt, 0.6);
       // the breeze: small in the lee of the grass, large out of it
