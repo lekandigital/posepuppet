@@ -394,7 +394,8 @@ export default defineModule({
         let pushed = 0;
         if (app.colliders && core.height < 60 && ci.view !== 'cockpit') { _e.set(o.pos.x, o.pos.y - 0.3, o.pos.z); app.colliders.resolveCapsule(_e, 0.5, 0.6, 0); pushed = Math.hypot(_e.x - o.pos.x, _e.z - o.pos.z); o.pos.x = _e.x; o.pos.z = _e.z; }
         // she stays on the picture: when the sea's floor, the ground or the float has MOVED the camera off its boom, the
-        // view is turned after her by just enough (camera.ts, keepInFrame). A camera where its boom put it is not turned
+        // view is turned after her by just enough (camera.ts, keepInFrame). A camera where its boom put it is turned only
+        // to keep the picture's very edge
         if (ci.view !== 'cockpit' && polish('frame')) keepInFrame(o, canvasAspect(), ci.pos, ci.q, core.a.span, sstep(0.05, 0.6, cam.lifted + pushed));
         const hc = app.camera;
         hc.position.set(o.pos.x, o.pos.y, o.pos.z);

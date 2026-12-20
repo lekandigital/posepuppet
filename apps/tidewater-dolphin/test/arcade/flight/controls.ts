@@ -193,6 +193,16 @@ const psi = (c: Controls): number => Math.atan2(c.cmd.aim.x, c.cmd.aim.z) / DEG,
     Math.abs(clean.aimPsi - want) < 0.35 && Math.abs(clean.aimPsi) <= Math.abs(want) + 0.01, { aimDeg: Math.round(clean.aimPsi * 100) / 100, wantDeg: Math.round(want * 100) / 100, lookDeg: Math.round(clean.look * 100) / 100 });
   // and with the pointer not locked the mouse is nobody's: neither the aim nor the view moves (focus lost, Esc pressed)
   const c = make(); raw.locked = false; let look = 0; step(c, 0.2); held.add('KeyC'); step(c, 0.3, () => { raw.mouseDx = 20; raw.mouseDy = 10; look += Math.abs(c.lookDx) + Math.abs(c.lookDy); }); held.delete('KeyC'); step(c, 0.3, () => { raw.mouseDx = 20; });
+  // a player's own key for free look: the key it was bound to no longer looks, the new one does, and the aim is still its own
+  {
+    const b = make(); b.settings.bindings.freeLook = ['KeyB']; raw.locked = true; step(b, 0.2);
+    let viaC = 0, viaB = 0;
+    held.add('KeyC'); step(b, 0.2, () => { raw.mouseDx = 10; viaC += Math.abs(b.lookDx); }); held.delete('KeyC');
+    const aimAfterC = Math.atan2(b.cmd.aim.x, b.cmd.aim.z);
+    held.add('KeyB'); step(b, 0.2, () => { raw.mouseDx = 10; viaB += Math.abs(b.lookDx); }); held.delete('KeyB');
+    ok('free look rebound to B: C no longer looks (the mouse is the aim\'s), B does, and while B is held the aim does not move',
+      viaC === 0 && Math.abs(aimAfterC) > 0.1 && viaB > 0.1 && Math.abs(Math.atan2(b.cmd.aim.x, b.cmd.aim.z) - aimAfterC) < 1e-12, { lookViaC: viaC, lookViaB: Math.round(viaB * 1000) / 1000 });
+  }
   ok('pointer not locked (focus lost, or Esc): the mouse moves neither the aim nor the view, with C held or not', look === 0 && Math.abs(Math.atan2(c.cmd.aim.x, c.cmd.aim.z)) < 1e-9, { look });
 }
 done();

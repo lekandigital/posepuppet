@@ -285,8 +285,13 @@ const outline = (o: CamPose, pos: V3, q: ReturnType<typeof quat>, span: number, 
   // in ordinary flight the camera is where its boom put it: nothing is turned, whatever she does (her framing is as it was)
   const cam = new FlightCamera(), I = input(); I.q = qFromHPB(quat(), 0, 0, 85 * DEG); I.bank = 85 * DEG;
   const o = run(cam, I, 2), was = { ...o.fwd };
-  const t0 = keepInFrame(o, 16 / 9, I.pos, I.q, I.span, 0), t1 = keepInFrame(o, 16 / 9, I.pos, I.q, I.span, Math.min(1, cam.lifted / 0.6));
-  ok('at height, banked on her side: the camera was not moved off its boom, so the view is not turned at all', t0 === 0 && t1 === 0 && cam.lifted === 0 && o.fwd.x === was.x && o.fwd.y === was.y && o.fwd.z === was.z, { lifted: cam.lifted });
+  const before = outline(o, I.pos, I.q, I.span);
+  const t0 = keepInFrame(o, 16 / 9, I.pos, I.q, I.span, Math.min(1, cam.lifted / 0.6)), after = outline(o, I.pos, I.q, I.span);
+  ok('at height, banked on her side: the camera is where its boom put it, and the view is turned by under two degrees, only to keep a wing tip from the picture\'s very edge',
+    cam.lifted === 0 && t0 / DEG < 2 && after.off === 0 && after.lo > -0.996 && Math.acos(Math.min(1, dot(o.fwd, was))) / DEG < 2, { turnedDeg: r2(t0 / DEG), lowestEdgeBefore: r2(before.lo), lowestEdgeAfter: r2(after.lo) });
+  // and level at height nothing is turned at all: her framing is exactly what it was
+  const cL = new FlightCamera(), L = input(); const oL = run(cL, L, 2), wasL = { ...oL.fwd };
+  ok('level at height: the view is not turned at all', keepInFrame(oL, 16 / 9, L.pos, L.q, L.span, 0) === 0 && oL.fwd.x === wasL.x && oL.fwd.y === wasL.y && oL.fwd.z === wasL.z);
   // and the turn has no corner where it begins: her outline pushed steadily down the picture
   const J = input(); const c2 = new FlightCamera(); const p = run(c2, J, 1); let worst = 0, last = 0, lastLo = 0;
   for (let i = 0; i <= 200; i++) { const q = { ...p, pos: { ...p.pos }, fwd: { ...p.fwd }, up: { ...p.up }, right: { ...p.right } }; rotAbout(q.fwd, q.fwd, q.right, i * 0.1 * DEG); rotAbout(q.up, q.up, q.right, i * 0.1 * DEG); const turn = keepInFrame(q, 16 / 9, J.pos, J.q, J.span, 1); const lo = outline(q, J.pos, J.q, J.span).lo; if (i > 0) worst = Math.max(worst, Math.abs(turn - last) / DEG); last = turn; lastLo = lo; }
