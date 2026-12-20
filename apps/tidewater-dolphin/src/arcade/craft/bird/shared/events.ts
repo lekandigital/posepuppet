@@ -5,7 +5,7 @@
 // clips or joints.
 
 /** what an animal is on, or leaving, or arriving at */
-export type Surface = 'ground' | 'water' | 'flower' | 'leaf' | 'rock' | 'float' | 'air';
+export type Surface = 'ground' | 'water' | 'flower' | 'leaf' | 'rock' | 'float' | 'lighthouse' | 'air';
 export type RestState = 'standing' | 'resting' | 'basking' | 'feeding' | 'afloat';
 
 declare module '../../../kernel/events' {

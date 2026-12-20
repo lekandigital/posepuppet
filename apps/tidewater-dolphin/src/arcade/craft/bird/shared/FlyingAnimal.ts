@@ -19,6 +19,7 @@ import { newFlight, noIntent, seeded, stillAir, wrapPi, type AirSample, type Fli
 import { ChaseCam, type CamSpec, type EngineCamera } from './camera';
 import type { RestState, Surface } from './events';
 import { AnimalModel } from './AnimalModel.js';
+import { MODES, SOURCES, type Trace } from './trace';
 
 /** the model, as far as the craft uses it (shared/AnimalModel.js) */
 export interface Model {
@@ -47,6 +48,8 @@ export interface AnimalHost {
   camera: EngineCamera;
   cameraWaterHeight?: number;
   qs: URLSearchParams;
+  /** the scenery additions (the lighthouse is one of them): read, never changed */
+  additions?: { enabled?: Record<string, boolean>; manifest(): { records?: unknown[] } | unknown[] };
 }
 
 export interface Home { x: number; y: number; z: number; psi: number; on: Surface; plant?: string }
@@ -118,6 +121,10 @@ export abstract class FlyingAnimal implements Craft {
   private lastBodyBeat = -10;
   private restSaid = '';
   private beatsSeen = 0;
+  /** the fleet's berth for it (where "home" is for stepping off): kept in step with where it lives */
+  berth: { x: number; z: number; psi: number } | null = null;
+  /** the flight written down frame by frame, when a test asks (shared/trace.ts) */
+  trace: Trace | null = null;
   /** development (staged stills and turnarounds): hold the model in these clips at these times, here; null = live */
   stage: { clips: Record<string, number>; time?: Record<string, number>; x: number; y: number; z: number; psi: number; theta?: number; bank?: number; run?: boolean } | null = null;
 
@@ -249,7 +256,26 @@ export abstract class FlyingAnimal implements Craft {
     const spec = this.camSpec();
     const p = this.pose(), air = this.mode === 'air', s = this.s;
     this.cam.update(dt, { ...p, vx: air ? s.vx : 0, vy: air ? s.vy : 0, vz: air ? s.vz : 0 }, spec, (x, z) => this.ground(x, z), this.seaH);
+    this.clearCamera();
     this.cam.apply(this.host.camera, spec);
+    if (this.trace && this.trace.on) this.trace.push(this.traceRow(dt, spec));
+  }
+
+  /** keep the camera out of something only this animal knows about (the butterfly: the lighthouse's walls) */
+  protected clearCamera(): void { /* nothing, for most */ }
+
+  private traceRow(dt: number, spec: CamSpec): number[] {
+    const s = this.s, d = this.draw, it = this.intent, a = this.airNow, c = this.cam, air = this.mode === 'air';
+    const q = (v: number) => Math.round(v * 1e5) / 1e5;
+    return [
+      q(this.t), q(dt), Math.max(0, MODES.indexOf(this.mode)),
+      q(air ? s.x : d.x), q(air ? s.y : d.y), q(air ? s.z : d.z), q(s.psi), q(s.theta), q(s.bank), q(s.vx), q(s.vy), q(s.vz), q(s.airspeed), s.beatsLeft > 0 ? 1 : 0, q(s.phase % 1), q(s.open),
+      q(d.y), q(d.theta),
+      q(it.turn), q(it.pitch), it.beats, q(it.hold), it.fold ? 1 : 0, q(it.flare), Math.max(0, SOURCES.indexOf(it.source)),
+      q(a.x), q(a.y), q(a.z), q(a.gust),
+      q(c.x), q(c.y), q(c.z), q(c.yaw), q(c.fx + Math.sin(c.yaw) * spec.lookAhead), q(c.fy + spec.lookUp), q(c.fz + Math.cos(c.yaw) * spec.lookAhead), q(c.fx), q(c.fy), q(c.fz),
+      0, 0, 0, 0, 0,
+    ];
   }
 
   sample(): CraftSample {
@@ -292,6 +318,7 @@ export abstract class FlyingAnimal implements Craft {
     Object.assign(s, newFlight(h.x, h.y, h.z, h.psi));
     this.on = h.on; this.plant = h.plant;
     this.draw.x = h.x; this.draw.y = h.y; this.draw.z = h.z; this.draw.psi = h.psi; this.draw.theta = 0; this.draw.bank = 0;
+    if (this.berth) { this.berth.x = h.x; this.berth.z = h.z; this.berth.psi = h.psi; }
     this.mode = 'home';
     this.airKind = 'none'; this.glideT = 0; this.glideSaid = false; this.wasStalled = false;
     this.atHome();

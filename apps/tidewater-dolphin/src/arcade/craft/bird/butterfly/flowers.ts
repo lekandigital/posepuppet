@@ -17,10 +17,10 @@ export interface Perch {
   /** heading on the perch */
   psi: number;
   tilt: number;
-  on: 'flower' | 'leaf' | 'ground';
+  on: 'flower' | 'leaf' | 'ground' | 'lighthouse';
   /** what it is, for the log and for sound */
-  plant: 'heliconia' | 'bird of paradise' | 'ground';
-  /** the record it belongs to (index into the list it was built from), −1 for the ground */
+  plant: 'heliconia' | 'bird of paradise' | 'ground' | 'lighthouse rail';
+  /** the record it belongs to (index into the list it was built from; the side of the lighthouse's rail), −1 for the ground */
   plantIndex: number;
 }
 
@@ -149,8 +149,17 @@ export class Perches {
    * The flower it would settle on if it drew its wings in now: the best of those within its aim (inAim), the one most
    * nearly ahead preferred. fx, fz: the way it is heading (unit).
    */
-  aimed(x: number, y: number, z: number, fx: number, fz: number): { perch: Perch; index: number; dist: number } | null {
+  aimed(x: number, y: number, z: number, fx: number, fz: number, skip: Perch | null = null): { perch: Perch; index: number; dist: number } | null {
     let best = -1, bestScore = Infinity, bestD = 0;
+    // (places that are not plants: the lighthouse's rail. A handful, so they are simply all looked at)
+    let extra: Perch | null = null;
+    for (const p of this.extras) {
+      if (p === skip) continue;
+      const dx = p.x - x, dy = p.y - y, dz = p.z - z;
+      if (!inAim(dx, dy, dz, fx, fz)) continue;
+      const d = Math.hypot(dx, dy, dz), ahead = d > 1e-3 ? (dx * fx + dz * fz) / d : 0, score = d * (1.25 - 0.5 * ahead);
+      if (score < bestScore) { bestScore = score; extra = p; bestD = d; }
+    }
     const r = Math.ceil(AIM / this.cell);
     const cx = Math.floor(x / this.cell), cz = Math.floor(z / this.cell);
     for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
@@ -158,14 +167,19 @@ export class Perches {
       if (!a) continue;
       for (const k of a) {
         const p = this.all[k], dx = p.x - x, dy = p.y - y, dz = p.z - z;
-        if (!inAim(dx, dy, dz, fx, fz)) continue;
+        if (p === skip || !inAim(dx, dy, dz, fx, fz)) continue;
         const d = Math.hypot(dx, dy, dz), ahead = d > 1e-3 ? (dx * fx + dz * fz) / d : 0;
         const score = d * (1.25 - 0.5 * ahead);
-        if (score < bestScore) { bestScore = score; best = k; bestD = d; }
+        if (score < bestScore) { bestScore = score; best = k; bestD = d; extra = null; }
       }
     }
+    if (extra) return { perch: extra, index: -1, dist: bestD };
     return best < 0 ? null : { perch: this.all[best], index: best, dist: bestD };
   }
+
+  /** places to settle that are not flowers (the lighthouse's rail): set, or cleared with an empty list */
+  setExtras(list: Perch[]): void { this.extras = list; }
+  extras: Perch[] = [];
 
   /** the perch nearest a point within `reach` metres, weighted toward what lies ahead (fx, fz = the way it is going) */
   nearest(x: number, y: number, z: number, reach: number, fx = 0, fz = 0): { perch: Perch; index: number; dist: number } | null {

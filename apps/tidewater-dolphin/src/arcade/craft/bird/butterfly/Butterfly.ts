@@ -25,6 +25,7 @@ import type { CamSpec } from '../shared/camera';
 import type { RestState } from '../shared/events';
 import { FlyingAnimal, type AnimalHost, type Home, type Model } from '../shared/FlyingAnimal';
 import type { Perch, Perches } from './flowers';
+import { axisOf, insideTower, type Placed } from './lighthouse';
 import type { Plants } from './plants';
 import { MONARCH } from './species';
 
@@ -51,6 +52,11 @@ export const MODELS: Record<string, ButterflyModel> = {
 
 export { REACH, AIM, OVER, DROP } from './flowers';
 
+/** its first moment in the air: nothing is settled on, and a body's dropped arms do not close the wings, s */
+export const LIFT_OFF_S = 1.2;
+/** how far from the perch it left before that perch is somewhere to settle again, m */
+export const CLEAR_M = 1.6;
+
 export class ButterflyCraft extends FlyingAnimal {
   boardText = 'Fly as the butterfly';
   leaveText = 'Leave the butterfly';
@@ -69,7 +75,12 @@ export class ButterflyCraft extends FlyingAnimal {
   private readonly footY: number;
   private readonly C: ButterflyModel['clips'];
 
-  constructor(id: string, model: Model, host: AnimalHost, home: Home, readonly perches: Perches, readonly plants: Plants, readonly look: ButterflyModel, homePerch: Perch | null) {
+  /**
+   * `findHome`: where it lives NOW, asked every time it goes home (a fresh choice of it, R, being let go): the
+   * lighthouse's rail while the lighthouse stands, else the flower it would have lived on. A change of the starting
+   * place alone would send it back to the village's flowers at the first reset: this is the one answer for all of them.
+   */
+  constructor(id: string, model: Model, host: AnimalHost, home: Home, readonly perches: Perches, readonly plants: Plants, readonly look: ButterflyModel, findHome: () => { home: Home; perch: Perch | null; lighthouse: Placed | null }) {
     super(id, 'Butterfly', MONARCH, model, host, home, 0xb07f1e);
     this.C = look.clips;
     this.homeRadius = 6;
@@ -81,11 +92,26 @@ export class ButterflyCraft extends FlyingAnimal {
     this.footY = Math.max(0, (model.nodeLocal(model.anchor)[1] - model.bounds(1).min[1]) * model.scale);
     for (const n of Object.values(this.C)) model.layer(n).weight = 0;
     model.layer(this.C.rest).weight = 1;
-    this.homePerch = homePerch;
+    this.findHome = findHome;
     this.toHome();
   }
 
   private homePerch: Perch | null = null;
+  private findHome: (() => { home: Home; perch: Perch | null; lighthouse: Placed | null }) | null = null;
+  /** the lighthouse, while it stands (its walls are kept out of the flight path and the camera) */
+  lighthouse: Placed | null = null;
+  /** the perch it has just left, and how long it has been in the air since */
+  private leftPerch: Perch | null = null;
+  private aloftT = 0;
+  private homeLookT = 0;
+
+  toHome(): void {
+    if (this.findHome) {
+      const h = this.findHome();
+      this.home = h.home; this.homePerch = h.perch; this.lighthouse = h.lighthouse;
+    }
+    super.toHome();
+  }
 
   /** what keeps the wind off it: the lee of a single plant, and the canopy it is flying in (the two together) */
   protected shelterAt(x: number, y: number, z: number, wx: number, wz: number): number {
@@ -99,7 +125,7 @@ export class ButterflyCraft extends FlyingAnimal {
     if (!this.model || !this.C) return;
     this.mode = this.aboard ? 'perched' : 'home';
     this.perch = this.homePerch ?? { x: this.home.x, y: this.home.y, z: this.home.z, psi: this.home.psi, tilt: 0, on: this.home.on as Perch['on'], plant: (this.home.plant as Perch['plant']) ?? 'ground', plantIndex: -1 };
-    this.perchT = 0; this.wingsOpen = 0; this.wingAct = 0; this.target = null;
+    this.perchT = 0; this.wingsOpen = 0; this.wingAct = 0; this.target = null; this.leftPerch = null; this.aloftT = 0;
     this.sit(this.perch);
   }
 
@@ -138,6 +164,10 @@ export class ButterflyCraft extends FlyingAnimal {
   }
 
   protected idle(dt: number): void {
+    // (where it lives can change while nobody is it: the scenery is placed after the craft are made, and the
+    // headland can be switched off. Looked at every couple of seconds; a change sends it to its new home)
+    this.homeLookT -= dt;
+    if (this.homeLookT <= 0 && this.findHome) { this.homeLookT = 2; if (this.findHome().perch !== this.homePerch) this.toHome(); }
     this.air.sample(this.s.x, this.s.y, this.s.z, this.t, this.airNow);
     this.warm(dt);
     // nobody aboard: it opens its wings to the sun now and then
@@ -165,18 +195,26 @@ export class ButterflyCraft extends FlyingAnimal {
         break;
       }
       case 'takeoff': {
-        this.takeT += dt;
-        flightStep(sp, s, it, this.airNow, dt, this.rand);
+        this.takeT += dt; this.aloftT += dt;
+        flightStep(sp, s, this.launching(it), this.airNow, dt, this.rand);
+        this.keepOutOfTower();
         if (this.takeT > 0.3) this.mode = 'air';
         break;
       }
       case 'air': {
+        this.aloftT += dt;
+        it = this.launching(it);
         flightStep(sp, s, it, this.airNow, dt, this.rand);
+        this.keepOutOfTower();
         const surf = this.surface(s.x, s.z), h = s.y - surf.h;
-        // ---- coming down: wings drawn in near something to sit on
-        if (it.fold) {
+        // ---- coming down: wings drawn in near something to sit on. Not in its first moment in the air (a body's
+        // arms come down at the end of the beat that launched it: that is not "settle"), and not on the perch it
+        // has just left until it has gone a wing's reach from it: it left, it did not bounce
+        if (it.fold && this.aloftT > LIFT_OFF_S) {
           const fx = Math.sin(s.psi), fz = Math.cos(s.psi);
-          const near = this.perches.aimed(s.x, s.y, s.z, fx, fz);
+          const left = this.leftPerch;
+          if (left && (this.aloftT > 4 || Math.hypot(left.x - s.x, left.y - s.y, left.z - s.z) > CLEAR_M)) this.leftPerch = null;
+          const near = this.perches.aimed(s.x, s.y, s.z, fx, fz, this.leftPerch);
           if (near) this.land(near.perch);
           else if (!surf.water && h < 0.55) this.land(this.groundPerch(s.x + fx * 0.06, s.z + fz * 0.06));
         }
@@ -211,12 +249,43 @@ export class ButterflyCraft extends FlyingAnimal {
         s.vx = s.vy = s.vz = 0; s.bank = 0; s.theta = 0;
         if (this.landT >= this.landDur) {
           this.mode = 'perched'; this.perch = p; this.perchT = 0; this.wingsOpen = 0; this.sit(p);
-          this.emit('bird:land', { species: sp.id, craft: this.id, on: p.on, clean: true, speed: 0, ...(p.on === 'flower' ? { plant: p.plant } : {}) });
+          this.emit('bird:land', { species: sp.id, craft: this.id, on: p.on, clean: true, speed: 0, ...(p.on === 'flower' || p.on === 'lighthouse' ? { plant: p.plant } : {}) });
         }
         break;
       }
       default: this.mode = 'perched';
     }
+  }
+
+  /** its first moment in the air, flown by a body: the wings stay open whatever the arms are doing (the beat that
+   *  launched it ends with the arms down, and arms down is "wings drawn in": it would fall off its perch) */
+  private launching(it: Intent): Intent {
+    if (this.aloftT >= LIFT_OFF_S || it.source !== 'body' || !it.fold) return it;
+    return { ...it, fold: false, spread: Math.max(it.spread, 0.85) };
+  }
+
+  /** the lighthouse's stonework and lantern: it does not fly through them (nothing else in the game is changed:
+   *  the lighthouse stays non-solid for everything but the animal that lives on it) */
+  private keepOutOfTower(): void {
+    const L = this.lighthouse, s = this.s;
+    if (!L) return;
+    const inside = insideTower(L, s.x, s.y, s.z);
+    if (inside <= 0) return;
+    const { x: ax, z: az } = axisOf(L);
+    let nx = s.x - ax, nz = s.z - az; const n = Math.hypot(nx, nz) || 1; nx /= n; nz /= n;
+    s.x += nx * inside; s.z += nz * inside;
+    const vn = s.vx * nx + s.vz * nz;
+    if (vn < 0) { s.vx -= vn * nx; s.vz -= vn * nz; }
+  }
+
+  protected clearCamera(): void {
+    const L = this.lighthouse, c = this.cam;
+    if (!L) return;
+    const inside = insideTower(L, c.x, c.y, c.z);
+    if (inside <= 0) return;
+    const { x: ax, z: az } = axisOf(L);
+    let nx = c.x - ax, nz = c.z - az; const n = Math.hypot(nx, nz) || 1; nx /= n; nz /= n;
+    c.x += nx * (inside + 0.02); c.z += nz * (inside + 0.02);
   }
 
   private groundPerch(x: number, z: number): Perch {
@@ -232,8 +301,9 @@ export class ButterflyCraft extends FlyingAnimal {
     s.open = 1; s.theta = 0.3;
     s.beatsLeft = sp.beat.perGesture + 2; s.beatStrength = Math.max(0.8, it.strength); s.phase = 0;
     this.model.restart(this.C.takeoff);
-    this.emit('bird:takeoff', { species: sp.id, craft: this.id, from: this.on, ...(this.on === 'flower' && this.plant ? { plant: this.plant } : {}) });
+    this.emit('bird:takeoff', { species: sp.id, craft: this.id, from: this.on, ...((this.on === 'flower' || this.on === 'lighthouse') && this.plant ? { plant: this.plant } : {}) });
     this.beatMade({ ...it, strength: Math.max(0.8, it.strength) }, 1);
+    this.leftPerch = this.perch; this.aloftT = 0;
     this.on = 'air'; this.plant = undefined; this.perch = null;
   }
 
@@ -317,7 +387,7 @@ export class ButterflyCraft extends FlyingAnimal {
 
   status(): string {
     switch (this.mode) {
-      case 'home': case 'perched': return this.wingsOpen > 0.6 ? 'basking' : this.on === 'flower' ? `on a ${this.plant ?? 'flower'}` : 'resting';
+      case 'home': case 'perched': return this.wingsOpen > 0.6 ? 'basking' : this.on === 'flower' ? `on a ${this.plant ?? 'flower'}` : this.on === 'lighthouse' ? 'on the lighthouse rail' : 'resting';
       case 'takeoff': return 'lifting off';
       case 'landing': return 'settling';
       default: return this.s.beatsLeft > 0 ? 'fluttering' : this.s.open < 0.3 ? 'wings closed' : 'gliding';

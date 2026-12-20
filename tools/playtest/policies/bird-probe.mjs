@@ -5,12 +5,14 @@
 // says what the bay's garden is. Takes a play slot like every game run.)
 //
 //   node tools/playtest/policies/bird-probe.mjs <pteranodon|butterfly> [out dir] [url]
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { launch } from '../lib/browser.mjs';
 
 const who = process.argv[2] ?? 'butterfly';
 const out = process.argv[3] ?? `.local/bird-probe-${who}`;
 const base = process.argv[4] ?? process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5305';
+// (never over what an earlier run left: evidence is not written over)
+if (existsSync(out) && readdirSync(out).length) { console.error(`${out} is not empty: not written over`); process.exit(2); }
 mkdirSync(out, { recursive: true });
 
 const { browser, context } = await launch({ label: `bird-probe ${who} (05)` });

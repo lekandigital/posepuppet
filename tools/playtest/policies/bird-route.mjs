@@ -1,0 +1,278 @@
+// bird-route.mjs — one continuous flight in a real page, written down frame by frame and (with
+// --film) filmed: the proof Lekan asked for on 2026-12-20.
+//
+//   node tools/playtest/policies/bird-route.mjs <plan> <out dir> [url] [--film] [--flags=<query>] [--cpu=<n>]
+//
+//   plan  monarch        by KEYS: choose the monarch; at rest on the lighthouse's rail; one beat and away into open air;
+//                        down to the nearest flowers; a first approach flown past on purpose (the missed approach), round
+//                        again, settled; wings opened to the sun; off again; home to the rail; R from the air; leave.
+//         monarch-mouse  the same route steered by MOUSE AIM (the page's stand-in for a locked pointer), beats by key.
+//         glide          the Pteranodon put in the air at a fixed place, height, heading and speed and left alone: its
+//                        unpowered glide to the surface, by the game's own state (works on any build: no debug handle).
+//
+// It writes result.json (checks), events.json (the bus), trace.json (every frame: the animal, what was asked, the
+// air, the camera; the monarch plans), track.json (ten samples a second of the public state), stills, and with
+// --film route.mp4. The film is piped to ffmpeg as it is taken: no frames are written and nothing is deleted.
+// It refuses to write into a folder that already has a result. Takes a play slot like every game run.
+// --cpu=<n> slows the page's processor n times (a different frame cadence for the same route).
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { launch, screencast } from '../lib/browser.mjs';
+import { installMirror, mirrorFresh } from './fly-mirror.mjs';
+
+const args = process.argv.slice(2), opt = (n, d = null) => { const a = args.find((x) => x.startsWith(`--${n}=`)); return a ? a.slice(n.length + 3) : d; };
+const pos = args.filter((a) => !a.startsWith('--'));
+const plan = pos[0] ?? 'monarch';
+const out = pos[1] ?? `.local/bird-route-${plan}`;
+const base = pos[2] ?? process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5405';
+const film = args.includes('--film'), extra = opt('flags', ''), cpu = Number(opt('cpu', 1));
+if (existsSync(`${out}/result.json`)) { console.error(`${out} already holds a result: not written over`); process.exit(2); }
+mkdirSync(out, { recursive: true });
+
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const r1 = (x) => Math.round(x * 10) / 10, r2 = (x) => Math.round(x * 100) / 100, r3 = (x) => Math.round(x * 1000) / 1000;
+const checks = [], events = [], track = [], notes = [];
+const ok = (name, cond, detail = null) => { checks.push({ name, ok: !!cond, detail }); console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${detail !== null ? ' — ' + JSON.stringify(detail) : ''}`); return !!cond; };
+
+const who = plan === 'glide' ? 'pteranodon' : 'butterfly';
+// the glide: from 120 m over the bay mouth, heading up the bay, at its cruising speed
+const GLIDE = { x: 150, y: 120, z: 330, hdg: 215, v: 11.5 };
+const query = `noAudio&noCamera&noSave&birdDebug&animal=${who}${plan === 'glide' ? `&birdAt=${GLIDE.x},${GLIDE.y},${GLIDE.z},${GLIDE.hdg},${GLIDE.v}` : ''}${extra ? '&' + extra : ''}`;
+
+const { browser, context } = await launch({ label: `bird-route ${plan} (05)` });
+let failed = false, ff = null, stopCast = null, build = null, env = null;
+try {
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
+  await page.goto(`${base}/?${query}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.waitForFunction('!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui)', null, { timeout: 15 * 60 * 1000, polling: 500 });
+  await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 90000 }).catch(() => {});
+  build = await page.evaluate(async () => { try { return await (await fetch('/bird-build.json')).json(); } catch { return null; } });
+  env = await page.evaluate(async () => { const a = navigator.gpu ? await navigator.gpu.requestAdapter() : null; return { gpu: a && a.info ? `${a.info.vendor} ${a.info.architecture}` : null, size: [innerWidth, innerHeight], world: new URLSearchParams(location.search).get('world') }; });
+  console.log(`   build ${build ? build.id + ' (' + build.made + ')' : 'unknown'} · ${env.gpu}`);
+  if (cpu > 1) { const cdp = await context.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu }); }
+  await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
+  await page.waitForTimeout(1200);
+  if (process.env.FLY_MIRROR) await page.evaluate(installMirror, { fps: 30 });
+  let shots = 0;
+  const shot = async (name) => { if (process.env.FLY_MIRROR) await page.evaluate(mirrorFresh); await page.screenshot({ path: `${out}/${String(shots++).padStart(2, '0')}-${name}.jpg`, type: 'jpeg', quality: 86 }); };
+  if (film) {
+    ff = spawn('ffmpeg', ['-n', '-loglevel', 'error', '-f', 'image2pipe', '-use_wallclock_as_timestamps', '1', '-i', '-', '-vf', 'fps=30', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '25', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${out}/route.mp4`], { stdio: ['pipe', 'ignore', 'inherit'] });
+    ff.stdin.on('error', () => {});
+    stopCast = await screencast(context, page, (jpeg) => { if (ff && ff.stdin.writable) ff.stdin.write(jpeg); }, { maxWidth: 1280, maxHeight: 720, quality: 82 });
+  }
+
+  // ---- the game's state as a player could see it, and the bus since last asked
+  let lastSeq = 0;
+  const t0 = Date.now();
+  const read = async () => {
+    const st = await page.evaluate((since) => {
+      const A = window.__ARCADE, s = A.state(['bird', 'craft', 'mode', 'prompt', 'hud']);
+      const ev = A.kernel.bus.recent(64).filter((e) => e.seq > since && (/^bird:|^craft:|^event:/.test(e.type) || e.type === 'glide' || e.type === 'flap' || e.type === 'mode:change'));
+      return { bird: s.bird, craft: s.craft, mode: s.mode, prompt: s.prompt, cue: s.hud && s.hud.cue, number: s.hud && s.hud.number, card: s.hud && s.hud.card, ev };
+    }, lastSeq);
+    for (const e of st.ev) { lastSeq = Math.max(lastSeq, e.seq); events.push({ t: r2(e.t), type: e.type, ...e.data }); }
+    return st;
+  };
+  const seen = (type, pred = () => true) => events.some((e) => e.type === type && pred(e));
+  const held = new Set();
+  const hold = async (want) => {
+    for (const k of [...held]) if (!want.has(k)) { await page.keyboard.up(k); held.delete(k); }
+    for (const k of want) if (!held.has(k)) { await page.keyboard.down(k); held.add(k); }
+  };
+  const tap = async (k, ms = 70) => { await page.keyboard.down(k); await page.waitForTimeout(ms); await page.keyboard.up(k); };
+  /** the mouse, as the page's stand-in for a locked pointer takes it (counts; right and down positive) */
+  const mouse = async (dx, dy) => page.evaluate(([dx, dy]) => { const m = window.__BIRD && window.__BIRD.mouse; if (m) { m.locked = true; m.dx += dx; m.dy += dy; } }, [dx, dy]);
+  const fly = async (seconds, fn, label = '') => {
+    const s0 = Date.now(); let st = await read();
+    for (;;) {
+      const t = (Date.now() - s0) / 1000;
+      const r = (await fn(st, t)) || {};
+      if (st.bird) track.push([label, r2((Date.now() - t0) / 1000), st.bird.mode, st.bird.x, st.bird.y, st.bird.z, st.bird.agl, st.bird.airspeed, st.bird.climb, st.bird.psi, st.bird.bank, st.bird.wind, st.bird.rising, (r.keys || []).map((k) => k.replace(/^Key/, '')).join('')]);
+      await hold(new Set(r.keys || []));
+      if (r.mouse) await mouse(r.mouse[0], r.mouse[1]);
+      if (r.done || t >= seconds) { await hold(new Set()); return { st, t, done: !!r.done }; }
+      await page.waitForTimeout(90);
+      st = await read();
+    }
+  };
+
+  let st = await read();
+  ok(`chosen (?animal=${who}): the player is the animal at once`, st.mode === 'arcade' && st.bird && st.bird.species === who, st.bird && { mode: st.bird.mode, on: st.bird.on });
+
+  if (plan === 'glide') {
+    // ================================================================ the Pteranodon, left alone
+    await shot('in-the-air');
+    const a0 = st.bird;
+    const r = await fly(400, (s) => ({ done: s.bird.mode !== 'air' }), 'glide');
+    const rows = track.filter((x) => x[0] === 'glide' && x[2] === 'air');
+    const first = rows[0], last = rows.at(-1), secs = last[1] - first[1];
+    const dist = rows.slice(1).reduce((d, x, i) => d + Math.hypot(x[3] - rows[i][3], x[5] - rows[i][5]), 0);
+    // the steady middle of it: from ten seconds in until it is 25 m above the surface
+    const mid = rows.filter((x) => x[1] - first[1] > 10 && x[6] > 25);
+    const sink = mid.length > 4 ? (mid[0][4] - mid.at(-1)[4]) / (mid.at(-1)[1] - mid[0][1]) : NaN, v = mid.reduce((s, x) => s + x[7], 0) / Math.max(1, mid.length);
+    const dm = mid.slice(1).reduce((d, x, i) => d + Math.hypot(x[3] - mid[i][3], x[5] - mid[i][5]), 0);
+    ok('left alone from 120 m it glides to the surface without a wingbeat', r.done && !seen('bird:beat'), { seconds: r1(secs), endedOn: r.st.bird.on });
+    ok('in the steady part: 10 to 13.5 m/s through the air, sinking under 2 m/s', v > 10 && v < 13.5 && sink > 0 && sink < 2, { airspeed: r2(v), sink: r2(sink), overGround: r2(dm / (mid.at(-1)[1] - mid[0][1])) });
+    notes.push({ glide: { from: { x: a0.x, y: a0.y, z: a0.z }, seconds: r1(secs), distanceM: Math.round(dist), heightLostM: r1(first[4] - last[4]), groundRatio: r2(dist / Math.max(first[4] - last[4], 1e-3)), steady: { airspeed: r2(v), sink: r2(sink), seconds: r1(mid.length ? mid.at(-1)[1] - mid[0][1] : 0), ratioOverGround: r2(dm / Math.max(mid.length ? mid[0][4] - mid.at(-1)[4] : 1, 1e-3)) }, wind: r.st.bird.wind } });
+    await page.waitForTimeout(600); await shot('down');
+  } else {
+    // ================================================================ the monarch
+    const byMouse = plan === 'monarch-mouse';
+    const world = await page.evaluate(() => {
+      const B = window.__BIRD, c = B.animals.find((a) => a.id === 'butterfly'), L = B.lighthouse ? B.lighthouse() : null;
+      const g = (x, z) => window.__app.terrainData.heightAt(x, z);
+      return {
+        lighthouse: L, home: c.home, rail: (c.perches.extras || []).map((p) => ({ x: p.x, y: p.y, z: p.z, psi: p.psi, k: p.plantIndex })),
+        perches: c.perches.all.map((p) => ({ x: p.x, y: p.y, z: p.z, plant: p.plant, plantIndex: p.plantIndex })),
+        groundAtHome: g(c.home.x, c.home.z), wind: window.__ARCADE.fleet.ctx.wind, size: window.__app.terrainData.size, footY: c.footY,
+        settings: { ...B.settings }, hasMouse: !!B.mouse,
+      };
+    });
+    writeFileSync(`${out}/world.json`, JSON.stringify(world));
+    const H = world.home;
+    console.log(`   world ${world.size} m · lighthouse ${world.lighthouse ? `${r1(world.lighthouse.x)}, ${r1(world.lighthouse.y)}, ${r1(world.lighthouse.z)} yaw ${r2(world.lighthouse.yaw)}` : 'none'} · home ${r1(H.x)}, ${r1(H.y)}, ${r1(H.z)} on ${H.on} · wind ${r1(world.wind.x)}, ${r1(world.wind.z)}`);
+    ok('there is a lighthouse in this world, and the monarch lives on its rail', !!world.lighthouse && H.on === 'lighthouse' && world.rail.length === 8, { on: H.on });
+    ok('fresh from being chosen it is at rest on the rail: feet on the rail\'s top, wings closed', st.bird.mode === 'perched' && st.bird.on === 'lighthouse' && Math.abs(st.bird.y - (H.y + world.footY)) < 0.01 && st.craft.wingsOpen < 0.2, { on: st.bird.on, feetAboveRail: r3(st.bird.y - world.footY - H.y) });
+    if (byMouse) ok('this build has Mouse Aim, and it is on', world.hasMouse && world.settings.mouseAim !== false, world.settings);
+    await page.evaluate(() => window.__BIRD.trace.start());
+    await page.waitForTimeout(1500); await shot('at-rest-on-the-rail');
+    st = await read();
+    ok('left alone on the rail for a second and a half it has not moved (no drop)', st.bird.mode === 'perched' && Math.abs(st.bird.y - (H.y + world.footY)) < 0.01);
+
+    // ---- the flowers it will fly down to: the nearest plant's
+    const F = world.perches.map((p) => ({ ...p, d: Math.hypot(p.x - H.x, p.z - H.z) })).sort((a, b) => a.d - b.d)[0];
+    ok('there are flowers to fly down to', !!F, F && { plant: F.plant, metres: Math.round(F.d), below: r1(H.y - F.y) });
+
+    // ---- steering to a point: the keys' rule (test/arcade/bird/_keys.ts), or the mouse's
+    const aimed = (b, P) => { const dx = P.x - b.x, dz = P.z - b.z, d = Math.hypot(dx, dz), dy = b.y - P.y, d3 = Math.hypot(d, dy); return d3 < 0.93 || (d < 0.64 && dy > 0 && dy < 1.8) || (d3 < 2.7 && (dx * Math.sin(b.psi) + dz * Math.cos(b.psi)) / Math.max(d3, 1e-3) > 0.866); };
+    const goTo = (P, settle) => { const mem = {}; return (s) => {
+      const b = s.bird;
+      if (b.mode !== 'air') return { done: true };
+      const dx = P.x - b.x, dz = P.z - b.z, d = Math.hypot(dx, dz), dy = b.y - P.y;
+      const fx = Math.sin(b.psi), fz = Math.cos(b.psi), e = wrap(Math.atan2(dx, dz) - b.psi), toward = d > 1e-3 ? (dx * fx + dz * fz) / d : 1;
+      if (settle && aimed(b, P)) return { keys: ['KeyQ'] };
+      if (b.agl < 0.12) return { keys: ['KeyW', 'Space'] };
+      if (!mem.away && d < 2.5 && toward < 0.2) mem.away = true; else if (mem.away && (d > 4.5 || toward > 0.8)) mem.away = false;
+      const closing = d > 1e-3 ? (b.vx * dx + b.vz * dz) / d : 0;
+      const low = !mem.away && closing < 1 && d > 6 && Math.abs(e) < 0.5;
+      if (byMouse) {
+        // the mouse: move the aim toward the point (its bearing, and the slope down or up to it), a share of the way each look
+        const A = s.craft.aim || { yaw: b.psi, pitch: 0 };
+        const wantYaw = mem.away ? b.psi : Math.atan2(dx, dz), wantPitch = b.agl < 0.8 && d > 4 ? 0.5 : low ? (b.agl > 0.9 ? -0.5 : b.agl < 0.4 ? 0.4 : 0) : Math.max(-0.9, Math.min(0.9, Math.atan2(-dy + 0.1, Math.max(d, 1.5))));
+        const k = 0.0022, ey = wrap(wantYaw - A.yaw), ep = wantPitch - A.pitch;
+        return { keys: ['Space'], mouse: [Math.max(-60, Math.min(60, (-ey * 0.6) / k)), Math.max(-40, Math.min(40, (-ep * 0.6) / k))] };
+      }
+      const keys = mem.away ? [] : e < -0.15 ? ['KeyD'] : e > 0.15 ? ['KeyA'] : [];
+      // (and never into rising ground on the way: under a metre above it and still far off, up)
+      const pitch = b.agl < 0.8 && d > 4 ? 1 : low ? (b.agl > 0.9 ? -1 : b.agl < 0.4 ? 1 : 0) : dy > 0.35 ? -1 : dy < -0.15 ? 1 : 0;
+      if (pitch > 0) keys.push('KeyW'); else if (pitch < 0) keys.push('KeyS');
+      keys.push('Space');
+      return { keys };
+    }; };
+
+    // ---- one beat, and away
+    await tap('Space', 80);
+    let r = await fly(3, (s) => ({ done: s.bird.mode === 'air' }), 'lift-off');
+    ok('one beat (Space): it lifts off the rail', r.done && seen('bird:takeoff', (e) => e.from === 'lighthouse'), r.st.bird.mode);
+    r = await fly(2.2, () => ({}), 'first-moment');
+    st = r.st;
+    const outM = (st.bird.x - H.x) * Math.sin(H.psi) + (st.bird.z - H.z) * Math.cos(H.psi);
+    ok('with nothing more asked it is away: in the air two seconds on, out from the rail, not back on it', st.bird.mode === 'air' && outM > 1 && !seen('bird:land'), { outM: r2(outM), below: r2(H.y - st.bird.y) });
+    await shot('away-from-the-lighthouse');
+
+    // ---- down to the flowers; the first approach is flown past on purpose
+    let nearest = 1e9, missedAt = null;
+    const first = goTo(F, false);
+    r = await fly(240, (s) => {
+      const b = s.bird, d3 = Math.hypot(F.x - b.x, F.y - b.y, F.z - b.z);
+      nearest = Math.min(nearest, d3);
+      if (b.mode !== 'air') return { done: true };
+      if (d3 < 2.6) { missedAt = { d3: r2(d3) }; return { done: true }; }
+      return first(s);
+    }, 'to-the-flowers');
+    ok('it flies down to the flowers', !!missedAt && r.st.bird.mode === 'air', { seconds: r1(r.t), nearest: r2(nearest), from: Math.round(F.d) });
+    await shot('at-the-flowers');
+    // past it: straight on, wings working, nothing drawn in
+    r = await fly(1.6, () => ({ keys: ['Space'] }), 'missed-approach');
+    const pastD = Math.hypot(F.x - r.st.bird.x, F.z - r.st.bird.z);
+    ok('the missed approach: flown at the flower and past it without the wings drawn in, it does not land', r.st.bird.mode === 'air' && !seen('bird:land'), { passedWithin: r2(nearest), nowPast: r2(pastD) });
+    r = await fly(90, goTo(F, true), 'round-again');
+    r = await fly(4, (s) => ({ done: s.bird.mode === 'perched' }), 'settling');
+    const land = events.filter((e) => e.type === 'bird:land').at(-1);
+    ok('round again, wings drawn in when the flower is within its aim: it settles on it, feet first', r.done && !!land && land.on === 'flower', land);
+    st = await read();
+    const sat = world.perches.map((p) => ({ p, d: Math.hypot(p.x - st.bird.x, p.y + world.footY - st.bird.y, p.z - st.bird.z) })).sort((a, b) => a.d - b.d)[0];
+    ok('it sits on the plant it flew at', st.bird.on === 'flower' && sat.d < 0.05 && sat.p.plant === F.plant && sat.p.plantIndex === F.plantIndex, { plant: st.bird.plant, off: r2(sat.d) });
+    await page.waitForTimeout(500); await shot('on-the-flower');
+    r = await fly(2.5, () => ({ keys: ['ShiftLeft'] }), 'basking');
+    ok('Shift at rest: wings open to the sun', r.st.craft.wingsOpen > 0.8, r.st.craft.wingsOpen);
+    await fly(1.2, () => ({}), 'resting');
+
+    // ---- off again, and home
+    const landsBefore = events.filter((e) => e.type === 'bird:land').length;
+    await tap('Space', 80);
+    r = await fly(3, (s) => ({ done: s.bird.mode === 'air' }), 'relaunch');
+    ok('a beat: it flies again', r.done && events.filter((e) => e.type === 'bird:takeoff').length >= 2, r.st.bird.mode);
+    r = await fly(1.6, () => ({ keys: ['Space'] }), 'relaunch-clear');
+    ok('  and does not come straight back down on the flower it left', r.st.bird.mode === 'air' && events.filter((e) => e.type === 'bird:land').length === landsBefore);
+    const homeP = { x: H.x, y: H.y, z: H.z };
+    r = await fly(300, goTo(homeP, true), 'home');
+    r = await fly(4, (s) => ({ done: s.bird.mode === 'perched' }), 'settling-home');
+    st = await read();
+    const onRail = world.rail.map((p) => ({ p, d: Math.hypot(p.x - st.bird.x, p.y + world.footY - st.bird.y, p.z - st.bird.z) })).sort((a, b) => a.d - b.d)[0];
+    ok('home: back up to the lighthouse, and it settles on the rail', st.bird.mode === 'perched' && st.bird.on === 'lighthouse' && onRail.d < 0.05, { on: st.bird.on, side: onRail.p.k, off: r2(onRail.d) });
+    await page.waitForTimeout(500); await shot('home-on-the-rail');
+
+    // ---- R from the air
+    await tap('Space', 80);
+    r = await fly(3, (s) => ({ done: s.bird.mode === 'air' }), 'off-for-R');
+    r = await fly(2.5, () => ({ keys: ['Space'] }), 'out-for-R');
+    await tap('KeyR', 80); await page.waitForTimeout(400);
+    st = await read();
+    ok('R from the air: at rest on the rail where it lives (not on a village flower)', st.bird.mode === 'perched' && st.bird.on === 'lighthouse' && Math.hypot(st.bird.x - H.x, st.bird.z - H.z) < 0.01, { on: st.bird.on });
+    await shot('after-R');
+
+    // ---- what the frames say
+    const T = await page.evaluate(() => { window.__BIRD.trace.stop(); return window.__BIRD.trace.take(); });
+    writeFileSync(`${out}/trace.json`, JSON.stringify(T));
+    const C = Object.fromEntries(T.columns.map((c, i) => [c, i])), rows = T.rows, AIR = T.modes.indexOf('air'), TAKE = T.modes.indexOf('takeoff');
+    const inside = await page.evaluate((pts) => pts.map(([x, y, z]) => window.__BIRD.insideTower(x, y, z)), rows.filter((_, i) => i % 3 === 0).flatMap((x) => [[x[C.x], x[C.y], x[C.z]], [x[C.camX], x[C.camY], x[C.camZ]]]));
+    ok('neither the monarch nor the camera was ever inside the lighthouse\'s walls', Math.max(...inside) === 0, { worst: r3(Math.max(...inside)), samples: inside.length });
+    // steps of the animal and of the camera from one frame to the next, outside R and outside a settling
+    let stepA = 0, stepC = 0, yawC = 0, dtMax = 0, n = 0, fpsDt = 0;
+    for (let i = 1; i < rows.length; i++) {
+      const a = rows[i - 1], b = rows[i], dt = b[C.dt];
+      if (dt <= 0 || dt > 0.25) continue;
+      fpsDt += dt; n++; dtMax = Math.max(dtMax, dt);
+      const flying = (m) => m === AIR || m === TAKE;
+      if (!flying(a[C.mode]) && !flying(b[C.mode])) continue;
+      if (Math.hypot(b[C.x] - a[C.x], b[C.z] - a[C.z]) > 30) continue; // (R: a move by request)
+      stepA = Math.max(stepA, Math.hypot(b[C.x] - a[C.x], b[C.y] - a[C.y], b[C.z] - a[C.z]) / dt);
+      stepC = Math.max(stepC, Math.hypot(b[C.camX] - a[C.camX], b[C.camY] - a[C.camY], b[C.camZ] - a[C.camZ]) / dt);
+      yawC = Math.max(yawC, Math.abs(wrap(b[C.camYaw] - a[C.camYaw])) / dt);
+    }
+    ok('in flight the monarch never moves faster than a monarch can between two frames (no teleport), and the camera never jumps', stepA < 9 && stepC < 14, { animalMax: r1(stepA), cameraMax: r1(stepC), cameraTurnMax: r1(yawC), fps: r1(n / fpsDt), slowestFrameMs: Math.round(dtMax * 1000) });
+    notes.push({ frames: rows.length, fps: r1(n / fpsDt), settings: world.settings, flowers: { plant: F.plant, metres: Math.round(F.d), below: r1(H.y - F.y) } });
+    ok('in all of it nothing was asked of the player: no event, no card, no cue, no number', !events.some((e) => /^event:|^craft:refuse/.test(e.type)) && !(st.cue && st.cue.text) && !(st.number && Object.keys(st.number).length));
+  }
+
+  await tap('Backspace', 80); await page.waitForTimeout(700);
+  st = await read();
+  ok('Backspace: the player is the dolphin again', st.mode === 'dolphin' && !st.bird, st.mode);
+  ok('no page error', errors.length === 0, errors.slice(0, 3));
+} catch (e) {
+  failed = true; console.log('STOPPED:', String(e && e.stack ? e.stack : e).slice(0, 700));
+} finally {
+  if (stopCast) await stopCast().catch(() => {});
+  if (ff) { ff.stdin.end(); await new Promise((res) => ff.on('close', res)); }
+  await browser.close().catch(() => {});
+}
+const bad = checks.filter((c) => !c.ok);
+const verdict = failed ? 'STOPPED by an error' : bad.length ? `FAIL: ${bad.map((c) => c.name).join('; ')}` : `PASS: ${checks.length} checks`;
+writeFileSync(`${out}/result.json`, JSON.stringify({ plan, query, build, env, cpu, verdict, checks, notes }, null, 1));
+writeFileSync(`${out}/events.json`, JSON.stringify(events));
+writeFileSync(`${out}/track.json`, JSON.stringify({ columns: ['phase', 't', 'mode', 'x', 'y', 'z', 'agl', 'airspeed', 'climb', 'psi', 'bank', 'wind', 'rising', 'keys'], rows: track }));
+console.log(`\n${verdict}\n${out}`);
+process.exit(failed || bad.length ? 1 : 0);

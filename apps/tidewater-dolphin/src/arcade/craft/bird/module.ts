@@ -19,6 +19,7 @@ import { WORLD } from '../../../../vendor/tidewater/src/world/WorldLayout.js';
 import { findThermals, type Thermal } from './core/air';
 import { ButterflyCraft, MODELS } from './butterfly/Butterfly';
 import { Perches, type Perch } from './butterfly/flowers';
+import { insideTower, lighthouseHome, lighthousePlaced, type Placed } from './butterfly/lighthouse';
 import { Plants } from './butterfly/plants';
 import { PteranodonCraft } from './pteranodon/Pteranodon';
 import { SCALE as PTERANODON_SCALE } from './pteranodon/species';
@@ -26,6 +27,7 @@ import { FlyingAnimal, defaultSettings, type AnimalHost, type BirdSettings, type
 import { findLedge, findPatch } from './shared/home';
 import { animals } from './shared/roster';
 import './shared/events';
+import { Trace } from './shared/trace';
 
 const SEAWARD = 0; // heading: out to sea (+z)
 /** where a player at the float can become an animal: in the water off its west end, beyond the perch
@@ -82,9 +84,22 @@ async function makeButterfly(world: CraftWorld): Promise<ButterflyCraft> {
   const patch = findPatch(perches.all, village, { maxR: 170, patch: 12 });
   const hp: Perch | null = patch ? perches.all[patch.index] : null;
   const home: Home = hp ? { x: hp.x, y: hp.y, z: hp.z, psi: hp.psi, on: 'flower', plant: hp.plant } : { x: village.x - 14, y: g(village.x - 14, village.z + 40), z: village.z + 40, psi: SEAWARD, on: 'ground' };
+  // Where it lives is asked each time it goes home. While the headland's lighthouse stands (it is one of the scenery
+  // additions, and a player can switch that category off) it lives on the gallery's rail, on the side that looks
+  // toward the nearest flowers; the rail's eight sides are then places it can settle, like any flower. Without the
+  // lighthouse: the flower it lived on before (`home`), and the rail is nowhere.
+  let at: { key: string; placed: Placed; perch: Perch } | null = null;
+  const findHome = (): { home: Home; perch: Perch | null; lighthouse: Placed | null } => {
+    const placed = lighthousePlaced(host.additions);
+    if (!placed) { at = null; perches.setExtras([]); return { home, perch: hp, lighthouse: null }; }
+    const key = `${placed.x},${placed.y},${placed.z},${placed.yaw},${placed.s}`;
+    if (!at || at.key !== key) { const L = lighthouseHome(perches.all, placed); perches.setExtras(L.rail); at = { key, placed, perch: L.perch }; }
+    const p = at.perch;
+    return { home: { x: p.x, y: p.y, z: p.z, psi: p.psi, on: 'lighthouse', plant: p.plant }, perch: p, lighthouse: placed };
+  };
   const look = MODELS.monarch;
   const model = await FlyingAnimal.loadModel(`${world.baseUrl}${look.file}`, look.scale);
-  const c = new ButterflyCraft('butterfly', model, host, home, perches, plants, look, hp);
+  const c = new ButterflyCraft('butterfly', model, host, home, perches, plants, look, findHome);
   c.thermals.push(...thermalsOf(host));
   finish(world, c);
   return c;
@@ -94,7 +109,7 @@ async function makeButterfly(world: CraftWorld): Promise<ButterflyCraft> {
 function finish(world: CraftWorld, c: FlyingAnimal): void {
   world.scene.add(c.model.root);
   const b = world.berths[c.id];
-  if (b) { b.x = c.home.x; b.z = c.home.z; b.psi = c.home.psi; }
+  if (b) { b.x = c.home.x; b.z = c.home.z; b.psi = c.home.psi; c.berth = b; }
   animals.push(c);
 }
 
@@ -196,7 +211,16 @@ export default defineModule({
       },
     });
 
-    if (k.flags.has('birdDebug')) (window as unknown as { __BIRD: unknown }).__BIRD = { animals, thermals: () => thermals, settings, CHOOSE };
+    if (k.flags.has('birdDebug')) {
+      const trace = new Trace();
+      for (const c of animals) c.trace = trace;
+      (window as unknown as { __BIRD: unknown }).__BIRD = {
+        animals, thermals: () => thermals, settings, CHOOSE, trace,
+        lighthouse: () => lighthousePlaced(app.additions),
+        /** how far a point is inside the lighthouse's walls (0 = outside, or no lighthouse) */
+        insideTower: (x: number, y: number, z: number) => { const L = lighthousePlaced(app.additions); return L ? insideTower(L, x, y, z) : 0; },
+      };
+    }
   },
 });
 

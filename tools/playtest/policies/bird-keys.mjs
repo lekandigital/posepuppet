@@ -13,7 +13,7 @@
 //                heading, go to another flower and settle on it, lift off, come down on the ground,
 //                close its wings, leave it.
 // It fails (exit 1) if a step does not happen, and writes result.json, events.json and stills.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { launch } from '../lib/browser.mjs';
 import { installMirror, mirrorFresh } from './fly-mirror.mjs';
 
@@ -21,6 +21,8 @@ const who = process.argv[2] ?? 'pteranodon';
 const out = process.argv[3] ?? `.local/bird-keys-${who}`;
 const base = process.argv[4] ?? process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5305';
 const flags = process.argv[5] ?? '';
+// (never over what an earlier run left: evidence is not written over)
+if (existsSync(out) && readdirSync(out).length) { console.error(`${out} is not empty: not written over`); process.exit(2); }
 mkdirSync(out, { recursive: true });
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

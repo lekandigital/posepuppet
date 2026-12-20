@@ -4,15 +4,17 @@
 // body can fly one. (05 Bird, after 04's fly-look.mjs. Takes a play slot like every game run.)
 //
 //   node tools/playtest/policies/bird-look.mjs <out dir> [url] [plan] [flags]
-//   plans: clips (default) · clip:<animal>:<clip>:<n>[:<from>:<to>] · wing · homes · air · survey · all
+//   plans: clips (default) · clip:<animal>:<clip>:<n>[:<from>:<to>] · wing · lighthouse · homes · air · survey · all
 // On the box run it through fly-box.sh (FLY_MIRROR is set there: see fly-mirror.mjs).
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { launch } from '../lib/browser.mjs';
 import { installMirror, mirrorFresh } from './fly-mirror.mjs';
 const out = process.argv[2] ?? '.local/bird-look';
 const base = process.argv[3] ?? process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5305';
 const plan = process.argv[4] ?? 'clips';
 const flags = process.argv[5] ?? '';
+// (never over what an earlier run left: evidence is not written over)
+if (existsSync(out) && readdirSync(out).length) { console.error(`${out} is not empty: not written over`); process.exit(2); }
 mkdirSync(out, { recursive: true });
 const { browser, context } = await launch({ label: `bird-look ${plan} (05 stills)` });
 let worstLag = 0;
@@ -131,6 +133,36 @@ try {
       }
     }
     await stage('pteranodon', null);
+  }
+
+  if (plan === 'lighthouse') {
+    // ---- the monarch where it lives now: on the rail of the lighthouse's gallery. From afar, from the gallery, and
+    // close: its feet on the rail, the room about it, and the place its chase camera has at rest
+    await wait(3500); // (nobody is it: it finds its home within a couple of seconds of the scenery being placed)
+    const L = await page.evaluate(() => {
+      const B = window.__BIRD, c = B.animals.find((a) => a.id === 'butterfly'), g = (x, z) => window.__app.terrainData.heightAt(x, z);
+      const P = B.lighthouse ? B.lighthouse() : null;
+      return { placed: P, home: c.home, mode: c.mode, at: { x: c.s.x, y: c.s.y, z: c.s.z, psi: c.s.psi }, footY: c.footY, rail: (c.perches.extras || []).map((p) => ({ x: p.x, y: p.y, z: p.z, psi: p.psi, k: p.plantIndex })), ground: P ? g(P.x, P.z) : null, enabled: window.__app.additions ? { ...window.__app.additions.enabled } : null };
+    });
+    writeFileSync(`${out}/lighthouse.json`, JSON.stringify(L, null, 1));
+    console.log('lighthouse:', JSON.stringify(L.placed), 'home', JSON.stringify(L.home), 'mode', L.mode, 'sits at', JSON.stringify(L.at), 'footY', L.footY);
+    if (!L.placed || L.home.on !== 'lighthouse') { notes.push('no lighthouse home in this world'); }
+    else {
+      const h = L.home, fx = Math.sin(h.psi), fz = Math.cos(h.psi), lx = Math.cos(h.psi), lz = -Math.sin(h.psi);
+      const at = [h.x, h.y + L.footY, h.z];
+      await look([h.x + fx * 34 + lx * 12, h.y + 3, h.z + fz * 34 + lz * 12], [h.x - fx * 3, h.y - 5, h.z - fz * 3], 0.1); await wait(700); await shot(page, 'lighthouse-0-the-tower-from-34m');
+      await look([h.x + fx * 6 + lx * 2.5, h.y + 1.2, h.z + fz * 6 + lz * 2.5], [h.x - fx * 1, h.y + 0.2, h.z - fz * 1], 0.05); await wait(500); await shot(page, 'lighthouse-1-the-gallery-from-6m');
+      await look([h.x + fx * 1.2 + lx * 0.5, h.y + 0.35, h.z + fz * 1.2 + lz * 0.5], at, 0.02); await wait(500); await shot(page, 'lighthouse-2-on-the-rail-from-1m');
+      await look([h.x + lx * 0.32 + fx * 0.04, h.y + 0.04, h.z + lz * 0.32 + fz * 0.04], at, 0.012); await wait(500); await shot(page, 'lighthouse-3-feet-on-the-rail-from-the-side');
+      await look([h.x - fx * 0.3, h.y + L.footY + 0.126, h.z - fz * 0.3], [h.x + fx * 0.05, h.y + L.footY + 0.01, h.z + fz * 0.05], 0.012); await wait(500); await shot(page, 'lighthouse-4-where-the-chase-camera-is-at-rest');
+      await look([h.x - fx * 0.05, h.y + 0.9, h.z - fz * 0.05], at, 0.02); await wait(500); await shot(page, 'lighthouse-5-from-above');
+      // its wings open on the rail (room for them)
+      await stage('butterfly', { clips: { spread: 1 }, time: { spread: 0 }, x: at[0], y: at[1], z: at[2], psi: h.psi });
+      await look([h.x + fx * 0.28 + lx * 0.12, h.y + 0.16, h.z + fz * 0.28 + lz * 0.12], at, 0.012); await wait(500); await shot(page, 'lighthouse-6-wings-open-on-the-rail');
+      await stage('butterfly', null);
+      // what it looks out on: from the rail, the way it faces
+      await look([h.x, h.y + 0.25, h.z], [h.x + fx * 50, h.y - 8, h.z + fz * 50], 0.05); await wait(700); await shot(page, 'lighthouse-7-the-way-it-faces');
+    }
   }
 
   if (plan === 'survey') {
