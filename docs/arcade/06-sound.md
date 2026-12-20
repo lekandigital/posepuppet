@@ -242,6 +242,18 @@ The butterfly's three minutes were the loudest of the four, over the dolphin's w
 
 Not in that check: a card that pauses the game (the sound's hold is reached through the game's frame; it is tested on the stand-in), and a real device.
 
+**The game's sound ON: a whole sortie** (`tw-fly-sound-a`, 08:57 to 09:01 EST, `d1489af`; the same policy, the same adapter with the meter). The lab's verdict: PASS. The sound: no fault, no page error.
+
+| | Measured |
+|---|---|
+| Contexts made / destinations / what is connected to one | 1 (44.1 kHz) / 1 / Tidewater's limiter and the arcade's output, nothing else |
+| **The two together, the whole sortie** | **peak -4.4 dBFS; no sample over full scale** (the game's volume at its default, 0.8) |
+| A second's level, one second in five through the run | together: -32.7 dB RMS at the median, -21.2 at the loudest; the arcade's -33.9 (median), Tidewater's own -40.2 |
+| Confirmations in the shared context (29, all timed) | to the body 49 ms (median), 71 worst; the browser reported `baseLatency` 10 ms and `outputLatency` 32 ms |
+| Sources, nodes | as in the silent runs: 47 and 76 at most |
+
+Nothing limits the *sum* of the two soundscapes: each has its own limiter and they meet at the destination, in a graph that is not the arcade's to re-route. At the game's full volume that peak would have been -0.5 dBFS, and the two racers are hotter than the M.33. So in the game the arcade's output now sits 2.5 dB under its own level (`BESIDE_TIDEWATER_DB`, `74da27c`, after this run): **a sortie with both on has not been metered again since, nor at full volume, nor in the S.6B or the M.C.72.**
+
 ### 6.4 Which browsers decode the files
 
 Safari 26.5 and Chrome 159 on this Mac each decoded **195 of 195** files at 48 kHz with the manifest's lengths and loops inside them (`make/decode-check.mjs`, 2026-12-20; results in the run folder's `evidence/`). Chrome 149 on the box decoded 194 of 194 earlier the same day, before `under.stone` was added. The choice of Opus in Ogg rests on a probe of 2026-12-09 in the same two browsers: WAV, FLAC, AAC, Opus in Ogg and Opus in WebM all decode sample for sample in both; MP3, Vorbis and Opus in CAF do not in Safari.
@@ -265,6 +277,8 @@ Looked at by me: two of the fourteen pictures. **Listened to by anyone: nothing.
 
 10. **The probe's own record broke the harness.** The tape and the detail of the measurements were published on the bus as one long string in each of two events. The kernel keeps the last 24 events in a ring, which the harness copies into every sample when a policy asks for the `bus` block: two-minute runs wrote sample files of 60 to 140 MB, and the two animals' three-minute runs could not have their record written at all (`Invalid string length`), so neither has a verdict. The bulk now goes to a receiver on the machine (`make/tape-receiver.mjs`, `?soundTapeTo=<port>`, 127.0.0.1 only) and stays in the page; the bus carries a few plain numbers.
 11. **Turning the game down turned the arcade's sound up against the sea.** Tidewater's soundscape squares its volume value (a perceptual taper); the arcade's sound took the value as it was: at the default 0.8 it sat 1.9 dB over the sea it is in, at 0.5 6 dB. Read in Tidewater's source while writing the check of the controls; the arcade's master now uses the same taper.
+
+12. **Nothing limits the sum of the two soundscapes**, and at the game's full volume a sortie would have peaked half a decibel under full scale (section 6.3). The arcade's output now leaves 2.5 dB of room in the game.
 
 ## 8. What only a person can judge
 
