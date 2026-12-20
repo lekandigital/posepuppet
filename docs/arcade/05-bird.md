@@ -46,7 +46,7 @@ person, and what the other prompts need from it.
 | Two events | `src/arcade/events/bird/cards.ts`, `module.ts` |
 | The models, reduced; how they were made; the membrane audit | `public/models/arcade/bird/`; `tools/assets/bird/` |
 | Where a swimmer chooses an animal at the float | `shared/choose.ts`; one line of `world/Fleet.js`, the commit labelled `kernel(request)`, `14467c7` |
-| Tests (345 checks in 14 files) | `test/arcade/bird/{flap,species,air,flowers,intent,home,approach,soar,glide,lighthouse,aim,camera,settings,choose}.ts` |
+| Tests (348 checks in 14 files) | `test/arcade/bird/{flap,species,air,flowers,intent,home,approach,soar,glide,lighthouse,aim,camera,settings,choose}.ts` |
 | Policies and drivers | `tools/playtest/policies/bird-*.mjs` (listed under "Evidence"); the box runner that deletes nothing, `bird-box.sh` |
 | Credits | `public/models/arcade/bird/CREDITS.md` |
 
@@ -480,8 +480,16 @@ left frame by frame, and looking at the film.
     test of lazy lifts flown where the air itself rises; an approach to the beach begun from
     whatever height the thermal had given. Each is mended in the tests and named where it sits.
 
+24. **In the Moanara Isles the monarch was thrown 2.6 m in one frame beside the lighthouse.**
+    The tower stands on a slope there and its foot is clear of the ground on the downhill side;
+    the keep-out began at the base, so a monarch that came in under the base and then rose past
+    it was inside the stonework all at once and was put outside it at once
+    (`s-moanara-route-keys`, the second Moanara flight; the first had not gone that way). The
+    keep-out now goes on down under the base. The same check had passed in every flight on the
+    original island, where the tower's foot is on the ground.
+
 The offline tests hold these: `camera.ts` (11, 17, 19), `air.ts` and `flowers.ts` (12),
-`settings.ts` (13, 15), `choose.ts` (16), `species.ts` (20), `aim.ts` (22).
+`settings.ts` (13, 15), `choose.ts` (16), `species.ts` (20), `aim.ts` (22), `lighthouse.ts` (24).
 
 ## The monarch on the lighthouse (2026-12-20)
 
@@ -695,19 +703,19 @@ and never written). `ledger.py` in the run's Context Dumps folder lists every ru
 
 At the final commit, on the Mac, each command of `tools/arcade/check.sh` run by hand with its log
 kept (`.local/evidence/r20/checks-*/`; `check.sh` itself removes its logs when it passes):
-| Check | Result at `d02bdd1` (the vault fix; later commits change only this record and the tests' players) |
+| Check | Result at `c747edc` (the last change to the game's code; later commits change only this record and the tests' players) |
 |---|---|
 | Type check (`npx tsc --noEmit`) | clean |
 | `test/unit.ts`, `test/controls.ts` | all passed |
-| `test/arcade.ts` (every area on this branch) | 549 checks in 26 files, all passed |
-| `test/arcade.ts bird` | 345 checks in 14 files, all passed |
+| `test/arcade.ts` (every area on this branch) | 552 checks in 26 files, all passed |
+| `test/arcade.ts bird` | 348 checks in 14 files, all passed |
 | Golden signals | 23 of 23 streams byte-identical to the baseline |
 | Kick v2; local assets only; flag list current (25 flags); every tool parses | all passed |
-| Untracked output in the worktree | 173 MB of the 300 MB allowed |
+| Untracked output in the worktree | 204 MB of the 300 MB allowed |
 
-`npx tsx test/arcade.ts bird`: 345 checks in 14 files. New on the 20th: the vault at eleven frame cadences (in `species.ts`), `glide.ts` (11: the
-Pteranodon's six unpowered flights against the checkpoint's numbers), `lighthouse.ts` (36: the
-rail read from the model file), `aim.ts` (31), `camera.ts` (29, with the checkpoint's camera kept
+`npx tsx test/arcade.ts bird`: 348 checks in 14 files. New on the 20th: the vault at eleven frame cadences (in `species.ts`), `glide.ts` (11: the
+Pteranodon's six unpowered flights against the checkpoint's numbers), `lighthouse.ts` (39: the
+rail read from the model file, and the tower's foot on a slope), `aim.ts` (31), `camera.ts` (29, with the checkpoint's camera kept
 word for word beside the new one), `settings.ts` (27), `choose.ts` (10, against the fleet's own
 boarding rule).
 
@@ -743,6 +751,9 @@ nothing asked of the player; no page error.
 | `n-route-keys-cpu3` | `aaf2fb2` | keys, the page's processor slowed threefold | PASS, 27 | 59.9 s | 2.8 m out, 1.6 m above | never |
 | `q-chapter1-route-keys` | `38c4040` merged with `game/02-current`, `?journey`, a fresh profile | keys | PASS, 27 | 73.1 s | 2.7 m out, 2.5 m above | 0.1 % of frames (0.08 s) |
 | `q-moanara-route-keys` (filmed) | `38c4040` merged with the archipelago | keys | 26 of 27 | 26.8 s (130 m away, 54 m down) | 3.5 m out, 2.3 m BELOW (the air falls there) | never |
+| `w-moanara-route-keys` | `c747edc` merged with the archipelago (the tower's foot mended) | keys | PASS, 27 | 26.7 s | 3.0 m out, 2.7 m below | never |
+| `t-route-keys` | `d02bdd1` | keys | PASS, 27 | 60.8 s | 3.1 m out, 1.5 m above | 0.2 % (0.1 s) |
+| `w-route-keys` | `c747edc` (the last change to the game's code) | keys | PASS, 27 | 63.8 s | 2.8 m out, 1.6 m above | 0.1 % (0.05 s) |
 | `n-bird-route-body` | `aaf2fb2` | a standing synthetic body | PASS | 107.6 s | 3.3 m out, 1.4 m above | 0.8 % (0.47 s at the longest, in a drop with the wings drawn in) |
 | `h-bird-route-body-seated` | `98a75d9` (before the camera's two limits) | a seated synthetic body, framed from the waist up | PASS (the flight; that build's camera lost it for 62 % of the frames) | 115.6 s | 3.3 m out, 1.45 m above | (that camera) |
 | `s-bird-route-body-seated` | `38c4040` | a seated synthetic body, on the final camera | PASS (187 lifts of the arms) | 112.2 s | 3.3 m out, 1.4 m above | 0.5 % (0.28 s at the longest) |
@@ -750,7 +761,10 @@ nothing asked of the player; no page error.
 The one check of the Moanara run that failed asked that nothing was ever inside the lighthouse's
 walls by any amount at all; held AT the lantern's wall for a quarter of a second on the way
 home, the monarch was inside it by five thousandths of a millimetre (measured from the run's
-trace). The check now allows a millimetre. WAITING-MOANARA
+trace). The check now allows a millimetre. Flown again for a clean verdict
+(`s-moanara-route-keys`, same build), it failed a different check and found a real fault: finding
+24. With that mended, `w-moanara-route-keys` passes all 27 (it touched the lantern's wall in eight
+frames, never deeper than 0.005 mm).
 
 **Frame cadences.** The route's pages ran at 39 to 60 frames a second with single frames of up to
 100 ms; `--cpu=3` slows the page's processor threefold. Offline, `aim.ts` and `camera.ts` fly at
@@ -760,7 +774,7 @@ page with every frame told an exact time step (`bird-vault.mjs`):
 | Run | Build | 60 a second exactly | 16.7, 16.7, 16.6 ms | 120, 50 and 30 a second; uneven |
 |---|---|---|---|---|
 | `u-vault-before-fix` | `38c4040` (the vault as it had been since 2026-12-09) | **FAIL: a vault, then a landing at 2.4 m/s; never higher than it stood** | vaults (it depends on the frame the hold ends on) | vaults |
-| `u-vault-after-fix` | `d02bdd1` (the push remembered) | WAITING-VAULT | | |
+| `u-vault-after-fix` | `d02bdd1` (the push remembered) | **vaults: off the rock and over the sea** | vaults | vaults (PASS, 7 of 7) |
 
 **The traces compared** (the longest flight in each run; "quick" is what is faster than 0.6 s):
 
@@ -786,7 +800,7 @@ largest single movements, its own drops. The same measures on the first camera o
 |---|---|---|---|
 | `r20-glide-checkpoint-1` | the checkpoint's code | left alone from 120 m over the bay mouth | 11.82 m/s through the air, sinking 1.18; 506 m in 85.3 s |
 | `n-pteranodon-glide` (filmed) | `aaf2fb2` | the same | PASS, 6 checks: 11.82 m/s, sinking 1.19; 507 m in 83.9 s; in its picture throughout |
-WAITING-GLIDE
+| `t-pteranodon-glide` | `d02bdd1` | the same, after the vault's fix | PASS, 6: 11.81 m/s, sinking 1.20; down in 83.3 s; in its picture throughout |
 | `s-pteranodon-mouse` | `38c4040` | Mouse Aim: the aim moved 90° in 0.6 s; lowered 11°; raised; the left button; C; V | PASS, 14: the view on the aim a second later with the heading 10° round; never past 34° of bank, on the aim sixteen seconds on; lowered, 10.2 to 13.3 m/s; raised, slower again and not stalled; in its picture throughout |
 | `t-keys-pteranodon` | `d02bdd1` | the whole keyboard flight (30 checks) | 27 of 30: vault, climb on beats (23 to 79 m), the rising air found and 84 m gained in it wings still, glide 11.84 m/s sinking 1.06, turns of 159° and 126°, 9.98 m/s nose up and 14.5 down, the crossing, the flare, a clean touch at 9.4 m/s. Failed: it touched down in the sea short of the sand (the driver flared three metres over the bay), so did not walk; and a passage clock of 02's came up |
 | `v-keys-pteranodon` | `d02bdd1`, the driver flaring for the sand | the same flight again | **29 of 30: every check of the animal's own.** In the air 1.6 s after Space is let go; 23 to 83 m on beats; 90 m gained circling; glide 11.6 m/s sinking 0.9; turns of 153° and 108°; 10.5 m/s nose up, 14.8 down; **a clean landing on the sand at 10 m/s with the flare**; walks; a vault and a burst from flat ground; the sea and off it again. Failed: a passage clock of 02's ("Home to the pier") |
@@ -900,8 +914,9 @@ soon it is met.
    up-and-down by keys, nine tenths by Mouse Aim and body). That is the price of keeping it in the
    picture from a third of a metre. The further view moves half as much.
 4. **In a drop with the wings drawn in** (falling four or five metres a second) **the monarch can
-   be under the bottom of the picture for up to half a second** (twice in 107 s by body; never by
-   keys or Mouse Aim).
+   be under the bottom of the picture for up to half a second** (twice in 107 s by a standing
+   body; 0.28 s at the longest seated). By keys and Mouse Aim it was out for a tenth of a second
+   at most, in under one frame in five hundred, in the eight final flights.
 5. **Low among trees, leaves hide the monarch, and a leaf the camera is inside smears across the
    picture.** The plants are not solid and are the vendored engine's.
 6. **A fast turn of the view smears the picture for a frame or a few** (the engine's motion blur):
