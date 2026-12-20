@@ -25,7 +25,7 @@
 // All motion is frame-rate independent: exact exponential decays and exactly-stepped critically
 // damped springs (vec.ts), never a per-frame lerp factor.
 
-import { type Quat, type V3, type Spring, v3, quat, clamp, sstep, dot, cross, norm, rot, rotAbout, qFromBasis, halfLife, springTo, DEG } from './vec';
+import { type Quat, type V3, type Spring, v3, quat, clamp, sstep, dot, cross, norm, rot, rotAbout, qFromBasis, qslerp, wrapPi, halfLife, springTo, DEG } from './vec';
 
 export type CamView = 'chase' | 'close' | 'cockpit';
 
@@ -51,6 +51,14 @@ export interface CameraTune {
   /** the sea under the camera: clearance kept above it, m; how far ahead its height is taken at the rate it is rising, s;
    *  how fast the height kept after a crest may fall again, m/s; the fastest rise believed, m/s */
   seaClear: number; seaLead: number; seaFall: number; seaRateMax: number;
+  /** the height kept clear of is itself followed with this half-life, s (a new reading of the sea is a step: followed at
+   *  once, it is a step of the camera); and however that lags, the camera is never nearer the last height read than this, m */
+  hSea: number; seaLeast: number;
+  /** letting go of free look: the return's half-life grows by this share for a view that is a half turn away */
+  lookFar: number;
+  /** her outline is kept on the picture: the view begins to turn after her when an edge of her outline passes `frameSoft`
+   *  of the half-picture, and never lets it pass `frameHard` (1 is the picture's edge) */
+  frameSoft: number; frameHard: number;
 }
 
 export const CAMERA: CameraTune = {
@@ -60,7 +68,29 @@ export const CAMERA: CameraTune = {
   hAim: 0.045, hLag: 0.26, hLevel: 0.22, hLook: 0.1, hZoom: 0.11, hBoom: 0.3, viewS: 0.4,
   lagMax: 0.3, hFollow: 0.2, lookUp: 80, lookDown: 70,
   seaClear: 0.6, seaLead: 0.35, seaFall: 0.5, seaRateMax: 4,
+  hSea: 0.07, seaLeast: 0.15, lookFar: 0.6, frameSoft: 0.78, frameHard: 0.95,
 };
+
+/** what of the follow-up of 2026-12-20 the camera does (all on; ?flyWithout=… leaves one out, for a flight before and after) */
+export interface CameraPolish {
+  /** the sea's floor is followed smoothly, and the boom is drawn in by as much as the ground needs, not by sixths */
+  floor: boolean;
+  /** free look starts from where the view is, goes all the way round, and comes back the short way */
+  look: boolean;
+}
+
+/** the points her outline is judged by, in the craft frame (X port, Y up, Z bow), as shares of her span. (The shares
+ *  test/arcade/flight/camera.ts uses for her wing tips and fin; floats or hull hang about a fifth of a span under her.) */
+export const OUTLINE: { part: 'F' | 'W' | 'T'; x: number; y: number; z: number }[] = [
+  { part: 'F', x: 0, y: 0, z: 0.42 },      // nose
+  { part: 'F', x: 0, y: 0, z: -0.45 },     // stern
+  { part: 'F', x: 0, y: -0.2, z: 0.1 },    // keel or floats
+  { part: 'W', x: 0.5, y: 0, z: 0 },       // port tip
+  { part: 'W', x: -0.5, y: 0, z: 0 },      // starboard tip
+  { part: 'T', x: 0, y: 0.17, z: -0.45 },  // top of the fin
+  { part: 'T', x: 0.17, y: 0, z: -0.45 },  // tailplane tips
+  { part: 'T', x: -0.17, y: 0, z: -0.45 },
+];
 
 export interface CamInput {
   dt: number;
@@ -96,6 +126,7 @@ export interface CamInput {
 export interface CamPose { pos: V3; right: V3; up: V3; fwd: V3; fov: number }
 
 const _a = v3(), _b = v3(), _c = v3(), _n = v3(), _vf = v3(), _vu = v3(), _vr = v3(), _piv = v3(), _acc = v3();
+const _qa = quat(), _qb = quat(), _op = v3(), _ow = v3();
 
 export class FlightCamera {
   readonly T: CameraTune;
@@ -111,6 +142,10 @@ export class FlightCamera {
   private boom = 1;
   /** the sea under the camera: the last height read, the rate it is rising (smoothed), and the height kept clear of */
   private seaLast = 0; private seaRate = 0; private seaKept = 0;
+  /** that height as the camera follows it (a spring: a new reading does not step the camera) */
+  private readonly seaFloor: Spring = { x: 0, v: 0 };
+  private wasLooking = false;
+  readonly polish: CameraPolish = { floor: true, look: true };
   /** the aircraft's offset in the frame (the camera's inertia), and its rate */
   private readonly lag = v3(); private readonly lagV = v3();
   private readonly lastVel = v3();
@@ -158,6 +193,7 @@ export class FlightCamera {
       this.lookYaw.x = this.lookYaw.v = this.lookPitch.x = this.lookPitch.v = 0; this.yawWant = this.pitchWant = 0;
       this.zoomK.x = this.zoomK.v = 0; this.boom = 1; this.joltE = 0;
       this.seaLast = this.seaKept = I.waterH; this.seaRate = 0;
+      this.seaFloor.x = I.waterH; this.seaFloor.v = 0; this.wasLooking = false;
       this.ready = true;
     }
     // the sea under the camera. Its height reaches the page a few frames late (a read-back from the card), and in the open
@@ -170,6 +206,11 @@ export class FlightCamera {
       const rate = clamp((I.waterH - this.seaLast) / dt, -T.seaRateMax, T.seaRateMax); this.seaLast = I.waterH;
       this.seaRate += (rate - this.seaRate) * halfLife(dt, 0.08);
       this.seaKept = Math.max(I.waterH + Math.max(0, this.seaRate) * T.seaLead, this.seaKept - T.seaFall * dt);
+      // A reading of the sea arrives in steps (a frame or two late on a quiet card, many frames late on a busy one), and
+      // a camera standing on its floor took each step whole: 0.65 m in one frame on a take-off run (traced 2026-12-20).
+      // The floor is followed, not copied; and it is never let nearer the last height read than seaLeast.
+      if (this.polish.floor) { springTo(this.seaFloor, this.seaKept, T.hSea, dt); const least = I.waterH + T.seaLeast - T.seaClear; if (this.seaFloor.x < least) { this.seaFloor.x = least; this.seaFloor.v = Math.max(this.seaFloor.v, 0); } }
+      else { this.seaFloor.x = this.seaKept; this.seaFloor.v = 0; }
     }
     // follow it (carrying the frame with it, so nothing flips when the aim goes over the top)
     const k = halfLife(dt, I.aim ? T.hAim : T.hFollow);
@@ -182,13 +223,33 @@ export class FlightCamera {
 
     // ---- free look and look back: the camera's own turn, sprung; the aim is not touched
     this.looking = I.freeLook;
-    if (I.freeLook) {
-      this.yawWant = clamp(this.yawWant + I.lookDx, -Math.PI, Math.PI);
-      this.pitchWant = clamp(this.pitchWant + I.lookDy, -T.lookDown * DEG, T.lookUp * DEG);
-    } else { this.yawWant = 0; this.pitchWant = 0; }
-    const yawTo = I.lookBack ? Math.PI * (this.lookYaw.x < 0 ? -1 : 1) : this.yawWant;
-    // (held free look follows the hand at once; letting go, and look back, are eased)
-    const hl = I.freeLook && !I.lookBack ? 0.02 : T.hLook;
+    let yawTo: number, hl: number;
+    if (this.polish.look) {
+      // Pressed: the view is taken from where it IS (pressed again while it was still coming back, it used to start from
+      // dead ahead and whip there in a twelfth of a second). Held: all the way round, as many times as the hand likes
+      // (it stopped dead at a half turn). Let go: the same view named by its nearest angle, so the way back is the short
+      // one, and a far view takes a little longer over it than a near one.
+      if (I.freeLook && !this.wasLooking) { this.yawWant = this.lookYaw.x; this.pitchWant = this.lookPitch.x; }
+      if (!I.freeLook && this.wasLooking) this.lookYaw.x = wrapPi(this.lookYaw.x);
+      if (I.freeLook) {
+        this.yawWant += I.lookDx;
+        // (a head turns so far and no further: in the cockpit the wanted angle stops where the neck does)
+        if (I.view === 'cockpit') this.yawWant = clamp(this.yawWant, -160 * DEG, 160 * DEG);
+        this.pitchWant = clamp(this.pitchWant + I.lookDy, -T.lookDown * DEG, T.lookUp * DEG);
+      } else { this.yawWant = 0; this.pitchWant = 0; }
+      // (look back: straight astern by the nearer way round from where the view is)
+      yawTo = I.lookBack ? this.lookYaw.x + wrapPi(Math.PI - this.lookYaw.x) : this.yawWant;
+      hl = I.freeLook && !I.lookBack ? 0.02 : T.hLook * (1 + T.lookFar * Math.min(1, Math.abs(yawTo - this.lookYaw.x) / Math.PI));
+    } else {
+      if (I.freeLook) {
+        this.yawWant = clamp(this.yawWant + I.lookDx, -Math.PI, Math.PI);
+        this.pitchWant = clamp(this.pitchWant + I.lookDy, -T.lookDown * DEG, T.lookUp * DEG);
+      } else { this.yawWant = 0; this.pitchWant = 0; }
+      yawTo = I.lookBack ? Math.PI * (this.lookYaw.x < 0 ? -1 : 1) : this.yawWant;
+      // (held free look follows the hand at once; letting go, and look back, are eased)
+      hl = I.freeLook && !I.lookBack ? 0.02 : T.hLook;
+    }
+    this.wasLooking = I.freeLook;
     springTo(this.lookYaw, yawTo, hl, dt);
     springTo(this.lookPitch, I.lookBack ? 0 : this.pitchWant, hl, dt);
     springTo(this.zoomK, I.zoom ? 1 : 0, T.hZoom, dt);
@@ -245,9 +306,17 @@ export class FlightCamera {
       this.viewT = Math.min(1, this.viewT + dt / T.viewS);
       const m = 1 - sstep(0, 1, this.viewT), F = this.from;
       o.pos.x += (F.pos.x + I.pos.x - o.pos.x) * m; o.pos.y += (F.pos.y + I.pos.y - o.pos.y) * m; o.pos.z += (F.pos.z + I.pos.z - o.pos.z) * m;
-      o.fwd.x += (F.fwd.x - o.fwd.x) * m; o.fwd.y += (F.fwd.y - o.fwd.y) * m; o.fwd.z += (F.fwd.z - o.fwd.z) * m; norm(o.fwd, o.fwd);
-      o.up.x += (F.up.x - o.up.x) * m; o.up.y += (F.up.y - o.up.y) * m; o.up.z += (F.up.z - o.up.z) * m;
-      cross(o.right, o.fwd, o.up); norm(o.right, o.right, 1, 0, 0); cross(o.up, o.right, o.fwd);
+      if (this.polish.look) {
+        // (turned from one view to the other as an attitude: two views that face opposite ways, as a change of view
+        // in the middle of an orbit can leave them, have no direction half way between them to mix)
+        cross(F.right, F.fwd, F.up); norm(F.right, F.right, 1, 0, 0);
+        camQuat(o, _qa); camQuat(F, _qb); qslerp(_qa, _qa, _qb, m);
+        _a.x = 1; _a.y = 0; _a.z = 0; rot(o.right, _qa, _a); _a.x = 0; _a.y = 1; rot(o.up, _qa, _a); _a.y = 0; _a.z = -1; rot(o.fwd, _qa, _a);
+      } else {
+        o.fwd.x += (F.fwd.x - o.fwd.x) * m; o.fwd.y += (F.fwd.y - o.fwd.y) * m; o.fwd.z += (F.fwd.z - o.fwd.z) * m; norm(o.fwd, o.fwd);
+        o.up.x += (F.up.x - o.up.x) * m; o.up.y += (F.up.y - o.up.y) * m; o.up.z += (F.up.z - o.up.z) * m;
+        cross(o.right, o.fwd, o.up); norm(o.right, o.right, 1, 0, 0); cross(o.up, o.right, o.fwd);
+      }
       o.fov += (F.fov - o.fov) * m;
     }
     const P = this.prev;
@@ -302,16 +371,27 @@ export class FlightCamera {
     // the boom: let out slowly, drawn in at once when the ground is in the way
     this.boom += (1 - this.boom) * halfLife(I.dt, T.hBoom);
     let clear = 1;
-    for (let i = 1; i <= 6; i++) {
+    const blocked = (m: number): boolean => { const mx = _piv.x - _vf.x * dist * m + _vu.x * up * m, my = _piv.y - _vf.y * dist * m + _vu.y * up * m, mz = _piv.z - _vf.z * dist * m + _vu.z * up * m; return my < I.ground(mx, mz) + 0.9; };
+    if (this.polish.floor) {
+      // The boom is felt along a little past the camera (STAND of its length), and where the ground first stands in its
+      // way is found closely; the camera stops STAND short of that. So ground that comes into the way little by little
+      // draws the camera in little by little. (By whole sixths of the boom it was a jump of over two metres each time.)
+      const STAND = 0.08, reach = this.boom + STAND;
+      for (let i = 1; i <= 6; i++) {
+        if (!blocked((i / 6) * reach)) continue;
+        let lo = ((i - 1) / 6) * reach, hi = (i / 6) * reach;
+        for (let n = 0; n < 7; n++) { const m = (lo + hi) / 2; if (blocked(m)) hi = m; else lo = m; }
+        clear = Math.max(0.12, lo - STAND); break;
+      }
+    } else for (let i = 1; i <= 6; i++) {
       const s = (i / 6) * this.boom;
-      const x = _piv.x - _vf.x * dist * s + _vu.x * up * s, y = _piv.y - _vf.y * dist * s + _vu.y * up * s, zz = _piv.z - _vf.z * dist * s + _vu.z * up * s;
-      if (y < I.ground(x, zz) + 0.9) { clear = Math.max(0.12, ((i - 1) / 6) * this.boom); break; }
+      if (blocked(s)) { clear = Math.max(0.12, ((i - 1) / 6) * this.boom); break; }
     }
     if (clear < this.boom) this.boom = clear;
     const b = this.boom;
     o.pos.x = _piv.x - _vf.x * dist * b + _vu.x * up * b; o.pos.y = _piv.y - _vf.y * dist * b + _vu.y * up * b; o.pos.z = _piv.z - _vf.z * dist * b + _vu.z * up * b;
     // never under the sea or the ground (the sea does not shorten the boom: it lifts the camera over it)
-    const floor = Math.max(this.seaKept + T.seaClear, I.ground(o.pos.x, o.pos.z) + 1);
+    const floor = Math.max(this.seaFloor.x + T.seaClear, I.ground(o.pos.x, o.pos.z) + 1);
     this.lifted = Math.max(0, floor - o.pos.y);
     if (o.pos.y < floor) o.pos.y = floor;
     // the look: the aim sits a little above the centre
@@ -351,6 +431,50 @@ export class FlightCamera {
     o.pos.x = I.eye.x + this.lag.x * hk; o.pos.y = I.eye.y + this.lag.y * hk; o.pos.z = I.eye.z + this.lag.z * hk;
     o.fov = T.fovCockpit + (T.fovCockpitZoom - T.fovCockpit) * z;
   }
+}
+
+/** an edge of her outline that has passed `soft` is let on toward `hard` and never past it (both as shares of the
+ *  half-picture, soft < hard); the curve has no corner where it begins */
+const eased = (v: number, soft: number, hard: number): number => (v <= soft ? v : hard - (hard - soft) * Math.exp(-(v - soft) / (hard - soft)));
+
+/**
+ * Keep her on the picture. Called on the pose the camera was finally given, after everything that moves the camera
+ * without regard to her (the sea's floor, the ground, the push out of the float and the pier): it turns the view, and
+ * only the view, by just enough that her outline stays inside the picture. While her outline is well inside, it does
+ * nothing at all. (Traced 2026-12-20: with the ring lifted 32 degrees on a take-off run the camera wanted to be under
+ * the sea, was lifted 6 m by its floor, went on looking along the ring, and she was wholly off the bottom of the
+ * picture for ten seconds.) `share` is how much of the turn is made, 0 to 1: the caller gives the share by which the
+ * camera was MOVED off its boom, so that a camera where its boom put it is never turned and her framing in ordinary
+ * flight is exactly what it was. Returns how far it turned the view, rad (0: it did nothing).
+ */
+export function keepInFrame(o: CamPose, aspect: number, pos: V3, q: Quat, span: number, share = 1, soft = CAMERA.frameSoft, hard = CAMERA.frameHard): number {
+  if (share <= 0) return 0;
+  const t = Math.tan((o.fov * DEG) / 2), ta = t * aspect;
+  let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+  for (const p of OUTLINE) {
+    _op.x = p.x * span; _op.y = p.y * span; _op.z = p.z * span; rot(_ow, q, _op);
+    const dx = pos.x + _ow.x - o.pos.x, dy = pos.y + _ow.y - o.pos.y, dz = pos.z + _ow.z - o.pos.z;
+    const zf = dx * o.fwd.x + dy * o.fwd.y + dz * o.fwd.z;
+    // (a point beside or behind the camera has no place on the picture: the view is inside her, and is left alone)
+    if (zf < 0.05 * span) return 0;
+    const x = (dx * o.right.x + dy * o.right.y + dz * o.right.z) / zf / ta, y = (dx * o.up.x + dy * o.up.y + dz * o.up.z) / zf / t;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  // how far each pair of edges must be shifted, as an angle; an outline too large for the picture is centred
+  const shift = (lo: number, hi: number, k: number): number => {
+    if (hi - lo > 2 * hard) return Math.atan(((lo + hi) / 2) * k);
+    const down = -eased(-lo, soft, hard), upTo = eased(hi, soft, hard);
+    return (Math.atan(lo * k) - Math.atan(down * k)) + (Math.atan(hi * k) - Math.atan(upTo * k));
+  };
+  const pitch = shift(y0, y1, t) * Math.min(share, 1), yaw = shift(x0, x1, ta) * Math.min(share, 1);
+  if (Math.abs(pitch) < 1e-7 && Math.abs(yaw) < 1e-7) return 0;
+  // (+pitch: she is too high on the picture, the view turns up after her; +yaw: too far right, it turns right)
+  if (pitch !== 0) { rotAbout(o.fwd, o.fwd, o.right, pitch); rotAbout(o.up, o.up, o.right, pitch); }
+  if (yaw !== 0) { rotAbout(o.fwd, o.fwd, o.up, -yaw); }
+  norm(o.fwd, o.fwd);
+  cross(o.right, o.fwd, o.up); norm(o.right, o.right, 1, 0, 0);
+  cross(o.up, o.right, o.fwd); norm(o.up, o.up, 0, 1, 0);
+  return Math.hypot(pitch, yaw);
 }
 
 /** the engine's camera looks down its own -Z: the pose as a quaternion for it */

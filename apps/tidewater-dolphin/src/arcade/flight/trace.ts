@@ -9,7 +9,8 @@
 // frame clock of its own and takes the rows out of the page.
 
 import { type Quat, type V3, v3, rot, DEG } from './vec';
-import type { CamPose } from './camera';
+import { OUTLINE, type CamPose } from './camera';
+export { OUTLINE };
 
 /** one row per drawn frame; the names are the file's header */
 export const TRACE_COLUMNS = [
@@ -39,20 +40,6 @@ export type TraceColumn = (typeof TRACE_COLUMNS)[number];
 
 export const HELD = { freeLook: 1, lookBack: 2, zoom: 4, rollL: 8, rollR: 16, pitchU: 32, pitchD: 64, yawL: 128, yawR: 256, thrU: 512, thrD: 1024 } as const;
 export const LIMITERS = ['', 'alpha', 'g', 'ground', 'approach', 'spin'] as const;
-
-/** the points her outline is judged by, in the craft frame (X port, Y up, Z bow), as shares of her span.
- *  (The same shares test/arcade/flight/camera.ts uses for her wing tips and fin. A racer's floats hang about a fifth
- *  of a span under her; the M.33's hull about a seventh.) */
-export const OUTLINE: { part: 'F' | 'W' | 'T'; x: number; y: number; z: number }[] = [
-  { part: 'F', x: 0, y: 0, z: 0.42 },      // nose
-  { part: 'F', x: 0, y: 0, z: -0.45 },     // stern
-  { part: 'F', x: 0, y: -0.2, z: 0.1 },    // keel or floats
-  { part: 'W', x: 0.5, y: 0, z: 0 },       // port tip
-  { part: 'W', x: -0.5, y: 0, z: 0 },      // starboard tip
-  { part: 'T', x: 0, y: 0.17, z: -0.45 },  // top of the fin
-  { part: 'T', x: 0.17, y: 0, z: -0.45 },  // tailplane tips
-  { part: 'T', x: -0.17, y: 0, z: -0.45 },
-];
 
 export interface Outline { x0: number; x1: number; y0: number; y1: number; outF: number; outW: number; outT: number }
 

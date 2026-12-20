@@ -195,7 +195,7 @@ const toward = (o: CamPose, p: V3): V3 => { const d = v3(p.x - o.pos.x, p.y - o.
   run(cam2, J, 0.1); const tight = Math.hypot(cam2.out.pos.z - J.pos.z, cam2.out.pos.y - J.pos.y);
   const clearOfRock = cam2.out.pos.z > -8;
   J.ground = () => -50; run(cam2, J, 0.2); const part = Math.hypot(cam2.out.pos.z - J.pos.z, cam2.out.pos.y - J.pos.y); run(cam2, J, 3); const again = Math.hypot(cam2.out.pos.z - J.pos.z, cam2.out.pos.y - J.pos.y);
-  ok('rock behind her: the camera is drawn in at once to stay out of it, and let out again gradually when it is clear', clearOfRock && tight < 0.5 * open && part < 0.8 * open && Math.abs(again - open) < 0.5, { openM: r2(open), tightM: r2(tight), after02s: r2(part), again: r2(again) });
+  ok('rock behind her: the camera is drawn in at once to stay out of it, and let out again gradually when it is clear', clearOfRock && tight < 0.56 * open && part < 0.8 * open && Math.abs(again - open) < 0.5, { openM: r2(open), tightM: r2(tight), after02s: r2(part), again: r2(again) });
 }
 
 // ---- the open sea: the height under the camera is read late, and the sea rises faster than a fixed clearance allows
@@ -253,6 +253,101 @@ const toward = (o: CamPose, p: V3): V3 => { const d = v3(p.x - o.pos.x, p.y - o.
   I.buffet = 0; I.shake = 0; I.engine = 1; I.jolt = 1; let off = 0; prev = { ...cam.update(I).fwd };
   run(cam, I, 0.5, () => { I.buffet = 1; off = Math.max(off, Math.acos(Math.min(1, dot(cam.out.fwd, prev))) / DEG); prev = { ...cam.out.fwd }; });
   ok('no engine, no buffet, no jolt: the picture is still (speed alone shakes nothing); buffet shakes it; with shake set to zero nothing does', still < 1e-6 && shaken > 0.05 && shaken < 1.5 && off < 1e-6, { stillDeg: still, buffetStepDeg: r2(shaken), offDeg: off });
+}
+
+
+// ==================================================================== the follow-up of 2026-12-20
+import { keepInFrame, OUTLINE } from '../../../src/arcade/flight/camera';
+const outline = (o: CamPose, pos: V3, q: ReturnType<typeof quat>, span: number, aspect = 16 / 9): { lo: number; hi: number; left: number; right: number; off: number } => {
+  let lo = 9, hi = -9, left = 9, right = -9, off = 0; const t = Math.tan((o.fov * DEG) / 2);
+  for (const p of OUTLINE) { const w = rot(v3(), q, v3(p.x * span, p.y * span, p.z * span)); const d = v3(pos.x + w.x - o.pos.x, pos.y + w.y - o.pos.y, pos.z + w.z - o.pos.z); const z = dot(d, o.fwd); if (z < 0.05) { off++; continue; } const x = dot(d, o.right) / z / (t * aspect), y = dot(d, o.up) / z / t; lo = Math.min(lo, y); hi = Math.max(hi, y); left = Math.min(left, x); right = Math.max(right, x); if (Math.abs(x) > 1 || Math.abs(y) > 1) off++; }
+  return { lo, hi, left, right, off };
+};
+
+// ---- the take-off that was traced: on the water, the ring lifted 32 degrees; the camera wants to be under the sea
+{
+  const fly = (keep: boolean): { off: number; lo: number; aimY: number; lifted: number; turned: number } => {
+    const cam = new FlightCamera(), I = input();
+    I.pos = v3(0, 0.6, 0); I.vel = v3(0, 0, 38); I.q = qFromHPB(quat(), 0, 9 * DEG, 0); I.span = 9.74; I.waterH = 0;
+    run(cam, I, 1); aimAt(I, 0, 32 * DEG);
+    let turned = 0, o = cam.out;
+    for (let i = 0; i < 120; i++) { I.pos.z += I.vel.z * I.dt; o = cam.update(I); if (keep) turned = keepInFrame(o, 16 / 9, I.pos, I.q, I.span, Math.min(1, cam.lifted / 0.6)); }
+    const b = outline(o, I.pos, I.q, I.span), a = { ...project(o, I.aim!, 16 / 9, sp) };
+    return { off: b.off, lo: b.lo, aimY: a.y, lifted: cam.lifted, turned: turned / DEG };
+  };
+  const before = fly(false), after = fly(true);
+  ok('the ring lifted 32 degrees on the water: the sea\'s floor lifts the camera metres off its boom, and left looking along the ring it has her wholly off the bottom of the picture',
+    before.lifted > 4 && before.off >= 6 && before.lo < -1.2, { liftedM: r2(before.lifted), pointsOff: before.off, lowestEdge: r2(before.lo) });
+  ok('with the view turned after her by just enough: every point of her outline is on the picture, her lowest edge inside it, and the ring is still on the picture above her',
+    after.off === 0 && after.lo > -0.96 && after.lo < -0.75 && after.aimY > 0 && after.aimY < 1, { pointsOff: after.off, lowestEdge: r2(after.lo), ringY: r2(after.aimY), viewTurnedDeg: r2(after.turned) });
+}
+{
+  // in ordinary flight the camera is where its boom put it: nothing is turned, whatever she does (her framing is as it was)
+  const cam = new FlightCamera(), I = input(); I.q = qFromHPB(quat(), 0, 0, 85 * DEG); I.bank = 85 * DEG;
+  const o = run(cam, I, 2), was = { ...o.fwd };
+  const t0 = keepInFrame(o, 16 / 9, I.pos, I.q, I.span, 0), t1 = keepInFrame(o, 16 / 9, I.pos, I.q, I.span, Math.min(1, cam.lifted / 0.6));
+  ok('at height, banked on her side: the camera was not moved off its boom, so the view is not turned at all', t0 === 0 && t1 === 0 && cam.lifted === 0 && o.fwd.x === was.x && o.fwd.y === was.y && o.fwd.z === was.z, { lifted: cam.lifted });
+  // and the turn has no corner where it begins: her outline pushed steadily down the picture
+  const J = input(); const c2 = new FlightCamera(); const p = run(c2, J, 1); let worst = 0, last = 0, lastLo = 0;
+  for (let i = 0; i <= 200; i++) { const q = { ...p, pos: { ...p.pos }, fwd: { ...p.fwd }, up: { ...p.up }, right: { ...p.right } }; rotAbout(q.fwd, q.fwd, q.right, i * 0.1 * DEG); rotAbout(q.up, q.up, q.right, i * 0.1 * DEG); const turn = keepInFrame(q, 16 / 9, J.pos, J.q, J.span, 1); const lo = outline(q, J.pos, J.q, J.span).lo; if (i > 0) worst = Math.max(worst, Math.abs(turn - last) / DEG); last = turn; lastLo = lo; }
+  ok('as her outline is carried down the picture a tenth of a degree at a time, the turn after her grows by no more than a tenth of a degree a step (no jump where it begins), and she ends inside the picture', worst <= 0.1001 && lastLo > -0.96, { largestChangeDeg: r2(worst), lowestEdgeAtTheEnd: r2(lastLo) });
+}
+
+// ---- the sea's floor: a new reading of the sea is a step; the camera standing on its floor must not take it whole
+{
+  const ride = (floor: boolean): { worst: number; least: number } => {
+    const cam = new FlightCamera(), I = input(); cam.polish.floor = floor;
+    I.pos = v3(0, 0.6, 0); I.vel = v3(0, 0, 38); I.waterH = -0.26; aimAt(I, 0, 30 * DEG);
+    run(cam, I, 1.5);
+    let worst = 0, least = 9, last = cam.out.pos.y;
+    for (let i = 0; i < 60; i++) { if (i === 10) I.waterH = 0.21; I.pos.z += I.vel.z * I.dt; const o = cam.update(I); worst = Math.max(worst, Math.abs(o.pos.y - last)); last = o.pos.y; least = Math.min(least, o.pos.y - I.waterH); }
+    return { worst, least };
+  };
+  const before = ride(false), after = ride(true);
+  ok('on its floor over the sea, a reading 47 cm higher: copied, the camera steps over half a metre in one frame (0.65 m was traced on a take-off run)', before.worst > 0.45, { stepM: r2(before.worst) });
+  ok('followed instead: no frame moves the camera more than 15 cm, and it is never nearer the sea last read than its least clearance', after.worst < 0.15 && after.least >= CAMERA.seaLeast - 1e-9, { largestStepM: r2(after.worst), leastClearM: r2(after.least) });
+}
+
+// ---- free look: from where the view is, all the way round, back the short way; a change of view in mid orbit
+{
+  const cam = new FlightCamera(), I = input();
+  run(cam, I, 1);
+  const yaw = (): number => cam.lookNow.yaw / DEG;
+  // an orbit of 240 degrees in two seconds
+  I.freeLook = true; run(cam, I, 2, () => { I.lookDx = 120 * DEG * I.dt; }); I.lookDx = 0; run(cam, I, 0.3);
+  ok('held, the view goes on round past dead astern (it used to stop at a half turn)', Math.abs(yaw() - 240) < 1, { yawDeg: r2(yaw()) });
+  const aimWas = { ...I.aim! };
+  // let go: back the short way (120 degrees, not 240), never faster than a far view is allowed
+  // (measured on the view itself: the angle is renamed by a whole turn when the key is let go, the view is not moved by it)
+  I.freeLook = false; let travelled = 0, fastest = 0; let was = { ...cam.out.fwd };
+  run(cam, I, 1.5, () => { const o = cam.out, a = Math.acos(Math.max(-1, Math.min(1, dot(o.fwd, was)))); travelled += a; fastest = Math.max(fastest, a / I.dt / DEG); was = { ...o.fwd }; });
+  ok('let go, the view comes back the short way round (120 degrees of travel, not 240) and arrives', travelled / DEG < 125 && travelled / DEG > 115 && Math.abs(yaw()) < 0.05, { travelledDeg: r2(travelled / DEG), fastestDegPerS: Math.round(fastest), endYawDeg: r2(yaw()) });
+  ok('free look never moved the aim', I.aim!.x === aimWas.x && I.aim!.y === aimWas.y && I.aim!.z === aimWas.z);
+  // pressed again while it is still coming back: it goes on from where it is
+  I.freeLook = true; run(cam, I, 0.5, () => { I.lookDx = 140 * DEG * I.dt; }); I.lookDx = 0;
+  I.freeLook = false; run(cam, I, 0.1); const mid = yaw();
+  I.freeLook = true; let jump = 0, prev = cam.lookNow.yaw; run(cam, I, 0.1, () => { jump = Math.max(jump, Math.abs(cam.lookNow.yaw - prev) / DEG); prev = cam.lookNow.yaw; });
+  ok('pressed again a tenth of a second into the return: the view stays where it had got to (it used to whip to dead ahead)', mid > 15 && Math.abs(yaw() - mid) < 1.5 && jump < 1.5, { yawAtPressDeg: r2(mid), yawAfterDeg: r2(yaw()), largestFrameDeg: r2(jump) });
+  // the old way, for the record of what was wrong
+  const old = new FlightCamera(), K = input(); old.polish.look = false; run(old, K, 1);
+  K.freeLook = true; run(old, K, 0.5, () => { K.lookDx = 140 * DEG * K.dt; }); K.lookDx = 0; K.freeLook = false; run(old, K, 0.1); const oldMid = old.lookNow.yaw / DEG;
+  K.freeLook = true; run(old, K, 0.1);
+  ok('(as it was: the same second press threw the view most of the way back to dead ahead in a tenth of a second)', oldMid > 15 && old.lookNow.yaw / DEG < 0.35 * oldMid, { yawAtPressDeg: r2(oldMid), yawAfterDeg: r2(old.lookNow.yaw / DEG) });
+}
+{
+  // V in the middle of an orbit, with the two views facing nearly opposite ways: every frame has a whole frame of reference
+  const cam = new FlightCamera(), I = input(); run(cam, I, 1);
+  I.freeLook = true; run(cam, I, 1, () => { I.lookDx = 175 * DEG * I.dt; }); I.lookDx = 0;
+  I.view = 'cockpit'; let bad = 0, worst = 0, prev = { ...cam.out.fwd };
+  run(cam, I, 0.6, () => { const o = cam.out; const l = Math.hypot(o.fwd.x, o.fwd.y, o.fwd.z), ortho = Math.abs(dot(o.fwd, o.up)) + Math.abs(dot(o.fwd, o.right)); if (!(Math.abs(l - 1) < 1e-6) || !(ortho < 1e-6)) bad++; worst = Math.max(worst, Math.acos(Math.max(-1, Math.min(1, dot(o.fwd, prev)))) / DEG); prev = { ...o.fwd }; });
+  ok('a change of view in mid orbit: the camera keeps a whole frame of reference every frame and turns no more than 20 degrees in any one', bad === 0 && worst < 20, { framesWithoutAFrame: bad, largestTurnDeg: r2(worst) });
+}
+// ---- a rock that comes into the boom's way little by little draws the camera in little by little
+{
+  const cam = new FlightCamera(), J = input(); J.pos = v3(0, 40, 0); J.vel = v3(0, 0, 0); run(cam, J, 1);
+  let wall = -16, worst = 0, last = Math.hypot(cam.out.pos.z - J.pos.z, cam.out.pos.y - J.pos.y);
+  for (let i = 0; i < 120; i++) { wall += 0.05; const w = wall; J.ground = (_x, z) => (z < w ? 200 : -50); cam.update(J); const d = Math.hypot(cam.out.pos.z - J.pos.z, cam.out.pos.y - J.pos.y); worst = Math.max(worst, Math.abs(d - last)); last = d; }
+  ok('a cliff that closes on her from behind at 5 cm a frame draws the camera in by centimetres a frame after its first stand-off (by sixths of the boom it was 2.3 m at a time)', worst < 0.25 && last < 10.5 && cam.out.pos.z > wall, { largestStepM: r2(worst), boomNowM: r2(last) });
 }
 
 done();

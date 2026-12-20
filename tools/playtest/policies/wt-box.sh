@@ -18,7 +18,8 @@
 #                                      $FLY_URL is its server, $W the area, $OUT the area's out/
 #   wt-box.sh toolset                  tools/ and packages/ of HEAD as a small new directory; then
 #                                      WT_TOOLS=<its id> wt-box.sh run <id> …   runs from it against <id>'s server
-#   wt-box.sh fetch <name>             out/<name> to .local/evidence/r20/<name> here (never over a folder that exists)
+#   wt-box.sh fetch <name> [as]        out/<name> to .local/evidence/r20/<name or as> here (never over a folder that
+#                                      exists, never a run that has not finished)
 #   wt-box.sh status                   trees, servers, slots, disk
 #
 # The old work area (work/18-flight: the outputs of 2026-12-09) is read and never written.
@@ -155,9 +156,11 @@ export TMPDIR="$W/tmp/'"$id"'"; mkdir -p "$TMPDIR"
 export WT_BUILD="'"$id"'"
 '"$*" ;;
   fetch)
-    name="${1:?usage: wt-box.sh fetch <name>}"
-    dest="$ROOT/.local/evidence/r20/$name"
-    [ -e "$dest" ] && { echo "$dest exists: not fetched over it" >&2; exit 1; }
+    name="${1:?usage: wt-box.sh fetch <name> [local name]}"
+    dest="$ROOT/.local/evidence/r20/${2:-$name}"
+    [ -e "$dest" ] && { echo "$dest exists: not fetched over it (give a second name to keep both)" >&2; exit 1; }
+    # (a run that has not written its result is still flying: a fetch then would leave half a folder that is never fetched over)
+    "${SSH[@]}" "test -f $AREA/out/$name/result.json" || { echo "out/$name has no result.json yet: not fetched" >&2; exit 1; }
     mkdir -p "$dest"
     rsync -a "$BOX:$AREA/out/$name/" "$dest/"
     echo "$dest" ;;

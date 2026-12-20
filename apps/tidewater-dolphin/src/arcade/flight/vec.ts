@@ -114,6 +114,18 @@ export function qIntegrate(q: Quat, wx: number, wy: number, wz: number, dt: numb
   return qnorm(qmul(q, q, _a));
 }
 
+/** from attitude a toward attitude b by the share t (0 = a, 1 = b), the short way round */
+export function qslerp(o: Quat, a: Quat, b: Quat, t: number): Quat {
+  let d = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+  const s = d < 0 ? -1 : 1; d *= s;
+  if (d > 0.9995) { o.x = a.x + (s * b.x - a.x) * t; o.y = a.y + (s * b.y - a.y) * t; o.z = a.z + (s * b.z - a.z) * t; o.w = a.w + (s * b.w - a.w) * t; return qnorm(o); }
+  const th = Math.acos(d), sn = Math.sin(th), ka = Math.sin((1 - t) * th) / sn, kb = (s * Math.sin(t * th)) / sn;
+  o.x = a.x * ka + b.x * kb; o.y = a.y * ka + b.y * kb; o.z = a.z * ka + b.z * kb; o.w = a.w * ka + b.w * kb;
+  return qnorm(o);
+}
+/** the opposite turn */
+export function qconj(o: Quat, a: Quat): Quat { o.x = -a.x; o.y = -a.y; o.z = -a.z; o.w = a.w; return o; }
+
 /** the shortest rotation taking unit vector a to unit vector b */
 export function qBetween(o: Quat, a: V3, b: V3): Quat {
   const d = dot(a, b);

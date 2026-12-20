@@ -21,8 +21,13 @@ export function load(path) {
   return JSON.parse(readFileSync(p, 'utf8'));
 }
 
-/** angle between two unit quaternions, rad */
-const qAngle = (a, b) => { const d = Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]); return 2 * Math.acos(Math.min(1, d)); };
+/** angle between two unit quaternions, rad (from the vector part of the turn between them: the cosine form has no
+ *  precision left for the hundredths of a degree a frame turns through) */
+const qAngle = (a, b) => {
+  const [ax, ay, az, aw] = a, [bx, by, bz, bw] = b;
+  const x = aw * bx - ax * bw - ay * bz + az * by, y = aw * by + ax * bz - ay * bw - az * bx, z = aw * bz - ax * by + ay * bx - az * bw, w = aw * bw + ax * bx + ay * by + az * bz;
+  return 2 * Math.atan2(Math.hypot(x, y, z), Math.abs(w));
+};
 
 export function summarize(trace, { real = false } = {}) {
   const C = Object.fromEntries(trace.columns.map((c, i) => [c, i])), R = trace.rows, n = R.length, marks = trace.marks || [];

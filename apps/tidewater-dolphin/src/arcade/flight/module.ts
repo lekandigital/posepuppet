@@ -22,7 +22,8 @@ import { aero, ALIGHT_MAX } from '../craft/seaplane/FlightPhysics';
 import { Vector3 } from '../world/kit.js';
 import { Flyer } from './flyer';
 import { Controls, padInput, sanitize, PROFILE_NAMES, type FlightSettings, type RawInput, type Profile } from './controls';
-import { FlightCamera, camQuat, project, CAMERA, type CamInput, type CamView } from './camera';
+import { FlightCamera, camQuat, project, keepInFrame, CAMERA, type CamInput, type CamView } from './camera';
+import { DrawnPose } from './draw';
 import { PRESETS } from './modes';
 import { NOSE_DATUM } from './instructor';
 import { DAMAGE_RULES, damageBump, vne } from './damage';
@@ -86,6 +87,9 @@ export default defineModule({
     // (the URL's choices are applied once, at the start of the visit: the sheet can change them afterwards)
     const fControls = k.flags.get('flyControls'), fProfile = k.flags.get('flyProfile'), fMode = k.flags.get('flyMode'), fBody = k.flags.get('flyBody');
     const harness = k.flags.has('flyHarness'), debug = k.flags.has('flyDebug');
+    // (the follow-up of 2026-12-20, each part of which can be left out for a flight before and after: ?flyWithout=between,frame …, or all)
+    const without = new Set(String(k.flags.get('flyWithout') ?? '').split(',').map((x) => x.trim()).filter(Boolean));
+    const polish = (name: string): boolean => !without.has('all') && !without.has(name);
     const effective = (): void => {
       if (fControls === 'classic' || fControls === 'wt') settings.scheme = fControls;
       if (fProfile === 'mouseAim' || fProfile === 'direct' || fProfile === 'mouseJoystick') settings.profile = fProfile as Profile;
@@ -99,6 +103,9 @@ export default defineModule({
     const controls = new Controls(flyers.get(planes[0])!.cmd);
     controls.settings = settings;
     const cam = new FlightCamera();
+    cam.polish.floor = polish('floor'); cam.polish.look = polish('look');
+    const poses = new Map<Plane, DrawnPose>();
+    for (const p of planes) { const d = new DrawnPose(); d.polish.between = polish('between'); d.polish.handover = polish('handover'); poses.set(p, d); }
     const reticle = new Reticle();
     // (a row for every drawn frame, behind ?flyTrace or the harness's own start(): trace.ts. It records and changes nothing)
     const trace = new FlightTrace();
@@ -115,7 +122,11 @@ export default defineModule({
     // ---- the mouse: counts while the pointer is locked to the game's canvas (or from the harness)
     const canvas = app.input.dom;
     const mouse = { dx: 0, dy: 0, fakeLock: harness };
-    window.addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { mouse.dx += e.movementX; mouse.dy += e.movementY; } });
+    // (the first movement a browser reports after the pointer is taken can be the whole way the pointer travelled to
+    // get there: it is not the hand's, and is dropped)
+    let fresh = 0;
+    document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === canvas && polish('look')) fresh = 1; });
+    window.addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { if (fresh > 0) { fresh--; return; } mouse.dx += e.movementX; mouse.dy += e.movementY; } });
     const wantsMouse = (): boolean => settings.scheme === 'wt' && !harness && !(sheet && sheet.isOpen) && arcade.app.playerMode === 'arcade' && !!arcade.fleet.active && (arcade.fleet.active as unknown as Plane).kind === 'fly';
     canvas.addEventListener('mousedown', (e) => {
       if (e.button !== 0 || document.pointerLockElement === canvas || !wantsMouse()) return;
@@ -141,7 +152,7 @@ export default defineModule({
 
     // ---- scratch
     const nose = v3(), eye = v3(), _e = new Vector3(), qDraw: Quat = quat(), qDatum: Quat = qaxis(quat(), 1, 0, 0, NOSE_DATUM), _q: Quat = quat();
-    const noseMark = { x: 0, y: 0, front: true }, aimMark = { x: 0, y: 0, front: true }, _dir = v3(), _pos = v3(), _rq: Quat = quat();
+    const noseMark = { x: 0, y: 0, front: true }, aimMark = { x: 0, y: 0, front: true }, _dir = v3(), _pos = v3(), _rq: Quat = quat(), _at = v3(), _vel = v3();
     const state = { conventional: false, mine: false, lastBy: '' as string, jolt: 0, said: false, told: new Set<string>(), bumpAt: -9 };
     /** what happened to her structure and engine, said once and put on the bus (06 hears it there) */
     const report = (p: Plane, f: Flyer): void => {
@@ -208,7 +219,7 @@ export default defineModule({
         // (a mishap, a tow home or a warp back to her berth closes the lever, as 04 closes a body's: left open, she started
         // her engine again by herself the moment she was back at her mooring. Seen in the film of the dive that broke her up)
         if (wasFree && !free) controls.throttle = 0;
-        if (free !== wasFree || !free) { if (!free) { f.reset(); cam.reset(); state.told.clear(); } controls.reseed(); wasFree = free; }
+        if (free !== wasFree || !free) { if (!free) { f.reset(); cam.reset(); state.told.clear(); poses.get(p)!.reset(); } controls.reseed(); wasFree = free; }
         rot(nose, drawn(p, f), FWD);
         controls.cmd = f.cmd;
         const frame = cam.frame();
@@ -228,7 +239,7 @@ export default defineModule({
         const by = conv ? 'conventional' : 'body';
         if (by !== state.lastBy) { state.lastBy = by; k.bus.emit('flight:control', { craft: p.id, by, profile: settings.profile, preset: settings.preset }); }
         // (a body on the rigid aircraft: 04 draws her, at the attitude the rigid body gives it; her surfaces are shown where the rigid body's are)
-        if (!conv) { update(dt, ctx, true); if (f.rigid && core.wreck <= 0) { surfacesOf(p, f); p.root.updateMatrixWorld(true); } airRev(p, f, dt); report(p, f); return; }
+        if (!conv) { update(dt, ctx, true); poses.get(p)!.reset(); if (f.rigid && core.wreck <= 0) { surfacesOf(p, f); p.root.updateMatrixWorld(true); } airRev(p, f, dt); report(p, f); return; }
 
         // this layer has her: the lever is ours, and 04's own flight keys are not seen
         core.pilot.lever = f.cmd.throttle; core.pilot.notch = -1;
@@ -249,14 +260,22 @@ export default defineModule({
         airRev(p, f, dt);
         report(p, f);
 
-        // drawn at the rigid body's attitude (any attitude), with her surfaces where they are
-        if (f.rigid && core.wreck <= 0) {
-          const q = drawn(p, f);
-          p.root.position.set(s.x, s.y, s.z);
-          p.root.quaternion.set(q.x, q.y, q.z, q.w);
-          surfacesOf(p, f);
-          p.root.updateMatrixWorld(true);
-        }
+        // Where she is drawn (draw.ts): the flight model's pose after its last step (the rigid body's in the air, at any
+        // attitude; 04's own on the water), carried on for the part of a step its accumulator still holds, with the step
+        // of a hand-over between the two models let go smoothly. The model itself is not touched.
+        const D = poses.get(p)!;
+        if (free && core.wreck <= 0) {
+          const air = f.air, q = drawn(p, f);
+          if (f.rigid) { _at.x = s.x; _at.y = s.y; _at.z = s.z; _vel.x = air.v.x; _vel.y = air.v.y; _vel.z = air.v.z; }
+          else { const v = s.mode === 'air' ? s.groundSpeed : s.v; _at.x = s.x; _at.y = p.float.y; _at.z = s.z; _vel.x = Math.sin(s.chi) * v; _vel.y = s.mode === 'air' ? s.vs : 0; _vel.z = Math.cos(s.chi) * v; }
+          D.update(dt, _at, q, _vel, f.rigid ? air.w : null, (core as unknown as { acc?: number }).acc ?? 0, s.mode + (f.rigid ? ':rigid' : ''));
+          if (f.rigid || D.polish.between || D.easing) {
+            p.root.position.set(D.p.x, D.p.y, D.p.z);
+            if (f.rigid || D.easing) p.root.quaternion.set(D.q.x, D.q.y, D.q.z, D.q.w);
+            if (f.rigid) surfacesOf(p, f);
+            p.root.updateMatrixWorld(true);
+          }
+        } else D.reset();
       };
 
       // what the prompt says while this layer has her (04's hints speak of its own keys and of the body)
@@ -309,6 +328,10 @@ export default defineModule({
       freeLook: false, lookBack: false, zoom: false, lookDx: 0, lookDy: 0, engine: 0, buffet: 0, jolt: 0, shake: 1, cockpitRoll: 1,
       waterH: 0, ground: (x, z) => app.terrainData.heightAt(x, z),
     };
+    // (the picture's shape, as the marks last measured it: one layout read a frame, not two)
+    let lastAspect = 16 / 9;
+    const canvasAspect = (): number => lastAspect;
+    const qcopyTo = (o: Quat, a: Quat): Quat => { o.x = a.x; o.y = a.y; o.z = a.z; o.w = a.w; return o; };
     const release = (): void => {
       if (!state.mine) return;
       state.mine = false;
@@ -325,10 +348,12 @@ export default defineModule({
         if (!p || !f || paused || app.freeCam || !state.conventional || p.core.phase !== 'free' || p.core.wreck > 0) { release(); return; }
         const core = p.core, s = core.s, air = f.air, A = aero(core.a);
         ci.dt = dt; ci.view = VIEWS[core.view] ?? 'chase';
-        ci.pos.x = s.x; ci.pos.y = f.rigid ? s.y : p.float.y; ci.pos.z = s.z;
+        // (the camera rides where she is DRAWN: the same place as the flight model's when nothing is carried on or eased)
+        const rp = p.root.position, D = poses.get(p)!;
+        ci.pos.x = rp.x; ci.pos.y = rp.y; ci.pos.z = rp.z;
         if (f.rigid) { ci.vel.x = air.v.x; ci.vel.y = air.v.y; ci.vel.z = air.v.z; ci.acc = air.acc; }
         else { ci.vel.x = Math.sin(s.chi) * s.v; ci.vel.y = 0; ci.vel.z = Math.cos(s.chi) * s.v; ci.acc = null; }
-        const q = drawn(p, f); ci.q.x = q.x; ci.q.y = q.y; ci.q.z = q.z; ci.q.w = q.w;
+        const q = f.rigid || D.easing ? qcopyTo(qDraw, D.q) : drawn(p, f); ci.q.x = q.x; ci.q.y = q.y; ci.q.z = q.z; ci.q.w = q.w;
         ci.bank = f.rigid ? air.phi : p.float.roll; ci.span = core.a.span;
         ci.aim = settings.profile === 'mouseAim' ? f.cmd.aim : null;
         _e.set(p.seat.eye[0], p.seat.eye[1], p.seat.eye[2]); p.root.localToWorld(_e);
@@ -347,7 +372,11 @@ export default defineModule({
         ci.waterH = app.cameraWaterHeight ?? 0;
         const o = cam.update(ci);
         // solid things near the water (the float, its piles, the pier): the camera is pushed out of them sideways, as a walker is
-        if (app.colliders && core.height < 60 && ci.view !== 'cockpit') { _e.set(o.pos.x, o.pos.y - 0.3, o.pos.z); app.colliders.resolveCapsule(_e, 0.5, 0.6, 0); o.pos.x = _e.x; o.pos.z = _e.z; }
+        let pushed = 0;
+        if (app.colliders && core.height < 60 && ci.view !== 'cockpit') { _e.set(o.pos.x, o.pos.y - 0.3, o.pos.z); app.colliders.resolveCapsule(_e, 0.5, 0.6, 0); pushed = Math.hypot(_e.x - o.pos.x, _e.z - o.pos.z); o.pos.x = _e.x; o.pos.z = _e.z; }
+        // she stays on the picture: when the sea's floor, the ground or the float has MOVED the camera off its boom, the
+        // view is turned after her by just enough (camera.ts, keepInFrame). A camera where its boom put it is not turned
+        if (ci.view !== 'cockpit' && polish('frame')) keepInFrame(o, canvasAspect(), ci.pos, ci.q, core.a.span, sstep(0.05, 0.6, cam.lifted + pushed));
         const hc = app.camera;
         hc.position.set(o.pos.x, o.pos.y, o.pos.z);
         camQuat(o, _q); hc.quaternion.set(_q.x, _q.y, _q.z, _q.w);
@@ -357,6 +386,7 @@ export default defineModule({
 
         // the marks: the aim's ring and her nose's cross, each a direction seen from the camera
         const R = reticle.data, rect = canvas.getBoundingClientRect(), aspect = rect.width / Math.max(rect.height, 1);
+        lastAspect = aspect;
         R.show = true; R.live = locked();
         rot(_dir, q, FWD);
         R.nose = project(o, _dir, aspect, noseMark);
@@ -371,7 +401,7 @@ export default defineModule({
         reticle.draw(rect);
 
         if (trace.on) {
-          const T = trace.pending, L = cam.lookNow, rp = p.root.position, rq = p.root.quaternion;
+          const T = trace.pending, L = cam.lookNow, rq = p.root.quaternion;
           if (f.rigid !== traced.rigid) { traced.rigid = f.rigid; trace.mark(f.rigid ? 'rigid:on' : 'rigid:off'); }
           if ((s.mode === 'air') !== traced.air) { traced.air = s.mode === 'air'; trace.mark(traced.air ? 'air' : 'water'); }
           if (core.view !== traced.view) { traced.view = core.view; trace.mark('view:' + ci.view); }
