@@ -36,10 +36,12 @@ import { dotSvg, DOT_IDS } from '../logic/dots';
 import { tideBar, segmented, switchControl, rangeControl, row, actionsRow } from '../parts';
 import type { TodayCardData } from '../cards/today';
 import * as FX from './fixtures';
+import { SOURCE } from '../astra/tables';
+import type { Pane, Stage } from '../astra/compositor';
 
 const qs = new URLSearchParams(location.search);
 const html = document.documentElement;
-const BOARDS = ['materials', 'play', 'event', 'result', 'air', 'prompt', 'craft', 'stand', 'lost', 'framing', 'today', 'today-body', 'ending', 'ending-keel', 'log', 'log-keel', 'menu', 'bodies', 'help', 'keys', 'gear', 'notice', 'plain', 'credits', 'figures'] as const;
+const BOARDS = ['parity', 'seed', 'materials', 'play', 'event', 'result', 'air', 'prompt', 'craft', 'stand', 'lost', 'framing', 'today', 'today-body', 'ending', 'ending-keel', 'log', 'log-keel', 'menu', 'bodies', 'help', 'keys', 'gear', 'notice', 'plain', 'credits', 'figures'] as const;
 type Board = typeof BOARDS[number];
 const BACKDROPS = ['surf', 'dark', 'coast', 'ruins', 'sun'];
 
@@ -187,8 +189,55 @@ function todayData(live: boolean): TodayCardData {
   return { model: todayModel({ data: FX.TODAY, now: FX.NOW, dayKey: '2026-12-16' }), bodyLive: live, camera: true, who, canChoose: true, setLength: () => {}, setMood: () => {} };
 }
 
+// ---- the comparison with the source: exactly the source's panes, at the source's coordinates, over
+// whatever backdrop the page is handed (ui/gallery/parity.mjs lays this beside the source itself)
+function sourceStages(): Stage[] {
+  const all: [number, number, number, number] = [-1e6, -1e6, 1e6, 1e6];
+  const rect4 = (a: number[]): [number, number, number, number] => [a[0], a[1], a[2], a[3]];
+  const lens = (kind: number, c: number[], r: number[], clip = all): Pane => ({ kind, rect: [c[0] - r[0] - 14, c[1] - r[1] - 14, c[0] + r[0] + 14, c[1] + r[1] + 14], inner: [c[0], c[1], r[0], r[1]], radii: [r[1], r[1], r[1], r[1]], iradii: [0, 0, 0, 0], clip });
+  const box = (kind: number, rect: number[], r: number): Pane => ({ kind, rect: rect4(rect), inner: rect4(rect), radii: [r, r, r, r], iradii: [r, r, r, r] });
+  const frame: Pane = { kind: 4, rect: rect4(SOURCE.frame.rect), inner: rect4(SOURCE.frame.inner), radii: rect4(SOURCE.frame.radii), iradii: rect4(SOURCE.frame.iradii) };
+  return [
+    { blur: 1.48, panes: [frame] },
+    { blur: 2.95, panes: SOURCE.panels.map((p) => ({ kind: p.kind, rect: rect4(p.rect), inner: rect4(p.inner), radii: rect4(p.radii), iradii: rect4(p.iradii) })) },
+    { blur: 1.65, panes: [
+      box(10, SOURCE.tile.rect, SOURCE.tile.radius),
+      lens(22, SOURCE.down.centre, SOURCE.down.radius),
+      // (the gear sits on the frame's header: the frame's glare beneath it is taken off its ray)
+      { ...lens(20, SOURCE.gear.centre, SOURCE.gear.radius), host: rect4(SOURCE.frame.rect) },
+      // (the source draws its two pills either side of x = 976: controls.glsl)
+      lens(24, SOURCE.audience.centre, SOURCE.audience.radius, [-1e6, -1e6, 976, 270]),
+      lens(25, SOURCE.submit.centre, SOURCE.submit.radius, [976, -1e6, 1097, 270]),
+    ] },
+    // (the source's last stage: its inset square, then its glints)
+    { blur: 0, panes: [box(11, SOURCE.square.rect, SOURCE.square.radius), { ...frame, kind: 50, aux: 1 }, { ...box(51, SOURCE.tile.rect, SOURCE.tile.radius) }] },
+  ];
+}
+function parity(): void {
+  glass.override('astra');
+  const apply = (): void => { const c = glass.compositor; if (c) c.setFixed({ stages: sourceStages(), span: [window.innerWidth, window.innerHeight] }); };
+  apply(); glass.onChange(apply);
+  // (the comparison is of the glass alone: the source's words are hidden too)
+  root.style.visibility = 'hidden';
+}
+
+// ---- the three seed pieces by themselves, as Tidewater elements: one large milky panel, one inset
+// control, one small glass button
+function seed(): void {
+  const el = h('div', 'gx-seed');
+  const panel = h('div', 'ba-panel', { 'data-glass': 'panel0' }, h('div', 'gx-in', { html: '<span class="ba-kicker">One large milky panel</span><h2 class="ba-title">The kelp wall</h2><p class="sub">A curtain of kelp where the bay floor drops away.</p>' }));
+  const inn = panel.querySelector('.gx-in') as HTMLElement;
+  inn.appendChild(h('div', 'gx-tile', { 'data-glass': 'tile', html: '<b>One inset control</b><span>It samples the panel it is set into.</span>' }));
+  const b = button('ba-round', '', () => {}, { 'aria-label': 'close' }); b.innerHTML = icon('close');
+  inn.appendChild(h('div', 'gx-rowb', {}, h('span', '', { text: 'One small glass button' }), b));
+  el.appendChild(panel);
+  root.appendChild(el);
+}
+
 function show(b: Board): void {
   switch (b) {
+    case 'parity': parity(); break;
+    case 'seed': seed(); break;
     case 'materials': materials(); break;
     case 'figures': figures(); break;
     case 'play':
@@ -296,6 +345,9 @@ requestAnimationFrame(frame);
   ready: () => sceneReady && document.fonts.status === 'loaded',
   arms: (raised: number | null) => { arms = raised === null ? null : { raised, confidence: 1 }; },
   style: (s: GlassStyle | null) => { glass.override(s); syncBar(); },
+  /** hand the page a backdrop (a data URL or a same-origin URL): resolves when it is drawn */
+  backdrop: (src: string) => new Promise<void>((ok) => { sceneReady = false; img.onload = () => { drawScene(frozen ?? 0); ok(); }; img.src = src; }),
+  drawnFrames: () => (glass.compositor ? glass.compositor.passes : 0),
   glass, hud, cards,
   regions: () => Array.from(root.querySelectorAll<HTMLElement>('.ba-panel, .ba-sheet, .ba-pill, .ba-round, .ba-number.is-on')).filter((e) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed').map((e) => { const r = e.getBoundingClientRect(); return { cls: e.className, x: r.x, y: r.y, w: r.width, h: r.height }; }).filter((r) => r.w > 2 && r.h > 2),
 };

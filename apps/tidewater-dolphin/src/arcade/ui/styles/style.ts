@@ -66,7 +66,7 @@ export class GlassStyleHost {
   /** can this style be drawn as itself here (false: it would be the marked fallback) */
   available(s: GlassStyle): boolean {
     if (s === 'original') return true;
-    return !this.compFailed && AstraCompositor.supported(this.opts.engine());
+    return !this.compFailed && !(this.comp && this.comp.failed) && AstraCompositor.supported(this.opts.engine());
   }
 
   refresh(force = false): void {
@@ -80,20 +80,26 @@ export class GlassStyleHost {
       this.drawn = 'css';
     } else {
       if (!this.comp && !this.compFailed) {
-        try { this.comp = AstraCompositor.create(this.opts.root, this.opts.engine(), { debug: !!this.opts.debug }); }
-        catch (err) { this.compFailed = true; console.warn('[glass] the Astra material cannot be drawn here; the CSS stand-in is used and marked as a fallback', err); }
+        try {
+          this.comp = AstraCompositor.create(this.opts.root, this.opts.engine(), { debug: !!this.opts.debug, scene: this.opts.scene ? this.opts.scene() : null });
+          // (on a page without the engine the device arrives a moment later; until then the stand-in shows)
+          const made = this.comp;
+          made.onReady(() => { if (made.failed) { this.compFailed = true; this.comp = null; console.warn('[glass] no device for the Astra material:', made.failed); } this.refresh(true); });
+        } catch (err) { this.compFailed = true; console.warn('[glass] the Astra material cannot be drawn here; the CSS stand-in is used and marked as a fallback', err); }
       }
-      if (this.comp) { this.comp.setActive(true); this.comp.setEnhanced(s === 'enhanced'); this.drawn = 'gpu'; }
+      if (this.comp && this.comp.ready && !this.comp.failed) { this.comp.setActive(true); this.comp.setEnhanced(s === 'enhanced'); this.drawn = 'gpu'; }
       else this.drawn = 'fallback';
     }
     html.setAttribute('data-ba-glass-draw', this.drawn);
+    // one attribute for the two styles that share the Astra material: "gpu" or "fallback"
+    if (s === 'original') html.removeAttribute('data-ba-astra'); else html.setAttribute('data-ba-astra', this.drawn);
     for (const cb of this.subs) cb(s);
   }
 
   /** once a frame, after the engine has drawn the bay */
   frame(dt: number): void {
     if (!this.comp || this.drawn !== 'gpu') return;
-    try { this.comp.frame(dt); }
+    try { if (this.comp.failed) throw new Error(this.comp.failed); this.comp.frame(dt); }
     catch (err) {
       // a device lost or a shader refused: fall back, visibly, and keep the game running
       this.compFailed = true;

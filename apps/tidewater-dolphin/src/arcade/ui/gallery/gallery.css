@@ -32,3 +32,10 @@ html, body.gx { margin: 0; width: 100%; height: 100%; overflow: hidden; backgrou
 .gx-figs .cell .ba-dots { height: calc(var(--ba-u) * 6); color: var(--ba-olive); }
 .gx-figs .cell .ba-ico { width: calc(var(--ba-u) * 4); height: calc(var(--ba-u) * 4); }
 .gx-figs .cell small { font-family: var(--ba-mono); font-size: calc(var(--ba-u) * 1.4); color: var(--ba-ink-3); }
+
+.gx-seed { position: absolute; inset: var(--ba-safe); display: grid; place-items: center; pointer-events: auto; }
+.gx-seed .ba-panel { width: min(100%, calc(var(--ba-u) * 96)); }
+.gx-seed .ba-title { font-size: calc(var(--ba-u) * 5.4); }
+.gx-tile { margin-top: calc(var(--ba-u) * 2.4); padding: calc(var(--ba-u) * 2.4) calc(var(--ba-u) * 2.8); border-radius: calc(var(--ba-u) * 2.9); display: grid; gap: 0.2em; }
+.gx-tile b { font-size: calc(var(--ba-u) * 2.8); }
+.gx-rowb { margin-top: calc(var(--ba-u) * 2.4); display: flex; align-items: center; justify-content: space-between; font-size: calc(var(--ba-u) * 2.4); }

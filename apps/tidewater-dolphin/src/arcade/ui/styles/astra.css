@@ -1,3 +1,93 @@
-/* Astra and Enhanced (07 Glass): everything here hangs off <html data-ba-glass="astra|enhanced">,
-   so nothing of these two styles can reach Original Tidewater, and nothing here applies until one
-   of them is chosen. (Being built.) */
+/* Astra and Enhanced (07 Glass).
+
+   Every rule here hangs off <html data-ba-astra>, which is set only while one of these two styles
+   is showing ("gpu": the ported material is being drawn under the page; "fallback": no device
+   here, so the source page's own CSS coating stands in, and says so). Nothing in this file can
+   reach Original Tidewater, and nothing here applies until one of the two is chosen.
+
+   The material is the source's and has no dark form: these inks hold in both of the interface's
+   themes (the theme goes on choosing Original Tidewater's light or dark, and anything outside the
+   glass). Words, layout and actions are Tidewater's; colours of ink, focus and the primary action
+   are the source's (public/ui.css of the Astra result: navy ink #153e6a, focus #0876de, the blue
+   primary, white type with a navy shadow on blue glass). */
+
+html[data-ba-astra] {
+  --ba-ink: #153e6a;
+  --ba-ink-2: rgba(21, 62, 106, 0.84);
+  --ba-ink-3: rgba(21, 62, 106, 0.64);
+  --ba-ink-inv: #ffffff;
+  --ba-olive: #0b62b8;
+  --ba-aqua: #0b62b8;
+  --ba-sun: #8a5a00;
+  --ba-coral: #b3402b;
+  --ba-live: #0876de;
+  --ba-live-rgb: 8, 118, 222;
+  --ba-hair: rgba(66, 132, 193, 0.2);
+  --ba-hair-lit: rgba(255, 255, 255, 0.9);
+  --ba-well: rgba(252, 255, 255, 0.28);
+  --ba-well-2: rgba(255, 255, 255, 0.5);
+  --ba-fig: #153e6a;
+  --ba-fig-was: rgba(21, 62, 106, 0.28);
+  --ba-fig-mark: #0876de;
+  --ba-scrim: rgba(210, 232, 250, 0.22);
+  --ba-lime-ink: #ffffff;
+}
+html[data-ba-astra] .ba-layer :focus-visible { outline: 2px solid #0876de; outline-offset: 2px; box-shadow: 0 0 0 5px #ffffffca; }
+html[data-ba-astra] .ba-btn.primary { color: #fff; text-shadow: 0 1px 2px #004390; }
+html[data-ba-astra] .ba-btn.primary .ba-hold rect { stroke: #fff; }
+html[data-ba-astra] .ba-menu .acts .ba-btn[aria-pressed='true'] { color: #fff; text-shadow: 0 1px 2px #004390; }
+
+/* ------------------------------------------------------------------ the material is drawn under the page */
+
+/* every pane's own CSS plate is put away: the compositor draws the pane itself (ui/astra/) */
+html[data-ba-astra='gpu'] .ba-panel::before, html[data-ba-astra='gpu'] .ba-panel::after,
+html[data-ba-astra='gpu'] .ba-sheet::before, html[data-ba-astra='gpu'] .ba-sheet::after,
+html[data-ba-astra='gpu'] .ba-pill::before, html[data-ba-astra='gpu'] .ba-pill::after,
+html[data-ba-astra='gpu'] .ba-round::before,
+html[data-ba-astra='gpu'] .ba-number::before {
+  background: none !important; box-shadow: none !important; border-color: transparent !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html[data-ba-astra='gpu'] .ba-btn, html[data-ba-astra='gpu'] .ba-btn.primary, html[data-ba-astra='gpu'] .ba-btn.primary:hover,
+html[data-ba-astra='gpu'] .ba-seg, html[data-ba-astra='gpu'] .ba-seg button[aria-pressed='true'],
+html[data-ba-astra='gpu'] .ba-tile, html[data-ba-astra='gpu'] .ba-body, html[data-ba-astra='gpu'] .stat,
+html[data-ba-astra='gpu'] .ba-log .entry.found, html[data-ba-astra='gpu'] .ba-help .fig, html[data-ba-astra='gpu'] .ba-help .keys li,
+html[data-ba-astra='gpu'] .ba-log .page li, html[data-ba-astra='gpu'] .ba-credits .page li, html[data-ba-astra='gpu'] .ba-chart,
+html[data-ba-astra='gpu'] .gx-figs .cell, html[data-ba-astra='gpu'] .ba-mark span, html[data-ba-astra='gpu'] .ba-switch {
+  background: none !important; box-shadow: none !important;
+}
+html[data-ba-astra='gpu'] .ba-btn.quiet { background: none; }
+/* what the pointer is over, or what is being pressed, as the source shows it on its own controls (.hit::before) */
+html[data-ba-astra='gpu'] .ba-btn:not(.quiet):hover, html[data-ba-astra='gpu'] .ba-tile:hover, html[data-ba-astra='gpu'] .ba-body:hover, html[data-ba-astra='gpu'] .ba-seg button:hover {
+  background: linear-gradient(155deg, #ffffff5c, transparent 40%), linear-gradient(#b8e7ff40, #2382ea22 68%, #a2e7fd46) !important;
+}
+html[data-ba-astra='gpu'] .ba-btn:not(.quiet):active, html[data-ba-astra='gpu'] .ba-tile:active, html[data-ba-astra='gpu'] .ba-body:active {
+  background: #49adff3c !important; box-shadow: inset 0 1px 5px #00348344 !important;
+}
+html[data-ba-astra='gpu'] .ba-body.is-current { box-shadow: inset 0 0 0 2px #0876de !important; }
+html[data-ba-astra='gpu'] .ba-switch::after { background: #fff; box-shadow: 0 1px 3px #0c467955, inset 0 0 0 1px #ffffffcc; }
+
+/* ------------------------------------------------------------------ no device here: the source's CSS coating stands in */
+
+/* (public/ui.css `.glass`: what the source itself puts on its HTML surfaces) */
+html[data-ba-astra='fallback'] .ba-panel::before, html[data-ba-astra='fallback'] .ba-sheet::before, html[data-ba-astra='fallback'] .ba-pill::before { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-ba-astra='fallback'] .ba-panel::after, html[data-ba-astra='fallback'] .ba-sheet::after, html[data-ba-astra='fallback'] .ba-pill::after,
+html[data-ba-astra='fallback'] .ba-number::before, html[data-ba-astra='fallback'] .ba-round::before {
+  inset: 0;
+  background: radial-gradient(ellipse 88% 42% at 20% -7%, #fff9, transparent), linear-gradient(160deg, #fff6, transparent 36%), linear-gradient(178deg, #def0ffc7, #d6edffb8 69%, #effdffc9);
+  -webkit-backdrop-filter: blur(10px) saturate(1.24); backdrop-filter: blur(10px) saturate(1.24);
+  border: 1px solid #ffffffe6;
+  box-shadow: inset 0 1px 1px white, inset 0 -2px 4px #ffffffc2, inset 0 0 11px #558cba3b, 0 1px 2px #0c467942, 0 6px 18px #022d5b35;
+}
+html[data-ba-astra='fallback'] .ba-panel::after, html[data-ba-astra='fallback'] .ba-sheet::after { border-radius: var(--r); }
+html[data-ba-astra='fallback'] .ba-btn.primary, html[data-ba-astra='fallback'] .ba-btn.primary:hover {
+  background: linear-gradient(170deg, #ffffff73, transparent 38%), linear-gradient(#26b4fc, #0065cc 75%, #0e9dea);
+  box-shadow: inset 0 1px 1px #fff8, 0 2px 4px #00438543; border: 1px solid #fffe;
+}
+html[data-ba-astra='fallback'] .ba-seg button[aria-pressed='true'] { background: #a3dcff; }
+/* it says what it is */
+html[data-ba-astra='fallback'] .ba-layer::after {
+  content: 'Astra: plain stand-in. This page has no WebGPU device to draw the material with.';
+  position: fixed; left: 10px; bottom: 8px; z-index: 9999; padding: 3px 9px; border-radius: 7px;
+  font: 11px/1.4 ui-monospace, Menlo, monospace; color: #153e6a; background: #ffffffd9; box-shadow: 0 1px 4px #0c467942; pointer-events: none;
+}
