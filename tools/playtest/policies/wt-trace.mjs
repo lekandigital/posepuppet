@@ -1,0 +1,339 @@
+// wt-trace.mjs — ONE scripted flight by mouse and keys, on a frame clock of its own, with a row kept for
+// every frame that is drawn (18 Flight, the follow-up of 2026-12-20).
+//
+// wt-fly.mjs samples the aircraft ten times a second and waits in real time, so two runs never get the
+// same hand at the same moment and a hitch of a frame or two is not seen. This script is for the
+// opposite job: the same aircraft, sea, seed and hand, frame for frame, before and after a change.
+//
+//   node tools/playtest/policies/wt-trace.mjs <new out dir> <url> [m33|s6b|mc72] [arcade|realistic] [flight|short|look|takeoff|shadow]
+//        [--cadence=60|120|30|80|uneven|drift|hitch] [--flags=a=b&c] [--variant=nolook] [--stills] [--film=takeoff,look,…]
+//        [--real] [--debug] [--aspect=wide|narrow] [--sea=calm|high]
+//
+//   virtual clock (the default)  the page is loaded with ?bench (Tidewater's seeded mode: nothing draws a frame
+//       by itself), and every frame is stepped from here with the time step the cadence names. The game cannot
+//       tell: its frame function is given a time step, as its own loop gives it one. Nothing here measures speed.
+//         60, 120, 30   even frames
+//         80            12.5 ms frames (a 120 Hz adaptive display running at 80): one and a half flight steps a frame
+//         uneven        8.3, 12.5 and 16.7 ms frames mixed (the same display under load), a fixed pattern
+//         drift         120 Hz with a clock 0.1 % fast and 0.05 ms of jitter (two real clocks that disagree)
+//         hitch         60 Hz with one frame of 100 ms every eight seconds
+//   --real   the game's own loop on the browser's own clock; the same hand by the clock; frame intervals are the
+//            machine's. Uncaptured (no stills, no film): this is the one for p50 / p95 / p99.
+//
+// Stills and film are taken BETWEEN frames with the clock stopped, so they cost the flight nothing and a film is
+// frame-exact. A film is piped straight into ffmpeg: no frames are written to disk and nothing is removed.
+// The out dir must not exist: this never writes over a run.
+import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { launch, environment } from '../lib/browser.mjs';
+import { installMirror, mirrorFresh } from './fly-mirror.mjs';
+import { summarize } from './wt-analyze.mjs';
+
+const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const opt = (name) => { const a = process.argv.find((x) => x === '--' + name || x.startsWith('--' + name + '=')); return a ? (a.includes('=') ? a.slice(a.indexOf('=') + 1) : true) : null; };
+const out = args[0], base = args[1], plane = args[2] ?? 'm33', preset = args[3] ?? 'arcade', piece = args[4] ?? 'flight';
+if (!out || !base) { console.error('usage: wt-trace.mjs <new out dir> <url> [plane] [preset] [piece] [--cadence=…]'); process.exit(2); }
+if (existsSync(out)) { console.error(`wt-trace: ${out} exists. A run is never written over another: name a new folder.`); process.exit(2); }
+const cadence = String(opt('cadence') || '60'), real = !!opt('real'), variant = String(opt('variant') || '');
+const filmOf = opt('film') ? String(opt('film')).split(',') : [];
+const stills = !!opt('stills') && !real;
+const sizes = { wide: { width: 1720, height: 720 }, narrow: { width: 720, height: 900 } };
+const viewport = sizes[opt('aspect')] ?? { width: 1280, height: 720 };
+mkdirSync(out, { recursive: true });
+
+const { browser, context } = await launch({ label: `wt-trace ${plane} ${preset} ${piece} ${cadence}${real ? ' real' : ''}`, viewport, slot: real && opt('measure') ? 'measure' : 'play' });
+const page = await context.newPage();
+const errors = [], missing = [], notes = [];
+page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
+page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text().slice(0, 200)); });
+page.on('response', (r) => { if (r.status() >= 400) missing.push(`${r.status()} ${r.url().replace(/^https?:\/\/[^/]+/, '')}`); });
+const t0 = Date.now();
+const note = (s) => { notes.push({ s: Math.round((Date.now() - t0) / 100) / 10, note: s }); console.log(`  [${((Date.now() - t0) / 1000).toFixed(1)}s] ${s}`); };
+
+/** the driver, in the page. Self-contained (it is sent as source). */
+function installDriver(cfg) {
+  const DEG = Math.PI / 180, COUNT = 0.0022; // radians of aim per mouse count at sensitivity 1 (controls.ts)
+  const app = window.__app, A = window.__ARCADE, F = window.__FLIGHT;
+  const D = window.__WTT = { t: 0, i: 0, done: false, error: null, log: [], pause: null, filming: null, every: 1, since: 0, realDts: [] };
+  const say = (s) => D.log.push({ t: Math.round(D.t * 100) / 100, i: D.i, note: s });
+  // ---- the cadence: this frame's time step, seconds
+  let seed = 12345; const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const U = [1, 1.5, 1, 2, 1, 1, 1.5, 1.5, 2, 1, 1, 1.5];
+  let nextHitch = 8;
+  const dtOf = (i) => {
+    const c = cfg.cadence;
+    if (c === 'uneven') return (U[i % U.length] + (rnd() < 0.1 ? 0.5 : 0)) / 120;
+    if (c === 'drift') return 1 / 120 * 1.001 + (rnd() - 0.5) * 1e-4;
+    if (c === 'hitch') { if (D.t >= nextHitch) { nextHitch += 8; return 0.1; } return 1 / 60; }
+    return 1 / Number(c);
+  };
+  // ---- the hand
+  const keyEv = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+  const st = () => { const s = A.state(['flight', 'craft']); return { f: s.flight || {}, c: s.craft || {} }; };
+  let dtNow = 1 / 60;
+  const H = {
+    DEG, st, say,
+    mark: (w) => { F.trace.mark(w); say(w); },
+    key: (code, down) => keyEv(code, down),
+    *wait(seconds) { const end = D.t + seconds; while (D.t < end - 1e-9) yield; },
+    *tap(code, seconds = 0.06) { keyEv(code, true); yield* H.wait(seconds); keyEv(code, false); yield; },
+    /** the mouse moved so that the aim (or the view) travels (right, up) degrees over `seconds`, at an even speed whatever the frame rate */
+    *drag(right, up, seconds = 0.4) {
+      const cx = (right * DEG) / COUNT, cy = (-up * DEG) / COUNT; let done = 0; const start = D.t;
+      for (;;) { yield; const share = Math.min(1, (D.t - start) / seconds); F.mouse(cx * (share - done), cy * (share - done)); done = share; if (share >= 1) return; }
+    },
+    /** the aim's elevation brought to `elev` degrees (from where the page says it is), over `seconds` */
+    *elevTo(elev, seconds = 0.6) { const now = (st().f.aim ? st().f.aim.elev : 0) / DEG; yield* H.drag(0, elev - now, seconds); },
+    *until(fn, seconds, what) { const end = D.t + seconds; while (D.t < end) { if (fn(st())) return true; yield; } say('timed out: ' + what); return false; },
+    still: function* (name) { if (cfg.stills) { D.pause = { kind: 'still', name }; yield; } },
+    film: function* (name, on) { if (cfg.film.includes(name) || cfg.film.includes('all')) { D.pause = { kind: on ? 'film:on' : 'film:off', name }; D.filming = on ? name : null; yield; } },
+  };
+  const gen = cfg.program(H, cfg);
+  D.program = gen;
+  const stepProgram = () => { if (D.done) return; try { const r = gen.next(); if (r.done) { D.done = true; D.result = r.value ?? null; } } catch (e) { D.done = true; D.error = String(e && e.stack ? e.stack : e).slice(0, 600); } };
+
+  if (cfg.real) {
+    // the game's own loop: the hand is moved once a frame, just before it, by the page's own clock
+    let last = 0;
+    const tick = (now) => { if (D.done) return; if (last) { dtNow = Math.min((now - last) / 1000, 0.1); D.t += dtNow; D.i++; D.realDts.push(Math.round((now - last) * 100) / 100); } last = now; stepProgram(); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    return { real: true };
+  }
+  // the virtual clock: frames are stepped from pump() and from nowhere else (the page was loaded with ?bench)
+  const turn = () => new Promise((r) => requestAnimationFrame(() => r()));
+  D.pump = async (maxFrames) => {
+    D.pause = null;
+    for (let n = 0; n < maxFrames && !D.done; n++) {
+      stepProgram();
+      if (D.pause && D.pause.kind !== 'frame') { const p = D.pause; D.pause = null; return { pause: p, t: D.t, i: D.i }; }
+      dtNow = dtOf(D.i);
+      app.frame(dtNow);
+      D.t += dtNow; D.i++;
+      await turn();
+      if (D.filming) { D.since += dtNow; if (D.since >= 1 / cfg.filmFps - 1e-6) { D.since -= 1 / cfg.filmFps; return { pause: { kind: 'frame', name: D.filming }, t: D.t, i: D.i }; } }
+    }
+    return { pause: null, done: D.done, t: D.t, i: D.i, error: D.error };
+  };
+  return { real: false };
+}
+
+/** the flights, as generators that give up one frame at each `yield`. They run in the page (sent as source). */
+function program(H, cfg) {
+  const { DEG, st } = H, plane = cfg.plane, look = cfg.variant !== 'nolook';
+  const A = window.__ARCADE, F = window.__FLIGHT;
+  return (function* () {
+    // ---- settle, aboard, engine, cast off
+    yield* H.wait(1.0);
+    if (A.fleet.active) A.fleet.leave(true);
+    A.fleet.board(plane);
+    yield* H.wait(1.2);
+    F.trace.start();
+    H.mark('aboard');
+    yield* H.still('aboard');
+    H.key('KeyW', true); yield* H.wait(1.7); H.key('KeyW', false);
+    if (!(yield* H.until((x) => x.c.phase === 'free', 60, 'cast off'))) throw new Error('never cast off');
+    H.mark('cast-off');
+    const stall = st().c.stallKmh;
+    if (cfg.piece === 'shadow') { yield* H.wait(0.5); }
+
+    // ---- taxi: part throttle, two small corrections of the heading
+    H.key('KeyS', true); yield* H.until((x) => x.f.throttle <= 0.36, 6, 'lever back to a third'); H.key('KeyS', false);
+    yield* H.film('takeoff', true);
+    H.mark('taxi');
+    yield* H.wait(2.0);
+    yield* H.drag(6, 0, 0.5); yield* H.wait(1.5); yield* H.drag(-6, 0, 0.5); yield* H.wait(1.5);
+    yield* H.still('taxi');
+
+    // ---- the run: the lever held until it is open, up to flying speed, the ring lifted
+    H.mark('run');
+    H.key('KeyW', true); yield* H.until((x) => x.f.throttle >= 0.98, 8, 'lever open'); H.key('KeyW', false);
+    yield* H.until((x) => x.c.kmh > stall * 0.6, 60, 'speed on the water');
+    yield* H.still('run');
+    if (!(yield* H.until((x) => x.c.kmh > stall * 1.12, 90, 'flying speed'))) throw new Error('never reached flying speed');
+    H.mark('rotate');
+    yield* H.drag(0, cfg.piece === 'takeoff' && cfg.variant === 'steep' ? 32 : 9, 0.5);
+    if (!(yield* H.until((x) => x.c.mode === 'air' && x.c.height > 0.5, 40, 'off the water'))) throw new Error('never left the water');
+    H.mark('liftoff');
+    yield* H.still('liftoff');
+    yield* H.wait(1.2);
+    yield* H.still('liftoff-1s');
+    // ---- ease into a climb, then steepen it
+    H.mark('climb-ease');
+    yield* H.drag(0, 4, 1.0); yield* H.wait(3.0);
+    yield* H.still('climb-eased');
+    H.mark('climb-steepen');
+    yield* H.drag(0, 16, 0.8); yield* H.wait(4.0);
+    yield* H.still('climb-steep');
+    yield* H.film('takeoff', false);
+    if (cfg.piece === 'takeoff') { yield* H.wait(1.0); return 'takeoff only'; }
+    yield* H.until((x) => x.c.height > 220, 60, 'height for the piece');
+
+    // ---- level out; small corrections each way
+    yield* H.film('manoeuvres', true);
+    H.mark('level');
+    yield* H.elevTo(0, 1.0); yield* H.wait(4.0);
+    yield* H.still('level');
+    H.mark('small-corrections');
+    yield* H.drag(4, 0, 0.3); yield* H.wait(1.5); yield* H.drag(-4, 0, 0.3); yield* H.wait(1.5);
+    yield* H.drag(0, 3, 0.3); yield* H.wait(1.2); yield* H.drag(0, -3, 0.3); yield* H.wait(1.5);
+
+    // ---- a dive, and out of it
+    H.mark('dive');
+    yield* H.elevTo(-30, 0.8); yield* H.wait(1.2);
+    yield* H.still('dive-entry');
+    yield* H.until((x) => x.c.height < 130, 6, 'down to 130 m');
+    yield* H.still('dive');
+    H.mark('pull-out');
+    yield* H.elevTo(6, 0.6); yield* H.wait(4.0);
+    yield* H.still('pulled-out');
+    yield* H.elevTo(0, 0.6); yield* H.wait(2.0);
+
+    // ---- a bank, and an abrupt reversal
+    H.mark('bank-right');
+    yield* H.drag(70, 0, 0.5); yield* H.wait(2.4);
+    yield* H.still('banked-right');
+    H.mark('reverse');
+    yield* H.drag(-140, 0, 0.35); yield* H.wait(1.0);
+    yield* H.still('reversing');
+    yield* H.wait(3.0);
+    yield* H.until((x) => x.f.off < 0.05, 20, 'on the aim after the reversal');
+    yield* H.wait(1.5);
+    yield* H.film('manoeuvres', false);
+    if (cfg.piece === 'short') { return 'short'; }
+
+    // ---- free look (C): an orbit past dead astern, released; a quick second press; V during an orbit; released banked
+    yield* H.film('look', true);
+    H.mark('look-orbit');
+    if (look) H.key('KeyC', true);
+    if (look) yield* H.drag(120, 10, 1.0); else yield* H.wait(1.0);
+    yield* H.wait(0.5); yield* H.still('look-120');
+    if (look) yield* H.drag(120, 0, 1.0); else yield* H.wait(1.0);
+    yield* H.wait(0.5); yield* H.still('look-240');
+    H.mark('look-release');
+    if (look) H.key('KeyC', false);
+    yield* H.wait(0.25); yield* H.still('look-returning');
+    yield* H.wait(1.25);
+    H.mark('look-reentry');
+    if (look) H.key('KeyC', true);
+    if (look) yield* H.drag(-70, 0, 0.4); else yield* H.wait(0.4);
+    if (look) H.key('KeyC', false);
+    yield* H.wait(0.15);
+    if (look) H.key('KeyC', true);
+    yield* H.wait(0.1); yield* H.still('look-reentered');
+    if (look) yield* H.drag(40, 0, 0.3); else yield* H.wait(0.3);
+    if (look) H.key('KeyC', false);
+    yield* H.wait(1.5);
+    H.mark('look-view-change');
+    if (look) H.key('KeyC', true);
+    if (look) yield* H.drag(90, 0, 0.5); else yield* H.wait(0.5);
+    yield* H.tap('KeyV'); yield* H.wait(0.7); yield* H.still('look-then-close');
+    yield* H.tap('KeyV'); yield* H.wait(0.7);
+    yield* H.tap('KeyV'); yield* H.wait(0.7);
+    if (look) H.key('KeyC', false);
+    yield* H.wait(1.2);
+    H.mark('look-banked');
+    yield* H.drag(60, 0, 0.4); yield* H.wait(1.0);
+    if (look) H.key('KeyC', true);
+    if (look) yield* H.drag(-80, 5, 0.5); else yield* H.wait(0.5);
+    yield* H.wait(0.4);
+    if (look) H.key('KeyC', false);
+    yield* H.wait(0.3); yield* H.still('look-released-banked');
+    yield* H.until((x) => x.f.off < 0.05, 20, 'on the aim after the look'); yield* H.wait(1.0);
+    yield* H.film('look', false);
+    if (cfg.piece === 'look') { return 'look'; }
+
+    // ---- the views (V): close, cockpit, chase
+    H.mark('views');
+    yield* H.tap('KeyV'); yield* H.wait(1.5); yield* H.still('view-close');
+    yield* H.tap('KeyV'); yield* H.wait(1.5); yield* H.still('view-cockpit');
+    yield* H.drag(-30, 0, 0.4); yield* H.wait(2.0);
+    yield* H.tap('KeyV'); yield* H.wait(1.2);
+
+    // ---- home: the throttle closed, the ring a little under the horizon, then near it, and onto the water
+    yield* H.film('landing', true);
+    H.mark('approach');
+    H.key('KeyS', true); yield* H.until((x) => x.f.throttle <= 0.02, 8, 'throttle closed'); H.key('KeyS', false);
+    yield* H.elevTo(-12, 0.6);
+    yield* H.until((x) => x.c.height < 150, 180, 'down to 150 m');
+    yield* H.elevTo(2, 0.6);
+    yield* H.until((x) => x.c.height < 12, 240, 'down to 12 m');
+    yield* H.still('over-the-water');
+    if (!(yield* H.until((x) => x.c.mode === 'water', 120, 'on the water'))) throw new Error('never came back onto the water');
+    H.mark('alighted');
+    yield* H.wait(0.4); yield* H.still('alighted');
+    yield* H.wait(3.0);
+    yield* H.film('landing', false);
+    return 'landed';
+  })();
+}
+
+let result = { plane, preset, piece, cadence, real, variant, ok: false };
+let ff = null, filmName = null;
+const films = [];
+try {
+  const flags = [
+    real ? '' : 'bench', 'noAudio', 'noCamera', 'noSave', 'flyHarness', opt('debug') ? 'flyDebug' : '',
+    `flyMode=${preset}`, 'flyProfile=mouseAim', opt('flags') ? String(opt('flags')) : '',
+  ].filter(Boolean).join('&');
+  const url = `${base}/?${flags}`;
+  result.url = url;
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.waitForFunction('!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui && window.__ARCADE && window.__FLIGHT && window.__FLIGHT.trace)', null, { timeout: 15 * 60 * 1000, polling: 500 });
+  await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 90000 }).catch(() => {});
+  await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
+  await page.waitForTimeout(800);
+  result.env = await environment(page);
+  // which build the page is: the file the tree was given when it was made (wt-box.sh), and the page's own flags
+  result.build = await page.evaluate(async () => { try { const r = await fetch('/wt-build.json', { cache: 'no-store' }); return r.ok ? await r.json() : { missing: r.status }; } catch (e) { return { error: String(e) }; } });
+  result.livery = await page.evaluate((id) => { const c = (window.__ARCADE.fleet.crafts || []).find((x) => x.id === id); const m = c && c.model; return c ? { file: c.spec && c.spec.file, loaded: m && (m.url || m.src || null), livery: c.livery || null } : null; }, plane);
+  note(`page up: ${JSON.stringify(result.build)} · ${result.env.webgpu ? result.env.webgpu.vendor + '/' + result.env.webgpu.architecture : 'no webgpu'} · ${viewport.width}x${viewport.height}`);
+  if (opt('sea')) note('sea: ' + JSON.stringify(await page.evaluate((sea) => { const a = window.__app, s = a.settings; const before = { wind: s.windSpeed, preset: s.weather ?? s.preset ?? null }; if (sea === 'calm') { if ('windSpeed' in s) s.windSpeed = 0.5; } else if (sea === 'high') { if ('windSpeed' in s) s.windSpeed = 16; } return { before, after: { wind: s.windSpeed } }; }, String(opt('sea')))));
+  const wantPicture = stills || filmOf.length > 0;
+  if (wantPicture && process.env.FLY_MIRROR) note('mirror: ' + JSON.stringify(await page.evaluate(installMirror, { fps: 30 })));
+
+  const filmFps = Number(opt('filmFps') || 30);
+  await page.evaluate(`(${installDriver.toString()})({ cadence: ${JSON.stringify(cadence)}, real: ${real}, plane: ${JSON.stringify(plane)}, piece: ${JSON.stringify(piece)}, variant: ${JSON.stringify(variant)}, stills: ${stills}, film: ${JSON.stringify(filmOf)}, filmFps: ${filmFps}, program: ${program.toString()} })`);
+
+  let shots = 0;
+  const grab = async () => { if (process.env.FLY_MIRROR) await page.evaluate(mirrorFresh); return page.screenshot({ type: 'jpeg', quality: 86 }); };
+  const endFilm = async () => { if (!ff) return; const p = ff; ff = null; await new Promise((r) => { p.on('close', r); p.stdin.end(); }); films.push(filmName); note('film written: ' + filmName); };
+  if (real) {
+    // nothing is asked of the page while it flies but "are you done"
+    for (;;) { await page.waitForTimeout(1000); const d = await page.evaluate(() => ({ done: window.__WTT.done, t: window.__WTT.t, error: window.__WTT.error })); if (d.done) { if (d.error) throw new Error(d.error); break; } if (d.t > 900) throw new Error('the flight ran over fifteen minutes'); }
+  } else {
+    for (;;) {
+      const r = await page.evaluate(() => window.__WTT.pump(240));
+      if (r.pause) {
+        const k = r.pause.kind;
+        if (k === 'still') { writeFileSync(`${out}/${String(++shots).padStart(2, '0')}-${r.pause.name}.jpg`, await grab()); }
+        else if (k === 'film:on') { filmName = `${out}/film-${r.pause.name}.mp4`; ff = spawn('ffmpeg', ['-nostdin', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(filmFps), '-i', 'pipe:0', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', filmName], { stdio: ['pipe', 'inherit', 'inherit'] }); }
+        else if (k === 'film:off') await endFilm();
+        else if (k === 'frame' && ff) { const b = await grab(); if (!ff.stdin.write(b)) await new Promise((res) => ff.stdin.once('drain', res)); }
+        continue;
+      }
+      if (r.error) throw new Error(r.error);
+      if (r.done) break;
+      if (r.t > 900) throw new Error('the flight ran over fifteen minutes of game time');
+    }
+    await endFilm();
+  }
+  const D = await page.evaluate(() => ({ t: window.__WTT.t, i: window.__WTT.i, log: window.__WTT.log, result: window.__WTT.result, realDts: window.__WTT.realDts }));
+  const trace = await page.evaluate(() => window.__FLIGHT.trace.dump());
+  const s = await page.evaluate(() => { const x = window.__ARCADE.state(['flight', 'craft', 'bus']); return { f: x.flight, c: x.craft, bus: (x.bus || []).map((e) => `${e.type}${e.data && e.data.what ? ':' + e.data.what : ''}`) }; });
+  writeFileSync(`${out}/trace.json`, JSON.stringify({ ...trace, cadence, real, plane, preset, piece, variant, url, build: result.build }));
+  const sum = summarize(trace, { real });
+  const hard = !!(s.f && s.f.damage && (s.f.damage.airframe > 0 || s.f.damage.engine > 0));
+  result = { ...result, ok: errors.length === 0 && !hard, ended: D.result, gameSeconds: Math.round(D.t * 10) / 10, frames: D.i, end: { mode: s.c && s.c.mode, phase: s.c && s.c.phase, kmh: s.c && s.c.kmh, height: s.c && s.c.height }, arrival: D.result === 'landed' ? { hard, firmCountedBy04: s.c && s.c.stats ? s.c.stats.firm : null } : null,
+    mishaps: s.bus.filter((e) => e.includes('mishap')).length, summary: sum, films, stills: shots, log: D.log, errors, missing, notes };
+} catch (e) {
+  result.error = String(e && e.message ? e.message : e);
+  result.errors = errors; result.missing = missing; result.notes = notes;
+  try { const trace = await page.evaluate(() => window.__FLIGHT.trace.dump()); writeFileSync(`${out}/trace.json`, JSON.stringify({ ...trace, cadence, real, plane, preset, piece, variant, partial: true })); result.log = await page.evaluate(() => window.__WTT && window.__WTT.log); } catch { /* no page */ }
+  try { writeFileSync(`${out}/failed.jpg`, await page.screenshot({ type: 'jpeg', quality: 80 })); } catch { /* no page */ }
+} finally {
+  if (ff) { try { ff.stdin.end(); } catch { /* gone */ } }
+  await browser.close();
+}
+writeFileSync(`${out}/result.json`, JSON.stringify(result, null, 1));
+console.log(JSON.stringify({ ...result, log: undefined, notes: undefined }, null, 1));
+process.exit(result.ok ? 0 : 1);

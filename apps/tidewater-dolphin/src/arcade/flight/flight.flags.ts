@@ -8,5 +8,6 @@ const flags: FlagDef[] = [
   { name: 'flyBody', kind: 'value', values: 'rigid | classic', owner: '18-flight', describe: 'What a body flies in the air for the visit: rigid (the same aircraft a mouse flies, so Arcade, Realistic and damage apply; the default) or classic (04\'s point-mass model exactly as it was).' },
   { name: 'flyHarness', kind: 'switch', owner: '18-flight', describe: 'The playtest harness stands in for the mouse (window.__FLIGHT.mouse(dx, dy)); no pointer lock is asked for.' },
   { name: 'flyDebug', kind: 'switch', owner: '18-flight', describe: 'Show the flight layer\'s numbers on the screen: aim, nose and path, angle of attack, sideslip, g, the surfaces and what is limiting her.' },
+  { name: 'flyTrace', kind: 'switch', owner: '18-flight', describe: 'Record one row for every drawn frame of a flight by mouse and keys (the hand, the flight model\'s steps, the pose drawn, the camera, the marks, where her outline fell on the picture): window.__FLIGHT.trace. It records and changes nothing.' },
 ];
 export default flags;

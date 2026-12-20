@@ -28,6 +28,7 @@ import { NOSE_DATUM } from './instructor';
 import { DAMAGE_RULES, damageBump, vne } from './damage';
 import { Reticle } from './reticle';
 import { buildSheet, keyName, type Sheet } from './sheet';
+import { FlightTrace, outlineOnScreen, HELD, LIMITERS, type Outline } from './trace';
 import { type Quat, v3, quat, qmul, qaxis, qFromHPB, rot, sstep, clamp, DEG } from './vec';
 
 const VIEWS: CamView[] = ['chase', 'close', 'cockpit'];
@@ -43,7 +44,7 @@ interface Plane {
   id: string; kind: string; name: string;
   core: Sortie;
   spec: { line?: string };
-  root: { position: { set(x: number, y: number, z: number): void }; quaternion: { set(x: number, y: number, z: number, w: number): void }; updateMatrixWorld(force: boolean): void; localToWorld<T>(v: T): T };
+  root: { position: { x: number; y: number; z: number; set(x: number, y: number, z: number): void }; quaternion: { x: number; y: number; z: number; w: number; set(x: number, y: number, z: number, w: number): void }; updateMatrixWorld(force: boolean): void; localToWorld<T>(v: T): T };
   surfaces: { left: Node3[]; right: Node3[]; elevator: Node3[]; rudder: Node3[] };
   seat: Seat;
   float: { y: number; pitch: number; roll: number };
@@ -99,6 +100,11 @@ export default defineModule({
     controls.settings = settings;
     const cam = new FlightCamera();
     const reticle = new Reticle();
+    // (a row for every drawn frame, behind ?flyTrace or the harness's own start(): trace.ts. It records and changes nothing)
+    const trace = new FlightTrace();
+    if (k.flags.has('flyTrace')) trace.start();
+    const outline: Outline = { x0: 0, x1: 0, y0: 0, y1: 0, outF: 0, outW: 0, outT: 0 };
+    const traced = { rigid: false, air: false, view: -1, look: false };
     let sheet: Sheet | null = null;
     const openSheet = (): void => {
       if (!sheet) sheet = buildSheet(settings, () => { save(); }, document);
@@ -135,7 +141,7 @@ export default defineModule({
 
     // ---- scratch
     const nose = v3(), eye = v3(), _e = new Vector3(), qDraw: Quat = quat(), qDatum: Quat = qaxis(quat(), 1, 0, 0, NOSE_DATUM), _q: Quat = quat();
-    const noseMark = { x: 0, y: 0, front: true }, aimMark = { x: 0, y: 0, front: true }, _dir = v3();
+    const noseMark = { x: 0, y: 0, front: true }, aimMark = { x: 0, y: 0, front: true }, _dir = v3(), _pos = v3(), _rq: Quat = quat();
     const state = { conventional: false, mine: false, lastBy: '' as string, jolt: 0, said: false, told: new Set<string>(), bumpAt: -9 };
     /** what happened to her structure and engine, said once and put on the bus (06 hears it there) */
     const report = (p: Plane, f: Flyer): void => {
@@ -194,6 +200,7 @@ export default defineModule({
         if (settings.bindings.settings.some((c) => app.input.hit(c))) openSheet();
         // the player's hands
         raw.mouseDx = mouse.dx; raw.mouseDy = mouse.dy; mouse.dx = mouse.dy = 0;
+        if (trace.on) { const T = trace.pending; T.mdx = raw.mouseDx; T.mdy = raw.mouseDy; T.dt = dt; T.steps = 0; T.rem = 0; f.steps = 0; }
         raw.locked = locked() && !(sheet && sheet.isOpen);
         raw.body = !!ctx.signal;
         readPad();
@@ -231,6 +238,14 @@ export default defineModule({
         ctx.keys = masked; ctx.signal = null;
         try { update(dt, ctx, true); } finally { ctx.keys = keys; ctx.signal = sig; }
         ctx.keyboardUntil = ctx.now + 1.5;
+        if (trace.on) {
+          // (how many fixed steps 04's loop took this frame, and what it left over: read, never written)
+          const T = trace.pending, b = settings.bindings, held = (a: keyof typeof b): boolean => b[a].some((c) => raw.down(c));
+          T.steps = f.steps; T.rem = (core as unknown as { acc?: number }).acc ?? 0;
+          T.held = (controls.freeLook ? HELD.freeLook : 0) | (controls.lookBack ? HELD.lookBack : 0) | (controls.zoom ? HELD.zoom : 0)
+            | (held('rollLeft') ? HELD.rollL : 0) | (held('rollRight') ? HELD.rollR : 0) | (held('pitchUp') ? HELD.pitchU : 0) | (held('pitchDown') ? HELD.pitchD : 0)
+            | (held('yawLeft') ? HELD.yawL : 0) | (held('yawRight') ? HELD.yawR : 0) | (held('throttleUp') ? HELD.thrU : 0) | (held('throttleDown') ? HELD.thrD : 0);
+        }
         airRev(p, f, dt);
         report(p, f);
 
@@ -354,6 +369,33 @@ export default defineModule({
           `ail ${air.da.toFixed(2)} elev ${air.de.toFixed(2)} rud ${air.dr.toFixed(2)}  thr ${(f.cmd.throttle * 100).toFixed(0)}%`,
         ].join('\n') : null;
         reticle.draw(rect);
+
+        if (trace.on) {
+          const T = trace.pending, L = cam.lookNow, rp = p.root.position, rq = p.root.quaternion;
+          if (f.rigid !== traced.rigid) { traced.rigid = f.rigid; trace.mark(f.rigid ? 'rigid:on' : 'rigid:off'); }
+          if ((s.mode === 'air') !== traced.air) { traced.air = s.mode === 'air'; trace.mark(traced.air ? 'air' : 'water'); }
+          if (core.view !== traced.view) { traced.view = core.view; trace.mark('view:' + ci.view); }
+          if (controls.freeLook !== traced.look) { traced.look = controls.freeLook; trace.mark(traced.look ? 'look:on' : 'look:off'); }
+          // (her outline from the camera as it was finally placed: after the sea's floor, the boom and the push out of the float)
+          _pos.x = rp.x; _pos.y = rp.y; _pos.z = rp.z; _rq.x = rq.x; _rq.y = rq.y; _rq.z = rq.z; _rq.w = rq.w;
+          outlineOnScreen(o, aspect, _pos, _rq, core.a.span, outline);
+          trace.push(dt, [
+            dt, performance.now(), T.steps, T.rem, s.mode === 'air' ? 1 : 0, f.rigid ? 1 : 0, T.mdx, T.mdy, T.held,
+            Math.atan2(f.cmd.aim.x, f.cmd.aim.z), Math.asin(clamp(f.cmd.aim.y, -1, 1)), L.yaw, L.pitch,
+            s.x, s.y, s.z,
+            f.rigid ? air.psi : s.chi, f.rigid ? air.theta : s.pitchAttitude, f.rigid ? air.phi : s.phi,
+            f.rigid ? air.pRate : 0, f.rigid ? air.qRate : 0, f.rigid ? air.rRate : 0,
+            f.rigid ? air.V : s.v, f.rigid ? air.alpha : s.alpha, f.rigid ? air.n : 1,
+            f.rigid ? air.da : 0, f.rigid ? air.de : 0, f.rigid ? air.dr : 0, f.cmd.throttle,
+            Math.max(0, LIMITERS.indexOf(f.inst.limiter as (typeof LIMITERS)[number])), f.inst.pushing ? 1 : 0,
+            rp.x, rp.y, rp.z, rq.x, rq.y, rq.z, rq.w,
+            o.pos.x, o.pos.y, o.pos.z, o.fwd.x, o.fwd.y, o.fwd.z, o.up.x, o.up.y, o.up.z, o.fov,
+            core.view,
+            noseMark.x, noseMark.y, R.aim ? aimMark.x : 0, R.aim ? aimMark.y : 0,
+            outline.x0, outline.x1, outline.y0, outline.y1, outline.outF, outline.outW, outline.outT,
+            ci.waterH, cam.lifted,
+          ]);
+        }
       },
     });
 
@@ -378,7 +420,7 @@ export default defineModule({
 
     // ---- the harness's hands (a policy runs in the page: it moves the mouse and aims through these)
     (window as unknown as { __FLIGHT: unknown }).__FLIGHT = {
-      settings, controls, cam, flyers: () => [...flyers.entries()].map(([p, f]) => ({ id: p.id, flyer: f })),
+      settings, controls, cam, trace, flyers: () => [...flyers.entries()].map(([p, f]) => ({ id: p.id, flyer: f })),
       mouse(dx: number, dy: number) { mouse.dx += dx; mouse.dy += dy; },
       lock(on: boolean) { mouse.fakeLock = on; },
       /** put the aim on a heading and an elevation (radians) */

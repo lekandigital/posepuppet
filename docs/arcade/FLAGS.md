@@ -34,9 +34,10 @@ Add them to the page URL: `http://127.0.0.1:5201/?open&date=2026-12-25`. The pla
 | `flyHarness` | nothing (present or absent) | 18-flight | The playtest harness stands in for the mouse (window.__FLIGHT.mouse(dx, dy)); no pointer lock is asked for. |
 | `flyMode` | arcade | realistic | 18-flight | The simulation preset for the visit: how the air treats the aircraft. Separate from the control profile. |
 | `flyProfile` | mouseAim | direct | mouseJoystick | 18-flight | The control profile for the visit: Mouse Aim (the Instructor flies to the aim), direct controls (keys or a pad on the surfaces), or the mouse as a joystick. |
+| `flyTrace` | nothing (present or absent) | 18-flight | Record one row for every drawn frame of a flight by mouse and keys (the hand, the flight model's steps, the pose drawn, the camera, the marks, where her outline fell on the picture): window.__FLIGHT.trace. It records and changes nothing. |
 | `noAudio` | nothing (present or absent) | host | No sound at all: Tidewater's soundscape is not created, and the sound seam stays silent. |
 
-27 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/events/seaplane/fly.flags.ts`, `apps/tidewater-dolphin/src/arcade/flight/flight.flags.ts`.
+28 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/events/seaplane/fly.flags.ts`, `apps/tidewater-dolphin/src/arcade/flight/flight.flags.ts`.
 
 The Checkpoint 10 app has flags of its own that are not the arcade layer's (`noDolphin`, `noClouds`, `fly`, `scale`,
 `bench`, …); they are in `apps/tidewater-dolphin/README.md`.

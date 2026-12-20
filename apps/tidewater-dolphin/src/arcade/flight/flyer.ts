@@ -87,6 +87,8 @@ export class Flyer {
   spinGuard = true;
   /** her propeller's speed as a share of its full speed, with the air's effect on a fixed-pitch propeller */
   rev = 0;
+  /** fixed steps taken since this was last set to zero (the page counts them a frame at a time: trace.ts) */
+  steps = 0;
   private readonly rules: InstructorRules = { ...PRESETS.arcade.rules };
   private readonly tune: Tune = { ...PRESETS.arcade.tune };
   private readonly surf = { height: 0, span: 0 };
@@ -123,6 +125,7 @@ export class Flyer {
   /** one fixed step of the `free` phase (04's Sortie calls this in place of its own two lines when a flyer is set) */
   substep(host: FlyerHost, h: number): void {
     const a = host.a, s = host.s, env = host.env, cmd = this.cmd;
+    this.steps++;
     const body = cmd.source === 'body';
     if (body && !this.bodyRigid) {
       // exactly 04's

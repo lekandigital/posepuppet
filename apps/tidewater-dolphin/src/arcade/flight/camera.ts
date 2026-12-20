@@ -123,6 +123,10 @@ export class FlightCamera {
   readonly out: CamPose = { pos: v3(), right: v3(1, 0, 0), up: v3(0, 1, 0), fwd: v3(0, 0, 1), fov: 55 };
   /** free look is turning the camera (the mouse is the camera's, not the aim's) */
   looking = false;
+  /** how far the camera was lifted this frame to clear the sea or the ground, m (0: it was where the boom put it) */
+  lifted = 0;
+  /** free look as it is now, rad (yaw right +, pitch up +): for the trace and the tests */
+  get lookNow(): { yaw: number; pitch: number } { return { yaw: this.lookYaw.x, pitch: this.lookPitch.x }; }
 
   /** (its own copy of the figures: the player's settings change them) */
   constructor(tune: CameraTune = CAMERA) { this.T = { ...tune }; }
@@ -308,6 +312,7 @@ export class FlightCamera {
     o.pos.x = _piv.x - _vf.x * dist * b + _vu.x * up * b; o.pos.y = _piv.y - _vf.y * dist * b + _vu.y * up * b; o.pos.z = _piv.z - _vf.z * dist * b + _vu.z * up * b;
     // never under the sea or the ground (the sea does not shorten the boom: it lifts the camera over it)
     const floor = Math.max(this.seaKept + T.seaClear, I.ground(o.pos.x, o.pos.z) + 1);
+    this.lifted = Math.max(0, floor - o.pos.y);
     if (o.pos.y < floor) o.pos.y = floor;
     // the look: the aim sits a little above the centre
     rotAbout(o.fwd, _vf, _vr, -T.aimAbove * DEG + shP);
@@ -342,6 +347,7 @@ export class FlightCamera {
     cross(o.up, o.right, o.fwd); norm(o.up, o.up, 0, 1, 0);
     // the head gives a few centimetres under load (the same spring as the external view, scaled to a neck)
     const hk = 0.015;
+    this.lifted = 0;
     o.pos.x = I.eye.x + this.lag.x * hk; o.pos.y = I.eye.y + this.lag.y * hk; o.pos.z = I.eye.z + this.lag.z * hk;
     o.fov = T.fovCockpit + (T.fovCockpitZoom - T.fovCockpit) * z;
   }

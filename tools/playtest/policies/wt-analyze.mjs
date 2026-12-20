@@ -1,0 +1,173 @@
+// wt-analyze.mjs — what a per-frame flight trace says (18 Flight, the follow-up of 2026-12-20).
+// Pure functions over the rows wt-trace.mjs saves (src/arcade/flight/trace.ts names the columns), and a
+// small command line:
+//
+//   node tools/playtest/policies/wt-analyze.mjs <run dir | trace.json>                 one run's figures
+//   node tools/playtest/policies/wt-analyze.mjs <run A> <run B> [--same-hand]          two runs side by side; with
+//        --same-hand also how far apart the two aircraft were, frame for frame (the same flight with and without C held)
+//
+// Every figure is of what was DRAWN, frame by frame. None is a frame rate: the virtual clock has none.
+
+import { readFileSync, existsSync, statSync } from 'node:fs';
+
+const DEG = Math.PI / 180;
+const pct = (a, p) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.max(0, Math.ceil(p * s.length) - 1))]; };
+const r = (x, d = 3) => { const k = 10 ** d; return Math.round(x * k) / k; };
+const med = (a) => pct(a, 0.5);
+const rms = (a) => (a.length ? Math.sqrt(a.reduce((s, x) => s + x * x, 0) / a.length) : 0);
+
+export function load(path) {
+  const p = existsSync(path) && statSync(path).isDirectory() ? `${path}/trace.json` : path;
+  return JSON.parse(readFileSync(p, 'utf8'));
+}
+
+/** angle between two unit quaternions, rad */
+const qAngle = (a, b) => { const d = Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]); return 2 * Math.acos(Math.min(1, d)); };
+
+export function summarize(trace, { real = false } = {}) {
+  const C = Object.fromEntries(trace.columns.map((c, i) => [c, i])), R = trace.rows, n = R.length, marks = trace.marks || [];
+  if (n < 10) return { frames: n };
+  const g = (i, c) => R[i][C[c]];
+  const markAt = (what) => { const m = marks.find((x) => x.what === what); return m ? m.i : -1; };
+  const nearMark = (i) => { let best = ''; for (const m of marks) if (m.i <= i) best = m.what; return best; };
+  const dts = R.map((x) => x[C.dt] * 1000);
+  const realInt = []; for (let i = 1; i < n; i++) realInt.push(g(i, 'realMs') - g(i - 1, 'realMs'));
+  const iv = real ? realInt : dts;
+
+  // ---- the flight model's steps a frame
+  const steps = {}; for (let i = 0; i < n; i++) { const s = g(i, 'steps'); steps[s] = (steps[s] || 0) + 1; }
+
+  // ---- how evenly she was drawn to move: each frame's drawn speed over the middle speed of the frames about it.
+  // 1 is even. A frame drawn where it stood reads 0; one that makes up for it reads 2.
+  const sp = new Array(n).fill(0), cs = new Array(n).fill(0), rot = new Array(n).fill(0);
+  for (let i = 1; i < n; i++) {
+    const dt = g(i, 'dt');
+    sp[i] = Math.hypot(g(i, 'rx') - g(i - 1, 'rx'), g(i, 'ry') - g(i - 1, 'ry'), g(i, 'rz') - g(i - 1, 'rz')) / dt;
+    cs[i] = Math.hypot(g(i, 'cx') - g(i - 1, 'cx'), g(i, 'cy') - g(i - 1, 'cy'), g(i, 'cz') - g(i - 1, 'cz')) / dt;
+    rot[i] = qAngle([g(i, 'rqx'), g(i, 'rqy'), g(i, 'rqz'), g(i, 'rqw')], [g(i - 1, 'rqx'), g(i - 1, 'rqy'), g(i - 1, 'rqz'), g(i - 1, 'rqw')]) / dt;
+  }
+  const ripple = (v, minV, pick) => {
+    const out = [];
+    for (let i = 6; i < n - 6; i++) {
+      if (pick && !pick(i)) continue;
+      const w = v.slice(i - 5, i + 6), m = med(w);
+      if (m > minV) out.push(v[i] / m - 1);
+    }
+    return out;
+  };
+  const inAir = (i) => g(i, 'rigid') === 1 && g(i - 1, 'rigid') === 1;
+  const onWater = (i) => g(i, 'air') === 0 && g(i - 1, 'air') === 0;
+  const fig = (a) => ({ frames: a.length, rmsPct: r(100 * rms(a), 1), worstPct: r(100 * Math.max(0, ...a.map(Math.abs)), 1), stoodStill: a.filter((x) => x < -0.9).length, doubled: a.filter((x) => x > 0.9).length });
+  const moved = { air: fig(ripple(sp, 15, inAir)), water: fig(ripple(sp, 8, onWater)), cameraAir: fig(ripple(cs, 15, inAir)), turningAir: fig(ripple(rot, 8 * DEG, inAir)) };
+
+  // ---- steps in what was drawn: the camera against the aircraft, the camera's direction, her own attitude.
+  // A change of speed between one frame and the next that the frames about it do not have.
+  const jumps = (val, label, unit, floor) => {
+    const d = []; for (let i = 2; i < n; i++) d.push({ i, v: Math.abs(val(i) - val(i - 1)) });
+    const all = d.map((x) => x.v), base = Math.max(pct(all, 0.9), floor);
+    const top = d.filter((x) => x.v > 4 * base).sort((a, b) => b.v - a.v).slice(0, 6).map((x) => ({ t: g(x.i, 't'), i: x.i, [unit]: r(x.v, 2), after: nearMark(x.i) }));
+    return { label, p90: r(base, 3), count: d.filter((x) => x.v > 4 * base).length, worst: top };
+  };
+  const rel = (i, k) => (g(i, 'c' + k) - g(i, 'r' + k));
+  const relSpeed = (i) => Math.hypot(rel(i, 'x') - rel(i - 1, 'x'), rel(i, 'y') - rel(i - 1, 'y'), rel(i, 'z') - rel(i - 1, 'z')) / g(i, 'dt');
+  const camTurn = (i) => Math.acos(Math.min(1, g(i, 'cfx') * g(i - 1, 'cfx') + g(i, 'cfy') * g(i - 1, 'cfy') + g(i, 'cfz') * g(i - 1, 'cfz'))) / g(i, 'dt') / DEG;
+  const steady = { cameraAgainstAircraft: jumps(relSpeed, 'the camera against the aircraft: change of speed frame to frame', 'mps', 0.5), cameraDirection: jumps(camTurn, 'the camera\'s direction: change of turn rate frame to frame', 'degps', 4), attitude: jumps((i) => rot[i] / DEG, 'her drawn attitude: change of turn rate frame to frame', 'degps', 6) };
+
+  // ---- the hand-overs: what the frame at each one did to her drawn height and attitude, beside the frame before it
+  const hand = [];
+  for (const m of marks) if (m.what === 'rigid:on' || m.what === 'rigid:off') {
+    const i = m.i; if (i < 2 || i >= n) continue;
+    hand.push({ what: m.what === 'rigid:on' ? 'unstick' : 'back on the water', t: m.t, heightStepM: r(g(i, 'ry') - g(i - 1, 'ry'), 3), heightStepBeforeM: r(g(i - 1, 'ry') - g(i - 2, 'ry'), 3), attitudeStepDeg: r((rot[i] * g(i, 'dt')) / DEG, 2), attitudeStepBeforeDeg: r((rot[i - 1] * g(i - 1, 'dt')) / DEG, 2), cameraHeightStepM: r(g(i, 'cy') - g(i - 1, 'cy'), 3) });
+  }
+
+  // ---- her outline on the picture (chase and close views, the view not turned away by free look or look back)
+  const lo = markAt('run'), lf = markAt('liftoff');
+  const watching = (i) => g(i, 'view') !== 2 && (g(i, 'held') & 3) === 0 && Math.abs(g(i, 'lookYaw')) < 0.02 && Math.abs(g(i, 'lookPitch')) < 0.02;
+  const off = (i) => g(i, 'outF') + g(i, 'outW') + g(i, 'outT');
+  const view = (from, to, name) => {
+    let frames = 0, bad = 0, run = 0, longest = 0, secs = 0, worstAt = -1, low = 9, high = -9, parts = { fuselage: 0, wing: 0, tail: 0 };
+    for (let i = Math.max(0, from); i < Math.min(n, to); i++) {
+      if (!watching(i)) continue; frames++;
+      low = Math.min(low, g(i, 'by0')); high = Math.max(high, g(i, 'by1'));
+      if (off(i) > 0) { bad++; run++; secs += g(i, 'dt'); if (run > longest) { longest = run; worstAt = g(i, 't'); } if (g(i, 'outF')) parts.fuselage++; if (g(i, 'outW')) parts.wing++; if (g(i, 'outT')) parts.tail++; } else run = 0;
+    }
+    return { window: name, frames, framesPartlyOff: bad, secondsPartlyOff: r(secs, 2), longestRunFrames: longest, at: worstAt, lowestEdge: r(low, 2), highestEdge: r(high, 2), parts };
+  };
+  const tAt = (t) => { let i = 0; while (i < n - 1 && g(i, 't') < t) i++; return i; };
+  const outline = [view(0, n, 'whole flight')];
+  if (lo >= 0 && lf >= 0) outline.push(view(lo, tAt(g(lf, 't') + 6), 'take-off (the run to six seconds after lift-off)'));
+  // the camera lifted off the boom by the sea or the ground
+  let lifted = 0, liftMax = 0; for (let i = 0; i < n; i++) { const l = g(i, 'floorUp'); if (l > 0.01) lifted++; liftMax = Math.max(liftMax, l); }
+
+  // ---- free look: the aim must not move while C is held, nor in the frame it is pressed or let go
+  let aimMoved = 0, lookFrames = 0, edge = 0;
+  for (let i = 1; i < n; i++) {
+    const a = g(i, 'held') & 1, b = g(i - 1, 'held') & 1;
+    const d = Math.hypot(g(i, 'aimPsi') - g(i - 1, 'aimPsi'), g(i, 'aimElev') - g(i - 1, 'aimElev'));
+    if (a) { lookFrames++; aimMoved = Math.max(aimMoved, d); }
+    if (a !== b) edge = Math.max(edge, d);
+  }
+  // the view's own turn at each press and release: the largest change of free-look angle in one frame around it
+  const lookEdges = [];
+  for (const m of marks) if (m.what === 'look:on' || m.what === 'look:off') {
+    let worst = 0, at = m.i; for (let i = Math.max(1, m.i - 1); i < Math.min(n, m.i + 20); i++) { const d = Math.hypot(g(i, 'lookYaw') - g(i - 1, 'lookYaw'), g(i, 'lookPitch') - g(i - 1, 'lookPitch')) / g(i, 'dt'); if (d > worst) { worst = d; at = i; } }
+    lookEdges.push({ what: m.what, t: m.t, lookYawDeg: r(g(Math.min(n - 1, m.i), 'lookYaw') / DEG, 1), fastestTurnDegPerS: r(worst / DEG, 0), framesAfter: at - m.i });
+  }
+
+  // ---- the hand to the aircraft: from the first frame of a mouse movement (after a quiet third of a second) to the
+  // first frame the aim has moved, the first a control surface has, and the first her drawn attitude has
+  const delays = [];
+  let quiet = 99;
+  for (let i = 1; i < n - 40; i++) {
+    const moving = g(i, 'mdx') !== 0 || g(i, 'mdy') !== 0;
+    if (moving && quiet > 0.33 && g(i, 'rigid') === 1 && (g(i, 'held') & 1) === 0) {
+      const t0 = g(i, 't') - g(i, 'dt');
+      const first = (test) => { for (let j = i; j < i + 40; j++) if (test(j)) return { frames: j - i, ms: r((g(j, 't') - t0) * 1000, 1) }; return null; };
+      const aim = first((j) => Math.hypot(g(j, 'aimPsi') - g(i - 1, 'aimPsi'), g(j, 'aimElev') - g(i - 1, 'aimElev')) > 1e-4);
+      const base = Math.max(1e-4, ...[1, 2, 3, 4].map((k) => Math.abs(g(i - k, 'da') - g(i - k - 1, 'da')) + Math.abs(g(i - k, 'de') - g(i - k - 1, 'de')) + Math.abs(g(i - k, 'dr') - g(i - k - 1, 'dr'))));
+      const surf = first((j) => Math.abs(g(j, 'da') - g(j - 1, 'da')) + Math.abs(g(j, 'de') - g(j - 1, 'de')) + Math.abs(g(j, 'dr') - g(j - 1, 'dr')) > 3 * base + 2e-3);
+      const rb = Math.max(...[1, 2, 3, 4].map((k) => Math.abs(rot[i - k] - rot[i - k - 1])));
+      const att = first((j) => Math.abs(rot[j] - rot[j - 1]) > 3 * rb + 0.4 * DEG);
+      delays.push({ t: r(t0, 2), after: nearMark(i), aim, surface: surf, drawnAttitude: att });
+    }
+    quiet = moving ? 0 : quiet + g(i, 'dt');
+  }
+  const dms = (k) => delays.map((d) => d[k] && d[k].ms).filter((x) => typeof x === 'number');
+
+  return {
+    frames: n, seconds: r(g(n - 1, 't'), 1),
+    interval: { what: real ? 'real frame intervals, ms' : 'the time steps given, ms (a virtual clock: not a frame rate)', p50: r(pct(iv, 0.5), 2), p95: r(pct(iv, 0.95), 2), p99: r(pct(iv, 0.99), 2), longest: r(Math.max(...iv), 2), over25ms: iv.filter((x) => x > 25).length, over50ms: iv.filter((x) => x > 50).length },
+    stepsPerFrame: steps,
+    drawnMotion: moved,
+    steps: steady,
+    handOvers: hand,
+    outline, cameraLifted: { frames: lifted, mostM: r(liftMax, 2) },
+    freeLook: { framesHeld: lookFrames, aimMovedWhileHeldRad: r(aimMoved, 6), aimMovedAtPressOrReleaseRad: r(edge, 6), edges: lookEdges },
+    inputDelay: { movements: delays.length, aimMs: { p50: r(med(dms('aim')), 1), worst: r(Math.max(0, ...dms('aim')), 1) }, surfaceMs: { p50: r(med(dms('surface')), 1), worst: r(Math.max(0, ...dms('surface')), 1) }, drawnAttitudeMs: { p50: r(med(dms('drawnAttitude')), 1), worst: r(Math.max(0, ...dms('drawnAttitude')), 1) }, each: delays.slice(0, 24) },
+  };
+}
+
+/** two runs of the same hand, frame for frame: how far apart the two aircraft were (free look must not steer) */
+export function sameHand(a, b) {
+  const C = Object.fromEntries(a.columns.map((c, i) => [c, i])), n = Math.min(a.rows.length, b.rows.length);
+  let pos = 0, ang = 0, aim = 0, at = -1, firstDiff = -1;
+  for (let i = 0; i < n; i++) {
+    const x = a.rows[i], y = b.rows[i];
+    const d = Math.hypot(x[C.sx] - y[C.sx], x[C.sy] - y[C.sy], x[C.sz] - y[C.sz]);
+    const q = Math.max(Math.abs(x[C.psi] - y[C.psi]), Math.abs(x[C.theta] - y[C.theta]), Math.abs(x[C.phi] - y[C.phi]));
+    const m = Math.hypot(x[C.aimPsi] - y[C.aimPsi], x[C.aimElev] - y[C.aimElev]);
+    if (firstDiff < 0 && (d > 1e-4 || q > 1e-4 || m > 1e-5)) firstDiff = i;
+    if (d > pos) { pos = d; at = i; }
+    ang = Math.max(ang, q); aim = Math.max(aim, m);
+  }
+  return { framesCompared: n, framesA: a.rows.length, framesB: b.rows.length, farthestApartM: r(pos, 4), atSeconds: at >= 0 ? a.rows[at][C.t] : null, mostAttitudeDifferenceDeg: r(ang / DEG, 4), mostAimDifferenceDeg: r(aim / DEG, 4), firstDifferenceAtSeconds: firstDiff >= 0 ? a.rows[firstDiff][C.t] : null };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const files = process.argv.slice(2).filter((x) => !x.startsWith('--'));
+  if (!files.length) { console.error('usage: wt-analyze.mjs <run dir | trace.json> [<another>] [--same-hand]'); process.exit(2); }
+  const T = files.map(load);
+  const out = T.map((t, k) => ({ run: files[k], cadence: t.cadence, real: !!t.real, build: t.build && (t.build.id || t.build), ...summarize(t, { real: !!t.real }) }));
+  if (T.length === 2 && process.argv.includes('--same-hand')) out.push({ sameHand: sameHand(T[0], T[1]) });
+  console.log(JSON.stringify(out.length === 1 ? out[0] : out, null, 1));
+}
