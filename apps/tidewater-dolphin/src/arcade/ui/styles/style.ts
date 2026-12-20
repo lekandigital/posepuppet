@@ -9,6 +9,8 @@
 //              under the same DOM. Where no WebGPU device can draw it (a gallery in a browser without
 //              one), the source page's own CSS coating stands in and is marked as a fallback.
 //   enhanced   Astra at rest, with extra character in narrow edges and short interactions.
+//   reference  Astra Reference: the whole interface laid out as the Astra source page is (ui/reference/),
+//              its own panes the only glass. Drawn by the same compositor.
 //
 // The style is independent of light and dark and of reduced motion. Which one shows:
 //   1. an override for this visit (window.__GLASS.style(), the gallery's switch)
@@ -22,7 +24,7 @@
 import { AstraCompositor, type EngineLike } from '../astra/compositor';
 
 import { resolveGlass, type GlassStyle } from '../logic/glassStyle';
-export { GLASS_STYLES, isGlassStyle, resolveGlass, type GlassStyle } from '../logic/glassStyle';
+export { GLASS_STYLES, GLASS_NAMES, isGlassStyle, resolveGlass, type GlassStyle } from '../logic/glassStyle';
 
 export interface GlassStyleOptions {
   root: HTMLElement;

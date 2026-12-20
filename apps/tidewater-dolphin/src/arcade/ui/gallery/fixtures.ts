@@ -2,6 +2,7 @@
 // The shapes are the owners' own (02's ending beats, Today and log; each body's help lines as its
 // craft returns them; the bar's actions), so that what the gallery draws is what the game draws.
 
+import type { GlassStyle } from '../logic/glassStyle';
 import type { BarAction, HelpLine } from '../../kernel/hud';
 import type { EndingDataLike, LogViewLike, TodayDataLike, CraftLike } from '../logic/models';
 import type { BayChart } from '../cards/log';
@@ -206,7 +207,7 @@ export function chartFixture(): BayChart {
 }
 
 /** stand-in sources for the gear sheet: every owner present, so that every section is drawn */
-export function gearFixture(onChange: (key: keyof UiPrefs) => void, style: () => 'original' | 'astra' | 'enhanced', setStyle: (s: 'original' | 'astra' | 'enhanced') => void, canDraw: () => boolean): GearSources {
+export function gearFixture(onChange: (key: keyof UiPrefs) => void, style: () => GlassStyle, setStyle: (s: GlassStyle) => void, canDraw: () => boolean): GearSources {
   const prefs: UiPrefs = { ...defaultUiPrefs() };
   const settings: Record<string, unknown> = { length: 'swim', mood: 'steady', openBay: false };
   const sections: Record<string, Record<string, unknown>> = {

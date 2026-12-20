@@ -51,6 +51,12 @@ const REGIONS = [
   { id: 'shell-bottom', what: 'its lower lip and the sparks on it', rect: [760, 930, 1000, 1010] },
   { id: 'shell-left', what: 'its left edge beside the milky panels', rect: [376, 120, 402, 800] },
   { id: 'whole', what: 'everything inside the shell', rect: [376, 0, 1492, 998] },
+  { id: 'nav-top', what: 'the navigation frame: its upper lip and corners', rect: [20, 16, 372, 116] },
+  { id: 'nav-chosen', what: 'the blue lens over the chosen destination', rect: [44, 110, 350, 182] },
+  { id: 'nav-body', what: 'the navigation frame: clear glass and its edges', rect: [20, 190, 372, 730] },
+  { id: 'nav-action', what: 'the blue action lens', rect: [42, 726, 342, 842] },
+  { id: 'account', what: 'the account frame and the profile lens', rect: [20, 874, 372, 1000] },
+  { id: 'left', what: 'everything on the left', rect: [14, 14, 376, 1000] },
 ];
 // The source's own furniture, which is not Tidewater's and is not ported: left out of the figures
 // (and shown in each pane's difference picture in plain grey, so nothing is hidden by leaving it out).
@@ -58,6 +64,8 @@ const NOT_PORTED = [
   { what: 'the search field', rect: [1030, 27, 1411, 99] },
   { what: 'the two water drops on the side panel', rect: [1420, 130, 1460, 177] },
   { what: 'the three avatars in the feed', rect: [416, 288, 486, 662] },
+  { what: 'the water drops on the navigation frame', rect: [250, 584, 350, 664] },
+  { what: 'the water drops below the navigation frame', rect: [120, 828, 260, 884] },
   { what: 'the sparkles on its wallpaper below the frame', rect: [376, 998, 1500, 1024] },
 ];
 

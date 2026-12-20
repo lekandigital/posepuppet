@@ -24,6 +24,7 @@ import './play.css';
 import './cards.css';
 import './vendor.css';
 import './styles/astra.css';
+import './reference/reference.css';
 
 import { defineModule } from '../kernel';
 import type { Arcade } from '../index';
@@ -41,13 +42,14 @@ import { helpPages } from './logic/help';
 import { defaultUiPrefs, gearSections, type GearSources, type UiPrefs } from './logic/gear';
 import { bayChart } from './chart';
 import { creditGroups } from './credits';
+import { ReferenceShell } from './reference/shell';
 import type { TodayCardData } from './cards/today';
 import type { LogCardData } from './cards/log';
 import type { GuideDataLike } from './logic/models';
 
 declare module '../kernel/events' {
   interface ArcadeEvents {
-    /** the glass style changed (ui/styles/): 'original' | 'astra' | 'enhanced' */
+    /** the glass style changed (ui/styles/): 'original' | 'astra' | 'enhanced' | 'reference' */
     'ui:glass': { style: string };
   }
 }
@@ -84,7 +86,8 @@ export default defineModule({
     // ---- the play display, the cards, the body's own interface
     const cards = new CardHost(root, k.hud, () => src.arms());
     const bodyLive = (): boolean => { const s = arcade.body.state(); return s.source !== 'none' && s.phase === 'ready'; };
-    const hud = new GlassHud(root, k.hud, k.markers, { openMenu: () => openMenu('menu'), bodyLive });
+    // (the corner's button: the one menu. In Astra Reference it is the settings entry, in the upper right as in the open interface)
+    const hud = new GlassHud(root, k.hud, k.markers, { openMenu: () => openMenu(glass.current === 'reference' ? 'gear' : 'menu'), bodyLive });
     const corner = hud.el.querySelector('.ba-corner') as HTMLElement;
     const bodyUI = new BodyUI(root, corner, arcade.body, { allowCamera }, {
       wantCamera: () => wantCamera(),
@@ -105,7 +108,27 @@ export default defineModule({
       engine: () => arcade.app as never,
       debug: k.flags.has('glassDebug'),
     });
-    glass.onChange((s) => k.bus.emit('ui:glass', { style: s }));
+    /** Astra Reference holds the bay still behind it: its one view covers the window, and nothing of the game is to be done by accident under it */
+    const holds = (): boolean => glass.current === 'reference';
+    let wasReference = glass.current === 'reference';
+    glass.onChange((s) => {
+      k.bus.emit('ui:glass', { style: s });
+      const isRef = s === 'reference';
+      if (isRef === wasReference) return;
+      wasReference = isRef;
+      // the same card, drawn the other way; and the focus back on the choice that did it
+      if (k.hud.card.open === 'none') return;
+      window.setTimeout(() => {
+        const c = k.hud.card.current;
+        if (!c) return;
+        c.pauses = c.kind === 'ending' ? c.pauses : isRef;
+        cards.redraw();
+        window.setTimeout(() => {
+          if (isRef) shell.focusControl('glass');
+          else (root.querySelector(`.ba-seg button[data-v="${s}"]`) as HTMLElement | null)?.focus({ preventScroll: true });
+        }, 80);
+      }, 0);
+    });
 
     // ------------------------------------------------------------------ the camera, asked for by a press
 
@@ -145,7 +168,7 @@ export default defineModule({
       d.begin?.();
     };
 
-    function openToday(): void {
+    const todayData = (): TodayCardData => {
       const w = src.week();
       const g = src.guide();
       const st = src.settings();
@@ -159,8 +182,12 @@ export default defineModule({
         setLength: (id) => { st.length = id; src.changed('current', 'length', id); },
         setMood: (id) => { st.mood = id; src.changed('current', 'mood', id); },
       };
+      return data;
+    };
+    function openToday(): void {
+      const data = todayData(), model = data.model;
       k.hud.card.show({
-        kind: 'today', data, pauses: false, plain: { kicker: 'Today', title: model.hasCurrent ? 'Today\'s current' : 'The bay', lines: [model.tide.words, model.next].filter(Boolean) },
+        kind: 'today', data, pauses: holds(), plain: { kicker: 'Today', title: model.hasCurrent ? 'Today\'s current' : 'The bay', lines: [model.tide.words, model.next].filter(Boolean) },
         actions: [{ id: 'start', label: 'Start', primary: true }],
         onAction(id) {
           if (id === 'bodies') { openMenu('bodies'); return; }
@@ -178,7 +205,7 @@ export default defineModule({
     });
     function openLog(): void {
       const d = logData();
-      k.hud.card.show({ kind: 'log', data: d, pauses: false, plain: { kicker: 'The log', title: 'The log' } });
+      k.hud.card.show({ kind: 'log', data: d, pauses: holds(), plain: { kicker: 'The log', title: 'The log' } });
     }
     // Keel's field guide (the G key, the bar's Places button) opens the same log, with whatever 02 adds
     cards.register('guide', (card, env) => cards.make('log', { ...card, kind: 'log', data: logData((card.data ?? null) as GuideDataLike | null) }, env));
@@ -188,7 +215,7 @@ export default defineModule({
     let page: MenuPage = 'menu';
     function openMenu(p: MenuPage): void {
       page = p;
-      k.hud.card.show({ kind: 'menu', data: { page: p }, pauses: false, plain: { title: 'Menu' } });
+      k.hud.card.show({ kind: 'menu', data: { page: p }, pauses: holds(), plain: { title: 'Menu' } });
     }
     const chooseBody = (id: string): void => {
       const fleet = src.fleet();
@@ -251,7 +278,7 @@ export default defineModule({
         });
         input.click();
       },
-      openCredits: () => k.hud.card.show({ kind: 'credits', data: { groups: creditGroups(arcade) }, pauses: false, plain: { title: 'Credits' } }),
+      openCredits: () => k.hud.card.show({ kind: 'credits', data: { groups: creditGroups(arcade) }, pauses: holds(), plain: { title: 'Credits' } }),
     };
     const api: MenuApi = {
       who,
@@ -272,6 +299,18 @@ export default defineModule({
       go: (p) => openMenu(p),
     };
     cards.register('menu', menuCard(api));
+
+    // ------------------------------------------------------------------ Astra Reference: one view for every card
+    const shell = new ReferenceShell({
+      menu: api, today: todayData, log: () => logData(), credits: () => creditGroups(arcade),
+      camera: { allowed: allowCamera, state: () => { const s = arcade.body.state(); return { source: s.source, phase: s.phase }; }, want: wantCamera },
+      large: () => prefs.size === 'large',
+    });
+    cards.styleMaker = () => (glass.current === 'reference' ? (card, env) => shell.view(card, env) : null);
+    // Nothing of the game is done by a body behind it (the dolphin's own gate, set by the kernel for the standing start,
+    // is asked first; other bodies' owners are asked for the same through COORDINATION/REQUESTS.md)
+    const ctl = (app as unknown as { dolphin?: { controls?: { setBodyGate?: (open: () => boolean) => void } } }).dolphin?.controls;
+    if (ctl && ctl.setBodyGate) ctl.setBodyGate(() => !arcade.body.gateClosed() && !(holds() && k.hud.card.open !== 'none'));
     hud.onActions = () => { if (k.hud.card.open === 'menu' && page === 'menu') openMenu('menu'); };
 
     // ------------------------------------------------------------------ one action per input
@@ -310,6 +349,8 @@ export default defineModule({
       update(f) {
         frames++;
         cards.frame(f.dt);
+        const comp = glass.compositor;
+        if (comp && !comp.unitOverride) comp.unitOverride = () => (holds() && shell.isOpen ? shell.unit() : null);
         glass.frame(f.dt);
         themeT += f.dt;
         if (themeT > 1.5) { themeT = 0; theme.refresh(); }
@@ -319,9 +360,9 @@ export default defineModule({
       },
     });
 
-    k.registry.state.add('ui', () => ({ theme: theme.current, glass: glass.current, glassDrawn: glass.drawn, card: k.hud.card.open, page: k.hud.card.open === 'menu' ? page : null, size: prefs.size ?? 'standard', regions: glass.regionCount }));
+    k.registry.state.add('ui', () => ({ theme: theme.current, glass: glass.current, glassDrawn: glass.drawn, card: k.hud.card.open, page: k.hud.card.open === 'menu' ? page : null, shell: holds() && shell.isOpen ? shell.current : null, size: prefs.size ?? 'standard', regions: glass.regionCount }));
     (window as unknown as { __GLASS: unknown }).__GLASS = {
-      prefs, theme, glass, cards, hud,
+      prefs, theme, glass, cards, hud, shell,
       menu: (p: MenuPage = 'menu') => openMenu(p),
       today: () => openToday(),
       log: () => openLog(),

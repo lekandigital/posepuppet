@@ -24,7 +24,7 @@ export interface CardEnv {
 
 export interface CardView {
   el: HTMLElement;
-  layout: 'card' | 'today' | 'sheet';
+  layout: 'card' | 'today' | 'sheet' | 'shell';
   wide?: boolean;
   /** what a screen reader calls it */
   label: string;
@@ -56,7 +56,10 @@ export class CardHost {
     this.scrim.appendChild(this.cardEl);
     this.todayEl = h('div', 'ba-today ba-panel ba-fade', { role: 'dialog' });
     this.sideEl = h('div', 'ba-side ba-sheet ba-fade', { role: 'dialog' });
-    root.append(this.scrim, this.todayEl, this.sideEl);
+    // (Astra Reference: one view fills the window; it brings its own panes, so this host is bare)
+    this.shellEl = h('div', 'ba-shell', { role: 'dialog', 'aria-modal': 'true' });
+    this.shellEl.style.cssText = 'position:absolute;inset:0;display:none;pointer-events:auto';
+    root.append(this.scrim, this.todayEl, this.sideEl, this.shellEl);
     this.scrim.addEventListener('pointerdown', (e) => { if (e.target === this.scrim) this.hud.card.close(true); });
 
     this.makers.set('ending', endingCard);
@@ -71,6 +74,13 @@ export class CardHost {
     window.addEventListener('keydown', (e) => this.onKey(e), true);
   }
 
+  /** a style that draws every card its own way (Astra Reference: the whole interface is one view). Null: each kind's own maker. */
+  styleMaker: ((card: CardData) => CardMaker | null) | null = null;
+  private shellEl!: HTMLElement;
+
+  /** draw the open card again (the style changed: the same card, the other way) */
+  redraw(): void { const c = this.hud.card.current; if (c) this.show(c); }
+
   /** add or replace the drawing of a kind of card (ui/sheet.ts adds 'menu'; 12 and 15 may add their own) */
   register(kind: string, maker: CardMaker): void { this.makers.set(kind, maker); }
 
@@ -82,17 +92,19 @@ export class CardHost {
   private show(card: CardData): void {
     this.unmount();
     const env: CardEnv = { act: (id, got) => this.hud.card.act(id, got), dismiss: () => this.hud.card.close(true) };
-    const make = (this.makers.get(card.kind) && (card.data !== undefined || card.kind === 'notice') ? this.makers.get(card.kind)! : plainCard);
+    const own = this.styleMaker ? this.styleMaker(card) : null;
+    const make = own ?? (this.makers.get(card.kind) && (card.data !== undefined || card.kind === 'notice') ? this.makers.get(card.kind)! : plainCard);
     let view: CardView;
     try { view = make(card, env); } catch (err) { console.warn(`[ui] the '${card.kind}' card could not be drawn; showing it plain`, err); view = plainCard(card, env); }
     this.view = view;
-    const host = view.layout === 'today' ? this.todayEl : view.layout === 'sheet' ? this.sideEl : this.cardEl;
+    const host = view.layout === 'shell' ? this.shellEl : view.layout === 'today' ? this.todayEl : view.layout === 'sheet' ? this.sideEl : this.cardEl;
     host.setAttribute('aria-label', view.label);
     host.dataset.kind = card.kind;
     toggle(host, 'wide', !!view.wide);
     host.appendChild(view.el);
     host.scrollTop = 0;
     if (view.layout === 'card') { this.scrim.classList.add('is-on'); toggle(this.scrim, 'pauses', !!card.pauses); }
+    this.shellEl.style.display = view.layout === 'shell' ? 'block' : 'none';
     host.classList.add('is-on');
     this.root.classList.add('is-modal');
     this.root.dataset.card = view.layout;
@@ -115,7 +127,8 @@ export class CardHost {
   private close(): void {
     const had = !!this.view;
     this.unmount();
-    for (const el of [this.cardEl, this.todayEl, this.sideEl]) el.classList.remove('is-on');
+    for (const el of [this.cardEl, this.todayEl, this.sideEl, this.shellEl]) el.classList.remove('is-on');
+    this.shellEl.style.display = 'none';
     this.scrim.classList.remove('is-on');
     this.root.classList.remove('is-modal');
     delete this.root.dataset.card;

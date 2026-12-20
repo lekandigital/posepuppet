@@ -44,6 +44,13 @@ export function packTables(data: Record<string, number[][]> = TABLES as unknown 
 export const SOURCE = {
   artboard: { w: 1535, h: 1024 },
   frame: { rect: [383.02, 24.94, 1485.21, 1001.62], inner: [388.2, 30.42, 1480.67, 996.1], radii: [32.53, 30.88, 32.0, 32.2], iradii: [28.05, 26.27, 26.5, 23.94] },
+  nav: { rect: [27.89, 27.13, 361.76, 832.36], inner: [33.94, 33.48, 356.12, 826.43], radii: [37.35, 29.29, 28.9, 28.36], iradii: [31.36, 26.46, 25.12, 24.8] },
+  account: { rect: [31.29, 886.43, 361.66, 988.54], inner: [37.44, 891.34, 355.49, 982.66], radii: [26.94, 25.6, 27.78, 28.19], iradii: [23.4, 21.08, 23.7, 23.44] },
+  /** the blue lens over the chosen destination (pills.glsl ppHome; it moves down the list with the choice) and the blue action (ppPost) */
+  home: { centre: [196.703836, 146.1435105], radius: [141.471169, 24.2406555] },
+  post: { centre: [191.966327, 770.3745305], radius: [136.61461, 30.5466945] },
+  /** the navigation's destinations: left, top of the first, width, height, pitch (index.html as laid out by ui.js) */
+  navItems: { x: 54, y: 122, w: 284, h: 49, pitch: 55.6 },
   panels: (TABLES as unknown as Record<string, number[][]>).Panels.map((r, kind) => ({
     kind, rect: r.slice(0, 4), inner: r.slice(4, 8),
     radii: [[22.69, 22.09, 19.78, 19.96], [19.79, 19.85, 24.65, 24.54], [22.1, 22.12, 22.24, 21.74], [21.83, 19.38, 20.86, 19.35]][kind],

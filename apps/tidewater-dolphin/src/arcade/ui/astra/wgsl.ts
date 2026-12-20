@@ -90,6 +90,7 @@ fn fog(p: vec2f) -> f32 {
   return mix(mix(noise2(i), noise2(i + vec2f(1.0, 0.0)), f.x), mix(noise2(i + vec2f(0.0, 1.0)), noise2(i + vec2f(1.0, 1.0)), f.x), f.y);
 }
 fn vapor(p: vec2f) -> f32 { return 1.48 * fog(p / 19.0) + 0.92 * fog(p / 9.4) + 0.68 * fog(p / 4.2) + 0.23 * fog(p / 2.6); }
+fn reflection(p: vec2f, c: vec2f, w: vec2f, skew: f32) -> f32 { var q = p - c; q.y -= q.x * skew; q /= w; return exp(-0.5 * dot(q, q)); }
 fn roundCorner(p: vec2f, b: vec4f, r: vec4f) -> f32 {
   let h = step((b.xy + b.zw) * 0.5, p);
   return mix(mix(r.x, r.y, h.x), mix(r.z, r.w, h.x), h.y);
@@ -224,6 +225,142 @@ fn shell(p: vec2f, c: vec3f, R: Region) -> vec3f {
   a = frameCrown(p, a, c, d, b);
   a = frameFacet(p, a, b);
   a = frameLip(p, a, e, b);
+  return mix(c, a, ramp(2.34, 0.5, d));
+}
+
+// ---- glass.glsl: leftFrame() with navWall(), navCorners(), navRim(), navLip(), accountCorners(),
+// accountLip(); live.glsl: liveFrame() (its nav and account branches). The source's navigation
+// frame (27.89, 27.13 to 361.76, 832.36) and the small account frame under it (31.29, 886.43 to
+// 361.66, 988.54): clear glass, a little more scattering than the main frame. Astra Reference uses
+// both where the source does.
+fn navFrame(p: vec2f, c: vec3f, R: Region) -> vec3f {
+  let b = R.rect;
+  let rad = roundCorner(p, b, R.radii);
+  let d = rr(p, b, rad);
+  if (d > 7.0) { return c; }
+  let n = normalAt(p, b, rad);
+  let bend = abs(n.x * n.y) * 2.0;
+  let x = p.x; let y = p.y;
+  let top = max(0.0, -n.y); let bot = max(0.0, n.y); let right = max(0.0, n.x); let l = max(0.0, -n.x);
+  // liveFrame(nav)
+  let edge = gauss(d + 4.0, 8.0);
+  let t = transmitted(p, n, d, 8.5, 0.88, (p - centreOf(b)) / halfOf(b));
+  var body = mix(t, vec3f(0.38, 0.72, 0.99), 0.19) * vec3f(0.96, 0.982, 1.0);
+  var spec = 0.045 * edge;
+  spec += 0.48 * glow(p, at(b, 0.4196, 0.0, 0.0, 8.87), vec2f(183.0, 42.0));
+  spec += 0.28 * glow(p, at(b, 1.0, -52.76, 0.0, 11.87), vec2f(54.0, 21.0));
+  spec += 0.28 * glow(p, at(b, 1.0, -9.76, 0.0, 42.87), vec2f(8.0, 42.0));
+  spec += 0.14 * glow(p, at(b, 0.0, 18.11, 0.0, 75.87), vec2f(23.0, 68.0));
+  spec += 0.09 * glow(p, at(b, 1.0, -24.76, 0.8356, 0.0), vec2f(22.0, 209.0));
+  var a = shine(body, spec);
+  if (d < -54.0) { return a; }
+  let e = rr(p, R.inner, roundCorner(p, R.inner, R.iradii));
+  let core = a;
+  a = bevel(1, c, a, n, d, e, p);
+  let sideWall = cover(d + 0.79) * cover(0.8 - e);
+  // navWall
+  a = mix(a, c, sideWall * (0.26 * bend + 0.19 * top * ramp(b.z - 99.76, b.z - 10.76, x)));
+  a = mix(a, c, 0.39 * gauss(d + 0.28, 2.0) * glow(p, at(b, 0.0, 8.11, 0.0, 34.87), vec2f(9.0, 36.0)));
+  a = ink(a, band(d, 1.46, 0.58) * (0.18 * right + 0.14 * l + 0.059 * bot));
+  a = ink(a, band(e, 0.92, 0.55) * 0.114 * right);
+  a = shine(a, (0.51 * band(e, 0.27, 0.53) + 0.092 * band(e, 0.8, 0.95)) * l * gauss(y - mix(b.y, b.w, 0.5252), 189.0));
+  a = shine(a, 0.147 * right * band(e, -0.22, 0.59) * gauss(y - mix(b.y, b.w, 0.7823), 158.0));
+  a = ink(a, 0.17 * bot * gauss(x - mix(b.x, b.z, 0.5365), 68.0) * band(d, -3.65, 2.36));
+  a = shine(a, 0.12 * bot * band(e, -0.14, 0.6) * gauss(x - (b.x + 50.11), 41.0));
+  a = shine(a, 0.38 * top * band(d, -0.4, 0.55) * gauss(x - (b.x + 85.11), 39.0));
+  a = mix(a, core, 0.25 * sideWall * top * gauss(x - (b.z - 71.76), 48.0));
+  // navCorners
+  let lens = glow(p, at(b, 0.0, 16.11, 0.0, 15.87), vec2f(24.0, 14.0));
+  a = shine(a, 0.89 * band(d, -1.72, 0.49) * lens);
+  a = ink(a, 0.17 * band(d, -4.68, 0.78) * lens);
+  a = shine(a, 0.48 * band(e, 0.07, 0.64) * lens);
+  a = shine(a, 0.37 * band(d, -1.7, 0.5) * glow(p, at(b, 1.0, -29.76, 0.0, 3.87), vec2f(22.0, 6.0)));
+  a = ink(a, 0.26 * band(d, -3.22, 0.72) * glow(p, at(b, 1.0, -14.76, 0.0, 13.87), vec2f(12.0, 14.0)));
+  a = shine(a, 0.91 * glow(p, at(b, 1.0, -8.26, 0.0, 16.87), vec2f(1.62, 2.53)));
+  a = shine(a, 0.33 * glow(p, at(b, 1.0, -4.76, 0.0, 17.87), vec2f(6.0, 7.0)));
+  a = ink(a, 0.16 * band(e, 0.62, 0.71) * glow(p, at(b, 1.0, -13.76, 0.0, 20.87), vec2f(10.0, 10.0)));
+  a = shine(a, 0.51 * glow(p, at(b, 1.0, -3.76, 0.0, 48.87), vec2f(1.4, 26.0)));
+  a = shine(a, 0.092 * glow(p, at(b, 1.0, -17.76, 1.0, -20.36), vec2f(9.0, 6.0)));
+  a = ink(a, 0.103 * band(d, -1.14, 0.61) * bot);
+  a = ink(a, 0.139 * band(d, -3.9, 0.57) * bot * gauss(x - (b.z - 33.76), 35.0));
+  a = shine(a, 0.15 * band(d, -1.83, 0.45) * bot * gauss(x - (b.z - 36.76), 31.0));
+  a = shine(a, 0.153 * band(e, 0.0, 0.73) * gauss(x - mix(b.x, b.z, 0.6024), 65.0) * top);
+  // navRim
+  a = shine(a, bend * (0.08 * band(d, -1.5, 0.54) + 0.11 * band(d, -3.4, 0.53) + 0.23 * band(e, 0.0, 0.65)));
+  a = shine(a, 0.28 * glow(p, at(b, 1.0, -8.76, 0.0, 38.87), vec2f(4.3, 15.0)));
+  a = shine(a, 0.27 * glow(p, at(b, 0.0, 70.11, 0.0, -0.13), vec2f(58.0, 1.29)));
+  a = shine(a, 0.29 * glow(p, at(b, 1.0, -41.76, 0.0, -0.13), vec2f(28.0, 1.04)));
+  a = shine(a, 0.29 * glow(p, at(b, 0.0, 81.11, 1.0, -3.36), vec2f(39.0, 1.87)));
+  a = shine(a, 0.28 * gauss(y - mix(b.y, b.w, 0.5090), 117.0) * band(e, -0.1, 0.74));
+  a = shine(a, 0.23 * band(d, 0.0, 0.67) * right * gauss(y - mix(b.y, b.w, 0.4395), 283.0));
+  a = shine(a, 0.30 * glow(p, at(b, 1.0, -9.76, 0.0, 15.87), vec2f(4.6, 5.6)));
+  let hot = glow(p, at(b, 1.0, -11.76, 0.0, 17.87), vec2f(13.0, 11.0));
+  a = ink(a, 0.53 * hot * band(d, -2.24, 0.6));
+  a = shine(a, 0.61 * hot * band(d, -4.14, 0.66));
+  a = ink(a, 0.37 * hot * band(e, -1.0, 0.59));
+  a = shine(a, 0.53 * band(e, -0.43, 0.57) * glow(p, at(b, 0.0, 25.11, 0.0, 11.87), vec2f(12.0, 9.0)));
+  a = ink(a, 0.32 * band(d, -0.85, 0.45) * glow(p, at(b, 0.0, 13.11, 0.0, 11.87), vec2f(12.0, 12.0)));
+  a = shine(a, 0.63 * band(d, -2.35, 0.39) * glow(p, at(b, 0.0, 14.11, 0.0, 11.87), vec2f(14.0, 12.0)));
+  a = shine(a, 0.21 * reflection(p, at(b, 1.0, -13.76, 0.0, 15.87), vec2f(8.0, 1.06), 0.89));
+  a = shine(a, 0.26 * band(d, -3.04, 0.5) * bot * gauss(x - (b.z - 52.76), 53.0));
+  a = ink(a, 0.12 * band(e, 0.1, 0.75) * l * gauss(y - mix(b.y, b.w, 0.8878), 95.0));
+  // navLip
+  a = shine(a, 0.43 * glow(p, at(b, 0.4137, 0.0, 0.0, 0.47), vec2f(110.0, 0.65)));
+  a = shine(a, 0.41 * glow(p, at(b, 0.4646, 0.0, 0.0, 6.27), vec2f(99.0, 0.59)));
+  return mix(c, a, ramp(2.34, 0.5, d));
+}
+fn accountFrame(p: vec2f, c: vec3f, R: Region) -> vec3f {
+  let b = R.rect;
+  let rad = roundCorner(p, b, R.radii);
+  let d = rr(p, b, rad);
+  if (d > 7.0) { return c; }
+  let n = normalAt(p, b, rad);
+  let bend = abs(n.x * n.y) * 2.0;
+  let x = p.x; let y = p.y;
+  let top = max(0.0, -n.y); let bot = max(0.0, n.y); let right = max(0.0, n.x); let l = max(0.0, -n.x);
+  let edge = gauss(d + 4.0, 8.0);
+  let t = transmitted(p, n, d, 6.0, 0.92, (p - centreOf(b)) / halfOf(b));
+  let body = mix(t, vec3f(0.38, 0.72, 0.99), 0.15) * vec3f(0.96, 0.982, 1.0);
+  var spec = 0.045 * edge;
+  spec += 0.31 * glow(p, at(b, 0.0, 46.71, 0.0, 9.57), vec2f(67.0, 31.0));
+  spec += 0.16 * glow(p, at(b, 1.0, -11.66, 0.0, 22.57), vec2f(23.0, 40.0));
+  var a = shine(body, spec);
+  if (d < -54.0) { return a; }
+  let e = rr(p, R.inner, roundCorner(p, R.inner, R.iradii));
+  a = bevel(2, c, a, n, d, e, p);
+  let sideWall = cover(d + 0.79) * cover(0.8 - e);
+  // accountCorners
+  a = mix(a, c, sideWall * (0.49 * bend + 0.22 * top + 0.14 * bot));
+  a = ink(a, band(e, 0.98, 0.52) * (0.16 * right + 0.14 * l + 0.081 * bot));
+  a = mix(a, c, 0.46 * glow(p, at(b, 0.0, 2.71, 0.0, 6.57), vec2f(12.0, 19.0)));
+  a = shine(a, 0.31 * band(d, -1.9, 0.91) * glow(p, at(b, 0.0, 8.71, 0.0, 14.57), vec2f(18.0, 18.0)));
+  a = shine(a, 0.39 * glow(p, at(b, 1.0, -7.66, 0.0, 12.57), vec2f(6.5, 6.1)));
+  a = shine(a, 0.32 * glow(p, at(b, 1.0, -59.66, 1.0, -7.54), vec2f(6.0, 5.5)));
+  a = ink(a, 0.11 * band(d, -3.0, 0.69) * gauss(y - (b.w - 6.54), 14.0));
+  a = ink(a, 0.19 * gauss(d + 2.25, 1.26) * top * gauss(x - mix(b.x, b.z, 0.6772), 88.0));
+  a = shine(a, 0.15 * bot * band(d, -0.1, 0.53) * gauss(x - mix(b.x, b.z, 0.4986), 42.0));
+  a = shine(a, 0.73 * glow(p, at(b, 1.0, -17.66, 1.0, -5.54), vec2f(4.0, 2.0)));
+  a = shine(a, 0.41 * glow(p, at(b, 0.0, 12.71, 1.0, -7.54), vec2f(3.2, 2.8)));
+  a = shine(a, 0.42 * glow(p, at(b, 1.0, -8.66, 0.0, 11.57), vec2f(4.8, 3.9)));
+  // accountLip
+  a = shine(a, bend * (0.08 * band(d, -1.5, 0.54) + 0.11 * band(d, -3.4, 0.53) + 0.23 * band(e, 0.0, 0.65)));
+  a = shine(a, 0.30 * glow(p, at(b, 1.0, -12.66, 0.0, 10.57), vec2f(10.0, 9.0)));
+  a = ink(a, 0.21 * glow(p, at(b, 1.0, -17.66, 0.0, 14.57), vec2f(9.0, 8.0)));
+  a = shine(a, 0.44 * glow(p, at(b, 1.0, -7.66, 0.0, 12.57), vec2f(2.4, 3.5)));
+  a = shine(a, 0.28 * glow(p, at(b, 0.0, 84.71, 0.0, 0.57), vec2f(72.0, 1.68)));
+  // Two fine glancing rays separated by the dark face of the bevel.
+  a = shine(a, 0.25 * bot * band(e, 0.03, 0.41) * gauss(x - (b.z - 100.66), 68.0));
+  a = shine(a, 0.20 * bot * band(d, -3.40, 1.18) * gauss(x - mix(b.x, b.z, 0.4955), 56.0));
+  a = shine(a, 0.38 * bot * band(d, -3.19, 0.57) * gauss(x - (b.x + 42.71), 22.0));
+  a = shine(a, 0.28 * bot * band(d, -3.03, 0.76) * gauss(x - (b.z - 25.66), 14.0));
+  a = ink(a, 0.14 * bot * band(d, -0.11, 0.6) * gauss(x - (b.x + 51.71), 35.0));
+  a = ink(a, 0.16 * bot * band(d, -0.15, 0.57) * gauss(x - (b.z - 40.66), 33.0));
+  a = shine(a, 0.21 * bot * band(d, -0.01, 0.48) * gauss(x - (b.x + 119.71), 57.0));
+  a = ink(a, 0.28 * bot * band(d, -1.16, 0.47) * gauss(x - (b.x + 20.71), 32.0));
+  a = shine(a, 0.45 * band(d, -0.24, 0.52) * glow(p, at(b, 1.0, -12.66, 1.0, -9.54), vec2f(9.0, 6.0)));
+  a = shine(a, 0.25 * band(d, -2.83, 0.5) * glow(p, at(b, 1.0, -10.66, 1.0, -11.54), vec2f(7.0, 6.0)));
+  a = shine(a, 0.34 * band(d, -0.15, 0.51) * glow(p, at(b, 0.0, 16.71, 1.0, -4.54), vec2f(9.0, 4.0)));
+  a = ink(a, 0.25 * band(d, -1.44, 0.53) * glow(p, at(b, 1.0, -24.66, 1.0, -2.54), vec2f(13.0, 4.0)));
   return mix(c, a, ramp(2.34, 0.5, d));
 }
 
@@ -542,7 +679,8 @@ fn gearGlass(p: vec2f, bg: vec3f, center: vec2f, radius: vec2f, d: f32, a: f32, 
 fn inlay(p: vec2f, c: vec3f, R: Region, row: i32, pill: bool) -> vec3f {
   let shape = param(row + 1); let curve = param(row + 2); let edges = param(row + 3);
   var center = R.inner.xy; var radius = R.inner.zw;
-  if (!pill) { center += shape.xy; radius += shape.zw; }
+  // (the source's avatars carry their own place on its artboard in their table: here an avatar is wherever its row puts it)
+  if (row == T_AvatarA) { center.y += shape.y; } else if (!pill) { center += shape.xy; radius += shape.zw; }
   let z = (p - center) / radius;
   let u = clamp(z.x, -1.0, 1.0); let v = clamp(z.y, -1.0, 1.0);
   var d = (length(z) - 1.0) * radius.y;
@@ -577,6 +715,131 @@ fn sheetEdge(p: vec2f, c0: vec3f, R: Region) -> vec3f {
   c = ink(c, 0.16 * band(edge, -3.6, 1.08) + 0.13 * band(edge, 0.73, 0.5));
   return shine(c, glint + 0.36 * band(edge, -4.4, 0.65));
 }
+// ---- pills.glsl: the two blue lenses. ppHome(): the chosen destination in the navigation.
+// ppPost(): the one action. Fitted on the source's artboard at one size each (282.9 x 48.5 and
+// 273.2 x 61.1); here a lens of another width keeps its round ends and stretches only its straight
+// middle, and one of another height is the same lens scaled.
+fn ppG(t: f32) -> f32 { return exp(-0.5 * t * t); }
+fn ppGlare(p: vec2f, spot: vec4f, tilt: f32, intensity: vec3f) -> vec3f { var z = p - spot.xy; z.y -= z.x * tilt; z /= spot.zw; return intensity * exp(-0.5 * dot(z, z)); }
+fn glares(c0: vec3f, p: vec2f, upper: f32, lower: f32, row: i32) -> vec3f {
+  var c = c0; let end = last(row);
+  for (var i = row + 1; i < end; i += 3) {
+    let k = param(i + 1); let side = param(i + 2).x;
+    var w = lower; if (side == 0.0) { w = 1.0; } else if (side == 1.0) { w = upper; }
+    c += w * ppGlare(p, param(i), k.x, k.yzw);
+  }
+  return c;
+}
+fn polish(c0: vec3f, upper: f32, lower: f32, u: f32, l: f32, width: f32, gain: f32, x: f32, row: i32) -> vec3f {
+  var c = c0; let end = last(row);
+  for (var i = row + 1; i < end; i += 3) {
+    let a = param(i);
+    var side = 1.0 - upper - lower; if (a.z == 1.0) { side = upper; } else if (a.z == 2.0) { side = lower; }
+    let d = select(l, u, a.z == 1.0);
+    c += side * gain * ppG((d - a.x) / max(0.2, a.y * width)) * (param(i + 1).xyz + x * param(i + 2).xyz);
+  }
+  return c;
+}
+struct PillFit { p: vec2f, delta: vec2f, dt: vec2f, ex: f32, ht: f32, s: f32 };
+// where a point of this lens falls on the source's lens (p, delta: the source's coordinates; dt, ht: this lens's own, in the source's scale)
+fn pillFit(world: vec2f, R: Region, srcC: vec2f, srcRad: f32, srcH: f32) -> PillFit {
+  let s = R.inner.w / srcRad;
+  let dt = (world - R.inner.xy) / s;
+  let ht = max(0.0, R.inner.z / s - srcRad);
+  let ex = max(0.0, abs(dt.x) - ht);
+  var dx = sign(dt.x) * (srcH + ex);
+  if (abs(dt.x) <= ht) { dx = dt.x * (srcH / max(ht, 0.001)); }
+  let delta = vec2f(dx, dt.y);
+  return PillFit(srcC + delta, delta, dt, ex, ht, s);
+}
+fn ppHome(world: vec2f, bg: vec3f, R: Region) -> vec3f {
+  let rad = 24.2406555; let h = 117.2305135;
+  let F = pillFit(world, R, vec2f(196.703836, 146.1435105), rad, h);
+  let p = F.p; let delta = F.delta; let ex = F.ex;
+  let X = delta.x / 140.0; let Y = delta.y / rad;
+  let nx = min(1.0, ex / rad); let ny = clamp(Y, -1.0, 1.0);
+  let L = delta.x < 0.0;
+  let diag = 4.0 * nx * nx * ny * ny;
+  let upper = smoothstep(0.0, 0.78, -ny); let lower = smoothstep(0.0, 0.78, ny);
+  var d = rad - length(vec2f(ex, delta.y)) + select(0.192253, 0.464558, L) * nx + select(0.256560, 0.041813, L) * nx * ny + select(0.048662, 0.239130, L) * diag;
+  d += diag * (select(-0.494132, 0.288556, L) * ny + select(0.471382, 0.087102, L) * ny * ny + select(0.190461, -0.174365, L) * ny * ny * ny);
+  if (d < -20.0) { return bg; }
+  // Soft contact and narrow dark seam underneath the lens.
+  let ds = max(0.0, length(vec2f(ex, delta.y - 1.088812)) - rad);
+  let shade = (0.046803 + 0.295168 * X + 0.248617 * ny + 0.105596 * X * X) * ppG(ds / 0.7) + 0.329099 * ppG((d + 1.088002) / 0.497386);
+  var under = mix(bg * 255.0, vec3f(0.0, 103.960639, 202.599219), shade * (1.0 - smoothstep(14.0, 20.0, -d)));
+  under += upper * ppG((d + 1.547789) / 0.415660) * (vec3f(-5.418571, 7.014103, 4.608507) + X * vec3f(-3.851936, -4.146293, 0.229069) + X * X * vec3f(0.12, 0.11, 0.12) * 64.0);
+  under *= 1.0 - 0.105 * lower * ppG((d + 3.0) / 4.0);
+  if (d < -5.0) { return under / 255.0; }
+  // Base tint and curved studio lighting.
+  var c = vec3f(-24.062569, 87.024669, 230.611818) + X * vec3f(-21.481350, -11.472955, -0.099042) + Y * vec3f(-42.165060, -44.962325, -11.190647)
+        + X * Y * vec3f(15.642829, 9.480516, 1.768653) + Y * Y * vec3f(86.153148, 68.136979, 17.557283)
+        + Y * Y * Y * vec3f(-9.576018, 8.882503, 8.969774) + X * X * vec3f(-2.741477, -2.964652, -0.604126);
+  c = mix(max(c, vec3f(0.0)), 255.0 * lensRay(world, F.dt * F.s, F.ht * F.s, rad * F.s, d * F.s), 0.29);
+  c = glares(c, p, upper, lower, T_Glare2);
+  let cutoff = 140.564224 - 12.545256 * X - 12.391348 * X * X + 0.874261 * X * X * X - 2.460318 * X * X * X * X;
+  let fade = 1.394105 * max(0.32, 1.0 - 0.265221 * X);
+  c += smoothstep(-fade, fade, cutoff - p.y) * (vec3f(11.085523, 4.277528, -1.489098) + X * vec3f(7.352855, 5.227935, 1.087302));
+  c = clamp(c, vec3f(0.943845), vec3f(255.0));
+  c += (0.309934 * upper + 0.108140 * nx + 0.348218 * lower + 0.005511 * X + 0.012624 * ny) * ppG((d - 2.016708) / 1.45) * (vec3f(6.0, 151.0, 247.0) - c);
+  c = mix(under, c, smoothstep(-0.014346 - 0.765707, -0.014346 + 0.765707, d));
+  // Project specular bands along the normal of the polished bevel.
+  var shift = select(0.422995, 0.026399, L) * diag;
+  var width = 1.0 + select(0.013391, -0.123163, L) * diag;
+  var gain = 1.0 + diag * (select(-0.104112, 0.693049, L) * upper + select(0.412456, -0.553680, L) * lower);
+  shift += select(-0.316654, -0.410326, L) * nx * ny;
+  width *= 1.0 + select(-0.028717, 0.111992, L) * nx * ny;
+  gain += nx * (select(0.013789, 0.760000, L) * ny + select(0.251178, -0.597512, L) * ny * ny);
+  let q = d - shift;
+  let upperD = q - 0.031050 * X + 0.308583 * X * X;
+  let lowerD = q - 0.075717 * X + 0.041802 * X * X;
+  c = polish(c, upper, lower, upperD, lowerD, width, gain, X, T_Polish);
+  c = glares(c, vec2f(p.x, d), upper, lower, T_Glare3);
+  return clamp(c / 255.0, vec3f(0.0), vec3f(1.0));
+}
+fn ppPost(world: vec2f, bg: vec3f, R: Region) -> vec3f {
+  let rad = 30.5466945; let h = 106.0679155;
+  let F = pillFit(world, R, vec2f(191.966327, 770.3745305), rad, h);
+  let p = F.p; let delta = F.delta; let ex = F.ex;
+  let X = delta.x / 140.0; let Y = delta.y / rad;
+  let nx = min(1.0, ex / rad); let ny = clamp(Y, -1.0, 1.0);
+  let L = delta.x < 0.0;
+  let diag = 4.0 * nx * nx * ny * ny;
+  let upper = smoothstep(0.0, 0.78, -ny); let lower = smoothstep(0.0, 0.78, ny);
+  var d = rad - length(vec2f(ex, delta.y)) + select(0.879428, 0.919937, L) * nx + select(0.048032, 0.045728, L) * nx * ny + select(0.021005, 0.144021, L) * diag;
+  d += diag * (select(-0.488822, -0.354585, L) * ny + select(0.227354, 0.286657, L) * ny * ny + select(0.527577, 0.620252, L) * ny * ny * ny);
+  if (d < -20.0) { return bg; }
+  // Soft contact and narrow dark seam underneath the lens.
+  let ds = max(0.0, length(vec2f(ex, delta.y - 9.7)) - rad);
+  let shade = (0.111224 - 0.010422 * X - 0.080871 * ny - 0.164586 * X * X) * ppG(ds / 7.296852) + 0.158887 * ppG((d + 0.563322) / 1.55);
+  var under = mix(bg * 255.0, vec3f(16.311576, 98.0, 160.0), shade * (1.0 - smoothstep(14.0, 20.0, -d)));
+  under += upper * ppG((d + 0.6) / 1.857627) * (vec3f(17.0, 19.0, 14.536375) + X * vec3f(10.622898, 5.113755, 11.017748) + X * X * vec3f(0.12, 0.11, 0.12) * 64.0);
+  under *= 1.0 - 0.105 * lower * ppG((d + 3.0) / 4.0);
+  if (d < -5.0) { return under / 255.0; }
+  // Base tint and curved studio lighting.
+  var c = vec3f(-21.740145, 127.713222, 221.408727) + X * vec3f(-9.402283, 7.341381, 3.387083) + Y * vec3f(-46.340439, -62.919331, -20.993727)
+        + X * Y * vec3f(-21.042183, -5.324777, -5.888082) + Y * Y * vec3f(52.591131, 50.198315, 15.975879)
+        + Y * Y * Y * vec3f(-12.401044, 43.204979, 8.846053) + X * X * vec3f(-3.122230, 3.001105, -2.663795);
+  c = mix(max(c, vec3f(0.0)), 255.0 * lensRay(world, F.dt * F.s, F.ht * F.s, rad * F.s, d * F.s), 0.29);
+  c = glares(c, p, upper, lower, T_Glare5);
+  c = clamp(c, vec3f(1.228319), vec3f(255.0));
+  c += (0.228653 * upper + 0.139656 * nx + 0.315061 * lower - 0.08 * X - 0.058896 * ny) * ppG((d - 1.051127) / 0.813029) * (vec3f(6.0, 151.0, 247.0) - c);
+  c = mix(under, c, smoothstep(-0.036118 - 0.92, -0.036118 + 0.92, d));
+  // Project specular bands along the normal of the polished bevel.
+  var shift = select(-0.097300, -0.348209, L) * diag;
+  var width = 1.0 + select(-0.031425, -0.234110, L) * diag;
+  var gain = 1.0 + diag * (select(-0.413967, 0.077971, L) * upper + select(-0.306118, 0.371355, L) * lower);
+  shift += select(-0.010587, 0.433313, L) * nx * ny;
+  width *= 1.0 + select(-0.053688, 0.038540, L) * nx * ny;
+  gain += nx * (select(-0.338959, 0.760000, L) * ny + select(-0.413054, -0.600000, L) * ny * ny);
+  let q = d - shift;
+  let upperD = q - 0.099564 * X - 0.056274 * X * X;
+  let lowerD = q + 0.006584 * X + 0.045885 * X * X;
+  c = polish(c, upper, lower, upperD, lowerD, width, gain, X, T_Polish2);
+  c = glares(c, vec2f(p.x, d), upper, lower, T_Glare6);
+  return clamp(c / 255.0, vec3f(0.0), vec3f(1.0));
+}
+
 // ---- accents.glsl (the LIVE branches): the glints that belong to the glass. acTop(): the lights
 // along the shell's upper lip, its crown star and its corner star. lowerGlints(): the sparks on its
 // lower lip. rightGlints(): the glare in the corner of the inset tile. Left where they are: the
@@ -670,6 +933,45 @@ fn shellGlints(p: vec2f, c0: vec3f, R: Region) -> vec3f {
   }
   return bg;
 }
+// accents.glsl: acTop() (its part over the navigation frame) and leftGlints(): the lights that sit
+// on the navigation frame and on the account frame.
+fn navGlints(p: vec2f, c0: vec3f, R: Region) -> vec3f {
+  let b = R.rect; var bg = c0;
+  let white = vec3f(1.0, 0.997, 1.0); let ivory = vec3f(1.0, 0.991, 0.94);
+  if (p.y < b.y + 105.87) {
+    var d = p - at(b, 1.0, -6.86, 0.0, 13.37);
+    bg += vec3f(0.01, 0.13, 0.20) * acG(d, vec2f(7.0));
+    bg = mix(bg, white, 0.90 * acG(acRotate(d, vec2f(0.6, 0.8)), vec2f(4.0, 2.1)));
+    bg = mix(bg, white, 0.70 * acG(acRotate(p - at(b, 1.0, -3.76, 0.0, 21.87), vec2f(0.4, 1.0)), vec2f(3.9, 1.16)));
+    bg += vec3f(0.076, 0.051, 0.024) * acG(p - at(b, 0.0, 26.11, 0.0, 39.87), vec2f(15.0, 16.0));
+    d = p - at(b, 0.0, 34.11, 0.0, 27.87);
+    bg = mix(bg, white, 0.40 * acG(acRotate(d, vec2f(1.0, 1.0)), vec2f(9.0, 2.1)));
+  }
+  let mid = mix(b.y, b.w, 0.5748);
+  if (abs(p.y - mid) < 65.0) {
+    let d = p - vec2f(b.z - 35.51, mid);
+    let u = acRotate(d, vec2f(1.0, -0.38));
+    let g = 0.98 * acG(u, vec2f(1.31)) + 0.19 * acG(u, vec2f(4.2)) + 0.072 * acG(u, vec2f(20.0, 0.49)) + 0.097 * acG(u, vec2f(0.61, 8.5)) + 0.094 * acG(acRotate(d, vec2f(0.97, 0.46)), vec2f(9.0, 0.5));
+    bg = mix(bg, vec3f(1.0, 0.99, 1.0), min(0.995, g));
+  }
+  if (p.y > b.w - 152.36 && p.y < b.w - 92.36) {
+    let r = length(p - at(b, 1.0, -62.76, 1.0, -127.36));
+    bg = mix(bg, ivory, 0.068 * (1.0 - smoothstep(21.0, 24.0, r)) + 0.021 * gauss(r - 22.0, 0.88));
+    bg = mix(bg, ivory, 0.84 * acGlint(p - at(b, 0.0, 185.44, 1.0, -96.82), 1.14, vec2f(1.0, 0.49)));
+  }
+  if (p.y > b.w - 33.36) {
+    bg = mix(bg, ivory, min(0.985, 1.08 * acGlint(p - at(b, 0.0, 110.81, 1.0, -18.46), 1.10, vec2f(0.89, 0.74))));
+    bg = mix(bg, ivory, 0.44 * acGlint(p - at(b, 0.0, 53.36, 1.0, -7.36), 1.41, vec2f(0.30, 1.0)));
+  }
+  return bg;
+}
+fn accountGlints(p: vec2f, c0: vec3f, R: Region) -> vec3f {
+  let b = R.rect; var bg = c0;
+  let ivory = vec3f(1.0, 0.991, 0.94);
+  bg = mix(bg, ivory, 0.82 * acGlint(p - at(b, 0.0, 20.67, 0.0, -4.91), 1.23, vec2f(0.048, 1.0)));
+  bg = mix(bg, ivory, min(0.945, 1.04 * acGlint(p - at(b, 1.0, -62.21, 1.0, -4.96), 1.36, vec2f(-0.16, -1.0))));
+  return bg;
+}
 // The glare in the upper right corner of the inset tile (the source's tile lay from 1131.08, 177.68
 // to 1442.53, 308.84).
 fn tileGlare(p: vec2f, c: vec3f, R: Region) -> vec3f {
@@ -685,7 +987,7 @@ fn tileGlare(p: vec2f, c: vec3f, R: Region) -> vec3f {
 /** one stage: every region of this stage over the composite so far (main.js `stage()`) */
 export const STAGE = /* wgsl */ `
 fn regionDist(p: vec2f, R: Region, kind: i32) -> f32 {
-  if (kind >= 20 && kind < 30) {
+  if (kind >= 20 && kind < 32) {
     let c = R.inner.xy; let r = R.inner.zw;
     if (kind == 24 || kind == 25 || kind == 30 || kind == 31) { return rr(p, vec4f(c - r, c + r), r.y); }
     return (length((p - c) / r) - 1.0) * r.y;
@@ -700,7 +1002,7 @@ fn regionDist(p: vec2f, R: Region, kind: i32) -> f32 {
     let R = U.regions[i];
     let kind = i32(R.misc.x);
     // (a shell's star rays reach well past its lip)
-    let reach = select(24.0, 96.0, kind == 50);
+    let reach = select(24.0, 96.0, kind >= 50 && kind < 60);
     if (p.x < R.rect.x - reach || p.y < R.rect.y - reach || p.x > R.rect.z + reach || p.y > R.rect.w + reach) { continue; }
     if (p.x < R.clip.x || p.y < R.clip.y || p.x > R.clip.z || p.y > R.clip.w) { continue; }
     var o = c;
@@ -708,6 +1010,8 @@ fn regionDist(p: vec2f, R: Region, kind: i32) -> f32 {
     switch kind {
       case 0, 1, 2, 3 { o = plate(p, c, R, kind); }
       case 4 { o = shell(p, c, R); }
+      case 5 { o = navFrame(p, c, R); }
+      case 6 { o = accountFrame(p, c, R); }
       case 10 { o = insetTile(p, c, R); }
       case 11 { o = liveSquare(p, c, R); }
       case 20 { o = inlay(p, c, R, T_Gear, false); }
@@ -717,9 +1021,13 @@ fn regionDist(p: vec2f, R: Region, kind: i32) -> f32 {
       case 24 { o = inlay(p, c, R, T_Audience, true); }
       case 25 { o = inlay(p, c, R, T_Submit, true); }
       case 26 { o = inlay(p, c, R, T_AvatarA, false); }
+      case 30 { o = ppHome(p, c, R); }
+      case 31 { o = ppPost(p, c, R); }
       case 40 { o = sheetEdge(p, c, R); }
       case 50 { o = shellGlints(p, c, R); }
       case 51 { o = tileGlare(p, c, R); }
+      case 52 { o = navGlints(p, c, R); }
+      case 53 { o = accountGlints(p, c, R); }
       default { }
     }
     if (R.more.w > 0.0) { o = shine(o, R.more.w * band(regionDist(p, R, kind), -0.9, 0.85)); }

@@ -13,6 +13,8 @@
 // set into, as the source's do. An element can say what it is with data-glass="…"; otherwise its
 // class does.
 
+import { SOURCE } from './tables';
+
 export interface GlassRegion {
   stage: 0 | 1 | 2 | 3;
   /** the shader's kind: 0..3 panel, 4 shell, 10 tile, 11 square, 20 gear, 22 small round lens, 24 pill, 25 blue pill, 40 edge only, 50 a shell's glints, 51 a tile's glare */
@@ -31,11 +33,22 @@ export interface GlassRegion {
   clip: [number, number, number, number] | null;
   /** Enhanced: [spare, spare, edge bend, rim light] while the pane moves */
   more?: [number, number, number, number];
+  /** a pane of the source's own shape: how far its inner lip sits inside each side (left, top, right, bottom) and its corner radii, artboard units */
+  shape?: PaneShape;
+  /** a lens set on a shell: that shell's bounds, CSS pixels */
+  host?: [number, number, number, number];
+  aux?: number;
   el: Element;
 }
 
 type StageN = 0 | 1 | 2 | 3;
-interface Rule { sel: string; stage: StageN; kind: number; bezel?: number; inside?: string; outside?: string; glare?: boolean }
+/** `play`: it stands alone over the bay while playing. In Astra Reference these and the panes that say so with data-glass are the only glass. */
+interface Rule { sel: string; stage: StageN; kind: number; bezel?: number; inside?: string; outside?: string; glare?: boolean; play?: boolean }
+export interface PaneShape { insets: [number, number, number, number]; radii: [number, number, number, number]; iradii: [number, number, number, number] }
+const shapeOf = (g: { rect: number[]; inner: number[]; radii: number[]; iradii: number[] }): PaneShape => ({
+  insets: [g.inner[0] - g.rect[0], g.inner[1] - g.rect[1], g.rect[2] - g.inner[2], g.rect[3] - g.inner[3]],
+  radii: g.radii as PaneShape['radii'], iradii: g.iradii as PaneShape['iradii'],
+});
 
 /** a card: its shell (the source's frame) stands this far around its milky panel, artboard units.
  *  The source's panels sit 14.8 inside its frame at the sides. */
@@ -49,13 +62,13 @@ const RULES: Rule[] = [
   { sel: '.ba-card', stage: 1, kind: 1, bezel: 5.2 },
   { sel: '.ba-today', stage: 1, kind: 0, bezel: 5.6 },
   { sel: '.ba-side', stage: 1, kind: 1, bezel: 5.2 },
-  { sel: '.ba-helpflash', stage: 1, kind: 2, bezel: 6.5 },
+  { sel: '.ba-helpflash', stage: 1, kind: 2, bezel: 6.5, play: true },
   { sel: '.ba-panel', stage: 1, kind: 1, bezel: 5.2 },
   { sel: '.ba-sheet', stage: 1, kind: 2, bezel: 6.5, outside: '.ba-panel, .ba-sheet' },
-  { sel: '.ba-number', stage: 1, kind: 0, bezel: 5.6 },
-  { sel: '.ba-pill', stage: 1, kind: 0, bezel: 3.2, outside: SURFACES },
-  { sel: '.ba-mark span', stage: 1, kind: 0, bezel: 2.4 },
-  { sel: '.ba-round', stage: 1, kind: 20, outside: SURFACES },
+  { sel: '.ba-number', stage: 1, kind: 0, bezel: 5.6, play: true },
+  { sel: '.ba-pill', stage: 1, kind: 0, bezel: 3.2, outside: SURFACES, play: true },
+  { sel: '.ba-mark span', stage: 1, kind: 0, bezel: 2.4, play: true },
+  { sel: '.ba-round', stage: 1, kind: 20, outside: SURFACES, play: true },
   // ---- controls set into a surface
   { sel: '.ba-sheet', stage: 2, kind: 10, inside: '.ba-panel' },
   { sel: '.ba-tile, .ba-body, .stat, .ba-log .entry.found, .ba-help .fig, .ba-help .keys li, .ba-log .page li, .ba-credits .page li, .gx-figs .cell, .ba-chart', stage: 2, kind: 10, glare: true },
@@ -69,9 +82,18 @@ const RULES: Rule[] = [
   { sel: '.ba-seg button[aria-pressed="true"]', stage: 3, kind: 11 },
 ];
 
-const KINDS: Record<string, { stage: StageN; kind: number; bezel?: number }> = {
-  panel0: { stage: 1, kind: 0, bezel: 5.6 }, panel1: { stage: 1, kind: 1, bezel: 5.2 }, panel2: { stage: 1, kind: 2, bezel: 6.5 }, panel3: { stage: 1, kind: 3, bezel: 4.2 },
-  tile: { stage: 2, kind: 10 }, square: { stage: 3, kind: 11 }, gear: { stage: 1, kind: 20 }, lens: { stage: 2, kind: 22 }, pill: { stage: 2, kind: 24 }, primary: { stage: 2, kind: 25 }, edge: { stage: 3, kind: 40 },
+interface Kind { stage: StageN; kind: number; bezel?: number; shape?: PaneShape; also?: { stage: StageN; kind: number }; hostIn?: string }
+const KINDS: Record<string, Kind> = {
+  // (a pane that says panelN has the source's own lip and corners for that pane)
+  panel0: { stage: 1, kind: 0, bezel: 5.6, shape: shapeOf(SOURCE.panels[0]) }, panel1: { stage: 1, kind: 1, bezel: 5.2, shape: shapeOf(SOURCE.panels[1]) },
+  panel2: { stage: 1, kind: 2, bezel: 6.5, shape: shapeOf(SOURCE.panels[2]) }, panel3: { stage: 1, kind: 3, bezel: 4.2, shape: shapeOf(SOURCE.panels[3]) },
+  // the source's three frames, each with the lights that sit on it
+  frame: { stage: 0, kind: 4, shape: shapeOf(SOURCE.frame), also: { stage: 3, kind: 50 } },
+  nav: { stage: 0, kind: 5, shape: shapeOf(SOURCE.nav), also: { stage: 3, kind: 52 } },
+  account: { stage: 0, kind: 6, shape: shapeOf(SOURCE.account), also: { stage: 3, kind: 53 } },
+  tile: { stage: 2, kind: 10 }, square: { stage: 3, kind: 11 },
+  gear: { stage: 2, kind: 20, hostIn: '[data-glass="frame"]' }, dot: { stage: 2, kind: 21 }, lens: { stage: 2, kind: 22 }, profile: { stage: 2, kind: 23 }, avatar: { stage: 2, kind: 26 },
+  pill: { stage: 2, kind: 24 }, primary: { stage: 2, kind: 25 }, chosen: { stage: 2, kind: 30 }, action: { stage: 2, kind: 31 }, edge: { stage: 3, kind: 40 },
 };
 
 const presence = new WeakMap<Element, number>();
@@ -110,11 +132,20 @@ export function collectRegions(root: HTMLElement, dt: number, max = 48): GlassRe
     if (!g || g.stage !== 1 || !el.matches(SHELLS) || (el as HTMLElement).dataset.glassShell === 'none') return;
     out.push({ ...g, stage: 0, kind: 4, outset: SHELL_OUTSET, clip: null }, { ...g, stage: 3, kind: 50, outset: SHELL_OUTSET, clip: null });
   };
+  const reference = document.documentElement.getAttribute('data-ba-glass') === 'reference';
   for (const el of Array.from(root.querySelectorAll('[data-glass]'))) {
     const k = KINDS[(el as HTMLElement).dataset.glass ?? ''];
-    if (k) { surface(el, add(el, k.stage, k.kind, k.bezel ?? 0)); if (k.kind === 10) glares.add(el); }
+    if (!k) continue;
+    const g = add(el, k.stage, k.kind, k.bezel ?? 0);
+    if (g && k.shape) g.shape = k.shape;
+    if (g && k.hostIn) { const hostEl = (el.closest('.rf-art, .ba-layer') ?? root).querySelector(k.hostIn); if (hostEl) { const hr = hostEl.getBoundingClientRect(); g.host = [hr.left, hr.top, hr.right, hr.bottom]; } }
+    if (g && k.also) out.push({ ...g, stage: k.also.stage, kind: k.also.kind, clip: null });
+    if (!k.shape) surface(el, g);
+    if (k.kind === 10) glares.add(el);
   }
   for (const rule of RULES) {
+    // Astra Reference: a pane carries its rows, choices and buttons on its own surface. Only what stands alone over the bay is glass besides.
+    if (reference && !rule.play) continue;
     for (const el of Array.from(root.querySelectorAll(rule.sel))) {
       if ((el as HTMLElement).dataset.glass !== undefined) continue;
       if (rule.inside && !(el.parentElement && el.parentElement.closest(rule.inside))) continue;

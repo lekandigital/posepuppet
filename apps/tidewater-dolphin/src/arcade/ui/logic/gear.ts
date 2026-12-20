@@ -12,6 +12,8 @@
 
 type Rec = Record<string, unknown>;
 
+import { GLASS_STYLES, GLASS_NAMES, type GlassStyle } from './glassStyle';
+
 export type Control =
   | { kind: 'choice'; id: string; label: string; note?: string; options: { value: string; label: string; sub?: string }[]; get(): string; set(v: string): void }
   | { kind: 'switch'; id: string; label: string; note?: string; get(): boolean; set(v: boolean): void }
@@ -24,7 +26,7 @@ export interface GearSection { id: string; title: string; controls: Control[] }
 /** the interface's own preferences (progress.section('ui')) */
 /** `glass` is absent until the player chooses a glass style: a save from before the choice existed
  *  keeps the appearance it had (Original Tidewater), and nothing is written for it. */
-export interface UiPrefs { theme: 'auto' | 'light' | 'dark'; size: 'standard' | 'large'; liquid: boolean; seenNotice: boolean; toldFraming: boolean; glass?: 'original' | 'astra' | 'enhanced' }
+export interface UiPrefs { theme: 'auto' | 'light' | 'dark'; size: 'standard' | 'large'; liquid: boolean; seenNotice: boolean; toldFraming: boolean; glass?: GlassStyle }
 export const defaultUiPrefs = (): UiPrefs => ({ theme: 'auto', size: 'standard', liquid: true, seenNotice: false, toldFraming: false });
 
 /** what the sheet needs from the running game (ui/sources.ts supplies it; a test supplies stand-ins) */
@@ -35,9 +37,9 @@ export interface GearSources {
   /** this browser can bend light at a pane's edge */
   canRefract: boolean;
   /** the glass style showing now (the player's choice, or ?glass= for the visit) */
-  glassStyle(): 'original' | 'astra' | 'enhanced';
+  glassStyle(): GlassStyle;
   /** can this style be drawn as itself here (false: a marked stand-in would be shown) */
-  glassAvailable(s: 'original' | 'astra' | 'enhanced'): boolean;
+  glassAvailable(s: GlassStyle): boolean;
 
   assist(): string | null;
   setAssist(v: string): void;
@@ -155,9 +157,9 @@ export function gearSections(s: GearSources): GearSection[] {
     {
       kind: 'choice', id: 'glass', label: 'Glass Style',
       note: s.glassAvailable('astra')
-        ? 'Original Tidewater is the game\'s first glass. Astra is a milkier, more luminous pane that bends the bay at its edges. Enhanced is Astra with more life in its edges when something moves.'
-        : 'Original Tidewater is the game\'s first glass. Astra and Enhanced need a renderer this page does not have: here they show a plain stand-in.',
-      options: [{ value: 'original', label: 'Original' }, { value: 'astra', label: 'Astra' }, { value: 'enhanced', label: 'Enhanced' }],
+        ? 'Original Tidewater is the game\'s first glass. Astra is a milkier, more luminous pane that bends the bay at its edges. Enhanced is Astra with more life in its edges when something moves. Astra Reference lays the whole interface out as the Astra page itself is: a navigation down the left, one pane for each thing, and nothing nested in glass.'
+        : 'Original Tidewater is the game\'s first glass. Astra, Enhanced and Astra Reference need a renderer this page does not have: here they show a plain stand-in.',
+      options: GLASS_STYLES.map((g) => ({ value: g, label: GLASS_NAMES[g] })),
       get: () => s.glassStyle(), set: (v) => { s.prefs.glass = v as UiPrefs['glass']; s.prefsChanged('glass'); },
     },
     { kind: 'choice', id: 'theme', label: 'Light or dark', note: 'With the bay: light by day, dark at night or when your computer asks for dark.', options: [{ value: 'auto', label: 'With the bay' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], get: () => s.prefs.theme, set: (v) => { s.prefs.theme = v as UiPrefs['theme']; s.prefsChanged('theme'); } },

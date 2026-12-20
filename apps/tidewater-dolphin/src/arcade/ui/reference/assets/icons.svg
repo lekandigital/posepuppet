@@ -1,0 +1,199 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1535" height="1024" viewBox="0 0 1535 1024">
+  <defs>
+    <!-- A narrow reconstruction filter softens the pixel grid without adding a full pixel of blur. -->
+    <filter id="softEdge" x="-3%" y="-3%" width="106%" height="106%" color-interpolation-filters="sRGB">
+      <feConvolveMatrix order="3" kernelMatrix="0 .055 0 .055 .78 .055 0 .055 0" divisor="1" edgeMode="none"/>
+    </filter>
+    <linearGradient id="bird" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#f9fcff"/><stop offset=".28" stop-color="#fff"/>
+      <stop offset=".7" stop-color="#e6effa"/><stop offset="1" stop-color="#d1e0f4"/>
+    </linearGradient>
+    <linearGradient id="porcelain" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#f6fafd"/><stop offset=".23" stop-color="#fff"/>
+      <stop offset=".66" stop-color="#ebf0fa"/><stop offset="1" stop-color="#cbdcf3"/>
+    </linearGradient>
+    <linearGradient id="frost" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fafcfe"/><stop offset=".2" stop-color="#fff"/>
+      <stop offset="1" stop-color="#dceaf9"/>
+    </linearGradient>
+    <linearGradient id="blank" x1=".35" y1="0" x2=".65" y2="1">
+      <stop stop-color="#edf4fa"/><stop offset=".23" stop-color="#fff"/>
+      <stop offset=".86" stop-color="#f8fafd"/><stop offset="1" stop-color="#ebf3fb"/>
+    </linearGradient>
+    <filter id="birdShadow" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="-.1" dy="2.8" stdDeviation="2.22" flood-color="#002661" flood-opacity=".34"/>
+      <feDropShadow dx="0" dy="1.05" stdDeviation=".63" flood-color="#064787" flood-opacity=".29"/>
+    </filter>
+    <filter id="whiteShadow" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="2.3" stdDeviation="1.82" flood-color="#00235e" flood-opacity=".24"/>
+      <feDropShadow dx="0" dy=".86" stdDeviation=".57" flood-color="#00356d" flood-opacity=".22"/>
+    </filter>
+    <filter id="smallShadow" x="-70%" y="-70%" width="240%" height="240%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="1.8" stdDeviation="1.8" flood-color="#002242" flood-opacity=".35"/>
+    </filter>
+    <filter id="bloom" x="-20%" y="-80%" width="140%" height="260%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="0" stdDeviation="1.45" flood-color="#fff" flood-opacity=".97"/>
+    </filter>
+    <filter id="paperLight" x="-1%" y="-2%" width="102%" height="104%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="0" stdDeviation="1.27" flood-color="white" flood-opacity=".43"/>
+    </filter>
+    <linearGradient id="feedFirst">
+      <stop stop-color="#1f62b8" stop-opacity=".27"/>
+      <stop offset=".58" stop-color="#205ca9" stop-opacity=".26"/>
+      <stop offset=".963" stop-color="#1e599e" stop-opacity=".23"/>
+      <stop offset="1" stop-color="#1b599d" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="feedMiddle">
+      <stop stop-color="#245c9e" stop-opacity=".02"/>
+      <stop offset=".09" stop-color="#245c9e" stop-opacity=".12"/>
+      <stop offset=".54" stop-color="#245c9e" stop-opacity=".12"/>
+      <stop offset=".96" stop-color="#255d9e" stop-opacity=".09"/>
+      <stop offset="1" stop-color="#255d9e" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="feedLast">
+      <stop stop-color="#1f598d" stop-opacity=".176"/>
+      <stop offset=".6" stop-color="#1f598d" stop-opacity=".18"/>
+      <stop offset=".963" stop-color="#1f598d" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#1f598d" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="sideDark">
+      <stop stop-color="#474d5b" stop-opacity=".043"/>
+      <stop offset=".08" stop-color="#41495a" stop-opacity=".066"/>
+      <stop offset=".67" stop-color="#51535f" stop-opacity=".095"/>
+      <stop offset="1" stop-color="#494f58" stop-opacity=".071"/>
+    </linearGradient>
+    <linearGradient id="sideLight">
+      <stop stop-color="white" stop-opacity=".06"/>
+      <stop offset=".26" stop-color="white" stop-opacity=".30"/>
+      <stop offset=".67" stop-color="white" stop-opacity=".51"/>
+      <stop offset="1" stop-color="white" stop-opacity=".36"/>
+    </linearGradient>
+    <g id="sideGroove">
+      <rect y="-1" width="303" height="1" fill="#415168" opacity=".015"/>
+      <rect width="303" height="1" fill="url(#sideDark)"/>
+
+    </g>
+    <g id="trayGlyphs">
+      <rect x="509.7" y="204.94" width="18.96" height="19.05" rx="1.38" stroke-width="2.01"/>
+      <path d="M510 221.96l6.04-6.02 7.16 8.17m-5.3-6.03 5.3-4.84 5.24 4.49"/>
+      <ellipse cx="515.8" cy="210.75" rx="1.18" ry=".98"/>
+      <rect x="559.5" y="204.91" width="19.99" height="19.05" rx="1.3" fill="url(#blank)" stroke-width="1.94" stroke="#0756df"/>
+      <rect x="610.36" y="205.67" width="4.36" height="4.23" rx="1.28"/>
+      <rect x="610.34" y="213.06" width="4.33" height="2.63" rx=".37" fill="#6ca3f0" stroke-width="1.75"/>
+      <rect x="610.51" y="219.18" width="4.08" height="3.83" rx=".49"/>
+      <path d="M618.61 207.92h10.43m-10.43 6.39h10.45m-10.45 6.4h10.31" stroke-width="1.88"/>
+      <ellipse cx="669.57" cy="214.47" rx="10.08" ry="10.02"/>
+      <path d="M665.67 217.53q3.85 3.82 7.58-.3"/>
+      <circle cx="665.82" cy="212.25" r=".65"/><circle cx="673.1" cy="212.16" r=".65"/>
+      <path d="M715.39 223.63h-4.67q-1.72 0-1.72-1.94v-14.32q0-1.83 1.99-1.83h13.67q2.24 0 2.24 1.78v4.73M712.63 204.02v3.66m10.5-3.58v3.72"/>
+      <ellipse cx="723.1" cy="218.5" rx="5.94" ry="6.03"/>
+      <ellipse cx="723.18" cy="218.13" rx="1.79" ry="1.79" stroke-width="1.76"/>
+      <path d="M767.55 224.77c-2.8-3.43-8.07-7.47-8.07-12.26a8.31 8.11 0 0 1 16.62.09c0 4.68-5.23 8.76-8.55 12.17Z"/>
+      <circle cx="767.61" cy="212.33" r="2.93" stroke-width="1.77"/>
+    </g>
+    <g id="actions">
+      <path d="M504.53 388.33v-3.04c-4.5-.72-7.17-2.97-7.17-7.15 0-4.14 3.66-6.86 8.18-6.86 4.87 0 8.36 2.76 8.36 6.96 0 2.84-1.45 5.07-4.25 6.15Z"/>
+      <path d="M625.34 375.58l3.29-3.02 3.16 3.01m-3.16-2.8v10.48q0 2.93 2.91 2.93h4.5m-1-13.64h5.03q3.11 0 3.11 3.2v10.41m-3.2-2.76 3.19 3.07 3.16-3"/>
+      <path d="M765.11 387.32c-2.71-1.3-8.57-5.59-8.57-10.25 0-2.84 2-5.01 4.78-5.01 1.56 0 2.9 1.01 3.8 2.2a5.03 5.03 0 0 1 4.04-2.16c2.79 0 4.79 2.25 4.79 5.14 0 4.09-5.28 8.14-8.84 10.08Z" stroke-width="1.61"/>
+      <path d="M1037.63 375.34l4.29-4.07 4.37 4.18m-4.37-3.56v10.6m-7.95.14v2.58q0 2.04 2.04 2.04h11.93q1.89 0 1.89-1.95v-2.77"/>
+    </g>
+    <path id="bars" d="M892.24 379.61v7.79m4.57-16.43v16.43m3.86-5.34v5.34m4.02-10.35v10.35" stroke-width="1.61" stroke-linecap="butt"/>
+    <g id="dots" fill="#386ba0">
+      <circle cx="-7.2" r="1.84"/><circle r="1.82"/><circle cx="7.18" r="1.79"/>
+    </g>
+  </defs>
+
+  <!-- Fine etched panel dividers -->
+  <g>
+    <rect x="402.3" y="408" width="682" height="1" fill="url(#feedFirst)"/>
+    <rect x="402.3" y="409" width="682" height="1" fill="url(#feedFirst)" opacity=".35"/>
+    <rect x="402.3" y="577" width="682" height="1" fill="url(#feedMiddle)"/>
+    <rect x="402.3" y="578" width="682" height="1" fill="url(#feedMiddle)" opacity=".25"/>
+    <rect x="402.3" y="790" width="682" height="1" fill="url(#feedLast)"/>
+    <rect x="402.3" y="791" width="682" height="1" fill="url(#feedLast)" opacity=".23"/>
+    <use xlink:href="#sideGroove" x="1135" y="322"/>
+    <rect x="1135" y="323" width="303" height="1" fill="url(#sideLight)" opacity=".53"/>
+    <use xlink:href="#sideGroove" x="1135" y="422"/>
+    <rect x="1135" y="423" width="303" height="1" fill="url(#sideLight)" opacity=".81"/>
+    <use xlink:href="#sideGroove" x="1135" y="530" opacity=".84"/>
+    <rect x="1135" y="531" width="303" height="1" fill="url(#sideLight)"/>
+    <rect x="1135" y="531" width="303" height="1" fill="#fff" opacity=".35"/>
+    <use xlink:href="#sideGroove" x="1135" y="635" opacity=".77"/>
+    <rect x="1135" y="636" width="303" height="1" fill="url(#sideLight)" opacity=".77"/>
+    <use xlink:href="#sideGroove" x="1135" y="764" opacity=".31"/>
+    <rect x="1135" y="763" width="303" height="1" fill="#616476" opacity=".031"/>
+    <rect x="1135" y="765" width="303" height="1" fill="#fff" opacity=".44"/>
+  </g>
+
+  <g filter="url(#softEdge)">
+  <!-- The white glass navigation emblems -->
+  <path fill="url(#bird)" filter="url(#birdShadow)" d="M70.91 59.71C75.07 64.43 81.02 67.89 87.31 69.04 88.08 60.89 98.7 57.94 103.43 66.37c1.64.02 3.39-.11 4.97-1.19-.51 1.67-2 3.04-3.96 3.99 1.18.92 3.7.81 5.2.42-1.35 1.92-3.61 3.09-5.43 3.37C102.72 84.25 93.37 92.12 81.57 92.15c-5.61 0-10.72-1.76-16.02-5.22 5.92.35 9.76-.73 12.89-2.86-2.46-.84-5.05-2.87-7.26-5.82l3.45-.51c-3.25-1.03-5.12-4.42-5.37-7.85l3.96 1.04C70.19 68.62 69.69 63.78 70.91 59.71Z"/>
+  <g filter="url(#whiteShadow)" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="url(#porcelain)" fill-rule="evenodd" d="M74.91 143.23 86.88 134q1.13-.89 2.45.04l12.22 9.19q1.56 1.67-.92 1.92h-2.21v10.21q0 3.26-3.16 3.26H81.49q-3.39 0-3.34-3.25v-10.43h-2.3q-2.19-.08-1.04-1.74ZM88.25 145.7a2.96 3.13 0 1 0 .01 6.26 2.96 3.13 0 0 0-.01-6.26Z"/>
+    <g fill="none" stroke="#fcfdff">
+      <ellipse cx="86.94" cy="200.06" rx="9.32" ry="9.24" stroke-width="2.84"/>
+      <path d="M93.47 207.29 99.11 213.13" stroke-width="2.59"/>
+    </g>
+    <path fill="url(#frost)" d="M77.62 265.09q-2.46 0-1.09-2.25c2.47-2.28 1.95-4.5 2.34-9.53.1-4.68 3.9-8.5 9.19-8.5 5.1 0 9.09 3.77 9.12 8.67.06 4.83-.18 6.79 2.4 9.34q1.4 2.21-1.21 2.25Z"/>
+    <path fill="url(#frost)" d="M82.58 265.78q5.45 1.48 10.94.04c-1.56 5.61-9.2 5.8-10.94-.04Z"/>
+    <g fill="none" stroke="#fdfefe">
+      <rect x="77.78" y="303.27" width="20.86" height="19.69" rx="2.08" stroke-width="2.65"/>
+      <path d="m77.99 308.03 10.13 6.78 10.04-7.01" stroke-width="2.58"/>
+      <ellipse cx="88.16" cy="369.49" rx="10.49" ry="10.73" stroke-width="2.31"/>
+      <path d="m78.89 379.29 17.98-19.39" stroke-width="1.85"/>
+      <path d="M84.45 369.35 87.7 368.28 87.05 365.17 92.04 365.51 92.76 368.62 91.31 369.31 88.59 372.13 85.47 371.87Z" fill="white" stroke-width=".42"/>
+      <path stroke-width="2.39" d="M79.39 437.91v-20.19q0-2.29 2.44-2.29h12.11q2.35 0 2.35 2.23v20.22l-8.41-6.37Z"/>
+      <rect x="77.8" y="470.74" width="20.17" height="22.12" rx="2.78" stroke-width="2.09"/>
+      <path d="M83.16 477.14h9.39m-9.26 4.52h9.1m-9.06 4.62h9.1" stroke-width="1.56"/>
+      <ellipse cx="82.36" cy="530.87" rx="2.6" ry="2.94" stroke-width="2.14"/>
+      <ellipse cx="92.98" cy="531.1" rx="2.66" ry="2.85" stroke-width="2.14"/>
+      <path d="M84.11 537.3q-6.79-1.02-7.17 8.42h4.91" stroke-width="2.54" stroke-linecap="square"/>
+      <path d="M84.88 547.16C85.46 539.84 86.34 536.15 92.55 536.15 98.05 536.15 100.01 539.38 100.41 547.16ZM88.28 544.63H96.5C96.33 541.2 95.92 539.16 92.52 539.16 89.59 539.16 88.63 540.56 88.28 544.63Z" fill="white" fill-rule="evenodd" stroke="none"/>
+    </g>
+    <path fill="#fcfdff" fill-rule="evenodd" d="M76.19 580.79h7.5l6.15 8.21 6.18-8.09h3.89l-8.67 10.1 9.5 12.76h-7.33l-6.6-8.55-6.97 8.45h-3.66l8.86-10.73ZM80.19 583.31l13.89 18.11h2.36l-14.12-18.11Z"/>
+    <ellipse cx="88.1" cy="640.63" rx="5.17" ry="5.51" fill="#fafcfe"/>
+    <path fill="url(#frost)" d="M78.26 658.66v-1.64c0-5.03 4.35-9.48 9.65-9.48 5.31 0 9.82 4.06 9.82 9.23v1.89Z"/>
+    <ellipse cx="88.19" cy="701.9" rx="10.94" ry="11.16" stroke="#fcfdfd" fill="none" stroke-width="1.99"/>
+    <g fill="#fdfdfc"><circle cx="83.35" cy="701.71" r="1.22"/><circle cx="88.19" cy="701.71" r="1.22"/><circle cx="93.01" cy="701.71" r="1.22"/></g>
+  </g>
+  <g filter="url(#smallShadow)" fill="#fefeff">
+    <path d="M142.39 781.49c4.6-17.63 11.8-25.59 27.56-25.44l-2.98 4.94c-10.41-1.34-19.8 7.48-22.87 20.33Z"/>
+    <path d="M146.99 774.75C152.08 766.84 157.6 760.76 165.6 762.42L163.34 765.82 156.62 767.12 160.89 768.55 158.71 770.41C153.78 770.8 150.2 771.7 146.99 774.75Z"/>
+    <circle cx="306.78" cy="936.81" r="2.78"/><circle cx="317.02" cy="936.71" r="2.8"/><circle cx="327.1" cy="936.74" r="2.78"/>
+  </g>
+
+  <!-- Settings and composer tools -->
+  <g transform="translate(1435.52 63.21)" filter="url(#smallShadow)">
+    <path fill="#fafcfb" fill-rule="evenodd" d="M-2.49-7.73Q-2.12-9.82.09-9.82q1.9 0 2.39 2.05.37 1.01 1.7.55C7.12-8.48 8.32-6.02 7.53-3.82q-.41 1.46.9 1.76 1.85.57 1.8 2.19-.03 1.57-2.11 2.18-1.14.36-.58 1.47C8.59 6.73 6.57 7.32 4 6.84Q2.76 6.69 2.3 8.24 2 9.73-.07 9.73T-2.5 8.09Q-2.98 6.44-4.3 6.78C-6.96 7.68-8.01 6.49-7.72 4.05Q-7.31 2.6-8.18 2.15-10.32 1.79-10.32.02T-8.4-2.14Q-7.2-2.53-7.63-4.05C-8.67-7.42-6.69-8.54-3.89-7.11Q-2.76-6.55-2.49-7.73ZM-.03-7.63Q-2.27-4.77-5.19-4.96-5.08-2.71-6.82.02-5.14 2.39-5.13 4.58-2.12 4.31-.06 7.13 1.99 4.51 5.01 4.57 5.02 2.68 6.92.01 5.21-2.61 5.32-5.04 2.35-4.92-.03-7.63Z"/>
+    <circle cx=".24" cy="-.05" r="1.34" fill="none" stroke="#fff" stroke-width="2.03"/>
+  </g>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#bloom)">
+    <use xlink:href="#trayGlyphs" stroke="#0f60e2" stroke-width="1.9"/>
+    <g stroke="#246adb" stroke-width="1.46">
+      <ellipse cx="860.62" cy="214.68" rx="7.49" ry="7.67" fill="url(#blank)"/>
+      <ellipse cx="860.62" cy="214.68" rx="2.52" ry="7.59"/>
+      <path d="M853.8 211.98Q860.6 213.08 867.36 211.96M853.89 217.76Q860.6 216.54 867.42 217.8"/>
+      <path d="m948.37 213.62 3.62 3.4 3.68-3.4" stroke-width="1.26"/>
+    </g>
+  </g>
+
+  <!-- Feed and sidebar -->
+  <g filter="url(#paperLight)" fill="none" stroke="#386ca2" stroke-width="1.52" stroke-linecap="round" stroke-linejoin="round">
+    <use xlink:href="#actions"/><use xlink:href="#bars"/>
+    <use xlink:href="#actions" y="170.72"/><use xlink:href="#bars" x="-2.69" y="170.92"/>
+    <use xlink:href="#actions" y="383.9"/><use xlink:href="#bars" y="383.9"/>
+  </g>
+  <use xlink:href="#dots" x="1053.91" y="306.42"/>
+  <use xlink:href="#dots" x="1053.86" y="438.28"/>
+  <use xlink:href="#dots" x="1053.99" y="607.98"/>
+  <use xlink:href="#dots" x="1053.77" y="819.41"/>
+  <g transform="translate(1423.51 0) scale(.971 1)">
+  <use xlink:href="#dots" y="348.51"/>
+  <use xlink:href="#dots" y="449.91"/>
+  <use xlink:href="#dots" y="556.47"/>
+  <use xlink:href="#dots" y="661.03"/>
+  </g>
+  <path d="m1415.63 791.66 5.51 5.66 5.57-5.75" fill="none" stroke="#2969b3" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

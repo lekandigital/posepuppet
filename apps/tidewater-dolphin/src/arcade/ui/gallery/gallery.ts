@@ -17,6 +17,7 @@ import '../play.css';
 import '../cards.css';
 import '../vendor.css';
 import '../styles/astra.css';
+import '../reference/reference.css';
 import './gallery.css';
 
 import { Hud } from '../../kernel/hud';
@@ -27,6 +28,7 @@ import { GlassHud } from '../hud';
 import { CardHost } from '../cards';
 import { BodyUI } from '../bodyUI';
 import { menuCard, type MenuApi, type MenuPage } from '../sheet';
+import { ReferenceShell } from '../reference/shell';
 import { GlassStyleHost, isGlassStyle, GLASS_STYLES, type GlassStyle } from '../styles/style';
 import { bodyChoices, tideModel, todayModel } from '../logic/models';
 import { helpPages } from '../logic/help';
@@ -125,6 +127,16 @@ const api: MenuApi = {
 cards.register('menu', menuCard(api));
 function openMenu(p: MenuPage): void { hud.card.show({ kind: 'menu', data: { page: p }, plain: { title: 'Menu' } }); }
 
+// ---- Astra Reference: the same cards, drawn as one view laid out as the source page is
+const shell = new ReferenceShell({
+  menu: api, today: () => todayData(bodyState.phase === 'ready'), log: () => ({ view: FX.LOG_VIEW, chart: FX.chartFixture ? FX.chartFixture() : null }), credits: () => FX.CREDIT_GROUPS,
+  camera: { allowed: true, state: () => ({ source: bodyState.source, phase: bodyState.phase }), want: () => {} },
+  large: () => document.documentElement.getAttribute('data-ba-size') === 'large',
+});
+cards.styleMaker = () => (glass.current === 'reference' ? (card, env) => shell.view(card, env) : null);
+let wasReference = glass.current === 'reference';
+glass.onChange((s) => { const r = s === 'reference'; if (r !== wasReference) { wasReference = r; window.setTimeout(() => { cards.redraw(); window.setTimeout(() => { if (r) shell.focusControl('glass'); }, 60); }, 0); } });
+
 // ------------------------------------------------------------------ the boards
 
 function playBase(): void {
@@ -199,10 +211,17 @@ function sourceStages(): Stage[] {
   const lens = (kind: number, c: number[], r: number[], clip = all): Pane => ({ kind, rect: [c[0] - r[0] - 14, c[1] - r[1] - 14, c[0] + r[0] + 14, c[1] + r[1] + 14], inner: [c[0], c[1], r[0], r[1]], radii: [r[1], r[1], r[1], r[1]], iradii: [0, 0, 0, 0], clip });
   const box = (kind: number, rect: number[], r: number): Pane => ({ kind, rect: rect4(rect), inner: rect4(rect), radii: [r, r, r, r], iradii: [r, r, r, r] });
   const frame: Pane = { kind: 4, rect: rect4(SOURCE.frame.rect), inner: rect4(SOURCE.frame.inner), radii: rect4(SOURCE.frame.radii), iradii: rect4(SOURCE.frame.iradii) };
+  const nav: Pane = { kind: 5, rect: rect4(SOURCE.nav.rect), inner: rect4(SOURCE.nav.inner), radii: rect4(SOURCE.nav.radii), iradii: rect4(SOURCE.nav.iradii) };
+  const account: Pane = { kind: 6, rect: rect4(SOURCE.account.rect), inner: rect4(SOURCE.account.inner), radii: rect4(SOURCE.account.radii), iradii: rect4(SOURCE.account.iradii) };
   return [
-    { blur: 1.48, panes: [frame] },
+    { blur: 1.48, panes: [frame, nav, account] },
     { blur: 2.95, panes: SOURCE.panels.map((p) => ({ kind: p.kind, rect: rect4(p.rect), inner: rect4(p.inner), radii: rect4(p.radii), iradii: rect4(p.iradii) })) },
     { blur: 1.65, panes: [
+      // (the source's order on its left: the chosen destination's blue lens, the dot, the blue action, the profile)
+      lens(30, SOURCE.home.centre, SOURCE.home.radius),
+      lens(21, SOURCE.dot.centre, SOURCE.dot.radius),
+      lens(31, SOURCE.post.centre, SOURCE.post.radius),
+      lens(23, SOURCE.profile.centre, SOURCE.profile.radius),
       box(10, SOURCE.tile.rect, SOURCE.tile.radius),
       lens(22, SOURCE.down.centre, SOURCE.down.radius),
       // (the gear sits on the frame's header: the frame's glare beneath it is taken off its ray)
@@ -212,7 +231,7 @@ function sourceStages(): Stage[] {
       lens(25, SOURCE.submit.centre, SOURCE.submit.radius, [976, -1e6, 1097, 270]),
     ] },
     // (the source's last stage: its inset square, then its glints)
-    { blur: 0, panes: [box(11, SOURCE.square.rect, SOURCE.square.radius), { ...frame, kind: 50, aux: 1 }, { ...box(51, SOURCE.tile.rect, SOURCE.tile.radius) }] },
+    { blur: 0, panes: [box(11, SOURCE.square.rect, SOURCE.square.radius), { ...frame, kind: 50, aux: 1 }, { ...box(51, SOURCE.tile.rect, SOURCE.tile.radius) }, { ...nav, kind: 52 }, { ...account, kind: 53 }] },
   ];
 }
 function parity(): void {
@@ -337,6 +356,8 @@ function frame(now: number): void {
   last = now;
   if (motion && frozen === null) drawScene((now - t0) / 1000);
   else if (!sceneReady || scene.width !== Math.round(window.innerWidth * (window.devicePixelRatio || 1))) drawScene(frozen ?? 0);
+  const comp = glass.compositor;
+  if (comp && !comp.unitOverride && !comp.fixedPanes) comp.unitOverride = () => (glass.current === 'reference' && shell.isOpen ? shell.unit() : null);
   if (!held) { cards.frame(dt); glass.frame(dt); }
   requestAnimationFrame(frame);
 }
@@ -354,6 +375,6 @@ requestAnimationFrame(frame);
   /** stop the page stepping the interface by the clock, and step it by hand: exact frames for a filmstrip */
   hold: (on: boolean) => { held = on; },
   step: (dt: number) => { cards.frame(dt); glass.frame(dt); },
-  glass, hud, cards,
+  glass, hud, cards, shell,
   regions: () => Array.from(root.querySelectorAll<HTMLElement>('.ba-panel, .ba-sheet, .ba-pill, .ba-round, .ba-number.is-on')).filter((e) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed').map((e) => { const r = e.getBoundingClientRect(); return { cls: e.className, x: r.x, y: r.y, w: r.width, h: r.height }; }).filter((r) => r.w > 2 && r.h > 2),
 };

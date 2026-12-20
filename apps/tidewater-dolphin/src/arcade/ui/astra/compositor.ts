@@ -270,13 +270,18 @@ export class AstraCompositor {
   setEnhanced(on: boolean): void { this.enhanced = on; }
 
   /** draw exactly these panes instead of reading the page (the comparison with the source) */
+  get fixedPanes(): boolean { return !!this.fixed; }
   setFixed(f: { stages: Stage[]; span: [number, number]; flags?: number } | null): void { this.fixed = f ? { stages: f.stages, span: f.span, flags: f.flags ?? 0 } : null; }
 
   /** CSS pixels per artboard unit: the source's `scale`. One unit is one CSS pixel at 1280 x 720. */
   unit(): number {
+    const own = this.unitOverride ? this.unitOverride() : null;
+    if (own && own > 0) return own;
     const fs = parseFloat(getComputedStyle(this.root).fontSize) || 15.84;
     return fs / 2.2 / 7.2;
   }
+  /** Astra Reference lays its artboard out at a scale of its own: while it is open the glass is drawn at that scale (null: the interface's usual unit) */
+  unitOverride: (() => number | null) | null = null;
 
   private ensure(list: GPUTexture[], n: number, w: number, h: number, label: string): void {
     for (let i = 0; i < n; i++) {
@@ -329,16 +334,18 @@ export class AstraCompositor {
       const o = r.outset;
       const x0 = r.x / unit - o, y0 = r.y / unit - o, x1 = (r.x + r.w) / unit + o, y1 = (r.y + r.h) / unit + o;
       const rad = r.radius / unit + o, bz = r.bezel;
-      const lens = r.kind >= 20 && r.kind < 30;
-      const shell = r.kind === 4 || r.kind === 50;
+      const lens = r.kind >= 20 && r.kind < 32;
+      const shell = (r.kind === 4 || r.kind === 50) && !r.shape;
       const ir = Math.max(0, rad - 0.7 * bz);
+      const sh = r.shape;
       const pane: Pane = {
         kind: r.kind, rect: [x0, y0, x1, y1],
         // (a shell's lip is the source frame's: a little wider at the top and the bottom than at the sides, its lower corners tighter)
-        inner: lens ? [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2] : shell ? [x0 + 5.18, y0 + 5.48, x1 - 4.54, y1 - 5.52] : [x0 + bz, y0 + bz, x1 - bz, y1 - bz],
-        radii: [rad, rad, rad, rad],
-        iradii: shell ? [Math.max(0, rad - 4.48), Math.max(0, rad - 4.61), Math.max(0, rad - 5.5), Math.max(0, rad - 8.26)] : [ir, ir, ir, ir],
-        presence: r.presence, state: r.state, more: r.more,
+        inner: lens ? [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2] : sh ? [x0 + sh.insets[0], y0 + sh.insets[1], x1 - sh.insets[2], y1 - sh.insets[3]] : shell ? [x0 + 5.18, y0 + 5.48, x1 - 4.54, y1 - 5.52] : [x0 + bz, y0 + bz, x1 - bz, y1 - bz],
+        radii: sh ? sh.radii : [rad, rad, rad, rad],
+        iradii: sh ? sh.iradii : shell ? [Math.max(0, rad - 4.48), Math.max(0, rad - 4.61), Math.max(0, rad - 5.5), Math.max(0, rad - 8.26)] : [ir, ir, ir, ir],
+        presence: r.presence, state: r.state, more: r.more, aux: r.aux,
+        host: r.host ? [r.host[0] / unit, r.host[1] / unit, r.host[2] / unit, r.host[3] / unit] : undefined,
         clip: r.clip ? [r.clip[0] / unit, r.clip[1] / unit, r.clip[2] / unit, r.clip[3] / unit] : undefined,
       };
       stages[r.stage].panes.push(pane);
