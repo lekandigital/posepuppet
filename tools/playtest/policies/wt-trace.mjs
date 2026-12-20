@@ -7,7 +7,11 @@
 //
 //   node tools/playtest/policies/wt-trace.mjs <new out dir> <url> [m33|s6b|mc72] [arcade|realistic] [flight|short|look|takeoff|shadow]
 //        [--cadence=60|120|30|80|uneven|drift|hitch] [--flags=a=b&c] [--variant=nolook] [--stills] [--film=takeoff,look,…]
-//        [--real] [--debug] [--aspect=wide|narrow] [--sea=calm|high]
+//        [--real] [--debug] [--aspect=wide|narrow] [--sea=calm|high] [--eval=<script run in the page once it is up>]
+//
+//   shadow   (a piece) the take-off run and a low pass with the ring on the horizon: eight stills of eight frames
+//            running at each of three moments, to lay a frame beside the next. One thing is varied between two runs
+//            with --eval, e.g. --eval='window.__app.shadows.periods=[1,1,1]' (every shadow map redrawn every frame)
 //
 //   virtual clock (the default)  the page is loaded with ?bench (Tidewater's seeded mode: nothing draws a frame
 //       by itself), and every frame is stepped from here with the time step the cadence names. The game cannot
@@ -135,7 +139,6 @@ function program(H, cfg) {
     if (!(yield* H.until((x) => x.c.phase === 'free', 60, 'cast off'))) throw new Error('never cast off');
     H.mark('cast-off');
     const stall = st().c.stallKmh;
-    if (cfg.piece === 'shadow') { yield* H.wait(0.5); }
 
     // ---- taxi: part throttle, two small corrections of the heading
     H.key('KeyS', true); yield* H.until((x) => x.f.throttle <= 0.36, 6, 'lever back to a third'); H.key('KeyS', false);
@@ -150,6 +153,23 @@ function program(H, cfg) {
     H.key('KeyW', true); yield* H.until((x) => x.f.throttle >= 0.98, 8, 'lever open'); H.key('KeyW', false);
     yield* H.until((x) => x.c.kmh > stall * 0.6, 60, 'speed on the water');
     yield* H.still('run');
+    if (cfg.piece === 'shadow') {
+      // eight frames running at speed on the water; off the water and held low with the ring on the horizon, eight more
+      // in the chase view and eight in the close one. Nothing else: the frames are for laying beside each other
+      yield* H.until((x) => x.c.kmh > stall * 1.0, 90, 'speed for the shadow frames');
+      H.mark('shadow-run'); for (let i = 1; i <= 8; i++) { yield* H.still('shadow-run-' + i); yield; }
+      yield* H.until((x) => x.c.kmh > stall * 1.12, 90, 'flying speed');
+      yield* H.drag(0, 5, 0.4);
+      if (!(yield* H.until((x) => x.c.mode === 'air' && x.c.height > 1.5, 60, 'off the water'))) throw new Error('never left the water');
+      yield* H.elevTo(0.5, 0.4); yield* H.wait(2.5);
+      H.mark('shadow-low'); for (let i = 1; i <= 8; i++) { yield* H.still('shadow-low-' + i); yield; }
+      yield* H.tap('KeyV'); yield* H.wait(1.2);
+      H.mark('shadow-close'); for (let i = 1; i <= 8; i++) { yield* H.still('shadow-close-' + i); yield; }
+      yield* H.tap('KeyV'); yield* H.tap('KeyV'); yield* H.wait(0.8);
+      yield* H.drag(55, 0, 0.4); yield* H.wait(1.3);
+      H.mark('shadow-banked'); for (let i = 1; i <= 8; i++) { yield* H.still('shadow-banked-' + i); yield; }
+      return 'shadow';
+    }
     if (!(yield* H.until((x) => x.c.kmh > stall * 1.12, 90, 'flying speed'))) throw new Error('never reached flying speed');
     H.mark('rotate');
     yield* H.drag(0, cfg.piece === 'takeoff' && cfg.variant === 'steep' ? 32 : 9, 0.5);
@@ -290,6 +310,8 @@ try {
   result.models = models.filter((m) => m.includes(`/${plane}`));
   note(`page up: ${JSON.stringify(result.build)} · ${result.env.webgpu ? result.env.webgpu.vendor + '/' + result.env.webgpu.architecture : 'no webgpu'} · ${viewport.width}x${viewport.height}`);
   if (opt('sea')) note('sea: ' + JSON.stringify(await page.evaluate((sea) => { const a = window.__app, s = a.settings; const before = { wind: s.windSpeed, preset: s.weather ?? s.preset ?? null }; if (sea === 'calm') { if ('windSpeed' in s) s.windSpeed = 0.5; } else if (sea === 'high') { if ('windSpeed' in s) s.windSpeed = 16; } return { before, after: { wind: s.windSpeed } }; }, String(opt('sea')))));
+  if (opt('eval')) { result.eval = String(opt('eval')); note('eval: ' + result.eval + ' -> ' + JSON.stringify(await page.evaluate(String(opt('eval'))))); }
+  result.shadows = await page.evaluate(() => { const s = window.__app.shadows; return s ? { enabled: s.enabled, periods: s.periods ? [...s.periods] : null } : null; });
   const wantPicture = stills || filmOf.length > 0;
   if (wantPicture && process.env.FLY_MIRROR) note('mirror: ' + JSON.stringify(await page.evaluate(installMirror, { fps: 30 })));
 
