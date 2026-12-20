@@ -357,7 +357,7 @@ export interface CameraEvalState {
 
 export class CameraRig {
   readonly camera: HostCamera;
-  readonly collision: CameraCollisionLike;
+  collision: CameraCollisionLike;
 
   private state: CameraStateName = 'NormalFollow';
   private stateTime = 0;
@@ -475,6 +475,17 @@ export class CameraRig {
     this.terrainCompression = opts.terrainCompression ?? false;
     this.waterlineAt = opts.waterlineAt ?? null;
     this.interiorFollowScale = opts.interiorFollowScale ?? null;
+  }
+
+  /**
+   * Tidewater 19 (underwater), opt-in: answer the rig's three collision questions from another world
+   * (one that knows the water under a roof). The rig's own motion, lens and smoothing are untouched:
+   * only who answers changes. Returns the one that was answering, so it can be put back.
+   */
+  setCollision(c: CameraCollisionLike): CameraCollisionLike {
+    const was = this.collision;
+    this.collision = c;
+    return was;
   }
 
   /** R key: ease the camera directly behind facing over RECENTER_S. */

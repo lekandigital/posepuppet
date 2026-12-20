@@ -22,9 +22,9 @@
 
 import type { BodySignal } from '@bodyarcade/body-input';
 import { BodyLayer } from '../../../src/arcade/body/BodyLayer';
-import { SwimSim, SIM, VERB_SIM, type SwimIntent } from '../../../src/dolphin/sim';
+import { SwimSim, SIM, VERB_SIM, type SwimIntent, type DeepWorld, type SimState } from '../../../src/dolphin/sim';
 import { CameraRig } from '../../../src/dolphin/cameraRig';
-import { createSwimControls, type ControlsWindow } from '../../../src/input/swimControls';
+import { createSwimControls, DEEP_POINT, type ControlsWindow } from '../../../src/input/swimControls';
 import { PerspectiveCamera, Vector3 } from '../../../vendor/tidewater/src/engine/index.js';
 import { VerbCore, type Leap, type VerbSignal, type VerbSimView } from '../../../src/arcade/verb/core';
 import { Adapter, FramingWatch, SeaTrial, calibrationSummary, defaultCalibration, legsConfigFor, thresholdsFor, type Calibration } from '../../../src/arcade/verb/calibration';
@@ -61,7 +61,23 @@ export interface BusEvent { seq: number; type: string; t: number; ms: number; da
 export interface Sample {
   x: number; y: number; z: number; yaw: number; pitch: number; roll: number; speed: number; phase: 'swim' | 'air';
   depthHere: number; wl: number; steer: number; body: { calibrated: boolean; phase: string };
-  arcade: { verb: Record<string, unknown>; bus: BusEvent[] };
+  arcade: { verb: Record<string, unknown>; bus: BusEvent[]; deep?: Record<string, unknown> };
+}
+/** A real world to play in instead of the flat-bottomed sea (Tidewater 19): the dolphin's own sampler, and
+ *  optionally the world with depth, the obstacle correction, and where to start. */
+export interface OfflineWorld {
+  sampler: { inWater(x: number, z: number): boolean; shoreDistance(x: number, z: number): number; depthAt(x: number, z: number): number; containmentBand?: number; terrainHeight?(x: number, z: number): number };
+  deep?: DeepWorld;
+  obstacles?: { correct(px: number, py: number, pz: number, s: SimState): boolean };
+  start?: { x: number; y: number; z: number; yaw: number; speed?: number };
+  /** more state blocks for the policy's sample (s.arcade.<name>), as the page's registry would give them */
+  state?: () => Record<string, unknown>;
+  /** the chase camera's collision (the default answers "nothing in the way") */
+  camera?: { resolve(from: Vector3, to: Vector3): { pos: Vector3; obstructed: boolean }; clampPoint(p: Vector3): Vector3; losClear(a: Vector3, b: Vector3): boolean };
+  /** more for the sample's `deep` block (the camera's numbers) */
+  deepExtra?: () => Record<string, unknown>;
+  /** called once a frame after the camera has moved (the camera's own position, for a test's measurements) */
+  onFrame?: (cam: { x: number; y: number; z: number }, s: SimState, t: number) => void;
 }
 export interface ShotCheck { airFrames: number; inFrame: number; lensAbove: number; level: number; shots: number; refused: number; worstOffAxisDeg: number }
 /** one breach shot's composition, in frame coordinates: x −1 (left edge) to +1 (right), y −1 (bottom) to +1 (top) */
@@ -96,7 +112,7 @@ export interface RunResult {
 const flag = (flags: string, name: string): string | null => new URLSearchParams(flags).get(name);
 
 /** Play one policy offline. `o.flags` adds to the policy's own (as play.mjs --flags does). */
-export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; swellM?: number; floorM?: number } = {}): RunResult {
+export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; swellM?: number; floorM?: number; world?: OfflineWorld } = {}): RunResult {
   nowMs = 0;
   const flags = [pol.flags ?? '', o.flags ?? ''].filter(Boolean).join('&');
   // the page's query, for policies that read it (verb-probe's `probe=`)
@@ -110,8 +126,9 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
 
   // ---- the sea: flat-bottomed open water with a travelling swell (height only; the simulation's sea is flat)
   const wave = (x: number, z: number, t: number): number => swellM * Math.sin(0.18 * x + 0.11 * z - 1.25 * t);
-  const world = { inWater: () => true, shoreDistance: () => 500, depthAt: () => floorM, containmentBand: 12 };
-  const collision = { resolve: (_f: unknown, to: Vector3) => ({ pos: to.clone(), obstructed: false }), clampPoint: (p: Vector3) => p, losClear: () => true };
+  const world = o.world ? o.world.sampler : { inWater: () => true, shoreDistance: () => 500, depthAt: () => floorM, containmentBand: 12 };
+  const depthHere = (x: number, z: number): number => (o.world ? o.world.sampler.depthAt(x, z) : floorM);
+  const collision = o.world && o.world.camera ? o.world.camera : { resolve: (_f: unknown, to: Vector3) => ({ pos: to.clone(), obstructed: false }), clampPoint: (p: Vector3) => p, losClear: () => true };
 
   // ---- the game's own parts
   const w = fakeWindow();
@@ -121,6 +138,16 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
   sim.state.wvx = Math.sin(sim.state.yaw) * sim.state.speed; sim.state.wvz = Math.cos(sim.state.yaw) * sim.state.speed;
   sim.assist = assist;
   sim.setVerb(true);
+  if (o.world && o.world.start) {
+    const st = o.world.start;
+    sim.state.x = st.x; sim.state.y = st.y; sim.state.z = st.z; sim.state.yaw = st.yaw; if (st.speed !== undefined) sim.state.speed = st.speed;
+    sim.state.wvx = Math.sin(st.yaw) * sim.state.speed; sim.state.wvz = Math.cos(st.yaw) * sim.state.speed;
+  }
+  // (Tidewater 19: the world with depth, as src/arcade/underwater/module.ts gives it to the simulation and the controls)
+  if (o.world && o.world.deep) {
+    sim.setDeep(o.world.deep);
+    controls.setDeepModel(DEEP_POINT);
+  }
   const camera = new PerspectiveCamera(55, 16 / 9, 0.1, 60000);
   let t = 0;
   let wlDolphin = 0;
@@ -246,6 +273,11 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
 
   // ---- the player: the policy, seeing the game 220 ms late, moving a rate-limited body 30 times a second
   const perf = createPerformer(pol.performer ?? {});
+  // (Tidewater 19) One arm held out ahead. The synthetic body moves its two arms together, so a twin body is
+  // told the same things with both hands forward wherever the player points, and one of its arms is the
+  // player's (a request to 09 for a pose of its own is in COORDINATION/REQUESTS.md).
+  const twin = createPerformer(pol.performer ?? {});
+  const ONE_ARM = [14, 16, 18, 20, 22];
   const mem: Record<string, unknown> = {};
   const seen: { t: number; s: Sample }[] = [];
   const samples: { t: number; s: Sample }[] = [];
@@ -254,7 +286,7 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
     const s = sim.state, vb = sim.verb!;
     return {
       x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: s.pitch, roll: s.roll, speed: s.speed, phase: s.phase,
-      depthHere: floorM, wl: wlDolphin, steer: steerSign, body: { calibrated: body.state().calibrated, phase: body.state().phase },
+      depthHere: depthHere(s.x, s.z), wl: wlDolphin, steer: steerSign, body: { calibrated: body.state().calibrated, phase: body.state().phase },
       arcade: {
         verb: {
           assist, framing, surge: Math.round(core.surge.s * 100) / 100, tier: core.surge.tier, coil: Math.round(core.coil * 100) / 100,
@@ -263,8 +295,28 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
           trial: trial ? { step: trial.step, index: trial.index, t: Math.round(trial.t * 100) / 100, cue: trial.cue()?.text ?? '' } : null,
         },
         bus: events.slice(-24),
+        ...(o.world && o.world.state ? o.world.state() : {}),
+        ...(sim.deep ? { deep: { on: sim.deep.on, depth: -s.y, bed: s.y - sim.deep.world.groundAt(s.x, s.z), bodyBed: sim.deep.groundClearM, stone: sim.deep.solidClearM, touching: sim.deep.touching, touches: sim.deep.touches, pushes: sim.deep.pushes, worstPen: sim.deep.worstPenM, ...(o.world && o.world.deepExtra ? o.world.deepExtra() : {}) } } : {}),
       },
     };
+  };
+
+  // ---- the keyboard (a policy may hold keys: `keys: ['KeyW', 'Space']`, as 09's harness presses them in the page).
+  // Real key events through the controls' own listeners; and the verb's keyboard glue, as in module.ts.
+  const held = new Set<string>();
+  const keyEvent = (code: string) => ({ code, key: code === 'Space' ? ' ' : code.replace(/^Key/, '').toLowerCase(), target: null, ctrlKey: false, metaKey: false, altKey: false, preventDefault() {} });
+  const holdKeys = (want: string[]): void => {
+    for (const c of [...held]) if (!want.includes(c)) { held.delete(c); w.dispatch('keyup', keyEvent(c)); if (c === 'KeyC') { if (keyC) keyBurst = true; keyC = false; } }
+    for (const c of want) if (!held.has(c)) { held.add(c); w.dispatch('keydown', keyEvent(c)); if (c === 'KeyC') keyC = true; }
+  };
+  let keyC = false, keyBurst = false, lastSource = '';
+  const keyboardSignal = (): VerbSignal | null => {
+    const src = controls.hudState().source;
+    if (src !== lastSource) { lastSource = src; core.resync(); }
+    if (src !== 'keyboard') { keyBurst = false; return null; }
+    const burst = keyBurst ? 1 : 0;
+    keyBurst = false;
+    return { leanX: 0, leanY: 0, armsRaised: 0, depth: keyC ? 1 : 0, rate: keyC ? 0.5 : burst ? -1 : 0, burst, hops: 0, kickCount: sim.state.kickCount, kickAmp: 0.8, kickRate: 1.2, kickQuality: 0.7 };
   };
 
   // ---- the loop: 60 frames a second; the body 30 times a second
@@ -281,9 +333,15 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
       const cmd = pol.policy(seen[0].s, t, mem) ?? {};
       if (cmd.done && !done) { done = true; doneAt = t; }
       cmdNow.v = cmd;
-      const { frame } = perf.step(1 / 30, cmd) as { frame: { tsMs: number; world: unknown; norm: unknown } };
-      frame.tsMs = Math.round(t * 1000);
-      body.inject(frame as never);
+      if (Array.isArray(cmd.keys)) holdKeys(cmd.keys as string[]); else if (held.size) holdKeys([]);
+      // (a keyboard player has no camera: with `noBody` the policy's body is not shown to the game at all)
+      if (!cmd.noBody) {
+        const { frame } = perf.step(1 / 30, cmd) as { frame: { tsMs: number; world: unknown[] | null; norm: unknown[] | null } };
+        const tw = (twin.step(1 / 30, cmd.point ? { ...cmd, pose: { ...((cmd.pose as object) ?? {}), handsFwd: 1 } } : cmd) as { frame: { world: unknown[] | null; norm: unknown[] | null } }).frame;
+        if (frame.world && tw.world && frame.norm && tw.norm) for (const j of ONE_ARM) { frame.world[j] = tw.world[j]; frame.norm[j] = tw.norm[j]; }
+        frame.tsMs = Math.round(t * 1000);
+        body.inject(frame as never);
+      }
     }
     // the game frame (DolphinPlayer.update, distilled): controls → fixed-step sim → camera
     nowMs += FRAME * 1000;
@@ -294,10 +352,16 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
     controls.cameraInput(FRAME);
     acc += FRAME;
     let kicks = intent.kicks;
-    while (acc >= SIM.DT - 1e-9) { sim.step({ ...intent, kicks }); kicks = 0; acc -= SIM.DT; }
+    while (acc >= SIM.DT - 1e-9) {
+      const px = sim.state.x, py = sim.state.y, pz = sim.state.z;
+      sim.step({ ...intent, kicks });
+      if (o.world && o.world.obstacles) o.world.obstacles.correct(px, py, pz, sim.state);
+      kicks = 0; acc -= SIM.DT;
+    }
     const st = sim.state, vb = sim.verb!;
     wlDolphin = wave(st.x, st.z, t);
     rig.update(st, FRAME, { bodyY: st.y, steer: Math.max(Math.abs(intent.pitch), Math.abs(intent.roll)) });
+    if (o.world && o.world.onFrame) o.world.onFrame(camera.position as unknown as { x: number; y: number; z: number }, st, t);
 
     // the verb's drive() and update(), as in module.ts
     const inp = core.simInputs();
@@ -312,12 +376,13 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
     wlPrev = wlDolphin;
     swell += (rate - swell) * Math.min(1, FRAME * 6);
     const view: VerbSimView = {
-      phase: st.phase, depthM: Math.max(0, wlDolphin - st.y), floorM, speed: st.speed,
+      phase: st.phase, depthM: Math.max(0, wlDolphin - st.y), floorM: depthHere(st.x, st.z), speed: st.speed,
       launching: !!vb.launch, hopping: vb.hopping, airSeq: vb.airSeq, apexSeq: vb.apexSeq, airHop: vb.air.hop,
       apexM: vb.air.apexY, spins: Math.floor(Math.abs(vb.air.spin) / (2 * Math.PI) + 0.12), vy0: vb.air.vy0,
       entry: { seq: vb.entry.seq, clean: vb.entry.clean, hop: vb.entry.hop, apexM: vb.entry.apexM, spins: vb.entry.spins, airS: vb.entry.airS, nose: vb.entry.nose, rollOff: vb.entry.rollOff },
       swellRate: swell,
     };
+    { const ks = keyboardSignal(); if (ks) core.onSignal(ks); }
     core.update(FRAME, view);
     if (vb.entry.seq !== lastEntrySeq) { lastEntrySeq = vb.entry.seq; if (!vb.entry.hop) rig.endBreachShot(); }
     if (rig.breachShot().active && st.phase === 'swim' && !vb.launch && core.leap && core.leap.riseS === -1) rig.cancelBreachShot('no-leap');

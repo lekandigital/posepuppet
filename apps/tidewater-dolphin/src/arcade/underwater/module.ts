@@ -1,0 +1,166 @@
+// Underwater exploration, wired into the page (Tidewater 19).
+//
+// What lives where:
+//   underwater/solids.ts               signed-distance grids of the ruins' real triangles (pure)
+//   underwater/build.ts                which instances, a few milliseconds a frame, and the bed that goes with them (pure)
+//   underwater/camera.ts               the chase camera's collision at the ruins
+//   src/dolphin/sim.ts (opt-in)        setDeep(): the deep layer, the flare, the body's spheres against stone and bed
+//   src/input/swimControls.ts (opt-in) setDeepModel(): one arm held out ahead points the nose down (waist-up and seated)
+//   src/dolphin/cameraRig.ts (opt-in)  setCollision(): who answers the rig's collision questions
+//   this file                          the wiring, the state for the harness, one line of help when first deep
+//
+// Nothing of the scenery additions, their structure fields, the walker, the boats, the fish or the
+// renderer is changed or written to: the additions are read (triangles, matrices, switches), and the
+// arcade dolphin and its camera are given a world with depth. With ?deep=off none of this is
+// constructed and the dolphin is as it was at game/01-verb.
+
+import { defineModule } from '../kernel';
+import type { Arcade } from '../index';
+import type { SwimSim, DeepWorld } from '../../dolphin/sim';
+import { DEEP_SIM, SIM } from '../../dolphin/sim';
+import { RIG, type CameraRig } from '../../dolphin/cameraRig';
+import type { CameraCollisionLike } from '../../dolphin/cameraCollision';
+import { TidewaterCameraCollision, type CollidersLike, type TidewaterWorldSampler } from '../../dolphin/tidewaterWorld';
+import { DEEP_POINT, type DeepControlModel } from '../../input/swimControls';
+// (read only: which imported models are solid)
+import { MODELS } from '../../additions/SceneryAdditions.js';
+import { SolidBuilder, type AdditionsLike } from './build';
+import { DeepCameraCollision } from './camera';
+import { ruinsOf, type RuinsPlaced } from './site';
+
+interface DolphinLike {
+  sim: SwimSim;
+  rig: CameraRig;
+  controls: { setDeepModel?(m: DeepControlModel | null): void; hudState(): { source: string } };
+  camCollision: { addBox(cx: number, cz: number, hx: number, hz: number, rotY: number, yMin: number, yMax: number): void; lastClearanceM?: number };
+  host: { boatDock: { x: number; z: number; heading: number } };
+  state(): { phase: 'swim' | 'air'; x: number; y: number; z: number; yaw: number; speed: number; waterlineM: number; controlled: boolean };
+}
+
+/** what other owners reach through arcade.underwater */
+export interface UnderwaterApi {
+  /** every solid volume is built and in use */
+  ready(): boolean;
+  /** the dolphin is in the deep layer (it stays down) */
+  deep(): boolean;
+  /** 0..1: how far below the surface layer the dolphin is, for sound and light (0 at the layer's top, 1 at 20 m) */
+  immersion(): number;
+  /** start the state block's extremes again (a route's own minima) */
+  resetMin(): void;
+  builder: SolidBuilder;
+  world: DeepWorld;
+  camera: DeepCameraCollision;
+}
+
+/** build budget a frame, ms (the whole bay is about a second of work on the Mac M5) */
+const BUILD_MS = 3;
+const r2 = (v: number): number => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 99);
+
+export default defineModule({
+  id: 'underwater',
+  order: 85, // after the verb (80): it adds to the dolphin the verb has set up
+  install(k, a) {
+    const arcade = a as Arcade;
+    const app = arcade.app as unknown as {
+      dolphin: DolphinLike | null; playerMode: string; additions?: AdditionsLike;
+      terrainData: { size: number; origin: number; heightAt(x: number, z: number): number };
+      reef: { structureAt(x: number, z: number): number } | null; colliders: CollidersLike;
+    };
+    const dol = app.dolphin;
+    if (!dol || !dol.sim || typeof dol.sim.setDeep !== 'function' || k.flags.get('deep') === 'off') return;
+    const additions = app.additions;
+    if (!additions || !additions.categories) return;
+    const sim = dol.sim, rig = dol.rig;
+
+    // ---- the solid volumes (built a little a frame; a category's height field answers until it is whole)
+    const solidModel = (id: string): boolean => !!(MODELS as Record<string, { solid?: boolean }>)[id]?.solid;
+    const builder = new SolidBuilder(additions, app.terrainData, app.reef, solidModel);
+    builder.syncEnabled();
+    if (k.flags.get('deepBuild') === 'now') builder.step(Infinity);
+    const set = builder.set;
+    const world: DeepWorld = { groundAt: builder.ground, solid: (x, y, z, out) => set.sample(x, y, z, out) };
+    sim.setDeep(world);
+    dol.controls.setDeepModel?.(DEEP_POINT);
+
+    // ---- the camera: the host's own collision class over the bed, and the structures at the eye's own depth
+    const bed = new TidewaterCameraCollision({ terrain: app.terrainData, terrainHeight: builder.ground } as unknown as TidewaterWorldSampler, app.colliders, RIG.COLLISION_RADIUS, 5);
+    // (the moored boat's envelope, as DolphinPlayer gives it to its own; and any box added to that one later is added here too)
+    const dock = dol.host.boatDock;
+    bed.addBox(dock.x, dock.z, 1.4 + 1.5, 4.6 + 1.5, dock.heading, -3, 3.5);
+    const hostAdd = dol.camCollision.addBox.bind(dol.camCollision);
+    dol.camCollision.addBox = (cx, cz, hx, hz, rotY, yMin, yMax) => { hostAdd(cx, cz, hx, hz, rotY, yMin, yMax); bed.addBox(cx, cz, hx, hz, rotY, yMin, yMax); };
+    const camera = new DeepCameraCollision(bed as CameraCollisionLike, world.solid);
+    rig.setCollision(camera);
+
+    // ---- the frame
+    const debug = k.flags.has('deepDebug');
+    let wasDeep = false, told = 0, debugT = 0;
+    // extremes since the page loaded, or since resetMin() (a 30 Hz sample would miss a one-step touch)
+    const ext = { stone: Infinity, bed: Infinity, eye: Infinity, boom: 1, maxDepth: 0 };
+    k.registry.systems.add({
+      id: 'underwater', order: 46,
+      update(f) {
+        if (!builder.ready) builder.step(BUILD_MS);
+        builder.syncEnabled();
+        const d = sim.deep;
+        if (!d) return;
+        ext.stone = Math.min(ext.stone, d.solidClearM); ext.bed = Math.min(ext.bed, d.groundClearM);
+        ext.eye = Math.min(ext.eye, camera.lastEyeClearM); ext.boom = Math.min(ext.boom, camera.lastBoom);
+        ext.maxDepth = Math.max(ext.maxDepth, -sim.state.y);
+        const dolphinMode = app.playerMode === 'dolphin';
+        // one line the first times the dolphin is taken deep: how to come back (07 draws toasts; the words are in docs/arcade/19-underwater.md)
+        if (d.on && !wasDeep && dolphinMode && told < 2) {
+          told++;
+          const kb = dol.controls.hudState().source !== 'body';
+          k.hud.toast.show({ text: kb ? 'Deep water. The dolphin stays down: S climbs, W dives.' : 'Deep water. The dolphin stays down: lean back to climb.', ms: 3200 });
+        }
+        if (d.on !== wasDeep) { wasDeep = d.on; k.bus.emit('deep:layer', { on: d.on, depthM: r2(-sim.state.y) }); }
+        if (debug) {
+          debugT += f.dt;
+          if (debugT > 1) {
+            debugT = 0;
+            k.hud.toast.show({ text: `depth ${(-sim.state.y).toFixed(1)} m · bed ${r2(sim.state.y - world.groundAt(sim.state.x, sim.state.z))} · body-bed ${r2(d.groundClearM)} · stone ${r2(d.solidClearM)} · boom ${r2(camera.lastBoom)} · eye ${r2(camera.lastEyeClearM)}${d.on ? ' · DEEP' : ''}`, ms: 1100 });
+          }
+        }
+      },
+    });
+
+    // ---- the harness
+    k.registry.state.add('deep', () => {
+      const d = sim.deep, s = sim.state;
+      const out = {
+        ready: builder.ready, built: builder.built, of: builder.total, buildMs: Math.round(builder.ms), sliceMs: r2(builder.worstSliceMs),
+        on: !!d && d.on, relax: d ? r2(d.relax) : 0, depth: r2(-s.y), bed: r2(s.y - world.groundAt(s.x, s.z)),
+        bodyBed: d ? r2(d.groundClearM) : 99, stone: d ? r2(d.solidClearM) : 99, touching: !!d && d.touching,
+        touches: d ? d.touches : 0, pushes: d ? d.pushes : 0, bedPushes: d ? d.bedPushes : 0, worstPen: d ? r2(d.worstPenM) : 0, roofRefused: d ? d.roofRefused : 0,
+        last: d && d.last.sphere >= 0 ? { x: r2(d.last.x), y: r2(d.last.y), z: r2(d.last.z), n: [r2(d.last.nx), r2(d.last.ny), r2(d.last.nz)], sphere: d.last.sphere, t: r2(d.last.t) } : null,
+        cam: { boom: r2(camera.lastBoom), eye: r2(camera.lastEyeClearM), booms: camera.stats.boom, eyes: camera.stats.eye, sights: camera.stats.sight },
+        // the extremes since the page loaded (or arcade.underwater.resetMin())
+        min: { stone: r2(ext.stone), bodyBed: r2(ext.bed), eye: r2(ext.eye), boom: r2(ext.boom), maxDepth: r2(ext.maxDepth) },
+        asked: set.stats.asked, near: set.stats.near,
+      };
+      return out;
+    });
+
+    // ---- where the ruins are in THIS world (the placement is deterministic but world by world): what a
+    // route is laid from. Static; read by policies as s.arcade.ruins.
+    const ruins = ruinsOf((additions as unknown as { placed?: Record<string, RuinsPlaced | undefined> }).placed?.drownedTemple, builder.ground, !!additions.enabled.drownedTemple);
+    k.registry.state.add('ruins', () => ruins);
+
+    const api: UnderwaterApi = {
+      ready: () => builder.ready,
+      deep: () => !!sim.deep && sim.deep.on,
+      immersion: () => Math.min(1, Math.max(0, (SIM.SURFACE_Y - sim.state.y - DEEP_SIM.LAYER_OFF_M) / (20 - DEEP_SIM.LAYER_OFF_M))),
+      resetMin: () => { ext.stone = Infinity; ext.bed = Infinity; ext.eye = Infinity; ext.boom = 1; ext.maxDepth = 0; },
+      builder, world, camera,
+    };
+    (arcade as unknown as { underwater: UnderwaterApi }).underwater = api;
+  },
+});
+
+declare module '../kernel/events' {
+  interface ArcadeEvents {
+    /** the dolphin went below the squat's depth and will stay down (on), or came back up out of that layer (off) */
+    'deep:layer': { on: boolean; depthM: number };
+  }
+}

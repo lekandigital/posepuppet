@@ -1,0 +1,206 @@
+// The diver: one player for the underwater routes (Tidewater 19), by keyboard or by body. NOT a
+// policy itself (as verb-personas.mjs is not).
+//
+// It swims a route laid from the ruins' own placement in whatever world it finds itself in
+// (s.arcade.ruins, published by src/arcade/underwater/module.ts), by the inputs a player has:
+//   keys    W / S pitch, A / D turn, Space swim, X brake: real key events (09's harness presses them
+//           in the page for a policy that returns `keys`; the offline player does the same)
+//   lean    a standing body: lean forward / back to dive and climb, sideways to turn, kick to swim
+//   point   a waist-up or seated body, whose forward lean is the squat (the dive that winds the coil):
+//           one arm held out ahead to dive deeper (`point: true`: 09's harness needs a pose for it, see
+//           COORDINATION/REQUESTS.md; the offline player has one), lean back to climb, sideways to turn
+// It sees the game a reaction time late and holds a target clearance over the bed, not a scripted
+// position: the depth it reaches is the depth the controls let it reach.
+//
+// diverFor(input, route) returns the policy function (self-contained source: the harness sends it to
+// the page as text). Routes:
+//   'tour'    surface → down the colonnade → the basin floor (a level pass, a pause) → through the
+//             temple → a slow turn round it → past the ruined wall → up to open water
+//   'column'  straight at a standing column at half its height, held for G.seconds (a solid must stop or turn it)
+//   'pillar'  straight at one of the temple's pillars from outside
+//   'roof'    under the temple's roof, then the climb held (the roof must hold it down)
+//   'bed'     the dive held all the way down over open sand, then held on (the bed must hold it up)
+// What it measured is in mem (legs, the deepest point, the least water under the body and to stone,
+// touches, corrections, the camera's boom and eye); summary(mem) makes the score's rows.
+
+const R = { leanX: 40, leanY: 40, crouch: 2, tall: 2, armsOut: 2.5, armsUp: 2.5, handsFwd: 2.5, yaw: 90, stepX: 0.8 };
+export const BODIES = {
+  keys: { input: 'keys', performer: { seed: 1, rates: R } },
+  lean: { input: 'lean', performer: { seed: 1, rates: R }, kick: { hz: 1.2, amp: 0.25 }, squat: 0.6, lean: 9 },
+  point: { input: 'point', performer: { seed: 3, framing: 'upper', rates: { ...R, leanY: 60 } }, kick: { hz: 1.2, amp: 0.25 }, fold: 30, lean: 9 },
+};
+
+/** The player. P = body, G = goal. Runs in the page; must not close over anything. */
+const DIVER = function (s, t, mem, P, G) {
+  const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const A = s.arcade;
+  if (!A || !A.deep) return { tag: 'no underwater layer', done: true };
+  const D = A.deep, Rn = A.ruins, V = A.verb;
+  const keys = P.input === 'keys';
+  if (mem.i === undefined) {
+    Object.assign(mem, { i: 0, legAt: t, legs: [], maxDepth: 0, minBed: 99, minBodyBed: 99, minStone: 99, minEye: 99, minBoom: 1, touches0: D.touches || 0, pushes0: D.pushes || 0, blocked: [], through: false, holdAt: null, said: {}, seq: 0, trail: [], stuckS: 0, deepS: 0, layerOn: [], startT: null, floorHit: null, speedAtBed: [] });
+  }
+  if (!Rn || !Rn.temple) return { tag: 'no ruins in this world', done: true, note: mem.said.none ? undefined : (mem.said.none = 'the drowned temple is not placed (or switched off): nothing to swim') };
+  for (const e of A.bus || []) { if (e.seq <= mem.seq) continue; mem.seq = e.seq; if (e.type === 'deep:layer') mem.layerOn.push({ on: e.data.on, t: +t.toFixed(1), depth: e.data.depthM }); if (e.type === 'air:start' && !e.data.hop) mem.leapt = (mem.leapt || 0) + 1; if (e.type === 'burst') mem.bursts = (mem.bursts || 0) + 1; }
+
+  // ---- a body first takes the standing start and the sea trial, by doing what the cue says
+  if (!keys) {
+    if (!s.body || !s.body.calibrated) return { tag: 'standing start', pose: {} };
+    if (mem.calT === undefined) mem.calT = t;
+    if (t - mem.calT < 1.3 && V && !V.trial) return { tag: 'settling' };
+    if (V && V.trial) {
+      const st = V.trial.step, fold = P.fold !== undefined;
+      const squat = fold ? { leanY: P.fold } : { crouch: P.squat };
+      if (st === 'lean-a') return { tag: 'trial lean', pose: { leanX: P.lean } };
+      if (st === 'lean-b') return { tag: 'trial lean back', pose: { leanX: -P.lean } };
+      if (st === 'swim') return { tag: 'trial swim', pose: {}, kick: P.kick };
+      if (st === 'squat-1' || st === 'squat-2') return { tag: 'trial squat', pose: squat };
+      if (st === 'up-2') return { tag: 'trial up', pose: fold ? { armsUp: 1 } : {} };
+      if (st === 'arms') return { tag: 'trial arms', pose: V.trial.t < 1.3 ? { armsUp: 1 } : {} };
+      return { tag: 'trial' };
+    }
+  }
+  if (mem.startT === null) { mem.startT = t; mem.legAt = t; }
+
+  // ---- the route, laid once from where the ruins are in this world
+  if (!mem.route) {
+    const T = Rn.temple, ax = Rn.axis, c0 = (Rn.columns && Rn.columns[0]) || [ax.x, ax.z0];
+    const routes = {
+      tour: [
+        { tag: 'out to the colonnade', x: ax.x, z: ax.z0 - 34, y: -1.4, r: 6 },
+        { tag: 'dive to the colonnade', x: ax.x, z: ax.z0 - 4, clear: 2.4, r: 3 },
+        { tag: 'down the colonnade', x: ax.x, z: (ax.z0 + ax.z1) / 2, clear: 1.8, r: 2.5 },
+        { tag: 'into the basin', x: ax.x, z: ax.z1 + 3, clear: 1.4, r: 2.5 },
+        { tag: 'level pass over the basin floor', x: T.in.x, z: T.in.z - 2, clear: 1.0, r: 1.8, slow: true },
+        { tag: 'pause on the basin floor', hold: 3, clear: 1.0 },
+        { tag: 'into the temple', x: T.in.x, z: T.in.z, clear: 1.5, r: 1.6, slow: true },
+        { tag: 'under the roof', x: T.x, z: T.z, clear: 1.6, r: 1.6, slow: true, mark: 'through' },
+        { tag: 'out of the temple', x: T.out.x, z: T.out.z, clear: 1.6, r: 1.8, slow: true },
+        { tag: 'slow turn round the temple (south)', x: T.x - 11, z: T.z + 7, clear: 2.2, r: 3, coast: true },
+        { tag: 'round the temple (west)', x: T.x - 12, z: T.z - 5, clear: 2.4, r: 3 },
+        ...(Rn.ruin ? [{ tag: 'past the ruined wall', x: Rn.ruin.x - 8, z: Rn.ruin.z - 9, clear: 2.5, r: 3 }] : []),
+        { tag: 'back up the colonnade', x: ax.x, z: ax.z1 - 4, clear: 3, r: 3 },
+        { tag: 'climb to open water', x: ax.x, z: ax.z0 - 22, y: -2.2, r: 7, surface: true },
+      ],
+      column: [
+        { tag: 'line up on the column', x: c0[0], z: c0[1] - 16, clear: 3, r: 2.5 },
+        { tag: 'straight at the column', x: c0[0], z: c0[1], clear: 3, r: 0.1, press: G.seconds || 5, fast: !!G.fast },
+      ],
+      pillar: [
+        { tag: 'line up on the pillar', x: T.x + Math.sin(T.heading + Math.PI + Math.PI / 8) * 18, z: T.z + Math.cos(T.heading + Math.PI + Math.PI / 8) * 18, clear: 2, r: 2.5 },
+        { tag: 'straight at the pillar', x: T.x + Math.sin(T.heading + Math.PI + Math.PI / 8) * 4.9, z: T.z + Math.cos(T.heading + Math.PI + Math.PI / 8) * 4.9, clear: 2, r: 0.1, press: G.seconds || 5, fast: !!G.fast },
+      ],
+      roof: [
+        { tag: 'down to the temple', x: T.in.x, z: T.in.z - 6, clear: 1.6, r: 2.5 },
+        { tag: 'under the roof', x: T.x, z: T.z, clear: 1.8, r: 1.2, slow: true },
+        { tag: 'the climb held under the roof', hold: G.seconds || 5, climb: true },
+      ],
+      bed: [
+        { tag: 'out over open sand', x: ax.x - 38, z: ax.z0 + 4, y: -1.4, r: 6 },
+        { tag: 'the dive held to the bed and on', x: ax.x - 38, z: ax.z0 + 60, press: G.seconds || 8, dive: true, r: 0.1 },
+      ],
+    };
+    mem.route = routes[G.route || 'tour'];
+  }
+
+  // ---- what this look shows
+  mem.maxDepth = Math.max(mem.maxDepth, D.depth);
+  if (D.depth > 4) { mem.minBed = Math.min(mem.minBed, D.bed); mem.minBodyBed = Math.min(mem.minBodyBed, D.bodyBed); }
+  if (typeof D.stone === 'number') mem.minStone = Math.min(mem.minStone, D.stone);
+  if (D.cam) { mem.minEye = Math.min(mem.minEye, D.cam.eye); mem.minBoom = Math.min(mem.minBoom, D.cam.boom); }
+  if (D.on) mem.deepS += 1 / 30;
+  if (mem.trail.length === 0 || t - mem.trail[mem.trail.length - 1].t >= 1) mem.trail.push({ t: +t.toFixed(1), x: +s.x.toFixed(1), y: +s.y.toFixed(1), z: +s.z.toFixed(1), bed: D.bed, leg: mem.i });
+
+  const leg = mem.route[mem.i];
+  const finish = (note) => ({ tag: 'done', done: true, note: mem.said.done ? undefined : (mem.said.done = note) });
+  if (!leg) return finish(`route ${G.route || 'tour'} swum in ${(t - mem.startT).toFixed(0)} s: deepest ${mem.maxDepth.toFixed(1)} m, least water under the body ${mem.minBodyBed.toFixed(2)} m`);
+  const next = (why) => { mem.legs.push({ tag: leg.tag, s: +(t - mem.legAt).toFixed(1), why, depth: D.depth, bed: D.bed }); mem.i++; mem.legAt = t; mem.holdAt = null; mem.press0 = null; };
+  const el = t - mem.legAt;
+
+  // ---- steering and depth, as intents
+  let turn = 0, pitchWant = null, swim = 1, brake = false;
+  if (leg.hold !== undefined) {
+    // a pause: the brake (keys), or stillness (a body does nothing at all)
+    if (el > leg.hold) { next('held'); return { tag: leg.tag }; }
+    brake = !leg.climb; swim = 0;
+    if (leg.climb) { pitchWant = -1.2; swim = 1; }
+    else pitchWant = 0;
+  } else {
+    const dx = leg.x - s.x, dz = leg.z - s.z, dist = Math.hypot(dx, dz);
+    const bearing = wrap(Math.atan2(dx, dz) - s.yaw);
+    turn = bearing;
+    if (leg.press !== undefined) {
+      // a negative: the input is held straight at the thing for a time, whatever happens
+      if (mem.press0 === null || mem.press0 === undefined) { if (dist < 9 || leg.dive) mem.press0 = t; }
+      if (mem.press0 !== null && mem.press0 !== undefined && t - mem.press0 > leg.press) { next('pressed'); return { tag: leg.tag }; }
+    } else if (dist < leg.r) {
+      if (leg.mark === 'through' && s.y < Rn.temple.floor + 4.2) mem.through = true; // under the roof (its underside is 4.7 m above the floor), not over it
+      next('reached'); return { tag: leg.tag };
+    } else if (el > (leg.limit || 45)) { mem.blocked.push({ leg: leg.tag, x: +s.x.toFixed(1), y: +s.y.toFixed(1), z: +s.z.toFixed(1), dist: +dist.toFixed(1) }); next('TIMED OUT'); return { tag: leg.tag }; }
+    // depth: an absolute height (near the surface) or a clearance over the bed
+    if (leg.dive) pitchWant = 1.4;
+    else if (leg.y !== undefined) { const err = leg.y - s.y; pitchWant = clamp(-err * 0.35, -1.1, 1.1); }
+    else { const err = D.bed - leg.clear; pitchWant = clamp(err * 0.45, -0.9, 1.1); }
+    if (leg.slow) swim = dist > 2 ? 0.6 : 0.35;
+    if (leg.coast) swim = 0.3;
+  }
+  // stuck: no progress for a while (reported, and the leg is given up)
+  const moved = mem.lastP ? Math.hypot(s.x - mem.lastP.x, s.z - mem.lastP.z, s.y - mem.lastP.y) : 1;
+  if (!mem.lastP || t - mem.lastP.t > 1) { if (mem.lastP && moved < 0.25 && leg.hold === undefined && leg.press === undefined) mem.stuckS += t - mem.lastP.t; mem.lastP = { x: s.x, y: s.y, z: s.z, t }; }
+
+  const steerSign = s.steer ?? 1;
+  if (keys) {
+    const k = [];
+    // turn: tap toward the bearing (a key is all or nothing; small errors are left alone)
+    const tr = turn * steerSign;
+    if (Math.abs(turn) > 0.07) k.push(tr > 0 ? 'KeyD' : 'KeyA');
+    if (pitchWant !== null) {
+      const e = pitchWant - s.pitch;
+      if (e > 0.1) k.push('KeyW'); else if (e < -0.1) k.push('KeyS');
+    }
+    if (brake) k.push('KeyX');
+    else if (swim >= 0.5 || (swim > 0 && Math.floor(t * 2) % 2 === 0)) k.push('Space'); // (slow: Space on and off)
+    if (leg.fast) k.push('ShiftLeft');
+    return { tag: leg.tag, keys: k, noBody: true };
+  }
+  // a body: leans. Forward (+) noses down, back noses up. The waist-up body never leans forward (that is
+  // its squat): it points one arm ahead to go down, and lets it fall to level off
+  let leanY = 0, point = false;
+  if (pitchWant !== null) {
+    const e = pitchWant - s.pitch;
+    if (P.input === 'point') { if (e > 0.12) point = true; else if (e < -0.08) leanY = clamp(e * 22, -9, 0); }
+    else leanY = clamp(e * 22, -9, 10);
+  }
+  const leanX = clamp(steerSign * turn * 14, -8, 8);
+  const pose = brake ? {} : { leanX, leanY };
+  const kick = swim > 0 && !brake ? { hz: P.kick.hz * (swim < 0.5 ? 0.7 : 1), amp: P.kick.amp * (swim < 0.7 ? 0.7 : 1) } : undefined;
+  return { tag: leg.tag, pose, kick, point: point && !brake };
+};
+
+export function diverFor(body, goal) {
+  const P = BODIES[body];
+  if (!P) throw new Error(`unknown diver body ${body}`);
+  return new Function('s', 't', 'mem', `const P = ${JSON.stringify(P)}; const G = ${JSON.stringify(goal)}; return (${DIVER.toString()})(s, t, mem, P, G);`);
+}
+
+/** what the diver did, as a score's rows */
+export function summary(mem) {
+  const f = (v, d = 2) => (typeof v === 'number' && Math.abs(v) < 90 ? +v.toFixed(d) : null);
+  return {
+    'legs': (mem.legs ?? []).map((l) => `${l.tag} ${l.s} s${l.why === 'reached' || l.why === 'held' || l.why === 'pressed' ? '' : ' ' + l.why}`).join(' → '),
+    'deepest (m below the surface)': f(mem.maxDepth, 1),
+    'least water under the reference point (m)': f(mem.minBed),
+    'least water under the body (m)': f(mem.minBodyBed),
+    'least water between the body and stone (m)': f(mem.minStone),
+    'camera: least water between the eye and stone (m)': f(mem.minEye),
+    'camera: shortest boom (share of its length)': f(mem.minBoom),
+    'seconds in the deep layer': f(mem.deepS, 1),
+    'the layer (on / off, depth)': (mem.layerOn ?? []).map((l) => `${l.on ? 'on' : 'off'} ${l.depth} m @${l.t}`).join(', '),
+    'under the temple roof': !!mem.through,
+    'legs given up (blocked)': (mem.blocked ?? []).length ? mem.blocked : 0,
+    'seconds without moving (outside a pause)': f(mem.stuckS, 1),
+    'leaps': mem.leapt ?? 0,
+    'bursts': mem.bursts ?? 0,
+  };
+}

@@ -31,9 +31,12 @@ Add them to the page URL: `http://127.0.0.1:5201/?open&date=2026-12-25`. The pla
 | `mood` | calm | steady | lively | 02-current | The mood of the outing (event length and count). |
 | `open` | nothing (present or absent) | 02-current | Open bay: every body, place and event available at once, whatever chapter the player has reached (demonstrations). |
 | `persona` | newcomer | regular | chaser | lazy | seated | tired | erratic | 09-lab | The synthetic player the harness is running as (recorded with the run; the game may show it in development). |
+| `deep` | off | 19-underwater | deep=off leaves the underwater layer out: the ruins are met through the max-height field and a dive floats back up, exactly as at game/01-verb (to compare). |
+| `deepBuild` | now | 19-underwater | deepBuild=now builds the ruins' solid volumes in one go behind the loading screen instead of a few milliseconds a frame (automation that starts at the ruins). |
+| `deepDebug` | nothing (present or absent) | 19-underwater | Show the underwater numbers (depth, water under the body, water to stone, the camera boom) in a toast every second (development). |
 | `noAudio` | nothing (present or absent) | host | No sound at all: Tidewater's soundscape is not created, and the sound seam stays silent. |
 
-24 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/verb/verb.flags.ts`.
+27 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/verb/verb.flags.ts`, `apps/tidewater-dolphin/src/arcade/underwater/underwater.flags.ts`.
 
 The Checkpoint 10 app has flags of its own that are not the arcade layer's (`noDolphin`, `noClouds`, `fly`, `scale`,
 `bench`, …); they are in `apps/tidewater-dolphin/README.md`.

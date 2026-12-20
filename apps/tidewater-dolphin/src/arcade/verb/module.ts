@@ -80,7 +80,9 @@ const HELP = {
     { move: 'Stand up fast', does: 'Burst out of the sea. Arms up adds a little.' },
     { move: 'Stand tall and still', does: 'A clean entry. Clean entries chain.' },
     { move: 'Quick shallow dips', does: 'Skip along the surface, faster than swimming.' },
-    { move: 'At a keyboard', does: 'Tap Space to kick, hold C to dive, let go to burst.' },
+    { move: 'Lean forward / back', does: 'Dive deeper / climb. Deep down the dolphin stays down until you climb.' },
+    { move: 'Point one arm ahead', does: 'Dives deeper too.' },
+    { move: 'At a keyboard', does: 'Tap Space to kick, hold C to dive, let go to burst. W dives deeper, S climbs.' },
   ],
 };
 const HELP_FOLD = {
@@ -91,6 +93,8 @@ const HELP_FOLD = {
     { move: 'Fold forward', does: 'Dive. Hold it a moment to wind the coil.' },
     { move: 'Sit tall fast, arms up', does: 'Burst out of the sea.' },
     { move: 'Tall and still', does: 'A clean entry. Clean entries chain.' },
+    { move: 'Point one arm ahead', does: 'Dive deeper. Deep down the dolphin stays down until you climb.' },
+    { move: 'Lean back', does: 'Climb.' },
   ],
 };
 

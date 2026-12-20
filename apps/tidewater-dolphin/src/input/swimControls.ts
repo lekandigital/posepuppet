@@ -131,6 +131,12 @@ export interface SwimControls {
    *  calibrated squat) instead of the absolute crouch axis, and scale the lean by the player's own
    *  range. null (default) = the behaviour before, untouched. A signal without `legs` falls back to it. */
   setVerbModel(m: VerbControlModel | null): void;
+  /** Arcade layer (Tidewater 19, underwater): one arm held out ahead (the other down) points the nose
+   *  down for as long as it is held: the way to dive deeper for a player whose forward lean is the
+   *  squat (waist-up, seated), and a second way for a standing one. Read from the signal's own
+   *  `handPoint` axis (one arm away from its rest and the other not), which nothing else uses.
+   *  null (default) = the behaviour before, untouched. */
+  setDeepModel(m: DeepControlModel | null): void;
   debug(): {
     lastTs: number; ageMs: number; gotBroadcast: boolean; gotMessage: boolean;
     axes: { leanX: number; leanY: number; crouch: number } | null;
@@ -150,6 +156,21 @@ export interface VerbControlModel {
   leanLeft: number;
   leanRight: number;
 }
+
+/** The pointing arm (Tidewater 19): every value is of the signal's own 0..1 axes. */
+export interface DeepControlModel {
+  /** `handPoint` above this starts it, and below `pointOff` ends it */
+  pointOn: number;
+  pointOff: number;
+  /** …held this long first, ms (an arm swung in passing is not a point) */
+  holdMs: number;
+  /** the arm must be out: the largest of handsForward / armsOut / armsRaised (each the mean of the two arms) above this */
+  extendMin: number;
+  /** the nose-down order it gives, 0..1 of full */
+  pitch: number;
+}
+/** as tuned on the synthetic body (no person has made the gesture: docs/arcade/19-underwater.md) */
+export const DEEP_POINT: DeepControlModel = { pointOn: 0.6, pointOff: 0.45, holdMs: 300, extendMin: 0.3, pitch: 0.8 };
 
 export interface SwimControlHooks {
   onMenu?: () => void;
@@ -326,6 +347,9 @@ export function createSwimControls(win: ControlsWindow = window, hooks: SwimCont
   let kickModel: 'legacy' | 'effort' = 'legacy';
   let screenTurn = false;
   let verbModel: VerbControlModel | null = null;
+  let deepModel: DeepControlModel | null = null;
+  let pointMs = 0;
+  let pointing = false;
   let sprintMs = 0;
   let sprintUntil = 0;
 
@@ -345,6 +369,8 @@ export function createSwimControls(win: ControlsWindow = window, hooks: SwimCont
       wasLost = true;
       hudTracking = !s ? 'none' : 'autopilot';
       pendingKicks = 0;
+      pointMs = 0;
+      pointing = false;
       return { ...NEUTRAL_INTENT, pitch: held.pitch, roll: held.roll, depthTrim: held.depthTrim, autopilot: true };
     }
 
@@ -366,6 +392,19 @@ export function createSwimControls(win: ControlsWindow = window, hooks: SwimCont
       if (targetPitch > 0) targetPitch *= 1 - clamp(d / Math.max(verbModel.diveDepth, 1e-3), 0, 1);
     } else if (sig.axes.crouch > CROUCH_ON) targetTrim = (sig.axes.crouch - CROUCH_ON) / (1 - CROUCH_ON);
     else if (sig.axes.tallness > TALL_ON) targetTrim = -(sig.axes.tallness - TALL_ON) / (1 - TALL_ON);
+
+    if (deepModel) {
+      // Tidewater 19: one arm held out ahead points the nose down. Not while the player squats (the squat is
+      // the dive that winds the coil) and not with both hands forward (that is the burst of speed).
+      const a = sig.axes;
+      const out = Math.max(a.handsForward, a.armsOut, a.armsRaised);
+      const squat = verbModel && sig.legs ? sig.legs.squatDepth : sig.axes.crouch;
+      const want = a.handPoint > (pointing ? deepModel.pointOff : deepModel.pointOn) && out > deepModel.extendMin
+        && a.handsForward < BOOST_ENGAGE && squat < (verbModel ? verbModel.diveDepth : CROUCH_ON);
+      pointMs = want ? pointMs + dtMs : 0;
+      pointing = want && pointMs >= deepModel.holdMs;
+      if (pointing && targetPitch < deepModel.pitch) targetPitch = deepModel.pitch;
+    }
 
     if (wasLost) {
       const maxStep = REACQUIRE_SLEW_PER_S * dt;
@@ -693,6 +732,11 @@ export function createSwimControls(win: ControlsWindow = window, hooks: SwimCont
     },
     setVerbModel(m: VerbControlModel | null): void {
       verbModel = m;
+    },
+    setDeepModel(m: DeepControlModel | null): void {
+      deepModel = m;
+      pointMs = 0;
+      pointing = false;
     },
     setKickModel(m: 'legacy' | 'effort'): void {
       kickModel = m;
