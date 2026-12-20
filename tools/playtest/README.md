@@ -18,10 +18,9 @@ Three things it can establish, and one it cannot (the four levels of
 | 3. Looked-at quality | the pack a captured run leaves: you must open it and look |
 | 4. Whether it is enjoyable, comfortable, worth returning to | **Not here. Only a person can say. No report from this harness may be quoted as saying so.** |
 
-## The five commands
+## The commands
 
 Play belongs on the box (the Mac has run out of memory three times with sessions playing on it).
-From your worktree on the Mac:
 
 ```
 tools/arcade/check.sh                                              # every mechanical check, about a minute, one screen
@@ -29,12 +28,56 @@ tools/playtest/box.sh play tw-tour                                 # one policy 
 tools/playtest/box.sh play tw-tour --persona=lazy --capture        # the same policy as another body, recorded
 tools/playtest/box.sh scenario first-five                          # a named suite and its one table
 tools/playtest/box.sh check --smoke                                # the mechanical checks and a smoke run, on the box
+tools/playtest/box.sh status                                       # what is on the box, what is running, what space is left
 ```
 
-Each `box.sh` command copies your worktree to the box, serves it there, runs, brings the results
-back to `.local/box/<name>/` and stops what it started. Add `--keep` to leave the server up for
-the next command (then `tools/playtest/box.sh stop`). What they wrap, to run by hand on a machine
-that is serving the game:
+**From another owner's worktree, with nothing merged** (the one command to use early):
+
+```
+/Users/lekan/Dev/tidewater-game/09-lab/tools/playtest/box.sh play <your policy> --from=<your worktree or its name> [--persona=… --capture --require=…]
+```
+
+It plays the game of your worktree (tracked and new files, as they are at that moment; the
+worktree is read, never written) with the lab's harness and your policies laid over it: every file
+under your `tools/playtest/policies/`, and any file under `tools/playtest/` the lab does not have.
+A harness file you changed that the lab also has is the lab's, and the record lists it.
+
+What every `box.sh` command does, each time:
+
+1. **Fingerprints the source** (`lib/source.mjs`): the SHA-256 of every file of the game layer
+   (`apps/tidewater-dolphin`, `packages`, the root package files) and of the harness layer (`tools/`).
+2. **Copies a layer to the box only if no copy with that fingerprint is there**, into a new folder
+   named by the fingerprint, as real files (no hard links), and checks the copy against every file's
+   hash **every time it is used**. A copy is never written again.
+3. **Serves the game from that copy** on a free loopback port, or uses the server already serving it.
+4. **Runs.** `play.mjs` first asks the server for every source file and asset and compares the bytes
+   with the fingerprinted source (`lib/served.mjs`). A build that is not the meant one is not played.
+5. **Brings the reports back** to `.local/box/<name>/`, never over a file already there.
+6. **Stops the server only if this command started it and no other run is using it.**
+
+**Nothing is deleted or overwritten, by any command.** A run never writes into a folder that holds
+a run; a scenario played again goes into `<step>~2` and writes `SCENARIO-2.md`; the video, the
+stills and the frames of a contact sheet are kept. The cost: each different game copied to the box
+is about 110 MB that nobody removes (what may go is Lekan's decision; `box.sh status` and
+`node tools/playtest/clean.mjs` list what there is). Play from a worktree when you mean to test
+it, not after every edit.
+
+**The exit status is the result:**
+
+| | |
+|---|---|
+| 0 | pass: the policy's verdict, borne out by every fact it requires of the game |
+| 1 | fail: the game failed the policy; or a FALSE SUCCESS (a PASS a required fact does not bear out); or a warning sign the step said it would not accept (`--fail-on=`) |
+| 3 | refused before starting: a folder that holds a run, a policy that is not in the tree, a disk limit |
+| 4 | inconclusive: no verdict, the run did not finish, or it was played on purpose on an unverified build |
+| 5 | the served build is not the meant build: nothing was played |
+| 6 | the policy or the harness broke: no evidence about the game |
+| 7 | (`box.sh`) the box could not be set up, or its copies do not match the source |
+
+A table (`scenario.mjs`) exits 1 if a step failed, 4 if nothing failed but something is unsettled,
+0 only when every step passed. A status of 0 is never the whole answer: read `class` and `outcome`.
+
+What `box.sh` wraps, to run by hand on a machine that is serving the game:
 
 ```
 TIDEWATER_URL=http://127.0.0.1:5209 node tools/playtest/play.mjs tidewater --policy=tw-tour --inject [--persona=…] [--capture]
@@ -42,8 +85,9 @@ TIDEWATER_URL=http://127.0.0.1:5209 node tools/playtest/scenario.mjs first-five
 node tools/playtest/scenario.mjs --list
 ```
 
-Every game run takes one of two play slots on its machine and waits when both are held. On the Mac
-a run is refused under 8 GiB of free disk and a captured run under 12.
+Every game run takes one of two play slots on its machine and waits when both are held (the box is
+shared by every session: a run may wait many minutes). On the Mac a run is refused under 8 GiB of
+free disk and a captured run under 12.
 
 ## A policy in ten minutes
 
@@ -160,34 +204,54 @@ which steps it could not play because their owner's policy is not there.
 | `free-flight` | the three flying animals, by body and by keyboard: nothing asked, nothing locked |
 | `flight` | the seaplanes by body (04) and by mouse and keys (18) |
 | `baseline` | everything playable at the Keel tag |
+| `focus-flight` | the lab's checked flight in each seaplane (and the red M.33 where the tree has it): take-off framing, pitch and bank ripple, free look without steering, views, a landing the game did not judge hard; captured |
+| `focus-swimming` | 19's routes through the drowned colonnade, with what each is required to show read from the game's `deep` state: depth reached, never inside stone, the camera clear, back to the surface |
+| `focus-animals` | 05's filmed monarch route by keys and by Mouse Aim, the Pteranodon's glide, and its policies by body; no outing may start |
+| `focus-glass-sound` | the three glass styles through the real menu, the saved choice, the probed sound engine |
+| `lab-fx` | the harness's own fixture (a stand-in game): `tests/lab-pipeline.mjs` plays it |
 
-To play someone else's branch with this harness, without merging anything:
+To play someone else's branch with this harness, nothing merged: `--from=` (above). When the
+branch's policies need its own changed harness files, make a separate worktree of the two merged
+(computed by git, committed to no branch) and play from there:
 
 ```
-tools/playtest/box.sh trial --as=verb game/01-verb          # a disposable merged tree on the box
-tools/playtest/box.sh scenario skill-spread --tree=verb
-tools/playtest/box.sh stop --tree=verb
+tools/playtest/box.sh trial --as=verb game/01-verb          # → ../trial-verb, detached; a file both changed: the harness's is the lab's, anything else the branch's
+../trial-verb/tools/playtest/box.sh scenario skill-spread
 ```
+
+A branch's policies of today against an older build of it: `--from=<the old build> --policies=<the branch's worktree>`.
 
 To add a scenario, copy one of the files in `scenarios/`: a list of steps (`policy`, `persona`,
-`seconds`, `flags`, `date`), `columns` for the table, and `checks` for what it is meant to show.
+`seconds`, `flags`, `date`, `requires`, `capture`, `stills`, or `script` + `args` for an owner's own
+script that writes a `result.json`), `columns` for the table, `checks` for what it is meant to show,
+and a step's own `expect(run, lab, { read })` for a second look at what the run recorded.
 
 ## What a run leaves, and how to read it
 
-`.local/playtest/<run>/` (or `.local/box/<name>/` when it was played on the box), a megabyte or two:
+`.local/playtest/<run>/` (or `.local/box/<name>/` when it was played on the box; the bulky files
+stay on the box under `09-lab-r2/runs/<name>/` unless fetched with `--raw` or `--video`):
 
 | File | |
 |---|---|
-| `report.md` | the run, then **what it says about the game** |
-| `run.json` | the same as data (`verdict`, `passed`, `lab`, `pressure`, `where`, the adapter) |
+| `report.md` | the result and its class; which build it was and one line to play it again; the run; then **what it says about the game** |
+| `run.json` | the same as data: `class`, `outcome`, `verdict`, `required`, `facts`, `source`, `served`, `repro`, `context`, `footage`, `lab`, `pressure`, `where` |
 | `player.json` | your policy's `mem` and notes |
 | `events.json` | every event the game published during the run, on the run's clock; what the interface told the player, each time it changed; each outing's own record |
 | `ghosts.json` | each passage, event or lap the run completed, as a ghost in 02's format |
-| `contact.jpg`, `distance-480.jpg`, `best.mp4` | a captured run's pack: twelve captioned frames; the same frames 480 pixels wide (the three-metre check); the best five seconds |
+| `video.mp4`, `contact.jpg`, `distance-480.jpg`, `best.mp4`, `sheet-frames/` | a captured run: the whole video (always kept), twelve captioned frames, the same 480 pixels wide (the three-metre check), the best five seconds, and the frames the sheets were made from |
+| `stills/` | every still of a run given `--stills=<seconds>` (a soak is never captured) |
+| `samples.json` | the game's state at every sampled frame: kept whenever the run did not pass, or with `--keep-samples` |
+| `collected.json` | a long list the game kept for itself and a policy asked for (18 Flight's per-frame trace) |
 
-`samples.json` and every step of the player are kept only when the run failed, or with
-`--keep-samples`; the whole `video.mp4` only with `--keep-video`. A soak is never captured: give it
-`--stills=30`.
+**Read `class` first.** `pass` and `fail` are about the game. `harness` (the policy or the harness
+broke), `environment` (this machine could not run it, or the served build was not the meant one),
+`unavailable` (the build does not have the thing: a policy's `SKIP`) and `inconclusive` (no
+verdict; the run did not finish) say nothing about the game either way and are never counted as a
+pass. To play a result again, copy `repro` from the record.
+
+**Facts a pass must be borne out by.** `--require=takeoff,soft-arrival` (or `requires:` on the
+policy, or on a scenario's step): each is read from the game's own bus and state by `lib/facts.mjs`,
+which lists them all. A PASS with a required fact missing is a FALSE SUCCESS, and a failure.
 
 ### What each number means, and what it cannot mean
 
@@ -202,19 +266,25 @@ To add a scenario, copy one of the files in `scenarios/`: a list of steps (`poli
 | **Stuck** | The body working for 15 s without the player moving a metre; tracking lost over 5 s; a run that reached its time limit | Every way a person can get lost |
 | **Frames a second** | The page's own frame times. **On the box they are the box's, never the game's**, and the report says so each time. A run flagged "under pressure" (captured, shared, load, memory, swapping, stills) is not a measurement anywhere | The game's performance, unless it was the Mac, alone, uncaptured: `play.mjs … --measure` |
 | **Body travel (m)** | How far the body's main joints moved in all, before any noise: the proof that a Lazy run really moved less | Effort |
+| **Class** | What kind of result this is: about the game (`pass`, `fail`) or not (`harness`, `environment`, `unavailable`, `inconclusive`) | A verdict on the game when it is one of the last four |
+| **Build served** | Every source file and asset the server gave, hashed against the fingerprinted source before the run. "verified" means byte for byte | A check of the browser, the adapter or the box: those are in `context` |
+| **The video against the record** | The run-clock stamp read back from a dozen frames of the finished video, against what the record says each frame is; whether the picture is black or frozen; on the box, how late the game's picture reached the video | Whether what is IN the picture is right: open the contact sheet and look |
 | **Mirror lag** | On the box the picture is read back from the graphics card; with the card shared it can trail the interface by up to two seconds | A fault in the game. Capture alone if the timing in the picture matters |
 
 A scenario's PASS means synthetic players did these things and the numbers are inside their limits.
 It is the start of looking, not the end of it.
 
-## Rivals, tapes, recordings, cleaning up
+## Rivals, tapes, recordings, what is left behind, the harness's own tests
 
 ```
-tools/playtest/box.sh run 'node tools/playtest/rivals.mjs make --out="$W/out/rivals"'    # five skills on every passage → rivals.data.ts
+tools/playtest/box.sh run 'node tools/playtest/rivals.mjs make --out="$HOME/tidewater-store/work/09-lab-r2/runs/rivals-1"' --serve    # five skills on every passage → rivals.data.ts (a new folder each time)
 node tools/playtest/rivals.mjs export <run folders …>          # a ladder from any pile of runs (outings give events, sorties give laps)
 node tools/playtest/tests/lab-tapes.mjs                        # the real tapes against every detector (the Mac only: the tapes are private)
 node tools/playtest/intake.mjs add <video> --cuts=4-22:kick=18,26-48:squat,52-80:row=14     # Lekan's recordings → landmark tapes → the regression set
-node tools/playtest/clean.mjs [--yes] [--box]                  # what this worktree's runs left behind
+node tools/playtest/clean.mjs [--box]                          # what this worktree's runs left behind, with sizes: a LIST. It removes nothing
+node tools/playtest/tests/lab-pipeline.mjs                     # the harness itself, end to end, against its fixture (also: check.sh --pipeline)
+tools/playtest/tests/lab-served-build.sh                       # with the real game: a changed build is the one served; a stale server is refused
+tools/playtest/tests/planted-faults.sh                         # faults planted in the real engine, on the box (occasional: each costs a 110 MB copy)
 ```
 
 Regenerate the rivals whenever the verb's tuning changes: a rival's time is only a rival if a
@@ -228,13 +298,17 @@ ever written.
 |---|---|
 | `play.mjs`, `playtest.mjs` | play a policy in a closed loop; replay a fixed routine or a tape |
 | `scenario.mjs`, `scenarios/` | the suites |
-| `box.sh` | the harness on the box (04 Seaplanes' `fly-box.sh`, generalised; that script still works) |
+| `box.sh` | the harness on the box, second design (2026-12-20): fingerprinted copies, nothing removed. 04's `fly-box.sh` and the first design removed directories: do not use them |
+| `lib/source.mjs`, `lib/served.mjs` | the fingerprint of a source; what a server really serves, against it |
+| `lib/facts.mjs` | what the game itself said happened: the facts a pass can be required to show |
+| `lib/footage.mjs` | the run-clock stamp on a captured run, and the check of the video against the record |
 | `lib/performer.mjs`, `lib/synth.mjs` | the synthetic body |
 | `lib/personas.mjs` | the personas and the filter |
 | `lib/judge.mjs` | what a run says about the game |
 | `lib/ghosts.mjs`, `rivals.mjs` | ghosts and ladders |
-| `lib/capture.mjs`, `lib/pack.mjs`, `lib/mirror.mjs` | recording in rolling pieces; the looked-at pack; the picture on the box (04's frame mirror) |
+| `lib/capture.mjs`, `lib/pack.mjs`, `lib/mirror.mjs` | recording straight into one video (no frames on disk); the looked-at pack; the picture on the box (04's frame mirror) |
 | `src/player.ts`, `src/inject.ts` | what runs in the page |
 | `games/tidewater.mjs` | the adapter: what is sampled, what each move should be answered by, the keyboard player's keys. Owners add state and flags from their policies and never edit it; to have a move of yours timed, ask in `COORDINATION/REQUESTS.md` |
-| `tests/` | `golden-signals` (23 streams, byte for byte), `kick-v2`, `lab-performer`, `lab-judge`, `lab-tapes` |
-| `intake.mjs`, `clean.mjs` | recordings in; leftovers out |
+| `tests/` | `golden-signals` (23 streams, byte for byte), `kick-v2`, `lab-performer`, `lab-judge`, `lab-tapes`; `lab-pipeline` and its `fixture/` (a stand-in game, never Tidewater); `lab-served-build.sh`; `planted-faults.sh` |
+| `policies/lab-*.mjs` | the lab's own: `lab-flight` (+ `-s6b`, `-mc72`), `lab-glass`, `lab-glass-restore`, `lab-sound`, `lab-fly-taxi`, `lab-build-marker`, and the fixture's `lab-fx-*` |
+| `intake.mjs`, `clean.mjs` | recordings in; a list of what runs have left (nothing is removed) |
