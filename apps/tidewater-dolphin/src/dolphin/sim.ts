@@ -244,6 +244,8 @@ export const DEEP_SIM = {
   // the reference point's clearance over the bed while skimming. The belly is 0.39 m below the
   // reference point (the pectoral fins; measured on the model), so this is 0.36 m of water under it
   SKIM_CLEAR: 0.75,
+  // the nose ordered down for this long, with no squat, is a deliberate descent
+  DELIBERATE_S: 0.35,
   // after a deliberate descent ends in shallow water, Full Assist's depth share comes back over this long
   RELAX_S: 1.5,
   // the flare: within this height of the skimming line the nose may point down only in proportion
@@ -290,6 +292,8 @@ export interface DeepState {
   relax: number;
   /** seconds of lost tracking while in the layer */
   lostS: number;
+  /** seconds the nose has been ordered down without a squat (a deliberate descent after DELIBERATE_S) */
+  downS: number;
   /** a body sphere is touching stone this step */
   touching: boolean;
   // ---- instrumentation (never read back into the motion)
@@ -298,6 +302,8 @@ export interface DeepState {
   touches: number; pushes: number; bedPushes: number; worstPenM: number;
   /** times the body was backed out of a pinch tail first, and steps on which it was held as it was (no way to move or turn that was not into stone) */
   backOuts: number; holds: number; easedOut: number;
+  /** leaps that came down in water too shallow to swim in and were brought back to the last water they flew over */
+  landedBack: number;
   /** the last touch: where, the way out, which sphere */
   last: { x: number; y: number; z: number; nx: number; ny: number; nz: number; sphere: number; t: number };
   /** least water between the body's spheres and stone, and between them and the bed, as the last step left
@@ -482,8 +488,8 @@ export class SwimSim {
 
   private static freshDeep(world: DeepWorld): DeepState {
     return {
-      world, on: false, relax: 0, lostS: 0, touching: false,
-      touches: 0, pushes: 0, bedPushes: 0, worstPenM: 0, backOuts: 0, holds: 0, easedOut: 0,
+      world, on: false, relax: 0, lostS: 0, downS: 0, touching: false,
+      touches: 0, pushes: 0, bedPushes: 0, worstPenM: 0, backOuts: 0, holds: 0, easedOut: 0, landedBack: 0,
       last: { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, sphere: -1, t: -1 },
       solidClearM: Infinity, groundClearM: Infinity, roofRefused: 0,
     };
@@ -782,6 +788,7 @@ export class SwimSim {
       v.hopping = false;
       A.on = false;
       if (!this.inWater(s.x, s.z)) { s.x -= s.vx * 0.2; s.z -= s.vz * 0.2; }
+      if (this.deep) this.landInWater();
     }
   }
 
@@ -909,6 +916,24 @@ export class SwimSim {
         s.x -= s.vx * 0.2;
         s.z -= s.vz * 0.2;
       }
+      if (this.deep) this.landInWater();
+    }
+  }
+
+  /**
+   * Tidewater 19 (opt-in path): a leap that comes down where the water is too shallow to swim in is brought
+   * back along its own line to the last water it flew over. (Without this the dolphin is held where it fell
+   * for good: every step from there is "out of the water" and is refused. Seen 2026-12-20 at the head of the
+   * Moanara cove, where a swimmer's sea trial ends at the beach.)
+   */
+  private landInWater(): void {
+    const s = this.state;
+    if (this.inWater(s.x, s.z)) return;
+    const h = Math.hypot(s.vx, s.vz);
+    if (h < 1e-6) return;
+    const ux = s.vx / h, uz = s.vz / h;
+    for (let back = 0.25; back <= 40; back += 0.25) {
+      if (this.inWater(s.x - ux * back, s.z - uz * back)) { s.x -= ux * back; s.z -= uz * back; this.deep!.landedBack++; return; }
     }
   }
 
@@ -965,7 +990,11 @@ export class SwimSim {
       const below = SIM.SURFACE_Y - s.y;
       if (!deep.on && below > DEEP_SIM.LAYER_ON_M) deep.on = true;
       else if (deep.on && below < DEEP_SIM.LAYER_OFF_M) deep.on = false;
-      const deliberate = intent.pitch > 0.15 && !intent.autopilot;
+      // A descent is deliberate when the nose has been ordered down for a moment and the player is not squatting:
+      // a squat (and for a waist-up player the fold that IS the squat) tips the trunk forward on its way down, and
+      // that passing lean is no order to go to the bed.
+      deep.downS = intent.pitch > 0.15 && intent.depthTrim <= 0 && !intent.autopilot ? deep.downS + dt : 0;
+      const deliberate = deep.downS > DEEP_SIM.DELIBERATE_S;
       deep.relax = deep.on || deliberate ? 1 : Math.max(0, deep.relax - dt / DEEP_SIM.RELAX_S);
       deep.lostS = deep.on && intent.autopilot ? deep.lostS + dt : 0;
       clear = SIM.SEABED_CLEAR + (DEEP_SIM.SKIM_CLEAR - SIM.SEABED_CLEAR) * deep.relax;

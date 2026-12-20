@@ -63,6 +63,33 @@ const W = { swim: 1, pitch: 1 }, LEVEL = { swim: 1 }, S = { swim: 1, pitch: -1 }
   ok('swim, turn, squat, burst, climb and a leap in 14 m of open water: the same to the last digit with the layer as without', eq && a.sim.state.breachCount === b.sim.state.breachCount, { x: a.sim.state.x, breaches: b.sim.state.breachCount });
 }
 
+// ---- a squat's passing forward lean is not a deliberate descent (a waist-up player's fold tips the trunk on its way down)
+{
+  const b = rig({ depth: 6, at: [0, -1.3, 0] });
+  // the fold: a quarter of a second of "nose down" before the squat's own depth takes over, again and again
+  b.run(6, (_s, t) => ((t % 2) < 0.25 ? { swim: 1, pitch: 0.6 } : (t % 2) < 1.2 ? { swim: 1, depthTrim: 1, pitch: 0.3 } : { swim: 1 }));
+  ok('three squats, each beginning with a forward tip of the trunk: never counted as a deliberate descent (the bed\'s clearance is not relaxed)', b.sim.deep!.relax === 0 && b.sim.state.y > -6 + 1.15, { relax: b.sim.deep!.relax, y: r2(b.sim.state.y) });
+  b.run(0.6, () => W);
+  ok('…and the nose held down for half a second with no squat is one', b.sim.deep!.relax === 1);
+}
+// ---- a leap that comes down in water too shallow to swim in is brought back to the water it flew over
+{
+  const shelf = (x: number, z: number) => (z > 30 ? -1.2 : -8); // a beach shelf: 1.2 m of water beyond z = 30
+  const sampler = { inWater: (x: number, z: number) => shelf(x, z) < -1.8, shoreDistance: (x: number, z: number) => 30 - z, depthAt: (x: number, z: number) => -shelf(x, z), containmentBand: 1, terrainHeight: shelf };
+  const mk = (deep: boolean): SwimSim => {
+    const sim = new SwimSim(sampler as never);
+    sim.setVerb(true);
+    if (deep) sim.setDeep({ groundAt: shelf, solid: () => 1e6 });
+    const s = sim.state; s.x = 0; s.y = -3; s.z = 27.5; s.yaw = 0; s.speed = 6; s.wvx = 0; s.wvz = 6;
+    sim.launch(8);
+    for (let k = 0; k < 1200; k++) sim.step({ ...NEUTRAL_INTENT, swim: 1 });
+    return sim;
+  };
+  const parent = mk(false), mine = mk(true);
+  ok('PARENT: a leap that lands on a shelf too shallow to swim in leaves the dolphin held there for good (reported to 01 and First Light)', !sampler.inWater(parent.state.x, parent.state.z), { z: r2(parent.state.z), waterM: -shelf(0, parent.state.z) });
+  ok('with the layer: it is brought back along its own line to the last water it flew over, and swims on', sampler.inWater(mine.state.x, mine.state.z) && mine.deep!.landedBack === 1, { z: r2(mine.state.z), landedBack: mine.deep!.landedBack });
+}
+
 // ---- nobody steering: the dolphin comes up out of the layer by itself
 {
   const b = rig({ depth: 20, at: [0, -1.3, 0] });
