@@ -38,6 +38,8 @@ export function rig(id: string, preset: PresetId = 'realistic', o: { wind?: { x:
 
 /** point the aim: heading ψ (forward = (sin ψ, cos ψ)) and elevation above the horizon */
 export function aim(r: Rig, psi: number, elev: number): void {
+  // (as the page's controls do: the hand has just moved the aim)
+  if (psi !== r.aimPsi || elev !== r.aimElev) r.flyer.cmd.aimIdle = 0;
   r.aimPsi = psi; r.aimElev = elev;
   const c = Math.cos(elev), a = r.flyer.cmd.aim;
   a.x = Math.sin(psi) * c; a.y = Math.sin(elev); a.z = Math.cos(psi) * c;
@@ -49,6 +51,7 @@ export function fly(r: Rig, seconds: number, each?: (r: Rig, dt: number) => bool
   for (let i = 0; i < n; i++) {
     if (each && each(r, dt) === true) return;
     r.sortie.pilot.lever = r.flyer.cmd.throttle;
+    r.flyer.cmd.aimIdle += dt;
     const out = r.sortie.step(dt, { body: null, keys: NO_KEYS, wind: r.wind, waterH: 0, ground: r.groundAt }, true);
     for (const e of out.events) r.events.push(e.what);
     r.t += dt;

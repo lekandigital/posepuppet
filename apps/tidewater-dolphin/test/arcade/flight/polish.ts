@@ -1,4 +1,4 @@
-// The Instructor's two changes of the follow-up of 2026-12-20 (src/arcade/flight/instructor.ts), without a screen.
+// The Instructor's three changes of the follow-up of 2026-12-20 (src/arcade/flight/instructor.ts), without a screen.
 //   npx tsx test/arcade/flight/polish.ts
 // Each is flown both ways (as it was on 2026-12-09, and as it is), in every aircraft and both presets, so that what
 // was wrong stays on the record beside what replaced it:
@@ -40,4 +40,32 @@ for (const id of ['m33', 's6b', 'mc72']) for (const preset of ['arcade', 'realis
     tNow.noseRoseDeg < 8 && tNow.bankMax < 92 && tNow.bankMax > 70 && tNow.onTheAimS > 0 && tNow.onTheAimS < tWas.onTheAimS + 1.5 && Math.abs(tNow.endBankDeg) < 2 && tNow.endOffDeg < 1 && tNow.climbedM < Math.max(8, 0.3 * tWas.climbedM) && tNow.sankM > -25, tNow);
 }
 function R_push(preset: PresetId): number { return preset === 'arcade' ? -1.2 : -0.8; }
+
+// ---- a climb she cannot sustain: the ring held far above what she can climb at, for a minute, at full power
+//   climb   she is flown at the best climb there is with flying speed in hand; she used to hold her nose on the ring
+//           until her wing gave out, and nod there for as long as the ring was left
+import { aero } from '../../../src/arcade/craft/seaplane/FlightPhysics';
+for (const id of ['m33', 's6b', 'mc72']) for (const preset of ['arcade', 'realistic'] as PresetId[]) {
+  const hold = (was: boolean, up: number, throttle: number, height = 400) => {
+    const R = rig(id, preset); R.flyer.keepSpeed = !was;
+    airborne(R, { height, fast: 1.6, throttle }); fly(R, 3);
+    const a = R.flyer.air, A = aero(R.sortie.a), e0 = R.aimElev; let t = 0, lo = 99, hi = -99, slowest = 9, vsSum = 0, n = 0, spun = false; const lims = new Set<string>();
+    fly(R, 60, (_r, dt) => { t += dt; aim(R, R.aimPsi, e0 + up * DEG * Math.min(1, t / 0.5)); slowest = Math.min(slowest, a.V / A.stall); if (Math.abs(a.rRate) > 1.2) spun = true; if (t > 30) { lo = Math.min(lo, a.theta / DEG); hi = Math.max(hi, a.theta / DEG); vsSum += a.v.y; n++; if (R.flyer.inst.limiter) lims.add(R.flyer.inst.limiter); } });
+    return { nodDeg: r1(hi - lo), slowestOverStall: Math.round(slowest * 100) / 100, pitchDeg: r1((hi + lo) / 2), climbMs: r1(vsSum / Math.max(n, 1)), limiter: [...lims].join('+'), spun };
+  };
+  const up = id === 'm33' ? 45 : 55;
+  const was = hold(true, up, 1), now = hold(false, up, 1);
+  ok(`${id} ${preset}: the ring held ${up} degrees up at full power, as it was: her speed falls under her stalling speed and she is left at her wing's limit`, was.slowestOverStall < 1.0 && /alpha/.test(was.limiter) && !was.spun, was);
+  ok(`${id} ${preset}: the same now: she never comes within a tenth of her stalling speed, settles to a steady climb (her nose still within a degree and a half over the last half minute) and is still climbing`,
+    now.slowestOverStall >= 1.1 && now.nodDeg < 1.5 && now.climbMs > 3 && now.limiter === 'speed' && !now.spun && now.nodDeg <= was.nodDeg + 0.2, now);
+  // the throttle closed with the ring left high: a steady glide with speed in hand, not a mush at the stall
+  // (from 1,500 m: a racer comes down 500 m in the minute, and the last of a glide begun lower is the alighting, not the glide)
+  const gWas = hold(true, 40, 0, 1500), gNow = hold(false, 40, 0, 1500);
+  ok(`${id} ${preset}: the throttle closed and the ring left 40 degrees up: she glides steadily with flying speed in hand (as it was, at her stalling speed)`,
+    gNow.slowestOverStall >= 1.1 && gNow.nodDeg < 2 && gNow.climbMs < 0 && gWas.slowestOverStall < gNow.slowestOverStall - 0.08, { was: gWas, now: gNow });
+  // a climb she CAN sustain is not touched at all
+  const easy = (was2: boolean) => { const R = rig(id, preset); R.flyer.keepSpeed = !was2; airborne(R, { height: 400, fast: 1.8, throttle: 1 }); fly(R, 2); const e0 = R.aimElev; let t = 0; fly(R, 12, (_r, dt) => { t += dt; aim(R, R.aimPsi, e0 + 12 * DEG * Math.min(1, t / 0.5)); }); return { y: R.flyer.air.p.y, v: R.flyer.air.V, th: R.flyer.air.theta }; };
+  const eA = easy(true), eB = easy(false);
+  ok(`${id} ${preset}: a climb of 12 degrees that she can sustain is flown exactly as it was (the same height, speed and attitude to the last digit)`, eA.y === eB.y && eA.v === eB.v && eA.th === eB.th, { heightM: r1(eB.y) });
+}
 done();

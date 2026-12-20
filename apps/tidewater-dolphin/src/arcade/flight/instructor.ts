@@ -54,6 +54,10 @@ export interface InstructorRules {
   /** a turn that asks more than her wing can give is cut down to what it can give WHILE holding her up, before any of it
    *  is pulled for (absent or false: as it was on 2026-12-09, when the whole of her limit was pulled for at once) */
   holdUp?: boolean;
+  /** a climb she cannot sustain: below this many times her stalling speed the ring is flown as if it were lower, so that
+   *  she keeps flying speed and climbs steadily at the best she can (absent: as on 2026-12-09, her nose is held on the
+   *  ring until her wing gives out, and she nods there) */
+  keepSpeed?: number;
 }
 
 /** a key or an axis the player is holding on one channel takes that channel from the Instructor */
@@ -150,10 +154,21 @@ export const PUSH_UNDER_WIDE = 55 * DEG;
  *  (a racer at 400 km/h pushed at 0.8 g negative takes six seconds over 45 degrees; her structure is given for far more) */
 export const PUSH_DEEP = 1.6;
 
-const _d = v3(), _g = v3(), _up = v3(0, 1, 0);
+const _d = v3(), _g = v3(), _up = v3(0, 1, 0), _aim = v3();
 /** the fuselage's axis lies this far below the wing's zero-lift line (04 draws her so: "the wing is set at about 2 degrees on the fuselage") */
 export const NOSE_DATUM = 2 * DEG;
 const COS_D = Math.cos(NOSE_DATUM), SIN_D = Math.sin(NOSE_DATUM);
+
+/** The climb she cannot sustain (the follow-up of 2026-12-20). Held on a ring 45 degrees up at full power the M.33 kept
+ *  her nose there while her speed fell to 0.81 of her stalling speed, then nodded between 36 and 47 degrees every 18
+ *  seconds for as long as the ring was left (traced without a screen). A pilot asked for more climb than there is flies
+ *  the best climb there is. So the ring is flown no higher than her nose can be held without losing speed: the path
+ *  she can hold now (thrust less drag against her weight) plus her angle of attack, plus KEEP_SLACK radians for each
+ *  whole multiple of the speed kept that she has in hand (at a third over it she is free by a whole radian: a zoom is
+ *  untouched until it is nearly spent). Never below the horizon on that account while she has power (with none she is
+ *  let glide), not while the hand is carrying the ring past KEEP_OVER (a loop is flown on speed she brought with
+ *  her), and not while the hand has the stick. */
+export const KEEP_SLACK = 3, KEEP_OVER = [62 * DEG, 80 * DEG] as const;
 
 /** how high above the surface she is and how fast that is changing (for the ground assistance) */
 export interface Surface { height: number; span: number }
@@ -162,15 +177,34 @@ export interface Surface { height: number; span: number }
  * The Instructor in the air. `aim` is the unit direction the player has asked for, in the world.
  * Writes the three surfaces into `out`.
  */
-export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRules, st: InstructorState, s: AirState, aim: V3, manual: Manual, surf: Surface, power: number, dt: number, out: Surfaces): Surfaces {
+export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRules, st: InstructorState, s: AirState, aim: V3, manual: Manual, surf: Surface, power: number, dt: number, out: Surfaces, aimIdle = 9): Surfaces {
   const A = aero(a), m = a.massKg, S = a.wingArea, b = a.span, c = S / b;
   const V = Math.max(s.V, 8), qS = Math.max(s.qbar, 30) * S;
   const stiff = Math.min(1, ((H.stiffAt * A.stall) / V) ** 2);
   st.limiter = '';
 
+  // ---- a climb she cannot sustain: the ring is flown no higher than she can hold with flying speed in hand (see KEEP_SLACK)
+  let flown = aim;
+  if (R.keepSpeed && aim.y > 0.02 && manual.pitch === null) {
+    const keep = R.keepSpeed * A.stall, e = Math.asin(clamp(aim.y, -1, 1));
+    // the path she can hold without losing speed, from what the air is doing to her now (thrust less drag against her
+    // weight), and so the highest her nose can be held: that path plus her angle of attack, plus slack for speed in hand
+    const holds = Math.asin(clamp((s.thr - s.drag) / A.W, -0.5, 0.95));
+    // (a ring on its way over the top is not held back: only a hand that has stopped is)
+    const over = sstep(KEEP_OVER[0], KEEP_OVER[1], e) * (1 - sstep(0.25, 0.9, aimIdle));
+    const cap = holds + Math.max(s.alpha, 0) + KEEP_SLACK * (V / keep - 1) + 3 * over;
+    if (cap < e) {
+      // (with power on she is never flown below the horizon on this account; with next to none she cannot hold the
+      // horizon either, and is let glide)
+      const least = -12 * DEG * (1 - sstep(0.15, 0.3, power));
+      const e2 = Math.max(least, cap), h = Math.hypot(aim.x, aim.z) || 1, c = Math.cos(e2);
+      _aim.x = (aim.x / h) * c; _aim.y = Math.sin(e2); _aim.z = (aim.z / h) * c; flown = _aim;
+      if (e - e2 > 2 * DEG) st.limiter = 'speed';
+    }
+  }
   // ---- the aim in her own axes (X left, Y up, Z nose). The nose that is brought onto the aim is the
   // fuselage's, the one that is drawn and marked on the screen: NOSE_DATUM below the zero-lift line
-  unrot(_d, s.q, aim);
+  unrot(_d, s.q, flown);
   { const y = _d.y * COS_D + _d.z * SIN_D, z = -_d.y * SIN_D + _d.z * COS_D; _d.y = y; _d.z = z; }
   const off = Math.hypot(_d.x, _d.y);
   const err = Math.atan2(off, _d.z);

@@ -25,6 +25,8 @@
 import { assist, flightStep, engineStep, swingRate, rudderAuthority, aero, type Airframe, type AssistLevel, type FlightControls, type FlightEnv, type FlightState, type PilotStick } from '../craft/seaplane/FlightPhysics';
 import { airState, airStep, airFromPath, HANDLING, type AirState, type Handling, type Surfaces, type Tune } from './model6';
 import { instructorAir, instructorWater, guardDirect, followAid, instructorState, PUSH_UNDER_WIDE, type InstructorState, type InstructorRules, type Manual } from './instructor';
+/** the multiple of her stalling speed kept in hand in a climb she cannot sustain [E] */
+export const KEEP_SPEED = 1.2;
 import { PRESETS, type Preset } from './modes';
 import { STRUCTURE, DAMAGE_RULES, damageState, damageAir, damageHardArrival, capability, mend, revInAir, type Capability, type DamageEvent, type DamageState, type Structure } from './damage';
 import { type V3, v3, clamp, sstep } from './vec';
@@ -43,10 +45,12 @@ export interface FlightCommand {
   guard: boolean;
   /** the throttle lever, 0..1 */
   throttle: number;
+  /** Mouse Aim: seconds since the hand last moved the aim (a test that sets the aim itself says so by zeroing this) */
+  aimIdle: number;
 }
 
 export function flightCommand(): FlightCommand {
-  return { source: 'body', aim: v3(0, 0, 1), manual: { roll: null, pitch: null, yaw: null }, stick: { roll: 0, pitch: 0, yaw: 0 }, guard: true, throttle: 0 };
+  return { source: 'body', aim: v3(0, 0, 1), manual: { roll: null, pitch: null, yaw: null }, stick: { roll: 0, pitch: 0, yaw: 0 }, guard: true, throttle: 0, aimIdle: 9 };
 }
 
 /** what the flyer needs of a sortie (04's Sortie fits it; so does a test's stand-in) */
@@ -89,6 +93,8 @@ export class Flyer {
    *  into, not rolled over into; a turn is cut down to what her wing can give while holding her up */
   pushWide = true;
   holdUp = true;
+  /** ...and (?flyWithout=climb) a climb she cannot sustain is flown at the best she can, with flying speed in hand */
+  keepSpeed = true;
   /** her propeller's speed as a share of its full speed, with the air's effect on a fixed-pitch propeller */
   rev = 0;
   /** fixed steps taken since this was last set to zero (the page counts them a frame at a time: trace.ts) */
@@ -186,7 +192,7 @@ export class Flyer {
     Object.assign(R, P.rules); Object.assign(T, P.tune);
     R.groundAssist = P.rules.groundAssist && this.groundAssist;
     R.spinGuard = P.rules.spinGuard && this.spinGuard;
-    R.pushUnder = this.pushWide ? PUSH_UNDER_WIDE : undefined; R.holdUp = this.holdUp;
+    R.pushUnder = this.pushWide ? PUSH_UNDER_WIDE : undefined; R.holdUp = this.holdUp; R.keepSpeed = this.keepSpeed ? KEEP_SPEED : undefined;
     R.gMax = cap.gLimit * P.gShare; R.gMin = this.S.gNeg * P.gShare;
     // Arcade's help with the engine: more when she is slow than at her top speed, and brought in over her first
     // three seconds off the water (on the water she is 04's and unhelped: it must not arrive as a kick at lift-off)
@@ -199,7 +205,7 @@ export class Flyer {
     this.surf.height = air.p.y - host.surface; this.surf.span = a.span;
     const throttle = body ? c.throttle : cmd.throttle;
     if (body) followAid(a, this.H, P.tune, this.inst, air, c, this.surfaces);
-    else if (cmd.source === 'mouseAim') instructorAir(a, this.H, P.tune, R, this.inst, air, cmd.aim, cmd.manual, this.surf, s.power, h, this.surfaces);
+    else if (cmd.source === 'mouseAim') instructorAir(a, this.H, P.tune, R, this.inst, air, cmd.aim, cmd.manual, this.surf, s.power, h, this.surfaces, cmd.aimIdle);
     else guardDirect(a, this.H, R, this.inst, air, cmd.stick, cmd.guard, this.surfaces);
     engineStep(s, throttle, h);
     this.roughAir(env, h);

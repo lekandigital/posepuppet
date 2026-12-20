@@ -319,6 +319,7 @@ export class Controls {
       if (S.stickCentre > 0) { const c = Math.exp(-S.stickCentre * dt); p.x *= c; p.y *= c; }
     }
 
+    cmd.aimIdle = this.aimIdle;
     // ---- what is asked of the flyer
     const roll = padRoll ? pad!.roll : this.axis.roll, pitch = padPitch ? pad!.pitch : this.axis.pitch, yaw = padYaw ? pad!.yaw : this.axis.yaw;
     if (profile === 'mouseAim') {

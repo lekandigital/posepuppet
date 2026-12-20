@@ -39,7 +39,7 @@ export const TRACE_COLUMNS = [
 export type TraceColumn = (typeof TRACE_COLUMNS)[number];
 
 export const HELD = { freeLook: 1, lookBack: 2, zoom: 4, rollL: 8, rollR: 16, pitchU: 32, pitchD: 64, yawL: 128, yawR: 256, thrU: 512, thrD: 1024 } as const;
-export const LIMITERS = ['', 'alpha', 'g', 'ground', 'approach', 'spin'] as const;
+export const LIMITERS = ['', 'alpha', 'g', 'ground', 'approach', 'spin', 'speed'] as const;
 
 export interface Outline { x0: number; x1: number; y0: number; y1: number; outF: number; outW: number; outT: number }
 
