@@ -264,11 +264,18 @@ Seen on the way and reported to 07: `ui:glass` published twice for the first cha
 (17.1 s) with a panel and no words in it (possibly only the mirror's lag); Escape after the choice
 did not read as closing the menu (not established).
 
-**Sound** (`game/06-sound`): the first attempt of both the glass and the sound tables was refused
-as "not the meant build". **A harness defect, the lab's:** the served check asked for HTML pages
-under `src/` (07's gallery, 06's listening page), which the dev server rewrites on the way out.
-Fixed (`43c4427`); the refusals' records are kept (`focus-glass-01`, `focus-sound-01`). `lab-sound`
-is queued as `focus-sound-02`. Mute is not covered by any automated check.
+**Sound** (`game/06-sound`; the lab's own policy, with 06's probe `?soundProbe`).
+
+| Step | Build | Result | What the engine said |
+|---|---|---|---|
+| `focus-glass-02/sound` (on 07's tree) | `59e6afc` +6 | **unavailable** | that tree has no sound engine that can be probed: "nothing was heard because nothing is there, which is not a pass" |
+| `focus-sound-02/sound` | `e68fdb1`, game `6d00d894ed78ad1a` | **harness** (classed "fail" by the run: a FALSE SUCCESS flagged by the lab's own requirement, which was wrongly made) | **The engine was running**: phase `running`, 5 events, 4 sounds started (`water.entry.clean` × 3, `progress.place.first` × 1), each reported under half a millisecond after the event that asked for it, 51 audio files loaded, none missing. The lab's first `lab-sound` only dived by keys (to 2.5 m) and required that the engine "came out of" its underwater state; the dolphin never left the water, so it could not. Corrected (`6ed420c`): the play is Keel's Breach, and the requirement compares the engine's state with where the dolphin was, frame by frame. Queued as `focus-sound-03` |
+
+Two earlier refusals are kept as records and are the lab's own defect, not the owners': the glass
+and sound tables were first refused as "not the meant build" (`focus-glass-01`, `focus-sound-01`)
+because the served check asked for HTML pages under `src/` (07's gallery, 06's listening page),
+which the dev server rewrites on the way out. Fixed in `43c4427`. Mute is not covered by any
+automated check.
 
 ### 3.5 Trial trees on 2026-12-20, and the two worlds
 
