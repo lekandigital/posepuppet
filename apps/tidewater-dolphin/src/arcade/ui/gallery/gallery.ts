@@ -135,7 +135,7 @@ const shell = new ReferenceShell({
 });
 cards.styleMaker = () => (glass.current === 'reference' ? (card, env) => shell.view(card, env) : null);
 let wasReference = glass.current === 'reference';
-glass.onChange((s) => { const r = s === 'reference'; if (r !== wasReference) { wasReference = r; window.setTimeout(() => { cards.redraw(); window.setTimeout(() => { if (r) shell.focusControl('glass'); }, 60); }, 0); } });
+glass.onChange((s) => { const r = s === 'reference'; if (r !== wasReference) { wasReference = r; window.setTimeout(() => { cards.redraw(); window.setTimeout(() => { if (r) shell.focusControl('glass'); else (root.querySelector(`.ba-seg button[data-v="${s}"]`) as HTMLElement | null)?.focus({ preventScroll: true }); }, 60); }, 0); } });
 
 // ------------------------------------------------------------------ the boards
 

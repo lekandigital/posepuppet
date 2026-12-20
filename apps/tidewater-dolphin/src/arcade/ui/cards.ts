@@ -72,6 +72,7 @@ export class CardHost {
 
     hud.card.attach({ show: (c) => this.show(c), close: () => this.close() });
     window.addEventListener('keydown', (e) => this.onKey(e), true);
+    root.addEventListener('keydown', (e) => { if (this.view && !(e.ctrlKey || e.metaKey || e.altKey)) e.stopPropagation(); });
   }
 
   /** a style that draws every card its own way (Astra Reference: the whole interface is one view). Null: each kind's own maker. */
@@ -103,7 +104,10 @@ export class CardHost {
     toggle(host, 'wide', !!view.wide);
     host.appendChild(view.el);
     host.scrollTop = 0;
-    if (view.layout === 'card') { this.scrim.classList.add('is-on'); toggle(this.scrim, 'pauses', !!card.pauses); }
+    // (one host at a time: a card that follows another of a different shape leaves nothing of the first behind)
+    for (const el of [this.cardEl, this.todayEl, this.sideEl, this.shellEl]) if (el !== host) el.classList.remove('is-on');
+    toggle(this.scrim, 'is-on', view.layout === 'card');
+    toggle(this.scrim, 'pauses', view.layout === 'card' && !!card.pauses);
     this.shellEl.style.display = view.layout === 'shell' ? 'block' : 'none';
     host.classList.add('is-on');
     this.root.classList.add('is-modal');
@@ -147,7 +151,7 @@ export class CardHost {
     // Enter and Space belong to the button that has the focus, never to the game behind a card
     if (e.key === 'Enter' || e.key === ' ') {
       const a = document.activeElement as HTMLElement | null;
-      if (a && this.root.contains(a) && a.tagName === 'BUTTON') { e.stopPropagation(); return; }
+      if (a && this.root.contains(a) && a.tagName === 'BUTTON') return; // (it reaches the button; the layer stops it going on to the game: below)
       const p = this.view.primary ? this.view.primary() : null;
       if (e.key === 'Enter' && p) { e.preventDefault(); e.stopPropagation(); p.click(); }
       return;
@@ -158,6 +162,8 @@ export class CardHost {
     // the key (Tab moves the focus, the arrows scroll the sheet); the game does not hear it.
     // Browser chords stay the browser's, and a key's release always reaches the game, so a key
     // held when the card opened is let go there.
-    if (!(e.ctrlKey || e.metaKey || e.altKey)) e.stopPropagation();
+    // A key pressed on something in the interface goes to it first (a control's own keys, the focus trap) and is
+    // stopped as it leaves the layer; a key pressed with the focus nowhere is stopped here.
+    if (!(e.ctrlKey || e.metaKey || e.altKey) && !(e.target instanceof Node && this.root.contains(e.target))) e.stopPropagation();
   }
 }

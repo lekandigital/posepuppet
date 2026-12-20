@@ -4,7 +4,7 @@
 //
 //   node apps/tidewater-dolphin/src/arcade/ui/checks/frames.mjs --out=<new file.json> [--url=http://127.0.0.1:5207] [--seconds=8]
 //
-// For Original, Astra and Enhanced, in three states (at play with only the corner showing; the
+// For Original, Astra, Enhanced and Astra Reference, in three states (at play with only the corner showing; the
 // settings sheet open; Today open), the time between animation frames: median, 95th and 99th
 // percentile. The display's own rate caps what can be seen (60 a second here): a style that holds
 // the cap shows the cap. Run it again with PLAYTEST_CHROME_ARGS="--disable-frame-rate-limit
@@ -41,7 +41,7 @@ try {
     ['Today open', () => { window.__GLASS.today(); }],
   ];
   for (const [state, enter] of states) {
-    for (const style of ['original', 'astra', 'enhanced']) {
+    for (const style of ['original', 'astra', 'enhanced', 'reference']) {
       if (await page.evaluate(() => window.__ARCADE.state().ui.card !== 'none')) { await page.keyboard.press('Escape'); await page.waitForTimeout(300); }
       await page.evaluate(enter);
       await page.evaluate((s) => window.__GLASS.style(s), style);

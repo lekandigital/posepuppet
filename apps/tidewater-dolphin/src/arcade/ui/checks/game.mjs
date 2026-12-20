@@ -24,6 +24,9 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const { launch } = await import(resolve(HERE, '../../../../../../tools/playtest/lib/browser.mjs'));
+// (on a machine whose headless browser presents no canvas, the harness's mirror paints the engine's picture under the interface)
+const { mirrorWanted, installMirror, mirrorFresh } = await import(resolve(HERE, '../../../../../../tools/playtest/lib/mirror.mjs'));
+const MIRROR = mirrorWanted();
 const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
 const url = arg('url', process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5207');
 const out = arg('out', '');
@@ -45,6 +48,7 @@ async function boot(context, query) {
   await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 90000 }).catch(() => {});
   await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
   await page.waitForTimeout(600);
+  if (MIRROR && !/noArcade/.test(query || '')) { await page.evaluate(installMirror, { fps: 6 }).catch(() => null); await page.evaluate(mirrorFresh).catch(() => -1); }
   return page;
 }
 const ui = (page) => page.evaluate(() => {
@@ -56,12 +60,14 @@ const ui = (page) => page.evaluate(() => {
     card: window.__ARCADE ? window.__ARCADE.state().ui.card : null, page: window.__ARCADE ? window.__ARCADE.state().ui.page : null,
     regions: G ? G.glass.regionCount : 0,
     focus: a && a !== document.body ? (a.textContent || a.getAttribute('aria-label') || a.tagName).trim().slice(0, 30) : null,
-    held: !!(window.__app && window.__app.post && window.__app.post.outputTexture),
+    // (the engine's frame is going into a texture of the interface's own: not the harness's mirror, which is another owner's)
+    held: !!(window.__app && window.__app.post && window.__app.post.outputTexture && !(window.__FLY_MIRROR && window.__FLY_MIRROR.out === window.__app.post.outputTexture)),
   };
 });
-const shot = (page, name) => page.screenshot({ path: join(out, name), type: 'jpeg', quality: 86 });
+const shot = async (page, name) => { if (MIRROR) await page.evaluate(mirrorFresh).catch(() => -1); return page.screenshot({ path: join(out, name), type: 'jpeg', quality: 86 }); };
 /** mean brightness (0..255) of a patch of the page as it is shown */
 async function brightness(page, clip) {
+  if (MIRROR) await page.evaluate(mirrorFresh).catch(() => -1);
   const buf = await page.screenshot({ clip, type: 'png' });
   return page.evaluate(async (b64) => {
     const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
@@ -174,6 +180,79 @@ try {
   await shot(page, '08-after-answer.jpg');
   await page.close();
 
+  // ------------------------------------------------------------ Astra Reference: the whole interface as one view
+  const ref = await boot(context, 'noSave&glass=reference');
+  await ref.waitForFunction('!!window.__GLASS', null, { timeout: 30000 });
+  await ref.waitForFunction(() => document.documentElement.getAttribute('data-ba-glass-draw') === 'gpu', null, { timeout: 10000 }).catch(() => {});
+  await ref.waitForTimeout(1200);
+  const rs = () => ref.evaluate(() => { const u = window.__ARCADE.state().ui; const a = document.activeElement; return { glass: u.glass, drawn: u.glassDrawn, card: u.card, shell: u.shell, pauses: !!(window.__ARCADE.state().hud.card && window.__ARCADE.state().hud.card.pauses), title: document.querySelector('.rf-title span')?.textContent ?? null, action: document.querySelector('.rf-act .lab')?.textContent ?? null, focus: a && a !== document.body ? (a.getAttribute('aria-label') || a.textContent || '').trim().slice(0, 40) : null, focusIn: !!(a && a.closest && a.closest('.rf')) }; });
+  s = await rs();
+  ok('Astra Reference: at play nothing is open (a run without a camera goes straight to the bay)', s.glass === 'reference' && s.drawn === 'gpu' && s.card === 'none', s);
+  const showing = await ref.evaluate(() => Array.from(document.querySelectorAll('.ba-play > *')).filter((e) => { const c = getComputedStyle(e); const r = e.getBoundingClientRect(); return c.visibility !== 'hidden' && c.display !== 'none' && Number(c.opacity) > 0.05 && r.width > 0 && Array.from(e.querySelectorAll('*')).concat([e]).some((x) => x.matches('.ba-pill.is-on, .ba-round, .ba-number.is-on, .ba-ring.is-on')); }).map((e) => e.className.split(' ')[0]));
+  ok('during play the interface is the corner alone', showing.length <= 1 && showing[0] === 'ba-corner', showing);
+  await shot(ref, '20-reference-play.jpg');
+  await ref.locator('.ba-menu-btn').click(); await ref.waitForTimeout(900);
+  s = await rs();
+  ok('the lens in the upper right opens Settings, and the bay is held still behind it', s.card === 'menu' && s.shell === 'settings' && s.title === 'Settings' && s.pauses, s);
+  await shot(ref, '21-reference-settings.jpg');
+  // nothing of the game can be done by accident behind it
+  const assist0 = await ref.evaluate(() => { window.__sawDown = 0; window.addEventListener('mousedown', () => { window.__sawDown++; }); window.addEventListener('keydown', (e) => { if (e.key === '3') window.__sawKey = (window.__sawKey || 0) + 1; }); return window.__app.dolphin && window.__app.dolphin.sim ? window.__app.dolphin.sim.assist : null; });
+  await ref.keyboard.press('3'); await ref.keyboard.down('w'); await ref.waitForTimeout(400); await ref.keyboard.up('w');
+  await ref.mouse.move(12, 400); await ref.mouse.down(); await ref.mouse.move(60, 440); await ref.mouse.up();
+  const behind = await ref.evaluate(() => ({ assist: window.__app.dolphin && window.__app.dolphin.sim ? window.__app.dolphin.sim.assist : null, key: window.__sawKey || 0, down: window.__sawDown }));
+  ok('a game key and a drag on the open water behind it reach nothing of the game', behind.assist === assist0 && behind.key === 0 && behind.down === 0, { assist0, ...behind });
+  for (const [label, title, page] of [['Today', 'Today', 'today'], ['Animals', 'Animals', 'animals'], ['Aircraft and boats', 'Aircraft and boats', 'craft'], ['Controls', 'Controls', 'controls'], ['The log', 'The log', 'log'], ['Help', 'Help', 'help']]) {
+    await ref.locator('.rf-nav', { hasText: new RegExp(`^${label}$`) }).click(); await ref.waitForTimeout(450);
+    s = await rs();
+    ok(`Astra Reference: ${label}`, s.title === title && s.shell === page && s.focusIn && s.pauses, { title: s.title, shell: s.shell });
+    if (page === 'today' || page === 'animals' || page === 'controls') await shot(ref, `22-reference-${page}.jpg`);
+  }
+  await ref.locator('.rf-nav', { hasText: /^Animals$/ }).click(); await ref.waitForTimeout(400);
+  const me = ref.locator('.rf-feed [data-body="dolphin"]');
+  ok('Animals lists the dolphin as who you are now', await me.count() === 1 && (await me.getAttribute('aria-pressed')) === 'true');
+  await ref.locator('.rf-hit[aria-label="Settings"]').click(); await ref.waitForTimeout(400);
+  const darkR = ref.locator('.rf-feed [data-ctl="theme"] button', { hasText: /^Dark/ }); await darkR.scrollIntoViewIfNeeded(); await darkR.click(); await ref.waitForTimeout(500);
+  const th = await ref.evaluate(() => ({ theme: document.documentElement.getAttribute('data-ba-theme'), pressed: document.querySelector('.rf-feed [data-ctl="theme"] [aria-pressed="true"]')?.textContent, focus: document.activeElement?.textContent }));
+  ok('a setting changed here takes effect, stays shown as chosen and keeps the focus', th.theme === 'dark' && /^Dark/.test(th.pressed || '') && /^Dark/.test(th.focus || ''), th);
+  await ref.locator('.rf-feed [data-ctl="theme"] button', { hasText: /^Light/ }).click(); await ref.waitForTimeout(300);
+  await ref.keyboard.press('Escape'); await ref.waitForTimeout(500);
+  s = await rs();
+  ok('Esc goes back to the bay from anywhere in it', s.card === 'none');
+  await ref.keyboard.press('Escape'); await ref.waitForTimeout(700);
+  s = await rs();
+  ok('and Esc from the bay opens it on Today, where the one action says Swim', s.shell === 'today' && s.action === 'Swim' && s.focus === 'Swim', s);
+  const tA = await ref.evaluate(() => window.__ARCADE.state().time ?? performance.now());
+  await ref.keyboard.press('Enter'); await ref.waitForTimeout(900);
+  s = await rs();
+  const tB = await ref.evaluate(() => window.__ARCADE.state().time ?? performance.now());
+  ok('Enter on the one action starts, and the bay runs on', s.card === 'none' && tB > tA, { card: s.card });
+  // a body answers here too
+  await ref.evaluate(() => {
+    const b = window.__ARCADE.body; window.__armsWas = b.latestSignal.bind(b); window.__stateWas = b.state.bind(b); window.__arms = 0;
+    b.state = () => ({ ...window.__stateWas(), source: 'inject', phase: 'ready' });
+    b.latestSignal = () => ({ ...(window.__armsWas() || {}), axes: { ...((window.__armsWas() || {}).axes || {}), armsRaised: window.__arms }, confidence: 1 });
+    window.__GLASS.today();
+  });
+  await ref.waitForTimeout(1900);
+  await ref.evaluate(() => { window.__arms = 1; }); await ref.waitForTimeout(380);
+  const ringR = await ref.evaluate(() => !!document.querySelector('.rf-act .ba-hold.is-on'));
+  await shot(ref, '23-reference-arms-held.jpg');
+  await ref.evaluate(() => { window.__arms = 0; }); await ref.waitForTimeout(700);
+  const stillR = (await rs()).card;
+  await ref.evaluate(() => { window.__arms = 1; }); await ref.waitForTimeout(1500);
+  s = await rs();
+  ok('Astra Reference: both arms raised and held presses the one action; lowering them cancels', ringR && stillR === 'today' && s.card === 'none', { ring: ringR, still: stillR, after: s.card });
+  await ref.evaluate(() => { window.__ARCADE.body.latestSignal = window.__armsWas; window.__ARCADE.body.state = window.__stateWas; });
+  // the same page in the other styles, and back
+  await ref.evaluate(() => window.__GLASS.menu('gear')); await ref.waitForTimeout(600);
+  const toAstra = ref.locator('.rf-feed [data-ctl="glass"] button', { hasText: /^Astra$/ }); await toAstra.scrollIntoViewIfNeeded(); await toAstra.click(); await ref.waitForTimeout(900);
+  const sw = await ref.evaluate(() => ({ glass: document.documentElement.getAttribute('data-ba-glass'), side: !!document.querySelector('.ba-side.is-on'), shell: !!document.querySelector('.ba-shell.is-on'), focus: (document.activeElement?.textContent || '').trim(), card: window.__ARCADE.state().ui.card, page: window.__ARCADE.state().ui.page }));
+  ok("choosing Astra from here: the same Settings page in Tidewater's own layout, focus on Astra", sw.glass === 'astra' && sw.side && !sw.shell && sw.focus === 'Astra' && sw.card === 'menu' && sw.page === 'gear', sw);
+  await ref.locator('.ba-side .ba-seg button[data-v="reference"]').click(); await ref.waitForTimeout(900);
+  s = await rs();
+  ok('and Astra Reference again: Settings in the one view, focus on Astra Reference', s.glass === 'reference' && s.title === 'Settings' && s.focus === 'Astra Reference', s);
+  await ref.close();
+
   // ------------------------------------------------------------ ?noArcade
   const plain = await boot(context, 'noSave&noArcade');
   const na = await plain.evaluate(() => ({ layer: !!document.querySelector('.ba-layer'), attr: document.documentElement.hasAttribute('data-ba-glass') || document.documentElement.hasAttribute('data-ba-theme'), glass: typeof window.__GLASS, rail: (() => { const e = document.querySelector('.tw-rail'); return !!e && getComputedStyle(e).display !== 'none'; })() }));
@@ -213,6 +292,14 @@ try {
   await p.waitForTimeout(800);
   s = await ui(p);
   ok('choosing Original again survives a reload too (either original can always be returned to)', s.glass === 'original' && s.pref === 'original' && s.drawn === 'css', s);
+  await p.evaluate(() => window.__GLASS.menu('gear')); await p.waitForTimeout(500);
+  const toRef = segButton(p, 'Glass Style', 'Astra Reference'); await toRef.scrollIntoViewIfNeeded(); await toRef.click();
+  await p.waitForFunction(() => { for (let i = 0; i < localStorage.length; i++) if (/"glass"\s*:\s*"reference"/.test(localStorage.getItem(localStorage.key(i)) || '')) return true; return false; }, null, { timeout: 15000 }).catch(() => {});
+  await p.close();
+  p = await boot(own, '');
+  await p.waitForTimeout(1200);
+  s = await ui(p);
+  ok('Astra Reference, chosen, is what the game comes up in after a reload', s.glass === 'reference' && s.pref === 'reference' && s.drawn === 'gpu', s);
   await p.close();
   await own.close();
 
@@ -223,6 +310,6 @@ try {
   await browser.close();
 }
 const failed = results.filter((r) => !r.ok);
-writeFileSync(join(out, 'RESULT.json'), JSON.stringify({ made: new Date().toISOString(), url, where: process.env.PLAYTEST_WHERE ?? process.platform, passed: results.length - failed.length, failed: failed.length, results, errors }, null, 1));
+writeFileSync(join(out, 'RESULT.json'), JSON.stringify({ made: new Date().toISOString(), url, mirror: MIRROR, where: process.env.PLAYTEST_WHERE ?? process.platform, passed: results.length - failed.length, failed: failed.length, results, errors }, null, 1));
 console.log(failed.length ? `\n${failed.length} failed, ${results.length - failed.length} passed · ${out}` : `\nall passed (${results.length}) · ${out}`);
 process.exit(failed.length ? 1 : code);

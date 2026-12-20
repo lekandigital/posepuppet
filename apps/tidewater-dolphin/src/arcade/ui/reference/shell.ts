@@ -162,7 +162,13 @@ function gearRows(sections: GearSection[], redraw: () => void): HTMLElement[] {
     const sec = head(s.title);
     sec.id = `rf-sec-${s.id}`;
     out.push(sec);
-    for (const c of s.controls) out.push(row(`<h3>${esc(c.label)}</h3>${c.note ? `<p class="dim">${esc(c.note)}</p>` : ''}`, { right: control(c, redraw) }));
+    for (const c of s.controls) {
+      const el = control(c, redraw);
+      // a long explanation, or many choices: the words take the row's width and the choices sit under them
+      const wide = (c.note ?? '').length > 120 || (c.kind === 'choice' && c.options.reduce((n, o) => n + o.label.length + 4, 0) > 38);
+      if (wide && el) { el.classList.add('left'); const r = row(`<h3>${esc(c.label)}</h3>${c.note ? `<p class="dim">${esc(c.note)}</p>` : ''}`); r.querySelector('.txt')!.appendChild(el); out.push(r); }
+      else out.push(row(`<h3>${esc(c.label)}</h3>${c.note ? `<p class="dim">${esc(c.note)}</p>` : ''}`, { right: el }));
+    }
   }
   return out;
 }
