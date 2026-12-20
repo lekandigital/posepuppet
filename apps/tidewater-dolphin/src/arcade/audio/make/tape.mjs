@@ -34,14 +34,36 @@ const pct = (a, q) => { const s = [...a].sort((x, y) => x - y); return s.length 
 const rows = [...by.entries()].map(([type, list]) => {
   const sched = list.map((o) => o.scheduledMs), rend = list.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs), graph = list.filter((o) => o.graphMs !== null && o.graphMs !== undefined).map((o) => o.graphMs);
   const r1 = (x) => (x === null ? null : Math.round(x * 10) / 10);
-  return { event: type, n: list.length, scheduledMedianMs: r1(pct(sched, 0.5)), scheduledMaxMs: r1(Math.max(...sched)), graphMedianMs: r1(pct(graph, 0.5)), graphMaxMs: graph.length ? r1(Math.max(...graph)) : null, renderedMedianMs: pct(rend, 0.5), renderedP95Ms: pct(rend, 0.95), renderedMaxMs: rend.length ? Math.max(...rend) : null, over150: rend.filter((x) => x > 150).length, unmeasured: list.length - rend.length };
+  const ids = {}; for (const o of list) ids[o.id] = (ids[o.id] ?? 0) + 1;
+  return { event: type, n: list.length, sounds: ids, scheduledMedianMs: r1(pct(sched, 0.5)), scheduledMaxMs: r1(Math.max(...sched)), graphMedianMs: r1(pct(graph, 0.5)), graphMaxMs: graph.length ? r1(Math.max(...graph)) : null, renderedMedianMs: pct(rend, 0.5), renderedP95Ms: pct(rend, 0.95), renderedMaxMs: rend.length ? Math.max(...rend) : null, over150: rend.filter((x) => x > 150).length, unmeasured: list.length - rend.length };
 }).sort((a, b) => b.n - a.n);
 const withState = probes.filter((p) => p.data.state);
 if (!withState.length) { console.error('the probes in this run carry no state (an older build of the sound, whose payloads the harness trimmed)'); process.exit(1); }
 const last = withState[withState.length - 1].data, first = withState[0].data;
 const census = withState.map((p) => ({ t: p.data.t, sources: p.data.state.sources, nodes: p.data.state.nodes, shots: p.data.state.shots, loops: p.data.state.loops, heapMB: p.data.memory ? Math.round(p.data.memory / 1048576) : null }));
+// ---- did the sound run for the whole of the run, and without a fault of its own?
+// (The first sortie played in the game stopped the sound, and the game, at the first frame aboard: its probes ended
+// 35 s before the run did, and nothing else in this report would have said so.)
+// The run's own record (run.json beside events.json) says how long it played and what the page threw.
+let run = null;
+try { run = JSON.parse(readFileSync(join(statSync(src).isDirectory() ? src : join(src, '..'), 'run.json'), 'utf8')); } catch { /* an events file on its own */ }
+const playedS = run?.analysis?.durationS ?? null, loadS = run?.loadSeconds ?? 0;
+// the tape's clock starts at the sound's first frame; the run's at the page's load. Probes come every five seconds.
+const tapedS = Math.max(0, ...withState.map((p) => p.data.t ?? 0));
+const firstProbeAtS = probes.length && typeof probes[0].t === 'number' ? probes[0].t / 1000 - (withState[0]?.data.t ?? 5) : null;
+const silentTailS = playedS !== null && firstProbeAtS !== null ? Math.round(playedS - (firstProbeAtS + tapedS)) : null;
+const faults = Math.max(0, ...withState.map((p) => p.data.faults ?? p.data.state.faults ?? 0));
+const phases = [...new Set(withState.map((p) => p.data.phase ?? p.data.state.phase))];
+const health = {
+  faults, fault: withState.map((p) => p.data.state.fault).find(Boolean) ?? null, phases,
+  // probes come every five seconds: a tail longer than two of them with none means the sound's frame had stopped
+  runPlayedS: playedS, soundTapedS: Math.round(tapedS), secondsOfRunAfterTheLastProbe: silentTailS, stoppedEarly: silentTailS !== null && silentTailS > 12,
+  pageErrors: run?.errors ?? null, harnessVerdict: run?.verdict ?? null, fps: run?.analysis?.frame?.fps ?? null, pressure: run?.pressure ?? null,
+  kinds: [...new Set(frames.map((f) => (f.craft ? `${f.craft.kind}:${f.craft.id}` : 'swim')))],
+};
+health.ok = faults === 0 && !health.stoppedEarly && !phases.includes('failed') && !(run?.errors ?? []).length;
 const report = {
-  run: src, seconds: Math.round(seconds), probes: probes.length, frames: frames.length, events: evs.length,
+  run: src, health, seconds: Math.round(seconds), probes: probes.length, frames: frames.length, events: evs.length,
   device: last.state.device, sampleRate: last.state.sampleRate, own: last.state.own, silent: last.state.silent,
   lateness: rows,
   all: { n: onsets.length, measured: onsets.filter((o) => o.renderedMs !== null).length, scheduledMaxMs: Math.max(...onsets.map((o) => o.scheduledMs)), graphMedianMs: pct(onsets.filter((o) => o.graphMs != null).map((o) => o.graphMs), 0.5), graphP95Ms: pct(onsets.filter((o) => o.graphMs != null).map((o) => o.graphMs), 0.95), graphMaxMs: Math.max(...onsets.filter((o) => o.graphMs != null).map((o) => o.graphMs)), renderedMaxMs: Math.max(...onsets.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs)), renderedMedianMs: pct(onsets.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs), 0.5), renderedP95Ms: pct(onsets.filter((o) => o.renderedMs !== null).map((o) => o.renderedMs), 0.95), over150: onsets.filter((o) => o.renderedMs !== null && o.renderedMs > 150).length },
@@ -51,9 +73,11 @@ const report = {
   firstState: { phase: first.state.phase, running: first.state.running },
 };
 console.log(JSON.stringify(report, null, 1));
+if (!health.ok) console.error(`THE SOUND DID NOT RUN CLEAN IN THIS RUN: ${JSON.stringify(health)}`);
 const tapeOut = (process.argv.find((a) => a.startsWith('--tape=')) ?? '').slice(7);
 if (tapeOut) {
   if (existsSync(tapeOut)) { console.error(`REFUSED: ${tapeOut} exists`); process.exit(1); }
   writeFileSync(tapeOut, JSON.stringify({ seconds, events: evs, frames }));
   console.error(`tape: ${frames.length} frames, ${evs.length} events, ${seconds} s -> ${tapeOut}`);
 }
+process.exitCode = health.ok ? 0 : 3;
