@@ -120,12 +120,16 @@ const DIVER = function (s, t, mem, P, G) {
   if (D.on) mem.deepS += 1 / 30;
   // the temple's floor, measured by being there: the water under the body, from the layer's own reading of the bed
   // (the site's own figure is used until then, and on the parent build, where the host's reading is of the roof)
-  { const T = Rn.temple; if (!D.off && Math.hypot(s.x - T.x, s.z - T.z) < 2.5 && typeof D.bed === 'number') mem.tf = +(s.y - D.bed).toFixed(2); }
-  mem.floor = mem.tf ?? Rn.temple.floor;
+  // (A copy of the game made before 2026-12-20 04:15 gives the temple's ROOF TOP as its floor in `ruins`: where the
+  // two disagree by more than 2 m the measured one is used.)
+  const dC = Math.hypot(s.x - Rn.temple.x, s.z - Rn.temple.z);
+  if (!D.off && typeof D.bed === 'number' && dC < 2.5 && (mem.tfD === undefined || dC < mem.tfD)) { mem.tfD = dC; mem.tf = +(s.y - D.bed).toFixed(2); }
+  mem.floor = mem.tf !== undefined && Math.abs(mem.tf - Rn.temple.floor) > 2 ? mem.tf : Rn.temple.floor;
   if (D.min) mem.cum = D.min; // the page's own minima over every frame (a look 30 times a second can miss a touch)
   mem.layerOff = !!D.off; mem.touches = (D.touches || 0) - mem.touches0; mem.pushes = (D.pushes || 0) - mem.pushes0; mem.worstPen = D.worstPen || 0; mem.roofRefused = D.roofRefused || 0;
   // how high over the bed the body was carried inside the temple's plan (a lift over the roof shows here)
-  { const T = Rn.temple; if (Math.hypot(s.x - T.x, s.z - T.z) < 3.5) { const h = D.off || typeof D.bed !== 'number' ? s.y - T.floor : D.bed; mem.inTempleMax = Math.max(mem.inTempleMax ?? -99, h); mem.inTempleMin = Math.min(mem.inTempleMin ?? 99, h); } }
+  if (dC < 3.5) { mem.inYMax = Math.max(mem.inYMax ?? -999, s.y); mem.inYMin = Math.min(mem.inYMin ?? 999, s.y); }
+  if (mem.inYMax !== undefined) { mem.inTempleMax = +(mem.inYMax - mem.floor).toFixed(2); mem.inTempleMin = +(mem.inYMin - mem.floor).toFixed(2); }
   if (mem.trail.length === 0 || t - mem.trail[mem.trail.length - 1].t >= 1) mem.trail.push({ t: +t.toFixed(1), x: +s.x.toFixed(1), y: +s.y.toFixed(1), z: +s.z.toFixed(1), bed: D.bed, leg: mem.i });
 
   const leg = mem.route[mem.i];
@@ -151,7 +155,7 @@ const DIVER = function (s, t, mem, P, G) {
       if (mem.press0 === null || mem.press0 === undefined) { if (dist < 9 || leg.dive) mem.press0 = t; }
       if (mem.press0 !== null && mem.press0 !== undefined && t - mem.press0 > leg.press) { next('pressed'); return { tag: leg.tag }; }
     } else if (dist < leg.r) {
-      if (leg.mark === 'through' && (D.off ? s.y - Rn.temple.floor : D.bed) < 4.2) mem.through = true; // under the roof (its underside is 4.7 m above the floor), not over it
+      if (leg.mark === 'through' && s.y - mem.floor < 4.2) mem.through = true; // under the roof (its underside is 4.7 m above the floor), not over it
       next('reached'); return { tag: leg.tag };
     } else if (el > (leg.limit || 45)) { mem.blocked.push({ leg: leg.tag, x: +s.x.toFixed(1), y: +s.y.toFixed(1), z: +s.z.toFixed(1), dist: +dist.toFixed(1) }); next('TIMED OUT'); return { tag: leg.tag }; }
     // depth: an absolute height (near the surface) or a clearance over the bed
