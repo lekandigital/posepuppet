@@ -191,6 +191,28 @@ f.emit('craft:leave', { craft: 'm33', kind: 'fly', forced: false });
 f.step(20);
 ok('stepping off lets all of it go: the graph is back to what it was before she was boarded', f.ctx.alive === base.nodes && f.audio.core.census.loops === base.loops, { nodes: [base.nodes, f.ctx.alive], loops: [base.loops, f.audio.core.census.loops] });
 
+// ---- the game's own flow: the engine is stopped AS the player steps off (found in play: the cooling metal was never reached)
+{
+  const g2 = await makeRig();
+  g2.step(0.5);
+  const before = { nodes: g2.ctx.alive, loops: g2.audio.core.census.loops };
+  g2.world.craft = { id: 'm33', kind: 'fly', t: flyTelemetry({ engine: false, rev: 0, power: 0, mode: 'water', kmh: 0 }), pos: { x: 0, y: 1, z: -17 }, vel: { x: 0, y: 0, z: 0 } };
+  g2.emit('craft:board', { craft: 'm33', kind: 'fly', name: 'Macchi M.33' });
+  await new Promise((r) => setTimeout(r, 0));
+  g2.step(1.5);
+  g2.emit('craft:engine', { craft: 'm33', state: 'starting' }); g2.world.craft.t = flyTelemetry({ engine: false, starting: true, rev: 0.11, power: 0, mode: 'water', kmh: 0 }); g2.step(2.2);
+  g2.emit('craft:engine', { craft: 'm33', state: 'on' }); g2.world.craft.t = flyTelemetry({ engine: true, rev: 0.27, power: 0.15, mode: 'water', kmh: 8 }); g2.step(6);
+  const at = g2.audio.heard.length;
+  g2.emit('craft:engine', { craft: 'm33', state: 'off' });
+  g2.world.craft = null;
+  g2.emit('craft:leave', { craft: 'm33', kind: 'fly', forced: false });
+  g2.step(3);
+  const after = g2.heardSince(at);
+  ok('stepping off a running aircraft, as the game does it (the engine stopped in the same frame): hot metal ticks from the float, once', after.filter((x) => x === 'eng.tick').length === 1, after);
+  g2.step(20);
+  ok('and when it has ticked itself out the graph is back to what it was before she was boarded', g2.ctx.alive === before.nodes && g2.audio.core.census.loops === before.loops, { nodes: [before.nodes, g2.ctx.alive], loops: [before.loops, g2.audio.core.census.loops] });
+}
+
 // ---- the M.C.72 is two engines, a shade apart, and two propellers crossing; the S.6B has a supercharger
 for (const [craft, loops, what] of [['mc72', 9 + 8 + 4 + 9 + 7 + 6 + (9 + 8 + 9) + 7, 'two V-12s (each loop twice, the second 0.25 to 0.9 % off), two propellers, their crossing and a supercharger'], ['s6b', 9 + 8 + 4 + 9 + 6 + 7, 'one V-12, one propeller and a supercharger']] as [string, number, string][]) {
   const m = await makeRig();

@@ -80,6 +80,11 @@ export class Seaplane implements Part {
 
   private end(): void {
     this.wanted = null;
+    // The game stops the engine as the player steps off (craft:engine 'off' arrives with craft:leave), and her voice
+    // ends with the stepping off. So the cooling metal, which waits for her to stop turning, was never reached in the
+    // game's own flow: of every run played in the game on 2026-12-20, none started it. It is heard from the float
+    // now: once, as her voice goes, if she ran this visit and has not ticked yet.
+    const cooling = !!this.voice && this.voice.state.hasRun && !this.ticked;
     if (this.voice) { this.voice.dispose(0.4); this.leaving.push(this.voice); this.voice = null; }
     for (const l of this.loops.values()) l.stop(0.4);
     this.loops.clear();
@@ -87,6 +92,7 @@ export class Seaplane implements Part {
     for (const gh of this.ghosts) { gh.voice.dispose(0.3); this.leaving.push(gh.voice); }
     this.ghosts = [];
     this.tick?.stop(0.3); this.tick = null;
+    if (cooling) { this.ticked = true; this.tick = this.d.play('eng.tick', { lufs: MIX.tick, dest: this.d.core.air, cat: 'engine', attack: 1.5, delay: 0.5 }); }
     this.craft = null; this.strain = false; this.fluttering = false;
   }
 
