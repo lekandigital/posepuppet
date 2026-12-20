@@ -46,7 +46,8 @@ const page = await context.newPage();
 const errors = [], missing = [], notes = [];
 page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text().slice(0, 200)); });
-page.on('response', (r) => { if (r.status() >= 400) missing.push(`${r.status()} ${r.url().replace(/^https?:\/\/[^/]+/, '')}`); });
+const models = [];
+page.on('response', (r) => { const u = r.url().replace(/^https?:\/\/[^/]+/, ''); if (r.status() >= 400) missing.push(`${r.status()} ${u}`); else if (/\/models\/arcade\/[^/]+\.glb/.test(u)) models.push(`${r.status()} ${u}`); });
 const t0 = Date.now();
 const note = (s) => { notes.push({ s: Math.round((Date.now() - t0) / 100) / 10, note: s }); console.log(`  [${((Date.now() - t0) / 1000).toFixed(1)}s] ${s}`); };
 
@@ -285,7 +286,8 @@ try {
   result.env = await environment(page);
   // which build the page is: the file the tree was given when it was made (wt-box.sh), and the page's own flags
   result.build = await page.evaluate(async () => { try { const r = await fetch('/wt-build.json', { cache: 'no-store' }); return r.ok ? await r.json() : { missing: r.status }; } catch (e) { return { error: String(e) }; } });
-  result.livery = await page.evaluate((id) => { const c = (window.__ARCADE.fleet.crafts || []).find((x) => x.id === id); const m = c && c.model; return c ? { file: c.spec && c.spec.file, loaded: m && (m.url || m.src || null), livery: c.livery || null } : null; }, plane);
+  // (which aircraft files the page really asked for: the red M.33 is m33-porco-rosso.glb, the blue one m33.glb)
+  result.models = models.filter((m) => m.includes(`/${plane}`));
   note(`page up: ${JSON.stringify(result.build)} · ${result.env.webgpu ? result.env.webgpu.vendor + '/' + result.env.webgpu.architecture : 'no webgpu'} · ${viewport.width}x${viewport.height}`);
   if (opt('sea')) note('sea: ' + JSON.stringify(await page.evaluate((sea) => { const a = window.__app, s = a.settings; const before = { wind: s.windSpeed, preset: s.weather ?? s.preset ?? null }; if (sea === 'calm') { if ('windSpeed' in s) s.windSpeed = 0.5; } else if (sea === 'high') { if ('windSpeed' in s) s.windSpeed = 16; } return { before, after: { wind: s.windSpeed } }; }, String(opt('sea')))));
   const wantPicture = stills || filmOf.length > 0;

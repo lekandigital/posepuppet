@@ -127,9 +127,10 @@ port="'"$port"'"
 if [ -z "$port" ]; then for p in $(seq 5450 5489); do ss -ltn 2>/dev/null | grep -q ":$p " || { port=$p; break; }; done; fi
 ss -ltn 2>/dev/null | grep -q ":$port " && { echo "port $port is in use"; exit 1; }
 cd "$W/trees/'"$id"'/apps/tidewater-dolphin" || exit 1
-nohup nice -n 10 node node_modules/vite/bin/vite.js --host 127.0.0.1 --port "$port" --strictPort > "$S.$(date +%H%M%S).log" 2>&1 &
+log="$S.$(date +%H%M%S).log"
+[ -e "$log" ] && { echo "$log exists: wait a second and serve again"; exit 1; }
+nohup nice -n 10 node node_modules/vite/bin/vite.js --host 127.0.0.1 --port "$port" --strictPort > "$log" 2>&1 &
 echo $! > "$S.pid"; echo "$port" > "$S.port"
-log="$(ls -t "$S".*.log | head -1)"
 for _ in $(seq 1 80); do grep -q "ready in" "$log" 2>/dev/null && break; sleep 0.5; done
 grep -q "ready in" "$log" || { echo "the server did not start:"; tail -5 "$log"; exit 1; }
 served="$(curl -s "http://127.0.0.1:$port/wt-build.json")"
