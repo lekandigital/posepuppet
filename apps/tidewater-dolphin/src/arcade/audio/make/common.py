@@ -236,5 +236,29 @@ def save(root, sid, x, entry, loop=False, kbps=None, slices=None):
     return entry
 
 
+def save_inplace(root, sid, entry, x, path, loop=False, slices=None):
+    """Record a file that is played from where it already is (one of Tidewater's own): nothing is
+    written but the manifest fragment, with the measurements taken from the file as it is."""
+    x = _as2d(x)
+    if slices:
+        entry['slices'] = [[round(a, 4), round(b, 4)] for a, b in slices]
+        per = [momentary_max(x[int(a * SR): int((a + b) * SR)]) for a, b in slices]
+        # the slices of a sprite are not equally loud: the loudness is their mean, and each one's offset from it is kept
+        entry['lufs'] = round(float(np.mean(per)), 2)
+        entry.setdefault('meta', {})['sliceDb'] = [round(float(p - np.mean(per)), 1) for p in per]
+    elif loop:
+        entry['lufs'] = round(loudness(x, loop=True), 2)
+        entry.setdefault('meta', {})['wholeLoop'] = 1
+    else:
+        entry['lufs'] = round(momentary_max(x), 2)
+    entry['peak'] = round(true_peak_db(x), 2)
+    entry['duration'] = round(len(x) / SR, 4)
+    entry['bytes'] = os.path.getsize(path)
+    entry.setdefault('meta', {})['inPlace'] = 1
+    with open(os.path.join(root, 'manifest.d', sid + '.json'), 'w') as f:
+        json.dump({sid: entry}, f, indent=1, sort_keys=True)
+    return entry
+
+
 def say(*a):
     print(*a, file=sys.stderr, flush=True)

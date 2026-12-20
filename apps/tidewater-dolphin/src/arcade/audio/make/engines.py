@@ -54,7 +54,7 @@ ACOUSTIC = {
                 name='Curtiss D-12A', what='Macchi M.33'),
     # Rolls-Royce R: very short stub exhausts, a racing engine on special fuel, supercharged
     's6b': dict(stub_m=0.14, gas_c=570.0, uneven=0.07, miss_idle=0.03, miss_pull=0.0, pops=0.07, sharp=1.6, intake=0.0,
-                charger=dict(ratio=7.47, vanes=16), name='Rolls-Royce R', what='Supermarine S.6B'),
+                charger=dict(ratio=7.9, vanes=16), name='Rolls-Royce R', what='Supermarine S.6B'),
     # Fiat AS.6: each loop is ONE of its two V-12 halves (the engine plays two of them, a shade apart)
     'mc72': dict(stub_m=0.16, gas_c=560.0, uneven=0.08, miss_idle=0.03, miss_pull=0.0, pops=0.06, sharp=1.4, intake=0.0,
                  charger=dict(rpm_full=17000.0, vanes=16), name='Fiat AS.6', what='Macchi-Castoldi M.C.72'),
@@ -147,7 +147,7 @@ def v12(rpm, a, load, r, seconds, firing=True):
     out = np.zeros((n, 2))
     jet_lo, jet_hi = (500.0, 7500.0) if firing else (150.0, 1600.0)
     for b in (0, 1):
-        jet = periodic_noise(n, r, lo=jet_lo, hi=jet_hi, slope=-2.0) * env[b]
+        jet = periodic_noise(n, r, lo=jet_lo, hi=jet_hi, slope=-3.0) * env[b]
         sig = bank[b] + jet * ((0.42 + 0.50 * load) if firing else 1.0)
         near, far = (0, 1) if b == 0 else (1, 0)
         out[:, near] += sig
@@ -241,6 +241,69 @@ def charger(engine_rpm, ch, engine_full, r, seconds):
     return x, nrev, imp, vp
 
 
+def catch_shot(rpm_idle, a, r, seconds=1.1):
+    """She catches: the first cylinders fire late and unevenly, more of them take, and the note gathers
+    toward tick-over. Stereo, not a loop (the coast loops take over as it ends)."""
+    n = int(seconds * SR)
+    out = np.zeros((n + int(SR * 0.06), 2))
+    env = np.zeros((n + int(SR * 0.06), 2))
+    m = int(SR * 0.045)
+    ring_hz = a['gas_c'] / (4 * a['stub_m']) * 0.82
+    p_main = pulse(0.00045 / a['sharp'], 0.0042, ring_hz, 0.006, 0.55, m)
+    t_e = np.arange(int(SR * 0.03)) / SR
+    e_shape = np.exp(-t_e / 0.005)
+    t, k = 0.03, 0
+    while t < seconds - 0.05:
+        x = t / seconds
+        # the crank gathers speed as more cylinders take: from a turn of the starter to tick-over
+        rpm = rpm_idle * (0.45 + 0.55 * x)
+        gap = 120.0 / rpm / 12.0
+        take = 0.25 + 0.7 * x                      # how many of them fire
+        b = ORDER[k % 12][0]
+        if r.random() < take:
+            amp = (0.55 + 0.6 * r.random()) * (0.6 + 0.4 * x)
+            i = int(t * SR)
+            out[i:i + m, b] += p_main * amp
+            out[i:i + m, 1 - b] += 0.5 * p_main * amp
+            env[i:i + len(e_shape), b] += e_shape * amp
+        t += gap * (1 + 0.18 * r.standard_normal() * (1 - x))
+        k += 1
+    for b in (0, 1):
+        nz = r.standard_normal(len(out))
+        nz = signal.sosfilt(signal.butter(2, [500, 7000], 'band', fs=SR, output='sos'), nz)
+        out[:, b] += 0.45 * nz * env[:, b] / max(np.sqrt(np.mean(nz * nz)), 1e-12) * 0.3
+    out = out[:n]
+    fade = int(SR * 0.12)
+    out[-fade:] *= np.linspace(1, 0, fade)[:, None]
+    return signal.sosfilt(signal.butter(2, 28, 'high', fs=SR, output='sos'), out, axis=0)
+
+
+def starter_shot(air, r, seconds=2.2):
+    """The start, for as long as prompt 04's starter runs (2.2 s; its own note calls that a
+    convenience: these engines took minutes by hand crank or compressed air). What is made: the
+    clunk of engagement and, for the two racers started from an air bottle, the rush of the air.
+    The engine's own turning is the motor loops, which follow the telemetry underneath this."""
+    n = int(seconds * SR)
+    t = np.arange(n) / SR
+    x = np.zeros(n)
+    # engagement: a short dull knock of metal
+    k = int(SR * 0.05)
+    knock = r.standard_normal(k) * np.exp(-np.arange(k) / (SR * 0.006))
+    knock = signal.sosfilt(signal.butter(2, [180, 1400], 'band', fs=SR, output='sos'), knock)
+    x[int(0.02 * SR):int(0.02 * SR) + k] += 1.6 * knock / np.max(np.abs(knock))
+    if air:
+        hiss = r.standard_normal(n)
+        hiss = signal.sosfilt(signal.butter(2, [1400, 9000], 'band', fs=SR, output='sos'), hiss)
+        envl = np.minimum(1, t / 0.08) * np.exp(-np.maximum(0, t - 1.5) / 0.35) * (0.8 + 0.2 * np.sin(2 * np.pi * 3.1 * t))
+        x += 0.35 * hiss / np.sqrt(np.mean(hiss * hiss)) * envl
+    else:
+        # swung by hand: nothing but the knock and a second, smaller one as the crank is thrown out
+        x[int(1.6 * SR):int(1.6 * SR) + k] += 0.8 * knock / np.max(np.abs(knock))
+    fade = int(SR * 0.1)
+    x[-fade:] *= np.linspace(1, 0, fade)
+    return x
+
+
 def entry(craft, fam, rev, cls, when, says, made, meta):
     a = ACOUSTIC[craft]
     return {
@@ -313,6 +376,17 @@ def main():
                           made, dict(propRpm=round(prpm, 1), crossHz=round(prpm / 60 * 4, 2), turns=nrev))
                 e = save(root, f'eng.{craft}.cross.{int(round(rev * 100)):03d}', normalise(x, -23, loop=True), e, loop=True, kbps=64)
                 say(f'  cross {rev:4.2f} {prpm:6.0f} rpm  {prpm / 60 * 4:6.1f} Hz  {e["lufs"]:6.1f} LUFS')
+        # the moments: the start and the catch (the run-down is the motor loops; the ticking of cooling metal is recordings.py's)
+        idle = fg['engineRpm'] * 0.15
+        e = entry(craft, 'catch', 0.15, 'engine', "craft:engine { state: 'on' }", f'the {a["name"]} catching: the first cylinders fire unevenly and gather to tick-over', made, dict(engineRpm=round(idle, 1)))
+        e['file'] = f'engines/{craft}/catch.ogg'; e['meta'] = dict(e['meta'], family='shot')
+        e = save(root, f'eng.{craft}.catch', normalise(catch_shot(idle, a, rng(craft, 'catch')), -20, shot=True), e)
+        say(f'  catch {e["lufs"]:6.1f} LUFS  {e["duration"]:.2f} s')
+        air = a['charger'] is not None
+        e = entry(craft, 'starter', 0.11, 'engine', "craft:engine { state: 'starting' }", ('the start from an air bottle: the knock of engagement and the rush of air' if air else 'the start by hand: the knock of the crank engaging and leaving') + ' (2.2 s, the length of prompt 04\'s starter)', made, dict(seconds=2.2))
+        e['file'] = f'engines/{craft}/starter.ogg'; e['meta'] = dict(e['meta'], family='shot')
+        e = save(root, f'eng.{craft}.starter', normalise(starter_shot(air, rng(craft, 'starter')), -24, shot=True), e, kbps=64)
+        say(f'  starter {e["lufs"]:6.1f} LUFS  {e["duration"]:.2f} s')
         if a['charger']:
             for rev in CHARGE_REVS:
                 rpm = fg['engineRpm'] * rev

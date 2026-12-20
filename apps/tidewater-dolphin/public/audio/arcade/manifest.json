@@ -1,0 +1,4888 @@
+{
+ "version": 1,
+ "sampleRate": 48000,
+ "figures": {
+  "m33": {
+   "cylinders": 12,
+   "engineRpm": 2200,
+   "propRpm": 2200,
+   "blades": 2,
+   "propRadius": 1.14
+  },
+  "s6b": {
+   "cylinders": 12,
+   "engineRpm": 3200,
+   "propRpm": 1770,
+   "blades": 2,
+   "propRadius": 1.39
+  },
+  "mc72": {
+   "cylinders": 24,
+   "engineRpm": 3300,
+   "propRpm": 1950,
+   "blades": 4,
+   "propRadius": 1.295
+  }
+ },
+ "figuresFrom": "game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9)",
+ "held": {
+  "under.clicks": "Generated with ElevenLabs on 2026-12-20 and held back: it does not measure like a dolphin (nothing above 3 kHz, where a bottlenose dolphin's clicks and whistles are). Luma stays silent until an authentic recording is in the manifest."
+ },
+ "sounds": {
+  "air.crack": {
+   "author": "khenshom, florianreichelt",
+   "bus": "world",
+   "bytes": 8267,
+   "class": "airframe",
+   "duration": 0.9233,
+   "file": "seaplane/air_crack.ogg",
+   "group": "seaplane",
+   "licence": "CC0 1.0",
+   "lufs": -23.04,
+   "made": "make/recordings.py: line_snap.ogg slice 1 (a string parting under tension) slowed to 0.6 with a knock of hollow wood (step_wood.ogg slice 3 slowed to 0.55)",
+   "origin": "recording",
+   "peak": -6.35,
+   "recorded": "a string parting under tension, and a knock on hollow wood",
+   "says": "Something of her structure letting go.",
+   "source": "Tidewater's own recordings (line_snap.ogg, step_wood.ogg), from Freesound: \"Guitar string snap or breaks - various sounds\"; \"Footsteps on hollow wood\"",
+   "url": "https://freesound.org/people/khenshom/sounds/537084/ https://freesound.org/people/florianreichelt/sounds/459970/",
+   "when": "flight:damage (higher, quieter); flight:failure (lower, full)"
+  },
+  "air.creak": {
+   "author": "kyles",
+   "bus": "world",
+   "bytes": 68986,
+   "class": "airframe",
+   "duration": 8.2,
+   "file": "seaplane/air_creak.ogg",
+   "group": "seaplane",
+   "licence": "CC0 1.0",
+   "loop": {
+    "end": 8.1,
+    "start": 0.1
+   },
+   "lufs": -25.36,
+   "made": "make/recordings.py: line_strain.ogg (a nylon line creaking under strain) slowed to half speed, looped",
+   "meta": {
+    "joinStep": 0.0
+   },
+   "origin": "recording",
+   "peak": -0.91,
+   "recorded": "a nylon line creaking under strain",
+   "says": "Wood and wire taking more load than they were given for.",
+   "source": "Tidewater's own recordings (line_strain.ogg), from Freesound: \"nylon rope string fishing line handling tying tie tense friction\"",
+   "url": "https://freesound.org/people/kyles/sounds/450849/",
+   "when": "flight:strain (and, half as loud, with the flight block's buffet)"
+  },
+  "air.flutter": {
+   "author": "bruno.auzet",
+   "bus": "world",
+   "bytes": 59586,
+   "class": "airframe",
+   "duration": 4.2,
+   "file": "seaplane/air_flutter.ogg",
+   "group": "seaplane",
+   "licence": "CC0 1.0",
+   "loop": {
+    "end": 4.1,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/recordings.py: 4 s of wind.ogg levelled, 300 Hz to 3.2 kHz, chopped at 19 times a second, looped",
+   "meta": {
+    "joinStep": 1.15
+   },
+   "origin": "recording",
+   "peak": -6.23,
+   "recorded": "coastal wind, chopped at 19 Hz",
+   "says": "A surface fluttering past her speed limit: fast, loose, urgent.",
+   "source": "Tidewater's own recordings (wind.ogg), from Freesound: \"strong wind on coastal path.wav\"",
+   "url": "https://freesound.org/people/bruno.auzet/sounds/706471/",
+   "when": "flight:flutter"
+  },
+  "eng.m33.catch": {
+   "bus": "world",
+   "bytes": 21340,
+   "class": "engine",
+   "duration": 1.1,
+   "file": "engines/m33/catch.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "lufs": -21.26,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "engineRpm": 330.0,
+    "family": "shot",
+    "rev": 0.15
+   },
+   "origin": "synthesised",
+   "peak": -1.15,
+   "says": "the Curtiss D-12A catching: the first cylinders fire unevenly and gather to tick-over",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "craft:engine { state: 'on' }"
+  },
+  "eng.m33.coast.015": {
+   "bus": "world",
+   "bytes": 100256,
+   "class": "engine",
+   "duration": 4.5636,
+   "file": "engines/m33/coast_015.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.4636458333333335,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 12,
+    "engineRpm": 330.0,
+    "family": "coast",
+    "firingHz": 33.0,
+    "joinStep": 0.19,
+    "rev": 0.15
+   },
+   "origin": "synthesised",
+   "peak": -1.78,
+   "says": "Curtiss D-12A on a closed throttle at 330 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.m33.coast.020": {
+   "bus": "world",
+   "bytes": 100065,
+   "class": "engine",
+   "duration": 4.5636,
+   "file": "engines/m33/coast_020.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.4636458333333335,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 16,
+    "engineRpm": 440.0,
+    "family": "coast",
+    "firingHz": 44.0,
+    "joinStep": 0.26,
+    "rev": 0.2
+   },
+   "origin": "synthesised",
+   "peak": -3.72,
+   "says": "Curtiss D-12A on a closed throttle at 440 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.m33.coast.027": {
+   "bus": "world",
+   "bytes": 96877,
+   "class": "engine",
+   "duration": 4.6444,
+   "file": "engines/m33/coast_027.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.5444375,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 22,
+    "engineRpm": 594.0,
+    "family": "coast",
+    "firingHz": 59.4,
+    "joinStep": 0.16,
+    "rev": 0.27
+   },
+   "origin": "synthesised",
+   "peak": -2.08,
+   "says": "Curtiss D-12A on a closed throttle at 594 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.m33.coast.036": {
+   "bus": "world",
+   "bytes": 65747,
+   "class": "engine",
+   "duration": 3.3818,
+   "file": "engines/m33/coast_036.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2818125,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 21,
+    "engineRpm": 792.0,
+    "family": "coast",
+    "firingHz": 79.2,
+    "joinStep": 2.02,
+    "rev": 0.36
+   },
+   "origin": "synthesised",
+   "peak": -3.5,
+   "says": "Curtiss D-12A on a closed throttle at 792 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.m33.coast.048": {
+   "bus": "world",
+   "bytes": 57108,
+   "class": "engine",
+   "duration": 3.3818,
+   "file": "engines/m33/coast_048.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2818125,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 28,
+    "engineRpm": 1056.0,
+    "family": "coast",
+    "firingHz": 105.6,
+    "joinStep": 2.67,
+    "rev": 0.48
+   },
+   "origin": "synthesised",
+   "peak": -5.53,
+   "says": "Curtiss D-12A on a closed throttle at 1056 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.m33.coast.064": {
+   "bus": "world",
+   "bytes": 50822,
+   "class": "engine",
+   "duration": 3.4386,
+   "file": "engines/m33/coast_064.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3386458333333335,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 38,
+    "engineRpm": 1408.0,
+    "family": "coast",
+    "firingHz": 140.8,
+    "joinStep": 0.29,
+    "rev": 0.64
+   },
+   "origin": "synthesised",
+   "peak": -6.42,
+   "says": "Curtiss D-12A on a closed throttle at 1408 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.m33.coast.085": {
+   "bus": "world",
+   "bytes": 42821,
+   "class": "engine",
+   "duration": 3.4086,
+   "file": "engines/m33/coast_085.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3085625,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 50,
+    "engineRpm": 1870.0,
+    "family": "coast",
+    "firingHz": 187.0,
+    "joinStep": 0.49,
+    "rev": 0.85
+   },
+   "origin": "synthesised",
+   "peak": -5.65,
+   "says": "Curtiss D-12A on a closed throttle at 1870 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.m33.coast.113": {
+   "bus": "world",
+   "bytes": 39382,
+   "class": "engine",
+   "duration": 3.3858,
+   "file": "engines/m33/coast_113.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.285833333333333,
+    "start": 0.1
+   },
+   "lufs": -22.98,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 66,
+    "engineRpm": 2486.0,
+    "family": "coast",
+    "firingHz": 248.6,
+    "joinStep": 0.32,
+    "rev": 1.13
+   },
+   "origin": "synthesised",
+   "peak": -6.94,
+   "says": "Curtiss D-12A on a closed throttle at 2486 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.m33.motor.005": {
+   "bus": "world",
+   "bytes": 93805,
+   "class": "engine",
+   "duration": 4.5636,
+   "file": "engines/m33/motor_005.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.4636458333333335,
+    "start": 0.1
+   },
+   "lufs": -26.01,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 4,
+    "engineRpm": 110.0,
+    "family": "motor",
+    "joinStep": 0.09,
+    "rev": 0.05
+   },
+   "origin": "synthesised",
+   "peak": -3.4,
+   "says": "Curtiss D-12A turned without firing at 110 rpm (the starter, the run-down): compression puffs and valve gear",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev while craft.engine is false or craft.starting is true"
+  },
+  "eng.m33.motor.011": {
+   "bus": "world",
+   "bytes": 103169,
+   "class": "engine",
+   "duration": 4.6628,
+   "file": "engines/m33/motor_011.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.5628125,
+    "start": 0.1
+   },
+   "lufs": -25.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 9,
+    "engineRpm": 242.0,
+    "family": "motor",
+    "joinStep": 0.02,
+    "rev": 0.11
+   },
+   "origin": "synthesised",
+   "peak": -6.29,
+   "says": "Curtiss D-12A turned without firing at 242 rpm (the starter, the run-down): compression puffs and valve gear",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev while craft.engine is false or craft.starting is true"
+  },
+  "eng.m33.motor.022": {
+   "bus": "world",
+   "bytes": 104827,
+   "class": "engine",
+   "duration": 4.6628,
+   "file": "engines/m33/motor_022.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.5628125,
+    "start": 0.1
+   },
+   "lufs": -26.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 18,
+    "engineRpm": 484.0,
+    "family": "motor",
+    "joinStep": 0.24,
+    "rev": 0.22
+   },
+   "origin": "synthesised",
+   "peak": -9.57,
+   "says": "Curtiss D-12A turned without firing at 484 rpm (the starter, the run-down): compression puffs and valve gear",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev while craft.engine is false or craft.starting is true"
+  },
+  "eng.m33.motor.044": {
+   "bus": "world",
+   "bytes": 95439,
+   "class": "engine",
+   "duration": 4.5388,
+   "file": "engines/m33/motor_044.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.438833333333333,
+    "start": 0.1
+   },
+   "lufs": -26.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 35,
+    "engineRpm": 968.0,
+    "family": "motor",
+    "joinStep": 0.09,
+    "rev": 0.44
+   },
+   "origin": "synthesised",
+   "peak": -9.32,
+   "says": "Curtiss D-12A turned without firing at 968 rpm (the starter, the run-down): compression puffs and valve gear",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev while craft.engine is false or craft.starting is true"
+  },
+  "eng.m33.prop.011": {
+   "bus": "world",
+   "bytes": 24887,
+   "class": "propeller",
+   "duration": 3.4231,
+   "file": "engines/m33/prop_011.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3231458333333332,
+    "start": 0.1
+   },
+   "lufs": -22.98,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 8.07,
+    "family": "prop",
+    "joinStep": 0.23,
+    "propRpm": 242.0,
+    "rev": 0.11,
+    "tipMach": 0.084,
+    "turns": 13
+   },
+   "origin": "synthesised",
+   "peak": -8.51,
+   "says": "the Macchi M.33's two-bladed propeller at 242 rpm: blade rate 8.1 a second, tips at Mach 0.08 at rest",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.m33.prop.015": {
+   "bus": "world",
+   "bytes": 25143,
+   "class": "propeller",
+   "duration": 3.4727,
+   "file": "engines/m33/prop_015.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.372729166666667,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 11.0,
+    "family": "prop",
+    "joinStep": 0.07,
+    "propRpm": 330.0,
+    "rev": 0.15,
+    "tipMach": 0.115,
+    "turns": 18
+   },
+   "origin": "synthesised",
+   "peak": -8.09,
+   "says": "the Macchi M.33's two-bladed propeller at 330 rpm: blade rate 11.0 a second, tips at Mach 0.11 at rest",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.m33.prop.020": {
+   "bus": "world",
+   "bytes": 24950,
+   "class": "propeller",
+   "duration": 3.3364,
+   "file": "engines/m33/prop_020.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2363541666666666,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 14.67,
+    "family": "prop",
+    "joinStep": 0.08,
+    "propRpm": 440.0,
+    "rev": 0.2,
+    "tipMach": 0.153,
+    "turns": 23
+   },
+   "origin": "synthesised",
+   "peak": -8.87,
+   "says": "the Macchi M.33's two-bladed propeller at 440 rpm: blade rate 14.7 a second, tips at Mach 0.15 at rest",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.m33.prop.027": {
+   "bus": "world",
+   "bytes": 26304,
+   "class": "propeller",
+   "duration": 3.4323,
+   "file": "engines/m33/prop_027.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.332333333333333,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 19.8,
+    "family": "prop",
+    "joinStep": 0.05,
+    "propRpm": 594.0,
+    "rev": 0.27,
+    "tipMach": 0.207,
+    "turns": 32
+   },
+   "origin": "synthesised",
+   "peak": -8.75,
+   "says": "the Macchi M.33's two-bladed propeller at 594 rpm: blade rate 19.8 a second, tips at Mach 0.21 at rest",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.m33.prop.036": {
+   "bus": "world",
+   "bytes": 27629,
+   "class": "propeller",
+   "duration": 3.3818,
+   "file": "engines/m33/prop_036.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2818125,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 26.4,
+    "family": "prop",
+    "joinStep": 1.01,
+    "propRpm": 792.0,
+    "rev": 0.36,
+    "tipMach": 0.276,
+    "turns": 42
+   },
+   "origin": "synthesised",
+   "peak": -8.58,
+   "says": "the Macchi M.33's two-bladed propeller at 792 rpm: blade rate 26.4 a second, tips at Mach 0.28 at rest",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.m33.prop.048": {
+   "bus": "world",
+   "bytes": 28272,
+   "class": "propeller",
+   "duration": 3.3818,
+   "file": "engines/m33/prop_048.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2818125,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 35.2,
+    "family": "prop",
+    "joinStep": 1.16,
+    "propRpm": 1056.0,
+    "rev": 0.48,
+    "tipMach": 0.368,
+    "turns": 56
+   },
+   "origin": "synthesised",
+   "peak": -8.26,
+   "says": "the Macchi M.33's two-bladed propeller at 1056 rpm: blade rate 35.2 a second, tips at Mach 0.37 at rest",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.m33.prop.064": {
+   "bus": "world",
+   "bytes": 29031,
+   "class": "propeller",
+   "duration": 3.396,
+   "file": "engines/m33/prop_064.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2960208333333334,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 46.93,
+    "family": "prop",
+    "joinStep": 0.63,
+    "propRpm": 1408.0,
+    "rev": 0.64,
+    "tipMach": 0.49,
+    "turns": 75
+   },
+   "origin": "synthesised",
+   "peak": -8.24,
+   "says": "the Macchi M.33's two-bladed propeller at 1408 rpm: blade rate 46.9 a second, tips at Mach 0.49 at rest",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.m33.prop.085": {
+   "bus": "world",
+   "bytes": 28529,
+   "class": "propeller",
+   "duration": 3.4086,
+   "file": "engines/m33/prop_085.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3085625,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 62.33,
+    "family": "prop",
+    "joinStep": 0.91,
+    "propRpm": 1870.0,
+    "rev": 0.85,
+    "tipMach": 0.651,
+    "turns": 100
+   },
+   "origin": "synthesised",
+   "peak": -8.44,
+   "says": "the Macchi M.33's two-bladed propeller at 1870 rpm: blade rate 62.3 a second, tips at Mach 0.65 at rest",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.m33.prop.113": {
+   "bus": "world",
+   "bytes": 28213,
+   "class": "propeller",
+   "duration": 3.41,
+   "file": "engines/m33/prop_113.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3099791666666665,
+    "start": 0.1
+   },
+   "lufs": -23.02,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 82.87,
+    "family": "prop",
+    "joinStep": 0.32,
+    "propRpm": 2486.0,
+    "rev": 1.13,
+    "tipMach": 0.865,
+    "turns": 133
+   },
+   "origin": "synthesised",
+   "peak": -8.33,
+   "says": "the Macchi M.33's two-bladed propeller at 2486 rpm: blade rate 82.9 a second, tips at Mach 0.87 at rest",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.m33.pull.011": {
+   "bus": "world",
+   "bytes": 102304,
+   "class": "engine",
+   "duration": 4.6628,
+   "file": "engines/m33/pull_011.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.5628125,
+    "start": 0.1
+   },
+   "lufs": -25.25,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 9,
+    "engineRpm": 242.0,
+    "family": "pull",
+    "firingHz": 24.2,
+    "joinStep": 1.05,
+    "rev": 0.11
+   },
+   "origin": "synthesised",
+   "peak": -1.02,
+   "says": "Curtiss D-12A under load at 242 rpm: the exhaust of twelve cylinders through open stubs, firing at 24 a second",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.m33.pull.015": {
+   "bus": "world",
+   "bytes": 101496,
+   "class": "engine",
+   "duration": 4.5636,
+   "file": "engines/m33/pull_015.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.4636458333333335,
+    "start": 0.1
+   },
+   "lufs": -24.69,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 12,
+    "engineRpm": 330.0,
+    "family": "pull",
+    "firingHz": 33.0,
+    "joinStep": 0.1,
+    "rev": 0.15
+   },
+   "origin": "synthesised",
+   "peak": -1.07,
+   "says": "Curtiss D-12A under load at 330 rpm: the exhaust of twelve cylinders through open stubs, firing at 33 a second",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.m33.pull.020": {
+   "bus": "world",
+   "bytes": 102578,
+   "class": "engine",
+   "duration": 4.5636,
+   "file": "engines/m33/pull_020.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.4636458333333335,
+    "start": 0.1
+   },
+   "lufs": -23.33,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 16,
+    "engineRpm": 440.0,
+    "family": "pull",
+    "firingHz": 44.0,
+    "joinStep": 0.27,
+    "rev": 0.2
+   },
+   "origin": "synthesised",
+   "peak": -0.95,
+   "says": "Curtiss D-12A under load at 440 rpm: the exhaust of twelve cylinders through open stubs, firing at 44 a second",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.m33.pull.027": {
+   "bus": "world",
+   "bytes": 103879,
+   "class": "engine",
+   "duration": 4.6444,
+   "file": "engines/m33/pull_027.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.5444375,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 22,
+    "engineRpm": 594.0,
+    "family": "pull",
+    "firingHz": 59.4,
+    "joinStep": 0.12,
+    "rev": 0.27
+   },
+   "origin": "synthesised",
+   "peak": -2.43,
+   "says": "Curtiss D-12A under load at 594 rpm: the exhaust of twelve cylinders through open stubs, firing at 59 a second",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.m33.pull.036": {
+   "bus": "world",
+   "bytes": 74836,
+   "class": "engine",
+   "duration": 3.3818,
+   "file": "engines/m33/pull_036.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2818125,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 21,
+    "engineRpm": 792.0,
+    "family": "pull",
+    "firingHz": 79.2,
+    "joinStep": 0.23,
+    "rev": 0.36
+   },
+   "origin": "synthesised",
+   "peak": -2.0,
+   "says": "Curtiss D-12A under load at 792 rpm: the exhaust of twelve cylinders through open stubs, firing at 79 a second",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.m33.pull.048": {
+   "bus": "world",
+   "bytes": 72489,
+   "class": "engine",
+   "duration": 3.3818,
+   "file": "engines/m33/pull_048.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2818125,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 28,
+    "engineRpm": 1056.0,
+    "family": "pull",
+    "firingHz": 105.6,
+    "joinStep": 0.59,
+    "rev": 0.48
+   },
+   "origin": "synthesised",
+   "peak": -3.67,
+   "says": "Curtiss D-12A under load at 1056 rpm: the exhaust of twelve cylinders through open stubs, firing at 106 a second",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.m33.pull.064": {
+   "bus": "world",
+   "bytes": 66578,
+   "class": "engine",
+   "duration": 3.4386,
+   "file": "engines/m33/pull_064.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3386458333333335,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 38,
+    "engineRpm": 1408.0,
+    "family": "pull",
+    "firingHz": 140.8,
+    "joinStep": 0.4,
+    "rev": 0.64
+   },
+   "origin": "synthesised",
+   "peak": -5.62,
+   "says": "Curtiss D-12A under load at 1408 rpm: the exhaust of twelve cylinders through open stubs, firing at 141 a second",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.m33.pull.085": {
+   "bus": "world",
+   "bytes": 56950,
+   "class": "engine",
+   "duration": 3.4086,
+   "file": "engines/m33/pull_085.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3085625,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 50,
+    "engineRpm": 1870.0,
+    "family": "pull",
+    "firingHz": 187.0,
+    "joinStep": 1.82,
+    "rev": 0.85
+   },
+   "origin": "synthesised",
+   "peak": -5.38,
+   "says": "Curtiss D-12A under load at 1870 rpm: the exhaust of twelve cylinders through open stubs, firing at 187 a second",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.m33.pull.113": {
+   "bus": "world",
+   "bytes": 49784,
+   "class": "engine",
+   "duration": 3.3858,
+   "file": "engines/m33/pull_113.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.285833333333333,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 66,
+    "engineRpm": 2486.0,
+    "family": "pull",
+    "firingHz": 248.6,
+    "joinStep": 1.83,
+    "rev": 1.13
+   },
+   "origin": "synthesised",
+   "peak": -7.75,
+   "says": "Curtiss D-12A under load at 2486 rpm: the exhaust of twelve cylinders through open stubs, firing at 249 a second",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.m33.starter": {
+   "bus": "world",
+   "bytes": 5956,
+   "class": "engine",
+   "duration": 2.2,
+   "file": "engines/m33/starter.ogg",
+   "group": "engine:m33",
+   "kind": "approximation",
+   "lufs": -25.57,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "family": "shot",
+    "rev": 0.11,
+    "seconds": 2.2
+   },
+   "origin": "synthesised",
+   "peak": -0.94,
+   "says": "the start by hand: the knock of the crank engaging and leaving (2.2 s, the length of prompt 04's starter)",
+   "source": "synthesised from the mechanics of the Curtiss D-12A (Macchi M.33); not a recording",
+   "when": "craft:engine { state: 'starting' }"
+  },
+  "eng.mc72.catch": {
+   "bus": "world",
+   "bytes": 22259,
+   "class": "engine",
+   "duration": 1.1,
+   "file": "engines/mc72/catch.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "lufs": -20.35,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "engineRpm": 495.0,
+    "family": "shot",
+    "rev": 0.15
+   },
+   "origin": "synthesised",
+   "peak": -1.03,
+   "says": "the Fiat AS.6 catching: the first cylinders fire unevenly and gather to tick-over",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "craft:engine { state: 'on' }"
+  },
+  "eng.mc72.charge.027": {
+   "bus": "world",
+   "bytes": 31702,
+   "class": "engine",
+   "duration": 3.4323,
+   "file": "engines/mc72/charge_027.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.332333333333333,
+    "start": 0.1
+   },
+   "lufs": -25.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "engineRpm": 891.0,
+    "family": "charge",
+    "impellerHz": 76.5,
+    "joinStep": 0.05,
+    "rev": 0.27,
+    "turns": 48,
+    "vaneHz": 1223.9
+   },
+   "origin": "synthesised",
+   "peak": -15.48,
+   "says": "the Fiat AS.6's supercharger at 891 engine rpm: impeller 4590 rpm, vane tone 1224 Hz",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev and craft.load (the supercharger)"
+  },
+  "eng.mc72.charge.036": {
+   "bus": "world",
+   "bytes": 30853,
+   "class": "engine",
+   "duration": 3.3818,
+   "file": "engines/mc72/charge_036.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2818125,
+    "start": 0.1
+   },
+   "lufs": -25.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "engineRpm": 1188.0,
+    "family": "charge",
+    "impellerHz": 102.0,
+    "joinStep": 0.35,
+    "rev": 0.36,
+    "turns": 63,
+    "vaneHz": 1632.1
+   },
+   "origin": "synthesised",
+   "peak": -15.36,
+   "says": "the Fiat AS.6's supercharger at 1188 engine rpm: impeller 6120 rpm, vane tone 1632 Hz",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev and craft.load (the supercharger)"
+  },
+  "eng.mc72.charge.048": {
+   "bus": "world",
+   "bytes": 28797,
+   "class": "engine",
+   "duration": 3.3818,
+   "file": "engines/mc72/charge_048.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2818125,
+    "start": 0.1
+   },
+   "lufs": -26.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "engineRpm": 1584.0,
+    "family": "charge",
+    "impellerHz": 136.0,
+    "joinStep": 0.94,
+    "rev": 0.48,
+    "turns": 84,
+    "vaneHz": 2176.1
+   },
+   "origin": "synthesised",
+   "peak": -16.57,
+   "says": "the Fiat AS.6's supercharger at 1584 engine rpm: impeller 8160 rpm, vane tone 2176 Hz",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev and craft.load (the supercharger)"
+  },
+  "eng.mc72.charge.064": {
+   "bus": "world",
+   "bytes": 27649,
+   "class": "engine",
+   "duration": 3.4102,
+   "file": "engines/mc72/charge_064.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.310229166666667,
+    "start": 0.1
+   },
+   "lufs": -26.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "engineRpm": 2112.0,
+    "family": "charge",
+    "impellerHz": 181.3,
+    "joinStep": 0.23,
+    "rev": 0.64,
+    "turns": 113,
+    "vaneHz": 2901.4
+   },
+   "origin": "synthesised",
+   "peak": -16.61,
+   "says": "the Fiat AS.6's supercharger at 2112 engine rpm: impeller 10880 rpm, vane tone 2901 Hz",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev and craft.load (the supercharger)"
+  },
+  "eng.mc72.charge.085": {
+   "bus": "world",
+   "bytes": 28476,
+   "class": "engine",
+   "duration": 3.4086,
+   "file": "engines/mc72/charge_085.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3085625,
+    "start": 0.1
+   },
+   "lufs": -26.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "engineRpm": 2805.0,
+    "family": "charge",
+    "impellerHz": 240.8,
+    "joinStep": 0.55,
+    "rev": 0.85,
+    "turns": 150,
+    "vaneHz": 3853.4
+   },
+   "origin": "synthesised",
+   "peak": -16.92,
+   "says": "the Fiat AS.6's supercharger at 2805 engine rpm: impeller 14450 rpm, vane tone 3853 Hz",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev and craft.load (the supercharger)"
+  },
+  "eng.mc72.charge.113": {
+   "bus": "world",
+   "bytes": 31800,
+   "class": "engine",
+   "duration": 3.4019,
+   "file": "engines/mc72/charge_113.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3019375,
+    "start": 0.1
+   },
+   "lufs": -26.01,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "engineRpm": 3729.0,
+    "family": "charge",
+    "impellerHz": 320.2,
+    "joinStep": 0.82,
+    "rev": 1.13,
+    "turns": 199,
+    "vaneHz": 5122.5
+   },
+   "origin": "synthesised",
+   "peak": -16.33,
+   "says": "the Fiat AS.6's supercharger at 3729 engine rpm: impeller 19210 rpm, vane tone 5123 Hz",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev and craft.load (the supercharger)"
+  },
+  "eng.mc72.coast.015": {
+   "bus": "world",
+   "bytes": 98938,
+   "class": "engine",
+   "duration": 4.5636,
+   "file": "engines/mc72/coast_015.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.4636458333333335,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 18,
+    "engineRpm": 495.0,
+    "family": "coast",
+    "firingHz": 49.5,
+    "joinStep": 0.32,
+    "rev": 0.15
+   },
+   "origin": "synthesised",
+   "peak": -2.11,
+   "says": "Fiat AS.6 on a closed throttle at 495 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.mc72.coast.020": {
+   "bus": "world",
+   "bytes": 93061,
+   "class": "engine",
+   "duration": 4.5636,
+   "file": "engines/mc72/coast_020.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.4636458333333335,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 24,
+    "engineRpm": 660.0,
+    "family": "coast",
+    "firingHz": 66.0,
+    "joinStep": 0.19,
+    "rev": 0.2
+   },
+   "origin": "synthesised",
+   "peak": -2.03,
+   "says": "Fiat AS.6 on a closed throttle at 660 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.mc72.coast.027": {
+   "bus": "world",
+   "bytes": 85328,
+   "class": "engine",
+   "duration": 4.6444,
+   "file": "engines/mc72/coast_027.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.5444375,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 33,
+    "engineRpm": 891.0,
+    "family": "coast",
+    "firingHz": 89.1,
+    "joinStep": 0.07,
+    "rev": 0.27
+   },
+   "origin": "synthesised",
+   "peak": -4.77,
+   "says": "Fiat AS.6 on a closed throttle at 891 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.mc72.coast.036": {
+   "bus": "world",
+   "bytes": 53792,
+   "class": "engine",
+   "duration": 3.4323,
+   "file": "engines/mc72/coast_036.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.332333333333333,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 32,
+    "engineRpm": 1188.0,
+    "family": "coast",
+    "firingHz": 118.8,
+    "joinStep": 0.19,
+    "rev": 0.36
+   },
+   "origin": "synthesised",
+   "peak": -4.68,
+   "says": "Fiat AS.6 on a closed throttle at 1188 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.mc72.coast.048": {
+   "bus": "world",
+   "bytes": 46536,
+   "class": "engine",
+   "duration": 3.3818,
+   "file": "engines/mc72/coast_048.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2818125,
+    "start": 0.1
+   },
+   "lufs": -22.98,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 42,
+    "engineRpm": 1584.0,
+    "family": "coast",
+    "firingHz": 158.4,
+    "joinStep": 0.53,
+    "rev": 0.48
+   },
+   "origin": "synthesised",
+   "peak": -6.28,
+   "says": "Fiat AS.6 on a closed throttle at 1584 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.mc72.coast.064": {
+   "bus": "world",
+   "bytes": 39778,
+   "class": "engine",
+   "duration": 3.3818,
+   "file": "engines/mc72/coast_064.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2818125,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 56,
+    "engineRpm": 2112.0,
+    "family": "coast",
+    "firingHz": 211.2,
+    "joinStep": 0.18,
+    "rev": 0.64
+   },
+   "origin": "synthesised",
+   "peak": -4.31,
+   "says": "Fiat AS.6 on a closed throttle at 2112 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.mc72.coast.085": {
+   "bus": "world",
+   "bytes": 38281,
+   "class": "engine",
+   "duration": 3.4086,
+   "file": "engines/mc72/coast_085.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3085625,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 75,
+    "engineRpm": 2805.0,
+    "family": "coast",
+    "firingHz": 280.5,
+    "joinStep": 0.48,
+    "rev": 0.85
+   },
+   "origin": "synthesised",
+   "peak": -8.05,
+   "says": "Fiat AS.6 on a closed throttle at 2805 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.mc72.coast.113": {
+   "bus": "world",
+   "bytes": 37358,
+   "class": "engine",
+   "duration": 3.3858,
+   "file": "engines/mc72/coast_113.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.285833333333333,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 99,
+    "engineRpm": 3729.0,
+    "family": "coast",
+    "firingHz": 372.9,
+    "joinStep": 0.99,
+    "rev": 1.13
+   },
+   "origin": "synthesised",
+   "peak": -6.94,
+   "says": "Fiat AS.6 on a closed throttle at 3729 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.mc72.cross.020": {
+   "bus": "world",
+   "bytes": 49159,
+   "class": "propeller",
+   "duration": 3.4308,
+   "file": "engines/mc72/cross_020.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3307708333333332,
+    "start": 0.1
+   },
+   "lufs": -23.69,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "crossHz": 26.0,
+    "family": "cross",
+    "joinStep": 0.04,
+    "propRpm": 390.0,
+    "rev": 0.2,
+    "turns": 21
+   },
+   "origin": "synthesised",
+   "peak": -0.95,
+   "says": "the M.C.72's two propellers passing each other at 390 rpm: 26 crossings a second",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rpm (the two propellers' blades crossing)"
+  },
+  "eng.mc72.cross.027": {
+   "bus": "world",
+   "bytes": 49784,
+   "class": "propeller",
+   "duration": 3.3909,
+   "file": "engines/mc72/cross_027.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.290875,
+    "start": 0.1
+   },
+   "lufs": -22.98,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "crossHz": 35.1,
+    "family": "cross",
+    "joinStep": 0.44,
+    "propRpm": 526.5,
+    "rev": 0.27,
+    "turns": 28
+   },
+   "origin": "synthesised",
+   "peak": -1.83,
+   "says": "the M.C.72's two propellers passing each other at 526 rpm: 35 crossings a second",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rpm (the two propellers' blades crossing)"
+  },
+  "eng.mc72.cross.036": {
+   "bus": "world",
+   "bytes": 49975,
+   "class": "propeller",
+   "duration": 3.3624,
+   "file": "engines/mc72/cross_036.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.262395833333333,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "crossHz": 46.8,
+    "family": "cross",
+    "joinStep": 0.2,
+    "propRpm": 702.0,
+    "rev": 0.36,
+    "turns": 37
+   },
+   "origin": "synthesised",
+   "peak": -2.05,
+   "says": "the M.C.72's two propellers passing each other at 702 rpm: 47 crossings a second",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rpm (the two propellers' blades crossing)"
+  },
+  "eng.mc72.cross.048": {
+   "bus": "world",
+   "bytes": 51144,
+   "class": "propeller",
+   "duration": 3.4051,
+   "file": "engines/mc72/cross_048.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.305125,
+    "start": 0.1
+   },
+   "lufs": -23.01,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "crossHz": 62.4,
+    "family": "cross",
+    "joinStep": 0.15,
+    "propRpm": 936.0,
+    "rev": 0.48,
+    "turns": 50
+   },
+   "origin": "synthesised",
+   "peak": -2.13,
+   "says": "the M.C.72's two propellers passing each other at 936 rpm: 62 crossings a second",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rpm (the two propellers' blades crossing)"
+  },
+  "eng.mc72.cross.064": {
+   "bus": "world",
+   "bytes": 52923,
+   "class": "propeller",
+   "duration": 3.4211,
+   "file": "engines/mc72/cross_064.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3211458333333335,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "crossHz": 83.2,
+    "family": "cross",
+    "joinStep": 0.23,
+    "propRpm": 1248.0,
+    "rev": 0.64,
+    "turns": 67
+   },
+   "origin": "synthesised",
+   "peak": -2.5,
+   "says": "the M.C.72's two propellers passing each other at 1248 rpm: 83 crossings a second",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rpm (the two propellers' blades crossing)"
+  },
+  "eng.mc72.cross.085": {
+   "bus": "world",
+   "bytes": 52037,
+   "class": "propeller",
+   "duration": 3.3855,
+   "file": "engines/mc72/cross_085.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2855208333333334,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "crossHz": 110.5,
+    "family": "cross",
+    "joinStep": 0.44,
+    "propRpm": 1657.5,
+    "rev": 0.85,
+    "turns": 88
+   },
+   "origin": "synthesised",
+   "peak": -2.49,
+   "says": "the M.C.72's two propellers passing each other at 1658 rpm: 110 crossings a second",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rpm (the two propellers' blades crossing)"
+  },
+  "eng.mc72.cross.113": {
+   "bus": "world",
+   "bytes": 51675,
+   "class": "propeller",
+   "duration": 3.4131,
+   "file": "engines/mc72/cross_113.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3130625,
+    "start": 0.1
+   },
+   "lufs": -23.01,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "crossHz": 146.9,
+    "family": "cross",
+    "joinStep": 0.02,
+    "propRpm": 2203.5,
+    "rev": 1.13,
+    "turns": 118
+   },
+   "origin": "synthesised",
+   "peak": -3.03,
+   "says": "the M.C.72's two propellers passing each other at 2204 rpm: 147 crossings a second",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rpm (the two propellers' blades crossing)"
+  },
+  "eng.mc72.motor.005": {
+   "bus": "world",
+   "bytes": 98901,
+   "class": "engine",
+   "duration": 4.5636,
+   "file": "engines/mc72/motor_005.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.4636458333333335,
+    "start": 0.1
+   },
+   "lufs": -26.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 6,
+    "engineRpm": 165.0,
+    "family": "motor",
+    "joinStep": 0.01,
+    "rev": 0.05
+   },
+   "origin": "synthesised",
+   "peak": -6.21,
+   "says": "Fiat AS.6 turned without firing at 165 rpm (the starter, the run-down): compression puffs and valve gear",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev while craft.engine is false or craft.starting is true"
+  },
+  "eng.mc72.motor.011": {
+   "bus": "world",
+   "bytes": 102299,
+   "class": "engine",
+   "duration": 4.4975,
+   "file": "engines/mc72/motor_011.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.397520833333333,
+    "start": 0.1
+   },
+   "lufs": -26.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 13,
+    "engineRpm": 363.0,
+    "family": "motor",
+    "joinStep": 0.01,
+    "rev": 0.11
+   },
+   "origin": "synthesised",
+   "peak": -9.03,
+   "says": "Fiat AS.6 turned without firing at 363 rpm (the starter, the run-down): compression puffs and valve gear",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev while craft.engine is false or craft.starting is true"
+  },
+  "eng.mc72.motor.022": {
+   "bus": "world",
+   "bytes": 101335,
+   "class": "engine",
+   "duration": 4.6628,
+   "file": "engines/mc72/motor_022.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.5628125,
+    "start": 0.1
+   },
+   "lufs": -26.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 27,
+    "engineRpm": 726.0,
+    "family": "motor",
+    "joinStep": 0.06,
+    "rev": 0.22
+   },
+   "origin": "synthesised",
+   "peak": -11.25,
+   "says": "Fiat AS.6 turned without firing at 726 rpm (the starter, the run-down): compression puffs and valve gear",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev while craft.engine is false or craft.starting is true"
+  },
+  "eng.mc72.motor.044": {
+   "bus": "world",
+   "bytes": 87464,
+   "class": "engine",
+   "duration": 4.5802,
+   "file": "engines/mc72/motor_044.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.480166666666666,
+    "start": 0.1
+   },
+   "lufs": -26.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 53,
+    "engineRpm": 1452.0,
+    "family": "motor",
+    "joinStep": 0.12,
+    "rev": 0.44
+   },
+   "origin": "synthesised",
+   "peak": -12.72,
+   "says": "Fiat AS.6 turned without firing at 1452 rpm (the starter, the run-down): compression puffs and valve gear",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev while craft.engine is false or craft.starting is true"
+  },
+  "eng.mc72.prop.011": {
+   "bus": "world",
+   "bytes": 23943,
+   "class": "propeller",
+   "duration": 3.2769,
+   "file": "engines/mc72/prop_011.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.1769166666666666,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 7.15,
+    "family": "prop",
+    "joinStep": 0.07,
+    "propRpm": 214.5,
+    "rev": 0.11,
+    "tipMach": 0.085,
+    "turns": 11
+   },
+   "origin": "synthesised",
+   "peak": -8.38,
+   "says": "the Macchi-Castoldi M.C.72's two-bladed propeller at 214 rpm: blade rate 7.2 a second, tips at Mach 0.08 at rest",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.mc72.prop.015": {
+   "bus": "world",
+   "bytes": 25295,
+   "class": "propeller",
+   "duration": 3.482,
+   "file": "engines/mc72/prop_015.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.382041666666667,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 9.75,
+    "family": "prop",
+    "joinStep": 0.28,
+    "propRpm": 292.5,
+    "rev": 0.15,
+    "tipMach": 0.116,
+    "turns": 16
+   },
+   "origin": "synthesised",
+   "peak": -8.46,
+   "says": "the Macchi-Castoldi M.C.72's two-bladed propeller at 292 rpm: blade rate 9.8 a second, tips at Mach 0.12 at rest",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.mc72.prop.020": {
+   "bus": "world",
+   "bytes": 25084,
+   "class": "propeller",
+   "duration": 3.4308,
+   "file": "engines/mc72/prop_020.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3307708333333332,
+    "start": 0.1
+   },
+   "lufs": -22.98,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 13.0,
+    "family": "prop",
+    "joinStep": 0.7,
+    "propRpm": 390.0,
+    "rev": 0.2,
+    "tipMach": 0.154,
+    "turns": 21
+   },
+   "origin": "synthesised",
+   "peak": -6.55,
+   "says": "the Macchi-Castoldi M.C.72's two-bladed propeller at 390 rpm: blade rate 13.0 a second, tips at Mach 0.15 at rest",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.mc72.prop.027": {
+   "bus": "world",
+   "bytes": 25783,
+   "class": "propeller",
+   "duration": 3.3909,
+   "file": "engines/mc72/prop_027.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.290875,
+    "start": 0.1
+   },
+   "lufs": -22.98,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 17.55,
+    "family": "prop",
+    "joinStep": 0.39,
+    "propRpm": 526.5,
+    "rev": 0.27,
+    "tipMach": 0.208,
+    "turns": 28
+   },
+   "origin": "synthesised",
+   "peak": -8.07,
+   "says": "the Macchi-Castoldi M.C.72's two-bladed propeller at 526 rpm: blade rate 17.6 a second, tips at Mach 0.21 at rest",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.mc72.prop.036": {
+   "bus": "world",
+   "bytes": 26485,
+   "class": "propeller",
+   "duration": 3.3624,
+   "file": "engines/mc72/prop_036.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.262395833333333,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 23.4,
+    "family": "prop",
+    "joinStep": 0.02,
+    "propRpm": 702.0,
+    "rev": 0.36,
+    "tipMach": 0.278,
+    "turns": 37
+   },
+   "origin": "synthesised",
+   "peak": -7.89,
+   "says": "the Macchi-Castoldi M.C.72's two-bladed propeller at 702 rpm: blade rate 23.4 a second, tips at Mach 0.28 at rest",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.mc72.prop.048": {
+   "bus": "world",
+   "bytes": 27987,
+   "class": "propeller",
+   "duration": 3.4051,
+   "file": "engines/mc72/prop_048.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.305125,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 31.2,
+    "family": "prop",
+    "joinStep": 0.31,
+    "propRpm": 936.0,
+    "rev": 0.48,
+    "tipMach": 0.37,
+    "turns": 50
+   },
+   "origin": "synthesised",
+   "peak": -8.32,
+   "says": "the Macchi-Castoldi M.C.72's two-bladed propeller at 936 rpm: blade rate 31.2 a second, tips at Mach 0.37 at rest",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.mc72.prop.064": {
+   "bus": "world",
+   "bytes": 29923,
+   "class": "propeller",
+   "duration": 3.4211,
+   "file": "engines/mc72/prop_064.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3211458333333335,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 41.6,
+    "family": "prop",
+    "joinStep": 0.73,
+    "propRpm": 1248.0,
+    "rev": 0.64,
+    "tipMach": 0.493,
+    "turns": 67
+   },
+   "origin": "synthesised",
+   "peak": -7.56,
+   "says": "the Macchi-Castoldi M.C.72's two-bladed propeller at 1248 rpm: blade rate 41.6 a second, tips at Mach 0.49 at rest",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.mc72.prop.085": {
+   "bus": "world",
+   "bytes": 28144,
+   "class": "propeller",
+   "duration": 3.3855,
+   "file": "engines/mc72/prop_085.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2855208333333334,
+    "start": 0.1
+   },
+   "lufs": -23.01,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 55.25,
+    "family": "prop",
+    "joinStep": 0.75,
+    "propRpm": 1657.5,
+    "rev": 0.85,
+    "tipMach": 0.655,
+    "turns": 88
+   },
+   "origin": "synthesised",
+   "peak": -8.06,
+   "says": "the Macchi-Castoldi M.C.72's two-bladed propeller at 1658 rpm: blade rate 55.2 a second, tips at Mach 0.66 at rest",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.mc72.prop.113": {
+   "bus": "world",
+   "bytes": 27680,
+   "class": "propeller",
+   "duration": 3.4131,
+   "file": "engines/mc72/prop_113.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3130625,
+    "start": 0.1
+   },
+   "lufs": -23.01,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 73.45,
+    "family": "prop",
+    "joinStep": 0.21,
+    "propRpm": 2203.5,
+    "rev": 1.13,
+    "tipMach": 0.871,
+    "turns": 118
+   },
+   "origin": "synthesised",
+   "peak": -7.74,
+   "says": "the Macchi-Castoldi M.C.72's two-bladed propeller at 2204 rpm: blade rate 73.5 a second, tips at Mach 0.87 at rest",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.mc72.pull.011": {
+   "bus": "world",
+   "bytes": 103573,
+   "class": "engine",
+   "duration": 4.4975,
+   "file": "engines/mc72/pull_011.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.397520833333333,
+    "start": 0.1
+   },
+   "lufs": -25.16,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 13,
+    "engineRpm": 363.0,
+    "family": "pull",
+    "firingHz": 36.3,
+    "joinStep": 0.02,
+    "rev": 0.11
+   },
+   "origin": "synthesised",
+   "peak": -0.78,
+   "says": "Fiat AS.6 under load at 363 rpm: the exhaust of twelve cylinders through open stubs, firing at 36 a second",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.mc72.pull.015": {
+   "bus": "world",
+   "bytes": 104254,
+   "class": "engine",
+   "duration": 4.5636,
+   "file": "engines/mc72/pull_015.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.4636458333333335,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 18,
+    "engineRpm": 495.0,
+    "family": "pull",
+    "firingHz": 49.5,
+    "joinStep": 0.02,
+    "rev": 0.15
+   },
+   "origin": "synthesised",
+   "peak": -1.94,
+   "says": "Fiat AS.6 under load at 495 rpm: the exhaust of twelve cylinders through open stubs, firing at 50 a second",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.mc72.pull.020": {
+   "bus": "world",
+   "bytes": 102625,
+   "class": "engine",
+   "duration": 4.5636,
+   "file": "engines/mc72/pull_020.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.4636458333333335,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 24,
+    "engineRpm": 660.0,
+    "family": "pull",
+    "firingHz": 66.0,
+    "joinStep": 2.12,
+    "rev": 0.2
+   },
+   "origin": "synthesised",
+   "peak": -3.53,
+   "says": "Fiat AS.6 under load at 660 rpm: the exhaust of twelve cylinders through open stubs, firing at 66 a second",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.mc72.pull.027": {
+   "bus": "world",
+   "bytes": 102888,
+   "class": "engine",
+   "duration": 4.6444,
+   "file": "engines/mc72/pull_027.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.5444375,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 33,
+    "engineRpm": 891.0,
+    "family": "pull",
+    "firingHz": 89.1,
+    "joinStep": 0.04,
+    "rev": 0.27
+   },
+   "origin": "synthesised",
+   "peak": -4.14,
+   "says": "Fiat AS.6 under load at 891 rpm: the exhaust of twelve cylinders through open stubs, firing at 89 a second",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.mc72.pull.036": {
+   "bus": "world",
+   "bytes": 70783,
+   "class": "engine",
+   "duration": 3.4323,
+   "file": "engines/mc72/pull_036.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.332333333333333,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 32,
+    "engineRpm": 1188.0,
+    "family": "pull",
+    "firingHz": 118.8,
+    "joinStep": 0.1,
+    "rev": 0.36
+   },
+   "origin": "synthesised",
+   "peak": -2.78,
+   "says": "Fiat AS.6 under load at 1188 rpm: the exhaust of twelve cylinders through open stubs, firing at 119 a second",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.mc72.pull.048": {
+   "bus": "world",
+   "bytes": 60903,
+   "class": "engine",
+   "duration": 3.3818,
+   "file": "engines/mc72/pull_048.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2818125,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 42,
+    "engineRpm": 1584.0,
+    "family": "pull",
+    "firingHz": 158.4,
+    "joinStep": 0.94,
+    "rev": 0.48
+   },
+   "origin": "synthesised",
+   "peak": -5.71,
+   "says": "Fiat AS.6 under load at 1584 rpm: the exhaust of twelve cylinders through open stubs, firing at 158 a second",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.mc72.pull.064": {
+   "bus": "world",
+   "bytes": 52610,
+   "class": "engine",
+   "duration": 3.3818,
+   "file": "engines/mc72/pull_064.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2818125,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 56,
+    "engineRpm": 2112.0,
+    "family": "pull",
+    "firingHz": 211.2,
+    "joinStep": 0.36,
+    "rev": 0.64
+   },
+   "origin": "synthesised",
+   "peak": -7.11,
+   "says": "Fiat AS.6 under load at 2112 rpm: the exhaust of twelve cylinders through open stubs, firing at 211 a second",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.mc72.pull.085": {
+   "bus": "world",
+   "bytes": 45078,
+   "class": "engine",
+   "duration": 3.4086,
+   "file": "engines/mc72/pull_085.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3085625,
+    "start": 0.1
+   },
+   "lufs": -22.98,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 75,
+    "engineRpm": 2805.0,
+    "family": "pull",
+    "firingHz": 280.5,
+    "joinStep": 0.67,
+    "rev": 0.85
+   },
+   "origin": "synthesised",
+   "peak": -9.26,
+   "says": "Fiat AS.6 under load at 2805 rpm: the exhaust of twelve cylinders through open stubs, firing at 280 a second",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.mc72.pull.113": {
+   "bus": "world",
+   "bytes": 38663,
+   "class": "engine",
+   "duration": 3.3858,
+   "file": "engines/mc72/pull_113.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.285833333333333,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 99,
+    "engineRpm": 3729.0,
+    "family": "pull",
+    "firingHz": 372.9,
+    "joinStep": 0.69,
+    "rev": 1.13
+   },
+   "origin": "synthesised",
+   "peak": -9.2,
+   "says": "Fiat AS.6 under load at 3729 rpm: the exhaust of twelve cylinders through open stubs, firing at 373 a second",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.mc72.starter": {
+   "bus": "world",
+   "bytes": 17345,
+   "class": "engine",
+   "duration": 2.2,
+   "file": "engines/mc72/starter.ogg",
+   "group": "engine:mc72",
+   "kind": "approximation",
+   "lufs": -23.98,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "family": "shot",
+    "rev": 0.11,
+    "seconds": 2.2
+   },
+   "origin": "synthesised",
+   "peak": -11.64,
+   "says": "the start from an air bottle: the knock of engagement and the rush of air (2.2 s, the length of prompt 04's starter)",
+   "source": "synthesised from the mechanics of the Fiat AS.6 (Macchi-Castoldi M.C.72); not a recording",
+   "when": "craft:engine { state: 'starting' }"
+  },
+  "eng.s6b.catch": {
+   "bus": "world",
+   "bytes": 24222,
+   "class": "engine",
+   "duration": 1.1,
+   "file": "engines/s6b/catch.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "lufs": -20.77,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "engineRpm": 480.0,
+    "family": "shot",
+    "rev": 0.15
+   },
+   "origin": "synthesised",
+   "peak": -1.06,
+   "says": "the Rolls-Royce R catching: the first cylinders fire unevenly and gather to tick-over",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "craft:engine { state: 'on' }"
+  },
+  "eng.s6b.charge.027": {
+   "bus": "world",
+   "bytes": 29141,
+   "class": "engine",
+   "duration": 3.3944,
+   "file": "engines/s6b/charge_027.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2944375,
+    "start": 0.1
+   },
+   "lufs": -26.01,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "engineRpm": 864.0,
+    "family": "charge",
+    "impellerHz": 113.8,
+    "joinStep": 0.63,
+    "rev": 0.27,
+    "turns": 46,
+    "vaneHz": 1820.0
+   },
+   "origin": "synthesised",
+   "peak": -15.9,
+   "says": "the Rolls-Royce R's supercharger at 864 engine rpm: impeller 6826 rpm, vane tone 1820 Hz",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev and craft.load (the supercharger)"
+  },
+  "eng.s6b.charge.036": {
+   "bus": "world",
+   "bytes": 28294,
+   "class": "engine",
+   "duration": 3.3771,
+   "file": "engines/s6b/charge_036.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.277083333333333,
+    "start": 0.1
+   },
+   "lufs": -26.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "engineRpm": 1152.0,
+    "family": "charge",
+    "impellerHz": 151.7,
+    "joinStep": 0.3,
+    "rev": 0.36,
+    "turns": 61,
+    "vaneHz": 2426.8
+   },
+   "origin": "synthesised",
+   "peak": -16.66,
+   "says": "the Rolls-Royce R's supercharger at 1152 engine rpm: impeller 9101 rpm, vane tone 2427 Hz",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev and craft.load (the supercharger)"
+  },
+  "eng.s6b.charge.048": {
+   "bus": "world",
+   "bytes": 27846,
+   "class": "engine",
+   "duration": 3.4031,
+   "file": "engines/s6b/charge_048.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.303125,
+    "start": 0.1
+   },
+   "lufs": -25.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "engineRpm": 1536.0,
+    "family": "charge",
+    "impellerHz": 202.2,
+    "joinStep": 0.81,
+    "rev": 0.48,
+    "turns": 82,
+    "vaneHz": 3235.9
+   },
+   "origin": "synthesised",
+   "peak": -16.35,
+   "says": "the Rolls-Royce R's supercharger at 1536 engine rpm: impeller 12134 rpm, vane tone 3236 Hz",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev and craft.load (the supercharger)"
+  },
+  "eng.s6b.charge.064": {
+   "bus": "world",
+   "bytes": 29026,
+   "class": "engine",
+   "duration": 3.3934,
+   "file": "engines/s6b/charge_064.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2933541666666666,
+    "start": 0.1
+   },
+   "lufs": -26.02,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "engineRpm": 2048.0,
+    "family": "charge",
+    "impellerHz": 269.7,
+    "joinStep": 0.22,
+    "rev": 0.64,
+    "turns": 109,
+    "vaneHz": 4314.6
+   },
+   "origin": "synthesised",
+   "peak": -16.61,
+   "says": "the Rolls-Royce R's supercharger at 2048 engine rpm: impeller 16179 rpm, vane tone 4315 Hz",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev and craft.load (the supercharger)"
+  },
+  "eng.s6b.charge.085": {
+   "bus": "world",
+   "bytes": 31418,
+   "class": "engine",
+   "duration": 3.3985,
+   "file": "engines/s6b/charge_085.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2985208333333333,
+    "start": 0.1
+   },
+   "lufs": -26.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "engineRpm": 2720.0,
+    "family": "charge",
+    "impellerHz": 358.1,
+    "joinStep": 0.66,
+    "rev": 0.85,
+    "turns": 145,
+    "vaneHz": 5730.1
+   },
+   "origin": "synthesised",
+   "peak": -16.94,
+   "says": "the Rolls-Royce R's supercharger at 2720 engine rpm: impeller 21488 rpm, vane tone 5730 Hz",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev and craft.load (the supercharger)"
+  },
+  "eng.s6b.charge.113": {
+   "bus": "world",
+   "bytes": 33359,
+   "class": "engine",
+   "duration": 3.4024,
+   "file": "engines/s6b/charge_113.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3024375,
+    "start": 0.1
+   },
+   "lufs": -25.98,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "engineRpm": 3616.0,
+    "family": "charge",
+    "impellerHz": 476.1,
+    "joinStep": 0.58,
+    "rev": 1.13,
+    "turns": 193,
+    "vaneHz": 7617.6
+   },
+   "origin": "synthesised",
+   "peak": -16.86,
+   "says": "the Rolls-Royce R's supercharger at 3616 engine rpm: impeller 28566 rpm, vane tone 7618 Hz",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev and craft.load (the supercharger)"
+  },
+  "eng.s6b.coast.015": {
+   "bus": "world",
+   "bytes": 102181,
+   "class": "engine",
+   "duration": 4.7,
+   "file": "engines/s6b/coast_015.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.6,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 18,
+    "engineRpm": 480.0,
+    "family": "coast",
+    "firingHz": 48.0,
+    "joinStep": 0.42,
+    "rev": 0.15
+   },
+   "origin": "synthesised",
+   "peak": -2.5,
+   "says": "Rolls-Royce R on a closed throttle at 480 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.s6b.coast.020": {
+   "bus": "world",
+   "bytes": 91341,
+   "class": "engine",
+   "duration": 4.5125,
+   "file": "engines/s6b/coast_020.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.4125,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 23,
+    "engineRpm": 640.0,
+    "family": "coast",
+    "firingHz": 64.0,
+    "joinStep": 2.86,
+    "rev": 0.2
+   },
+   "origin": "synthesised",
+   "peak": -2.41,
+   "says": "Rolls-Royce R on a closed throttle at 640 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.s6b.coast.027": {
+   "bus": "world",
+   "bytes": 85259,
+   "class": "engine",
+   "duration": 4.6444,
+   "file": "engines/s6b/coast_027.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.5444375,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 32,
+    "engineRpm": 864.0,
+    "family": "coast",
+    "firingHz": 86.4,
+    "joinStep": 0.31,
+    "rev": 0.27
+   },
+   "origin": "synthesised",
+   "peak": -3.55,
+   "says": "Rolls-Royce R on a closed throttle at 864 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.s6b.coast.036": {
+   "bus": "world",
+   "bytes": 55378,
+   "class": "engine",
+   "duration": 3.4292,
+   "file": "engines/s6b/coast_036.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3291666666666666,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 31,
+    "engineRpm": 1152.0,
+    "family": "coast",
+    "firingHz": 115.2,
+    "joinStep": 0.52,
+    "rev": 0.36
+   },
+   "origin": "synthesised",
+   "peak": -5.73,
+   "says": "Rolls-Royce R on a closed throttle at 1152 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.s6b.coast.048": {
+   "bus": "world",
+   "bytes": 46815,
+   "class": "engine",
+   "duration": 3.4031,
+   "file": "engines/s6b/coast_048.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.303125,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 41,
+    "engineRpm": 1536.0,
+    "family": "coast",
+    "firingHz": 153.6,
+    "joinStep": 0.31,
+    "rev": 0.48
+   },
+   "origin": "synthesised",
+   "peak": -5.4,
+   "says": "Rolls-Royce R on a closed throttle at 1536 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.s6b.coast.064": {
+   "bus": "world",
+   "bytes": 40870,
+   "class": "engine",
+   "duration": 3.4227,
+   "file": "engines/s6b/coast_064.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3226666666666667,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 55,
+    "engineRpm": 2048.0,
+    "family": "coast",
+    "firingHz": 204.8,
+    "joinStep": 1.9,
+    "rev": 0.64
+   },
+   "origin": "synthesised",
+   "peak": -7.17,
+   "says": "Rolls-Royce R on a closed throttle at 2048 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.s6b.coast.085": {
+   "bus": "world",
+   "bytes": 39100,
+   "class": "engine",
+   "duration": 3.4206,
+   "file": "engines/s6b/coast_085.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3205833333333334,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 73,
+    "engineRpm": 2720.0,
+    "family": "coast",
+    "firingHz": 272.0,
+    "joinStep": 0.78,
+    "rev": 0.85
+   },
+   "origin": "synthesised",
+   "peak": -6.63,
+   "says": "Rolls-Royce R on a closed throttle at 2720 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.s6b.coast.113": {
+   "bus": "world",
+   "bytes": 37385,
+   "class": "engine",
+   "duration": 3.3858,
+   "file": "engines/s6b/coast_113.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.285833333333333,
+    "start": 0.1
+   },
+   "lufs": -22.98,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 96,
+    "engineRpm": 3616.0,
+    "family": "coast",
+    "firingHz": 361.6,
+    "joinStep": 0.44,
+    "rev": 1.13
+   },
+   "origin": "synthesised",
+   "peak": -8.94,
+   "says": "Rolls-Royce R on a closed throttle at 3616 rpm: soft uneven firing, pops in the stubs, valve gear",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev with craft.power near 0 (closed throttle: ticking over, or turned by the propeller)"
+  },
+  "eng.s6b.motor.005": {
+   "bus": "world",
+   "bytes": 101643,
+   "class": "engine",
+   "duration": 4.7,
+   "file": "engines/s6b/motor_005.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.6,
+    "start": 0.1
+   },
+   "lufs": -26.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 6,
+    "engineRpm": 160.0,
+    "family": "motor",
+    "joinStep": 0.03,
+    "rev": 0.05
+   },
+   "origin": "synthesised",
+   "peak": -6.09,
+   "says": "Rolls-Royce R turned without firing at 160 rpm (the starter, the run-down): compression puffs and valve gear",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev while craft.engine is false or craft.starting is true"
+  },
+  "eng.s6b.motor.011": {
+   "bus": "world",
+   "bytes": 105313,
+   "class": "engine",
+   "duration": 4.6318,
+   "file": "engines/s6b/motor_011.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.5318125,
+    "start": 0.1
+   },
+   "lufs": -26.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 13,
+    "engineRpm": 352.0,
+    "family": "motor",
+    "joinStep": 0.02,
+    "rev": 0.11
+   },
+   "origin": "synthesised",
+   "peak": -8.41,
+   "says": "Rolls-Royce R turned without firing at 352 rpm (the starter, the run-down): compression puffs and valve gear",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev while craft.engine is false or craft.starting is true"
+  },
+  "eng.s6b.motor.022": {
+   "bus": "world",
+   "bytes": 100610,
+   "class": "engine",
+   "duration": 4.6318,
+   "file": "engines/s6b/motor_022.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.5318125,
+    "start": 0.1
+   },
+   "lufs": -26.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 26,
+    "engineRpm": 704.0,
+    "family": "motor",
+    "joinStep": 0.03,
+    "rev": 0.22
+   },
+   "origin": "synthesised",
+   "peak": -11.27,
+   "says": "Rolls-Royce R turned without firing at 704 rpm (the starter, the run-down): compression puffs and valve gear",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev while craft.engine is false or craft.starting is true"
+  },
+  "eng.s6b.motor.044": {
+   "bus": "world",
+   "bytes": 88518,
+   "class": "engine",
+   "duration": 4.6318,
+   "file": "engines/s6b/motor_044.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.5318125,
+    "start": 0.1
+   },
+   "lufs": -25.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 52,
+    "engineRpm": 1408.0,
+    "family": "motor",
+    "joinStep": 0.06,
+    "rev": 0.44
+   },
+   "origin": "synthesised",
+   "peak": -13.19,
+   "says": "Rolls-Royce R turned without firing at 1408 rpm (the starter, the run-down): compression puffs and valve gear",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev while craft.engine is false or craft.starting is true"
+  },
+  "eng.s6b.prop.011": {
+   "bus": "world",
+   "bytes": 23926,
+   "class": "propeller",
+   "duration": 3.2817,
+   "file": "engines/s6b/prop_011.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.1816666666666666,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 6.49,
+    "family": "prop",
+    "joinStep": 1.22,
+    "propRpm": 194.7,
+    "rev": 0.11,
+    "tipMach": 0.083,
+    "turns": 10
+   },
+   "origin": "synthesised",
+   "peak": -8.84,
+   "says": "the Supermarine S.6B's two-bladed propeller at 195 rpm: blade rate 6.5 a second, tips at Mach 0.08 at rest",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.s6b.prop.015": {
+   "bus": "world",
+   "bytes": 24519,
+   "class": "propeller",
+   "duration": 3.3638,
+   "file": "engines/s6b/prop_015.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2638333333333334,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 8.85,
+    "family": "prop",
+    "joinStep": 0.48,
+    "propRpm": 265.5,
+    "rev": 0.15,
+    "tipMach": 0.113,
+    "turns": 14
+   },
+   "origin": "synthesised",
+   "peak": -9.07,
+   "says": "the Supermarine S.6B's two-bladed propeller at 266 rpm: blade rate 8.8 a second, tips at Mach 0.11 at rest",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.s6b.prop.020": {
+   "bus": "world",
+   "bytes": 25037,
+   "class": "propeller",
+   "duration": 3.4203,
+   "file": "engines/s6b/prop_020.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.320333333333333,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 11.8,
+    "family": "prop",
+    "joinStep": 0.12,
+    "propRpm": 354.0,
+    "rev": 0.2,
+    "tipMach": 0.15,
+    "turns": 19
+   },
+   "origin": "synthesised",
+   "peak": -8.66,
+   "says": "the Supermarine S.6B's two-bladed propeller at 354 rpm: blade rate 11.8 a second, tips at Mach 0.15 at rest",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.s6b.prop.027": {
+   "bus": "world",
+   "bytes": 25003,
+   "class": "propeller",
+   "duration": 3.3387,
+   "file": "engines/s6b/prop_027.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.238729166666667,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 15.93,
+    "family": "prop",
+    "joinStep": 0.48,
+    "propRpm": 477.9,
+    "rev": 0.27,
+    "tipMach": 0.203,
+    "turns": 25
+   },
+   "origin": "synthesised",
+   "peak": -8.94,
+   "says": "the Supermarine S.6B's two-bladed propeller at 478 rpm: blade rate 15.9 a second, tips at Mach 0.20 at rest",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.s6b.prop.036": {
+   "bus": "world",
+   "bytes": 26492,
+   "class": "propeller",
+   "duration": 3.4015,
+   "file": "engines/s6b/prop_036.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3015,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 21.24,
+    "family": "prop",
+    "joinStep": 0.68,
+    "propRpm": 637.2,
+    "rev": 0.36,
+    "tipMach": 0.27,
+    "turns": 34
+   },
+   "origin": "synthesised",
+   "peak": -8.07,
+   "says": "the Supermarine S.6B's two-bladed propeller at 637 rpm: blade rate 21.2 a second, tips at Mach 0.27 at rest",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.s6b.prop.048": {
+   "bus": "world",
+   "bytes": 27986,
+   "class": "propeller",
+   "duration": 3.378,
+   "file": "engines/s6b/prop_048.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2779583333333333,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 28.32,
+    "family": "prop",
+    "joinStep": 0.53,
+    "propRpm": 849.6,
+    "rev": 0.48,
+    "tipMach": 0.361,
+    "turns": 45
+   },
+   "origin": "synthesised",
+   "peak": -6.96,
+   "says": "the Supermarine S.6B's two-bladed propeller at 850 rpm: blade rate 28.3 a second, tips at Mach 0.36 at rest",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.s6b.prop.064": {
+   "bus": "world",
+   "bytes": 28800,
+   "class": "propeller",
+   "duration": 3.378,
+   "file": "engines/s6b/prop_064.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2779583333333333,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 37.76,
+    "family": "prop",
+    "joinStep": 0.8,
+    "propRpm": 1132.8,
+    "rev": 0.64,
+    "tipMach": 0.481,
+    "turns": 60
+   },
+   "origin": "synthesised",
+   "peak": -7.66,
+   "says": "the Supermarine S.6B's two-bladed propeller at 1133 rpm: blade rate 37.8 a second, tips at Mach 0.48 at rest",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.s6b.prop.085": {
+   "bus": "world",
+   "bytes": 28357,
+   "class": "propeller",
+   "duration": 3.3904,
+   "file": "engines/s6b/prop_085.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.2904375,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 50.15,
+    "family": "prop",
+    "joinStep": 0.2,
+    "propRpm": 1504.5,
+    "rev": 0.85,
+    "tipMach": 0.638,
+    "turns": 80
+   },
+   "origin": "synthesised",
+   "peak": -7.35,
+   "says": "the Supermarine S.6B's two-bladed propeller at 1504 rpm: blade rate 50.1 a second, tips at Mach 0.64 at rest",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.s6b.prop.113": {
+   "bus": "world",
+   "bytes": 27418,
+   "class": "propeller",
+   "duration": 3.4098,
+   "file": "engines/s6b/prop_113.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.309833333333333,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "bladeHz": 66.67,
+    "family": "prop",
+    "joinStep": 0.3,
+    "propRpm": 2000.1,
+    "rev": 1.13,
+    "tipMach": 0.849,
+    "turns": 107
+   },
+   "origin": "synthesised",
+   "peak": -7.38,
+   "says": "the Supermarine S.6B's two-bladed propeller at 2000 rpm: blade rate 66.7 a second, tips at Mach 0.85 at rest",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rpm (the propeller's speed)"
+  },
+  "eng.s6b.pull.011": {
+   "bus": "world",
+   "bytes": 104853,
+   "class": "engine",
+   "duration": 4.6318,
+   "file": "engines/s6b/pull_011.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.5318125,
+    "start": 0.1
+   },
+   "lufs": -24.62,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 13,
+    "engineRpm": 352.0,
+    "family": "pull",
+    "firingHz": 35.2,
+    "joinStep": 0.79,
+    "rev": 0.11
+   },
+   "origin": "synthesised",
+   "peak": -1.04,
+   "says": "Rolls-Royce R under load at 352 rpm: the exhaust of twelve cylinders through open stubs, firing at 35 a second",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.s6b.pull.015": {
+   "bus": "world",
+   "bytes": 107426,
+   "class": "engine",
+   "duration": 4.7,
+   "file": "engines/s6b/pull_015.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.6,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 18,
+    "engineRpm": 480.0,
+    "family": "pull",
+    "firingHz": 48.0,
+    "joinStep": 0.04,
+    "rev": 0.15
+   },
+   "origin": "synthesised",
+   "peak": -2.32,
+   "says": "Rolls-Royce R under load at 480 rpm: the exhaust of twelve cylinders through open stubs, firing at 48 a second",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.s6b.pull.020": {
+   "bus": "world",
+   "bytes": 101297,
+   "class": "engine",
+   "duration": 4.5125,
+   "file": "engines/s6b/pull_020.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.4125,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 23,
+    "engineRpm": 640.0,
+    "family": "pull",
+    "firingHz": 64.0,
+    "joinStep": 0.6,
+    "rev": 0.2
+   },
+   "origin": "synthesised",
+   "peak": -3.57,
+   "says": "Rolls-Royce R under load at 640 rpm: the exhaust of twelve cylinders through open stubs, firing at 64 a second",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.s6b.pull.027": {
+   "bus": "world",
+   "bytes": 102947,
+   "class": "engine",
+   "duration": 4.6444,
+   "file": "engines/s6b/pull_027.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 4.5444375,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 32,
+    "engineRpm": 864.0,
+    "family": "pull",
+    "firingHz": 86.4,
+    "joinStep": 1.24,
+    "rev": 0.27
+   },
+   "origin": "synthesised",
+   "peak": -4.01,
+   "says": "Rolls-Royce R under load at 864 rpm: the exhaust of twelve cylinders through open stubs, firing at 86 a second",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.s6b.pull.036": {
+   "bus": "world",
+   "bytes": 71146,
+   "class": "engine",
+   "duration": 3.4292,
+   "file": "engines/s6b/pull_036.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3291666666666666,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 31,
+    "engineRpm": 1152.0,
+    "family": "pull",
+    "firingHz": 115.2,
+    "joinStep": 0.42,
+    "rev": 0.36
+   },
+   "origin": "synthesised",
+   "peak": -6.15,
+   "says": "Rolls-Royce R under load at 1152 rpm: the exhaust of twelve cylinders through open stubs, firing at 115 a second",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.s6b.pull.048": {
+   "bus": "world",
+   "bytes": 61966,
+   "class": "engine",
+   "duration": 3.4031,
+   "file": "engines/s6b/pull_048.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.303125,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 41,
+    "engineRpm": 1536.0,
+    "family": "pull",
+    "firingHz": 153.6,
+    "joinStep": 0.65,
+    "rev": 0.48
+   },
+   "origin": "synthesised",
+   "peak": -6.63,
+   "says": "Rolls-Royce R under load at 1536 rpm: the exhaust of twelve cylinders through open stubs, firing at 154 a second",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.s6b.pull.064": {
+   "bus": "world",
+   "bytes": 54158,
+   "class": "engine",
+   "duration": 3.4227,
+   "file": "engines/s6b/pull_064.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3226666666666667,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 55,
+    "engineRpm": 2048.0,
+    "family": "pull",
+    "firingHz": 204.8,
+    "joinStep": 0.76,
+    "rev": 0.64
+   },
+   "origin": "synthesised",
+   "peak": -8.19,
+   "says": "Rolls-Royce R under load at 2048 rpm: the exhaust of twelve cylinders through open stubs, firing at 205 a second",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.s6b.pull.085": {
+   "bus": "world",
+   "bytes": 45856,
+   "class": "engine",
+   "duration": 3.4206,
+   "file": "engines/s6b/pull_085.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.3205833333333334,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 73,
+    "engineRpm": 2720.0,
+    "family": "pull",
+    "firingHz": 272.0,
+    "joinStep": 0.45,
+    "rev": 0.85
+   },
+   "origin": "synthesised",
+   "peak": -8.57,
+   "says": "Rolls-Royce R under load at 2720 rpm: the exhaust of twelve cylinders through open stubs, firing at 272 a second",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.s6b.pull.113": {
+   "bus": "world",
+   "bytes": 39494,
+   "class": "engine",
+   "duration": 3.3858,
+   "file": "engines/s6b/pull_113.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "loop": {
+    "end": 3.285833333333333,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "cycles": 96,
+    "engineRpm": 3616.0,
+    "family": "pull",
+    "firingHz": 361.6,
+    "joinStep": 0.92,
+    "rev": 1.13
+   },
+   "origin": "synthesised",
+   "peak": -9.58,
+   "says": "Rolls-Royce R under load at 3616 rpm: the exhaust of twelve cylinders through open stubs, firing at 362 a second",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "telemetry: craft.rev, .power, .load (open throttle)"
+  },
+  "eng.s6b.starter": {
+   "bus": "world",
+   "bytes": 17350,
+   "class": "engine",
+   "duration": 2.2,
+   "file": "engines/s6b/starter.ogg",
+   "group": "engine:s6b",
+   "kind": "approximation",
+   "lufs": -23.99,
+   "made": "make/engines.py (figures: craft/seaplane/figures.ts at game/04-seaplanes 45b9362 (as on game/18-flight a43c5d9))",
+   "meta": {
+    "family": "shot",
+    "rev": 0.11,
+    "seconds": 2.2
+   },
+   "origin": "synthesised",
+   "peak": -12.19,
+   "says": "the start from an air bottle: the knock of engagement and the rush of air (2.2 s, the length of prompt 04's starter)",
+   "source": "synthesised from the mechanics of the Rolls-Royce R (Supermarine S.6B); not a recording",
+   "when": "craft:engine { state: 'starting' }"
+  },
+  "eng.tick": {
+   "author": "MrFossy",
+   "bus": "world",
+   "bytes": 24345,
+   "class": "engine",
+   "duration": 16.0,
+   "file": "seaplane/eng_tick.ogg",
+   "group": "seaplane",
+   "kind": "approximation",
+   "licence": "CC0 1.0",
+   "lufs": -30.05,
+   "made": "make/recordings.py: bail_click.ogg (four small sprung-metal clicks) sped to between 1.25 and 1.9, scattered thinning over 16 s",
+   "origin": "recording",
+   "peak": -1.6,
+   "recorded": "a tape measure's sprung-metal lock clicking",
+   "says": "The quiet after: hot metal ticking as it cools.",
+   "source": "Tidewater's own recordings (bail_click.ogg), from Freesound: \"Foley_TapeMeasure_ClickLock.wav\"",
+   "url": "https://freesound.org/people/MrFossy/sounds/523282/",
+   "when": "once, a second after the engine has stopped turning (if it ran)"
+  },
+  "meadow.breeze": {
+   "author": "bruno.auzet",
+   "bus": "world",
+   "bytes": 56378,
+   "class": "wind",
+   "duration": 10.2,
+   "file": "butterfly/meadow_breeze.ogg",
+   "group": "animal:butterfly",
+   "licence": "CC0 1.0",
+   "loop": {
+    "end": 10.1,
+    "start": 0.1
+   },
+   "lufs": -23.42,
+   "made": "make/recordings.py: 10 s of wind.ogg levelled, 140 Hz to 1.3 kHz, looped",
+   "meta": {
+    "joinStep": 0.87
+   },
+   "origin": "recording",
+   "peak": -8.84,
+   "says": "A breeze, which to a butterfly is large.",
+   "source": "Tidewater's own recordings (wind.ogg), from Freesound: \"strong wind on coastal path.wav\"",
+   "url": "https://freesound.org/people/bruno.auzet/sounds/706471/",
+   "when": "bird state: wind and gust, less in the lee of plants (shelter)"
+  },
+  "meadow.flutter": {
+   "author": "felix.blume",
+   "bus": "world",
+   "bytes": 2543,
+   "class": "animal",
+   "duration": 0.51,
+   "file": "butterfly/meadow_flutter.ogg",
+   "group": "animal:butterfly",
+   "kind": "approximation",
+   "licence": "CC0 1.0",
+   "lufs": -31.18,
+   "made": "make/recordings.py: 0.5 s of palms.ogg levelled, 900 Hz to 4.2 kHz, gated into five puffs at 9.8 a second (the monarch's wingbeat rate in prompt 05's record)",
+   "origin": "recording",
+   "peak": -15.27,
+   "recorded": "wind in palm fronds, gated at the wingbeat rate",
+   "says": "Five soft puffs of air: wings a hand's width from the ear. Inaudible from where a camera normally is.",
+   "source": "Tidewater's own recordings (palms.ogg), from Freesound: \"Wind through the palm trees and some crickets chirping in the day (Gran Sabana, Venezuela)\"",
+   "url": "https://freesound.org/people/felix.blume/sounds/384550/",
+   "when": "bird state (the butterfly): beating, with the listener within 0.6 m; always at least 8 dB under the grass"
+  },
+  "meadow.grass": {
+   "author": "felix.blume",
+   "bus": "world",
+   "bytes": 108254,
+   "class": "world",
+   "duration": 14.2,
+   "file": "butterfly/meadow_grass.ogg",
+   "group": "animal:butterfly",
+   "licence": "CC0 1.0",
+   "loop": {
+    "end": 14.1,
+    "start": 0.1
+   },
+   "lufs": -23.24,
+   "made": "make/recordings.py: 14 s of palms.ogg (wind in fronds, with the day's insects in it) levelled, sped to 1.45 (smaller leaves), high-passed at 420 Hz, looped",
+   "meta": {
+    "joinStep": 0.22
+   },
+   "origin": "recording",
+   "peak": -2.73,
+   "says": "The place from ten centimetres up: leaves moving, and the day's insects.",
+   "source": "Tidewater's own recordings (palms.ogg), from Freesound: \"Wind through the palm trees and some crickets chirping in the day (Gran Sabana, Venezuela)\"",
+   "url": "https://freesound.org/people/felix.blume/sounds/384550/",
+   "when": "bird state (the butterfly): loudest low in the grass, fading as it climbs out of it"
+  },
+  "meadow.gust": {
+   "author": "bruno.auzet",
+   "bus": "world",
+   "bytes": 18092,
+   "class": "wind",
+   "duration": 3.2927,
+   "file": "butterfly/meadow_gust.ogg",
+   "group": "animal:butterfly",
+   "licence": "CC0 1.0",
+   "lufs": -23.31,
+   "made": "make/recordings.py: the strongest 2.7 s of wind.ogg, slowed to 0.82, low-passed at 1.6 kHz, faded in and out",
+   "origin": "recording",
+   "peak": -11.24,
+   "says": "A gust: the one loud thing in a butterfly's world.",
+   "source": "Tidewater's own recordings (wind.ogg), from Freesound: \"strong wind on coastal path.wav\"",
+   "url": "https://freesound.org/people/bruno.auzet/sounds/706471/",
+   "when": "bird:gust (the butterfly)"
+  },
+  "meadow.land": {
+   "author": "SilentStrikeZ",
+   "bus": "world",
+   "bytes": 1445,
+   "class": "world",
+   "duration": 0.14,
+   "file": "butterfly/meadow_land.ogg",
+   "group": "animal:butterfly",
+   "licence": "CC0 1.0",
+   "lufs": -30.01,
+   "made": "make/recordings.py: the first 0.14 s of step_grass.ogg slice 4 (a step in grass), high-passed at 1.2 kHz; played about 23 dB under the grass",
+   "origin": "recording",
+   "peak": -10.91,
+   "says": "A stem taking half a gram.",
+   "source": "Tidewater's own recordings (step_grass.ogg), from Freesound: \"Footsteps_Grass_1.wav\"",
+   "url": "https://freesound.org/people/SilentStrikeZ/sounds/389625/",
+   "when": "bird:land (the butterfly): almost nothing"
+  },
+  "move.apex": {
+   "bus": "effects",
+   "bytes": 69673,
+   "class": "move",
+   "duration": 4.02,
+   "file": "moves/apex.ogg",
+   "group": "moves",
+   "lufs": -23.01,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -15.57,
+   "says": "One high, far bell in the quiet at the top of a leap.",
+   "when": "air:apex of a leap of 1.2 m or more"
+  },
+  "move.burst": {
+   "author": "Pfannkuchn",
+   "bus": "effects",
+   "bytes": 6268,
+   "class": "move",
+   "duration": 0.75,
+   "file": "moves/move_burst.ogg",
+   "group": "moves",
+   "licence": "CC0 1.0",
+   "lufs": -22.98,
+   "made": "make/recordings.py: 0.75 s of boat_rush.ogg (water past a hull) opened band by band from 180 Hz to 7 kHz under a rising swell; a faint synthesised sine rising an octave from D4 is under it",
+   "origin": "recording",
+   "peak": -10.19,
+   "says": "A rush that rises: the water let go.",
+   "source": "Tidewater's own recordings (boat_rush.ogg), from Freesound: \"Sailing boat, bow wave (close perspective)\"",
+   "url": "https://freesound.org/people/Pfannkuchn/sounds/360631/",
+   "when": "burst (the fast stand); louder, higher and faster with its power"
+  },
+  "move.coil": {
+   "bus": "effects",
+   "bytes": 59533,
+   "class": "move",
+   "duration": 3.5,
+   "file": "moves/coil.ogg",
+   "group": "moves",
+   "lufs": -25.0,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -18.38,
+   "says": "A held fifth that hangs while the coil is full.",
+   "when": "coil:full, until the stand (cut after 3.2 s)"
+  },
+  "move.dive": {
+   "bus": "effects",
+   "bytes": 4723,
+   "class": "move",
+   "duration": 0.75,
+   "file": "moves/dive.ogg",
+   "group": "moves",
+   "lufs": -23.01,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -12.76,
+   "says": "A low press, as of water closing overhead.",
+   "when": "dive:start (the squat begins)"
+  },
+  "move.hop": {
+   "bus": "effects",
+   "bytes": 5571,
+   "class": "move",
+   "duration": 0.405,
+   "file": "moves/hop.ogg",
+   "group": "moves",
+   "lufs": -23.0,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -11.67,
+   "says": "Two quick light bars: a skip.",
+   "when": "porpoise (a skip)"
+  },
+  "move.kick": {
+   "bus": "effects",
+   "bytes": 4535,
+   "class": "move",
+   "duration": 0.34,
+   "file": "moves/kick.ogg",
+   "group": "moves",
+   "lufs": -23.03,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -10.06,
+   "says": "A soft low drum on the music's pulse: every counted kick.",
+   "when": "kick (quality 0.3 or better); stroke (rowing, a fourth higher)"
+  },
+  "move.kick.weak": {
+   "bus": "effects",
+   "bytes": 2429,
+   "class": "move",
+   "duration": 0.12,
+   "file": "moves/kick_weak.ogg",
+   "group": "moves",
+   "lufs": -22.85,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -2.75,
+   "says": "A dull tick: counted, barely.",
+   "when": "kick with quality under 0.3"
+  },
+  "move.run": {
+   "bus": "effects",
+   "bytes": 44033,
+   "class": "move",
+   "duration": 2.36,
+   "file": "moves/run.ogg",
+   "group": "moves",
+   "lufs": -23.01,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -15.26,
+   "says": "Three quick rising bells: a chain of three.",
+   "when": "verb:run (a chain reached a multiple of three)"
+  },
+  "move.step": {
+   "bus": "effects",
+   "bytes": 4308,
+   "class": "move",
+   "duration": 0.3,
+   "file": "moves/step.ogg",
+   "group": "moves",
+   "lufs": -23.0,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -13.3,
+   "says": "One soft wooden note: the sea trial moved on.",
+   "when": "trial:step; body:calibrated"
+  },
+  "move.tier.1": {
+   "bus": "effects",
+   "bytes": 42733,
+   "class": "move",
+   "duration": 2.615,
+   "file": "moves/tier_1.ogg",
+   "group": "moves",
+   "lufs": -23.0,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -15.76,
+   "says": "A rising run of 2 small bells: tier 1 (ripple).",
+   "when": "surge:tier up to 1; row:run up to 1"
+  },
+  "move.tier.2": {
+   "bus": "effects",
+   "bytes": 46800,
+   "class": "move",
+   "duration": 2.7,
+   "file": "moves/tier_2.ogg",
+   "group": "moves",
+   "lufs": -23.0,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -14.25,
+   "says": "A rising run of 3 small bells: tier 2 (swell).",
+   "when": "surge:tier up to 2; row:run up to 2"
+  },
+  "move.tier.3": {
+   "bus": "effects",
+   "bytes": 51456,
+   "class": "move",
+   "duration": 2.785,
+   "file": "moves/tier_3.ogg",
+   "group": "moves",
+   "lufs": -22.99,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -15.25,
+   "says": "A rising run of 4 small bells: tier 3 (surge).",
+   "when": "surge:tier up to 3; row:run up to 3"
+  },
+  "move.tier.down": {
+   "bus": "effects",
+   "bytes": 29605,
+   "class": "move",
+   "duration": 2.05,
+   "file": "moves/tier_down.ogg",
+   "group": "moves",
+   "lufs": -23.0,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -15.98,
+   "says": "Two soft notes stepping down: the surge thinning.",
+   "when": "surge:tier down; row:run down"
+  },
+  "music.bed": {
+   "bus": "music",
+   "bytes": 273407,
+   "class": "music",
+   "duration": 14.9692,
+   "file": "music/bed.ogg",
+   "group": "music",
+   "loop": {
+    "end": 14.869229166666667,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/music.py",
+   "meta": {
+    "bars": 8,
+    "beats": 32,
+    "bpm": 130.0,
+    "joinStep": 0.19,
+    "rhythmic": 0,
+    "samples": 708923
+   },
+   "origin": "synthesised",
+   "peak": -12.56,
+   "says": "The bed: a slow D that breathes. No beat of its own.",
+   "source": "original music, composed and synthesised for this game (make/music.py); not generated by a music model",
+   "when": "always, once the game has started"
+  },
+  "music.ending": {
+   "bus": "music",
+   "bytes": 254184,
+   "class": "music",
+   "duration": 14.0,
+   "file": "music/ending.ogg",
+   "group": "music",
+   "lufs": -22.97,
+   "made": "make/music.py",
+   "meta": {
+    "bpm": 0
+   },
+   "origin": "synthesised",
+   "peak": -15.72,
+   "says": "The ending: the line comes down to D and the pad lets go.",
+   "source": "original music, composed and synthesised for this game (make/music.py); not generated by a music model",
+   "when": "outing:end, once"
+  },
+  "music.events": {
+   "bus": "music",
+   "bytes": 244424,
+   "class": "music",
+   "duration": 14.9692,
+   "file": "music/events.ogg",
+   "group": "music",
+   "loop": {
+    "end": 14.869229166666667,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/music.py",
+   "meta": {
+    "bars": 8,
+    "beats": 32,
+    "bpm": 130.0,
+    "joinStep": 0.1,
+    "rhythmic": 1,
+    "samples": 708923
+   },
+   "origin": "synthesised",
+   "peak": -11.2,
+   "says": "A low eighth-note pulse underneath an event.",
+   "source": "original music, composed and synthesised for this game (make/music.py); not generated by a music model",
+   "when": "an event of the outing is in hand (event:accept to event:end)"
+  },
+  "music.glide": {
+   "bus": "music",
+   "bytes": 260409,
+   "class": "music",
+   "duration": 14.9692,
+   "file": "music/glide.ogg",
+   "group": "music",
+   "loop": {
+    "end": 14.869229166666667,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/music.py",
+   "meta": {
+    "bars": 8,
+    "beats": 32,
+    "bpm": 130.0,
+    "joinStep": 0.44,
+    "rhythmic": 0,
+    "samples": 708923
+   },
+   "origin": "synthesised",
+   "peak": -10.48,
+   "says": "The bed's calmer sister: lower and warmer.",
+   "source": "original music, composed and synthesised for this game (make/music.py); not generated by a music model",
+   "when": "outing:glide (the way home), in place of most of the bed"
+  },
+  "music.peak": {
+   "bus": "music",
+   "bytes": 334317,
+   "class": "music",
+   "duration": 14.9692,
+   "file": "music/peak.ogg",
+   "group": "music",
+   "loop": {
+    "end": 14.869229166666667,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/music.py",
+   "meta": {
+    "bars": 8,
+    "beats": 32,
+    "bpm": 130.0,
+    "joinStep": 0.52,
+    "rhythmic": 1,
+    "samples": 708923
+   },
+   "origin": "synthesised",
+   "peak": -12.48,
+   "says": "A bell line over two bars and a soft drum on two and four.",
+   "source": "original music, composed and synthesised for this game (make/music.py); not generated by a music model",
+   "when": "outing:peak (the day's biggest event)"
+  },
+  "music.ripple": {
+   "bus": "music",
+   "bytes": 297480,
+   "class": "music",
+   "duration": 14.9692,
+   "file": "music/ripple.ogg",
+   "group": "music",
+   "loop": {
+    "end": 14.869229166666667,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/music.py",
+   "meta": {
+    "bars": 8,
+    "beats": 32,
+    "bpm": 130.0,
+    "joinStep": 0.31,
+    "rhythmic": 1,
+    "samples": 708923
+   },
+   "origin": "synthesised",
+   "peak": -13.81,
+   "says": "A struck-bar figure in eighths: the first layer the surge brings.",
+   "source": "original music, composed and synthesised for this game (make/music.py); not generated by a music model",
+   "when": "surge tier 1 and above (rowing: run tier 1; a flying animal: steady wing beats in an event)"
+  },
+  "music.surge": {
+   "bus": "music",
+   "bytes": 311961,
+   "class": "music",
+   "duration": 14.9692,
+   "file": "music/surge.ogg",
+   "group": "music",
+   "loop": {
+    "end": 14.869229166666667,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/music.py",
+   "meta": {
+    "bars": 8,
+    "beats": 32,
+    "bpm": 130.0,
+    "joinStep": 0.14,
+    "rhythmic": 1,
+    "samples": 708923
+   },
+   "origin": "synthesised",
+   "peak": -12.26,
+   "says": "Bells in sixteenths, a brush on the off-beats: the top of the surge.",
+   "source": "original music, composed and synthesised for this game (make/music.py); not generated by a music model",
+   "when": "surge tier 3"
+  },
+  "music.swell": {
+   "bus": "music",
+   "bytes": 240606,
+   "class": "music",
+   "duration": 14.9692,
+   "file": "music/swell.ogg",
+   "group": "music",
+   "loop": {
+    "end": 14.869229166666667,
+    "start": 0.1
+   },
+   "lufs": -23.01,
+   "made": "make/music.py",
+   "meta": {
+    "bars": 8,
+    "beats": 32,
+    "bpm": 130.0,
+    "joinStep": 0.04,
+    "rhythmic": 1,
+    "samples": 708923
+   },
+   "origin": "synthesised",
+   "peak": -8.9,
+   "says": "A soft low pulse on every beat, and long high notes.",
+   "source": "original music, composed and synthesised for this game (make/music.py); not generated by a music model",
+   "when": "surge tier 2 and above"
+  },
+  "oar.catch": {
+   "author": "JoelMcDaniel, BranndyBottle, tbsounddesigns",
+   "bus": "world",
+   "bytes": 16999,
+   "class": "oars",
+   "duration": 1.4971,
+   "file": "rowing/oar_catch.ogg",
+   "group": "rowing",
+   "licence": "CC0 1.0",
+   "lufs": -22.98,
+   "made": "make/recordings.py: three takes: plop.ogg slices (a sinker landing) at 0.85, 1.05 and 0.7 of speed, each over the first 0.3 s of a swimming stroke (swim.ogg) low-passed at 2.5 kHz",
+   "origin": "recording",
+   "peak": -3.12,
+   "says": "The blades taking the water: a firm small plunge, never a splash.",
+   "slices": [
+    [
+     0.04,
+     0.32
+    ],
+    [
+     0.48,
+     0.4
+    ],
+    [
+     1.0,
+     0.3771
+    ]
+   ],
+   "source": "Tidewater's own recordings (plop.ogg, swim.ogg), from Freesound: \"Fishing Lure-Sinker Hitting water\"; \"fishingreel_throw.wav\"; \"POOL SWIMMING R-L\"",
+   "url": "https://freesound.org/people/JoelMcDaniel/sounds/849752/ https://freesound.org/people/BranndyBottle/sounds/464697/ https://freesound.org/people/tbsounddesigns/sounds/530158/",
+   "when": "row:catch"
+  },
+  "oar.hull": {
+   "author": "Pfannkuchn",
+   "bus": "world",
+   "bytes": 66702,
+   "class": "oars",
+   "duration": 8.2,
+   "file": "rowing/oar_hull.ogg",
+   "group": "rowing",
+   "licence": "CC0 1.0",
+   "loop": {
+    "end": 8.1,
+    "start": 0.1
+   },
+   "lufs": -23.03,
+   "made": "make/recordings.py: 8 s of boat_rush.ogg sped to 1.3 and high-passed at 900 Hz, looped",
+   "meta": {
+    "joinStep": 0.42
+   },
+   "origin": "recording",
+   "peak": -6.66,
+   "says": "The run of a narrow hull: a thin hiss that carries between strokes.",
+   "source": "Tidewater's own recordings (boat_rush.ogg), from Freesound: \"Sailing boat, bow wave (close perspective)\"",
+   "url": "https://freesound.org/people/Pfannkuchn/sounds/360631/",
+   "when": "telemetry: craft.u (the hull's speed along her keel)"
+  },
+  "oar.puddle": {
+   "author": "felix.blume",
+   "bus": "world",
+   "bytes": 10611,
+   "class": "oars",
+   "duration": 0.836,
+   "file": "rowing/oar_puddle.ogg",
+   "group": "rowing",
+   "licence": "CC0 1.0",
+   "lufs": -25.06,
+   "made": "make/recordings.py: uw_swim.ogg slice 2 (a hydrophone: water moved by a hand) low-passed at 1.3 kHz",
+   "origin": "recording",
+   "peak": -0.96,
+   "says": "A puddle: the swirl a blade leaves, going by.",
+   "source": "Tidewater's own recordings (uw_swim.ogg), from Freesound: \"Underwater recording of aquatic movement, bubbles and drops.\"",
+   "url": "https://freesound.org/people/felix.blume/sounds/384218/",
+   "when": "row:release, a moment later, left and right (the puddles sliding astern)"
+  },
+  "oar.release": {
+   "author": "felix.blume, paulprit",
+   "bus": "world",
+   "bytes": 15220,
+   "class": "oars",
+   "duration": 1.774,
+   "file": "rowing/oar_release.ogg",
+   "group": "rowing",
+   "licence": "CC0 1.0",
+   "lufs": -23.89,
+   "made": "make/recordings.py: three takes: emerge.ogg (water settling and dripping) at its own speed and at 1.18, and fish_splash.ogg slice 2 high-passed at 700 Hz",
+   "origin": "recording",
+   "peak": -7.91,
+   "says": "The blades leaving: water running off them.",
+   "slices": [
+    [
+     0.04,
+     0.55
+    ],
+    [
+     0.71,
+     0.5
+    ],
+    [
+     1.33,
+     0.324
+    ]
+   ],
+   "source": "Tidewater's own recordings (emerge.ogg, fish_splash.ogg), from Freesound: \"Water Splash\"; \"Fish Splashing Release 1.wav\"; \"Fish Splashing Release 2.wav\"",
+   "url": "https://freesound.org/people/felix.blume/sounds/434978/ https://freesound.org/people/paulprit/sounds/507094/ https://freesound.org/people/paulprit/sounds/507093/",
+   "when": "row:release"
+  },
+  "oar.swirl": {
+   "author": "Pfannkuchn",
+   "bus": "world",
+   "bytes": 42265,
+   "class": "oars",
+   "duration": 7.2,
+   "file": "rowing/oar_swirl.ogg",
+   "group": "rowing",
+   "licence": "CC0 1.0",
+   "loop": {
+    "end": 7.1,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/recordings.py: 7 s of boat_rush.ogg slowed to 0.7 and low-passed at 950 Hz, looped",
+   "meta": {
+    "joinStep": 0.23
+   },
+   "origin": "recording",
+   "peak": -6.29,
+   "says": "Water working round a loaded blade.",
+   "source": "Tidewater's own recordings (boat_rush.ogg), from Freesound: \"Sailing boat, bow wave (close perspective)\"",
+   "url": "https://freesound.org/people/Pfannkuchn/sounds/360631/",
+   "when": "telemetry: craft.wet (a working blade is in the water): the drive"
+  },
+  "progress.chapter": {
+   "bus": "effects",
+   "bytes": 90600,
+   "class": "progress",
+   "duration": 5.84,
+   "file": "progress/chapter.ogg",
+   "group": "progress",
+   "lufs": -23.01,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -13.59,
+   "says": "A low chord and five bells climbing through it: a chapter opens.",
+   "when": "chapter:open"
+  },
+  "progress.lighthouse": {
+   "bus": "effects",
+   "bytes": 87187,
+   "class": "progress",
+   "duration": 5.02,
+   "file": "progress/lighthouse.ogg",
+   "group": "progress",
+   "lufs": -23.0,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -15.32,
+   "says": "The chord, and two high bells over it: the lighthouse lit.",
+   "when": "tide:lighthouse"
+  },
+  "progress.mark.1": {
+   "bus": "effects",
+   "bytes": 48961,
+   "class": "progress",
+   "duration": 2.85,
+   "file": "progress/mark_1.ogg",
+   "group": "progress",
+   "lufs": -23.0,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -16.35,
+   "says": "1 bright bell: a mark earned.",
+   "when": "mark:earned with mark 1"
+  },
+  "progress.mark.2": {
+   "bus": "effects",
+   "bytes": 54187,
+   "class": "progress",
+   "duration": 2.98,
+   "file": "progress/mark_2.ogg",
+   "group": "progress",
+   "lufs": -23.0,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -15.33,
+   "says": "2 bright bells: a mark earned.",
+   "when": "mark:earned with mark 2"
+  },
+  "progress.mark.3": {
+   "bus": "effects",
+   "bytes": 55424,
+   "class": "progress",
+   "duration": 3.11,
+   "file": "progress/mark_3.ogg",
+   "group": "progress",
+   "lufs": -22.99,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -16.31,
+   "says": "3 bright bells: a mark earned.",
+   "when": "mark:earned with mark 3"
+  },
+  "progress.offer": {
+   "bus": "effects",
+   "bytes": 64483,
+   "class": "progress",
+   "duration": 3.8,
+   "file": "progress/offer.ogg",
+   "group": "progress",
+   "lufs": -22.99,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -17.14,
+   "says": "Two airy bells: something is offered.",
+   "when": "event:offer; passage:start"
+  },
+  "progress.place": {
+   "bus": "effects",
+   "bytes": 38590,
+   "class": "progress",
+   "duration": 2.71,
+   "file": "progress/place.ogg",
+   "group": "progress",
+   "lufs": -22.99,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -16.94,
+   "says": "Two soft notes: somewhere you know.",
+   "when": "place:arrive (a place already found)"
+  },
+  "progress.place.first": {
+   "bus": "effects",
+   "bytes": 67215,
+   "class": "progress",
+   "duration": 3.89,
+   "file": "progress/place_first.ogg",
+   "group": "progress",
+   "lufs": -23.0,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -15.47,
+   "says": "Three rising bells left to ring: a place found.",
+   "when": "place:first"
+  },
+  "progress.pylon": {
+   "bus": "effects",
+   "bytes": 4135,
+   "class": "progress",
+   "duration": 0.25,
+   "file": "progress/pylon.ogg",
+   "group": "progress",
+   "lufs": -23.0,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -11.98,
+   "says": "A small high tick: a pylon rounded.",
+   "when": "fly:pylon, rounded outside"
+  },
+  "progress.pylon.cut": {
+   "bus": "effects",
+   "bytes": 3529,
+   "class": "progress",
+   "duration": 0.3,
+   "file": "progress/pylon_cut.ogg",
+   "group": "progress",
+   "lufs": -22.99,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -14.58,
+   "says": "A dull low knock: a pylon cut.",
+   "when": "fly:pylon, cut inside"
+  },
+  "progress.rival": {
+   "bus": "effects",
+   "bytes": 41438,
+   "class": "progress",
+   "duration": 2.575,
+   "file": "progress/rival.ogg",
+   "group": "progress",
+   "lufs": -22.98,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -13.8,
+   "says": "A quick run up four bars: a rival passed.",
+   "when": "rival:beaten"
+  },
+  "progress.small": {
+   "bus": "effects",
+   "bytes": 31840,
+   "class": "progress",
+   "duration": 2.25,
+   "file": "progress/small.ogg",
+   "group": "progress",
+   "lufs": -23.0,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -16.37,
+   "says": "One soft note: done.",
+   "when": "event:end with no mark; passage:end"
+  },
+  "progress.ten": {
+   "bus": "effects",
+   "bytes": 165987,
+   "class": "progress",
+   "duration": 9.8,
+   "file": "progress/ten.ogg",
+   "group": "progress",
+   "lufs": -21.01,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -13.45,
+   "says": "Ten notes climbing, the tenth a chord: a power ten.",
+   "slices": [
+    [
+     0.0,
+     0.8
+    ],
+    [
+     0.9,
+     0.8
+    ],
+    [
+     1.8,
+     0.8
+    ],
+    [
+     2.7,
+     0.8
+    ],
+    [
+     3.6,
+     0.8
+    ],
+    [
+     4.5,
+     0.8
+    ],
+    [
+     5.4,
+     0.8
+    ],
+    [
+     6.3,
+     0.8
+    ],
+    [
+     7.2,
+     0.8
+    ],
+    [
+     8.1,
+     1.7
+    ]
+   ],
+   "when": "row:powerten, one slice for each of the ten strokes"
+  },
+  "progress.tide": {
+   "bus": "effects",
+   "bytes": 66193,
+   "class": "progress",
+   "duration": 4.18,
+   "file": "progress/tide.ogg",
+   "group": "progress",
+   "lufs": -23.01,
+   "made": "make/tones.py",
+   "origin": "synthesised",
+   "peak": -14.55,
+   "says": "A warm chord that swells and goes: the tide kept.",
+   "when": "tide:kept; outing:end (lower)"
+  },
+  "ptero.air": {
+   "author": "bruno.auzet",
+   "bus": "world",
+   "bytes": 65837,
+   "class": "animal",
+   "duration": 12.2,
+   "file": "pteranodon/ptero_air.ogg",
+   "group": "animal:pteranodon",
+   "kind": "approximation",
+   "licence": "CC0 1.0",
+   "loop": {
+    "end": 12.1,
+    "start": 0.1
+   },
+   "lufs": -23.05,
+   "made": "make/recordings.py: 12 s of wind.ogg with its gusts levelled, low-passed at 1.1 kHz, looped",
+   "meta": {
+    "joinStep": 0.01
+   },
+   "origin": "recording",
+   "peak": -7.3,
+   "recorded": "a coastal wind, levelled and low-passed",
+   "says": "The air over a span of several metres: broad and soft.",
+   "source": "Tidewater's own recordings (wind.ogg), from Freesound: \"strong wind on coastal path.wav\"",
+   "url": "https://freesound.org/people/bruno.auzet/sounds/706471/",
+   "when": "bird state: airspeed (about its square), while in the air"
+  },
+  "ptero.feet": {
+   "author": "SecureSubset",
+   "bus": "world",
+   "bytes": 5968,
+   "class": "animal",
+   "duration": 1.0646,
+   "file": "pteranodon/ptero_feet.ogg",
+   "group": "animal:pteranodon",
+   "kind": "approximation",
+   "licence": "CC0 1.0",
+   "lufs": -23.07,
+   "made": "make/recordings.py: three steps on stone (step_rock.ogg slices 1, 3 and 5, slowed to between 0.7 and 0.82)",
+   "origin": "recording",
+   "peak": -1.61,
+   "recorded": "a person's footsteps on stone, slowed",
+   "says": "Feet and the folded wings' knuckles coming down on rock.",
+   "source": "Tidewater's own recordings (step_rock.ogg), from Freesound: \"Footsteps - Stone, Rock, Concrete, Cement\"",
+   "url": "https://freesound.org/people/SecureSubset/sounds/813622/",
+   "when": "bird:land on ground (louder when not clean)"
+  },
+  "ptero.flare": {
+   "author": "felix.blume",
+   "bus": "world",
+   "bytes": 45361,
+   "class": "animal",
+   "duration": 8.2,
+   "file": "pteranodon/ptero_flare.ogg",
+   "group": "animal:pteranodon",
+   "kind": "approximation",
+   "licence": "CC0 1.0",
+   "loop": {
+    "end": 8.1,
+    "start": 0.1
+   },
+   "lufs": -23.79,
+   "made": "make/recordings.py: 8 s of palms.ogg (wind in palm fronds) levelled, slowed to 0.6, low-passed at 2.4 kHz, with a slow uneven swell, looped",
+   "meta": {
+    "joinStep": 0.01
+   },
+   "origin": "recording",
+   "peak": -7.03,
+   "recorded": "wind in palm fronds, slowed",
+   "says": "The membrane filling like a sail as it sheds its speed.",
+   "source": "Tidewater's own recordings (palms.ogg), from Freesound: \"Wind through the palm trees and some crickets chirping in the day (Gran Sabana, Venezuela)\"",
+   "url": "https://freesound.org/people/felix.blume/sounds/384550/",
+   "when": "bird state: low, slowing and pitched up or cambered (the landing flare)"
+  },
+  "ptero.fold": {
+   "author": "felix.blume",
+   "bus": "world",
+   "bytes": 3564,
+   "class": "animal",
+   "duration": 0.5882,
+   "file": "pteranodon/ptero_fold.ogg",
+   "group": "animal:pteranodon",
+   "kind": "approximation",
+   "licence": "CC0 1.0",
+   "lufs": -24.15,
+   "made": "make/recordings.py: 0.5 s of palms.ogg levelled, slowed to 0.85, low-passed at 3 kHz",
+   "origin": "recording",
+   "peak": -10.02,
+   "recorded": "wind in palm fronds",
+   "says": "The wings folding: a short dry rustle.",
+   "source": "Tidewater's own recordings (palms.ogg), from Freesound: \"Wind through the palm trees and some crickets chirping in the day (Gran Sabana, Venezuela)\"",
+   "url": "https://freesound.org/people/felix.blume/sounds/384550/",
+   "when": "bird:land on ground, half a second after the feet"
+  },
+  "ptero.luff": {
+   "author": "felix.blume",
+   "bus": "world",
+   "bytes": 6802,
+   "class": "animal",
+   "duration": 1.0714,
+   "file": "pteranodon/ptero_luff.ogg",
+   "group": "animal:pteranodon",
+   "kind": "approximation",
+   "licence": "CC0 1.0",
+   "lufs": -23.56,
+   "made": "make/recordings.py: 0.75 s of palms.ogg levelled, slowed to 0.7, low-passed at 2.6 kHz, shaken 8 times a second",
+   "origin": "recording",
+   "peak": -7.76,
+   "recorded": "wind in palm fronds, slowed and shaken",
+   "says": "The membrane loose for a moment: a soft, quick spill of air.",
+   "source": "Tidewater's own recordings (palms.ogg), from Freesound: \"Wind through the palm trees and some crickets chirping in the day (Gran Sabana, Venezuela)\"",
+   "url": "https://freesound.org/people/felix.blume/sounds/384550/",
+   "when": "bird:stall (it stalled); bird:gust (lower)"
+  },
+  "ptero.stroke": {
+   "author": "Mrthenoronha, mwchristian95",
+   "bus": "world",
+   "bytes": 16189,
+   "class": "animal",
+   "duration": 3.34,
+   "file": "pteranodon/ptero_stroke.ogg",
+   "group": "animal:pteranodon",
+   "kind": "approximation",
+   "licence": "CC0 1.0",
+   "lufs": -23.05,
+   "made": "make/recordings.py: three takes: rod_swish.ogg slices (a fishing rod swung through the air) slowed to about a quarter of speed and low-passed at 1.4 kHz",
+   "origin": "recording",
+   "peak": -6.82,
+   "recorded": "a fishing rod swung through the air, slowed about four times",
+   "says": "One stroke of a wing several metres long: slow, heavy, soft at the edges.",
+   "slices": [
+    [
+     0.04,
+     0.95
+    ],
+    [
+     1.14,
+     0.95
+    ],
+    [
+     2.24,
+     0.95
+    ]
+   ],
+   "source": "Tidewater's own recordings (rod_swish.ogg), from Freesound: \"Fishing Rod Swish Swoosh.wav\"; \"Fishing Rod Cast - Swoosh\"",
+   "url": "https://freesound.org/people/Mrthenoronha/sounds/371313/ https://freesound.org/people/mwchristian95/sounds/725426/",
+   "when": "bird:beat (each of the player's wing strokes), louder and a little quicker with its strength"
+  },
+  "ptero.vault": {
+   "author": "SecureSubset, Mrthenoronha, mwchristian95",
+   "bus": "world",
+   "bytes": 5567,
+   "class": "animal",
+   "duration": 1.0,
+   "file": "pteranodon/ptero_vault.ogg",
+   "group": "animal:pteranodon",
+   "kind": "approximation",
+   "licence": "CC0 1.0",
+   "lufs": -23.06,
+   "made": "make/recordings.py: two steps on stone (step_rock.ogg slices 4 and 2, slowed to 0.7 and 0.6) and a rod swish slowed to 0.22 and low-passed at 1.2 kHz",
+   "origin": "recording",
+   "peak": -3.39,
+   "recorded": "footsteps on stone, and a fishing rod swung through the air, slowed",
+   "says": "The vault: weight thrown off rock, and the wings taking the air.",
+   "source": "Tidewater's own recordings (step_rock.ogg, rod_swish.ogg), from Freesound: \"Footsteps - Stone, Rock, Concrete, Cement\"; \"Fishing Rod Swish Swoosh.wav\"; \"Fishing Rod Cast - Swoosh\"",
+   "url": "https://freesound.org/people/SecureSubset/sounds/813622/ https://freesound.org/people/Mrthenoronha/sounds/371313/ https://freesound.org/people/mwchristian95/sounds/725426/",
+   "when": "bird:vault (the push that launches it from all fours)"
+  },
+  "ptero.voice": {
+   "author": "florianreichelt",
+   "bus": "world",
+   "bytes": 13801,
+   "class": "animal",
+   "duration": 2.07,
+   "file": "pteranodon/ptero_voice.ogg",
+   "group": "animal:pteranodon",
+   "kind": "approximation",
+   "licence": "CC0 1.0",
+   "lufs": -27.97,
+   "made": "make/recordings.py: a synthesised hiss (filtered noise, 0.9 to 5.2 kHz, 1.3 s) followed by five knocks of hollow wood (step_wood.ogg, sped to about 1.6)",
+   "origin": "recording",
+   "peak": -15.41,
+   "recorded": "knocks on hollow wood (the bill); the hiss is synthesised",
+   "says": "A guess at a voice nobody has heard: a slow hiss of breath and five dry knocks of a long bill. No call.",
+   "source": "Tidewater's own recordings (step_wood.ogg), from Freesound: \"Footsteps on hollow wood\"",
+   "speculative": true,
+   "url": "https://freesound.org/people/florianreichelt/sounds/459970/",
+   "when": "SPECULATIVE, and off unless the player turns it on: at rest only, after 12 s of rest, at most once in 55 s, and then only half the time"
+  },
+  "sea.lap": {
+   "author": "kyles",
+   "bus": "world",
+   "bytes": 293262,
+   "class": "water",
+   "duration": 38.0,
+   "file": "../boat_lap.ogg",
+   "group": "seaplane",
+   "licence": "CC0 1.0",
+   "lufs": -28.75,
+   "made": "played in place from Tidewater's own audio folder (no copy, no second encoding)",
+   "meta": {
+    "inPlace": 1,
+    "wholeLoop": 1
+   },
+   "origin": "recording",
+   "peak": -0.7,
+   "says": "Water lapping the floats at the mooring.",
+   "source": "Tidewater's own recordings (boat_lap.ogg), from Freesound: \"boat knocks fiberglass water laps on hull.flac\"",
+   "url": "https://freesound.org/people/kyles/sounds/637206/",
+   "when": "telemetry: craft.mode water, nearly at rest"
+  },
+  "sea.mishap": {
+   "author": "kyles, qubodup, roboroo",
+   "bus": "world",
+   "bytes": 25825,
+   "class": "water",
+   "duration": 2.8459,
+   "file": "seaplane/sea_mishap.ogg",
+   "group": "seaplane",
+   "licence": "CC0 1.0",
+   "lufs": -23.01,
+   "made": "make/recordings.py: big_splash.ogg slice 1 slowed to 0.76 with two hull knocks (hull_slap.ogg slices 4 and 1 slowed to 0.5 and 0.45)",
+   "origin": "recording",
+   "peak": -10.6,
+   "says": "One heavy fall of water and a hull's knock. A mishap, not a horror.",
+   "source": "Tidewater's own recordings (hull_slap.ogg, big_splash.ogg), from Freesound: \"boat knocks fiberglass water laps on hull.flac\"; \"Big Water Splash\"; \"Large Splash\"",
+   "url": "https://freesound.org/people/kyles/sounds/637206/ https://freesound.org/people/qubodup/sounds/442773/ https://freesound.org/people/roboroo/sounds/436792/",
+   "when": "craft:mishap"
+  },
+  "sea.slap": {
+   "author": "kyles",
+   "bus": "world",
+   "bytes": 27436,
+   "class": "water",
+   "duration": 3.1267,
+   "file": "../hull_slap.ogg",
+   "group": "seaplane",
+   "licence": "CC0 1.0",
+   "lufs": -18.67,
+   "made": "played in place from Tidewater's own audio folder (no copy, no second encoding)",
+   "meta": {
+    "inPlace": 1,
+    "sliceDb": [
+     -2.0,
+     0.2,
+     -1.5,
+     1.0,
+     2.3
+    ]
+   },
+   "origin": "recording",
+   "peak": -0.84,
+   "says": "The floats slapping the chop.",
+   "slices": [
+    [
+     0.08,
+     0.554
+    ],
+    [
+     0.714,
+     0.754
+    ],
+    [
+     1.548,
+     0.404
+    ],
+    [
+     2.032,
+     0.5087
+    ],
+    [
+     2.6207,
+     0.406
+    ]
+   ],
+   "source": "Tidewater's own recordings (hull_slap.ogg), from Freesound: \"boat knocks fiberglass water laps on hull.flac\"",
+   "url": "https://freesound.org/people/kyles/sounds/637206/",
+   "when": "telemetry: on the water above 2 m/s, quickening with speed, lighter and faster as craft.planing rises"
+  },
+  "sea.spray": {
+   "author": "Pfannkuchn",
+   "bus": "world",
+   "bytes": 73315,
+   "class": "water",
+   "duration": 9.2,
+   "file": "seaplane/sea_spray.ogg",
+   "group": "seaplane",
+   "licence": "CC0 1.0",
+   "loop": {
+    "end": 9.1,
+    "start": 0.1
+   },
+   "lufs": -22.94,
+   "made": "make/recordings.py: 9 s of boat_rush.ogg high-passed at 1.7 kHz with its top lifted, looped",
+   "meta": {
+    "joinStep": 1.18
+   },
+   "origin": "recording",
+   "peak": -6.38,
+   "says": "Spray: the top of the wash, thrown.",
+   "source": "Tidewater's own recordings (boat_rush.ogg), from Freesound: \"Sailing boat, bow wave (close perspective)\"",
+   "url": "https://freesound.org/people/Pfannkuchn/sounds/360631/",
+   "when": "telemetry: craft.spray (the number the drawn spray uses)"
+  },
+  "sea.touch": {
+   "author": "kyles, qubodup, Nox_Sound",
+   "bus": "world",
+   "bytes": 18524,
+   "class": "water",
+   "duration": 2.5836,
+   "file": "seaplane/sea_touch.ogg",
+   "group": "seaplane",
+   "licence": "CC0 1.0",
+   "lufs": -23.0,
+   "made": "make/recordings.py: splash.ogg slice 3 (a body into water) slowed to 0.86 under a hull knock (hull_slap.ogg slice 2 slowed to 0.7)",
+   "origin": "recording",
+   "peak": -9.89,
+   "says": "The floats meeting the water.",
+   "source": "Tidewater's own recordings (hull_slap.ogg, splash.ogg), from Freesound: \"boat knocks fiberglass water laps on hull.flac\"; \"SPLASH (by blaukreuz)\"; \"Foley_Natural_Water_Jump_Mono.wav\"",
+   "url": "https://freesound.org/people/kyles/sounds/637206/ https://freesound.org/people/qubodup/sounds/212143/ https://freesound.org/people/Nox_Sound/sounds/585744/",
+   "when": "fly:touch; craft:alight (lower and heavier when hard; a second, lighter one 0.55 s later after a hard arrival: the skip)"
+  },
+  "sea.wash": {
+   "author": "Pfannkuchn",
+   "bus": "world",
+   "bytes": 318170,
+   "class": "water",
+   "duration": 45.0,
+   "file": "../boat_rush.ogg",
+   "group": "seaplane",
+   "licence": "CC0 1.0",
+   "lufs": -22.94,
+   "made": "played in place from Tidewater's own audio folder (no copy, no second encoding)",
+   "meta": {
+    "inPlace": 1,
+    "wholeLoop": 1
+   },
+   "origin": "recording",
+   "peak": -6.45,
+   "says": "The wash along the hull and floats.",
+   "source": "Tidewater's own recordings (boat_rush.ogg), from Freesound: \"Sailing boat, bow wave (close perspective)\"",
+   "url": "https://freesound.org/people/Pfannkuchn/sounds/360631/",
+   "when": "telemetry: craft.mode water, with speed; lighter on the step (craft.planing)"
+  },
+  "under.bubbles": {
+   "author": "felix.blume",
+   "bus": "world",
+   "bytes": 11950,
+   "class": "water",
+   "duration": 1.1053,
+   "file": "underwater/under_bubbles.ogg",
+   "group": "underwater",
+   "licence": "CC0 1.0",
+   "lufs": -22.96,
+   "made": "make/recordings.py: uw_swim.ogg slice 4 (a hydrophone: movement, bubbles and drops) with submerge.ogg slice 2 sped to 1.2 behind it",
+   "origin": "recording",
+   "peak": -6.73,
+   "says": "A trail of bubbles going down with the dolphin.",
+   "source": "Tidewater's own recordings (uw_swim.ogg, submerge.ogg), from Freesound: \"Underwater recording of aquatic movement, bubbles and drops.\"",
+   "url": "https://freesound.org/people/felix.blume/sounds/384218/",
+   "when": "entry (heard only below the surface)"
+  },
+  "under.deep": {
+   "author": "KaleidacousticsAudio",
+   "bus": "world",
+   "bytes": 169054,
+   "class": "water",
+   "duration": 14.2,
+   "file": "underwater/under_deep.ogg",
+   "group": "underwater",
+   "licence": "CC0 1.0",
+   "loop": {
+    "end": 14.1,
+    "start": 0.1
+   },
+   "lufs": -23.02,
+   "made": "make/recordings.py: 14 s of under_reef.ogg (a hydrophone in a cove) low-passed at 150 Hz (the shrimp crackle, which Tidewater plays itself, is removed), looped",
+   "meta": {
+    "joinStep": 0.99
+   },
+   "origin": "recording",
+   "peak": -6.08,
+   "says": "The weight of water: the low rumble a hydrophone hears, with nothing above 150 Hz.",
+   "source": "Tidewater's own recordings (under_reef.ogg), from Freesound: \"Underwater crackling sounds_Hydrophone.wav\"",
+   "url": "https://freesound.org/people/KaleidacousticsAudio/sounds/630436/",
+   "when": "the listener's depth: in below about three metres, full at fourteen"
+  },
+  "under.temple": {
+   "author": "KaleidacousticsAudio",
+   "bus": "world",
+   "bytes": 75328,
+   "class": "world",
+   "duration": 14.2,
+   "file": "underwater/under_temple.ogg",
+   "group": "underwater",
+   "licence": "CC0 1.0",
+   "loop": {
+    "end": 14.1,
+    "start": 0.1
+   },
+   "lufs": -23.18,
+   "made": "make/recordings.py: 14 s of under_reef.ogg (80 Hz to 1.2 kHz) through five narrow resonances at 97, 141, 188, 263 and 337 Hz (a stone room; deliberately not a chord), looped",
+   "meta": {
+    "joinStep": 0.54
+   },
+   "origin": "recording",
+   "peak": -8.29,
+   "says": "The temple's own stillness: water heard inside stone.",
+   "source": "Tidewater's own recordings (under_reef.ogg), from Freesound: \"Underwater crackling sounds_Hydrophone.wav\"",
+   "url": "https://freesound.org/people/KaleidacousticsAudio/sounds/630436/",
+   "when": "under water within about forty metres of the drowned temple (place `temple`)"
+  },
+  "voice.flat": {
+   "author": "ElevenLabs (synthetic voice)",
+   "bus": "voice",
+   "bytes": 17961,
+   "class": "voice",
+   "duration": 1.7842,
+   "file": "voice/flat.ogg",
+   "group": "voice",
+   "licence": "ElevenLabs output under the account's terms; use approved by Lekan (2026-12-20). The Free plan asks for attribution: elevenlabs.io",
+   "lufs": -22.98,
+   "made": "make/elevenlabs.py tts (2026-12-20T07:53:27Z), then make/generated.py: trimmed, high-passed at 70 Hz, levelled",
+   "meta": {
+    "heardAs": "The sea laughed. So can you.",
+    "text": "The sea laughed. So can you.",
+    "wordsMatch": 1
+   },
+   "origin": "generated",
+   "peak": -6.12,
+   "says": "Spoken: \"The sea laughed. So can you.\"",
+   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"George\" (JBFqnCBsd6RMkjVDRZzb), generated 2026-12-20 on the account's free plan",
+   "url": "https://elevenlabs.io",
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES"
+  },
+  "voice.glide": {
+   "author": "ElevenLabs (synthetic voice)",
+   "bus": "voice",
+   "bytes": 24603,
+   "class": "voice",
+   "duration": 2.4296,
+   "file": "voice/glide.ogg",
+   "group": "voice",
+   "licence": "ElevenLabs output under the account's terms; use approved by Lekan (2026-12-20). The Free plan asks for attribution: elevenlabs.io",
+   "lufs": -22.99,
+   "made": "make/elevenlabs.py tts (2026-12-20T07:53:27Z), then make/generated.py: trimmed, high-passed at 70 Hz, levelled",
+   "meta": {
+    "heardAs": "Home is this way. Let the bay carry you.",
+    "text": "Home is this way. Let the bay carry you.",
+    "wordsMatch": 1
+   },
+   "origin": "generated",
+   "peak": -9.01,
+   "says": "Spoken: \"Home is this way. Let the bay carry you.\"",
+   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"George\" (JBFqnCBsd6RMkjVDRZzb), generated 2026-12-20 on the account's free plan",
+   "url": "https://elevenlabs.io",
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES"
+  },
+  "voice.offer": {
+   "author": "ElevenLabs (synthetic voice)",
+   "bus": "voice",
+   "bytes": 15981,
+   "class": "voice",
+   "duration": 1.6299,
+   "file": "voice/offer.ogg",
+   "group": "voice",
+   "licence": "ElevenLabs output under the account's terms; use approved by Lekan (2026-12-20). The Free plan asks for attribution: elevenlabs.io",
+   "lufs": -23.02,
+   "made": "make/elevenlabs.py tts (2026-12-20T07:53:25Z), then make/generated.py: trimmed, high-passed at 70 Hz, levelled",
+   "meta": {
+    "heardAs": "There is a line of light ahead.",
+    "text": "There is a line of light ahead.",
+    "wordsMatch": 1
+   },
+   "origin": "generated",
+   "peak": -8.88,
+   "says": "Spoken: \"There is a line of light ahead.\"",
+   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"George\" (JBFqnCBsd6RMkjVDRZzb), generated 2026-12-20 on the account's free plan",
+   "url": "https://elevenlabs.io",
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES"
+  },
+  "voice.peak": {
+   "author": "ElevenLabs (synthetic voice)",
+   "bus": "voice",
+   "bytes": 17922,
+   "class": "voice",
+   "duration": 1.7325,
+   "file": "voice/peak.ogg",
+   "group": "voice",
+   "licence": "ElevenLabs output under the account's terms; use approved by Lekan (2026-12-20). The Free plan asks for attribution: elevenlabs.io",
+   "lufs": -23.0,
+   "made": "make/elevenlabs.py tts (2026-12-20T07:53:26Z), then make/generated.py: trimmed, high-passed at 70 Hz, levelled",
+   "meta": {
+    "heardAs": "The water is with you. Take it.",
+    "text": "The water is with you. Take it.",
+    "wordsMatch": 1
+   },
+   "origin": "generated",
+   "peak": -9.52,
+   "says": "Spoken: \"The water is with you. Take it.\"",
+   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"George\" (JBFqnCBsd6RMkjVDRZzb), generated 2026-12-20 on the account's free plan",
+   "url": "https://elevenlabs.io",
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES"
+  },
+  "voice.start": {
+   "author": "ElevenLabs (synthetic voice)",
+   "bus": "voice",
+   "bytes": 12876,
+   "class": "voice",
+   "duration": 1.2485,
+   "file": "voice/start.ogg",
+   "group": "voice",
+   "licence": "ElevenLabs output under the account's terms; use approved by Lekan (2026-12-20). The Free plan asks for attribution: elevenlabs.io",
+   "lufs": -23.0,
+   "made": "make/elevenlabs.py tts (2026-12-20T07:53:24Z), then make/generated.py: trimmed, high-passed at 70 Hz, levelled",
+   "meta": {
+    "heardAs": "The current is waiting.",
+    "text": "The current is waiting.",
+    "wordsMatch": 1
+   },
+   "origin": "generated",
+   "peak": -7.06,
+   "says": "Spoken: \"The current is waiting.\"",
+   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"George\" (JBFqnCBsd6RMkjVDRZzb), generated 2026-12-20 on the account's free plan",
+   "url": "https://elevenlabs.io",
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES"
+  },
+  "voice.swell": {
+   "author": "ElevenLabs (synthetic voice)",
+   "bus": "voice",
+   "bytes": 21811,
+   "class": "voice",
+   "duration": 2.0937,
+   "file": "voice/swell.ogg",
+   "group": "voice",
+   "licence": "ElevenLabs output under the account's terms; use approved by Lekan (2026-12-20). The Free plan asks for attribution: elevenlabs.io",
+   "lufs": -23.01,
+   "made": "make/elevenlabs.py tts (2026-12-20T07:53:26Z), then make/generated.py: trimmed, high-passed at 70 Hz, levelled",
+   "meta": {
+    "heardAs": "The swell is still there if you want it.",
+    "text": "The swell is still there, if you want it.",
+    "wordsMatch": 1
+   },
+   "origin": "generated",
+   "peak": -9.31,
+   "says": "Spoken: \"The swell is still there, if you want it.\"",
+   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"George\" (JBFqnCBsd6RMkjVDRZzb), generated 2026-12-20 on the account's free plan",
+   "url": "https://elevenlabs.io",
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES"
+  },
+  "water.entry.clean": {
+   "author": "JoelMcDaniel, BranndyBottle, felix.blume",
+   "bus": "effects",
+   "bytes": 7699,
+   "class": "water",
+   "duration": 0.8667,
+   "file": "moves/water_entry_clean.ogg",
+   "group": "moves",
+   "licence": "CC0 1.0",
+   "lufs": -23.04,
+   "made": "make/recordings.py: plop.ogg slice 1 (a sinker landing) slowed to 0.72, with submerge.ogg slice 1 (a hydrophone's water rush) low-passed at 2.2 kHz behind it",
+   "origin": "recording",
+   "peak": -3.71,
+   "says": "A neat stitch of water: one tight plunge and the rush closing behind it.",
+   "source": "Tidewater's own recordings (plop.ogg, submerge.ogg), from Freesound: \"Fishing Lure-Sinker Hitting water\"; \"fishingreel_throw.wav\"; \"Underwater recording of aquatic movement, bubbles and drops.\"",
+   "url": "https://freesound.org/people/JoelMcDaniel/sounds/849752/ https://freesound.org/people/BranndyBottle/sounds/464697/ https://freesound.org/people/felix.blume/sounds/384218/",
+   "when": "entry, clean"
+  },
+  "water.entry.flat": {
+   "author": "kyles, qubodup, roboroo",
+   "bus": "effects",
+   "bytes": 13488,
+   "class": "water",
+   "duration": 1.8077,
+   "file": "moves/water_entry_flat.ogg",
+   "group": "moves",
+   "licence": "CC0 1.0",
+   "lufs": -22.98,
+   "made": "make/recordings.py: two water knocks on a hull (hull_slap.ogg slices 5 and 2, slowed to 0.8 and 0.62) as the slap, big_splash.ogg slice 2 high-passed at 420 Hz as the spray",
+   "origin": "recording",
+   "peak": -8.96,
+   "says": "A slap: flat water struck hard, and a wall of spray after it. Meant to be funny.",
+   "source": "Tidewater's own recordings (hull_slap.ogg, big_splash.ogg), from Freesound: \"boat knocks fiberglass water laps on hull.flac\"; \"Big Water Splash\"; \"Large Splash\"",
+   "url": "https://freesound.org/people/kyles/sounds/637206/ https://freesound.org/people/qubodup/sounds/442773/ https://freesound.org/people/roboroo/sounds/436792/",
+   "when": "entry, flat"
+  },
+  "water.hop": {
+   "author": "tbsounddesigns",
+   "bus": "effects",
+   "bytes": 4771,
+   "class": "water",
+   "duration": 0.5252,
+   "file": "moves/water_hop.ogg",
+   "group": "moves",
+   "licence": "CC0 1.0",
+   "lufs": -22.97,
+   "made": "make/recordings.py: swim.ogg slice 3 (a surface swimming stroke) sped to 1.15",
+   "origin": "recording",
+   "peak": -7.22,
+   "says": "A small quick splash: a skip landing.",
+   "source": "Tidewater's own recordings (swim.ogg), from Freesound: \"POOL SWIMMING R-L\"",
+   "url": "https://freesound.org/people/tbsounddesigns/sounds/530158/",
+   "when": "porpoise, 0.72 s after it (the skip lands); the pteranodon's dip and its landing on water"
+  },
+  "water.tear": {
+   "author": "felix.blume, paulprit",
+   "bus": "effects",
+   "bytes": 11116,
+   "class": "water",
+   "duration": 1.354,
+   "file": "moves/water_tear.ogg",
+   "group": "moves",
+   "licence": "CC0 1.0",
+   "lufs": -23.01,
+   "made": "make/recordings.py: emerge.ogg (water settling and dripping) with fish_splash.ogg slice 5 high-passed at 1.5 kHz laid 50 ms after it",
+   "origin": "recording",
+   "peak": -8.79,
+   "says": "The sheet of water tearing and falling back as drops, over Tidewater's own splash.",
+   "source": "Tidewater's own recordings (emerge.ogg, fish_splash.ogg), from Freesound: \"Water Splash\"; \"Fish Splashing Release 1.wav\"; \"Fish Splashing Release 2.wav\"",
+   "url": "https://freesound.org/people/felix.blume/sounds/434978/ https://freesound.org/people/paulprit/sounds/507094/ https://freesound.org/people/paulprit/sounds/507093/",
+   "when": "air:start of a leap (not a skip)"
+  },
+  "wind.cockpit": {
+   "author": "bruno.auzet",
+   "bus": "world",
+   "bytes": 92142,
+   "class": "wind",
+   "duration": 11.2,
+   "file": "seaplane/wind_cockpit.ogg",
+   "group": "seaplane",
+   "licence": "CC0 1.0",
+   "loop": {
+    "end": 11.1,
+    "start": 0.1
+   },
+   "lufs": -23.0,
+   "made": "make/recordings.py: 11 s of wind.ogg (a coastal wind) with its gusts levelled, 110 Hz to 3.2 kHz, a slight 11 Hz buffet, looped",
+   "meta": {
+    "joinStep": 0.19
+   },
+   "origin": "recording",
+   "peak": -9.87,
+   "says": "The air over an open cockpit.",
+   "source": "Tidewater's own recordings (wind.ogg), from Freesound: \"strong wind on coastal path.wav\"",
+   "url": "https://freesound.org/people/bruno.auzet/sounds/706471/",
+   "when": "telemetry: craft.air.kmh, in the cockpit view (dynamic pressure: about the square of speed)"
+  },
+  "wind.outside": {
+   "author": "bruno.auzet",
+   "bus": "world",
+   "bytes": 98006,
+   "class": "wind",
+   "duration": 11.2,
+   "file": "seaplane/wind_outside.ogg",
+   "group": "seaplane",
+   "licence": "CC0 1.0",
+   "loop": {
+    "end": 11.1,
+    "start": 0.1
+   },
+   "lufs": -22.99,
+   "made": "make/recordings.py: 11 s of wind.ogg with its gusts levelled, high-passed at 380 Hz, looped",
+   "meta": {
+    "joinStep": 0.11
+   },
+   "origin": "recording",
+   "peak": -9.32,
+   "says": "The air past an aircraft seen from outside.",
+   "source": "Tidewater's own recordings (wind.ogg), from Freesound: \"strong wind on coastal path.wav\"",
+   "url": "https://freesound.org/people/bruno.auzet/sounds/706471/",
+   "when": "telemetry: craft.air.kmh, in the outside views"
+  },
+  "world.board": {
+   "author": "florianreichelt",
+   "bus": "world",
+   "bytes": 6299,
+   "class": "world",
+   "duration": 0.7557,
+   "file": "progress/world_board.ogg",
+   "group": "progress",
+   "licence": "CC0 1.0",
+   "lufs": -23.02,
+   "made": "make/recordings.py: step_wood.ogg slices 2 and 4 (steps on hollow wood), slowed to 0.8 and 0.7",
+   "origin": "recording",
+   "peak": -5.04,
+   "says": "Two steps on hollow wood: aboard.",
+   "source": "Tidewater's own recordings (step_wood.ogg), from Freesound: \"Footsteps on hollow wood\"",
+   "url": "https://freesound.org/people/florianreichelt/sounds/459970/",
+   "when": "craft:board; craft:leave (lower)"
+  }
+ }
+}

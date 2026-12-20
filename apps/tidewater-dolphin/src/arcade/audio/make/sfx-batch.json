@@ -1,0 +1,9 @@
+[
+ {"id": "luma_whistle", "seconds": 2.0, "influence": 0.6, "prompt": "A single bottlenose dolphin signature whistle recorded underwater with a hydrophone: one clear whistle that rises and falls, high pitched, no music, no other animals, no splashing"},
+ {"id": "luma_clicks", "seconds": 2.0, "influence": 0.6, "prompt": "A short train of bottlenose dolphin echolocation clicks recorded underwater with a hydrophone: rapid dry clicks speeding up, no whistle, no music, no splashing"},
+ {"id": "ptero_stroke_gen", "seconds": 1.5, "influence": 0.6, "prompt": "One single slow heavy downstroke of an enormous leathery membrane wing, a soft-edged deep whoosh of air, close, no bird call, no voice, no music"},
+ {"id": "ptero_flare_gen", "seconds": 5.0, "loop": true, "influence": 0.5, "prompt": "A large canvas sail filling with wind and luffing softly, close, steady, no water, no voices, no music"},
+ {"id": "m33_gen", "seconds": 5.0, "loop": true, "influence": 0.6, "prompt": "A 1920s water-cooled V12 aircraft engine with open exhaust stacks running at a steady medium speed, turning a two-blade wooden propeller directly, recorded close outdoors, no music, no voices"},
+ {"id": "s6b_gen", "seconds": 5.0, "loop": true, "influence": 0.6, "prompt": "A supercharged 1930s racing V12 aircraft engine at high power with short open exhaust stubs and a supercharger whine above the exhaust, big slow propeller, recorded close outdoors, no music, no voices"},
+ {"id": "mc72_gen", "seconds": 5.0, "loop": true, "influence": 0.6, "prompt": "Two V12 aircraft engines running together at high power driving contra-rotating propellers, a harsh buzzing propeller beat, 1930s racing seaplane, recorded close outdoors, no music, no voices"}
+]
