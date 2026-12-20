@@ -102,6 +102,7 @@ export default defineModule({
     for (const p of planes) { const f = new Flyer(p.id); f.pushWide = polish('push'); f.holdUp = polish('turn'); flyers.set(p, f); p.core.flyer = f; }
     const controls = new Controls(flyers.get(planes[0])!.cmd);
     controls.settings = settings;
+    controls.cleanHandOver = polish('look');
     const cam = new FlightCamera();
     cam.polish.floor = polish('floor'); cam.polish.look = polish('look');
     const poses = new Map<Plane, DrawnPose>();

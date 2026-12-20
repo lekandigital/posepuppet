@@ -195,7 +195,13 @@ export class Controls {
   private holdT = 0;
   private readonly axis = { roll: 0, pitch: 0, yaw: 0 };
   private readonly smooth = { x: 0, y: 0 };
+  private readonly smoothLook = { x: 0, y: 0 };
   private seeded = false;
+  /** the mouse was the view's last frame (free look), not the aim's */
+  private wasLook = false;
+  /** the follow-up of 2026-12-20 (the page can leave it out: ?flyWithout=look): what the smoothing still holds of the
+   *  hand's movement is dropped when the mouse changes hands between the aim and the view */
+  cleanHandOver = true;
 
   /** the command being written (the active aircraft's flyer reads it) */
   constructor(public cmd: FlightCommand) {}
@@ -253,15 +259,35 @@ export class Controls {
 
     // ---- the mouse: the aim, the view, or a stick
     let dx = raw.locked ? raw.mouseDx : 0, dy = raw.locked ? raw.mouseDy : 0;
-    if (S.smoothing > 0) {
-      const k = 1 - Math.exp(-dt / S.smoothing);
-      this.smooth.x += (dx - this.smooth.x) * k; this.smooth.y += (dy - this.smooth.y) * k;
-      dx = this.smooth.x; dy = this.smooth.y;
+    // the hand's movement belongs to the aim or to the view (free look), never to both; `lx`, `ly` are the view's share
+    let lx = 0, ly = 0;
+    if (this.cleanHandOver) {
+      // With smoothing on, part of each movement is still to come when C is pressed or let go. One filter for both (as
+      // it was) played the tail of a movement of the VIEW into the AIM on release, which steered her, and the tail of
+      // a movement of the aim into the view on a press, which lost it. So each has its own: what the hand gave the aim
+      // reaches the aim, all of it, even if C has been pressed meanwhile; what it gave the view goes to the view, and
+      // what is left of that when C is let go is dropped (the view is on its way back).
+      if (this.freeLook) { lx = dx; ly = dy; dx = dy = 0; }
+      if (!this.freeLook && this.wasLook) this.smoothLook.x = this.smoothLook.y = 0;
+      if (S.smoothing > 0) {
+        const k = 1 - Math.exp(-dt / S.smoothing);
+        this.smooth.x += (dx - this.smooth.x) * k; this.smooth.y += (dy - this.smooth.y) * k; dx = this.smooth.x; dy = this.smooth.y;
+        this.smoothLook.x += (lx - this.smoothLook.x) * k; this.smoothLook.y += (ly - this.smoothLook.y) * k; lx = this.smoothLook.x; ly = this.smoothLook.y;
+      } else { this.smooth.x = this.smooth.y = this.smoothLook.x = this.smoothLook.y = 0; }
+    } else {
+      if (S.smoothing > 0) {
+        const k = 1 - Math.exp(-dt / S.smoothing);
+        this.smooth.x += (dx - this.smooth.x) * k; this.smooth.y += (dy - this.smooth.y) * k;
+        dx = this.smooth.x; dy = this.smooth.y;
+      }
+      if (this.freeLook) { lx = dx; ly = dy; dx = dy = 0; }
     }
+    this.wasLook = this.freeLook;
     if (S.curve !== 1) {
       // (a hand moving faster than eight counts a frame at 60 frames a second is amplified or damped by the curve)
-      const m = Math.hypot(dx, dy) / Math.max(dt * 60, 1e-3), g = m > 1e-6 ? Math.pow(m / 8, S.curve - 1) : 1;
-      dx *= g; dy *= g;
+      const shape = (x: number, y: number): number => { const m = Math.hypot(x, y) / Math.max(dt * 60, 1e-3); return m > 1e-6 ? Math.pow(m / 8, S.curve - 1) : 1; };
+      const g = shape(dx, dy), gl = shape(lx, ly);
+      dx *= g; dy *= g; lx *= gl; ly *= gl;
     }
     const profile = S.profile;
     cmd.source = profile;
@@ -273,9 +299,10 @@ export class Controls {
     }
     if (this.freeLook) {
       const k = AIM_RAD_PER_COUNT * S.lookSensitivity * ctx.fovScale;
-      this.lookDx = dx * k + (pad ? pad.lookX * 2.4 * dt : 0); this.lookDy = -dy * k + (pad ? -pad.lookY * 2.4 * dt : 0);
-    } else if (profile === 'mouseAim') {
-      this.aimIdle += dt;
+      this.lookDx = lx * k + (pad ? pad.lookX * 2.4 * dt : 0); this.lookDy = -ly * k + (pad ? -pad.lookY * 2.4 * dt : 0);
+    }
+    if (profile === 'mouseAim') {
+      if (!this.freeLook) this.aimIdle += dt;
       if (ctx.free && (dx !== 0 || dy !== 0)) {
         this.aimIdle = 0;
         const k = AIM_RAD_PER_COUNT * S.sensitivity * ctx.fovScale;
@@ -284,7 +311,7 @@ export class Controls {
         rotAbout(a, a, ctx.right, -dy * k * (S.invertY ? -1 : 1));
         norm(a, a);
       }
-    } else if (profile === 'mouseJoystick') {
+    } else if (profile === 'mouseJoystick' && !(this.freeLook && dx === 0 && dy === 0)) {
       const k = 0.004 * S.stickSensitivity;
       const p = this.stickPos;
       p.x += dx * k; p.y += dy * k * (S.invertY ? -1 : 1);

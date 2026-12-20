@@ -171,4 +171,28 @@ const psi = (c: Controls): number => Math.atan2(c.cmd.aim.x, c.cmd.aim.z) / DEG,
   ok('nothing saved at all gives the defaults (Mouse Aim, Arcade, War Thunder keys, the body on the same aircraft)', sorted(sanitize(null)) === sorted(defaultSettings()) && sanitize(null).bodyModel === 'rigid' && sanitize(null).bodyFlies === true);
 }
 
+
+// ==================================================================== the follow-up of 2026-12-20: C and the aim
+{
+  // the same hand twice: the mouse sweeps right for half a second, C is pressed half way through and let go a quarter
+  // of a second after the hand has stopped. With smoothing on, part of every movement is still to come at each edge.
+  const sweep = (clean: boolean, smoothing: number, withLook: boolean): { aimPsi: number; look: number } => {
+    const c = make(); c.settings.smoothing = smoothing; c.cleanHandOver = clean; raw.locked = true;
+    step(c, 0.2);
+    let look = 0, i = 0;
+    step(c, 1.2, () => { const t = i++ / 60; raw.mouseDx = t < 0.5 ? 12 : 0; if (withLook && t >= 0.25 && t < 0.75) held.add('KeyC'); else held.delete('KeyC'); look += c.lookDx; });
+    return { aimPsi: Math.atan2(c.cmd.aim.x, c.cmd.aim.z) / DEG, look: look / DEG };
+  };
+  // what the aim should have moved: the counts the hand made while C was NOT held (the first quarter second), and no more
+  const plain = sweep(true, 0, true), want = -(15 * 12 * AIM_RAD_PER_COUNT) / DEG;
+  ok('no smoothing: the aim moves by exactly the counts made while C was not held', Math.abs(plain.aimPsi - want) < 0.05, { aimDeg: Math.round(plain.aimPsi * 100) / 100, wantDeg: Math.round(want * 100) / 100 });
+  const leaky = sweep(false, 0.12, true), clean = sweep(true, 0.12, true);
+  ok('smoothing on, as it was: when C is let go, what the smoothing still held of the VIEW\'s movement is played into the aim (she is steered by a look)',
+    Math.abs(leaky.aimPsi - want) > 0.5, { aimDeg: Math.round(leaky.aimPsi * 100) / 100, wantDeg: Math.round(want * 100) / 100 });
+  ok('smoothing on, now: the aim ends within a third of a degree of the counts made for it, and the view got none of the aim\'s',
+    Math.abs(clean.aimPsi - want) < 0.35 && Math.abs(clean.aimPsi) <= Math.abs(want) + 0.01, { aimDeg: Math.round(clean.aimPsi * 100) / 100, wantDeg: Math.round(want * 100) / 100, lookDeg: Math.round(clean.look * 100) / 100 });
+  // and with the pointer not locked the mouse is nobody's: neither the aim nor the view moves (focus lost, Esc pressed)
+  const c = make(); raw.locked = false; let look = 0; step(c, 0.2); held.add('KeyC'); step(c, 0.3, () => { raw.mouseDx = 20; raw.mouseDy = 10; look += Math.abs(c.lookDx) + Math.abs(c.lookDy); }); held.delete('KeyC'); step(c, 0.3, () => { raw.mouseDx = 20; });
+  ok('pointer not locked (focus lost, or Esc): the mouse moves neither the aim nor the view, with C held or not', look === 0 && Math.abs(Math.atan2(c.cmd.aim.x, c.cmd.aim.z)) < 1e-9, { look });
+}
 done();

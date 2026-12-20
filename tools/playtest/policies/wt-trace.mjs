@@ -28,7 +28,7 @@
 // frame-exact. A film is piped straight into ffmpeg: no frames are written to disk and nothing is removed.
 // The out dir must not exist: this never writes over a run.
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { launch, environment } from '../lib/browser.mjs';
 import { installMirror, mirrorFresh } from './fly-mirror.mjs';
 import { summarize } from './wt-analyze.mjs';
@@ -305,7 +305,9 @@ try {
   await page.waitForTimeout(800);
   result.env = await environment(page);
   // which build the page is: the file the tree was given when it was made (wt-box.sh), and the page's own flags
-  result.build = await page.evaluate(async () => { try { const r = await fetch('/wt-build.json', { cache: 'no-store' }); return r.ok ? await r.json() : { missing: r.status }; } catch (e) { return { error: String(e) }; } });
+  result.build = await page.evaluate(async () => { try { const r = await fetch('/wt-build.json', { cache: 'no-store' }); const t = await r.text(); return r.ok && t.trim().startsWith('{') ? JSON.parse(t) : { none: true }; } catch (e) { return { error: String(e) }; } });
+  // (a worktree served as it stands has no build file: it is named by the commit this script itself was run from)
+  if (result.build.none) { try { result.build = { servedFromWorktree: true, head: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), branch: execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8' }).trim(), uncommitted: execFileSync('git', ['status', '--short'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).length }; } catch { /* not a repository */ } }
   // (which aircraft files the page really asked for: the red M.33 is m33-porco-rosso.glb, the blue one m33.glb)
   result.models = models.filter((m) => m.includes(`/${plane}`));
   note(`page up: ${JSON.stringify(result.build)} · ${result.env.webgpu ? result.env.webgpu.vendor + '/' + result.env.webgpu.architecture : 'no webgpu'} · ${viewport.width}x${viewport.height}`);
