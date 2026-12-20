@@ -210,18 +210,21 @@ for (const id of PLANES) {
         rows[c.name] = `${clean ? 'clean' : r.events.filter((e) => e !== 'throttle').slice(-2).join('/')}, sink ${r1(sink)} m/s at ${r1(v / A.stall)} of her stalling speed`;
       }
       ok(`${tag}: throttle closed and the ring left anywhere from 8 degrees under the horizon to 25 above it (and in a wind): every arrival is one 04 does not call hard, at under 2 m/s`, all && worst < 2, rows);
-      // with power on she is too fast to alight and is held off the water (04's rule for its own aid); throttle closed, she is let down
-      {
-        const r = rig(id, preset); airborne(r, { height: 120, fast: 2, throttle: 0.3 });
+      // with power on and too fast to alight. As it was until 2026-12-20 (and still, with the skim left out): she is held a few
+      // metres off the water (04's rule for its own aid). Now: she is let down onto it and skims, flying on (skim.ts; its own
+      // tests are test/arcade/flight/skim.ts). Either way: throttle closed, she slows and is let down to an alighting
+      for (const skim of [false, true]) {
+        const r = rig(id, preset); r.flyer.skimOn = skim; airborne(r, { height: 120, fast: 2, throttle: 0.3 });
         aim(r, r.aimPsi, -3 * DEG);
-        let low = 9e9;
-        fly(r, 90, (q) => { if (q.t > 60) low = Math.min(low, q.sortie.height); return q.sortie.s.mode === 'water' || q.events.includes('mishap'); });
-        const held = r.sortie.s.mode === 'air' && low > 2 && low < 7 && r.sortie.s.v > 1.5 * A.stall;
+        let low = 9e9, wet = false;
+        fly(r, 90, (q) => { if (q.t > 60) { low = Math.min(low, q.sortie.height); if (q.flyer.skim.wet) wet = true; } return q.sortie.s.mode === 'water' || q.events.includes('mishap'); });
+        const flying = r.sortie.s.mode === 'air' && r.sortie.s.v > 1.5 * A.stall && r.events.filter((e) => e !== 'throttle').length === 0;
+        const asAsked = skim ? flying && wet && low < 0.2 : flying && !wet && low > 2 && low < 7;
         r.flyer.cmd.throttle = 0;
         let sink = 0;
-        fly(r, 120, (q) => { const s = q.sortie.s; if (s.mode === 'air') sink = -s.vs; return s.mode === 'water' || q.events.includes('mishap'); });
-        ok(`${tag}: three tenths power and the ring just under the horizon: too fast to alight, she is held a few metres off the water; throttle closed, she slows and is let down, an alighting 04 does not call hard`,
-          held && r.events.includes('alighted') && !r.events.includes('alighted-hard') && !r.events.includes('mishap') && sink < 2, { heldAtM: r1(low), sink: r1(sink), events: r.events.filter((e) => e !== 'throttle').slice(-2) });
+        fly(r, 160, (q) => { const s = q.sortie.s; if (s.mode === 'air') sink = -s.vs; return s.mode === 'water' || q.events.includes('mishap'); });
+        ok(`${tag}: three tenths power and the ring just under the horizon, too fast to alight${skim ? ': she is let down onto the water and skims it, flying on' : ', as it was: she is held a few metres off the water'}; throttle closed, she slows and is let down, an alighting 04 does not call hard`,
+          asAsked && r.events.includes('alighted') && !r.events.includes('alighted-hard') && !r.events.includes('mishap') && sink < 2, { lowestM: r1(low), wet, sink: r1(sink), events: r.events.filter((e) => e !== 'throttle').slice(-2) });
       }
       // and it is the assistance that does it: without it, the ring left above the horizon is a hard arrival or worse
       const r = rig(id, preset); r.flyer.groundAssist = false; airborne(r, { height: 300, fast: 2, throttle: 0 });

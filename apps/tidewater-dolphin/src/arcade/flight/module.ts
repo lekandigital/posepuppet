@@ -24,6 +24,7 @@ import { Flyer } from './flyer';
 import { Controls, padInput, sanitize, PROFILE_NAMES, type FlightSettings, type RawInput, type Profile } from './controls';
 import { FlightCamera, camQuat, project, keepInFrame, CAMERA, type CamInput, type CamView } from './camera';
 import { DrawnPose } from './draw';
+import { SeaPatch } from './skim';
 import { PRESETS } from './modes';
 import { NOSE_DATUM } from './instructor';
 import { DAMAGE_RULES, damageBump, vne } from './damage';
@@ -68,6 +69,9 @@ declare module '../kernel/events' {
     'flight:damage': { craft: string; part: 'airframe' | 'engine'; level: number; cause: string };
     /** her structure has failed in the air (she falls; craft:mishap follows when she meets the sea) */
     'flight:failure': { craft: string; cause: string };
+    /** her hull or a float has touched the water while she flies on (on), or has been clear of it for a third of a
+     *  second (off: with how long it was wet and what the water took from her speed). Never an alighting or a take-off */
+    'flight:skim': { craft: string; on: boolean; kmh: number; seconds?: number; lostKmh?: number };
   }
 }
 
@@ -99,7 +103,7 @@ export default defineModule({
     effective();
 
     const flyers = new Map<Plane, Flyer>();
-    for (const p of planes) { const f = new Flyer(p.id); f.pushWide = polish('push'); f.holdUp = polish('turn'); f.keepSpeed = polish('climb'); flyers.set(p, f); p.core.flyer = f; }
+    for (const p of planes) { const f = new Flyer(p.id); f.pushWide = polish('push'); f.holdUp = polish('turn'); f.keepSpeed = polish('climb'); f.skimOn = polish('skim'); flyers.set(p, f); p.core.flyer = f; }
     const controls = new Controls(flyers.get(planes[0])!.cmd);
     controls.settings = settings;
     controls.cleanHandOver = polish('look');
@@ -193,6 +197,127 @@ export default defineModule({
       else if (speed > 10 && polish('shadows')) { enginePeriods = sh.periods; sh.periods = sh.periods.map(() => 1); }
     };
 
+    // ---- a skim (skim.ts, 2026-12-20; ?flyWithout=skim leaves all of it out): the sea near her hull, whether the water
+    // ahead is clear, and what is drawn of a touch. The flight model does the touching; this is its eyes and its paint.
+    interface Query { count: number; latency: number; cpu: Float32Array; cpuValid: boolean; version: number; resultInputs: Float32Array; allocate(name: string, n: number): number; setPoint(i: number, x: number, z: number): void }
+    const query = (app as unknown as { query?: Query }).query ?? null;
+    const patch = new SeaPatch(96);
+    // (the engine answers 64 points a frame, for everyone. Up to twelve are asked for here and four are left for whoever
+    // comes later; with fewer than three to be had, the one height the fleet keeps under her is the sea)
+    let qSlot = -1, qN = 0, qSeen = -1, qFlip = 0;
+    if (query && polish('skim')) { try { qN = Math.min(12, 64 - query.count - 4); if (qN >= 3) qSlot = query.allocate('flight-skim', qN); else qN = 0; } catch { qN = 0; qSlot = -1; } }
+    /** what is drawn of a touch: figures a look at the picture set (the harness can change them for a run) */
+    const fx = {
+      /** spray: drops a second at a full touch (a touch is "full" at `full` of her weight on one trail); thrown out, m/s, and up */
+      sprayRate: 1400, full: 0.12, sprayOut: 5, sprayUp: 2.6, mist: 0.25,
+      /** the wake: the speed the ocean's own wake simulation is TOLD (never hers), and its strength, foam, pressure and wash as shares of the fleet's own; seconds a wake is left on the water */
+      wakeSpeed: 9, wakeAmp: 0.6, wakeFoam: 1, wakeSource: 1, wakeWash: 0.5, keepS: 30,
+    };
+    const skimFx = { owed: [0, 0, 0], turn: 0, alive: 0, x: 0, y: 0, z: 0, source: false, said: false, wake: 0 };
+    const _sp = new Vector3(), _sv = new Vector3(), _st = new Vector3();
+    const CLEAR_AHEAD = [0, 0.4, 0.8, 1.3, 1.9];
+    interface FleetWater { waterAt(c: unknown): { h: number; nx: number; ny: number; nz: number } }
+    /** before her flight model steps: the sea's readings that have come back, the points to ask about next, and whether
+     *  the water under her and for two seconds ahead is open (deep, and with nothing solid in it) */
+    const seaFor = (p: Plane, f: Flyer, dt: number, now: number): void => {
+      const core = p.core, s = core.s, air = f.air;
+      if (!f.skimOn || !f.rigid || core.height > 30) { f.sea = null; f.clear = 1; if (patch.count) patch.clear(); return; }
+      const w = (arcade.fleet as unknown as FleetWater).waterAt(p);
+      let clear = 1;
+      for (const t of CLEAR_AHEAD) {
+        const x = s.x + air.v.x * t, z = s.z + air.v.z * t;
+        clear = Math.min(clear, sstep(1, 2.5, w.h - app.terrainData.heightAt(x, z)));
+        if (clear > 0 && app.colliders) { _e.set(x, w.h + 0.6, z); app.colliders.resolveCapsule(_e, 2.5, 1.2, 0); if (Math.hypot(_e.x - x, _e.z - z) > 0.05) clear = 0; }
+      }
+      f.clear = clear;
+      if (!query || qN < 3) { f.sea = null; return; }
+      // the engine's answers to what was asked a frame or three ago: a height and a slope at each place
+      if (query.cpuValid && query.version !== qSeen) {
+        qSeen = query.version;
+        for (let i = 0; i < qN; i++) {
+          const j = (qSlot + i) * 4, x = query.resultInputs[j], z = query.resultInputs[j + 1];
+          if (Math.hypot(x - s.x, z - s.z) > 60) continue;
+          const nx = query.cpu[j + 1], nz = query.cpu[j + 2], ny = Math.sqrt(Math.max(1 - nx * nx - nz * nz, 0.05));
+          patch.add(x, z, query.cpu[j], -nx / ny, -nz / ny, now);
+        }
+      }
+      patch.prune(now);
+      const b = patch.base, ny = Math.max(w.ny, 0.3);
+      b.x = s.x; b.z = s.z; b.h = w.h; b.sx = -w.nx / ny; b.sz = -w.nz / ny;
+      f.sea = patch;
+      // what to ask now: points along each keel's track, about where she will be when the answer comes
+      const vh = Math.hypot(air.v.x, air.v.z), hx = vh > 1 ? air.v.x / vh : Math.sin(air.psi), hz = vh > 1 ? air.v.z / vh : Math.cos(air.psi);
+      const lead = clamp(query.latency, 0.01, 0.12) + dt, lines = f.skim.hull.trails === 2 ? 2 : 1, n = Math.floor(qN / lines);
+      const span = 5.5 + vh * 0.06, step = span / Math.max(n - 1, 1), a0 = -1.5 + (qFlip ^= 1) * 0.5 * step + vh * lead;
+      const side = lines === 2 ? Math.abs(f.skim.hull.points[0].x) : 0;
+      for (let l = 0; l < lines; l++) for (let j = 0; j < n; j++) {
+        const a = a0 + j * step, o = lines === 2 ? (l === 0 ? side : -side) : 0;
+        query.setPoint(qSlot + l * n + j, s.x + hx * a + hz * o, s.z + hz * a - hx * o);
+      }
+    };
+    /** after her flight model has stepped: the spray of whatever touched, thrown out and up from the water where it
+     *  touched and left behind her; and the word of it on the bus. One trail for a hull, one for each float */
+    const sprayFor = (p: Plane, f: Flyer, dt: number): void => {
+      const K = f.skim, air = f.air, vh = Math.hypot(air.v.x, air.v.z);
+      if (f.rigid && K.wet && !skimFx.said) { skimFx.said = true; k.bus.emit('flight:skim', { craft: p.id, on: true, kmh: Math.round(air.V * 3.6) }); }
+      else if (skimFx.said && (!f.rigid || K.dryT > 0.33)) { skimFx.said = false; k.bus.emit('flight:skim', { craft: p.id, on: false, kmh: Math.round(air.V * 3.6), seconds: Math.round((K.wetT > 0 ? K.wetT : K.lastT) * 100) / 100, lostKmh: Math.round(K.speedLost * 36) / 10 }); }
+      const sp = (app as unknown as { spray?: { emit(p: unknown, v: unknown, n: number, size?: number, kind?: number, opts?: Record<string, unknown>): void } }).spray;
+      if (!sp || !f.rigid || vh < 5) return;
+      const hx = air.v.x / vh, hz = air.v.z / vh;
+      // (she is drawn a part of a step ahead of the model, draw.ts: what she throws up is put there too)
+      const cx = p.root.position.x - p.core.s.x, cz = p.root.position.z - p.core.s.z;
+      for (let i = 0; i < K.trails.length; i++) {
+        const t = K.trails[i];
+        if (!t.on || t.load < 0.004) { skimFx.owed[i] = 0; continue; }
+        const kk = Math.sqrt(clamp(t.load / fx.full, 0, 1)), want = fx.sprayRate * kk * clamp(vh / 60, 0.4, 1.6) * dt * Math.min(1, (t.steps / 120) / Math.max(dt, 1e-3)) + skimFx.owed[i];
+        const n = Math.floor(want); skimFx.owed[i] = want - n;
+        if (n <= 0) continue;
+        // from where it first touched since the last frame to a step's travel past where it last did: no gap at any frame rate
+        _sp.set(t.x0 + cx, t.y + 0.04, t.z0 + cz); _st.set(t.x1 + cx + hx * vh / 120, t.y + 0.04, t.z1 + cz + hz * vh / 120);
+        const out = 1.5 + fx.sprayOut * kk;
+        for (const side of [1, -1]) {
+          _sv.set(hx * vh * 0.1 + hz * side * out, 0.8 + fx.sprayUp * kk, hz * vh * 0.1 - hx * side * out);
+          sp.emit(_sp, _sv, Math.max(1, Math.round(n / 2)), 0.022, 3 /* the engine's SPRAY.SPRAY */, { spread: 0.9 + 1.2 * kk, jitter: 0.12, life: 0.7 + 0.5 * kk, to: _st });
+        }
+        if (kk > fx.mist) { _sv.set(hx * vh * 0.06, 0.9 + 1.2 * kk, hz * vh * 0.06); sp.emit(_sp, _sv, Math.max(1, Math.round(n * 0.12)), 0.07, 1 /* SPRAY.MIST */, { spread: 1.2, jitter: 0.3, life: 1.2 + 0.8 * kk, to: _st }); }
+      }
+    };
+    /** The wake of a touch, in the ocean's own wake simulation (vendored, not edited). That simulation follows ONE boat:
+     *  the fleet's stand-in for the craft in hand, which 04's module stills while she is in the air so that no foam
+     *  follows a flying aircraft. A touch is fed to it as what it is: the stand-in is put AT the contact (each wet trail
+     *  in its turn, a frame each), moving the way she goes at a boat's speed (`wakeSpeed`; never hers), with the wash and
+     *  the strength scaled by how hard she is touching. Dry again, it is stilled where the last touch was, its pressure
+     *  switched off, and the waves already made are left on the water to spread and fade. Afloat, everything is the
+     *  fleet's and 04's as before. Called after 04's system (order 35) has stilled the stand-in for this frame. */
+    interface WakeBoat { position: { set(x: number, y: number, z: number): void }; velocity: { set(x: number, y: number, z: number): void }; driven: boolean; throttle: number; rpm: number }
+    const wakeFor = (p: Plane, f: Flyer, dt: number): void => {
+      const wake = (arcade.app as unknown as { wake?: { boat?: unknown; sourceGain: number; amplitude: { value: number }; foamGain: { value: number } } }).wake;
+      const fleet = arcade.fleet as unknown as { wakeProxy?: WakeBoat; _wakeHome?: { amplitude: number; sourceGain: number; foamGain: number } | null };
+      const proxy = fleet.wakeProxy, home = fleet._wakeHome, K = f.skim, s = p.core.s;
+      skimFx.wake = 0;
+      if (!wake || !proxy || !home || wake.boat !== proxy) { K.drain(); return; }
+      if (s.mode !== 'air' || !f.rigid || !f.skimOn) {
+        if (skimFx.source) { wake.sourceGain = home.sourceGain; skimFx.source = false; }
+        skimFx.alive = 0; K.drain(); return;
+      }
+      let pick = -1;
+      for (let j = 1; j <= K.trails.length; j++) { const i = (skimFx.turn + j) % K.trails.length; if (K.trails[i].on && K.trails[i].load > 0.004) { pick = i; break; } }
+      if (pick >= 0) {
+        const t = K.trails[pick], air = f.air, vh = Math.max(Math.hypot(air.v.x, air.v.z), 1), kk = Math.sqrt(clamp(t.load / fx.full, 0, 1));
+        skimFx.turn = pick; skimFx.alive = fx.keepS; skimFx.x = t.x1; skimFx.y = t.y; skimFx.z = t.z1; skimFx.wake = 1;
+        proxy.position.set(t.x1, t.y, t.z1);
+        proxy.velocity.set((air.v.x / vh) * fx.wakeSpeed, 0, (air.v.z / vh) * fx.wakeSpeed);
+        proxy.driven = true; proxy.throttle = fx.wakeWash * kk; proxy.rpm = 1;
+        wake.sourceGain = home.sourceGain * fx.wakeSource * (0.35 + 0.65 * kk); skimFx.source = true;
+      } else if (skimFx.alive > 0) {
+        skimFx.alive -= dt;
+        proxy.position.set(skimFx.x, skimFx.y, skimFx.z); proxy.velocity.set(0, 0, 0); proxy.driven = false; proxy.throttle = 0; proxy.rpm = 0;
+        wake.sourceGain = 0; skimFx.source = true;
+      } else if (skimFx.source) { wake.sourceGain = home.sourceGain; skimFx.source = false; }
+      if (skimFx.alive > 0) { const out = Math.min(1, skimFx.alive / 4); wake.amplitude.value = home.amplitude * fx.wakeAmp * out; wake.foamGain.value = home.foamGain * fx.wakeFoam * out; }
+      K.drain();
+    };
+
     /** In the air a fixed-pitch propeller's speed follows the air as well as the engine: it is held back when she is
      *  slow, driven round in a dive, and windmills with the throttle closed (damage.ts, revInAir). 04's `rev` (the one
      *  number its drawn propeller, its cockpit needles, its telemetry and so the sound all take) follows the engine
@@ -236,6 +361,7 @@ export default defineModule({
         }
         // (whoever is flying her: a body's flight shows the same shadows)
         shadowsFor(core.wreck > 0 ? 0 : core.speed);
+        seaFor(p, f, dt, ctx.now);
         // the sheet opens whoever is flying and whichever keys are chosen (or "use the old keys" could not be undone)
         cardHolds = k.hud.card.pauses;
         if (!cardHolds && settings.bindings.settings.some((c) => app.input.hit(c))) openSheet();
@@ -271,7 +397,7 @@ export default defineModule({
         const by = conv ? 'conventional' : 'body';
         if (by !== state.lastBy) { state.lastBy = by; k.bus.emit('flight:control', { craft: p.id, by, profile: settings.profile, preset: settings.preset }); }
         // (a body on the rigid aircraft: 04 draws her, at the attitude the rigid body gives it; her surfaces are shown where the rigid body's are)
-        if (!conv) { update(dt, ctx, true); poses.get(p)!.reset(); if (f.rigid && core.wreck <= 0) { surfacesOf(p, f); p.root.updateMatrixWorld(true); } airRev(p, f, dt); report(p, f); return; }
+        if (!conv) { update(dt, ctx, true); sprayFor(p, f, dt); poses.get(p)!.reset(); if (f.rigid && core.wreck <= 0) { surfacesOf(p, f); p.root.updateMatrixWorld(true); } airRev(p, f, dt); report(p, f); return; }
 
         // this layer has her: the lever is ours, and 04's own flight keys are not seen
         core.pilot.lever = f.cmd.throttle; core.pilot.notch = -1;
@@ -308,6 +434,7 @@ export default defineModule({
             p.root.updateMatrixWorld(true);
           }
         } else D.reset();
+        sprayFor(p, f, dt);
       };
 
       // what the prompt says while this layer has her (04's hints speak of its own keys and of the body)
@@ -334,8 +461,9 @@ export default defineModule({
         if (mouseProfile && !locked()) return { key: '◎', text: 'Click the picture to take the mouse again' };
         if (f.inst.limiter === 'spin') return { key: '…', text: 'Spinning: the Instructor is recovering her' };
         // held off the water by the ground assistance because she is too fast to alight: say what lets her down
-        if (settings.profile === 'mouseAim' && settings.groundAssist && f.rigid && core.height < 8 && f.inst.ground > 0.5 && f.cmd.aim.y < 0 && f.cmd.throttle > 0.05 && f.air.V > ALIGHT_MAX * aero(core.a).stall)
-          return { key: key('throttleDown'), text: `Too fast to alight: she is held off the water. Close the throttle (hold ${key('throttleDown')}) and she is let down` };
+        // (not while the hold-off is let go for a skim: she is not being held off then, and the cue would argue with the hand)
+        if (settings.profile === 'mouseAim' && settings.groundAssist && f.rigid && core.height < 8 && f.inst.ground > 0.5 && f.inst.open < 0.5 && f.cmd.aim.y < 0 && f.cmd.throttle > 0.05 && f.air.V > ALIGHT_MAX * aero(core.a).stall)
+          return { key: key('throttleDown'), text: `Too fast to alight: she is held off the water. Close the throttle (hold ${key('throttleDown')}) and she is let down` + (f.skimOn ? ', or give her power and ease the ring to just under the horizon to skim it' : '') };
         return null;
       };
       p.help = () => {
@@ -377,6 +505,7 @@ export default defineModule({
       drive(dt, paused) {
         const p = arcade.fleet.active as unknown as Plane | null;
         const f = p ? flyers.get(p) : undefined;
+        if (p && f) wakeFor(p, f, dt);
         if (!p || !f || paused || app.freeCam || !state.conventional || p.core.phase !== 'free' || p.core.wreck > 0) { release(); return; }
         const core = p.core, s = core.s, air = f.air, A = aero(core.a);
         ci.dt = dt; ci.view = VIEWS[core.view] ?? 'chase';
@@ -457,6 +586,8 @@ export default defineModule({
             noseMark.x, noseMark.y, R.aim ? aimMark.x : 0, R.aim ? aimMark.y : 0,
             outline.x0, outline.x1, outline.y0, outline.y1, outline.outF, outline.outW, outline.outT,
             ci.waterH, cam.lifted,
+            f.rigid ? f.skim.clearance : 99, f.skim.closing, f.skim.load, f.skim.wetT, f.skim.speedLost,
+            f.inst.open, f.inst.ground, skimFx.wake, f.damage.airframe, patch.used,
           ]);
         }
       },
@@ -478,6 +609,8 @@ export default defineModule({
         rev: r2(f.rev), buffet: f.rigid ? r2(sstep(0.8, 1, Math.abs(air.alpha) / aero(p.core.a).alphaStall)) : 0,
         speedOverLimit: f.rigid ? r2(air.V / vne(p.core.a, f.S)) : 0, loadOverLimit: r2(f.damage.gShare),
         damage: { airframe: r2(f.damage.airframe), engine: r2(f.damage.engine), stress: r2(f.damage.stress), flutter: r2(f.damage.flutter), failed: f.damage.failed, power: r2(f.cap.power), control: r2(f.cap.control) },
+        // a skim (for the sound and the lab): touching now, the water's push in weights, how far under, how long, how many since she last flew dry of the water, and what lets her down to it
+        skim: { on: f.skimOn, touching: f.rigid && f.skim.touching, load: r2(f.skim.load), depth: r2(f.skim.depth), clearance: r2(f.rigid ? f.skim.clearance : 99), seconds: r2(f.skim.wetT), contacts: f.skim.contacts, lostKmh: r2(f.skim.speedLost * 3.6), open: r2(i.open), clear: r2(f.clear), unsafe: f.skim.unsafe, seaPoints: qN, seaReadings: patch.count, wake: skimFx.wake, wakeLeft: r2(skimFx.alive) },
       };
     });
 
@@ -489,6 +622,24 @@ export default defineModule({
       /** put the aim on a heading and an elevation (radians) */
       aim(psi: number, elev: number) { const p = arcade.fleet.active as unknown as Plane | null, f = p ? flyers.get(p) : undefined; if (f) { const c = Math.cos(elev); f.cmd.aim.x = Math.sin(psi) * c; f.cmd.aim.y = Math.sin(elev); f.cmd.aim.z = Math.cos(psi) * c; } },
       set(patch: Partial<FlightSettings>) { Object.assign(settings, sanitize({ ...settings, ...patch })); sheet?.refresh(); },
+      /** what is drawn of a skim (figures a run may change) */
+      skimFx: fx,
+      /** (the harness only) put the aircraft in hand in the air: a place, a heading, a height over the sea, a speed, the lever. She is then flown by the hands like any other */
+      place(o: { x?: number; z?: number; psi?: number; height?: number; kmh?: number; throttle?: number }) {
+        const p = arcade.fleet.active as unknown as Plane | null, f = p ? flyers.get(p) : undefined;
+        if (!harness || !p || !f) return false;
+        const core = p.core, s = core.s, A = aero(core.a), V = (o.kmh ?? 200) / 3.6, thr = o.throttle ?? 0.5;
+        core.phase = 'free'; core.wreck = 0;
+        s.mode = 'air'; s.x = o.x ?? s.x; s.z = o.z ?? s.z; s.chi = o.psi ?? s.chi; s.gamma = 0; s.phi = 0; s.p = 0;
+        s.y = core.env.waterH + (o.height ?? 20); s.v = V; s.airspeed = V; s.vs = 0;
+        s.alpha = clamp(A.W / (0.5 * 1.225 * V * V * core.a.wingArea * A.clAlpha), 0.01, 0.9 * A.alphaStall);
+        s.engine = true; s.startT = 0; s.power = thr; s.events.length = 0;
+        core.pilot.lever = thr; controls.throttle = thr;
+        f.reset(); poses.get(p)!.reset(); cam.reset(); controls.reseed();
+        const e = s.alpha - NOSE_DATUM, c = Math.cos(e);
+        f.cmd.aim.x = Math.sin(s.chi) * c; f.cmd.aim.y = Math.sin(e); f.cmd.aim.z = Math.cos(s.chi) * c;
+        return true;
+      },
       sheet: () => openSheet(),
     };
   },
