@@ -297,7 +297,7 @@ keyboard player's aim, since tightened): a miss is now reported as a SKIP, not a
 | `verb-regular` | PASS: four clean leaps 3.0 to 3.4 m, stand to surface 1.00 to 1.03 s | 3.2 to 3.7 m; 0.97 to 1.08 s offline |
 | `verb-seated` | PASS: top tier, best 5.5 m, stand to surface 1.07 to 1.24 s | top tier, 4.8 m, 1.14 to 1.17 s |
 | `verb-probe` (tier 3) | PASS: 5.16 and 4.83 m, cue 63 and 88 ms, surface 0.95 and 0.98 s | 5.27 m, 101 ms, 0.99 s |
-| `verb-hinge` | PASS three times on a quiet box (3.1 to 3.4 m, 0.97 to 1.04 s; 2.9 to 3.4 m, 1.02 to 1.16 s), and PASS with `deep=off` beside each (3.0 to 3.4 m, 1.00 to 1.09 s). **One earlier run FAILED** while two other sessions were playing (one leap of 2.4 m at stand power 0.85; every stand to surface within 1.14 s): the stand's measured speed is the synthetic body's own signal, which my layer does not touch | 3.2 to 3.4 m, 0.99 to 1.04 s |
+| `verb-hinge` | PASS twice (3.1 to 3.4 m, 0.97 to 1.04 s; 2.9 to 3.4 m, 1.02 to 1.16 s), and PASS with `deep=off` between them (3.0 to 3.4 m, 1.00 to 1.09 s). **The first run FAILED** while two other sessions were playing (one leap of 2.4 m at stand power 0.85; every stand to surface within 1.14 s): the stand's measured speed is the synthetic body's own signal, which my layer does not touch. (Further pairs were queued when this was written: `EVIDENCE.md` has them) | 3.2 to 3.4 m, 0.99 to 1.04 s |
 | `verb-deep-hold` | PASS: 9.7 s, mark 1 | 9.9 s, mark 1 |
 | `tw-breach`, `tw-tour` (Keel's) | PASS; 4 of 4 | PASS; 4 of 4 |
 
