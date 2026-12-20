@@ -46,7 +46,7 @@ person, and what the other prompts need from it.
 | Two events | `src/arcade/events/bird/cards.ts`, `module.ts` |
 | The models, reduced; how they were made; the membrane audit | `public/models/arcade/bird/`; `tools/assets/bird/` |
 | Where a swimmer chooses an animal at the float | `shared/choose.ts`; one line of `world/Fleet.js`, the commit labelled `kernel(request)`, `14467c7` |
-| Tests (340 checks in 14 files) | `test/arcade/bird/{flap,species,air,flowers,intent,home,approach,soar,glide,lighthouse,aim,camera,settings,choose}.ts` |
+| Tests (343 checks in 14 files) | `test/arcade/bird/{flap,species,air,flowers,intent,home,approach,soar,glide,lighthouse,aim,camera,settings,choose}.ts` |
 | Policies and drivers | `tools/playtest/policies/bird-*.mjs` (listed under "Evidence"); the box runner that deletes nothing, `bird-box.sh` |
 | Credits | `public/models/arcade/bird/CREDITS.md` |
 
@@ -526,7 +526,19 @@ channel back while it is held, and the aim is carried along so that letting go c
 It is on by default and does nothing until the player clicks the picture (the pointer is then
 locked to it; Esc gives it back; so do leaving the animal, a sheet of the interface, the free
 camera, and switching it off). A window that loses focus forgets every button and count.
-`aim.ts` (28 checks) flies it on the real core: the monarch is within 10° of an aim moved a
+**What it had learned, it gives up.** The Pteranodon's nose is learned slowly (its path answers
+its nose over seconds). Aimed at the horizon it ends with its nose as high as it goes; an aim
+then lowered ten degrees found the nose still a third up seven seconds later and the path hardly
+steeper (in a page: 10.5 m/s before, 10.9 after). It now gives up a nose it had learned for a
+slope the aim has left six times as fast as it learns one (`forget`): seven seconds after the
+same lowering its path is 2° steeper and it is 2.8 m/s faster, and nothing pumps. Its own flying
+by keys and body does not pass through this file.
+
+**With a body.** While the pointer is locked the aim steers and a lean does not (a held key
+does). A body player does not lock the pointer; if one clicks the picture, Esc gives the lean
+back. Not changed: for 07's settings sheet to say, or for Lekan to ask otherwise.
+
+`aim.ts` (31 checks) flies it on the real core: the monarch is within 10° of an aim moved a
 quarter turn one second later and does not hunt; with its wings working it flies the slope the aim
 has within 3 to 4°; the Pteranodon comes round in 4.3 s inside its bank, lies on the aim with
 wings level, and is not pumped by an aim moved down and up; at 30, 60, 120 and 144 frames a second
@@ -635,3 +647,87 @@ lifted wind profile over plants to the open one at ten metres, which gave the wh
 metres over those trees. It is joined at thirty metres now: a metre over the trees 3.5 m/s, three
 metres over them 4.7, eight over them 6.3. A monarch cruises at 4.3 m/s. It is still a slow
 crossing in the default breeze, and that is the animal: see "What is left".
+
+## Evidence
+
+Four kinds, kept apart. **Mechanical checks** run without a page. **Automated play** is the game
+in a real browser on the box's AMD card, flown by a script: keys, a stand-in for the mouse, or a
+synthetic body whose camera landmarks go through the real body-input chain. **Looked at** means
+stills and films that Claude (a model, reading frames) opened and describes; a film from the box
+is made from copies of frames and shows what is in the picture, not how smoothly it moved.
+**For a person** is what none of that can say.
+
+Everything of 2026-12-20 is under `.local/evidence/r20/<run>/` in the worktree (results, traces,
+stills, contact sheets) and whole, with its film and samples, under
+`~/tidewater-store/work/05-bird-r20/out/<run>/` on the box. The first day's is under
+`.local/evidence/<run>/` and `~/tidewater-store/work/05-bird/out/` (33 folders, read on the 20th
+and never written). `ledger.py` in the run's Context Dumps folder lists every run folder of the
+20th with its verdict and its page errors.
+
+### 1. Mechanical checks
+
+At the final commit, on the Mac, each command of `tools/arcade/check.sh` run by hand with its log
+kept (`.local/evidence/r20/checks-*/`; `check.sh` itself removes its logs when it passes):
+@@MECH@@
+
+`npx tsx test/arcade.ts bird`: 343 checks in 14 files. New on the 20th: `glide.ts` (11: the
+Pteranodon's six unpowered flights against the checkpoint's numbers), `lighthouse.ts` (36: the
+rail read from the model file), `aim.ts` (31), `camera.ts` (29, with the checkpoint's camera kept
+word for word beside the new one), `settings.ts` (27), `choose.ts` (10, against the fleet's own
+boarding rule).
+
+Merged without a branch (`bird-box.sh tree`, `git merge-tree`; nothing is written to any branch):
+with `bodyarcade-tidewater-archipelago` `aa4cfad` and with `game/02-current` `64e189a` the type
+check is clean and every arcade test of both sides passes (520 checks in 25 files and 1406 in 41,
+at `413fe75` and `d3121ba`; 02's `freebody` 31 of 31). One file conflicts in each and is
+generated or the harness's (`tools/playtest/lib/browser.mjs`, `docs/arcade/FLAGS.md`);
+`world/Fleet.js`, which 02 and this branch both changed, merges itself.
+
+Since the pushed checkpoint `7de5276`: nothing under `vendor/tidewater` or `apps/flight`; outside
+the bird's own places only `world/Fleet.js` (the one line, labelled `kernel(request)`) and the
+generated `FLAGS.md`.
+
+### 2. Automated play (the box, AMD, a page)
+
+@@PLAY@@
+
+### 3. Looked at
+
+@@LOOKED@@
+
+### 4. For a person
+
+`COORDINATION/HUMAN_TEST_ADDITIONS.md`, under 05-bird, is the list, one thing to do and one thing
+to look for at a time; `COORDINATION/LEKAN.md` has the eight things that are decisions. In short:
+whether Mouse Aim feels right for each animal; whether the picture is steady enough at a third
+of a metre, or the further view should be the first; whether a minute's crossing against the
+default breeze is the butterfly he meant; whether air that lifts it off the lighthouse is a
+delight or a nuisance; how the last metre onto a flower looks; whether a body's arms tire (182
+lifts in three minutes, by the synthetic one); the folded wing from near. And one recording that
+does not exist: a person's arms beating as wings.
+
+### What was lost, and what is only unverified
+
+**Confirmed lost** (looked for on 2026-12-20 and absent): the box's checkout of 2026-12-09,
+`~/tidewater-store/work/05-bird/checkout/`, with its installed dependencies, and its dev server.
+Nothing of evidence was in it: the commit it was a copy of is `7de5276`.
+**Survives, read and not written:** that day's 33 run folders (`out/`), `snap/`, `trial/`,
+`models/`, `audit/`, `tools/`, `tmp/`.
+**Unverified:** who removed the checkout, and when. That the 12-09 runs were made from exactly
+`7de5276` (the checkout that could have said is gone; their results agree with it).
+**Made again, in a new place:** `~/tidewater-store/work/05-bird-r20/`: each copy is `git archive`
+of a commit, checked byte for byte against that commit's tree (`bird-box.sh verify`), and says
+what it is to the page (`/bird-build.json`, which every route result records). Nothing there was
+removed by me; its size is in "What is left".
+
+## Remaining visible faults
+
+@@FAULTS@@
+
+## What the other prompts need
+
+@@OTHERS@@
+
+## What is left
+
+@@LEFT@@
