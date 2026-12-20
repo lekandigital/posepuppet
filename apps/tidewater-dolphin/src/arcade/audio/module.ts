@@ -26,7 +26,7 @@ import { Bank } from './graph/core';
 import { OnsetProbe } from './graph/onset';
 import type { Listener } from './graph/placed';
 import type { SoundManifest } from './manifest';
-import { readSettings, type AudioSettings } from './mix';
+import { BESIDE_TIDEWATER_DB, readSettings, type AudioSettings } from './mix';
 
 // Two events of sound's own, published only under ?soundProbe: a few plain numbers every five seconds, so that any
 // harness run holds the sound's census. Nobody else need listen to them.
@@ -129,6 +129,8 @@ export default defineModule({
       fetch(`${base}manifest.json`).then((r) => { if (!r.ok) throw new Error(`manifest.json: ${r.status}`); return r.json() as Promise<SoundManifest>; }).then((manifest) => {
         const bank = new Bank(use, manifest, base);
         audio = new ArcadeAudio(use, bank, world, settings());
+        // beside Tidewater's own soundscape: room for the sum of the two (not in a silent probe run's own context, which reaches nothing)
+        if (!own) audio.setHostTrim(BESIDE_TIDEWATER_DB);
         if (silent) audio.core.output(false, 0);
         if (probing) {
           onset = new OnsetProbe(use);

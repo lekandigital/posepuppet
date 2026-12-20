@@ -9,7 +9,7 @@ import { APP } from './_fakeaudio';
 import { PTERO_VOICE, FLUTTER_WITHIN_M } from '../../../src/arcade/audio/parts/animals';
 import { LINE_GAP_S } from '../../../src/arcade/audio/parts/voice';
 import { TEMPLE_RANGE_M } from '../../../src/arcade/audio/parts/underwater';
-import { OWN_CRAFT_HOLD_M, startAt, MIX, WINGS_UNDER_GRASS_DB } from '../../../src/arcade/audio/mix';
+import { BESIDE_TIDEWATER_DB, OWN_CRAFT_HOLD_M, startAt, MIX, WINGS_UNDER_GRASS_DB } from '../../../src/arcade/audio/mix';
 import { Placed } from '../../../src/arcade/audio/graph/placed';
 import { flyTelemetry, makeRig } from './_rig';
 
@@ -397,4 +397,6 @@ stop.audio.setMaster(0.8, false); stop.audio.setSettings({ ...stop.audio.setting
 ok('the player\'s own Master sits under the host\'s volume, which is tapered as Tidewater tapers its own (0.8 squared, x 0.5)', Math.abs((stop.audio.core.master.gain as unknown as { value: number }).value - 0.32) < 1e-9);
 stop.audio.setSettings({ ...stop.audio.settings, master: 1 }); stop.audio.setMaster(0.5, false); stop.step(0.2);
 ok('the game turned down to 0.5: the arcade\'s master is 0.25, the gain Tidewater gives its own soundscape there (12 dB down, not 6)', Math.abs((stop.audio.core.master.gain as unknown as { value: number }).value - 0.25) < 1e-9);
+stop.audio.setMaster(1, false); stop.audio.setHostTrim(BESIDE_TIDEWATER_DB); stop.step(0.2);
+ok(`in the game the arcade's output leaves ${-BESIDE_TIDEWATER_DB} dB of room for Tidewater's own soundscape beside it (the two sum after their own limiters)`, Math.abs(20 * Math.log10((stop.audio.core.master.gain as unknown as { value: number }).value) - BESIDE_TIDEWATER_DB) < 1e-6 && BESIDE_TIDEWATER_DB <= -2);
 done();

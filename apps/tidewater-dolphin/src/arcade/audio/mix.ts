@@ -141,6 +141,15 @@ export function tempoFor(perSecond: number): { bpm: number; ratio: number; words
   return { bpm: pick.bpm, ratio: pick.ratio, words: pick.words, exact: pick.miss < 1e-6, invites: pick.bpm / 60 / pick.ratio };
 }
 
+/**
+ * In the game the arcade's sound and Tidewater's own soundscape reach the loudspeakers side by side, each after its
+ * own limiter, and nothing limits their sum (Tidewater's graph is not the arcade's to re-route). A sortie played in
+ * the game with both on (2026-12-20, the M.33, the game's volume at its default 0.8) peaked at -4.4 dBFS together:
+ * at full volume that is -0.5, and the two faster aircraft are hotter. So in the game the arcade's output sits this
+ * far under its own level: room for the sum. (The listening page and the offline renders are the driver's own level.)
+ */
+export const BESIDE_TIDEWATER_DB = -2.5;
+
 /** the craft the player has in hand is heard at its own level inside this many metres (graph/placed.ts: holdM): the
  *  game's chase camera is 17 m behind an aircraft on the water and up to 37 m behind her in flight */
 export const OWN_CRAFT_HOLD_M = 45;

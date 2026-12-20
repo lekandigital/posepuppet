@@ -143,8 +143,12 @@ export class ArcadeAudio {
   setMaster(volume: number, muted: boolean): void {
     this.hostVolume = volume; this.hostMuted = muted;
     const v = Math.min(1, Math.max(0, volume));
-    this.core.setMaster(v * v * this.settingsNow.master, muted);
+    this.core.setMaster(v * v * this.settingsNow.master * this.hostTrim, muted);
   }
+
+  private hostTrim = 1;
+  /** a fixed trim of the whole output, dB: the game's adapter leaves room for Tidewater's own soundscape beside it (mix.ts) */
+  setHostTrim(db: number): void { this.hostTrim = Math.pow(10, db / 20); this.setMaster(this.hostVolume, this.hostMuted); }
 
   state(): Record<string, unknown> {
     const c: Census = this.core.census;
