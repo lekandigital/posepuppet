@@ -46,7 +46,7 @@ person, and what the other prompts need from it.
 | Two events | `src/arcade/events/bird/cards.ts`, `module.ts` |
 | The models, reduced; how they were made; the membrane audit | `public/models/arcade/bird/`; `tools/assets/bird/` |
 | Where a swimmer chooses an animal at the float | `shared/choose.ts`; one line of `world/Fleet.js`, the commit labelled `kernel(request)`, `14467c7` |
-| Tests (336 checks in 14 files) | `test/arcade/bird/{flap,species,air,flowers,intent,home,approach,soar,glide,lighthouse,aim,camera,settings,choose}.ts` |
+| Tests (340 checks in 14 files) | `test/arcade/bird/{flap,species,air,flowers,intent,home,approach,soar,glide,lighthouse,aim,camera,settings,choose}.ts` |
 | Policies and drivers | `tools/playtest/policies/bird-*.mjs` (listed under "Evidence"); the box runner that deletes nothing, `bird-box.sh` |
 | Credits | `public/models/arcade/bird/CREDITS.md` |
 
@@ -445,8 +445,17 @@ left frame by frame, and looking at the film.
     it, and the camera moving smoothly). A film from the box shows what is in the picture, not how
     smoothly it moved; smoothness is judged from traces here, and by Lekan on the Mac.
 
-The offline tests hold these: `camera.ts` (11, 17), `air.ts` and `flowers.ts` (12), `settings.ts`
-(13, 15), `choose.ts` (16).
+19. **The monarch was out of its own picture for nearly half of every flight.** Found in the film
+    (whole seconds of open air with no butterfly in them), then counted from the traces: under the
+    bottom or over the top of the picture for 43 % of the frames of a flight by keys, 40 % by Mouse
+    Aim, 65 % by body, for up to ten seconds at a time. The cause was finding 11's cure: its
+    height was smoothed over seconds behind a leash of 0.32 m, and from 0.36 m the view shows
+    0.2 m above it and below. No check had asked where the animal was in the picture; the first
+    look at the film sheets took its absence for leaves in the way. See "The camera", In the
+    picture. The route driver now asks, frame by frame.
+
+The offline tests hold these: `camera.ts` (11, 17, 19), `air.ts` and `flowers.ts` (12),
+`settings.ts` (13, 15), `choose.ts` (16).
 
 ## The monarch on the lighthouse (2026-12-20)
 
@@ -559,6 +568,23 @@ flying camera back to look tidy", is why it is no further: by reckoning, at 0.26
 follow it; at 0.36 m, a quarter). At rest on the rail the camera is higher, so the
 rail's inner edge does not hide its feet.
 
+**In the picture.** What the smoothing may not do is lose the animal. Two limits on its height
+(`leashUp`, `leashDown`: 0.4 and 0.15 of the camera's distance, 14 and 5 cm in the near view) say
+how far above and below its smoothed place the monarch may get before the camera is drawn after
+it: softly at the limit (over a tenth of a second), harder the further past, never snapped. They
+are set by the picture: in level flight it sits a third of the way from the middle to the bottom
+(the way ahead is over it), and with them a dive of 2.5 m/s holds it at 0.77 of the way to the
+bottom edge and a climb at 0.6 of the way to the top. Replaying the day's three recorded flights
+through this camera: out of the picture for 0.1 % of the frames by keys (0.07 s at the longest),
+never by Mouse Aim, 0.5 % by body (once, for 0.37 s, in a drop with the wings drawn in). Its
+wingbeat (3 mm), the rise of a burst (34 mm) and a gust's shiver (14 mm) are inside the limits
+and stay on the insect. What is larger is a change of its path, and the camera goes with it:
+**of everything quicker than 0.6 s in those flights the camera now carries about three quarters
+by keys and nine tenths by Mouse Aim and by body** (it was half, with the insect out of the
+picture; and 89 % on the first day's camera, 0.26 m behind it). At a third of a metre from an
+insect that climbs and dips by half a metre, a steady picture and the insect in it cannot both
+be had; the further view (V) shows twice as much air and moves half as much.
+
 **From rest to flight.** On the rail the view looks down at the monarch (28°); in flight it is
 nearly level (6°). That change, and the change between the near and far views, is made as a
 critically damped spring of 0.4 s (`poseEase`: from still, to still, never past; about two
@@ -566,12 +592,15 @@ seconds in all, never faster than 35° a second). With the plain ease it had bef
 began at 150° a second in the first frame of lift-off, and the engine's own motion blur smeared
 the picture: seen in the film of the first lift-off. Only the monarch asks for it.
 
-`camera.ts` (25 checks): under a twentieth of the wingbeat reaches the camera, under a fifth of
+`camera.ts` (29 checks): under a twentieth of the wingbeat reaches the camera, under a fifth of
 the bursts, under a third of a hand's jabs; a climb over twelve seconds is followed; through a
-120° turn in 0.8 s the animal stays in front of the camera; thrown 0.8 m it is back inside its
-leash within a second without the camera moving faster than 3 m/s; an aim moved 60° has the view
-within 3° a quarter of a second later; free look turns the view and gives it back without a snap;
-the same at four frame rates. **For the Pteranodon this camera and the checkpoint's are the same
+120° turn in 0.8 s the animal stays in front of the camera; through a dive of 2.5 m/s and a climb
+of 1.5 it never comes within a twentieth of the picture's edge (and without the two limits it is
+under the bottom of the picture for seconds); thrown 0.8 m in a sixth of a second it never
+leaves the picture and the camera goes after it no faster than it goes itself; lift-off tilts the
+picture at no more than 35° a second, from still; an aim moved 60° has the view within 3° a
+quarter of a second later; free look turns the view and gives it back without a snap; the same
+at four frame rates. **For the Pteranodon this camera and the checkpoint's are the same
 camera to the millimetre** (the old one is kept in the test, word for word, and flown beside it).
 
 **V, C and X.** V steps the view (near, far). C, held, is free look: the mouse turns the view
