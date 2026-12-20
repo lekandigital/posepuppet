@@ -28,7 +28,7 @@ export const MIX = {
   // ---- music (music bus): the bed is always there; the layers enter with the surge
   bed: -31, ripple: -30, swell: -28, surge: -27, phase: -30,
   // ---- the aircraft on the water (air)
-  hullLap: -34, wash: -23, spray: -21, slap: -22, touch: -19, touchHard: -15, mishap: -14, shed: -24,
+  hullLap: -34, wash: -23, spray: -20, slap: -22, touch: -19, touchHard: -15, mishap: -14, shed: -21,
   // ---- wind (air): the first thing heard to change in a dive, the last thing left when the engine stops
   windCockpit: -25, windOutside: -31, windWing: -26, gust: -24,
   // ---- the airframe (air)

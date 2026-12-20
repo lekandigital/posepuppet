@@ -120,14 +120,16 @@ def cmd_lines(o):
     for name, hz_full in (('firing', eng / 60 * 6), ('firing x2', eng / 60 * 12), ('blade', prop / 60 * blades), ('blade x2', prop / 60 * blades * 2)):
         want = hz_full * r
         got = ridge(f, mag, want)
-        ok = np.isfinite(got) & (want > 25) & (t > 3) & (t < t.max() - 2)
+        # the engine under power is the up-sweep (3 to 22 s of the sweep sequence); coming back down on a closed
+        # throttle the firing is weak and uneven by design, and its line is not there to be tracked
+        ok = np.isfinite(got) & (want > 25) & (t > 3) & (t < min(22.0, t.max() - 2))
         cents = 1200 * np.log2(got[ok] / want[ok])
         # smoothness: the line's own movement from frame to frame, less the movement the telemetry asked for
         step = np.abs(np.diff(cents))
         if ok.sum() < 20:
             res[name] = {'atFullHz': round(hz_full, 2), 'frames': int(ok.sum()), 'note': 'the line does not stand out of its surroundings often enough to be tracked'}
             continue
-        res[name] = {'atFullHz': round(hz_full, 2), 'frames': int(ok.sum()), 'ofFrames': int(((want > 25) & (t > 3) & (t < t.max() - 2)).sum()), 'medianOffCents': round(float(np.median(np.abs(cents))), 1), 'p95OffCents': round(float(np.percentile(np.abs(cents), 95)), 1),
+        res[name] = {'atFullHz': round(hz_full, 2), 'frames': int(ok.sum()), 'ofFrames': int(((want > 25) & (t > 3) & (t < min(22.0, t.max() - 2))).sum()), 'medianOffCents': round(float(np.median(np.abs(cents))), 1), 'p95OffCents': round(float(np.percentile(np.abs(cents), 95)), 1),
                      'worstJumpCents': round(float(step.max()), 1) if len(step) else None, 'p95JumpCents': round(float(np.percentile(step, 95)), 1) if len(step) else None}
     print(json.dumps(res))
     return res

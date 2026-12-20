@@ -6,6 +6,8 @@ import { clamp } from '../acoustics';
 import { MIX } from '../mix';
 import { num, str, type Data, type Deps, type Part } from '../driver';
 
+const GIVES_WAY = new Set(['mark:earned', 'rival:beaten', 'tide:kept', 'tide:lighthouse', 'chapter:open', 'place:first']);
+
 export class Progress implements Part {
   groups = ['progress'];
   private lastPlace = -99;
@@ -14,6 +16,9 @@ export class Progress implements Part {
 
   onEvent(type: string, e: Data): void {
     const d = this.d, fx = 'progress';
+    // a mark, a rival, the tide, a chapter, a place found: the music gives way for the phrase (measured on 2026-12-20:
+    // a mark's bell stood only 3 dB over the surge's top layers without this)
+    if (GIVES_WAY.has(type)) d.core.duckBus('music', 5, 1.3, 0.08, 0.9);
     switch (type) {
       case 'place:arrive':
         // a first arrival is place:first's; a return is a breath, and never twice in a few seconds (a boundary crossed and re-crossed)

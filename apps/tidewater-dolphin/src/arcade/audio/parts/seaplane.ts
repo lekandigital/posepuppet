@@ -8,7 +8,7 @@
 //   the take-off run  the slaps quicken, spray rises; on the step the wash    sea.spray, sea.slap
 //                     lightens and hisses; at craft:takeoff ALL the water
 //                     noise stops inside a tenth of a second (the moment),
-//                     and the water the floats carried falls from them     water.tear
+//                     after one last light skip of the floats               sea.slap
 //   alighting         the touch by speed and hardness, a skip, the run-out,   sea.touch, sea.wash
 //                     the settling, and the lapping coming back
 //   a mishap          one heavy fall of water and the engine gone             sea.mishap
@@ -101,11 +101,12 @@ export class Seaplane implements Part {
         break;
       }
       case 'craft:takeoff':
-        // unstick: the water lets go of her. The wash, the spray and the slaps stop at once, and what the floats
-        // were carrying falls back off them for a moment: the one sound that marks the instant.
+        // unstick: the water lets go of her. One last light skip of the floats, and then the wash, the hiss and the
+        // slapping are simply gone, inside a tenth of a second. The instant is heard as what stops. (A longer sound
+        // of water falling from the floats was tried on 2026-12-20 and measured: it filled the gap it should leave.)
         this.wet = 0;
         for (const k of ['lap', 'wash', 'spray'] as const) { this.g[k] = 0; this.loops.get(k)?.gain(0, 0.025); }
-        d.play('water.tear', { lufs: MIX.shed, dest: this.at(), cat: 'water', rate: 1.12 });
+        d.play('sea.slap', { lufs: MIX.shed, dest: this.at(), cat: 'water', rate: 1.35, maxS: 0.22 });
         break;
       case 'fly:touch': {
         const kmh = num(e, 'kmh', 120);
@@ -154,7 +155,7 @@ export class Seaplane implements Part {
     const want = {
       lap: this.wet * (1 - smoothstep(0.8, 3.5, v)),
       wash: this.wet * smoothstep(1.2, 13, v) * (1 - 0.25 * planing),
-      spray: this.wet * Math.max(Math.pow(spray, 1.2), 0.7 * hiss),
+      spray: this.wet * Math.max(Math.pow(spray, 1.2), 0.9 * hiss),
     };
     this.g.lap = follow(this.g.lap, want.lap, dt, 0.6);
     this.g.wash = follow(this.g.wash, want.wash, dt, 0.25);
@@ -168,7 +169,7 @@ export class Seaplane implements Part {
       if (this.slapIn <= 0) {
         const per = clamp(2.4 / (v / 4), 0.11, 1.6) * (1 - 0.35 * planing) * (0.7 + 0.6 * d.rnd());
         this.slapIn = per;
-        d.play('sea.slap', { lufs: MIX.slap + 6 * (clamp(v / 22, 0.2, 1.1) - 1) - 5 * planing, dest: this.at(), cat: 'water', rate: 0.95 + 0.25 * planing + 0.1 * d.rnd(), pan: (d.rnd() - 0.5) * 0.6 * (1 - this.voice.state.cockpit * 0.3) });
+        d.play('sea.slap', { lufs: MIX.slap + 6 * (clamp(v / 22, 0.2, 1.1) - 1) - 2 * planing, dest: this.at(), cat: 'water', rate: 0.95 + 0.25 * planing + 0.1 * d.rnd(), pan: (d.rnd() - 0.5) * 0.6 * (1 - this.voice.state.cockpit * 0.3) });
       }
     } else this.slapIn = 0.2;
 
