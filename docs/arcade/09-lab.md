@@ -231,7 +231,7 @@ game `4a04d3bf286ec2fa`; every video's stamp agrees with its record):
 |---|---|---|---|---|---|---|
 | `m33` (`m33.glb` loaded; wt, mouseAim, arcade) | **pass**, 8 of 8 | never wholly off the picture (1,114 frames); fuselage partly off 0 s; lowest edge −0.65 | 6 % / 4 % | aim moved 0° over 131 frames and 1,983 counts; 254° round; back in 0.4 s; largest single-frame camera turn 8.3° | chase → close → cockpit → chase | `craft:takeoff` 50 s; `craft:alight` 166 s, `hard: false`, 146 km/h |
 | `s6b` (`s6b.glb`) | **pass**, 8 of 8 | never wholly off (713 frames); 0 s; lowest edge −0.64 | 7 % / 1 % | 0°; 250° round; back in 0.42 s; 8.5° | chase → close → cockpit → chase | `craft:takeoff` 50.8 s; top 495 m; `craft:alight` 171 s, `hard: false`, 216 km/h |
-| `mc72` | *(waiting for a play slot when this was written)* | | | | | |
+| `mc72` (`mc72.glb`) | **pass**, 8 of 8 | never wholly off (789 frames); 0 s; lowest edge −0.59 | 5 % / 1 % | 0°; 251° round; back in 0.42 s; 8.4° | chase → close → cockpit → chase | `craft:takeoff` 42.9 s; top 644 m; `craft:alight` 172.5 s, `hard: false`, 224 km/h |
 | `m33-red` | not in this tree (the red M.33 is on `asset/m33-porco-rosso`): played from the trial worktree, 3.5 | | | | | |
 
 Frame times in these captured runs (p95 33 to 50 ms, single frames of up to 1.4 s) are the cost of
@@ -283,6 +283,8 @@ did not read as closing the menu (not established).
 |---|---|---|---|
 | `focus-glass-02/sound` (on 07's tree) | `59e6afc` +6 | **unavailable** | that tree has no sound engine that can be probed: "nothing was heard because nothing is there, which is not a pass" |
 | `focus-sound-02/sound` | `e68fdb1`, game `6d00d894ed78ad1a` | **harness** (classed "fail" by the run: a FALSE SUCCESS flagged by the lab's own requirement, which was wrongly made) | **The engine was running**: phase `running`, 5 events, 4 sounds started (`water.entry.clean` × 3, `progress.place.first` × 1), each reported under half a millisecond after the event that asked for it, 51 audio files loaded, none missing. The lab's first `lab-sound` only dived by keys (to 2.5 m) and required that the engine "came out of" its underwater state; the dolphin never left the water, so it could not. Corrected (`6ed420c`): the play is Keel's Breach, and the requirement compares the engine's state with where the dolphin was, frame by frame. Queued as `focus-sound-03` |
+
+| `focus-sound-03/sound` (Keel's Breach as Regular, three leaps, best 2.3 m) | `e8f242b`, game `139df752ec9aee9a` | **fail**, by the lab's own proposed limit (a FALSE SUCCESS flagged by `sound-under`) | `sound-running` met: phase `running`, 7 events, 3 sounds started (`water.entry.clean` × 3: one for each return to the water, each under half a millisecond late), 51 files, none missing. `breach` met. **`sound-under` not met: the engine's underwater state was on for 100 % of the 2,710 frames with the dolphin a metre or more down, changed six times, and was still on for 19 % of the 158 frames with the dolphin in the air (about 0.17 s a leap).** Whether that is the camera's state and meant, or a lag, is 06's to say (`REQUESTS.md`); the 10 % limit is the lab's, not the specification's. **Not classified as a game defect** |
 
 Two earlier refusals are kept as records and are the lab's own defect, not the owners': the glass
 and sound tables were first refused as "not the meant build" (`focus-glass-01`, `focus-sound-01`)
