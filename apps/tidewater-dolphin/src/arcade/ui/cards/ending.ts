@@ -39,6 +39,7 @@ export function endingCard(card: CardData, env: CardEnv): CardView {
 
   el.innerHTML = `
     <header class="top"><span class="ba-kicker">${esc(kicker)} · ${esc(dayWords(key))}</span></header>
+    <div class="scroll">
     <div class="cols">
       <section class="col a">
         <div class="beat did">
@@ -55,13 +56,14 @@ export function endingCard(card: CardData, env: CardEnv): CardView {
           ${m.log.nextLine ? `<p class="next">${esc(m.log.nextLine)}</p>` : ''}
         </div>
         <div class="looks"></div>
-        <div class="ask">
-          <div class="q" data-q="felt"><span>How did that feel?</span><div class="ba-seg wide" role="group" aria-label="How did that feel?">${FELT.map((t, i) => `<button type="button" data-v="${i + 1}" aria-pressed="false">${t}</button>`).join('')}</div></div>
-          <div class="q" data-q="effort"><span>How hard was it?</span><div class="ba-seg wide" role="group" aria-label="How hard was it?">${EFFORT.map((t, i) => `<button type="button" data-v="${i + 1}" aria-pressed="false">${t}</button>`).join('')}</div></div>
-        </div>
       </section>
     </div>
-    ${m.next ? `<p class="coming">${esc(m.next)}</p>` : ''}`;
+    <div class="ask">
+      <div class="q" data-q="felt"><span>How did that feel?</span><div class="ba-seg wide" role="group" aria-label="How did that feel?">${FELT.map((t, i) => `<button type="button" data-v="${i + 1}" aria-pressed="false">${t}</button>`).join('')}</div></div>
+      <div class="q" data-q="effort"><span>How hard was it?</span><div class="ba-seg wide" role="group" aria-label="How hard was it?">${EFFORT.map((t, i) => `<button type="button" data-v="${i + 1}" aria-pressed="false">${t}</button>`).join('')}</div></div>
+    </div>
+    ${m.next ? `<p class="coming">${esc(m.next)}</p>` : ''}
+    </div>`;
 
   el.querySelector('.beat.tide')!.appendChild(tideBar(m.tide, { big: true }));
 

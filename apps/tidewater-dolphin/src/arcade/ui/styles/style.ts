@@ -36,6 +36,8 @@ export interface GlassStyleOptions {
   choice: () => GlassStyle | null;
   /** the running engine (the game), or null (a page without one: the gallery supplies its own scene) */
   engine: () => EngineLike | null;
+  /** a page without the engine: the canvas whose pixels are the scene behind the interface */
+  scene?: () => HTMLCanvasElement | null;
   debug?: boolean;
 }
 

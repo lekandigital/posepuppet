@@ -18,7 +18,6 @@
 // preferences (theme, size, glass style, what has been said once) are kept in its own section of
 // the progress document, `progress.section('ui')`.
 
-import './fonts';
 import './tokens.css';
 import './glass.css';
 import './play.css';

@@ -5,7 +5,7 @@
 /* a card is open: the whole layer rises above Tidewater's own interface and the flight sheet */
 .ba-layer.is-modal { z-index: 9000; }
 
-.ba-scrim { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--ba-safe); pointer-events: none; visibility: hidden; transition: visibility 0s linear var(--ba-med); }
+.ba-scrim { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: var(--ba-safe); pointer-events: none; visibility: hidden; transition: visibility 0s linear var(--ba-med); }
 .ba-scrim::before { content: ''; position: absolute; inset: 0; background: var(--ba-scrim); opacity: 0; transition: opacity var(--ba-med); }
 .ba-scrim.is-on { visibility: visible; pointer-events: auto; transition: visibility 0s; }
 .ba-scrim.is-on::before { opacity: 1; }
@@ -13,7 +13,12 @@
 .ba-card { pointer-events: auto; width: min(calc(var(--ba-u) * 78), 100%); max-height: 100%; display: flex; flex-direction: column; transform: translateY(calc(var(--ba-u) * 1.6)) scale(0.985); }
 .ba-card.wide { width: min(calc(var(--ba-u) * 142), 100%); }
 .ba-card.is-on { transform: none; }
-.ba-card > div { display: flex; flex-direction: column; min-height: 0; padding: calc(var(--ba-u) * 3.4) calc(var(--ba-u) * 4) calc(var(--ba-u) * 3); overflow: auto; overscroll-behavior: contain; border-radius: calc(var(--r) - var(--bezel)); scrollbar-width: thin; }
+.ba-card > div { display: flex; flex-direction: column; min-height: 0; padding: calc(var(--ba-u) * 3.4) calc(var(--ba-u) * 4) calc(var(--ba-u) * 3); overflow: hidden; border-radius: calc(var(--r) - var(--bezel)); }
+/* a long card scrolls in its middle: its heading and its actions stay where they are */
+.ba-card .scroll, .ba-card .body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.ba-card .ba-actions { flex: none; }
+/* a card or the menu is open: the two corner buttons stand down (the card has its own way out) */
+.ba-layer[data-card='card'] .ba-corner, .ba-layer[data-card='sheet'] .ba-corner { visibility: hidden; }
 
 .ba-layer .top { margin-bottom: calc(var(--ba-u) * 2); }
 .ba-layer .sub { margin: 0.4em 0 0; color: var(--ba-ink-2); font-size: calc(var(--ba-u) * 2.1); max-width: 46em; }
@@ -59,10 +64,10 @@
 /* ------------------------------------------------------------------ the ending: four beats */
 
 .ba-ending .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(var(--ba-u) * 4); align-items: start; }
-.ba-ending .col { display: grid; gap: calc(var(--ba-u) * 2.4); min-width: 0; }
+.ba-ending .col { display: grid; gap: calc(var(--ba-u) * 1.8); min-width: 0; }
 .ba-ending .did .ba-title { font-size: calc(var(--ba-u) * 4.4); display: flex; align-items: baseline; gap: 0.3em; flex-wrap: wrap; }
-.ba-ending .did .ba-title b { font-size: calc(var(--ba-u) * 15); line-height: 0.9; color: var(--ba-ink); }
-.ba-ending .moment { margin: 0; position: relative; border-radius: calc(var(--ba-u) * 2.4); overflow: hidden; background: var(--ba-well-2); box-shadow: inset 0 0 0 1px var(--ba-hair), 0 calc(var(--ba-u) * 1) calc(var(--ba-u) * 3) var(--ba-drop); aspect-ratio: 16 / 9; }
+.ba-ending .did .ba-title b { font-size: calc(var(--ba-u) * 11.5); line-height: 0.9; color: var(--ba-ink); }
+.ba-ending .moment { margin: 0; position: relative; border-radius: calc(var(--ba-u) * 2.4); overflow: hidden; background: var(--ba-well-2); box-shadow: inset 0 0 0 1px var(--ba-hair), 0 calc(var(--ba-u) * 1) calc(var(--ba-u) * 3) var(--ba-drop); aspect-ratio: 16 / 9; max-height: calc(var(--ba-u) * 25); justify-self: start; }
 .ba-ending .moment img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .ba-ending .moment .noimg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ba-ink-3); background: linear-gradient(180deg, rgba(47, 211, 196, 0.18), rgba(196, 234, 62, 0.14)); }
 .ba-ending .moment .noimg .ba-dots { width: 46%; opacity: 0.6; }
@@ -79,11 +84,11 @@
 .ba-ending .log .next { margin: calc(var(--ba-u) * 1.2) 0 0; font-size: calc(var(--ba-u) * 2); color: var(--ba-ink-3); }
 .ba-ending .looks:empty { display: none; }
 .ba-ending .looks { display: grid; gap: calc(var(--ba-u) * 0.8); }
-.ba-ending .ask { display: grid; gap: calc(var(--ba-u) * 1.4); }
+.ba-ending .ask { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(var(--ba-u) * 1.4) calc(var(--ba-u) * 4); margin-top: calc(var(--ba-u) * 2.2); }
 .ba-ending .ask .q { display: grid; gap: calc(var(--ba-u) * 0.6); }
 .ba-ending .ask .q > span { font-size: calc(var(--ba-u) * 1.9); color: var(--ba-ink-2); }
 .ba-ending .ask .ba-seg button { padding: 0 calc(var(--ba-u) * 0.6); font-size: calc(var(--ba-u) * 1.9); }
-.ba-ending .coming { margin: calc(var(--ba-u) * 2.4) 0 0; padding-top: calc(var(--ba-u) * 1.8); box-shadow: 0 -1px 0 var(--ba-hair-lit), 0 -2px 0 var(--ba-hair); font-family: var(--ba-display); font-variation-settings: "SOFT" 80; font-style: italic; font-size: calc(var(--ba-u) * 2.8); color: var(--ba-ink); }
+.ba-ending .coming { margin: calc(var(--ba-u) * 1.8) 0 0; padding-top: calc(var(--ba-u) * 1.4); box-shadow: 0 -1px 0 var(--ba-hair-lit), 0 -2px 0 var(--ba-hair); font-family: var(--ba-display); font-variation-settings: "SOFT" 80; font-style: italic; font-size: calc(var(--ba-u) * 2.8); color: var(--ba-ink); }
 
 /* ------------------------------------------------------------------ Today: low and wide, the bay above it */
 
@@ -250,6 +255,6 @@
 
 /* a narrow or short window: one column, and the sheet takes the width */
 @media (max-aspect-ratio: 11 / 10), (max-width: 760px) {
-  .ba-ending .cols { grid-template-columns: 1fr; }
+  .ba-ending .cols, .ba-ending .ask { grid-template-columns: 1fr; }
   .ba-menu .tiles, .ba-bodies .bodies { grid-template-columns: 1fr; }
 }
