@@ -51,18 +51,19 @@ export function summarize(trace, { real = false } = {}) {
     cs[i] = Math.hypot(g(i, 'cx') - g(i - 1, 'cx'), g(i, 'cy') - g(i - 1, 'cy'), g(i, 'cz') - g(i - 1, 'cz')) / dt;
     rot[i] = qAngle([g(i, 'rqx'), g(i, 'rqy'), g(i, 'rqz'), g(i, 'rqw')], [g(i - 1, 'rqx'), g(i - 1, 'rqy'), g(i - 1, 'rqz'), g(i - 1, 'rqw')]) / dt;
   }
+  // (against the MEAN of the eleven frames about it: a frame drawn one step on reads -33 % where its neighbours are drawn two)
   const ripple = (v, minV, pick) => {
-    const out = [];
+    const out = [], twice = [];
     for (let i = 6; i < n - 6; i++) {
       if (pick && !pick(i)) continue;
-      const w = v.slice(i - 5, i + 6), m = med(w);
-      if (m > minV) out.push(v[i] / m - 1);
+      const w = v.slice(i - 5, i + 6), m = w.reduce((s, x) => s + x, 0) / w.length;
+      if (m > minV) { out.push(v[i] / m - 1); twice.push(v[i - 1] > 0.05 * m ? v[i] / v[i - 1] : 9); }
     }
-    return out;
+    return { out, twice };
   };
   const inAir = (i) => g(i, 'rigid') === 1 && g(i - 1, 'rigid') === 1;
   const onWater = (i) => g(i, 'air') === 0 && g(i - 1, 'air') === 0;
-  const fig = (a) => ({ frames: a.length, rmsPct: r(100 * rms(a), 1), worstPct: r(100 * Math.max(0, ...a.map(Math.abs)), 1), stoodStill: a.filter((x) => x < -0.9).length, doubled: a.filter((x) => x > 0.9).length });
+  const fig = ({ out: a, twice }) => ({ frames: a.length, rmsPct: r(100 * rms(a), 1), worstPct: r(100 * Math.max(0, ...a.map(Math.abs)), 1), stoodStill: a.filter((x) => x < -0.9).length, twiceTheFrameBefore: twice.filter((x) => x > 1.8).length });
   const moved = { air: fig(ripple(sp, 15, inAir)), water: fig(ripple(sp, 8, onWater)), cameraAir: fig(ripple(cs, 15, inAir)), turningAir: fig(ripple(rot, 8 * DEG, inAir)) };
 
   // ---- steps in what was drawn: the camera against the aircraft, the camera's direction, her own attitude.

@@ -54,7 +54,7 @@ interface Plane {
   help(): { title: string; lines: { move: string; does: string }[] };
 }
 interface HostCamera { position: { set(x: number, y: number, z: number): void }; quaternion: { set(x: number, y: number, z: number, w: number): void }; fov: number; aspect: number; updateProjectionMatrix(): void; updateMatrixWorld(force: boolean): void }
-interface Host { camera: HostCamera; input: Keys & { dom: HTMLCanvasElement; mouseDown: boolean; rightDown: boolean }; terrainData: { heightAt(x: number, z: number): number }; cameraWaterHeight?: number; freeCam?: boolean; colliders?: { resolveCapsule(p: unknown, radius: number, height: number, step?: number): unknown } }
+interface Host { shadows?: { periods?: number[] }; camera: HostCamera; input: Keys & { dom: HTMLCanvasElement; mouseDown: boolean; rightDown: boolean }; terrainData: { heightAt(x: number, z: number): number }; cameraWaterHeight?: number; freeCam?: boolean; colliders?: { resolveCapsule(p: unknown, radius: number, height: number, step?: number): unknown } }
 
 declare module '../kernel/events' {
   interface ArcadeEvents {
@@ -169,7 +169,23 @@ export default defineModule({
     };
     k.bus.on('craft:alight', (d) => { state.jolt = Math.max(state.jolt, d.hard ? 1 : 0.35); });
     k.bus.on('craft:mishap', () => { state.jolt = 1; });
-    k.bus.on('craft:leave', () => { if (document.pointerLockElement === canvas) document.exitPointerLock(); if (sheet && sheet.isOpen) sheet.close(); controls.throttle = 0; });
+    k.bus.on('craft:leave', () => { if (document.pointerLockElement === canvas) document.exitPointerLock(); if (sheet && sheet.isOpen) sheet.close(); controls.throttle = 0; shadowsFor(0); });
+
+    /** The engine redraws its nearest shadow map every frame, the next every second frame and the far one every fourth
+     *  (vendored Shadows.js, `periods`: right for a world that hardly moves). An aircraft moves a metre and more a frame,
+     *  and the chase camera has her on the boundary of the first two maps: every other frame she was shaded from a map
+     *  drawn with her a frame behind, so her wing's shadow fell on a float in one frame and missed it in the next. Traced
+     *  on the Mac, 2026-12-20, eight frames running at 65 m/s: the port float's brightness read 39 56 37 57 40 61 45 64 as
+     *  the engine is, and 38 36 37 39 41 43 45 43 with every map redrawn every frame, nothing else changed. So while an
+     *  aircraft is the craft in hand and is moving fast, every map is redrawn every frame; slow, moored or left, the
+     *  engine's own periods are put back exactly. Nothing of the engine is edited: `periods` is its own public setting. */
+    let enginePeriods: number[] | null = null;
+    const shadowsFor = (speed: number): void => {
+      const sh = app.shadows;
+      if (!sh || !Array.isArray(sh.periods)) return;
+      if (enginePeriods) { if (speed < 6 || !polish('shadows')) { sh.periods = enginePeriods; enginePeriods = null; } }
+      else if (speed > 10 && polish('shadows')) { enginePeriods = sh.periods; sh.periods = sh.periods.map(() => 1); }
+    };
 
     /** In the air a fixed-pitch propeller's speed follows the air as well as the engine: it is held back when she is
      *  slow, driven round in a dive, and windmills with the throttle closed (damage.ts, revInAir). 04's `rev` (the one
@@ -207,6 +223,8 @@ export default defineModule({
       let wasFree = false;
       p.update = (dt, ctx, active) => {
         if (!active) { update(dt, ctx, false); f.cmd.source = 'body'; return; }
+        // (whoever is flying her: a body's flight shows the same shadows)
+        shadowsFor(core.wreck > 0 ? 0 : core.speed);
         // the sheet opens whoever is flying and whichever keys are chosen (or "use the old keys" could not be undone)
         if (settings.bindings.settings.some((c) => app.input.hit(c))) openSheet();
         // the player's hands
