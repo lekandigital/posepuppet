@@ -132,13 +132,86 @@ The sequences were rendered through the real driver into an `OfflineAudioContext
 
 Pictures (spectrogram over loudness, events marked, light and dark) of fourteen of round five's renders are in the run folder; I looked at the S.6B sortie from outside and the M.C.72's sweep, and at the picture of the sortie played in the game (6.3).
 
-### 6.3 Automated play in the game (box, the AMD card)
+### 6.3 Automated play in the game (box, the AMD card; 2026-12-20 from 07:32 EST)
 
-The trial tree (06 with 09, 01, 02, 03, 18, 05) is served on the box and **the served build was checked against the source** (the same manifest hash; the branch's newest marker in the served driver). The first run (`verb-regular` with `--flags=soundProbe`: the engine runs silently in a harness run and publishes what it was told and did on the bus) was queued at 03:22 EST. The box's two play slots were shared by five sessions all morning. **See the end of this section for what had run when this record was last written.**
+The trial tree (06 with 09, 01, 02, 03, 18 with 04, and 05) is served on the box from a copy made with its own lock files, and **the served build is checked against the source before a run is read** (`checkout/.synced-from` names the commit; the served manifest's hash and a marker of the newest change are fetched from the server). Each run is the playtest lab's own (`play.mjs`, a synthetic body through the real input chain, no control keys) with `--flags=soundProbe`: the game says `?noAudio`, and the whole sound engine runs silently in a context of its own and records what it was told and what it did. The box's two play slots were shared by five or six sessions all morning; frame rates there are the box's under that load, not the game's.
 
-What these runs are for, and what none of the above shows: the lateness of a confirmation in a real browser against the 150 ms target, in three parts kept apart (*scheduled*: the event's publication to the call that starts the sound; *rendered*: to the first samples in the graph, from a worklet on the effects bus; *device*: the context's reported output delay, which is the browser's figure and is not measured); sources, nodes and page memory over a real ten-minute sortie and a thirty-minute soak; and a tape of real telemetry to render offline.
+**What a probe run measures of a confirmation, in four parts kept apart:**
 
-**Status at the last update of this record: no in-game run had been played yet.** PROGRESS.md in the run folder has the queue's state and the exact command.
+| Part | What it is | How it is known |
+|---|---|---|
+| Scheduled | the event's publication to the call that starts the sound | the page's clock, in the driver |
+| In the graph | to the first sample of *that sound* above a floor | a worklet with a tap on each sound's own output (`graph/onset.ts`), by the context's clock, to the sample |
+| At the output, by the browser's estimate | the same moved to the page's clock with `getOutputTimestamp()` | the browser's own figure for its output path is inside this one; it is an estimate, not a measurement |
+| To the body | plus the sound's own rise (within 12 dB of its peak) from where it was started | the file's measured `rise` (`make/manifest.py`) |
+| **Not measured at all** | what the device, a loudspeaker and a room add | a page cannot know it. The box's browser reported `baseLatency` 11.6 ms and `outputLatency` 40 to 48 ms; a Bluetooth headset adds 150 ms or more on top, and no figure here includes that |
+
+The probe was itself checked against 64 sounds whose onset is known, in Chrome 159 on the Mac (`make/onset-check.mjs`): all 64 measured, three at a time included, over a tone that never stops; each to the sample.
+
+**The runs, in order, with what each found** (PASS and FAIL are the lab's policy's verdict on the game, not on the sound):
+
+| Run | Sound at | The policy's verdict | The sound |
+|---|---|---|---|
+| `verb-regular-a` 03:22 | `8886661` | never played | gave up after an hour waiting for a slot |
+| `verb-regular-b` 07:32 | `7eb8412` | PASS (57.8 fps) | its record came back empty: the harness trims long payloads (section 7, item 7) |
+| `verb-regular-c` 07:36 | `50b26ba` | FAIL (42.6 fps) | 114 confirmations, scheduled at most 1.4 ms late; two false readings of 1.5 s from the first probe (item 7) |
+| `verb-regular-d` 07:39 | `f188943` | FAIL (25.3 fps) | 122 confirmations: scheduled at most 1.4 ms; at the output (estimate) median 45.6 ms, 95 % within 56.5, worst 80.3; **none over 150**. 48 of them could not be timed on the shared bus (every burst and entry): the probe now taps each sound |
+| `tw-fly-a` 07:48 | `f188943` | **FAIL: the engine did not start** | **the fault was the sound's** (item 6): the first frame aboard threw |
+| `row-outing-a` 07:50 | `e68fdb1` | **FAIL: not completed** | the same fault |
+| `tw-fly-b` 07:54 | `c352a0e` | **PASS**: boarded, cast off, took off, flew 4 km out and back, alighted, taxied in, stepped off (261 s) | clean: no fault, no page error, probes to the end. 26 confirmations, all timed. This run's telemetry is the tape rendered below |
+| `bird-pteranodon-a` 07:54 | `c352a0e` | none: the harness could not write the run's record (item 10) | clean, 181 s. 62 wing strokes, each timed: at the output 62 ms (median), worst 81. No voice (off by default). Music: the bed alone |
+| `row-outing-b` 08:01 | `241d4dd` | **PASS**: boarded, rowed out and back, stepped off | clean. 26 strokes, every catch, release and confirmation timed: below |
+| `bird-butterfly-a` 08:04 | `8510b26` | none (as the Pteranodon's) | clean, 181 s. The only sounds started: 35 gusts and the boarding. No flutter (the camera was never within 0.6 m). Six sources at the start and at the end |
+| `cur-outing-a` 08:27 | `8510b26` | **PASS**: a whole outing from the standing start to the ending, by body (457 s, four events finished, 48.7 fps) | clean. **400 confirmations, all timed**: below. Narration said nothing (off by default). The music ended with the outing |
+
+The two verb runs that failed did so on the policy's own rule that every cue of the *game* comes within 150 ms, which it counts in frames; at 25 and 43 frames a second on a shared box a frame is 24 to 40 ms. The same policy passed at 58. Nothing of the sound is in that verdict.
+
+**Lateness, to the body of the sound** (`row-outing-b`, the first run after confirmations were started at their body; 101 confirmations, all timed):
+
+| Event | Sound | n | At the output, first sample: median / worst | To the body: median / worst |
+|---|---|---|---|---|
+| `row:catch` | `oar.catch` | 26 | 47 / 52 ms | **101 / 112 ms** (it would have been about 237: the catch's body was 190 ms into its file) |
+| `row:release` | `oar.release` | 26 | 43 / 55 | 52 / 67 |
+| `stroke` (the confirmation) | `move.kick` | 26 | 44 / 51 | 44 / 52 |
+| `kick` (swimming to the boat) | `move.kick` | 14 | 51 / 60 | 51 / 61 |
+| all 101 | | | 45 / 60 | **51 median, 107 at the 95th, 112 worst; none over 150** |
+
+And through a whole outing (`cur-outing-a`, 400 confirmations): 366 kicks, 45 ms to the body at the median, 59 at worst; the tier bells 48 / 56; the trial's steps 47 / 52; an offer 45 to 50 / 52; a place 49 / 51; a mark 48 / 50. All 400: at the output 44.7 ms (median), 50.8 at the 95th, 58.6 worst. One phrase of progress (the tide kept) swells for 122 ms by its nature and is not a confirmation.
+
+In `tw-fly-b`: `craft:takeoff` to the last light skip 49 ms at the output; `craft:alight` to the touch 42 ms; the starter 76 ms; the catch 191 ms (its file's silent head, since removed).
+
+**Voices, nodes and memory in a real browser** (probes every five seconds):
+
+| Run | Sources at the start, in the middle, at the end | Most at once | Nodes, most | Page memory |
+|---|---|---|---|---|
+| `verb-regular-d` (106 s) | 4, 9 to 12, 9 | 12 | 25 | 480 to 491 MB |
+| `tw-fly-b` (256 s) | 5 swimming; **41 through the whole flight**; 41 at the float | 47 (the start) | 76 | 482 to 490 MB, no trend (470 to 528 between readings) |
+| `bird-pteranodon-a` (181 s) | 6, 6, 6 | 8 | 21 | 490 to 506 MB |
+| `row-outing-b` (80 s) | 5, 11, 11 | 15 | 30 | 433 to 453 MB |
+| `bird-butterfly-a` (181 s) | 6, 6, 6 | 7 | 20 | 477 to 497 MB |
+| `cur-outing-a` (457 s) | 4, 9 or 10 throughout, 10 | 12 | 25 | 471 to 511 MB, no trend (479 to 537 between readings) |
+
+Every shot that started ended (174 of 174 in the sortie; 506 of 507 in the outing, the last still sounding when it closed). An aircraft holds 41 sources because every loop of every family runs all the time, most at no level, so that they stay locked to each other: section 9.
+
+**Music in the game:** under an engine and on the wing, the bed alone (both aircraft and both animals); rowing at a rate of about 30, the music at 120 beats a minute (four to a stroke) with the first layer in at the first run tier; swimming at a calibrated 70 kicks a minute, 140.
+
+**The same sortie, rendered from its own telemetry** (`tw-fly-b`'s tape through the real driver offline, `make/render.mjs --tape`; three times: as the sound was when she flew, after the craft in hand kept her level and the easing was confined to flight, and after the water was brought under the engine):
+
+| Part of the sortie (seconds) | As flown, `c352a0e` | `6cc8898` | **`8510b26` (now)** |
+|---|---|---|---|
+| Swimming to her (0 to 16) | -24.8 LUFS | -24.8 | -24.8 |
+| The start and tick-over (19 to 30) | -31.2 | -28.3 | -29.5 |
+| **The take-off run** (32 to 60) | -19.4 | -14.3 | **-16.0** (loudest 3 s: -14.9) |
+| **Full power, climbing** (60 to 69) | -30.1 | -20.6 | **-20.7** |
+| **Cruise** (70 to 165) | **-34.5** | -27.2 | **-26.8** |
+| The glide, throttle closed (167 to 199) | -39.9 | -36.0 | -34.7 |
+| The run-out after the touch (200 to 209) | -20.8 | -16.9 | -19.7 |
+| Taxiing in (211 to 247) | -26.5 | -24.9 | -27.5 |
+| The whole: integrated / true peak / clipped | -26.3 / -5.2 / 0 | -21.8 / -1.3 / 0 | **-23.2 / -1.3 dBTP / 0** |
+
+On this telemetry, now: **the band where wash and spray live falls 5.7 dB within a tenth of a second of `craft:takeoff`** (wash 0.75 and spray 0.9 to exactly 0, no water sound in the air) and rises 24.9 dB at the touch. **The propeller's second harmonic sits 2.3 cents (median) from `rpm / 60 x blades x 2` through the run, the climb and the cruise** (95 % within 7 cents; followed in 87 % of frames); the firing line 3.3 cents at the median where it could be followed (38 % of frames). 0.002 % of samples reach the safety's bend. I looked at the picture of this render: the kicks; the lines rising through broadband water on the run; a step down in the broadband at take-off; the lines falling to a steady set at the throttle change and holding for 95 seconds; the touch as a broadband burst; the taxi.
+
+**This is a four-minute sortie, not ten:** the policy flies out four kilometres and back. The half hour is the soak, below.
 
 ### 6.4 Which browsers decode the files
 
@@ -160,6 +233,9 @@ Looked at by me: two of the fourteen pictures. **Listened to by anyone: nothing.
 
 8. **Sounds that began on time and were heard late** (found in the first clean sortie, `tw-fly-b`: the M.33's catch began 149 ms after the call that started it, with nothing late anywhere). The file itself held 149 ms of silence before the first cylinder fired. Measured across every sound played once: the breach's burst came within 12 dB of its own peak **237 ms** into its file, an oar's catch **190 ms**, two of the Pteranodon's three wing strokes **355 ms** (most of a 2 Hz stroke late; the third 46 ms, so the three did not even agree). The lateness figures until then counted the first sample and could not see it. Now the manifest carries each one's rise and a confirmation starts at its body (section 4); the probe reports lateness *to the body*; in the next rowing run played in the game the catch's body was 101 ms after `row:catch` (median; it would have been about 237).
 9. **The mix in the game was not the mix of the scripted sequences.** The same sortie rendered from its own telemetry measured **-34.5 LUFS in cruise**, -30.1 at full power in the climb, against -19.4 on the take-off run and -20.8 for the water alone after the touch: the engine nearly gone in flight, and spray over it on the water. Three causes. The game's chase camera is 17 m behind the aircraft on the water and 30 to 37 m behind in flight; the sequences had put it at 14 m, so the law of distance was taking up to 8.4 dB off the player's own engine and they never showed it. The ear's easing (5 dB after half a minute of steady power) had the engine 4.5 dB down at lift-off after a real 30 s take-off run. And wash and spray were level with or over the engine at full power. Now: the craft in hand keeps her own level inside 45 m; the easing is 3 dB, slower, and for flight only; wash, spray and slaps are 3 to 4 dB lower, the airflow heard from outside 3 dB higher; the sequences use the game's measured camera. The same telemetry rendered again: section 6.3.
+
+10. **The probe's own record broke the harness.** The tape and the detail of the measurements were published on the bus as one long string in each of two events. The kernel keeps the last 24 events in a ring, which the harness copies into every sample when a policy asks for the `bus` block: two-minute runs wrote sample files of 60 to 140 MB, and the two animals' three-minute runs could not have their record written at all (`Invalid string length`), so neither has a verdict. The bulk now goes to a receiver on the machine (`make/tape-receiver.mjs`, `?soundTapeTo=<port>`, 127.0.0.1 only) and stays in the page; the bus carries a few plain numbers.
+11. **Turning the game down turned the arcade's sound up against the sea.** Tidewater's soundscape squares its volume value (a perceptual taper); the arcade's sound took the value as it was: at the default 0.8 it sat 1.9 dB over the sea it is in, at 0.5 6 dB. Read in Tidewater's source while writing the check of the controls; the arcade's master now uses the same taper.
 
 ## 8. What only a person can judge
 

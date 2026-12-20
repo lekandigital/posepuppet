@@ -34,7 +34,7 @@ export const MIX = {
   hullLap: -34, wash: -26, spray: -24, slap: -24, touch: -19, touchHard: -15, mishap: -14, shed: -21,
   // ---- wind (air): the first thing heard to change in a dive, the last thing left when the engine stops
   // (from outside it was 6 dB under the cockpit's and a closed-throttle glide measured -36 LUFS, nearly nothing: now 3 under)
-  windCockpit: -25, windOutside: -28, windWing: -26, gust: -24,
+  windCockpit: -25, windOutside: -28, windWing: -26, gust: -29,
   // ---- the airframe (air)
   creak: -27, flutter: -22, crack: -14,
   // ---- the engine's moments (air; the continuous engine's own levels are in engine/voice.ts)
@@ -45,7 +45,11 @@ export const MIX = {
   // ---- the pteranodon (air)
   stroke: -22, flare: -23, vault: -20, feet: -33, fold: -31, luff: -24, dip: -27, voice: -28,
   // ---- the butterfly (air): the place, heard from ten centimetres up. The wings sit under the grass.
-  meadow: -29, flutter_: -41, land: -46, breeze: -27,
+  // (Played in the game the butterfly's three minutes measured -21 LUFS, louder than the dolphin's whole outing: the
+  // game sends a gust about every five seconds, where the scripted minute had one, and the breeze sat on top of
+  // Tidewater's own wind. The monarch's world is the quietest in the game: the place 4 dB down, the breeze 6 (it goes
+  // under Tidewater's wind, not beside it), a gust 5, the wings with them.)
+  meadow: -33, flutter_: -45, land: -46, breeze: -33,
   // ---- under water (under): what the dolphin's own world adds to Tidewater's reef bed
   bubbles: -27, deep: -33, temple: -35, clicks: -34, whistle: -31, drops: -25, stone: -27,
   // ---- the voice (voice bus; off)
