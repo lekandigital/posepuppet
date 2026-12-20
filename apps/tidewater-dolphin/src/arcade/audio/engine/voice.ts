@@ -55,6 +55,7 @@ export class EngineVoice {
   private t = 0;
   private roughPhase = 0;
   private twinNow = 0;
+  private levels: Record<Family, number> | null = null;
   out: EngineOut | null = null;
   readonly figures: EngineFigures;
   private disposed = false;
@@ -114,6 +115,7 @@ export class EngineVoice {
     const tw = this.character.twin;
     if (tw) this.twinNow = tw.min + (tw.max - tw.min) * (0.5 + 0.5 * Math.sin((this.t / tw.periodS) * 2 * Math.PI));
     const level: Record<Family, number> = { pull: o.pull * wob, coast: o.coast * wob, motor: o.motor, prop: o.prop, cross: o.prop, charge: o.charge };
+    this.levels = level;
     for (const [fam, set] of this.sets) {
       familyMix(set.revs, o.rev, set.mix);
       const twin = set.second ? Math.SQRT1_2 : 1;
@@ -138,7 +140,8 @@ export class EngineVoice {
   /** the largest pitch shift any sounding loop is under now, as a ratio (for the state block and tests) */
   get stretch(): number {
     let w = 1;
-    for (const set of this.sets.values()) for (let i = 0; i < set.revs.length; i++) if (set.mix.gain[i] > 0.05) w = Math.max(w, set.mix.rate[i] > 1 ? set.mix.rate[i] : 1 / set.mix.rate[i]);
+    // only what can be heard counts: a family whose own level is nothing is not being stretched for anyone
+    for (const [fam, set] of this.sets) { if ((this.levels?.[fam] ?? 0) < 0.02) continue; for (let i = 0; i < set.revs.length; i++) if (set.mix.gain[i] > 0.05) w = Math.max(w, set.mix.rate[i] > 1 ? set.mix.rate[i] : 1 / set.mix.rate[i]); }
     return clamp(w, 1, 99);
   }
 

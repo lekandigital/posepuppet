@@ -10,11 +10,11 @@
 // (bird:vault), feet and folded wings on rock (bird:land). ITS VOICE IS UNKNOWN. The game's guess
 // at one is rare (never in flight, never more than once in about a minute), restrained, built from
 // what living archosaurs do without a songbird's voice box, marked speculative in the manifest,
-// and behind a switch (settings.pteranodonVoice).
+// and behind a switch that is OFF unless the player turns it on (settings.pteranodonVoice; Lekan, 2026-12-20).
 //
 // THE BUTTERFLY. It makes no sound a person can hear, and none is invented. Being a butterfly
-// sounds like the place from ten centimetres up: grass moving and other insects (a loop that is
-// loudest low down and fades with height), and a breeze that is suddenly large (bird:gust). A
+// sounds like the place from ten centimetres up: leaves moving and the day's insects (one loop, a
+// field recording that has both, loudest low down and fading with height), and a breeze that is suddenly large (bird:gust). A
 // wing sound exists only with the listener within about half a metre, and always sits well under
 // the grass (mix.WINGS_UNDER_GRASS_DB, a tested rule). Landing on a flower is almost nothing.
 
@@ -33,7 +33,7 @@ export class Animals implements Part {
   private species: string | null = null;
   private wanted: string | null = null;
   private loops = new Map<string, Loop>();
-  private g = { air: 0, flare: 0, meadow: 0, insects: 0, breeze: 0 };
+  private g = { air: 0, flare: 0, meadow: 0, breeze: 0 };
   private restT = 0;
   private sinceVoice = 40;
   private resting = false;
@@ -52,7 +52,7 @@ export class Animals implements Part {
       const when = d.core.ctx.currentTime + 0.05;
       const want: [string, string, number][] = species === 'pteranodon'
         ? [['air', 'ptero.air', MIX.windWing], ['flare', 'ptero.flare', MIX.flare]]
-        : species === 'butterfly' ? [['meadow', 'meadow.grass', MIX.meadow], ['insects', 'meadow.insects', MIX.insects], ['breeze', 'meadow.breeze', MIX.breeze]] : [];
+        : species === 'butterfly' ? [['meadow', 'meadow.grass', MIX.meadow], ['breeze', 'meadow.breeze', MIX.breeze]] : [];
       for (const [key, id, lufs] of want) {
         if (!d.bank.has(id)) continue;
         const l = new Loop(d.core, d.bank, id, d.core.air, lufs);
@@ -148,11 +148,9 @@ export class Animals implements Part {
       const low = flying ? smoothstep(7, 0.6, agl) : 1;
       const shelter = clamp(num(b, 'shelter', 0), 0, 1), wind = num(b, 'wind', 0), gust = num(b, 'gust', 0);
       this.g.meadow = follow(this.g.meadow, low * (0.75 + 0.5 * clamp(wind / 4, 0, 1)), dt, 0.6);
-      this.g.insects = follow(this.g.insects, low * clamp(num(b, 'sun', 0.7), 0.2, 1), dt, 1.2);
       // the breeze: small in the lee of the grass, large out of it
       this.g.breeze = follow(this.g.breeze, clamp((wind + 0.6 * gust) / 5, 0, 1.5) * (1 - 0.7 * shelter), dt, 0.4);
       this.loops.get('meadow')?.gain(this.g.meadow, 0.15);
-      this.loops.get('insects')?.gain(this.g.insects, 0.2);
       this.loops.get('breeze')?.gain(this.g.breeze, 0.12);
       // its wings: only with the listener almost touching it, and always under the grass
       const dist = Math.hypot(num(b, 'x') - l.x, num(b, 'y') - l.y, num(b, 'z') - l.z);
@@ -175,6 +173,6 @@ export class Animals implements Part {
     const r = (x: number): number => Math.round(x * 100) / 100;
     return this.species === 'pteranodon'
       ? { species: this.species, air: r(this.g.air), flare: r(this.g.flare), resting: this.resting, voiced: this.voiced, sinceVoice: Math.round(this.sinceVoice) }
-      : { species: this.species, meadow: r(this.g.meadow), insects: r(this.g.insects), breeze: r(this.g.breeze), flutterLufs: this.flutterDb, grassLufs: r(MIX.meadow + 20 * Math.log10(Math.max(this.g.meadow, 1e-3))) };
+      : { species: this.species, meadow: r(this.g.meadow), breeze: r(this.g.breeze), flutterLufs: this.flutterDb, grassLufs: r(MIX.meadow + 20 * Math.log10(Math.max(this.g.meadow, 1e-3))) };
   }
 }

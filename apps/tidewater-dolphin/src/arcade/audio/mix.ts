@@ -40,7 +40,7 @@ export const MIX = {
   // ---- the pteranodon (air)
   stroke: -22, flare: -23, vault: -20, feet: -33, fold: -31, luff: -24, dip: -27, voice: -28,
   // ---- the butterfly (air): the place, heard from ten centimetres up. The wings sit under the grass.
-  meadow: -29, insects: -35, flutter_: -41, land: -46, breeze: -27,
+  meadow: -29, flutter_: -41, land: -46, breeze: -27,
   // ---- under water (under): what the dolphin's own world adds to Tidewater's reef bed
   bubbles: -27, deep: -33, temple: -35, clicks: -34, whistle: -31, drops: -25,
   // ---- the voice (voice bus; off)

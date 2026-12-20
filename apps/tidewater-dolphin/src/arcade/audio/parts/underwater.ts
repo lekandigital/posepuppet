@@ -76,7 +76,11 @@ export class Underwater implements Part {
       this.gTemple = follow(this.gTemple, under * smoothstep(TEMPLE_RANGE_M, TEMPLE_RANGE_M * 0.35, this.templeD), dt, 0.8);
       this.templeAt.update(t, { x: 0, y: 0, z: 0 }, l);
       this.temple.gain(this.gTemple, 0.2);
-    } else this.templeD = Infinity;
+    } else {
+      // a world with no temple (the original island): no temple sound
+      this.templeD = Infinity;
+      if (this.gTemple > 0) { this.gTemple = follow(this.gTemple, 0, dt, 0.3); this.temple?.gain(this.gTemple < 1e-3 ? (this.gTemple = 0) : this.gTemple, 0.2); }
+    }
 
     // Luma: now and then, when she is near and the listener is under with her
     this.sinceLuma += dt;

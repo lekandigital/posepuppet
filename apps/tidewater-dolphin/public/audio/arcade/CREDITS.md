@@ -39,7 +39,8 @@ Nothing here is presented as more authentic than it is. No recording of a runnin
 
 ## Made and held back
 
-- `under.clicks`: Generated with ElevenLabs on 2026-12-20 and held back: it does not measure like a dolphin (nothing above 3 kHz, where a bottlenose dolphin's clicks and whistles are). Luma stays silent until an authentic recording is in the manifest.
+- `under.clicks`: Luma's whistle and clicks: generated with ElevenLabs on 2026-12-20 and held back, because neither measures like a bottlenose dolphin (nothing above 3 kHz, where its whistles and clicks are). The code that would play them is in parts/underwater.ts and is silent until a recording of the real animal is in the manifest.
+- `under.whistle`: Luma's whistle and clicks: generated with ElevenLabs on 2026-12-20 and held back, because neither measures like a bottlenose dolphin (nothing above 3 kHz, where its whistles and clicks are). The code that would play them is in parts/underwater.ts and is silent until a recording of the real animal is in the manifest.
 
 ## Every sound
 

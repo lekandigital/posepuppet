@@ -40,6 +40,7 @@ export class Seaplane implements Part {
   private ghosts: Ghost[] = [];
   private derived: string[] = [];
   private wanted: string | null = null;
+  private drop: string[] = [];
 
   constructor(private d: Deps) {}
 
@@ -55,6 +56,9 @@ export class Seaplane implements Part {
       if (this.wanted !== craft || this.craft === craft) return;
       const fig = this.figures(craft);
       if (!fig) return;
+      // one aircraft's engine is about 45 MB decoded: the ones not in hand are let go (they are fetched again from
+      // the browser's cache if she is boarded again)
+      for (const g of d.bank.groups()) if (g.startsWith('engine:') && g !== `engine:${craft}` && d.bank.ready(g) && !this.drop.includes(g)) this.drop.push(g);
       this.craft = craft;
       this.voice = new EngineVoice(d.core, d.bank, craft, fig);
       const when = d.core.ctx.currentTime + 0.05;
@@ -118,6 +122,7 @@ export class Seaplane implements Part {
 
   frame(dt: number, l: Listener): void {
     for (let i = this.leaving.length - 1; i >= 0; i--) if (this.leaving[i].reap()) this.leaving.splice(i, 1);
+    if (this.drop.length && this.leaving.length === 0) { for (const g of this.drop) if (g !== `engine:${this.craft}`) this.d.bank.drop(g); this.drop = []; }
     const c: CraftNow | null = this.d.world.craft();
     if (!this.voice || !this.craft || !c || c.kind !== 'fly') return;
     const d = this.d, t = c.t, s = d.settings();
@@ -131,7 +136,7 @@ export class Seaplane implements Part {
 
     // ---- the water
     const onWater = str(t, 'mode', 'water') === 'water';
-    const v = num(t, 'kmh', 0) / 3.6;
+    const v = Math.max(0, num(t, 'kmh', 0)) / 3.6;
     // without 04's figures (an older telemetry): planing from speed, spray from speed and power
     const planing = typeof t.planing === 'number' ? clamp(t.planing as number, 0, 1) : onWater ? smoothstep(14, 26, v) : 0;
     const spray = typeof t.spray === 'number' ? clamp(t.spray as number, 0, 1) : onWater ? smoothstep(6, 20, v) * (1 - 0.5 * planing) : 0;
@@ -159,7 +164,7 @@ export class Seaplane implements Part {
 
     // ---- the wind: the air over the cockpit; dynamic pressure goes with the square of speed
     const air = (t.air ?? null) as Data | null;
-    const airKmh = air ? num(air, 'kmh', 0) : onWater ? num(t, 'kmh', 0) : num(t, 'kmh', 0);
+    const airKmh = Math.max(0, air ? num(air, 'kmh', 0) : num(t, 'kmh', 0));
     const q = clamp(Math.pow(airKmh / 420, 1.7), 0, 1.6);
     const wtrim = s.quieter ? dB(QUIETER.windDb) : 1;
     const ck = this.voice.state.cockpit;

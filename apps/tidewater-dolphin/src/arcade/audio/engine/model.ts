@@ -103,9 +103,11 @@ export interface EngineState {
   stoppedFor: number;
   /** true once she has run this visit (so that a moored, cold aircraft does not tick) */
   hasRun: boolean;
+  /** the load the sound is at (the telemetry's, lightly smoothed) */
+  load: number;
 }
 
-export const newEngineState = (): EngineState => ({ fire: 0, open: 0, rev: 0, eased: 0, easedAt: 0, cockpit: 0, stoppedFor: 999, hasRun: false });
+export const newEngineState = (): EngineState => ({ fire: 0, open: 0, rev: 0, eased: 0, easedAt: 0, cockpit: 0, stoppedFor: 999, hasRun: false, load: 0 });
 
 /** the levels the engine's graph is set to each frame (all linear gains unless named Db or Hz) */
 export interface EngineOut {
@@ -145,10 +147,12 @@ export const ENGINE_TUNE = {
   EASE_AFTER_S: 6, EASE_OVER_S: 18, EASE_DB: 5, EASE_TOP: 0.72,
   /** a change of power of this much counts as "not steady" and brings the thrill back */
   EASE_BREAK: 0.12,
+  /** seconds for the reference the power is measured against to follow it */
+  EASE_REF_S: 3,
   /** seconds for the cockpit and outside mixes to cross */
   VIEW_S: 0.3,
   /** how quickly the sound's speed follows the telemetry's (the propeller's own lag is prompt 04's) */
-  REV_TAU: 0.04,
+  REV_TAU: 0.06,
 } as const;
 
 /** component trims, dB: [cockpit, outside]. From the cockpit of an open racer the exhausts are
@@ -181,9 +185,13 @@ export function engineStep(s: EngineState, i: EngineInput, dt: number, trims: En
   // ---- open throttle against closed: from the power she is giving, not from the lever
   s.open = follow(s.open, smoothstep(T.OPEN_FROM, T.OPEN_FULL, i.power), dt, 0.08);
 
-  // ---- the ear's easing: a steady engine becomes part of the place; a change brings it back
-  if (Math.abs(i.power - s.easedAt) > T.EASE_BREAK || !firing) { s.easedAt = i.power; s.eased = follow(s.eased, 0, dt, 0.6); }
-  else s.eased = clamp(s.eased + dt / (s.eased <= 0 ? T.EASE_AFTER_S + T.EASE_OVER_S : T.EASE_OVER_S) * (i.power > 0.35 ? 1 : 0.4), 0, 1);
+  // ---- the ear's easing: a steady engine becomes part of the place; a change brings it back.
+  // "Steady" is measured against where the power has lately been (a slow follower): after a real
+  // change the follower takes a few seconds to arrive, the easing empties meanwhile, and the
+  // count toward easing begins again from there.
+  s.easedAt = follow(s.easedAt, i.power, dt, T.EASE_REF_S);
+  if (firing && Math.abs(i.power - s.easedAt) <= T.EASE_BREAK) s.eased = clamp(s.eased + dt / (T.EASE_AFTER_S + T.EASE_OVER_S), 0, 1);
+  else s.eased = follow(s.eased, 0, dt, 0.5);
   const easeAmt = smoothstep(T.EASE_AFTER_S / (T.EASE_AFTER_S + T.EASE_OVER_S), 1, s.eased) * smoothstep(0.3, 0.7, i.power);
   const ease = dB(-T.EASE_DB * easeAmt);
 
@@ -192,7 +200,9 @@ export function engineStep(s: EngineState, i: EngineInput, dt: number, trims: En
   const view = (pair: [number, number]): number => dB(pair[0] * s.cockpit + pair[1] * (1 - s.cockpit));
 
   // ---- levels. A firing engine: quieter the slower she turns and the less she is asked for.
-  const load = clamp(i.load, 0, 1), rev = Math.max(s.rev, 1e-3);
+  // load is followed too: the water letting go of her at unstick is sudden, and must not be a step in level
+  s.load = follow(s.load, clamp(i.load, 0, 1), dt, 0.12);
+  const load = s.load, rev = Math.max(s.rev, 1e-3);
   const speedDb = -T.SPEED_RANGE_DB * (1 - clamp(Math.pow(clamp(rev, 0, 1.15), 0.8), 0, 1.1));
   const loadDb = -T.LOAD_RANGE_DB * (1 - Math.pow(load, 0.6));
   const [co, op] = equalPower(s.open);

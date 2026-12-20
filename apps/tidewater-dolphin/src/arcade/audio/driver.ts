@@ -72,7 +72,7 @@ export class ArcadeAudio {
   events = 0;
   /** told of every sound started: (id, the event that asked, ms from its publication to the start, the event's own ms, whether it went straight to the effects bus) */
   onPlayed: ((id: string, by: string, scheduledMs: number, eventMs: number, plain: boolean) => void) | null = null;
-  /** events that have no sound, with the reason (parts/silent.ts), counted */
+  /** events that arrived and that no part answers and no reason covers (SILENT below): a new event from another owner */
   readonly unknown = new Map<string, number>();
 
   constructor(ctx: BaseAudioContext, bank: Bank, world: AudioWorld, settings: AudioSettings, rnd: () => number = Math.random, private nowMs: () => number = () => (typeof performance !== 'undefined' ? performance.now() : 0)) {
@@ -112,11 +112,10 @@ export class ArcadeAudio {
   onEvent(e: { type: string; t: number; ms: number; data: unknown }): void {
     this.events++;
     const d = (e.data && typeof e.data === 'object' ? e.data : {}) as Data;
-    const before = this.heard.length;
     this.pendingEvent = { type: e.type, ms: e.ms };
     for (const p of this.list) p.onEvent?.(e.type, d, e);
     this.pendingEvent = null;
-    if (this.heard.length === before && !SILENT_BY_DESIGN.has(e.type)) this.unknown.set(e.type, (this.unknown.get(e.type) ?? 0) + 1);
+    if (!HANDLED.has(e.type) && !SILENT_BY_DESIGN.has(e.type)) this.unknown.set(e.type, (this.unknown.get(e.type) ?? 0) + 1);
   }
 
   /** how late a sound asked for now is, against the event that asked (ms) */
@@ -167,7 +166,7 @@ export const SILENT: Record<string, string> = {
   'passage:abandon': 'Leaving a passage is not a failure.',
   'fly:lap:abandon': 'Giving up a lap is not a failure.',
   'outing:aside': 'The outing waits while the player flies an animal: the music steps back (music part), nothing is announced.',
-  'outing:resume': 'As outing:aside.',
+  'outing:resume': 'As outing:aside: the outing is taken up again without a word; the music follows the body again.',
   'mode:change': 'Who the player is changes with craft:board and craft:leave, which have their sounds.',
   'craft:reset': 'A tow home happens off stage.',
   'fly:throttle': 'The lever is heard in what the engine does a moment later.',
@@ -187,7 +186,8 @@ export const SILENT: Record<string, string> = {
   'bird:air': 'Rising air is felt in the climb and heard as the air over the wing changing; a signal for it would be an instruction.',
   'bird:rest': 'Resting is quiet. (The pteranodon\'s rare, speculative call is timed by the animals part, not by this event.)',
   'bird:surface': 'The murre is deferred (Lekan, 2026-12-09); the listener going under is already heard.',
-  'plunge': 'The murre is deferred.', 'pullout': 'The murre is deferred.',
+  'plunge': 'The murre\'s dive through the surface: the murre is deferred (Lekan, 2026-12-09), and neither animal that was built goes under.',
+  'pullout': 'The murre\'s pull-out from its dive: the murre is deferred (Lekan, 2026-12-09).',
   'flap': 'The kernel\'s legacy flap is published beside bird:beat, which has the wing\'s sound.',
   'trial:done': 'The sea trial ends into play; body:calibrated has the small confirmation.',
   'log:entry': 'A page of the log is turned by the interface; chapter:open has the sound.',
@@ -199,3 +199,19 @@ export const SILENT: Record<string, string> = {
   'fly:lap:start': 'Crossing the line starts a clock the interface shows.',
 };
 const SILENT_BY_DESIGN = new Set(Object.keys(SILENT));
+
+/**
+ * Every event a part answers, with a sound or with a change of state (a loop cut, a layer of music, a
+ * switch). test/arcade/audio/driver.ts reads the parts' own source and fails if this list and the
+ * code disagree, so it cannot go stale.
+ */
+export const ANSWERED: readonly string[] = [
+  'air:apex', 'air:start', 'bird:beat', 'bird:dip', 'bird:gust', 'bird:land', 'bird:rest', 'bird:stall', 'bird:takeoff', 'bird:vault',
+  'body:calibrated', 'burst', 'chapter:open', 'coil:full', 'craft:alight', 'craft:board', 'craft:engine', 'craft:leave', 'craft:mishap',
+  'craft:takeoff', 'dive:end', 'dive:start', 'entry', 'event:accept', 'event:end', 'event:offer', 'flight:damage', 'flight:failure',
+  'flight:flutter', 'flight:strain', 'fly:lap', 'fly:pylon', 'fly:touch', 'jump', 'kick', 'mark:earned', 'outing:aside', 'outing:end',
+  'outing:glide', 'outing:peak', 'outing:resume', 'outing:segment', 'outing:start', 'passage:end', 'passage:start', 'place:arrive', 'place:first',
+  'porpoise', 'rival:beaten', 'row:catch', 'row:powerten', 'row:release', 'row:run', 'stroke', 'surge:tier', 'tide:kept', 'tide:lighthouse',
+  'trial:step', 'verb:run',
+];
+const HANDLED = new Set(ANSWERED);
