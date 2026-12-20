@@ -89,7 +89,7 @@ done
 # --from: a path, or the name of a worktree beside this one
 if [ ! -d "$FROM" ]; then if [ -d "$(dirname "$ROOT")/$FROM" ]; then FROM="$(dirname "$ROOT")/$FROM"; else die "--from: no such worktree: $FROM"; fi; fi
 FROM="$(cd "$FROM" && pwd)"
-[ -d "$FROM/apps/tidewater-dolphin" ] || die "--from: $FROM holds no apps/tidewater-dolphin"
+case "$cmd" in fetch|status|"") ;; stop) [ "$ALL" = 1 ] || [ -d "$FROM/apps/tidewater-dolphin" ] || die "--from: $FROM holds no apps/tidewater-dolphin (stop --from=<the game> or stop --all)" ;; *) [ -d "$FROM/apps/tidewater-dolphin" ] || die "--from: $FROM holds no apps/tidewater-dolphin" ;; esac
 if [ "$(dirname "$FROM")" = "$(dirname "$ROOT")" ]; then FROM_LABEL="$(basename "$FROM")"; else FROM_LABEL="$FROM"; fi
 if [ -n "$POLICIES" ]; then if [ ! -d "$POLICIES" ] && [ -d "$(dirname "$ROOT")/$POLICIES" ]; then POLICIES="$(dirname "$ROOT")/$POLICIES"; fi; [ -d "$POLICIES/tools/playtest/policies" ] || die "--policies: $POLICIES holds no tools/playtest/policies"; POLICIES="$(cd "$POLICIES" && pwd)"; fi
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$$"
