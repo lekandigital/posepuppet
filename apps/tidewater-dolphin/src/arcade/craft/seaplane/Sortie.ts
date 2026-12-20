@@ -123,6 +123,10 @@ export class Sortie {
   private readonly _p = { x: 0, z: 0, chi: 0 };
   /** 18-flight: set by src/arcade/flight/module.ts (null: everything is 04's own) */
   flyer: { substep(host: Sortie, h: number): void } | null = null;
+  /** 18-flight: her hull or a float is in the water while she is still flying (a skim: src/arcade/flight/skim.ts). No
+   *  alighting, no take-off and no event goes with it; the pylon course reads it, because a lap whose floats touched
+   *  the water is given up. Always false without the flight layer */
+  touching = false;
 
   constructor(readonly id: string, readonly berth: BerthLike, readonly spec: SortieSpec) {
     this.a = AIRFRAMES[id];
