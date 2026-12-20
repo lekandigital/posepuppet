@@ -180,6 +180,8 @@ export interface Surface {
   height: number; span: number;
   /** 1: open water under her and ahead, deep enough and with nothing solid in it; 0: not (absent: 1) */
   clear?: number;
+  /** how far her lowest point is under the level of the crests, m (a skim; absent: 0) */
+  under?: number;
 }
 
 /** What lets the hold-off go for a skim (each fades in between its two figures): power on (a closed throttle is an
@@ -189,6 +191,9 @@ export interface Surface {
  *  already master of. It is let go over `openS` seconds and taken back over `shutS`: nothing snaps. */
 /** the sink, m/s, at which the ground assistance lets her meet the water for a skim (an alighting's is SINK_KIND) */
 export const SKIM_SINK = 0.8;
+/** ...and with her lowest point more than SKIM_FREE under the level of the crests that allowance is taken back, at this
+ *  many m/s for each metre further: a ring held down keeps her keel in the tops of the crests and little deeper */
+export const SKIM_EASE = 6, SKIM_FREE = 0.1;
 export const SKIM_OPEN = { power: [0.03, 0.08], aim: [-9 * DEG, -5 * DEG], bank: [8 * DEG, 14 * DEG], sink: [3, 6], openS: 0.6, shutS: 0.35, lowBank: 7 * DEG } as const;
 
 /**
@@ -273,7 +278,7 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
     const room = Math.max(surf.height - floor - 0.3 * Math.max(sink, 0), 0);
     const byBrake = Math.sqrt(2 * brake * room), byFlare = room / FLARE_S;
     // (under the hold-off height the allowance is a climb back up to it)
-    const allowed = kind + Math.min(byBrake, byFlare) - 0.8 * Math.max(floor - surf.height, 0);
+    const allowed = kind + Math.min(byBrake, byFlare) - 0.8 * Math.max(floor - surf.height, 0) - SKIM_EASE * fast * st.open * Math.max((surf.under ?? 0) - SKIM_FREE, 0);
     // the flare proper: her sink has come to within two metres a second of what her height over FLARE_S allows
     flare = sstep(-2, 0, sink - (kind + byFlare));
     // The least upward acceleration of her path that keeps her inside that: back to the allowed sink within

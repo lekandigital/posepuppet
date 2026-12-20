@@ -208,8 +208,10 @@ export default defineModule({
     if (query && polish('skim')) { try { qN = Math.min(12, 64 - query.count - 4); if (qN >= 3) qSlot = query.allocate('flight-skim', qN); else qN = 0; } catch { qN = 0; qSlot = -1; } }
     /** what is drawn of a touch: figures a look at the picture set (the harness can change them for a run) */
     const fx = {
-      /** spray: drops a second at a full touch (a touch is "full" at `full` of her weight on one trail); thrown out, m/s, and up */
-      sprayRate: 1400, full: 0.12, sprayOut: 5, sprayUp: 2.6, mist: 0.25,
+      /** spray: drops a second at a full touch (a touch is "full" at `full` of her weight on one trail); thrown out and up, m/s;
+       *  the share of her own speed it is thrown forward with (so that it trails off behind her and is down on the water
+       *  again before the chase camera comes to it: left standing where she touched, the camera flew through it); its life, s */
+      sprayRate: 1400, full: 0.12, sprayOut: 3.5, sprayUp: 1.6, carry: 0.5, life: 0.4, mist: 0.25,
       /** the wake: the speed the ocean's own wake simulation is TOLD (never hers), and its strength, foam, pressure and wash as shares of the fleet's own; seconds a wake is left on the water */
       wakeSpeed: 9, wakeAmp: 0.6, wakeFoam: 1, wakeSource: 1, wakeWash: 0.5, keepS: 30,
     };
@@ -276,12 +278,12 @@ export default defineModule({
         if (n <= 0) continue;
         // from where it first touched since the last frame to a step's travel past where it last did: no gap at any frame rate
         _sp.set(t.x0 + cx, t.y + 0.04, t.z0 + cz); _st.set(t.x1 + cx + hx * vh / 120, t.y + 0.04, t.z1 + cz + hz * vh / 120);
-        const out = 1.5 + fx.sprayOut * kk;
+        const out = 1.2 + fx.sprayOut * kk, fwd = vh * fx.carry;
         for (const side of [1, -1]) {
-          _sv.set(hx * vh * 0.1 + hz * side * out, 0.8 + fx.sprayUp * kk, hz * vh * 0.1 - hx * side * out);
-          sp.emit(_sp, _sv, Math.max(1, Math.round(n / 2)), 0.022, 3 /* the engine's SPRAY.SPRAY */, { spread: 0.9 + 1.2 * kk, jitter: 0.12, life: 0.7 + 0.5 * kk, to: _st });
+          _sv.set(hx * fwd + hz * side * out, 0.6 + fx.sprayUp * kk, hz * fwd - hx * side * out);
+          sp.emit(_sp, _sv, Math.max(1, Math.round(n / 2)), 0.022, 3 /* the engine's SPRAY.SPRAY */, { spread: 0.7 + 0.9 * kk, jitter: 0.12, life: fx.life + 0.3 * kk, to: _st });
         }
-        if (kk > fx.mist) { _sv.set(hx * vh * 0.06, 0.9 + 1.2 * kk, hz * vh * 0.06); sp.emit(_sp, _sv, Math.max(1, Math.round(n * 0.12)), 0.07, 1 /* SPRAY.MIST */, { spread: 1.2, jitter: 0.3, life: 1.2 + 0.8 * kk, to: _st }); }
+        if (kk > fx.mist) { _sv.set(hx * fwd * 0.7, 0.7 + 0.8 * kk, hz * fwd * 0.7); sp.emit(_sp, _sv, Math.max(1, Math.round(n * 0.12)), 0.06, 1 /* SPRAY.MIST */, { spread: 1, jitter: 0.3, life: 1.5 * fx.life + 0.5 * kk, to: _st }); }
       }
     };
     /** The wake of a touch, in the ocean's own wake simulation (vendored, not edited). That simulation follows ONE boat:

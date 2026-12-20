@@ -161,10 +161,12 @@ function program(H, cfg) {
       const wetNow = () => !!(fl.skim && fl.skim.wet);
       const level = () => { const V = Math.max(fl.air.V, 20); return core.A.W / (0.5 * 1.225 * V * V * core.a.wingArea * core.A.clAlpha) / DEG - 2; };
       const keys = (w, s2) => { if (w !== wKey) { wKey = w; H.key('KeyW', w); } if (s2 !== sKey) { sKey = s2; H.key('KeyS', s2); } };
-      const lever = () => { const v = fl.air.V * 3.6; keys(v < speed - 2, v > speed + 2); };
+      // (the lever kept about on the speed, and never shut: a closed throttle is an alighting, and she is held off the water for one)
+      const lever = () => { const v = fl.air.V * 3.6, thr = fl.cmd.throttle; keys(v < speed - 3 && thr < 0.97, v > speed + 4 && thr > 0.2); };
+      const wakeSim = () => { const w = window.__app.wake; return w ? { sleeping: !!w.sleeping, amount: r2(w.uAmount ? w.uAmount.value : -1), amplitude: r2(w.amplitude ? w.amplitude.value : -1, 3), foam: r2(w.foamGain ? w.foamGain.value : -1, 3), source: r2(w.sourceGain ?? -1, 3), boatIsFleets: w.boat === A.fleet.wakeProxy } : null; };
       const bus = () => (A.state(['bus']).bus || []).map((e) => e.type + (e.data && e.data.what ? ':' + e.data.what : '') + (e.type === 'flight:skim' ? (e.data.on ? ':on' : ':off') : '')).filter((e) => /^(craft:(alight|takeoff|mishap)|flight:skim|fly:touch)/.test(e));
       const snap = (what) => {
-        const K = fl.skim, s = st(), row = { what, t: r2(W2.t), kmh: r2(fl.air.V * 3.6, 1), mode: s.c.mode, rigid: fl.rigid, keelOverWaterM: r2(clr(), 3), wet: K.wet, weights: r2(K.load, 3), contacts: K.contacts, contactS: r2(K.wetT > 0 ? K.wetT : K.lastT), lostToWaterKmh: r2(K.speedLost * 3.6), open: r2(fl.inst.open), clear: r2(fl.clear), limiter: fl.inst.limiter, damage: r2(fl.damage.airframe), g: r2(fl.air.n), seaReadings: s.f.skim ? s.f.skim.seaReadings : null, wake: s.f.skim ? s.f.skim.wake : null, bus: bus(), stats: core.stats ? { flights: core.stats.flights, alightings: core.stats.alightings, firm: core.stats.firm, mishaps: core.stats.mishaps } : null };
+        const K = fl.skim, s = st(), row = { what, t: r2(W2.t), kmh: r2(fl.air.V * 3.6, 1), mode: s.c.mode, rigid: fl.rigid, keelOverWaterM: r2(clr(), 3), wet: K.wet, weights: r2(K.load, 3), contacts: K.contacts, contactS: r2(K.wetT > 0 ? K.wetT : K.lastT), lostToWaterKmh: r2(K.speedLost * 3.6), open: r2(fl.inst.open), clear: r2(fl.clear), limiter: fl.inst.limiter, damage: r2(fl.damage.airframe), g: r2(fl.air.n), seaReadings: s.f.skim ? s.f.skim.seaReadings : null, wake: s.f.skim ? s.f.skim.wake : null, wakeLeftS: s.f.skim ? s.f.skim.wakeLeft : null, wakeSim: wakeSim(), bus: bus(), stats: core.stats ? { flights: core.stats.flights, alightings: core.stats.alightings, firm: core.stats.firm, mishaps: core.stats.mishaps } : null };
         if (P) P.rows.push(row); H.mark(what); return row;
       };
       /** the ring held `under` degrees below where her nose sits in level flight (a quarter of what is left to go, each frame), the
@@ -203,15 +205,18 @@ function program(H, cfg) {
         snap(b ? 'brush:touch' : 'brush:none'); yield* ring(1, 1.5); yield* H.still(name + '-brush'); yield* ring(1, 1.5); snap('brush:held');
         yield* ring(-2, 0.5); yield* H.still(name + '-pull-away'); yield* ring(-2, 2.5); snap('brush:away');
         if (o.film) yield* H.film('chase' + kmh, false);
-        // the wake she left, looking back over her tail (X held)
-        H.key('KeyX', true); yield* H.wait(0.7); yield* H.still(name + '-wake-behind'); H.key('KeyX', false); yield* H.wait(0.8);
+        // once more, for the wake she leaves: looking back over her tail as she climbs away from it (X held)
+        yield* ring(0, 1.2);
+        const w = yield* ring(1, 10, wetNow); yield* ring(1, 2); snap(w ? 'wake:brushed' : 'wake:none');
+        H.key('KeyX', true); yield* ring(1, 0.5); yield* H.still(name + '-wake-behind-while-brushing'); yield* ring(-2, 0.7); yield* H.still(name + '-wake-behind'); yield* ring(-2, 1.0); yield* H.still(name + '-wake-behind-2'); H.key('KeyX', false); yield* ring(-2, 1.0); snap('wake:away');
         // the brush from the side: the ring set for it first, then C and a quarter turn of the view
         yield* ring(1, 6, () => clr() < 2.2); yield* ring(1, 0.3); keys(false, false);
-        H.key('KeyC', true); yield* H.drag(88, 4, 0.5);
+        H.key('KeyC', true); yield* H.drag(-88, 4, 0.5);
         if (o.film) yield* H.film('side' + kmh, true);
         const s3 = yield* hold(8, wetNow);
         snap(s3 ? 'side:touch' : 'side:none'); yield* hold(0.25); yield* H.still(name + '-side-touch'); yield* hold(1.6); yield* H.still(name + '-side-brush'); snap('side:held');
-        yield* hold(0.8);
+        // (and lifted off with the stick's own key, the down arrow: the mouse is the view's while C is held)
+        yield* hold(0.6); H.key('ArrowDown', true); yield* hold(0.45); H.key('ArrowDown', false); yield* hold(0.5); yield* H.still(name + '-side-away'); yield* hold(0.9);
         if (o.film) yield* H.film('side' + kmh, false);
         keys(false, false); H.key('KeyC', false); yield* H.wait(0.4);
         yield* ring(-2, 3);

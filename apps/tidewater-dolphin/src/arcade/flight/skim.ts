@@ -114,6 +114,9 @@ export class Skim {
    *  speed at which the wettest point is closing with the surface under it, along the surface's own normal, m/s (so a
    *  wave's face counts); and how far under the deepest point is */
   load = 0; clearance = 99; closing = 0; depth = 0;
+  /** this step: the highest the sea stands under any point of her bottom, and the height of her lowest point, m (for the
+   *  level of the crests, and how far under it she is: flyer.ts) */
+  seaTop = -99; lowY = 99;
   /** seconds of the present contact (0 dry); seconds since she was last wet; contacts begun since reset() */
   wetT = 0; dryT = 99; contacts = 0;
   /** what the water's drag has taken from her speed in the present contact (or the last one), m/s; the longest contact so far, and the last one, s */
@@ -158,7 +161,7 @@ export class Skim {
     const ox = Xx * s.w.x + Yx * s.w.y + Zx * s.w.z, oy = Xy * s.w.x + Yy * s.w.y + Zy * s.w.z, oz = Xz * s.w.x + Yz * s.w.y + Zz * s.w.z;
     const vh = Math.hypot(s.v.x, s.v.z), ihx = vh > 1 ? s.v.x / vh : Fx, ihz = vh > 1 ? s.v.z / vh : Fz;
     const kAll = W / K.carry;
-    let wet = false, N = 0, lowest = 99, closing = 0, deepest = 0, drag = 0, keelWet = false, seen = 0;
+    let wet = false, N = 0, lowest = 99, closing = 0, deepest = 0, drag = 0, keelWet = false, seen = 0, top = -99, lowY = 99;
     let tx = 0, ty = 0, tz = 0;
     for (const p of this.hull.points) {
       const rx = Xx * p.x + Ux * p.y + Fx * p.z, ry = Xy * p.x + Uy * p.y + Fy * p.z, rz = Xz * p.x + Uz * p.y + Fz * p.z;
@@ -166,6 +169,8 @@ export class Skim {
       sea.at(px, pz, _sea);
       const c = py - _sea.h;
       if (c < lowest) lowest = c;
+      if (_sea.h > top) top = _sea.h;
+      if (py < lowY) lowY = py;
       if (c >= 0) continue;
       const d = Math.min(-c, 1.2);
       // the point's own velocity: hers, and her turning about her reference point
@@ -195,6 +200,7 @@ export class Skim {
     }
     // (the moment in her own axes; only a share of it is felt)
     f.tx = (tx * Xx + ty * Xy + tz * Xz) * K.torque; f.ty = (tx * Yx + ty * Yy + tz * Yz) * K.torque; f.tz = (tx * Zx + ty * Zy + tz * Zz) * K.torque;
+    this.seaTop = top; this.lowY = lowY;
     this.wet = wet; this.load = N / W; this.clearance = lowest; this.depth = deepest; this.closing = wet ? closing : 0;
     // ---- is it a skim? 04's limits for a firm arrival, on her own sink, her attitude and her bank; and not deep
     this.unsafe = '';

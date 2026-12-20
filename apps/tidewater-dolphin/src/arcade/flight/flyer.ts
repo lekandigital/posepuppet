@@ -75,6 +75,11 @@ export interface FlyerHost {
 }
 
 const NEUTRAL: FlightControls = { pitch: 0, roll: 0, yaw: 0, throttle: 0, turnG: 1.6 };
+/** The level of the crests under her (a skim over a sea that is running): the highest the sea has stood under her bottom
+ *  lately, let fall at this many metres a second. The ground assistance lets her down to THAT, not to the sea's height at
+ *  the one point under her this instant: over metre-high waves at 200 km/h the second is a wave's face a tenth of a second
+ *  ahead (flown in the page, 2026-12-20: 36 cm into one, 2.2 g) */
+export const CREST_FALL = 0.5;
 /** a skim's push stays with her until she is this much slower than the speed she may alight at (as a multiple of her
  *  stalling speed): the water does not let go of her at the instant an alighting becomes possible */
 export const SKIM_BELOW = 0.08;
@@ -117,13 +122,15 @@ export class Flyer {
   /** 1: open water under her and ahead (the page says, once a frame); 0: shallows, shore or something solid */
   clear = 1;
   private readonly flat = new FlatSea();
+  /** the level of the crests under her, m (see CREST_FALL); -99: not known (she is high, slow, or not skimming) */
+  crest = -99;
   /** her propeller's speed as a share of its full speed, with the air's effect on a fixed-pitch propeller */
   rev = 0;
   /** fixed steps taken since this was last set to zero (the page counts them a frame at a time: trace.ts) */
   steps = 0;
   private readonly rules: InstructorRules = { ...PRESETS.arcade.rules };
   private readonly tune: Tune = { ...PRESETS.arcade.tune };
-  private readonly surf: { height: number; span: number; clear?: number } = { height: 0, span: 0 };
+  private readonly surf: { height: number; span: number; clear?: number; under?: number } = { height: 0, span: 0 };
   /** rough air: gusts, m/s (x, z along the sea, y up). A wind is never steady: each component wanders about zero
    *  with a spread of a tenth of the wind's speed and a memory of a second or so [E]. No wind, no gusts. The
    *  numbers come from a generator of this flyer's own, so a flight is the same every time it is flown the same */
@@ -210,11 +217,12 @@ export class Flyer {
       let sea = this.sea;
       if (!sea) { this.flat.h = env.waterH - (host.spec ? host.spec.ride : 0.85 * env.floatDrop); sea = this.flat; }
       K.step(a, air, sea, h);
+      this.crest = Math.max(K.seaTop, this.crest - CREST_FALL * h);
       // not a skim: steep, nose-first, banked or deep, and still going down. 04 judges it where she is: in the water
       if (K.wet && K.unsafe && air.v.y <= 0) { judge = true; sunk = true; }
       // slow enough to alight, and her reference point at the water: an alighting, as ever
       else if (onWater && ratio <= ALIGHT_MAX) judge = true;
-    } else if (K.wet || K.dryT < 99) { K.wet = false; K.load = 0; K.depth = 0; K.closing = 0; K.clearance = 99; K.unsafe = ''; K.dryT += h; if (K.dryT > 1) K.wetT = 0; }
+    } else if (K.wet || K.dryT < 99 || this.crest > -99) { this.crest = -99; K.wet = false; K.load = 0; K.depth = 0; K.closing = 0; K.clearance = 99; K.unsafe = ''; K.dryT += h; if (K.dryT > 1) K.wetT = 0; }
     host.touching = skimming && K.touching && !judge;
     if (judge) {
       this.toPath(s, env, 0);
@@ -243,7 +251,9 @@ export class Flyer {
     // a structure that has failed does not glide home: most of her lift is gone, unevenly, her engine with it, and
     // nothing answers. She falls, and what ends the flight is 04's own rule for meeting the sea
     if (this.damage.failed) { T.control = 0; T.thrust = 0; T.lift = 0.25; T.asym = 0.06; T.drag *= 2; }
-    this.surf.height = air.p.y - host.surface; this.surf.span = a.span;
+    // (her height for the ground assistance: over the sea or the ground under her, or over the level of the crests if that is higher)
+    this.surf.height = air.p.y - Math.max(host.surface, this.crest > -99 ? this.crest + (host.spec ? host.spec.ride : 0.85 * env.floatDrop) : -1e9); this.surf.span = a.span;
+    this.surf.under = skimming && this.crest > -99 ? Math.max(this.crest - K.lowY, 0) : 0;
     const throttle = body ? c.throttle : cmd.throttle;
     if (body) followAid(a, this.H, P.tune, this.inst, air, c, this.surfaces);
     else if (cmd.source === 'mouseAim') instructorAir(a, this.H, P.tune, R, this.inst, air, cmd.aim, cmd.manual, this.surf, s.power, h, this.surfaces, cmd.aimIdle);
@@ -285,7 +295,7 @@ export class Flyer {
     this.surfaces.aileron = this.surfaces.elevator = this.surfaces.rudder = 0;
     mend(this.damage);
     this.events.length = 0;
-    this.skim.reset(); this.inst.open = 0;
+    this.skim.reset(); this.inst.open = 0; this.crest = -99;
     this.reseed();
   }
 }
