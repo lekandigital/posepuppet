@@ -4,7 +4,7 @@
 import { WORLD } from '../../../vendor/tidewater/src/world/WorldLayout.js';
 import { defineModule } from '../kernel';
 import type { Arcade } from '../index';
-import { tidewaterPlaces } from './Places';
+import { tidewaterPlaces, type BaySites } from './Places';
 
 export default defineModule({
   id: 'play/places',
@@ -12,9 +12,12 @@ export default defineModule({
   install(k, a) {
     const arcade = a as Arcade;
     const app = arcade.app;
+    // (08's own sites are found by the bay layer, world/bay/module.ts, which installs before this one)
+    const bay = (arcade as unknown as { bay?: { sites: BaySites } }).bay;
     for (const p of tidewaterPlaces({
       additions: app.additions, whale: app.whale,
       world: { boatDock: WORLD.boatDock.position, pier: WORLD.pier, start: WORLD.start.position },
+      sites: bay ? bay.sites : undefined,
     })) k.registry.places.add(p);
 
     const places = k.registry.places;

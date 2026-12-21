@@ -982,6 +982,15 @@ export class SceneryAdditions {
 
 	}
 
+	// are a category's models in the page? (false with ?noAdditions, or when ?additions= leaves it out,
+	// or when its files failed to load: then nothing of it is drawn and nothing of it can be met)
+	loaded( id ) {
+
+		const c = this.categories.get( id );
+		return !! c && ( c.models.some( ( mi ) => mi.model.ready ) || c.swimmers.some( ( sw ) => sw.ready ) || !! ( c.scan && c.scan.ready ) );
+
+	}
+
 	// the collider cylinders of a category that has rock above the water: in app.colliders while the
 	// category is on and loaded, out of it otherwise (nothing invisible is left behind)
 	_syncColliders( id ) {

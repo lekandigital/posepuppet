@@ -1,0 +1,21 @@
+// Print this world's sites, places and first route (Tidewater 08), with no page.
+import { bayWorld } from './_world';
+import { additionSites, findBowl, findFarBuoy, findMoorings } from '../../../src/arcade/world/bay/sites';
+import { layRoute } from '../../../src/arcade/world/bay/route';
+import { tidewaterPlaces } from '../../../src/arcade/play/Places';
+const w = await bayWorld(process.argv[2] ?? '');
+const T = w.terrain;
+const A = w.additions as unknown as { loaded: () => boolean };
+A.loaded = () => true;
+const sites = additionSites(A as never, (x, z) => T.heightAt(x, z));
+const lh = (w.additions.placed.headland as { lighthouse?: { x: number; y: number; z: number } }).lighthouse;
+const lamp = lh ? { x: lh.x - 3.8, y: lh.y + 15.3, z: lh.z } : null;
+const bowl = findBowl(T); if (bowl) sites.bowl = bowl;
+const W = w.WORLD as { pier: { x: number; zEnd: number; zStart: number }; boatDock: { position: { x: number; y: number; z: number } }; start: { position: { x: number; y: number; z: number } } };
+const moor = findMoorings(T, W.pier, W.boatDock.position); if (moor) sites.moorings = moor;
+const buoy = findFarBuoy(T, lamp); if (buoy) sites.buoy = buoy;
+console.log('lamp', lamp); console.log('sites', JSON.stringify(sites, (k, v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v)));
+const route = layRoute(sites, lamp, (x, z) => -T.heightAt(x, z));
+if (route) { console.log('route', route.length, 'm from', route.start); for (const l of route.legs) console.log(`  ${l.name.padEnd(34)} (${l.x.toFixed(1)}, ${l.z.toFixed(1)}) at ${l.depth.toFixed(1)} m; water ${(-T.heightAt(l.x, l.z)).toFixed(1)} m${l.thread ? '  THREAD' : ''}`); } else console.log('no route');
+const places = tidewaterPlaces({ additions: A as never, whale: { brain: { position: { x: 1, y: 2, z: 3 } } }, world: { boatDock: W.boatDock.position, pier: W.pier, start: W.start.position }, sites });
+for (const p of places) console.log(`${p.id.padEnd(10)} ch ${p.chapter ?? '-'}  (${p.x.toFixed(0)}, ${p.y.toFixed(1)}, ${p.z.toFixed(0)}) r ${p.radius}  ${p.name}`);
