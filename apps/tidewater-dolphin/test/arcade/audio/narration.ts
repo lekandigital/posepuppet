@@ -8,9 +8,13 @@ import { ok, done } from '../_t';
 import { busLevels, DEFAULT_SETTINGS, narratorOf, NARRATORS, readSettings, type Narrator } from '../../../src/arcade/audio/mix';
 import type { SoundManifest } from '../../../src/arcade/audio/manifest';
 import { FLAT_LINE_AFTER_S, LINE_DUCK_S, LINE_GAP_S, lineId, LINES, NARRATOR_SETS, narratorsIn } from '../../../src/arcade/audio/parts/voice';
-import { readManifest } from './_fakeaudio';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { Progress } from '../../../src/arcade/core/Progress';
+import { APP, readManifest } from './_fakeaudio';
 import { makeRig, type Rig } from './_rig';
 
+const SRC_ARCADE = join(APP, 'src', 'arcade');
 const real = readManifest();
 const shipped = narratorsIn(real);
 const hasSecond = shipped.includes('naturalist');
@@ -51,6 +55,48 @@ const saved = JSON.parse(JSON.stringify({ master: 0.9, music: 0.5, effects: 1, q
 const back = readSettings(saved);
 ok('the choice is kept through a save and a reload while narration is off, and leaves the switch, the level and the Pteranodon\'s setting as they were', back.narrator === 'naturalist' && back.voiceOn === false && back.voice === 0.6 && back.pteranodonVoice === true && back.music === 0.5);
 ok('who reads changes no level: the buses are the same for either narrator, and silent for both while narration is off', JSON.stringify(busLevels({ ...back, voiceOn: true })) === JSON.stringify(busLevels({ ...back, voiceOn: true, narrator: 'george' })) && busLevels(back).voice === 0);
+
+// ---- through the game's own progress document (core/Progress.ts), as it is written to the browser's storage and read back
+{
+  const mem = new Map<string, string>();
+  const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v); } };
+  const SHEET = { master: 1, music: 0.8, effects: 1, quieter: false, pteranodonVoice: false }; // the keys 07's sheet makes the section with
+  const p1 = new Progress(store, () => new Date(2026, 11, 21, 9));
+  const s1 = p1.section<Record<string, unknown>>('sound', { ...SHEET });
+  const fresh = readSettings(s1.data).narrator;
+  s1.data.narrator = 'naturalist'; s1.save();                 // one key written in place, as a control of the sheet writes
+  s1.data.voiceOn = false; s1.data.quieter = true; s1.save();   // and the sheet's other controls after it
+  const p2 = new Progress(store, () => new Date(2026, 11, 22, 9)); // the page loaded again: a new document read from storage
+  const again = readSettings(p2.section<Record<string, unknown>>('sound', { ...SHEET }).data);
+  ok('a new save hears the original; the choice written into the game\'s progress document is there when the page is loaded again, with narration off and after other settings were changed', fresh === 'george' && again.narrator === 'naturalist' && again.voiceOn === false && again.quieter === true, { fresh, again: again.narrator });
+  const s3 = new Progress(store, () => new Date(2026, 11, 23, 9)).section<Record<string, unknown>>('sound', { ...SHEET });
+  s3.data.narrator = 'someone else'; s3.save();
+  ok('a value in the saved document that is not one of the two is read as the original, and nothing throws', readSettings(new Progress(store, () => new Date(2026, 11, 24, 9)).section<Record<string, unknown>>('sound', { ...SHEET }).data).narrator === 'george');
+}
+
+// ---- with prompt 07's sheet, in a tree that has it (a merge of game/07-glass: this branch does not)
+{
+  const gearPath = join(SRC_ARCADE, 'ui', 'logic', 'gear.ts'), fixPath = join(SRC_ARCADE, 'ui', 'gallery', 'fixtures.ts');
+  if (existsSync(gearPath) && existsSync(fixPath)) {
+    type Ctl = { kind: string; id: string; options?: { value: string; label: string }[]; get(): unknown; set(v: unknown): void };
+    const gear = (await import(gearPath)) as { gearSections(s: unknown): { id: string; controls: Ctl[] }[]; SOUND_DEFAULTS: Record<string, unknown> };
+    const fix = (await import(fixPath)) as { gearFixture(a: () => void, b: () => string, c: () => void, d: () => boolean): { sectionOrMake(n: string, d: Record<string, unknown>): Record<string, unknown> } };
+    const host = fix.gearFixture(() => {}, () => 'plain', () => {}, () => true);
+    const snd = host.sectionOrMake('sound', { ...gear.SOUND_DEFAULTS });
+    const sound = (): Ctl[] => gear.gearSections(host).find((x) => x.id === 'sound')!.controls;
+    const ctl = (id: string): Ctl | undefined => sound().find((c) => c.id === id);
+    snd.narrator = 'naturalist';
+    ctl('voiceOn')!.set(true); ctl('voice')?.set(0.6); ctl('quieter')!.set(true); ctl('pteranodonVoice')!.set(true); ctl('voiceOn')!.set(false);
+    const after = readSettings(snd);
+    ok('07\'s sheet: its own controls (narration on and off, its level, Quieter, the Pteranodon\'s voice) write beside the narrator and leave it as it was; the sound reads the same section', after.narrator === 'naturalist' && after.voiceOn === false && after.voice === 0.6 && after.quieter === true && after.pteranodonVoice === true && !('narrator' in gear.SOUND_DEFAULTS), after);
+    ctl('voiceOn')!.set(true);
+    const n = ctl('narrator');
+    if (n) {
+      const ids = sound().map((c) => c.id);
+      ok('07\'s Narrator choice: between Narration and its level, the two stable values and no other, and it writes the key the sound reads', n.kind === 'choice' && (n.options ?? []).map((o) => o.value).join() === 'george,naturalist' && ids.indexOf('narrator') === ids.indexOf('voiceOn') + 1 && ids.indexOf('voice') === ids.indexOf('narrator') + 1 && (n.set('george'), readSettings(snd).narrator === 'george') && (n.set('naturalist'), readSettings(snd).narrator === 'naturalist'), { ids, options: n.options });
+    } else ok('07\'s sheet has no Narrator control yet (the handoff is in COORDINATION/REQUESTS.md, 2026-12-21): the choice is made by the flag and on the listening page until it has', true);
+  } else ok('prompt 07\'s sheet is not in this tree (this branch is cut from the Keel tag): the check with its own controls runs in a merge with game/07-glass', true);
+}
 
 // ---- what a build can offer
 ok(`this build's manifest speaks with: ${shipped.join(' and ')} (a narrator is offered only when all six of its lines are there)`, shipped[0] === 'george' && LINES.every((l) => !!real.sounds[lineId('george', l.id)]));
