@@ -203,8 +203,8 @@ export default defineModule({
     const query = (app as unknown as { query?: Query }).query ?? null;
     const patch = new SeaPatch(96);
     /** ...and the sea along her way for the next second: readings asked for further ahead, kept until she has passed them */
-    const aheadPatch = new SeaPatch(96); aheadPatch.reach = 4; aheadPatch.maxAge = 1.2; aheadPatch.steepest = 0.25;
-    const FAR_S = [0.2, 0.4, 0.6, 0.8];
+    const aheadPatch = new SeaPatch(128); aheadPatch.reach = 5; aheadPatch.maxAge = 2; aheadPatch.steepest = 0.25;
+    const FAR_S = [0.35, 0.7, 1.05, 1.4];
     // (the engine answers 64 points a frame, for everyone. Up to twelve are asked for here and four are left for whoever
     // comes later; with fewer than three to be had, the one height the fleet keeps under her is the sea)
     let qSlot = -1, qN = 0, qSeen = -1, qFlip = 0;
@@ -249,14 +249,14 @@ export default defineModule({
       f.clear = clear;
       if (!query || qN < 3) { f.sea = null; f.ahead = null; return; }
       // the engine's answers to what was asked a frame or three ago: a height and a slope at each place. The last four
-      // places are further off (up to eight tenths of a second ahead along her way): they are kept apart, as the sea she
+      // places are further off (up to a second and a half ahead along her way): they are kept apart, as the sea she
       // is coming to, so that she can be brought over a crest before it arrives
       const far = qN >= 10 ? FAR_S.length : 0, near = qN - far;
       if (query.cpuValid && query.version !== qSeen) {
         qSeen = query.version;
         for (let i = 0; i < qN; i++) {
           const j = (qSlot + i) * 4, x = query.resultInputs[j], z = query.resultInputs[j + 1];
-          if (Math.hypot(x - s.x, z - s.z) > 90) continue;
+          if (Math.hypot(x - s.x, z - s.z) > 220) continue;
           if (i >= near) { const nx2 = query.cpu[j + 1], nz2 = query.cpu[j + 2], ny2 = Math.sqrt(Math.max(1 - nx2 * nx2 - nz2 * nz2, 0.05)); aheadPatch.add(x, z, query.cpu[j], -nx2 / ny2, -nz2 / ny2, now); continue; }
           const nx = query.cpu[j + 1], nz = query.cpu[j + 2], ny = Math.sqrt(Math.max(1 - nx * nx - nz * nz, 0.05));
           patch.add(x, z, query.cpu[j], -nx / ny, -nz / ny, now);

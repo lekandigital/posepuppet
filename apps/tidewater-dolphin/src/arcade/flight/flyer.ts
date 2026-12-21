@@ -85,7 +85,7 @@ export const CREST_FALL = 0.25, CREST_FALL_SEEN = 1;
  *  stands higher than she could climb to in the time she has (at CLIMB m/s, after REACT_S to begin) counts NOW: she is brought up over a swell's
  *  crest before it arrives, not met by its face (flown in the page: a 1.5 m swell came up under her at 2.2 m/s as she
  *  was let down at 0.6) */
-export const LOOK_AHEAD = [0.15, 0.3, 0.45, 0.6, 0.75], CLIMB = 0.3, REACT_S = 0.3;
+export const LOOK_AHEAD = [0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4], CLIMB = 0.25, REACT_S = 0.3;
 /** ...and let rise no faster than this, m/s: one reading of a crest of chop a frame long moves it five centimetres, a
  *  swell's crest seen coming for a third of a second lifts it a metre. (Taken at once, the highest reading ahead put it
  *  over every crest there was, she touched nothing, and each jump of it was a 3 g pull: flown in the page) */
