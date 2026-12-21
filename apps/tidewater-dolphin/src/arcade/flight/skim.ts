@@ -121,6 +121,7 @@ export class Skim {
   wetT = 0; dryT = 99; contacts = 0;
   /** what the water's drag has taken from her speed in the present contact (or the last one), m/s; the longest contact so far, and the last one, s */
   speedLost = 0; longest = 0; lastT = 0;
+  private deepSteps = 0;
   /** for the page: one per trail, drained once a frame */
   readonly trails: TrailHit[];
 
@@ -131,7 +132,7 @@ export class Skim {
 
   reset(): void {
     this.wet = false; this.unsafe = ''; this.load = 0; this.clearance = 99; this.closing = 0; this.depth = 0;
-    this.wetT = 0; this.dryT = 99; this.contacts = 0; this.speedLost = 0; this.longest = 0; this.lastT = 0;
+    this.wetT = 0; this.dryT = 99; this.contacts = 0; this.speedLost = 0; this.longest = 0; this.lastT = 0; this.deepSteps = 0;
     const f = this.f; f.x = f.y = f.z = f.tx = f.ty = f.tz = 0;
     for (const t of this.trails) { t.on = false; t.load = t.depth = 0; t.steps = 0; }
   }
@@ -214,8 +215,9 @@ export class Skim {
       if (-s.v.y > K.sinkHard) this.unsafe = 'steep';
       else if (keelWet && s.theta < K.noseHard) this.unsafe = 'nose';
       else if (Math.abs(s.phi) > K.bankHard) this.unsafe = 'bank';
-      else if (deepest > draft) this.unsafe = 'deep';
-    }
+      // (under by more than her draught for four steps running: one reading of the sea a frame old is not a plunge)
+      else if (deepest > draft) { if (++this.deepSteps >= 4) this.unsafe = 'deep'; } else this.deepSteps = 0;
+    } else this.deepSteps = 0;
     // ---- the contact's own account
     if (wet) {
       if (this.wetT <= 0 && this.dryT >= K.latch) { this.contacts++; this.speedLost = 0; }
@@ -234,9 +236,9 @@ export class FlatSea implements Sea {
 
 /**
  * The sea near her, from the heights the engine reads back for points the page asked about a frame or three ago.
- * Each reading is a height and a slope at a place; the sea at another place nearby is the readings near it, each carried
- * there along its own slope, weighted by nearness. With nothing near, it is the plane through `base`: the one height and
- * slope the fleet keeps under her. Readings are dropped when they are `maxAge` old (a wave moves on).
+ * Each reading is a height and a slope at a place; the sea at another place nearby is the heights read near it, weighted
+ * by nearness (the slopes are kept for the record of how fast she closes with a wave's face, and for nothing else).
+ * With nothing near, it is `base`: the one height the fleet keeps under her. Readings are dropped when they are `maxAge` old (a wave moves on).
  */
 export class SeaPatch implements Sea {
   readonly base = { x: 0, z: 0, h: 0, sx: 0, sz: 0 };
@@ -283,12 +285,15 @@ export class SeaPatch implements Sea {
       const dx = x - this.X[i], dz = z - this.Z[i], r2 = dx * dx + dz * dz;
       if (r2 > R2) continue;
       const k = (1 - r2 / R2) ** 2 / (r2 + 0.05);
-      w += k; h += k * (this.H[i] + this.SX[i] * dx + this.SZ[i] * dz); sx += k * this.SX[i]; sz += k * this.SZ[i]; used++;
+      // (the height as it was read, not carried here along the reading's slope: that slope is taken over a third of a
+      // metre, a ripple's, and three metres along it is a metre wrong. Flown in the page so, she was "under" by 60 to 90
+      // cm where she was not, and 04 was handed arrivals that never were)
+      w += k; h += k * this.H[i]; sx += k * this.SX[i]; sz += k * this.SZ[i]; used++;
     }
     this.used = used;
     if (w > 1e-6) { out.h = h / w; out.sx = sx / w; out.sz = sz / w; return out; }
     const b = this.base;
-    out.h = b.h + b.sx * (x - b.x) + b.sz * (z - b.z); out.sx = b.sx; out.sz = b.sz;
+    out.h = b.h; out.sx = b.sx; out.sz = b.sz;
     return out;
   }
 }
