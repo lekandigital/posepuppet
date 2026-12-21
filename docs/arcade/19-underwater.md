@@ -353,3 +353,199 @@ under the roof is a thrill or a wall of dolphin.
 - **Burst from the deep.** A burst from 20 m takes about two seconds to surface (the climb is capped at
   10 m/s) and is given up after 2.4 s: from below about 22 m a burst may not reach the air. Not changed.
 - **The number 19 and port 5219** are also the unstarted "19 Birds" brief's.
+
+## 8. Oblique meetings with the ruined wall (2026-12-21)
+
+Lekan's brief of 2026-12-21 (and 09's request of 2026-12-20 07:36): every blocking route so far swam
+straight at its stone. This section is the dolphin coming at an actual submerged wall at an angle and at
+speed, the pressure kept on while it slides, and the way out.
+
+### 8.1 What the ruined wall is
+
+Measured from the solid volumes the body is tested against (`test/arcade/underwater/_wallmodel.ts`,
+`_wallelev.ts`, `_wallfaces.ts`). At swimming height the "ruined wall" (`ruin_wall`, 11.5 by 17.7 m) is
+not one wall. It is **a corner of thin wall with separate piers round it**. In the wall's own frame
+(x to its right, z ahead; the world is its centre plus a turn by its heading, -0.5 rad in both worlds):
+
+- **Leg A** runs along x from 1.1 to 5.85 at z 0.94, a quarter of a metre thick, 3.5 to 6.5 m tall. It
+  has a **doorway**: x 3.06 to 4.31 (1.25 m wide), from the bed to 3.4 m over the wall's base (2.1 m of
+  height on the original island, 2.5 m in Moanara where the bed is lower).
+- **Leg B** runs along z from -3.75 to 1.5 at x 5.15: 5.25 m of whole wall, 3 to 4.5 m tall.
+- They meet at (5.3, 1.0). North of A and west of B is the inside of the corner. Between the doorway's
+  east jamb and leg B the inside is only 0.75 m wide: a pocket.
+- Two piers about 3 m tall stand north of the corner, 4.5 m apart; a rock cluster stands 5 m to the
+  south-east; the bed rises to the north and east.
+
+A dolphin is 0.8 m wide and 2.9 m long. It fits the doorway within about 15 degrees of straight.
+
+### 8.2 The sweep
+
+`test/arcade/underwater/_glance.ts` drives the simulation's own `step()` with intents, at the real wall
+in the real bay built in Node. A case is a face (A north, A south, B west, B east), a direction along
+it, an angle off the face's normal (20, 30, 45, 60, 70 degrees), a speed (2.4, 5 and 9 m/s) and a
+hand: the heading held through the stone, the turn held hard into it, or no turn at all, for three
+seconds; then the turn for open water (the short way; held up for a second, the other way for three).
+360 cases an assist. A case is run only if its line has clear water to come in by: 117 on the original
+island, 72 in Moanara. Measured on each of the 120 steps a second: the least water between the body's
+spheres and stone and between its centre line and stone, the least to the bed, the largest step beyond
+what the speed carries, the rise while touching, whether the reference point came out on the far side
+of the leg (through the doorway, over the top, or through stone), the time to get away.
+
+### 8.3 What it found, and what was changed
+
+**Found (on `7d4ba60`):**
+
+1. **A dolphin driven into the doorway at an angle stayed there for good.** With the heading 45
+   degrees off the doorway's line the nose goes through and meets leg B, the chest is on one jamb, the
+   flukes on the other, the fin under the lintel. Of the 117 meetings an assist, 2 never got away in
+   Full Assist, 7 in Standard and 11 in Expert, with the turn tried both ways for ten seconds. The
+   cause was in `clearSolids`: a step that ended pinched was refused whole, and "whole" included the
+   bank. A dolphin turns by banking, so a body wedged while banked one way could never begin the turn
+   that would have taken it out.
+2. **The way out of a pinch was a jump.** A pinched body was first backed out tail first by up to
+   0.4 m in ONE step (0.36 m measured: three hundredths of a second of travel at the burst's speed, in a
+   hundred-and-twentieth). In Moanara one case did that 346 times.
+3. Nothing else: no body sphere was ever inside stone (3 cm of water was the least, of a 5 cm skin),
+   nothing went through a leg except by its doorway or over its top, and nothing was thrown upward.
+
+**Changed (`src/dolphin/sim.ts`, the opt-in path only; `DEEP_SIM` holds every constant):**
+
+- A step that ends pinched and was better at its start goes back to its start (as before), **before**
+  anything is backed out.
+- **Wedged** (half a second in a pinch without getting anywhere), the body **backs out along the path
+  it swam in**: a pose is remembered every 0.1 m from steps that ended clear (2.4 m of them), and the
+  body is taken back along them at 1.4 m/s for 0.9 m, turning as it turned on the way in, and left slow.
+  Every pose on that path was clear when it was swum. The path is forgotten after a leap or a reset,
+  and given up if stone stands on it now.
+- The tail-first back-out is kept for a body that was PUT in a pinch (a structure switched on round
+  it), at 3 cm a step.
+- **A squeeze between stone and the bed is a pinch too.** With the order changed, one Moanara case
+  (beside a boulder on rising sand) was left 5 cm in the sand: the old jump had been hiding it. Found
+  by running the sweep in Moanara; fixed before anything was played.
+- The water under the body is now read for the pose that is kept, not the one that was given up.
+
+**Tried and dropped** (each made the sweep worse): refusing a turn part by part (bank, heading, pitch)
+while holding the position, which left the fin pinned under the lintel; and turning the body when its
+tail is what stone stops, which freed some cases and trapped others.
+
+| World, assist | Meetings | Never got away, before → after | Longest still while turning away | Least water to stone / bed | Largest step beyond its speed, before → after |
+|---|---|---|---|---|---|
+| Original island, Full | 117 | 2 → 0 | 9.8 → 0.3 s | 0.03 / 0.10 m | 0.36 → 0.05 m |
+| Original island, Standard | 117 | 7 → 0 | 9.8 → 0.5 s | 0.03 / 0.09 m | 0.36 → 0.16 m |
+| Original island, Expert | 117 | 11 → 0 | 9.8 → 1.7 s | 0.03 / 0.10 m | 0.01 → 0.07 m |
+| Moanara, Full | 72 | (not run before) → 0 | 1.0 s | 0.03 / 0.03 m | 0.09 m |
+| Moanara, Standard | 72 | → 0 | 0.5 s | 0.03 / 0.33 m | 0.05 m |
+| Moanara, Expert | 72 | → 0 | 0.5 s | 0.03 / 0.38 m | 0.04 m |
+
+(The "before" figures of time and of getting away were taken with the sweep's first hand, which gave
+up on a turn after a second; the after figures with the hand as it is now. The count of cases stuck on
+the old simulation with today's hand is in the run folder's evidence.)
+
+### 8.4 The route the browser plays
+
+`tools/playtest/policies/deep-glance*.mjs` (the diver is `deep-personas.mjs`, route `glance`):
+
+1. Out, and down **the run-in's own line from forty metres back**, high over the boulder field north of
+   the wall, so that the first stone met is the wall.
+2. Over the two piers at 4.5 m over the bed, then down to the wall's middle height and up to the pace
+   for the last nine metres, **on the line** (the aim is a point on it five metres ahead).
+3. **The heading held through the stone for four seconds from the first touch** (`hand: 'steer'`: the
+   turn held into it instead).
+4. Away to open water on whichever side of the wall the press left it, and out past the ruin.
+
+Which face is met and at what angle is read from **the game's own contact normal**, not from where the
+route aimed. A meeting under 15 or over 78 degrees off the normal is a **SKIP** ("not an oblique one;
+play it again"): a keyboard steers by taps and does not always arrive on the slant. A miss is a SKIP
+too. Neither is ever a pass.
+
+| Policy | By | Line | |
+|---|---|---|---|
+| `deep-glance` | keys | from the north onto leg A beside its doorway | the cruising pace |
+| `deep-glance-slow` | keys | the same | about 3 m/s |
+| `deep-glance-fast` | keys | the same | Shift held for the last nine metres |
+| `deep-glance-steer` | keys | the same | the turn held into the wall |
+| `deep-glance-lean` | a standing body | the same | |
+| `deep-glance-corner` | keys | from the north-west onto leg B and along it into the inside corner | |
+| `deep-glance-corner-lean` | a standing body | the same | |
+
+Each reports: where, how deep and how fast it met, the angle, the speed into and along the face, which
+leg and which part of the body; the speed half a second on, the least while pressed and at the end; how
+far it slid (path, and along the face); the least water to stone and to the bed; the camera's least
+water round the eye and its shortest boom; how far it rose and sank; the largest jump in one look; the
+time to get away; steps held in a pinch and times backed out; times through the doorway, and whether
+leg A's line was ever crossed through its stone. Every route now also says when, on which leg and how
+fast the dolphin FIRST touched stone; a negative meant to be at speed that arrived under 7 m/s is a
+SKIP (09 measured `deep-block-wall-fast` arriving at 5 m/s in the page; offline it arrives at 8.7).
+
+**A fault of the diver's, not the game's, found on the way:** held up, the diver turned away for a
+second and a half one way, then the other. A leaning body turns forty degrees in that, so a standing
+body in the inside corner swung to and fro for 25 s and never came round. It now holds a turn one way
+until it faces where it is going.
+
+### 8.5 Results
+
+**Checks** (`test/arcade/underwater/glance.ts`, 74; the underwater suite is now 240 in 6 files and
+passes in both worlds; `tools/arcade/check.sh` passes with 714 arcade checks in 24 files, golden signals
+23 of 23, the default replay digest unchanged):
+
+- the sweep in each assist: every line met stone; never inside stone or the bed; never through a leg's
+  stone; a glancing meeting keeps over half its speed a quarter of a second on; a square-on one is
+  stopped or turned along; every one gets away within 8 s; none still for 3 s; no step more than 0.2 m
+  beyond its speed; never rising faster than a slide can carry it;
+- the doorway wedge as a regression: the swim and the SHUT turn held six seconds, then the open one;
+- ten plays of the route (keys in three assists, a standing body, a waist-up body, both lines).
+
+**Offline, by real inputs, original island** (the game's own controls, simulation and camera):
+
+| | Met | Speed, angle | Slid | Away | Camera eye to stone |
+|---|---|---|---|---|---|
+| keys, cruise | leg A north face | 5.1 m/s, 35° | 14.7 m | 0.7 s | 0.45 m |
+| keys, slow | leg A north face | 3.4 m/s, 47° | 11.8 m | 0.03 s | 0.45 m |
+| keys, burst | leg A north face | 7.2 m/s, 50° | 26.0 m | 0.03 s | 0.45 m |
+| keys, the turn held in | leg A north face | 5.1 m/s, 35° | 14.4 m | 0.07 s | 0.45 m |
+| keys, Standard | leg A north face | 5.0 m/s, 33° | 19.0 m | 0.03 s | 0.45 m |
+| keys, Expert, burst | leg A north face | 8.1 m/s, 27° | 35.2 m | 0.03 s | 0.45 m |
+| standing body | leg A north face | 5.3 m/s, 46° | 19.5 m | 0.03 s | 0.45 m |
+| standing body, corner | leg B west face | 5.1 m/s, 44° | 3.1 m | 4.7 s | 0.45 m |
+| waist-up body, corner | leg B west face | 5.4 m/s, 43° | 4.4 m | 4.8 s | 0.45 m |
+| keys, Expert, corner | leg B west face | 4.6 m/s, 41° | 17.0 m | 2.2 s | 0.45 m |
+
+In all ten: least water to stone 0.05 m, the camera's eye in stone on 0 frames, no jump, never through
+stone. A heading held at leg A beside its doorway takes the dolphin through the doorway. In Moanara the
+same ten: seven at an angle, three said not to have been (a keyboard's taps), none failing.
+
+**In a real browser** (the box's AMD card, Chrome, the game served from copies made from the commit
+`6740241` and verified file by file; the box was shared and loaded, so nothing here is a timing):
+
+<!-- BROWSER TABLE -->
+
+### 8.6 What this does not settle
+
+- **Clearances are read from the same distance volumes the simulation uses**, plus the body's centre
+  line against them. Near thin stone those volumes are good to about a tenth of a metre (a reading at
+  the nose tip fell to 0.01 m where the nose sphere read 0.05). No check here measures the body against
+  the triangles themselves.
+- **A jolt at a door jamb on the burst.** Clipping the doorway's jamb at 9 m/s, 45 degrees off, moved
+  the body 0.23 m in one step (0.16 m more than its speed carries). It was so before today. Not changed.
+- **Lift along leaning stone.** Pressed for three seconds against a face that leans, the body slides up
+  or down it: up to 2 m in the sweep, 5.5 m/s at the fastest (Moanara, on the burst). The parent build's
+  throw was 14.7 m/s.
+- **Getting away can take a few seconds from the pocket beside the doorway**: 7.4 s at the slowest in
+  the sweep (Expert), 4.8 s for a body in the inside corner. Whether that feels like being stuck is a
+  person's call.
+- **The camera** is never in stone, but its boom is drawn in to 5 to 20 % of its length beside the
+  wall. Whether that close view reads well is a person's call.
+- **`deep.stone` reads 0.35 m at most** inside a structure's own box (the volumes know distances out to
+  0.75 m): "half a metre of water to stone" means "outside the structure's box".
+- The outside faces (A south, B east) have few clear lines in (boulders, a rising bed); the browser
+  route uses the inside. The sweep covers what lines there are.
+- The diver steers by taps: which leg it meets and at what angle varies from play to play. The report
+  says which, from the game's normal.
+
+### 8.7 To play it again
+
+    npx tsx test/arcade/underwater/_glance.ts full            # the sweep; standard, expert; `all` lists every case
+    npx tsx test/arcade/underwater/_glanceplay.ts x 0 cruise hold keys full '{}'   # the route offline
+    npx tsx test/arcade.ts underwater                          # 240 checks
+    node tools/playtest/play.mjs tidewater --policy=deep-glance --inject --persona=keyboard --capture   # (with 09's harness: keys)
+    /Users/lekan/Dev/tidewater-game/09-lab/tools/playtest/box.sh play deep-glance --persona=keyboard --capture --from=19-underwater
