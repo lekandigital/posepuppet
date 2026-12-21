@@ -72,15 +72,101 @@ not ask every page for one arrangement.
 
 | Page | Composition | What each pane carries |
 |---|---|---|
-| **Today** | The whole of the source's arrangement: navigation, the account frame, the main frame with all four panes | Navigation: the six destinations and the one action (Swim). Account: who you are and how you are playing. Upper pane: today's current, how long, how lively (only when a current is laid). Large pane: what to be, the log, what the bay offers this minute. Side pane "This week": the week's figure as a feature tile with the next mark's picture set into it, the bar, the three marks. Clear pane: the camera |
-| **Animals**, **Aircraft and boats** | Navigation and the main frame; a list pane and a side pane | The list, one press each. Beside it "You are now": the body as a feature tile with its picture, and how it moves |
+| **Today** | The whole of the source's arrangement: navigation, the account frame, the main frame with all four panes | Navigation: the six destinations as plain rows of a picture and a word; the open one has a line under its word and nothing laid over it. Account: who you are and how you are playing. Upper pane: the source's composer, with its text area saying where things stand, how long (a Hubs lens), the dropdown naming what you are (it opens the source's own menu of animals and craft) and the small action beside it (Swim, Fly, Row; Resume when it was opened as a pause), which is the page's one action. Large pane: how lively, what you are, the log, what the bay offers. Side pane: this week, the week's figure as a feature tile with the next mark's picture set into it. Clear pane: the camera |
+| **Animals**, **Aircraft and boats** | Navigation and the main frame; upper, list and side panes | Upper: the composer's text field (typing narrows the list), the same dropdown and "Back" beside it. The list, one press each ("Be it"). Beside it "You are now": the body as a feature tile with its picture, and how it moves |
 | **Controls** | Navigation and the main frame; two panes | How you play (steering, help, wings, aircraft). Beside it every key, and the body's moves |
 | **Settings** (the gear) | Navigation and the main frame; two panes | Appearance and sound in the large pane. Today's current and your progress file in the pane beside it |
-| **The log** | Navigation and the main frame; upper, large and side panes | Upper: how much is found, and jumps to each part. Large: the entries. Beside: the bay itself, drawn on a tile, and the marks |
+| **The log** | Navigation and the main frame; upper, large and side panes | Upper: how much is found, the text field (typing narrows the entries), a dropdown that goes to a chapter, and "Back". Large: the entries. Beside: the bay itself, drawn on a tile, and the marks |
 | **Help** | Navigation and the main frame; two panes | The moves as pictures. Beside: "Before you move", with a figure set into its tile |
 | **Credits** | Navigation and the main frame; one wide pane | The list |
 | **The end of a session** | The main frame alone, no navigation | Header: its name. Upper pane: what you did and the figures. Large pane: the best moment as a tile with its picture set into it, the log, the two questions. Side pane: this week. The frame's own foot: the one action (Done for now) |
-| **A notice, another owner's card** | One standalone pane | A heading, what there is to read, the source's blue dialog button |
+| **A notice, another owner's card** | One standalone pane | A heading, what there is to read, and its one action: the source's small Post button, with its own word when it fits ("Ready") or a concise verb for an action whose id says what it does ("Go on" for `ok`), its full words kept as its name; words that cannot be shortened take the Hubs capsule whole |
+
+### The approved buttons, and no others (Lekan, 2026-12-20)
+
+"Do not design any new buttons." Every control of Astra Reference is one that exists in the source
+page, or the Hubs lens. Only wording, function and, where the bay needs it, colour differ: shape,
+size, padding, type, bevels, light, shadow and optics are the original's.
+
+| What it is for | The approved button | Its own figures, kept |
+|---|---|---|
+| One action (Open, Save, Load, Again, Be it, Change, Finish, Turn on, Back) | The composer's small **Post** button (`#post`): pale, as it is before it is ready | 87 by 42, its lens drawn by the compositor (kind 25), caption 14 px at weight 600 |
+| A page's one action (Swim, Fly, Row, Resume, Back, Done, Ready) | The same button in its **ready** state (the source's blue) | the same; one on each page |
+| A choice among many (what to be; a chapter of the log) | The composer's **dropdown** (`#audience`) with its picture and caret; it opens the source's own popover menu | 135 by 42 (kind 24), caption 12 px at weight 600, 36 from the left and 28 from the right |
+| A choice of a few (every setting, how long, how lively, the two questions) | The **Hubs** lens over quiet labels | lens 46 high and 8 wider than its label; labels 14 px, padding 10 by 22; track padding 6, gap 4 |
+| Words that are another owner's and cannot be shortened without hiding the action (an event's name, a card's own action) | The Hubs capsule alone | 46 high, its label's width and 4 a side |
+| Settings, more, close, a menu's rows, a row's three dots, the account | The source's gear, round "more" lens, 28 px round close, option rows, dots and account frame | the source's |
+| The six destinations | The source's plain navigation rows: a picture and a word on the panel, no face | a row's whole width is its hit area; the open one has a line under its word (`aria-current="page"`); keyboard focus is a plain ring |
+
+A word is chosen to fit a button; a button is never widened for a word (a long craft name is cut
+with an ellipsis in the dropdown and read whole in its menu and beside the list). Where this view
+shortens a word the full phrase is still the button's name for a screen reader.
+**The upper-left panel is kept quiet.** The two designs Lekan likes least are both in that panel of
+the source: the wide blue lens on the chosen destination and the large blue action at its foot.
+Neither is drawn, in blue or in any other dress of the same outline: there is no lens, pill or piece
+of glass over a navigation row (a Hubs lens across the row was that outline again, and was taken
+out), and no long blue button anywhere (the source's form button, `button.primary`, is the same
+face and is not used). Both stay in the code switched off (`TWITTER_NAV` in `reference/shell.ts`,
+shader kinds 30 and 31).
+
+**Button faces are opaque.** The scene never shows through a button: at rest, under the pointer,
+pressed, let go, chosen, disabled or on the way between. Each lens that is a button's face (the
+dropdown, the small Post button, the Hubs lens and capsule, the gear, the round lens, the account
+picture, the two round buttons in the corner at play) is shaded exactly as the source shades it,
+every layer and highlight, but over a solid base in place of what lies behind it: the colour that
+lies behind that button in the source page as it opens (`SOLID` in `astra/regions.ts`). A face
+never fades in or out as a whole; the Hubs track is opaque, as the demo's is, and is drawn under
+its lens; the round close, a menu's rows and the CSS stand-in faces are solid; a button that
+cannot be pressed is muted, not faded. Panels are not buttons: they stay glass, show the bay and
+bend it.
+Sliders (volume, mouse sensitivity) are the browser's own: the source has no slider, and nothing was
+designed to stand in for one.
+`ui/checks/reference.mjs` audits every button of fifteen page states against this table (kind, size,
+padding, type, that its word fits, no gradient face but the small Post button's) and fails anything
+else; it puts a dark and a bright picture behind the same page and requires the inside of every
+button face to be the same picture while the panes change, with the ported glass and with the CSS
+stand-in, at rest and with the lens held. `ui/checks/game.mjs` does both in the game (there the
+bay is turned to another view behind the same page).
+
+### How it moves, and what the glass does (Lekan, 2026-12-20)
+
+Movement and optics come from other demos of Lekan's; none of them changes a panel's material or a
+button's resting look. At rest every piece is exactly as drawn above: the checks compare pictures
+before and after a gesture, pixel for pixel.
+
+- **The lens (Hubs for where it is, the liquid toggle for its shape).** One spring (170, 20) moves
+  it; only the glass can be grabbed, it keeps the offset it was grabbed at and lets go onto the
+  nearest label. Its shape is the liquid toggle's:
+  pressed (or on its way after a tap) it swells on that demo's 600 ms `linear()` bounce by a margin
+  of at most 8 px a side, lifts (its shadow falls further), lights at its edge and is a little
+  lighter all over; carried fast it is up to 18 % longer
+  along its way and thinner across (`1.65 ± 0.025 × delta`, delta at most 12); it stays so until
+  it has landed and 50 ms more, then comes home on a spring with one small overshoot (about an
+  eighth of the swell). A press is answered at contact and never waits for an animation; each
+  gesture commits at most once; a group drawn again under a lens in flight takes it up where it is
+  seen. With less motion asked for it keeps its size, still lights when pressed, and goes to a new
+  label at once. (Its face is opaque, so the two things first asked of it, the scenery seen through
+  it and bending more under a finger, are no longer there to see: Hubs' strength figure still eases
+  from 0.020 to 0.042 while it is held, and bends nothing because nothing is behind it.)
+- **The composer's action** tips under a press (after Petr Knoll's glass button: 0.975 under the
+  pointer, 25 degrees about its width, its contact shadow drawing in, a glint crossing it; the glint
+  is not there at rest). **The gear, the dropdown and every small action** draw in to 92 % and come
+  back eased (after the Mario button). What is pressed keeps its place and size: only what is seen
+  moves, glass and caption together.
+- **The dropdown and the text field** grow deeper when pointed at and deeper again in use (after
+  the Web Glass Effect demo: refractive index 1.4, 2 and 3 on a spring of 300 and 30). The field
+  has no glass of its own at rest. The dropdown's menu opens on a short fade.
+- **At play**, a piece of the display that is moving (a marker following its buoy) bends a little
+  more at its rim while it moves and not at all when it is still. Nothing else of the bay, the
+  camera or the animals is touched.
+- **"Glass that bends the light"** reaches the renderer at once (the compositor's flag 8): off, the
+  panes and frames are drawn flat, with the same milk, rim and light. (It is measured at the rim of
+  the main frame over a ruled picture: the rules bend there when it is on and are straight when it
+  is off.)
+
+The numbers are in `reference/hubs.ts` (`HUBS`, `LIQUID`, the bounce curve), `reference/depth.ts`
+and `astra/regions.ts` (`FLEX`), with `test/arcade/ui/liquid.ts` holding them. What was taken from
+which demo, and what was not, is in `ui/astra/PROVENANCE.md`.
 
 During play the interface is the corner alone: who you are with the active time, and the gear lens
 in the upper right (it opens Settings; Esc opens Today).
@@ -118,7 +204,13 @@ held upright: the artboard is fitted and becomes small.
   is stopped as it leaves the interface; the game's own key handler never hears it.
 - Both arms raised above the shoulders and held 0.8 s presses the open card's one action. The
   arms must have been down since the card opened, the card must have been open long enough to
-  read, and lowering the arms empties the ring.
+  read, and lowering the arms empties the ring. In Astra Reference that action is the button in its
+  ready state (the composer's on Today; "Back" beside the gear where a page has no composer; a
+  standalone card's own): the ring is drawn round it, Enter presses it, and the focus starts on it.
+  A press, a key and a held pose arriving together are one action: it fires once for a shown card.
+- In Astra Reference a text field takes every key while it has the caret (the game's own keys are
+  only letters there); Esc first clears what was typed, then closes. An open menu takes the arrows,
+  and Esc puts it away and gives the focus back to its button.
 - Free flight and choosing an animal or a craft ask for no exercise, no progress and no outing.
 
 ## Performance

@@ -121,7 +121,7 @@ is code written for this view from their figures.
 | **liquidGL**: the same commit, `liquidGL-main 2/scripts/liquidGL.js` and `demos/demo-5.html` (Reveal); liquidgl.naughtyduk.com/demos/fluid-interaction | The reveal fade for an opening menu (there one second from nothing; here the source page's own 130 ms `appear`, drawn out to 220 ms); glass that gives as it is carried, for a moving piece of the play display | `.rf-pop` in `reference.css`; `FLEX` in `regions.ts` |
 | **Petr Knoll's glass button**: `lekandigital/button-projects-lab` `2d26d95eb667a99093487aa3d3702395e2e140cd`, `glass-button/dist/style.css` | Movement only, on the composer's action: 0.975 under the pointer, 25 degrees about its width when pressed, the contact shadow drawing in, a glint crossing, 400 ms on cubic-bezier(.25, 1, .5, 1), the glint 500 ms | `.rf-post[data-primary]` in `reference.css` |
 | **Mario button**: the same commit, `mario-button/dist/style.css` | Movement only, on the gear, the dropdown and every small action: 0.92 when pressed, 400 ms on cubic-bezier(.55, 1, .15, 1) | `.rf-gear`, `.rf-pill`, `.rf-post` in `reference.css` |
-| **The source page itself** (above) | Every other button: `#post` and its ready state, `#audience` with its caret, its popover menu and option rows, the 28 px round close, `button.primary`, the gear, the round lens, the dots | `post()`, the pill, `openMenu()` in `reference/shell.ts`; `reference.css` |
+| **The source page itself** (above) | Every other button: `#post` and its ready state, `#audience` with its caret, its popover menu and option rows, the 28 px round close, the gear, the round lens, the dots, the plain navigation rows. Not used: its wide blue lens on the chosen destination, its large blue action, and `button.primary`, which wears the same face | `post()`, the pill, `openMenu()` in `reference/shell.ts`; `reference.css` |
 
 Read for comparison and not ported as such: `react-bits-glass-surface-showcase` (its "upstream" and
 "convex" rims are one displacement map with the sign of its scale reversed; the lens here bends
@@ -134,15 +134,20 @@ scene from a buffer each frame, which is what the compositor does with the engin
 
 - **No colour splitting.** The demo's engine offsets red, green and blue apart at the rim. Lekan
   asked for a neutral palette: one displacement for all three.
-- **It bends the bay, not the letters.** In the demo the labels lie under the lens and are bent by
-  it. Here the labels are the page's own text over the compositor's picture, so they stay crisp and
-  only the scenery bends. (Filmed over the same picture, the demo's lens does nothing to a page
-  background: it refracts page elements only.)
-- **It looks through its pane.** The demo's lens lies on a dark opaque track. A milky pane would
-  hide any bending, so the lens's interior is half the pane it lies on and half the engine's own
-  frame, both bent alike (0.5, rising to 0.8 while pressed).
-- **Its shadow is the bay's navy at 20 %**, not black at 45 % on a dark page; its track is white at
-  12 % with a border of white at 35 %, not near-black. Colour only.
+- **Its letters are not bent.** In the demo the labels lie under the lens and are bent by it. Here
+  the labels are the page's own text over the compositor's picture, so they stay crisp. (Filmed
+  over the same picture, the demo's lens does nothing to a page background: it refracts page
+  elements only.)
+- **Its face is opaque** (Lekan, 2026-12-20: "the scene never shows through a button"). The demo's
+  lens is clear glass over its own dark, opaque track, and what it bends is that track and its
+  labels. Here the lens is shaded with the demo's own light (the glow, the lit edge, the hairline,
+  the shadow) over a solid blue, `SOLID.hubs`, and its track is opaque too, as the demo's is: a 120
+  degree gradient of two stops with a 1 px border, in the pane's pale blues. So nothing of the bay
+  is seen through it, and its bending figure, which still eases from 0.020 to 0.042 under a finger
+  as Hubs' does, has nothing behind it to bend. (For a few hours before that instruction the lens
+  looked through its pane to the bay, half and half, so that the scenery bent under a finger; that
+  is gone, and so is the reason for it.)
+- **Its shadow is the bay's navy at 20 %**, not black at 45 % on a dark page. Colour only.
 - **Its strength is measured against 370 px at the least.** The demo scales its bending by the size
   of its group of five labels (about 370); a group of two labels would otherwise bend far less.
 - **Its travel is Hubs' spring**, as asked: about 250 ms for a hop the liquid toggle crosses in 120

@@ -12,6 +12,7 @@
 // same frame of another, and beside the source's.
 
 import '../tokens.css';
+import { SOLID } from '../astra/regions';
 import '../glass.css';
 import '../play.css';
 import '../cards.css';
@@ -367,6 +368,8 @@ requestAnimationFrame(frame);
 
 // for captures and tests: the page says when it is drawn, and lets a script raise the arms or switch style
 (window as unknown as { __GALLERY: unknown }).__GALLERY = {
+  /** the solid bases of the button faces (astra/regions.ts): here so that a capture tool can try others; the game has no such handle */
+  solid: SOLID,
   board, theme, bg,
   ready: () => sceneReady && document.fonts.status === 'loaded',
   arms: (raised: number | null) => { arms = raised === null ? null : { raised, confidence: 1 }; },

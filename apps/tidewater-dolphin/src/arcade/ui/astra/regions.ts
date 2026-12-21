@@ -87,14 +87,17 @@ const RULES: Rule[] = [
 interface Kind { stage: StageN; kind: number; bezel?: number; shape?: PaneShape; also?: { stage: StageN; kind: number }; hostIn?: string; solid?: [number, number, number] }
 // Astra Reference: a button's face is opaque (Lekan, 2026-12-20: "the scene never shows through a button"). Its lens is
 // shaded exactly as before, with every one of the source's layers, but over a solid base in place of what lies behind
-// it: the colour that lies behind that button in the source page as it opens (its composer pane for the dropdown and
-// the small Post button, the blue above its header for the gear), so its face is the source's own colour. Panels are
+// it. Each base is the one colour that, under that lens, gives the face the button has in the source page as it opens
+// (fitted by measuring the source's face at several points and this lens over two trial bases: within about ten levels
+// of 255 for the small Post button and the gear, six for the dropdown; the fit is in the run record). Panels are
 // untouched: they stay glass, and go on showing and bending the bay.
 export const SOLID = {
-  /** behind #audience and #post in the source: its composer pane */
-  composer: [226 / 255, 238 / 255, 249 / 255] as [number, number, number],
-  /** behind the source's gear: the blue over its header */
-  header: [45 / 255, 131 / 255, 204 / 255] as [number, number, number],
+  /** under #audience: gives the source's pale face (about 220 to 237, 234 to 245, 248 to 251) */
+  dropdown: [241 / 255, 255 / 255, 255 / 255] as [number, number, number],
+  /** under #post before it is ready: gives the source's light blue face (about 138 to 166, 185 to 211, 248 to 250) */
+  post: [167 / 255, 217 / 255, 255 / 255] as [number, number, number],
+  /** under the gear, and the other round buttons that stand on clear glass: gives the source's gear over its own sky */
+  header: [37 / 255, 127 / 255, 212 / 255] as [number, number, number],
   /** a pane beside the list, for the round lens set into it */
   side: [205 / 255, 228 / 255, 241 / 255] as [number, number, number],
   /** the Hubs lens: the face it has shown in this view over the bay */
@@ -110,7 +113,7 @@ const KINDS: Record<string, Kind> = {
   account: { stage: 0, kind: 6, shape: shapeOf(SOURCE.account), also: { stage: 3, kind: 53 } },
   tile: { stage: 2, kind: 10 }, square: { stage: 3, kind: 11 },
   gear: { stage: 2, kind: 20, hostIn: '[data-glass="frame"]', solid: SOLID.header }, dot: { stage: 2, kind: 21 }, lens: { stage: 2, kind: 22, solid: SOLID.side }, profile: { stage: 2, kind: 23, solid: SOLID.header }, avatar: { stage: 2, kind: 26 },
-  pill: { stage: 2, kind: 24, solid: SOLID.composer }, primary: { stage: 2, kind: 25, solid: SOLID.composer }, chosen: { stage: 2, kind: 30 }, action: { stage: 2, kind: 31 }, edge: { stage: 3, kind: 40 },
+  pill: { stage: 2, kind: 24, solid: SOLID.dropdown }, primary: { stage: 2, kind: 25, solid: SOLID.post }, chosen: { stage: 2, kind: 30 }, action: { stage: 2, kind: 31 }, edge: { stage: 3, kind: 40 },
   // the Hubs lens (reference/hubs.ts): drawn last, over whatever it lies on; its strength is on the element, its scale its group's
   // the trough a Hubs lens travels in: opaque, and drawn before its lens (it is the lens's parent in the page)
   track: { stage: 3, kind: 34 },
