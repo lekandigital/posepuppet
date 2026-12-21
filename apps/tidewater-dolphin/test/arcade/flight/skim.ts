@@ -287,6 +287,28 @@ for (const preset of ['arcade', 'realistic'] as PresetId[]) {
     fly(r2, 6, (q) => { clock2 = q.t; aim(r2, 0, levelOf(r2, fast)); });
     ok(`${tag}, ${kmh} km/h over the same chop, held level a metre up: dry`, r2.flyer.skim.contacts === 0 && r2.events.filter((e) => e !== 'throttle').length === 0, { lowestM: r1(r2.flyer.skim.clearance, 2) });
   }
+  // a swell a metre and a half from trough to crest and 80 m long, with a chop on it (what the game's calm sea is like
+  // outside the bay: surveyed in the page, 2026-12-20). The flight model is given the sea along her way, as the page gives it.
+  // Flown in the page before this was right she met a swell's face as she was let down, 46 to 72 cm deep, at 3 g, and once
+  // 04 called it a hard arrival. She is brought to the level of the crests and held there across the troughs: she touches
+  // crest after crest at its top
+  for (const fast of [1.8, 2.52]) {
+    const kmh = Math.round(fast * aero(AIRFRAMES[id]).stall * 3.6);
+    let clock = 0;
+    const k = (2 * Math.PI) / 80, c = Math.sqrt(9.81 / k);
+    const swell: Sea = { at(x, z, out) { const t = clock;
+      out.h = 0.75 * Math.sin(k * (z - c * t)) + 0.1 * Math.sin((2 * Math.PI * (z - 3.7 * t)) / 9) + 0.06 * Math.sin((2 * Math.PI * (0.6 * x + 0.8 * z - 6 * t)) / 23);
+      out.sz = 0.75 * k * Math.cos(k * (z - c * t)) + 0.1 * ((2 * Math.PI) / 9) * Math.cos((2 * Math.PI * (z - 3.7 * t)) / 9) + 0.06 * ((2 * Math.PI * 0.8) / 23) * Math.cos((2 * Math.PI * (0.6 * x + 0.8 * z - 6 * t)) / 23);
+      out.sx = 0.06 * ((2 * Math.PI * 0.6) / 23) * Math.cos((2 * Math.PI * (0.6 * x + 0.8 * z - 6 * t)) / 23); return out; } };
+    const r = rig(id, preset); r.flyer.sea = swell; r.flyer.ahead = swell; airborne(r, { height: 4, fast, throttle: lever(id, preset, fast) });
+    fly(r, 3, (q) => { clock = q.t; aim(r, 0, levelOf(r, fast)); });
+    let gMost = 0, deep = 0, wetN = 0, n = 0, vyMost = 0, most = 0;
+    fly(r, 24, (q) => { clock = q.t; aim(r, 0, levelOf(r, fast) - 1 * DEG); const K = q.flyer.skim, a = q.flyer.air; n++; if (K.wet) wetN++; gMost = Math.max(gMost, a.n); deep = Math.max(deep, K.depth); most = Math.max(most, K.load); vyMost = Math.max(vyMost, Math.abs(a.v.y)); return q.sortie.s.mode === 'water' || q.events.includes('mishap'); });
+    const events = r.events.filter((e) => e !== 'throttle');
+    ok(`${tag}, ${kmh} km/h over a swell 1.5 m high and 80 m long with a chop on it, the ring a degree under level flight for 24 seconds: she touches crest after crest at its top (several contacts, wet under a fifth of the time, never over 2 g, never as deep as her draught), neither climbs nor sinks faster than 1.5 m/s, and nothing is an arrival`,
+      r.flyer.skim.contacts >= 4 && wetN / n < 0.2 && gMost < 2 && deep < 0.3 && vyMost < 1.5 && events.length === 0 && r.sortie.s.mode === 'air' && r.flyer.damage.airframe === 0,
+      { contacts: r.flyer.skim.contacts, wetShare: r1(wetN / n, 2), gMost: r1(gMost, 2), mostWeights: r1(most, 2), deepestCm: r1(deep * 100), climbOrSinkMostMs: r1(vyMost), events });
+  }
   // the same brush at 30, 60 and 120 frames a second, and in frames of mixed lengths
   {
     const mixed = (i: number): number => [1 / 120, 1 / 80, 1 / 60, 1 / 48, 1 / 60, 1 / 80][i % 6];
