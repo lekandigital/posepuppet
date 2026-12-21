@@ -81,6 +81,10 @@ const NEUTRAL: FlightControls = { pitch: 0, roll: 0, yaw: 0, throttle: 0, turnG:
  *  the one point under her this instant: over metre-high waves at 200 km/h the second is a wave's face a tenth of a second
  *  ahead (flown in the page, 2026-12-20: 36 cm into one, 2.2 g) */
 export const CREST_FALL = 0.25;
+/** ...and let rise no faster than this, m/s: one reading of a crest of chop a frame long moves it five centimetres, a
+ *  swell's crest seen coming for a third of a second lifts it a metre. (Taken at once, the highest reading ahead put it
+ *  over every crest there was, she touched nothing, and each jump of it was a 3 g pull: flown in the page) */
+export const CREST_RISE = 3;
 /** A sea that is rising to meet her (a swell's face, at her speed): the sea's level a tenth of a second ahead of her
  *  along her way (LOOK_S), smoothed (LEVEL_S), and how fast that is rising, smoothed again (RISE_S) and never counted as
  *  falling or as more than RISE_MOST. The ground assistance reckons her sink against it: a metre-high swell at 200 km/h
@@ -229,7 +233,7 @@ export class Flyer {
       let sea = this.sea;
       if (!sea) { this.flat.h = env.waterH - (host.spec ? host.spec.ride : 0.85 * env.floatDrop); sea = this.flat; }
       K.step(a, air, sea, h, this.rise);
-      this.crest = Math.max(K.seaTop, this.far, this.crest - CREST_FALL * h); this.far = -99;
+      { const top = Math.max(K.seaTop, this.far); this.far = -99; this.crest = this.crest < -90 ? K.seaTop : top > this.crest ? Math.min(top, this.crest + CREST_RISE * h) : Math.max(top, this.crest - CREST_FALL * h); }
       const ha = sea.at(air.p.x + air.v.x * LOOK_S, air.p.z + air.v.z * LOOK_S, this.ahead).h;
       if (this.level < -90) { this.level = ha; this.rise = 0; }
       else { const was = this.level; this.level += (ha - was) * (1 - Math.exp(-h / LEVEL_S)); this.rise += (clamp((this.level - was) / h, 0, RISE_MOST) - this.rise) * (1 - Math.exp(-h / RISE_S)); }
@@ -269,7 +273,7 @@ export class Flyer {
     // (her height for the ground assistance: over the sea or the ground under her, or over the level of the crests if that is higher)
     this.surf.height = air.p.y - Math.max(host.surface, this.crest > -99 ? this.crest + (host.spec ? host.spec.ride : 0.85 * env.floatDrop) : -1e9); this.surf.span = a.span;
     this.surf.under = skimming && this.crest > -99 ? Math.max(this.crest - K.lowY, 0) : 0;
-    this.surf.rise = skimming ? this.rise : 0;
+    this.surf.rise = 0;
     const throttle = body ? c.throttle : cmd.throttle;
     if (body) followAid(a, this.H, P.tune, this.inst, air, c, this.surfaces);
     else if (cmd.source === 'mouseAim') instructorAir(a, this.H, P.tune, R, this.inst, air, cmd.aim, cmd.manual, this.surf, s.power, h, this.surfaces, cmd.aimIdle);
