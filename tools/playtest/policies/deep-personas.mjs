@@ -323,20 +323,25 @@ const DIVER = function (s, t, mem, P, G) {
     mem.pace = leg.pace ? (leg.settle ? Math.min(leg.pace, 3.2) : leg.pace) : leg.fast ? 99 : leg.slow ? 2.6 : leg.coast ? 2.0 : Math.abs(turn) > 0.7 ? 2.8 : dist < 6 ? 3.6 : 5.4;
   }
   // stuck: no progress for a second (reported). A person held up against stone turns away and comes round
-  // again: so does the diver. The turn is held ONE way until the dolphin faces where it is going (or four and a
-  // half seconds have gone), and only then, if it is still held up, tried the other way. (Until 2026-12-21 it was
-  // a second and a half each way, turn about: a leaning body turns forty degrees in that, so in the inside corner
-  // of the ruined wall the diver swung to and fro for as long as it was left there and never came round.)
+  // again: so does the diver: a turn held ONE way until it has come round a hundred degrees (or four and a half
+  // seconds have gone), the other way the next time. (Until 2026-12-21 it was a second and a half each way whatever
+  // the body: a leaning body turns forty degrees in that, so in the inside corner of the ruined wall the diver swung
+  // to and fro for as long as it was left there and never came round. A turn that ended as soon as the dolphin
+  // "faced where it was going" was tried and was worse: stone that stands straight between the dolphin and its goal
+  // is faced from the first moment; in the page a standing body was sent back out of a hollow of the carved head
+  // fifteen times.)
   const moved = mem.lastP ? Math.hypot(s.x - mem.lastP.x, s.z - mem.lastP.z, s.y - mem.lastP.y) : 1;
   if (!mem.lastP || t - mem.lastP.t > 1) {
     if (mem.lastP && moved < 0.25 && leg.hold === undefined && leg.press === undefined) {
       mem.heldUp = (mem.heldUp || 0) + 1; mem.stuckS += t - mem.lastP.t;
-      if (!(mem.awayUntil && t < mem.awayUntil)) { mem.awayUntil = t + 4.5; mem.awayFrom = t; mem.awaySide = -(mem.awaySide || -1); mem.turnedAway = (mem.turnedAway || 0) + 1; }
+      if (!(mem.awayUntil && t < mem.awayUntil)) { mem.awayUntil = t + 4.5; mem.awayFrom = t; mem.awayYaw = s.yaw; mem.awaySide = -(mem.awaySide || -1); mem.turnedAway = (mem.turnedAway || 0) + 1; }
     }
     mem.lastP = { x: s.x, y: s.y, z: s.z, t };
   }
   if (mem.awayUntil && t < mem.awayUntil && leg.hold === undefined && leg.press === undefined) {
-    if (Math.abs(turn) < 0.6 && t - mem.awayFrom > 0.6) mem.awayUntil = 0; // (it faces where it is going: the turn is done)
+    // (done when the dolphin has come round a hundred degrees from where it was held up: for a keyboard that is the
+    // second and a half it always was, for a leaning body three or four)
+    if (Math.abs(wrap(s.yaw - mem.awayYaw)) > 1.75) mem.awayUntil = 0;
     else { turn = mem.awaySide * 1.2; swim = 1; }
   }
   // near the surface the climb is eased off, so that coming up is not a leap (holding the climb through the surface
