@@ -41,6 +41,8 @@ export interface BaySites {
   bowl?: { x: number; z: number; depth: number } | null;
   moorings?: { x: number; z: number } | null;
   buoy?: { x: number; z: number } | null;
+  /** the shoal off the stack that the terns work (not a place: a site the bay's animals read) */
+  shoal?: { x: number; z: number; depth: number } | null;
 }
 
 interface WhaleLike { group?: { position: Pose3 }; position?: Pose3; brain?: { position?: Pose3 } }

@@ -59,7 +59,7 @@ export const SHOTS = [
   { set: 'lights', name: 'lamp-from-the-far-buoy', eye: [138, 2.2, 536], at: [223, 36, 138] },
   { set: 'lights', name: 'far-buoy', eye: [128, 2.4, 512], at: [142, 2.6, 530] },
   { set: 'lights', name: 'mooring-field', eye: [118, 1.8, 60], at: [97, 0.8, 46] },
-  { set: 'flowers', name: 'flowers-from-the-rail', eye: [222.9, 35.4, 138.2], at: [226, 24, 118] },
+  { set: 'flowers', name: 'flowers-from-the-rail', eye: [223.55, 35.6, 134.4], at: [222.5, 24.2, 121] }, // just outside the rail the butterfly sleeps on (the first eye was inside the tower)
   { set: 'flowers', name: 'keeper-bed', eye: [232, 27, 128], at: [224, 24, 118] },
   { set: 'under', name: 'the-wreck', eye: [67, -8.5, 104], at: [56, -12, 114] },
   { set: 'under', name: 'kelp-wall', eye: [46, -6, 114], at: [66, -8, 118] },

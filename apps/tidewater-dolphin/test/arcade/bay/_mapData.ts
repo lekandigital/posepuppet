@@ -19,13 +19,14 @@ else {
   const s = surveyBay({ additions: A as never, terrain: w.terrain, pier: W.pier, dock: W.boatDock.position });
   sites = s.sites; lamp = s.lamp;
   route = layRoute(sites, lamp, (x, z) => -w.terrain.heightAt(x, z));
-  places = tidewaterPlaces({ additions: A as never, whale: null, world: { boatDock: W.boatDock.position, pier: W.pier, start: W.start.position }, sites });
+  // the humpback is a place that moves (number 8 in the game's list): a stand-in keeps her number on the map
+  places = tidewaterPlaces({ additions: A as never, whale: { brain: { position: null } } as never, world: { boatDock: W.boatDock.position, pier: W.pier, start: W.start.position }, sites });
 }
 const points: Record<string, [number, number]> = {};
-places.forEach((p, i) => { points[`${i + 1} ${p.name.replace(/^The /, '')}`] = [p.x, p.z]; });
+places.forEach((p, i) => { if (p.id !== 'whale') points[`${i + 1} ${p.name.replace(/^The /, '')}`] = [p.x, p.z]; });
 const sh = (sites as { shoal?: { x: number; z: number } }).shoal;
 if (sh) points['(shoal)'] = [sh.x, sh.z];
 const lines: Record<string, [number, number][]> = {};
 if (route) lines.route = [[route.start.x, route.start.z], ...route.legs.map((l) => [l.x, l.z] as [number, number])];
-writeFileSync(out, JSON.stringify({ world, points, lines, lamp, places: places.map((p) => ({ id: p.id, name: p.name, x: Math.round(p.x), y: Math.round(p.y * 10) / 10, z: Math.round(p.z), r: p.radius, chapter: p.chapter ?? null, text: p.text, silhouette: p.silhouette, reason: p.reason, finish: p.finish ?? null })), route }, null, 1));
+writeFileSync(out, JSON.stringify({ world, points, lines, lamp, sites, places: places.map((p) => ({ id: p.id, name: p.name, moves: !!p.follow, x: Math.round(p.x), y: Math.round(p.y * 10) / 10, z: Math.round(p.z), r: p.radius, chapter: p.chapter ?? null, text: p.text, silhouette: p.silhouette, reason: p.reason, finish: p.finish ?? null })), route }, null, 1));
 console.error(`map data for ${world}: ${places.length} places${route ? ', route ' + route.length + ' m' : ''}`);

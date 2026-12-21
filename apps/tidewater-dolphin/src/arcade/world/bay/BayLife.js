@@ -61,6 +61,10 @@ export class BayLife {
 		this.whale = { mode: 'as it is', inshore: false };
 		this._hookFish();
 		this._terns();
+		// (the boat is made of the sunken skiff's own model, which may still be loading: tried again each second until it is in)
+		this._clock = clock;
+		this._boatT = 0;
+		this._boatTries = 0;
 		this._boat( clock );
 
 	}
@@ -233,11 +237,14 @@ export class BayLife {
 	_boat( clock ) {
 
 		const app = this.app, T = app.terrainData;
+		if ( ! clock || this._boatDone ) return;
 		const model = app.additions && app.additions.models && app.additions.models.get( 'wreck_boat' );
-		if ( ! model || ! model.ready || ! clock ) return;
+		if ( ! model || ! model.ready || ! model.lods || ! model.lods.length ) return; // not in yet: update() asks again
+		this._boatDone = true;
 		// most days, not every day; where and which way, from the day
 		const r = clock.stream( 'traffic' );
-		if ( r() > 0.72 ) return;
+		if ( r() > 0.72 ) { this.boatDay = false; return; }
+		this.boatDay = true;
 		const half = ( T.size || 2048 ) / 2 - 90;
 		const far = this.sites.buoy ? this.sites.buoy.z + 250 + r() * 120 : 760 + r() * 120;
 		const z = Math.min( far, half );
@@ -273,6 +280,7 @@ export class BayLife {
 
 	_boatStep( dt, cam ) {
 
+		if ( ! this._boatDone && this._boatTries < 90 ) { this._boatT += dt; if ( this._boatT > 1 ) { this._boatT = 0; this._boatTries ++; this._boat( this._clock ); } }
 		const B = this.boat;
 		if ( ! B ) return;
 		// to and fro along her line, coming about wide at each end
@@ -374,6 +382,8 @@ export class BayLife {
 			soarers: this.soarers.length, plumes: this.plumes,
 			whale: this.whale.mode, pod: this.pod.on, tier: this.pod.tier,
 			boat: B ? [ Math.round( B.x ), Math.round( B.z ) ] : null,
+			// (true: a day with a boat; false: a day without; null: her model is not in yet)
+			boatDay: this.boatDay ?? null,
 			fishAt: this._useThreat ? 'swimmer' : 'camera',
 		};
 

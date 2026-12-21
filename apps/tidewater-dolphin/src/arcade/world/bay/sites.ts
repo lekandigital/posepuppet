@@ -125,6 +125,9 @@ export function additionSites(A: AdditionsLike | null | undefined, bedAt?: (x: n
   if (tm && tmRec && has('drownedTemple') && bedAt) out.temple = { x: tm.x, z: tm.z, yaw: tmRec.yaw ?? 0, floor: bedAt(tm.x, tm.z) };
   const garden = P.wreckGarden?.garden as BaySites['garden'];
   if (garden && has('wreckGarden') && has('seagrassMeadows')) out.garden = garden;
+  // the shoal the terns work (no place of its own: it is where the birds are)
+  const shoal = P.shoal?.shoal as { x: number; z: number; depth: number } | null | undefined;
+  if (shoal && has('shoal')) out.shoal = shoal;
   // the meadow the manatees graze: the middle of their own loop
   const swimmers = P.wildlife?.swimmers as { model: string; path: number[][] }[] | undefined;
   const loop = swimmers?.find((s) => s.model === 'manatee')?.path;

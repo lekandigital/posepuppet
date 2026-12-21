@@ -88,5 +88,38 @@ ok('nor when the player is not the dolphin', pod.every((p) => p.at === null));
   }
   ok('a boat is out on most days and not on every day, far beyond the far buoy, and the same boat all that day', days > n * 0.55 && days < n * 0.9, { daysOutOfSixty: days });
 }
+// ---- a boat whose model is still loading when the layer is built (found in the page on 2026-12-21: `boat: null` in
+// every build, because the layer asked once, at install)
+{
+  let boatDay = 0;
+  for (let d = 1; d <= 60 && !boatDay; d++) {
+    const A: any = { ...app, additions: { models: new Map([['wreck_boat', { ready: true, lods: [{ prims: [] }] }]]), threat: null }, wildlife: { birds: { agents: [] } }, reef: { fish: null } };
+    if (new BayLife(A, { sites, clock: new Clock(() => new Date(2027, 0, d, 12)), emit: () => {} }).boat) boatDay = d;
+  }
+  const late: any = { ready: false, lods: [] };
+  const A: any = { ...app, additions: { models: new Map([['wreck_boat', late]]), threat: null }, wildlife: { birds: { agents: [] } }, reef: { fish: null } };
+  const L = new BayLife(A, { sites, clock: new Clock(() => new Date(2027, 0, boatDay, 12)), emit: () => {} });
+  const before = L.boat, sBefore = L.state().boatDay;
+  for (let i = 0; i < 90; i++) L.update(1 / 30, cam, null, false);
+  const waiting = L.boat;
+  late.ready = true; late.lods = [{ prims: [] }];
+  for (let i = 0; i < 90; i++) L.update(1 / 30, cam, null, false);
+  ok('a boat whose model is not in yet is not made, is waited for, and is made when it is in', boatDay > 0 && before === null && sBefore === null && waiting === null && !!L.boat && L.state().boatDay === true, { boatDay, boat: L.state().boat });
+}
+// ---- the sites the game itself finds (world/bay/sites.ts), not ones written here: the shoal must be among them,
+// or no tern is ever added (found in the page on 2026-12-21: `terns: []`; this file had been handing the shoal in by hand)
+{
+  const { surveyBay }: any = await import('../../../src/arcade/world/bay/sites');
+  const A: any = w.additions;
+  A.loaded = () => true;
+  for (const id of Object.keys(A.placed)) if (!A.categories.has(id)) A.categories.set(id, { def: { id, rationale: '' }, models: [], swimmers: [], fish: [], scan: null, field: null, instances: [], group: { visible: true } });
+  const W: any = w.WORLD;
+  const found = surveyBay({ additions: A, terrain: T, pier: W.pier, dock: W.boatDock.position }).sites;
+  const B: any = { ...app, wildlife: { birds: { agents: [] } }, reef: { fish: null } };
+  const L = new BayLife(B, { sites: found, clock: new Clock(() => new Date(2027, 0, 14, 12)), emit: () => {} });
+  ok('the bay\'s own survey gives the shoal, and a layer built from it has its three terns', !!found.shoal && found.shoal.x === P.shoal.shoal.x && found.shoal.z === P.shoal.shoal.z && L.state().terns.length === 3, { shoal: found.shoal, terns: L.state().terns });
+  A.loaded = (id: string) => id !== 'shoal';
+  ok('and with the shoal switched off there is no shoal site and no tern', !surveyBay({ additions: A, terrain: T, pier: W.pier, dock: W.boatDock.position }).sites.shoal);
+}
 ok('with no shoal, no whale and no birds the layer still builds and does nothing', (() => { try { const L = new BayLife({ terrainData: T, scene: { add() {} } }, { sites: {}, clock: new Clock(), emit: () => {} }); L.update(0.016, cam, null, false); return L.state().terns.length === 0; } catch { return false; } })());
 done();

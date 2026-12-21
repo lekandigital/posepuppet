@@ -3,7 +3,8 @@
 // plants the vegetation scattered, where 05's butterfly lives and what it can settle on (in a build
 // that has 05), the bay layer's map, the scenery's own account. For laying things out against the
 // real page and for comparing two builds' facts. One page, one play slot, no camera, no save.
-//   node tools/playtest/policies/bay-dump.mjs --out=<file.json> [--url=…] [--flags=<url query>]
+//   node tools/playtest/policies/bay-dump.mjs --out=<file.json> [--url=…] [--flags=<url query>] [--plantsNear=<x>,<z>,<metres>]
+// --plantsNear: every plant of every kind the vegetation scattered within that distance of a point (what keeps the wind off there).
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { launch } from '../lib/browser.mjs';
@@ -30,12 +31,13 @@ try {
   await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 120000 }).catch(() => {});
   await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
   await page.waitForTimeout(2500);
-  const data = await page.evaluate(() => {
+  const near = (opt('plantsNear', '') || '').split(',').map(Number);
+  const data = await page.evaluate((near) => {
     const a = window.__app, A = window.__ARCADE;
     const r3 = (v) => Math.round(v * 1000) / 1000;
     const rec = (a.vegetation && a.vegetation.records) || {};
     const plants = (list) => (list || []).map((p) => ({ x: r3(p.x), y: r3(p.y), z: r3(p.z), s: r3(p.s), yaw: r3(p.yaw), bay: !!p.bay }));
-    const st = A && A.state ? A.state(['bay', 'bayMap', 'flags', 'bird', 'clock']) : {};
+    const st = A && A.state ? A.state(['bay', 'bayLife', 'bayMap', 'places', 'flags', 'bird', 'current', 'clock']) : {};
     const craft = (a.arcadeWorld && a.arcadeWorld.crafts) || [];
     const fly = craft.find((c) => c && c.id === 'butterfly');
     const ptero = craft.find((c) => c && c.id === 'pteranodon');
@@ -52,8 +54,10 @@ try {
       butterfly: fly ? { home: fly.home ?? null, perches: fly.perches ? fly.perches.all.length : null, extras: fly.perches ? fly.perches.extras.map((p) => ({ x: r3(p.x), y: r3(p.y), z: r3(p.z), psi: r3(p.psi), side: p.plantIndex })) : null, lighthouse: fly.lighthouse ?? null, pos: fly.pos ? { x: r3(fly.pos.x), y: r3(fly.pos.y), z: r3(fly.pos.z) } : null, psi: fly.psi ?? null } : null,
       pteranodon: ptero ? { home: ptero.home ?? null, thermals: (ptero.thermals || []).map((t) => ({ x: r3(t.x), z: r3(t.z), r: r3(t.r ?? 0), w: r3(t.w ?? t.strength ?? 0), top: r3(t.top ?? 0) })) } : null,
       birdDebug: B && B.thermals ? B.thermals() : null,
+      wind: fly && fly.wind ? { x: fly.wind.x, z: fly.wind.z } : null,
+      plantsNear: near.length === 3 && near.every(Number.isFinite) ? Object.fromEntries(Object.entries(rec).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.filter((p) => p && Math.hypot(p.x - near[0], p.z - near[1]) <= near[2]).map((p) => ({ x: r3(p.x), y: r3(p.y), z: r3(p.z), s: typeof p.s === 'number' ? r3(p.s) : p.s, bay: !!p.bay }))])) : null,
     };
-  });
+  }, near);
   data.errors = errors;
   data.warnings = warnings;
   writeFileSync(resolve(out), JSON.stringify(data, null, 1));
