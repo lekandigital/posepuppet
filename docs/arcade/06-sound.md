@@ -14,7 +14,7 @@ Prompt 06 of the Tidewater package (version 3), by Claude Fable 5.2. Started 202
 | The sounds | `public/audio/arcade/`: **201 sounds, 198 files, 10.8 MB**, Opus in Ogg at 48 kHz, with `manifest.json` and `CREDITS.md` written from the same records (195 until 2026-12-21, when the second narrator's six lines were added: section 13) |
 | What answers what | 60 event types answered; 43 silent on purpose, each with its reason; six of the craft's and the world's states read every frame |
 | The page to listen on | `src/arcade/audio/listen/` (section 2) |
-| Tests | `npx tsx test/arcade.ts audio`: **238 checks in 7 files** (206 in 6 until the narrator's 32 were added) |
+| Tests | `npx tsx test/arcade.ts audio`: **243 checks in 7 files** (206 in 6 until the narrator's 37 were added) |
 | Labels | 125 engine, propeller and animal sounds: **0 authentic, 0 related, 125 approximation**, each saying what it is |
 
 ## 2. How to hear it
@@ -98,10 +98,10 @@ An engine here is not a loop that gets louder. Each aircraft has four or six *fa
 | Check | Result on `game/06-sound` | In a trial merge with 09, 01, 02, 03, 18 (with 04) and 05 |
 |---|---|---|
 | Types | pass | pass |
-| `test/arcade.ts audio` | 206 checks in 6 files | the same, and there the figures check runs against 04's real `ENGINES` and the craft check reads four craft, not two |
-| `test/arcade.ts` (every area) | 410 in 18 files | **2,615 in 71 files** (both run at the last change to the code, `78b95d6`, and its merge) |
+| `test/arcade.ts audio` | 243 checks in 7 files (206 in 6 before the second narrator) | the same, and there the figures check runs against 04's real `ENGINES` and the craft check reads four craft, not two |
+| `test/arcade.ts` (every area) | 447 in 19 files (410 in 18 before the second narrator) | **2,652 in 72 files** (both run at `69ed277` and its merge) |
 | Golden signals | 23 of 23 | 23 of 23 |
-| Unit, controls, kick v2, local assets, flag list, every tool parses | pass (25 flags) | flag list regenerated: 57 |
+| Unit, controls, kick v2, local assets, flag list, every tool parses | pass (26 flags) | flag list regenerated: 58 |
 
 What the 206 hold, in words: the distance, air, pan and passing laws give textbook numbers; the tempo rule; **every sound the code can ask for has a file and every file is asked for**; every file is Opus at 48 kHz, the size its record says, inside -34 to -17 LUFS, with its loop inside it and no step at its join; the seven music layers are 708,923 samples each (32 beats at 130); three planted false labels are each caught; the engine model through a whole sortie never moves a layer by more than a tenth in a frame; each event of the feedback table starts its sound **in the call that hears it** (0 ms of scheduling); no event starts a sound twice; boarding and leaving each body returns the graph to exactly what it was; narration and the Pteranodon's voice say nothing by default; and **a thirty-one-minute soak** (five laps of dolphin, outing, a sortie in each aircraft with ghosts, both boats, both animals; 1,745 events, 2,663 sounds) ends every lap with the same 26 nodes, no voice left running, at most 119 sources at once, and an aircraft's decoded sound released when she is left. Added on 2026-12-20 after the runs in the game (section 7, items 6 to 9): a craft that answers `velocity()` the way every real craft does is read without a throw, and every craft's `velocity()` in the tree uses only what the handed vector has; every sound played once carries its measured rise; **every confirmation's body comes within 60 ms of its start** (all 41, every slice); the burst is started 177 ms into its file; the aircraft in hand is at her own level at 17, 31 and 37 m while another aircraft there is 1.7, 6.9 and 8.4 dB down; full power on the water for 45 s does not ease at all; the arcade's master follows Tidewater's own volume taper and leaves 2.5 dB of room in the game; stepping off a running aircraft, as the game does it, lets the hot metal tick once; 2,525 timed sounds read in pieces are every one read, once, in order.
 
@@ -450,16 +450,32 @@ Nothing louder than 57 dB under the clip's peak was cut from the head of any (no
 
 The two sit alike. Nothing clips (peak -2.05 dB in both). **The weak places are the same for both and are the mix's, not a voice's:** the end of the swell line goes under the music's full layers, and the flat line is only 4 dB over what follows a flat entry.
 
-**Three things this measuring found and mended.**
+**Four things this work found and mended.**
 1. Each raw take ends in a blip a few milliseconds long, 18 to 28 dB down, up to half a second after the last word. The trim took it for speech and cut nothing (three passes: `r23`, `r24`, `r25` on the box, each kept and marked superseded), so the clips were up to 0.35 s too long, the music stayed down after the words were over, and the last half second of five of the six lines measured *under* the bed. The trim now ends at the last sustained sound.
 2. The line about a second flat entry was said in the same instant as the entry, 2 dB over the splash it is about, for either narrator. It now begins 0.8 s later.
 3. The music was held down for a fixed 2.2 s; the Naturalist's way home is 3.6 s. It now stays down to the end of a longer line (the original's way home, 2.43 s, gains a quarter of a second of this too).
+4. **A setting written after the game had loaded was not heard until a reload** (any of them, not only the narrator; found by the check in a real browser below, whose first run failed on exactly this). The game's progress store puts a new object in the document every time a section is asked for; the sound kept the one it was given as the game loaded and went on reading it, so anyone's later call, or an imported save, left it reading an object nobody wrote to. 07's sheet happened to be safe (it writes in place). The sound now reads the document itself each time (`adapter.ts`, `liveSection`; `69ed277`).
 
 **In the game** (the trial merge on the box, the lab's `cur-outing` by body, `?soundVoice&soundNarrator=naturalist`, 2026-12-21 16:44): the lab's verdict PASS; no fault of the sound's and no page error; **the Naturalist read the start, the first offer, the peak and the way home, each at its moment, the first of them five seconds into the run (the set had arrived in time); the original read nothing** (`fellBack` 0). The swell and the flat line did not come up in that play (no fall of the surge inside an event, no second flat entry); they are covered by the scripted outing and the tests only.
 
-**Checks added** (`test/arcade/audio/narration.ts`, 32): the two stable values and what an old save hears; the choice kept through a save with narration off; silence by default with nothing of the second set fetched; all six cues by each narrator, each from its own event; the set fetched when first wanted and the original reading a cue that comes before it has arrived; a change 0.3 s into a line; forty changes in two seconds; off and mute in mid-line; a build without the set; one clip failing to load; free exploration and flight; the music held to the end of the longest line; the flat line's wait; and of the recordings themselves: their own files and group, levelled with the original's within half a decibel, the words confirmed, one voice id in all six, credited as a synthetic voice by its own name, and likened to nobody.
+**The choice in a real browser, through the game's own progress document and the browser's storage** (`make/harness/narrator-persistence.mjs`; the trial merge on the box, a temporary profile, 2026-12-21 17:12, `69ed277`). Seven of seven:
 
-**Not verified.** Nobody has listened to any of it: the choice of Lily, and whether any line is well read, are for Lekan's ears. The choice in the game's own sheet does not exist yet (it is 07's; the handoff is in `COORDINATION/REQUESTS.md`, 2026-12-21), so the selection has been made in the game only by the flag and on the listening page, never by a player's hand in an integrated build, and reload persistence has been tested on the settings reader, not in a browser. The swell and flat cues have not been heard in a run of the game.
+| | Read from the game |
+|---|---|
+| A new player | narration off; the original; nothing of the second set fetched; the build offers both narrators |
+| Chosen (written into `progress.section('sound')` and saved) | on, the Naturalist, the second set fetched: within two and a half seconds, with no reload |
+| The page loaded again | still on, still the Naturalist, and the saved document in the browser's storage says so |
+| Narration switched off, loaded again | off; the choice kept; the second set not fetched |
+| A value that is not one of the two, loaded again | the original |
+| Faults, page errors | none |
+
+The first run of this check, on the build before item 4 was mended, passed six and failed the second row.
+
+**With 07's sheet** (an integration tree, `game/06-sound` merged with `game/07-glass` `34a8366`; 529 checks in 25 files there): the sheet's own controls (narration, its level, Quieter, the Pteranodon's voice) write beside the narrator's key and leave it as it was, and the sound reads the same section. The sheet has no Narrator control yet; the same test checks it when it has (the two values, its place between Narration and its level, the key it writes).
+
+**Checks added** (`test/arcade/audio/narration.ts`, 37): the two stable values and what an old save hears; the choice kept through a save with narration off; silence by default with nothing of the second set fetched; all six cues by each narrator, each from its own event; the set fetched when first wanted and the original reading a cue that comes before it has arrived; a change 0.3 s into a line; forty changes in two seconds; off and mute in mid-line; a build without the set; one clip failing to load; free exploration and flight; the music held to the end of the longest line; the flat line's wait; the choice through the game's real progress store (written, saved, read back by a new one); a setting written after the game has loaded, heard without a reload; and of the recordings themselves: their own files and group, levelled with the original's within half a decibel, the words confirmed, one voice id in all six, credited as a synthetic voice by its own name, and likened to nobody.
+
+**Not verified.** Nobody has listened to any of it: the choice of Lily, and whether any line is well read, are for Lekan's ears. The choice in the game's own sheet does not exist yet (it is 07's; the handoff is in `COORDINATION/REQUESTS.md`, 2026-12-21), so the selection has been made in the game by the flag and through the progress document, never by a player's hand on a control in an integrated build, and no one has heard the voice change at the next cue there. The swell and flat cues have not been heard in a run of the game.
 
 **To hear it.** Without a server: the run folder `~/Downloads/Context Dumps/2026-12-21/Tidewater 06 Sound - Naturalist narrator (2026-12-21)/listen/` (the two sample readings in both voices; all six; an unlabelled pair with its key in a separate file; the runner-up; the casting paragraph in each voice; the offer and the way home over water and music; a whole narrated outing by each). On the listening page: "Narrators", the Narrator control in its settings, and the two sequences "An outing with narration, all six lines".
 
