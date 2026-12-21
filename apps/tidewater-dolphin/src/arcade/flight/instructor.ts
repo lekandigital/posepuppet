@@ -197,6 +197,11 @@ export const SKIM_SINK = 0.4;
  *  than SKIM_UNDER below that level (a swell's crest ahead stands that far over her keel) she is brought up, at SKIM_UP
  *  m/s for each metre more: chop is a few tenths of a metre and is ridden; a swell is a metre and more and is flown over */
 export const SKIM_EASE = 6, SKIM_FREE = 0.03, SKIM_UNDER = 0.05, SKIM_UP = 8;
+/** How deep into the crests is the hand's: with the ring held under where her nose sits in level flight, SKIM_FREE (and
+ *  the depth at which she is brought up) grows by as much as SKIM_DEEPER m, all of it at SKIM_DEEPER_AT under. On the
+ *  horizon-high ring of level flight she kisses the highest crests; a ring three degrees lower rides a hand's breadth
+ *  into most of them. (On a sea that is running, how firmly she is pushed is how deep she meets the crests) */
+export const SKIM_DEEPER = 0.2, SKIM_DEEPER_AT = 3 * DEG;
 /** ...and on that account alone she is asked for no more than SKIM_PULL m/s2 of upward acceleration (about four tenths
  *  of a g): being brought over a crest is a nudge, never a snatch. The sea and the ground proper are not so limited */
 export const SKIM_PULL = 4;
@@ -279,7 +284,8 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
     // and held there, which is the hold-off again, lower)
     // (...less what is taken back with her lowest point under the level of the crests: never less than nothing, so it
     // stops her being let down further and never by itself hauls her up)
-    const kind = (1 - fast) * (power > 0.35 && aim.y > -0.01 ? 0.3 : SINK_KIND) + fast * st.open * Math.max(SKIM_SINK - SKIM_EASE * Math.max((surf.under ?? 0) - SKIM_FREE, 0), 0);
+    const deeper = SKIM_DEEPER * clamp(((A.W / (qS * A.clAlpha) - NOSE_DATUM) - Math.asin(clamp(aim.y, -1, 1))) / SKIM_DEEPER_AT, 0, 1);
+    const kind = (1 - fast) * (power > 0.35 && aim.y > -0.01 ? 0.3 : SINK_KIND) + fast * st.open * Math.max(SKIM_SINK - SKIM_EASE * Math.max((surf.under ?? 0) - SKIM_FREE - deeper, 0), 0);
     const nAero = (qS * A.clAlpha * R.alpha * A.alphaStall) / A.W;
     const have = Math.max(0.8 * (Math.min(R.gMax, nAero) - 1) * G0, 0.5), brake = 0.4 * have;
     // (her path answers the stick a third of a second late: that much of the room is already spent)
@@ -287,7 +293,7 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
     const byBrake = Math.sqrt(2 * brake * room), byFlare = room / FLARE_S;
     // (under the hold-off height the allowance is a climb back up to it)
     const allowed0 = kind + Math.min(byBrake, byFlare) - 0.8 * Math.max(floor - surf.height, 0);
-    const allowed = allowed0 - SKIM_UP * fast * st.open * Math.max((surf.under ?? 0) - SKIM_UNDER, 0);
+    const allowed = allowed0 - SKIM_UP * fast * st.open * Math.max((surf.under ?? 0) - SKIM_UNDER - deeper, 0);
     // the flare proper: her sink has come to within two metres a second of what her height over FLARE_S allows
     flare = sstep(-2, 0, sink - (kind + byFlare));
     // The least upward acceleration of her path that keeps her inside that: back to the allowed sink within
