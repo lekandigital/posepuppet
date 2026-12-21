@@ -150,6 +150,8 @@ if (manifest && adapter.verifiable !== false) {
   }
 }
 
+// (--audio: the browser must let the page's sound start without a person's click, or every gain stands still)
+if (flag('audio') && !/autoplay-policy/.test(process.env.PLAYTEST_CHROME_ARGS ?? '')) process.env.PLAYTEST_CHROME_ARGS = `${process.env.PLAYTEST_CHROME_ARGS ?? ''} --autoplay-policy=no-user-gesture-required`.trim();
 const { browser, context, others, lock } = await launch({ viewport: { width: vw, height: vh }, slot: measure ? 'measure' : 'play', label: `play ${gameId} ${pol.name}${persona ? ' as ' + persona.id : ''}${capture ? ' (captured)' : ''}` }).catch((e) => fail(e.message));
 const errors = [];
 let cap = null;
