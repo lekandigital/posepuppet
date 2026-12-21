@@ -40,6 +40,7 @@ import { WORLD } from '../../vendor/tidewater/src/world/WorldLayout.js';
 import { SceneryModel, ModelInstances, StructureField, recordMatrix, ADDITIONS_BASE } from './GLBScenery.js';
 import { Swimmer } from './Swimmers.js';
 import { SiteFish } from './SiteFish.js';
+import { BAY_MODELS, BAY_CATEGORIES, BAY_PLACERS } from './BayScenery.js';
 
 const TAU = Math.PI * 2;
 // ScannedDebris' own LOD distances / cross-fade band (module constants there; mirrored)
@@ -94,6 +95,12 @@ export const MODELS = {
 	bark_debris: { kind: 'textured', armIsAO: true, castShadow: false, lodDist: [ 14, 35, 90 ], sizeDist: 4, algae: 0, size: [ 0.28, 0.1, 0.6 ] },
 };
 
+// (08 The Bay: the models its places bring in; one table, because prompt 19's solid volumes and the
+// tests read which models are solid from here)
+Object.assign( MODELS, BAY_MODELS );
+
+// The Checkpoint 10 layer's eight categories. 08 The Bay's own are a second list (BayScenery.js:
+// BAY_CATEGORIES), present only when the arcade layer is: see `this.defs` below.
 export const ADDITION_CATEGORIES = [
 	{
 		id: 'sunkenWood', label: 'Sunken driftwood', seed: 0x5EA11,
@@ -304,7 +311,11 @@ export class SceneryAdditions {
 		this.enabled = {};
 		const qs = app.qs;
 		const dflt = qs.has( 'original' ) ? false : true;
-		for ( const c of ADDITION_CATEGORIES ) this.enabled[ c.id ] = qs.has( 'enhanced' ) ? true : dflt;
+		// 08 The Bay: with the arcade layer in the page its own categories follow the eight (same
+		// switches); with ?noArcade the layer is the Checkpoint 10 layer exactly
+		this.arcade = ! qs.has( 'noArcade' );
+		this.defs = this.arcade ? [ ...ADDITION_CATEGORIES, ...BAY_CATEGORIES ] : ADDITION_CATEGORIES;
+		for ( const c of this.defs ) this.enabled[ c.id ] = qs.has( 'enhanced' ) ? true : dflt;
 		this.ready = false;
 		// Loading switches (verification / low-end machines): ?noAdditions loads nothing (the layer
 		// is placed but never drawn — the pristine scene with the pristine pipeline set);
@@ -329,6 +340,9 @@ export class SceneryAdditions {
 		this.placed.drownedTemple = this._placeDrownedTemple();
 		this.placed.wildlife = this._placeWildlife();
 		this.placed.headland = this._placeHeadland();
+		// (08 The Bay's places, after the eight and reading them: nothing of theirs is changed)
+		this._colliders = new Map(); // category id → the collider cylinders it has in app.colliders
+		if ( this.arcade ) for ( const c of BAY_CATEGORIES ) this.placed[ c.id ] = BAY_PLACERS[ c.id ]( this, c, MODELS );
 		// the composite contact surfaces (reef ∪ enabled solid additions) for the dolphin (ReefLike:
 		// structureAt), Tidewater's walker (reef.floorHeightAt) and Tidewater's own fish
 		const reef = app.reef;
@@ -859,7 +873,7 @@ export class SceneryAdditions {
 		const source = app.debris && app.debris.scanned;
 		const loadOpts = { terrainGPU: app.terrainGPU };
 		const work = [];
-		for ( const c of ADDITION_CATEGORIES ) {
+		for ( const c of this.defs ) {
 
 			const group = new Group();
 			group.name = 'additions-' + c.id;
@@ -886,7 +900,7 @@ export class SceneryAdditions {
 			for ( const id in P.models ) {
 
 				const model = this._model( id );
-				const mi = new ModelInstances( { model, instances: P.models[ id ], parent: group, lodDist: MODELS[ id ].lodDist, castShadow: MODELS[ id ].castShadow !== false, sizeDist: MODELS[ id ].sizeDist ?? 6 } );
+				const mi = new ModelInstances( { model, instances: P.models[ id ], parent: group, lodDist: ( c.lodDist && c.lodDist[ id ] ) || MODELS[ id ].lodDist, castShadow: MODELS[ id ].castShadow !== false, sizeDist: MODELS[ id ].sizeDist ?? 6 } );
 				cat.models.push( mi );
 				work.push( model.load( loadOpts ).then( () => mi.load() ) );
 
@@ -917,6 +931,16 @@ export class SceneryAdditions {
 			if ( ! solid.length || ! Number.isFinite( x0 ) ) continue;
 			const field = new StructureField( x0 - 1, z0 - 1, x1 + 1, z1 + 1, 0.25 );
 			for ( const mi of solid ) for ( const r of mi.instances ) field.stamp( mi.model, r.matrix, 1 );
+			// (08: rock that stands out of the water is cut off at the limit every other addition keeps
+			// to, so the swimmable mask is the same with its category on or off; BayScenery.js)
+			if ( cat.def.capField ) {
+
+				const d = field.data;
+				for ( let k = 0; k < d.length; k ++ ) if ( d[ k ] > TOP_LIMIT ) d[ k ] = TOP_LIMIT;
+				if ( field.top > TOP_LIMIT ) field.top = TOP_LIMIT;
+
+			}
+
 			cat.field = field;
 
 		}
@@ -950,8 +974,30 @@ export class SceneryAdditions {
 
 		} catch ( e ) { /* the provenance file is documentation only */ }
 
+		// (08: what stands out of the water keeps boats off, for as long as its category is on)
+		for ( const cat of this.categories.values() ) if ( cat.models.some( ( mi ) => mi.model.ready ) ) this._syncColliders( cat.def.id );
+
 		this.ready = true;
 		if ( ! this.lazy ) this.attached = true;
+
+	}
+
+	// the collider cylinders of a category that has rock above the water: in app.colliders while the
+	// category is on and loaded, out of it otherwise (nothing invisible is left behind)
+	_syncColliders( id ) {
+
+		const world = this.app.colliders;
+		const P = this.placed[ id ];
+		if ( ! world || ! world.cylinders || ! P || ! P.colliders ) return;
+		const have = this._colliders.get( id );
+		const want = !! this.enabled[ id ] && this.categories.has( id );
+		if ( want && ! have ) this._colliders.set( id, P.colliders.map( ( c ) => world.addCylinder( c.x, c.z, c.radius, c.yMin, c.yMax, { tag: 'additions-' + id } ) ) );
+		else if ( ! want && have ) {
+
+			for ( const c of have ) { const i = world.cylinders.indexOf( c ); if ( i >= 0 ) world.cylinders.splice( i, 1 ); }
+			this._colliders.delete( id );
+
+		}
 
 	}
 
@@ -975,12 +1021,13 @@ export class SceneryAdditions {
 		c.group.visible = !! on;
 		if ( c.scan ) c.scan.invalidate();
 		for ( const mi of c.models ) mi.invalidate();
+		if ( c.models.some( ( mi ) => mi.model.ready ) ) this._syncColliders( id );
 
 	}
 
 	setAll( on ) {
 
-		for ( const c of ADDITION_CATEGORIES ) this.setCategory( c.id, on );
+		for ( const c of this.defs ) this.setCategory( c.id, on );
 
 	}
 
@@ -1064,7 +1111,7 @@ export class SceneryAdditions {
 		}
 
 		return {
-			categories: ADDITION_CATEGORIES.map( ( c ) => ( { id: c.id, label: c.label, seed: c.seed, enabled: !! this.enabled[ c.id ], count: this._count( c.id ) } ) ),
+			categories: this.defs.map( ( c ) => ( { id: c.id, label: c.label, seed: c.seed, enabled: !! this.enabled[ c.id ], count: this._count( c.id ) } ) ),
 			assets: SCAN_ASSETS, models: Object.keys( MODELS ), records,
 		};
 
