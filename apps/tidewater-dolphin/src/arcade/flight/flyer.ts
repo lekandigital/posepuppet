@@ -80,7 +80,7 @@ const NEUTRAL: FlightControls = { pitch: 0, roll: 0, yaw: 0, throttle: 0, turnG:
  *  while she crosses its troughs, so that she meets a crest at its top and not on its face). The ground assistance lets her down to THAT, not to the sea's height at
  *  the one point under her this instant: over metre-high waves at 200 km/h the second is a wave's face a tenth of a second
  *  ahead (flown in the page, 2026-12-20: 36 cm into one, 2.2 g) */
-export const CREST_FALL = 0.25;
+export const CREST_FALL = 0.25, CREST_FALL_SEEN = 1;
 /** ...and where the page has looked along her way (`ahead`: the sea's height up to LOOK_AHEAD seconds on), a crest that
  *  stands higher than she could climb to in the time she has (at CLIMB m/s, after REACT_S to begin) counts NOW: she is brought up over a swell's
  *  crest before it arrives, not met by its face (flown in the page: a 1.5 m swell came up under her at 2.2 m/s as she
@@ -236,7 +236,8 @@ export class Flyer {
         let top = K.seaTop;
         const A2 = this.ahead;
         if (A2) for (const tau of LOOK_AHEAD) { const x = air.p.x + air.v.x * tau, z = air.p.z + air.v.z * tau; if (A2.known && !A2.known(x, z)) continue; const need = A2.at(x, z, this.aheadPt).h - CLIMB * Math.max(tau - REACT_S, 0); if (need > top) top = need; }
-        this.crest = this.crest < -90 ? top : top > this.crest ? Math.min(top, this.crest + CREST_RISE * h) : Math.max(top, this.crest - CREST_FALL * h);
+        // (with the sea ahead in sight it is let fall four times as fast: the next crest will be seen coming)
+        this.crest = this.crest < -90 ? top : top > this.crest ? Math.min(top, this.crest + CREST_RISE * h) : Math.max(top, this.crest - (A2 ? CREST_FALL_SEEN : CREST_FALL) * h);
       }
       // not a skim: steep, nose-first, banked or deep, and still going down. 04 judges it where she is: in the water
       if (K.wet && K.unsafe && air.v.y <= 0) { judge = true; sunk = true; }
