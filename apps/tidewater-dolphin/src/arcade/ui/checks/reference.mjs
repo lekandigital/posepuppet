@@ -370,6 +370,7 @@ try {
   // the dropdown's glass deepens when it is pointed at and again when it is in use; left alone it is as it was
   const bendOf = (sel) => page.evaluate((sel) => parseFloat(document.querySelector(sel)?.dataset.bend ?? '0') || 0, sel);
   const pb = await page.locator('.rf-pill').boundingBox();
+  await page.waitForTimeout(400); // (the pointer crossed the pill on its way off the action: its glass is given its third of a second to be at rest)
   const pill0 = await bendOf('.rf-pill .vis');
   await page.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2); await page.waitForTimeout(500);
   const pillHover = await bendOf('.rf-pill .vis');

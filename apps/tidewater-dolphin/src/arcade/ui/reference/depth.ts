@@ -30,7 +30,8 @@ export function depth(host: HTMLElement, glass: HTMLElement, levels: { hover: nu
     const t = target();
     if (reduced()) { v = t; vel = 0; }
     else { vel += (DEPTH.stiffness * (t - v) - DEPTH.damping * vel) * dt; v += vel * dt; }
-    const done = Math.abs(t - v) < 0.003 && Math.abs(vel) < 0.03;
+    // (close enough that no pixel would change: it is then exactly at its target, so a piece left alone is exactly at rest within about a third of a second)
+    const done = Math.abs(t - v) < 0.02 && Math.abs(vel) < 0.2;
     if (done) { v = t; vel = 0; }
     write();
     raf = done || !glass.isConnected ? 0 : requestAnimationFrame(tick);
