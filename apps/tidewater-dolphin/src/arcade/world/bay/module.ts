@@ -188,13 +188,16 @@ export default defineModule({
     (arcade as unknown as { bay: BayApi }).bay = api;
 
     // ---- every frame
-    let sinceLights = 0, firstFrame = true;
+    let sinceLights = 0, frames = 0;
     k.registry.systems.add({
       id: 'bay', order: 35,
-      update(f) {
-        if (firstFrame) {
-          firstFrame = false;
-          // Every module is installed by now, and this system runs before 02's director (60).
+      // (`drive` is the first thing a frame does, before any module's `update`; among the modules' drives this one
+      // is before 02's director, which is at 60. The director sets the hour of the day itself in ITS drive, once,
+      // unless it has heard `world:time` by then.)
+      drive() {
+        frames++;
+        if (frames === 1) {
+          // Every module is installed by now.
           // (1) The day from the first frame. 02 publishes `current:day` when it composes an outing, which is a few
           // seconds into a visit: until then the world was Tidewater's own afternoon, and then it changed under the
           // player (seen 2026-12-21: full day on the lighthouse rail, a moonlit night two seconds after leaving it).
@@ -203,10 +206,17 @@ export default defineModule({
             try { const o = arcade.state(['outing']).outing as { conditions?: Day } | undefined; if (o && o.conditions && typeof o.conditions.hour === 'number') onDay(o.conditions); } catch { /* no such block: 02 is not in this build */ }
           }
           // (2) What the world is, said again. A mood shown at install was published before any later module listened;
-          // 02's director, hearing no `world:time`, then set the hour itself (never later than 17.4: a moonlit night
-          // asked for by name was lit as an evening). Said here, it is heard before the director's first frame.
+          // the director, hearing no `world:time`, then set the hour itself (never later than 17.4: a moonlit night
+          // asked for by name was lit as an over-exposed evening). Said here, it is heard before the director's drive.
           if (shown) { k.bus.emit('world:time', { hour: shown.hour }); k.bus.emit('world:weather', { sky: shown.sky, swell: shown.swell }); }
+        } else if (frames === 4 && mood && bw && Math.abs(app.settings.timeOfDay - mood.hour) > 0.01) {
+          // (3) Once, a few frames on: if something set the hour at its own first frame all the same, the mood is set
+          // again and said again. Only once: after this the hour is the player's to change in Tidewater's own Sky tab.
+          show(mood);
+          if (shown) k.bus.emit('world:time', { hour: shown.hour });
         }
+      },
+      update(f) {
         sinceLights += f.dt;
         if (sinceLights > 1.5) { sinceLights = 0; readLights(); if (markers) markers.update(); }
         const dolphin = app.playerMode === 'dolphin';

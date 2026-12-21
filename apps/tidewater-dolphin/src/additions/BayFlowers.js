@@ -7,8 +7,8 @@
 //   the keeper's flowers   a bed of heliconias and birds of paradise on the headland beside the
 //                          lighthouse, the nearest of them 14 to 22 m from the tower: an easy first
 //                          flight down from the rail
-//   the lee bed            five more where the breeze carries a monarch that leaves the rail and asks
-//                          nothing: about twenty metres downwind, a few metres below the rail
+//   the lee bed            five more where a monarch that leaves the rail in the default breeze comes down:
+//                          about forty metres downwind, ten metres below the rail
 //   the stand              five more plants within seven metres of the plant that was the nearest
 //                          flower to the lighthouse: several distinct plants within reach of one another
 //
@@ -55,10 +55,15 @@ const KIND = { heliconia: 13, strelitzia: 14 };
 const FADE = [ 85, 105 ];
 /** the gallery rail of the lighthouse model, in its own frame (read off lighthouse.glb; 05's lighthouse.ts holds the same) */
 const RAIL = { axisX: - 3.812, axisZ: - 0.008, r: 2.855, sides: 8, houseSide: 2, y: 14.15 };
-/** how a monarch leaves the rail with nothing asked of it (05's flight as measured in the page, 2026-12-21: after one
- *  beat it glides on its own heading at about 2.7 m/s while the breeze carries it; three and a half seconds on it is
- *  20 m from its perch): where the lee bed is looked for */
-const DRIFT = { seconds: 3.6, glide: 2.7 };
+/** How a monarch leaves the rail in a breeze it cannot fly against (05's flight as measured in the page on 2026-12-21,
+ *  tools/playtest/policies/bay-firstflight.mjs; the figures are its, rounded):
+ *    - one beat and nothing asked: it glides on its own heading at about 2.7 m/s while the breeze carries it, and the
+ *      air rising over the headland lifts it: 3.2 s on it is 20 m away and 6 m ABOVE the rail;
+ *    - turned back into the breeze with its wings working and its nose down it flies at its cruise (4.5 m/s), so it
+ *      still goes backwards over the ground at the breeze's speed less that, coming down about 1.6 m/s;
+ *    - it holds where that descent has brought it to a few metres over the ground (seen at 3 to 8 m, 40 m downwind of
+ *      the tower, for as long as it was watched). That is where the lee bed is put. */
+const DRIFT = { seconds: 3.2, glide: 2.7, lift: 6, cruise: 4.5, sink: 1.6, over: 4 };
 /** The game's breeze where the scenery is placed: the ocean's local wave system's own wind (vendored OceanFFT.js: 7 m/s
  *  from 25 degrees by default; the sea presets change its speed, never its direction). The scenery is placed BEFORE the
  *  ocean is made and before the UI writes G.windDir, so the uniform cannot be read here: the ocean's own figures are
@@ -228,24 +233,34 @@ export function placeHeadlandFlowers( L, def ) {
 		const fx = Math.sin( bearing ), fz = Math.cos( bearing );
 		const ux = wind.x, uz = wind.z; // downwind
 		const perch = { x: tower.x + fx * RAIL.r * s0, z: tower.z + fz * RAIL.r * s0 };
-		const cx = perch.x + ( ux * ws + fx * DRIFT.glide ) * DRIFT.seconds, cz = perch.z + ( uz * ws + fz * DRIFT.glide ) * DRIFT.seconds;
 		const railY = lh.y + RAIL.y * s0;
+		// where it is when it first answers: carried by the breeze, gliding on its heading, lifted
+		let px = perch.x + ( ux * ws + fx * DRIFT.glide ) * DRIFT.seconds, pz = perch.z + ( uz * ws + fz * DRIFT.glide ) * DRIFT.seconds, py = railY + DRIFT.lift;
+		// then backwards over the ground and down, until it is a few metres over the ground (or over the sea: no bed)
+		const back = Math.max( ws - DRIFT.cruise, 0.5 );
+		let down = null;
+		for ( let t = 0; t < 40; t += 0.25 ) {
+
+			const x = px + ux * back * t, z = pz + uz * back * t, y = py - DRIFT.sink * t;
+			const h = T.heightAt( x, z );
+			if ( y <= Math.max( h, 0 ) + DRIFT.over ) { down = h > 2.2 ? { x, z } : null; break; }
+
+		}
+
 		const fits = ( x, z, r ) => {
 
 			const h = ground( x, z );
 			if ( h === null || ! free( x, z, r ) ) return null;
-			if ( Math.hypot( x - tower.x, z - tower.z ) < first.d + 2.5 ) return null;
-			// a few metres under the rail: a glide down with the wind, not a cliff and not a climb
-			return railY - h > 1 && railY - h < 14 ? h : null;
+			return Math.hypot( x - tower.x, z - tower.z ) < first.d + 2.5 ? null : h;
 
 		};
-		search: for ( const along of [ 0, 2.5, - 2.5, 5, 7.5 ] ) for ( const across of [ 0, 3, - 3, 6, - 6 ] ) {
+		if ( down ) search: for ( const along of [ 0, - 2.5, 2.5, - 5, 5, - 7.5 ] ) for ( const across of [ 0, 3, - 3, 6, - 6 ] ) {
 
-			const x = cx + ux * along - uz * across, z = cz + uz * along + ux * across;
+			const x = down.x + ux * along - uz * across, z = down.z + uz * along + ux * across;
 			const h = fits( x, z, 0.9 );
 			if ( h === null ) continue;
 			lee.push( plant( 'heliconia', x, z, h, 1.02 ) );
-			leeAt = { x, z, fromTowerM: Math.hypot( x - tower.x, z - tower.z ), belowRailM: railY - h, driftsTo: { x: cx, z: cz } };
+			leeAt = { x, z, fromTowerM: Math.hypot( x - tower.x, z - tower.z ), belowRailM: railY - h, comesDownAt: down };
 			break search;
 
 		}
