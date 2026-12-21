@@ -329,6 +329,8 @@ export class SceneryAdditions {
 		this.attached = false;
 		this._pending = []; // meshes waiting for attach() (lazy)
 		this.models = new Map();
+		/** where the swimmer is, when it is not where the camera is (set each frame by the bay layer; null: the camera) */
+		this.threat = null;
 		this.provenance = null; // public/models/additions/manifest.json (loaded in load())
 		// ---- placement (CPU, deterministic, before anything loads: the fields and the records exist
 		// from here on so the dolphin's world sampler can be built on them)
@@ -1008,7 +1010,7 @@ export class SceneryAdditions {
 	loaded( id ) {
 
 		const c = this.categories.get( id );
-		return !! c && ( c.models.some( ( mi ) => mi.model.ready ) || c.swimmers.some( ( sw ) => sw.ready ) || !! ( c.scan && c.scan.ready ) || !! ( c.flowers && c.flowers.ready ) );
+		return !! c && ( c.models.some( ( mi ) => mi.model.ready ) || c.swimmers.some( ( sw ) => sw.ready ) || !! ( c.scan && c.scan.ready ) || !! ( c.flowers && c.flowers.ready ) || c.fish.length > 0 );
 
 	}
 
@@ -1093,6 +1095,10 @@ export class SceneryAdditions {
 
 	update( dt, camera ) {
 
+		// (08: the fish part round the SWIMMER, not round the camera six metres behind it: `threat`, when the bay
+		// layer has set one, is where the dolphin is while the dolphin is the player; the vendored schools take one
+		// point to flee from and to be drawn round)
+		const at = this.threat || camera.position;
 		for ( const c of this.categories.values() ) {
 
 			if ( ! c.group.visible ) continue;
@@ -1102,7 +1108,7 @@ export class SceneryAdditions {
 			if ( c.flowers ) c.flowers.update( camera );
 			for ( const f of c.fish ) {
 
-				f.update( dt, camera.position );
+				f.update( dt, at );
 				if ( f.mesh.visible ) {
 
 					f.cull( camera );

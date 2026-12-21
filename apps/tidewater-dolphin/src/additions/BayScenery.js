@@ -18,6 +18,7 @@
 //                  pieces of the rest in the sand under it. The way down the colonnade goes under it
 //   wreckGarden    beside the sunken skiff in the east meadow: the statue and the column drums she
 //                  was carrying when she went down
+//   shoal          a ball of silversides to seaward of the stack (Tidewater's own fish)
 //   headlandFlowers  flowers by the lighthouse and at the hill's stand, for 05's butterfly: not imported
 //                  models but more of Tidewater's own plants (BayFlowers.js)
 //
@@ -431,7 +432,46 @@ export function placeWreckGarden( L, def, sizes ) {
 
 }
 
-// (the fifth is not made of imported models: more of Tidewater's own flowering plants, BayFlowers.js)
+// ---------------------------------------------------------------- the shoal
+
+// A ball of silversides with jacks working it, in open water to seaward of the stack: Tidewater's
+// own fish (SiteFish), nothing imported. The birds that dive on it are the bay layer's
+// (src/arcade/world/bay/BayLife.js): more of Tidewater's own terns, given a lane over it.
+export const SHOAL_CATEGORY = {
+	id: 'shoal', label: 'The shoal', seed: 0x5A0A1,
+	tooltip: 'A ball of silversides with jacks working it, in open water to seaward of the sea stack (Tidewater\'s own fish).',
+	rationale: 'Something half-seen offshore: terns diving where the fish are is how a swimmer, or a bird, finds them.',
+};
+
+export function placeShoal( L, def ) {
+
+	const T = L.app.terrainData;
+	const S = L.placed.seaStack && L.placed.seaStack.stack;
+	const from = S || { x: 122, z: 214 };
+	// 70 to 110 m off the stack, to seaward and away from the bay's axis: the first bearing with 7 to 14 m over bare sand all round
+	for ( const d of [ 84, 96, 72, 108 ] ) for ( const deg of [ 20, 35, 5, 50, - 10, 65 ] ) {
+
+		const a = deg * Math.PI / 180;
+		const x = from.x + Math.sin( a ) * d, z = from.z + Math.cos( a ) * d;
+		let ok = true;
+		for ( const [ ox, oz ] of [ [ 0, 0 ], [ 14, 0 ], [ - 14, 0 ], [ 0, 14 ], [ 0, - 14 ] ] ) { const g = sand( L, x + ox, z + oz ); if ( g === null || - g < 7 || - g > 14 ) ok = false; }
+		if ( ! ok ) continue;
+		const fish = [ { id: 'shoalFish', seed: def.seed, center: [ x, z ], radius: 26, anchors: [ [ x, z ], [ x + 6, z - 4 ], [ x - 5, z + 5 ] ], groups: [
+			[ 'silverside', 170, { x, z, r: 14, band: [ 6, 15 ] } ],
+			[ 'silverside', 90, { x: x + 7, z: z - 5, r: 12, band: [ 6, 15 ] } ],
+			[ 'jack', 7, { x, z, r: 20, band: [ 6, 15 ] } ],
+			[ 'barracuda', 1, { x: x - 6, z: z + 6, r: 18, band: [ 6, 15 ] } ],
+		] } ];
+		return { models: {}, fish, shoal: { x, z, depth: - T.heightAt( x, z ) } };
+
+	}
+
+	return { models: {}, shoal: null };
+
+}
+
+// (two that are not made of imported models: Tidewater's own fish, and more of its own flowering plants, BayFlowers.js)
+BAY_CATEGORIES.push( SHOAL_CATEGORY );
 BAY_CATEGORIES.push( FLOWERS_CATEGORY );
 
 export const BAY_PLACERS = {
@@ -439,5 +479,6 @@ export const BAY_PLACERS = {
 	drownedBridge: placeDrownedBridge,
 	fallenRoof: placeFallenRoof,
 	wreckGarden: placeWreckGarden,
+	shoal: placeShoal,
 	headlandFlowers: placeHeadlandFlowers,
 };

@@ -29,10 +29,11 @@ Add them to the page URL: `http://127.0.0.1:5201/?open&date=2026-12-25`. The pla
 | `bayMood` | noon | evening | haze | overcast | moonlit | 08-bay | Show the bay in one of its moods whatever the day is: the hour, cloud, haze, sea and light under water that go with it (pictures and tests; without it the day is 02's, and without 02 the world is as Tidewater has it). |
 | `bayStart` | lighthouse | bridge | colonnade | stack | garden | bowl | <x>,<z>[,<heading in degrees>] | 08-bay | Start the dolphin somewhere else in the bay: bayStart=lighthouse is the water below the lighthouse, where the first exploration route begins; the other names are open water squarely off that place (demonstrations and route tests). |
 | `bayTune` | <figure>:<number>,… | 08-bay | Replace figures of the mood for one visit, e.g. bayTune=exposure:1.3,moon:4,clouds:0.9 (setting a look by eye without a new build). |
+| `bayWhale` | inshore | offshore | 08-bay | Put the humpback on her loop through the bay (inshore: her day) or on the one off its mouth (offshore) whatever the calendar says (tests). |
 | `persona` | newcomer | regular | chaser | lazy | seated | tired | erratic | 09-lab | The synthetic player the harness is running as (recorded with the run; the game may show it in development). |
 | `noAudio` | nothing (present or absent) | host | No sound at all: Tidewater's soundscape is not created, and the sound seam stays silent. |
 
-23 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/world/bay/bay.flags.ts`.
+24 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/world/bay/bay.flags.ts`.
 
 The Checkpoint 10 app has flags of its own that are not the arcade layer's (`noDolphin`, `noClouds`, `fly`, `scale`,
 `bench`, …); they are in `apps/tidewater-dolphin/README.md`.

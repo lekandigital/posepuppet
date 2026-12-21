@@ -36,6 +36,8 @@ import { surveyBay, type AdditionsLike, type Lamp, type TerrainLike } from './si
 import { layRoute, namedStarts, type BayRoute } from './route';
 import { moodByName, moodFor, tune, weekLights, type Day, type Mood } from './moods';
 import { BayWorld } from './BayWorld.js';
+import { BayLife } from './BayLife.js';
+import { BayMarkers, PALETTE } from './BayMarkers.js';
 
 /** what other owners reach through arcade.bay */
 export interface BayApi {
@@ -54,6 +56,8 @@ export interface BayApi {
   lights(): { lamp: boolean; lanterns: boolean };
   /** set the day by hand (a test, a demonstration): the same as hearing 02's current:day */
   setDay(day: Day | null): void;
+  /** the colours of the bay's marks and lights (linear RGB), for anything that should agree with them: `current` is offered to 02's own light */
+  palette: Record<string, number[] | number>;
 }
 
 interface Host {
@@ -63,6 +67,13 @@ interface Host {
   playerMode: string;
   settings: { timeOfDay: number };
   dolphin: { sim: { state: { x: number; y: number; z: number; yaw: number; pitch: number; roll: number; speed: number; wvx: number; wvy: number; wvz: number } }; rig?: { snap(): void } } | null;
+}
+
+interface BayLifeLike {
+  setTier(tier: number): void;
+  setWhaleDay(inshore: boolean | null): void;
+  update(dt: number, camera: unknown, player: unknown, dolphin: boolean): void;
+  state(): Record<string, unknown>;
 }
 
 interface BayWorldLike {
@@ -77,7 +88,7 @@ const r1 = (v: number): number => Math.round(v * 10) / 10;
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 
 /** made behind the loading screen (preload), used by install */
-let built: { world: BayWorldLike | null; sites: BaySites; lamp: Lamp | null } | null = null;
+let built: { world: BayWorldLike | null; markers: { update(): void; restyled: Record<string, number> } | null; sites: BaySites; lamp: Lamp | null } | null = null;
 
 export default defineModule({
   id: 'bay',
@@ -88,15 +99,18 @@ export default defineModule({
     let w: BayWorldLike | null = null;
     // (scenery is never allowed to stop the game loading)
     try { w = new BayWorld(world, { sites, lamp }) as unknown as BayWorldLike; } catch (e) { console.warn('[bay] its lights and buoys were not built', e); }
-    built = { world: w, sites, lamp };
+    // the look of the kernel's markers (its pool was built by the world module, which preloads before this one)
+    let mk: { update(): void; restyled: Record<string, number> } | null = null;
+    try { mk = new BayMarkers(world) as unknown as { update(): void; restyled: Record<string, number> }; } catch (e) { console.warn('[bay] the markers keep their plain look', e); }
+    built = { world: w, markers: mk, sites, lamp };
   },
   install(k, a) {
     const arcade = a as Arcade;
     const app = arcade.app as unknown as Host;
     const T = app.terrainData;
-    if (!built) { const s = surveyBay({ additions: app.additions, terrain: T, pier: WORLD.pier, dock: WORLD.boatDock.position }); built = { world: null, sites: s.sites, lamp: s.lamp }; }
+    if (!built) { const s = surveyBay({ additions: app.additions, terrain: T, pier: WORLD.pier, dock: WORLD.boatDock.position }); built = { world: null, markers: null, sites: s.sites, lamp: s.lamp }; }
     const { sites, lamp } = built;
-    const bw = built.world;
+    const bw = built.world, markers = built.markers;
     const route = layRoute(sites, lamp, (x, z) => -T.heightAt(x, z));
     const starts = namedStarts(sites, route, (x, z) => -T.heightAt(x, z));
 
@@ -118,6 +132,16 @@ export default defineModule({
     // (02 says when a mark is passed; the record already holds it, so this only makes the answer prompt)
     k.bus.on('tide:lighthouse', readLights);
     k.bus.on('tide:harbour', readLights);
+
+    // ---- the animals that notice (they need the game's own wildlife, which exists by now)
+    let life: BayLifeLike | null = null;
+    try {
+      life = new BayLife(app, { sites, clock: k.clock, emit: (what: string, x: number, z: number) => k.bus.emit('world:appearance', { what, x: r1(x), z: r1(z) }) }) as unknown as BayLifeLike;
+    } catch (e) { console.warn('[bay] its animals were not set up', e); }
+    k.bus.on('surge:tier', (d) => { if (life) life.setTier(d.tier); });
+    // the humpback's day, by hand (?bayWhale=inshore|offshore); else 02's calendar says, below
+    const whaleFlag = k.flags.get('bayWhale');
+    if (life && (whaleFlag === 'inshore' || whaleFlag === 'offshore')) life.setWhaleDay(whaleFlag === 'inshore');
 
     // ---- the day: 02's, when there is one; else a mood asked for by name; else the world is left as Tidewater has it
     let mood: Mood | null = null;
@@ -144,7 +168,11 @@ export default defineModule({
     const named = k.flags.get('bayMood');
     if (named) { const m = moodByName(named); if (m) show(m); else console.warn(`[bay] ?bayMood=${named}: no such mood (noon, evening, haze, overcast, moonlit)`); }
     // 02's day, heard as it is published; and the last one already on the bus, if 02 spoke before this module listened
-    const onDay = (d: unknown): void => { if (!named && d && typeof (d as Day).hour === 'number') setDay(d as Day); };
+    const onDay = (d: unknown): void => {
+      if (!d || typeof (d as Day).hour !== 'number') return;
+      if (!named) setDay(d as Day);
+      if (life && !whaleFlag && typeof (d as Day).whale === 'boolean') life.setWhaleDay(!!(d as Day).whale);
+    };
     (k.bus as unknown as { on(t: string, fn: (d: unknown) => void): void }).on('current:day', onDay);
     for (const e of k.bus.recent(256)) if ((e.type as string) === 'current:day') onDay(e.data);
 
@@ -154,6 +182,7 @@ export default defineModule({
       world: () => (shown ? { ...shown, night: r2(G.night.value) } : null),
       lights: () => ({ ...lights }),
       setDay,
+      palette: PALETTE as unknown as Record<string, number[] | number>,
     };
     (arcade as unknown as { bay: BayApi }).bay = api;
 
@@ -163,8 +192,10 @@ export default defineModule({
       id: 'bay', order: 35,
       update(f) {
         sinceLights += f.dt;
-        if (sinceLights > 1.5) { sinceLights = 0; readLights(); }
-        if (bw) bw.update(f.dt, app.camera, f.player, app.playerMode === 'dolphin');
+        if (sinceLights > 1.5) { sinceLights = 0; readLights(); if (markers) markers.update(); }
+        const dolphin = app.playerMode === 'dolphin';
+        if (bw) bw.update(f.dt, app.camera, f.player, dolphin);
+        if (life) life.update(f.dt, app.camera, app.dolphin ? { ...f.player, yaw: app.dolphin.sim.state.yaw } : f.player, dolphin);
       },
     });
 
@@ -176,6 +207,7 @@ export default defineModule({
       lamp: lights.lamp, lanterns: lights.lanterns, weekMin: r1(arcade.progress.thisWeek().activeSec / 60),
       living: bw ? bw.living : 0, sites: Object.keys(sites).length, route: route ? route.legs.length : 0,
     }));
+    k.registry.state.add('bayLife', () => (life ? life.state() : null));
     k.registry.state.add('bayMap', () => ({
       places: k.registry.places.list.map((p) => { const q = k.registry.places.pos(p); return { id: p.id, name: p.name, chapter: p.chapter ?? null, r: p.radius, x: q ? r1(q.x) : null, y: q ? r1(q.y) : null, z: q ? r1(q.z) : null, moves: !!p.follow }; }),
       sites, lamp, route, starts,
