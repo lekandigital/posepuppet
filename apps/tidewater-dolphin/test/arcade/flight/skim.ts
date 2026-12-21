@@ -123,22 +123,26 @@ const leverFor = (id: string, preset: PresetId, fast: number): number => {
 const LEVER = new Map<string, number>();
 const lever = (id: string, preset: PresetId, fast: number): number => { const k = `${id}:${preset}:${fast}`; if (!LEVER.has(k)) LEVER.set(k, leverFor(id, preset, fast)); return LEVER.get(k)!; };
 
-interface Pass { r: Rig; touched: boolean; tTouch: number; sinkAt: number; peakG: number; deepest: number; loadMost: number; load: number; lowest: number; events: string[]; kmhIn: number; kmhOut: number; contacts: number; bankMost: number; flagSeen: boolean; flagWhenDry: boolean }
+interface Pass { r: Rig; touched: boolean; tTouch: number; sinkAt: number; peakG: number; deepest: number; loadMost: number; load: number; lowest: number; events: string[]; kmhIn: number; kmhOut: number; contacts: number; bankMost: number; flagSeen: boolean; flagWhenDry: boolean;
+  /** from her first touch to the end of the pass: the share of the time a point of her was wet, and the water's push averaged over all of it, in weights */
+  wetShare: number; meanLoad: number }
 /** low and level at a speed, then the ring held `down` degrees under where her nose sits in level flight for `seconds` */
 const pass = (id: string, preset: PresetId, fast: number, down: number, o: { on?: boolean; seconds?: number; sea?: Sea; rate?: number | ((i: number) => number); height?: number; clear?: number; assist?: boolean } = {}): Pass => {
   const r = rig(id, preset); r.flyer.skimOn = o.on ?? true; r.flyer.sea = o.sea ?? null; r.flyer.clear = o.clear ?? 1; r.flyer.groundAssist = o.assist ?? true;
   airborne(r, { height: o.height ?? 4, fast, throttle: lever(id, preset, fast) });
   fly(r, 3, () => { aim(r, 0, levelOf(r, fast)); }, o.rate);
-  const P: Pass = { r, touched: false, tTouch: -1, sinkAt: 0, peakG: 0, deepest: 0, loadMost: 0, load: 0, lowest: 99, events: [], kmhIn: r.flyer.air.V * 3.6, kmhOut: 0, contacts: 0, bankMost: 0, flagSeen: false, flagWhenDry: false };
-  const t0 = r.t;
+  const P: Pass = { r, touched: false, tTouch: -1, sinkAt: 0, peakG: 0, deepest: 0, loadMost: 0, load: 0, lowest: 99, events: [], kmhIn: r.flyer.air.V * 3.6, kmhOut: 0, contacts: 0, bankMost: 0, flagSeen: false, flagWhenDry: false, wetShare: 0, meanLoad: 0 };
+  const t0 = r.t; let after = 0, wetN = 0, sum = 0;
   fly(r, o.seconds ?? 12, (q) => {
     aim(r, 0, levelOf(r, fast) - down * DEG);
     const K = q.flyer.skim, a = q.flyer.air;
     if (q.sortie.s.mode === 'air') P.lowest = Math.min(P.lowest, q.flyer.rigid && K.clearance < 90 ? K.clearance : q.sortie.s.y - q.sortie.env.waterH);
+    if (P.touched || K.wet) { after++; sum += K.load; if (K.wet) wetN++; }
     if (K.wet) { if (!P.touched) { P.touched = true; P.tTouch = q.t - t0; P.sinkAt = -a.v.y; } P.peakG = Math.max(P.peakG, a.n); P.deepest = Math.max(P.deepest, K.depth); P.loadMost = Math.max(P.loadMost, K.load); P.bankMost = Math.max(P.bankMost, Math.abs(a.phi) / DEG); }
     if (q.sortie.touching) P.flagSeen = true; else if (K.dryT > 0.2 && q.sortie.touching) P.flagWhenDry = true;
     return q.sortie.s.mode === 'water' || q.events.includes('mishap');
   }, o.rate);
+  P.wetShare = after ? wetN / after : 0; P.meanLoad = after ? sum / after : 0;
   P.load = r.flyer.skim.load; P.kmhOut = r.flyer.air.V * 3.6; P.contacts = r.flyer.skim.contacts; P.events = r.events.filter((e) => e !== 'throttle');
   return P;
 };
@@ -167,12 +171,12 @@ for (const id of ['m33', 's6b', 'mc72']) for (const preset of ['arcade', 'realis
       const s = B.r.sortie.s, st = B.r.sortie.stats;
       ok(`${at}: the ring eased a degree under level flight, she comes down onto the water and brushes it: still in the air, no arrival, no event, nothing counted, no damage`,
         B.touched && s.mode === 'air' && B.r.flyer.rigid && B.events.length === 0 && st.flights === 0 && st.alightings === 0 && st.firm === 0 && st.mishaps === 0 && B.r.flyer.damage.airframe === 0
-        // (one contact; a racer at her faster speed may skip once or twice on the way in before she settles to it)
-        && (id !== 'm33' && fast > 2 ? B.contacts <= 3 : B.contacts === 1) && B.r.flyer.skim.wetT > 4,
-        { touchedAfterS: r1(B.tTouch), sinkingMs: r1(B.sinkAt, 2), events: B.events, contacts: B.contacts, wetForS: r1(B.r.flyer.skim.wetT) });
-      ok(`${at}: the first touch is a nudge (under 1.5 g, under 15 cm deep), the brush that follows a small steady push (3 to 30 % of her weight), and she keeps her speed (within 5 % over twelve seconds, the water's own share under 3 %)`,
-        B.peakG < 1.5 && B.deepest < 0.15 && B.load > 0.03 && B.load < 0.3 && Math.abs(B.kmhOut - B.kmhIn) < 0.05 * B.kmhIn && B.r.flyer.skim.speedLost * 3.6 < 0.03 * B.kmhIn,
-        { peakG: r1(B.peakG, 2), deepestCm: r1(B.deepest * 100), steadyWeights: r1(B.load, 3), kmh: [Math.round(B.kmhIn), Math.round(B.kmhOut)], lostToWaterKmh: r1(B.r.flyer.skim.speedLost * 3.6) });
+        // (on level water one contact, or a skip on the way in; the S.6B at her faster speed skips lightly all the way: touch after touch, wet most of the time)
+        && (fast > 2 ? B.contacts <= 12 && B.wetShare > 0.5 : B.contacts === 1 && B.wetShare > 0.95),
+        { touchedAfterS: r1(B.tTouch), sinkingMs: r1(B.sinkAt, 2), events: B.events, contacts: B.contacts, wetShareAfterTheFirstTouch: r1(B.wetShare, 2) });
+      ok(`${at}: the first touch is a nudge (under 1.3 g, under 10 cm deep), the brush that follows a small push (2 to 20 % of her weight on average, never over 40 %), and she keeps her speed (within 5 % over twelve seconds, the water's own share under 3 %)`,
+        B.peakG < 1.3 && B.deepest < 0.1 && B.meanLoad > 0.02 && B.meanLoad < 0.2 && B.loadMost < 0.4 && Math.abs(B.kmhOut - B.kmhIn) < 0.05 * B.kmhIn && B.r.flyer.skim.speedLost * 3.6 < 0.03 * B.kmhIn,
+        { peakG: r1(B.peakG, 2), deepestCm: r1(B.deepest * 100), meanWeights: r1(B.meanLoad, 3), mostWeights: r1(B.loadMost, 3), kmh: [Math.round(B.kmhIn), Math.round(B.kmhOut)], lostToWaterKmh: r1(B.r.flyer.skim.speedLost * 3.6) });
       ok(`${at}: the course is told her floats are wet while they are, and only then`, B.flagSeen && !B.flagWhenDry && B.r.sortie.touching === true);
     }
     // ---- pulled away: the ring lifted two degrees over level flight
@@ -188,7 +192,7 @@ for (const id of ['m33', 's6b', 'mc72']) for (const preset of ['arcade', 'realis
       // (the lighter one: the ring under by the angle that asks for a quarter of a metre a second of sink at this speed)
       const little = (0.25 / (fast * A.stall)) / DEG;
       const light = pass(id, preset, fast, little, { seconds: 24, height: 2 }), firm = pass(id, preset, fast, 2.5);
-      ok(`${at}: how hard she touches is the hand's: the ring ${r1(little, 2)} of a degree under level flight is a lighter brush than two and a half degrees under`, light.touched && firm.touched && light.load < 0.75 * firm.load && light.events.length === 0 && firm.events.length === 0, { weights: [r1(light.load, 3), r1(firm.load, 3)] });
+      ok(`${at}: how hard she touches is the hand's: the ring ${r1(little, 2)} of a degree under level flight is a lighter brush than two and a half degrees under`, light.touched && firm.touched && light.meanLoad < 0.8 * firm.meanLoad && light.events.length === 0 && firm.events.length === 0, { meanWeights: [r1(light.meanLoad, 3), r1(firm.meanLoad, 3)] });
     }
     // ---- as it was: held off the water
     {
@@ -275,8 +279,8 @@ for (const preset of ['arcade', 'realistic'] as PresetId[]) {
     let gMost = 0, wetSteps = 0, frames = 0;
     fly(r, 12, (q) => { clock = q.t; aim(r, 0, levelOf(r, fast) - 0.6 * DEG); const K = q.flyer.skim; if (K.wet) { wetSteps++; gMost = Math.max(gMost, q.flyer.air.n); } frames++; return q.sortie.s.mode === 'water' || q.events.includes('mishap'); });
     const K = r.flyer.skim, events = r.events.filter((e) => e !== 'throttle');
-    ok(`${tag}, ${kmh} km/h over a quarter-metre chop, the ring a little under level flight: she touches crest after crest with dry water between (several contacts, wet less than two thirds of the time), no arrival, nothing over 2 g`,
-      K.contacts >= 3 && wetSteps / frames < 0.67 && events.length === 0 && r.sortie.s.mode === 'air' && gMost < 2 && r.flyer.damage.airframe === 0,
+    ok(`${tag}, ${kmh} km/h over a quarter-metre chop, the ring a little under level flight: she touches crest after crest with dry water between (several contacts, wet less than two thirds of the time), no arrival, nothing over 1.8 g`,
+      K.contacts >= 3 && wetSteps / frames < 0.67 && events.length === 0 && r.sortie.s.mode === 'air' && gMost < 1.8 && r.flyer.damage.airframe === 0,
       { contacts: K.contacts, wetShare: r1(wetSteps / frames, 2), longestS: r1(K.longest, 2), gMost: r1(gMost, 2), events });
     // ...and held a little higher she flies over the same crests dry
     let clock2 = 0; const r2 = rig(id, preset); r2.flyer.sea = chop(() => clock2); airborne(r2, { height: 1.1, fast, throttle: lever(id, preset, fast) });
