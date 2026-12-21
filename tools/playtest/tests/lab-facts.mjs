@@ -1,9 +1,14 @@
 #!/usr/bin/env node
 // Planted cases for the lab's own readings of a run (lib/facts.mjs). Each case here is a mistake the lab has made
 // once, or a fault it must not let through: a made-up run goes in, and the requirement must come out met or not met.
-// No browser, no game, no files written.
+// No browser and no game. The skim cases write made-up records into a fresh temporary folder of their own (left there).
 //
 //   node tools/playtest/tests/lab-facts.mjs        exit 0 when every case reads as it should, 1 otherwise
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { factsFromRun, checkRequires } from '../lib/facts.mjs';
 
 let ok = 0, bad = 0;
@@ -56,6 +61,39 @@ check('touched, then 14 m off in clear water with no stone near: got away', met(
 const touchAndStay = deepRun([[0, 5, 6, 3, 4], [1, 5, 0.05, 1, 4, 1, true], [2, 5, 0.02, 1, 4, 2, true], [3, 5, 0.02, 1, 4, 3, true]]);
 check('touched and still touching at the end: did not get away', met('got-away', touchAndStay), false);
 check('a slow first contact is not a fast impact', met('fast-impact:7', touchThenAway), false);
+
+// ---- the skim (18 Flight): the lab's reading of a record 18's wt-trace.mjs wrote (policies/lab-skim.mjs --read=)
+// Made-up records in a fresh temporary folder of this test's own; nothing is flown.
+{
+  const tmp = mkdtempSync(join(tmpdir(), 'lab-skim-read-'));
+  const SKIM = fileURLToPath(new URL('../policies/lab-skim.mjs', import.meta.url));
+  const stats0 = { flights: 0, alightings: 0, firm: 0, mishaps: 0 };
+  const row = (what, o = {}) => ({ what, mode: 'air', kmh: 200, contacts: 0, damage: 0, bus: [], stats: stats0, ...o });
+  const pass = (name, o = {}, rows = null) => { const r = rows ?? [row('start'), row('graze:touch', { contacts: 1, bus: ['flight:skim:on'] }), row('end:' + name, { contacts: 3, bus: ['flight:skim:on', 'flight:skim:off'] })]; return { name, plane: 'm33', kmh: 200, low: -0.2, peakG: 1.9, most: 0.7, deepestCm: 20, rows: r, end: r.at(-1), ...o }; };
+  const record = (passes, o = {}) => ({ ok: true, errors: [], mishaps: 0, end: { mode: 'air' }, gameSeconds: 100, url: 'http://127.0.0.1:1/?bench', skim: { skimOn: true, seaPoints: 10, passes }, ...o });
+  let n = 0;
+  const reads = (which, rec) => { const d = join(tmp, String(++n)); mkdirSync(join(d, 'flight'), { recursive: true }); if (rec) writeFileSync(join(d, 'flight', 'result.json'), JSON.stringify(rec)); return spawnSync(process.execPath, [SKIM, which, join(d, 'read'), `--read=${join(d, 'flight')}`], { encoding: 'utf8' }).status; };
+  const dry = (name, o = {}) => pass(name, { low: 2.4, ...o }, [row('start'), row('near-miss:held'), row('end:' + name)]);
+  console.log('skim');
+  check('both passes touched and flew on: a pass', reads('skim', record([pass('pass200'), pass('pass280')])), 0);
+  check('a pass that never touched the water is a failure (a miss is not a skim)', reads('skim', record([pass('pass200'), dry('pass280')])), 1);
+  check('a craft:alight on the bus at one moment', reads('skim', record([pass('pass200'), pass('pass280', {}, [row('start'), row('brush:touch', { contacts: 1, bus: ['craft:alight'] }), row('end:pass280', { contacts: 1 })])])), 1);
+  check("04's stats moved (one firm alighting counted)", reads('skim', record([pass('pass200'), pass('pass280', {}, [row('start'), row('end:pass280', { contacts: 2, stats: { ...stats0, alightings: 1, firm: 1 } })])])), 1);
+  check('not flying at one named moment', reads('skim', record([pass('pass200', {}, [row('start'), row('brush:held', { contacts: 1, mode: 'water' }), row('end:pass200', { contacts: 1 })]), pass('pass280')])), 1);
+  check('2.7 g in a pass', reads('skim', record([pass('pass200', { peakG: 2.7 }), pass('pass280')])), 1);
+  check('damage at one moment', reads('skim', record([pass('pass200'), pass('pass280', {}, [row('start'), row('end:pass280', { contacts: 1, damage: 0.2 })])])), 1);
+  check('the second speed was never flown', reads('skim', record([pass('pass200')])), 1);
+  check('the build says its skim is off', reads('skim', record([pass('pass200'), pass('pass280')], { skim: { skimOn: false, passes: [pass('pass200'), pass('pass280')] } })), 1);
+  check('the layer as it was: no contact, keel never under 1.5 m', reads('without', record([dry('pass200'), dry('pass280')], { skim: { skimOn: false, passes: [dry('pass200'), dry('pass280')] } })), 0);
+  check('the layer as it was, but her keel came to 1.2 m', reads('without', record([], { skim: { skimOn: false, passes: [dry('pass200'), dry('pass280', { low: 1.2 })] } })), 1);
+  check('the layer as it was, but she touched', reads('without', record([], { skim: { skimOn: false, passes: [dry('pass200'), pass('pass280')] } })), 1);
+  const crash = pass('unsafe280', {}, [row('unsafe:met', { mode: 'wreck', damage: 1, bus: ['craft:mishap'], stats: { ...stats0, mishaps: 1 } })]);
+  check('a ten-degree dive ended in a mishap', reads('dive', record([pass('pass280'), crash], { ok: false, mishaps: 1 })), 0);
+  check('a ten-degree dive that flew on is a failure', reads('dive', record([pass('pass280'), pass('unsafe280')])), 1);
+  check('the dive was never flown', reads('dive', record([pass('pass280')])), 1);
+  check("18's script threw: not a verdict (exit 6)", reads('skim', { error: 'place refused (is ?flyHarness on?)', errors: [] }), 6);
+  check("18's script wrote no result: not a verdict (exit 6)", reads('skim', null), 6);
+}
 
 console.log(`\n${ok} of ${ok + bad} read as they should`);
 process.exit(bad ? 1 : 0);
