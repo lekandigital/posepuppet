@@ -99,22 +99,31 @@ def short_name(rec):
     return (rec.get('voice_name') or VOICES.get(rec['voice'], rec['voice'])).split(' - ')[0].strip()
 
 
-def trim_checked(x, db=-50, head=0.03, tail=0.2):
-    """trim() with more room for a quiet last syllable, and a note of how loud the loudest thing cut away was
-    (against the clip's peak): a first consonant or a soft ending that was cut would show here"""
+def trim_checked(x, db=-38, head=0.03, tail=0.18, least=0.04):
+    """trim() with a note of how loud the loudest thing cut away was (against the clip's peak): a first consonant
+    or a soft ending that was cut would show here. The clip runs from the first to the last stretch of at least
+    `least` seconds that stays within `db` of its loudest 10 ms, with `head` before and `tail` after.
+
+    Why a stretch and not a sample: every take from the service ends in a blip a few milliseconds long, about 25 dB
+    down, up to half a second after the last word. A trim that took the last loud sample for the end of the speech
+    cut nothing (two passes, r23 and r24/r25, each kept that half second: the music stayed down after the words
+    were over, and in the mix the line's last half second measured UNDER the bed)."""
     e = np.sqrt(signal.fftconvolve(x * x, np.ones(480) / 480, mode='same'))
     peak = float(np.max(e)) + 1e-12
-    idx = np.where(e > peak * 10 ** (db / 20))[0]
-    if not len(idx):
+    above = e > peak * 10 ** (db / 20)
+    # the stretches that stay above the floor, and of them the ones long enough to be speech
+    edges = np.flatnonzero(np.diff(np.concatenate(([0], above.astype(np.int8), [0]))))
+    runs = [(int(edges[i]), int(edges[i + 1])) for i in range(0, len(edges), 2) if edges[i + 1] - edges[i] >= int(least * SR)]
+    if not runs:
         return x, {'headCutDb': None, 'tailCutDb': None}
-    a, b = max(0, idx[0] - int(head * SR)), min(len(x), idx[-1] + int(tail * SR))
+    a, b = max(0, runs[0][0] - int(head * SR)), min(len(x), runs[-1][1] + int(tail * SR))
     cut = lambda seg: round(float(20 * np.log10(np.max(seg) / peak + 1e-12)), 1) if len(seg) else None  # noqa: E731
     y = np.array(x[a:b])
     k = int(0.01 * SR)
     y[:k] *= np.linspace(0, 1, k)
     kk = int(0.06 * SR)
     y[-kk:] *= np.linspace(1, 0, kk)
-    return y, {'headCutDb': cut(e[:a]), 'tailCutDb': cut(e[b:])}
+    return y, {'headCutDb': cut(e[:a]), 'tailCutDb': cut(e[b:]), 'secondsCutAtTheTail': round((len(x) - b) / SR, 2)}
 
 
 def transcribe(asr, x, tag):
@@ -138,19 +147,22 @@ def narrator_set(o, root, asr):
     if len(ids) != 1:
         raise SystemExit(f'REFUSED: the picked takes are of {len(ids)} voices ({sorted(ids)}). A narrator is one speaker.')
     takes, report = [], {}
-    process = lambda path: normalise(signal.sosfilt(signal.butter(2, 70, 'high', fs=SR, output='sos'), trim_checked(decode(path))[0]), -23, shot=True, peak_ceiling_db=-2)  # noqa: E731
+    # high-passed FIRST, then trimmed: the takes' tails carry rumble under 70 Hz that is louder than the breath after
+    # the words, and a trim that looked at the unfiltered take found no end to cut (the second pass, r24)
+    hp = lambda x: signal.sosfilt(signal.butter(2, 70, 'high', fs=SR, output='sos'), x)  # noqa: E731
+    process = lambda path: normalise(trim_checked(hp(decode(path)))[0], -23, shot=True, peak_ceiling_db=-2)  # noqa: E731
     # ---- what ships
     for cue in CUES:
         rec, folder = recs[cue], pick[cue]
         raw = decode(os.path.join(o.src, folder, rec['file']))
-        y, cut = trim_checked(raw)
-        x = normalise(signal.sosfilt(signal.butter(2, 70, 'high', fs=SR, output='sos'), y), -23, shot=True, peak_ceiling_db=-2)
+        y, cut = trim_checked(hp(raw))
+        x = normalise(y, -23, shot=True, peak_ceiling_db=-2)
         heard = transcribe(asr, x, cue) if asr is not None else None
         same = (words(heard) == words(rec['text'])) if heard is not None else None
         name, take = short_name(rec), folder.rsplit('-', 1)[-1]
         e = {'file': f'voice/{o.narrator}/{cue}.ogg', 'group': f'voice.{o.narrator}', 'class': 'voice', 'bus': 'voice', 'origin': 'generated',
              'when': f'narration read by the second narrator ("{o.narrator}"), which is off unless the player turns narration on and chooses it: see parts/voice.ts LINES', 'says': f'Spoken: "{rec["text"]}"',
-             'made': f'make/elevenlabs.py tts ({rec["at"]}) with the cue\'s direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: trimmed, high-passed at 70 Hz, levelled',
+             'made': f'make/elevenlabs.py tts ({rec["at"]}) with the cue\'s direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: high-passed at 70 Hz, trimmed, levelled',
              'source': f'ElevenLabs text to speech, model {rec["model"]}, the service\'s stock voice "{name}" ({rec["voice"]}), generated {rec["at"][:10]} on the account\'s {rec["plan"]} plan.',
              'licence': 'ElevenLabs output under the account\'s terms, in one of the service\'s own stock voices (Lekan, 2026-12-20: a voice authorized for this project). The Free plan asks for attribution: elevenlabs.io',
              'url': 'https://elevenlabs.io', 'author': f'ElevenLabs (synthetic voice "{name}")',

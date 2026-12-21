@@ -7,7 +7,7 @@
 import { ok, done } from '../_t';
 import { busLevels, DEFAULT_SETTINGS, narratorOf, NARRATORS, readSettings, type Narrator } from '../../../src/arcade/audio/mix';
 import type { SoundManifest } from '../../../src/arcade/audio/manifest';
-import { LINE_DUCK_S, LINE_GAP_S, lineId, LINES, NARRATOR_SETS, narratorsIn } from '../../../src/arcade/audio/parts/voice';
+import { FLAT_LINE_AFTER_S, LINE_DUCK_S, LINE_GAP_S, lineId, LINES, NARRATOR_SETS, narratorsIn } from '../../../src/arcade/audio/parts/voice';
 import { readManifest } from './_fakeaudio';
 import { makeRig, type Rig } from './_rig';
 
@@ -194,6 +194,20 @@ for (const n of NARRATORS as readonly Narrator[]) {
   const held = r.audio.core.isDucked('music');
   r.step(0.4);
   ok(`under the original's first line (${r.manifest.sounds['voice.start'].duration.toFixed(2)} s) the music is down for ${LINE_DUCK_S} s, as it always was`, held && !r.audio.core.isDucked('music'));
+}
+
+// ---- the line about a flat entry waits for the splash it is about
+{
+  const r = await makeRig({ voiceOn: true, narrator: 'naturalist' }, 'all', 7, { manifest: withFixtures });
+  r.step(0.5);
+  r.emit('outing:start', { length: 'swim', seed: 1, date: '2026-12-20' }); r.step(LINE_GAP_S + 1);
+  r.emit('entry', { kind: 'flat' });
+  const n = r.audio.heard.length;
+  r.emit('entry', { kind: 'flat' });
+  const h = r.audio.heard.slice(n).find((x) => x.id.startsWith('voice.'));
+  ok(`a second flat entry: the line is asked for in that call and begins ${FLAT_LINE_AFTER_S} s later, after the slap (it was said in the same instant, under it)`, !!h && h.id === 'voice.naturalist.flat' && Math.abs(h.lateMs - FLAT_LINE_AFTER_S * 1000) < 5 && r.audio.core.isDucked('music'), h ?? null);
+  r.step(FLAT_LINE_AFTER_S + r.manifest.sounds[lineId('naturalist', 'flat')].duration - 0.2);
+  ok('and the music is still down as that line ends', r.audio.core.isDucked('music'));
 }
 
 // ---- the recordings themselves, when the build has them

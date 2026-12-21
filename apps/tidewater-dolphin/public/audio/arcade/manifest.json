@@ -5155,20 +5155,21 @@
   "voice.naturalist.flat": {
    "author": "ElevenLabs (synthetic voice \"Lily\")",
    "bus": "voice",
-   "bytes": 23809,
+   "bytes": 23559,
    "class": "voice",
-   "duration": 2.6852,
+   "duration": 2.6784,
    "file": "voice/naturalist/flat.ogg",
    "group": "voice.naturalist",
    "licence": "ElevenLabs output under the account's terms, in one of the service's own stock voices (Lekan, 2026-12-20: a voice authorized for this project). The Free plan asks for attribution: elevenlabs.io",
-   "lufs": -23.01,
-   "made": "make/elevenlabs.py tts (2026-12-21T20:53:13Z) with the cue's direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: trimmed, high-passed at 70 Hz, levelled",
+   "lufs": -22.99,
+   "made": "make/elevenlabs.py tts (2026-12-21T20:53:13Z) with the cue's direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: high-passed at 70 Hz, trimmed, levelled",
    "meta": {
-    "headCutDb": -75.7,
+    "headCutDb": -80.2,
     "heardAs": "The sea laughed. So can you.",
     "imaginedAfter": " she said, almost deadpan, with the smallest smile.",
     "model": "eleven_multilingual_v2",
     "provisional": 1,
+    "secondsCutAtTheTail": 0.0,
     "seed": 20261220,
     "sent": "The sea laughed. <break time=\"0.5s\" /> So can you.",
     "settings": {
@@ -5185,35 +5186,37 @@
     "wordsMatch": 1
    },
    "origin": "generated",
-   "peak": -9.71,
+   "peak": -9.56,
    "says": "Spoken: \"The sea laughed. So can you.\"",
    "source": "ElevenLabs text to speech, model eleven_multilingual_v2, the service's stock voice \"Lily\" (pFZP5JQG7iQjIQuC4Bku), generated 2026-12-21 on the account's free plan.",
    "url": "https://elevenlabs.io",
    "when": "narration read by the second narrator (\"naturalist\"), which is off unless the player turns narration on and chooses it: see parts/voice.ts LINES",
    "rise": [
     [
-     0.0304,
-     0.0604,
-     0.0698
+     0.0225,
+     0.0536,
+     0.063
     ]
    ]
   },
   "voice.naturalist.glide": {
    "author": "ElevenLabs (synthetic voice \"Lily\")",
    "bus": "voice",
-   "bytes": 31782,
+   "bytes": 30945,
    "class": "voice",
-   "duration": 3.7616,
+   "duration": 3.6037,
    "file": "voice/naturalist/glide.ogg",
    "group": "voice.naturalist",
    "licence": "ElevenLabs output under the account's terms, in one of the service's own stock voices (Lekan, 2026-12-20: a voice authorized for this project). The Free plan asks for attribution: elevenlabs.io",
-   "lufs": -23.0,
-   "made": "make/elevenlabs.py tts (2026-12-20T16:14:49Z) with the cue's direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: trimmed, high-passed at 70 Hz, levelled",
+   "lufs": -22.98,
+   "made": "make/elevenlabs.py tts (2026-12-20T16:14:49Z) with the cue's direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: high-passed at 70 Hz, trimmed, levelled",
    "meta": {
+    "headCutDb": -77.8,
     "heardAs": "Home is this way. Let the bay carry you.",
     "imaginedAfter": " she said gently, and then left the sea to itself.",
     "model": "eleven_multilingual_v2",
     "provisional": 1,
+    "secondsCutAtTheTail": 0.15,
     "seed": 20261220,
     "sent": "Home is this way. <break time=\"0.45s\" /> Let the bay carry you.",
     "settings": {
@@ -5223,6 +5226,7 @@
      "style": 0.18,
      "use_speaker_boost": true
     },
+    "tailCutDb": -19.9,
     "take": "take1",
     "text": "Home is this way. Let the bay carry you.",
     "voice": "Lily",
@@ -5230,36 +5234,37 @@
     "wordsMatch": 1
    },
    "origin": "generated",
-   "peak": -9.06,
+   "peak": -8.7,
    "says": "Spoken: \"Home is this way. Let the bay carry you.\"",
    "source": "ElevenLabs text to speech, model eleven_multilingual_v2, the service's stock voice \"Lily\" (pFZP5JQG7iQjIQuC4Bku), generated 2026-12-20 on the account's free plan.",
    "url": "https://elevenlabs.io",
    "when": "narration read by the second narrator (\"naturalist\"), which is off unless the player turns narration on and chooses it: see parts/voice.ts LINES",
    "rise": [
     [
-     0.0262,
-     0.0823,
-     0.1139
+     0.0217,
+     0.0792,
+     0.1095
     ]
    ]
   },
   "voice.naturalist.offer": {
    "author": "ElevenLabs (synthetic voice \"Lily\")",
    "bus": "voice",
-   "bytes": 18877,
+   "bytes": 17105,
    "class": "voice",
-   "duration": 2.0612,
+   "duration": 1.749,
    "file": "voice/naturalist/offer.ogg",
    "group": "voice.naturalist",
    "licence": "ElevenLabs output under the account's terms, in one of the service's own stock voices (Lekan, 2026-12-20: a voice authorized for this project). The Free plan asks for attribution: elevenlabs.io",
-   "lufs": -22.99,
-   "made": "make/elevenlabs.py tts (2026-12-21T21:01:44Z) with the cue's direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: trimmed, high-passed at 70 Hz, levelled",
+   "lufs": -23.03,
+   "made": "make/elevenlabs.py tts (2026-12-21T21:01:44Z) with the cue's direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: high-passed at 70 Hz, trimmed, levelled",
    "meta": {
-    "headCutDb": -69.7,
+    "headCutDb": -71.0,
     "heardAs": "There is a line of light ahead.",
     "imaginedAfter": " she said, more quietly, as if she had only just made out what it was.",
     "model": "eleven_multilingual_v2",
     "provisional": 1,
+    "secondsCutAtTheTail": 0.29,
     "seed": 20261220,
     "sent": "There is a line of light ahead.",
     "settings": {
@@ -5269,6 +5274,7 @@
      "style": 0.18,
      "use_speaker_boost": true
     },
+    "tailCutDb": -18.1,
     "take": "take2",
     "text": "There is a line of light ahead.",
     "voice": "Lily",
@@ -5276,36 +5282,37 @@
     "wordsMatch": 1
    },
    "origin": "generated",
-   "peak": -10.26,
+   "peak": -10.35,
    "says": "Spoken: \"There is a line of light ahead.\"",
    "source": "ElevenLabs text to speech, model eleven_multilingual_v2, the service's stock voice \"Lily\" (pFZP5JQG7iQjIQuC4Bku), generated 2026-12-21 on the account's free plan.",
    "url": "https://elevenlabs.io",
    "when": "narration read by the second narrator (\"naturalist\"), which is off unless the player turns narration on and chooses it: see parts/voice.ts LINES",
    "rise": [
     [
-     0.0315,
-     0.0624,
-     0.0863
+     0.0075,
+     0.0373,
+     0.0612
     ]
    ]
   },
   "voice.naturalist.peak": {
    "author": "ElevenLabs (synthetic voice \"Lily\")",
    "bus": "voice",
-   "bytes": 22148,
+   "bytes": 20970,
    "class": "voice",
-   "duration": 2.6898,
+   "duration": 2.3984,
    "file": "voice/naturalist/peak.ogg",
    "group": "voice.naturalist",
    "licence": "ElevenLabs output under the account's terms, in one of the service's own stock voices (Lekan, 2026-12-20: a voice authorized for this project). The Free plan asks for attribution: elevenlabs.io",
-   "lufs": -22.98,
-   "made": "make/elevenlabs.py tts (2026-12-21T20:53:11Z) with the cue's direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: trimmed, high-passed at 70 Hz, levelled",
+   "lufs": -23.01,
+   "made": "make/elevenlabs.py tts (2026-12-21T20:53:11Z) with the cue's direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: high-passed at 70 Hz, trimmed, levelled",
    "meta": {
-    "headCutDb": -57.1,
+    "headCutDb": -60.2,
     "heardAs": "The water is with you. Take it.",
     "imaginedAfter": " she said, the last two words almost in confidence.",
     "model": "eleven_multilingual_v2",
     "provisional": 1,
+    "secondsCutAtTheTail": 0.29,
     "seed": 20261220,
     "sent": "The water is with you. <break time=\"0.35s\" /> Take it.",
     "settings": {
@@ -5315,6 +5322,7 @@
      "style": 0.18,
      "use_speaker_boost": true
     },
+    "tailCutDb": -27.9,
     "take": "take1",
     "text": "The water is with you. Take it.",
     "voice": "Lily",
@@ -5322,36 +5330,37 @@
     "wordsMatch": 1
    },
    "origin": "generated",
-   "peak": -9.26,
+   "peak": -9.53,
    "says": "Spoken: \"The water is with you. Take it.\"",
    "source": "ElevenLabs text to speech, model eleven_multilingual_v2, the service's stock voice \"Lily\" (pFZP5JQG7iQjIQuC4Bku), generated 2026-12-21 on the account's free plan.",
    "url": "https://elevenlabs.io",
    "when": "narration read by the second narrator (\"naturalist\"), which is off unless the player turns narration on and chooses it: see parts/voice.ts LINES",
    "rise": [
     [
-     0.0264,
-     0.0409,
-     0.0411
+     0.021,
+     0.0369,
+     0.0371
     ]
    ]
   },
   "voice.naturalist.start": {
    "author": "ElevenLabs (synthetic voice \"Lily\")",
    "bus": "voice",
-   "bytes": 13748,
+   "bytes": 12019,
    "class": "voice",
-   "duration": 1.6285,
+   "duration": 1.2869,
    "file": "voice/naturalist/start.ogg",
    "group": "voice.naturalist",
    "licence": "ElevenLabs output under the account's terms, in one of the service's own stock voices (Lekan, 2026-12-20: a voice authorized for this project). The Free plan asks for attribution: elevenlabs.io",
-   "lufs": -22.94,
-   "made": "make/elevenlabs.py tts (2026-12-21T20:53:10Z) with the cue's direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: trimmed, high-passed at 70 Hz, levelled",
+   "lufs": -23.08,
+   "made": "make/elevenlabs.py tts (2026-12-21T20:53:10Z) with the cue's direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: high-passed at 70 Hz, trimmed, levelled",
    "meta": {
-    "headCutDb": -74.8,
+    "headCutDb": -80.0,
     "heardAs": "The current is waiting.",
     "imaginedAfter": " she said quietly, as if the two of them had been watching it for some time.",
     "model": "eleven_multilingual_v2",
     "provisional": 1,
+    "secondsCutAtTheTail": 0.33,
     "seed": 20261220,
     "sent": "The current is waiting.",
     "settings": {
@@ -5361,6 +5370,7 @@
      "style": 0.18,
      "use_speaker_boost": true
     },
+    "tailCutDb": -25.0,
     "take": "take1",
     "text": "The current is waiting.",
     "voice": "Lily",
@@ -5368,36 +5378,37 @@
     "wordsMatch": 1
    },
    "origin": "generated",
-   "peak": -6.85,
+   "peak": -7.26,
    "says": "Spoken: \"The current is waiting.\"",
    "source": "ElevenLabs text to speech, model eleven_multilingual_v2, the service's stock voice \"Lily\" (pFZP5JQG7iQjIQuC4Bku), generated 2026-12-21 on the account's free plan.",
    "url": "https://elevenlabs.io",
    "when": "narration read by the second narrator (\"naturalist\"), which is off unless the player turns narration on and chooses it: see parts/voice.ts LINES",
    "rise": [
     [
-     0.0302,
-     0.0539,
-     0.0578
+     0.0225,
+     0.0462,
+     0.0501
     ]
    ]
   },
   "voice.naturalist.swell": {
    "author": "ElevenLabs (synthetic voice \"Lily\")",
    "bus": "voice",
-   "bytes": 21297,
+   "bytes": 18833,
    "class": "voice",
-   "duration": 2.4192,
+   "duration": 2.046,
    "file": "voice/naturalist/swell.ogg",
    "group": "voice.naturalist",
    "licence": "ElevenLabs output under the account's terms, in one of the service's own stock voices (Lekan, 2026-12-20: a voice authorized for this project). The Free plan asks for attribution: elevenlabs.io",
-   "lufs": -23.01,
-   "made": "make/elevenlabs.py tts (2026-12-21T20:53:12Z) with the cue's direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: trimmed, high-passed at 70 Hz, levelled",
+   "lufs": -23.0,
+   "made": "make/elevenlabs.py tts (2026-12-21T20:53:12Z) with the cue's direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: high-passed at 70 Hz, trimmed, levelled",
    "meta": {
-    "headCutDb": -73.1,
+    "headCutDb": -60.1,
     "heardAs": "The swell is still there if you want it.",
     "imaginedAfter": " she added easily, leaving it entirely to the swimmer.",
     "model": "eleven_multilingual_v2",
     "provisional": 1,
+    "secondsCutAtTheTail": 0.35,
     "seed": 20261220,
     "sent": "The swell is still there, if you want it.",
     "settings": {
@@ -5407,6 +5418,7 @@
      "style": 0.18,
      "use_speaker_boost": true
     },
+    "tailCutDb": -24.3,
     "take": "take1",
     "text": "The swell is still there, if you want it.",
     "voice": "Lily",
@@ -5414,16 +5426,16 @@
     "wordsMatch": 1
    },
    "origin": "generated",
-   "peak": -9.43,
+   "peak": -9.67,
    "says": "Spoken: \"The swell is still there, if you want it.\"",
    "source": "ElevenLabs text to speech, model eleven_multilingual_v2, the service's stock voice \"Lily\" (pFZP5JQG7iQjIQuC4Bku), generated 2026-12-21 on the account's free plan.",
    "url": "https://elevenlabs.io",
    "when": "narration read by the second narrator (\"naturalist\"), which is off unless the player turns narration on and chooses it: see parts/voice.ts LINES",
    "rise": [
     [
-     0.0246,
-     0.0376,
-     0.0691
+     0.0063,
+     0.0119,
+     0.0434
     ]
    ]
   },

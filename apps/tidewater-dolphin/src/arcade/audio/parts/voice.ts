@@ -41,6 +41,9 @@ export const LINES: Line[] = [
 
 /** the least time between two lines, seconds */
 export const LINE_GAP_S = 25;
+/** the line for a second flat entry waits this long after the entry: the slap and its bubbles are heard, then the
+ *  line. (Said in the same instant it stood 2 dB over the splash it is about, for either narrator: measured.) */
+export const FLAT_LINE_AFTER_S = 0.8;
 /** the music stays down under a line for this long at least, and for the whole of a longer line (the second
  *  narrator's longest reading is 3.8 s: with a fixed 2.2 s the music came back up under its last words) */
 export const LINE_DUCK_S = 2.2;
@@ -91,7 +94,7 @@ export class Voice implements Part {
     void this.d.bank.load(g);
   }
 
-  private say(id: string): void {
+  private say(id: string, after = 0): void {
     const d = this.d, s = d.settings();
     // off by default; nothing is asked of a player who is flying an animal for its own sake, or resting in an aircraft
     if (!s.voiceOn || this.free || this.flying) return;
@@ -104,13 +107,13 @@ export class Voice implements Part {
       this.fellBack++;
       sid = lineId('george', id);
     }
-    const shot = d.play(sid, { lufs: MIX.line, dest: d.core.bus.voice, cat: 'voice' });
+    const shot = d.play(sid, { lufs: MIX.line, dest: d.core.bus.voice, cat: 'voice', ...(after > 0 ? { delay: after } : {}) });
     if (!shot) return;
     this.shot = shot; this.lastRead = sid;
     this.last = d.now(); this.said++;
     // music gives way to a voice, for as long as the line is: whoever reads it, and however long they take
     const seconds = d.bank.entry(sid)?.duration ?? LINE_DUCK_S;
-    d.core.duckBus('music', 6, Math.max(LINE_DUCK_S, seconds + 0.15), 0.15, 0.8);
+    d.core.duckBus('music', 6, after + Math.max(LINE_DUCK_S, seconds + 0.15), 0.15, 0.8);
   }
 
   onEvent(type: string, e: Data): void {
@@ -127,7 +130,7 @@ export class Voice implements Part {
       case 'outing:peak': this.say('peak'); break;
       case 'outing:glide': this.say('glide'); break;
       case 'surge:tier': if (this.inEvent && !this.saidSwell && str(e, 'direction') === 'down') { this.saidSwell = true; this.say('swell'); } break;
-      case 'entry': if (str(e, 'kind') === 'flat') { if (++this.flats >= 2) { this.flats = 0; this.say('flat'); } } else this.flats = 0; break;
+      case 'entry': if (str(e, 'kind') === 'flat') { if (++this.flats >= 2) { this.flats = 0; this.say('flat', FLAT_LINE_AFTER_S); } } else this.flats = 0; break;
     }
   }
 
