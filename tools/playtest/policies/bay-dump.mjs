@@ -1,0 +1,63 @@
+#!/usr/bin/env node
+// bay-dump.mjs — what a running build says of its own bay, as JSON (Tidewater 08): the flowering
+// plants the vegetation scattered, where 05's butterfly lives and what it can settle on (in a build
+// that has 05), the bay layer's map, the scenery's own account. For laying things out against the
+// real page and for comparing two builds' facts. One page, one play slot, no camera, no save.
+//   node tools/playtest/policies/bay-dump.mjs --out=<file.json> [--url=…] [--flags=<url query>]
+import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { launch } from '../lib/browser.mjs';
+
+const argv = process.argv.slice(2);
+const opt = (k, d) => { const a = argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
+const out = opt('out');
+if (!out) { console.error('usage: bay-dump.mjs --out=<file.json> [--url=…] [--flags=…]'); process.exit(2); }
+if (existsSync(resolve(out))) { console.error(`bay-dump: ${out} exists: a record is never written over`); process.exit(3); }
+const base = opt('url', process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5208');
+const url = `${base}/?noAudio&noCamera&noSave${opt('flags') ? '&' + opt('flags') : ''}`;
+mkdirSync(dirname(resolve(out)), { recursive: true });
+const { browser, context } = await launch({ label: `bay-dump ${out.split('/').pop()}` });
+let code = 0;
+try {
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 180000 });
+  await page.waitForFunction('!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui)', null, { timeout: 20 * 60 * 1000, polling: 500 });
+  await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 120000 }).catch(() => {});
+  await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
+  await page.waitForTimeout(2500);
+  const data = await page.evaluate(() => {
+    const a = window.__app, A = window.__ARCADE;
+    const r3 = (v) => Math.round(v * 1000) / 1000;
+    const rec = (a.vegetation && a.vegetation.records) || {};
+    const plants = (list) => (list || []).map((p) => ({ x: r3(p.x), y: r3(p.y), z: r3(p.z), s: r3(p.s), yaw: r3(p.yaw), bay: !!p.bay }));
+    const st = A && A.state ? A.state(['bay', 'bayMap', 'flags', 'bird', 'clock']) : {};
+    const craft = (a.arcadeWorld && a.arcadeWorld.crafts) || [];
+    const fly = craft.find((c) => c && c.id === 'butterfly');
+    const ptero = craft.find((c) => c && c.id === 'pteranodon');
+    const B = window.__BIRD;
+    return {
+      url: location.href,
+      settings: a.settings,
+      terrainSize: a.terrainData ? a.terrainData.size : null,
+      counts: Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, Array.isArray(v) ? v.length : v])),
+      heliconias: plants(rec.heliconias), strelitzias: plants(rec.strelitzias),
+      additions: a.additions && a.additions.stats ? a.additions.stats() : null,
+      placed: a.additions ? Object.fromEntries(Object.entries(a.additions.placed).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).filter(([kk]) => !['models', 'scan', 'swimmers', 'fish'].includes(kk)))])) : null,
+      state: st,
+      butterfly: fly ? { home: fly.home ?? null, perches: fly.perches ? fly.perches.all.length : null, extras: fly.perches ? fly.perches.extras.map((p) => ({ x: r3(p.x), y: r3(p.y), z: r3(p.z), psi: r3(p.psi), side: p.plantIndex })) : null, lighthouse: fly.lighthouse ?? null, pos: fly.pos ? { x: r3(fly.pos.x), y: r3(fly.pos.y), z: r3(fly.pos.z) } : null, psi: fly.psi ?? null } : null,
+      pteranodon: ptero ? { home: ptero.home ?? null, thermals: (ptero.thermals || []).map((t) => ({ x: r3(t.x), z: r3(t.z), r: r3(t.r ?? 0), w: r3(t.w ?? t.strength ?? 0), top: r3(t.top ?? 0) })) } : null,
+      birdDebug: B && B.thermals ? B.thermals() : null,
+    };
+  });
+  data.errors = errors;
+  writeFileSync(resolve(out), JSON.stringify(data, null, 1));
+  console.log(`[bay-dump] ${resolve(out)} · heliconias ${data.heliconias.length}, strelitzias ${data.strelitzias.length}${data.butterfly ? ' · butterfly at home ' + JSON.stringify(data.butterfly.home) : ''}${errors.length ? ' · page errors: ' + errors.length : ''}`);
+} catch (e) {
+  console.error('[bay-dump] failed:', String(e && e.stack ? e.stack : e).slice(0, 500));
+  code = 6;
+} finally {
+  await browser.close().catch(() => {});
+}
+process.exit(code);

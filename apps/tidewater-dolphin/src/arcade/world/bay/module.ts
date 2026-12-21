@@ -2,19 +2,40 @@
 //
 // What lives where:
 //   src/additions/BayScenery.js     the places made of imported models (stack, bridge, roof, wreck garden)
+//   src/additions/BayFlowers.js     flowers by the lighthouse and at the hill's stand (more of Tidewater's own plants)
 //   play/Places.ts                  what the sixteen places are called and say
 //   world/bay/sites.ts              where 08's places are in this world (pure)
 //   world/bay/route.ts              the first exploration route, laid from those sites (pure)
-//   this file                       the wiring: sites, the `bay` state blocks, ?bayStart
+//   world/bay/moods.ts              what a day's conditions are made to look like, as numbers (pure)
+//   world/bay/BayWorld.js           the lamp, the lanterns, the buoys, living light; the mood set on the world
+//   world/bay/BayLife.js            the animals that notice: fish that part, birds over a shoal and in rising air
+//   world/bay/BayMarkers.js         the look of the kernel's world markers
+//   this file                       the wiring: sites, the week's lights, the day, events, state, ?bayStart
 //
 // Order 45: before play/places (50), which registers the places from the sites found here.
+//
+// Events. 08 owns three (kernel/events.ts) and publishes them from what the world was actually set to,
+// read back from Tidewater's own controls:
+//   world:time { hour }             the sun's hour, whenever the bay sets it (02's director stops setting the hour
+//                                   itself the first time it hears this)
+//   world:weather { sky, swell }    the sky by 02's own word for it, and the sea on 02's scale: 0.3 or under is
+//                                   Tidewater's "Calm" really set (02 offers a calm card only then; 03's regatta wants it)
+//   world:appearance { what, x?, z? }   something has come into the world: 'lighthouse-lamp', 'harbour-lanterns',
+//                                   'moonlight', 'living-light', and BayLife's 'birds-diving', 'pod', 'humpback', 'boat'
+// It listens for 02's `current:day` (the calendar's day: hour, sky, swell, moonlit, whale) and makes the world
+// that day. No clock, calendar or count of minutes is kept here: the day is 02's, the week's minutes are the
+// progress record's (core/Progress.ts), the date is the kernel clock's.
 
 import { WORLD } from '../../../../vendor/tidewater/src/world/WorldLayout.js';
+import { G } from '../../../../vendor/tidewater/src/core/Globals.js';
 import { defineModule } from '../../kernel';
 import type { Arcade } from '../../index';
+import { WEEK_MARKS_MIN } from '../../core/Progress';
 import type { BayPlace, BaySites } from '../../play/Places';
 import { surveyBay, type AdditionsLike, type Lamp, type TerrainLike } from './sites';
 import { layRoute, namedStarts, type BayRoute } from './route';
+import { moodByName, moodFor, tune, weekLights, type Day, type Mood } from './moods';
+import { BayWorld } from './BayWorld.js';
 
 /** what other owners reach through arcade.bay */
 export interface BayApi {
@@ -26,40 +47,143 @@ export interface BayApi {
   route: BayRoute | null;
   /** where ?bayStart=<name> puts the dolphin */
   starts: Record<string, { x: number; z: number; psi: number }>;
+  /** the mood the world is in (null: as Tidewater has it), and what was read back from its controls after setting it */
+  mood(): Mood | null;
+  world(): { hour: number; sky: string; swell: number; sea: string; night: number } | null;
+  /** the week's lights as they are now */
+  lights(): { lamp: boolean; lanterns: boolean };
+  /** set the day by hand (a test, a demonstration): the same as hearing 02's current:day */
+  setDay(day: Day | null): void;
 }
 
 interface Host {
   additions?: AdditionsLike & { manifest(): unknown };
   terrainData: TerrainLike;
+  camera: { position: { x: number; y: number; z: number } };
+  playerMode: string;
+  settings: { timeOfDay: number };
   dolphin: { sim: { state: { x: number; y: number; z: number; yaw: number; pitch: number; roll: number; speed: number; wvx: number; wvy: number; wvz: number } }; rig?: { snap(): void } } | null;
 }
 
+interface BayWorldLike {
+  setLit(lamp: boolean, lanterns: boolean): void;
+  setMood(m: Mood | null): { hour: number; wind: number | null; swellScale: number | null };
+  update(dt: number, camera: unknown, player: unknown, dolphin: boolean): void;
+  lit: { lamp: boolean; lanterns: boolean };
+  living: number;
+}
+
 const r1 = (v: number): number => Math.round(v * 10) / 10;
+const r2 = (v: number): number => Math.round(v * 100) / 100;
+
+/** made behind the loading screen (preload), used by install */
+let built: { world: BayWorldLike | null; sites: BaySites; lamp: Lamp | null } | null = null;
 
 export default defineModule({
   id: 'bay',
   order: 45,
+  preload(_k, world) {
+    const app = world.app as Host;
+    const { sites, lamp } = surveyBay({ additions: app.additions, terrain: app.terrainData, pier: WORLD.pier, dock: WORLD.boatDock.position });
+    let w: BayWorldLike | null = null;
+    // (scenery is never allowed to stop the game loading)
+    try { w = new BayWorld(world, { sites, lamp }) as unknown as BayWorldLike; } catch (e) { console.warn('[bay] its lights and buoys were not built', e); }
+    built = { world: w, sites, lamp };
+  },
   install(k, a) {
     const arcade = a as Arcade;
     const app = arcade.app as unknown as Host;
     const T = app.terrainData;
-    const { sites, lamp } = surveyBay({ additions: app.additions, terrain: T, pier: WORLD.pier, dock: WORLD.boatDock.position });
+    if (!built) { const s = surveyBay({ additions: app.additions, terrain: T, pier: WORLD.pier, dock: WORLD.boatDock.position }); built = { world: null, sites: s.sites, lamp: s.lamp }; }
+    const { sites, lamp } = built;
+    const bw = built.world;
     const route = layRoute(sites, lamp, (x, z) => -T.heightAt(x, z));
-    const api: BayApi = { sites, lamp, route, starts: {} };
+    const starts = namedStarts(sites, route, (x, z) => -T.heightAt(x, z));
+
+    // ---- the lights of the week: the progress record's own count of this week's active seconds, nothing else
+    const forced = k.flags.get('bayLights'); // lamp | harbour | off (pictures and tests)
+    let lights = { lamp: false, lanterns: false };
+    const readLights = (): void => {
+      let next = weekLights(arcade.progress.thisWeek().activeSec, WEEK_MARKS_MIN);
+      if (forced === 'lamp') next = { lamp: true, lanterns: false };
+      else if (forced === 'harbour') next = { lamp: true, lanterns: true };
+      else if (forced === 'off') next = { lamp: false, lanterns: false };
+      if (bw) bw.setLit(next.lamp, next.lanterns);
+      const have = bw ? bw.lit : next;
+      if (have.lamp && !lights.lamp && lamp) k.bus.emit('world:appearance', { what: 'lighthouse-lamp', x: r1(lamp.x), z: r1(lamp.z) });
+      if (have.lanterns && !lights.lanterns) k.bus.emit('world:appearance', { what: 'harbour-lanterns', x: r1(WORLD.pier.x), z: r1(WORLD.pier.zEnd) });
+      lights = { lamp: have.lamp, lanterns: have.lanterns };
+    };
+    readLights();
+    // (02 says when a mark is passed; the record already holds it, so this only makes the answer prompt)
+    k.bus.on('tide:lighthouse', readLights);
+    k.bus.on('tide:harbour', readLights);
+
+    // ---- the day: 02's, when there is one; else a mood asked for by name; else the world is left as Tidewater has it
+    let mood: Mood | null = null;
+    let shown: { hour: number; sky: string; swell: number; sea: string } | null = null;
+    const tuneSpec = k.flags.get('bayTune');
+    const show = (m: Mood | null): void => {
+      mood = m ? tune(m, tuneSpec) : null;
+      if (!bw) return;
+      const was = shown;
+      const back = bw.setMood(mood);
+      if (!mood) { shown = null; return; }
+      // what the world was really set to: the hour from the sun's own setting, the sea from the wind the preset left
+      const calm = back.wind !== null && back.wind < 5;
+      const swell = calm ? Math.min(mood.swell, 0.3) : Math.max(mood.swell, 0.31);
+      shown = { hour: r2(back.hour), sky: mood.sky, swell: r2(swell), sea: calm ? 'Calm' : 'Breezy' };
+      if (!was || was.hour !== shown.hour) k.bus.emit('world:time', { hour: shown.hour });
+      if (!was || was.sky !== shown.sky || was.swell !== shown.swell) k.bus.emit('world:weather', { sky: shown.sky, swell: shown.swell });
+      if (mood.sky === 'moonlit' && (!was || was.sky !== 'moonlit')) {
+        k.bus.emit('world:appearance', { what: 'moonlight' });
+        if (mood.glow > 0) k.bus.emit('world:appearance', { what: 'living-light' });
+      }
+    };
+    const setDay = (day: Day | null): void => { show(day ? moodFor(day) : null); };
+    const named = k.flags.get('bayMood');
+    if (named) { const m = moodByName(named); if (m) show(m); else console.warn(`[bay] ?bayMood=${named}: no such mood (noon, evening, haze, overcast, moonlit)`); }
+    // 02's day, heard as it is published; and the last one already on the bus, if 02 spoke before this module listened
+    const onDay = (d: unknown): void => { if (!named && d && typeof (d as Day).hour === 'number') setDay(d as Day); };
+    (k.bus as unknown as { on(t: string, fn: (d: unknown) => void): void }).on('current:day', onDay);
+    for (const e of k.bus.recent(256)) if ((e.type as string) === 'current:day') onDay(e.data);
+
+    const api: BayApi = {
+      sites, lamp, route, starts,
+      mood: () => mood,
+      world: () => (shown ? { ...shown, night: r2(G.night.value) } : null),
+      lights: () => ({ ...lights }),
+      setDay,
+    };
     (arcade as unknown as { bay: BayApi }).bay = api;
 
+    // ---- every frame
+    let sinceLights = 0;
+    k.registry.systems.add({
+      id: 'bay', order: 35,
+      update(f) {
+        sinceLights += f.dt;
+        if (sinceLights > 1.5) { sinceLights = 0; readLights(); }
+        if (bw) bw.update(f.dt, app.camera, f.player, app.playerMode === 'dolphin');
+      },
+    });
+
     // ---- for the harness. `bay`: small and live. `bayMap`: the places and the route, read once by a policy.
-    k.registry.state.add('bay', () => ({ lamp: lamp ? [r1(lamp.x), r1(lamp.y), r1(lamp.z)] : null, sites: Object.keys(sites).length, route: route ? route.legs.length : 0 }));
+    k.registry.state.add('bay', () => ({
+      mood: mood ? mood.name : null,
+      hour: r2(app.settings.timeOfDay), sky: shown ? shown.sky : null, swell: shown ? shown.swell : null, sea: shown ? shown.sea : null,
+      night: r2(G.night.value), wind: r1(G.windSpeed.value),
+      lamp: lights.lamp, lanterns: lights.lanterns, weekMin: r1(arcade.progress.thisWeek().activeSec / 60),
+      living: bw ? bw.living : 0, sites: Object.keys(sites).length, route: route ? route.legs.length : 0,
+    }));
     k.registry.state.add('bayMap', () => ({
       places: k.registry.places.list.map((p) => { const q = k.registry.places.pos(p); return { id: p.id, name: p.name, chapter: p.chapter ?? null, r: p.radius, x: q ? r1(q.x) : null, y: q ? r1(q.y) : null, z: q ? r1(q.z) : null, moves: !!p.follow }; }),
-      sites, lamp, route, starts: api.starts,
+      sites, lamp, route, starts,
       // the places an outing can end at (those of 08's places that say so), for 02 and for the finishing-place policies
       finishes: (k.registry.places.list as BayPlace[]).filter((p) => p.finish).map((p) => ({ id: p.id, name: p.name, x: r1(p.x), z: r1(p.z), face: p.finish!.face, hours: p.finish!.hours, line: p.finish!.line })),
     }));
 
     // ---- ?bayStart: put the dolphin somewhere else in the bay at the start (a site by name, or a point)
-    const starts = namedStarts(sites, route, (x, z) => -T.heightAt(x, z));
-    api.starts = starts;
     const start = k.flags.get('bayStart');
     if (start && app.dolphin) {
       let at: { x: number; z: number; psi: number } | null = starts[start] ?? null;

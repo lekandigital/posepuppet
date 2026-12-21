@@ -18,6 +18,8 @@
 //                  pieces of the rest in the sand under it. The way down the colonnade goes under it
 //   wreckGarden    beside the sunken skiff in the east meadow: the statue and the column drums she
 //                  was carrying when she went down
+//   headlandFlowers  flowers by the lighthouse and at the hill's stand, for 05's butterfly: not imported
+//                  models but more of Tidewater's own plants (BayFlowers.js)
 //
 // Solids. Every solid instance here is real geometry and nothing else is promised of it on this
 // branch: it is rasterised into its category's max-height field like every other addition (so the
@@ -37,6 +39,8 @@
 // Isles have the same home cove with different depths): each site is the first of a short list of
 // candidates that has the water it needs; a site that finds none is simply not there, and the
 // place that goes with it is not registered (play/Places.ts).
+
+import { FLOWERS_CATEGORY, placeHeadlandFlowers } from './BayFlowers.js';
 
 const TAU = Math.PI * 2;
 export const TOP_LIMIT = - 2.5;
@@ -427,9 +431,13 @@ export function placeWreckGarden( L, def, sizes ) {
 
 }
 
+// (the fifth is not made of imported models: more of Tidewater's own flowering plants, BayFlowers.js)
+BAY_CATEGORIES.push( FLOWERS_CATEGORY );
+
 export const BAY_PLACERS = {
 	seaStack: placeSeaStack,
 	drownedBridge: placeDrownedBridge,
 	fallenRoof: placeFallenRoof,
 	wreckGarden: placeWreckGarden,
+	headlandFlowers: placeHeadlandFlowers,
 };

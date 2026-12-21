@@ -10,15 +10,15 @@ import { Places } from '../../../src/arcade/kernel/places';
 
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 const w = await bayWorld('');
-const { BAY_CATEGORIES, BAY_MODELS, DECK_TOP }: { BAY_CATEGORIES: { id: string; capField?: boolean }[]; BAY_MODELS: Record<string, unknown>; DECK_TOP: number } = await import('../../../src/additions/BayScenery.js' as string);
+const { BAY_CATEGORIES, BAY_MODELS, DECK_TOP }: { BAY_CATEGORIES: { id: string; capField?: boolean; flowers?: boolean }[]; BAY_MODELS: Record<string, unknown>; DECK_TOP: number } = await import('../../../src/additions/BayScenery.js' as string);
 const { MODELS, ADDITION_CATEGORIES }: { MODELS: Record<string, { solid?: boolean; sway?: unknown; size: number[] }>; ADDITION_CATEGORIES: { id: string }[] } = await import('../../../src/additions/SceneryAdditions.js' as string);
 const { recordMatrix }: { recordMatrix(r: Rec): { elements: number[] } } = await import('../../../src/additions/GLBScenery.js' as string);
 const T = w.terrain, P = w.additions.placed;
 const strip = (k: string, v: unknown): unknown => (k === 'matrix' || k === 'center' || k === 'radius' ? undefined : v);
 
 // ================================================================ the scenery
-ok('08 adds four categories beside the eight, and the eight are still eight', BAY_CATEGORIES.length === 4 && ADDITION_CATEGORIES.length === 8 && BAY_CATEGORIES.every((c) => !ADDITION_CATEGORIES.some((a) => a.id === c.id)), BAY_CATEGORIES.map((c) => c.id));
-ok('every one of them found a bed in this world', BAY_CATEGORIES.every((c) => !!P[c.id] && Object.keys(P[c.id]!.models ?? {}).length > 0), Object.fromEntries(BAY_CATEGORIES.map((c) => [c.id, Object.values(P[c.id]?.models ?? {}).reduce((a, l) => a + l.length, 0)])));
+ok('08 adds five categories beside the eight (four of imported models, one of flowers), and the eight are still eight', BAY_CATEGORIES.length === 5 && BAY_CATEGORIES.filter((c) => !c.flowers).length === 4 && ADDITION_CATEGORIES.length === 8 && BAY_CATEGORIES.every((c) => !ADDITION_CATEGORIES.some((a) => a.id === c.id)), BAY_CATEGORIES.map((c) => c.id));
+ok('every one of the four found a bed in this world (the flowers need the page\'s vegetation: none here, and none is claimed)', BAY_CATEGORIES.filter((c) => !c.flowers).every((c) => !!P[c.id] && Object.keys(P[c.id]!.models ?? {}).length > 0) && (P.headlandFlowers!.flowers as { heliconias: unknown[] }).heliconias.length === 0, Object.fromEntries(BAY_CATEGORIES.map((c) => [c.id, Object.values(P[c.id]?.models ?? {}).reduce((a, l) => a + l.length, 0)])));
 {
   const again = await bayWorld('seed=again'); // (a second construction; the query only makes it a different cache entry)
   ok('their placement is deterministic (two constructions give identical records)', JSON.stringify(Object.fromEntries(BAY_CATEGORIES.map((c) => [c.id, P[c.id]])), strip) === JSON.stringify(Object.fromEntries(BAY_CATEGORIES.map((c) => [c.id, again.additions.placed[c.id]])), strip));

@@ -17,8 +17,8 @@ export interface BayWorld {
 const cache = new Map<string, BayWorld>();
 
 /** `query`: the page's URL query, as the additions read it (noArcade, original, additions=…) */
-export async function bayWorld(query = ''): Promise<BayWorld> {
-  const hit = cache.get(query);
+export async function bayWorld(query = '', vegetation: { records: Record<string, unknown[]> } | null = null): Promise<BayWorld> {
+  const hit = vegetation ? undefined : cache.get(query);
   if (hit) return hit;
   const { WORLD } = await import('../../../vendor/tidewater/src/world/WorldLayout.js');
   const { Reef } = await import('../../../vendor/tidewater/src/world/Reef.js');
@@ -35,9 +35,9 @@ export async function bayWorld(query = ''): Promise<BayWorld> {
     r.buildKinds(); r.initFields(); r.items = { hard: [], soft: [] }; r.placeLayers();
     reef = r as BayWorld['reef'];
   }
-  const app = { scene: { add() {} }, qs: new URLSearchParams(query), terrainData: T, reef, colliders: null, debris: null, terrainGPU: null, shoreField: null, vegetation: null };
+  const app = { scene: { add() {} }, qs: new URLSearchParams(query), terrainData: T, reef, colliders: null, debris: null, terrainGPU: null, shoreField: null, vegetation };
   const additions = new SceneryAdditions(app) as unknown as BayWorld['additions'];
   const w: BayWorld = { terrain: T, reef: reef!, additions, WORLD: WORLD as unknown as Record<string, unknown>, bare: (x, z) => Math.max(T.heightAt(x, z), reef!.structureAt(x, z)) };
-  cache.set(query, w);
+  if (!vegetation) cache.set(query, w);
   return w;
 }

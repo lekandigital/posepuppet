@@ -41,6 +41,7 @@ import { SceneryModel, ModelInstances, StructureField, recordMatrix, ADDITIONS_B
 import { Swimmer } from './Swimmers.js';
 import { SiteFish } from './SiteFish.js';
 import { BAY_MODELS, BAY_CATEGORIES, BAY_PLACERS } from './BayScenery.js';
+import { FlowerBeds } from './BayFlowers.js';
 
 const TAU = Math.PI * 2;
 // ScannedDebris' own LOD distances / cross-fade band (module constants there; mirrored)
@@ -343,6 +344,18 @@ export class SceneryAdditions {
 		// (08 The Bay's places, after the eight and reading them: nothing of theirs is changed)
 		this._colliders = new Map(); // category id → the collider cylinders it has in app.colliders
 		if ( this.arcade ) for ( const c of BAY_CATEGORIES ) this.placed[ c.id ] = BAY_PLACERS[ c.id ]( this, c, MODELS );
+		// (08: the flowers 05's butterfly can settle on are told to the vegetation's own lists, which is
+		// where 05 reads its perches from, when they will be drawn from the start: BayFlowers.js)
+		if ( this.arcade && app.vegetation && app.vegetation.records ) for ( const c of BAY_CATEGORIES ) {
+
+			const F = c.flowers && this.placed[ c.id ].flowers;
+			if ( ! F || ! this.enabled[ c.id ] || this.loadNone || ( this.loadOnly && ! this.loadOnly.has( c.id ) ) ) continue;
+			const R = app.vegetation.records;
+			if ( Array.isArray( R.heliconias ) ) R.heliconias.push( ...F.heliconias );
+			if ( Array.isArray( R.strelitzias ) ) R.strelitzias.push( ...F.strelitzias );
+			this.placed[ c.id ].told = true;
+
+		}
 		// the composite contact surfaces (reef ∪ enabled solid additions) for the dolphin (ReefLike:
 		// structureAt), Tidewater's walker (reef.floorHeightAt) and Tidewater's own fish
 		const reef = app.reef;
@@ -881,9 +894,17 @@ export class SceneryAdditions {
 			group.visible = !! this.enabled[ c.id ];
 			if ( this.lazy ) this._pending.push( group ); else this.group.add( group );
 			const P = this.placed[ c.id ];
-			const cat = { def: c, group, scan: null, models: [], swimmers: [], fish: [], field: null, instances: P.scan || [] };
+			const cat = { def: c, group, scan: null, models: [], swimmers: [], fish: [], field: null, instances: P.scan || [], flowers: null };
 			this.categories.set( c.id, cat );
 			if ( this.loadNone || ( this.loadOnly && ! this.loadOnly.has( c.id ) ) ) continue;
+			if ( c.flowers ) {
+
+				// (08: more of the vegetation's own plants; optional scenery never stops the game loading)
+				try { if ( P.flowers && app.vegetation ) cat.flowers = new FlowerBeds( app.vegetation, P.flowers, group ); } catch ( e ) { console.error( 'SceneryAdditions flowers ' + c.id, e ); }
+				continue;
+
+			}
+
 			if ( P.scan ) {
 
 				if ( source ) {
@@ -987,7 +1008,25 @@ export class SceneryAdditions {
 	loaded( id ) {
 
 		const c = this.categories.get( id );
-		return !! c && ( c.models.some( ( mi ) => mi.model.ready ) || c.swimmers.some( ( sw ) => sw.ready ) || !! ( c.scan && c.scan.ready ) );
+		return !! c && ( c.models.some( ( mi ) => mi.model.ready ) || c.swimmers.some( ( sw ) => sw.ready ) || !! ( c.scan && c.scan.ready ) || !! ( c.flowers && c.flowers.ready ) );
+
+	}
+
+	// the flowering plants 08 added that are in the page and switched on now: { heliconias, strelitzias },
+	// each { x, y, z, s, yaw } as the vegetation's own records are (for 05's perches)
+	flowers() {
+
+		const out = { heliconias: [], strelitzias: [] };
+		for ( const c of this.categories.values() ) {
+
+			const F = c.def.flowers && this.placed[ c.def.id ].flowers;
+			if ( ! F || ! c.flowers || ! c.flowers.ready || ! this.enabled[ c.def.id ] ) continue;
+			out.heliconias.push( ...F.heliconias );
+			out.strelitzias.push( ...F.strelitzias );
+
+		}
+
+		return out;
 
 	}
 
@@ -1060,6 +1099,7 @@ export class SceneryAdditions {
 			if ( c.scan ) c.scan.update( camera );
 			for ( const mi of c.models ) mi.update( camera );
 			for ( const sw of c.swimmers ) sw.update( dt, camera.position );
+			if ( c.flowers ) c.flowers.update( camera );
 			for ( const f of c.fish ) {
 
 				f.update( dt, camera.position );
@@ -1133,6 +1173,7 @@ export class SceneryAdditions {
 		let n = P.scan ? P.scan.length : 0;
 		for ( const k in P.models || {} ) n += P.models[ k ].length;
 		n += ( P.swimmers || [] ).length;
+		if ( P.flowers ) n += P.flowers.heliconias.length + P.flowers.strelitzias.length;
 		return n;
 
 	}
@@ -1146,6 +1187,7 @@ export class SceneryAdditions {
 			let tris = c.scan ? c.scan.triangles : 0, draws = c.scan && vis ? c.scan.meshes.length : 0;
 			for ( const mi of c.models ) { tris += mi.triangles; draws += vis ? mi.drawCalls : 0; }
 			for ( const sw of c.swimmers ) if ( sw.ready && sw.visible && vis ) { draws += sw.meshes.length; tris += sw.model.lods[ 0 ].tris; }
+			if ( c.flowers && vis ) { tris += c.flowers.triangles; draws += c.flowers.drawCalls; }
 			let fish = 0;
 			for ( const f of c.fish ) { fish += f.fishCount; if ( vis && f.mesh.visible ) draws += 1; }
 			out.categories[ c.def.id ] = { enabled: vis, instances: this._count( c.def.id ), visibleTriangles: tris, drawCalls: draws, fish, fieldTop: c.field ? + c.field.top.toFixed( 2 ) : null };

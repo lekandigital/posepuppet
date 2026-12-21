@@ -25,11 +25,14 @@ Add them to the page URL: `http://127.0.0.1:5201/?open&date=2026-12-25`. The pla
 | `length` | dip | swim | voyage | 02-current | The length of the outing: 4, 10 or 18 minutes. |
 | `mood` | calm | steady | lively | 02-current | The mood of the outing (event length and count). |
 | `open` | nothing (present or absent) | 02-current | Open bay: every body, place and event available at once, whatever chapter the player has reached (demonstrations). |
+| `bayLights` | lamp | harbour | off | 08-bay | Show the week's lights whatever the week has earned: lamp = the lighthouse's lamp, harbour = the lamp and the harbour's lanterns, off = neither (pictures and tests). |
+| `bayMood` | noon | evening | haze | overcast | moonlit | 08-bay | Show the bay in one of its moods whatever the day is: the hour, cloud, haze, sea and light under water that go with it (pictures and tests; without it the day is 02's, and without 02 the world is as Tidewater has it). |
 | `bayStart` | lighthouse | bridge | colonnade | stack | garden | bowl | <x>,<z>[,<heading in degrees>] | 08-bay | Start the dolphin somewhere else in the bay: bayStart=lighthouse is the water below the lighthouse, where the first exploration route begins; the other names are open water squarely off that place (demonstrations and route tests). |
+| `bayTune` | <figure>:<number>,… | 08-bay | Replace figures of the mood for one visit, e.g. bayTune=exposure:1.3,moon:4,clouds:0.9 (setting a look by eye without a new build). |
 | `persona` | newcomer | regular | chaser | lazy | seated | tired | erratic | 09-lab | The synthetic player the harness is running as (recorded with the run; the game may show it in development). |
 | `noAudio` | nothing (present or absent) | host | No sound at all: Tidewater's soundscape is not created, and the sound seam stays silent. |
 
-20 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/world/bay/bay.flags.ts`.
+23 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/world/bay/bay.flags.ts`.
 
 The Checkpoint 10 app has flags of its own that are not the arcade layer's (`noDolphin`, `noClouds`, `fly`, `scale`,
 `bench`, …); they are in `apps/tidewater-dolphin/README.md`.
