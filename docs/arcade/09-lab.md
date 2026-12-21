@@ -501,3 +501,87 @@ in section 7); on the Mac the trial worktree `trial-flight-red` (294 MB), nine f
 in `~/.local/state/posepuppet/lab-harness/` (35 MB in all), four bundles (1 MB), what was brought
 back in `.local/` (94 MB), and a scratch copy of the game in the system's temporary folder
 (110 MB, the served-build test): about 0.55 GB in all.
+
+## 9. The unfinished checks, 2026-12-21
+
+Lekan's list of that day ("Resume only the unfinished checks"), in his order. Nothing above this
+section is edited by it: sections 3.1 to 3.5 are the record of 2026-12-09 and 2026-12-20, and the
+Keel baseline there is historical. Everything below was played on the box with its processor
+heavily loaded by other work (load average 45 to 48 on 32 cores) and its card shared: **no figure
+here is a timing, and none is judged as one.** Each row's build was served from a copy checked
+against its fingerprint, and the served bytes were checked before play.
+
+**What was found first.** `focus-swimming-02` had finished on the box after the queue of 12-20 was
+stopped (roof and bed passed; the layer-off run failed as it should). `focus-animals-02` and
+`keel-followup-01` were never started. No integration build exists yet (no branch, no status file
+from 10): real Sound and Glass acceptance, and "both worlds in the proper integration tree", are
+blocked on it. One server of the lab's own had been left running on the box since 12-20 (`box.sh
+serve` keeps what it starts): stopped by its own id at the end of this sitting.
+
+### 9.1 Swimming (19 at `7d4ba60`, game `6270363daea27edb`, served `28fef36b2702295a`)
+
+The table was corrected first (`46d5207`): the step it called "column-fast" named a policy that does
+not exist; 19's fast route is the ruined WALL, and it is now its own step, required to have met
+the wall and to have arrived fast. Column and pillar stay separate. New: stone met on the slant
+(the lab's own line: 19's wall route lined up from 45 and 65 degrees round, the angle MEASURED
+from the stone's face normal at first contact), getting away from stone, the true bed, and the
+layer-off run as a control. `no-penetration` and `camera-clear` now also read the page's own
+minimum over every frame, and allow nothing below zero (they allowed 5 cm, at sampled frames).
+
+`focus-swimming-03` (harness `46d5207`), thirteen runs, then `focus-swimming-04` (harness
+`97df69a`) for the three steps the lab's own facts had wrongly failed:
+
+| Step | Input | Result | Deepest m | Least water to stone / to the bed, m | First contact: m/s, degrees off the normal, m slid in 2 s | What it shows |
+|---|---|---|---|---|---|---|
+| `tour-keys` (captured; the video's stamp agrees) | keyboard | **pass** | 19.4 | 0.05 / 0.10 | | down the colonnade to the floor and back; never in stone, never in the bed; the camera's eye 0.45 m from stone at the least |
+| `tour-lean` | a standing body | **pass** | 20.3 | 0.05 / 0.10 | | the same |
+| `tour-point` | a waist-up body, one arm pointed | **pass** (in the table now, with the pose added on 12-20) | 20.1 | 0.05 / 0.10 | | the same |
+| `tour-keys-expert` | keyboard, assist off | **harness** in `-03` (a FALSE SUCCESS of the lab's own making); replayed in `-04` | 19.6 | 0.05 / 0.10 | | the tour came back up to 2.2 m; the lab's `surfaced` read the run's LAST sample, by which time the dolphin, let go nose down with assist off, had sunk to 9.3 m. `surfaced` now means "came back up after its deepest point" (`58a8726`) |
+| `impact-column` | keyboard, a standing column | **pass** | 11.1 | 0.05 (every frame) / — | 4.48, 50, 3.84 | met (2 touches), never inside, slid on |
+| `impact-pillar` | keyboard, a temple pillar | **pass** | | 0.05 / 0.10 | 3.92, 43, 5.37 | met (8 touches), never inside |
+| `impact-wall-fast` | keyboard, the ruined wall "at the burst's speed" | **fail: a FALSE SUCCESS, and a real one** | | 0.05 / 0.10 | **4.99**, 60, 7.80 | 19's policy said PASS; the wall was met and never entered (10 touches), but **the first contact was at 4.99 m/s, the ordinary top speed, not the burst's 9**: the run did not test a fast impact. A defect of the route (19's), not shown to be the game's. Reported to 19 |
+| `impact-oblique-a` | keyboard, the wall from 45° round (the lab's line) | **pass** | | 0.05 / 0.28 | 5.13, **52**, 8.52 | met on the slant (a sloping face: normal 0.74, 0.61, −0.28); slid 8.5 m; never inside |
+| `impact-oblique-b` | keyboard, the wall from 65° round | **pass** | | 0.05 / 0.10 | 4.16, **61**, 5.86 | met on the slant (an upright face); slid 5.9 m; never inside |
+| `getaway` | keyboard, held against a column 6 s, then turned away | **harness** in `-03`; replayed in `-04` | 11.0 | 0.05 / 0.51 | | held (2 touches), then 41 m away in 9 s, not touching, no stone within reach. The lab's `got-away` took "no stone within reach" for a missing reading (`97df69a`) |
+| `roof` | keyboard, the climb held under the roof | **pass** | 18.1 | 0.05 / 0.10 | | never higher than 4.0 m over the floor inside the temple (underside 4.7) |
+| `bed` | keyboard, the dive held into the bed | **harness** in `-03`; replayed in `-04` | 12.1 | none near / 0.10 | | the bed held it up (never below it). Over open sand there is no stone near the camera; the lab's `camera-clear` took that for a missing reading (`97df69a`) |
+| `control-layer-off` | keyboard, `deep=off` | **control**, as expected | 16.0 | | | the parent build's behaviour: the leg under the roof given up. Not a test of the new layer; counted as neither pass nor failure |
+
+By the first-contact normal, 19's own "straight" impacts were themselves 43 to 60 degrees off the
+face (a body of five spheres meets a round column on its shoulder): with the lab's two lines that
+is five contacts between 43 and 61 degrees, each sliding 3.8 to 8.5 m in the next two seconds, none
+entering the stone. **Not covered: a fast impact.** `focus-swimming-04`'s rows are added below when
+played.
+
+### 9.2 Flying animals (05 at `bec89c0`, game `6e9e2a546d1842bb`, served `3e8697c8377ad205`)
+
+`bec89c0`'s game code is `c747edc`'s (05's last change to it; the commits after are its record).
+Reused from 05's own evidence, not flown again: the keyboard route on that code (`w-route-keys`,
+27 of 27) and choosing an animal (`k-bird-choose`); 05's builds are named by its own marker, not
+by the lab's served check.
+
+| Step (`focus-animals-03`) | Flown by | Result | What the game's own bus and state showed |
+|---|---|---|---|
+| `route-mouse` (05's `bird-route.mjs monarch-mouse`, filmed) | Mouse Aim | **pass**, 28 of 28 of its own checks, and the lab's second reading of its bus | off the lighthouse's rail; the missed approach; settled on the flower flown at; off again and not straight back onto it; home onto the rail; R from the air; V twice (one press, one step); C held and let go; never inside the lighthouse's walls; the aim steering nearly all of its time in the air; nothing asked |
+| `route-body` (`bird-route-body`) | a standing body | **pass**, every required fact | `bird:takeoff` from the lighthouse at 3.1 s; `bird:land` on a flower at 110.7 s; **off again from the flower at 118.8 s**; home on the lighthouse at 173.2 s; steered by the body for 100 % of 1,084 sampled frames in the air; at rest it sank 0 m; no outing, no passage clock. Drops with the wings drawn in: 8.2 s in all, 1.33 s the longest |
+| `route-seated` (`bird-route-body-seated`) | a seated body | **pass**, every required fact | lighthouse 3.1 s; flower 120.2 s; off again 129.1 s; home 186.3 s; body 100 % of 1,237 frames; sank 0 m at rest; no outing, no clock. Drops: 9.6 s in all, 1.33 s the longest |
+| `glide` (`bird-route.mjs glide`, a fixed game date) | nobody | **pass**, 6 of 6 | 11.81 m/s through the air, sinking 1.2; in its picture throughout; no wingbeat |
+| `pteranodon-body`, `pteranodon-seated`, the free flights | | *(playing when this was written: added below)* | |
+
+**The Pteranodon's glide beside the checkpoint of 2026-12-09** (`7de5276`, a separate detached
+worktree `trial-bird-7de5276`, game `0dad649f6155109c`, served `dc33a3ac06a0d1ad`, flown with
+today's `bird-route.mjs` by `--policies=05-bird`; run `focus-animals-glide-7de5276-01`). Set side
+by side by `glide-compare.mjs` (kept on the box as `runs/glide-compare-7de5276-vs-bec89c0-01.md`):
+
+| | `7de5276` | `bec89c0` | Difference |
+|---|---|---|---|
+| Started at | 150, 120, 330, 215°, 11.5 m/s, game date 2026-12-21 | the same | none |
+| Wingbeats on the bus | 0 | 0 | |
+| Wind met, mean m/s | 6.00 | 5.99 | 0.1 apart on average, 0.54 at the most, over 677 samples: **matched** |
+| Airspeed, steady part | 11.87 | 11.87 | 0 |
+| Sink, steady part | 1.16 | 1.16 | 0 |
+| Time in the air / distance | 83 s / 506 m | 83 s / 506 m | 0 |
+
+**Unchanged.** (05's own pair, `r20-glide-checkpoint-1` against `t-pteranodon-glide`, says the
+same by the same tool: 11.88 against 11.87, sink 1.16 both, winds 0.29 apart.)
+
