@@ -27,3 +27,19 @@ export function craftNow(c: CraftRead, tmp: Vec3Like): CraftNow {
     pos: { x: finite(p.x), y: finite(p.y), z: finite(p.z) }, vel: { x: finite(v.x), y: finite(v.y), z: finite(v.z) },
   };
 }
+
+/**
+ * The player's sound settings as they are NOW in the progress document.
+ *
+ * `progress.section(name, defaults)` does not hand out the section that is in the document: it makes a new object
+ * (the defaults under what was there), puts THAT in the document and returns it. So an object kept from one call is
+ * left behind by the next call, by anyone, and by an imported save, which replaces the whole document. The sound
+ * kept the one it was given as the game loaded, and went on reading it: a narrator chosen through the document
+ * later was not heard until the page was loaded again (found 2026-12-21 by a check in a real browser,
+ * make/harness/narrator-persistence.mjs). The settings are read from the document itself, every time.
+ */
+export function liveSection(progress: { data: unknown }, name: string, fallback: Record<string, unknown>): Record<string, unknown> {
+  const all = (progress.data as { sections?: Record<string, unknown> } | null)?.sections;
+  const s = all ? all[name] : null;
+  return s && typeof s === 'object' ? (s as Record<string, unknown>) : fallback;
+}

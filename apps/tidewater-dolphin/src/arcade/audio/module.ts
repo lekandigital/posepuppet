@@ -20,7 +20,7 @@
 import { defineModule } from '../kernel';
 import type { Envelope } from '../kernel/bus';
 import type { Arcade } from '../index';
-import { craftNow, scratchVector, type CraftRead } from './adapter';
+import { craftNow, liveSection, scratchVector, type CraftRead } from './adapter';
 import { ArcadeAudio, type AudioWorld, type CraftNow } from './driver';
 import { Bank } from './graph/core';
 import { OnsetProbe } from './graph/onset';
@@ -88,7 +88,8 @@ export default defineModule({
     };
 
     const settings = (): AudioSettings => {
-      const s = readSettings(section.data);
+      // from the document itself, each time: an object kept from progress.section() is left behind by the next call (adapter.ts)
+      const s = readSettings(liveSection(arcade.progress, 'sound', section.data));
       if (k.flags.has('soundQuiet')) s.quieter = true;
       if (k.flags.has('soundVoice')) s.voiceOn = true;
       if (k.flags.has('soundNarrator')) s.narrator = narratorOf(k.flags.get('soundNarrator'));

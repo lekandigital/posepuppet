@@ -10,6 +10,7 @@ import type { SoundManifest } from '../../../src/arcade/audio/manifest';
 import { FLAT_LINE_AFTER_S, LINE_DUCK_S, LINE_GAP_S, lineId, LINES, NARRATOR_SETS, narratorsIn } from '../../../src/arcade/audio/parts/voice';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { liveSection } from '../../../src/arcade/audio/adapter';
 import { Progress } from '../../../src/arcade/core/Progress';
 import { APP, readManifest } from './_fakeaudio';
 import { makeRig, type Rig } from './_rig';
@@ -72,6 +73,18 @@ ok('who reads changes no level: the buses are the same for either narrator, and 
   const s3 = new Progress(store, () => new Date(2026, 11, 23, 9)).section<Record<string, unknown>>('sound', { ...SHEET });
   s3.data.narrator = 'someone else'; s3.save();
   ok('a value in the saved document that is not one of the two is read as the original, and nothing throws', readSettings(new Progress(store, () => new Date(2026, 11, 24, 9)).section<Record<string, unknown>>('sound', { ...SHEET }).data).narrator === 'george');
+}
+
+// ---- the settings are read from the document as it is now, not from an object kept since the game loaded
+{
+  const mem = new Map<string, string>();
+  const p = new Progress({ getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v); } }, () => new Date(2026, 11, 21, 9));
+  const kept = p.section<Record<string, unknown>>('sound', { master: 1, music: 0.8, effects: 1, quieter: false, pteranodonVoice: false }); // what the sound was given as the game loaded
+  const later = p.section<Record<string, unknown>>('sound', {}); // anyone asking for the section again: the store puts a NEW object in the document
+  later.data.voiceOn = true; later.data.narrator = 'naturalist'; later.save();
+  const stale = readSettings(kept.data), live = readSettings(liveSection(p, 'sound', kept.data));
+  ok('a narrator chosen through progress.section() after the game has loaded is heard without a reload (the store hands out a new object each time: the one kept from the first call never sees it)', stale.narrator === 'george' && stale.voiceOn === false && live.narrator === 'naturalist' && live.voiceOn === true, { keptSince: stale.narrator, fromTheDocument: live.narrator });
+  ok('with no section in the document at all, what the sound was given is used', liveSection({ data: {} }, 'sound', kept.data) === kept.data && liveSection({ data: null }, 'sound', kept.data) === kept.data);
 }
 
 // ---- with prompt 07's sheet, in a tree that has it (a merge of game/07-glass: this branch does not)
