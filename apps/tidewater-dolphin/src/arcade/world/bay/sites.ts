@@ -134,3 +134,32 @@ export function additionSites(A: AdditionsLike | null | undefined, bedAt?: (x: n
   }
   return out;
 }
+
+/** the lighthouse's lantern: on the tower's axis, between the gallery's deck and the lantern's eave
+ *  (read off the model: axis x −3.812, deck 13.32 m, eave 17.2 m). Null where no lighthouse is in the page. */
+export function lampOf(additions: (AdditionsLike & { manifest?(): unknown }) | null | undefined): Lamp | null {
+  if (!additions || typeof additions.manifest !== 'function') return null;
+  if (additions.loaded && !additions.loaded('headland')) return null;
+  let recs: { asset?: string; position?: number[]; rotationYXZ?: number[]; scale?: number[] }[] = [];
+  try { const m = additions.manifest() as { records?: typeof recs } | typeof recs; recs = (Array.isArray(m) ? m : m.records) ?? []; } catch { return null; }
+  const r = recs.find((x) => x && x.asset === 'lighthouse' && Array.isArray(x.position));
+  if (!r || !r.position) return null;
+  const yaw = r.rotationYXZ ? r.rotationYXZ[0] ?? 0 : 0, s = r.scale ? r.scale[1] ?? 1 : 1;
+  const lx = -3.812, ly = 15.3, lz = -0.008;
+  const c = Math.cos(yaw), sn = Math.sin(yaw);
+  return { x: r.position[0]! + (lx * c + lz * sn) * s, y: r.position[1]! + ly * s, z: r.position[2]! + (-lx * sn + lz * c) * s };
+}
+
+/** every site of this world, and the lamp: what the bay layer starts from (the page and the tests alike) */
+export function surveyBay(o: { additions: (AdditionsLike & { manifest?(): unknown }) | null | undefined; terrain: TerrainLike; pier: { x: number; zEnd: number }; dock: { x: number; z: number } }): { sites: BaySites; lamp: Lamp | null } {
+  const T = o.terrain;
+  const lamp = lampOf(o.additions);
+  const sites: BaySites = additionSites(o.additions, (x, z) => T.heightAt(x, z));
+  const bowl = findBowl(T);
+  if (bowl) sites.bowl = bowl;
+  const moor = findMoorings(T, o.pier, o.dock);
+  if (moor) sites.moorings = moor;
+  const buoy = findFarBuoy(T, lamp);
+  if (buoy) sites.buoy = buoy;
+  return { sites, lamp };
+}

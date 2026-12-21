@@ -1,0 +1,4 @@
+// The first exploration route by lean: from the water below the lighthouse out to the sea stack, under the drowned bridge, down the colonnade, under the roof stone, through the temple, past the wreck garden and home. Target: every leg reached, every swim-through threaded, every place on it arrived at, never inside stone.
+//   node tools/playtest/play.mjs tidewater --policy=bay-route-lean --inject
+import { bayPolicy } from './bay-personas.mjs';
+export default bayPolicy('bay-route-lean', 'lean', 'route', { seconds: 240, describe: "The first exploration route by lean: from the water below the lighthouse out to the sea stack, under the drowned bridge, down the colonnade, under the roof stone, through the temple, past the wreck garden and home. Target: every leg reached, every swim-through threaded, every place on it arrived at, never inside stone." });

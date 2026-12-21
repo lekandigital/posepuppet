@@ -11,8 +11,9 @@
 //                  bay that stands out of the water in the dolphin's own depth: the landmark to steer
 //                  by from anywhere in the bay
 //   drownedBridge  one stone bridge of three arches on the bed east of the deep channel, its deck
-//                  three metres under: the middle arch is a swim-through ten metres wide; a screen of
-//                  kelp on the shoreward side with a break where the arch is
+//                  three metres under: the middle arch is a swim-through eleven metres wide (the two
+//                  side arches are full of fallen rock); a screen of kelp on the shoreward side with a
+//                  break where the arch is
 //   fallenRoof     between the colonnade and the temple: the one roof stone still up on four columns,
 //                  pieces of the rest in the sand under it. The way down the colonnade goes under it
 //   wreckGarden    beside the sunken skiff in the east meadow: the statue and the column drums she
@@ -189,24 +190,55 @@ export function placeSeaStack( L, def, sizes ) {
 
 // ---------------------------------------------------------------- the drowned bridge
 
-const BRIDGE = { s: 2.0, sink: 0.6 };
+// The bridge at scale S: 12.5 m across the way under it, 30 m long, 9.3 m high; the middle arch
+// 11.2 m wide at its foot and 5.6 m high, the side arches 7 m by 2.9 m. Its piers stand on the
+// lowest bed under any of them (nothing of it hangs over the sand), so the bed is higher under some
+// of the middle arch: a site is taken only if the arch keeps MIN_CLEAR of water under its crown all
+// the way through. The two side arches are too low for a body to pass and wide enough to try: they
+// are filled with fallen rock, so that the one way through is the one that is wide enough.
+const BRIDGE = { s: 2.2, MIN_CLEAR: 3.4 };
+/** the model's own measures at scale 1 (m): half the middle arch, the pier beyond it, the side arch, the abutment; the crowns */
+const ARCH = { mid: 2.55, pier: 3.4, side: 6.6, end: 6.86, crown: 2.55, sideCrown: 1.3 };
 /** candidates (x, z, yaw): the bridge lies along its own z, the way under it is along its x */
-const BRIDGE_SITES = [ [ 91, 170, 0 ], [ 88, 170, 0.26 ], [ 94, 173, 0 ], [ 88, 176, 0.52 ], [ 91, 176, 0 ], [ 85, 179, 1.57 ], [ 76, 179, 1.57 ], [ 70, 179, 1.57 ] ];
+const BRIDGE_SITES = [ [ 88, 170, 0.26 ], [ 88, 172, 0.4 ], [ 91, 170, 0 ], [ 88, 176, 0.52 ], [ 85, 179, 1.57 ], [ 90, 168, 0.26 ], [ 94, 173, 0 ], [ 70, 179, 1.57 ] ];
 
 export function placeDrownedBridge( L, def, sizes ) {
 
 	const rand = rng( def.seed );
 	const models = {};
+	const T = L.app.terrainData;
 	const size = sizes.canal_bridge.size, S = BRIDGE.s;
 	const hx = size[ 0 ] * S / 2, hz = size[ 2 ] * S / 2, h = size[ 1 ] * S;
+	// the bed under a band of the bridge's length (from z0 to z1 of the model, both ways from the middle), across its whole width
+	const band = ( x, z, yaw, z0, z1 ) => {
+
+		const c = Math.cos( yaw ), s = Math.sin( yaw );
+		let lo = Infinity, hi = - Infinity, reef = false;
+		for ( const sgn of ( z0 < 0 ? [ 1 ] : [ - 1, 1 ] ) ) for ( let i = 0; i < 5; i ++ ) for ( let j = 0; j < 3; j ++ ) {
+
+			const lx = ( i / 4 * 2 - 1 ) * hx, lz = sgn * ( z0 + ( z1 - z0 ) * j / 2 ) * S;
+			const px = x + lx * c + lz * s, pz = z - lx * s + lz * c;
+			const g = T.heightAt( px, pz );
+			if ( sand( L, px, pz ) === null ) reef = true;
+			if ( g < lo ) lo = g;
+			if ( g > hi ) hi = g;
+
+		}
+
+		return { lo, hi, reef };
+
+	};
+
 	let site = null;
 	for ( const [ x, z, yaw ] of BRIDGE_SITES ) {
 
-		const b = bedUnder( L, x, z, yaw, hx, hz );
-		// it rests on the mean of its bed, a little sunk; its deck must stay under DECK_TOP
-		const y = Math.min( b.mean - BRIDGE.sink, DECK_TOP - h );
-		if ( b.reef || b.hi - b.lo > 3.6 || b.mean - y > 1.6 ) continue;
-		site = { x, z, yaw, y, bed: b.mean, lo: b.lo, hi: b.hi };
+		const piers = band( x, z, yaw, ARCH.mid, ARCH.pier ), ends = band( x, z, yaw, ARCH.side, ARCH.end ), mid = band( x, z, yaw, - ARCH.mid * 0.94, ARCH.mid * 0.94 );
+		if ( piers.reef || ends.reef || mid.reef ) continue;
+		// on the lowest bed under a pier or an abutment, and its deck under DECK_TOP
+		const y = Math.min( Math.min( piers.lo, ends.lo ) - 0.1, DECK_TOP - h );
+		const crown = y + ARCH.crown * S;
+		if ( crown - mid.hi < BRIDGE.MIN_CLEAR || mid.hi - y > 2.4 || Math.min( piers.lo, ends.lo ) - y > 1.2 ) continue;
+		site = { x, z, yaw, y, floorHi: mid.hi, floorLo: mid.lo };
 		break;
 
 	}
@@ -216,12 +248,25 @@ export function placeDrownedBridge( L, def, sizes ) {
 	rec( models, 'canal_bridge', { x, y, z, yaw, pitch: 0, roll: 0, s: S, rnd: rand() } );
 	const c = Math.cos( yaw ), s = Math.sin( yaw );
 	const at = ( lx, lz ) => [ x + lx * c + lz * s, z - lx * s + lz * c ];
-	// the way through: along the model's x, under the middle arch (crown 2.55 x S above the base)
-	const through = { x, z, psi: Math.atan2( c, - s ), floor: site.bed, crown: y + 2.55 * S, width: 5.1 * S, length: hx * 2 };
-	// rocks bedded against the feet of the four piers, where the bed falls away under them
-	for ( const [ lx, lz ] of [ [ - hx * 0.7, - hz * 0.37 ], [ hx * 0.7, - hz * 0.37 ], [ - hx * 0.7, hz * 0.37 ], [ hx * 0.7, hz * 0.37 ], [ 0, - hz * 0.98 ], [ 0, hz * 0.98 ] ] ) {
+	// the way through: along the model's x, under the middle arch. `floor` is the bed at its middle
+	// (the highest bed anywhere under the arch is `floorHi`: the least water under the crown is crown − floorHi)
+	const through = { x, z, psi: Math.atan2( c, - s ), floor: T.heightAt( x, z ), floorHi: site.floorHi, crown: y + ARCH.crown * S, width: ARCH.mid * 2 * S, length: hx * 2 };
+	// fallen rock in the two side arches: two slabs in each, each on its own bed, turned with the bridge
+	const slab = sizes.rock_slab.size;
+	for ( const sgn of [ - 1, 1 ] ) for ( const lx of [ - hx * 0.46, hx * 0.46 ] ) {
 
-		const [ px, pz ] = at( lx * 1.25, lz * 1.08 );
+		const [ px, pz ] = at( lx + ( rand() - 0.5 ) * 0.8, sgn * ( ARCH.pier + ARCH.side ) / 2 * S );
+		const g = T.heightAt( px, pz );
+		// (as wide as the arch, and as high as its crown where the bed is lowest)
+		const k = Math.max( 1.0, Math.min( 1.25, ( y + ARCH.sideCrown * S - g + 0.5 ) / slab[ 1 ] ) );
+		rec( models, 'rock_slab', { x: px, y: g - 0.45, z: pz, yaw: yaw + Math.PI / 2 + ( rand() - 0.5 ) * 0.5, pitch: 0, roll: ( rand() - 0.5 ) * 0.12, s: [ 1.05, k, 1.02 ], rnd: rand() } );
+
+	}
+
+	// smaller rock bedded against the feet of the middle piers and the ends
+	for ( const [ lx, lz ] of [ [ - hx * 1.12, - ARCH.pier * S ], [ hx * 1.12, - ARCH.pier * S ], [ - hx * 1.12, ARCH.pier * S ], [ hx * 1.12, ARCH.pier * S ], [ 0, - hz * 1.06 ], [ 0, hz * 1.06 ] ] ) {
+
+		const [ px, pz ] = at( lx, lz * 1.04 );
 		const g = sand( L, px, pz );
 		if ( g === null ) { rand(); rand(); rand(); continue; }
 		const id = rand() < 0.5 ? 'rock_lump' : 'rock_mossy';
@@ -231,7 +276,7 @@ export function placeDrownedBridge( L, def, sizes ) {
 
 	// the kelp screen on the shoreward (shallower) side, 9 to 15 m off the bridge and as long as it
 	// is, with a break as wide as the arch in line with it; a few stalks on the far side as well
-	const shore = L.app.terrainData.heightAt( ...at( 16, 0 ) ) > L.app.terrainData.heightAt( ...at( - 16, 0 ) ) ? 1 : - 1;
+	const shore = T.heightAt( ...at( 16, 0 ) ) > T.heightAt( ...at( - 16, 0 ) ) ? 1 : - 1;
 	const kelp = [];
 	let tries = 0;
 	while ( kelp.length < 30 && tries ++ < 500 ) {
@@ -239,7 +284,7 @@ export function placeDrownedBridge( L, def, sizes ) {
 		const far = kelp.length >= 24;
 		const lx = ( far ? - shore : shore ) * ( hx + 4 + rand() * ( far ? 4 : 7 ) );
 		const lz = ( rand() * 2 - 1 ) * ( hz + 2 );
-		if ( Math.abs( lz ) < ( far ? 7.5 : 6.2 ) ) continue; // the break
+		if ( Math.abs( lz ) < ( far ? 8.2 : 6.8 ) ) continue; // the break
 		const [ px, pz ] = at( lx, lz );
 		if ( kelp.some( ( o ) => Math.hypot( o[ 0 ] - px, o[ 1 ] - pz ) < 1.7 ) ) continue;
 		const g = sand( L, px, pz );
@@ -257,7 +302,7 @@ export function placeDrownedBridge( L, def, sizes ) {
 
 	}
 
-	return { models, bridge: { x, y, z, yaw, s: S, top: y + h, bed: site.bed, shore }, through };
+	return { models, bridge: { x, y, z, yaw, s: S, top: y + h, shore }, through };
 
 }
 

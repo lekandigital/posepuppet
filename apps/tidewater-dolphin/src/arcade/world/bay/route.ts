@@ -99,3 +99,26 @@ export function layRoute(S: BaySites, lamp: Lamp | null, depthAt: (x: number, z:
     line: 'From the water below the lighthouse: out to the sea stack and round its seaward foot, in through the break in the kelp and under the middle arch of the drowned bridge, across to the colonnade and down it, under the roof stone and through the temple, up over the rim of the basin past the wreck garden, and home through the shallows.',
   };
 }
+
+/**
+ * Named places to start from (?bayStart=<name>): the route's own start, and open water from which each
+ * swim-through and the stack can be come at squarely. Each is { x, z, psi } or absent in a world
+ * without that site. `depthAt` as for layRoute.
+ */
+export function namedStarts(S: BaySites, route: BayRoute | null, depthAt: (x: number, z: number) => number): Record<string, { x: number; z: number; psi: number }> {
+  const out: Record<string, { x: number; z: number; psi: number }> = {};
+  const put = (name: string, x: number, z: number, tx: number, tz: number): void => { if (depthAt(x, z) > 3) out[name] = { x, z, psi: Math.atan2(tx - x, tz - z) }; };
+  if (route) out.lighthouse = { ...route.start };
+  if (S.bridge) {
+    const B = S.bridge;
+    let fx = Math.sin(B.psi), fz = Math.cos(B.psi);
+    if (S.stack && (S.stack.x - B.x) * fx + (S.stack.z - B.z) * fz > 0) { fx = -fx; fz = -fz; }
+    // (on the side the route comes from, thirty metres off, in line with the middle arch)
+    put('bridge', B.x - fx * 30, B.z - fz * 30, B.x, B.z);
+  }
+  if (S.roof) put('colonnade', S.roof.x, S.roof.z - 44, S.roof.x, S.roof.z);
+  if (S.stack) put('stack', S.stack.x - 42, S.stack.z + 16, S.stack.x, S.stack.z);
+  if (S.garden) put('garden', S.garden.x + 14, S.garden.z + 18, S.garden.x, S.garden.z);
+  if (S.bowl) put('bowl', S.bowl.x, S.bowl.z - 30, S.bowl.x, S.bowl.z);
+  return out;
+}
