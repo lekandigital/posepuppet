@@ -7,7 +7,7 @@
 import { ok, done } from '../_t';
 import { busLevels, DEFAULT_SETTINGS, narratorOf, NARRATORS, readSettings, type Narrator } from '../../../src/arcade/audio/mix';
 import type { SoundManifest } from '../../../src/arcade/audio/manifest';
-import { LINE_GAP_S, lineId, LINES, NARRATOR_SETS, narratorsIn } from '../../../src/arcade/audio/parts/voice';
+import { LINE_DUCK_S, LINE_GAP_S, lineId, LINES, NARRATOR_SETS, narratorsIn } from '../../../src/arcade/audio/parts/voice';
 import { readManifest } from './_fakeaudio';
 import { makeRig, type Rig } from './_rig';
 
@@ -173,11 +173,27 @@ for (const n of NARRATORS as readonly Narrator[]) {
   const flying = spoken(r.emit('outing:glide', {})).length;
   r.emit('craft:leave', { craft: 'm33', kind: 'fly', forced: false });
   ok('free exploration and flight are as silent with the second narrator as with the first', free === 0 && flying === 0);
-  const m0 = (r.audio.core.bus.music.gain as unknown as { value: number }).value;
+  // the music is held down for the whole of a line, whoever reads it and however long they take, and comes back after
+  const longest = Math.max(...LINES.map((l) => r.manifest.sounds[lineId('naturalist', l.id)].duration));
+  const glide = r.manifest.sounds[lineId('naturalist', 'glide')].duration;
   r.emit('outing:glide', {});
   r.step(0.3);
-  const m1 = (r.audio.parts.voice.state().speaking as boolean);
-  ok('the music gives way to the second narrator as it does to the first (the same call, the same amount)', m1 === true && m0 > 0);
+  const speaking = r.audio.parts.voice.state().speaking === true, down = r.audio.core.isDucked('music');
+  r.step(glide - 0.4);
+  const stillDown = r.audio.core.isDucked('music');
+  r.step(Math.max(0.6, LINE_DUCK_S - glide + 0.6));
+  const back = !r.audio.core.isDucked('music');
+  ok(`the music gives way to the second narrator and stays down to the end of the line (the way home, ${glide.toFixed(2)} s; the longest of this set is ${longest.toFixed(2)} s), then comes back`, speaking && down && stillDown && back, { speaking, down, stillDown, back });
+}
+{
+  // and for the original it is as it was: down for at least 2.2 s, and to the end of any line longer than that
+  const r = await makeRig({ voiceOn: true, narrator: 'george' }, 'all', 7, { manifest: withFixtures });
+  r.step(0.5);
+  r.emit('outing:start', { length: 'swim', seed: 1, date: '2026-12-20' });
+  r.step(LINE_DUCK_S - 0.1);
+  const held = r.audio.core.isDucked('music');
+  r.step(0.4);
+  ok(`under the original's first line (${r.manifest.sounds['voice.start'].duration.toFixed(2)} s) the music is down for ${LINE_DUCK_S} s, as it always was`, held && !r.audio.core.isDucked('music'));
 }
 
 // ---- the recordings themselves, when the build has them

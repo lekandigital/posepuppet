@@ -147,6 +147,9 @@ export class Core {
     d.p.to(d.to, attack / 3);
   }
 
+  /** is this bus being held down just now (a voice over the music)? */
+  isDucked(name: BusName): boolean { return this.duck[name].to < 1; }
+
   /** once a frame, before anything else */
   tick(): void {
     const t = this.ctx.currentTime;

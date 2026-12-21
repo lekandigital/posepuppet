@@ -41,6 +41,9 @@ export const LINES: Line[] = [
 
 /** the least time between two lines, seconds */
 export const LINE_GAP_S = 25;
+/** the music stays down under a line for this long at least, and for the whole of a longer line (the second
+ *  narrator's longest reading is 3.8 s: with a fixed 2.2 s the music came back up under its last words) */
+export const LINE_DUCK_S = 2.2;
 
 /** where each narrator's clips are: the sound ids' prefix, and the group they are fetched as */
 export const NARRATOR_SETS: Record<Narrator, { prefix: string; group: string }> = {
@@ -105,8 +108,9 @@ export class Voice implements Part {
     if (!shot) return;
     this.shot = shot; this.lastRead = sid;
     this.last = d.now(); this.said++;
-    // music gives way to a voice
-    d.core.duckBus('music', 6, 2.2, 0.15, 0.8);
+    // music gives way to a voice, for as long as the line is: whoever reads it, and however long they take
+    const seconds = d.bank.entry(sid)?.duration ?? LINE_DUCK_S;
+    d.core.duckBus('music', 6, Math.max(LINE_DUCK_S, seconds + 0.15), 0.15, 0.8);
   }
 
   onEvent(type: string, e: Data): void {
