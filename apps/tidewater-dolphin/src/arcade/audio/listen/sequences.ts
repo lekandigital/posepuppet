@@ -9,6 +9,7 @@
 
 import type { CraftNow } from '../driver';
 import type { Listener } from '../graph/placed';
+import type { Narrator } from '../mix';
 
 export interface WorldNow { craft: CraftNow | null; blocks: Record<string, Record<string, unknown> | null>; listener: Listener; paused?: boolean }
 export type Ev = [number, string, Record<string, unknown>];
@@ -19,7 +20,7 @@ export interface Sequence {
   events: Ev[];
   world(t: number): WorldNow;
   /** settings this sequence needs switched on to be heard at all */
-  needs?: { voiceOn?: boolean; pteranodonVoice?: boolean };
+  needs?: { voiceOn?: boolean; pteranodonVoice?: boolean; narrator?: Narrator };
 }
 
 const HEAD: Listener = { x: 0, y: 1.6, z: 0, vx: 0, vy: 0, vz: 0, fx: 0, fz: -1, underwater: false, depth: 0 };
@@ -264,10 +265,43 @@ const outing: Sequence = {
   },
 };
 
+/**
+ * An outing with narration on, read by one narrator: ALL SIX cues over water and music, each from the event that
+ * brings it in the game and at least 25 s after the one before (the game's own gap): the start (1 s), the first
+ * offer (30), the swell (58: the surge falls a tier inside the event), the peak (90), a second flat entry (125),
+ * the way home (151). The same events for either narrator, so the two can be heard on the same outing.
+ */
+function narrated(n: Narrator): Sequence {
+  const flats = [117, 121.4];
+  return {
+    id: `narrated-${n}`, name: `An outing with narration, all six lines, read by ${n === 'george' ? 'the original voice (George)' : 'the Naturalist'}`, seconds: 186, needs: { voiceOn: true, narrator: n },
+    listen: 'Narration is switched on for this sequence, with this narrator. The six lines over the music and the water: "The current is waiting." at 1 s; "There is a line of light ahead." at 30; "The swell is still there, if you want it." at 58, as the surge falls; "The water is with you. Take it." at 90; "The sea laughed. So can you." at 125, after a second flat entry; "Home is this way. Let the bay carry you." at 151. Does the music step back for each and come back after? Is a line clear over the kicks and the water? Is the longest (the last) too long for the music to be held under?',
+    events: (() => {
+      const e: Ev[] = [[0.2, 'body:calibrated', { calibrations: 1, summary: { kick: { cadence: 65 / 60 } } }], [1, 'outing:start', { length: 'swim', mood: 'steady', seed: 7, date: '2026-12-20' }], [1.1, 'outing:segment', { name: 'warm', index: 0 }]];
+      const kicks = (a: number, b: number, q = 0.85): void => { for (let t = a; t < b; t += 60 / 65) e.push([t, 'kick', { rate: 1.08, quality: q }]); };
+      kicks(5, 28); e.push([12, 'surge:tier', { tier: 1, direction: 'up' }], [22, 'surge:tier', { tier: 2, direction: 'up' }], [29, 'surge:tier', { tier: 0, direction: 'down' }]);
+      e.push([30, 'event:offer', { event: 'pod-run', body: 'dolphin' }], [34, 'outing:segment', { name: 'event', index: 2 }], [34.1, 'event:accept', { event: 'pod-run' }]);
+      kicks(35, 84); e.push([40, 'surge:tier', { tier: 1, direction: 'up' }], [49, 'surge:tier', { tier: 2, direction: 'up' }], [58, 'surge:tier', { tier: 1, direction: 'down' }], [68, 'surge:tier', { tier: 2, direction: 'up' }]);
+      e.push([85, 'event:end', { event: 'pod-run', number: 31, unit: 's', mark: 2 }], [85.1, 'mark:earned', { on: 'pod-run', mark: 2 }], [85.2, 'outing:segment', { name: 'rest', index: 3 }], [86, 'surge:tier', { tier: 1, direction: 'down' }]);
+      e.push([90, 'outing:segment', { name: 'event', index: 4 }], [90.1, 'outing:peak', { event: 'breach-line' }], [90.2, 'event:accept', { event: 'breach-line' }]);
+      kicks(91, 114); e.push([97, 'surge:tier', { tier: 2, direction: 'up' }]);
+      for (const t of flats) e.push([t, 'dive:start', { depth: 0.4 }], [t + 1.2, 'coil:full', { depth: 3, coil: 1 }], [t + 2, 'dive:end', { burst: true, coil: 1 }], [t + 2, 'burst', { power: 0.8, tier: 2, coil: 1, reach: 0 }], [t + 2.8, 'air:start', { tier: 2, vy: 7, hop: false }], [t + 3.3, 'air:apex', { metres: 2.9, spins: 0 }], [t + 3.9, 'entry', { kind: 'flat', chain: 0 }]);
+      kicks(127, 146, 0.8);
+      e.push([147, 'event:end', { event: 'breach-line', number: 5.8, unit: 'm', mark: 1 }], [147.1, 'mark:earned', { on: 'breach-line', mark: 1 }], [147.5, 'surge:tier', { tier: 0, direction: 'down' }], [151, 'outing:segment', { name: 'glide', index: 5 }], [151.1, 'outing:glide', { place: 'lighthouse' }]);
+      e.push([170, 'outing:end', { activeSec: 96, playSec: 169, length: 'swim' }], [171, 'tide:kept', { week: '2026-W51', weeks: 3 }]);
+      return e.sort((a, b) => a[0] - b[0]);
+    })(),
+    world(t) {
+      const dives = flats.some((d) => t > d + 0.4 && t < d + 2.8);
+      return { craft: null, blocks: {}, listener: still({ y: dives ? -3 : 1.2, underwater: dives, depth: dives ? 3 : 0 }), paused: t > 171 && t < 181 };
+    },
+  };
+}
+
 export const SEQUENCES: Sequence[] = [
   breach, depth, powerTen,
   ...['m33', 's6b', 'mc72'].flatMap((c) => [sortie(c, 'cockpit'), sortie(c, 'chase'), pass(c), sweep(c)]),
-  pteranodon, pteroVoice, butterfly, outing,
+  pteranodon, pteroVoice, butterfly, outing, narrated('george'), narrated('naturalist'),
 ];
 
 export const byId = (id: string): Sequence | undefined => SEQUENCES.find((s) => s.id === id);

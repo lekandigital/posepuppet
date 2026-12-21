@@ -1,0 +1,56 @@
+{
+  "about": "Direction for the six narration cues, for make/elevenlabs.py tts --direction. ONLY the line in parts/voice.ts is ever sent as text to be spoken. A cue's direction reaches the synthesiser in three ways, none of them spoken: a pause mark at a named beat (`pauses`: the words after which a <break> goes, with its length), the sentence that is imagined to follow the line (`after`, sent as next_text: it conditions how the line is said and is not part of the audio), and the settings. {they} and {them} become he/him or she/her for the voice. The casting paragraph is Lekan's, word for word, for casting only. TAKE 2: one thing changed from take 1, the stability (0.42 to 0.6), because the first take of one cue sat far above the register of the other five.",
+  "castText": "The current is waiting. There is a line of light ahead. The swell is still there, if you want it. Home is this way. Let the bay carry you.",
+  "before": "For a minute neither of them had spoken. They watched the water together.",
+  "settings": {
+    "stability": 0.6,
+    "similarity_boost": 0.75,
+    "style": 0.18,
+    "use_speaker_boost": true,
+    "speed": 0.94
+  },
+  "cues": {
+    "start": {
+      "after": " {they} said quietly, as if the two of them had been watching it for some time.",
+      "brief": "Come in as if we have already been watching the water together. A little weight on the first syllable of 'current'; 'waiting' settles low, still alive. No announcement."
+    },
+    "offer": {
+      "after": " {they} said, more quietly, as if {they} had only just made out what it was.",
+      "brief": "'There is a line of' in one light movement; on 'light' the vowel opens and the pitch lifts a little; 'ahead' falls away quietly."
+    },
+    "peak": {
+      "pauses": [
+        [
+          "you.",
+          0.35
+        ]
+      ],
+      "after": " {they} said, the last two words almost in confidence.",
+      "brief": "A little more forward motion through the first sentence, the surprise on 'with'; a short beat; 'Take it' quieter, almost confidential. No shouting, no coaching."
+    },
+    "swell": {
+      "after": " {they} added easily, leaving it entirely to the swimmer.",
+      "brief": "A small lift on 'still'; after the comma a narrower pitch range and the last four words going by easily."
+    },
+    "flat": {
+      "pauses": [
+        [
+          "laughed.",
+          0.5
+        ]
+      ],
+      "after": " {they} said, almost deadpan, with the smallest smile.",
+      "brief": "Almost deadpan; a beat after 'laughed'; the tiniest smile in 'So can you'. No chuckle, no joke delivery."
+    },
+    "glide": {
+      "pauses": [
+        [
+          "way.",
+          0.45
+        ]
+      ],
+      "after": " {they} said gently, and then left the sea to itself.",
+      "brief": "'Home' rounded, landing gently on 'way'; a natural breath; 'bay' widens and carries the rest in one descending phrase; 'you' still audible."
+    }
+  }
+}

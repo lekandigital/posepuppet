@@ -119,7 +119,9 @@ def cue_measures(cue, ws, track, med):
         if not a or a['f0'] <= 0 or not bs:
             return None
         ref = float(np.median([b['f0'] for b in bs]))
-        return {'word': name, 'liftSemitones': r1(st(a['f0Max'], ref)), 'heldAgainstTheAverageWord': round(a['seconds'] / mean_word, 2), 'levelDb': r1(a['levelDb'] - phrase['levelDb'])}
+        # the lift is the word's own middle pitch against the words before it; its top (the 90th centile) is given
+        # beside it, and is the less trustworthy of the two (a tracker can jump an octave on a creak)
+        return {'word': name, 'liftSemitones': r1(st(a['f0'], ref)), 'topSemitones': r1(st(a['f0Max'], ref)), 'heldAgainstTheAverageWord': round(a['seconds'] / mean_word, 2), 'levelDb': r1(a['levelDb'] - phrase['levelDb'])}
 
     def gap(name):
         a = w(name)

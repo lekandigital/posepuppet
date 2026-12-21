@@ -3,6 +3,16 @@
 levelled, checked, and either shipped or kept as a runner-up for the listening page.
 
     python3 generated.py --out=<folder> --in=<folder holding voice-*/ and sfx/ with their log.jsonl> [--no-asr]
+    python3 generated.py --out=<folder> --in=<folder of voice-<name>-take<n>/> --narrator=naturalist
+                         --pick=start:voice-lily-take1,offer:voice-lily-take2,... [--cast=<folder of casting paragraphs>]
+                         [--audition=<voice-audition.py report>] [--no-asr]
+
+A SECOND NARRATOR (--narrator=naturalist). The six lines are shipped as voice.naturalist.<id> from the takes
+named by --pick, one take for each cue, ALL OF ONE VOICE (refused otherwise). The original set (voice.<id>)
+is not read, made again or touched. Every other take, and each casting paragraph, goes to <out>/candidates/
+at the loudness of what ships, with narrator-audition.json listing them for the listening page. The record
+of each clip says which stock voice read it, by that voice's own name, with what settings, and that a
+selection nobody has listened to is provisional. No record likens a voice to a person.
 
 SHIPPED from here:
   voice.<id>      the six narration lines in the first voice folder given by --ship (class voice)
@@ -81,6 +91,106 @@ def wav_candidate(root, name, x):
 
 
 VOICES = {'JBFqnCBsd6RMkjVDRZzb': 'George', 'SAz9YHcvj6GT2YYXdXww': 'River'}
+CUES = ['start', 'offer', 'peak', 'swell', 'flat', 'glide']
+
+
+def short_name(rec):
+    """a stock voice's own name: "Lily - Velvety Actress" is Lily"""
+    return (rec.get('voice_name') or VOICES.get(rec['voice'], rec['voice'])).split(' - ')[0].strip()
+
+
+def trim_checked(x, db=-50, head=0.03, tail=0.2):
+    """trim() with more room for a quiet last syllable, and a note of how loud the loudest thing cut away was
+    (against the clip's peak): a first consonant or a soft ending that was cut would show here"""
+    e = np.sqrt(signal.fftconvolve(x * x, np.ones(480) / 480, mode='same'))
+    peak = float(np.max(e)) + 1e-12
+    idx = np.where(e > peak * 10 ** (db / 20))[0]
+    if not len(idx):
+        return x, {'headCutDb': None, 'tailCutDb': None}
+    a, b = max(0, idx[0] - int(head * SR)), min(len(x), idx[-1] + int(tail * SR))
+    cut = lambda seg: round(float(20 * np.log10(np.max(seg) / peak + 1e-12)), 1) if len(seg) else None  # noqa: E731
+    y = np.array(x[a:b])
+    k = int(0.01 * SR)
+    y[:k] *= np.linspace(0, 1, k)
+    kk = int(0.06 * SR)
+    y[-kk:] *= np.linspace(1, 0, kk)
+    return y, {'headCutDb': cut(e[:a]), 'tailCutDb': cut(e[b:])}
+
+
+def transcribe(asr, x, tag):
+    tmp = f'/dev/shm/_generated_{os.getpid()}_{tag}.wav'
+    from scipy.io import wavfile
+    wavfile.write(tmp, 16000, signal.resample_poly(x, 1, 3).astype(np.float32))
+    segs, _ = asr.transcribe(tmp, language='en', beam_size=5)
+    return ' '.join(s.text.strip() for s in segs).strip()
+
+
+def narrator_set(o, root, asr):
+    """the second narrator's six lines from picked takes, and every other take as a candidate"""
+    sid_of = lambda cue: f'voice.{o.narrator}.{cue}'  # noqa: E731
+    pick = dict(p.split(':', 1) for p in o.pick.split(',') if p)
+    if sorted(pick) != sorted(CUES):
+        raise SystemExit(f'--pick must name a take for each of {CUES}; it names {sorted(pick)}')
+    audition = json.load(open(o.audition, encoding='utf-8')) if o.audition else {}
+    aud = lambda folder, cue: next((v for k, v in audition.items() if k.endswith(f'{folder}/{cue}')), {})  # noqa: E731
+    recs = {cue: logs(os.path.join(o.src, folder))[cue] for cue, folder in pick.items()}
+    ids = {r['voice'] for r in recs.values()}
+    if len(ids) != 1:
+        raise SystemExit(f'REFUSED: the picked takes are of {len(ids)} voices ({sorted(ids)}). A narrator is one speaker.')
+    takes, report = [], {}
+    process = lambda path: normalise(signal.sosfilt(signal.butter(2, 70, 'high', fs=SR, output='sos'), trim_checked(decode(path))[0]), -23, shot=True, peak_ceiling_db=-2)  # noqa: E731
+    # ---- what ships
+    for cue in CUES:
+        rec, folder = recs[cue], pick[cue]
+        raw = decode(os.path.join(o.src, folder, rec['file']))
+        y, cut = trim_checked(raw)
+        x = normalise(signal.sosfilt(signal.butter(2, 70, 'high', fs=SR, output='sos'), y), -23, shot=True, peak_ceiling_db=-2)
+        heard = transcribe(asr, x, cue) if asr is not None else None
+        same = (words(heard) == words(rec['text'])) if heard is not None else None
+        name, take = short_name(rec), folder.rsplit('-', 1)[-1]
+        e = {'file': f'voice/{o.narrator}/{cue}.ogg', 'group': f'voice.{o.narrator}', 'class': 'voice', 'bus': 'voice', 'origin': 'generated',
+             'when': f'narration read by the second narrator ("{o.narrator}"), which is off unless the player turns narration on and chooses it: see parts/voice.ts LINES', 'says': f'Spoken: "{rec["text"]}"',
+             'made': f'make/elevenlabs.py tts ({rec["at"]}) with the cue\'s direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: trimmed, high-passed at 70 Hz, levelled',
+             'source': f'ElevenLabs text to speech, model {rec["model"]}, the service\'s stock voice "{name}" ({rec["voice"]}), generated {rec["at"][:10]} on the account\'s {rec["plan"]} plan.',
+             'licence': 'ElevenLabs output under the account\'s terms, in one of the service\'s own stock voices (Lekan, 2026-12-20: a voice authorized for this project). The Free plan asks for attribution: elevenlabs.io',
+             'url': 'https://elevenlabs.io', 'author': f'ElevenLabs (synthetic voice "{name}")',
+             'meta': {'text': rec['text'], 'heardAs': heard or '', 'wordsMatch': 1 if same else 0 if same is not None else -1, 'voice': name, 'voiceId': rec['voice'], 'take': take, 'model': rec['model'],
+                      'settings': rec['settings'], 'seed': rec.get('seed'), 'sent': rec.get('sent', rec['text']), 'imaginedAfter': rec.get('next_text') or '', 'provisional': 1, **{k: v for k, v in cut.items() if v is not None}}}
+        e = save(root, sid_of(cue), x, e, kbps=64)
+        report[cue] = {'ships': folder, 'voice': name, 'seconds': e['duration'], 'lufs': e['lufs'], 'peak': e['peak'], 'heardAs': heard, 'wordsMatch': same, **cut}
+        say(f'  {sid_of(cue):24s} {name} {take}  {e["lufs"]:6.1f} LUFS  {e["duration"]:.2f} s  cut at the head {cut["headCutDb"]} dB, at the tail {cut["tailCutDb"]} dB  heard as: {heard!r}  {"MATCH" if same else "DIFFERS" if same is not None else "not checked"}')
+    # ---- every take, as a candidate at the same loudness (those that ship too, so that all of them are in one list)
+    note_for = {'offer': lambda c: f'"light" {c.get("turn", {}).get("liftSemitones")} st against the words before it, held {c.get("turn", {}).get("heldAgainstTheAverageWord")} times the average word; "ahead" falls {c.get("aheadFallSemitones")} st.' if c.get('turn') else '',
+                'glide': lambda c: f'"Home" to "way" {c.get("homeToWaySemitones")} st; a beat of {c.get("beatSeconds")} s; "you" {c.get("youLevelDb")} dB against the phrase.' if c else ''}
+    for folder in sorted(f for f in os.listdir(o.src) if f.startswith('voice-') and os.path.isdir(os.path.join(o.src, f))):
+        for cue, rec in logs(os.path.join(o.src, folder)).items():
+            name, take = short_name(rec), folder.rsplit('-', 1)[-1]
+            fname = f'voice_{cue}__{name.lower()}-{take}'
+            wav_candidate(root, fname, process(os.path.join(o.src, folder, rec['file'])))
+            a = aud(folder, cue)
+            takes.append({'file': fname + '.ogg', 'voice': name, 'take': take, 'cue': cue, 'text': rec['text'], **({'shipsAs': sid_of(cue)} if pick.get(cue) == folder else {}),
+                          'note': (note_for.get(cue, lambda c: '')(a.get('cue') or {}) + ('' if a.get('wordsMatch', True) else ' THE WORDS DIFFER.')).strip()})
+    if o.cast and os.path.isdir(o.cast):
+        for name in sorted(os.listdir(o.cast)):
+            lg = logs(os.path.join(o.cast, name))
+            if 'cast' not in lg:
+                continue
+            rec = lg['cast']
+            fname = f'cast__{short_name(rec).lower()}'
+            wav_candidate(root, fname, process(os.path.join(o.cast, name, rec['file'])))
+            a = next((v for k, v in audition.items() if k.endswith(f'{name}/cast')), {})
+            vm = a.get('voiceMeasures') or {}
+            takes.append({'file': fname + '.ogg', 'voice': short_name(rec), 'take': '', 'cue': 'cast', 'text': rec['text'],
+                          'note': f'{a.get("wordsASecond")} words a second; middle pitch {vm.get("f0MedianHz")} Hz; {round(100 * (vm.get("shareUnder150Hz") or 0))} % of its energy under 150 Hz.' if a else ''})
+    order = {c: i for i, c in enumerate(['cast'] + ['offer', 'glide', 'start', 'peak', 'swell', 'flat'])}
+    takes.sort(key=lambda t: (order.get(t['cue'], 99), t['voice'], t['take']))
+    os.makedirs(os.path.join(root, 'candidates'), exist_ok=True)
+    with open(os.path.join(root, 'candidates', 'narrator-audition.json'), 'w', encoding='utf-8') as fh:
+        json.dump({'about': 'Every take that was recorded for the second narrator, each in one of the service\'s own stock voices under that voice\'s own name, all at the same loudness. The notes are measurements of the reading against its direction (make/voice-audition.py); nobody has listened to any of them, and none is compared with any person\'s voice.',
+                   'ships': {cue: pick[cue] for cue in CUES}, 'takes': takes}, fh, indent=1)
+    with open(os.path.join(root, 'candidates', f'narrator-{o.narrator}-report.json'), 'w', encoding='utf-8') as fh:
+        json.dump(report, fh, indent=1)
+    say(f'  {len(takes)} takes listed for the listening page')
 
 
 def main():
@@ -89,6 +199,10 @@ def main():
     ap.add_argument('--in', dest='src', required=True)
     ap.add_argument('--ship', default='voice-george')
     ap.add_argument('--no-asr', action='store_true')
+    ap.add_argument('--narrator', default='', help="'naturalist': ship the picked takes as voice.naturalist.<id>; the original set is not touched")
+    ap.add_argument('--pick', default='')
+    ap.add_argument('--cast', default='')
+    ap.add_argument('--audition', default='')
     o = ap.parse_args()
     root = out_dirs(o.out)
     report = {'voice': {}, 'sfx': {}}
@@ -100,6 +214,10 @@ def main():
             asr = WhisperModel('large-v3', device='cpu', compute_type='int8', cpu_threads=4)
         except Exception as e:  # noqa: BLE001
             say('no speech recogniser here:', e)
+
+    if o.narrator:
+        narrator_set(o, root, asr)
+        return
 
     # ---- the narration
     for folder in sorted(f for f in os.listdir(o.src) if f.startswith('voice-')):

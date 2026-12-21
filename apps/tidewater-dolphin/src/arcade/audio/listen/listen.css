@@ -29,3 +29,10 @@ table { width: 100%; border-collapse: collapse; font-size: 13px; } th { text-ali
 details { border-top: 1px solid var(--line); padding: 8px 0; } details:first-of-type { border-top: 0; } summary { cursor: pointer; font-weight: 600; } summary small { color: var(--dim); font-weight: 400; }
 .ab { display: grid; grid-template-columns: 1fr auto auto minmax(180px, 28%); gap: 6px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); } .ab:first-child { border-top: 0; } .ab p { margin: 0; color: var(--dim); font-size: 13px; }
 @media (max-width: 760px) { .row, .ab { grid-template-columns: 1fr; } }
+
+/* the narrators: a line, then as many voices as there are, then a note (light and dark by the same variables) */
+#narrators h3 { margin: 1.4rem 0 0.2rem; font-size: 1rem; }
+#narrators .ab { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+#narrators .ab > div:first-child { flex: 1 1 22rem; min-width: 0; }
+#narrators .ab > input { flex: 1 1 12rem; }
+#narrators .ab > button:disabled { opacity: 0.45; }
