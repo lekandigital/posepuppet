@@ -216,18 +216,23 @@ export default defineModule({
        *  share of her own speed it is thrown forward with and its life, s (so that it trails off behind her and is gone
        *  within ten metres, before the chase camera comes to it: left standing where she touched the camera flew through
        *  it, and at half her speed for most of a second it piled up under the camera as a white wedge); a drop's size, m;
-       *  the mist that goes with it (a share of the drops, and its size) */
-      perMetre: 60, full: 0.12, deep: 0.1, sprayOut: 3.5, sprayUp: 1.6, carry: 0.7, life: 0.4, drop: 0.04, mist: 0.2, mistSize: 0.14,
+       *  the mist that goes with it (a share of the drops, and its size). How MANY was set by looking from the chase camera,
+       *  which looks along the whole plume at once (the Mac, 2026-12-21, forced touches at skim height): at sixty a metre
+       *  (three and a half times what 04 throws from a float on its take-off run) the plume was one solid white wedge; at
+       *  twenty, with the drops' speeds a third as different, two streaked arms with water to be seen between them */
+      perMetre: 20, full: 0.12, deep: 0.1, sprayOut: 3.5, sprayUp: 1.6, carry: 0.7, life: 0.4, drop: 0.04, mist: 0.15, mistSize: 0.1,
       /** how far the drops' speeds differ among themselves, m/s (and how much more at a full touch): what fills the V in */
-      fan: 0.7, fanMore: 0.9,
+      fan: 0.5, fanMore: 0.5,
       /** (the harness only) a touch that is not there, for looking at what is drawn of one: its push in weights (0: none) */
       force: 0,
       /** the wake: the speed the ocean's own wake simulation is TOLD (never hers), and its strength, foam, pressure and wash as
        *  shares of the fleet's own; seconds a wake is left on the water. Set by looking (the Mac, 2026-12-21, a forced touch seen
        *  from 22 m up): at a boat's own figures nothing was left on the water at all (she is over each patch of it for an eighth
        *  of a second, a boat for most of one); at six times the foam and thirty metres a second, a solid white stripe three
-       *  metres wide; at these, a thin white streak that is still there four seconds after she has gone */
-      wakeSpeed: 7, wakeAmp: 1.5, wakeFoam: 3.5, wakeSource: 2, wakeWash: 2.5, keepS: 30,
+       *  metres wide; at three and a half times the foam, a thin white streak from above but a solid white patch from the chase
+       *  camera two metres over it; at these, a streak that is seen from behind, from the side and looking back, and is
+       *  still there a few seconds after she has gone */
+      wakeSpeed: 7, wakeAmp: 1.5, wakeFoam: 2.2, wakeSource: 2, wakeWash: 2.5, keepS: 30,
     };
     const skimFx = { owed: [0, 0, 0], turn: 0, alive: 0, x: 0, y: 0, z: 0, source: false, said: false, wake: 0, fx: null as number | null, fz: null as number | null };
     /** how much of a touch a trail's last frame was, 0..1: by the water's push, or by how far under she was */
