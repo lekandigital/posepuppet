@@ -40,7 +40,7 @@ try {
     const of = (w) => Math.max(-200, ...each.filter((e) => e.who === w).map((e) => e.rmsDb));
     return { step: lab, t: S.now.t, contextsMade: S.contexts, connected: each.map((e) => e.who), arcadeRmsDb: of('arcade'), tidewaterRmsDb: of('tidewater'), sumPeakDb: S.now.second.peakDb, wholeRunPeakDb: S.now.totalPeakDb, samplesOverFullScale: S.now.totalOver,
       phase: st.phase, own: st.own, faults: st.faults, sources: st.sources, nodes: st.nodes, contextState: window.__app.audio.ctx.state, sampleRate: window.__app.audio.ctx.sampleRate,
-      oneContext: window.__TW_SOUND.driver.core.ctx === window.__app.audio.ctx, hostMuted: window.__app.audio.muted, hostVolume: window.__app.audio.volume };
+      oneContext: window.__TW_SOUND.driver.core.ctx === window.__app.audio.ctx, hostMuted: window.__app.audio.muted, hostVolume: window.__app.audio.volume, soundSaysMuted: st.muted, narrators: st.narrators };
   }, label);
   const step = async (label, act, waitS = 3) => { if (act) await page.evaluate(act); await page.waitForTimeout(waitS * 1000); const r = await read(label); result.steps.push(r); console.error(JSON.stringify(r)); return r; };
   const base = await step('baseline (ten seconds after the first click)', null, 10);
@@ -55,6 +55,7 @@ try {
   check('one AudioContext was made, and the arcade\'s sound is in it (Tidewater\'s own)', base.contextsMade === 1 && base.oneContext && base.own === false, { contextsMade: base.contextsMade, oneContext: base.oneContext, own: base.own, sampleRate: base.sampleRate });
   check('both soundscapes reach the loudspeakers, and nothing else does', base.connected.length === 2 && base.connected.includes('arcade') && base.connected.includes('tidewater') && base.arcadeRmsDb > -70 && base.tidewaterRmsDb > -70, { connected: base.connected, arcadeRmsDb: base.arcadeRmsDb, tidewaterRmsDb: base.tidewaterRmsDb });
   check('mute silences the arcade\'s sound with Tidewater\'s', muted.arcadeRmsDb < -90 && muted.tidewaterRmsDb < -90, { arcadeRmsDb: muted.arcadeRmsDb, tidewaterRmsDb: muted.tidewaterRmsDb });
+  check('the sound\'s own state block says muted while it is, and not when it is not (what an automated check reads)', muted.soundSaysMuted === true && base.soundSaysMuted === false && unmuted.soundSaysMuted === false, { before: base.soundSaysMuted, during: muted.soundSaysMuted, after: unmuted.soundSaysMuted });
   check('unmute brings it back to where it was (within 4 dB: the bay is not the same from second to second)', near(unmuted.arcadeRmsDb, base.arcadeRmsDb, 4), { before: base.arcadeRmsDb, after: unmuted.arcadeRmsDb });
   check('the master volume moves the arcade\'s sound with Tidewater\'s (down at 0.5, back afterwards)', half.arcadeRmsDb < base.arcadeRmsDb - 3 && half.tidewaterRmsDb < base.tidewaterRmsDb - 3 && near(full.arcadeRmsDb, base.arcadeRmsDb, 4), { at05: [half.arcadeRmsDb, half.tidewaterRmsDb], back: [full.arcadeRmsDb, full.tidewaterRmsDb], hostVolume: [half.hostVolume, full.hostVolume] });
   check('with the page hidden the arcade\'s way to the loudspeakers is closed, and it opens again', hidden.arcadeRmsDb < -90 && near(shown.arcadeRmsDb, base.arcadeRmsDb, 4), { hidden: hidden.arcadeRmsDb, shown: shown.arcadeRmsDb });

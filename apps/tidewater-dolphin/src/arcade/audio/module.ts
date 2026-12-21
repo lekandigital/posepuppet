@@ -278,7 +278,9 @@ export default defineModule({
       record: (): Record<string, unknown>[] => record,
       // `narrators` is in the block from the moment the manifest is read, with or without a running context: it is
       // what the interface reads to decide whether to offer the choice of narrator
-      state: (): Record<string, unknown> => (audio ? { ...audio.state(), narrators: api.narrators(), phase, faults, ...(faults ? { fault: faultWhy } : {}), own, silent, device: onset ? onset.deviceMs() : null, sampleRate: audio.core.ctx.sampleRate } : { phase, why, silent, narrators: api.narrators() }),
+      // `muted`: the game's own mute (Tidewater's M key, or 07's Sound switch through the seam) as the sound last saw it
+      // (asked for by 09: with it an automated check can see mute take hold)
+      state: (): Record<string, unknown> => (audio ? { ...audio.state(), narrators: api.narrators(), muted: !!(app.audio && app.audio.muted) || seamMuted, phase, faults, ...(faults ? { fault: faultWhy } : {}), own, silent, device: onset ? onset.deviceMs() : null, sampleRate: audio.core.ctx.sampleRate } : { phase, why, silent, narrators: api.narrators() }),
     };
     (arcade as unknown as Record<string, unknown>).audio = api;
     k.registry.state.add('audio', api.state);
