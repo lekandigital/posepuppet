@@ -205,9 +205,10 @@ which steps it could not play because their owner's policy is not there.
 | `flight` | the seaplanes by body (04) and by mouse and keys (18) |
 | `baseline` | everything playable at the Keel tag |
 | `focus-flight` | the lab's checked flight in each seaplane (and the red M.33 where the tree has it): take-off framing, pitch and bank ripple, free look without steering, views, a landing the game did not judge hard; captured |
-| `focus-swimming` | 19's routes through the drowned colonnade, with what each is required to show read from the game's `deep` state: depth reached, never inside stone, the camera clear, back to the surface |
-| `focus-animals` | 05's filmed monarch route by keys and by Mouse Aim, the Pteranodon's glide, and its policies by body; no outing may start |
-| `focus-glass-sound` | the three glass styles through the real menu, the saved choice, the probed sound engine |
+| `focus-swimming` | 19's routes through the drowned colonnade, with what each is required to show read from the game's `deep` state: the tours (keys, a standing body, a waist-up body, assist off); stone met head-on (column, pillar), at speed (the wall), on the slant (the lab's own line); getting away from stone; the roof; the bed; and the layer-off run as a CONTROL |
+| `focus-animals` | 05's filmed monarch route by Mouse Aim (and keys), its routes by a standing and a seated body, the Pteranodon by body and its glide, the free flights: left the lighthouse, landed, took off again, steered by what the run names, nothing asked (no outing, no passage clock). `glide-compare.mjs` sets two builds' glides side by side |
+| `focus-glass-sound` | all four glass styles through the real menu (Astra Reference too), the saved choice restored, keys behind an open menu, the bay held; the probed sound engine, its mixer against the camera it listens from, mute with the sound really on, the Naturalist's narration |
+| `acceptance` | **for an integration build** (10 First Light): a dozen short checks, each already proved on its owner's branch, taking the build as `--from=`: alive by body, the four glass styles and the saved choice, the sound running and muting, the Naturalist, a whole flight, the ruins and back with stone holding, an animal chosen freely with nothing asked |
 | `lab-fx` | the harness's own fixture (a stand-in game): `tests/lab-pipeline.mjs` plays it |
 
 To play someone else's branch with this harness, nothing merged: `--from=` (above). When the
@@ -220,6 +221,24 @@ tools/playtest/box.sh trial --as=verb game/01-verb          # → ../trial-verb,
 ```
 
 A branch's policies of today against an older build of it: `--from=<the old build> --policies=<the branch's worktree>`.
+
+**For an integration build** (the acceptance set; give it early and often, it takes the build as an argument):
+
+```
+/Users/lekan/Dev/tidewater-game/09-lab/tools/playtest/box.sh scenario acceptance --from=<the integration worktree> --name=<a new name>
+… --only=alive,glass,sound        # a part of it
+… --flags=world=legacy            # the other world, with a new --name
+… --dry                           # what a half-played table holds, playing nothing
+```
+
+Exit 0 only if every step passed; 1 if one failed; 4 if nothing failed but something is unsettled. A
+feature or a policy that is not in the build, a `SKIP`, or a run that merely ended cleanly leaves the
+table unsettled: none of them is ever counted as a pass. It times nothing (the box's card is shared).
+
+**A control step** (`control: { expect: 'fail', says: … }` on a step) is there to show the OLD
+behaviour beside the new: the same route with the new layer switched off. When it ends as expected it
+is counted as neither a pass nor a failure; when it does not, the table is unsettled. It is never a
+test of the feature.
 
 To add a scenario, copy one of the files in `scenarios/`: a list of steps (`policy`, `persona`,
 `seconds`, `flags`, `date`, `requires`, `capture`, `stills`, or `script` + `args` for an owner's own
@@ -310,5 +329,6 @@ ever written.
 | `src/player.ts`, `src/inject.ts` | what runs in the page |
 | `games/tidewater.mjs` | the adapter: what is sampled, what each move should be answered by, the keyboard player's keys. Owners add state and flags from their policies and never edit it; to have a move of yours timed, ask in `COORDINATION/REQUESTS.md` |
 | `tests/` | `golden-signals` (23 streams, byte for byte), `kick-v2`, `lab-performer`, `lab-judge`, `lab-tapes`; `lab-pipeline` and its `fixture/` (a stand-in game, never Tidewater); `lab-served-build.sh`; `planted-faults.sh` |
-| `policies/lab-*.mjs` | the lab's own: `lab-flight` (+ `-s6b`, `-mc72`), `lab-glass`, `lab-glass-restore`, `lab-sound`, `lab-fly-taxi`, `lab-build-marker`, and the fixture's `lab-fx-*` |
+| `policies/lab-*.mjs` | the lab's own: `lab-flight` (+ `-s6b`, `-mc72`), `lab-glass`, `lab-glass-restore` (+ `-enhanced`), `lab-sound`, `lab-mute`, `lab-naturalist`, `lab-deep-getaway`, `lab-deep-oblique` (+ `-b`), `lab-fly-taxi`, `lab-build-marker`, and the fixture's `lab-fx-*`. Those built on an owner's policy read it at load, change nothing of it, and say SKIP on a tree that does not have it |
+| `glide-compare.mjs` | two runs of 05's glide side by side; refuses the comparison unless started the same, no wingbeat, and the winds matched |
 | `intake.mjs`, `clean.mjs` | recordings in; a list of what runs have left (nothing is removed) |
