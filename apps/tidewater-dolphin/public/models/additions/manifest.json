@@ -2651,7 +2651,197 @@
 					"alpha": false
 				}
 			]
+		},
+		"canal_bridge": {
+			"id": "canal_bridge",
+			"file": "canal_bridge.glb",
+			"bytes": 900300,
+			"sha256": "07c584b9d3fa988ad87a2395746fa9350811dd339aaa063d752a4edf450672c6",
+			"provenance": {
+				"labId": "oga-canal-bridge-e89d1458",
+				"title": "Canal bridge",
+				"creator": "ninelionar",
+				"site": "opengameart.org",
+				"url": "https://opengameart.org/content/canal-bridge",
+				"license": "CC0",
+				"licenseLabel": "CC0",
+				"attributionDraft": "- **Canal bridge** — by ninelionar — **CC0**. Source: https://opengameart.org/content/canal-bridge — DRAFT — live check pending (CP10 gate: licence must be verified at the live listing and recorded in CREDITS.md).",
+				"labSource": "/home/o/model-lab/derived/glb/oga-canal-bridge-e89d1458.glb",
+				"labSha256": "e13a724f81abe85a0ee3b1cca1c254963d3dac42e104e1d95f7cde4f1d66213e",
+				"labBytes": 17964124
+			},
+			"recipe": {
+				"pivot": "base",
+				"scale": 1,
+				"rotateY": 0,
+				"dropNodes": null,
+				"dropMaterials": null,
+				"keepNodes": null,
+				"simplify": null,
+				"simplifyByMaterial": null,
+				"lods": [
+					{
+						"ratio": 0.5,
+						"error": 0.02
+					}
+				],
+				"note": "mossy stone triple-arch canal bridge, 13.7 m span, 2K → 1K textures (17.5 MB → ~2.5 MB). Brought into the bay by 08 The Bay on 2026-12-21 (the file as converted on 2026-11-04 for assets/future-games/models/, byte for byte): drawn at 2.2 times (30 m long; 2.0 times where no bed takes that), deck three metres under, as the drowned bridge; its middle arch is the swim-through."
+			},
+			"bounds": {
+				"min": [
+					-2.844,
+					0,
+					-6.863
+				],
+				"max": [
+					2.844,
+					4.235,
+					6.863
+				],
+				"size": [
+					5.688,
+					4.235,
+					13.726
+				]
+			},
+			"lods": [
+				{
+					"node": "LOD0",
+					"tris": 3316
+				},
+				{
+					"node": "LOD1",
+					"tris": 1658
+				}
+			],
+			"materials": [
+				{
+					"name": "Material",
+					"alphaMode": "OPAQUE",
+					"doubleSided": true,
+					"baseColor": [
+						1,
+						1,
+						1,
+						1
+					],
+					"textures": {
+						"base": true,
+						"normal": true,
+						"mr": true
+					}
+				}
+			],
+			"textures": [
+				{
+					"name": "Normal",
+					"slot": "normalTexture",
+					"from": "2048x2048 png 9715K",
+					"to": "1024x1024 jpeg 336K",
+					"alpha": false
+				},
+				{
+					"name": "BaseColor",
+					"slot": "baseColorTexture",
+					"from": "2048x2048 png 6748K",
+					"to": "1024x1024 jpeg 189K",
+					"alpha": false
+				},
+				{
+					"name": "Metallic-Roughness",
+					"slot": "metallicRoughnessTexture",
+					"from": "2048x2048 png 920K",
+					"to": "1024x1024 jpeg 95K",
+					"alpha": false
+				}
+			]
+		},
+		"marble_statue": {
+			"id": "marble_statue",
+			"file": "marble_statue.glb",
+			"bytes": 740944,
+			"sha256": "22acc8dcb9670f2805f40fc22f1b590204991be0e1a7bed583c78f51f5b65dd9",
+			"provenance": {
+				"labId": "oga-medieval-statue-671c6449",
+				"title": "Medieval Statue",
+				"creator": "Daniel Andersson",
+				"site": "opengameart.org",
+				"url": "https://opengameart.org/content/medieval-statue",
+				"license": "CC0",
+				"licenseLabel": "public domain",
+				"attributionDraft": "- **Medieval Statue** — by Daniel Andersson — **CC0**. Source: https://opengameart.org/content/medieval-statue — DRAFT — live check pending (CP10 gate: licence must be verified at the live listing and recorded in CREDITS.md).",
+				"labSource": "/home/o/model-lab/derived/glb/oga-medieval-statue-671c6449.glb",
+				"labSha256": "a754c9adc468161856d3279f33097b637868f6a48e230bd7b789cb0b92ef2e28",
+				"labBytes": 14770324
+			},
+			"recipe": {
+				"pivot": "base",
+				"scale": 1,
+				"rotateY": 0,
+				"dropNodes": null,
+				"dropMaterials": null,
+				"keepNodes": null,
+				"simplify": {
+					"ratio": 0.07,
+					"error": 0.005
+				},
+				"simplifyByMaterial": null,
+				"lods": [
+					{
+						"ratio": 0.3,
+						"error": 0.02
+					}
+				],
+				"note": "detailed warrior statue, 425k → ~30k tris, untextured marble (colour at runtime), 1.6 m in the lab GLB. Brought into the bay by 08 The Bay on 2026-12-21 (the file as converted on 2026-11-04 for assets/future-games/models/, byte for byte): drawn at three times life with Tidewater's own stone surface (the statue head's material), lying in the seagrass of the wreck garden."
+			},
+			"bounds": {
+				"min": [
+					-0.292,
+					0,
+					-0.334
+				],
+				"max": [
+					0.292,
+					1.644,
+					0.334
+				],
+				"size": [
+					0.583,
+					1.644,
+					0.668
+				]
+			},
+			"lods": [
+				{
+					"node": "LOD0",
+					"tris": 29762
+				},
+				{
+					"node": "LOD1",
+					"tris": 8865
+				}
+			],
+			"materials": [
+				{
+					"name": "Marble",
+					"alphaMode": "OPAQUE",
+					"doubleSided": true,
+					"baseColor": [
+						1,
+						1,
+						1,
+						1
+					],
+					"textures": {
+						"base": false,
+						"normal": false,
+						"mr": false
+					}
+				}
+			],
+			"textures": []
 		}
 	},
-	"tool": "apps/tidewater-dolphin/tools/assets/convert.mjs"
+	"tool": "apps/tidewater-dolphin/tools/assets/convert.mjs",
+	"amended": "2026-12-21 by 08 The Bay: canal_bridge and marble_statue added (copied from /Users/lekan/Dev/posepuppet-arcade/assets/future-games/models/, SHA-256 checked against that manifest)"
 }

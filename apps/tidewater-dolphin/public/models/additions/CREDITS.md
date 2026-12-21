@@ -1,6 +1,6 @@
 # Imported scenery models — credits and provenance
 
-_Generated 2026-11-04T12:16:28.546Z by `tools/assets/credits.mjs` from `manifest.json` (the record written by `tools/assets/convert.mjs`). 25 runtime assets from 23 source models. All sources are CC0 or CC-BY 4.0 as recorded by the user's model-lab (lab evidence: the licence class was read from the download's listing at intake; the live-listing check at release remains the user's step). CC-BY sources are attributed below and in the in-app credits (F1 sheet, `?credits`). Every GLB here is a derivative: baked rest pose, dropped parts, re-pivoted, rescaled, decimated into LODs, textures resized and re-encoded — see each entry's recipe and the notes._
+_Generated 2026-11-04T12:16:28.546Z by `tools/assets/credits.mjs` from `manifest.json` (the record written by `tools/assets/convert.mjs`). 27 runtime assets from 25 source models. All sources are CC0 or CC-BY 4.0 as recorded by the user's model-lab (lab evidence: the licence class was read from the download's listing at intake; the live-listing check at release remains the user's step). CC-BY sources are attributed below and in the in-app credits (F1 sheet, `?credits`). Every GLB here is a derivative: baked rest pose, dropped parts, re-pivoted, rescaled, decimated into LODs, textures resized and re-encoded — see each entry's recipe and the notes._
 
 | runtime asset | title | author | licence | source page | lab source (asset server) | source SHA-256 | output SHA-256 | size | recipe |
 |---|---|---|---|---|---|---|---|---|---|
@@ -29,6 +29,8 @@ _Generated 2026-11-04T12:16:28.546Z by `tools/assets/credits.mjs` from `manifest
 | `shrub_03.glb` | Shrub 03 (a) | Rico Cilliers | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | <https://polyhaven.com/a/shrub_03> | `/home/o/model-lab/derived/glb/ph-shrub-03-a-a580856e.glb` | `dbf3ebb6ff5faec6…` | `4c1f5421c349c3df…` | 406 KB · 0.5 × 1.0 × 0.4 m | pivot base; ×2.5; LODs 2385 / 951 tris |
 | `dry_branches.glb` | Dry Branches Medium 01 (a) | Rico Cilliers | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | <https://polyhaven.com/a/dry_branches_medium_01> | `/home/o/model-lab/derived/glb/ph-dry-branches-medium-01-a-13fa7f00.glb` | `ee35ff25d023d16d…` | `ca2f8f7d2d1f654d…` | 924 KB · 0.5 × 0.5 × 1.8 m | pivot base; ×1.4; LODs 5933 / 1779 tris |
 | `bark_debris.glb` | Bark Debris 01 (a) | Greg Zaal (photography), Jenelle van Heerden (modeling) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | <https://polyhaven.com/a/bark_debris_01> | `/home/o/model-lab/derived/glb/ph-bark-debris-01-a-28282178.glb` | `e0cb488bd7a96f72…` | `c5eb7826c124b480…` | 1064 KB · 0.3 × 0.1 × 0.6 m | pivot base; ×1.5; simplify {"ratio":0.15,"error":0.01}; LODs 5768 / 1730 tris |
+| `canal_bridge.glb` | Canal bridge | ninelionar | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | <https://opengameart.org/content/canal-bridge> | `/home/o/model-lab/derived/glb/oga-canal-bridge-e89d1458.glb` | `e13a724f81abe85a…` | `07c584b9d3fa988a…` | 879 KB · 5.7 × 4.2 × 13.7 m | pivot base; ×1; LODs 3316 / 1658 tris |
+| `marble_statue.glb` | Medieval Statue | Daniel Andersson | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | <https://opengameart.org/content/medieval-statue> | `/home/o/model-lab/derived/glb/oga-medieval-statue-671c6449.glb` | `a754c9adc4681618…` | `22acc8dcb9670f28…` | 724 KB · 0.6 × 1.6 × 0.7 m | pivot base; ×1; simplify {"ratio":0.07,"error":0.005}; LODs 29762 / 8865 tris |
 
 ## Attribution lines (CC-BY sources)
 
@@ -58,6 +60,8 @@ _Generated 2026-11-04T12:16:28.546Z by `tools/assets/credits.mjs` from `manifest
 - **Shrub 03 (a)** by Rico Cilliers — CC0 (https://polyhaven.com/a/shrub_03) → `shrub_03.glb`.
 - **Dry Branches Medium 01 (a)** by Rico Cilliers — CC0 (https://polyhaven.com/a/dry_branches_medium_01) → `dry_branches.glb`.
 - **Bark Debris 01 (a)** by Greg Zaal (photography), Jenelle van Heerden (modeling) — CC0 (https://polyhaven.com/a/bark_debris_01) → `bark_debris.glb`.
+- **Canal bridge** by ninelionar — CC0 (https://opengameart.org/content/canal-bridge) → `canal_bridge.glb`.
+- **Medieval Statue** by Daniel Andersson — CC0 (https://opengameart.org/content/medieval-statue) → `marble_statue.glb`.
 
 ## Notes
 
@@ -86,5 +90,7 @@ _Generated 2026-11-04T12:16:28.546Z by `tools/assets/credits.mjs` from `manifest
 - `shrub_03.glb`: Poly Haven shrub 03 (variant a), ×2.5.
 - `dry_branches.glb`: Poly Haven dry branches (variant a), ×1.4.
 - `bark_debris.glb`: Poly Haven bark debris (variant a), 38k → ~6k tris, ×1.5.
+- `canal_bridge.glb`: mossy stone triple-arch canal bridge, 13.7 m span, 2K → 1K textures (17.5 MB → ~2.5 MB). Brought into the bay by 08 The Bay on 2026-12-21 (the file as converted on 2026-11-04 for assets/future-games/models/, byte for byte): drawn at 2.2 times (30 m long; 2.0 times where no bed takes that), deck three metres under, as the drowned bridge; its middle arch is the swim-through..
+- `marble_statue.glb`: detailed warrior statue, 425k → ~30k tris, untextured marble (colour at runtime), 1.6 m in the lab GLB. Brought into the bay by 08 The Bay on 2026-12-21 (the file as converted on 2026-11-04 for assets/future-games/models/, byte for byte): drawn at three times life with Tidewater's own stone surface (the statue head's material), lying in the seagrass of the wreck garden..
 
 Full SHA-256 values are in `manifest.json`. The originals stay untouched on the asset server (`/home/o/Downloads/models/…`, catalogued in `/home/o/model-lab/`); the lab's normalised GLB of each source is the file at `labSource`.
