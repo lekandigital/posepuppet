@@ -458,6 +458,17 @@ The two sit alike. Nothing clips (peak -2.05 dB in both). **The weak places are 
 
 **In the game** (the trial merge on the box, the lab's `cur-outing` by body, `?soundVoice&soundNarrator=naturalist`, 2026-12-21 16:44): the lab's verdict PASS; no fault of the sound's and no page error; **the Naturalist read the start, the first offer, the peak and the way home, each at its moment, the first of them five seconds into the run (the set had arrived in time); the original read nothing** (`fellBack` 0). The swell and the flat line did not come up in that play (no fall of the surge inside an event, no second flat entry); they are covered by the scripted outing and the tests only.
 
+Two more plays of the same outing on the build with item 4 mended (`69ed277`, 17:11 to 17:31), each a PASS by the lab with no fault and no page error:
+
+| Run | Who read | Lines, and the seconds into the run | First sample after its event | The whole sound |
+|---|---|---|---|---|
+| `cur-outing-sound-nat-a`: the game's own sound **on** and metered, the Naturalist chosen | the Naturalist, four; the original none | start 4.9, offer 105.3, peak 276.0, way home 411.5 | 40 to 46 ms | one context, one destination; Tidewater and the arcade together peak at -8.9 dBFS over 507 s, no sample over full scale |
+| `cur-outing-geo-a`: narration on, no narrator named | the original, four; the second set **not fetched** (0 of its files) | start 4.9, offer 105.4, peak 271.2, way home 401.9 | 25 to 51 ms | (silent context; not metered) |
+
+So in the game the two narrators read the same four cues at the same moments, the default is the original with nothing of the second set downloaded, and the swell and flat cues came up in none of the three plays.
+
+**Which browsers decode the six.** Safari 26.5 and Chrome 159 on this Mac each decode **201 of 201** files of the final build (the clips as they ship), at 48 kHz with the manifest's lengths (`make/decode-check.mjs`; the run folder's `evidence/decode-*-final-clips.json`; the two results beside them without that suffix are of the first pass of the clips, before the trim was mended).
+
 **The choice in a real browser, through the game's own progress document and the browser's storage** (`make/harness/narrator-persistence.mjs`; the trial merge on the box, a temporary profile, 2026-12-21 17:12, `69ed277`). Seven of seven:
 
 | | Read from the game |
@@ -475,7 +486,7 @@ The first run of this check, on the build before item 4 was mended, passed six a
 
 **Checks added** (`test/arcade/audio/narration.ts`, 37): the two stable values and what an old save hears; the choice kept through a save with narration off; silence by default with nothing of the second set fetched; all six cues by each narrator, each from its own event; the set fetched when first wanted and the original reading a cue that comes before it has arrived; a change 0.3 s into a line; forty changes in two seconds; off and mute in mid-line; a build without the set; one clip failing to load; free exploration and flight; the music held to the end of the longest line; the flat line's wait; the choice through the game's real progress store (written, saved, read back by a new one); a setting written after the game has loaded, heard without a reload; and of the recordings themselves: their own files and group, levelled with the original's within half a decibel, the words confirmed, one voice id in all six, credited as a synthetic voice by its own name, and likened to nobody.
 
-**Not verified.** Nobody has listened to any of it: the choice of Lily, and whether any line is well read, are for Lekan's ears. The choice in the game's own sheet does not exist yet (it is 07's; the handoff is in `COORDINATION/REQUESTS.md`, 2026-12-21), so the selection has been made in the game by the flag and through the progress document, never by a player's hand on a control in an integrated build, and no one has heard the voice change at the next cue there. The swell and flat cues have not been heard in a run of the game.
+**Not verified.** Nobody has listened to any of it: the choice of Lily, and whether any line is well read, are for Lekan's ears. The choice in the game's own sheet does not exist yet (it is 07's; the handoff is in `COORDINATION/REQUESTS.md`, 2026-12-21), so the selection has been made in the game by the flag and through the progress document, never by a player's hand on a control in an integrated build, and no one has heard the voice change at the next cue there. The swell and flat cues have not come up in a run of the game (three plays; four cues in each). Nothing was played on a phone or through Bluetooth.
 
 **To hear it.** Without a server: the run folder `~/Downloads/Context Dumps/2026-12-21/Tidewater 06 Sound - Naturalist narrator (2026-12-21)/listen/` (the two sample readings in both voices; all six; an unlabelled pair with its key in a separate file; the runner-up; the casting paragraph in each voice; the offer and the way home over water and music; a whole narrated outing by each). On the listening page: "Narrators", the Narrator control in its settings, and the two sequences "An outing with narration, all six lines".
 
