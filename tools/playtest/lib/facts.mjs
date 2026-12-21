@@ -17,6 +17,11 @@
 //   breach            a leap of 0.3 m or more (air:apex, or Keel's jump), or the dolphin's breach count rose
 //   outing-finished   an outing ended (outing:end)
 //   no-outing         no outing started and no event was accepted (free flight asks nothing)
+//   no-outing-aloft   from the moment a flying animal was boarded: no outing started, moved on, came back or ended,
+//                     no event was offered or accepted and no passage began; and an outing that was already running
+//                     when the animal was chosen (02 starts the day's current two seconds after a `journey` load)
+//                     was set aside within a second of the boarding (outing:aside) and never resumed. Stricter than
+//                     no-outing about the flight, and the reading for a tree that has 02's director in it
 //   -- underwater (19): from the game's own `deep` block, sampled every frame (the policy must name it in `state`),
 //      AND from the block's own minima over every frame the page drew (`deep.min`), which see a touch a sample can miss
 //   deep-reached:<m>  the dolphin was at least <m> metres down
@@ -131,6 +136,17 @@ export function factsFromRun({ events = [], samples = [], loaded = null }) {
     flown = { airSamples: air.length, by: Object.fromEntries(Object.entries(by).map(([k, v]) => [k, Math.round((100 * v) / Math.max(1, air.length))])), views: [...new Set(birds.map((x) => A(x).bird.view))], looked: birds.some((x) => A(x).bird.look && A(x).bird.look.held), dropS: r(dropS), longestDropS: r(longest, 2), restSinkM: r(restSink, 3), species: A(birds[0]).bird.species ?? null };
   }
   const bird = lands.length || birdOff.length || of('bird:beat').length || flown ? { lands, takeoffs: birdOff, relaunches: lands.length ? birdOff.filter((x) => x.atS > lands[0].atS).length : 0, dips: of('bird:dip').length, beats: of('bird:beat').length, stalls: of('bird:stall').length, flown } : null;
+  // ---- what an outing did once a flying animal was boarded (02's director sets a running outing aside for free flight)
+  const birdBoard = ev.find((e) => e.type === 'craft:board' && e.d && e.d.kind === 'bird');
+  let aloft = null;
+  if (birdBoard) {
+    const tb = birdBoard.t, asks = ['outing:start', 'outing:segment', 'outing:resume', 'outing:peak', 'outing:glide', 'outing:end', 'event:offer', 'event:accept', 'passage:start'];
+    const before = (type) => ev.filter((e) => e.type === type && e.t < tb).length;
+    const running = before('outing:start') - before('outing:end') > 0;
+    const aside = ev.find((e) => e.type === 'outing:aside' && Math.abs(e.t - tb) <= 1000);
+    aloft = { boardedAtS: r(tb / 1000), craft: birdBoard.d.craft || null, runningAtBoarding: running, startedBeforeS: running ? r((tb - ev.filter((e) => e.type === 'outing:start' && e.t < tb).at(-1).t) / 1000, 2) : null,
+      asideAtS: aside ? r(aside.t / 1000, 2) : null, after: ev.filter((e) => asks.includes(e.type) && e.t > tb).map((e) => ({ atS: r(e.t / 1000), type: e.type })) };
+  }
   // ---- 02's passage clock: started on the bus, or running at a sampled frame
   const passageRuns = samples.filter((x) => A(x) && A(x).passage).length;
   const passage = { started: of('passage:start').map((e) => ({ atS: r(e.t / 1000), id: e.d ? e.d.id ?? e.d.passage ?? null : null })), ended: of('passage:end').length, runningSamples: passageRuns, ids: [...new Set(samples.filter((x) => A(x) && A(x).passage).map((x) => A(x).passage.id))] };
@@ -158,7 +174,7 @@ export function factsFromRun({ events = [], samples = [], loaded = null }) {
     mishaps: mishaps.map((e) => ({ atS: r(e.t / 1000), say: e.d && e.d.say ? String(e.d.say).slice(0, 80) : '' })), mishapsAfterTakeoff: mishapAfter.length,
     boarded: boards.map((e) => (e.d && e.d.craft) || '?'), left: leaves.map((e) => ({ craft: e.d && e.d.craft, forced: !!(e.d && e.d.forced) })),
     leaps: leaps.length, bestLeapM: leaps.length ? r(Math.max(...leaps), 2) : null, breaches,
-    outings: { started: of('outing:start').length, ended: of('outing:end').length, accepted: of('event:accept').length },
+    outings: { started: of('outing:start').length, ended: of('outing:end').length, accepted: of('event:accept').length, aloft },
   };
 }
 
@@ -199,6 +215,12 @@ export function checkRequires(requires = [], F) {
     if (name === 'bird-relaunched') return { fact: q, met: !!(F.bird && F.bird.relaunches > 0), why: F.bird ? `${F.bird.lands.length} landings, ${F.bird.takeoffs.length} takeoffs, ${F.bird.relaunches} of them after the first landing` : 'the bus carried no bird event at all' };
     if (name === 'bird-flown-by') { const f = F.bird && F.bird.flown; return { fact: q, met: !!(f && f.airSamples > 30 && (f.by[arg] ?? 0) >= 90), why: f ? `of ${f.airSamples} sampled frames in the air, steered by: ${Object.entries(f.by).map(([k, v]) => `${k} ${v} %`).join(', ') || 'nothing'}` : 'the `bird` block was not sampled (state: [\'bird\']), or the player was never an animal' }; }
     if (name === 'bird-rest-held') { const f = F.bird && F.bird.flown; return { fact: q, met: !!(f && f.restSinkM <= 0.05), why: f ? `at rest it sank ${f.restSinkM} m at the most` : 'the `bird` block was not sampled' }; }
+    if (name === 'no-outing-aloft') {
+      const a = F.outings.aloft;
+      if (!a) return { fact: q, met: false, why: 'no flying animal was boarded (craft:board with kind bird), so there was no free flight to read' };
+      const quiet = a.after.length === 0, put = !a.runningAtBoarding || a.asideAtS !== null;
+      return { fact: q, met: quiet && put, why: `${a.craft} boarded at ${a.boardedAtS} s; ${a.runningAtBoarding ? `an outing was already running (started ${a.startedBeforeS} s before, as the dolphin) and ${a.asideAtS !== null ? `was set aside at ${a.asideAtS} s` : 'was NOT set aside'}` : 'no outing was running'}; after the boarding: ${quiet ? 'no outing, event or passage moved' : a.after.map((x) => `${x.type} at ${x.atS} s`).join(', ')}` };
+    }
     if (name === 'no-passage-clock') return { fact: q, met: F.passage.started.length === 0 && F.passage.runningSamples === 0, why: F.passage.started.length || F.passage.runningSamples ? `passage:start ${F.passage.started.length} times (${F.passage.started.map((p) => `${p.id ?? '?'} at ${p.atS} s`).join(', ')}); a passage running at ${F.passage.runningSamples} sampled frames (${F.passage.ids.join(', ')})` : 'no passage started and none was running at any sampled frame' };
     if (name === 'sound-running') { const S = F.sound; return { fact: q, met: !!(S && (S.phase === 'running' || S.state === 'running') && (S.events > 0 || S.heard > 0 || S.started > 0) && !(S.missing && S.missing.length)), why: S ? `phase ${S.phase}${S.why ? ` (${S.why})` : ''}, ${S.events ?? '?'} events, ${S.started ?? '?'} sounds started, ${S.probes} probe reports${S.missing ? `, ${S.files} audio files loaded, ${S.missing.length} missing${S.missing.length ? ': ' + S.missing.slice(0, 3).join(', ') : ''}` : ''}` : 'no sound engine reported anything: with ?noAudio and no ?soundProbe the engine is not there at all (disabled, which is not a pass)' }; }
     if (name === 'sound-under') { const S = F.sound; return { fact: q, met: !!(S && S.downSamples > 0 && S.airSamples > 0 && S.underWhileDownPct >= 90 && S.underWhileInAirPct <= 10), why: !S ? 'no sound engine reported anything' : !S.airSamples ? `the dolphin never left the water in this run, so "out of it" could not be seen (under for ${S.underWhileDownPct ?? '?'} % of the frames a metre or more down)` : `under for ${S.underWhileDownPct} % of the ${S.downSamples} sampled frames a metre or more down, and for ${S.underWhileInAirPct} % of the ${S.airSamples} frames in the air; it changed ${S.underChanges} times` }; }

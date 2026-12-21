@@ -25,7 +25,7 @@ const second = (run, lab, io) => {
   const ok = has(ev, 'bird:takeoff', (e) => e.from === 'lighthouse') && has(ev, 'bird:land', (e) => e.on === 'flower') && again && !has(ev, 'outing:start') && !has(ev, 'event:accept') && !has(ev, 'passage:start') && named(/^V|V:|V again/).every((c) => c.ok) && named(/^C |C held|C let go/).every((c) => c.ok);
   return { ok, text: `from the bus the script recorded (${ev.length} events): left the lighthouse ${has(ev, 'bird:takeoff', (e) => e.from === 'lighthouse') ? 'yes' : 'NO'}; settled on a flower ${has(ev, 'bird:land', (e) => e.on === 'flower') ? 'yes' : 'NO'}; ${lands.length} landings, ${offs.length} takeoffs, off again after landing ${again ? 'yes' : 'NO'}; an outing, an event or a passage clock started ${has(ev, 'outing:start') || has(ev, 'event:accept') || has(ev, 'passage:start') ? 'YES' : 'no'}; the script's own checks of V: ${say(/^V|V:|V again/)}, of C: ${say(/^C |C held|C let go/)}` };
 };
-const body = ['bird-took-off:lighthouse', 'bird-landed:flower', 'bird-relaunched', 'bird-flown-by:body', 'bird-rest-held', 'no-outing', 'no-passage-clock'];
+const body = ['bird-took-off:lighthouse', 'bird-landed:flower', 'bird-relaunched', 'bird-flown-by:body', 'bird-rest-held', 'no-outing-aloft', 'no-passage-clock'];
 const B = (run) => (run && run.facts ? run.facts.bird : null);
 export default {
   name: 'focus-animals', title: 'Flying animals: off the lighthouse, landing, off again, home; Mouse Aim, a standing body, a seated body; the glide; nothing asked',
@@ -34,12 +34,12 @@ export default {
     { id: 'route-mouse', ...route('monarch-mouse'), says: 'Mouse Aim', expect: second },
     { id: 'route-body', policy: 'bird-route-body', requires: body, says: 'a standing body' },
     { id: 'route-seated', policy: 'bird-route-body-seated', requires: body, says: 'a seated body' },
-    { id: 'pteranodon-body', policy: 'bird-fly', requires: ['bird-took-off', 'bird-landed', 'bird-flown-by:body', 'no-outing', 'no-passage-clock'], says: 'a standing body' },
-    { id: 'pteranodon-seated', policy: 'bird-seated', requires: ['bird-took-off', 'bird-landed', 'bird-flown-by:body', 'no-outing', 'no-passage-clock'], says: 'a seated body' },
+    { id: 'pteranodon-body', policy: 'bird-fly', requires: ['bird-took-off', 'bird-landed', 'bird-flown-by:body', 'no-outing-aloft', 'no-passage-clock'], says: 'a standing body' },
+    { id: 'pteranodon-seated', policy: 'bird-seated', requires: ['bird-took-off', 'bird-landed', 'bird-flown-by:body', 'no-outing-aloft', 'no-passage-clock'], says: 'a seated body' },
     { id: 'glide', ...route('glide'), says: 'nobody: left alone',
       expect: (run, lab, io) => { const ev = bus(io); const c = (run.checks || []).find((x) => /steady part/.test(x.name)); return { ok: !has(ev, 'bird:beat') && !!c && c.ok, text: `no wingbeat on the bus: ${has(ev, 'bird:beat') ? 'NO (it beat)' : 'yes'}; the steady glide, by the script's own measure: ${c ? JSON.stringify(c.detail) : 'not measured'}` }; } },
-    { id: 'free-pteranodon', policy: 'bird-free-pteranodon', requires: ['bird-took-off', 'no-outing', 'no-passage-clock'], says: 'a standing body, no aim (belongs on a tree merged with 02)' },
-    { id: 'free-butterfly', policy: 'bird-free-butterfly', requires: ['bird-took-off', 'no-outing', 'no-passage-clock'], says: 'a standing body, no aim (belongs on a tree merged with 02)' },
+    { id: 'free-pteranodon', policy: 'bird-free-pteranodon', requires: ['bird-took-off', 'no-outing-aloft', 'no-passage-clock'], says: 'a standing body, no aim (belongs on a tree merged with 02)' },
+    { id: 'free-butterfly', policy: 'bird-free-butterfly', requires: ['bird-took-off', 'no-outing-aloft', 'no-passage-clock'], says: 'a standing body, no aim (belongs on a tree merged with 02)' },
     { id: 'route-keys', ...route('monarch'), says: 'keys', expect: second },
   ],
   columns: [{ title: 'Landings', value: (run) => (B(run) ? B(run).lands.map((l) => l.on).join(', ') : (run.checks ? `${run.checks.filter((c) => c.ok).length} of ${run.checks.length} of its own checks` : null)) },

@@ -52,6 +52,7 @@ run 'local assets only' "$ROOT" node tools/arcade/check-local-assets.mjs
 # real footage against every detector (skipped, and said so, where the private tapes are not on the machine)
 [ -f "$ROOT/tools/playtest/tests/lab-performer.mjs" ] && run 'lab: body and personas' "$ROOT" node tools/playtest/tests/lab-performer.mjs
 [ -f "$ROOT/tools/playtest/tests/lab-judge.mjs" ] && run 'lab: reports catch faults' "$ROOT" node tools/playtest/tests/lab-judge.mjs
+[ -f "$ROOT/tools/playtest/tests/lab-facts.mjs" ] && run 'lab: required facts read a run rightly' "$ROOT" node tools/playtest/tests/lab-facts.mjs
 if [ -f "$ROOT/tools/playtest/tests/lab-tapes.mjs" ]; then
   run 'lab: real tapes' "$ROOT" node tools/playtest/tests/lab-tapes.mjs
   KNOWN="$(sed -n 's/.* \([0-9][0-9]*\) known misses.*/\1/p' "$LOG/lab:_real_tapes.log" | tail -1)"
