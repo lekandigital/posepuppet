@@ -82,6 +82,28 @@ check('a slow first contact is not a fast impact', met('fast-impact:7', touchThe
   check('the mixer 0.9 s behind is measured as that', Math.abs(worst(r) - 0.9) < 0.05, true);
 }
 
+// ---- narration: who read each line, from the engine's own voice state (policies/lab-naturalist.mjs)
+{
+  const { linesRead, judgeLines } = await import('../policies/lab-naturalist.mjs');
+  const look = (t, said, last) => ({ t: t * 1000, s: { arcade: { audio: { voice: { said, last, fellBack: 0 } } } } });
+  const cues = [{ line: 'start', t: 2 }, { line: 'offer', t: 102 }, { line: 'peak', t: 276 }, { line: 'glide', t: 407 }];
+  const all = [look(0.1, 0, ''), look(2.2, 1, 'voice.naturalist.start'), look(50, 1, 'voice.naturalist.start'), look(102.4, 2, 'voice.naturalist.offer'), look(276.1, 3, 'voice.naturalist.peak'), look(407.5, 4, 'voice.naturalist.glide')];
+  const j = (samples, c = cues) => judgeLines(c, linesRead(samples), 25);
+  console.log('narration');
+  let r = j(all);
+  check('four lines begun at their four moments, all the Naturalist\'s', r.byNaturalist.length === 4 && !r.unread.length && !r.byOriginal.length, true);
+  r = j([look(0.1, 0, ''), look(2.2, 1, 'voice.start'), look(102.4, 2, 'voice.naturalist.offer'), look(276.1, 3, 'voice.naturalist.peak'), look(407.5, 4, 'voice.naturalist.glide')]);
+  check('the original narrator read the first line (a fallback)', r.byOriginal.map((c) => c.line).join(), 'start');
+  r = j([look(0.1, 0, ''), look(2.2, 1, 'voice.naturalist.start'), look(276.1, 2, 'voice.naturalist.peak'), look(407.5, 3, 'voice.naturalist.glide')]);
+  check('nothing began at the offer: unread', r.unread.map((c) => c.line).join(), 'offer');
+  r = j([look(0.1, 0, ''), look(2.2, 1, 'voice.naturalist.start'), look(90, 2, 'voice.naturalist.flat'), look(276.1, 3, 'voice.naturalist.peak'), look(407.5, 4, 'voice.naturalist.glide')]);
+  check('an offer 12 s after another line is inside the gap: not expected, not held against the build', r.inGap.map((c) => c.line).join() + '|' + r.unread.length, 'offer|0');
+  r = j([look(2.2, 1, 'voice.naturalist.start'), look(102.4, 2, 'voice.naturalist.offer'), look(276.1, 3, 'voice.naturalist.peak'), look(407.5, 4, 'voice.naturalist.glide')]);
+  check('a line begun before the first look is still counted', r.byNaturalist.length, 4);
+  r = j([look(0.1, 0, ''), look(2.2, 1, 'voice.naturalist.start'), look(102.4, 3, 'voice.naturalist.swell'), look(276.1, 4, 'voice.naturalist.peak'), look(407.5, 5, 'voice.naturalist.glide')]);
+  check('two lines begun between two looks: who read the offer cannot be said', r.unsure.map((c) => c.line).join(), 'offer');
+}
+
 // ---- the skim (18 Flight): the lab's reading of a record 18's wt-trace.mjs wrote (policies/lab-skim.mjs --read=)
 // Made-up records in a fresh temporary folder of this test's own; nothing is flown.
 {
