@@ -216,7 +216,7 @@ function program(H, cfg) {
         const s3 = yield* hold(8, wetNow);
         snap(s3 ? 'side:touch' : 'side:none'); yield* hold(0.25); yield* H.still(name + '-side-touch'); yield* hold(1.6); yield* H.still(name + '-side-brush'); snap('side:held');
         // (and lifted off with the stick's own key, the down arrow: the mouse is the view's while C is held)
-        yield* hold(0.6); H.key('ArrowDown', true); yield* hold(0.45); H.key('ArrowDown', false); yield* hold(0.5); yield* H.still(name + '-side-away'); yield* hold(0.9);
+        yield* hold(0.6); H.key('ArrowDown', true); yield* hold(0.12); H.key('ArrowDown', false); yield* hold(0.6); yield* H.still(name + '-side-away'); yield* hold(0.9);
         if (o.film) yield* H.film('side' + kmh, false);
         keys(false, false); H.key('KeyC', false); yield* H.wait(0.4);
         yield* ring(-2, 3);
@@ -235,6 +235,34 @@ function program(H, cfg) {
 
       use(plane);
       R.seaPoints = st().f.skim ? st().f.skim.seaPoints : null; R.skimOn = fl.skimOn;
+      // ---- (--variant=fx) what is drawn of a touch, looked at by itself: a touch that is not there, held for two and a half
+      // seconds at each of the settings given (--fx='{"perMetre":120}|{"wakeAmp":1.5}'; the first is the build's own), seen
+      // from behind, looking back, and from the side. Nothing of the flight is in question here: only the picture
+      if (cfg.variant === 'fx') {
+        const sets = (cfg.fx && cfg.fx.length ? cfg.fx : [{}]);
+        const own = { ...F.skimFx };
+        for (let k = 0; k < sets.length; k++) {
+          Object.assign(F.skimFx, own, sets[k]);
+          begin('fx' + k, { kmh: cfg.kmh[0], height: 2.5, z: 700 + 2600 * k });
+          R['fx' + k] = sets[k];
+          yield* H.wait(0.2); yield* ring(0, 2.5);
+          F.skimFx.force = sets[k].force ?? 0.12;
+          yield* ring(0, 0.8); snap('forced'); yield* H.still('fx' + k + '-chase'); yield* ring(0, 0.9);
+          H.key('KeyX', true); yield* ring(0, 0.7); yield* H.still('fx' + k + '-behind-while-touching');
+          F.skimFx.force = 0;
+          yield* ring(-1, 0.6); yield* H.still('fx' + k + '-behind-0.6s-after'); yield* ring(-1, 1.2); yield* H.still('fx' + k + '-behind-1.8s-after'); yield* ring(-1, 2); yield* H.still('fx' + k + '-behind-3.8s-after'); snap('after');
+          H.key('KeyX', false); yield* ring(1.5, 2.2); yield* ring(0, 1.2); keys(false, false);
+          H.key('KeyC', true); yield* H.drag(-88, 6, 0.5);
+          F.skimFx.force = sets[k].force ?? 0.12;
+          yield* hold(0.7); yield* H.still('fx' + k + '-side-while-touching'); yield* hold(0.8);
+          F.skimFx.force = 0;
+          yield* hold(0.5); yield* H.still('fx' + k + '-side-0.5s-after');
+          H.key('KeyC', false); yield* H.wait(0.5);
+          end();
+        }
+        Object.assign(F.skimFx, own);
+        return 'fx';
+      }
       // ---- (--variant=survey) the sea itself: flown level four metres up from inside the bay out to sea, and nothing else.
       // The trace then holds the sea's height under her keel all the way (her height less her keel's clearance)
       if (cfg.variant === 'survey') {
@@ -538,7 +566,7 @@ try {
   if (wantPicture && process.env.FLY_MIRROR) note('mirror: ' + JSON.stringify(await page.evaluate(installMirror, { fps: 30 })));
 
   const filmFps = Number(opt('filmFps') || 30);
-  await page.evaluate(`(${installDriver.toString()})({ cadence: ${JSON.stringify(cadence)}, real: ${real}, plane: ${JSON.stringify(plane)}, piece: ${JSON.stringify(piece)}, variant: ${JSON.stringify(variant)}, stills: ${stills}, film: ${JSON.stringify(filmOf)}, filmFps: ${filmFps}, preset: ${JSON.stringify(preset)}, kmh: ${JSON.stringify(String(opt('kmh') || '200,280').split(',').map(Number))}, seas: ${JSON.stringify(opt('seas') ? String(opt('seas')).split(',') : [])}, program: ${program.toString()} })`);
+  await page.evaluate(`(${installDriver.toString()})({ cadence: ${JSON.stringify(cadence)}, real: ${real}, plane: ${JSON.stringify(plane)}, piece: ${JSON.stringify(piece)}, variant: ${JSON.stringify(variant)}, stills: ${stills}, film: ${JSON.stringify(filmOf)}, filmFps: ${filmFps}, preset: ${JSON.stringify(preset)}, kmh: ${JSON.stringify(String(opt('kmh') || '200,280').split(',').map(Number))}, seas: ${JSON.stringify(opt('seas') ? String(opt('seas')).split(',') : [])}, fx: ${JSON.stringify(opt('fx') ? String(opt('fx')).split('|').map((x) => JSON.parse(x)) : [])}, program: ${program.toString()} })`);
 
   let shots = 0;
   const grab = async () => { if (process.env.FLY_MIRROR) await page.evaluate(mirrorFresh); return page.screenshot({ type: 'jpeg', quality: 86 }); };

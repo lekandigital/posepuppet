@@ -211,14 +211,20 @@ export default defineModule({
     if (query && polish('skim')) { try { qN = Math.min(12, 64 - query.count - 4); if (qN >= 3) qSlot = query.allocate('flight-skim', qN); else qN = 0; } catch { qN = 0; qSlot = -1; } }
     /** what is drawn of a touch: figures a look at the picture set (the harness can change them for a run) */
     const fx = {
-      /** spray: drops a second at a full touch (a touch is "full" at `full` of her weight on one trail); thrown out and up, m/s;
-       *  the share of her own speed it is thrown forward with (so that it trails off behind her and is down on the water
-       *  again before the chase camera comes to it: left standing where she touched, the camera flew through it); its life, s */
-      sprayRate: 1400, full: 0.12, sprayOut: 3.5, sprayUp: 1.6, carry: 0.5, life: 0.4, mist: 0.25,
+      /** spray: drops for each metre of water she wets at a full touch (a touch is "full" at `full` of her weight on one
+       *  trail, or `deep` m under: she can be in the water and rising, with no push on her at all); thrown out and up, m/s; the
+       *  share of her own speed it is thrown forward with (so that it trails off behind her and is down on the water again
+       *  before the chase camera comes to it: left standing where she touched, the camera flew through it); its life, s; a
+       *  drop's size, m; the mist that goes with it (a share of the drops, and its size) */
+      perMetre: 60, full: 0.12, deep: 0.1, sprayOut: 3.5, sprayUp: 1.6, carry: 0.5, life: 0.6, drop: 0.04, mist: 0.2, mistSize: 0.18,
+      /** (the harness only) a touch that is not there, for looking at what is drawn of one: its push in weights (0: none) */
+      force: 0,
       /** the wake: the speed the ocean's own wake simulation is TOLD (never hers), and its strength, foam, pressure and wash as shares of the fleet's own; seconds a wake is left on the water */
       wakeSpeed: 9, wakeAmp: 0.6, wakeFoam: 1, wakeSource: 1, wakeWash: 0.5, keepS: 30,
     };
-    const skimFx = { owed: [0, 0, 0], turn: 0, alive: 0, x: 0, y: 0, z: 0, source: false, said: false, wake: 0 };
+    const skimFx = { owed: [0, 0, 0], turn: 0, alive: 0, x: 0, y: 0, z: 0, source: false, said: false, wake: 0, fx: null as number | null, fz: null as number | null };
+    /** how much of a touch a trail's last frame was, 0..1: by the water's push, or by how far under she was */
+    const touchOf = (t: { on: boolean; load: number; depth: number }): number => (t.on ? Math.sqrt(clamp(Math.max(t.load / fx.full, t.depth / fx.deep), 0, 1)) : 0);
     /** (the harness only) the aircraft in hand feels no wind: a pass flown twice is then the same pass */
     let stillAir = false;
     const _sp = new Vector3(), _sv = new Vector3(), _st = new Vector3();
@@ -270,7 +276,7 @@ export default defineModule({
     };
     /** after her flight model has stepped: the spray of whatever touched, thrown out and up from the water where it
      *  touched and left behind her; and the word of it on the bus. One trail for a hull, one for each float */
-    const sprayFor = (p: Plane, f: Flyer, dt: number): void => {
+    const sprayFor = (p: Plane, f: Flyer): void => {
       const K = f.skim, air = f.air, vh = Math.hypot(air.v.x, air.v.z);
       if (f.rigid && K.wet && !skimFx.said) { skimFx.said = true; k.bus.emit('flight:skim', { craft: p.id, on: true, kmh: Math.round(air.V * 3.6) }); }
       else if (skimFx.said && (!f.rigid || K.dryT > 0.33)) { skimFx.said = false; k.bus.emit('flight:skim', { craft: p.id, on: false, kmh: Math.round(air.V * 3.6), seconds: Math.round((K.wetT > 0 ? K.wetT : K.lastT) * 100) / 100, lostKmh: Math.round(K.speedLost * 36) / 10 }); }
@@ -279,20 +285,24 @@ export default defineModule({
       const hx = air.v.x / vh, hz = air.v.z / vh;
       // (she is drawn a part of a step ahead of the model, draw.ts: what she throws up is put there too)
       const cx = p.root.position.x - p.core.s.x, cz = p.root.position.z - p.core.s.z;
+      // (the harness only: a touch that is not there, to look at what is drawn of one. `force` is its push in weights)
+      if (fx.force > 0) { const t = K.trails[0], x = p.core.s.x + hx * 0.6, z = p.core.s.z + hz * 0.6; if (!t.on) { t.on = true; t.x0 = skimFx.fx ?? x; t.z0 = skimFx.fz ?? z; t.x1 = x; t.z1 = z; t.y = (arcade.fleet as unknown as FleetWater).waterAt(p).h; t.load = fx.force; t.depth = 0; t.steps = 2; } skimFx.fx = x; skimFx.fz = z; } else skimFx.fx = skimFx.fz = null;
       for (let i = 0; i < K.trails.length; i++) {
-        const t = K.trails[i];
-        if (!t.on || t.load < 0.004) { skimFx.owed[i] = 0; continue; }
-        const kk = Math.sqrt(clamp(t.load / fx.full, 0, 1)), want = fx.sprayRate * kk * clamp(vh / 60, 0.4, 1.6) * dt * Math.min(1, (t.steps / 120) / Math.max(dt, 1e-3)) + skimFx.owed[i];
-        const n = Math.floor(want); skimFx.owed[i] = want - n;
+        const t = K.trails[i], kk = touchOf(t);
+        if (!t.on || kk < 0.05) { skimFx.owed[i] = 0; continue; }
+        // by the METRE of water she wets, not by the second: a tap of a hundredth of a second at 200 km/h is half a metre
+        // of water, and is seen. From where she first touched since the last frame to a step's travel past where she last
+        // did: no gap at any frame rate
+        const x1 = t.x1 + hx * vh / 120, z1 = t.z1 + hz * vh / 120, len = Math.hypot(x1 - t.x0, z1 - t.z0);
+        const want = fx.perMetre * kk * len + skimFx.owed[i], n = Math.floor(want); skimFx.owed[i] = want - n;
         if (n <= 0) continue;
-        // from where it first touched since the last frame to a step's travel past where it last did: no gap at any frame rate
-        _sp.set(t.x0 + cx, t.y + 0.04, t.z0 + cz); _st.set(t.x1 + cx + hx * vh / 120, t.y + 0.04, t.z1 + cz + hz * vh / 120);
+        _sp.set(t.x0 + cx, t.y + 0.04, t.z0 + cz); _st.set(x1 + cx, t.y + 0.04, z1 + cz);
         const out = 1.2 + fx.sprayOut * kk, fwd = vh * fx.carry;
         for (const side of [1, -1]) {
           _sv.set(hx * fwd + hz * side * out, 0.6 + fx.sprayUp * kk, hz * fwd - hx * side * out);
-          sp.emit(_sp, _sv, Math.max(1, Math.round(n / 2)), 0.022, 3 /* the engine's SPRAY.SPRAY */, { spread: 0.7 + 0.9 * kk, jitter: 0.12, life: fx.life + 0.3 * kk, to: _st });
+          sp.emit(_sp, _sv, Math.max(1, Math.round(n / 2)), fx.drop, 3 /* the engine's SPRAY.SPRAY */, { spread: 0.7 + 0.9 * kk, jitter: 0.15, life: fx.life + 0.3 * kk, to: _st, sizeJitter: 0.5 });
         }
-        if (kk > fx.mist) { _sv.set(hx * fwd * 0.7, 0.7 + 0.8 * kk, hz * fwd * 0.7); sp.emit(_sp, _sv, Math.max(1, Math.round(n * 0.12)), 0.06, 1 /* SPRAY.MIST */, { spread: 1, jitter: 0.3, life: 1.5 * fx.life + 0.5 * kk, to: _st }); }
+        if (fx.mist > 0) { _sv.set(hx * fwd * 0.8, 0.5 + 0.6 * kk, hz * fwd * 0.8); sp.emit(_sp, _sv, Math.max(1, Math.round(n * fx.mist)), fx.mistSize, 1 /* SPRAY.MIST */, { spread: 0.8, jitter: 0.3, life: 1.6 * fx.life + 0.4 * kk, to: _st, sizeJitter: 0.4 }); }
       }
     };
     /** The wake of a touch, in the ocean's own wake simulation (vendored, not edited). That simulation follows ONE boat:
@@ -314,9 +324,9 @@ export default defineModule({
         skimFx.alive = 0; K.drain(); return;
       }
       let pick = -1;
-      for (let j = 1; j <= K.trails.length; j++) { const i = (skimFx.turn + j) % K.trails.length; if (K.trails[i].on && K.trails[i].load > 0.004) { pick = i; break; } }
+      for (let j = 1; j <= K.trails.length; j++) { const i = (skimFx.turn + j) % K.trails.length; if (touchOf(K.trails[i]) >= 0.05) { pick = i; break; } }
       if (pick >= 0) {
-        const t = K.trails[pick], air = f.air, vh = Math.max(Math.hypot(air.v.x, air.v.z), 1), kk = Math.sqrt(clamp(t.load / fx.full, 0, 1));
+        const t = K.trails[pick], air = f.air, vh = Math.max(Math.hypot(air.v.x, air.v.z), 1), kk = touchOf(t);
         skimFx.turn = pick; skimFx.alive = fx.keepS; skimFx.x = t.x1; skimFx.y = t.y; skimFx.z = t.z1; skimFx.wake = 1;
         proxy.position.set(t.x1, t.y, t.z1);
         proxy.velocity.set((air.v.x / vh) * fx.wakeSpeed, 0, (air.v.z / vh) * fx.wakeSpeed);
@@ -411,7 +421,7 @@ export default defineModule({
         const by = conv ? 'conventional' : 'body';
         if (by !== state.lastBy) { state.lastBy = by; k.bus.emit('flight:control', { craft: p.id, by, profile: settings.profile, preset: settings.preset }); }
         // (a body on the rigid aircraft: 04 draws her, at the attitude the rigid body gives it; her surfaces are shown where the rigid body's are)
-        if (!conv) { update(dt, ctx, true); sprayFor(p, f, dt); poses.get(p)!.reset(); if (f.rigid && core.wreck <= 0) { surfacesOf(p, f); p.root.updateMatrixWorld(true); } airRev(p, f, dt); report(p, f); return; }
+        if (!conv) { update(dt, ctx, true); sprayFor(p, f); poses.get(p)!.reset(); if (f.rigid && core.wreck <= 0) { surfacesOf(p, f); p.root.updateMatrixWorld(true); } airRev(p, f, dt); report(p, f); return; }
 
         // this layer has her: the lever is ours, and 04's own flight keys are not seen
         core.pilot.lever = f.cmd.throttle; core.pilot.notch = -1;
@@ -448,7 +458,7 @@ export default defineModule({
             p.root.updateMatrixWorld(true);
           }
         } else D.reset();
-        sprayFor(p, f, dt);
+        sprayFor(p, f);
       };
 
       // what the prompt says while this layer has her (04's hints speak of its own keys and of the body)
