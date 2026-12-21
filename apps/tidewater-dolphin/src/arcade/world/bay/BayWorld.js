@@ -342,7 +342,8 @@ export class BayWorld {
 
 			base();
 			const k = this._moonK, n = G.night.value;
-			if ( k !== 1 && n > 0.01 ) { const m = 1 + ( k - 1 ) * n; G.sunColor.value.multiplyScalar( m ); G.skyIrradiance.value.multiplyScalar( 1 + ( m - 1 ) * 0.6 ); }
+			// (the moon's own light, and the night sky's: under water the second is most of what there is to see by)
+			if ( k !== 1 && n > 0.01 ) { const m = 1 + ( k - 1 ) * n; G.sunColor.value.multiplyScalar( m ); G.skyIrradiance.value.multiplyScalar( 1 + ( m - 1 ) * 0.9 ); }
 
 		};
 

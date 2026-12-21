@@ -63,7 +63,9 @@ const BASE: Record<MoodName, Omit<Mood, 'hour' | 'sea' | 'swellScale' | 'swell'>
   evening: { name: 'evening', sky: 'gold', clouds: 0.44, haze: 2.1, airShafts: 1.3, shafts: 1.5, caustics: 0.8, snow: 1.15, exposure: 0.66, env: 1.25, moon: 1, bloom: 0.07, glow: 0, words: 'Golden evening' },
   haze: { name: 'haze', sky: 'haze', clouds: 0.5, haze: 2.7, airShafts: 0.9, shafts: 1.1, caustics: 0.7, snow: 1.2, exposure: 0.57, env: 1.05, moon: 1, bloom: 0.05, glow: 0, words: 'Soft haze' },
   overcast: { name: 'overcast', sky: 'overcast', clouds: 0.93, haze: 2.3, airShafts: 0.25, shafts: 0.4, caustics: 0.3, snow: 1.3, exposure: 0.62, env: 1.15, moon: 1, bloom: 0.05, glow: 0, words: 'Overcast' },
-  moonlit: { name: 'moonlit', sky: 'moonlit', clouds: 0.26, haze: 1.2, airShafts: 0.6, shafts: 1.6, caustics: 1.2, snow: 0.8, exposure: 1.5, env: 2.2, moon: 3.2, bloom: 0.14, glow: 1, words: 'A full moon on the water' },
+  // (set by looking, 2026-12-21: at 3.2 times the roof stone and the wreck were black from under water; at 11 the
+  // sea's glitter was white. Eight, with more of it given to the sky's own light than to the moon's disc: BayWorld._hookMoon)
+  moonlit: { name: 'moonlit', sky: 'moonlit', clouds: 0.26, haze: 1.2, airShafts: 0.6, shafts: 1.6, caustics: 1.2, snow: 0.8, exposure: 1.6, env: 2.6, moon: 8, bloom: 0.12, glow: 1, words: 'A full moon on the water' },
 };
 
 /** the hours each mood is shown at when it is asked for by name (a day from the calendar brings its own) */
