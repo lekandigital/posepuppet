@@ -33,7 +33,11 @@
 //                     along; it did not stop dead)
 //   got-away          after its LAST contact the dolphin moved three metres or more away and ended clear: not touching,
 //                     half a metre or more of water to stone (stone that holds a player for good is a fault too)
-//   surfaced          the run ended within two metres of the surface after having been five or more down
+//   surfaced          after its deepest point (five metres or more) the dolphin came back to within two and a
+//                     half metres of the surface. (Until 2026-12-21 this read the depth at the run's last sample:
+//                     with assist off a dolphin that had come up to 2.2 m and was then let go, nose down, sank
+//                     again in the seconds after the route ended, and a tour that HAD come back was failed.
+//                     Where it ended is still reported.)
 //   -- flying animals (05): from the bus
 //   bird-landed[:<on>]     a bird:land the game called clean (on a flower, the lighthouse, the ground)
 //   bird-took-off[:<from>] a bird:takeoff (from the lighthouse, …)
@@ -101,7 +105,10 @@ export function factsFromRun({ events = [], samples = [], loaded = null }) {
     }
     const end = SD.length - 1;
     const away = lastTouch >= 0 ? { lastTouchAtS: r(SD[lastTouch].t / 1000), movedM: r(dist(end, lastTouch), 2), secondsAfter: r((SD[end].t - SD[lastTouch].t) / 1000), endStoneM: num(A(SD[end]).deep.stone) === null ? null : r(A(SD[end]).deep.stone, 2), endTouching: !!A(SD[end]).deep.touching } : null;
-    deep = { ready: deeps.some((d) => d.ready), layer: deeps.some((d) => d.on), maxDepthM: r(Math.max(...deeps.map((d) => d.depth ?? 0))), endDepthM: r(deeps.at(-1).depth ?? 0), minStoneM: num(min((d) => num(d.stone))) === null ? null : r(min((d) => num(d.stone)), 2), minEyeM: num(min((d) => (d.cam ? num(d.cam.eye) : null))) === null ? null : r(min((d) => (d.cam ? num(d.cam.eye) : null)), 2), minBoom: r(min((d) => (d.cam ? d.cam.boom : NaN)), 2),
+    // after the deepest sample, the shallowest the dolphin came back to
+    let deepestAt = 0; for (let i = 1; i < deeps.length; i++) if ((deeps[i].depth ?? 0) > (deeps[deepestAt].depth ?? 0)) deepestAt = i;
+    const backTo = Math.min(...deeps.slice(deepestAt).map((d) => d.depth ?? 99));
+    deep = { ready: deeps.some((d) => d.ready), layer: deeps.some((d) => d.on), returnedToM: r(backTo), maxDepthM: r(Math.max(...deeps.map((d) => d.depth ?? 0))), endDepthM: r(deeps.at(-1).depth ?? 0), minStoneM: num(min((d) => num(d.stone))) === null ? null : r(min((d) => num(d.stone)), 2), minEyeM: num(min((d) => (d.cam ? num(d.cam.eye) : null))) === null ? null : r(min((d) => (d.cam ? num(d.cam.eye) : null)), 2), minBoom: r(min((d) => (d.cam ? d.cam.boom : NaN)), 2),
       minBodyBedM: num(min((d) => (d.on ? num(d.bodyBed) : null))) === null ? null : r(min((d) => (d.on ? num(d.bodyBed) : null)), 2), page: pageMin ? { stone: num(pageMin.stone), bodyBed: num(pageMin.bodyBed), eye: num(pageMin.eye), boom: num(pageMin.boom), maxDepth: num(pageMin.maxDepth) } : null,
       touches: (deeps.at(-1).touches ?? 0) - (deeps[0].touches ?? 0), pushes: (deeps.at(-1).pushes ?? 0) - (deeps[0].pushes ?? 0), worstPenM: r(Math.max(...deeps.map((d) => d.worstPen ?? 0)), 2), roofRefused: (deeps.at(-1).roofRefused ?? 0) - (deeps[0].roofRefused ?? 0), layerOn: of('deep:layer').filter((e) => e.d && e.d.on).length, impact, away };
   }
@@ -181,7 +188,7 @@ export function checkRequires(requires = [], F) {
       if (name === 'oblique-impact') return { fact: q, met: !!(D.impact && D.impact.incidenceDeg !== null && D.impact.incidenceDeg >= 20 && D.impact.incidenceDeg <= 70), why: !D.impact ? 'there was no contact' : D.impact.incidenceDeg === null ? 'the angle could not be measured (no surface normal reported, or the dolphin was hardly moving)' : `first contact at ${D.impact.atS} s, ${D.impact.incidenceDeg} degrees off the face's normal at ${D.impact.speedMs} m/s (0 is head-on, 90 along the face; oblique is 20 to 70)` };
       if (name === 'slid') return { fact: q, met: !!(D.impact && D.impact.slidM >= 2), why: D.impact ? `${D.impact.slidM} m travelled in the two seconds after the first contact; ${D.impact.speedAfterMs} m/s at the end of them` : 'there was no contact' };
       if (name === 'got-away') return { fact: q, met: !!(D.away && D.away.movedM >= 3 && !D.away.endTouching && D.away.endStoneM !== null && D.away.endStoneM >= 0.5), why: D.away ? `last contact at ${D.away.lastTouchAtS} s; ${D.away.secondsAfter} s later the dolphin was ${D.away.movedM} m from there, ${D.away.endTouching ? 'STILL touching' : 'not touching'}, ${D.away.endStoneM} m of water to stone` : 'there was no contact to get away from' };
-      return { fact: q, met: D.maxDepthM >= 5 && D.endDepthM < 2, why: `deepest ${D.maxDepthM} m; ended at ${D.endDepthM} m` };
+      return { fact: q, met: D.maxDepthM >= 5 && D.returnedToM <= 2.5, why: `deepest ${D.maxDepthM} m; came back up to ${D.returnedToM} m; the run ended at ${D.endDepthM} m` };
     }
     if (name === 'bird-landed') { const L = F.bird ? F.bird.lands.filter((l) => l.clean && (!arg || l.on === arg)) : []; return { fact: q, met: L.length > 0, why: F.bird ? `landings the game called clean: ${F.bird.lands.filter((l) => l.clean).map((l) => `${l.on} at ${l.atS} s`).join(', ') || 'none'}; ${F.bird.dips} dips` : 'the bus carried no bird event at all' }; }
     if (name === 'bird-took-off') { const T = F.bird ? F.bird.takeoffs.filter((x) => !arg || x.from === arg) : []; return { fact: q, met: T.length > 0, why: F.bird ? `takeoffs: ${F.bird.takeoffs.map((x) => `${x.from ?? '?'} at ${x.atS} s`).join(', ') || 'none'}` : 'the bus carried no bird event at all' }; }
