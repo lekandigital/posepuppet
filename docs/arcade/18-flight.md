@@ -256,12 +256,14 @@ touched; one trail for a hull, one for each float; put where she is DRAWN (a par
 many drops, and how far forward, were set by looking from the chase camera, which looks along the whole plume from two
 metres over the water: left standing where she touched, the camera flew through it; at sixty a metre it was one solid
 white wedge at every firm touch; at twenty it is two streaked arms. The wake: the ocean's own wake simulation follows one boat, the fleet's stand-in for the
-craft in hand. While she is in the air this layer's system (order 37, after 04's has stilled the stand-in) puts it AT
-the contact (each wet trail in turn, a frame each), moving her way at seven metres a second (never her own speed),
-with the wash and strength scaled by how hard she touches; dry again it is stilled where she last touched with its
+craft in hand. While she is in the air this layer's system (order 37, after 04's has stilled the stand-in) puts it six
+metres AHEAD of the contact (each wet trail in turn, a frame each: the simulation lays a boat's churn from its transom
+aft, three to ten metres behind the point it is given, so this is what leaves the churn where she touched), moving her
+way at seven metres a second (never her own speed), with the wash and strength scaled by how hard she touches; dry again it is stilled where she last touched with its
 pressure off, and what was made is left to spread and fade for half a minute. The figures were set by looking: at a
 boat's own figures nothing was left on the water at all; at six times the foam a solid white stripe; at three and a
-half times, a thin streak from above but a solid white patch from the chase camera; it is 2.2 times.
+half times, a thin streak from above but a solid white patch from the chase camera, and under the CAMERA, not under
+her (the churn's place, above). It is 1.6 times the foam and 1.2 the wash.
 
 **What others can read.** `flight:skim { craft, on, kmh, seconds?, lostKmh? }` when she first touches and when she has
 been clear a third of a second (never an alighting or a take-off; 04's `stats` do not move). `state().flight.skim`
@@ -316,12 +318,31 @@ keys; a frame clock of the script's own, so these are not frame rates). The same
 And now only: the same brush at 30, 120 and mixed frames a second (no arrival; 31 to 44 cm at the deepest, 1.4 to
 1.9 g at most); Realistic (a skim; 26 cm, 1.6 g); the Breezy, Choppy and Storm seas at 200 km/h (no arrival in any;
 Choppy 27 cm and 1.5 g; Breezy one contact 60 cm deep at 2.5 g; Storm one contact over a metre deep at 2.7 g: see
-below); held level over each of those seas, no contact.
+below); held level a little higher over each of those seas for four seconds, no contact. The racers on the Calm sea
+(`c1-racers-calm`): the S.6B at 314 km/h three contacts (0.83 of her weight at most, 40 cm, 1.9 g), the M.C.72 at
+311 km/h three (0.37, 25 cm, 1.4 g); no arrival, no event, no damage.
 
-**3. Looked at.** Stills of every named moment of both runs; the hull in the water from the side with a white plume
+**The same pair on the box's AMD card** (`amd/gcn-4`, WebGPU, not a fallback; a verified copy of `182aa43` with the
+red M.33, `skim9-182aa43-165109`; runs `skim9-box-after` and `skim9-box-before`, fetched to `.local/evidence/r20/`):
+as it was, never nearer than 2.37 m at 200 km/h and 2.00 m at 280, and with the assistance off a hard arrival
+(`firm` 1, damage 0.15) and a mishap; now six contacts at 200 and nine at 280 (0.91 and 1.16 of her weight at most,
+41 and 32 cm), flying on with the assistance off at both speeds, and the ten-degree dive a mishap either way.
+
+**Everything else, flown again on this build** (the Mac, the red M.33 unless said; `18-flight-skim-runs/c3` to `c7`):
+the whole flight of the follow-up at mixed frame lengths on the default sea (take-off, climb, a dive and out, turns,
+free look four ways, the views, an approach, an alighting): landed, not a hard arrival, no mishap, no frame with her
+off the picture, no step at lift-off and 1.7 cm at the alighting, no contact and nothing fed to the wake in dry flight; the
+acceptance sortie (take-off witnessed, 147 s in the air, alighted, not hard); the M.C.72's Realistic dive to flutter
+and break-up; the M.33's Realistic stall and recovery; 04's classic keys.
+
+**3. Looked at.** Stills of every named moment of both runs; the hull in the water from the side with white water
 streaming aft and her reflection under her; the spray from behind, looking back and from the side with a touch forced
 (a harness switch: the picture only); the wake from 22 m up at five settings, and what is left 0.6, 1.8 and 3.8 s after.
-Chase films of both passes, both ways.
+Chase films of both passes, both ways, and films from the side at a quarter speed. The chase films were looked at
+frame by frame through a firm touch three times, and what is drawn was changed each time (above): the final build is
+`96c8394`, and its films are `18-flight-skim-runs/h1-after-chase` and `h2-side-slow`. The flight is the same to the
+contact from `a50fc5a` on (six contacts at 200 km/h and twelve at 280 in each of four runs): only what is drawn
+differs.
 
 **4. Not done, or not known.**
 - Nobody has flown it. How it FEELS, and whether the first touch, the firmer touches and the spray are right, is a
@@ -333,10 +354,17 @@ Chase films of both passes, both ways.
   Breezy and Storm seas one was 60 cm and over a metre deep: she ploughed through a crest and flew on. 04's rule is
   handed only what is deep while she is still going down.
 - Direct controls in the page: my script's hand (key taps on the whole stick) never brought her down gently; it is
-  shown under Node only. The racers on a calm sea, the slow side films, the whole flight and the acceptance pieces on
-  this build: see the run's report for what had landed when it was written.
-- Nothing on the box's AMD card after the fifth build (the box was under other load on 2026-12-21); builds one to four
-  flew there on 2026-12-20, before the sea was understood.
+  shown under Node only. A body's flight was not flown in the page on this build either (it never skims, by rule;
+  Node: 21 checks).
+- "Just above the crests without touching" depends on the sea: held half a metre over the Calm sea at 200 km/h she
+  touched two crests in three and a half seconds (at 280, none). A metre or more up, nothing touched in any run.
+- How soon she touches is the sea's. In the whole pass at 200 km/h, the "longer brush" (the ring a degree under level
+  flight for ten seconds, about 1.5 km out) did not touch in any run of the final flight code: it is the same stretch
+  of sea each time, and she rides up each swell's face and comes down behind it, 0.3 to 2 m over the water. The same
+  ring touched within seconds at the pass's other three attempts, at 280 km/h (four to six touches), and in the six
+  separate brush passes (three frame rates, Realistic, the two racers).
+- The final three settings of what is drawn (`24d4f8b`, `96c8394`) were flown on the Mac only; the AMD pair is of
+  `182aa43`, where the flight is the same and the spray and the wake's foam were heavier.
 - The S.6B at 440 km/h on level water (Node) skips lightly all the way instead of riding (ten touches in ten seconds,
   none over 1.2 g).
 
