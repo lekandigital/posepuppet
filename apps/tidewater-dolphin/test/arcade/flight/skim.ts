@@ -30,7 +30,8 @@ const posed = (id: string, kmh: number, pitchDeg: number, bankDeg: number, over:
   const sea = new FlatSea();
   s.p.y = 10; K.step(AIRFRAMES[id], s, sea, 1 / 120);
   s.p.y = 10 - K.clearance + over;
-  const K2 = new Skim(id); K2.step(AIRFRAMES[id], s, sea, 1 / 120);
+  // (four steps where she stands: "deep" is said of four steps running, not of one)
+  const K2 = new Skim(id); for (let i = 0; i < 4; i++) K2.step(AIRFRAMES[id], s, sea, 1 / 120);
   return { s, K: K2 };
 };
 
@@ -107,7 +108,9 @@ for (const id of ['m33', 's6b', 'mc72']) {
     at60.rms < 0.035 && at60.worst < 0.12 && at30.rms < 0.06 && at120.rms < 0.035 && at60.readings > 1.5,
     { cm: { at60: [r1(at60.rms * 100), r1(at60.worst * 100)], at30: [r1(at30.rms * 100), r1(at30.worst * 100)], at120: [r1(at120.rms * 100), r1(at120.worst * 100)] }, readingsUsed: r1(at60.readings) });
   const empty = new SeaPatch(8); empty.base.h = 0.3; empty.base.sx = 0.1; empty.base.x = 5;
-  ok('with no reading near, the sea is the plane through the one height and slope the fleet keeps under her', Math.abs(empty.at(7, 0, { h: 0, sx: 0, sz: 0 }).h - 0.5) < 1e-9 && empty.used === 0);
+  ok('with no reading near, the sea is the one height the fleet keeps under her', Math.abs(empty.at(7, 0, { h: 0, sx: 0, sz: 0 }).h - 0.3) < 1e-9 && empty.used === 0);
+  // and a reading is never carried along its own slope: a ripple's slope three metres on is a metre wrong
+  { const one = new SeaPatch(8); one.add(0, 0, 0.2, 0.4, 0, 0); ok('a reading two and a half metres off gives its height, whatever its slope', Math.abs(one.at(2.5, 0, { h: 0, sx: 0, sz: 0 }).h - 0.2) < 1e-9); }
 }
 
 // ------------------------------------------------------------------ flown
