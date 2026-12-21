@@ -4,6 +4,8 @@
     python3 elevenlabs.py --env=<file with ELEVENLABS_API_KEY=...> balance
     python3 elevenlabs.py --env=... voices
     python3 elevenlabs.py --env=... tts --voice=<voice id> --out=<folder> [--model=eleven_multilingual_v2] [--only=start,peak]
+                          [--direction=narrator-direction.json] [--seed=<n>]
+    python3 elevenlabs.py --env=... cast --voices=<id,id,...> --out=<folder> --direction=narrator-direction.json
     python3 elevenlabs.py --env=... sfx --out=<folder> --batch=<json file> [--yes]
 
 RULES THIS SCRIPT KEEPS (the prompt's, and the contract's rule 8):
@@ -18,6 +20,17 @@ RULES THIS SCRIPT KEEPS (the prompt's, and the contract's rule 8):
 
 The lines themselves are in ../parts/voice.ts (LINES); this script reads them from there so the
 words are kept in one place.
+
+DIRECTION IS NEVER SPOKEN. With --direction a cue's direction reaches the synthesiser as pause marks at
+named beats, as the sentence imagined to follow the line (next_text, which conditions the reading and is
+not in the audio) and as settings. Before anything is sent, the text to be spoken is stripped of its pause
+marks and compared word for word with the line in voice.ts: if they differ, nothing is sent.
+
+`cast` reads one casting paragraph in several voices the account may already use, one folder for each,
+so that voices can be compared on the same words before any cue is recorded.
+
+WHAT THIS IS NOT FOR: making a voice that passes for a particular real person. The voices used here are
+the service's own stock voices, by their own names, and a recording is credited as what it is.
 """
 import argparse
 import datetime
@@ -62,6 +75,35 @@ def lines_from_voice_ts():
     return [(m.group(1), m.group(2).replace("\\'", "'")) for m in re.finditer(r"\{ id: '(\w+)', text: '((?:[^'\\]|\\.)*)'", src)]
 
 
+def words(s):
+    return re.findall(r"[a-z']+", s.lower())
+
+
+def spoken_of(sent):
+    """what would be heard of a text that is sent: its pause marks and bracketed marks are not words"""
+    return re.sub(r'<break[^>]*/>|\[[^\]]*\]', ' ', sent)
+
+
+def directed(text, cue, pronouns):
+    """(text to send, next_text) for a line and its direction; the words to be spoken are the line's and no others"""
+    sent = text
+    for word, secs in (cue or {}).get('pauses', []):
+        if word not in sent:
+            raise SystemExit(f'direction names a beat after {word!r}, which is not in the line {text!r}')
+        sent = sent.replace(word, f'{word} <break time="{secs}s" />', 1)
+    if words(spoken_of(sent)) != words(text):
+        raise SystemExit(f'REFUSED: what would be spoken ({spoken_of(sent)!r}) is not the line ({text!r}). Nothing was sent.')
+    after = (cue or {}).get('after', '')
+    for k, v in pronouns.items():
+        after = after.replace('{' + k + '}', v)
+    return sent, after
+
+
+def voice_names(key):
+    d = json.loads(call(key, 'GET', '/v1/voices')[0])
+    return {v['voice_id']: {'name': v['name'], 'category': v.get('category', ''), 'labels': v.get('labels') or {}} for v in d.get('voices', [])}
+
+
 def log(out, rec):
     rec['at'] = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     with open(os.path.join(out, 'log.jsonl'), 'a', encoding='utf-8') as f:
@@ -71,7 +113,10 @@ def log(out, rec):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--env', required=True)
-    ap.add_argument('cmd', choices=['balance', 'voices', 'tts', 'sfx'])
+    ap.add_argument('cmd', choices=['balance', 'voices', 'tts', 'cast', 'sfx'])
+    ap.add_argument('--voices', default='')
+    ap.add_argument('--direction', default='')
+    ap.add_argument('--seed', type=int, default=None)
     ap.add_argument('--out')
     ap.add_argument('--voice')
     ap.add_argument('--model', default='eleven_multilingual_v2')
@@ -91,23 +136,73 @@ def main():
             print(f'{v["voice_id"]}  {v["name"][:28]:28s} {v.get("category", ""):10s} {lab.get("gender", ""):7s} {lab.get("age", ""):12s} {lab.get("accent", ""):12s} {lab.get("description", "") or lab.get("descriptive", "")}  [{lab.get("use_case", "")}]')
         return
     os.makedirs(o.out, exist_ok=True)
+    direction = json.load(open(o.direction, encoding='utf-8')) if o.direction else None
+    names = voice_names(key) if o.cmd in ('tts', 'cast') else {}
+
+    def who(vid):
+        v = names.get(vid)
+        if not v:
+            raise SystemExit(f'REFUSED: {vid} is not a voice this account has. Nothing was sent.')
+        if v['category'] != 'premade':
+            print(f'  note: {v["name"]} is a {v["category"]} voice, not one of the service\'s stock voices')
+        gender = (v['labels'].get('gender') or '').lower()
+        pron = {'they': 'she', 'them': 'her'} if gender == 'female' else {'they': 'he', 'them': 'him'} if gender == 'male' else {'they': 'they', 'them': 'them'}
+        return v, pron
+
+    if o.cmd == 'cast':
+        if not direction:
+            raise SystemExit('cast needs --direction (the casting paragraph and the settings are in it)')
+        text, vids = direction['castText'], [x for x in o.voices.split(',') if x]
+        cost = len(text) * len(vids)
+        print(f'{len(vids)} voices, {cost} characters (about {cost} credits on {o.model}); the account has {b["left"]} of {b["limit"]} left on the {b["tier"]} plan')
+        if cost > b['left']:
+            raise SystemExit('REFUSED: this would need more credits than the account has. Nothing was generated, and nothing is bought here.')
+        for vid in vids:
+            v, _ = who(vid)
+            folder = os.path.join(o.out, re.sub(r'[^a-z0-9]+', '-', v['name'].split(' - ')[0].lower()).strip('-'))
+            os.makedirs(folder, exist_ok=True)
+            dest = os.path.join(folder, 'cast.mp3')
+            if os.path.exists(dest):
+                print(f'  {v["name"]}: already there (kept, not regenerated)')
+                continue
+            body = {'text': text, 'model_id': o.model, 'voice_settings': direction['settings']}
+            if o.seed is not None:
+                body['seed'] = o.seed
+            audio, _ = call(key, 'POST', f'/v1/text-to-speech/{vid}?output_format=mp3_44100_128', body, accept='audio/mpeg')
+            open(dest, 'wb').write(audio)
+            log(folder, {'kind': 'cast', 'id': 'cast', 'text': text, 'sent': text, 'model': o.model, 'voice': vid, 'voice_name': v['name'], 'labels': v['labels'], 'category': v['category'], 'settings': body['voice_settings'], 'seed': o.seed,
+                         'credits': len(text), 'plan': b['tier'], 'file': 'cast.mp3', 'bytes': len(audio)})
+            print(f'  {v["name"]}: {len(audio)} bytes')
     if o.cmd == 'tts':
         only = [x for x in o.only.split(',') if x]
         todo = [(i, t) for i, t in lines_from_voice_ts() if not only or i in only]
-        cost = sum(len(t) for _, t in todo)
+        v, pron = who(o.voice)
+        plan = []
+        for i, t in todo:
+            sent, after = directed(t, direction['cues'].get(i), pron) if direction else (t, '')
+            plan.append((i, t, sent, after))
+        cost = sum(len(sent) for _, _, sent, _ in plan)
         print(f'{len(todo)} lines, {cost} characters (about {cost} credits on {o.model}); the account has {b["left"]} of {b["limit"]} left on the {b["tier"]} plan')
         if cost > b['left']:
             raise SystemExit('REFUSED: this would need more credits than the account has. Nothing was generated, and nothing is bought here.')
-        for i, text in todo:
+        for i, text, sent, after in plan:
             dest = os.path.join(o.out, f'voice_{i}.mp3')
             if os.path.exists(dest):
                 print(f'  {i}: already there (kept, not regenerated)')
                 continue
-            body = {'text': text, 'model_id': o.model, 'voice_settings': {'stability': 0.55, 'similarity_boost': 0.75, 'style': 0.15, 'use_speaker_boost': True}}
+            body = {'text': sent, 'model_id': o.model, 'voice_settings': direction['settings'] if direction else {'stability': 0.55, 'similarity_boost': 0.75, 'style': 0.15, 'use_speaker_boost': True}}
+            if direction:
+                # what is imagined around the line: it shapes the reading and is not in the audio
+                body['previous_text'] = direction.get('before', '')
+                body['next_text'] = after
+            if o.seed is not None:
+                body['seed'] = o.seed
             audio, _ = call(key, 'POST', f'/v1/text-to-speech/{o.voice}?output_format=mp3_44100_128', body, accept='audio/mpeg')
             open(dest, 'wb').write(audio)
-            log(o.out, {'kind': 'tts', 'id': i, 'text': text, 'model': o.model, 'voice': o.voice, 'settings': body['voice_settings'], 'credits': len(text), 'plan': b['tier'], 'file': os.path.basename(dest), 'bytes': len(audio)})
-            print(f'  {i}: {len(audio)} bytes  "{text}"')
+            log(o.out, {'kind': 'tts', 'id': i, 'text': text, 'sent': sent, 'previous_text': body.get('previous_text'), 'next_text': body.get('next_text'), 'brief': (direction or {}).get('cues', {}).get(i, {}).get('brief'),
+                        'model': o.model, 'voice': o.voice, 'voice_name': v['name'], 'labels': v['labels'], 'category': v['category'], 'settings': body['voice_settings'], 'seed': o.seed,
+                        'credits': len(sent), 'plan': b['tier'], 'file': os.path.basename(dest), 'bytes': len(audio)})
+            print(f'  {i}: {len(audio)} bytes  "{sent}"')
     if o.cmd == 'sfx':
         batch = json.load(open(o.batch, encoding='utf-8'))
         cost = sum(int(round(40 * x['seconds'])) if x.get('seconds') else 200 for x in batch)
