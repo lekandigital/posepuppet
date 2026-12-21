@@ -152,7 +152,9 @@ const STACK_PARTS = [
 	{ id: 'rock_lump', dx: - 9.8, dz: 3.6, s: 1.6, yaw: 0.9, sink: 0.4 },
 ];
 /** candidates (x, z), the first with 7.5 to 15 m of water at its middle on bare sand: the east head in both worlds */
-const STACK_SITES = [ [ 122, 214 ], [ 120, 212 ], [ 124, 218 ], [ 118, 222 ], [ 126, 226 ], [ 130, 316 ], [ 134, 324 ] ];
+// (the first five are the original island's east head; the next the Moanara cove's, where that water is 19 m deep
+// and the shelf under the eastern shore is the place; the last two are off the original island's mouth)
+const STACK_SITES = [ [ 122, 214 ], [ 120, 212 ], [ 124, 218 ], [ 118, 222 ], [ 126, 226 ], [ 176, 178 ], [ 186, 184 ], [ 172, 172 ], [ 130, 316 ], [ 134, 324 ] ];
 
 export function placeSeaStack( L, def, sizes ) {
 
@@ -201,19 +203,26 @@ export function placeSeaStack( L, def, sizes ) {
 // of the middle arch: a site is taken only if the arch keeps MIN_CLEAR of water under its crown all
 // the way through. The two side arches are too low for a body to pass and wide enough to try: they
 // are filled with fallen rock, so that the one way through is the one that is wide enough.
-const BRIDGE = { s: 2.2, MIN_CLEAR: 3.4 };
+// Where no bed takes it at that size (the Moanara cove's floor is rougher), it is tried a size smaller with a
+// little more give: 27 m long, the middle arch 10.2 m by 5.1 m, never less than 3.2 m under the crown.
+const BRIDGE_SIZES = [ { s: 2.2, clear: 3.4, bury: 2.4, slack: 1.2 }, { s: 2.0, clear: 3.2, bury: 2.6, slack: 1.4 } ];
 /** the model's own measures at scale 1 (m): half the middle arch, the pier beyond it, the side arch, the abutment; the crowns */
 const ARCH = { mid: 2.55, pier: 3.4, side: 6.6, end: 6.86, crown: 2.55, sideCrown: 1.3 };
 /** candidates (x, z, yaw): the bridge lies along its own z, the way under it is along its x */
-const BRIDGE_SITES = [ [ 88, 170, 0.26 ], [ 88, 172, 0.4 ], [ 91, 170, 0 ], [ 88, 176, 0.52 ], [ 85, 179, 1.57 ], [ 90, 168, 0.26 ], [ 94, 173, 0 ], [ 70, 179, 1.57 ] ];
+// (the first eight are beds of the original island's bay; the rest the Moanara cove's, which is 18 m deep at those
+// and has its eleven to thirteen metres nearer the shore)
+const BRIDGE_SITES = [ [ 88, 170, 0.26 ], [ 88, 172, 0.4 ], [ 91, 170, 0 ], [ 88, 176, 0.52 ], [ 85, 179, 1.57 ], [ 90, 168, 0.26 ], [ 94, 173, 0 ], [ 70, 179, 1.57 ],
+	[ 106, 142, 1.57 ], [ 102, 146, 1.31 ], [ 106, 138, 1.31 ], [ 102, 142, 1.57 ], [ 110, 150, 0.79 ], [ 106, 146, 1.31 ], [ 138, 190, 0.26 ], [ 146, 198, 2.62 ] ];
+/** a sunlit arch: the deck no deeper than this, m */
+const BRIDGE_DEEPEST_DECK = - 5.6;
 
 export function placeDrownedBridge( L, def, sizes ) {
 
 	const rand = rng( def.seed );
 	const models = {};
 	const T = L.app.terrainData;
-	const size = sizes.canal_bridge.size, S = BRIDGE.s;
-	const hx = size[ 0 ] * S / 2, hz = size[ 2 ] * S / 2, h = size[ 1 ] * S;
+	const size = sizes.canal_bridge.size;
+	let S = BRIDGE_SIZES[ 0 ].s, hx = 0, hz = 0, h = 0;
 	// the bed under a band of the bridge's length (from z0 to z1 of the model, both ways from the middle), across its whole width
 	const band = ( x, z, yaw, z0, z1 ) => {
 
@@ -235,16 +244,21 @@ export function placeDrownedBridge( L, def, sizes ) {
 	};
 
 	let site = null;
-	for ( const [ x, z, yaw ] of BRIDGE_SITES ) {
+	sizes: for ( const B of BRIDGE_SIZES ) {
 
-		const piers = band( x, z, yaw, ARCH.mid, ARCH.pier ), ends = band( x, z, yaw, ARCH.side, ARCH.end ), mid = band( x, z, yaw, - ARCH.mid * 0.94, ARCH.mid * 0.94 );
-		if ( piers.reef || ends.reef || mid.reef ) continue;
-		// on the lowest bed under a pier or an abutment, and its deck under DECK_TOP
-		const y = Math.min( Math.min( piers.lo, ends.lo ) - 0.1, DECK_TOP - h );
-		const crown = y + ARCH.crown * S;
-		if ( crown - mid.hi < BRIDGE.MIN_CLEAR || mid.hi - y > 2.4 || Math.min( piers.lo, ends.lo ) - y > 1.2 ) continue;
-		site = { x, z, yaw, y, floorHi: mid.hi, floorLo: mid.lo };
-		break;
+		S = B.s; hx = size[ 0 ] * S / 2; hz = size[ 2 ] * S / 2; h = size[ 1 ] * S;
+		for ( const [ x, z, yaw ] of BRIDGE_SITES ) {
+
+			const piers = band( x, z, yaw, ARCH.mid, ARCH.pier ), ends = band( x, z, yaw, ARCH.side, ARCH.end ), mid = band( x, z, yaw, - ARCH.mid * 0.94, ARCH.mid * 0.94 );
+			if ( piers.reef || ends.reef || mid.reef ) continue;
+			// on the lowest bed under a pier or an abutment, and its deck under DECK_TOP (and not so deep that the arch is out of the light)
+			const y = Math.min( Math.min( piers.lo, ends.lo ) - 0.1, DECK_TOP - h );
+			const crown = y + ARCH.crown * S;
+			if ( crown - mid.hi < B.clear || mid.hi - y > B.bury || Math.min( piers.lo, ends.lo ) - y > B.slack || y + h < BRIDGE_DEEPEST_DECK ) continue;
+			site = { x, z, yaw, y, floorHi: mid.hi, floorLo: mid.lo };
+			break sizes;
+
+		}
 
 	}
 

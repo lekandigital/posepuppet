@@ -38,17 +38,17 @@ export interface BayRoute {
 /** `depthAt`: metres of water at (x, z), positive down, over the bare bed */
 export function layRoute(S: BaySites, lamp: Lamp | null, depthAt: (x: number, z: number) => number): BayRoute | null {
   if (!S.stack || !S.bridge || !S.roof || !S.garden) return null;
-  // ---- the start: swimmable water on the line from the stack toward the lighthouse (or, with no lighthouse, shoreward of the stack)
+  // ---- the start: swimmable water off the stack on the lighthouse's side (with no lighthouse, on the shore's side):
+  // the nearest point to that line, 46 to 70 m from the stack, with three metres of water all round it
   const toward = lamp ? { x: lamp.x, z: lamp.z } : { x: S.stack.x + 40, z: S.stack.z - 60 };
   let start: { x: number; z: number } | null = null;
   {
-    const dx = toward.x - S.stack.x, dz = toward.z - S.stack.z, len = Math.hypot(dx, dz) || 1;
-    // walk from 40 m off the stack toward the light, and keep the last point with 3 m of water all round
-    for (let d = 40; d <= 90; d += 4) {
-      const x = S.stack.x + (dx / len) * d * 0.35 + 4, z = S.stack.z - d;
-      let ok = true;
-      for (const [ox, oz] of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]] as const) if (depthAt(x + ox, z + oz) < 3.2) ok = false;
-      if (ok) start = { x, z };
+    const b = Math.atan2(toward.x - S.stack.x, toward.z - S.stack.z);
+    search: for (const off of [0, 0.26, -0.26, 0.52, -0.52, 0.79, -0.79, 1.2, -1.2, 1.7, -1.7]) for (let d = 46; d <= 70; d += 6) {
+      const x = S.stack.x + Math.sin(b + off) * d, z = S.stack.z + Math.cos(b + off) * d;
+      let ok = depthAt(x, z) >= 3.4;
+      for (const [ox, oz] of [[6, 0], [-6, 0], [0, 6], [0, -6]] as const) if (depthAt(x + ox, z + oz) < 2.8) ok = false;
+      if (ok) { start = { x, z }; break search; }
     }
   }
   if (!start) return null;
@@ -62,8 +62,10 @@ export function layRoute(S: BaySites, lamp: Lamp | null, depthAt: (x: number, z:
   const over = (x: number, z: number, want: number, clear = 2.2): number => Math.max(1.2, Math.min(want, depthAt(x, z) - clear));
   const legs: Waypoint[] = [
     // out to the stack: abeam of it first, then round its seaward foot (its rocks awash lie to the west of it)
-    { name: 'toward the sea stack', x: S.stack.x + 6, z: S.stack.z - 26, depth: 1.5, within: 9 },
-    { name: 'round the foot of the stack', x: S.stack.x - 17, z: S.stack.z + 1, depth: 2.5, within: 9, place: 'stack' },
+    // out to the stack, and round it by the north and the west with ten metres to spare (its rocks awash lie to the
+    // west of it, its shoulder to the east: BayScenery.js STACK_PARTS), to the open water at its seaward foot
+    { name: 'toward the sea stack', x: S.stack.x - 6, z: S.stack.z - 25, depth: 1.5, within: 8 },
+    { name: 'round the foot of the stack', x: S.stack.x - 23, z: S.stack.z + 2, depth: 2.5, within: 8, place: 'stack' },
     { name: 'the break in the kelp', x: B.x - fx * 17, z: B.z - fz * 17, depth: over(B.x - fx * 17, B.z - fz * 17, archDepth - 1.5), within: 6 },
     { name: 'under the middle arch', x: B.x, z: B.z, depth: archDepth, within: 3.2, place: 'bridge', thread: true },
     { name: 'out of the arch', x: B.x + fx * 13, z: B.z + fz * 13, depth: over(B.x + fx * 13, B.z + fz * 13, archDepth), within: 5 },
