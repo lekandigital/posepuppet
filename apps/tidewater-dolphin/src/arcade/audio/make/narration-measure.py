@@ -64,8 +64,13 @@ def main():
     quiet = [(a, b) for a, b in [(8, 26), (110, 122)] if all(not (t - 1 < b and t + man[i]['duration'] + 6 > a) for t, i in lines)]
     same = max((db(seg(on, a, b) - seg(off, a, b)) - db(seg(off, a, b))) for a, b in quiet) if quiet else None
     rows = []
-    for t, sid in lines:
+    for asked, sid in lines:
         d = man[sid]['duration']
+        # when the line really begins: a cue may be asked for and begin a moment later (the line about a flat entry
+        # waits for the splash). The voice is what differs between the two renders in the speech band.
+        dv = seg(son, asked, asked + d + 2.5) - seg(soff, asked, asked + d + 2.5)
+        env = np.sqrt(signal.fftconvolve(dv * dv, np.ones(960) / 960, mode='same'))
+        t = asked + float(np.argmax(env > 0.25 * np.max(env))) / SR
         over = db(seg(son, t, t + d)) - db(seg(soff, t, t + d))
         tail = db(seg(son, t + d - 0.5, t + d)) - db(seg(soff, t + d - 0.5, t + d))
         # the music's way back: the first moment after the line from which the two stay within half a decibel
@@ -77,7 +82,7 @@ def main():
                 back = round(k * 0.1, 1)
                 break
         held = db(seg(kon, t + d + 0.05, t + d + 0.35)) - db(seg(koff, t + d + 0.05, t + d + 0.35))
-        rows.append({'line': sid, 'at': round(t, 1), 'seconds': round(d, 2), 'overWhatIsUnderItDb': round(over, 1), 'lastHalfSecondOverDb': round(tail, 1),
+        rows.append({'line': sid, 'askedAt': round(asked, 1), 'beginsAfterSeconds': round(t - asked, 2), 'seconds': round(d, 2), 'overWhatIsUnderItDb': round(over, 1), 'lastHalfSecondOverDb': round(tail, 1),
                      'bedJustAfterTheLineDb': round(held, 1), 'musicBackAfterSeconds': back})
         print(json.dumps(rows[-1]))
     kk = kon[np.abs(kon) > 0]

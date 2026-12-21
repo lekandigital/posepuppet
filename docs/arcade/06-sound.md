@@ -11,10 +11,10 @@ Prompt 06 of the Tidewater package (version 3), by Claude Fable 5.2. Started 202
 | | |
 |---|---|
 | The engine | `apps/tidewater-dolphin/src/arcade/audio/`: one driver behind the kernel's sound seam, in the audio context Tidewater's own soundscape already makes |
-| The sounds | `public/audio/arcade/`: **195 sounds, 192 files, 10.7 MB**, Opus in Ogg at 48 kHz, with `manifest.json` and `CREDITS.md` written from the same records |
+| The sounds | `public/audio/arcade/`: **201 sounds, 198 files, 10.8 MB**, Opus in Ogg at 48 kHz, with `manifest.json` and `CREDITS.md` written from the same records (195 until 2026-12-21, when the second narrator's six lines were added: section 13) |
 | What answers what | 60 event types answered; 43 silent on purpose, each with its reason; six of the craft's and the world's states read every frame |
 | The page to listen on | `src/arcade/audio/listen/` (section 2) |
-| Tests | `npx tsx test/arcade.ts audio`: **206 checks in 6 files** |
+| Tests | `npx tsx test/arcade.ts audio`: **238 checks in 7 files** (206 in 6 until the narrator's 32 were added) |
 | Labels | 125 engine, propeller and animal sounds: **0 authentic, 0 related, 125 approximation**, each saying what it is |
 
 ## 2. How to hear it
@@ -71,7 +71,7 @@ src/arcade/audio/
 - **The butterfly**: the place, not the insect. Leaves and the day's insects among plants, wind alone on the lighthouse's rail, a gust as the loud thing. Its wings only within 0.6 m and at least 8 dB under the grass.
 - **Under water**: the top closes and the world drops; a low layer comes in with depth; the temple has its own stillness within about forty metres; the dolphin's body meeting stone at the ruins (prompt 19's `deep:touch`) is one soft dull knock.
 - **Places and progress**: one short phrase each in the music's key; the music gives way for it.
-- **Narration**: six short lines about the world, phrased as invitations. Off unless the player turns it on; never to a player flying for its own sake.
+- **Narration**: six short lines about the world, phrased as invitations. Off unless the player turns it on; never to a player flying for its own sake. Read by one of two narrators, the original (George) unless the player chooses the Naturalist: section 13.
 
 **A confirmation is started at its body, not at the head of its file** (`mix.ts`, `startAt`; section 7, item 8). The manifest carries, for every sound played once, how long into its file it really begins (`rise`: the end of any silence, within 20 dB of its own peak, within 12 dB; measured by `make/manifest.py` of the file as it ships). Every sound skips a silent head. Anything that answers a move or marks a physical instant (the classes move, water, oars, engine, airframe, animal, world: 41 sounds) starts where its body is at most 60 ms away, with an 8 ms fade. What is a swell by nature keeps its attack: music, the phrases of progress, speech, a gust, the Pteranodon's guessed voice.
 
@@ -364,6 +364,8 @@ And four judgements I made without ears, each of which could reasonably go the o
 
 ## 10. ElevenLabs
 
+**2026-12-21, the second narrator (section 13):** 1,228 credits of the month's 10,000, all of it text to speech in five of the service's stock voices (the casting paragraph five times, 22 takes of cues); 8,772 left; nothing bought; the key never left the Mac and is in no file, log or commit.
+
 The account is on the Free plan: 10,000 credits a month. Used on 2026-12-20, from the Mac, by `make/elevenlabs.py` (which reads the balance first, refuses a batch that would need more than there is, and cannot buy): 388 characters of speech (six lines in two voices) and 1,020 credits of effects (seven clips). In the game: the six lines in the voice "George". Not in the game: the other voice and five effects (runners-up on the listening page), and two dolphin sounds that were held back. Nothing was bought. The research record, section 6, has the terms as read on 2026-12-09 and what they mean for these six clips.
 
 ## 11. Making any sound again
@@ -391,3 +393,73 @@ All are deterministic (fixed seeds) except what ElevenLabs returns. Masters (231
 | The trial worktree | `/Users/lekan/Dev/tidewater-game/06-sound-trial-20261220` (detached; merges of 09, 01, 02, 03, 18, 05 into 06; nothing committed to any branch). Its copy on the box: `trial-20261220/checkout/`, served on 127.0.0.1:5466; `checkout/.synced-from` names what is served; `stage-*/` are the copies that went into it |
 | Runners-up | `src/arcade/audio/listen/candidates/` (not in Git) |
 | Coordination | `COORDINATION/STATUS/06-sound.md`, `DECISIONS.md`, `REQUESTS.md`, `LEKAN.md`, `HUMAN_TEST_ADDITIONS.md`, all dated 2026-12-20 |
+
+## 13. Narration, and who reads it (2026-12-21)
+
+**What was asked and what was not made.** Lekan asked for a second, selectable narrator, "Naturalist", and for its voice to come as close as possible to one named, living broadcaster's. **The second narrator is built. A likeness of that person's voice is not**: a synthetic voice made to pass for a real, identifiable person without his consent is not something I will produce, whatever it is called in the game. So no recording of him was used as a target, the description written for Voice Design (a portrait of him without his name) was not sent, and no take was chosen or tuned for resemblance to anyone. The Naturalist here is an original narrator: one of the service's own stock voices, under its own name, read to Lekan's direction for each line (which is ordinary direction: where a word lifts, where a beat falls, where a phrase is let go). The service's Voice Design could still be used for an original character from a description that is not a portrait of a person; that is Lekan's to ask for.
+
+**How it works.**
+
+| | |
+|---|---|
+| The setting | `progress.section('sound').narrator`: `'george'` (the original, the default) or `'naturalist'`. Anything else, or nothing, is `'george'`: a save from before the choice hears what it always heard. Independent of `voiceOn` (the switch) and `voice` (the level); kept while narration is off. `?soundNarrator=naturalist` for a visit |
+| The clips | the original set is `voice.<id>` in the group `voice`, as before and untouched (the manifest gained six records and lost or changed none). The second set is `voice.naturalist.<id>` in a group of its own, **fetched the first time narration is on with that narrator chosen**: a player who never asks for it never downloads it |
+| What a build offers | `state().audio.narrators` (and `arcade.audio.narrators()`): `['george']` or `['george', 'naturalist']`, known when the manifest is read, before the first click. A narrator is listed only when all six of its lines are in the build, so an interface that reads this never offers a silent choice |
+| A change in mid-line | the line being read is finished by the voice that began it; the next cue is read by the new one. Nothing restarts, no cue is said again, and the 25 s gap still holds, so two readings never overlap |
+| A clip that is not there | (a build without the set; a file that failed; a set still arriving): the original reads that cue, it is said once in the console which clip and why, and play goes on |
+| Off, and mute | as before, at once: the voice bus and the master |
+| Unchanged | every cue and its moment, the 25 s gap, silence in free exploration and in flight, the order of what gives way. Two things did change for both narrators, each from a measurement (below): the music stays down for the whole of a line longer than 2.2 s, and the line about a second flat entry begins 0.8 s after the entry |
+
+**The voice (PROVISIONAL: chosen from measurements; nobody has listened).** Five stock voices the account may use read Lekan's casting paragraph; four read the two audition cues with direction; the two that followed the direction best read all six; one was given a second take with one thing changed. Every take is kept (27, in the run folder's `evidence/takes/` with the log of what was sent for each). All 27 were transcribed back word for word by a speech recogniser.
+
+| Stock voice (as the service labels it) | Casting paragraph: pace, middle pitch, energy under 150 Hz | Offer: "light" against the words before it (its top), how long it is held; "ahead" | Way home: "Home" to "way"; "bay" (its top), held; "you" | Against the direction |
+|---|---|---|---|---|
+| **Lily** (British, "velvety actress") **ships** | 3.1 words a second, 188 Hz, 2 % | +1.2 semitones (+3.5), 1.33 times the average word; 4.4 dB quieter, pitch level (second take) | falls 2.3; +0.4 (+3.7), 0.81; 2.9 dB under the phrase (first take) | "ahead" goes quiet but does not fall in pitch |
+| Bill (American, older, "wise, mature") runner-up | 2.7, 145 Hz, 15 % | -1.6 (+0.1), 1.17; falls 8.3 | falls 4.5; -0.5 (+1.6), 0.52; 1.0 dB over | no lift on "light" or "still"; "Take it" louder, not quieter; 29 to 35 % of the energy under 150 Hz on two lines |
+| Alice (British, "clear, engaging educator") | 3.4, 212 Hz, 1 % | -2.2 (-0.9), 1.54; falls 4.5 | **rises** 1.0; -4.3 (-0.8), 0.81; 2.3 under | "light" falls; "way" does not land; "bay" does not open |
+| Daniel (British, "steady broadcaster") | 2.8, 148 Hz, 27 % | +1.8 (+3.6), 1.04; falls 3.3 | falls 4.4; -2.6 (+0.1), 0.59; 2.6 under | about half its energy under 150 Hz on both cues: the heavy bass the brief asks to avoid |
+| George (the original, for reference) | 3.8, 138 Hz, 14 % | | | |
+
+What these numbers are: pitch by autocorrelation, word times from the recogniser (`make/voice-audition.py`). They compare each reading with its direction. **They compare no voice with any person's, and they cannot say a reading is good.** Lily's first take of the offer sat an octave of register above her other five lines (279 Hz against 160 to 180); the second take, with one setting changed (stability 0.42 to 0.6), sits with them (156 Hz), so the set is her first take for five cues and her second for the offer: one speaker, one voice id.
+
+**How a cue was directed without the direction being spoken.** Only the line in `parts/voice.ts` is sent as text. Its direction goes as a pause mark at a named beat (`<break>` after "you.", "laughed." and "way."), as the sentence imagined to follow the line (the request's `next_text`: for the offer, "she said, more quietly, as if she had only just made out what it was."), as the sentence imagined before it, and as settings (`make/narrator-direction.json`; model `eleven_multilingual_v2`, stability 0.42, similarity 0.75, style 0.18, speed 0.94, seed 20261220). Before anything is sent the tool strips the marks and compares what is left with the script, word for word, and refuses if they differ.
+
+**The six clips as they ship** (48 kHz Opus, levelled to the original's by the same measure; the words confirmed from the clip itself):
+
+| Cue | Seconds (the original's) | Heard as |
+|---|---|---|
+| start | 1.29 (1.25) | "The current is waiting." |
+| offer | 1.75 (1.63) | "There is a line of light ahead." |
+| peak | 2.40 (1.73) | "The water is with you. Take it." |
+| swell | 2.05 (2.09) | "The swell is still there if you want it." |
+| flat | 2.68 (1.78) | "The sea laughed. So can you." |
+| glide | 3.60 (2.43) | "Home is this way. Let the bay carry you." |
+
+Nothing louder than 57 dB under the clip's peak was cut from the head of any (no first consonant lost). Each keeps 0.3 to 0.5 s after the recogniser's end of its last word.
+
+**In the mix** (`make/narration-measure.py`: one scripted outing with all six cues rendered through the real driver three times, read by each narrator and with narration off; away from a line the renders are the same sound to -107 dB, so what differs is the line and what the music does for it):
+
+| Line | The original: over what is under it, 300 Hz to 4 kHz / its last half second / music back after | The Naturalist |
+|---|---|---|
+| start | 20.3 dB / 4.9 dB / 1.4 s | 20.8 / 7.8 / 1.3 |
+| offer | 10.4 / 4.8 / 0.9 | 12.2 / 9.5 / 0.9 |
+| swell | 7.7 / -2.7 / 0.3 | 8.5 / -4.2 / 0.2 |
+| peak | 8.1 / -2.4 / 0.7 | 7.9 / 5.9 / 0.5 |
+| flat | 4.4 / 1.0 / 0.6 | 3.9 / -1.7 / 0.3 |
+| glide | 16.3 / 4.5 / 0.5 | 14.8 / 2.9 / 0.5 |
+
+The two sit alike. Nothing clips (peak -2.05 dB in both). **The weak places are the same for both and are the mix's, not a voice's:** the end of the swell line goes under the music's full layers, and the flat line is only 4 dB over what follows a flat entry.
+
+**Three things this measuring found and mended.**
+1. Each raw take ends in a blip a few milliseconds long, 18 to 28 dB down, up to half a second after the last word. The trim took it for speech and cut nothing (three passes: `r23`, `r24`, `r25` on the box, each kept and marked superseded), so the clips were up to 0.35 s too long, the music stayed down after the words were over, and the last half second of five of the six lines measured *under* the bed. The trim now ends at the last sustained sound.
+2. The line about a second flat entry was said in the same instant as the entry, 2 dB over the splash it is about, for either narrator. It now begins 0.8 s later.
+3. The music was held down for a fixed 2.2 s; the Naturalist's way home is 3.6 s. It now stays down to the end of a longer line (the original's way home, 2.43 s, gains a quarter of a second of this too).
+
+**In the game** (the trial merge on the box, the lab's `cur-outing` by body, `?soundVoice&soundNarrator=naturalist`, 2026-12-21 16:44): the lab's verdict PASS; no fault of the sound's and no page error; **the Naturalist read the start, the first offer, the peak and the way home, each at its moment, the first of them five seconds into the run (the set had arrived in time); the original read nothing** (`fellBack` 0). The swell and the flat line did not come up in that play (no fall of the surge inside an event, no second flat entry); they are covered by the scripted outing and the tests only.
+
+**Checks added** (`test/arcade/audio/narration.ts`, 32): the two stable values and what an old save hears; the choice kept through a save with narration off; silence by default with nothing of the second set fetched; all six cues by each narrator, each from its own event; the set fetched when first wanted and the original reading a cue that comes before it has arrived; a change 0.3 s into a line; forty changes in two seconds; off and mute in mid-line; a build without the set; one clip failing to load; free exploration and flight; the music held to the end of the longest line; the flat line's wait; and of the recordings themselves: their own files and group, levelled with the original's within half a decibel, the words confirmed, one voice id in all six, credited as a synthetic voice by its own name, and likened to nobody.
+
+**Not verified.** Nobody has listened to any of it: the choice of Lily, and whether any line is well read, are for Lekan's ears. The choice in the game's own sheet does not exist yet (it is 07's; the handoff is in `COORDINATION/REQUESTS.md`, 2026-12-21), so the selection has been made in the game only by the flag and on the listening page, never by a player's hand in an integrated build, and reload persistence has been tested on the settings reader, not in a browser. The swell and flat cues have not been heard in a run of the game.
+
+**To hear it.** Without a server: the run folder `~/Downloads/Context Dumps/2026-12-21/Tidewater 06 Sound - Naturalist narrator (2026-12-21)/listen/` (the two sample readings in both voices; all six; an unlabelled pair with its key in a separate file; the runner-up; the casting paragraph in each voice; the offer and the way home over water and music; a whole narrated outing by each). On the listening page: "Narrators", the Narrator control in its settings, and the two sequences "An outing with narration, all six lines".
+
