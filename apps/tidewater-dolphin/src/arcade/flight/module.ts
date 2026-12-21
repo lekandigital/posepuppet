@@ -233,6 +233,8 @@ export default defineModule({
        *  camera two metres over it; at these, a streak that is seen from behind, from the side and looking back, and is
        *  still there a few seconds after she has gone */
       wakeSpeed: 7, wakeAmp: 1.5, wakeFoam: 2.2, wakeSource: 2, wakeWash: 2.5, keepS: 30,
+      /** how far ahead of the touch the simulation's boat is put, m (see wakeFor) */
+      wakeAhead: 0,
     };
     const skimFx = { owed: [0, 0, 0], turn: 0, alive: 0, x: 0, y: 0, z: 0, source: false, said: false, wake: 0, fx: null as number | null, fz: null as number | null };
     /** how much of a touch a trail's last frame was, 0..1: by the water's push, or by how far under she was */
@@ -339,8 +341,10 @@ export default defineModule({
       for (let j = 1; j <= K.trails.length; j++) { const i = (skimFx.turn + j) % K.trails.length; if (touchOf(K.trails[i]) >= 0.05) { pick = i; break; } }
       if (pick >= 0) {
         const t = K.trails[pick], air = f.air, vh = Math.max(Math.hypot(air.v.x, air.v.z), 1), kk = touchOf(t);
-        skimFx.turn = pick; skimFx.alive = fx.keepS; skimFx.x = t.x1; skimFx.y = t.y; skimFx.z = t.z1; skimFx.wake = 1;
-        proxy.position.set(t.x1, t.y, t.z1);
+        // (the simulation lays a boat's churn from its transom aft, three to ten metres behind the point it is given:
+        // the stand-in is put that far AHEAD of the touch, so that what is left on the water is left where she touched)
+        skimFx.turn = pick; skimFx.alive = fx.keepS; skimFx.x = t.x1 + (air.v.x / vh) * fx.wakeAhead; skimFx.y = t.y; skimFx.z = t.z1 + (air.v.z / vh) * fx.wakeAhead; skimFx.wake = 1;
+        proxy.position.set(skimFx.x, t.y, skimFx.z);
         proxy.velocity.set((air.v.x / vh) * fx.wakeSpeed, 0, (air.v.z / vh) * fx.wakeSpeed);
         proxy.driven = true; proxy.throttle = fx.wakeWash * kk; proxy.rpm = 1;
         wake.sourceGain = home.sourceGain * fx.wakeSource * (0.35 + 0.65 * kk); skimFx.source = true;
