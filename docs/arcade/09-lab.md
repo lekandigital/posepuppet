@@ -550,8 +550,25 @@ minimum over every frame, and allow nothing below zero (they allowed 5 cm, at sa
 By the first-contact normal, 19's own "straight" impacts were themselves 43 to 60 degrees off the
 face (a body of five spheres meets a round column on its shoulder): with the lab's two lines that
 is five contacts between 43 and 61 degrees, each sliding 3.8 to 8.5 m in the next two seconds, none
-entering the stone. **Not covered: a fast impact.** `focus-swimming-04`'s rows are added below when
-played.
+entering the stone. **Not covered in that table: a fast impact.**
+
+`focus-swimming-04` (harness `97df69a`), the three steps the lab's own facts had wrongly failed.
+**It is not the same build as `-03`:** 19 had moved on in the hour between, so this table was
+played on `game/19-underwater` `a1e43d4` with one uncommitted file (game `8bb835f5d3ae2c7c`,
+served `4953af82190ba895`, verified). All three pass, each with every required fact:
+
+| Step | Result | Deepest m | Least water to stone / to the bed, m | First contact: m/s, degrees, m slid | What it shows |
+|---|---|---|---|---|---|
+| `tour-keys-expert` | **pass** | 19.9 | 0.05 / 0.10 | 4.07, 61, 5.32 | the tour with assist off, to the basin floor and back up; ended at 0.4 m (on this later build the dolphin did not sink away afterwards) |
+| `getaway` | **pass** | 11.6 | 0.05 / 0.24 | 4.66, 49, 4.54 | held against the column (5 touches), then 45 m from the last contact, not touching, no stone within reach |
+| `bed` | **pass** | 12.3 | none near / 0.10 | | the dive held into the bed: never below it; over open sand no stone near the body or the camera |
+
+**19 answered in code the same evening** (`3532006`, 17:47 EST): its fast route now begins the burst
+twelve metres out and says SKIP itself when it arrives under 7 m/s; it has oblique routes of its
+own (`deep-glance`, `-slow`, `-fast`, `-steer`, `-lean`, `-corner`, `-corner-lean`); and two
+collision changes (a body wedged in a gap backs out the way it came; a body squeezed between stone
+and the bed is a pinch). The lab's table has 19's routes as steps `glance*` (`b2c605d`), and the
+tip is pinned in `trial-deep-3532006` for `focus-swimming-05` (section 9.6).
 
 ### 9.2 Flying animals (05 at `bec89c0`, game `6e9e2a546d1842bb`, served `3e8697c8377ad205`)
 
@@ -566,7 +583,35 @@ by the lab's served check.
 | `route-body` (`bird-route-body`) | a standing body | **pass**, every required fact | `bird:takeoff` from the lighthouse at 3.1 s; `bird:land` on a flower at 110.7 s; **off again from the flower at 118.8 s**; home on the lighthouse at 173.2 s; steered by the body for 100 % of 1,084 sampled frames in the air; at rest it sank 0 m; no outing, no passage clock. Drops with the wings drawn in: 8.2 s in all, 1.33 s the longest |
 | `route-seated` (`bird-route-body-seated`) | a seated body | **pass**, every required fact | lighthouse 3.1 s; flower 120.2 s; off again 129.1 s; home 186.3 s; body 100 % of 1,237 frames; sank 0 m at rest; no outing, no clock. Drops: 9.6 s in all, 1.33 s the longest |
 | `glide` (`bird-route.mjs glide`, a fixed game date) | nobody | **pass**, 6 of 6 | 11.81 m/s through the air, sinking 1.2; in its picture throughout; no wingbeat |
-| `pteranodon-body`, `pteranodon-seated`, the free flights | | *(playing when this was written: added below)* | |
+| `pteranodon-body` (`bird-fly`) | a standing body | **pass**, every required fact | vaulted from the rock at 12.8 s, climbed 24 m on beats, glided, turned −109° and 58°, gained 60 m circling in rising air, down on the ground at 318.8 s; body 100 % of its time in the air; no outing, no passage clock |
+| `pteranodon-seated` (`bird-seated`) | a seated body | **pass**, every required fact | vaulted by a beat of the arms at 5.2 s and flew the whole flight seated, down at 253.8 s; body 100 %; no outing, no clock |
+
+Looked at, of the Mouse Aim route's own stills (`.local/box/focus-animals-03/route-mouse/`):
+`01-away-from-the-lighthouse.jpg` shows the monarch clear of the lighthouse over the trees with
+its strip reading "Butterfly · gliding", height 12 m, 3.0 m/s; `03-on-the-flower.jpg` shows it
+settled on a heliconia's bract with "Butterfly · on a heliconia" and the prompt "Space to fly",
+the lighthouse behind. In both the top bar reads "ACTIVE 0:00 · Places 0/8": the session's clock,
+standing at zero for a player who has not swum; not a passage clock. The 92 MB film `route.mp4`
+is beside them (not watched end to end by the lab).
+
+**The free flights** belong on a tree that has 02's director in it, since "nothing asked" means
+little where nothing could ask. `trial-bird-current` (05 `bec89c0` merged with 02 `64e189a`,
+detached `513ab2f`; game `8ebe476d7d48470a`, served `ab856787850e0a8e`, verified), run
+`focus-animals-free-01`:
+
+| Step | Result as recorded | In the air | Passage clock | What the bus showed |
+|---|---|---|---|---|
+| `free-pteranodon` (three minutes, no aim) | **fail: a FALSE SUCCESS of the lab's own making** | 176 s, from the rock at 6.2 s, to 168 m | **none** (no `passage:start`; the block empty at every sampled frame) | `outing:start` (swim, steady) at 1.98 s, as the dolphin; `outing:aside` at 2.25 s; `craft:board` at 2.27 s; then nothing of an outing, an event or a passage to the end |
+| `free-butterfly` | the same | 177 s, from the lighthouse at 5.4 s | **none** | the same order: 1.99, 2.27, 2.30 s |
+
+So: **no unsolicited passage clock on free flight**, and 02's rule (an outing is set aside for a
+body that asks nothing) held exactly. The lab's requirement `no-outing` counted the outing that had
+begun 0.3 s earlier as the dolphin: the lab's mistake, not 05's or 02's. Replaced for flights by
+`no-outing-aloft` (`e138b75`: from the boarding on nothing starts, moves on, resumes, is offered or
+ends, no passage begins, and an outing already running is set aside within a second), and flown
+again as `focus-animals-free-02` (section 9.6). What is left for 02 and 10 to judge is filed in
+`REQUESTS.md` (17:56 EST): a `journey` load begins the day's current two seconds in, for a player
+who then only flies, and the session's summary carries "outing 1: not finished" for them.
 
 **The Pteranodon's glide beside the checkpoint of 2026-12-09** (`7de5276`, a separate detached
 worktree `trial-bird-7de5276`, game `0dad649f6155109c`, served `dc33a3ac06a0d1ad`, flown with
