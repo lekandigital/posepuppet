@@ -245,10 +245,11 @@ function buildNarrators(): void {
     ? `Both sets are in this build. The Naturalist's six lines are ${String(first?.source ?? '')} Each button plays one line by itself at ${LISTEN_LUFS} LUFS, the same for every voice here, with no music or water under it. Nobody has listened to any of these: the choice of this voice is provisional until you have.`
     : 'This build has only the original set: the Naturalist is not offered in the game, and its buttons here are off.';
   box.append(p);
+  let into: HTMLElement = box; // where a row goes: the section, or (when its file has arrived) the audition's own block
   const row = (title: string, what: string, key: string, ...buttons: HTMLElement[]): void => {
     const r = el('div', { class: 'ab' });
     const d = el('div'); d.append(el('b', {}, title), el('p', {}, what));
-    r.append(d, ...buttons, noteField(`narrator ${key}`)); box.append(r);
+    r.append(d, ...buttons, noteField(`narrator ${key}`)); into.append(r);
   };
   const nat = (id: string): HTMLButtonElement => { const b = btn('Naturalist', () => say('naturalist', id)); b.disabled = !second; return b; };
   // the two sample readings, first, and blind
@@ -275,6 +276,7 @@ function buildNarrators(): void {
     aud.append(el('p', { class: 'sub' }, a.about));
     const byCue = new Map<string, Audition[]>();
     for (const t of a.takes) { if (!byCue.has(t.cue)) byCue.set(t.cue, []); byCue.get(t.cue)!.push(t); }
+    into = aud; // the list arrives after the section's last paragraph was written: its rows stay under its own heading
     for (const [cue, takes] of byCue) {
       const buttons = takes.map((t) => btn(`${t.voice}${t.take ? ' ' + t.take : ''}${t.shipsAs ? ' (ships)' : ''}`, () => { on(); void playCandidate(t.file, 'voice', false); }));
       row(cue === 'cast' ? 'The casting paragraph (five lines together, for casting only)' : `"${takes[0].text}"`, cue === 'cast' ? takes[0].text : `Every take of this line. ${takes.filter((t) => t.note).map((t) => `${t.voice} ${t.take}: ${t.note}`).join(' ')}`, `audition ${cue}`, ...buttons);
