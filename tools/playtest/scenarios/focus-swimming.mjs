@@ -23,6 +23,9 @@ import { score } from './_lib.mjs';
 const D = (run) => (run && run.facts ? run.facts.deep : null);
 const safe = ['no-penetration', 'camera-clear', 'above-bed'];
 const tour = ['deep-reached:12', ...safe, 'surfaced'], met = ['touched-stone', ...safe];
+// 19's oblique routes: met on the slant (measured), slid on, never inside, and away afterwards. With the turn held INTO the
+// wall a slide is not asked for; into the inside corner neither the angle nor a slide is (two faces are met)
+const glance = [...met, 'oblique-impact', 'slid', 'got-away'], steer = [...met, 'oblique-impact', 'got-away'], corner = [...met, 'got-away'];
 export default {
   name: 'focus-swimming', title: 'Swimming: the drowned colonnade to the floor and back; stone met head-on, fast, on the slant; getting away; the camera',
   asks: 'Can the dolphin be swum down the colonnade to the floor and back by keys and by each kind of body; does stone stop it without ever letting it in, head-on, at speed and on the slant; does the bed hold it up; can it get away from stone it was held against; and do the body and the camera\'s eye stay out of the stone throughout?',
@@ -36,6 +39,14 @@ export default {
     { id: 'impact-wall-fast', policy: 'deep-block-wall-fast', requires: [...met, 'fast-impact:7'], says: 'keyboard, the ruined wall at the burst\'s speed' },
     { id: 'impact-oblique-a', policy: 'lab-deep-oblique', says: 'keyboard, the ruined wall on the slant (the lab\'s line, 45 degrees round from 19\'s)' },
     { id: 'impact-oblique-b', policy: 'lab-deep-oblique-b', says: 'keyboard, the ruined wall on the slant (65 degrees round)' },
+    // 19's own oblique routes (2026-12-21, after the lab asked: `deep-glance*`). On a tree before them: "not in this tree".
+    { id: 'glance', policy: 'deep-glance', requires: glance, says: 'keyboard, 19\'s oblique route onto the ruined wall, cruising' },
+    { id: 'glance-slow', policy: 'deep-glance-slow', requires: glance, says: 'keyboard, the same slowly' },
+    { id: 'glance-fast', policy: 'deep-glance-fast', requires: [...glance, 'fast-impact:7'], says: 'keyboard, the same on the burst' },
+    { id: 'glance-steer', policy: 'deep-glance-steer', requires: steer, says: 'keyboard, the turn held into the wall' },
+    { id: 'glance-lean', policy: 'deep-glance-lean', requires: glance, says: 'a standing body' },
+    { id: 'glance-corner', policy: 'deep-glance-corner', requires: corner, says: 'keyboard, along the wall into its inside corner' },
+    { id: 'glance-corner-lean', policy: 'deep-glance-corner-lean', requires: corner, says: 'a standing body, into the inside corner' },
     { id: 'getaway', policy: 'lab-deep-getaway', says: 'keyboard, held against a column, then away' },
     { id: 'roof', policy: 'deep-block-roof', requires: safe, says: 'keyboard, the climb held under the roof' },
     { id: 'bed', policy: 'deep-block-bed', requires: ['deep-reached:8', 'above-bed', 'camera-clear'], says: 'keyboard, the dive held into the bed' },
@@ -48,6 +59,6 @@ export default {
     { title: 'Camera eye m / boom least', value: (run) => (D(run) ? `${D(run).minEyeM ?? '—'} / ${D(run).minBoom ?? '—'}` : null) }, { title: 'Ended at m', value: (run) => D(run)?.endDepthM },
     { title: 'The policy says', value: (run) => String(score(run, 'verdict') ?? run.verdict ?? '').slice(0, 70) }],
   notes: ['Limits that are the lab\'s proposals and not the specification\'s: a "fast" impact is 7 m/s or more at first contact (the ordinary top speed is 5, the burst 9); "oblique" is 20 to 70 degrees between the path and the face\'s normal; "got away" is 3 m from the last contact, not touching, half a metre of water to stone.',
-    'The oblique routes are the lab\'s (19\'s wall route lined up from 45 and from 65 degrees round); a run whose contact was not on the slant says SKIP. 19 has been asked for a route of its own.',
+    '`impact-oblique-a` and `-b` are the lab\'s lines (19\'s wall route lined up from 45 and from 65 degrees round; a run whose contact was not on the slant says SKIP), made on 2026-12-21 before 19 had an oblique route. `glance*` are 19\'s own, added the same day: on a tree that has them they are the ones to go by.',
     'Every figure was taken on the box with its card and processor shared: none is a speed or a frame rate of the game.'],
 };
