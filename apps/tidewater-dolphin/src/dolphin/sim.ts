@@ -281,7 +281,7 @@ export const DEEP_SIM = {
   WEDGE_STILL_M: 0.004,      // getting nowhere: less than this a step (0.5 m/s)
   WEDGE_BACK_M: 0.012,       // m a step back along the path (1.4 m/s: it is seen to back out; nothing jumps)
   WEDGE_SPEED: 1.0,          // m/s: the speed it is left with as it backs out
-  WEDGE_BACK_TOTAL_M: 0.9,   // how far back it goes (to where the whole body was in open water)
+  WEDGE_BACK_TOTAL_M: 0.9,   // how far back it goes (to where the whole body was in open water; 1.5 m was tried: it left one case of the sweep in the gap)
   PATH_BREAK_M: 0.5,         // a remembered pose further than this from the body is not a path to where it is
   PATH_EVERY_M: 0.1,         // the path remembered: a pose every this far swum…
   PATH_POSES: 24,            // …this many of them (2.4 m), kept only from steps that ended clear of any pinch

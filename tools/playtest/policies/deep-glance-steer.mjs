@@ -1,0 +1,3 @@
+// deep-glance-steer: the same at the cruising pace, with the TURN held into the wall for the four seconds (Tidewater 19; the diver is deep-personas.mjs).
+import { deepPolicy } from './deep-personas.mjs';
+export default deepPolicy('deep-glance-steer', 'keys', 'glance', { seconds: 150, goal: { hand: 'steer' }, describe: "An oblique meeting with the ruined wall: the same at the cruising pace, with the TURN held into the wall for the four seconds. Measured: where and how fast it met, the angle, how far it slid, the speed it kept, the water to stone and to the bed, the camera, the time to get away." });

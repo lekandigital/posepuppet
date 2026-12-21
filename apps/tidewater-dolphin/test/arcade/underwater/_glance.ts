@@ -48,7 +48,7 @@ export interface Result {
   triedOtherWay: number;
   escaped: boolean; escapeS: number; endStoneM: number; endTouching: boolean; awayM: number; stillS: number;
   /** how the reference point came to be on the far side of the leg it met, within the leg's own length: 'over' its top, or 'through' it */
-  crossed: false | 'over' | 'through'; crossedAt: { x: number; y: number; z: number; topY: number } | null;
+  crossed: false | 'over' | 'through' | 'door'; crossedAt: { x: number; y: number; z: number; topY: number } | null;
   /** the pose it ended in, in full (to look at a body that did not get away) */
   end: { x: number; y: number; z: number; yaw: number; pitch: number; roll: number } | null;
   path: { t: number; x: number; y: number; z: number; yaw: number; pitch: number; speed: number; stone: number; phase: string }[];
@@ -206,7 +206,8 @@ export function runCase(st: Stage, c: Case): Result {
       const [lx, lz] = c.face.startsWith('A') ? wl.W(mx, WALL.A.z) : wl.W(WALL.B.x, mz);
       let top = -Infinity;
       for (let my = 0; my <= 9; my += 0.05) if (st.set.sample(lx, wl.y + my, lz, n3) < 0.1) top = wl.y + my;
-      R.crossed = s.y - 0.45 > top ? 'over' : 'through';
+      // (leg A has a doorway, model x 3.06 to 4.31, from the bed to model height 3.4: through THAT is through water)
+      R.crossed = s.y - 0.45 > top ? 'over' : c.face.startsWith('A') && mx > 3.0 && mx < 4.4 && s.y - wl.y < 3.5 ? 'door' : 'through';
       R.crossedAt = { x: +s.x.toFixed(2), y: +s.y.toFixed(2), z: +s.z.toFixed(2), topY: +top.toFixed(2) };
     }
     if (R.path.length === 0 || t - R.path[R.path.length - 1]!.t >= 0.1 - 1e-9) R.path.push({ t: +t.toFixed(2), x: +s.x.toFixed(2), y: +s.y.toFixed(2), z: +s.z.toFixed(2), yaw: +s.yaw.toFixed(2), pitch: +s.pitch.toFixed(2), speed: +s.speed.toFixed(2), stone: +Math.min(9, stone).toFixed(2), phase });
@@ -228,7 +229,7 @@ const f2 = (v: number, d = 2): string => (Number.isFinite(v) ? v.toFixed(d) : '�
 export function row(r: Result): string {
   if (r.skipped) return `${r.label}: not run: ${r.skipped}`;
   if (!r.met) return `${r.label}: NEVER MET THE STONE (least water to it ${f2(r.minSphereM)} m; approach ${f2(r.approachM, 1)} m)`;
-  return `${r.label}: ${r.metTheLeg ? '' : 'MET OTHER STONE FIRST · '}met ${f2(r.speedBefore, 1)} m/s at ${f2(r.incidenceDeg ?? NaN, 0)}° (into ${f2(r.intoMs, 1)}, along ${f2(r.alongMs, 1)}) → ${f2(r.speedAfter, 1)} m/s · slid ${f2(r.slidM, 1)} m (net ${f2(r.netAlongM, 1)}), mean ${f2(r.pressSpeedMean, 1)} end ${f2(r.pressSpeedEnd, 1)} m/s · stone ${f2(r.minSphereM)} axis ${f2(r.minAxisM)}${r.minAxisM < 0.2 && r.axisAt ? ` (at ${r.axisAt.k} m along, t ${r.axisAt.t})` : ''} bed ${f2(r.minBedM)} pen ${f2(r.worstPenM, 3)} · rise ${f2(r.riseM)} (lifted ${f2(r.liftM)} while touching) sink ${f2(r.sinkM)} up ${f2(r.maxUpMs, 1)} m/s · step ${f2(r.maxStepM, 3)} (+${f2(r.maxStepOverM, 3)}) yaw ${f2(r.maxYawStepDeg, 1)}° · holds ${r.holds} back ${r.backOuts} eased ${r.easedOut} backed out along its path ${r.wedgeBacks}× · ${r.escaped ? `away in ${f2(r.escapeS, 1)} s${r.triedOtherWay ? ` (turned the other way ${r.triedOtherWay}×)` : ''}` : `NOT AWAY (stone ${f2(r.endStoneM)}, ${r.endTouching ? 'touching' : 'not touching'}, ${f2(r.awayM, 1)} m off)`}${r.crossed ? ` · ${r.crossed === 'over' ? 'went over the top' : 'THROUGH THE LEG'} at y ${r.crossedAt!.y} (top ${r.crossedAt!.topY})` : ''}${r.stillS > 0.5 ? ` · still ${f2(r.stillS, 1)} s` : ''}`;
+  return `${r.label}: ${r.metTheLeg ? '' : 'MET OTHER STONE FIRST · '}met ${f2(r.speedBefore, 1)} m/s at ${f2(r.incidenceDeg ?? NaN, 0)}° (into ${f2(r.intoMs, 1)}, along ${f2(r.alongMs, 1)}) → ${f2(r.speedAfter, 1)} m/s · slid ${f2(r.slidM, 1)} m (net ${f2(r.netAlongM, 1)}), mean ${f2(r.pressSpeedMean, 1)} end ${f2(r.pressSpeedEnd, 1)} m/s · stone ${f2(r.minSphereM)} axis ${f2(r.minAxisM)}${r.minAxisM < 0.2 && r.axisAt ? ` (at ${r.axisAt.k} m along, t ${r.axisAt.t})` : ''} bed ${f2(r.minBedM)} pen ${f2(r.worstPenM, 3)} · rise ${f2(r.riseM)} (lifted ${f2(r.liftM)} while touching) sink ${f2(r.sinkM)} up ${f2(r.maxUpMs, 1)} m/s · step ${f2(r.maxStepM, 3)} (+${f2(r.maxStepOverM, 3)}) yaw ${f2(r.maxYawStepDeg, 1)}° · holds ${r.holds} back ${r.backOuts} eased ${r.easedOut} backed out along its path ${r.wedgeBacks}× · ${r.escaped ? `away in ${f2(r.escapeS, 1)} s${r.triedOtherWay ? ` (turned the other way ${r.triedOtherWay}×)` : ''}` : `NOT AWAY (stone ${f2(r.endStoneM)}, ${r.endTouching ? 'touching' : 'not touching'}, ${f2(r.awayM, 1)} m off)`}${r.crossed ? ` · ${r.crossed === 'over' ? 'went over the top' : r.crossed === 'door' ? 'went through the doorway' : 'THROUGH THE LEG'} at y ${r.crossedAt!.y} (top ${r.crossedAt!.topY})` : ''}${r.stillS > 0.5 ? ` · still ${f2(r.stillS, 1)} s` : ''}`;
 }
 /** the figures of a set of results, for a summary line */
 export function digest(rs: Result[]): Record<string, unknown> {
@@ -237,7 +238,7 @@ export function digest(rs: Result[]): Record<string, unknown> {
   return {
     cases: rs.length, notRun: rs.length - run.length, met: met.length, metTheLeg: met.filter((r) => r.metTheLeg).length,
     leastSphereM: +mn((r) => r.minSphereM).toFixed(3), leastAxisM: +mn((r) => r.minAxisM).toFixed(3), leastBedM: +mn((r) => r.minBedM).toFixed(3), worstPenM: +mx((r) => r.worstPenM).toFixed(3),
-    through: met.filter((r) => r.crossed === 'through').length, over: met.filter((r) => r.crossed === 'over').length,
+    through: met.filter((r) => r.crossed === 'through').length, throughTheDoorway: met.filter((r) => r.crossed === 'door').length, over: met.filter((r) => r.crossed === 'over').length,
     notAway: met.filter((r) => !r.escaped).length, turnedTheOtherWay: met.filter((r) => r.triedOtherWay > 0).length, slowestAwayS: +mx((r) => (r.escaped ? r.escapeS : -1)).toFixed(2),
     mostRiseM: +mx((r) => r.riseM).toFixed(2), mostLiftM: +mx((r) => r.liftM).toFixed(2), fastestUpMs: +mx((r) => r.maxUpMs).toFixed(2), largestStepOverM: +mx((r) => r.maxStepOverM).toFixed(3), largestYawStepDeg: +mx((r) => r.maxYawStepDeg).toFixed(2),
     holds: met.reduce((n, r) => n + r.holds, 0), backOuts: met.reduce((n, r) => n + r.backOuts, 0), timesBackedOutAlongThePath: met.reduce((n, r) => n + r.wedgeBacks, 0), casesThatDid: met.filter((r) => r.wedgeBacks > 0).length, mostStillS: +mx((r) => r.stillS).toFixed(2),

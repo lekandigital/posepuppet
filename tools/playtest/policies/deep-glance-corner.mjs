@@ -1,0 +1,3 @@
+// deep-glance-corner: at an angle onto the long leg of the ruined wall and along it INTO the inside corner of the two legs; the heading held four seconds there; then turned away and out (Tidewater 19; the diver is deep-personas.mjs).
+import { deepPolicy } from './deep-personas.mjs';
+export default deepPolicy('deep-glance-corner', 'keys', 'glance', { seconds: 150, goal: { from: [-6.4, -12.4], aim: [5.02, -1.2] }, describe: 'An oblique meeting with the long leg of the ruined wall, sliding into the inside corner of its two legs, and the way out of that corner by turning. Measured as deep-glance.' });
