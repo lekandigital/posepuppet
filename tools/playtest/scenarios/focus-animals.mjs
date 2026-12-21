@@ -16,7 +16,8 @@
 // On a tree without 05's work every step says "not in this tree".
 const has = (ev, type, f = () => true) => ev.some((e) => e.type === type && f(e.d ?? e));
 const bus = (io) => { const j = io.read('events.json'); return Array.isArray(j) ? j : (j && j.events) || []; };
-const route = (plan) => ({ script: 'policies/bird-route.mjs', args: ({ dir, url }) => [plan, dir, url, '--film'] });
+// (the glide is given a fixed game date, so that two builds are started under the same day's seed: 2026-12-21)
+const route = (plan) => ({ script: 'policies/bird-route.mjs', args: ({ dir, url }) => [plan, dir, url, '--film', ...(plan === 'glide' ? ['--flags=date=2026-12-21'] : [])] });
 const second = (run, lab, io) => {
   const ev = bus(io), lands = ev.filter((e) => e.type === 'bird:land'), offs = ev.filter((e) => e.type === 'bird:takeoff');
   const firstLand = lands.length ? ev.indexOf(lands[0]) : -1, again = firstLand >= 0 && offs.some((e) => ev.indexOf(e) > firstLand);
