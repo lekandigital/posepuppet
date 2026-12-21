@@ -37,6 +37,13 @@
 //   -- flying animals (05): from the bus
 //   bird-landed[:<on>]     a bird:land the game called clean (on a flower, the lighthouse, the ground)
 //   bird-took-off[:<from>] a bird:takeoff (from the lighthouse, …)
+//   bird-relaunched        it took off again after a landing (a perch that cannot be left is a fault)
+//   bird-flown-by:<source> for nine tenths or more of its sampled time in the air the animal was steered by this
+//                          source (body, mouse, keys), as its own state says: a body route that the game quietly
+//                          flew by something else did not test the body
+//   bird-rest-held         at rest on a perch it never sank more than five centimetres (no drop off the rail)
+//   no-passage-clock       no passage was started (02's clock: passage:start) and none was running at any sampled
+//                          frame: free flight and choosing an animal must put no clock on the player
 //   -- sound (06): from its probe (?soundProbe: the whole engine running with its output shut)
 //   sound-running     the engine reported itself running, played at least one sound, and no audio file was missing
 //   sound-under       the engine was in its underwater state while the dolphin was a metre or more down, and out of it
@@ -101,7 +108,25 @@ export function factsFromRun({ events = [], samples = [], loaded = null }) {
   // ---- flying animals: the bus
   const lands = of('bird:land').map((e) => ({ atS: r(e.t / 1000), on: e.d ? e.d.on : null, clean: !!(e.d && e.d.clean) }));
   const birdOff = of('bird:takeoff').map((e) => ({ atS: r(e.t / 1000), from: e.d ? e.d.from ?? null : null }));
-  const bird = lands.length || birdOff.length || of('bird:beat').length ? { lands, takeoffs: birdOff, dips: of('bird:dip').length, beats: of('bird:beat').length, stalls: of('bird:stall').length } : null;
+  // (and from the sampled `bird` block, where the policy names it: who was steering, how it sat at rest, how it fell)
+  const birds = samples.filter((x) => A(x) && A(x).bird);
+  let flown = null;
+  if (birds.length) {
+    const air = birds.filter((x) => A(x).bird.mode === 'air'), by = {};
+    for (const x of air) { const k = String(A(x).bird.source); by[k] = (by[k] ?? 0) + 1; }
+    // a drop: in the air with the wings drawn in (open under 0.3) and falling faster than 3 m/s
+    let dropS = 0, longest = 0, run = 0, restSink = 0, restY = null, restOn = null;
+    for (let i = 1; i < birds.length; i++) {
+      const b = A(birds[i]).bird, dt = Math.min(0.2, (birds[i].t - birds[i - 1].t) / 1000);
+      if (b.mode === 'air' && (b.open ?? 1) < 0.3 && (b.climb ?? 0) < -3) { dropS += dt; run += dt; longest = Math.max(longest, run); } else run = 0;
+      if (b.mode === 'perched') { if (restOn !== b.on || restY === null) { restOn = b.on; restY = b.y; } restSink = Math.max(restSink, restY - b.y); } else { restY = null; restOn = null; }
+    }
+    flown = { airSamples: air.length, by: Object.fromEntries(Object.entries(by).map(([k, v]) => [k, Math.round((100 * v) / Math.max(1, air.length))])), views: [...new Set(birds.map((x) => A(x).bird.view))], looked: birds.some((x) => A(x).bird.look && A(x).bird.look.held), dropS: r(dropS), longestDropS: r(longest, 2), restSinkM: r(restSink, 3), species: A(birds[0]).bird.species ?? null };
+  }
+  const bird = lands.length || birdOff.length || of('bird:beat').length || flown ? { lands, takeoffs: birdOff, relaunches: lands.length ? birdOff.filter((x) => x.atS > lands[0].atS).length : 0, dips: of('bird:dip').length, beats: of('bird:beat').length, stalls: of('bird:stall').length, flown } : null;
+  // ---- 02's passage clock: started on the bus, or running at a sampled frame
+  const passageRuns = samples.filter((x) => A(x) && A(x).passage).length;
+  const passage = { started: of('passage:start').map((e) => ({ atS: r(e.t / 1000), id: e.d ? e.d.id ?? e.d.passage ?? null : null })), ended: of('passage:end').length, runningSamples: passageRuns, ids: [...new Set(samples.filter((x) => A(x) && A(x).passage).map((x) => A(x).passage.id))] };
   // ---- sound: the probe's own reports, and the sampled `audio` block
   const probes = of('audio:probe'), audios = samples.map((x) => A(x) && A(x).audio).filter(Boolean);
   let sound = null;
@@ -119,7 +144,7 @@ export function factsFromRun({ events = [], samples = [], loaded = null }) {
   const uis = samples.map((x) => A(x) && A(x).ui).filter(Boolean);
   const ui = uis.length ? { glass: uis.at(-1).glass ?? null, drawn: uis.at(-1).glassDrawn ?? null, theme: uis.at(-1).theme ?? null, styles: [...new Set(uis.map((u) => u.glass))], draws: [...new Set(uis.map((u) => `${u.glass}:${u.glassDrawn}`))], changes: of('ui:glass').map((e) => ({ atS: r(e.t / 1000), style: e.d ? e.d.style : null })) } : null;
   return {
-    deep, bird, sound, ui,
+    deep, bird, sound, ui, passage,
     takeoffs: takeoffs.length, takeoffAtS: takeoffs.map((e) => r(e.t / 1000)), airborneS: r(airS), topM: r(topM),
     arrival: arrival ? { atS: r(arrival.t / 1000), hard: arrival.d ? arrival.d.hard : null, kmh: arrival.d && Number.isFinite(arrival.d.kmh) ? Math.round(arrival.d.kmh) : null } : null,
     alightings: alights.map((e) => ({ atS: r(e.t / 1000), hard: e.d ? e.d.hard : null })),
@@ -160,6 +185,10 @@ export function checkRequires(requires = [], F) {
     }
     if (name === 'bird-landed') { const L = F.bird ? F.bird.lands.filter((l) => l.clean && (!arg || l.on === arg)) : []; return { fact: q, met: L.length > 0, why: F.bird ? `landings the game called clean: ${F.bird.lands.filter((l) => l.clean).map((l) => `${l.on} at ${l.atS} s`).join(', ') || 'none'}; ${F.bird.dips} dips` : 'the bus carried no bird event at all' }; }
     if (name === 'bird-took-off') { const T = F.bird ? F.bird.takeoffs.filter((x) => !arg || x.from === arg) : []; return { fact: q, met: T.length > 0, why: F.bird ? `takeoffs: ${F.bird.takeoffs.map((x) => `${x.from ?? '?'} at ${x.atS} s`).join(', ') || 'none'}` : 'the bus carried no bird event at all' }; }
+    if (name === 'bird-relaunched') return { fact: q, met: !!(F.bird && F.bird.relaunches > 0), why: F.bird ? `${F.bird.lands.length} landings, ${F.bird.takeoffs.length} takeoffs, ${F.bird.relaunches} of them after the first landing` : 'the bus carried no bird event at all' };
+    if (name === 'bird-flown-by') { const f = F.bird && F.bird.flown; return { fact: q, met: !!(f && f.airSamples > 30 && (f.by[arg] ?? 0) >= 90), why: f ? `of ${f.airSamples} sampled frames in the air, steered by: ${Object.entries(f.by).map(([k, v]) => `${k} ${v} %`).join(', ') || 'nothing'}` : 'the `bird` block was not sampled (state: [\'bird\']), or the player was never an animal' }; }
+    if (name === 'bird-rest-held') { const f = F.bird && F.bird.flown; return { fact: q, met: !!(f && f.restSinkM <= 0.05), why: f ? `at rest it sank ${f.restSinkM} m at the most` : 'the `bird` block was not sampled' }; }
+    if (name === 'no-passage-clock') return { fact: q, met: F.passage.started.length === 0 && F.passage.runningSamples === 0, why: F.passage.started.length || F.passage.runningSamples ? `passage:start ${F.passage.started.length} times (${F.passage.started.map((p) => `${p.id ?? '?'} at ${p.atS} s`).join(', ')}); a passage running at ${F.passage.runningSamples} sampled frames (${F.passage.ids.join(', ')})` : 'no passage started and none was running at any sampled frame' };
     if (name === 'sound-running') { const S = F.sound; return { fact: q, met: !!(S && (S.phase === 'running' || S.state === 'running') && (S.events > 0 || S.heard > 0 || S.started > 0) && !(S.missing && S.missing.length)), why: S ? `phase ${S.phase}${S.why ? ` (${S.why})` : ''}, ${S.events ?? '?'} events, ${S.started ?? '?'} sounds started, ${S.probes} probe reports${S.missing ? `, ${S.files} audio files loaded, ${S.missing.length} missing${S.missing.length ? ': ' + S.missing.slice(0, 3).join(', ') : ''}` : ''}` : 'no sound engine reported anything: with ?noAudio and no ?soundProbe the engine is not there at all (disabled, which is not a pass)' }; }
     if (name === 'sound-under') { const S = F.sound; return { fact: q, met: !!(S && S.downSamples > 0 && S.airSamples > 0 && S.underWhileDownPct >= 90 && S.underWhileInAirPct <= 10), why: !S ? 'no sound engine reported anything' : !S.airSamples ? `the dolphin never left the water in this run, so "out of it" could not be seen (under for ${S.underWhileDownPct ?? '?'} % of the frames a metre or more down)` : `under for ${S.underWhileDownPct} % of the ${S.downSamples} sampled frames a metre or more down, and for ${S.underWhileInAirPct} % of the ${S.airSamples} frames in the air; it changed ${S.underChanges} times` }; }
     if (name === 'glass') { const U = F.ui; return { fact: q, met: !!(U && U.glass === arg && U.drawn && U.drawn !== 'fallback'), why: U ? `ended in "${U.glass}", drawn by "${U.drawn}"; in order: ${U.draws.join(' → ')}; style changes on the bus: ${U.changes.map((c) => c.style).join(', ') || 'none'}` : 'this build has no `ui` block, or the policy did not sample it' }; }
