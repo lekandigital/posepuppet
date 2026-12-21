@@ -16,7 +16,8 @@ type Rec = { x: number; y: number; z: number; s: number; yaw: number; bay?: bool
 const sideOf = (list: { x: number; z: number }[]): number => { let n: { x: number; z: number } | null = null, nd = Infinity; for (const p of list) { const d = Math.hypot(p.x - tower.x, p.z - tower.z); if (d < nd) { nd = d; n = p; } } return railSide(tower, yaw, n!.x, n!.z); };
 
 // the nearest flower the vegetation has, in six directions from the tower and at three distances
-let cases = 0, beds = 0, sameSide = 0, onTheLine = 0, nearEnough = 0, clear = 0, marked = 0, standOk = 0, standCases = 0, told = 0;
+let cases = 0, beds = 0, sameSide = 0, onTheLine = 0, nearEnough = 0, clear = 0, marked = 0, standOk = 0, standCases = 0, told = 0, lees = 0, leeOk = 0;
+let asInTheGame: { lee: unknown; side: number } | null = null;
 const detail: unknown[] = [];
 for (const deg of [20, 80, 140, 200, 260, 320]) for (const far of [60, 165, 300]) {
   const a = (deg * Math.PI) / 180;
@@ -25,7 +26,7 @@ for (const deg of [20, 80, 140, 200, 260, 320]) for (const far of [60, 165, 300]
   const veg = { records: { heliconias: existing.slice(), strelitzias: [] as Rec[], trees: [{ x: tower.x + 12, y: 0, z: tower.z + 12, s: 1, yaw: 0 }] as Rec[] } };
   const before = sideOf(existing);
   const w = await bayWorld('', veg as never);
-  const P = w.additions.placed.headlandFlowers as { flowers: { heliconias: Rec[]; strelitzias: Rec[] }; beds: { side: number; bearing: number; keeper: { x: number; z: number; fromTowerM: number; plants: number } | null; stand: { plants: number } | null } | null; told?: boolean };
+  const P = w.additions.placed.headlandFlowers as { flowers: { heliconias: Rec[]; strelitzias: Rec[] }; beds: { side: number; bearing: number; keeper: { x: number; z: number; fromTowerM: number; plants: number } | null; lee: { x: number; z: number; fromTowerM: number; belowRailM: number; plants: number; driftsTo: { x: number; z: number } } | null; stand: { plants: number } | null } | null; told?: boolean };
   const mine = [...P.flowers.heliconias, ...P.flowers.strelitzias];
   cases++;
   // what 05 would now read: every plant in the vegetation's two lists
@@ -47,7 +48,19 @@ for (const deg of [20, 80, 140, 200, 260, 320]) for (const far of [60, 165, 300]
   const inHouse = mine.filter((p) => { const dx = p.x - lh.x, dz = p.z - lh.z; const mx = dx * Math.cos(yaw) - dz * Math.sin(yaw), mz = dx * Math.sin(yaw) + dz * Math.cos(yaw); return Math.abs(mx) < 8.6 && Math.abs(mz) < 4.8; });
   const apart = mine.every((p, i) => mine.every((q, j) => i === j || Math.hypot(p.x - q.x, p.z - q.z) > 1.4));
   if (!inHouse.length && apart && mine.every((p) => T.heightAt(p.x, p.z) > 2.2 && Math.abs(p.y - T.heightAt(p.x, p.z)) < 0.06 && Math.hypot(p.x - (tower.x + 12), p.z - (tower.z + 12)) > 2.4)) clear++;
-  detail.push({ deg, far, side: P.beds.side, keeperM: r2(k.fromTowerM), keeperPlants: k.plants, stand: P.beds.stand ? P.beds.stand.plants : 0 });
+  // the lee bed, where there is ground for it: downwind of that side of the rail, where the breeze carries a monarch
+  // that asks nothing; every plant of it further from the tower than the keeper's nearest (so the rail's side is
+  // still chosen by that one), a few metres under the rail, and where it is said to be
+  const L = P.beds.lee;
+  if (L) {
+    lees++;
+    const leePlants = mine.filter((p) => Math.hypot(p.x - L.x, p.z - L.z) < 6.3);
+    const wind = { x: Math.cos((25 * Math.PI) / 180), z: Math.sin((25 * Math.PI) / 180) };
+    const downwind = (L.x - tower.x) * wind.x + (L.z - tower.z) * wind.z;
+    if (leePlants.length >= 3 && leePlants.length === L.plants && leePlants.every((p) => Math.hypot(p.x - tower.x, p.z - tower.z) >= k.fromTowerM + 2.5) && L.belowRailM > 1 && L.belowRailM < 14 && Math.hypot(L.x - L.driftsTo.x, L.z - L.driftsTo.z) < 11 && downwind > 8) leeOk++;
+  }
+  if (P.beds.side === 3 && !asInTheGame) asInTheGame = { lee: L, side: P.beds.side };
+  detail.push({ deg, far, side: P.beds.side, keeperM: r2(k.fromTowerM), keeperPlants: k.plants, lee: L ? [r2(L.fromTowerM), L.plants, r2(L.belowRailM)] : null, stand: P.beds.stand ? P.beds.stand.plants : 0 });
 }
 console.log('# ' + JSON.stringify(detail));
 ok('a bed is planted beside the lighthouse for every side of the rail that has ground under it (the headland is a ridge: its seaward sides are cliff)', beds >= 9, { beds, cases });
@@ -55,6 +68,8 @@ ok('the side of the rail 05 seats the monarch on is the same with the new flower
 ok('…because the nearest new flower is off that same side (within 17 degrees of its outward line; a side is 45 wide)', onTheLine === beds, { onTheLine, beds });
 ok('where there is a bed its nearest flower is 14 to 26 m from the tower and clearly the nearest, and the bed has six plants or more', nearEnough === beds, { nearEnough, beds });
 ok('none in the lighthouse\'s own plan, on a tree, on steep or wet ground, or within 1.4 m of another', clear === beds, { clear, beds });
+ok('a lee bed is planted where there is ground downwind for it: three plants or more, 1 to 14 m under the rail, each further from the tower than the keeper\'s nearest flower', lees >= 3 && leeOk === lees, { lees, leeOk, beds });
+ok('for the side of the rail the game\'s own butterfly lives on (the third: it looks north), the lee bed is east of the tower (the breeze blows toward the east and a little south)', !!asInTheGame && !!asInTheGame.lee && (asInTheGame.lee as { x: number }).x > tower.x + 12, asInTheGame);
 ok('every one is marked as 08\'s, and what is planted is what is told to the vegetation\'s lists (05 reads its perches there)', marked === cases && told === cases, { marked, told });
 ok('where the nearest flower stands on land, three or more plants are added within seven metres of it', standCases > 0 && standOk === standCases, { standOk, standCases });
 {

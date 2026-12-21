@@ -188,10 +188,25 @@ export default defineModule({
     (arcade as unknown as { bay: BayApi }).bay = api;
 
     // ---- every frame
-    let sinceLights = 0;
+    let sinceLights = 0, firstFrame = true;
     k.registry.systems.add({
       id: 'bay', order: 35,
       update(f) {
+        if (firstFrame) {
+          firstFrame = false;
+          // Every module is installed by now, and this system runs before 02's director (60).
+          // (1) The day from the first frame. 02 publishes `current:day` when it composes an outing, which is a few
+          // seconds into a visit: until then the world was Tidewater's own afternoon, and then it changed under the
+          // player (seen 2026-12-21: full day on the lighthouse rail, a moonlit night two seconds after leaving it).
+          // 02's own account of the day is in its `outing` state block; it is read once, here.
+          if (!named && !shown) {
+            try { const o = arcade.state(['outing']).outing as { conditions?: Day } | undefined; if (o && o.conditions && typeof o.conditions.hour === 'number') onDay(o.conditions); } catch { /* no such block: 02 is not in this build */ }
+          }
+          // (2) What the world is, said again. A mood shown at install was published before any later module listened;
+          // 02's director, hearing no `world:time`, then set the hour itself (never later than 17.4: a moonlit night
+          // asked for by name was lit as an evening). Said here, it is heard before the director's first frame.
+          if (shown) { k.bus.emit('world:time', { hour: shown.hour }); k.bus.emit('world:weather', { sky: shown.sky, swell: shown.swell }); }
+        }
         sinceLights += f.dt;
         if (sinceLights > 1.5) { sinceLights = 0; readLights(); if (markers) markers.update(); }
         const dolphin = app.playerMode === 'dolphin';

@@ -55,6 +55,18 @@ const SWIMMER = function (s, t, mem, P, G) {
   }
   const M = mem.map;
   if (!M) return { tag: 'no bay layer in this build', done: true, note: mem.said.none ? undefined : (mem.said.none = 'the build publishes no bayMap: it is not game/08-bay or a merge of it') };
+  // ---- stone that is still being made. 19 builds its volumes a little each frame (about 25 s after Start on the Mac
+  // at 60 frames a second, 08's categories last in its queue), and until a category is whole its old block stands
+  // in: no way under an arch, and nothing solid above 2.5 m under at the stack. A route through stone waits for it
+  // and says how long it waited. (Found 2026-12-21: bay-block-capstone, started beside the colonnade, was under the
+  // roof stone 13 s after Start on a loaded box and rode over a block: the page reported no stone anywhere.)
+  if (!D.off && D.ready === false && mem.stoneWait === undefined) {
+    if (mem.waitFrom === undefined) mem.waitFrom = t;
+    if (t - mem.waitFrom < 180) return { tag: 'waiting for the stone to be whole (' + D.built + ' of ' + D.of + ')' };
+    mem.stoneWait = -1; // (never whole in three minutes: swum as it is, and said)
+  } else if (mem.waitFrom !== undefined && mem.stoneWait === undefined) {
+    mem.stoneWait = t - mem.waitFrom; mem.legAt = t; if (keys) mem.startT = t;
+  }
   for (const e of A.bus || []) {
     // (an arrival is counted once by its place, whenever it is seen; a leap once by its place in the bus's order)
     if (e.type === 'place:arrive') { if (mem.arrived.indexOf(e.data.place) < 0) mem.arrived.push(e.data.place); continue; }
@@ -252,6 +264,7 @@ export function summary(mem) {
     'deepest (m below the surface)': f(mem.maxDepth, 1),
     'least water under the body (m)': f(mem.minBodyBed),
     'least water between the body and stone (m)': f(mem.minStone),
+    'waited for the stone to be whole (s)': mem.stoneWait === undefined ? 0 : mem.stoneWait < 0 ? 'never whole in 180 s' : Math.round(mem.stoneWait),
     'camera: least water between the eye and stone (m)': f(mem.minEye),
     'camera: shortest boom (share of its length)': f(mem.minBoom),
     'highest over the floor inside the bridge\'s arch / under the roof stone (m)': `${f(mem.top_bridge, 1)} / ${f(mem.top_roof, 1)}`,
@@ -272,6 +285,7 @@ export function verdict(mem, route, body) {
   const fail = [];
   if (!mem.said || !mem.said.done) fail.push(`the route was not finished (at leg ${mem.i ?? 0}: ${(mem.route && mem.route[mem.i] && mem.route[mem.i].tag) || '?'})`);
   if (mem.said && mem.said.none) return `SKIP: ${mem.said.none}`;
+  if (mem.stoneWait < 0) fail.push('the page never said its stone was whole (three minutes): what was swum against was partly blocks');
   if (stone < 0) fail.push(`a part of the body was ${(-stone).toFixed(2)} m inside stone`);
   if (bodyBed < 0.03) fail.push(`a part of the body came within ${bodyBed.toFixed(2)} m of the bed`);
   const legsS = (mem.legs ?? []).reduce((a, l) => a + l.s, 0).toFixed(0);

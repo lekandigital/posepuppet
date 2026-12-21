@@ -3,7 +3,7 @@
 // flowers, settle, and home to the rail (Tidewater 08, for a build that also has 05's animals).
 //
 //   node tools/playtest/policies/bay-firstflight.mjs --out=<file.json> [--url=http://127.0.0.1:5208] [--flags=<url query>]
-//        [--flower=90] [--home=150] [--no-home]
+//        [--flower=90] [--home=150] [--no-home] [--toward=<x>,<z>]
 //
 // 08 plants the flowers; 05 owns the butterfly, its air and its perches. This asks one question of
 // the two together: can the flowers nearest the rail be reached from it, in the wind the page has,
@@ -12,6 +12,8 @@
 // way against, draw the wings in when the flower is within its aim), with the same pause after
 // lift-off, and it picks its flower as that route does: the perch nearest home. It is shorter than
 // that route and checks nothing else of 05's. Keys only; no camera, no save.
+// --toward=x,z flies instead at the perch nearest that point (08's lee bed, which is not the nearest
+// to home: it is where the breeze carries a butterfly that leaves the rail).
 //
 // Exit 0: reached, settled on the plant it flew at, and (unless --no-home) home on the rail.
 // Exit 4: not. Exit 5: this build has no butterfly on a lighthouse (nothing to ask).
@@ -26,6 +28,7 @@ if (!out) { console.error('usage: bay-firstflight.mjs --out=<file.json> [--url=�
 if (existsSync(resolve(out))) { console.error(`bay-firstflight: ${out} exists: a record is never written over`); process.exit(3); }
 const base = opt('url', process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5208');
 const flowerS = Number(opt('flower', '90')), homeS = Number(opt('home', '150')), goHome = !argv.includes('--no-home');
+const toward = (opt('toward', '') || '').split(',').map(Number);
 const url = `${base}/?noAudio&noCamera&noSave&birdDebug&animal=butterfly${opt('flags') ? '&' + opt('flags') : ''}`;
 mkdirSync(dirname(resolve(out)), { recursive: true });
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
@@ -62,9 +65,12 @@ try {
     code = 5;
   } else {
     const H = world.home;
-    const F = world.perches.filter((p) => p.plant !== 'lighthouse rail').map((p) => ({ ...p, d: Math.hypot(p.x - H.x, p.z - H.z) })).sort((a, b) => a.d - b.d)[0];
+    const from = toward.length === 2 && toward.every(Number.isFinite) ? { x: toward[0], z: toward[1] } : H;
+    const F0 = world.perches.filter((p) => p.plant !== 'lighthouse rail').map((p) => ({ ...p, k: Math.hypot(p.x - from.x, p.z - from.z) })).sort((a, b) => a.k - b.k)[0];
+    const F = { ...F0, d: Math.hypot(F0.x - H.x, F0.z - H.z) };
+    rec.target = from === H ? 'the perch nearest home (as 05\'s route picks it)' : `the perch nearest (${toward[0]}, ${toward[1]})`;
     rec.world = { home: { x: r2(H.x), y: r2(H.y), z: r2(H.z), side: (world.rail.find((p) => Math.hypot(p.x - H.x, p.z - H.z) < 0.01) || {}).k ?? null }, wind: world.wind && { x: r2(world.wind.x), z: r2(world.wind.z), speed: r2(Math.hypot(world.wind.x, world.wind.z)) }, bay: world.bay, perches: world.perches.length, bayFlowers: world.bayFlowers, flower: F && { plant: F.plant, x: r1(F.x), y: r1(F.y), z: r1(F.z), metres: r1(F.d), below: r1(H.y - F.y) } };
-    console.log(`[bay-firstflight] home side ${rec.world.home.side} · wind ${rec.world.wind ? rec.world.wind.speed : '?'} m/s · the nearest flower: ${F.plant} ${r1(F.d)} m off, ${r1(H.y - F.y)} m below · ${world.bayFlowers} of 08's plants in the page`);
+    console.log(`[bay-firstflight] flying at ${rec.target} · home side ${rec.world.home.side} · wind ${rec.world.wind ? rec.world.wind.speed : '?'} m/s · the flower: ${F.plant} ${r1(F.d)} m off, ${r1(H.y - F.y)} m below · ${world.bayFlowers} of 08's plants in the page`);
     // ---- the page as a player sees it; keys held
     const held = new Set();
     const hold = async (want) => {

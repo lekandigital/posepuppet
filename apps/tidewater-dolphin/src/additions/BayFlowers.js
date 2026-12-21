@@ -7,8 +7,20 @@
 //   the keeper's flowers   a bed of heliconias and birds of paradise on the headland beside the
 //                          lighthouse, the nearest of them 14 to 22 m from the tower: an easy first
 //                          flight down from the rail
+//   the lee bed            five more where the breeze carries a monarch that leaves the rail and asks
+//                          nothing: about twenty metres downwind, a few metres below the rail
 //   the stand              five more plants within seven metres of the plant that was the nearest
 //                          flower to the lighthouse: several distinct plants within reach of one another
+//
+// Why two beds by the lighthouse (found by flying it, 2026-12-21: tools/playtest/policies/bay-firstflight.mjs,
+// docs/arcade/08-bay.md "Flowers"). In the game's default breeze (7 m/s at ten metres, off the land) a monarch
+// cruises at 4.5 m/s: it cannot fly up the wind over open ground. One beat off the rail and it is carried twenty
+// metres downwind in three seconds, six metres ABOVE the rail (the air rises over the headland), and nothing
+// upwind of where it then is can be reached: not the keeper's flowers eleven metres from its perch, and not the
+// rail again. On a calm day (half that wind) the keeper's flowers are three seconds away. So: the keeper's
+// flowers stay where the rail looks (they are what keeps 05's choice of side, and they are the calm day's
+// flowers), and the lee bed is put where the breeze takes it, further from the tower than the keeper's nearest
+// plant so that the side of the rail is still chosen by that one.
 //
 // They are Tidewater's own plants: the vendored broadleaf mesh (its heliconia and bird of paradise),
 // the vendored leaf material and the vendored instance / level-of-detail type, drawn as one more
@@ -42,7 +54,23 @@ const KIND = { heliconia: 13, strelitzia: 14 };
 /** the vendored broadleaf type's own fade (Vegetation.js: BROAD_FADE) */
 const FADE = [ 85, 105 ];
 /** the gallery rail of the lighthouse model, in its own frame (read off lighthouse.glb; 05's lighthouse.ts holds the same) */
-const RAIL = { axisX: - 3.812, axisZ: - 0.008, r: 2.855, sides: 8, houseSide: 2 };
+const RAIL = { axisX: - 3.812, axisZ: - 0.008, r: 2.855, sides: 8, houseSide: 2, y: 14.15 };
+/** how a monarch leaves the rail with nothing asked of it (05's flight as measured in the page, 2026-12-21: after one
+ *  beat it glides on its own heading at about 2.7 m/s while the breeze carries it; three and a half seconds on it is
+ *  20 m from its perch): where the lee bed is looked for */
+const DRIFT = { seconds: 3.6, glide: 2.7 };
+/** The game's breeze where the scenery is placed: the ocean's local wave system's own wind (vendored OceanFFT.js: 7 m/s
+ *  from 25 degrees by default; the sea presets change its speed, never its direction). The scenery is placed BEFORE the
+ *  ocean is made and before the UI writes G.windDir, so the uniform cannot be read here: the ocean's own figures are
+ *  used where it exists and its shipped defaults where it does not yet. (x, z): the way it blows, as the fleet reads it. */
+function seaWind( app ) {
+
+	const L = app && app.fft && app.fft.local;
+	const deg = L && Number.isFinite( L.windDirection ) ? L.windDirection : 25, speed = L && Number.isFinite( L.windSpeed ) ? L.windSpeed : 7;
+	const a = deg * Math.PI / 180;
+	return { x: Math.cos( a ), z: Math.sin( a ), speed };
+
+}
 /** the model's plan, in its own frame, with a margin: nothing is planted inside it */
 const HOUSE = { x0: - 8.6, x1: 8.6, z0: - 4.8, z1: 4.8 };
 
@@ -190,12 +218,59 @@ export function placeHeadlandFlowers( L, def ) {
 
 	}
 
+	// ---- the lee bed: where the breeze carries a monarch off that side of the rail. Every plant of it is further
+	// from the tower than the keeper's nearest, so 05's side of the rail is still chosen by that one.
+	const lee = [];
+	let leeAt = null;
+	const wind = seaWind( app ), ws = wind.speed;
+	if ( first && ws > 2 ) {
+
+		const fx = Math.sin( bearing ), fz = Math.cos( bearing );
+		const ux = wind.x, uz = wind.z; // downwind
+		const perch = { x: tower.x + fx * RAIL.r * s0, z: tower.z + fz * RAIL.r * s0 };
+		const cx = perch.x + ( ux * ws + fx * DRIFT.glide ) * DRIFT.seconds, cz = perch.z + ( uz * ws + fz * DRIFT.glide ) * DRIFT.seconds;
+		const railY = lh.y + RAIL.y * s0;
+		const fits = ( x, z, r ) => {
+
+			const h = ground( x, z );
+			if ( h === null || ! free( x, z, r ) ) return null;
+			if ( Math.hypot( x - tower.x, z - tower.z ) < first.d + 2.5 ) return null;
+			// a few metres under the rail: a glide down with the wind, not a cliff and not a climb
+			return railY - h > 1 && railY - h < 14 ? h : null;
+
+		};
+		search: for ( const along of [ 0, 2.5, - 2.5, 5, 7.5 ] ) for ( const across of [ 0, 3, - 3, 6, - 6 ] ) {
+
+			const x = cx + ux * along - uz * across, z = cz + uz * along + ux * across;
+			const h = fits( x, z, 0.9 );
+			if ( h === null ) continue;
+			lee.push( plant( 'heliconia', x, z, h, 1.02 ) );
+			leeAt = { x, z, fromTowerM: Math.hypot( x - tower.x, z - tower.z ), belowRailM: railY - h, driftsTo: { x: cx, z: cz } };
+			break search;
+
+		}
+
+		let tries = 0;
+		while ( leeAt && lee.length < 5 && tries ++ < 300 ) {
+
+			const a = rand() * TAU, q = 1.9 + Math.sqrt( rand() ) * 4.2;
+			const x = leeAt.x + Math.cos( a ) * q, z = leeAt.z + Math.sin( a ) * q;
+			const kind = lee.length % 2 ? 'strelitzia' : 'heliconia';
+			const sc = 0.86 + rand() * 0.3;
+			const h = fits( x, z, ( kind === 'strelitzia' ? 0.7 : 0.9 ) * sc );
+			if ( h === null ) continue;
+			lee.push( plant( kind, x, z, h, sc ) );
+
+		}
+
+	}
+
 	// ---- the stand: five more plants round the plant that was the nearest flower
 	const stand = [];
 	if ( nearest ) {
 
 		let tries = 0;
-		while ( stand.length < 5 && tries ++ < 300 ) {
+		while ( stand.length < 5 && tries ++ < 900 ) {
 
 			const a = rand() * TAU, d = 2.0 + rand() * 4.8;
 			const x = nearest.x + Math.cos( a ) * d, z = nearest.z + Math.sin( a ) * d;
@@ -214,6 +289,7 @@ export function placeHeadlandFlowers( L, def ) {
 		beds: {
 			tower, side, bearing,
 			keeper: first ? { x: first.r.x, z: first.r.z, fromTowerM: first.d, plants: bed.length } : null,
+			lee: leeAt ? { ...leeAt, plants: lee.length } : null,
 			stand: nearest ? { x: nearest.x, z: nearest.z, fromTowerM: nearest.d, plants: stand.length } : null,
 		},
 	};
