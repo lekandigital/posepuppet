@@ -189,7 +189,7 @@ function program(H, cfg) {
       const end = () => { keys(false, false); if (P) { P.low = r2(P.low, 3); P.peakG = r2(P.peakG); P.most = r2(P.most, 3); P.deepestCm = r2(P.deepest * 100, 1); delete P.deepest; P.end = snap('end:' + P.name); } P = null; };
       /** one whole pass at a speed: near miss, graze, brush, pull away, the wake behind, the brush from the side */
       const whole = function* (name, kmh, o = {}) {
-        begin(name, { kmh });
+        begin(name, { kmh, z: o.z ?? 700 });
         yield* H.wait(0.2); snap('start');
         yield* ring(0, 3);
         if (o.film) yield* H.film('chase' + kmh, true);
@@ -243,13 +243,15 @@ function program(H, cfg) {
         const own = { ...F.skimFx };
         for (let k = 0; k < sets.length; k++) {
           Object.assign(F.skimFx, own, sets[k]);
-          begin('fx' + k, { kmh: cfg.kmh[0], height: 2.5, z: 700 + 2600 * k });
+          begin('fx' + k, { kmh: cfg.kmh[0], height: sets[k].height ?? 2.5, z: 700 + 2600 * k });
           R['fx' + k] = sets[k];
           yield* H.wait(0.2); yield* ring(0, 2.5);
+          const zFrom = core.s.z;
           F.skimFx.force = sets[k].force ?? 0.12;
           yield* ring(0, 0.8); snap('forced'); yield* H.still('fx' + k + '-chase'); yield* ring(0, 0.9);
           H.key('KeyX', true); yield* ring(0, 0.7); yield* H.still('fx' + k + '-behind-while-touching');
           F.skimFx.force = 0;
+          const zTo = core.s.z;
           yield* ring(-1, 0.6); yield* H.still('fx' + k + '-behind-0.6s-after'); yield* ring(-1, 1.2); yield* H.still('fx' + k + '-behind-1.8s-after'); yield* ring(-1, 2); yield* H.still('fx' + k + '-behind-3.8s-after'); snap('after');
           H.key('KeyX', false); yield* ring(1.5, 2.2); yield* ring(0, 1.2); keys(false, false);
           H.key('KeyC', true); yield* H.drag(-88, 6, 0.5);
@@ -258,6 +260,16 @@ function program(H, cfg) {
           F.skimFx.force = 0;
           yield* hold(0.5); yield* H.still('fx' + k + '-side-0.5s-after');
           H.key('KeyC', false); yield* H.wait(0.5);
+          end();
+          // what is left on the water, seen from above: placed 45 m up and 260 m to one side of the middle of the stretch she
+          // touched, flying across it at right angles (the first forced stretch: from zFrom to zTo at x 20)
+          begin('fx' + k + '-above', { kmh: cfg.kmh[0], height: 45, x: 20 - 260, z: (zFrom + zTo) / 2 });
+          fl.cmd.aim.x = 1; fl.cmd.aim.y = 0; fl.cmd.aim.z = 0; core.s.chi = Math.PI / 2;
+          F.place({ x: 20 - 260, z: (zFrom + zTo) / 2, psi: Math.PI / 2, height: 45, kmh: cfg.kmh[0], throttle: 0.4, stillAir: true });
+          yield* H.wait(0.2); P.touchedZ = [r2(zFrom, 0), r2(zTo, 0)];
+          yield* ring(3, 2.0); snap('above:150m-before'); yield* H.still('fx' + k + '-above-150m-before');
+          yield* ring(3, 1.2); snap('above:80m-before'); yield* H.still('fx' + k + '-above-80m-before');
+          yield* ring(3, 0.8); snap('above:35m-before'); yield* H.still('fx' + k + '-above-35m-before');
           end();
         }
         Object.assign(F.skimFx, own);
@@ -272,7 +284,8 @@ function program(H, cfg) {
         end();
         return 'survey';
       }
-      for (const kmh of cfg.kmh) yield* whole('pass' + kmh, kmh, { film: true });
+      // (the first pass begins inside the bay, the float astern, and runs out through its mouth; the next out at sea)
+      { let n = 0; for (const kmh of cfg.kmh) yield* whole('pass' + kmh, kmh, { film: true, z: n++ === 0 ? 150 : 900 }); }
       // ---- the ground assistance off: the same gentle touch. As it was, this is 04's hard arrival at the first speed and its crash at the second
       if (want('noassist')) for (const kmh of cfg.kmh) {
         F.set({ groundAssist: false });

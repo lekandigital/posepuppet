@@ -219,8 +219,12 @@ export default defineModule({
       perMetre: 60, full: 0.12, deep: 0.1, sprayOut: 3.5, sprayUp: 1.6, carry: 0.5, life: 0.6, drop: 0.04, mist: 0.2, mistSize: 0.18,
       /** (the harness only) a touch that is not there, for looking at what is drawn of one: its push in weights (0: none) */
       force: 0,
-      /** the wake: the speed the ocean's own wake simulation is TOLD (never hers), and its strength, foam, pressure and wash as shares of the fleet's own; seconds a wake is left on the water */
-      wakeSpeed: 9, wakeAmp: 0.6, wakeFoam: 1, wakeSource: 1, wakeWash: 0.5, keepS: 30,
+      /** the wake: the speed the ocean's own wake simulation is TOLD (never hers), and its strength, foam, pressure and wash as
+       *  shares of the fleet's own; seconds a wake is left on the water. Set by looking (the Mac, 2026-12-21, a forced touch seen
+       *  from 22 m up): at a boat's own figures nothing was left on the water at all (she is over each patch of it for an eighth
+       *  of a second, a boat for most of one); at six times the foam and thirty metres a second, a solid white stripe three
+       *  metres wide; at these, a thin white streak that is still there four seconds after she has gone */
+      wakeSpeed: 7, wakeAmp: 1.5, wakeFoam: 3.5, wakeSource: 2, wakeWash: 2.5, keepS: 30,
     };
     const skimFx = { owed: [0, 0, 0], turn: 0, alive: 0, x: 0, y: 0, z: 0, source: false, said: false, wake: 0, fx: null as number | null, fz: null as number | null };
     /** how much of a touch a trail's last frame was, 0..1: by the water's push, or by how far under she was */
