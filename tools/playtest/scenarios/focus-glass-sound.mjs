@@ -17,7 +17,7 @@
 // branch this is a rehearsal of the checks.
 import { score } from './_lib.mjs';
 export default {
-  name: 'focus-glass-sound', title: 'Glass and sound: four styles through the real menu, the saved choice, keys behind the menu, the bay held; the engine running, its mixer against the camera, mute',
+  name: 'focus-glass-sound', title: 'Glass and sound: four styles through the real menu, the saved choice, keys behind the menu, the bay held; the engine running, its mixer against the camera, mute, pause',
   asks: 'Do all four glass styles really draw when chosen through the menu, is the choice saved and restored, is the game left alone behind Astra Reference\'s menu and held still; is the sound engine running and on time, does its underwater state follow the camera it listens from, and does mute silence it?',
   steps: [
     { id: 'glass', policy: 'lab-glass', stills: 2 },
@@ -25,6 +25,7 @@ export default {
     { id: 'glass-restore-enhanced', policy: 'lab-glass-restore-enhanced' },
     { id: 'sound', policy: 'lab-sound' },
     { id: 'mute', policy: 'lab-mute', options: ['--audio'] },
+    { id: 'pause', policy: 'lab-pause', options: ['--audio'] },
     { id: 'naturalist', policy: 'lab-naturalist' },
   ],
   columns: [{ title: 'Styles drawn', value: (run) => (run.facts && run.facts.ui ? run.facts.ui.draws.join(' → ') : null) }, { title: 'Sound engine', value: (run) => (run.facts && run.facts.sound ? `${run.facts.sound.phase}, ${run.facts.sound.started} started` : null) },
