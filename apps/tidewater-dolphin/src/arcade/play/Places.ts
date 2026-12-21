@@ -113,7 +113,7 @@ export function tidewaterPlaces(app: {
     text: 'The last mark before the open sea. From here the whole island fits in one look.',
     x: S.buoy.x, y: 0, z: S.buoy.z, radius: 18,
     silhouette: 'A tall cage buoy with a light, far out to the south-east.', reason: 'The longest swim there is; the lighthouse is still in sight.',
-    finish: { hours: [[17, 22]], face: Math.PI, line: 'At the far buoy, looking home at the light.' },
+    finish: { hours: [[17, 24]], face: Math.PI, line: 'At the far buoy, looking home at the light.' },
   });
   if (S.stack) add({
     id: 'stack', name: 'The sea stack', chapter: 3,
@@ -121,7 +121,8 @@ export function tidewaterPlaces(app: {
     // (the place is the water at its seaward foot: nothing is led into the rock)
     x: S.stack.x - 15, y: -2, z: S.stack.z + 6, radius: 17,
     silhouette: 'A tall leaning tower with a lower shoulder, standing clear of the eastern shore.', reason: 'The one landmark that stands in the dolphin\'s own water.',
-    finish: { hours: [[6, 10.5], [16.5, 20]], face: -Math.PI / 2, line: 'Under the sea stack, with the light behind it.' },
+    // (the place is west of the rock: facing east the stack fills the view, dark against the morning and gold in the evening)
+    finish: { hours: [[6, 10.5], [16.4, 20]], face: Math.PI / 2, line: 'Under the sea stack, in the low light.' },
   });
   if (S.bridge) add({
     id: 'bridge', name: 'The drowned bridge', chapter: 3,
@@ -134,7 +135,7 @@ export function tidewaterPlaces(app: {
     text: 'The deepest clear water inside the bay. Go down, turn, and come up with everything you have.',
     x: S.bowl.x, y: -S.bowl.depth * 0.45, z: S.bowl.z, radius: 18,
     silhouette: 'Nothing: darker blue, and no floor in sight.', reason: 'Depth enough for the highest leaps.',
-    finish: { hours: [[10.5, 15]], face: 0, line: 'Over the deep bowl, with the light going down into it.' },
+    finish: { hours: [[10.5, 15.3]], face: 0, line: 'Over the deep bowl, with the light going down into it.' },
   });
   if (S.roof) add({
     id: 'roof', name: 'The fallen roof', chapter: 5,

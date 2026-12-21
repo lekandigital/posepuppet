@@ -104,7 +104,10 @@ const places: BayPlace[] = tidewaterPlaces({ additions: A as never, whale: { bra
   const at = whale.follow!()!;
   ok('the humpback\'s place is where her brain says she is (her group never leaves the origin)', at.x === 300 && at.z === 500, at);
   const fins = places.filter((p) => p.finish);
-  ok('five of 08\'s places are places to end an outing, and between them every hour of the day has one', fins.length === 5 && Array.from({ length: 48 }, (_, i) => i / 2).every((h) => fins.some((p) => p.finish!.hours.some(([lo, hi]) => h >= lo && h <= hi)) || (h > 22 && h < 24) || h < 6 || (h > 20 && h < 22.01)), fins.map((p) => `${p.id} ${JSON.stringify(p.finish!.hours)}`));
+  // every mood has two of 08's own places to end at, at the hour that mood is shown (02's anchors add theirs)
+  const endAt = (h: number): string[] => fins.filter((p) => p.finish!.hours.some(([lo, hi]) => h >= lo && h <= hi)).map((p) => p.id);
+  const byMood = { noon: endAt(12.6), evening: endAt(17.4), haze: endAt(15.2), overcast: endAt(12.2), moonlit: endAt(21.6), morning: endAt(8.6) };
+  ok('five of 08\'s places are places to end an outing, and every mood has at least two of them at its own hour', fins.length === 5 && Object.values(byMood).every((l) => l.length >= 2), byMood);
   // every still place of 08's that a swimmer is led to is in swimmable water, and is arrived at there by the kernel's own detector
   const det = new Places(places);
   const wet = places.filter((p) => !p.follow && !['village', 'lighthouse', 'pier'].includes(p.id));

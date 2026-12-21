@@ -34,7 +34,8 @@ export const PALETTE = {
 	/** the one band */
 	band: [ 0.035, 0.26, 0.25 ],
 	/** the bead of light, and its strength by day and by night (a colour is multiplied by it) */
-	bead: [ 0.5, 1.0, 0.86 ], beadDay: 1.7, beadNight: 0.9,
+	// (at night the exposure and the bloom are up for the moon: seen on 2026-12-21, a bead at 0.9 was a street lamp)
+	bead: [ 0.5, 1.0, 0.86 ], beadDay: 1.5, beadNight: 0.13,
 	/** what the current's own light may take, so that the way and its marks are one family (02's to use or not) */
 	current: [ 0.42, 0.96, 0.9 ],
 };

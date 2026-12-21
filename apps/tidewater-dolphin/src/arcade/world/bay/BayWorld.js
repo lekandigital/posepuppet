@@ -101,7 +101,7 @@ export class BayWorld {
 		const light = ( mat, r ) => { const m = new Mesh( ball, mat ); m.name = 'bay_light'; m.castShadow = false; m.receiveShadow = false; m.scale.setScalar( r ); m.visible = false; this.group.add( m ); return m; };
 
 		// ---- the lighthouse's lamp
-		this.lamp = lamp ? light( this.mats.lamp, 0.9 ) : null;
+		this.lamp = lamp ? light( this.mats.lamp, 2.12 ) : null;
 		if ( this.lamp ) { this.lamp.position.set( lamp.x, lamp.y, lamp.z ); this.lamp.updateMatrixWorld( true ); }
 
 		// ---- the harbour's lanterns: posts along the pier's east rail, and one on each mooring buoy
@@ -369,10 +369,15 @@ export class BayWorld {
 				const dx = cam.x - this.lampAt.x, dy = cam.y - this.lampAt.y, dz = cam.z - this.lampAt.z;
 				const dist = Math.hypot( dx, dy, dz );
 				const f = flashAt( t, Math.atan2( dx, dz ) );
-				const r = Math.max( 0.85, dist * 0.0042 ) * ( 0.8 + 0.5 * f );
-				if ( Math.abs( this.lamp.scale.x - r ) > 0.01 ) { this.lamp.scale.setScalar( r ); this.lamp.updateMatrixWorld( true ); }
+				// The lantern room's own glass is 2.03 m from the tower's axis between the deck and the eave (read off
+				// the model): a light inside it is not seen. So the light is the lantern itself, lit: a drum a hand wider
+				// than the glass and as tall as it, which from across the bay is a point, and never smaller on the
+				// screen than a few pixels (it grows with distance as a glare does).
+				const far = Math.max( 0, dist - 420 ) * 0.0042;
+				const rx = 2.12 + far, ry = 1.52 + far * 0.8;
+				if ( Math.abs( this.lamp.scale.x - rx ) > 0.01 ) { this.lamp.scale.set( rx, ry, rx ); this.lamp.updateMatrixWorld( true ); }
 				// by day it has the sky to beat; at night the exposure is up and a little is a great deal
-				setGlow( this.mats.lamp, LIGHT.lamp, ( 46 - 34 * night ) * lampShare( night ) * ( 0.25 + 0.75 * f ) );
+				setGlow( this.mats.lamp, LIGHT.lamp, ( 30 - 24.5 * night ) * lampShare( night ) * ( 0.3 + 0.7 * f ) );
 
 			}
 

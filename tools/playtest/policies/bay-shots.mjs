@@ -109,9 +109,20 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
           bay: A && A.state ? (A.state(['bay']).bay ?? null) : null,
         };
       });
+      // the endings: what a player sees at each finishing place the build offers, from a boat's length behind and
+      // a little above, looking the way the place says to face (--set=endings; a build without them has none)
+      const here = shots.slice();
+      if (sets.includes('endings') || sets.includes('all')) {
+        const fins = await page.evaluate(() => { const A = window.__ARCADE; const m = A && A.state ? A.state(['bayMap']).bayMap : null; return (m && m.finishes) || []; });
+        for (const f of fins) {
+          const sx = Math.sin(f.face), sz = Math.cos(f.face);
+          here.push({ set: 'endings', name: `ending-${f.id}`, eye: [f.x - sx * 9, 1.9, f.z - sz * 9], at: [f.x + sx * 60, 4.5, f.z + sz * 60], hours: f.hours, line: f.line });
+          here.push({ set: 'endings', name: `ending-${f.id}-under`, eye: [f.x - sx * 7, -2.2, f.z - sz * 7], at: [f.x + sx * 30, -3.6, f.z + sz * 30], hours: f.hours, line: f.line });
+        }
+      }
       for (const hour of hours) {
         const pass = { mood, hour: hour ?? about.hour, about, shots: [] };
-        for (const s of shots) {
+        for (const s of here) {
           const dx = s.at[0] - s.eye[0], dy = s.at[1] - s.eye[1], dz = s.at[2] - s.eye[2];
           // the free camera's yaw 0 looks toward −z and turns toward −x: forward = (−sin yaw, ·, −cos yaw)
           const yaw = Math.atan2(-dx, -dz), pitch = Math.atan2(dy, Math.hypot(dx, dz));
