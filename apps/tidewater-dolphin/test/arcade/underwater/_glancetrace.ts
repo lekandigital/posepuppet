@@ -9,6 +9,7 @@ const r = runCase(st, { face: face as Face, dir: Number(dir) as 1 | -1, angle: N
 const wl = wallOf(st);
 console.log(row(r));
 console.log(`met at ${JSON.stringify(r.metAt)} t ${r.metAtS.toFixed(2)}; approach ${r.approachM.toFixed(1)} m`);
+console.log(`nearest the bed: ${r.minBedM.toFixed(3)} m, ${JSON.stringify(r.bedAt)}`);
 const ev = Number(every ?? 0.3);
 let last = -9;
 for (const p of r.path) {

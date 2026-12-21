@@ -31,7 +31,8 @@ export function ruinsOf(P: RuinsPlaced | undefined, groundAt: (x: number, z: num
     columns: standing.length ? standing : cols,
     temple: { x: r2(P.temple.x), z: r2(P.temple.z), yaw: r2(yaw), floor: r2(groundAt(P.temple.x, P.temple.z)), in: gate(best), out: gate(best + Math.PI), heading: r2(best + Math.PI) },
     // (the ruined wall's own heading: its corner's two legs and its doorway are laid from it, tools/playtest/policies/deep-personas.mjs)
-    ruin: P.ruin ? { x: r2(P.ruin.x), z: r2(P.ruin.z), yaw: r2(P.models && P.models.ruin_wall && P.models.ruin_wall[0] ? (P.models.ruin_wall[0].yaw ?? 0) : 0) } : null,
+    // (… and the height of its base: its doorway's lintel is 3.4 m over that, whatever the bed is in this world)
+    ruin: P.ruin ? { x: r2(P.ruin.x), z: r2(P.ruin.z), yaw: r2(P.models && P.models.ruin_wall && P.models.ruin_wall[0] ? (P.models.ruin_wall[0].yaw ?? 0) : 0), base: r2(P.models && P.models.ruin_wall && P.models.ruin_wall[0] ? P.models.ruin_wall[0].y : groundAt(P.ruin.x, P.ruin.z) - 1.4) } : null,
     bed: { north: r2(groundAt(axisX, Math.min(...zs))), south: r2(groundAt(axisX, Math.max(...zs))) },
   };
 }

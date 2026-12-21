@@ -146,7 +146,7 @@ const DIVER = function (s, t, mem, P, G) {
         // the dolphin meets on this route is the wall
         const dW = V(d[0], d[1]), backW = (k) => ({ x: pre.x - dW.x * k, z: pre.z - dW.z * k }), t1 = backW(42), t2 = backW(24), t3 = backW(10);
         const nook = W(-2.5, -3.0);
-        mem.wall = { W: [Rn.ruin.x, Rn.ruin.z, c, sn], doorX: [3.06, 4.31], Az: A0.z };
+        mem.wall = { W: [Rn.ruin.x, Rn.ruin.z, c, sn], doorX: [3.06, 4.31], Az: A0.z, base: typeof Rn.ruin.base === 'number' ? Rn.ruin.base : null };
         const lo = G.clear ?? 2.0; // (the wall's own middle height over the bed at its foot)
         const pace = G.pace === 'slow' ? 2.6 : G.pace === 'fast' ? 99 : 5.4;
         const legs = [
@@ -242,11 +242,14 @@ const DIVER = function (s, t, mem, P, G) {
     // leg A's own line, crossed: through its doorway (inside the doorway's width, under its lintel), or elsewhere
     // (round its free end, over its top: open water too). Between the last look and this one.
     const w = mem.wall, dx = s.x - w.W[0], dz = s.z - w.W[1], mx = dx * w.W[2] - dz * w.W[3], mz = dx * w.W[3] + dz * w.W[2];
-    const q = mem.doorPrev; mem.doorPrev = { mx, mz, bed: D.bed };
+    // (heights are over the wall's own base where the game says it: the lintel is 3.4 m over that and the leg's top
+    // 5 m or more, whatever the bed is in this world; a copy that does not say is judged by the height over the bed)
+    const hh = w.base !== null ? s.y - w.base : D.bed + 1.25;
+    const q = mem.doorPrev; mem.doorPrev = { mx, mz, bed: D.bed, h: hh };
     if (q && Math.sign(mz - w.Az) !== Math.sign(q.mz - w.Az) && Math.sign(mz - w.Az) !== 0 && Math.sign(q.mz - w.Az) !== 0) {
-      const k = (w.Az - q.mz) / (mz - q.mz || 1e-9), cx = q.mx + (mx - q.mx) * k, cb = q.bed + (D.bed - q.bed) * k;
-      if (cx > w.doorX[0] && cx < w.doorX[1] && cb < 2.0) { mem.doorPasses = (mem.doorPasses || 0) + 1; mem.doorPassed = { mx: +cx.toFixed(2), overBed: +cb.toFixed(2), stone: +Number(D.stone).toFixed(2), t: +t.toFixed(1), leg: leg ? leg.tag : 'done' }; }
-      else if (cx > 1.3 && cx < 5.6 && cb < 3.3) mem.throughStone = { mx: +cx.toFixed(2), overBed: +cb.toFixed(2), t: +t.toFixed(1) }; // (inside the leg's own length, below its top, outside its doorway: through the stone)
+      const k = (w.Az - q.mz) / (mz - q.mz || 1e-9), cx = q.mx + (mx - q.mx) * k, cb = q.bed + (D.bed - q.bed) * k, ch = q.h + (hh - q.h) * k;
+      if (cx > w.doorX[0] && cx < w.doorX[1] && ch < 3.3) { mem.doorPasses = (mem.doorPasses || 0) + 1; mem.doorPassed = { mx: +cx.toFixed(2), overBed: +cb.toFixed(2), stone: +Number(D.stone).toFixed(2), t: +t.toFixed(1), leg: leg ? leg.tag : 'done' }; }
+      else if (cx > 1.3 && cx < 5.6 && ch < 4.6) mem.throughStone = { mx: +cx.toFixed(2), overBed: +cb.toFixed(2), overTheWallsBase: +ch.toFixed(2), t: +t.toFixed(1) }; // (inside the leg's own length, below its top, outside its doorway: through the stone)
       else mem.roundTheWall = (mem.roundTheWall || 0) + 1;
     }
   }

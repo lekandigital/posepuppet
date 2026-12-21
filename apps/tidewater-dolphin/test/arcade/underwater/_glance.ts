@@ -39,6 +39,8 @@ export interface Result {
   minSphereM: number; minAxisM: number; minBedM: number; worstPenM: number;
   /** where the centre line was nearest stone: metres along the body from its reference point (+ toward the nose), and when */
   axisAt: { k: number; t: number; x: number; y: number; z: number } | null;
+  /** when the body was nearest the bed, and what the simulation had done by then */
+  bedAt: Record<string, unknown> | null;
   /** metres the body rose on steps when it was touching stone (a wall that lifts the body shows here; a rising bed does not) */
   liftM: number;
   slidM: number; netAlongM: number; pressSpeedMean: number; pressSpeedEnd: number;
@@ -110,7 +112,7 @@ export function runCase(st: Stage, c: Case): Result {
     c, label: `${c.face} ${c.dir > 0 ? '→' : '←'} ${String(c.angle).padStart(2)}° ${c.speed.padEnd(6)} ${c.hand.padEnd(5)} ${c.assist}`,
     approachM: L, skipped: null,
     met: false, metAtS: -1, speedBefore: 0, speedAfter: 0, incidenceDeg: null, intoMs: 0, alongMs: 0, metTheLeg: false, metAt: null,
-    minSphereM: Infinity, minAxisM: Infinity, minBedM: Infinity, worstPenM: 0, axisAt: null, liftM: 0,
+    minSphereM: Infinity, minAxisM: Infinity, minBedM: Infinity, worstPenM: 0, axisAt: null, bedAt: null, liftM: 0,
     slidM: 0, netAlongM: 0, pressSpeedMean: 0, pressSpeedEnd: 0, riseM: 0, sinkM: 0, maxUpMs: 0, maxStepM: 0, maxStepOverM: 0, maxYawStepDeg: 0,
     holds: 0, backOuts: 0, easedOut: 0, pushes: 0, touches: 0, turnsRefused: 0, turnsInPlace: 0, wedgeBacks: 0, triedOtherWay: 0, escaped: false, escapeS: -1, endStoneM: 0, endTouching: false, awayM: 0, stillS: 0,
     crossed: false, crossedAt: null, end: null, path: [],
@@ -125,7 +127,7 @@ export function runCase(st: Stage, c: Case): Result {
   s.wvx = dx * v0; s.wvz = dz * v0; s.wvy = 0;
   const deep = sim.deep!; deep.on = true; deep.relax = 1;
   const base: Partial<SwimIntent> = c.speed === 'slow' ? { swim: 0.3 } : c.speed === 'cruise' ? { swim: 1 } : { swim: 1, burst: true };
-  let probeT = 0, probe: [number, number] = [0, 0], awaySide = 0;
+  let probeT = 0, probe: [number, number] = [0, 0], awaySide = 0, lastSide = 0, turnUntil = 0;
   let t = 0, phase: 'in' | 'press' | 'away' | 'clear' = 'in', pressT = 0, awayT = 0, yMet = 0, pressN = 0, pressSum = 0, mx0 = 0, mz0 = 0, lastTouch: [number, number, number] | null = null;
   // which side of the leg the reference point is on (to say whether it ever came out on the far side of the leg it met)
   const sideOf = (): number => { const [mx, mz] = wl.M(s.x, s.z); return c.face.startsWith('A') ? Math.sign(mz - WALL.A.z) : Math.sign(mx - WALL.B.x); };
@@ -143,11 +145,18 @@ export function runCase(st: Stage, c: Case): Result {
       // away: for open water on the side it came from, onward along the face: the turn a person makes, the short
       // way round. Held up (a quarter of a metre or less made in a second), a person tries the other way round, and
       // then the first again: so does this hand (the dolphin has no reverse; a turn is the only way out of a nook).
-      const yawOut = Math.atan2(nx + tx * 0.6, nz + tz * 0.6);
+      // (open water on the side it is ON: a body that went through the doorway while pressed is on the far side now)
+      const far = sideOf() !== 0 && sideOf() !== side0 ? -1 : 1;
+      const yawOut = Math.atan2(nx * far + tx * 0.6, nz * far + tz * 0.6);
       const e = wrap(yawOut - s.yaw);
-      // (a second to see that the short way is shut; three to give the other way its chance: half a turn takes two)
-      if (t - probeT >= (awaySide === 0 ? 1 : 3)) { if (Math.hypot(s.x - probe[0], s.z - probe[1]) < 0.25 && Math.abs(e) > 0.2) { awaySide = awaySide === 0 ? -Math.sign(e) || 1 : -awaySide; R.triedOtherWay++; } probeT = t; probe = [s.x, s.z]; }
-      roll = awaySide !== 0 && Math.abs(e) > 0.2 ? awaySide : clamp(3 * e, -1, 1);
+      // Held up for a second (a quarter of a metre or less made), wherever it is pointing: the turn is held one way
+      // for three seconds (half a turn takes two), then the heading is tried again; held up again, the other way.
+      if (turnUntil > 0 && t >= turnUntil) { turnUntil = 0; awaySide = 0; probeT = t; probe = [s.x, s.z]; }
+      if (turnUntil === 0 && t - probeT >= 1) {
+        if (Math.hypot(s.x - probe[0], s.z - probe[1]) < 0.25) { lastSide = lastSide === 0 ? (-Math.sign(e) || 1) : -lastSide; awaySide = lastSide; turnUntil = t + 3; R.triedOtherWay++; }
+        probeT = t; probe = [s.x, s.z];
+      }
+      roll = awaySide !== 0 ? awaySide : clamp(3 * e, -1, 1);
     }
     const touchesB = deep.touches, wasTouching = deep.touching;
     sim.step({ ...NEUTRAL_INTENT, ...base, roll, ...(phase === 'away' ? { swim: 1, burst: false } : {}) });
@@ -155,7 +164,7 @@ export function runCase(st: Stage, c: Case): Result {
     // ---- measured against the stone itself
     const stone = deep.solidClearM;
     if (stone < R.minSphereM) R.minSphereM = stone;
-    if (deep.groundClearM < R.minBedM) R.minBedM = deep.groundClearM;
+    if (deep.groundClearM < R.minBedM) { R.minBedM = deep.groundClearM; R.bedAt = { t: +t.toFixed(3), phase, holds: deep.holds, eased: deep.easedOut, backOuts: deep.backOuts, bedPushes: deep.bedPushes, pushes: deep.pushes, pitchDeg: +((s.pitch * 180) / Math.PI).toFixed(1), y: +s.y.toFixed(3), bedUnder: +(s.y - st.w.bareGround(s.x, s.z)).toFixed(3), stone: +deep.solidClearM.toFixed(3) }; }
     const fx = Math.sin(s.yaw) * Math.cos(s.pitch), fy = -Math.sin(s.pitch), fz = Math.cos(s.yaw) * Math.cos(s.pitch);
     for (let k = -1.6; k <= 1.151; k += 0.055) { const d = st.set.sample(s.x + fx * k, s.y + fy * k, s.z + fz * k, n3); if (d < R.minAxisM) { R.minAxisM = d; R.axisAt = { k: +k.toFixed(2), t: +(t).toFixed(2), x: +(s.x + fx * k).toFixed(2), y: +(s.y + fy * k).toFixed(2), z: +(s.z + fz * k).toFixed(2) }; } }
     const step = Math.hypot(s.x - xb, s.y - yb, s.z - zb);

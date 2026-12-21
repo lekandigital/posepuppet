@@ -271,6 +271,7 @@ export const DEEP_SIM = {
   SKIN: 0.05,                // water kept between the body and stone
   TOUCH: 0.04,               // a sphere this close beyond its skin is touching (velocity into the stone is removed)
   GROUND_SKIN: 0.10,         // water kept between any part of the body and the bed
+  GROUND_PINCH: 0.03,        // … less than this left after the push-outs: the body is pinched onto the bed
   PUSH_ITERS: 8,
   EASE_OUT_M: 0.012,         // a held body is eased out of a pinch this far a step (1.4 m/s)
   BACK_OUT_M: 0.4,           // a body PUT in a pinch narrower than itself is backed out tail first, this far at most
@@ -657,7 +658,10 @@ export class SwimSim {
       const vDotN = s.wvx * nx + s.wvy * ny + s.wvz * nz;
       if (vDotN < 0) { s.wvx -= nx * vDotN; s.wvy -= ny * vDotN; s.wvz -= nz * vDotN; }
     }
-    const pinchedStep = solidLeast < D.SKIN - 0.02 && x0 === x0;
+    // (a pinch is stone on two sides, or stone on one and the BED on the other: a body pressed under a boulder's flank
+    // onto rising sand is left with its skin over the stone and a part of it in the sand)
+    const pinchedStep = (solidLeast < D.SKIN - 0.02 || groundLeast < D.GROUND_PINCH) && x0 === x0;
+    const ux = s.x, uy = s.y, uz = s.z, uyaw = s.yaw, upitch = s.pitch, uroll = s.roll; // (as the push-outs left it)
     if (pinchedStep) {
       // The pushes did not free it: the turn itself is what swept a part of the body into stone (a body pinched,
       // turning), or the step drove it into a gap it does not fit.
@@ -667,9 +671,13 @@ export class SwimSim {
       const ax = s.x, ay = s.y, az = s.z, ayaw = s.yaw, apitch = s.pitch, aroll = s.roll;
       s.x = x0; s.y = y0; s.z = z0; s.yaw = yaw0; s.pitch = pitch0; s.roll = roll0;
       const P = this.placeBody();
-      let was = Infinity;
-      for (let i = 0; i < B.length; i++) { const d = deep.world.solid(P[i * 3]!, P[i * 3 + 1]!, P[i * 3 + 2]!, n) - B[i]![2]; if (d < was) was = d; }
-      if (was > solidLeast + 1e-4) {
+      let was = Infinity, wasBed = Infinity;
+      for (let i = 0; i < B.length; i++) {
+        const d = deep.world.solid(P[i * 3]!, P[i * 3 + 1]!, P[i * 3 + 2]!, n) - B[i]![2]; if (d < was) was = d;
+        const g = P[i * 3 + 1]! - deep.world.groundAt(P[i * 3]!, P[i * 3 + 2]!) - B[i]![2]; if (g < wasBed) wasBed = g;
+      }
+      // (better: more water round its worst-placed part, stone or sand)
+      if (Math.min(was, wasBed) > Math.min(solidLeast, groundLeast) + 1e-4) {
         solidLeast = was; s.wvx = 0; s.wvy = 0; s.wvz = 0; deep.holds++;
         // …and from there it is eased out of the pinch, a centimetre a step, whichever of three ways opens the
         // most water round it: back along its own length (the way it came), straight up, or the way the
@@ -725,7 +733,7 @@ export class SwimSim {
     }
     if (x0 === x0) {
       // ---- the path swum, and the way back along it
-      const pinched = pinchedStep || solidLeast < D.SKIN - 0.02;
+      const pinched = pinchedStep || solidLeast < D.SKIN - 0.02 || groundLeast < D.GROUND_PINCH;
       if (deep.backLeftM > 0) { /* backing out: nothing is remembered, nothing is counted */ } else if (!pinched) {
         deep.wedgeS = 0;
         // remembered: a pose every PATH_EVERY_M, from steps that ended clear
@@ -776,6 +784,13 @@ export class SwimSim {
         if (solidLeast < D.SKIN - 0.03) { s.x = x0; s.y = y0; s.z = z0; s.yaw = yaw0; s.pitch = pitch0; s.roll = roll0; deep.pathN = 0; deep.backLeftM = 0; solidLeast = this.leastSolid(); }
         if (deep.backLeftM <= 0) deep.wedgeS = 0;
       }
+    }
+    if (s.x !== ux || s.y !== uy || s.z !== uz || s.yaw !== uyaw || s.pitch !== upitch || s.roll !== uroll) {
+      // the body was put somewhere else than the push-outs left it (held as it was, eased, backed out): the water
+      // under it is read again for where it IS (the figure was of the pose that was given up)
+      const P = this.placeBody();
+      groundLeast = Infinity;
+      for (let i = 0; i < B.length; i++) { const g = P[i * 3 + 1]! - deep.world.groundAt(P[i * 3]!, P[i * 3 + 2]!) - B[i]![2]; if (g < groundLeast) groundLeast = g; }
     }
     deep.solidClearM = solidLeast;
     deep.groundClearM = groundLeast;
