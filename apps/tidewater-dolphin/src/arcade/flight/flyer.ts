@@ -139,6 +139,7 @@ export class Flyer {
   level = -99; rise = 0;
   /** the highest the sea stands up to a second ahead along her way, m (the page's, from its far readings; used once) */
   far = -99;
+  private under = 0;
   private readonly ahead = { h: 0, sx: 0, sz: 0 };
   /** her propeller's speed as a share of its full speed, with the air's effect on a fixed-pitch propeller */
   rev = 0;
@@ -272,7 +273,8 @@ export class Flyer {
     if (this.damage.failed) { T.control = 0; T.thrust = 0; T.lift = 0.25; T.asym = 0.06; T.drag *= 2; }
     // (her height for the ground assistance: over the sea or the ground under her, or over the level of the crests if that is higher)
     this.surf.height = air.p.y - Math.max(host.surface, this.crest > -99 ? this.crest + (host.spec ? host.spec.ride : 0.85 * env.floatDrop) : -1e9); this.surf.span = a.span;
-    this.surf.under = skimming && this.crest > -99 ? Math.max(this.crest - K.lowY, 0) : 0;
+    // (how far under the level of the crests her lowest point is: smoothed over a tenth of a second, or every crest would nudge the stick)
+    { const u = skimming && this.crest > -99 ? Math.max(this.crest - K.lowY, 0) : 0; this.under = skimming ? this.under + (u - this.under) * (1 - Math.exp(-h / 0.12)) : 0; this.surf.under = this.under; }
     this.surf.rise = 0;
     const throttle = body ? c.throttle : cmd.throttle;
     if (body) followAid(a, this.H, P.tune, this.inst, air, c, this.surfaces);
@@ -315,7 +317,7 @@ export class Flyer {
     this.surfaces.aileron = this.surfaces.elevator = this.surfaces.rudder = 0;
     mend(this.damage);
     this.events.length = 0;
-    this.skim.reset(); this.inst.open = 0; this.crest = -99; this.level = -99; this.rise = 0;
+    this.skim.reset(); this.inst.open = 0; this.crest = -99; this.level = -99; this.rise = 0; this.under = 0;
     this.reseed();
   }
 }
