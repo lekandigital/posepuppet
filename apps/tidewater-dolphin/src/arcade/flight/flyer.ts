@@ -75,22 +75,21 @@ export interface FlyerHost {
 }
 
 const NEUTRAL: FlightControls = { pitch: 0, roll: 0, yaw: 0, throttle: 0, turnG: 1.6 };
-/** The level of the crests under her (a skim over a sea that is running): the highest the sea has stood under her bottom
- *  lately (or stands a second ahead of her, where the page has looked: `far`), let fall at this many metres a second:
- *  slowly, so that it stays at the height of a swell's crests while she crosses its troughs. The ground assistance lets her down to THAT, not to the sea's height at
+/** The level of the crests under her (a skim over a sea that is running): the highest the sea stands under her bottom,
+ *  or has stood lately: it is let fall at this many metres a second (slowly: it stays near the height of a swell's crests
+ *  while she crosses its troughs, so that she meets a crest at its top and not on its face). The ground assistance lets her down to THAT, not to the sea's height at
  *  the one point under her this instant: over metre-high waves at 200 km/h the second is a wave's face a tenth of a second
  *  ahead (flown in the page, 2026-12-20: 36 cm into one, 2.2 g) */
 export const CREST_FALL = 0.25;
+/** ...and where the page has looked along her way (`ahead`: the sea's height up to LOOK_AHEAD seconds on), a crest that
+ *  stands higher than she could climb to in the time she has (at CLIMB m/s, after REACT_S to begin) counts NOW: she is brought up over a swell's
+ *  crest before it arrives, not met by its face (flown in the page: a 1.5 m swell came up under her at 2.2 m/s as she
+ *  was let down at 0.6) */
+export const LOOK_AHEAD = [0.15, 0.3, 0.45, 0.6, 0.75], CLIMB = 0.3, REACT_S = 0.3;
 /** ...and let rise no faster than this, m/s: one reading of a crest of chop a frame long moves it five centimetres, a
  *  swell's crest seen coming for a third of a second lifts it a metre. (Taken at once, the highest reading ahead put it
  *  over every crest there was, she touched nothing, and each jump of it was a 3 g pull: flown in the page) */
 export const CREST_RISE = 3;
-/** A sea that is rising to meet her (a swell's face, at her speed): the sea's level a tenth of a second ahead of her
- *  along her way (LOOK_S), smoothed (LEVEL_S), and how fast that is rising, smoothed again (RISE_S) and never counted as
- *  falling or as more than RISE_MOST. The ground assistance reckons her sink against it: a metre-high swell at 200 km/h
- *  comes up at three metres a second, and nothing about her own sink says so (flown in the page on the calm sea's own
- *  swell: 46 cm into a face, 3.3 g) */
-export const LOOK_S = 0.1, LEVEL_S = 0.2, RISE_S = 0.15, RISE_MOST = 5;
 /** a skim's push stays with her until she is this much slower than the speed she may alight at (as a multiple of her
  *  stalling speed): the water does not let go of her at the instant an alighting becomes possible */
 export const SKIM_BELOW = 0.08;
@@ -135,19 +134,18 @@ export class Flyer {
   private readonly flat = new FlatSea();
   /** the level of the crests under her, m (see CREST_FALL); -99: not known (she is high, slow, or not skimming) */
   crest = -99;
-  /** the sea's level a little ahead of her, smoothed, and how fast it is rising to meet her, m/s (see LOOK_S) */
-  level = -99; rise = 0;
-  /** the highest the sea stands up to a second ahead along her way, m (the page's, from its far readings; used once) */
-  far = -99;
+  /** the sea along her way for the next second or so (the page's, from the readings it asks for ahead of her; null: not
+   *  looked at). `known(x, z)` says whether it has anything near a place */
+  ahead: (Sea & { known?(x: number, z: number): boolean }) | null = null;
   private under = 0;
-  private readonly ahead = { h: 0, sx: 0, sz: 0 };
+  private readonly aheadPt = { h: 0, sx: 0, sz: 0 };
   /** her propeller's speed as a share of its full speed, with the air's effect on a fixed-pitch propeller */
   rev = 0;
   /** fixed steps taken since this was last set to zero (the page counts them a frame at a time: trace.ts) */
   steps = 0;
   private readonly rules: InstructorRules = { ...PRESETS.arcade.rules };
   private readonly tune: Tune = { ...PRESETS.arcade.tune };
-  private readonly surf: { height: number; span: number; clear?: number; under?: number; rise?: number } = { height: 0, span: 0 };
+  private readonly surf: { height: number; span: number; clear?: number; under?: number } = { height: 0, span: 0 };
   /** rough air: gusts, m/s (x, z along the sea, y up). A wind is never steady: each component wanders about zero
    *  with a spread of a tenth of the wind's speed and a memory of a second or so [E]. No wind, no gusts. The
    *  numbers come from a generator of this flyer's own, so a flight is the same every time it is flown the same */
@@ -233,16 +231,18 @@ export class Flyer {
     if (skimming) {
       let sea = this.sea;
       if (!sea) { this.flat.h = env.waterH - (host.spec ? host.spec.ride : 0.85 * env.floatDrop); sea = this.flat; }
-      K.step(a, air, sea, h, this.rise);
-      { const top = Math.max(K.seaTop, this.far); this.far = -99; this.crest = this.crest < -90 ? K.seaTop : top > this.crest ? Math.min(top, this.crest + CREST_RISE * h) : Math.max(top, this.crest - CREST_FALL * h); }
-      const ha = sea.at(air.p.x + air.v.x * LOOK_S, air.p.z + air.v.z * LOOK_S, this.ahead).h;
-      if (this.level < -90) { this.level = ha; this.rise = 0; }
-      else { const was = this.level; this.level += (ha - was) * (1 - Math.exp(-h / LEVEL_S)); this.rise += (clamp((this.level - was) / h, 0, RISE_MOST) - this.rise) * (1 - Math.exp(-h / RISE_S)); }
+      K.step(a, air, sea, h);
+      {
+        let top = K.seaTop;
+        const A2 = this.ahead;
+        if (A2) for (const tau of LOOK_AHEAD) { const x = air.p.x + air.v.x * tau, z = air.p.z + air.v.z * tau; if (A2.known && !A2.known(x, z)) continue; const need = A2.at(x, z, this.aheadPt).h - CLIMB * Math.max(tau - REACT_S, 0); if (need > top) top = need; }
+        this.crest = this.crest < -90 ? top : top > this.crest ? Math.min(top, this.crest + CREST_RISE * h) : Math.max(top, this.crest - CREST_FALL * h);
+      }
       // not a skim: steep, nose-first, banked or deep, and still going down. 04 judges it where she is: in the water
       if (K.wet && K.unsafe && air.v.y <= 0) { judge = true; sunk = true; }
       // slow enough to alight, and her reference point at the water: an alighting, as ever
       else if (onWater && ratio <= ALIGHT_MAX) judge = true;
-    } else if (K.wet || K.dryT < 99 || this.crest > -99) { this.crest = -99; this.level = -99; this.rise = 0; K.wet = false; K.load = 0; K.depth = 0; K.closing = 0; K.clearance = 99; K.unsafe = ''; K.dryT += h; if (K.dryT > 1) K.wetT = 0; }
+    } else if (K.wet || K.dryT < 99 || this.crest > -99) { this.crest = -99; K.wet = false; K.load = 0; K.depth = 0; K.closing = 0; K.clearance = 99; K.unsafe = ''; K.dryT += h; if (K.dryT > 1) K.wetT = 0; }
     host.touching = skimming && K.touching && !judge;
     if (judge) {
       this.toPath(s, env, 0);
@@ -274,8 +274,7 @@ export class Flyer {
     // (her height for the ground assistance: over the sea or the ground under her, or over the level of the crests if that is higher)
     this.surf.height = air.p.y - Math.max(host.surface, this.crest > -99 ? this.crest + (host.spec ? host.spec.ride : 0.85 * env.floatDrop) : -1e9); this.surf.span = a.span;
     // (how far under the level of the crests her lowest point is: smoothed over a tenth of a second, or every crest would nudge the stick)
-    { const u = skimming && this.crest > -99 ? Math.max(this.crest - K.lowY, 0) : 0; this.under = skimming ? this.under + (u - this.under) * (1 - Math.exp(-h / 0.12)) : 0; this.surf.under = this.under; }
-    this.surf.rise = 0;
+    { const u = skimming && this.crest > -99 ? Math.max(this.crest - K.lowY, 0) : 0; this.under = skimming ? this.under + (u - this.under) * (1 - Math.exp(-h / 0.06)) : 0; this.surf.under = this.under; }
     const throttle = body ? c.throttle : cmd.throttle;
     if (body) followAid(a, this.H, P.tune, this.inst, air, c, this.surfaces);
     else if (cmd.source === 'mouseAim') instructorAir(a, this.H, P.tune, R, this.inst, air, cmd.aim, cmd.manual, this.surf, s.power, h, this.surfaces, cmd.aimIdle);
@@ -317,7 +316,7 @@ export class Flyer {
     this.surfaces.aileron = this.surfaces.elevator = this.surfaces.rudder = 0;
     mend(this.damage);
     this.events.length = 0;
-    this.skim.reset(); this.inst.open = 0; this.crest = -99; this.level = -99; this.rise = 0; this.under = 0;
+    this.skim.reset(); this.inst.open = 0; this.crest = -99; this.under = 0;
     this.reseed();
   }
 }

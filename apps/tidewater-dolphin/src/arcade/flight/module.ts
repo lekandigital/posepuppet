@@ -202,6 +202,9 @@ export default defineModule({
     interface Query { count: number; latency: number; cpu: Float32Array; cpuValid: boolean; version: number; resultInputs: Float32Array; allocate(name: string, n: number): number; setPoint(i: number, x: number, z: number): void }
     const query = (app as unknown as { query?: Query }).query ?? null;
     const patch = new SeaPatch(96);
+    /** ...and the sea along her way for the next second: readings asked for further ahead, kept until she has passed them */
+    const aheadPatch = new SeaPatch(96); aheadPatch.reach = 4; aheadPatch.maxAge = 1.2; aheadPatch.steepest = 0.25;
+    const FAR_S = [0.2, 0.4, 0.6, 0.8];
     // (the engine answers 64 points a frame, for everyone. Up to twelve are asked for here and four are left for whoever
     // comes later; with fewer than three to be had, the one height the fleet keeps under her is the sea)
     let qSlot = -1, qN = 0, qSeen = -1, qFlip = 0;
@@ -225,7 +228,7 @@ export default defineModule({
      *  the water under her and for two seconds ahead is open (deep, and with nothing solid in it) */
     const seaFor = (p: Plane, f: Flyer, dt: number, now: number): void => {
       const core = p.core, s = core.s, air = f.air;
-      if (!f.skimOn || !f.rigid || core.height > 30) { f.sea = null; f.clear = 1; if (patch.count) patch.clear(); return; }
+      if (!f.skimOn || !f.rigid || core.height > 30) { f.sea = null; f.ahead = null; f.clear = 1; if (patch.count) patch.clear(); if (aheadPatch.count) aheadPatch.clear(); return; }
       const w = (arcade.fleet as unknown as FleetWater).waterAt(p);
       let clear = 1;
       for (const t of CLEAR_AHEAD) {
@@ -234,22 +237,23 @@ export default defineModule({
         if (clear > 0 && app.colliders) { _e.set(x, w.h + 0.6, z); app.colliders.resolveCapsule(_e, 2.5, 1.2, 0); if (Math.hypot(_e.x - x, _e.z - z) > 0.05) clear = 0; }
       }
       f.clear = clear;
-      if (!query || qN < 3) { f.sea = null; return; }
-      // the engine's answers to what was asked a frame or three ago: a height and a slope at each place. The last two
-      // places are further off (a third and two thirds of a second ahead along her way): only how high the sea stands there
-      // is kept, for the level of the crests she is let down to
-      const far = qN >= 8 ? 2 : 0, near = qN - far;
+      if (!query || qN < 3) { f.sea = null; f.ahead = null; return; }
+      // the engine's answers to what was asked a frame or three ago: a height and a slope at each place. The last four
+      // places are further off (up to eight tenths of a second ahead along her way): they are kept apart, as the sea she
+      // is coming to, so that she can be brought over a crest before it arrives
+      const far = qN >= 10 ? FAR_S.length : 0, near = qN - far;
       if (query.cpuValid && query.version !== qSeen) {
         qSeen = query.version;
         for (let i = 0; i < qN; i++) {
           const j = (qSlot + i) * 4, x = query.resultInputs[j], z = query.resultInputs[j + 1];
           if (Math.hypot(x - s.x, z - s.z) > 90) continue;
-          if (i >= near) { if (Number.isFinite(query.cpu[j])) f.far = Math.max(f.far, query.cpu[j]); continue; }
+          if (i >= near) { const nx2 = query.cpu[j + 1], nz2 = query.cpu[j + 2], ny2 = Math.sqrt(Math.max(1 - nx2 * nx2 - nz2 * nz2, 0.05)); aheadPatch.add(x, z, query.cpu[j], -nx2 / ny2, -nz2 / ny2, now); continue; }
           const nx = query.cpu[j + 1], nz = query.cpu[j + 2], ny = Math.sqrt(Math.max(1 - nx * nx - nz * nz, 0.05));
           patch.add(x, z, query.cpu[j], -nx / ny, -nz / ny, now);
         }
       }
-      patch.prune(now);
+      patch.prune(now); aheadPatch.prune(now);
+      f.ahead = far ? aheadPatch : null;
       const b = patch.base, ny = Math.max(w.ny, 0.3);
       b.x = s.x; b.z = s.z; b.h = w.h; b.sx = -w.nx / ny; b.sz = -w.nz / ny;
       f.sea = patch;
@@ -262,7 +266,7 @@ export default defineModule({
         const a = a0 + j * step, o = lines === 2 ? (l === 0 ? side : -side) : 0;
         query.setPoint(qSlot + l * n + j, s.x + hx * a + hz * o, s.z + hz * a - hx * o);
       }
-      for (let i = 0; i < far; i++) { const a = vh * (lead + 0.33 * (i + 1)); query.setPoint(qSlot + near + i, s.x + hx * a, s.z + hz * a); }
+      for (let i = 0; i < far; i++) { const a = vh * (lead + FAR_S[i]); query.setPoint(qSlot + near + i, s.x + hx * a, s.z + hz * a); }
     };
     /** after her flight model has stepped: the spray of whatever touched, thrown out and up from the water where it
      *  touched and left behind her; and the word of it on the bus. One trail for a hull, one for each float */

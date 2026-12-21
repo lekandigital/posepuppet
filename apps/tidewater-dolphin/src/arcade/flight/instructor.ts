@@ -182,8 +182,6 @@ export interface Surface {
   clear?: number;
   /** how far her lowest point is under the level of the crests, m (a skim; absent: 0) */
   under?: number;
-  /** how fast the sea ahead of her is rising to meet her, m/s (a swell's face at her speed; absent: 0) */
-  rise?: number;
 }
 
 /** What lets the hold-off go for a skim (each fades in between its two figures): power on (a closed throttle is an
@@ -198,7 +196,7 @@ export const SKIM_SINK = 0.4;
  *  her up only at its crests, and a crest met 20 cm deep is her whole weight for a moment (2 g: flown without a screen). More
  *  than SKIM_UNDER below that level (a swell's crest ahead stands that far over her keel) she is brought up, at SKIM_UP
  *  m/s for each metre more: chop is a few tenths of a metre and is ridden; a swell is a metre and more and is flown over */
-export const SKIM_EASE = 6, SKIM_FREE = 0.03, SKIM_UNDER = 0.3, SKIM_UP = 3;
+export const SKIM_EASE = 6, SKIM_FREE = 0.03, SKIM_UNDER = 0.05, SKIM_UP = 8;
 export const SKIM_OPEN = { power: [0.03, 0.08], aim: [-9 * DEG, -5 * DEG], bank: [8 * DEG, 14 * DEG], sink: [3, 6], openS: 0.6, shutS: 0.35, lowBank: 7 * DEG } as const;
 
 /**
@@ -260,8 +258,7 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
   // all (the climb away after lift-off).
   let ground = 0, bankMax = Math.PI, flare = 0;
   if (R.groundAssist) {
-    // (her sink, reckoned against a sea that is rising to meet her: a swell's face at her speed is a sink like any other)
-    const sink = -s.v.y + (surf.rise ?? 0);
+    const sink = -s.v.y;
     // (too fast to alight she is held off; the change from one to the other is made over a tenth of her stalling speed)
     const fast = sstep(ALIGHT_MAX, ALIGHT_MAX + 0.1, V / A.stall);
     // (a skim: the hold-off is let go, smoothly, for a powered, shallow, level approach over clear water. She is not then

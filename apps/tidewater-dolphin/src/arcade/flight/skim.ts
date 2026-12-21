@@ -74,7 +74,7 @@ export const SKIM = {
    *  (so the force grows from nothing at the surface) and can take the push to nought but never below it */
   zeta: 0.7, onset: 0.1,
   /** the most the water may push, in weights */
-  cap: 2.2,
+  cap: 1.2,
   /** drag: the airframe's planing resistance (04's `planeRatio`) plus this, as a share of the push; and as much as
    *  `dig` more as a point goes from `digFrom` to `digTo` m under (she is no longer brushing it: she is ploughing) */
   mu: 0.02, dig: 0.5, digFrom: 0.12, digTo: 0.45,
@@ -145,11 +145,11 @@ export class Skim {
   /**
    * One step: where her bottom is against the sea, and what the water does about it. Reads the rigid body as it is at
    * the start of the step and writes `f` (for airStep), the read-outs and the trails. Changes nothing of her.
-   * `rise`: how fast the sea is coming up under her as a whole (a swell's face at her speed, smoothed: flyer.ts), m/s:
-   * the damper works on her sink against THAT, so a swell that rises faster than she does is not let through her; the
-   * chop on top of it is felt through the spring alone, which is what keeps a crest a tap and not a blow.
+   * The damper works on her OWN sink, not on how fast a wave's face comes up at her (at 200 km/h that is metres a second
+   * on any chop): a crest is felt through the spring alone, which is what keeps it a tap and not a blow. (It was tried on
+   * her sink against the sea's smoothed rise: the smoothing ran behind, and every swell's crest hit like its face.)
    */
-  step(a: Airframe, s: AirState, sea: Sea, h: number, rise = 0): void {
+  step(a: Airframe, s: AirState, sea: Sea, h: number): void {
     const A = aero(a), W = A.W, m = a.massKg, K = SKIM, f = this.f;
     f.x = f.y = f.z = f.tx = f.ty = f.tz = 0;
     // her axes in the world (X port, Y up, Z along the zero-lift line), and the fuselage's, NOSE_DATUM below it
@@ -180,7 +180,7 @@ export class Skim {
       const vx = s.v.x + oy * rz - oz * ry, vy = s.v.y + oz * rx - ox * rz, vz = s.v.z + ox * ry - oy * rx;
       const un = (-vy + vx * _sea.sx + vz * _sea.sz) / Math.sqrt(1 + _sea.sx * _sea.sx + _sea.sz * _sea.sz);
       const k = kAll * p.share, cd = 2 * K.zeta * Math.sqrt(k * m * p.share);
-      let n = Math.max(0, k * d + cd * (rise - vy) * Math.min(1, d / K.onset));
+      let n = Math.max(0, k * d + cd * -vy * Math.min(1, d / K.onset));
       n = Math.min(n, K.cap * W * Math.min(1, p.share * 2.5));
       if (n <= 0 && d < 0.002) continue;
       wet = true;
@@ -202,6 +202,8 @@ export class Skim {
       if (d > t.depth) t.depth = d;
     }
     // (the moment in her own axes; only a share of it is felt)
+    // (all told the water pushes no more than `cap` weights: past that the whole of its force and moment is scaled down)
+    if (N > K.cap * W) { const k = (K.cap * W) / N; f.x *= k; f.y *= k; f.z *= k; tx *= k; ty *= k; tz *= k; drag *= k; N = K.cap * W; }
     f.tx = (tx * Xx + ty * Xy + tz * Xz) * K.torque; f.ty = (tx * Yx + ty * Yy + tz * Yz) * K.torque; f.tz = (tx * Zx + ty * Zy + tz * Zz) * K.torque;
     this.seaTop = top; this.lowY = lowY;
     this.wet = wet; this.load = N / W; this.clearance = lowest; this.depth = deepest; this.closing = wet ? closing : 0;
@@ -209,7 +211,7 @@ export class Skim {
     this.unsafe = '';
     if (wet) {
       const draft = -Math.min(...this.hull.points.map((p) => p.y));
-      if (rise - s.v.y > K.sinkHard && s.v.y < 0) this.unsafe = 'steep';
+      if (-s.v.y > K.sinkHard) this.unsafe = 'steep';
       else if (keelWet && s.theta < K.noseHard) this.unsafe = 'nose';
       else if (Math.abs(s.phi) > K.bankHard) this.unsafe = 'bank';
       else if (deepest > draft) this.unsafe = 'deep';
@@ -265,6 +267,13 @@ export class SeaPatch implements Sea {
 
   /** forget readings older than maxAge */
   prune(now: number): void { for (let i = 0; i < this.cap; i++) if (now - this.T[i] > this.maxAge) this.T[i] = -1e9; }
+
+  /** is there a reading within reach of this place? */
+  known(x: number, z: number): boolean {
+    const R2 = this.reach * this.reach;
+    for (let i = 0; i < this.cap; i++) { if (this.T[i] < -1e8) continue; const dx = x - this.X[i], dz = z - this.Z[i]; if (dx * dx + dz * dz <= R2) return true; }
+    return false;
+  }
 
   at(x: number, z: number, out: SeaPoint): SeaPoint {
     const R2 = this.reach * this.reach;
