@@ -198,7 +198,7 @@ try {
     if (pol.setupWaitMs) await page.waitForTimeout(pol.setupWaitMs);
   }
   const t0 = await page.evaluate(([src, n]) => window.__PLAYTEST.sampleOnly(src, n), [sampler, sampleEvery]);
-  await page.evaluate((o) => window.__PLAYER.start(o), { policySrc: pol.policy.toString(), samplerSrc: sampler, goal: pol.goal ?? null, reactionMs, ppc: !flag('no-ppc'), performer: { ...(pol.performer ?? {}), ...(bodyOver ?? {}) }, inject: flag('inject'),
+  await page.evaluate((o) => window.__PLAYER.start(o), { policySrc: pol.policy.toString(), samplerSrc: sampler, goal: pol.goal ?? null, reactionMs, ppc: !flag('no-ppc'), performer: { ...(pol.performer ?? {}), ...(bodyOver ?? {}) }, inject: flag('inject'), keysTo: pol.keysTo === 'focus' || opt('keys-to', '') === 'focus' ? 'focus' : 'window',
     persona, keymapSrc: persona && persona.keys && adapter.keymap ? adapter.keymap.toString() : undefined });
   const origin = await page.evaluate(() => performance.timeOrigin);
   const t0Epoch = origin + t0;
@@ -424,7 +424,7 @@ run.context = {
   source: run.source, served: served ? { verified: served.verified, sha: served.sha, expected: served.expected, checked: served.checked } : null,
   browser: (/Chrome\/[\d.]+/.exec(run.env.ua ?? '') ?? ['?'])[0], adapter: run.env.webgpu ? `${run.env.webgpu.vendor}/${run.env.webgpu.architecture}` : 'none', where,
   flags: gameFlags, world: (/(?:^|&)world=([^&]+)/.exec(gameFlags) ?? [null, 'the build\'s default'])[1],
-  input: { persona: persona ? persona.spec : null, body: persona ? persona.performer : { ...(pol.performer ?? {}), ...(bodyOver ?? {}) }, reactionMs, inject: flag('inject'), keys: !!(persona && persona.keys) },
+  input: { persona: persona ? persona.spec : null, body: persona ? persona.performer : { ...(pol.performer ?? {}), ...(bodyOver ?? {}) }, reactionMs, inject: flag('inject'), keys: !!(persona && persona.keys), keysTo: pol.keysTo === 'focus' || opt('keys-to', '') === 'focus' ? 'focus' : 'window' },
   seed: final && final.clock ? { date: final.clock.date ?? null, seed: final.clock.seed ?? null } : null,
   contention: { pressure: run.pressure, others: run.machine.others.length }, expected: { policy: pol.describe, requires }, observed: { verdict, class: cls, outcome },
 };
@@ -450,7 +450,7 @@ M.push(`${pol.describe}`, '');
 M.push(`- When: ${run.started} · machine: ${run.env.machine} · renderer: ${adapterLine}`);
 M.push(`- Where: ${onMac ? 'the Mac' : `**${where === 'box' ? 'the box' : where}** (${adapterLine}): frame rates measured here are this machine's, never the game's`}`);
 M.push(`- Body: ${persona ? describePersona(persona) : 'the policy\'s own (no persona given): the reference body unless the policy says otherwise'}`);
-M.push(`- The player sees the game ${reactionMs} ms late${persona && persona.keys ? ' and presses keys; there is no body and no camera' : ' and moves a rate-limited synthetic body; signals come from the real body-input chain. No control keys, no test hooks'}.`);
+M.push(`- The player sees the game ${reactionMs} ms late${persona && persona.keys ? ' and presses keys; there is no body and no camera' : ' and moves a rate-limited synthetic body; signals come from the real body-input chain. No control keys, no test hooks'}.${run.input && run.input.keysTo === 'focus' ? ' Keys are sent to whatever has the focus, as a person\'s key arrives (not straight to the window).' : ''}`);
 M.push(`- Machine: ${machineLine(machineStart, machineEnd)}${run.machine.others.length ? ` · sharing with ${run.machine.others.length} other run(s) or transfer(s)` : ''}`);
 M.push(`- ${measure ? 'A measurement (the machine alone, uncaptured)' : capture ? `Captured at ${run.captureStats?.fps ?? '?'} frames a second into one video (${run.captureStats?.videoMB ?? '?'} MB, kept; ${run.captureStats?.held ?? 0} frames held where the browser was late, ${run.captureStats?.dropped ?? 0} dropped${run.captureStats?.truncated ? `; STOPPED at the ${run.captureStats.maxSeconds} s limit` : ''})${run.mirror && run.mirror.installed ? `, the picture through the frame mirror (${run.mirror.lagMs} ms late at the end)` : ''}` : stillEvery ? `Not captured; a still every ${stillEvery} s` : 'Not captured'}${run.pressure.length ? ` — **taken under pressure (${run.pressure.join(', ')}): frame times are not product numbers; repeat before relying on them**` : onMac ? ' · machine quiet: frame times can be used' : ' · machine quiet'}`);
 if (gameFlags) M.push(`- Game flags: \`${gameFlags}\``);

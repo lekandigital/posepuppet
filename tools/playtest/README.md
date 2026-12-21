@@ -142,6 +142,13 @@ Rules that will save you an hour:
 
   The body is rate-limited like a person (lean 40 degrees a second, a squat or a stand in half a
   second): ask for a pose and it gets there as a body would.
+- **Keys behind an open menu: `keysTo: 'focus'`.** By default a held key is dispatched on the
+  window, where every listener of the game is: nothing can take it first, and no person's key ever
+  starts there. A policy that asks "does this open card keep keys from the game" must say
+  `keysTo: 'focus'` (or `--keys-to=focus`): the key then goes to whatever has the focus and travels
+  as a real one does. On 2026-12-21 the lab "failed" Astra Reference for letting keys through and
+  for not stopping the clock; both were the lab's: its keys took the short cut, and it read the
+  sea's clock (`time`) where the bay's is the arcade session's (`arcade.session.playSec`).
 - **Write it at the reference form** (1.2 kicks a second at 0.25, a 0.6 squat, 9 degrees of lean)
   and let a persona make it lazy, new or expert. Do not build personas into a policy.
 - **A policy's sample is a reaction time old.** After you cause something, wait before you read

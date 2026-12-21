@@ -37,6 +37,8 @@ const EVENT_CAP = 60000, PER_TYPE_CAP = 9000;
 
 const st = {
   running: false, t0: 0, due: 0, stepMs: 1000 / 30, reactionMs: 220,
+  /** where a held key is dispatched: 'window' (as always) or 'focus' (as a person's key arrives) */
+  keysTo: 'window' as 'window' | 'focus',
   policy: null as null | ((s: any, t: number, mem: any, goal: any) => Cmd),
   sampler: null as null | (() => any),
   goal: null as any, mem: {} as any,
@@ -65,6 +67,18 @@ function keyEvent(type: 'keydown' | 'keyup', code: string): void {
   // document as well; the second bubbled up to the window, so every listener heard each key twice. A held key did not
   // mind; a key that toggles, like a view change, toggled twice. The policy's single `key:` below is Keel's and is left
   // as Keel wrote it: owners' policies were written against it.)
+  // AS A PERSON'S KEY ARRIVES (`keysTo: 'focus'` on a policy, 2026-12-21): a real key press goes to the element that
+  // has the focus (the body when nothing has) and travels down from the window and back up to it, so an interface that
+  // takes a key on its way (07's cards stop it at the window's capture, or as it leaves the card) keeps it from the game.
+  // A key dispatched ON the window is already at its target: nothing can stop it reaching the game's own listener there,
+  // so "does the open menu keep keys from the game" cannot be asked that way (the lab asked it so until this date, and
+  // read its own short cut as the game's fault). The default stays the window: owners' policies were written against it.
+  if (st.keysTo === 'focus') {
+    const a = document.activeElement;
+    const target: EventTarget = a && a !== document.documentElement && (a as Element).isConnected ? a : document.body ?? window;
+    target.dispatchEvent(new KeyboardEvent(type, { ...init, composed: true }));
+    return;
+  }
   window.dispatchEvent(new KeyboardEvent(type, init));
 }
 function holdKeys(want: string[]): void {
@@ -229,7 +243,7 @@ function tick(): void {
 const PARTS: Record<string, () => any[]> = { log: () => st.log, events: () => st.events, notes: () => st.notes, told: () => st.told, outings: () => st.outings };
 
 W.__PLAYER = {
-  start(o: { policySrc: string; samplerSrc: string; goal?: any; reactionMs?: number; ppc?: boolean; performer?: any; inject?: boolean; persona?: any; keymapSrc?: string }): number {
+  start(o: { policySrc: string; samplerSrc: string; goal?: any; reactionMs?: number; ppc?: boolean; performer?: any; inject?: boolean; persona?: any; keymapSrc?: string; keysTo?: 'window' | 'focus' }): number {
     st.policy = new Function(`return (${o.policySrc})`)();
     st.sampler = new Function(`return (${o.samplerSrc})`)();
     st.goal = o.goal ?? null;
@@ -240,6 +254,7 @@ W.__PLAYER = {
     st.mem = st.persona ? { lab: { persona: { id: st.persona.id, variant: st.persona.variant ?? null, style: st.persona.style, keys: !!st.persona.keys } } } : {};
     st.reactionMs = o.reactionMs ?? (st.persona ? st.persona.reactionMs : 220) ?? 220;
     st.inject = !!o.inject;
+    st.keysTo = o.keysTo === 'focus' ? 'focus' : 'window';
     // a persona's body replaces the policy's own performer (a policy that names no persona plays as it always did)
     st.perf = createPerformer((st.persona && st.persona.performer) || o.performer || {});
     st.chain = createChain({ mirror: false, ppc: o.ppc ?? true });

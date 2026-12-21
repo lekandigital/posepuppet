@@ -10,12 +10,16 @@
 // Play it with --audio (box.sh play lab-pause --audio …): the game is loaded WITHOUT ?noAudio. The saved
 // glass style is Astra Reference before the page loads (as a visit that chose it leaves it; the run's browser
 // profile is its own and is thrown away). A keyboard player swims a little, opens the menu with Escape, holds
-// Space and D behind it for two seconds, and closes it with Escape. Read from the page at each stage: the
-// game's own clock, where the dolphin is, the REAL gain of the arcade engine's world bus and of its master
-// (window.__ARCADE.audio.driver.core: the mixer, not a flag), and the audio context's state.
-// Judged: with the menu open the game's clock stood still and the dolphin did not move (the bay is held);
-// the world bus went to silence within a second while the master stayed up (a pause is not a mute); with
-// the menu closed the clock ran again and the world bus came back to what it was within a second and a half.
+// Space and D behind it for two seconds (sent as a person's keys arrive, to whatever has the focus:
+// `keysTo: 'focus'`), and closes it with Escape. Read from the page at each stage: whether the open card says
+// it pauses (the kernel's `hud.card.pauses`), the ARCADE SESSION's play clock (`session.playSec`: the bay's
+// clock; the sea's own runs on, 07 does not stop the water), the dolphin's kicks and heading, the REAL gain
+// of the arcade engine's world bus and of its master (window.__ARCADE.audio.driver.core: the mixer, not a
+// flag), and the audio context's state.
+// Judged: with the menu open the card pauses, the session's clock stood still and the keys neither kicked
+// nor turned the dolphin (the bay is held); the world bus went to silence within a second while the master
+// stayed up (a pause is not a mute); with the menu closed the session's clock ran again and the world bus
+// came back to what it was within a second and a half.
 // Not covered: whether silence is silence at the loudspeaker, and whether the held world sounds right when
 // it comes back (a person, or 06's meter).
 export default {
@@ -24,6 +28,7 @@ export default {
   seconds: 34,
   persona: 'keyboard',
   save: true,
+  keysTo: 'focus',
   state: ['ui'],
   flags: 'soundAuto', // (06's own switch for automated play: open the arcade engine's context at once, not on a click)
   preloadSays: 'the saved progress document says the glass style is "reference" (sections.ui.glass), as a visit that chose it leaves it',
@@ -33,7 +38,8 @@ export default {
     const read = () => {
       const app = window.__app, host = app && app.audio ? app.audio : null, api = window.__ARCADE && window.__ARCADE.audio ? window.__ARCADE.audio : null, drv = api && api.driver ? api.driver : null, core = drv ? drv.core : null;
       const st = api && api.state ? api.state() : null, g = (n) => (n && n.gain ? +n.gain.value.toFixed(3) : null);
-      return { t: +t.toFixed(2), clock: s.time, x: s.x, z: s.z, yaw: s.yaw, kicks: s.kicks, card: U ? U.card : null, glass: U ? U.glass : null, host: !!host, hostMuted: host ? !!host.muted : null, engine: !!drv, phase: st ? st.phase ?? null : null,
+      let pauses = null; try { pauses = !!window.__ARCADE.kernel.hud.card.pauses; } catch (e) { /* no kernel */ }
+      return { t: +t.toFixed(2), clock: s.time, play: s.arcade && s.arcade.session && typeof s.arcade.session.playSec === 'number' ? s.arcade.session.playSec : null, pauses, x: s.x, z: s.z, yaw: s.yaw, kicks: s.kicks, card: U ? U.card : null, glass: U ? U.glass : null, host: !!host, hostMuted: host ? !!host.muted : null, engine: !!drv, phase: st ? st.phase ?? null : null,
         ctx: core && core.ctx ? core.ctx.state : null, world: core && core.bus ? g(core.bus.world) : null, music: core && core.bus ? g(core.bus.music) : null, master: core ? g(core.master) : null };
     };
     if (mem.stage === undefined) { mem.stage = 'wake'; mem.since = t; mem.r = {}; mem.track = []; }
@@ -74,7 +80,7 @@ export default {
   },
   score({ mem }) {
     const R = mem.r || {}, b = R.before, h1 = R.held1, h2 = R.held2, a1 = R.after1, a = R.after;
-    const row = (x) => (x ? `clock ${x.clock !== undefined && x.clock !== null ? (+x.clock).toFixed(2) : '?'} s; card "${x.card}"; style "${x.glass}"; engine ${x.engine ? `phase ${x.phase}, context ${x.ctx}, world bus ${x.world}, music bus ${x.music}, master ${x.master}` : 'absent'}; host ${x.host ? (x.hostMuted ? 'MUTED' : 'not muted') : 'absent'}` : 'not read');
+    const row = (x) => (x ? `session play clock ${x.play !== undefined && x.play !== null ? (+x.play).toFixed(2) : '?'} s (the sea's ${x.clock !== undefined && x.clock !== null ? (+x.clock).toFixed(2) : '?'} s); card "${x.card}"${x.pauses ? ' (pauses)' : ''}; style "${x.glass}"; engine ${x.engine ? `phase ${x.phase}, context ${x.ctx}, world bus ${x.world}, music bus ${x.music}, master ${x.master}` : 'absent'}; host ${x.host ? (x.hostMuted ? 'MUTED' : 'not muted') : 'absent'}` : 'not read');
     const lines = { 'before': row(b), 'a second into the open menu': row(h1), 'at the end of the open menu': row(h2), 'a second and a half after closing': row(a1), 'three seconds after closing': row(a) };
     if (mem.why && /no interface layer/.test(mem.why)) return { ...lines, verdict: 'SKIP: this build has no interface layer (07 Glass): a menu that holds the bay cannot be opened, so pause cannot be judged here, and this is not a pass' };
     if (!b) return { ...lines, verdict: 'FAIL: the run did not get to its first reading' };
@@ -84,15 +90,16 @@ export default {
     if (b.glass !== 'reference') return { ...lines, verdict: `SKIP: the game started in "${b.glass}", not Astra Reference (the style whose menu holds the bay): not in this build, or not restored (see lab-glass-restore); pause cannot be judged, and this is not a pass` };
     if (mem.why) return { ...lines, verdict: `FAIL: ${mem.why}` };
     if (!h1 || !h2 || !a1 || !a) return { ...lines, verdict: 'FAIL: the run did not get through its five readings' };
-    const o = mem.openAt, moved = Math.hypot(h2.x - o.x, h2.z - o.z), clockHeld = h2.clock - h1.clock, kicks = (h2.kicks ?? 0) - (o.kicks ?? 0);
+    const o = mem.openAt, moved = Math.hypot(h2.x - o.x, h2.z - o.z), playHeld = h2.play !== null && h1.play !== null ? h2.play - h1.play : null, kicks = (h2.kicks ?? 0) - (o.kicks ?? 0);
+    const turned = Math.abs(Math.atan2(Math.sin(h2.yaw - o.yaw), Math.cos(h2.yaw - o.yaw))) * 180 / Math.PI;
     const silentAt = (mem.track.find(([, w]) => w !== null && w <= 0.02) || [null])[0], backAt = (mem.back.find(([, w]) => w !== null && w >= 0.9 * b.world) || [null])[0];
-    const clockAfter = a.clock - a1.clock;
+    const playAfter = a.play !== null && a1.play !== null ? a.play - a1.play : null;
     const checks = [
       { id: 'the world bus was sounding before', ok: b.world > 0.05, text: `world bus ${b.world}, master ${b.master}` },
-      { id: 'the bay is held', ok: clockHeld <= 0.1 && moved <= 0.3 && kicks === 0, text: `with the menu open the game's clock ran ${clockHeld.toFixed(2)} s in ${(h2.t - h1.t).toFixed(1)} s; Space and D held for two seconds moved the dolphin ${moved.toFixed(2)} m and counted ${kicks} kick(s)` },
+      { id: 'the bay is held', ok: h1.pauses === true && h2.pauses === true && playHeld !== null && playHeld <= 0.1 && kicks === 0 && turned <= 5, text: `with the menu open the card ${h2.pauses ? 'pauses' : 'does NOT pause'}; the session's play clock ran ${playHeld === null ? '?' : playHeld.toFixed(2)} s in ${(h2.t - h1.t).toFixed(1)} s (the sea's own ${(h2.clock - h1.clock).toFixed(2)} s); Space and D held for two seconds counted ${kicks} kick(s) and turned the dolphin ${turned.toFixed(1)}° (it moved ${moved.toFixed(2)} m: a glide from before is not a key)` },
       { id: 'the world\'s sound is held', ok: silentAt !== null && silentAt <= 1.0 && h2.world <= 0.02, text: `world bus ${b.world} → ${h1.world} a second in → ${h2.world} at the end${silentAt !== null ? `; silent ${silentAt} s after the menu was seen open` : '; never silent'}` },
       { id: 'a pause is not a mute', ok: h2.master > 0.05 && h2.hostMuted === false && Math.abs(h2.master - b.master) <= 0.05, text: `master ${b.master} → ${h2.master}; host ${h2.hostMuted ? 'MUTED' : 'not muted'}; music bus ${b.music} → ${h2.music}` },
-      { id: 'the bay is let go', ok: clockAfter >= 0.6 * (a.t - a1.t), text: `with the menu closed the game's clock ran ${clockAfter.toFixed(2)} s in ${(a.t - a1.t).toFixed(1)} s` },
+      { id: 'the bay is let go', ok: a.pauses === false && playAfter !== null && playAfter >= 0.6 * (a.t - a1.t), text: `with the menu closed the session's play clock ran ${playAfter === null ? '?' : playAfter.toFixed(2)} s in ${(a.t - a1.t).toFixed(1)} s` },
       { id: 'the world\'s sound comes back', ok: backAt !== null && backAt <= 1.5 && Math.abs(a.world - b.world) <= 0.1 * Math.max(b.world, 0.1), text: `world bus ${a1.world} a second and a half after closing, ${a.world} at three seconds (it was ${b.world})${backAt !== null ? `; back ${backAt} s after the menu was seen closed` : '; never back'}` },
     ];
     const failed = checks.filter((c) => !c.ok);
