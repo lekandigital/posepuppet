@@ -609,9 +609,55 @@ body that asks nothing) held exactly. The lab's requirement `no-outing` counted 
 begun 0.3 s earlier as the dolphin: the lab's mistake, not 05's or 02's. Replaced for flights by
 `no-outing-aloft` (`e138b75`: from the boarding on nothing starts, moves on, resumes, is offered or
 ends, no passage begins, and an outing already running is set aside within a second), and flown
-again as `focus-animals-free-02` (section 9.6). What is left for 02 and 10 to judge is filed in
-`REQUESTS.md` (17:56 EST): a `journey` load begins the day's current two seconds in, for a player
-who then only flies, and the session's summary carries "outing 1: not finished" for them.
+again as `focus-animals-free-02` (harness `e138b75`, the same game and served build): **both
+pass**, each with `bird-took-off`, `no-outing-aloft` and `no-passage-clock` (the Pteranodon 176 s
+in the air, the monarch 132 s). What is left for 02 and 10 to judge is filed in `REQUESTS.md`
+(17:56 EST): a `journey` load begins the day's current two seconds in, for a player who then only
+flies, and the session's summary carries "outing 1: not finished" for them.
+
+### 9.3 Sound and glass
+
+No pinned integrated build exists, so these were played on each owner's tip and on 06's own two
+trial trees (06 merged with 09, 01, 02, 03, 18 and 05; and 06 merged with 07), which are the
+nearest things to one. They are rehearsals of the acceptance checks, not acceptance.
+
+**Sound on 06's tip** (`fa2cdaa`, game `d1615cef1c63e245`, served `c4fb43d391e6c840`; run
+`focus-sound-04`, harness `97df69a`):
+
+| Step | Result | What was read |
+|---|---|---|
+| `sound` (`lab-sound`: three leaps with 06's probe; the listener's tape, the camera, the swimmer and the REAL mixer at every look) | **pass** | engine running, 51 audio files loaded, none missing; each sound on time (latest 0.6 ms). Six changes of the listener through the surface: the mixer was half way across 0.03 s later at the median, 0.05 s at the most (the lab's limit 0.4 s); the two disagreed at 0 % of 1,990 looks; the underwater bus's own gain went 0 to 1 |
+| `mute` (`lab-mute`, with `--audio`: the sound really on) | **pass** | M: the host muted, the arcade engine's master gain 0.64 → 0, the engine's own `muted` true; M again: 0.64, false. The audio context running throughout |
+
+**The sound-under finding of 2026-12-20, settled.** That day the lab reported the engine "under
+water" at 19 % of the frames with the dolphin in the air. Replayed with the camera, the swimmer
+and the mixer side by side: the game told the sound "under" at 2 % of the 127 looks with the
+dolphin in the air, and at those looks the camera was 6 to 12 cm under the surface with the
+dolphin 12 to 28 cm under by its own reference point; with the listener already OUT of the water
+the mixer was still under at 0 % of them. So the old figure was **a bad comparison of the lab's
+(the sound listens from the camera, and the lab had compared it with the swimmer) plus camera
+submersion; not an audio fault.** Withdrawn in `REQUESTS.md` (18:29 EST).
+
+**Glass on 07's tip** (`34a8366`, game `120d52b2996540e1`; run `focus-glass-03`, harness `97df69a`):
+
+| Step | Result | What was read |
+|---|---|---|
+| `glass` (`lab-glass`: astra, enhanced, Astra Reference, original, Astra Reference again, each by its own button in the real menu) | **harness** (recorded FAIL; both failed checks are the lab's own mistakes) | every style reached; the page and the state agree on each; astra, enhanced and Astra Reference drawn by their own pass ("gpu": 11 passes, 11 regions; Astra Reference 17 regions), original by "css"; each button shown pressed; each choice in the saved progress document; five `ui:glass` events for five choices (07's fix of the doubled event holds); saved "reference" at the end. **Not valid: "captures the keys" and "holds the bay"**: the lab sent its keys straight to the window, where no interface can take them first and no person's key starts, and it read the sea's clock, which a held bay does not stop. Corrected (`40b005e`: `keysTo: 'focus'`; the card's `pauses` and the session's `playSec`) and played again as `focus-glass-04` (section 9.6) |
+| `glass-restore` | **pass** | Astra Reference saved before the load: the game started in it, drawn by its own pass |
+| `glass-restore-enhanced` | **pass** | the same for "enhanced" |
+
+**The Naturalist** (06's trial tree at `8ccd12c`, game `41a47f5d8374e24e`, served
+`d3d060f60c5fa116`; run `focus-naturalist-06trial-01`). A real complete set exists there: the
+engine names its narrators as george and naturalist, six files of six for each, none missing.
+02's whole outing was played by body with narration on and the Naturalist chosen (8 minutes;
+the outing passed: every rest at least as long as its event). The run is recorded **FAIL, and that
+is the lab's mistake**: it read the probe's list of sounds heard, which keeps the last 400, and
+the two lines read in the first two minutes had left it (550 sounds were started). By the engine's
+own voice state at every sampled frame, re-read from the kept samples: `voice.naturalist.start`
+begun at 2.2 s (`outing:start` at 2.0 s), `.offer` at 102.4 s (the first `event:offer` at 102.4),
+`.peak` at 276.1 s (275.8), `.glide` at 407.5 s (407.0); four lines begun, no fallback, the
+original narrator read nothing. Corrected (`7b20c0d`) and played again as
+`focus-naturalist-06trial-02` (section 9.6).
 
 **The Pteranodon's glide beside the checkpoint of 2026-12-09** (`7de5276`, a separate detached
 worktree `trial-bird-7de5276`, game `0dad649f6155109c`, served `dc33a3ac06a0d1ad`, flown with
