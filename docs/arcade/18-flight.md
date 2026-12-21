@@ -16,7 +16,8 @@ is built that way, what each level of evidence shows, and what is left.
 engine and feedback, simple damage) are built, tested without a screen and flown in the browser on
 the box. No person had flown it when this was written, and nothing was measured against War Thunder.**
 **Lekan flew it afterwards, and a follow-up of 2026-12-20 (the next section) changed what is drawn, the
-camera on take-off, free look, the Instructor's dive, turn and climb, and the aircraft's shadows.** Phase 3 is a plan
+camera on take-off, free look, the Instructor's dive, turn and climb, and the aircraft's shadows. A second one
+(2026-12-20 and 21, the section after it) lets her skim the water at speed.** Phase 3 is a plan
 only (at the end). The Phase 1 checkpoint is tag `flight-phase1` (`0b23c25`). What each research
 report asked for and what became of it is `18-flight-coverage.md`.
 
@@ -173,6 +174,168 @@ frames running for the shadows (`shadow-sheets/`: a float that flashes, and one 
 **4. Not done by anyone.** No person has flown it since the changes. Nothing is measured against War
 Thunder. Whether the turn, the dive, the climb and free look's return FEEL right is a person's to say.
 
+## A skim (2026-12-20 and 21): brushing the water at speed, and what it leaves there
+
+Lekan asked (2026-12-20, "High-speed water skimming and visible ripples") to carry speed low over the bay in the red
+M.33, ease the nose down a fraction, brush the water with the hull, leave a thin spreading wake and pull away in one
+movement; on choppy water to touch several crests with dry gaps between; and to fly just above them without
+disturbing the water. With ordinary Mouse Aim and the ground assistance ON, and no special key, setting or scripted
+manoeuvre. Branch `game/18-flight-polish`, after his tested checkpoint `72ab1f9`. `?flyWithout=skim` is the layer as
+it was at that checkpoint, and is how "before" was flown on the same build.
+
+### What stood in the way (traced before anything was changed)
+
+1. **The Instructor held her off the water.** Faster than 1.5 times her stalling speed (04's `ALIGHT_MAX`) the ground
+   assistance kept her `HOLD_OFF_M` (3.5 m) up, all of it from 1.6 times on (`instructor.ts`, the ground block). Flown
+   in the page with the ring a degree under level flight: her keel never came nearer the water than 2.4 m at 200 km/h
+   or 1.95 m at 280.
+2. **Any touch was an arrival.** `flyer.ts` handed the step to 04's airborne model the moment her reference point
+   reached the water, and 04's rule (`FlightPhysics.ts`, "the surface") judges by speed alone as well as by sink and
+   attitude: over 1.7 times her stalling speed a hard arrival (she keeps 55 % of her speed), over 2.4 a crash. For the
+   M.33 that is 189 and 267 km/h. Flown in the page with the assistance off and a sink of half a metre a second: a
+   hard arrival at 200 km/h (04's `firm` count 1, damage 0.15) and a mishap at 280.
+3. **Nothing was drawn of an aircraft touching.** Spray is 04's and is for `mode: 'water'`; the wake is the ocean's
+   boat-wake simulation, which 04's module stills while she is in the air (it drew foam under a flying aircraft
+   otherwise). Both protections are kept: in dry flight nothing is fed and nothing is drawn.
+
+### What a skim is now
+
+**When.** Too fast to alight (from 0.08 under `ALIGHT_MAX` up), flown by this layer's controls. Slower, everything is
+04's exactly as before: an alighting, a take-off run, a touch at take-off speed. A body's flight and "use the old
+keys" never skim: they are 04's, untouched.
+
+**Where the water is.** Not the one height the fleet keeps under her reference point, and not the read-out's height
+(which stops at nought). `skim.ts` carries a few points of her bottom to where her attitude puts them, at the flight
+model's own step (1/120 s): four along the M.33's keel and one under each wing-tip float; four along each float of the
+racers. They are measured on the model files (the lowest vertex in half-metre bins; the blue and the red M.33 are the
+same mesh): her keel is deepest from the step forward, her tip floats are 2.92 m out and 0.44 m above it (a bank of 8.6
+degrees wets one). Nose up three degrees it is her step that touches; two down, her forebody; banked, one float.
+
+**What the water does.** A point under the surface is pushed up in proportion to how far under it is (her whole
+bottom 0.22 m under would carry her weight) and less as it comes out (a damper on her OWN sink there, never pulling
+down); the water drags it back by a share of that push (04's planing ratio plus 0.02; more past 12 cm, where she is
+ploughing, not brushing), and resists her sliding sideways. All told no more than 1.2 of her weight. The rigid body
+takes it like any other force (`airStep` has a `push`): she stays in the air, `mode` stays `air`, and nothing is
+announced. Lifting the ring takes her off.
+
+**What is not a skim** is judged by 04, at 04's own limits for an arrival it calls hard: her own sink over 2.6 m/s, her
+zero-lift line more than 1.5 degrees nose-down, more than 12 degrees of bank, or under by more than her draught for
+four steps running while still going down. Then the step is 04's as it always was, from where she is (in the water),
+with every consequence 04 gives it, the speed rules included. Nothing of 04's impact rules is changed or removed.
+
+**The Instructor.** The hold-off is let go, over about a second, for a powered (the engine giving more than a
+twelfth: a closed throttle is an alighting, held off until she is slow, as ever), shallow (the ring no more than a few
+degrees under the horizon: held far under it she is being dived at the sea, and is pulled out and held off, as ever),
+level (under 8 degrees of bank) approach at a sink she is master of (under 3 m/s) over clear water (deeper than a
+metre and nothing solid for two seconds ahead: the page looks). She may then meet the water at 0.4 m/s. She is NOT
+held at the surface: the water is what she meets there. Banked or throttled back, the hold-off comes back over a
+third of a second and she is eased up; while it is let go she is kept to 7 degrees of bank in the last metre.
+
+**The sea is never level, and that decided most of it.** Surveyed in the page (level flight 4 m up from inside the bay
+out to sea): the game's Calm sea has a chop of 0.11 m (standard deviation; 0.3 m at the 99th centile) everywhere and a
+swell of 0.3 to 0.8 m in the bay and 1.1 to 1.6 m outside it; the default sea (Breezy) has 2.2 m of swell outside. At
+200 km/h a 1.5 m swell comes up under her at over two metres a second. So:
+- she is let down to **the level of the crests** (the highest the sea stands under her bottom or along her way for the
+  next second and a half), not to the sea's height under her that instant. That level may rise 3 m/s and falls 1 m/s
+  (0.25 with nothing seen ahead);
+- **the page looks ahead.** Ten of the engine's 64 water-query points are this layer's (fifty were taken; four are
+  left): six along her keel's track where she will be when the answer comes, four more up to 1.4 s ahead, kept until
+  she has passed them. With fewer than three to be had she flies on the fleet's one height;
+- with her lowest point more than 3 cm under that level the let-down is taken back, and more than 5 cm under it she is
+  brought up, at no more than 4 m/s2 on that account (a nudge, never a snatch);
+- **how deep into the crests is the hand's**: with the ring under where her nose sits in level flight both depths grow,
+  by as much as 0.2 m at three degrees under. On the ring of level flight she kisses the highest crests; lower, she
+  rides into most of them;
+- the sea under her hull is the HEIGHTS read near it, never a reading carried along its own slope (that slope is a
+  ripple's, taken over a third of a metre).
+
+**What is drawn** (`module.ts`; nothing of the ocean is edited). Spray: drops and a mist with them for each metre of
+water she wets, thrown out and up from where she touches and forward with half her speed, so that it streams aft of
+her and is down again within a second; one trail for a hull, one for each float; put where she is DRAWN (a part of a
+step ahead of the model). The wake: the ocean's own wake simulation follows one boat, the fleet's stand-in for the
+craft in hand. While she is in the air this layer's system (order 37, after 04's has stilled the stand-in) puts it AT
+the contact (each wet trail in turn, a frame each), moving her way at seven metres a second (never her own speed),
+with the wash and strength scaled by how hard she touches; dry again it is stilled where she last touched with its
+pressure off, and what was made is left to spread and fade for half a minute. The figures were set by looking: at a
+boat's own figures nothing was left on the water at all, at six times the foam a solid white stripe.
+
+**What others can read.** `flight:skim { craft, on, kmh, seconds?, lostKmh? }` when she first touches and when she has
+been clear a third of a second (never an alighting or a take-off; 04's `stats` do not move). `state().flight.skim`
+(touching, the push in weights, how far under, seconds, contacts, what lets her down, the wake). `Sortie.touching`
+(below). The trace has ten new columns. The cue "Too fast to alight: she is held off the water" is shown only while
+she IS held off, and now says how to skim.
+
+### The two lines in 04's files, and the other shared things (contract 11)
+
+- `craft/seaplane/Sortie.ts`: a field, `touching` (false unless this layer sets it). `events/seaplane/module.ts`: the
+  pylon course is told she is flying only while `mode` is `air` AND she is not touching, because its rule is about her
+  floats ("a lap whose floats touched the water is given up") and a skim wets them without bringing her out of the
+  air. Commit `9add4e9`, by itself. No alighting, touch-and-go or take-off is awarded for a skim.
+- The fleet's wake stand-in and three of the wake simulation's public settings (`sourceGain`, `amplitude`,
+  `foamGain`) are set by this layer while an aircraft it flies is in the air, and are the fleet's and 04's again the
+  moment she is afloat.
+- Ten of the engine's water-query points (`app.query.allocate('flight-skim', …)`).
+
+### What was not changed
+
+04's flight model, its impact rules, its alighting and its take-off; a body's flight and the classic keys; the chase
+camera, free look, the views, the shadows, the take-off framing; the ocean and everything vendored. A dive at the sea
+from 400 m with the ring 35 degrees down, a slow alighting with the throttle closed, and a take-off and climb away are
+each the same flight to the last digit with the skim and with `skimOn` false (tested, all three aircraft, both presets).
+
+### Evidence, by its level
+
+**1. Without a screen (Node, the Mac).** `test/arcade/flight/skim.ts`, 164 checks, each thing flown both ways where
+there is a "before": the contact itself (dry 5 cm over, wet 6 cm under; never pulls; what touches at each attitude; the
+four ways it is not a skim; that those limits are still 04's, by 04's own step either side of each); the sea from late
+and sparse readings; and flown, all three aircraft, both presets, at 1.8 and 2.52 times the stalling speed (200 and
+281 km/h for the M.33): a dry near miss, a brush (first touch 1.1 to 1.2 g and 4 to 6 cm deep on level water, about 6 %
+of her weight after), a pull-away (off the water in under 0.6 s, under 1.6 g, no take-off counted), lighter and firmer
+by the ring, held off as before with the skim out or the water not clear, direct controls set gently down (as it was:
+a hard arrival or a mishap; now a skim), steep and banked still costing what they cost, throttle closed still held
+off and then alighting; and for the M.33 a quarter-metre chop, a 1.5 m swell with chop, and the same brush at 30, 60,
+120 and mixed frames a second. The nine mechanical steps pass at `a50fc5a` (`wt-checks.sh`: arcade 1,027 checks in 31
+files, golden signals 23 of 23 identical); the flight area is 536 checks in 12 files.
+
+**2. Flown in the page** (headless Chrome, hardware WebGPU, the Mac's M5 `apple/metal-3`; the red M.33, the page asking
+for `m33-porco-rosso.glb`; begun in the air by the harness, in still air, then flown by the mouse and the lever's
+keys; a frame clock of the script's own, so these are not frame rates). The same build both ways:
+
+| | As it was (`?flyWithout=skim`) | Now |
+|---|---|---|
+| Mouse Aim, assistance on, 200 km/h, Calm sea, the ring eased under level flight again and again for a minute | never nearer than 2.4 m; nothing touched | within a metre of the water for 19 s; six contacts, wet 1.5 s in all (the longest 0.63 s); the water's push when wet 0.13 of her weight at the median, 0.76 at most; no arrival, no event, no damage; 196 to 213 km/h throughout |
+| The same at 280 km/h | never nearer than 1.95 m | twelve contacts, wet 1.4 s; 0.17 at the median, 1.04 at most; no arrival; 272 to 288 km/h |
+| Assistance off, let down at half a metre a second, 200 km/h | 04's hard arrival (`firm` 1, damage 0.15) | three contacts, flying on |
+| The same at 280 km/h | a mishap ("She went in") | one contact, flying on |
+| Assistance off, flown into the sea at ten degrees, 280 km/h | a mishap | a mishap |
+
+And now only: the same brush at 30, 120 and mixed frames a second (no arrival; 31 to 44 cm at the deepest, 1.4 to
+1.9 g at most); Realistic (a skim; 26 cm, 1.6 g); the Breezy, Choppy and Storm seas at 200 km/h (no arrival in any;
+Choppy 27 cm and 1.5 g; Breezy one contact 60 cm deep at 2.5 g; Storm one contact over a metre deep at 2.7 g: see
+below); held level over each of those seas, no contact.
+
+**3. Looked at.** Stills of every named moment of both runs; the hull in the water from the side with a white plume
+streaming aft and her reflection under her; the spray from behind, looking back and from the side with a touch forced
+(a harness switch: the picture only); the wake from 22 m up at five settings, and what is left 0.6, 1.8 and 3.8 s after.
+Chase films of both passes, both ways.
+
+**4. Not done, or not known.**
+- Nobody has flown it. How it FEELS, and whether the first touch, the firmer touches and the spray are right, is a
+  person's to say.
+- On the real sea a touch is brief (the tops of waves): the longest unforced contact flown was 0.63 s. "A longer brush
+  with a continuous V" was seen only with a touch forced. On level water (Node) she rides it for as long as the ring
+  is held.
+- One touch in several is firm: a wave's face met 30 to 45 cm deep at up to 2 g (capped at 1.2 of her weight). On the
+  Breezy and Storm seas one was 60 cm and over a metre deep: she ploughed through a crest and flew on. 04's rule is
+  handed only what is deep while she is still going down.
+- Direct controls in the page: my script's hand (key taps on the whole stick) never brought her down gently; it is
+  shown under Node only. The racers on a calm sea, the slow side films, the whole flight and the acceptance pieces on
+  this build: see the run's report for what had landed when it was written.
+- Nothing on the box's AMD card after the fifth build (the box was under other load on 2026-12-21); builds one to four
+  flew there on 2026-12-20, before the sea was understood.
+- The S.6B at 440 km/h on level water (Node) skips lightly all the way instead of riding (ten touches in ten seconds,
+  none over 1.2 g).
+
 ## What was built
 
 | | Where |
@@ -190,6 +353,7 @@ Thunder. Whether the turn, the dive, the climb and free look's return FEEL right
 | The page: wraps each `fly` craft, places the camera, state block, harness hook | `flight/module.ts` |
 | What is drawn between the flight model's steps and across a hand-over (2026-12-20) | `flight/draw.ts` |
 | A row for every drawn frame, behind `?flyTrace` (2026-12-20) | `flight/trace.ts` |
+| A skim: her hull's points against the sea, the water's push, the sea from the engine's readings (2026-12-21) | `flight/skim.ts` |
 | URL flags | `flight/flight.flags.ts`: `flyControls`, `flyProfile`, `flyMode`, `flyBody`, `flyHarness`, `flyDebug`, and since 2026-12-20 `flyTrace`, `flyWithout` |
 | One scripted flight on a frame clock of its own; what a trace says; the box with no `rm` (2026-12-20) | `tools/playtest/policies/wt-trace.mjs`, `wt-analyze.mjs`, `wt-box.sh` |
 | A flight by mouse and keys in the browser: stills, samples, a film | `tools/playtest/policies/wt-fly.mjs` |

@@ -213,10 +213,11 @@ export default defineModule({
     const fx = {
       /** spray: drops for each metre of water she wets at a full touch (a touch is "full" at `full` of her weight on one
        *  trail, or `deep` m under: she can be in the water and rising, with no push on her at all); thrown out and up, m/s; the
-       *  share of her own speed it is thrown forward with (so that it trails off behind her and is down on the water again
-       *  before the chase camera comes to it: left standing where she touched, the camera flew through it); its life, s; a
-       *  drop's size, m; the mist that goes with it (a share of the drops, and its size) */
-      perMetre: 60, full: 0.12, deep: 0.1, sprayOut: 3.5, sprayUp: 1.6, carry: 0.5, life: 0.6, drop: 0.04, mist: 0.2, mistSize: 0.18,
+       *  share of her own speed it is thrown forward with and its life, s (so that it trails off behind her and is gone
+       *  within ten metres, before the chase camera comes to it: left standing where she touched the camera flew through
+       *  it, and at half her speed for most of a second it piled up under the camera as a white wedge); a drop's size, m;
+       *  the mist that goes with it (a share of the drops, and its size) */
+      perMetre: 60, full: 0.12, deep: 0.1, sprayOut: 3.5, sprayUp: 1.6, carry: 0.7, life: 0.4, drop: 0.04, mist: 0.2, mistSize: 0.14,
       /** (the harness only) a touch that is not there, for looking at what is drawn of one: its push in weights (0: none) */
       force: 0,
       /** the wake: the speed the ocean's own wake simulation is TOLD (never hers), and its strength, foam, pressure and wash as
@@ -304,9 +305,9 @@ export default defineModule({
         const out = 1.2 + fx.sprayOut * kk, fwd = vh * fx.carry;
         for (const side of [1, -1]) {
           _sv.set(hx * fwd + hz * side * out, 0.6 + fx.sprayUp * kk, hz * fwd - hx * side * out);
-          sp.emit(_sp, _sv, Math.max(1, Math.round(n / 2)), fx.drop, 3 /* the engine's SPRAY.SPRAY */, { spread: 0.7 + 0.9 * kk, jitter: 0.15, life: fx.life + 0.3 * kk, to: _st, sizeJitter: 0.5 });
+          sp.emit(_sp, _sv, Math.max(1, Math.round(n / 2)), fx.drop, 3 /* the engine's SPRAY.SPRAY */, { spread: 0.7 + 0.9 * kk, jitter: 0.15, life: fx.life + 0.1 * kk, to: _st, sizeJitter: 0.5 });
         }
-        if (fx.mist > 0) { _sv.set(hx * fwd * 0.8, 0.5 + 0.6 * kk, hz * fwd * 0.8); sp.emit(_sp, _sv, Math.max(1, Math.round(n * fx.mist)), fx.mistSize, 1 /* SPRAY.MIST */, { spread: 0.8, jitter: 0.3, life: 1.6 * fx.life + 0.4 * kk, to: _st, sizeJitter: 0.4 }); }
+        if (fx.mist > 0) { _sv.set(hx * fwd, 0.5 + 0.6 * kk, hz * fwd); sp.emit(_sp, _sv, Math.max(1, Math.round(n * fx.mist)), fx.mistSize, 1 /* SPRAY.MIST */, { spread: 0.8, jitter: 0.3, life: 1.3 * fx.life + 0.1 * kk, to: _st, sizeJitter: 0.4 }); }
       }
     };
     /** The wake of a touch, in the ocean's own wake simulation (vendored, not edited). That simulation follows ONE boat:
