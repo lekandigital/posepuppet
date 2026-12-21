@@ -1,5 +1,5 @@
 // lab-sound — is the sound engine really running and on time, and does its underwater state follow what it
-// listens from? (09 Playtest Lab; third version, 2026-12-21; needs 06 Sound's probe, ?soundProbe: the whole
+// listens from? (09 Playtest Lab; fourth version, 2026-12-21; needs 06 Sound's probe, ?soundProbe: the whole
 // engine running in a context of its own with its output shut. On a build without it the verdict is
 // SKIP: a run that hears nothing because nothing is there is never a pass.)
 //
@@ -39,6 +39,26 @@ const wrap = (inner) => new Function(`return function (s, t, mem, goal) {
   return out;
 }`)();
 
+/** How long after each change of the listener (in or out of the water) the mixer was half way across.
+ *  L: the listener's tape [{ t, u }] on the run's clock; rows: the policy's looks at the mixer [{ t, mix }].
+ *  A change is judged only if the looks go on for half a second after it (the tape runs on after the policy has
+ *  ended: on 2026-12-21 a wave uncovered the camera a second after the last look, and the lab called that "never
+ *  followed"). A change that reverses within half a second before the mixer is across is a blip, not judged. */
+export function mixerLags(L, rows) {
+  const lags = []; let unjudged = 0, blips = 0;
+  const lastLook = rows.length ? rows.at(-1).t : -Infinity;
+  for (let i = 1; i < L.length; i++) {
+    if (L[i].u === L[i - 1].u) continue;
+    const t0 = L[i].t;
+    if (lastLook < t0 + 0.5) { unjudged++; continue; }
+    const hit = rows.find((q) => q.t >= t0 - 0.06 && q.mix === L[i].u), next = L.slice(i + 1).find((f) => f.u !== L[i].u);
+    if (hit && (!next || hit.t <= next.t)) lags.push(Math.max(0, hit.t - t0));
+    else if (!next || next.t - t0 > 0.5) lags.push(Infinity);
+    else blips++;
+  }
+  return { lags, unjudged, blips };
+}
+
 export default {
   ...breach,
   name: 'lab-sound',
@@ -75,19 +95,18 @@ export default {
       const at = (t) => { let lo = 0, hi = L.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (L[m].t <= t) lo = m; else hi = m - 1; } return L[lo]; };
       const rows = T.filter((r) => r[0] >= L[0].t && r[0] <= L.at(-1).t).map((r) => ({ t: r[0], dy: r[1], air: r[2], camY: r[3], mix: r[4] >= 0.5 ? 1 : 0, mixV: r[4], gain: r[5], lis: at(r[0]).u }));
       // 1. the mixer after each change of the listener
-      const lags = [];
-      for (let i = 1; i < L.length; i++) if (L[i].u !== L[i - 1].u) { const t0 = L[i].t, hit = rows.find((q) => q.t >= t0 - 0.06 && q.mix === L[i].u); const next = L.slice(i + 1).find((f) => f.u !== L[i].u); if (hit && (!next || hit.t <= next.t)) lags.push(Math.max(0, hit.t - t0)); else if (!next || next.t - t0 > 0.5) lags.push(Infinity); }
+      const { lags, unjudged, blips } = mixerLags(L, rows);
       const air = rows.filter((q) => q.air), down = rows.filter((q) => q.dy <= -1);
       const share = (list, f) => (list.length ? Math.round((100 * list.filter(f).length) / list.length) : null);
       const camUnderInAir = air.filter((q) => q.lis);
-      under = { rows: rows.length, tapeFrames: L.length, changes: lags.length, lagMedianS: lags.length ? r1([...lags].sort((p, q) => p - q)[Math.floor(lags.length / 2)]) : null, lagMaxS: lags.length ? (Math.max(...lags) === Infinity ? 'never followed' : r1(Math.max(...lags))) : null,
+      under = { rows: rows.length, tapeFrames: L.length, changes: lags.length, changesAfterTheLooksEnded: unjudged, blips, lagMedianS: lags.length ? r1([...lags].sort((p, q) => p - q)[Math.floor(lags.length / 2)]) : null, lagMaxS: lags.length ? (Math.max(...lags) === Infinity ? 'never followed' : r1(Math.max(...lags))) : null,
         disagreePct: share(rows, (q) => q.mix !== q.lis), airRows: air.length, listenerUnderInAirPct: share(air, (q) => q.lis), mixerUnderInAirPct: share(air, (q) => q.mix), mixerUnderInAirListenerOutPct: share(air, (q) => q.mix && !q.lis),
         cameraWhileListenerUnderInAirM: camUnderInAir.length ? [r1(Math.min(...camUnderInAir.map((q) => q.camY))), r1(Math.max(...camUnderInAir.map((q) => q.camY)))] : null, swimmerThenM: camUnderInAir.length ? [r1(Math.min(...camUnderInAir.map((q) => q.dy))), r1(Math.max(...camUnderInAir.map((q) => q.dy)))] : null,
         mixerUnderWhileDownPct: share(down, (q) => q.mix), gainUnder: r1(Math.max(...rows.map((q) => q.gain ?? 0))), gainOut: r1(Math.min(...rows.map((q) => q.gain ?? 1))) };
     }
     const follows = under && under.changes > 0 && under.lagMaxS !== 'never followed' && under.lagMaxS <= 0.4;
     const lines = under ? {
-      '1. the mixer after each change of the listener (JUDGED)': `${under.changes} changes; the mixer was half way across ${under.lagMedianS} s later at the median, ${under.lagMaxS} s at the most (the lab's limit 0.4 s); the two disagreed at ${under.disagreePct} % of ${under.rows} looks; the underwater bus's own gain went from ${under.gainOut} to ${under.gainUnder}`,
+      '1. the mixer after each change of the listener (JUDGED)': `${under.changes} changes${under.changesAfterTheLooksEnded ? ` (and ${under.changesAfterTheLooksEnded} more after the policy's looks at the mixer had ended: not judged)` : ''}${under.blips ? ` (and ${under.blips} that reversed within half a second before the mixer was across: not judged)` : ''}; the mixer was half way across ${under.lagMedianS} s later at the median, ${under.lagMaxS} s at the most (the lab's limit 0.4 s); the two disagreed at ${under.disagreePct} % of ${under.rows} looks; the underwater bus's own gain went from ${under.gainOut} to ${under.gainUnder}`,
       '2. the camera while the dolphin was in the air (reported: camera submersion)': under.airRows ? `the game told the sound "under water" at ${under.listenerUnderInAirPct} % of the ${under.airRows} looks with the dolphin in the air${under.cameraWhileListenerUnderInAirM ? `: the camera was then at ${under.cameraWhileListenerUnderInAirM[0]} to ${under.cameraWhileListenerUnderInAirM[1]} m and the dolphin at ${under.swimmerThenM[0]} to ${under.swimmerThenM[1]} m` : ''}` : 'the dolphin was never in the air',
       '3. what the check of 2026-12-20 measured (reported: the lab compared the sound with the swimmer)': under.airRows ? `the mixer under at ${under.mixerUnderInAirPct} % of the looks with the dolphin in the air; with the listener already OUT of the water at ${under.mixerUnderInAirListenerOutPct} % (that part is the mixer's own lag; the rest is the camera still being under)` : 'nothing to measure',
     } : { 'the underwater question': `could not be answered: ${T.length} looks at the mixer, ${tape.length} frames of the listener's tape, ${marks.length} marks to set it on the run's clock (the probe keeps its tape in five-second chunks)` };

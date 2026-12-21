@@ -62,6 +62,26 @@ const touchAndStay = deepRun([[0, 5, 6, 3, 4], [1, 5, 0.05, 1, 4, 1, true], [2, 
 check('touched and still touching at the end: did not get away', met('got-away', touchAndStay), false);
 check('a slow first contact is not a fast impact', met('fast-impact:7', touchThenAway), false);
 
+// ---- sound: does the mixer follow the listener through the surface (policies/lab-sound.mjs)
+{
+  const { mixerLags } = await import('../policies/lab-sound.mjs');
+  // the listener goes under at 10 s and out at 20 s; the mixer is looked at thirty times a second
+  const tape = (changes, end) => { const L = []; let u = 0; for (let t = 0; t <= end; t += 0.05) { if (changes.includes(+t.toFixed(2))) u = 1 - u; L.push({ t: +t.toFixed(2), u }); } return L; };
+  const looks = (mixAt, end) => { const R = []; for (let t = 0; t <= end; t += 1 / 30) R.push({ t, mix: mixAt(t) }); return R; };
+  const worst = (r) => (r.lags.length ? Math.max(...r.lags) : null);
+  console.log('sound');
+  let r = mixerLags(tape([10, 20], 30), looks((t) => (t >= 10.05 && t < 20.05 ? 1 : 0), 30));
+  check('the mixer across 0.05 s after each of two changes', r.lags.length === 2 && worst(r) < 0.1 && r.unjudged === 0, true);
+  r = mixerLags(tape([10, 20], 30), looks((t) => (t >= 10.05 ? 1 : 0), 30));
+  check('the mixer never came back out, with ten seconds of looks after the change: never followed', worst(r), Infinity);
+  r = mixerLags(tape([10, 20, 27], 30), looks((t) => (t >= 10.05 && t < 20.05 ? 1 : 0), 26));
+  check('a change a second after the last look is not judged (and is counted as such)', r.lags.length === 2 && worst(r) < 0.1 && r.unjudged === 1, true);
+  r = mixerLags(tape([10, 10.2, 20], 30), looks((t) => (t >= 20.05 ? 1 : 0), 30));
+  check('a listener that dips under for a fifth of a second is a blip, not a failure', r.blips >= 1 && worst(r) < 0.1, true);
+  r = mixerLags(tape([10], 30), looks((t) => (t >= 10.9 ? 1 : 0), 30));
+  check('the mixer 0.9 s behind is measured as that', Math.abs(worst(r) - 0.9) < 0.05, true);
+}
+
 // ---- the skim (18 Flight): the lab's reading of a record 18's wt-trace.mjs wrote (policies/lab-skim.mjs --read=)
 // Made-up records in a fresh temporary folder of this test's own; nothing is flown.
 {
