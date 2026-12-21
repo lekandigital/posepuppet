@@ -25,6 +25,7 @@ export default {
     { id: 'glass-restore', policy: 'lab-glass-restore' },
     { id: 'sound', policy: 'lab-sound' },
     { id: 'mute', policy: 'lab-mute', options: ['--audio'] },
+    { id: 'naturalist', policy: 'lab-naturalist' },
     { id: 'flight', policy: 'lab-flight' },
     { id: 'swim-tour', policy: 'deep-tour-keys', requires: ['deep-reached:12', ...safe, 'surfaced'] },
     { id: 'swim-wall', policy: 'deep-block-wall-fast', requires: ['touched-stone', 'fast-impact:7', ...safe] },

@@ -16,11 +16,12 @@ export default {
   describe: 'With the game\'s sound on: press M, read the host\'s mute and the real gain of the arcade engine\'s master; press M again, and read them again.',
   seconds: 30,
   persona: 'keyboard',
+  flags: 'soundAuto', // (06's own switch for automated play: open the arcade engine's context at once, not on a click)
   policy: function (s, t, mem) {
     const read = () => {
       const app = window.__app, host = app && app.audio ? app.audio : null, api = window.__ARCADE && window.__ARCADE.audio ? window.__ARCADE.audio : null, drv = api && api.driver ? api.driver : null, core = drv ? drv.core : null;
       const st = api && api.state ? api.state() : null;
-      return { host: !!host, hostMuted: host ? !!host.muted : null, hostCtx: host && host.ctx ? host.ctx.state : null, engine: !!drv, phase: st ? st.phase ?? null : null, ctx: core && core.ctx ? core.ctx.state : null,
+      return { host: !!host, hostMuted: host ? !!host.muted : null, said: st && typeof st.muted === 'boolean' ? st.muted : null, hostCtx: host && host.ctx ? host.ctx.state : null, engine: !!drv, phase: st ? st.phase ?? null : null, ctx: core && core.ctx ? core.ctx.state : null,
         master: core && core.master && core.master.gain ? +core.master.gain.value.toFixed(3) : null, out: core && core.out && core.out.gain ? +core.out.gain.value.toFixed(3) : null, silent: st ? st.silent ?? null : null };
     };
     if (mem.t0 === undefined) { mem.t0 = t; mem.r = {}; }
@@ -37,7 +38,7 @@ export default {
   score({ mem }) {
     const b = mem.r && mem.r.before, m = mem.r && mem.r.muted, a = mem.r && mem.r.after;
     if (!b || !m || !a) return { verdict: 'FAIL: the run did not get through its three readings' };
-    const row = (x) => `host ${x.host ? (x.hostMuted ? 'MUTED' : 'not muted') : 'absent'}${x.hostCtx ? ` (its context ${x.hostCtx})` : ''}; arcade engine ${x.engine ? `phase ${x.phase}, context ${x.ctx}, master gain ${x.master}, output gate ${x.out}` : 'absent'}`;
+    const row = (x) => `host ${x.host ? (x.hostMuted ? 'MUTED' : 'not muted') : 'absent'}${x.hostCtx ? ` (its context ${x.hostCtx})` : ''}${x.said !== null ? `; the engine's own state says muted: ${x.said}` : ''}; arcade engine ${x.engine ? `phase ${x.phase}, context ${x.ctx}, master gain ${x.master}, output gate ${x.out}` : 'absent'}`;
     const lines = { 'before': row(b), 'after M': row(m), 'after M again': row(a) };
     if (!b.host) return { ...lines, verdict: 'SKIP: the game\'s own sound is not there (was this played with --audio? under ?noAudio the M key does nothing): mute cannot be judged, and this is not a pass' };
     if (!b.engine) return { ...lines, verdict: 'SKIP: the arcade\'s sound engine (06 Sound) is not in this build, or did not start: mute of it cannot be judged here' };

@@ -9,6 +9,8 @@
 //                     through the surface, with the swimmer's and the camera's positions beside it
 //   mute              the game's sound really on (--audio): M silences the arcade engine's master and
 //                     gives it back
+//   naturalist        only where the build names a complete Naturalist set and has 02's outing: narration
+//                     on, the Naturalist chosen, each line read at its moment by the Naturalist alone
 // A step whose feature is not in the tree says "not in this build": a feature that is not there, a
 // SKIP, or a process that merely ended cleanly, is never reported as a pass. Real acceptance of sound
 // and glass together is on the integration build (scenarios/acceptance.mjs); on an owner's own
@@ -23,6 +25,7 @@ export default {
     { id: 'glass-restore-enhanced', policy: 'lab-glass-restore-enhanced' },
     { id: 'sound', policy: 'lab-sound' },
     { id: 'mute', policy: 'lab-mute', options: ['--audio'] },
+    { id: 'naturalist', policy: 'lab-naturalist' },
   ],
   columns: [{ title: 'Styles drawn', value: (run) => (run.facts && run.facts.ui ? run.facts.ui.draws.join(' → ') : null) }, { title: 'Sound engine', value: (run) => (run.facts && run.facts.sound ? `${run.facts.sound.phase}, ${run.facts.sound.started} started` : null) },
     { title: 'Mixer after the listener, s (median / most)', value: (run) => { const u = score(run, 'under'); return u ? `${u.lagMedianS} / ${u.lagMaxS}` : null; } },
