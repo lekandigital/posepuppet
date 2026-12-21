@@ -250,14 +250,18 @@ swell of 0.3 to 0.8 m in the bay and 1.1 to 1.6 m outside it; the default sea (B
   ripple's, taken over a third of a metre).
 
 **What is drawn** (`module.ts`; nothing of the ocean is edited). Spray: drops and a mist with them for each metre of
-water she wets, thrown out and up from where she touches and forward with half her speed, so that it streams aft of
-her and is down again within a second; one trail for a hull, one for each float; put where she is DRAWN (a part of a
-step ahead of the model). The wake: the ocean's own wake simulation follows one boat, the fleet's stand-in for the
+water she wets (twenty a metre at a full touch), thrown out and up from where she touches and forward with seven tenths
+of her speed, so that it streams aft of her and is gone in under half a second, within ten metres of where she
+touched; one trail for a hull, one for each float; put where she is DRAWN (a part of a step ahead of the model). How
+many drops, and how far forward, were set by looking from the chase camera, which looks along the whole plume from two
+metres over the water: left standing where she touched, the camera flew through it; at sixty a metre it was one solid
+white wedge at every firm touch; at twenty it is two streaked arms. The wake: the ocean's own wake simulation follows one boat, the fleet's stand-in for the
 craft in hand. While she is in the air this layer's system (order 37, after 04's has stilled the stand-in) puts it AT
 the contact (each wet trail in turn, a frame each), moving her way at seven metres a second (never her own speed),
 with the wash and strength scaled by how hard she touches; dry again it is stilled where she last touched with its
 pressure off, and what was made is left to spread and fade for half a minute. The figures were set by looking: at a
-boat's own figures nothing was left on the water at all, at six times the foam a solid white stripe.
+boat's own figures nothing was left on the water at all; at six times the foam a solid white stripe; at three and a
+half times, a thin streak from above but a solid white patch from the chase camera; it is 2.2 times.
 
 **What others can read.** `flight:skim { craft, on, kmh, seconds?, lostKmh? }` when she first touches and when she has
 been clear a third of a second (never an alighting or a take-off; 04's `stats` do not move). `state().flight.skim`
