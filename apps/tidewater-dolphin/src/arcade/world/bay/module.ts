@@ -135,9 +135,10 @@ export default defineModule({
 
     // ---- the animals that notice (they need the game's own wildlife, which exists by now)
     let life: BayLifeLike | null = null;
+    let lifeError = '';
     try {
       life = new BayLife(app, { sites, clock: k.clock, emit: (what: string, x: number, z: number) => k.bus.emit('world:appearance', { what, x: r1(x), z: r1(z) }) }) as unknown as BayLifeLike;
-    } catch (e) { console.warn('[bay] its animals were not set up', e); }
+    } catch (e) { lifeError = String(e && (e as Error).stack ? (e as Error).stack : e).slice(0, 400); console.warn('[bay] its animals were not set up', e); }
     k.bus.on('surge:tier', (d) => { if (life) life.setTier(d.tier); });
     // the humpback's day, by hand (?bayWhale=inshore|offshore); else 02's calendar says, below
     const whaleFlag = k.flags.get('bayWhale');
@@ -207,7 +208,7 @@ export default defineModule({
       lamp: lights.lamp, lanterns: lights.lanterns, weekMin: r1(arcade.progress.thisWeek().activeSec / 60),
       living: bw ? bw.living : 0, sites: Object.keys(sites).length, route: route ? route.legs.length : 0,
     }));
-    k.registry.state.add('bayLife', () => (life ? life.state() : null));
+    k.registry.state.add('bayLife', () => (life ? life.state() : lifeError ? { error: lifeError } : null));
     k.registry.state.add('bayMap', () => ({
       places: k.registry.places.list.map((p) => { const q = k.registry.places.pos(p); return { id: p.id, name: p.name, chapter: p.chapter ?? null, r: p.radius, x: q ? r1(q.x) : null, y: q ? r1(q.y) : null, z: q ? r1(q.z) : null, moves: !!p.follow }; }),
       sites, lamp, route, starts,

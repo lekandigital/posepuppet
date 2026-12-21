@@ -22,6 +22,9 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
+  // (what the page warned of: scenery that fails to build says so there and the game goes on)
+  const warnings = [];
+  page.on('console', (m) => { if ((m.type() === 'warning' || m.type() === 'error') && /\[bay\]|SceneryAdditions|\[arcade/.test(m.text())) warnings.push(m.text().slice(0, 400)); });
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 180000 });
   await page.waitForFunction('!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui)', null, { timeout: 20 * 60 * 1000, polling: 500 });
   await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 120000 }).catch(() => {});
@@ -52,6 +55,7 @@ try {
     };
   });
   data.errors = errors;
+  data.warnings = warnings;
   writeFileSync(resolve(out), JSON.stringify(data, null, 1));
   console.log(`[bay-dump] ${resolve(out)} · heliconias ${data.heliconias.length}, strelitzias ${data.strelitzias.length}${data.butterfly ? ' · butterfly at home ' + JSON.stringify(data.butterfly.home) : ''}${errors.length ? ' · page errors: ' + errors.length : ''}`);
 } catch (e) {
