@@ -154,7 +154,7 @@ const DIVER = function (s, t, mem, P, G) {
           { tag: 'dive on the wall\'s line', x: t2.x, z: t2.z, clear: 5, r: 3.5 },
           { tag: 'over the boulders', x: t3.x, z: t3.z, clear: 4.5, r: 3 },
           { tag: 'onto the run-in', x: pre.x, z: pre.z, clear: 4.5, r: 2.6 },
-          { tag: 'at the wall, at an angle', x: far.x, z: far.z, clear: 4.5, low: lo, r: 0.1, glance: true, press: G.seconds || 4, fast: G.pace === 'fast', pace, hand: G.hand || 'hold', d: V(d[0], d[1]), P: P0, limit: 20 },
+          { tag: 'at the wall, at an angle', x: far.x, z: far.z, clear: 4.5, low: lo, r: 0.1, glance: true, press: G.seconds || 4, fast: G.pace === 'fast', pace, hand: G.hand || 'hold', d: V(d[0], d[1]), P: P0, limit: 40 },
           // away: to open water on whichever side of the wall the press left it (a heading held at leg A beside its
           // doorway takes the dolphin through the doorway: it is then south of the wall), and on out past the ruin
           { tag: 'away to open water', pick: [nook, W(3.6, 6.5)], x: nook.x, z: nook.z, clear: lo + 0.3, r: 2.2, away: true, limit: 25 },
@@ -204,7 +204,7 @@ const DIVER = function (s, t, mem, P, G) {
   if (leg && leg.glance && !mem.g) mem.g = { t0: t, hist: [], met: null, slid: 0, along: 0, minSpeed: 99, minStone: 99, minBed: 99, minEye: 99, minBoom: 1, rise: 0, sink: 0, jump: 0, pressEnd: null, away: null, lastTouch: null, touches0: D.touches || 0 };
   if (mem.g && !mem.g.done) {
     const g = mem.g, h = g.hist;
-    h.push({ t, x: s.x, y: s.y, z: s.z, v: s.speed }); if (h.length > 40) h.shift();
+    h.push({ t, x: s.x, y: s.y, z: s.z, v: s.speed, st: typeof s.time === 'number' ? s.time : t }); if (h.length > 40) h.shift();
     const prev = h.length > 1 ? h[h.length - 2] : null, step = prev ? Math.hypot(s.x - prev.x, s.y - prev.y, s.z - prev.z) : 0;
     if (D.touching) g.lastTouch = { x: s.x, y: s.y, z: s.z, t };
     if (!g.met && (D.touches || 0) > g.touches0 && leg && leg.glance) {
@@ -234,8 +234,10 @@ const DIVER = function (s, t, mem, P, G) {
       if (typeof D.stone === 'number') g.minStone = Math.min(g.minStone, D.stone);
       if (typeof D.bodyBed === 'number') g.minBed = Math.min(g.minBed, D.bodyBed);
       if (D.cam) { g.minEye = Math.min(g.minEye, D.cam.eye); g.minBoom = Math.min(g.minBoom, D.cam.boom); }
-      // a jump: further in one look than the speed carries it in that time, with half as much again for a look that came late
-      if (prev) g.jump = Math.max(g.jump, step - Math.max(s.speed, prev.v) * (t - prev.t) * 1.5);
+      // a jump: further in one look than the speed carries it in the time the SIMULATION moved on by (a frame that
+      // came late catches up several steps at once: by the look's own clock that read as 0.45 m in 15 ms, in open
+      // water too; seen in the page on a loaded box, 2026-12-21), with a quarter as much again for rounding
+      if (prev) { const dts = (typeof s.time === 'number' ? s.time : t) - prev.st; if (dts > 0) g.jump = Math.max(g.jump, step - Math.max(s.speed, prev.v) * dts * 1.25 - 0.02); }
     }
     if (g.pressEnd && !g.away) {
       const from = g.lastTouch ? Math.hypot(s.x - g.lastTouch.x, s.y - g.lastTouch.y, s.z - g.lastTouch.z) : 99;
@@ -296,10 +298,11 @@ const DIVER = function (s, t, mem, P, G) {
         turn = wrap(Math.atan2(tx - s.x, tz - s.z) - s.yaw);
         mem.runIn = { off: +off.toFixed(2), toGo: +(-along).toFixed(1) };
         // Two piers three metres tall stand either side of the line seven to thirteen metres out: it comes in over
-        // them, unhurried, and goes down to the wall's middle height and up to its pace for the last nine metres
+        // them, unhurried, and goes down to the wall's middle height for the last nine metres (the first pier's corner is at
+        // ten and a half, a metre aside: sooner than that brushes it) and up to its pace (the burst from twelve: it takes room)
         const toGo = -along;
         leg.clear = toGo > 9 ? 4.5 : leg.low;
-        leg.settle = toGo > 9 || (toGo > 3 && (off > 0.7 || Math.abs(turn) > 0.5));
+        leg.settle = toGo > (leg.fast ? 12 : 9) || (toGo > 3 && (off > (leg.fast ? 1.2 : 0.7) || Math.abs(turn) > 0.5));
       }
     } else if (leg.press !== undefined) {
       // a negative: the input is held straight at the thing for a time, whatever happens

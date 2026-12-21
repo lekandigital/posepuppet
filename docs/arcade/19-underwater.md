@@ -397,14 +397,16 @@ of the leg (through the doorway, over the top, or through stone), the time to ge
 
 1. **A dolphin driven into the doorway at an angle stayed there for good.** With the heading 45
    degrees off the doorway's line the nose goes through and meets leg B, the chest is on one jamb, the
-   flukes on the other, the fin under the lintel. Of the 117 meetings an assist, 2 never got away in
-   Full Assist, 7 in Standard and 11 in Expert, with the turn tried both ways for ten seconds. The
-   cause was in `clearSolids`: a step that ended pinched was refused whole, and "whole" included the
-   bank. A dolphin turns by banking, so a body wedged while banked one way could never begin the turn
-   that would have taken it out.
+   flukes on the other, the fin under the lintel. With the turn for open water then tried patiently for
+   ten seconds (the short way; held up, three seconds the other way, turn about), on the original
+   island 0 of 117 meetings never got away in Full Assist, 1 in Standard and 5 in Expert; in Moanara 2,
+   3 and 3 of 72. (With a hand that gave up on a turn after one second: 2, 7 and 11 on the original
+   island.) The cause was in `clearSolids`: a step that ended pinched was refused whole, and "whole"
+   included the bank. A dolphin turns by banking, so a body wedged while banked one way could never
+   begin the turn that would have taken it out.
 2. **The way out of a pinch was a jump.** A pinched body was first backed out tail first by up to
-   0.4 m in ONE step (0.36 m measured: three hundredths of a second of travel at the burst's speed, in a
-   hundred-and-twentieth). In Moanara one case did that 346 times.
+   0.4 m in ONE step of a hundred-and-twentieth of a second: 0.36 m measured. In Moanara, Full Assist,
+   the sweep made 62 such steps.
 3. Nothing else: no body sphere was ever inside stone (3 cm of water was the least, of a 5 cm skin),
    nothing went through a leg except by its doorway or over its top, and nothing was thrown upward.
 
@@ -428,18 +430,20 @@ of the leg (through the doorway, over the top, or through stone), the time to ge
 while holding the position, which left the fin pinned under the lintel; and turning the body when its
 tail is what stone stops, which freed some cases and trapped others.
 
-| World, assist | Meetings | Never got away, before → after | Longest still while turning away | Least water to stone / bed | Largest step beyond its speed, before → after |
-|---|---|---|---|---|---|
-| Original island, Full | 117 | 2 → 0 | 9.8 → 0.3 s | 0.03 / 0.10 m | 0.36 → 0.05 m |
-| Original island, Standard | 117 | 7 → 0 | 9.8 → 0.5 s | 0.03 / 0.09 m | 0.36 → 0.16 m |
-| Original island, Expert | 117 | 11 → 0 | 9.8 → 1.7 s | 0.03 / 0.10 m | 0.01 → 0.07 m |
-| Moanara, Full | 72 | (not run before) → 0 | 1.0 s | 0.03 / 0.03 m | 0.09 m |
-| Moanara, Standard | 72 | → 0 | 0.5 s | 0.03 / 0.33 m | 0.05 m |
-| Moanara, Expert | 72 | → 0 | 0.5 s | 0.03 / 0.38 m | 0.04 m |
+The same sweep, with the same hand, on the simulation as it was (`7d4ba60`) and as it is:
 
-(The "before" figures of time and of getting away were taken with the sweep's first hand, which gave
-up on a turn after a second; the after figures with the hand as it is now. The count of cases stuck on
-the old simulation with today's hand is in the run folder's evidence.)
+| World, assist | Meetings | Never got away | Longest still while turning away | Largest step beyond its speed | One-step back-outs | Least water to stone / bed, now |
+|---|---|---|---|---|---|---|
+| Original island, Full | 117 | 0 → 0 | 0.3 → 0.3 s | 0.05 → 0.05 m | 0 → 0 | 0.03 / 0.10 m |
+| Original island, Standard | 117 | 1 → 0 | 9.0 → 0.5 s | 0.16 → 0.16 m | 0 → 0 | 0.03 / 0.09 m |
+| Original island, Expert | 117 | 5 → 0 | 9.0 → 1.7 s | 0.01 → 0.07 m | 0 → 0 | 0.03 / 0.10 m |
+| Moanara, Full | 72 | 2 → 0 | 10 → 1.0 s | 0.36 → 0.09 m | 62 → 0 | 0.03 / 0.03 m |
+| Moanara, Standard | 72 | 3 → 0 | 10 → 0.5 s | 0.34 → 0.05 m | 1 → 0 | 0.03 / 0.33 m |
+| Moanara, Expert | 72 | 3 → 0 | 10 → 0.5 s | 0.34 → 0.04 m | 1 → 0 | 0.03 / 0.38 m |
+
+(Every case, both ways: the run folder's `evidence/offline/sweep-*.txt`. In Full Assist on the original
+island the old simulation was already clear with a patient hand: the assist turns the nose along the
+wall when no turn is held.)
 
 ### 8.4 The route the browser plays
 
