@@ -35,6 +35,11 @@ export const TRACE_COLUMNS = [
   'bx0', 'bx1', 'by0', 'by1',          // her whole outline on the picture, -1..1 (beyond that is off it)
   'outF', 'outW', 'outT',              // points of her fuselage, wing and tail that are off the picture (or behind the camera)
   'seaH', 'floorUp',                   // the sea's height as the camera was given it; how far the camera was lifted to clear sea or ground, m
+  // ---- a skim (2026-12-20, skim.ts), as the flight model's last step of the frame had it
+  'clr', 'un',                         // her lowest hull point over the water under it, m (under nought: in it; 99: not looked at); the speed that point closes with the surface, along the surface's normal, m/s
+  'wload', 'wetT', 'vlost',            // the water's push in weights; seconds of the present contact; what its drag has taken from her speed, m/s
+  'open', 'gnd',                       // how far the hold-off is let go, 0..1; the ground assistance's share, 0..1
+  'wake', 'dmg', 'seaN',               // 1 while the wake is being fed at a contact; her airframe's damage, 0..1; readings of the sea near her that the last answer used
 ] as const;
 export type TraceColumn = (typeof TRACE_COLUMNS)[number];
 

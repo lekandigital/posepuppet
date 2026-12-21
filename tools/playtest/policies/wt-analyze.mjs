@@ -168,6 +168,42 @@ export function summarize(trace, { real = false } = {}) {
   }
   const dms = (k) => delays.map((d) => d[k] && d[k].ms).filter((x) => typeof x === 'number');
 
+  // ---- a skim (the columns of 2026-12-20): every contact with the water while she flew on, what it did to her, and
+  // what 04's mode did meanwhile. (A row is the flight model's last step of the frame: a touch of one step between two
+  // frames shows in `wetT` of the next row, not as a row of its own.)
+  let skim = null;
+  if (C.clr !== undefined) {
+    const contacts = []; let cur = null, lowDry = 99, lowDryFrames = 0, openLow = 0, low = 0, dmg = 0, seaN = [], groundWet = 0, wakeFrames = 0;
+    const modes = [];
+    for (let i = 0; i < n; i++) {
+      const air = g(i, 'air') === 1, wl = g(i, 'wload'), clr = g(i, 'clr'), wetT = g(i, 'wetT');
+      if (i && g(i, 'air') !== g(i - 1, 'air')) modes.push({ t: r(g(i, 't'), 2), to: air ? 'air' : 'water', kmh: r(g(i, 'V') * 3.6, 0), after: nearMark(i) });
+      dmg = Math.max(dmg, g(i, 'dmg'));
+      if (air && clr < 90 && clr < 8) { low++; openLow += g(i, 'open') > 0.5 ? 1 : 0; seaN.push(g(i, 'seaN')); }
+      const wet = air && (wl > 0 || (wetT > 0 && clr < 0.05));
+      if (wet) {
+        if (!cur) { cur = { t: r(g(i, 't'), 2), after: nearMark(i), kmhIn: r(g(Math.max(0, i - 1), 'V') * 3.6, 1), sinkIn: r(-(g(i, 'sy') - g(Math.max(0, i - 1), 'sy')) / Math.max(g(i, 'dt'), 1e-4), 2), closingIn: r(g(i, 'un'), 2), most: 0, lowest: 99, peakG: 0, frames: 0, ground: 0, wake: 0, lost: 0, seconds: 0 }; contacts.push(cur); }
+        cur.frames++; cur.most = Math.max(cur.most, wl); cur.lowest = Math.min(cur.lowest, clr); cur.peakG = Math.max(cur.peakG, g(i, 'n')); cur.lost = Math.max(cur.lost, g(i, 'vlost') * 3.6); cur.seconds = Math.max(cur.seconds, wetT);
+        if (g(i, 'lim') === 3) { cur.ground++; groundWet++; }
+        if (g(i, 'wake') === 1) { cur.wake++; wakeFrames++; }
+        cur.kmhOut = r(g(i, 'V') * 3.6, 1); cur.until = r(g(i, 't'), 2);
+      } else {
+        if (cur && wetT <= 0) cur = null;
+        if (air && clr < 90 && clr < 1) { lowDryFrames++; lowDry = Math.min(lowDry, clr); }
+      }
+    }
+    for (const c of contacts) { c.most = r(c.most, 3); c.lowest = r(c.lowest, 3); c.peakG = r(c.peakG, 2); c.lost = r(c.lost, 2); c.seconds = r(c.seconds, 2); }
+    const sorted = [...seaN].sort((a, b) => a - b);
+    skim = {
+      contacts: contacts.length, wetFrames: contacts.reduce((a, c) => a + c.frames, 0), longestS: Math.max(0, ...contacts.map((c) => c.seconds)),
+      mostWeights: Math.max(0, ...contacts.map((c) => c.most)), peakG: Math.max(0, ...contacts.map((c) => c.peakG)), deepestM: r(-Math.min(0, ...contacts.map((c) => c.lowest)), 3),
+      lostToWaterKmhMost: Math.max(0, ...contacts.map((c) => c.lost)), framesWithWakeFed: wakeFrames, framesGroundLimitedWhileWet: groundWet,
+      dryUnderOneMetre: { frames: lowDryFrames, lowestM: lowDryFrames ? r(lowDry, 3) : null },
+      holdOffLetGoShareUnder8m: low ? r(openLow / low, 2) : null, seaReadingsUsedMedian: sorted.length ? sorted[Math.floor(sorted.length / 2)] : null,
+      damageMost: r(dmg, 3), modeChanges: modes, each: contacts.slice(0, 60),
+    };
+  }
+
   return {
     frames: n, seconds: r(g(n - 1, 't'), 1),
     interval: { what: real ? 'real frame intervals, ms' : 'the time steps given, ms (a virtual clock: not a frame rate)', p50: r(pct(iv, 0.5), 2), p95: r(pct(iv, 0.95), 2), p99: r(pct(iv, 0.99), 2), longest: r(Math.max(...iv), 2), over25ms: iv.filter((x) => x > 25).length, over50ms: iv.filter((x) => x > 50).length },
@@ -178,6 +214,7 @@ export function summarize(trace, { real = false } = {}) {
     outline, cameraLifted: { frames: lifted, mostM: r(liftMax, 2) },
     marks: { what: 'her nose\'s cross against the camera that drew each frame, worked out again from the row: the largest difference, in half-pictures', framesChecked: markFrames, largest: r(markErr, 5), pictureShape: r(aspect, 3) },
     freeLook: { framesHeld: lookFrames, aimMovedWhileHeldRad: r(aimMoved, 6), aimMovedAtPressOrReleaseRad: r(edge, 6), edges: lookEdges },
+    ...(skim ? { skim } : {}),
     inputDelay: { movements: delays.length, aimMs: { p50: r(med(dms('aim')), 1), worst: r(Math.max(0, ...dms('aim')), 1) }, surfaceMs: { p50: r(med(dms('surface')), 1), worst: r(Math.max(0, ...dms('surface')), 1) }, drawnAttitudeMs: { p50: r(med(dms('drawnAttitude')), 1), worst: r(Math.max(0, ...dms('drawnAttitude')), 1) }, each: delays.slice(0, 24) },
   };
 }

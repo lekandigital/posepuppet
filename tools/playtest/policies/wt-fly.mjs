@@ -339,14 +339,25 @@ try {
 
   s = await st();
   const log = await page.evaluate(() => window.__WT);
-  const bus = await page.evaluate(() => (window.__ARCADE.state(['bus']).bus || []).map((e) => `${e.type}${e.data && e.data.what ? ':' + e.data.what : ''}`));
+  const busEv = await page.evaluate(() => (window.__ARCADE.state(['bus']).bus || []).map((e) => ({ type: e.type, data: e.data || null })));
+  const bus = busEv.map((e) => `${e.type}${e.data && e.data.what ? ':' + e.data.what : ''}`);
   const air = log.filter((x) => x.mode === 'air');
   // the arrival (the pieces that come back onto the water): how fast she was sinking in her last tenth of a second in
-  // the air, and whether it cost her anything (04 judges the touchdown; a hard one is on her damage account)
+  // the air, and whether it was hard. 04 judges the touchdown: its `craft:alight` event says `hard`, and it counts a
+  // firm one. Either of those, or anything on her damage account, makes the arrival hard here (until 2026-12-20 only
+  // the damage account was read: 09's lab pointed that out, and Arcade's damage rules need not charge a firm arrival).
   const alit = s.c.mode === 'water' && air.length > 0 && profile === 'mouseAim';
-  const arrival = alit ? { sinkMs: Math.round(-air[air.length - 1].vs * 10) / 10, kmh: air[air.length - 1].kmh, hard: !!(s.f.damage && (s.f.damage.airframe > 0 || s.f.damage.engine > 0)), firmCountedBy04: s.c.stats ? s.c.stats.firm : null } : null;
+  const alights = busEv.filter((e) => e.type === 'craft:alight'), lastAlight = alights.length ? alights[alights.length - 1].data : null;
+  const firm = s.c.stats ? s.c.stats.firm : null, damaged = !!(s.f.damage && (s.f.damage.airframe > 0 || s.f.damage.engine > 0));
+  const arrival = alit ? { sinkMs: Math.round(-air[air.length - 1].vs * 10) / 10, kmh: air[air.length - 1].kmh, hard: !!(lastAlight && lastAlight.hard) || (firm || 0) > 0 || damaged, hardBy: { alightEvent: lastAlight ? !!lastAlight.hard : null, firmCountedBy04: firm, damage: damaged }, firmCountedBy04: firm } : null;
   if (arrival) note(`arrival: sinking ${arrival.sinkMs} m/s at ${arrival.kmh} km/h, hard=${arrival.hard}`);
-  result = { ...result, arrival, ok: errors.length === 0 && !(arrival && arrival.hard), end: { mode: s.c.mode, kmh: s.c.kmh, height: s.c.height, phase: s.c.phase }, samples: log.length, seconds: log.length ? log[log.length - 1].t : 0,
+  // a landing pass (the sortie): a take-off witnessed in the samples (on the water, then in the air), a flight that
+  // lasted, a return that 04 announced, an arrival on record, and that arrival not hard
+  const firstAir = log.findIndex((x) => x.mode === 'air');
+  const landing = piece === 'sortie' ? { takeoffWitnessed: firstAir > 0 && log.slice(0, firstAir).some((x) => x.mode === 'water'), takeoffOnBus: bus.some((e) => e.startsWith('craft:takeoff')), secondsInAir: Math.round(air.length / 10), alightOnBus: alights.length > 0, arrivalOnRecord: !!arrival, hard: arrival ? arrival.hard : null } : null;
+  const landed = !landing || (landing.takeoffWitnessed && landing.secondsInAir >= 30 && landing.alightOnBus && landing.arrivalOnRecord && landing.hard === false);
+  if (landing) note(`landing pass: ${JSON.stringify(landing)} -> ${landed}`);
+  result = { ...result, arrival, landing, ok: errors.length === 0 && !(arrival && arrival.hard) && landed, end: { mode: s.c.mode, kmh: s.c.kmh, height: s.c.height, phase: s.c.phase }, samples: log.length, seconds: log.length ? log[log.length - 1].t : 0,
     flown: { secondsInAir: Math.round(air.length / 10), topKmh: Math.max(0, ...air.map((x) => x.kmh)), topM: Math.max(0, ...air.map((x) => x.h)), gMax: Math.max(0, ...air.map((x) => x.g || 0)), gMin: Math.min(9, ...air.map((x) => (x.g === undefined ? 9 : x.g))), bankMaxDeg: Math.round(Math.max(0, ...air.map((x) => Math.abs(x.phi || 0))) / DEG), alphaMaxDeg: Math.round((Math.max(0, ...air.map((x) => x.alpha || 0)) / DEG) * 10) / 10 },
     mishaps: bus.filter((e) => e.includes('mishap')).length, busTail: bus.slice(-12), errors, missing, notes };
   writeFileSync(`${out}/samples.json`, JSON.stringify(log));

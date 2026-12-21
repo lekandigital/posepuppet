@@ -69,6 +69,13 @@ on one build, and how a person can feel any one change by itself.
 | **A climb** | Held on a ring 45 degrees up at full power the M.33 kept her nose there while her speed fell to 0.81 of her stalling speed, then nodded 11 degrees every 18 seconds for as long as the ring was left (31 degrees in Realistic; the racers 42 to 45, down to 0.64 of their stalling speed) | The Instructor brought her NOSE onto the ring whatever her speed, until her wing gave out; nothing asked whether the climb could be held | The ring is flown no higher than her nose can be held without losing speed: the path she can hold now (thrust less drag against her weight) plus her angle of attack, plus slack for speed in hand above 1.2 times her stalling speed. She settles to a steady climb at 1.18 of it (M.33 Arcade: 17.3 m/s, against 12.9 on average before), with no nod. A closed throttle with the ring left high is a steady glide. A climb she can sustain is flown to the last digit as before; a ring the hand is carrying over the top is not held back | `flyWithout=climb` |
 | **Shadows** | Her own shadows flashed every other frame. Eight frames running at 65 m/s in the close view: the port float's brightness read 39 56 37 57 40 61 45 64 | The engine redraws its nearest shadow map every frame, the next every 2nd and the far one every 4th (`periods`, vendored `Shadows.js`; splits at 10, 60, 400 m). She moves over a metre a frame, 14 m from the camera on the boundary of the first two, so every other frame she was shaded from a map drawn with her a frame behind | While an aircraft is the craft in hand and faster than 10 m/s every map is redrawn every frame; slower than 6, moored, wrecked or left, the engine's own periods are put back. 38 36 37 39 41 43 45 42. No vendored file is edited | `flyWithout=shadows` |
 
+**A fault of the follow-up's own, found by its trace and fixed (`074caf5`).** `f74cef0` kept the
+picture's edge for her in every outside view. On the final build the look piece pressed V in mid orbit:
+as the camera came out of the cockpit through her, her outline was larger than the picture, "too large,
+so centre her" applied, and the view was thrown 50 degrees down for one frame. The edge is now not kept
+while a change of view is being blended, an outline larger than the picture turns nothing, and the turn
+fades out as any point of her comes within 0.4 of a span of the lens.
+
 The one-variable test for the shadows: the same eight frames with `window.__app.shadows.periods = [1, 1, 1]`
 set in the page and nothing else changed read 38 36 37 39 41 43 45 43 on the Mac (Metal), and on the box
 (AMD) 41 59 41 61 46 64 43 59 as the engine is against 42 47 52 50 48 48 48 48. It is where her wing's
@@ -106,18 +113,21 @@ was) and `KEEP_SPEED` in `flyer.ts` the one for the climb.
 **1. Proven without a screen (Node, on the Mac).** The nine mechanical steps of `tools/arcade/check.sh`,
 run directly (the script removes its own log folder on success; the direct steps keep theirs): types;
 unit 101; controls 99; arcade, every area; golden signals 23 of 23 byte-identical; kick v2; local assets;
-the flag list (29); the harness parses. The flight area is 364 checks in 11 files (279 in 8 on
-2026-12-09); 04's own seaplane checks are 312 in 8, unchanged.
+the flag list (29); the harness parses. Run at `da565ee` and again at the final tip `074caf5` (arcade
+857 checks in 30 files; the logs of both are kept beside the report). The flight area is 366 checks in
+11 files (279 in 8 on 2026-12-09); 04's own seaplane checks are 312 in 8, unchanged.
 
 - `flight/draw.ts` (11): 12.5 ms frames, mixed frames and a clock 0.1 % off, drawn at the model's last
   step (two speeds, one twice the other) and carried on between steps (even to fourteen places); never
   behind the model and never more than one step ahead; a hand-over's step of 20 cm eased to under 3 cm
   a frame, the same at 30, 60 and 120 frames a second; a step of sixty metres is not eased.
-- `flight/camera.ts` (38, was 24): the traced take-off (ring 32 degrees up on the water: her whole
+- `flight/camera.ts` (40, was 24): the traced take-off (ring 32 degrees up on the water: her whole
   outline on the picture, the ring still above her); level at height nothing is turned; no corner where
   the turn begins; a reading of the sea 47 cm higher moves a camera on its floor 9 cm a frame, not 66;
   free look round past astern, back the short way, pressed again in mid return; a change of view in mid
-  orbit; a cliff that closes on the boom draws the camera in by centimetres.
+  orbit (and the picture's edge NOT kept for her while that change carries the camera past her, nor when
+  her outline is larger than the picture); a cliff that closes on the boom draws the camera in by
+  centimetres.
 - `flight/controls.ts` (41, was 36): the aim gets exactly the counts made for it with smoothing on; an
   unlocked pointer moves neither aim nor view; free look on a player's own key.
 - `flight/polish.ts` (48, new): the dive, the turn and the climb, each flown as it was and as it is, in

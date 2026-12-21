@@ -159,6 +159,9 @@ const _vb = v3(), _f = v3(), _t = v3(), _x = v3(), _y = v3(), _z = v3(), _va = v
 const _hpb = { psi: 0, theta: 0, phi: 0 };
 
 export interface AirEnv { wind: { x: number; z: number }; /** rising or sinking air, m/s (rough air) */ up?: number }
+/** a force from outside the air and the engine (the water, in a skim: skim.ts): N in the world, and its moment about her
+ *  reference point in her own axes, N m (X, Y, Z as vec.ts has them) */
+export interface Push { x: number; y: number; z: number; tx: number; ty: number; tz: number }
 
 /** Close to the surface a wing's downwash is cut off and it drags less for the same lift. The share of the drag due to
  *  lift that is left at a height (wing above the surface, in spans): about 0.99 at one span, 0.80 at a quarter, 0.51 at
@@ -170,7 +173,7 @@ export function groundEffect(heightOverSpan: number): number {
 
 /** One step of the airborne aircraft. `power` is the engine's delivered power 0..1 (04's engineStep owns it);
  *  `height` is how far her reference point is above the sea or the ground (for the wing's ground effect). */
-export function airStep(a: Airframe, H: Handling, T: Tune, s: AirState, u: Surfaces, power: number, env: AirEnv, dt: number, height = 1e3): void {
+export function airStep(a: Airframe, H: Handling, T: Tune, s: AirState, u: Surfaces, power: number, env: AirEnv, dt: number, height = 1e3, push: Push | null = null): void {
   const A = aero(a), m = a.massKg, S = a.wingArea, b = a.span, c = S / b;
   // ---- the surfaces follow the stick
   const rate = H.surfaceRate * T.control * dt;
@@ -207,6 +210,7 @@ export function airStep(a: Airframe, H: Handling, T: Tune, s: AirState, u: Surfa
   _f.x = -D * ivx + L * lx - Y * _x.x + thr * _z.x;
   _f.y = -D * ivy + L * ly - Y * _x.y + thr * _z.y - m * G0;
   _f.z = -D * ivz + L * lz - Y * _x.z + thr * _z.z;
+  if (push) { _f.x += push.x; _f.y += push.y; _f.z += push.z; }
 
   // ---- moments (roll L' right wing down +, pitch M nose up +, yaw N nose right +)
   const Ix = m * H.kPitch * H.kPitch, Iy = m * H.kYaw * H.kYaw, Iz = m * H.kRoll * H.kRoll; // about body X (pitch), Y (yaw), Z (roll)
@@ -234,6 +238,7 @@ export function airStep(a: Airframe, H: Handling, T: Tune, s: AirState, u: Surfa
   const Ny = qS * b * (H.cnBeta * (1 - 0.6 * dep) * beta + H.cnr * (1 - 0.5 * dep) * rh + cnDr * s.dr + H.cnDa * s.da - 0.03 * ph);
   // body torque: X = -M, Y = -N, Z = L'
   _t.x = -Mp; _t.y = -Ny; _t.z = Lr;
+  if (push) { _t.x += push.tx; _t.y += push.ty; _t.z += push.tz; }
 
   // ---- integrate (semi-implicit: rates first, then attitude and position with the new rates)
   const wx = s.w.x, wy = s.w.y, wz = s.w.z;

@@ -30,7 +30,7 @@ interface Plane {
   s: { x: number; y: number; z: number; chi: number; v: number; mode: 'water' | 'air'; airspeed: number };
   model: unknown; holder: unknown;
   /** the sortie (Sortie.ts): told when a lap is being timed, so that it does not advise easing the throttle */
-  core: { racing: boolean; yieldMark: boolean };
+  core: { racing: boolean; yieldMark: boolean; touching?: boolean };
 }
 
 // the course of the world in play: the original island's until install() has seen which world the app built
@@ -238,7 +238,8 @@ export default defineModule({
           for (let i = 0, n = Math.round((course.line.b.z - course.line.a.z) / 400); i <= n; i++) k.markers.set({ id: `fly:line:${i}`, kind: 'pylon', x: course.line.a.x, y: 0, z: course.line.a.z + i * 400, scale: LINE_SCALE });
         }
         const s = c.s, st = H.run.state;
-        if (!f.paused) for (const e of H.run.update(f.dt, s, s.mode === 'air', c.wreck <= 0)) onLapEvent(e, c);
+        // (18-flight: a skim wets her floats without bringing her out of the air, and the course's rule is about the floats)
+        if (!f.paused) for (const e of H.run.update(f.dt, s, s.mode === 'air' && !c.core.touching, c.wreck <= 0)) onLapEvent(e, c);
         c.core.racing = st.running;
         // ---- on a lap: the clock, the next mark to steer by, the ghost
         if (st.running) {

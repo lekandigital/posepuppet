@@ -45,10 +45,12 @@ export function aim(r: Rig, psi: number, elev: number): void {
   a.x = Math.sin(psi) * c; a.y = Math.sin(elev); a.z = Math.cos(psi) * c;
 }
 
-/** step the game for `seconds` at 60 frames a second; `each` runs before every frame and may end the run by returning true */
-export function fly(r: Rig, seconds: number, each?: (r: Rig, dt: number) => boolean | void): void {
-  const dt = 1 / 60, n = Math.round(seconds / dt);
-  for (let i = 0; i < n; i++) {
+/** step the game for `seconds` at 60 frames a second (or at `rate` frames a second; or in frames whose lengths `rate`
+ *  gives one by one); `each` runs before every frame and may end the run by returning true */
+export function fly(r: Rig, seconds: number, each?: (r: Rig, dt: number) => boolean | void, rate: number | ((i: number) => number) = 60): void {
+  const end = r.t + seconds;
+  for (let i = 0; r.t < end - 1e-9; i++) {
+    const dt = typeof rate === 'function' ? rate(i) : 1 / rate;
     if (each && each(r, dt) === true) return;
     r.sortie.pilot.lever = r.flyer.cmd.throttle;
     r.flyer.cmd.aimIdle += dt;
