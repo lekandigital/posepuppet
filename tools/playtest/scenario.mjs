@@ -144,9 +144,15 @@ const R = results.map((x) => {
   // a script's own result (18's wt-fly.mjs): an arrival the game judged hard is a failure whatever `ok` says
   if (run && run.arrival && run.arrival.hard === true && cls === 'pass') { cls = 'fail'; passed = false; }
   if (cls !== 'pass' && passed === true) passed = false;
+  // A CONTROL (2026-12-21): a step that is there to show the OLD behaviour beside the new (the same route with the new
+  // layer switched off). It is expected to end as `control.expect` says (a failure, usually). When it does, it is
+  // neither a failure nor a pass of anything, and is counted as neither; when it does not, the comparison shows
+  // nothing and the table is unsettled. A control is never a positive test of the feature.
+  let control = null;
+  if (x.step.control && run) { const want = x.step.control.expect ?? 'fail'; control = { want, got: cls, as: x.step.control.says ?? 'the old behaviour' }; cls = cls === want ? 'control' : 'control-unexpected'; }
   let expect = null;
   if (run && x.step.expect) { try { expect = x.step.expect(run, lab, { dir: x.dir, read: (name) => read(resolve(x.dir, name)) }); } catch (e) { expect = { ok: false, text: `the step's own check threw: ${String(e.message || e)}` }; } }
-  return { id: x.step.id, step: x.step, state: x.state, why: x.why ?? (run && run.class && run.class !== 'pass' && run.class !== 'fail' ? run.outcome : null), run, lab, verdict, passed, cls, expect, dir: x.dir ?? null, folder: x.folder ?? null, earlier: x.earlier ?? [] };
+  return { control, id: x.step.id, step: x.step, state: x.state, why: x.why ?? (run && run.class && run.class !== 'pass' && run.class !== 'fail' ? run.outcome : null), run, lab, verdict, passed, cls, expect, dir: x.dir ?? null, folder: x.folder ?? null, earlier: x.earlier ?? [] };
 });
 const byId = Object.fromEntries(R.map((x) => [x.id, x]));
 let checks = [];
@@ -163,7 +169,7 @@ if (servedAll) M.push(`- Build served, checked before the first step: ${servedLi
 M.push(`- ${R.filter((x) => x.run).length} of ${R.length} steps have a result; ${R.filter((x) => x.state === 'not run').length} could not be run${scale < 1 ? ` · every step shortened to ${Math.round(scale * 100)} % of its length` : ''}`, '');
 M.push(`| Step | Policy | Persona | Result | Played s | ${cols.map((c) => c.title).join(' | ')}${cols.length ? ' | ' : ''}Warning signs | Frames a second | Build served |`);
 M.push(`|---|---|---|---|---|${cols.map(() => '---|').join('')}---|---|---|`);
-const RESULT = { pass: 'PASS', fail: '**FAIL**', harness: '**harness failed**', environment: 'not played: environment', unavailable: 'not in this build', inconclusive: 'inconclusive' };
+const RESULT = { pass: 'PASS', fail: '**FAIL**', harness: '**harness failed**', environment: 'not played: environment', unavailable: 'not in this build', inconclusive: 'inconclusive', control: 'control: behaved as the old build does (not a test of the new)', 'control-unexpected': '**control did NOT behave as the old build does**' };
 const servedCell = (x) => (!x.run ? '—' : !x.run.served && servedAll && x.step.script ? (servedAll.verified ? `verified ${servedAll.sha} (for the table)` : '**NOT the meant build**') : `${x.run.served ? (x.run.served.verified ? `verified ${x.run.served.sha}` : '**NOT the meant build**') : 'not checked'}${x.run.footage ? ` · video ${x.run.footage.verdict === 'agrees' ? 'agrees with the record' : `**${x.run.footage.verdict}**`}` : ''}`);
 for (const x of R) {
   const res = x.state === 'not run' && x.cls === 'unavailable' ? 'not in this tree' : x.state === 'not run' ? 'not run' : RESULT[x.cls] ?? x.cls;
@@ -183,7 +189,9 @@ const warned = R.filter((x) => x.lab && x.lab.warnings.length);
 if (warned.length) { M.push('## Warning signs raised'); for (const x of warned) for (const w of x.lab.warnings) M.push(`- ${x.id}: ${w.text} _(${w.question})_`); M.push(''); }
 const notRun = R.filter((x) => x.state === 'not run' || x.state === 'failed to run');
 if (notRun.length) { M.push('## What could not be run, and why'); for (const x of notRun) M.push(`- ${x.id} (${x.step.script ?? x.step.policy}${x.step.persona ? ` as ${x.step.persona}` : ''}): ${x.why}`); M.push(''); }
-const unsettled = R.filter((x) => x.run && !['pass', 'fail'].includes(x.cls));
+const unsettled = R.filter((x) => x.run && !['pass', 'fail', 'control'].includes(x.cls));
+const controls = R.filter((x) => x.control);
+if (controls.length) { M.push('## Controls (the old behaviour, shown beside the new; never counted as a pass or a failure of the feature)'); for (const x of controls) M.push(`- ${x.id}: ${x.control.as}: expected "${x.control.want}", got "${x.control.got}"${x.cls === 'control' ? '' : ' — **the comparison shows nothing**'}: ${String(x.run.outcome ?? x.verdict ?? '').slice(0, 200)}`); M.push(''); }
 if (unsettled.length) { M.push('## Neither a pass nor a failure'); for (const x of unsettled) M.push(`- ${x.id}: ${x.cls}: ${x.run.outcome ?? x.verdict ?? 'no verdict'}`); M.push(''); }
 const falseOk = R.filter((x) => x.run && x.run.required && x.run.required.some((q) => !q.met));
 if (falseOk.length) { M.push('## Required facts the game\'s own bus did not show'); for (const x of falseOk) for (const q of x.run.required.filter((r) => !r.met)) M.push(`- ${x.id}: ${q.fact}: ${q.why}`); M.push(''); }
@@ -196,14 +204,14 @@ M.push('_A PASS here means synthetic players did these things and the numbers ar
 const nth = (() => { if (!existsSync(resolve(outDir, 'SCENARIO.md'))) return ''; for (let n = 2; ; n++) if (!existsSync(resolve(outDir, `SCENARIO-${n}.md`))) return `-${n}`; })();
 writeFileSync(resolve(outDir, `SCENARIO${nth}.md`), M.join('\n') + '\n', { flag: 'wx' });
 const failedSteps = R.filter((x) => x.cls === 'fail' || x.cls === 'harness' || (x.expect && !x.expect.ok));
-const inconclusive = R.filter((x) => !failedSteps.includes(x) && x.cls !== 'pass');
+const inconclusive = R.filter((x) => !failedSteps.includes(x) && x.cls !== 'pass' && x.cls !== 'control');
 const failedChecks = checks.filter((c) => c.ok === false);
 const summary = { scenario: name, title: scen.title, where, tree, served: servedAll ? { verified: servedAll.verified, sha: servedAll.sha, expected: servedAll.expected, checked: servedAll.checked, game: servedAll.game } : null, at: new Date().toISOString(), steps: R.map((x) => ({ id: x.id, policy: x.step.policy ?? x.step.script, persona: x.run && x.run.persona ? x.run.persona.spec : x.step.persona ?? null, state: x.state, class: x.cls, folder: x.folder, why: x.why, verdict: x.verdict, passed: x.passed, expect: x.expect, repro: x.run ? x.run.repro ?? null : null, served: x.run && x.run.served ? { verified: x.run.served.verified, sha: x.run.served.sha } : null, source: x.run ? x.run.source ?? null : null, warnings: x.lab ? x.lab.warnings.map((w) => w.text) : [], playedS: x.run && x.run.analysis ? x.run.analysis.durationS : null, fps: x.run && x.run.analysis && x.run.analysis.frame ? x.run.analysis.frame.fps : null, pressure: x.run ? x.run.pressure ?? [] : [], columns: Object.fromEntries(cols.map((c) => [c.title, cell(c.value, x)])) })), checks,
   ok: failedSteps.length === 0 && failedChecks.length === 0 && inconclusive.length === 0, failed: failedSteps.length, inconclusive: inconclusive.length, played: R.filter((x) => x.run).length, notRun: notRun.length };
 writeFileSync(resolve(outDir, `scenario${nth}.json`), JSON.stringify(summary, null, 1), { flag: 'wx' });
 
 console.log(`\n${scen.title}: ${summary.played} of ${R.length} steps played${notRun.length ? `, ${notRun.length} not run` : ''} · ${failedSteps.length} failed · ${failedChecks.length} of ${checks.length} scenario checks failed · ${R.reduce((n, x) => n + (x.lab ? x.lab.warnings.length : 0), 0)} warning signs`);
-for (const x of R) console.log(`  ${(x.state === 'not run' ? 'not run' : x.cls === 'pass' ? 'PASS' : x.cls === 'fail' ? 'FAIL' : x.cls === 'harness' ? 'ERROR' : x.cls).padEnd(12)} ${x.id}${x.cls !== 'pass' && x.cls !== 'fail' && x.why ? `: ${String(x.why).slice(0, 160)}` : ''}`);
+for (const x of R) console.log(`  ${(x.state === 'not run' ? 'not run' : x.cls === 'pass' ? 'PASS' : x.cls === 'fail' ? 'FAIL' : x.cls === 'harness' ? 'ERROR' : x.cls === 'control' ? 'control' : x.cls).padEnd(12)} ${x.id}${x.cls !== 'pass' && x.cls !== 'fail' && x.why ? `: ${String(x.why).slice(0, 160)}` : ''}`);
 for (const c of checks) console.log(`  ${c.ok === true ? 'yes' : c.ok === false ? 'NO ' : '?  '}      ${c.text}`);
 console.log(`  ${resolve(outDir, `SCENARIO${nth}.md`)}`);
 // 0 everything passed · 1 something failed · 4 nothing failed but something is not settled (never reported as a pass)
