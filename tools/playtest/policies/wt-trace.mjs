@@ -317,12 +317,13 @@ function program(H, cfg) {
         F.set({ profile: 'direct' });
         begin('direct' + cfg.kmh[0], { kmh: cfg.kmh[0], height: 1.5 });
         yield* H.wait(0.3);
-        // (direct controls: the up arrow is stick forward, the down arrow stick back; tapped to keep a sink of about half a metre a second until she touches)
+        // (direct controls: the up arrow is stick forward, the down arrow stick back. A key is the whole stick, so it is tapped: one
+        // frame in eight, to keep a sink of about half a metre a second until she touches. Held, it dives her in, as it would anyone)
         const dEnd = W2.t + 20; let touchedD = false;
-        while (W2.t < dEnd && st().c.mode === 'air') { const sink = -fl.air.v.y, wet = wetNow(); if (wet) touchedD = true; H.key('ArrowUp', !wet && sink < 0.4); H.key('ArrowDown', !wet && sink > 0.8); watch(); if (touchedD && fl.skim.wetT > 1.5) break; yield; }
+        while (W2.t < dEnd && st().c.mode === 'air') { const sink = -fl.air.v.y, wet = wetNow(), beat = Math.round(W2.t * 60) % 8 === 0; if (wet) touchedD = true; H.key('ArrowUp', !wet && beat && sink < 0.3); H.key('ArrowDown', !wet && beat && sink > 0.7); watch(); if (touchedD && (fl.skim.wetT > 0.6 || fl.skim.contacts >= 3)) break; yield; }
         H.key('ArrowDown', false); H.key('ArrowUp', false);
         snap(touchedD ? 'direct:touch' : 'direct:none'); yield* H.still('direct');
-        H.key('ArrowDown', true); yield* H.wait(0.5); H.key('ArrowDown', false); yield* H.wait(2); snap('direct:away');
+        H.key('ArrowDown', true); yield* H.wait(0.1); H.key('ArrowDown', false); yield* H.wait(2); snap('direct:away');
         end();
         F.set({ profile: 'mouseAim' });
       }
