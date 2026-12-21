@@ -215,19 +215,34 @@ held upright: the artboard is fitted and becomes small.
 
 ## Performance
 
-Measured on the Mac (Apple M5, Metal, 1280 by 720, the machine alone, nothing captured),
-`ui/checks/frames.mjs`, 2026-12-20, before Astra Reference existed:
+`ui/checks/frames.mjs` (a measurement: it takes the machine alone under the kernel's measure lock,
+captures no picture, and records the time between animation frames for eight seconds in each state).
+1280 by 720, the real game, 2026-12-21 at `51cf9bf`.
 
-| State | Original | Astra | Enhanced |
-|---|---|---|---|
-| At play, the corner only | 60.1 fps, p99 16.8 ms | 60.1, 16.8 | 60.1, 16.8 |
-| Settings sheet open | 60.1, 16.8 | 60.1, 16.8 | 60.1, 16.8 |
-| Today open | 60.1, 16.8 | 60.1, 16.8 | 59.9, 16.8 (one frame of 50 ms) |
+On the Mac (Apple M5, Metal), the display's rate being 60:
 
-All three hold the display's 60. With the cap lifted the median frame was about 3 to 5 ms in
-Original and 6 to 8 ms with the glass pass, which puts the pass at very roughly 2 to 4 ms; that
-run was noisy and is an estimate only. The glass pass's own script time is 0.2 to 0.3 ms a frame.
-Astra Reference draws more panes and four stages; it has not been timed (see below).
+| State | Original | Astra | Enhanced | Astra Reference |
+|---|---|---|---|---|
+| At play, the corner only | 60.1 fps, p99 16.8 ms | 60.1, 16.8 | 60.1, 16.8 | 60.1, 16.8 (4 passes, 2 panes, script 0.11 ms) |
+| Settings open | 60.1, 16.8 | 60.1, 16.8 | 60.1, 16.8 | 60.3, 16.8 (11 passes, 17 panes, 0.15 ms) |
+| Today open | 60.1, 16.8 | 60.1, 16.8 | 60.1, 16.8 | 60.3, 16.8 (11 passes, 24 panes, 0.17 ms) |
+
+All four hold the display's 60 there. What is left under the cap was measured only for the first
+three styles, before Astra Reference existed (about 2 to 4 ms for the glass pass, a noisy estimate);
+it has not been measured again.
+
+On the box (AMD, headless, Vulkan), three runs:
+
+| Run | Astra Reference: at play / Settings / Today | Original: at play / Settings / Today |
+|---|---|---|
+| 2026-12-20, `29e9587` | 60.1 / 60.1 / 60.1 fps, p99 16.8 ms | 60.1 / 38.3 / 31.0 |
+| 2026-12-20, `38aa667` | 60.1 / 60.1 / 60.1, p99 16.8 | 60.1 / 35.4 / 28.6 |
+| 2026-12-21, `51cf9bf` | 45.6 / 46.6 / 45.9, p99 50 / 33.5 / 33.4 | 42.9 / 17.8 / 13.6 |
+
+In the third run every style was slower, Original at play included (42.9 where it had been 60.1), so
+that run says the box was busy, not that the commit is slower: the Mac run above is the same commit.
+On the box Original's sheet (the browser's own backdrop blur) is the slow one; the ported glass
+holds the rate where Original does not.
 
 ## The fallback
 
@@ -239,11 +254,12 @@ engine's device; this is for the gallery in other browsers. Checked by removing 
 
 | | Command | Result on 2026-12-20 |
 |---|---|---|
-| Every mechanical check, golden signals included | `tools/arcade/check.sh` | 12 of 12; golden signals 23 of 23 byte-identical |
-| Port against source, pane by pane | `node src/arcade/ui/gallery/parity.mjs --out=<new> --bgs=surf,dark,coast,ruins` | four backdrops: everything inside the main frame within 1 level of 255 at the worst pixel; the navigation and account frames within 9 (mean 0.01 to 0.03) |
+| Every mechanical check, golden signals included | `tools/arcade/check.sh` | see the run record (unit and arcade suites: 287 checks in 18 files; golden signals 23 of 23 byte-identical) |
+| Port against source, pane by pane | `node src/arcade/ui/gallery/parity.mjs --out=<new> --bgs=surf,dark,coast,ruins` | at `51cf9bf`, four backdrops, 23 regions: inside the main frame the largest mean difference is 0.06 of 255 and the worst pixel 1; the navigation and account frames 0.03 and 9 |
 | Source page beside Astra Reference | `node src/arcade/ui/gallery/compare.mjs --out=<new>` | pictures; a judgment for a person |
-| Astra Reference, every flow and the stacking rule, no engine | `node src/arcade/ui/checks/reference.mjs --out=<new>` | 66 of 66 |
-| The interface in the real game | `node apps/tidewater-dolphin/src/arcade/ui/checks/game.mjs --out=<new>` | see the run record |
+| Astra Reference: every flow, the stacking rule, the button audit, opaque faces, the lens's movement, no engine | `node src/arcade/ui/checks/reference.mjs --out=<new>` | 118 of 118 |
+| The interface in the real game | `node apps/tidewater-dolphin/src/arcade/ui/checks/game.mjs --out=<new>` | 61 of 61 on the Mac and 61 of 61 on the box (AMD) at `51cf9bf` |
+| A film of the lens, the composer's action, the gear and the dropdown, and the same frames four times slower | `node src/arcade/ui/checks/film.mjs --out=<new> [--game]`; the two source demos: `film-sources.mjs` | films; a judgment for a person |
 | Original unchanged | `node src/arcade/ui/gallery/shots.mjs --out=<new> --boards=materials --styles=original --themes=light,dark --bgs=surf,dark,coast,ruins --against=src/arcade/ui/gallery/reference/original` | every glass region 0.00 |
 | Each style moving | `node src/arcade/ui/gallery/motion.mjs --out=<new>` | filmstrips |
 | Frame times | `node apps/tidewater-dolphin/src/arcade/ui/checks/frames.mjs --out=<new.json>` | above |
@@ -252,9 +268,17 @@ engine's device; this is for the gallery in other browsers. Checked by removing 
 
 ## Known limits
 
-- Astra Reference has not been timed, and has not been played through an outing to its ending in
-  the real game with 02's director (02 is not merged into this branch).
-- WebKit and Safari have not been run: Playwright's WebKit is not installed on the Mac.
+- Not run: WebKit and Safari (Playwright's WebKit is not installed on the Mac); a phone or tablet in
+  a hand (touch is driven by the test browser's touch events); a person at a camera (the held pose
+  is injected); a screen reader.
+- Astra Reference has not been played through an outing to its ending in the real game with 02's
+  director (02 is not merged into this branch): the ending is checked on fixtures.
+- No button of Astra Reference is ever disabled today, so the muted look for one is a rule in the
+  stylesheet that nothing has yet shown.
+- A long craft name is cut with an ellipsis in the dropdown (it keeps its 135 by 42); the whole name
+  is in its menu, in the account frame and in the list.
+- In the larger reading size a button's type is a fifth larger in the same box, as all type is.
+- Sliders are the browser's own; the source has none.
 - The source's water drops, search field and avatars' own table places are not ported.
 - Other owners' bodies (the seaplanes, the boat, the flying animals) are not gated by the open
   view until their owners take the request in `COORDINATION/REQUESTS.md`.
