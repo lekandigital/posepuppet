@@ -230,11 +230,14 @@ export default defineModule({
        *  from 22 m up): at a boat's own figures nothing was left on the water at all (she is over each patch of it for an eighth
        *  of a second, a boat for most of one); at six times the foam and thirty metres a second, a solid white stripe three
        *  metres wide; at three and a half times the foam, a thin white streak from above but a solid white patch from the chase
-       *  camera two metres over it; at these, a streak that is seen from behind, from the side and looking back, and is
-       *  still there a few seconds after she has gone */
-      wakeSpeed: 7, wakeAmp: 1.5, wakeFoam: 2.2, wakeSource: 2, wakeWash: 2.5, keepS: 30,
+       *  camera two metres over it, and that patch lay under the CAMERA (the simulation lays a boat's churn three to ten
+       *  metres behind the point it is given). At these, with the boat put six metres ahead of the touch, the churn is
+       *  under her where she touches: aerated water and broken white with the spray's two arms over it, and a streak that
+       *  is seen from behind, from the side and looking back for a few seconds after she has gone (looked at with the
+       *  wash at 2.5, 1.2 and 0.6 and the foam at 2.2 and 1.2: these lie between the two that looked right) */
+      wakeSpeed: 7, wakeAmp: 1.5, wakeFoam: 1.6, wakeSource: 2, wakeWash: 1.2, keepS: 30,
       /** how far ahead of the touch the simulation's boat is put, m (see wakeFor) */
-      wakeAhead: 0,
+      wakeAhead: 6,
     };
     const skimFx = { owed: [0, 0, 0], turn: 0, alive: 0, x: 0, y: 0, z: 0, source: false, said: false, wake: 0, fx: null as number | null, fz: null as number | null };
     /** how much of a touch a trail's last frame was, 0..1: by the water's push, or by how far under she was */
