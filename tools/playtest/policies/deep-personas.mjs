@@ -82,7 +82,7 @@ const DIVER = function (s, t, mem, P, G) {
       return { tag: 'trial' };
     }
   }
-  if (mem.startT === null) { mem.startT = t; mem.legAt = t; }
+  if (mem.startT === null) { mem.startT = t; mem.legAt = t; mem.wantFast = !!G.fast; }
 
   // ---- the route, laid once from where the ruins are in this world
   if (!mem.route) {
@@ -114,7 +114,7 @@ const DIVER = function (s, t, mem, P, G) {
         { tag: 'straight at the pillar', x: T.x + Math.sin(T.heading + Math.PI + Math.PI / 8) * 4.9, z: T.z + Math.cos(T.heading + Math.PI + Math.PI / 8) * 4.9, clear: 2, r: 0.1, press: G.seconds || 5, fast: !!G.fast },
       ],
       wall: Rn.ruin ? [
-        { tag: 'line up on the ruined wall', x: Rn.ruin.x - 17, z: Rn.ruin.z - 12, clear: 2.2, r: 3 },
+        { tag: 'line up on the ruined wall', x: Rn.ruin.x - 17, z: Rn.ruin.z - 12, clear: 3.0, r: 3 },
         { tag: 'straight at the ruined wall', x: Rn.ruin.x, z: Rn.ruin.z, clear: 2.2, r: 0.1, press: G.seconds || 5, fast: !!G.fast },
       ] : [],
       roof: [
@@ -194,6 +194,10 @@ const DIVER = function (s, t, mem, P, G) {
   if (mem.trail.length === 0 || t - mem.trail[mem.trail.length - 1].t >= 1) mem.trail.push({ t: +t.toFixed(1), x: +s.x.toFixed(1), y: +s.y.toFixed(1), z: +s.z.toFixed(1), bed: D.bed, leg: mem.i });
 
   const leg = mem.route[mem.i];
+  // ---- the first touch of stone on the route: when, on which leg, and how fast the dolphin was going (the fastest of
+  // the third of a second before: a "fast" negative that arrived at the cruising pace is not one; seen by 09, 2026-12-21)
+  { const h = mem.spd || (mem.spd = []); h.push({ t, v: s.speed, x: s.x, y: s.y, z: s.z }); if (h.length > 24) h.shift();
+    if (mem.touch1 === undefined && (D.touches || 0) > mem.touches0) { let j = h.length - 1; while (j > 0 && t - h[j].t < 0.3) j--; const dt = t - h[j].t, path = dt > 0 ? Math.hypot(s.x - h[j].x, s.y - h[j].y, s.z - h[j].z) / dt : 0; mem.touch1 = { t: +t.toFixed(1), leg: leg ? leg.tag : 'done', speed: +Math.max(...h.slice(j).map((q) => q.v)).toFixed(2), pathSpeed: +path.toFixed(2), depth: +D.depth.toFixed(1) }; } }
   // ---- an oblique meeting, measured: from the run-in to the moment it is away
   if (D.pinch && mem.pinch0 === null) mem.pinch0 = { holds: D.pinch.holds, wedgeBacks: D.pinch.wedgeBacks, backOuts: D.pinch.backOuts };
   if (D.pinch && mem.pinch0) mem.pinch = { holds: D.pinch.holds - mem.pinch0.holds, wedgeBacks: D.pinch.wedgeBacks - mem.pinch0.wedgeBacks, backOuts: D.pinch.backOuts - mem.pinch0.backOuts };
@@ -391,6 +395,7 @@ export function summary(mem) {
     'height over the temple floor while inside its plan (m, least to most; the roof\'s underside is 4.7)': mem.inTempleMin !== undefined ? `${f(mem.inTempleMin, 1)} to ${f(mem.inTempleMax, 1)}` : 'never inside',
     'touches of stone / corrections out of stone / deepest overlap before one (m)': `${mem.touches ?? 0} / ${mem.pushes ?? 0} / ${f(mem.worstPen ?? 0, 3)}`,
     'the page\'s own minima over every frame': mem.cum ? `stone ${mem.cum.stone} m, bed ${mem.cum.bodyBed} m, eye ${mem.cum.eye} m, boom ${mem.cum.boom}, deepest ${mem.cum.maxDepth} m` : '(none: the layer is off)',
+    'the first touch of stone (when, on which leg, the dolphin\'s speed m/s, the speed of its path m/s, depth)': mem.touch1 ? `${mem.touch1.t} s, on "${mem.touch1.leg}", ${mem.touch1.speed} m/s (path ${mem.touch1.pathSpeed}), ${mem.touch1.depth} m down` : 'none',
     'legs given up (blocked)': (mem.blocked ?? []).length ? mem.blocked : 0,
     'times held up and turned away': mem.turnedAway ?? 0,
     'seconds without moving (outside a pause)': f(mem.stuckS, 1),
@@ -432,7 +437,10 @@ export function verdict(mem, route, body) {
   if (route === 'column' || route === 'pillar' || route === 'wall') {
     if (!(mem.touches > 0) && !mem.layerOff && fail.length === 0) return `SKIP: the line missed the ${route} (least water to it ${Number(stone).toFixed(2)} m), so nothing was tested: this is not a collision result; play it again`;
     if (!(mem.touches > 0)) fail.push('it never met the stone (the line missed)');
-    return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: held against the ${route} for ${(mem.legs ?? []).slice(-1)[0]?.s ?? '?'} s: never inside it (least water to stone ${Number(stone).toFixed(2)} m), ${mem.touches} touch(es), ${mem.pushes} correction(s)`;
+    // (a negative that is meant to be AT SPEED and arrived slower, or met something else on the way first, tested the
+    // stone at the cruising pace: said, not passed)
+    if (mem.wantFast && fail.length === 0 && mem.touch1 && (mem.touch1.pathSpeed < 7 || !/straight at/.test(mem.touch1.leg))) return `SKIP: the first touch was at ${mem.touch1.pathSpeed} m/s on "${mem.touch1.leg}" (7 or more on the straight is asked): the stone held (never inside it, least water ${Number(stone).toFixed(2)} m), but not shown at speed; play it again`;
+    return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: held against the ${route} for ${(mem.legs ?? []).slice(-1)[0]?.s ?? '?'} s${mem.touch1 ? `, first met at ${mem.touch1.pathSpeed} m/s` : ''}: never inside it (least water to stone ${Number(stone).toFixed(2)} m), ${mem.touches} touch(es), ${mem.pushes} correction(s)`;
   }
   if (route === 'roof') {
     if (mem.inTempleMax === undefined) fail.push('it never got inside the temple');
