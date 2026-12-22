@@ -37,12 +37,13 @@ export const ground = (x: number, z: number): number => T.heightAt(x, z);
 
 /** 08 Bay's moods as its record gives them (docs/arcade/08-bay.md on game/08-bay, .local/firstflight/*.json): the
  *  hour, and the wind of the day at ten metres. `sun`: the game's own rule on the sun's height (clamp(sunDir.y × 1.3)),
- *  taken here as figures for those hours and to be compared with the page's. `moonbreeze`: a calendar night with the
+ *  as the page gave it in the merged build on 2026-12-22 (noon 1, haze 0.85, evening 0.24, night 0), and the wind
+ *  as the page gave it ((6.34, 2.96) on a breezy day, half that on a calm one). `moonbreeze`: a calendar night with the
  *  day's breeze still blowing, which 02's calendar can give. */
 export const MOODS: Record<string, { wind: { x: number; z: number }; sun: number; what: string }> = {
   noon: { wind: { x: 3.17, z: 1.48 }, sun: 1.0, what: 'calm noon (12.6 h, 3.5 m/s)' },
   haze: { wind: { x: 6.34, z: 2.96 }, sun: 0.85, what: 'sunny haze (15.2 h, 7 m/s)' },
-  evening: { wind: { x: 6.34, z: 2.96 }, sun: 0.35, what: 'evening (17.4 h, 7 m/s)' },
+  evening: { wind: { x: 6.34, z: 2.96 }, sun: 0.24, what: 'evening (17.4 h, 7 m/s)' },
   moonlit: { wind: { x: 3.17, z: 1.48 }, sun: 0, what: 'moonlit, calm (21.6 h, 3.5 m/s)' },
   moonbreeze: { wind: { x: 6.34, z: 2.96 }, sun: 0, what: 'moonlit, breezy (21.6 h, 7 m/s)' },
 };
