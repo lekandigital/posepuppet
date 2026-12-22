@@ -28,8 +28,12 @@
 // in on its wings as it always did, touches and is off again, and does not drop onto the grass at four metres a
 // second with its wings half shut. [modelled: fliers pull out of a dive before the ground]
 //
-// The same holds however the nose is asked down: the S key, the aim lowered, a body's lean (a lean reaches six
-// tenths of a nose key: a body eases nothing and stoops by dropping its arms, as it always has).
+// The same holds for the S key and for an aim lowered. A BODY is left as it was: its lean dips and hurries it, and
+// it drops by letting its arms fall, as it always has. (2026-12-22, afternoon: the morning's note here said a lean
+// "reaches six tenths of a nose key". That was the route policy's seven degrees. Nine degrees of forward lean is all
+// of the nose (body-input: twelve degrees is full scale), so an ordinary lean reached the stoop, and the stoop takes no
+// beats: arms beating over a body leaning forward did nothing. A flight that stops answering its player's arms is
+// worse than one that comes down slowly.)
 
 import { clamp, smooth, type Flight, type Intent } from '../core/types';
 
@@ -53,7 +57,7 @@ export function stoopFor(pitch: number): number {
  * `agl`: its height over the ground or the sea, m (not given: high up).
  */
 export function manner(it: Intent, s: Flight, agl = Infinity): Intent {
-  if (it.fold) return it;
+  if (it.fold || it.source === 'body') return it;
   const k = stoopFor(it.pitch) * clamp((agl - PULL_OUT_BY) / (PULL_OUT_FROM - PULL_OUT_BY), 0, 1);
   if (k <= 0) return it;
   if (k >= 0.9) {

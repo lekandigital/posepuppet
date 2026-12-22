@@ -21,7 +21,7 @@ import { Perches, type Perch } from '../../../src/arcade/craft/bird/butterfly/fl
 import { HOUSE_BOX, axisOf, houseCorners, insideWalls, lighthouseHome, towerShadow, type Placed } from '../../../src/arcade/craft/bird/butterfly/lighthouse';
 import { bankLee, nearGround } from '../../../src/arcade/craft/bird/butterfly/nearAir';
 import { manner } from '../../../src/arcade/craft/bird/butterfly/manner';
-import { CLEAR_M, KEY_NOSE_UP, LIFT_OFF_S, steadyNose, touchGround } from '../../../src/arcade/craft/bird/butterfly/Butterfly';
+import { CLEAR_M, KEY_NOSE_UP, LIFT_OFF_S, STRONG_BREEZE, steadyNose, touchGround } from '../../../src/arcade/craft/bird/butterfly/Butterfly';
 // @ts-expect-error (a plain module of the playtest tools: no types of its own)
 import { bayPlayer } from '../../../../../tools/playtest/policies/bird-bay-player.mjs';
 
@@ -85,7 +85,7 @@ export function airOf(mood: string, seed: number, parts: Parts = {}) {
   };
 }
 
-interface Seen { t: number; x: number; y: number; z: number; psi: number; vy: number; agl: number; airspeed: number; mode: string; on: string; aim: { yaw: number; pitch: number } | null }
+interface Seen { t: number; x: number; y: number; z: number; psi: number; vx: number; vz: number; vy: number; agl: number; airspeed: number; breeze: number; sheltered: boolean; strong: boolean; reach: 'flower' | 'rail' | null; mode: string; on: string; aim: { yaw: number; pitch: number } | null }
 export interface Sample { t: number; phase: string; mode: string; x: number; y: number; z: number; psi: number; agl: number; airspeed: number; wind: number; up: number; vy: number; keys: string; theta: number; open: number; beating: boolean; track: number; aimYaw: number | null }
 export interface Flown {
   mood: string; ok: boolean; fail: string; flownAt: string;
@@ -106,10 +106,10 @@ export interface Flown {
  * One flight of the route. `mouse`: by Mouse Aim, else by keys. `flower`: 'nearest' | 'lee' | 'auto'.
  * `every`, `lag`: how often the player looks and how old what they act on is (a person: 0.2 s, 0.25 s).
  */
-export function flyBay(mood: string, o: { mouse?: boolean; flower?: string; seed?: number; parts?: Parts; every?: number; lag?: number; fps?: number; seconds?: number } = {}): Flown {
+export function flyBay(mood: string, o: { mouse?: boolean; flower?: string; knows?: 'route' | 'screen'; seed?: number; parts?: Parts; every?: number; lag?: number; fps?: number; seconds?: number } = {}): Flown {
   const seed = o.seed ?? 7, parts = o.parts ?? {}, fps = o.fps ?? 60, dt = 1 / fps;
   const M = MOODS[mood], sample = airOf(mood, seed, parts), a = stillAir(), rand = seeded(seed), sp = MONARCH;
-  const player = bayPlayer({ home: HOME_PERCH, rail: RAIL, axis: AXIS, flowers: PERCHES.all, wind: M.wind, ground, house: { corners: houseCorners(L), top: L.y + HOUSE_BOX.top * L.s } }, { mouse: !!o.mouse, flower: o.flower ?? 'nearest' });
+  const player = bayPlayer({ home: HOME_PERCH, rail: RAIL, axis: AXIS, flowers: PERCHES.all, wind: M.wind, ground, house: { corners: houseCorners(L), top: L.y + HOUSE_BOX.top * L.s } }, { mouse: !!o.mouse, flower: o.flower ?? 'nearest', knows: o.knows ?? 'route' });
   const F = player.F as Perch;
   const s = newFlight(HOME_PERCH.x, HOME_PERCH.y + FOOT, HOME_PERCH.z, HOME_PERCH.psi);
   let mode: 'perched' | 'takeoff' | 'air' | 'landing' = 'perched', perch: Perch | null = HOME_PERCH, on = 'lighthouse', leftPerch: Perch | null = null;
@@ -131,7 +131,9 @@ export function flyBay(mood: string, o: { mouse?: boolean; flower?: string; seed
   for (let i = 0; i < N && !look.done; i++) {
     t = i * dt;
     const gh = Math.max(ground(s.x, s.z), 0), agl = s.y - gh;
-    seen.push({ t, x: s.x, y: s.y, z: s.z, psi: s.psi, vy: mode === 'air' ? s.vy : 0, agl, airspeed: mode === 'air' ? s.airspeed : 0, mode, on, aim: aim.on ? { yaw: aim.yaw, pitch: aim.pitch } : null });
+    // (what the read-out's rows say: the Breeze figure, "(sheltered)", "stronger than you", and the Flower or Rail row)
+    const breeze = Math.hypot(a.x, a.z), sheltered = a.shelter > 0.3, reachP = mode === 'air' ? PERCHES.aimed(s.x, s.y, s.z, Math.sin(s.psi), Math.cos(s.psi), null) : null;
+    seen.push({ t, x: s.x, y: s.y, z: s.z, psi: s.psi, vx: mode === 'air' ? s.vx : 0, vz: mode === 'air' ? s.vz : 0, vy: mode === 'air' ? s.vy : 0, agl, airspeed: mode === 'air' ? s.airspeed : 0, breeze, sheltered, strong: !sheltered && breeze > STRONG_BREEZE, reach: reachP ? (reachP.perch.on === 'lighthouse' ? 'rail' : 'flower') : null, mode, on, aim: aim.on ? { yaw: aim.yaw, pitch: aim.pitch } : null });
     // ---- the player: a look every `every`, at what was there `lag` ago
     if (i % every === 0) {
       look = player.step(seen[Math.max(0, seen.length - 1 - lagN)], t);

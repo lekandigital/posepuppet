@@ -4,7 +4,7 @@
 // that hold level flight.
 //   npx tsx test/arcade/bird/settings.ts
 import { ok, done } from '../_t';
-import { BIRD_ACTIONS, BIRD_BINDINGS, BoundKeys, defaultSettings, sanitize } from '../../../src/arcade/craft/bird/shared/settings';
+import { BIRD_ACTIONS, BIRD_BINDINGS, BoundKeys, defaultSettings, keyFor, keyLabel, sanitize } from '../../../src/arcade/craft/bird/shared/settings';
 import { IntentReader } from '../../../src/arcade/craft/bird/core/intent';
 import { flightStep, trimOf, wingOf } from '../../../src/arcade/craft/bird/core/flight';
 import { newFlight, seeded, stillAir } from '../../../src/arcade/craft/bird/core/types';
@@ -121,4 +121,11 @@ import { r2, r3 } from './_fly';
   ok('  arms left down past the three seconds: then it is a fold, as everywhere (arms down means wings in)', late.foldAt !== null && Math.abs(late.foldAt - BODY_OPEN_S) < 0.05, late);
   ok('  in its first moment nothing folds it whatever the arms do (as before)', bodyLaunch(0.2, true, false).open && bodyLaunch(LIFT_OFF_S - 0.01, true, true).open);
 }
+// ---- a key as a player would name it (the read-out says which key settles it)
+{
+  const d = defaultSettings();
+  ok('a key\'s code as a player names it: KeyQ is Q, ArrowUp is Up, ShiftLeft is Shift, Mouse0 the left button', keyLabel('KeyQ') === 'Q' && keyLabel('ArrowUp') === 'Up' && keyLabel('ShiftLeft') === 'Shift' && keyLabel('Digit3') === '3' && keyLabel('Mouse0') === 'the left button' && keyLabel('Space') === 'Space');
+  ok('the key for an action is the first one bound to it: Q for "draw the wings in", and another when the player has moved it', keyFor(d, 'tuck') === 'Q' && keyFor({ ...d, bindings: { ...d.bindings, tuck: ['KeyE', 'KeyQ'] } }, 'tuck') === 'E' && keyFor({ ...d, bindings: { ...d.bindings, tuck: [] } }, 'tuck') === '');
+}
+
 done();

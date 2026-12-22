@@ -14,6 +14,8 @@ import { CHOOSE_REACH_M } from './choose';
 import type { Craft, CraftCamera, CraftContext, CraftHelp, CraftPose, CraftSample, Vec3Like } from '../../../kernel/craft';
 import type { ArcadeEvents } from '../../../kernel/events';
 import { Air, type AirWorld, type Thermal } from '../core/air';
+/** how long the reason it cannot be left in the air is said after the player asks, s */
+export const LEAVE_SAID_S = 3.5;
 import { aimOfHeading, moveAim, newAim, seedAim, steerToAim, AIM_RAD_PER_COUNT, type Aim } from '../core/aim';
 import { IntentReader, armTilt } from '../core/intent';
 import { polarOf, type Polar } from '../core/polar';
@@ -214,6 +216,9 @@ export abstract class FlyingAnimal implements Craft {
     if (Number.isFinite(w.h)) this.seaH = w.h;
     if (this.aboard && active) {
       this.aboardT += dt;
+      // (asked to leave it in the air: for the next few seconds the fleet's line says why it cannot be: see canLeave)
+      if (this.leaveAsked > 0) this.leaveAsked -= dt;
+      if (!this.grounded() && (ctx.keys.hit('Enter') || ctx.keys.hit('NumpadEnter'))) this.leaveAsked = LEAVE_SAID_S;
       // the keys as the player has bound them, and this frame's mouse (its buttons count only while it is locked)
       const K = this.keys, P = this.links?.pointer ? this.links.pointer() : NO_POINTER;
       K.raw = ctx.keys; K.bindings = this.settings.bindings;
@@ -373,14 +378,22 @@ export abstract class FlyingAnimal implements Craft {
   }
 
   leave(_ctx: CraftContext): void {
-    this.aboard = false;
+    this.aboard = false; this.leaveAsked = 0;
     this.intent = noIntent();
     this.aim.on = false; this.freeLook.yaw = 0; this.freeLook.pitch = 0; this.freeLook.held = false;
   }
 
+  /**
+   * May the player step out of it here? At rest, yes. In the air, no, and WHY is said only when the player has just
+   * asked (Enter in the air), for a few seconds. Until 2026-12-22 the reason was given whenever it was in the air near
+   * where it lives, so the fleet's line read "Come down and settle first…" from the instant a monarch lifted off its
+   * rail, and again whenever it came home: an instruction nobody had asked for, over a flight that asks nothing.
+   */
   canLeave(): { ok: boolean; why?: string } {
-    return this.grounded() ? { ok: true } : { ok: false, why: 'Come down and settle first (or Backspace to leave from the air)' };
+    if (this.grounded()) return { ok: true };
+    return this.leaveAsked > 0 ? { ok: false, why: 'Come down and settle first (or Backspace to leave from the air)' } : { ok: false };
   }
+  private leaveAsked = 0;
 
   abstract help(): CraftHelp;
   abstract status(): string;

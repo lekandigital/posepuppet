@@ -24,6 +24,7 @@ import { clamp, smooth, wrapPi, type Flight, type Intent } from '../core/types';
 import type { CamSpec } from '../shared/camera';
 import type { RestState } from '../shared/events';
 import { FlyingAnimal, type AnimalHost, type Home, type Model } from '../shared/FlyingAnimal';
+import { keyFor } from '../shared/settings';
 import type { Perch, Perches } from './flowers';
 import { insideWalls, towerShadow, type Placed } from './lighthouse';
 import { manner } from './manner';
@@ -525,9 +526,10 @@ export class ButterflyCraft extends FlyingAnimal {
       // (information, not a task: a breeze over its own speed carries it, and where to find slack air)
       const breeze = Math.hypot(this.airNow.x, this.airNow.z);
       rows.push(['Breeze', `${breeze.toFixed(1)} m/s${this.airNow.shelter > 0.3 ? ' (sheltered)' : breeze > STRONG_BREEZE ? ' · stronger than you: slack low down and behind things' : ''}`]);
-      // what it is flying at, when it is near enough to settle on (information: nothing is asked)
+      // what it is flying at, when it is near enough to settle on, and how (information: nothing is asked. Until
+      // 2026-12-22 the row named the flower and not the way onto it, which was only in the help sheet)
       const aim = this.perches.aimed(s.x, s.y, s.z, Math.sin(s.psi), Math.cos(s.psi));
-      if (aim) rows.push(['Flower', `${aim.perch.plant}, ${aim.dist.toFixed(1)} m`]);
+      if (aim) rows.push([aim.perch.on === 'lighthouse' ? 'Rail' : 'Flower', `${aim.perch.on === 'lighthouse' ? 'within reach' : aim.perch.plant}, ${aim.dist.toFixed(1)} m · ${this.intent.source === 'body' ? 'arms down to settle' : `${keyFor(this.settings, 'tuck') || 'Q'} to settle`}`]);
     }
     return rows;
   }

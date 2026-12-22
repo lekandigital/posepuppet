@@ -71,6 +71,19 @@ for (const mouse of [false, true]) {
 }
 console.log('     ' + JSON.stringify(table, null, 1).replace(/\n/g, '\n     '));
 
+// ---------------------------------------------------------------- a newcomer: the keys, the picture and the read-out only
+// It is told nothing of the wind's direction or of where shelter is. It flies at the flowers it sees, comes down when the
+// Breeze row says "stronger than you: slack low down and behind things", settles when the Flower or Rail row appears, and
+// for the way home goes low round the lighthouse the way the breeze carries it until the row says sheltered and the
+// figure is small, and climbs there. That it gets home at all on a breezy day is what the read-out is for.
+{
+  const runs = Object.keys(MOODS).flatMap((mood) => [7, 9].map((seed) => flyBay(mood, { knows: 'screen', seed })));
+  ok('a newcomer who knows only the keys and what the screen shows reaches the flowers and settles, in every mood', runs.every((r) => r.toFlowerS !== null && r.toFlowerS < 45 && r.landedOn !== null), runs.map((r) => `${r.mood}: ${r.toFlowerS} s`));
+  ok('  and finds the way home by the read-out alone, in every mood: slack air close under the lighthouse, and up (within five minutes; it takes the breezy ones two or three tries at times)', runs.every((r) => r.ok && r.homeS !== null && r.homeS < 300), runs.map((r) => (r.ok ? `${r.mood}: home ${r.homeS} s${r.rounds ? ', ' + (r.rounds + 1) + ' tries' : ''}` : `${r.mood}: ${r.fail}`)));
+  const found = runs.map((r) => (r.marks as { found?: { bearingFromTowerDeg: number } }).found).filter(Boolean) as { bearingFromTowerDeg: number }[];
+  ok('  where it finds the slack air is the lighthouse\'s lee (to the east of the tower: the breeze blows east), though nobody told it', found.length === runs.length && found.every((f) => f.bearingFromTowerDeg > 0 && f.bearingFromTowerDeg < 150), found.map((f) => f.bearingFromTowerDeg));
+}
+
 // to the lee bed (forty metres down the wind, behind the knoll) on the breezy days, and back
 {
   const runs = ['haze', 'evening', 'moonbreeze'].flatMap((m) => [flyBay(m, { flower: 'lee', seed: 7 }), flyBay(m, { flower: 'lee', seed: 8, mouse: true })]);

@@ -11,7 +11,15 @@
 //         perches      08's flowering plants as perches: every one of them registered; the headland's flowers switched
 //                      off (what the Play tab's switch calls) and on again, the perches and the plants' shelter following;
 //                      a monarch at rest on a flower that is switched off lifts off it
+//         leave-line   what the fleet's line says: nothing from lift-off on; Enter in the air, and for a few seconds it
+//                      says why it cannot be left there; Backspace leaves from the air
 //   mood  noon | haze | evening | overcast | moonlit   (08's ?bayMood; default: whatever the build's day gives)
+//   --choose          the monarch is chosen through the game itself: the page opens as the dolphin (no ?animal), which
+//                     swims by keys to the monarch's place off the float's west end and takes it with Enter
+//   --knows=screen    (route, by keys) the NEWCOMER of bird-bay-player.mjs: it knows the keys and what the picture and
+//                     the read-out show, nothing of the wind's direction or where shelter is
+//   --clock=<YYYY-MM-DDTHH:MM>   the browser's own clock (the player's: 02's calendar gives a moonlit night only to a
+//                     player who comes after dusk on a moon night, and ?date= starts the game's clock at noon)
 //
 // It writes result.json (checks and measurements), events.json (the bus), trace.json (every frame), track.json (what
 // the player saw and did at each look), world.json (the lighthouse, the perches, the wind, the day), stills, and with
@@ -29,7 +37,8 @@ const plan = pos[0] ?? 'route';
 const out = pos[1] ?? `.local/bird-bay-${plan}`;
 const base = pos[2] ?? process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5405';
 const film = args.includes('--film'), extra = opt('flags', ''), mood = opt('mood', ''), flower = opt('flower', 'nearest');
-if (!['route', 'route-mouse', 'perches'].includes(plan)) { console.error(`no such plan: ${plan}`); process.exit(2); }
+const choose = args.includes('--choose'), knows = opt('knows', 'route'), clockAt = opt('clock', '');
+if (!['route', 'route-mouse', 'perches', 'leave-line'].includes(plan)) { console.error(`no such plan: ${plan}`); process.exit(2); }
 if (existsSync(`${out}/result.json`)) { console.error(`${out} already holds a result: not written over`); process.exit(2); }
 mkdirSync(out, { recursive: true });
 
@@ -57,10 +66,16 @@ function pictureOf(T, fovDeg) {
   return { frames: n, outShare: n ? r3(outN / n) : 0, longestOutS: r2(longest), low: r2(quant(ys, 0.02) ?? 0), middle: r2(quant(ys, 0.5) ?? 0), high: r2(quant(ys, 0.98) ?? 0), furthestAcross: r2(across) };
 }
 
-const query = `noAudio&noCamera&noSave&birdDebug&animal=butterfly${mood ? `&bayMood=${mood}` : ''}${extra ? '&' + extra : ''}`;
+const query = `noAudio&noCamera&noSave&birdDebug${choose ? '' : '&animal=butterfly'}${mood ? `&bayMood=${mood}` : ''}${extra ? '&' + extra : ''}`;
 const { browser, context } = await launch({ label: `bird-bay ${plan}${mood ? ' ' + mood : ''} (05)` });
 let failed = false, ff = null, stopCast = null, build = null, env = null;
 try {
+  // (the player's own clock, when asked: only what `new Date()` and Date.now() give; frame times are left alone)
+  if (clockAt) {
+    const target = new Date(clockAt).getTime();
+    if (Number.isNaN(target)) throw new Error(`--clock=${clockAt} is not a date and time`);
+    await context.addInitScript((to) => { const Real = Date, off = to - Real.now(); class Shifted extends Real { constructor(...a) { if (a.length === 0) super(Real.now() + off); else super(...a); } static now() { return Real.now() + off; } } window.Date = Shifted; }, target);
+  }
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
@@ -86,9 +101,9 @@ try {
   const t0 = Date.now(), now = () => (Date.now() - t0) / 1000;
   const read = async () => {
     const st = await page.evaluate((since) => {
-      const A = window.__ARCADE, s = A.state(['bird', 'craft', 'mode', 'hud']);
+      const A = window.__ARCADE, s = A.state(['bird', 'craft', 'mode', 'hud', 'prompt']);
       const ev = A.kernel.bus.recent(64).filter((e) => e.seq > since && (/^bird:|^craft:|^event:/.test(e.type) || e.type === 'mode:change'));
-      return { bird: s.bird, craft: s.craft, mode: s.mode, cue: s.hud && s.hud.cue, number: s.hud && s.hud.number, ev };
+      return { bird: s.bird, craft: s.craft, mode: s.mode, prompt: s.prompt || null, cue: s.hud && s.hud.cue, number: s.hud && s.hud.number, ev };
     }, lastSeq);
     for (const e of st.ev) { lastSeq = Math.max(lastSeq, e.seq); events.push({ t: r2(e.t), at: r2(now()), type: e.type, ...e.data }); }
     return st;
@@ -116,6 +131,37 @@ try {
       settings: { ...B.settings }, hasMouse: !!B.mouse,
     };
   });
+  // ---- chosen through the game itself (--choose): the dolphin, by keys, to the monarch's place by the float; Enter
+  if (choose) {
+    const dol = () => page.evaluate(() => { const d = window.__TIDEWATER_DOLPHIN.state(), A = window.__ARCADE, q = A.state(['near', 'prompt', 'mode', 'birds']); const me = (q.birds || []).find((b) => b.id === 'butterfly'); return { x: d.x, y: d.y, z: d.z, yaw: d.yaw, speed: d.speed, near: q.near || null, prompt: q.prompt || null, mode: q.mode, spot: me ? me.choose : null }; });
+    let d = await dol(); const tC = now(), offers = []; let offered = null, kickT = 0;
+    ok('the game opens as the dolphin (no ?animal in the address): the monarch is still to be chosen', d.mode !== 'arcade' && !!d.spot, { mode: d.mode, place: d.spot, metresOff: d.spot ? Math.round(Math.hypot(d.spot.x - d.x, d.spot.z - d.z)) : null });
+    await shot('as-the-dolphin');
+    while (d.spot && now() - tC < 150) {
+      d = await dol();
+      const nearId = d.near && typeof d.near === 'object' ? d.near.id : d.near;
+      if (nearId && offers.at(-1) !== nearId) offers.push(nearId);
+      if (nearId === 'butterfly' && d.prompt && /Enter/.test(d.prompt.text || '')) { offered = { seconds: r1(now() - tC), text: d.prompt.text }; break; }
+      const dist = Math.hypot(d.spot.x - d.x, d.spot.z - d.z), e = wrap(Math.atan2(d.spot.x - d.x, d.spot.z - d.z) - d.yaw);
+      const want = new Set();
+      if (e > 0.12) want.add('KeyD'); else if (e < -0.12) want.add('KeyA');
+      if (-d.y > 1.2) want.add('KeyS');                                    // (near the surface: S climbs)
+      if (dist > 9 || d.speed < 0.6) want.add('Space');                      // (swim; from nine metres off it glides in)
+      for (const k of [...held]) if (!want.has(k)) await up(k);
+      for (const k of want) await down(k);
+      // (a build whose swimming is by kicks: Shift, one and a half a second, when Space alone is not moving it)
+      if (d.speed < 0.3 && dist > 4 && now() - tC > 4 && now() - kickT > 0.65) { kickT = now(); await page.keyboard.down('ShiftLeft'); await page.waitForTimeout(60); await page.keyboard.up('ShiftLeft'); pressed.add('ShiftLeft'); }
+      await page.waitForTimeout(100);
+    }
+    for (const k of [...held]) await up(k);
+    ok('swum to its place off the float\'s west end, the game offers it ("… · Enter")', !!offered, offered ?? { offers, seconds: r1(now() - tC) });
+    await shot('offered-the-butterfly');
+    await page.keyboard.down('Enter'); await page.waitForTimeout(80); await page.keyboard.up('Enter');
+    for (let i = 0; i < 40; i++) { const q = await page.evaluate(() => window.__ARCADE.state(['mode']).mode); if (q === 'arcade') break; await page.waitForTimeout(100); }
+    await page.waitForTimeout(900);
+    notes.chosen = { by: 'the dolphin swum to its place and Enter', offered, offersSeen: offers, swimKeys: [...pressed].map((k) => k.replace(/^Key/, '')).join(' ') };
+    pressed.clear();                                                         // (the dolphin's keys are not the monarch's)
+  }
   let world = await worldOf();
   const H = world.home;
   if (!world.lighthouse || !world.rail.length) throw new Error('this build has no lighthouse with a rail: not the bay');
@@ -133,7 +179,7 @@ try {
   notes.day = world.bay; notes.wind10m = { x: r2(world.wind.x), z: r2(world.wind.z), speed: r2(W10) };
 
   let st = await read();
-  ok('chosen (?animal=butterfly): the player is the monarch at once, at rest on the lighthouse\'s rail, wings closed', st.mode === 'arcade' && st.bird && st.bird.species === 'butterfly' && st.bird.mode === 'perched' && st.bird.on === 'lighthouse' && Math.abs(st.bird.y - (H.y + world.footY)) < 0.01 && st.craft.wingsOpen < 0.2, st.bird && { mode: st.bird.mode, on: st.bird.on });
+  ok(choose ? 'Enter: the player is the monarch, at rest on the lighthouse\'s rail where it lives, wings closed' : 'chosen (?animal=butterfly): the player is the monarch at once, at rest on the lighthouse\'s rail, wings closed', st.mode === 'arcade' && st.bird && st.bird.species === 'butterfly' && st.bird.mode === 'perched' && st.bird.on === 'lighthouse' && Math.abs(st.bird.y - (H.y + world.footY)) < 0.01 && st.craft.wingsOpen < 0.2, st.bird && { mode: st.bird.mode, on: st.bird.on });
   if (mood) ok(`the day is the one asked for (?bayMood=${mood})`, !!world.bay && world.bay.mood === mood, world.bay && { mood: world.bay.mood, hour: world.bay.hour });
 
   // ---- 08's flowering plants as perches: every plant the scenery has now is one the monarch can settle on
@@ -162,13 +208,18 @@ try {
   // ---- one flight by the player: every look, what it saw and what it did
   const byMouse = plan === 'route-mouse';
   if (byMouse) ok('this build has Mouse Aim, and it is on', world.hasMouse && world.settings.mouseAim !== false, world.settings);
-  const seenOf = (s) => ({ x: s.bird.x, y: s.bird.y, z: s.bird.z, psi: s.bird.psi, vy: s.bird.vy, agl: s.bird.agl, airspeed: s.bird.mode === 'air' ? s.bird.airspeed : 0, mode: s.bird.mode, on: s.bird.on, aim: s.bird.aim || null });
+  // (what a player has: where it is and how it heads, and what the read-out's rows say: the Breeze figure, "(sheltered)",
+  // "stronger than you", and the Flower or Rail row when something is within reach. Butterfly.ts readout())
+  const seenOf = (s) => { const b = s.bird, fl = s.craft && s.craft.flower, sheltered = b.shelter > 0.3; return { x: b.x, y: b.y, z: b.z, psi: b.psi, vx: b.vx, vz: b.vz, vy: b.vy, agl: b.agl, airspeed: b.mode === 'air' ? b.airspeed : 0, mode: b.mode, on: b.on, aim: b.aim || null, breeze: b.wind, sheltered, strong: !sheltered && b.wind > 4.6, reach: b.mode === 'air' && fl && fl.aim ? (/rail/.test(fl.plant || '') ? 'rail' : 'flower') : null }; };
+  const said = [];   // every change of the fleet's line, with what the monarch was doing
+  const hear = (s, t) => { const text = s.prompt && s.prompt.text ? s.prompt.text : ''; if (!said.length || said.at(-1).text !== text) said.push({ t: r2(t), mode: s.bird ? s.bird.mode : null, text }); };
   /** fly the player until it says it is done (or `until` says so), a look about ten times a second */
   const flyPlayer = async (player, seconds, until = null, shotsAt = {}) => {
     const s0 = now(); let last = null, buttonHeld = false; const took = new Set();
     for (;;) {
       st = await read();
       const t = now(), b = seenOf(st), a = player.step(b, t);
+      hear(st, t);
       track.push([a.phase, r2(t), b.mode, b.x, b.y, b.z, b.agl, st.bird.airspeed, st.bird.groundspeed, b.vy, b.psi, st.bird.pitch, st.bird.bank, st.bird.wind, st.bird.rising, st.bird.shelter, st.bird.open, st.bird.beating ? 1 : 0, [...a.keys, a.turn ? a.turn.key : '', a.nose ? a.nose.key : ''].map((k) => k.replace(/^Key/, '')).join(''), a.button ? 1 : 0]);
       if (shotsAt[a.phase] && !took.has(a.phase)) { took.add(a.phase); await shot(shotsAt[a.phase]); }
       last = a;
@@ -190,10 +241,10 @@ try {
   const playerWorld = { home: H, rail: world.rail, axis: AX, flowers: world.perches, wind: world.wind, ground, house: world.house };
 
   if (plan === 'route' || plan === 'route-mouse') {
-    const player = bayPlayer(playerWorld, { mouse: byMouse, flower, sensitivity: world.settings.aimSensitivity ?? 1 });
+    const player = bayPlayer(playerWorld, { mouse: byMouse, flower, knows: byMouse ? 'route' : knows, sensitivity: world.settings.aimSensitivity ?? 1 });
     const F = player.F;
     console.log(`   flying at the ${player.which} flower: ${F.plant} ${F.plantIndex}, ${r1(Math.hypot(F.x - H.x, F.z - H.z))} m from the rail, ${r1(H.y - F.y)} m below it; home to the rail's side ${player.railAt.k}`);
-    const r = await flyPlayer(player, 420, null, { down: 'away-from-the-lighthouse', 'on-flower': 'on-the-flower', 'to-lee': 'off-again', up: 'under-the-rail' });
+    const r = await flyPlayer(player, 480, null, { down: 'away-from-the-lighthouse', 'on-flower': 'on-the-flower', 'to-lee': 'off-again', seek: 'off-again', up: 'under-the-rail', climb: 'under-the-rail' });
     await page.waitForTimeout(600); await shot('home-on-the-rail');
     st = await read();
     const m = player.marks;
@@ -208,6 +259,10 @@ try {
     const onRail = world.rail.map((p) => ({ p, d: Math.hypot(p.x - st.bird.x, p.y + world.footY - st.bird.y, p.z - st.bird.z) })).sort((a, b) => a.d - b.d)[0];
     ok('  with its feet on the rail\'s top', onRail.d < 0.05, { side: onRail.p.k, off: r2(onRail.d) });
     ok('only ordinary controls were used: A D W S Space Q' + (byMouse ? ' and the mouse' : '') + ' (no R, nothing else)', [...pressed].every((k) => ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'KeyQ'].includes(k)), [...pressed].map((k) => k.replace(/^Key/, '')).join(' '));
+    // what the fleet's line said along the way: from lift-off to settling, nothing (a flight asks nothing of its player)
+    const inAir = said.filter((q) => (q.mode === 'air' || q.mode === 'takeoff') && q.text);
+    ok('from lift-off to settling the fleet\'s line says nothing that was not asked for', inAir.length === 0, inAir.slice(0, 4));
+    notes.said = said;
 
     // ---- what the looks say: where it went, what it flew in
     const air = track.filter((x) => x[2] === 'air');
@@ -215,13 +270,37 @@ try {
     const limit = player.which === 'lee' ? 90 : 60;
     ok(`it was never carried away: within ${limit} m of the tower and under 8 m above the rail throughout`, far < limit && top < 8, { furthestFromTheTowerM: r1(far), highestOverTheRailM: r1(top) });
     const legs = {};
-    for (const [name, phases] of Object.entries({ down: ['lift', 'down'], toTheFlower: ['flower'], home: ['lift2', 'to-lee'], upTheTower: ['up'] })) {
+    for (const [name, phases] of Object.entries({ down: ['lift', 'down'], toTheFlower: ['flower'], home: ['lift2', 'to-lee', 'seek', 'orbit', 'best'], upTheTower: ['up', 'climb'] })) {
       const rows = air.filter((x) => phases.includes(x[0]));
       if (!rows.length) continue;
       let secs = 0; for (let i = 1; i < air.length; i++) if (phases.includes(air[i][0]) && phases.includes(air[i - 1][0])) secs += air[i][1] - air[i - 1][1];
       legs[name] = { seconds: r1(secs), windAtIt: { middle: r1(quant(rows.map((x) => x[13]), 0.5)), most: r1(Math.max(...rows.map((x) => x[13]))) }, airspeed: { middle: r1(quant(rows.map((x) => x[7]), 0.5)), most: r1(Math.max(...rows.map((x) => x[7]))) }, overTheGround: { middle: r1(quant(rows.map((x) => x[8]), 0.5)) }, heightOverGround: { middle: r1(quant(rows.map((x) => x[6]), 0.5)), most: r1(Math.max(...rows.map((x) => x[6]))) }, risingAir: { middle: r2(quant(rows.map((x) => x[14]), 0.5)), most: r2(Math.max(...rows.map((x) => x[14]))) }, sheltered: r2(quant(rows.map((x) => x[15]), 0.5)) };
     }
-    notes.route = { flownAt: player.which, flower: { plant: F.plant, plantIndex: F.plantIndex, x: r1(F.x), y: r1(F.y), z: r1(F.z), fromTheRailM: r1(Math.hypot(F.x - H.x, F.z - H.z)), belowTheRailM: r1(H.y - F.y) }, toTheFlowerS: m.landed ? r1(m.landed.t - m.lift) : null, homeS: m.home && m.lift2 !== undefined ? r1(m.home.t - m.lift2) : null, homeSide: onRail.p.k, furthestFromTheTowerM: r1(far), highestOverTheRailM: r1(top), roundsOfTheTower: player.rounds, strays: player.strays, marks: m, legs };
+    notes.route = { player: byMouse ? 'the route by Mouse Aim' : knows === 'screen' ? 'a newcomer: the keys, the picture and the read-out only' : 'the route by keys', flownAt: player.which, flower: { plant: F.plant, plantIndex: F.plantIndex, x: r1(F.x), y: r1(F.y), z: r1(F.z), fromTheRailM: r1(Math.hypot(F.x - H.x, F.z - H.z)), belowTheRailM: r1(H.y - F.y) }, toTheFlowerS: m.landed ? r1(m.landed.t - m.lift) : null, homeS: m.home && m.lift2 !== undefined ? r1(m.home.t - m.lift2) : null, homeSide: onRail.p.k, furthestFromTheTowerM: r1(far), highestOverTheRailM: r1(top), roundsOfTheTower: player.rounds, strays: player.strays, marks: m, legs };
+  } else if (plan === 'leave-line') {
+    // ================================================================ what the fleet's line says
+    const line = async () => { st = await read(); hear(st, now()); return { text: st.prompt && st.prompt.text ? st.prompt.text : '', mode: st.bird ? st.bird.mode : null, off: st.bird ? r2(Math.hypot(st.bird.x - H.x, st.bird.z - H.z)) : null }; };
+    const rest = await line();
+    ok('at rest on the rail the line says how to begin and how to leave', /fly/i.test(rest.text) && /Enter/.test(rest.text), rest);
+    await down('Space'); await page.waitForTimeout(80); await up('Space');
+    const aloft = [];
+    for (let i = 0; i < 7; i++) { await page.waitForTimeout(100); aloft.push(await line()); }
+    ok('one beat: it is in the air, and for the first seven tenths of a second the line says nothing', aloft.at(-1).mode === 'air' && aloft.every((q) => (q.mode !== 'air' && q.mode !== 'takeoff') || !q.text), aloft.filter((q) => q.text).slice(0, 3));
+    await shot('just-off-the-rail');
+    await page.keyboard.down('Enter'); await page.waitForTimeout(80); await page.keyboard.up('Enter');
+    const asked = [];
+    for (let i = 0; i < 5; i++) { await page.waitForTimeout(100); asked.push(await line()); }
+    ok('Enter in the air, still within reach of home: now the line says why it cannot be left here, and how it can', asked.some((q) => /settle first/i.test(q.text) && /Backspace/.test(q.text)), asked.slice(-1)[0]);
+    await shot('asked-to-leave-in-the-air');
+    await down('Space');
+    const later = [];
+    for (let i = 0; i < 12; i++) { await page.waitForTimeout(500); later.push(await line()); }
+    await up('Space');
+    ok('five seconds on the line is empty again', later.at(-1).mode === 'air' && !later.at(-1).text && !later.slice(-3).some((q) => q.text), { last: later.at(-1), saidForS: r1(later.filter((q) => q.text).length * 0.5) });
+    await page.keyboard.down('Backspace'); await page.waitForTimeout(80); await page.keyboard.up('Backspace'); await page.waitForTimeout(800);
+    const gone = await page.evaluate(() => window.__ARCADE.state(['mode']).mode);
+    ok('Backspace: left from the air (the player is the dolphin again)', gone !== 'arcade', gone);
+    notes.said = said;
   } else {
     // ================================================================ perches: registration, and the scenery changing
     const count = async () => page.evaluate(() => { const c = window.__BIRD.animals.find((a) => a.id === 'butterfly'), fl = window.__app.additions.flowers ? window.__app.additions.flowers() : null; return { perches: c.perches.all.length, plants: c.plants ? c.plants.count : null, flowers: fl ? fl.heliconias.length + fl.strelitzias.length : null, home: c.home.on }; });
@@ -310,7 +389,7 @@ try {
 }
 const bad = checks.filter((c) => !c.ok);
 const verdict = failed ? 'STOPPED by an error' : bad.length ? `FAIL: ${bad.map((c) => c.name).join('; ')}` : `PASS: ${checks.length} checks`;
-writeFileSync(`${out}/result.json`, JSON.stringify({ plan, mood: mood || null, flower, query, build, env, verdict, checks, notes }, null, 1));
+writeFileSync(`${out}/result.json`, JSON.stringify({ plan, mood: mood || null, flower, knows, chosenThroughTheGame: choose, clock: clockAt || null, query, build, env, verdict, checks, notes }, null, 1));
 writeFileSync(`${out}/events.json`, JSON.stringify(events));
 writeFileSync(`${out}/track.json`, JSON.stringify({ columns: ['phase', 't', 'mode', 'x', 'y', 'z', 'agl', 'airspeed', 'groundspeed', 'vy', 'psi', 'pitch', 'bank', 'wind', 'rising', 'shelter', 'open', 'beating', 'keys', 'button'], rows: track }));
 console.log(`\n${verdict}\n${out}`);

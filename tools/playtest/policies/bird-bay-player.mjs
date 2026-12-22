@@ -41,15 +41,24 @@ export function tapFor(a) {
  *         ground(x, z) (the island's height; under 0 is sea); house {corners: [{x,z} x4], top} (the keeper's house
  *         from above and the height of its roof, if there is one: it is gone round, or flown over, never through)
  * opts    mouse (Mouse Aim, else keys); flower 'nearest' (the plant nearest the rail: the default), 'lee' (the plant
- *         nearest 40 m down the wind from the tower) or 'auto' (lee in a breeze over 5 m/s); sensitivity (the aim's)
+ *         nearest 40 m down the wind from the tower) or 'auto' (lee in a breeze over 5 m/s); sensitivity (the aim's);
+ *         knows 'route' (the default: the way described above) or 'screen' (a NEWCOMER, by keys: it knows the keys from
+ *         the help sheet and what the picture and the read-out show, and nothing of the wind's direction or of where
+ *         shelter is. It flies at the flower it can see; when the Breeze row says "stronger than you: slack low down
+ *         and behind things" it comes down; it draws its wings in when the Flower or Rail row appears; and to get home
+ *         it goes low round the lighthouse the way the breeze is carrying it (it can feel that: where it goes is not
+ *         where its nose points), reading the Breeze figure, and climbs where the row says sheltered and the figure
+ *         is small. `b` then also carries its speed over the ground (vx, vz) and what those rows say: breeze (m/s),
+ *         sheltered, strong, reach)
  * Returns { F, which, breezy, railAt, marks, step(b, t) }.
- *   b     what is seen now: {x, y, z, psi, vy, agl, mode, on, aim: {yaw, pitch} | null}
+ *   b     what is seen now: {x, y, z, psi, vy, agl, mode, on, aim: {yaw, pitch} | null} (a newcomer: and breeze,
+ *         sheltered, strong, reach: 'flower' | 'rail' | null)
  *   step  → {phase, keys: [...held until the next look], turn: {key, for} | null, nose: {key, for} | null,
  *            mouse: [dx, dy] | null, button, done, fail}
  */
 export function bayPlayer(world, opts = {}) {
   const { home: H, rail, axis: AX, flowers, wind, ground } = world;
-  const byMouse = !!opts.mouse, sens = opts.sensitivity ?? 1;
+  const byMouse = !!opts.mouse, sens = opts.sensitivity ?? 1, newcomer = opts.knows === 'screen';
   const W = Math.hypot(wind.x, wind.z), wx = W > 1e-6 ? wind.x / W : 0, wz = W > 1e-6 ? wind.z / W : 1;
   const breezy = W > 5;
   const g0 = (x, z) => Math.max(ground(x, z), 0);
@@ -58,7 +67,7 @@ export function bayPlayer(world, opts = {}) {
   const F = which === 'lee' ? nearestTo(AX.x + wx * 40, AX.z + wz * 40) : nearestTo(H.x, H.z);
   // the place on the rail most in the tower's own lee: the one it comes home to
   const railAt = rail.reduce((best, q) => ((q.x - AX.x) * wx + (q.z - AX.z) * wz > (best.x - AX.x) * wx + (best.z - AX.z) * wz ? q : best));
-  const marks = {};
+  const marks = {}, felt = { x: 0, z: 0 };
   let phase = 'rest', t0 = null, tPhase = 0, tLast = null, mem = {}, done = false, fail = '', strays = 0, rounds = 0;
   const go = (p, t) => { marks[p] = r1(t - t0); phase = p; tPhase = t; mem = {}; };
   const bearing = (b, x, z) => Math.atan2(x - b.x, z - b.z);
@@ -145,6 +154,8 @@ export function bayPlayer(world, opts = {}) {
     const dtLook = clamp(tLast === null ? 0.1 : t - tLast, 0.02, 0.5); tLast = t;
     let out = { keys: [] };
     const flying = b.mode === 'air';
+    // (where the air is carrying it, as a player feels it: the part of its going that its nose does not explain)
+    if (newcomer && flying && b.vx !== undefined) { const f = 1 - Math.exp(-dtLook / 2), V = b.airspeed || 0; felt.x += (b.vx - V * Math.sin(b.psi) - felt.x) * f; felt.z += (b.vz - V * Math.cos(b.psi) - felt.z) * f; }
     switch (phase) {
       case 'rest':
         // at rest on the rail: a moment, then one beat
@@ -157,7 +168,7 @@ export function bayPlayer(world, opts = {}) {
         break;
       case 'down': {
         // off the rail. In a breeze: down out of it first, toward the flower's sheltered side. In a calm: straight at it
-        const P = breezy ? { x: F.x + wx * 5, y: F.y + 1.0, z: F.z + wz * 5 } : { x: F.x, y: F.y + 0.3, z: F.z };
+        const P = newcomer ? { x: F.x, y: b.strong ? Math.min(b.y, lowAt(b) + 0.6) : F.y + 0.3, z: F.z } : breezy ? { x: F.x + wx * 5, y: F.y + 1.0, z: F.z + wz * 5 } : { x: F.x, y: F.y + 0.3, z: F.z };
         out = to(b, dtLook, P);
         if (!flying) { if (b.mode === 'perched') { strays++; marks['stray@' + Math.round(t - t0)] = { on: b.on, phase }; out = { keys: ['Space'] }; } break; }
         if (b.y - F.y < 2.2 || Math.hypot(F.x - b.x, F.z - b.z) < 6 || t - tPhase > 60) go('flower', t);
@@ -171,7 +182,7 @@ export function bayPlayer(world, opts = {}) {
         }
         if (!flying) break;
         const dx = F.x - b.x, dz = F.z - b.z, d = Math.hypot(dx, dz), ahead = d > 1e-3 ? (dx * Math.sin(b.psi) + dz * Math.cos(b.psi)) / d : 1;
-        if (within(b, F)) { out = settle(b, dtLook, F); break; }
+        if (newcomer ? b.reach === 'flower' : within(b, F)) { out = settle(b, dtLook, F); break; }
         // having passed it (abeam or behind, and near): straight on until there is room, then round and at it again
         if (!mem.away && d < 2.5 && ahead < 0.2) mem.away = true; else if (mem.away && (d > 4.5 || ahead > 0.8)) mem.away = false;
         // far off: low (within a metre of the ground, or the flower's height if that is lower); near: the flower's height
@@ -185,9 +196,56 @@ export function bayPlayer(world, opts = {}) {
         if (t - tPhase > 3) { out = { keys: ['Space'] }; go('lift2', t); }
         break;
       case 'lift2':
-        if (t - tPhase > 0.6 && flying) go('to-lee', t);
+        if (t - tPhase > 0.6 && flying) go(newcomer ? 'seek' : 'to-lee', t);
         else if (t - tPhase > 3) { fail = 'it did not fly again from the flower'; done = true; }
         break;
+      case 'seek': case 'orbit': case 'best': case 'climb': {
+        // ---- a newcomer's way home, by what the read-out says
+        if (b.mode === 'perched') {
+          if (b.on === 'lighthouse') { marks.home = { t: r1(t - t0) }; done = true; break; }
+          strays++; marks['stray@' + Math.round(t - t0)] = { on: b.on, phase }; out = { keys: ['Space'] }; break;
+        }
+        if (!flying) break;
+        const off = Math.hypot(b.x - AX.x, b.z - AX.z), ang = Math.atan2(b.x - AX.x, b.z - AX.z), R = 6.5;
+        const T = rail.reduce((best, q) => (Math.hypot(q.x - b.x, q.z - b.z) < Math.hypot(best.x - b.x, best.z - b.z) ? q : best));
+        if (b.reach === 'rail') { out = settle(b, dtLook, T); break; }
+        if (t - (marks.lift2 + t0) > 300) { fail = 'the rail was not reached'; done = true; break; }
+        const on = (a) => ({ x: AX.x + Math.sin(a) * R, y: lowAt(b) + 0.4, z: AX.z + Math.cos(a) * R });
+        if (phase === 'seek') {
+          // to the lighthouse, low if the read-out says the breeze is stronger than it is
+          out = to(b, dtLook, { x: AX.x, y: b.strong || b.agl < 3 ? lowAt(b) + 0.4 : b.y, z: AX.z }, 0.5);
+          if (off < R + 2.5) { mem.keep = { from: ang, turned: 0, last: ang, best: null, dir: 0 }; const k = mem.keep; go('orbit', t); mem.keep = k; }
+          break;
+        }
+        const k = mem.keep;
+        if (phase === 'orbit') {
+          // round it, low, the way the breeze carries it (in a calm, either way), reading the Breeze figure: slack air
+          // close under the lighthouse for most of a second is the place to go up
+          if (!k.dir) { const tx = Math.cos(ang), tz = -Math.sin(ang); k.dir = felt.x * tx + felt.z * tz >= 0 ? 1 : -1; }
+          const step = wrap(ang - k.last); k.turned += step; k.last = ang;
+          const slack = b.sheltered && b.breeze < 1.6 && off < R + 3 && b.agl < 4;
+          k.slack = slack ? (k.slack || 0) + dtLook : 0;
+          if (slack && (!k.best || b.breeze < k.best.breeze)) k.best = { ang, breeze: b.breeze };
+          out = to(b, dtLook, on(ang + k.dir * 0.7), 0.5);
+          if (k.slack > 0.7 && (Math.abs(k.turned) > 0.5 || W < 1)) { marks.found = { t: r1(t - t0), breeze: r1(b.breeze), bearingFromTowerDeg: Math.round(ang * 57.3), afterTurningDeg: Math.round(Math.abs(k.turned) * 57.3) }; k.best = { ang, breeze: b.breeze }; go('climb', t); mem.keep = k; }
+          else if (t - tPhase > 45) { k.dir = -k.dir; tPhase = t; k.flips = (k.flips || 0) + 1; if (k.flips > 3) { fail = 'it found no slack air round the lighthouse'; done = true; } }
+          break;
+        }
+        if (phase === 'best') {
+          // back to where it found the slack air
+          const P = on(k.best.ang), d = Math.hypot(P.x - b.x, P.z - b.z);
+          out = to(b, dtLook, P, 0.5);
+          if (d < 2.2) { go('climb', t); mem.keep = k; }
+          else if (t - tPhase > 40) { go('orbit', t); mem.keep = { ...k, turned: 0, last: ang, best: null, dir: 0, slack: 0 }; }
+          break;
+        }
+        // climb there, nose at the rail; out of the slack air (the row no longer says sheltered, or carried off): down and back
+        const over = b.y - T.y;
+        mem.out = !b.sheltered && b.breeze > 3 ? (mem.out || 0) + dtLook : 0;
+        if (off > 12 || mem.out > 1.2) { rounds++; marks['blown-out@' + Math.round(t - t0)] = { off: r1(off), breeze: r1(b.breeze) }; go('best', t); mem.keep = k; break; }
+        out = { keys: ['Space'], turn: turnKey(b, bearing(b, T.x, T.z)), nose: over < -0.6 ? { key: 'KeyW', for: 9 } : noseKey(b, over, 0.6) };
+        break;
+      }
       case 'to-lee': {
         if (b.mode === 'perched') {
           if (b.on === 'lighthouse') { marks.home = { t: r1(t - t0) }; done = true; break; }

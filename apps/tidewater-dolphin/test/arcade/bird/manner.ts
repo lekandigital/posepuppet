@@ -33,12 +33,23 @@ const HZ = 60, dt = 1 / HZ;
   const jumpH = Math.max(...holds.slice(1).map((h, i) => (h > 0 && holds[i] > 0 ? Math.abs(h - holds[i]) : 0))), jumpS = Math.max(...spreads.slice(1).map((v, i) => Math.abs(v - spreads[i])));
   const least = Math.min(...holds.filter((h) => h > 0));
   ok(`asked a little more, it does a little more: the stroke eases without a step down to ${EASE_LEAST} of itself, then stops; the wing comes in without a step to ${STOOP_SPREAD}`, jumpH < 0.005 && jumpS < 0.02 && Math.abs(least - EASE_LEAST) < 0.005 && holds.at(-1) === 0 && Math.abs(spreads.at(-1)! - STOOP_SPREAD) < 1e-9 && spreads[0] === 1, { biggestStepOfStroke: r2(jumpH), biggestStepOfWing: r2(jumpS), leastStroke: r2(least) });
+  // a body is left as it was: its lean dips and hurries it, and it drops by letting its arms fall
+  const lean: Intent = { ...noIntent(), source: 'body', pitch: -1, beats: 1, strength: 0.9, spread: 1 }, sb = newFlight(0, 50, 0, 0); sb.beatsLeft = 3; sb.beatStrength = 1;
+  ok('a BODY leaning all the way forward is passed on as it is (the very same intent): its arms\' beats are still beats, nothing is eased, the wings stay spread', manner(lean, sb, 30) === lean && sb.beatsLeft === 3 && sb.beatStrength === 1);
   const stoop = manner({ ...level, pitch: -1, beats: 1 }, s);
   ok('all the way down: no new beat, the burst in hand let go within a wingbeat, the wings half in', stoop.beats === 0 && stoop.hold === 0 && stoop.spread === STOOP_SPREAD && s.beatsLeft <= 0.4);
   // near the ground it pulls out
   const down: Intent = { ...level, pitch: -1 }, t = () => { const f = newFlight(0, 5, 0, 0); f.beatsLeft = 3; f.beatStrength = 1; return f; };
   const high = manner(down, t(), 6), from = manner(down, t(), PULL_OUT_FROM), mid = manner(down, t(), (PULL_OUT_FROM + PULL_OUT_BY) / 2), low = manner(down, t(), PULL_OUT_BY), on = manner(down, t(), 0);
   ok(`it does not stoop into the ground: whole from ${PULL_OUT_FROM} m over it, eased half way down to it (still beating, wings spread), and from ${PULL_OUT_BY} m its wings work as if nothing were asked but the nose`, high.spread === STOOP_SPREAD && from.spread === STOOP_SPREAD && mid.hold > 0.3 && mid.hold < 0.8 && mid.spread === 1 && low === down && on === down, { halfWayStroke: r2(mid.hold) });
+}
+
+// ---------------------------------------------------------------- a body's lean, through the game's reader
+{
+  // what the reader makes of a lean (the body-input axis: 1 is twelve degrees forward, after its own dead zone and curve)
+  const nose = (leanY: number): number => new IntentReader().read({ down: () => false, hit: () => false }, { confidence: 1, axes: { leanX: 0, leanY, armsOut: 1, armsRaised: 0, crouch: 0 }, flap: null } as never, 10, dt, { grounded: false, armTilt: null, wingsStayOpen: false, keyBeatHz: 2.2 }).pitch;
+  const at = [0.3, 0.46, 0.5, 0.62, 0.7, 1].map((v) => [v, r2(nose(v))]);
+  ok('a forward lean of under half the axis is already seven tenths of the nose, and five eighths of it is all of the nose: an ordinary lean reaches where the keys\' stroke eases and stops (which is why a body is left out of that)', nose(0.46) < -0.69 && nose(0.46) > -0.72 && nose(0.3) > -0.45 && nose(0.63) <= -0.99, at);
 }
 
 // ---------------------------------------------------------------- flown: the keys, in still air

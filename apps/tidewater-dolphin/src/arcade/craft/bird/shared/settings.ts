@@ -80,6 +80,20 @@ export function sanitize(raw: Record<string, unknown>, flight?: { bindings?: Rec
 }
 
 /** the canonical key each action is read by in core/intent.ts (the reader asks for these; the bindings answer) */
+/** a key's code as a player would name it: KeyQ → Q, ArrowUp → Up, ShiftLeft → Shift, Mouse0 → the left button */
+export function keyLabel(code: string): string {
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+  if (/^Digit\d$/.test(code)) return code.slice(5);
+  if (code.startsWith('Arrow')) return code.slice(5);
+  if (code.startsWith('Shift')) return 'Shift';
+  if (code.startsWith('Control')) return 'Ctrl';
+  if (code.startsWith('Alt')) return 'Alt';
+  if (code === 'Mouse0') return 'the left button';
+  return code;
+}
+/** the key a player has for an action (the first bound), named */
+export const keyFor = (s: BirdSettings, a: BirdAction): string => keyLabel(s.bindings[a]?.[0] ?? '');
+
 const ACTION_OF: Record<string, BirdAction> = { KeyA: 'turnLeft', KeyD: 'turnRight', KeyW: 'noseUp', KeyS: 'noseDown', Space: 'beat', KeyQ: 'tuck', ShiftLeft: 'flare' };
 /** the other default codes of those actions: answered through the action, so they answer "no" themselves */
 const ALSO = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'ShiftRight']);
