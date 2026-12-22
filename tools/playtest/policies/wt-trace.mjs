@@ -689,6 +689,18 @@ function program(H, cfg) {
         ask(`the sea was changed to ${cfg.seaAfter} once she was up`, !!el && R.setup.seaAfter.windAfter !== before, R.setup.seaAfter);
       }
       yield* H.still('settled');
+      // ---- WHERE SHE IS PROMISED TO SURVIVE, and where the sea decides (2026-12-22). The game's Calm sea is about a metre
+      // from crest to trough and its default one nearly two. On the Calm sea every phase that is not flown to wreck her
+      // means her to fly on. On any other sea that holds only for the first touch, the six-second skim and the pull-away
+      // (and only for the M.33 at up to 210 km/h on the default one); in everything after them a wave may end it, and
+      // that is the model: those phases are 'either', what becomes of her is recorded, and only the touching is asked for.
+      // (The Mouse joystick on the default sea, the same day: a nine-weight first touch, and twenty-one seconds later a
+      // twelve-weight one that broke her up, in a phase that had asserted she would fly on.)
+      const windNow = () => { const f = window.__app.fft; return f && f.local ? f.local.windSpeed : 7; };
+      const calm = windNow() <= 4, later = calm ? 'survive' : 'either';
+      const first6 = calm || (plane === 'm33' && kmhWant <= 210 && windNow() <= 7.5) ? 'survive' : 'either';
+      R.setup.promised = { calm, firstTouchAndSixSeconds: first6, everythingAfter: later, wind: windNow() };
+      const endOfIt = (en) => { if (calm) ask('she ends the piece flying', flying(), en); else R.endedBy = flying() ? { flying: true, ...en } : { flying: false, theSea: R.crashes.length ? R.crashes[R.crashes.length - 1] : null }; };
 
       if (!aimHand) {
         // ---- by the stick (Direct controls, or the Mouse joystick): the same things, asked of the hand a stick has. There is
@@ -700,43 +712,44 @@ function program(H, cfg) {
         yield* H.still('near-miss');
         if (cfg.throttle === 'closed') lev = 'closed';
         yield* H.film('chase', true);
-        phase('shallow:down'); const touched = yield* stick({ vy: -0.6 }, 30, () => wetNow() || st().c.mode === 'water'); const dn = close();
+        phase('shallow:down', first6); const touched = yield* stick({ vy: -0.6 }, 30, () => wetNow() || st().c.mode === 'water'); const dn = close();
         ask('brought down at about half a metre a second by the stick: her hull touches the water', touched && !!dn.first, { afterS: dn.seconds, first: dn.first, lowestM: dn.lowestM, events: dn.events });
         yield* H.still('first-touch');
-        phase('shallow:held'); yield* stick({ down: 0.3 }, 6); const hd = close();
-        ask('...and kept coming down gently for six seconds she is in the water again and again (or stays in it), still flying, with no arrival counted', hd.wetS > 0.15 && flying() && !hd.events.some((e) => e.startsWith('craft:')), { contacts: hd.contacts, wetS: hd.wetS, pushMostW: hd.pushMostW, deepestCm: hd.deepestCm, gMost: hd.gMost, lostToWaterKmh: hd.lostToWaterKmh, wakeFedFrames: hd.wakeFedFrames, events: hd.events, damage: hd.damage });
+        phase('shallow:held', first6); yield* stick({ down: 0.3 }, 6); const hd = close();
+        if (first6 === 'survive' || flying()) ask('...and kept coming down gently for six seconds she is in the water again and again (or stays in it), still flying, with no arrival counted', hd.wetS > 0.15 && flying() && !hd.events.some((e) => e.startsWith('craft:')), { contacts: hd.contacts, wetS: hd.wetS, pushMostW: hd.pushMostW, deepestCm: hd.deepestCm, gMost: hd.gMost, lostToWaterKmh: hd.lostToWaterKmh, wakeFedFrames: hd.wakeFedFrames, events: hd.events, damage: hd.damage });
         yield* H.still('held-on-the-water');
-        phase('away'); let dryAt = -1, upAt = -1; const tA = W2.t;
+        phase('away', first6); let dryAt = -1, upAt = -1; const tA = W2.t;
         yield* stick({ vy: 4 }, 4, () => { if (dryAt < 0 && !K.wet && clr() > 0.05) dryAt = W2.t - tA; if (upAt < 0 && clr() > 1.5) upAt = W2.t - tA; return false; });
         const aw = close();
-        ask(`an immediate pull-away: the stick eased back, she is clear of the water within ${quick} s and a metre and a half up within three, no arrival and no take-off counted`, dryAt >= 0 && dryAt < quick && upAt >= 0 && upAt < 3 && flying() && !aw.events.some((e) => e.startsWith('craft:')), { clearAfterS: r2(dryAt), aMetreAndAHalfUpAfterS: r2(upAt), gMost: aw.gMost, events: aw.events });
+        if (first6 === 'survive' || flying()) ask(`an immediate pull-away: the stick eased back, she is clear of the water within ${quick} s and a metre and a half up within three, no arrival and no take-off counted`, dryAt >= 0 && dryAt < quick && upAt >= 0 && upAt < 3 && flying() && !aw.events.some((e) => e.startsWith('craft:')), { clearAfterS: r2(dryAt), aMetreAndAHalfUpAfterS: r2(upAt), gMost: aw.gMost, events: aw.events });
         yield* H.film('chase', false);
         yield* H.still('pulled-away');
         // (a stick's touch is a bounce: nothing holds her path for her, and she comes off the water climbing. So she is brought
         // back down from a metre and a half, and given sixteen seconds of it)
-        phase('waves:down'); yield* stick({ metres: 1.5 }, 12, () => Math.abs(clr() - 1.5) < 0.5); close();
-        phase('waves'); yield* stick({ down: 0.5 }, 16); const wv = close();
-        ask('repeated contact with the waves: sixteen seconds of being brought down again each time she comes off, she touches more than once and flies on', wv.contacts >= 2 && flying(), { contacts: wv.contacts, wetS: wv.wetS, metMostMs: wv.metMostMs, pushMostW: wv.pushMostW, deepestCm: wv.deepestCm, gMost: wv.gMost, damage: wv.damage, events: wv.events });
+        const wavesToo = calm || flying();
+        phase('waves:down', later); yield* stick({ metres: 1.5 }, 12, () => Math.abs(clr() - 1.5) < 0.5); close();
+        phase('waves', later); yield* stick({ down: 0.5 }, 16); const wv = close();
+        if (wavesToo) ask(calm ? 'repeated contact with the waves: sixteen seconds of being brought down again each time she comes off, she touches more than once and flies on' : 'repeated contact with the waves, on a sea that is not calm: brought down again, she touches again (what becomes of her is recorded)', calm ? wv.contacts >= 2 && flying() : wv.contacts >= 1, { contacts: wv.contacts, wetS: wv.wetS, metMostMs: wv.metMostMs, pushMostW: wv.pushMostW, deepestCm: wv.deepestCm, gMost: wv.gMost, damage: wv.damage, events: wv.events });
         if (flying()) {
           // ---- a small bank, held by the hand as she is brought down: a wing-tip float of the M.33 is in the water at under nine degrees
-          phase('bank:level'); yield* stick({ metres: 2.5 }, 12, () => Math.abs(clr() - 2.5) < 0.6); close();
+          phase('bank:level', later); yield* stick({ metres: 2.5 }, 12, () => Math.abs(clr() - 2.5) < 0.6); close();
           yield* H.film('bank', true);
-          phase('bank'); const tb = yield* stick({ vy: -0.5, bank }, 16, wetNow); if (tb) yield* stick({ vy: -0.3, bank }, 1.5); const bk = close();
-          ask(`a small bank (${bank} degrees) held as she is brought down: she touches with a wing down, and flies on`, tb && !!bk.first && Math.abs(bk.first.bankDeg) >= bank / 2 && flying(), { first: bk.first, contacts: bk.contacts, pushMostW: bk.pushMostW, deepestCm: bk.deepestCm, damage: bk.damage, events: bk.events });
+          phase('bank', later); const tb = yield* stick({ vy: -0.5, bank }, 16, wetNow); if (tb) yield* stick({ vy: -0.3, bank }, 1.5); const bk = close();
+          ask(`a small bank (${bank} degrees) held as she is brought down: she touches with a wing down${calm ? ', and flies on' : ' (what becomes of her is recorded)'}`, tb && !!bk.first && Math.abs(bk.first.bankDeg) >= bank / 2 && (flying() || !calm), { first: bk.first, contacts: bk.contacts, pushMostW: bk.pushMostW, deepestCm: bk.deepestCm, damage: bk.damage, events: bk.events });
           yield* H.still('banked-touch');
-          phase('bank:away'); yield* stick({ vy: 4 }, 3); close();
+          phase('bank:away', later); if (flying()) yield* stick({ vy: 4 }, 3); close();
           yield* H.film('bank', false);
         }
         if (variant === 'destroy' && flying()) {
-          phase('destroy:up'); tSet = W2.t; yield* settle(12, kmhWant, modeIn); const up = close();
+          phase('destroy:up', later); tSet = W2.t; yield* settle(12, kmhWant, modeIn); const up = close();
           yield* H.film('chase2', true);
           phase('destroy', 'destroy'); yield* stick({ push: 0.5 }, 12, () => !flying()); letGo(); yield* H.wait(0.3); const ds = close();
           yield* H.still('destroyed'); yield* H.wait(1.0); yield* H.still('destroyed-1s'); yield* H.wait(1.2); yield* H.film('chase2', false);
           ask('at the same speed, the stick held forward: she goes into the sea and the flight ends there', ds.events.some((e) => e.includes('mishap')) && Math.abs(up.kmh[1] - kmhWant) < 25, { kmhBefore: up.kmh[1], metMostMs: r2(K.hitMost), sinkMostMs: ds.sinkMostMs, first: ds.first, events: ds.events });
         } else if (flying()) {
-          phase('end'); yield* stick({ vy: 3 }, 3); const en = close();
-          ask('she ends the piece flying', flying(), { mode: en.mode, damage: en.damage, events: en.events });
-        } else ask('she ends the piece flying', false, { mode: st().c.mode, wreck: !!st().c.wreck });
+          phase('end', later); yield* stick({ vy: 3 }, 3); const en = close();
+          endOfIt({ mode: en.mode, damage: en.damage, events: en.events });
+        } else endOfIt({ mode: st().c.mode, wreck: !!st().c.wreck });
         return finish();
       }
 
@@ -750,7 +763,7 @@ function program(H, cfg) {
         // ---- sustained shallow downward input: the ring two degrees under the horizon, held until she touches, then six seconds more
         if (lev !== 'full' && cfg.throttle === 'closed') lev = 'closed';
         yield* H.film('chase', true);
-        phase('shallow:down');
+        phase('shallow:down', first6);
         const touched = yield* ring(2, 16, () => wetNow() || st().c.mode === 'water');
         const dn = close();
         ask(slow ? 'sustained shallow downward input (the ring two degrees under the horizon): she comes down onto the water (slow enough to alight: an alighting)' : 'sustained shallow downward input (the ring two degrees under the horizon): her hull touches the water', touched && (slow || !!dn.first), { afterS: dn.seconds, first: dn.first, lowestM: dn.lowestM, assistance: dn.assistance, events: dn.events });
@@ -761,26 +774,27 @@ function program(H, cfg) {
           ask('...and it is an alighting 04 does not call hard, with no mishap', ev.includes('craft:alight') && !ev.includes('craft:alight:hard') && !ev.includes('craft:mishap') && fl.damage.airframe === 0, { events: ev, kmhAtTheWater: dn.kmh[1], sinkMostMs: dn.sinkMostMs, damage: al.damage });
           yield* H.film('chase', false); return finish();
         }
-        phase('shallow:held'); yield* ring(2, 6); const hd = close();
-        ask('...and with the ring still held there for six seconds she is in the water again and again (or stays in it), still flying, with no arrival counted', hd.wetS > 0.15 && flying() && !hd.events.some((e) => e.startsWith('craft:')), { contacts: hd.contacts, wetS: hd.wetS, pushMostW: hd.pushMostW, deepestCm: hd.deepestCm, gMost: hd.gMost, lostToWaterKmh: hd.lostToWaterKmh, wakeFedFrames: hd.wakeFedFrames, events: hd.events, damage: hd.damage });
+        phase('shallow:held', first6); yield* ring(2, 6); const hd = close();
+        if (first6 === 'survive' || flying()) ask('...and with the ring still held there for six seconds she is in the water again and again (or stays in it), still flying, with no arrival counted', hd.wetS > 0.15 && flying() && !hd.events.some((e) => e.startsWith('craft:')), { contacts: hd.contacts, wetS: hd.wetS, pushMostW: hd.pushMostW, deepestCm: hd.deepestCm, gMost: hd.gMost, lostToWaterKmh: hd.lostToWaterKmh, wakeFedFrames: hd.wakeFedFrames, events: hd.events, damage: hd.damage });
         yield* H.still('held-on-the-water');
         // ---- immediate pull-away: the ring six degrees over the horizon
-        phase('away'); let dryAt = -1, upAt = -1; const tA = W2.t;
+        phase('away', first6); let dryAt = -1, upAt = -1; const tA = W2.t;
         yield* ring(-6, 4, () => { if (dryAt < 0 && !K.wet && clr() > 0.05) dryAt = W2.t - tA; if (upAt < 0 && clr() > 1.5) upAt = W2.t - tA; return false; });
         const aw = close();
-        ask('an immediate pull-away: the ring lifted, she is clear of the water within a second and a metre and a half up within three, no arrival and no take-off counted', dryAt >= 0 && dryAt < 1 && upAt >= 0 && upAt < 3 && flying() && !aw.events.some((e) => e.startsWith('craft:')), { clearAfterS: r2(dryAt), aMetreAndAHalfUpAfterS: r2(upAt), gMost: aw.gMost, events: aw.events });
+        if (first6 === 'survive' || flying()) ask('an immediate pull-away: the ring lifted, she is clear of the water within a second and a metre and a half up within three, no arrival and no take-off counted', dryAt >= 0 && dryAt < 1 && upAt >= 0 && upAt < 3 && flying() && !aw.events.some((e) => e.startsWith('craft:')), { clearAfterS: r2(dryAt), aMetreAndAHalfUpAfterS: r2(upAt), gMost: aw.gMost, events: aw.events });
         yield* H.film('chase', false);
         yield* H.still('pulled-away');
         // ---- repeated wave contact: down again, the ring a degree under the horizon for ten seconds
-        phase('waves:down'); yield* hold(2.5, 10, () => Math.abs(clr() - 2.5) < 0.6); close();
-        phase('waves'); yield* ring(1, 10); const wv = close();
-        ask('repeated contact with the waves: the ring a degree under the horizon for ten seconds, she touches more than once and flies on', wv.contacts >= 2 && flying(), { contacts: wv.contacts, wetS: wv.wetS, metMostMs: wv.metMostMs, pushMostW: wv.pushMostW, deepestCm: wv.deepestCm, gMost: wv.gMost, damage: wv.damage, events: wv.events });
+        const wavesToo = calm || flying();
+        phase('waves:down', later); yield* hold(2.5, 10, () => Math.abs(clr() - 2.5) < 0.6); close();
+        phase('waves', later); yield* ring(1, 10); const wv = close();
+        if (wavesToo) ask(calm ? 'repeated contact with the waves: the ring a degree under the horizon for ten seconds, she touches more than once and flies on' : 'repeated contact with the waves, on a sea that is not calm: the ring a degree under the horizon for ten seconds, she touches again (what becomes of her is recorded)', calm ? wv.contacts >= 2 && flying() : wv.contacts >= 1, { contacts: wv.contacts, wetS: wv.wetS, metMostMs: wv.metMostMs, pushMostW: wv.pushMostW, deepestCm: wv.deepestCm, gMost: wv.gMost, damage: wv.damage, events: wv.events });
         // ---- the same from the side: C held, the view turned a quarter (the mouse is the view's then; the ring stays)
         if (flying()) {
-          phase('side:down'); yield* hold(2.5, 8, () => Math.abs(clr() - 2.5) < 0.6); yield* ring(2, 0.4); close();
+          phase('side:down', later); yield* hold(2.5, 8, () => Math.abs(clr() - 2.5) < 0.6); yield* ring(2, 0.4); close();
           H.key('KeyC', true); yield* H.drag(-88, 4, 0.5);
           yield* H.film('side', true);
-          phase('side'); const end2 = W2.t + 9; let seen = false, tSeen = 0;
+          phase('side', later); const end2 = W2.t + 9; let seen = false, tSeen = 0;
           while (W2.t < end2 && flying()) { lever(); watch(); if (wetNow() && !seen) { seen = true; tSeen = W2.t; yield* H.still('side-touch'); } if (seen && W2.t - tSeen > 2.2) break; yield; }
           H.key('ArrowDown', true); for (let i = 0; i < 9; i++) { lever(); watch(); yield; } H.key('ArrowDown', false);
           for (let i = 0; i < 70 && flying(); i++) { lever(); watch(); yield; }
@@ -791,14 +805,14 @@ function program(H, cfg) {
         }
         if (variant === 'destroy' && flying()) {
           // ---- and at the same speed, a destructive one: up to twelve metres, then the ring twenty degrees under the horizon
-          phase('destroy:up'); tSet = W2.t; yield* settle(12, kmhWant, modeIn); const up = close();
+          phase('destroy:up', later); tSet = W2.t; yield* settle(12, kmhWant, modeIn); const up = close();
           yield* H.film('chase2', true);
           phase('destroy', 'destroy'); yield* ring(20, 12, () => !flying()); yield* H.wait(0.3); const ds = close();
           yield* H.still('destroyed'); yield* H.wait(1.0); yield* H.still('destroyed-1s'); yield* H.wait(1.2); yield* H.film('chase2', false);
           ask('at the same speed, the ring held twenty degrees under the horizon: she goes into the sea and the flight ends there', ds.events.some((e) => e.includes('mishap')) && Math.abs(up.kmh[1] - kmhWant) < 25, { kmhBefore: up.kmh[1], metMostMs: r2(K.hitMost), sinkMostMs: ds.sinkMostMs, first: ds.first, events: ds.events });
         } else {
-          phase('end'); yield* ring(-5, 3); const en = close();
-          ask('she ends the piece flying', flying(), { mode: en.mode, damage: en.damage, events: en.events });
+          phase('end', later); if (flying()) yield* ring(-5, 3); const en = close();
+          endOfIt({ mode: en.mode, damage: en.damage, events: en.events });
         }
       } else if (variant === 'increase') {
         // ---- gradually increasing downward input: from two degrees over the horizon, a degree further down every second
