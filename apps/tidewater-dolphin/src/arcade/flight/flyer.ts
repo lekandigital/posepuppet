@@ -171,7 +171,8 @@ export class Flyer {
     const cap = capability(this.damage, this.S, this.cap);
     const c = host.ctl;
     // what is asked on the water, and (for a body) in the air: 04's aid, or this layer's
-    if (body) assist(a, s, host.pilot, s.y - host.surface, c, host.assist);
+    // (over open water a body flying the rigid aircraft is not held off the sea either: 04's aid is told so)
+    if (body) assist(a, s, host.pilot, s.y - host.surface, c, host.assist, this.skimOn ? clamp(this.clear, 0, 1) : 0);
     if (s.mode === 'water') {
       // 04's water model; only the asking is ours
       this.rigid = false;

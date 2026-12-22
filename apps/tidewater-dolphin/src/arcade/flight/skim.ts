@@ -71,12 +71,16 @@ export const HULLS: Record<string, { points: HullPoint[]; trails: number; names:
 };
 
 export const SKIM = {
-  /** with the whole of her bottom this far under, the water's spring alone would carry her weight, m */
-  carry: 0.15,
+  /** with the whole of her bottom this far under, the water's spring alone would carry her weight, m; and the spring
+   *  stiffens with depth: its push is multiplied by one plus the square of (depth over `stiffen`). The top of a crest
+   *  clipped a hand's breadth deep is a nudge; a wave's face taken thirty centimetres deep is several of her weights.
+   *  (Flown in the page with a spring and damper that were stiff from the surface down, every crest of a calm sea was
+   *  a blow of three to five weights at ten centimetres and threw her clear: 4 to 6 g, wet a twentieth of the time) */
+  carry: 0.25, stiffen: 0.25,
   /** the damper, as a share of critical, on the speed at which a wet point of her bottom closes with the water along
    *  her bottom's own normal (see the head of this file); it comes in over the first `onset` m, so that the force grows
    *  from nothing at the surface, and it can take the push to nought but never below it: the water does not pull */
-  zeta: 0.6, onset: 0.05,
+  zeta: 0.5, onset: 0.3,
   /** a ceiling on the water's whole push, in weights, for the arithmetic's sake (she has broken up long before it) */
   most: 12,
   /** drag: the airframe's planing resistance (04's `planeRatio`) plus this, as a share of the push; and as much as
@@ -104,10 +108,15 @@ export const SKIM = {
    *  for each weight over (Arcade's share of that is its DAMAGE_RULES.impact); at `breakAt`, held for `steps` steps,
    *  it gives way and she crashes */
   hurtFrom: 3.2, hurtRate: 0.9, breakAt: 6.5,
-  /** the speed she meets the water at, along the water's own normal (her sink, and the wave's face coming up at her
-   *  forward speed), m/s: 04's own two figures for an arrival. Over `hitHard` she is hurt at the moment of it, by
-   *  `hitHurt` of herself at `hitCrash` (less below, as the square of how far over); at `hitCrash` she does not survive */
+  /** the speed she meets the water at: her OWN sink at the point that first goes in, m/s, by 04's own two figures for
+   *  an arrival. Over `hitHard` she is hurt at the moment of it, by `hitHurt` of herself at `hitCrash` (less below,
+   *  as the square of how far over); at `hitCrash` she does not survive. (A wave coming up at her is not counted
+   *  here: a short steep one is clipped, not met, and a long one is felt as what it is, the water's push: `hurtFrom`.
+   *  Counted, a quarter-metre chop at 200 km/h read as six metres a second and every touch was a wreck) */
   hitHard: 2.6, hitCrash: 6, hitHurt: 0.9,
+  /** ...and in the damper, the wave's face coming up at her counts for this share of what it is (a planing bottom
+   *  meets a face at a glance, and the short steep ones are half under her hull at a time) */
+  faceShare: 0.5,
   /** nose first: her bow this far under while her keel is this much nose-down against the water, for `steps` steps */
   noseDeep: 0.35, noseDown: -1.5 * DEG,
   /** a wing in: banked past this with anything wet (04's own figure for a crash) */
@@ -153,7 +162,7 @@ export class Skim {
   wetT = 0; dryT = 99; contacts = 0;
   /** what the water's drag has taken from her speed in the present contact (or the last one), m/s; the longest contact so far, and the last one, s */
   speedLost = 0; longest = 0; lastT = 0;
-  /** the present contact (or the last one): the speed she met the water at, along the water's normal, m/s (SKIM.hitHard),
+  /** the present contact (or the last one): the speed she met the water at, m/s (her own sink there: SKIM.hitHard),
    *  and the most the water has pushed in it, in weights; the hardest meeting and the most push of any contact since
    *  reset(); and true for the one step in which a contact begins (the flyer charges the meeting to her then) */
   hit = 0; peak = 0; worst = 0; hitMost = 0; began = false;
@@ -249,12 +258,12 @@ export class Skim {
       const vx = s.v.x + oy * rz - oz * ry, vy = s.v.y + oz * rx - ox * rz, vz = s.v.z + ox * ry - oy * rx;
       const along = vx * ihx + vz * ihz, lat = vx * -ihz + vz * ihx;
       // how fast her bottom is closing with the water here, along her bottom's own normal
-      const wn = -(vx * Ux + vy * Uy + vz * Uz) + along * this.face * Uy;
-      const n = Math.max(0, (kAll * d + cAll * wn * Math.min(1, d / K.onset)) * p.share);
+      const wn = -(vx * Ux + vy * Uy + vz * Uz) + K.faceShare * along * this.face * Uy;
+      const n = Math.max(0, (kAll * d * (1 + (d / K.stiffen) ** 2) + cAll * wn * Math.min(1, d / K.onset)) * p.share);
       wet = true;
       if (d > deepest) { deepest = d; closing = wn; }
-      // ...and with the water itself, along the water's normal (her sink there, and the wave's face)
-      { const us = (-vy + along * this.face) / Math.sqrt(1 + this.face * this.face); if (us > hitNow) hitNow = us; }
+      // ...and her own sink here: what she met the water at
+      if (-vy > hitNow) hitNow = -vy;
       if (this.bows.includes(i) && d > bowDeep) bowDeep = d;
       // drag along her way over the water: a share of the push, more the deeper the point, and a buried point's own
       const dug = sstep(K.digFrom, K.digTo, d);
