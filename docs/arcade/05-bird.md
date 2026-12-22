@@ -815,10 +815,19 @@ back on the breezy days, 6 of 6. The same player on the air as it was: every bre
 now.
 
 In a page (this branch merged with `game/08-bay` `a5b6b7f` and `game/02-current` `64e189a`, on the
-box; every run, with its build, is in "Evidence of 2026-12-22"): the route completes in all four
-moods by keys, and by Mouse Aim in the three it was flown in (calm noon, sunny haze, evening). The first seconds differ from flight to
-flight on a breezy day (the gusts are the page's own): the same sunny haze afternoon took 11.8,
-26.2 and 28.9 s to the flower in three flights.
+box, at the final game code; every run of the day, with its build, is in "Evidence of 2026-12-22"):
+
+| Day | Breeze | By keys: flower, home | By Mouse Aim: flower, home | Furthest from the tower |
+|---|---|---|---|---|
+| calm noon, 12.6 h | 3.5 m/s | 8.0 s, 14.1 s | 8.5 s, 32.4 s (it came at the tower a second time) | 20.5 m |
+| sunny haze, 15.2 h | 7 m/s | 12.7 s, 15.2 s | 14.9 s, 17.3 s | 17.0 m |
+| evening, 17.4 h | 7 m/s | 10.7 s, 16.2 s | 14.0 s, 14.2 s | 15.8 m |
+| moonlit, 21.6 h | 3.5 m/s | 6.9 s, 26.6 s | 6.8 s, 18.8 s | 15.1 m |
+
+One flight each, every check passing; never more than 3.1 m over the rail. The first seconds differ
+from flight to flight on a breezy day (the gusts are the page's own): on earlier builds of the day
+the same sunny haze afternoon took 11.8, 26.2 and 28.9 s to the flower by keys and 22.3 s by Mouse
+Aim, and one moonlit flight took 48.8 s to come home.
 
 ### 08's flowers as perches
 
@@ -846,9 +855,9 @@ where they were.
   speeding round the flanks. The tower's real flow would be rougher than this.
 - The offline flights use the island's thermals as recorded on 12-09 and the moods' wind and sun as
   figures; the page has its own gusts and finds its own thermals. On the sunny breezy afternoon the
-  page's flight took longer than the offline one twice in three (26 and 29 s to the flower against
-  13 offline, held over the keeper's house by 1.8 to 3 m/s of rising air while it stooped; 11.8 s
-  the third time).
+  page's flight by keys took longer than the offline one twice in four (26 and 29 s to the flower
+  against 13 offline, held over the keeper's house by 1.8 to 3 m/s of rising air while it stooped;
+  11.8 and 12.7 s the other two).
 - S held is a different thing from what it was (a stoop, not a hurry). Lekan has not flown it.
 - A breeze stronger than the bay's ordinary one, or from another quarter, was not flown in a page.
   The rule is general (the shadow turns with the wind; the player comes home to whichever side of
@@ -1123,26 +1132,30 @@ player; no page error.
 
 | Run | Build | Day, hands, flowers | Result |
 |---|---|---|---|
-| `bay22-noon-keys-g` | `bay-f9d852c1` | calm noon, 12.6 h, 3.5 m/s; keys; the nearest flowers (10.9 m) | PASS, 21 of 21. Flower 8 s, home 14.4 s; at most 14.8 m from the tower and 2.9 m over the rail; out of its picture 0 % (longest 0 s); 59.4 frames a second |
+| `bay22-noon-keys-i` | `bay-f50f2114` | calm noon, 12.6 h, 3.5 m/s; keys; the nearest flowers (10.9 m) | PASS, 21 of 21. Flower 8 s, home 14.1 s; at most 14.8 m from the tower and 2.7 m over the rail; out of its picture 0 % (longest 0 s); 59.5 frames a second |
 | `bay22-haze-keys-i` | `bay-f50f2114` | sunny haze, 15.2 h, 7 m/s; keys; the nearest flowers (10.9 m) | PASS, 21 of 21. Flower 12.7 s, home 15.2 s; at most 17 m from the tower and 3.1 m over the rail; out of its picture 0.5 % (longest 0.12 s); 59.5 frames a second |
-| `bay22-evening-keys-g` | `bay-f9d852c1` | evening, 17.4 h, 7 m/s; keys; the nearest flowers (10.9 m) | PASS, 21 of 21. Flower 11.8 s, home 17 s; at most 16.4 m from the tower and 2.5 m over the rail; out of its picture 0.3 % (longest 0.07 s); 59.1 frames a second |
+| `bay22-evening-keys-j` | `bay-f50f2114` | evening, 17.4 h, 7 m/s; keys; the nearest flowers (10.9 m) | PASS, 21 of 21. Flower 10.7 s, home 16.2 s; at most 15.8 m from the tower and 2 m over the rail; out of its picture 0 % (longest 0 s); 59.3 frames a second |
 | `bay22-moonlit-keys-i` | `bay-f50f2114` | moonlit, 21.6 h, 3.5 m/s; keys; the nearest flowers (10.9 m) | PASS, 21 of 21. Flower 6.9 s, home 26.6 s; at most 14.5 m from the tower and 1.6 m over the rail; out of its picture 0 % (longest 0 s); 57.8 frames a second |
 | `bay22-noon-mouse-i` | `bay-f50f2114` | calm noon, 12.6 h, 3.5 m/s; Mouse Aim; the nearest flowers (10.9 m) | PASS, 22 of 22. Flower 8.5 s, home 32.4 s (it came at the tower a second time); at most 20.5 m from the tower and 2.6 m over the rail; out of its picture 0 % (longest 0 s); 59.3 frames a second |
+| `bay22-haze-mouse-j` | `bay-f50f2114` | sunny haze, 15.2 h, 7 m/s; Mouse Aim; the nearest flowers (10.9 m) | PASS, 22 of 22. Flower 14.9 s, home 17.3 s; at most 14.9 m from the tower and 2.5 m over the rail; out of its picture 0.2 % (longest 0.05 s); 59.4 frames a second |
 | `bay22-evening-mouse-i` | `bay-f50f2114` | evening, 17.4 h, 7 m/s; Mouse Aim; the nearest flowers (10.9 m) | PASS, 22 of 22. Flower 14 s, home 14.2 s; at most 14.5 m from the tower and 2.1 m over the rail; out of its picture 0 % (longest 0 s); 59.2 frames a second |
-| `bay22-haze-mouse-f` | `bay-e979020d` | sunny haze, 15.2 h, 7 m/s; Mouse Aim; the nearest flowers (10.9 m) | PASS, 22 of 22. Flower 22.3 s, home 14.2 s; at most 30.5 m from the tower and 2.2 m over the rail; out of its picture 0.9 % (longest 0.13 s); 59.4 frames a second |
+| `bay22-moonlit-mouse-i` | `bay-f50f2114` | moonlit, 21.6 h, 3.5 m/s; Mouse Aim; the nearest flowers (10.9 m) | PASS, 22 of 22. Flower 6.8 s, home 18.8 s; at most 15.1 m from the tower and 1.4 m over the rail; out of its picture 0 % (longest 0 s); 59.4 frames a second |
 | `bay22-noon-perches-g` | `bay-f9d852c1` | perches, noon (`?animal=butterfly&bayMood=noon`) | PASS, 18 of 18 |
 | `bay22-noon-keys-a` | `bay-96e90757` | calm noon, 12.6 h, 3.5 m/s; keys; the nearest flowers (10.9 m) | PASS, 21 of 21. Flower 7.9 s, home 18.7 s (it came at the tower a second time); at most 13.5 m from the tower and 2.9 m over the rail; out of its picture 0 % (longest 0 s); 57.7 frames a second |
+| `bay22-noon-keys-g` | `bay-f9d852c1` | calm noon, 12.6 h, 3.5 m/s; keys; the nearest flowers (10.9 m) | PASS, 21 of 21. Flower 8 s, home 14.4 s; at most 14.8 m from the tower and 2.9 m over the rail; out of its picture 0 % (longest 0 s); 59.4 frames a second |
 | `bay22-haze-keys-c` | `bay-59e94248` | sunny haze, 15.2 h, 7 m/s; keys; the nearest flowers (10.9 m) | 20 of 21; FAIL: in flight the monarch is in its own picture. Flower 26.2 s, home 19.7 s (it came at the tower a second time); at most 22.5 m from the tower and 3.8 m over the rail; out of its picture 1.2 % (longest 0.4 s); 51.1 frames a second |
 | `bay22-haze-keys-d` | `bay-8ec1768b` | sunny haze, 15.2 h, 7 m/s; keys; the nearest flowers (10.9 m) | PASS, 21 of 21. Flower 28.9 s, home 19.6 s (it came at the tower a second time); at most 23.4 m from the tower and 4 m over the rail; out of its picture 0 % (longest 0.02 s); 52.4 frames a second |
 | `bay22-haze-keys-f` | `bay-e979020d` | sunny haze, 15.2 h, 7 m/s; keys; the nearest flowers (10.9 m) | 20 of 21; FAIL: in flight the monarch is in its own picture. Flower 11.8 s, home 15.8 s; at most 16.6 m from the tower and 2.6 m over the rail; out of its picture 1.2 % (longest 0.25 s); 59.2 frames a second |
+| `bay22-haze-mouse-f` | `bay-e979020d` | sunny haze, 15.2 h, 7 m/s; Mouse Aim; the nearest flowers (10.9 m) | PASS, 22 of 22. Flower 22.3 s, home 14.2 s; at most 30.5 m from the tower and 2.2 m over the rail; out of its picture 0.9 % (longest 0.13 s); 59.4 frames a second |
 | `bay22-evening-keys-c` | `bay-59e94248` | evening, 17.4 h, 7 m/s; keys; the nearest flowers (10.9 m) | 20 of 21; FAIL: in flight the monarch is in its own picture. Flower 11.3 s, home 15.6 s; at most 16.4 m from the tower and 2.2 m over the rail; out of its picture 1.6 % (longest 0.32 s); 52.2 frames a second |
+| `bay22-evening-keys-g` | `bay-f9d852c1` | evening, 17.4 h, 7 m/s; keys; the nearest flowers (10.9 m) | PASS, 21 of 21. Flower 11.8 s, home 17 s; at most 16.4 m from the tower and 2.5 m over the rail; out of its picture 0.3 % (longest 0.07 s); 59.1 frames a second |
 | `bay22-moonlit-keys-c` | `bay-59e94248` | moonlit, 21.6 h, 3.5 m/s; keys; the nearest flowers (10.9 m) | PASS, 21 of 21. Flower 10.5 s, home 48.8 s (it came at the tower 3 times); at most 20.9 m from the tower and 1.2 m over the rail; out of its picture 0.9 % (longest 0.12 s); 42.2 frames a second |
 | `bay22-moonlit-keys-g` | `bay-f9d852c1` | moonlit, 21.6 h, 3.5 m/s; keys; the nearest flowers (10.9 m) | 20 of 21; FAIL: in flight the monarch is in its own picture. Flower 6.8 s, home 37.6 s (it came at the tower a second time); at most 14.1 m from the tower and 1.6 m over the rail; out of its picture 1.9 % (longest 0.4 s); 59.2 frames a second |
 
-The first rows are the newest build each thing was flown on; under them, the earlier flights of the
-day as they were flown. On the final game code (`-i`): sunny haze and moonlit by keys, calm noon and
-evening by Mouse Aim, all passing every check. One build earlier (`-g`, which differs only in how
-closely the camera keeps the monarch from below): calm noon and evening by keys, and the perches.
+The first eight rows are the final game code (`-i` and `-j`: the same build): **all four moods by
+keys and all four by Mouse Aim, every check passing.** The perches were flown one build earlier
+(`-g`, which differs only in how closely the camera keeps the monarch from below). Under them, the
+earlier flights of the day as they were flown.
 
 **This branch alone, at the final code** (the regressions; `tools/playtest/policies/bird-route.mjs`,
 unchanged since 12-20):
@@ -1150,17 +1163,16 @@ unchanged since 12-20):
 | Run | What | Result |
 |---|---|---|
 | `bay22-base-glide-i` | The Pteranodon left alone from 120 m | PASS, 6 of 6: it glides to the surface in 83.8 s without a wingbeat, 11.81 m/s through the air sinking 1.20 (11.82 and 1.19 on 12-20; the checkpoint's 11.82 and 1.18), in its picture throughout |
+| `bay22-base-pteranodon-mouse-i` | The Pteranodon by Mouse Aim (a still hand, the aim moved 90 degrees, lowered and raised, the left button's beats, held C, V) | PASS, 14 of 14, the same fourteen as on 12-20 |
 | `bay22-base-monarch-i` | The monarch's route of 12-20 by keys (the old steering rule, which holds S; the old stand of flowers 165 m off; R; V; held C) | PASS, 27 of 27: at the flowers in 62.6 s, settled feet first, home on the rail's side 3, never out of its picture in 6,815 frames |
 
-**Not flown in a page.** They were queued behind these on the box, where two play slots are shared
-by every session and one was held by another session's run from 12:04 on; the day's work was
-closed with them unflown: moonlit by Mouse Aim; sunny haze by Mouse Aim on the final code (flown
-on `-f`, above); the Pteranodon by Mouse Aim and the 12-20 route by Mouse Aim on this branch alone;
-the lee bed in a page (offline: 6 of 6); overcast; a breezy calendar night
+**Not flown in a page.** The box's two play slots are shared by every session and for most of the
+day one was held by another session's run; these were queued and the day's work was closed with
+them unflown: the lee bed (offline: 6 of 6); overcast; a breezy calendar night
 (`?date=2026-12-21`; offline "moonlit, breezy": 6 of 6); the old route flown in the bay on a breezy
-day; calm noon and evening by keys and the perches on the very last build. None of the flights by a
-synthetic body was flown again today: a body's nose comes from its lean, and whether a lean ever
-reaches the seven tenths where the stroke begins to ease was not measured.
+day; the 12-20 route by Mouse Aim on this branch alone; the perches on the very last build. None of
+the flights by a synthetic body was flown again today: a body's nose comes from its lean, and
+whether a lean ever reaches the seven tenths where the stroke begins to ease was not measured.
 
 **3. Looked at** (contact sheets of the films, a frame every one and a half or two seconds, opened
 and read by Claude; they show what is in the picture, not how smoothly it moved):
@@ -1174,6 +1186,11 @@ and read by Claude; they show what is in the picture, not how smoothly it moved)
 | `bay22-noon-keys-g` (30 s; the house solid) | Calm noon: the rail; the heliconias; round the house's east end among the trees; the bluff and the sea; the tower's base, its wall, the gallery, the rail. No frame inside anything |
 | `bay22-moonlit-keys-i` (44 s; the final code) | By night: the house's white wall beside it as it goes round, outside it; the moonlit sea from the bluff; up the tower's stone, leaf shadows on it, the monarch against it in ten frames; the lantern; the rail. No dark frame |
 | `bay22-haze-mouse-f` (45 s; the house solid) | By Mouse Aim on the breezy afternoon: swept off the rail and down; low over the grass beside the house's wall and its doorway, outside it; the flowers; round the house's corner; the bluff; the wall; the lantern and the rail. No frame inside the house. One frame is a leaf filling the picture as it sits on the heliconia |
+
+A film of each of the eight final flights is on the box. Of the last four flown,
+`bay22-haze-mouse-j` (42 s: sunny haze by Mouse Aim on the final code) was opened: the route
+entire, along the house's wall and never in it, the monarch in every frame. The sheets of
+`bay22-noon-keys-i`, `bay22-moonlit-mouse-i` and `bay22-evening-keys-j` were made and not opened.
 
 **4. For a person:** `COORDINATION/HUMAN_TEST_ADDITIONS.md`, 05-bird, the lines of 2026-12-22. In
 short: whether the first seconds off the rail on a breezy afternoon are a pleasure or a fight;
@@ -1234,7 +1251,7 @@ Added 2026-12-22 (the monarch in the bay's breeze):
 - **Stopped against the tower's wall it hangs on its wingbeats and backs off the wall.** With no
   speed and its nose up, a monarch's beats lift it and lean it backwards (the flight core's slow
   flight, as built on 12-09); coming home up the wall it can drift off and have to come in again:
-  49 s home on the calm night in one page flight, 14 to 20 s in the others. A climbing circle in
+  14 to 19 s home in six of the eight final flights, 27 and 32 s in two; 49 s once on an earlier build. A climbing circle in
   the tower's lee was tried offline: steadier by keys (13 to 27 s), worse by Mouse Aim, not flown
   in a page; the player's rule is still the wall.
 - **The tower's and the house's wind shadow is a smooth one.** No eddies and no speeding round the
@@ -1242,7 +1259,8 @@ Added 2026-12-22 (the monarch in the bay's breeze):
 - **Only the lighthouse and the keeper's house are solid for it.** Trees, the stone of the bay
   and every other building are still air to a monarch.
 - **Out of its picture for up to an eighth of a second** now and then (0.5 % of the frames of one of
-  the four flights on the final code, 0.12 s at the longest; none in the other three).
+  the eight flights on the final code, 0.12 s at the longest; a twentieth of a second in another;
+  none in the other six).
 
 ## What the other prompts need
 
