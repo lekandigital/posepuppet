@@ -19,7 +19,7 @@
 //     a set still loading), the original reads that cue, the fact is logged once, and play goes on.
 // Turning narration off, or muting, silences a line at once: that is the voice bus and the master (mix.ts, driver.ts).
 
-import { MIX, NARRATORS, type Narrator } from '../mix';
+import { MIX, NARRATOR_NAME, NARRATORS, type Narrator } from '../mix';
 import { str, type Data, type Deps, type Part } from '../driver';
 import type { Shot } from '../graph/core';
 
@@ -58,6 +58,22 @@ export const lineId = (n: Narrator, id: string): string => `${NARRATOR_SETS[n].p
  *  offers only these, so a build without a set never offers a silent choice.) */
 export function narratorsIn(manifest: { sounds: Record<string, unknown> }): Narrator[] {
   return NARRATORS.filter((n) => LINES.every((l) => lineId(n, l.id) in manifest.sounds));
+}
+
+/**
+ * What a settings sheet needs to build a choice of narrator, and nothing it has to know for itself: the ids this
+ * build has a WHOLE set for (in the order to show them), the name to show for each, and which one the next cue
+ * will really be read by (`chosen`: the saved one if the build has it, else the one the sound falls back to).
+ * `manifest` is null until it has been read; the list is then empty and no choice should be offered. It is read
+ * as the game loads, so all of this is known before the first click, with no audio context.
+ */
+export interface NarrationOffer { narrators: Narrator[]; names: Partial<Record<Narrator, string>>; chosen: Narrator | null; saved: Narrator; on: boolean }
+export function narrationFor(manifest: { sounds: Record<string, unknown> } | null, s: { voiceOn: boolean; narrator: Narrator }): NarrationOffer {
+  const narrators = manifest ? narratorsIn(manifest) : [];
+  const names: Partial<Record<Narrator, string>> = {};
+  for (const n of narrators) names[n] = NARRATOR_NAME[n];
+  const chosen = narrators.includes(s.narrator) ? s.narrator : narrators.includes('george') ? 'george' : narrators[0] ?? null;
+  return { narrators, names, chosen, saved: s.narrator, on: s.voiceOn };
 }
 
 export class Voice implements Part {

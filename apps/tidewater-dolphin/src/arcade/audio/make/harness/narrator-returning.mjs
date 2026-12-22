@@ -46,7 +46,7 @@ try {
   const before = (label) => page.evaluate((lab) => {
     const a = window.__ARCADE.state(['audio']).audio ?? null;
     const host = window.__app.audio ?? null;
-    return { step: lab, block: a ? { phase: a.phase, why: a.why ?? null, narrators: a.narrators ?? null } : null, api: window.__ARCADE.audio ? window.__ARCADE.audio.narrators() : null, hostContext: host && host.ctx ? host.ctx.state : null, driver: !!(window.__ARCADE.audio && window.__ARCADE.audio.driver) };
+    return { step: lab, block: a ? { phase: a.phase, why: a.why ?? null, narrators: a.narrators ?? null, narration: a.narration ?? null } : null, api: window.__ARCADE.audio ? window.__ARCADE.audio.narrators() : null, hostContext: host && host.ctx ? host.ctx.state : null, driver: !!(window.__ARCADE.audio && window.__ARCADE.audio.driver) };
   }, label);
   const click = async () => {
     await adapter.begin(page);
@@ -90,6 +90,10 @@ try {
   const has = (list, n) => Array.isArray(list) && list.includes(n);
   const check = (name, ok, detail) => { result.checks.push({ name, ok: !!ok, detail }); console.error(`${ok ? 'ok  ' : 'FAIL'} ${name} — ${JSON.stringify(detail)}`); };
   check('before the first click there is no audio context and no driver, and the sound\'s state block already lists every narrator this build has a whole set for (george and naturalist among them), the same list from arcade.audio.narrators()', b0.hostContext === null && b0.driver === false && !!b0.block && has(b0.block.narrators, 'george') && has(b0.block.narrators, 'naturalist') && JSON.stringify(b0.block.narrators) === JSON.stringify(b0.api), b0);
+  const offer = b0.block && b0.block.narration;
+  check('and with it, still before the click, everything a settings sheet needs for the choice: the same ids, a name to show for each ("Original (George)", "Naturalist"), who will read the next cue, and that narration is off', !!offer && JSON.stringify(offer.narrators) === JSON.stringify(b0.block.narrators) && offer.names && offer.names.george === 'Original (George)' && offer.names.naturalist === 'Naturalist' && has(offer.narrators, offer.chosen) && offer.on === false, offer);
+  const offer1 = b1.block && b1.block.narration;
+  check('for the returning player it says, before the click, that narration is on and george will read', !!offer1 && offer1.on === true && offer1.chosen === 'george' && offer1.saved === 'george', offer1);
   check('a new player, after the click: the arcade\'s sound runs in Tidewater\'s one context, narration is off and nothing has been said', fresh.own === false && fresh.oneContext === true && fresh.on === false && fresh.said === 0 && fresh.gains.voice === 0, { own: fresh.own, oneContext: fresh.oneContext, contexts: fresh.contexts, on: fresh.on, said: fresh.said, voiceGain: fresh.gains.voice, narratorAsRead: fresh.narrator });
   check('a returning player who saved narration on with george: the list is there before the click again, and after it narration is on with george, from the browser\'s own storage, with nothing of the Naturalist\'s set fetched', has(b1.block && b1.block.narrators, 'george') && geo.on === true && geo.narrator === 'george' && geo.loaded.george === 6 && geo.loaded.naturalist === 0 && !!geo.inStorage && geo.inStorage.narrator === 'george', { before: b1.block, on: geo.on, narrator: geo.narrator, loaded: geo.loaded, inStorage: geo.inStorage });
   check('naturalist chosen: the sound has it within two and a half seconds with no reload, and has fetched its six lines', nat.narrator === 'naturalist' && nat.on === true && nat.loaded.naturalist === 6, { narrator: nat.narrator, loaded: nat.loaded });

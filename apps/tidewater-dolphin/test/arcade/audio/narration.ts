@@ -7,7 +7,7 @@
 import { ok, done } from '../_t';
 import { busLevels, DEFAULT_SETTINGS, narratorOf, NARRATORS, readSettings, type Narrator } from '../../../src/arcade/audio/mix';
 import type { SoundManifest } from '../../../src/arcade/audio/manifest';
-import { FLAT_LINE_AFTER_S, LINE_DUCK_S, LINE_GAP_S, lineId, LINES, NARRATOR_SETS, narratorsIn } from '../../../src/arcade/audio/parts/voice';
+import { FLAT_LINE_AFTER_S, LINE_DUCK_S, LINE_GAP_S, lineId, LINES, NARRATOR_SETS, narrationFor, narratorsIn } from '../../../src/arcade/audio/parts/voice';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { liveSection } from '../../../src/arcade/audio/adapter';
@@ -18,6 +18,19 @@ import { makeRig, type Rig } from './_rig';
 const SRC_ARCADE = join(APP, 'src', 'arcade');
 const real = readManifest();
 const shipped = narratorsIn(real);
+
+// ---- what a settings sheet is given to build the choice from (the state block's `narration`, in either phase)
+{
+  const offer = narrationFor(real, { voiceOn: true, narrator: 'naturalist' });
+  ok('a sheet is told, from the manifest alone: the ids of the whole sets in this build, a name to show for each, which one the next cue will be read by, and whether narration is on', JSON.stringify(offer.narrators) === JSON.stringify(shipped) && shipped.every((n) => typeof offer.names[n] === 'string' && offer.names[n]!.length > 0) && Object.keys(offer.names).length === shipped.length && (!shipped.includes('naturalist') || offer.chosen === 'naturalist') && offer.on === true, offer);
+  ok('the original is named "Original (George)" and the second narrator "Naturalist"', offer.names.george === 'Original (George)' && (!shipped.includes('naturalist') || offer.names.naturalist === 'Naturalist'), offer.names);
+  const onlyGeorge = { sounds: Object.fromEntries(Object.entries(real.sounds).filter(([id]) => !id.startsWith('voice.') || id.split('.').length === 2)) };
+  const fall = narrationFor(onlyGeorge, { voiceOn: true, narrator: 'naturalist' });
+  ok('a save that asks for a narrator the build has not got: the sheet is told who will really read (the original), and what was saved is still said', fall.narrators.join() === 'george' && fall.chosen === 'george' && fall.saved === 'naturalist', fall);
+  const none = narrationFor(null, { voiceOn: false, narrator: 'george' });
+  ok('before the manifest has been read there is nothing to offer, and nothing is offered', none.narrators.length === 0 && none.chosen === null && Object.keys(none.names).length === 0, none);
+  ok('with narration off the choice is still told (it is kept while narration is off)', narrationFor(real, { voiceOn: false, narrator: 'george' }).chosen === 'george' && narrationFor(real, { voiceOn: false, narrator: 'george' }).on === false);
+}
 const hasSecond = shipped.includes('naturalist');
 
 /** the second set as fixtures, for a manifest that has none: copies of the original's records under the second's ids */

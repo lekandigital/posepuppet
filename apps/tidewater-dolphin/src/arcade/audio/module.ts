@@ -27,7 +27,7 @@ import { OnsetProbe } from './graph/onset';
 import type { Listener } from './graph/placed';
 import type { SoundManifest } from './manifest';
 import { BESIDE_TIDEWATER_DB, narratorOf, readSettings, type AudioSettings, type Narrator } from './mix';
-import { narratorsIn } from './parts/voice';
+import { narrationFor, narratorsIn } from './parts/voice';
 
 // Two events of sound's own, published only under ?soundProbe: a few plain numbers every five seconds, so that any
 // harness run holds the sound's census. Nobody else need listen to them.
@@ -277,10 +277,12 @@ export default defineModule({
       /** under ?soundProbe: every five-second chunk of the last hour (tape and measurements); the last half minute when a receiver has the rest */
       record: (): Record<string, unknown>[] => record,
       // `narrators` is in the block from the moment the manifest is read, with or without a running context: it is
-      // what the interface reads to decide whether to offer the choice of narrator
+      // what the interface reads to decide whether to offer the choice of narrator. `narration` beside it is the
+      // whole of what a settings sheet needs for that choice (ids in order, the name to show for each, the one the
+      // next cue will be read by, and whether narration is on), in both phases: parts/voice.ts narrationFor
       // `muted`: the game's own mute (Tidewater's M key, or 07's Sound switch through the seam) as the sound last saw it
       // (asked for by 09: with it an automated check can see mute take hold)
-      state: (): Record<string, unknown> => (audio ? { ...audio.state(), narrators: api.narrators(), muted: !!(app.audio && app.audio.muted) || seamMuted, phase, faults, ...(faults ? { fault: faultWhy } : {}), own, silent, device: onset ? onset.deviceMs() : null, sampleRate: audio.core.ctx.sampleRate } : { phase, why, silent, narrators: api.narrators() }),
+      state: (): Record<string, unknown> => (audio ? { ...audio.state(), narrators: api.narrators(), narration: narrationFor(manifest, settings()), muted: !!(app.audio && app.audio.muted) || seamMuted, phase, faults, ...(faults ? { fault: faultWhy } : {}), own, silent, device: onset ? onset.deviceMs() : null, sampleRate: audio.core.ctx.sampleRate } : { phase, why, silent, narrators: api.narrators(), narration: narrationFor(manifest, settings()) }),
     };
     (arcade as unknown as Record<string, unknown>).audio = api;
     k.registry.state.add('audio', api.state);
