@@ -18,7 +18,9 @@ the box. No person had flown it when this was written, and nothing was measured 
 **Lekan flew it afterwards, and a follow-up of 2026-12-20 (the next section) changed what is drawn, the
 camera on take-off, free look, the Instructor's dive, turn and climb, and the aircraft's shadows. A second one
 (2026-12-20 and 21) let a gentle touch of the water through. Lekan flew that too and was still held off the
-water; on 2026-12-22 the water was made hers to meet at any speed ("Open water", after the follow-up's section).** Phase 3 is a plan
+water; on 2026-12-22 the water was made hers to meet at any speed ("Open water", after the follow-up's section),
+and that afternoon it was checked as a player meets it, in every control mode and in the racers ("Open water,
+checked", just before it).** Phase 3 is a plan
 only (at the end). The Phase 1 checkpoint is tag `flight-phase1` (`0b23c25`). What each research
 report asked for and what became of it is `18-flight-coverage.md`.
 
@@ -175,6 +177,303 @@ frames running for the shadows (`shadow-sheets/`: a float that flashes, and one 
 **4. Not done by anyone.** No person has flown it since the changes. Nothing is measured against War
 Thunder. Whether the turn, the dive, the climb and free look's return FEEL right is a person's to say.
 
+## Open water, checked (2026-12-22, afternoon): the other hands, the racers, every contact counted, a wreck that splashes
+
+Lekan read the section below and asked for it to be checked as a player meets it, not as a script places it: from an
+ordinary take-off, with hands that are not perfect, in every control mode, in the racers and in Realistic; for the
+damage to be judged ("Do not weaken physical consequences merely to produce passing tests"); for the harness to fail
+when a contact it was flown for never happens; and for the recordings to be looked at. Nothing of the flight model was
+begun again. This section is what was found, what little was changed, and what is still open.
+
+### What was changed in the game (three small things, all in this layer)
+
+- **The word in the strip.** 04's `status()` says "alighting" for anything under twelve metres and sinking. She read
+  "Macchi M.33 · alighting" in a skim at 275 km/h (09, 2026-12-21). While this layer flies her in the air the strip now
+  says **"skimming"** for as long as her hull or a float is wet (and 0.6 s after), and **"low over the water"** in
+  place of "alighting" while she is too fast to alight. Every other word is 04's. Done where this layer already wraps
+  the aircraft's hints and help (`module.ts`); 04's file is untouched.
+- **A wreck in the sea throws up its splash.** Nothing was drawn of a crash: one frame she was flying at 220 km/h,
+  the next she sat still in the water with "She went in" over her and no water had moved. At the frame 04's wreck
+  begins, over water, this layer now throws a crown of spray up and outward along her length, heavier drops through it
+  and mist that hangs, more the faster she came (`module.ts`, `wreckSplash`; `state().flight.skim.splashes` counts
+  them). The wreck, its seconds, its words and its camera are 04's and are as they were.
+- **`Flyer.aid`.** The flying aid a body is flown by is a field of the Flyer whose value is 04's own `assist` (a test
+  holds that it is). It is there so that a change PROPOSED to 04's aid can be flown in the game's own aircraft without
+  04's file being edited: see "A body and the old keys".
+
+`state().flight.skim` gains `sprayDrops`, `wakeFed` and `splashes` (what is drawn, counted). The contact model
+(`skim.ts`), the Instructor, the damage rules and every figure in them are exactly as in the section below.
+
+### What was changed in the harness (`tools/playtest/policies/wt-trace.mjs`)
+
+- **The water piece is flown by any of the three hands** (`--profile=mouseAim|direct|mouseJoystick`), the whole
+  flight from the float: by Direct controls the take-off is the down arrow held until she is off, and from there the
+  arrow keys are PRESSED AND LET GO as a hand does it (never under a twentieth of a second nor over three tenths,
+  about five times a second at most); by the Mouse joystick the mouse is moved in whole counts, fourteen a frame at
+  most. There is no ring to hold two degrees down, so the stick's flights are asked for a sink of about half a
+  metre a second.
+- **`--hand=rough`**: the ring wanders a degree or two up and down and four or five from side to side, slowly (the
+  stick's sink and bank wander the same way). Nothing corrects for it.
+- **New things to fly:** `--variant=steps` (one approach at each of 4, 8, 10, 11, 12, 13 and 16 degrees under the
+  horizon: from a kiss to a wreck), `bank` (touched while turning each way, and with a wing put down by its own key),
+  `long` (the ring held a degree down for `--seconds`, her wake looked at over her tail part of the way through).
+- **Every contact is kept** (`result.water.contacts`): its phase, speed, her sink, the sink she met the water at, her
+  keel before it, bank, attitude, what the hand was doing, the word in the strip, seconds wet, the water's push in
+  her weights, how deep, g, damage added, spray drops thrown, times the wake was fed, and what became of her.
+- **Every ending is kept, with whether it was MEANT** (`result.water.crashes`, by 04's own counter). A phase says what
+  it means: `survive`, `destroy` or `either` (a measurement). A crash in a phase that did not mean one fails the run;
+  a phase flown to wreck her that does not, fails it; a wreck that threw no splash fails it.
+- **`--expectModel=m33-porco-rosso.glb`** asserts the aircraft file the page asked for and was given (and that it
+  asked for no other M.33). **`--audio`** leaves `noAudio` out of the URL (06's request).
+- **The skim piece.** `direct:none` was written down and passed, exactly as `brush:none` had been: its Direct pass
+  tapped the stick one frame in eight, which never brought her down, in any run. Now EVERY `:none` fails; the Direct
+  pass is flown by the same hand as above; a Mouse joystick pass is beside it; a stick's pass must also be flown
+  away from the water. A pass has an intent, which goes with the sea (below). Damage is no longer a failure of
+  that piece: on a real sea a skim costs her something, and that is the model.
+
+### The sea she is skimming (measured, because everything else follows from it)
+
+From the traces of these flights, the sea's height along her way as the page knows it:
+
+| The game's sea | Crest to trough within 100 m of her way | The steepest tenth of it | At 200 km/h that face comes up at |
+|---|---|---|---|
+| Calm (wind 3.5) | 0.9 m, to 1.75 m | 5 degrees | 5 m/s |
+| the default, "Breezy" (wind 7) | 1.7 m, to 2.8 m | 8 degrees | 7.5 m/s |
+| Choppy (wind 12) | 2.8 m, to 6.1 m | 9 degrees | 8.6 m/s |
+| Storm (wind 20) | 4 m, to 9 m | 11 degrees | 10 m/s |
+
+The game's Calm is a sea of about a metre, and its default one of nearly two. No seaplane of 1925 would have been
+put down on either; these are flown onto them at twice their alighting speed. The contact model is forgiving of that
+on purpose (a wave's face counts half in the damper and not at all as the speed she "met" the water at; the surface
+is soft for a hand's breadth), and what it then gives is below.
+
+### A body and the old keys: what holds them off, and what would let them down (04's aid; not changed)
+
+A body, and `?flyControls=classic`, fly through 04's `assist()`. Three things in it keep her off the water at speed:
+its hold-off (a floor 3.5 m up while she is faster than one and a half times her stalling speed), the 12 m floor of
+its fullest level with the power on, and its climb-out (a lean of under 0.15 with the power on below 5 m is climbed
+back up). Flown without a screen through `Flyer.aid`, with COPIES of 04's function in which one branch was changed
+(`tools/body-aid.ts` in the run folder of the day; 04's file was not edited):
+
+| The aid | The M.33 at 200 km/h, power on, a lean held | The racers |
+|---|---|---|
+| as it is | never touches: held 4.4 to 5.1 m up at any lean (13.6 m at the fullest level) | the same |
+| the hold-off left out (tried in the morning, undone) | a lean of 0.2 meets the water at 3.3 m/s (4.2 g); 0.4 and more is a wreck | wrecks |
+| 04's own flare in its place | touches at 1.0 to 1.4 m/s at any lean, no damage | 1.75 to 2.5 m/s, to 3.9 g; 4.5 weights on a chop |
+| a let-down to a SINK at the water (0.4 m/s, plus a quarter of a metre a second for each metre she is up) | touches at 0.33 to 0.53 m/s, 0.2 to 0.4 of her weight | the same |
+
+The last was flown in all three aircraft at 1.6, 1.8 and 2.5 times the stall, in Arcade and Realistic, at leans of
+0.2, 0.5 and 1.0 (54 flights: every one touches at 0.33 to 0.53 m/s with no damage), from 6 m and from 120 m, with an
+unsteady lean on flat water and on a chop, with the lean let go (04's climb-out takes her up again: lean to come
+down and touch, stand up and she is off), leaned back (a metre and a half up in 0.6 to 0.7 s), and with the lever
+shut while fast (she touches, is slowed, and alights by 04's own alighting). 04's 90 body sorties flown with it in
+and the water taken as open everywhere are all clean, as they are without it. The one thing found against it: 04's
+climb-out fights an unsteady lean of 0.2 to 0.3, and has to act only under 0.05 over open water.
+
+So what a body needs is three lines in `assist()` and one argument, and they are 04's to write: the exact lines and
+every figure are in `COORDINATION/REQUESTS.md` (2026-12-22 15:38). Two things in it are Lekan's to decide: whether
+the fullest level (a newcomer's) keeps its 12 m floor, and whether a lean can wreck her (with the round-out alone a
+body is always caught, which is a pull-out; with "a lean past 0.6 is meant", a lean of 0.7 costs her a fifth to a
+third of her airframe and 0.8 is a wreck). 04's old point mass (`?flyBody=classic`) has no skim at all: let down fast
+it is 04's hard alighting, so it must go on being held off. Until 04 answers, a body and the old keys are held off
+exactly as before.
+
+### What 09 found on 2026-12-21, and what is true of each now
+
+| 09's finding (`focus-skim-01`, the build of 12-21) | Now |
+|---|---|
+| The M.C.72's brush at 311 km/h: 2.65 g, over a limit of 2.6 | The limit belonged to a model in which she was let down to the level of the crests and lifted off them. Now the water is met: on the Calm sea her contacts at 306 to 334 km/h are 1.2 to 2.9 of her weights, 2.3 to 4.1 g, no damage (9 contacts, from a real take-off); on the default sea one brush at 339 km/h was 9 weights and 10.4 g, and the S.6B's at 328 km/h broke her up. A g limit on a contact is obsolete; what is held instead is below |
+| Her keel's lowest reading 2.16 m under the surface (the S.6B's 0.86 m) | Not reproduced. In every flight of the day the lowest keel reading equals the deepest immersion, to the centimetre (the M.C.72: 0.37 m on the Calm sea, 0.67 m in the 9-weight contact). The old figure was read against the level of the crests ahead, which is gone |
+| The strip read "Macchi M.33 · alighting" at 275 km/h | Fixed: "skimming" while she is wet, "low over the water" while too fast to alight (seen in the page, both racers and the M.33; kept for each contact in `result.water.contacts[].strip`) |
+| "alight here · 5.4 km" drawn over the flight strip | Still so, and not this layer's: the mark is 04's, its drawing 07's (`ui/hud.ts`). It also sits under her tail in the chase view, on her wake, whenever the bay is behind her. Asked of 07 and 04 (`REQUESTS.md`) |
+| Direct controls never touched (keel never under 1.83 m) | The script's hand, not the game: one frame of the key in eight. Flown by a hand that presses keys as a hand does, Direct controls touch, skim, bank and wreck from a real take-off (below); and `direct:none` now fails |
+| No wake to be made out looking back at 286 km/h | Still so for a brief touch, and it is right: a touch of a fifth of a second is ten metres of water, seventy metres behind her a second later. A long skim's wake is in "Looked at" |
+
+### For 09: what a check should hold now, and what no longer holds
+
+**Obsolete** (true of the build of 2026-12-21, not of this one; a check that still asserts any of these is testing
+behaviour that was removed on purpose):
+- a limit on g in a contact (2.6 g), or on the water's push;
+- that she flies on from ten seconds of repeated touches on the DEFAULT sea (this piece itself asserted it until
+  the afternoon of 2026-12-22, when the Mouse joystick's flight was broken up by a wave in that phase);
+- "no damage" after a skim, on any sea but the Calm one;
+- "nothing of an arrival and 04's stats unmoved" for a steep approach, or on a sea rougher than the default: a
+  wreck is one of the things that can happen, and it is 04's own `craft:mishap`;
+- the keel's lowest reading as a separate thing from immersion;
+- that a dry near miss a metre and a half over the crests stays dry (nothing holds her over the crests any more:
+  the near miss is flown at three metres);
+- that `brush:none` or `direct:none` can be reported and pass;
+- the strip reading "alighting" in a skim.
+
+**What holds** (each is an assertion of the `water` piece, and `result.ok` is false if any fails):
+1. *Contact is required.* From a real take-off, with the ground assistance on, the ring two degrees under the
+   horizon (or by the stick, a sink of about half a metre a second): her hull is in the water within 16 s (30 s by
+   the stick), at any speed, any throttle, on any sea. A run in which she never touches fails.
+2. *A skim is not an arrival.* While she is faster than one and a half times her stalling speed, a contact she
+   survives leaves `mode` at `air` and adds no `craft:alight`, `craft:takeoff` or `craft:mishap`.
+3. *She comes away.* The ring lifted (the stick eased back): clear of the water within a second (a second and a
+   half by the keys) and a metre and a half up within three.
+4. *Where she is promised to survive:* on the Calm sea, the M.33 at up to 250 km/h and the racers at 1.8 times
+   their stall: the whole piece (the first touch, a six-second skim, the pull-away, repeated touches, a banked
+   touch) ends with her flying. On the default sea, the M.33 at up to 210 km/h: the first touch, the six-second
+   skim and the pull-away only (they have held in every flight so far); in everything after them, and anywhere
+   else (the default sea faster than that or in a racer, Choppy, Storm), what becomes of her is recorded and not
+   asserted (`result.water.setup.promised`, `result.water.endedBy`, `crashes[].expect: 'either'`).
+5. *The grade.* On the Calm sea at 200 km/h the sink she meets the water at rises with the ring: 0.4 m/s at 4 and 8
+   degrees under the horizon, 2 at 10, 3 at 11, 4 at 12, 5 at 13; she flies on from each (damage from none to a
+   fifth of her airframe); at 16 she is wrecked. `--variant=steps` asserts the order, that each touched, that up to
+   8 degrees she flies on, and that the last is a wreck.
+6. *A wreck is a wreck, where it was meant.* The ring left 20 or 30 degrees down, or the stick held forward:
+   `craft:mishap`, at the moment she meets the water, with its splash. A crash in a phase that did not mean one
+   fails the run (`result.water.crashes[].meant`).
+7. *The aircraft is the one asked for* (`--expectModel`).
+8. *With `flyWithout=skim`* (the layer of before 2026-12-20): no contact at all, and the piece fails, as it must.
+
+### What was flown (each from the float: boarded, cast off, taxied, run and lifted off; the red M.33's file asserted)
+
+On the box's AMD card from verified copies of the commit (`vw1`: `76a64f2b`; `vw3`: `eb015220`, the final game code;
+each with the red M.33's asset merged by `git merge-tree`), and on the Mac (Metal) from the red trial tree while it had
+room. `Met at` is her own sink at the first wet point; `push` is the water's, in her weights. A wreck "the sea's" is one
+in a phase that only records; "meant" is one the flight was flown for.
+
+| Run | Where | Aircraft | Hand | Sea | Flown at | What | First touch: met at | Contacts | Most push, weights | Damage by the end | She ended | Assertions passed |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `g01-joystick-graze-200-calm` | box, AMD | M.33, Arcade | Mouse joystick | Calm | 200 km/h | graze | 1.21 m/s at 198 km/h | 5 | 3.0 | none | flying | all 10 |
+| `q02-steps-200-calm` | box, AMD | M.33, Arcade | Mouse Aim | Calm | 200 km/h | steps | 0.37 m/s at 199 km/h | 7 | 6.6 | 0.44 | wrecked: steep (meant) | all 9 |
+| `q03-long-200-default-rough` | box, AMD | M.33, Arcade | Mouse Aim | default | 200 km/h | long, unsteady hand | 0.71 m/s at 209 km/h | 17 | 11.1 | 0.20 | wrecked: broke (the sea's: recorded) | 5 of 6: not "...and every contact threw spray" |
+| `q04-bank-200-default` | box, AMD | M.33, Arcade | Mouse Aim | default | 200 km/h | bank | 0.70 m/s at 196 km/h | 5 | 9.0 | 0.12 | flying | all 6 |
+| `q05-direct-destroy-200` | box, AMD | M.33, Arcade | Direct controls | default | 200 km/h | destroy | 0.97 m/s at 198 km/h | 4 | 7.2 | 0.09 | wrecked: steep (meant) | all 12 |
+| `q06-joystick-destroy-200` | box, AMD | M.33, Arcade | Mouse joystick | default | 200 km/h | destroy | 0.57 m/s at 215 km/h | 4 | 12.0 | 0.20 | wrecked: broke (NOT MEANT) | 7 of 10: not "repeated contact with the waves: sixteen seconds of being brought down"; "she ends the piece flying"; "no crash but those that were meant (a phase flown to wreck her, or one" |
+| `q06b-joystick-destroy-200` | box, AMD | M.33, Arcade | Mouse joystick | default | 200 km/h | destroy | 0.57 m/s at 215 km/h | 4 | 12.0 | 0.20 | wrecked: broke (the sea's: recorded) | all 9 |
+| `q06c-joystick-destroy-200-calm` | box, AMD | M.33, Arcade | Mouse joystick | Calm | 200 km/h | destroy | 1.21 m/s at 198 km/h | 5 | 3.0 | none | wrecked: steep (meant) | all 12 |
+| `q08-long-200-choppy` | box, AMD | M.33, Arcade | Mouse Aim | Choppy | 200 km/h | long | 0.44 m/s at 213 km/h | 6 | 10.9 | 0.34 | wrecked: broke (the sea's: recorded) | all 7 |
+| `q11-mc72-realistic-311-calm` | box, AMD | M.C.72, Realistic | Mouse Aim | Calm | 311 km/h | graze | 0.49 m/s at 306 km/h | 14 | 1.9 | none | flying | all 9 |
+| `q15-s6b-realistic-314-calm` | box, AMD | S.6B, Realistic | Mouse Aim | Calm | 314 km/h | graze | 0.31 m/s at 320 km/h | 9 | 3.3 | none | flying | all 9 |
+| `r01-direct-graze-200-calm` | Mac, Metal | M.33, Arcade | Direct controls | Calm | 200 km/h | graze | 0.69 m/s at 202 km/h | 3 | 3.1 | none | flying | 9 of 10: not "repeated contact with the waves: ten seconds of coming down gently, sh" |
+| `r02-direct-graze-200-calm` | Mac, Metal | M.33, Arcade | Direct controls | Calm | 200 km/h | graze | 0.70 m/s at 202 km/h | 4 | 4.6 | 0.01 | flying | all 10 |
+| `s01-joystick-graze-200-calm` | Mac, Metal | M.33, Arcade | Mouse joystick | Calm | 200 km/h | graze | 1.21 m/s at 198 km/h | 3 | 3.3 | none | flying | 9 of 10: not "repeated contact with the waves: sixteen seconds of being brought down" |
+| `s02-steps-200-calm` | Mac, Metal | M.33, Arcade | Mouse Aim | Calm | 200 km/h | steps | 0.40 m/s at 198 km/h | 7 | 9.2 | 0.49 | wrecked: steep (meant) | 7 of 8: not "steeper and steeper: every approach that was flown touched the water" |
+| `v01-mc72-graze-311-calm` | box, AMD | M.C.72, Arcade | Mouse Aim | Calm | 311 km/h | graze | 0.39 m/s at 317 km/h | 9 | 2.9 | none | flying | all 9 |
+
+Read with the rows: the two rows marked "not" for `r01` and `s01` are the script's own timing (the stick's hand came
+back down too slowly after a bounce; flown again as `r02` and `g01`); `s02`'s is the script's bookkeeping (flown again
+as `q02`); `q03`'s is one line that asked spray of a kiss of 0.07 of her weight; `q06`'s are real and are the sea's: on
+the default sea the Mouse joystick's fourth contact, 21 s after her first, was twelve weights and broke her up, in a
+phase that had asserted she would fly on. That flight is why the piece now asserts survival only where it is promised
+(the list under "For 09"); it was flown again as `q06b` (the same flight, the wave's wreck recorded as the sea's) and
+on the Calm sea as `q06c` (which ends in the wreck that was meant: the stick held forward, 15 m/s).
+
+Also flown on the final build: the ordinary flight, filmed (`q01`: took off, climbed, dived and pulled out, banked
+and reversed, free look, the views, landed; not hard, no mishap); and the `skim` piece, in which she is PLACED in the
+air out at sea: on the default sea (`g02`: every contact made by the M.33, 7.6 weights at the most and 0.17 of her
+airframe; the Direct pass's old hand never touched, which now fails as it should; the S.6B was broken up by a brush at
+328 km/h; the M.C.72 took nine weights and 10.4 g at 339 and flew on) and on the Calm sea (`q02d`: the whole piece
+passes: the graze, the brush, the brush for her wake and the one seen from the side; Realistic; the Direct pass by a
+real hand and the Mouse joystick's, each touching and flown away; the S.6B and the M.C.72 at 2.5 and 2.3 weights; no
+damage but a hundredth of the M.33's airframe. `q02b` and `q02c` before it each failed on one line that was the
+script's own: a touch that fell between two frames, then a ten-second wait that ended a second before the touch).
+
+### Is the damage convincing? What was looked at, and the judgement
+
+**The two wrecks of the morning, frame by frame** (their traces, on the Mac).
+- *335 km/h on the default sea, lever full.* She was coming down at 0.6 to 0.8 m/s. The sea under her rose half a
+  metre in the eight metres she flew in five frames; her keel was 9, 24, 42, 64 and 75 cm under it in those five
+  frames and the water's push went 0.2, 1.4, 4.0, 9.6 and 12 of her weights. Readings of the sea were present
+  throughout (nine of the ten points): it was a wave's face, not a step in what was known.
+- *200 km/h on Choppy.* A first touch of 0.8 of her weight, ten centimetres deep, bounced her clear. A sixth of a
+  second later, flying level, the sea under her rose 0.94 m in 0.13 s (seven metres of her way): 0.4, 2.0, 3.9, 6.8,
+  10.6, 12 weights in six frames, 13 g.
+Both are a hull driven half a metre and more into a wave's face at speed. On a sea whose waves are 1.7 to 2.8 m (the
+default) at 93 m/s, and 2.8 to 6 m (Choppy) at 55, that is what would happen, and sooner than it did.
+
+**A long skim, with an unsteady hand, on the default sea** (200 km/h, the ring a degree under the horizon and
+wandering; from a real take-off, the box): she skimmed for 35.5 s and touched 17 times. Fourteen of the touches
+pushed 0.07 to 3.8 of her weight (1.1 to 4.7 g) and cost nothing. Then, in twelve seconds, one of 8.2 weights (a
+twelfth of her airframe gone, and the game says so: "Her airframe is strained"), one of 5.0, and one of 11 weights,
+57 cm deep, which broke her up. **And by the Mouse joystick on the same sea** (a steady hand, the stick's sink of
+half a metre a second): the first touch was 8.8 weights and a tenth of her airframe, and the fourth, 21 seconds
+later, was 12 weights and broke her up. By Direct controls on it: four contacts of 4 to 7.2 weights, 0.09 of her
+airframe, and she flew on. Turning onto it by Mouse Aim: five contacts, one of 9 weights, 0.12, and she flew on.
+
+**A long skim on Choppy** (200 km/h, a steady hand, the sea changed once she was up): 22 seconds and six touches, of
+0.2, 9.2 (70 cm deep, an eighth of her airframe), 3.6, 9.1, 1.6 and 10.9 weights; the last broke her up. This
+morning's flight onto the same sea was ended a fifth of a second after its first touch.
+
+**Steeper and steeper, on the Calm sea** (200 km/h; flown on the Mac and on the box: the sink she met the water at
+agreed within three tenths of a metre a second at every step; the push differs with the wave met. The box's figures):
+
+| The ring under the horizon | She met the water at | The water's push | Deep | Damage added | Then |
+|---|---|---|---|---|---|
+| 4 degrees | 0.4 m/s | 4.5 weights (a wave's face) | 36 cm | 0.004 | flew on |
+| 8 | 0.4 | 0.9 | 12 cm | none | flew on |
+| 10 | 2.05 | 4.6 | 40 cm | 0.01 | flew on |
+| 11 | 2.95 | 5.3 | 44 cm | 0.04 | flew on |
+| 12 | 4.1 | 5.2 | 43 cm | 0.12 | flew on |
+| 13 | 4.9 | 6.6 | 45 cm | 0.26 | flew on |
+| 16 | 7.5 | (met too fast: "steep") | | | wrecked, at that step |
+
+**The judgement.** The grade is right and it is legible: a touch, a bounce, a bounce that hurts, a wreck, in the
+order of how hard she was flown at the water, with no step in it and nothing that pulls her out. The wrecks at 335
+km/h on the default sea and at 200 km/h on Choppy are physically right, and the model is on the forgiving side of
+physics everywhere else (a real hull would not survive a metre of sea at these speeds at all). Nothing was weakened.
+What a player will actually meet, and should be told, is that **survival on the water is a matter of the sea and of
+time**, not only of how gently she is put down. On the Calm sea a skim costs next to nothing at up to 250 km/h (a
+hundredth of her airframe at the most in any flight). On the default sea a gentle skim at 200 km/h is a run of
+mostly harmless touches until a wave's face is met square: of the nine flights made onto it at that speed (this
+morning's four and today's five), two were ended by a wave, 21 and 35 seconds after the first touch; the other seven
+flew on, at a cost of up to a fifth of her airframe. On Choppy every other touch is a nine-weight blow, and she
+lasts from a fifth of a second to twenty. At 335 km/h on the default sea the first wave ended it. The racers cannot
+skim slower than 310 km/h, so for them the default sea is already that. Whether the DEFAULT sea
+should be that costly is the one thing here that is a matter of taste and not of physics, and it is Lekan's: the
+single figure that sets it is `SKIM.faceShare` (how much of a wave's own rise counts against her: 0.5 now).
+
+One thing found in the stick's hands that is real and is not softened: **by Direct controls and the Mouse joystick
+a touch at 200 km/h is a bounce of metres.** Nothing holds her path for her as the Instructor does under Mouse Aim;
+the water's push is forward of her middle and lifts her nose, and at twice her alighting speed a degree of nose is
+a great deal of lift. Hands off, on flat water, a touch at 0.4 m/s leaves the water at 0.7 m/s upward and carries
+her to five metres; at 0.7 m/s in, eight metres; on the game's Calm sea one touch at 0.8 m/s threw her to ten. A
+hull does skip like that when it is put on the water too fast, so it is left; whether a stick should be helped to
+stay down is for Lekan to say after flying it.
+
+### Looked at (films at thirty frames a second of game time, cut into sheets of frames; stills)
+
+- **A touch from the chase view** (Direct controls, the Calm sea): spray at her hull in the frame she wets, two arms
+  thrown out behind for three tenths of a second, a white streak on the water under her tail, all of it gone within
+  a second. With a wing down (the Mouse joystick, 8 degrees): the spray is on the low side, where the float is.
+- **The M.C.72 from the side** (C held): her floats on the water, a white trail aft of them for the length of the
+  touch, the strip reading "skimming", then "low over the water".
+- **A hard one** (the ring 12 degrees down, 4 m/s, 9 weights): a plume as tall as her fin, she is thrown up and
+  rolls ten degrees, and is flying level again in a second.
+- **A wreck.** Before today's change: the last frame of the dive, her shadow closing on her, and in the next frame
+  she sits still in 04's wreck view with nothing moved. After it: a white crown round her for half a second and mist
+  for two (the ring 16 degrees down at 200 km/h; the stick held forward into a 22 m/s dive).
+- **The long skim on the default sea:** she flies a metre or two over a sea that is visibly rolling, and the wave
+  that ends it can be seen. Looking back over her tail part of the way through: no wake to be made out behind her.
+- **The ordinary flight on the final build** (taxi, run, lift-off, climb, level, a dive and out, a bank and its
+  reversal, free look right round and back, V during an orbit, the landing): as on 2026-12-20. By measure: no frame
+  of 9,557 with any part of her outline off the picture, no step at unstick, the aim not moved while C was held,
+  one frame from the hand to the aim and to the surfaces, "Down. A clean alighting".
+- **Her shadow** on the water in the dives: there, and closing on her as she comes down.
+- **The home mark's label** ("alight here · 4 km is behind you") lies on the water under her tail in every one of
+  these, across her wake. 04's mark, 07's drawing; asked of them.
+
+### Not done, or not known
+
+- **Nobody has flown it.** Every figure here is a script's. The hands are a hand's in what they can do (a key is
+  held for no less than a twentieth of a second; the mouse moves in whole counts; an unsteady one wanders), not in
+  what they choose.
+- **A body and the old keys are still held off the water** (04's aid; the request is with 04, two decisions with
+  Lekan).
+- **A wake behind a skim made of separate touches cannot be made out looking back** (09 said so on 12-21; it is
+  still so). Each touch leaves its streak for a second; nothing is left that reads as a line from seventy metres on.
+  Whether more should be left on the water is a matter of the ocean's own wake simulation, which follows one boat
+  and is not this layer's.
+- **The racers on the default sea** were flown only placed in the air (the skim piece), not from a take-off: the
+  S.6B was wrecked by a brush at 328 km/h and the M.C.72 took 9 weights at 339.
+- **The Mac** was under the harness's limit for most of the afternoon: four of today's flights are on Metal, the
+  rest on the box's AMD card.
+- **What a wreck does after the splash** is 04's: she stops dead where she went in. Nothing skids or breaks.
+
 ## Open water (2026-12-22): she is flown down onto the sea, and what happens is the water's
 
 Lekan flew the skim of the section below and it did not do what he wanted: "the water-skimming problem is still
@@ -311,7 +610,8 @@ What is kept of each run (its result, stills, films) is in the run folder of 202
 **3. Looked at.** Chase and side films of the calm and the default sea at the game's own speed; the destructive
 one; stills of the first touch, of her held on the water, of the pull-away and of the wreck.
 
-**4. Not done, or not known.**
+**4. Not done, or not known.** (Taken further the same afternoon: "Open water, checked", above. The third and the
+fifth of these lines are done there; the first, the second and the fourth stand, with more known about each.)
 - Nobody has flown it. Whether a touch feels right and whether the limits are where they should be is a person's.
 - A body, and the old keys, are still held off the water at speed by 04's aid (above).
 - Direct controls and the mouse joystick MEETING THE WATER AT SPEED: under Node only (their take-off and landing
