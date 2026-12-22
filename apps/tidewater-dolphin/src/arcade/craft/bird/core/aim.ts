@@ -76,6 +76,16 @@ export function crabFor(s: Flight, yaw: number, drift?: { x: number; z: number }
   return clamp(Math.asin(clamp(across / va, -1, 1)), -CRAB_MAX, CRAB_MAX);
 }
 
+/** the aim whose track the animal is already holding with the heading it has: yaw + crabFor(yaw) = its heading. What
+ *  the aim is set to when it comes on, and while a turn key steers, so that neither moves the animal by itself. With
+ *  no drift given it is the heading. (Found by going round a few times: exact in a wind it can hold, near in one it cannot) */
+export function aimOfHeading(s: Flight, drift?: { x: number; z: number } | null): number {
+  if (!drift) return s.psi;
+  let yaw = s.psi;
+  for (let i = 0; i < 4; i++) yaw = wrapPi(s.psi - crabFor(s, yaw, drift));
+  return yaw;
+}
+
 /**
  * What the animal asks of its own wings to bring its path to the aim: `turn` (+ = to the right) and `pitch` (+ = nose
  * up), each −1..1 and never more. `dt` smooths the slope it measures and paces what it learns.

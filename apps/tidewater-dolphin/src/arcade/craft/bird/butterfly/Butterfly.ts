@@ -20,7 +20,7 @@
 
 import type { CraftContext, CraftHelp } from '../../../kernel/craft';
 import { flightStep } from '../core/flight';
-import { clamp, smooth, wrapPi, type Intent } from '../core/types';
+import { clamp, smooth, wrapPi, type Flight, type Intent } from '../core/types';
 import type { CamSpec } from '../shared/camera';
 import type { RestState } from '../shared/events';
 import { FlyingAnimal, type AnimalHost, type Home, type Model } from '../shared/FlyingAnimal';
@@ -61,6 +61,18 @@ export const steadyNose = (climb: number): number => clamp(LEVEL_NOSE - LEVEL_GA
 
 /** its first moment in the air: nothing is settled on, and a body's dropped arms do not close the wings, s */
 export const LIFT_OFF_S = 1.2;
+
+/** A touch of the ground with the wings working: it is put back on the surface, what it had of speed INTO the slope
+ *  is gone (so it goes along a bank it has flown at, not up it for nothing and not into it), and it is off again at
+ *  a third of a metre a second. On level ground: exactly the touch it always had. */
+export function touchGround(s: Flight, ground: (x: number, z: number) => number, footY: number): void {
+  const e = 0.4, g = Math.max(ground(s.x, s.z), 0);
+  const gx = (Math.max(ground(s.x + e, s.z), 0) - Math.max(ground(s.x - e, s.z), 0)) / (2 * e), gz = (Math.max(ground(s.x, s.z + e), 0) - Math.max(ground(s.x, s.z - e), 0)) / (2 * e);
+  const n = 1 / Math.hypot(gx, 1, gz), nx = -gx * n, ny = n, nz = -gz * n, vn = s.vx * nx + s.vy * ny + s.vz * nz;
+  if (vn < 0) { s.vx -= vn * nx; s.vy -= vn * ny; s.vz -= vn * nz; }
+  s.y = g + footY + 0.006;
+  if (s.vy < 0.35) s.vy = 0.35;
+}
 /** how far from the perch it left before that perch is somewhere to settle again, m */
 export const CLEAR_M = 1.6;
 /** the view's change from rest to flight and back (its height over the animal, how far ahead it looks: 22 degrees of
@@ -166,7 +178,10 @@ export class ButterflyCraft extends FlyingAnimal {
   protected shapeAir(dt: number): void {
     const s = this.s, a = this.airNow;
     nearGround(a, this.groundAt, s.x, s.y, s.z, this.wind, this.species.slopeScaleM);
-    // (the wind it corrects for is the wind of the last half second: it does not chase every lump)
+    // (the wind it corrects for is the wind of the last half second: it does not chase every lump. At rest it is
+    // carried nowhere and corrects for nothing: off a perch it finds its drift as it goes, over its first second in
+    // the air, so a lift-off under Mouse Aim does not begin with a swing into the wind)
+    if (this.mode !== 'air' && this.mode !== 'takeoff') { this.driftS.x = 0; this.driftS.z = 0; return; }
     const k = 1 - Math.exp(-dt / 0.5);
     this.driftS.x += (a.x - this.driftS.x) * k; this.driftS.z += (a.z - this.driftS.z) * k;
   }
@@ -295,9 +310,11 @@ export class ButterflyCraft extends FlyingAnimal {
             s.beatsLeft = Math.max(s.beatsLeft, 4); s.beatStrength = Math.max(s.beatStrength, 0.9);
             this.emit('bird:dip', { species: sp.id, craft: this.id, speed: Math.round(s.airspeed * 10) / 10 });
           }
-        } else if (h <= this.footY + 0.004 && s.vy <= 0.05) {
-          // the ground: with its wings still working it only touches and is off again; gliding, it comes down on it
-          if (s.beatsLeft > 0 && !it.fold) { s.y = surf.h + this.footY + 0.006; s.vy = 0.35; }
+        } else if (h <= this.footY + 0.004 && (s.vy <= 0.05 || h < 0)) {
+          // the ground: with its wings still working it only touches and is off again; gliding, it comes down on it.
+          // (Rising ground flown INTO counts, whatever its own climb: until 2026-12-22 only a fall onto the ground
+          // did, and a monarch climbing at a slope steeper than its climb went on into the hill)
+          if (s.beatsLeft > 0 && !it.fold) touchGround(s, this.groundAt, this.footY);
           else this.land(this.groundPerch(s.x, s.z), 0.35);
         }
         break;

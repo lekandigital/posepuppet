@@ -14,7 +14,7 @@ import { CHOOSE_REACH_M } from './choose';
 import type { Craft, CraftCamera, CraftContext, CraftHelp, CraftPose, CraftSample, Vec3Like } from '../../../kernel/craft';
 import type { ArcadeEvents } from '../../../kernel/events';
 import { Air, type AirWorld, type Thermal } from '../core/air';
-import { moveAim, newAim, seedAim, steerToAim, AIM_RAD_PER_COUNT, type Aim } from '../core/aim';
+import { aimOfHeading, moveAim, newAim, seedAim, steerToAim, AIM_RAD_PER_COUNT, type Aim } from '../core/aim';
 import { IntentReader, armTilt } from '../core/intent';
 import { polarOf, type Polar } from '../core/polar';
 import { newFlight, noIntent, seeded, stillAir, wrapPi, type AirSample, type Flight, type Intent, type Species } from '../core/types';
@@ -257,7 +257,7 @@ export abstract class FlyingAnimal implements Craft {
     const K = this.keys, S = this.settings, L = this.freeLook, A = this.aim;
     const flying = this.steerable();
     const aimOn = S.mouseAim && P.locked && flying;
-    if (aimOn && !A.on) seedAim(A, this.s, true);
+    if (aimOn && !A.on) { seedAim(A, this.s, true); A.yaw = aimOfHeading(this.s, this.drift()); }
     A.on = aimOn;
     L.held = K.action('freeLook');
     if (K.action('lookBack')) {
@@ -279,7 +279,7 @@ export abstract class FlyingAnimal implements Craft {
     if (aimOn) {
       A.idle += dt;
       const st = steerToAim(this.species, this.s, A, dt, this.drift());
-      if (K.action('turnLeft') || K.action('turnRight')) A.yaw = this.s.psi; else it.turn = st.turn;
+      if (K.action('turnLeft') || K.action('turnRight')) A.yaw = aimOfHeading(this.s, this.drift()); else it.turn = st.turn;
       if (K.action('noseUp') || K.action('noseDown')) A.pitch = Math.max(-0.5, Math.min(0.5, A.gamma)); else it.pitch = st.pitch;
     }
   }
