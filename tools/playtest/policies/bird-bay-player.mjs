@@ -14,7 +14,7 @@
 //
 // How it flies a breeze it cannot beat in the open (2026-12-22; a monarch flaps at about 5 m/s, the bay's ordinary
 // breeze is 7): as the animal does. Down out of it at once (S held: the stoop), low over the ground where the air is
-// slow, to the flower from its sheltered side; home by way of the tower's wind shadow: low to a place eight metres
+// slow, to the flower from its sheltered side; home (in a calm: straight, to the place on the rail it lives on) by way of the tower's wind shadow: low to a place eight metres
 // down the wind from it, then up the shadow into the wind (slowly over the ground, so exactly), up the wall with the
 // nose at the rail, wings in when the rail is within reach. Blown out of the shadow, it goes down and round again.
 
@@ -42,7 +42,9 @@ export function tapFor(a) {
  *         from above and the height of its roof, if there is one: it is gone round, or flown over, never through)
  * opts    mouse (Mouse Aim, else keys); flower 'nearest' (the plant nearest the rail: the default), 'lee' (the plant
  *         nearest 40 m down the wind from the tower) or 'auto' (lee in a breeze over 5 m/s); sensitivity (the aim's);
- *         knows 'route' (the default: the way described above) or 'screen' (a NEWCOMER, by keys: it knows the keys from
+ *         knows 'route' (the default: the way described above), 'nothing' (by keys: it flies straight at what it
+ *         wants at that thing's own height, wings working, a couple of metres up when far off in a wind, and reads
+ *         nothing: the steering rule of bird-route.mjs, 2026-12-20, which a breeze defeats) or 'screen' (a NEWCOMER, by keys: it knows the keys from
  *         the help sheet and what the picture and the read-out show, and nothing of the wind's direction or of where
  *         shelter is. It flies at the flower it can see; when the Breeze row says "stronger than you: slack low down
  *         and behind things" it comes down; it draws its wings in when the Flower or Rail row appears; and to get home
@@ -58,7 +60,7 @@ export function tapFor(a) {
  */
 export function bayPlayer(world, opts = {}) {
   const { home: H, rail, axis: AX, flowers, wind, ground } = world;
-  const byMouse = !!opts.mouse, sens = opts.sensitivity ?? 1, newcomer = opts.knows === 'screen';
+  const byMouse = !!opts.mouse, sens = opts.sensitivity ?? 1, newcomer = opts.knows === 'screen', naive = opts.knows === 'nothing';
   const W = Math.hypot(wind.x, wind.z), wx = W > 1e-6 ? wind.x / W : 0, wz = W > 1e-6 ? wind.z / W : 1;
   const breezy = W > 5;
   const g0 = (x, z) => Math.max(ground(x, z), 0);
@@ -149,6 +151,16 @@ export function bayPlayer(world, opts = {}) {
     ? { keys: ['KeyQ'], button: false, mouse: lay(b, dtLook, bearing(b, P.x, P.z), Math.atan2(P.y - b.y, Math.max(Math.hypot(P.x - b.x, P.z - b.z), 0.6))) }
     : { keys: ['KeyQ'], turn: turnKey(b, bearing(b, P.x, P.z)) });
 
+  /** the rule of 2026-12-20 (bird-route.mjs goTo, by keys): at the point, in its height's band; far off in a wind, a
+   *  couple of metres over the ground; W and S by the look when out of the band */
+  const straightAt = (b, P, m) => {
+    const dx = P.x - b.x, dz = P.z - b.z, d = Math.hypot(dx, dz), dy = b.y - P.y, ahead = d > 1e-3 ? (dx * Math.sin(b.psi) + dz * Math.cos(b.psi)) / d : 1;
+    if (!m.away && d < 2.5 && ahead < 0.2) m.away = true; else if (m.away && (d > 4.5 || ahead > 0.8)) m.away = false;
+    const low = !m.away && d > 15 && b.breeze > 2.2, over = low ? b.agl - 2.2 : dy;
+    const want = b.agl < 0.8 && d > 4 ? 1 : over > (low ? 0.8 : 0.35) ? -1 : over < (low ? -0.7 : -0.15) ? 1 : 0;
+    return { keys: ['Space'], turn: m.away ? null : turnKey(b, bearing(b, P.x, P.z), 0.15), nose: want > 0 ? { key: 'KeyW', for: 9 } : want < 0 ? { key: 'KeyS', for: 9 } : null };
+  };
+
   function step(b, t) {
     if (t0 === null) { t0 = t; tPhase = t; }
     const dtLook = clamp(tLast === null ? 0.1 : t - tLast, 0.02, 0.5); tLast = t;
@@ -162,8 +174,8 @@ export function bayPlayer(world, opts = {}) {
         if (t - tPhase > 1.5) { out = { keys: ['Space'] }; go('lift', t); }
         break;
       case 'lift':
-        // (a second with nothing asked: the lift-off is the animal's own)
-        if (t - tPhase > 1.0 && flying) go('down', t);
+        // (a second with nothing asked: the lift-off is the animal's own; the rule of 12-20 waited two and a fifth)
+        if (t - tPhase > (naive ? 2.2 : 1.0) && flying) go(naive ? 'flower' : 'down', t);
         else if (t - tPhase > 3) { fail = 'it did not lift off the rail'; done = true; }
         break;
       case 'down': {
@@ -183,6 +195,7 @@ export function bayPlayer(world, opts = {}) {
         if (!flying) break;
         const dx = F.x - b.x, dz = F.z - b.z, d = Math.hypot(dx, dz), ahead = d > 1e-3 ? (dx * Math.sin(b.psi) + dz * Math.cos(b.psi)) / d : 1;
         if (newcomer ? b.reach === 'flower' : within(b, F)) { out = settle(b, dtLook, F); break; }
+        if (naive) { out = straightAt(b, F, mem); if (t - tPhase > 240) { fail = 'the flower was not reached'; done = true; } break; }
         // having passed it (abeam or behind, and near): straight on until there is room, then round and at it again
         if (!mem.away && d < 2.5 && ahead < 0.2) mem.away = true; else if (mem.away && (d > 4.5 || ahead > 0.8)) mem.away = false;
         // far off: low (within a metre of the ground, or the flower's height if that is lower); near: the flower's height
@@ -196,9 +209,23 @@ export function bayPlayer(world, opts = {}) {
         if (t - tPhase > 3) { out = { keys: ['Space'] }; go('lift2', t); }
         break;
       case 'lift2':
-        if (t - tPhase > 0.6 && flying) go(newcomer ? 'seek' : 'to-lee', t);
+        // (in a calm the way home is the straight one, to the place it lives on: the wind shadow is for a breeze)
+        if (t - tPhase > 0.6 && flying) go(newcomer ? 'seek' : naive || !breezy ? 'straight-home' : 'to-lee', t);
         else if (t - tPhase > 3) { fail = 'it did not fly again from the flower'; done = true; }
         break;
+      case 'straight-home': {
+        if (b.mode === 'perched') {
+          if (b.on === 'lighthouse') { marks.home = { t: r1(t - t0) }; done = true; break; }
+          strays++; marks['stray@' + Math.round(t - t0)] = { on: b.on, phase }; out = { keys: ['Space'] }; break;
+        }
+        if (!flying) break;
+        if (within(b, H)) { out = settle(b, dtLook, H); break; }
+        out = byMouse ? aimTo(b, dtLook, { x: H.x, y: H.y + 0.15, z: H.z }) : straightAt(b, H, mem);
+        // (not home in forty seconds by the straight way, one who knows the route takes the sheltered one)
+        if (!naive && t - tPhase > 40) { rounds++; go('to-lee', t); break; }
+        if (t - tPhase > 300) { fail = 'the rail was not reached'; done = true; }
+        break;
+      }
       case 'seek': case 'orbit': case 'best': case 'climb': {
         // ---- a newcomer's way home, by what the read-out says
         if (b.mode === 'perched') {

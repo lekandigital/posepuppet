@@ -26,7 +26,7 @@ import type { RestState } from '../shared/events';
 import { FlyingAnimal, type AnimalHost, type Home, type Model } from '../shared/FlyingAnimal';
 import { keyFor } from '../shared/settings';
 import type { Perch, Perches } from './flowers';
-import { insideWalls, towerShadow, type Placed } from './lighthouse';
+import { axisOf, insideWalls, towerShadow, type Placed } from './lighthouse';
 import { manner } from './manner';
 import { bankLee, nearGround } from './nearAir';
 import type { Plants } from './plants';
@@ -88,11 +88,17 @@ export const KEY_NOSE_UP = 0.55;
  *  43 % of a flight by keys and 65 % of one by body, 2026-12-20: the view from 0.36 m shows 0.2 m above and below, and
  *  a dive takes it further than that from a height smoothed over seconds.) Its wingbeat (3 mm), the rise of a burst
  *  (34 mm) and a gust's shiver (14 mm) are inside both and stay on the insect. (Below: 0.15 until 2026-12-22, set for a
- *  dive of 2.5 m/s; the stoop comes down at 3.9 and sat a hair under the bottom edge for 0.4 s in a page. 0.12 is 43 mm) */
-export const FRAME_UP = 0.4, FRAME_DOWN = 0.12;
+ *  dive of 2.5 m/s; the stoop comes down at 3.9 and sat a hair under the bottom edge for 0.4 s in a page. 0.12 is 43 mm.
+ *  Above: 0.4 until the afternoon of 2026-12-22. At lift-off, rising a metre a second and more in the air off the
+ *  headland, the monarch went to the very top of its picture with its wings cut by the edge: 0.90 of the way up on the
+ *  calm day and 1.07, over the edge, on the breezy afternoon (nine traced flights replayed through the camera). At 0.3,
+ *  108 mm, it is 0.55 to 0.74 of the way up at its highest in the same flights) */
+export const FRAME_UP = 0.3, FRAME_DOWN = 0.12;
 /** …and how far to either side (the same share): a breeze that throws it sideways does not throw it out of the picture.
- *  Wide enough that in ordinary flight it is never met (in the calm it gets half this far to one side) */
-export const FRAME_SIDE = 0.6;
+ *  (0.6 until the afternoon of 2026-12-22: swept off the rail at seven metres a second it rode the side edge of the
+ *  picture with a wing out of it, 0.80 of the way across; at 0.45 it is 0.68. In the calm it gets about this far to
+ *  one side in a hard turn, and no further) */
+export const FRAME_SIDE = 0.45;
 /** …and how far back toward the camera (the same share): turning hard while hardly moving over the ground, it does not
  *  come back under the camera and out of the bottom of the picture */
 export const FRAME_BACK = 0.2;
@@ -525,7 +531,11 @@ export class ButterflyCraft extends FlyingAnimal {
       rows.unshift(['Height', `${this.agl() < 10 ? this.agl().toFixed(1) : Math.round(this.agl())} m`], ['Airspeed', `${s.airspeed.toFixed(1)} m/s`]);
       // (information, not a task: a breeze over its own speed carries it, and where to find slack air)
       const breeze = Math.hypot(this.airNow.x, this.airNow.z);
-      rows.push(['Breeze', `${breeze.toFixed(1)} m/s${this.airNow.shelter > 0.3 ? ' (sheltered)' : breeze > STRONG_BREEZE ? ' · stronger than you: slack low down and behind things' : ''}`]);
+      // (within thirty metres of the lighthouse the thing to get behind is named: it is the one in the picture, and its
+      // lee is the way back up to the rail. 2026-12-22: a pilot who reads this row gets to the flowers and home in a
+      // breeze that defeats one who does not: test/arcade/bird/bay.ts)
+      const L = this.lighthouse, A = L ? axisOf(L) : null, byTower = !!A && Math.hypot(s.x - A.x, s.z - A.z) < 30;
+      rows.push(['Breeze', `${breeze.toFixed(1)} m/s${this.airNow.shelter > 0.3 ? ' (sheltered)' : breeze > STRONG_BREEZE ? ` · stronger than you: slack low down and behind ${byTower ? 'the lighthouse' : 'things'}` : ''}`]);
       // what it is flying at, when it is near enough to settle on, and how (information: nothing is asked. Until
       // 2026-12-22 the row named the flower and not the way onto it, which was only in the help sheet)
       const aim = this.perches.aimed(s.x, s.y, s.z, Math.sin(s.psi), Math.cos(s.psi));

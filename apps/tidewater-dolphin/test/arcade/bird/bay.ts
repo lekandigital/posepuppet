@@ -84,6 +84,23 @@ console.log('     ' + JSON.stringify(table, null, 1).replace(/\n/g, '\n     '));
   ok('  where it finds the slack air is the lighthouse\'s lee (to the east of the tower: the breeze blows east), though nobody told it', found.length === runs.length && found.every((f) => f.bearingFromTowerDeg > 0 && f.bearingFromTowerDeg < 150), found.map((f) => f.bearingFromTowerDeg));
 }
 
+// ---------------------------------------------------------------- what a pilot needs to know, and where it should start
+{
+  // one who reads nothing: straight at the flower at the flower's height, wings working (the steering rule of 12-20)
+  const blind = [7, 8].map((seed) => flyBay('haze', { knows: 'nothing', seed }));
+  const reads = [7, 8].map((seed) => flyBay('haze', { knows: 'screen', seed }));
+  ok('on the sunny breezy afternoon a pilot who reads nothing and flies straight at the flowers at their height reaches none (the bay\'s breeze is more than a monarch at that height); one who does what the Breeze row says is on a flower in a quarter of a minute', blind.every((r) => r.toFlowerS === null) && reads.every((r) => r.toFlowerS !== null && r.toFlowerS < 20), { readsNothing: blind.map((r) => r.fail), readsTheRow: reads.map((r) => r.toFlowerS) });
+  const calm = [7, 8].map((seed) => flyBay('noon', { knows: 'nothing', seed }));
+  ok('  in a calm that same pilot is down and home without trouble (the technique is only for a breeze)', calm.every((r) => r.ok && (r.toFlowerS as number) < 15 && (r.homeS as number) < 15), calm.map((r) => `flower ${r.toFlowerS} s, home ${r.homeS} s`));
+  // the perch it lives on (the rail's north flank, facing the keeper's flowers) against the rail's place in the tower's
+  // lee, for a pilot who knows the route. An EXPERIMENT in this file only: the game's perch is where it was.
+  const home = [7, 8].map((seed) => flyBay('haze', { seed })), lee = [7, 8].map((seed) => flyBay('haze', { seed, startSide: 1 }));
+  const mean = (a: Flown[], f: (r: Flown) => number) => a.reduce((t, r) => t + f(r), 0) / a.length;
+  ok('begun on the rail\'s sheltered side instead of where it lives, the breezy flight to the flowers is no better: it leaves facing down the wind, takes three times as long and goes three times as far from the tower (so the perch stays where it is)', mean(lee, (r) => r.toFlowerS as number) > 2.5 * mean(home, (r) => r.toFlowerS as number) && mean(lee, (r) => r.furthestFromTowerM) > 2.5 * mean(home, (r) => r.furthestFromTowerM), { fromWhereItLives: home.map((r) => `${r.toFlowerS} s, ${r.furthestFromTowerM} m`), fromTheLeeSide: lee.map((r) => `${r.toFlowerS} s, ${r.furthestFromTowerM} m`) });
+  const straight = ['noon', 'moonlit'].flatMap((m) => [flyBay(m, { seed: 7 }), flyBay(m, { seed: 8, mouse: true })]);
+  ok('in a calm the pilot who knows the route comes straight home to the place it lives on, in ten seconds or so (the wind shadow is for a breeze)', straight.every((r) => r.ok && (r.homeS as number) < 14 && (r.homeSide === 2 || r.homeSide === 3)), straight.map((r) => `${r.mood}: home ${r.homeS} s on side ${r.homeSide}`));
+}
+
 // to the lee bed (forty metres down the wind, behind the knoll) on the breezy days, and back
 {
   const runs = ['haze', 'evening', 'moonbreeze'].flatMap((m) => [flyBay(m, { flower: 'lee', seed: 7 }), flyBay(m, { flower: 'lee', seed: 8, mouse: true })]);

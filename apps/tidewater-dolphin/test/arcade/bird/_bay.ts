@@ -106,13 +106,14 @@ export interface Flown {
  * One flight of the route. `mouse`: by Mouse Aim, else by keys. `flower`: 'nearest' | 'lee' | 'auto'.
  * `every`, `lag`: how often the player looks and how old what they act on is (a person: 0.2 s, 0.25 s).
  */
-export function flyBay(mood: string, o: { mouse?: boolean; flower?: string; knows?: 'route' | 'screen'; seed?: number; parts?: Parts; every?: number; lag?: number; fps?: number; seconds?: number } = {}): Flown {
+export function flyBay(mood: string, o: { mouse?: boolean; flower?: string; knows?: 'route' | 'screen' | 'nothing'; /** begin on this place of the rail instead of the one it lives on (an experiment: 0..7) */ startSide?: number; seed?: number; parts?: Parts; every?: number; lag?: number; fps?: number; seconds?: number } = {}): Flown {
   const seed = o.seed ?? 7, parts = o.parts ?? {}, fps = o.fps ?? 60, dt = 1 / fps;
   const M = MOODS[mood], sample = airOf(mood, seed, parts), a = stillAir(), rand = seeded(seed), sp = MONARCH;
   const player = bayPlayer({ home: HOME_PERCH, rail: RAIL, axis: AXIS, flowers: PERCHES.all, wind: M.wind, ground, house: { corners: houseCorners(L), top: L.y + HOUSE_BOX.top * L.s } }, { mouse: !!o.mouse, flower: o.flower ?? 'nearest', knows: o.knows ?? 'route' });
   const F = player.F as Perch;
-  const s = newFlight(HOME_PERCH.x, HOME_PERCH.y + FOOT, HOME_PERCH.z, HOME_PERCH.psi);
-  let mode: 'perched' | 'takeoff' | 'air' | 'landing' = 'perched', perch: Perch | null = HOME_PERCH, on = 'lighthouse', leftPerch: Perch | null = null;
+  const START = o.startSide === undefined ? HOME_PERCH : (RAIL.find((q) => q.plantIndex === o.startSide) ?? HOME_PERCH);
+  const s = newFlight(START.x, START.y + FOOT, START.z, START.psi);
+  let mode: 'perched' | 'takeoff' | 'air' | 'landing' = 'perched', perch: Perch | null = START, on = 'lighthouse', leftPerch: Perch | null = null;
   let aloft = 0, takeT = 0, perchT = 1, landT = 0, landDur = 0, target: Perch | null = null, vyS = 0, wetCool = 0;
   const reader = new IntentReader(), held = new Set<string>(), was = new Set<string>();
   const keys = { down: (c: string) => held.has(c), hit: (c: string) => held.has(c) && !was.has(c) };
