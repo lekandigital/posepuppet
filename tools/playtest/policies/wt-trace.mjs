@@ -205,7 +205,9 @@ function program(H, cfg) {
         yield* ring(1, 8, () => clr() < 1.6); yield* ring((0.35 / Math.max(fl.air.V, 20)) / DEG, 8, () => clr() < 0.5);
         snap('near-miss:down'); yield* ring(0, 1.8); yield* H.still(name + '-near-miss'); yield* ring(0, 1.8); snap('near-miss:held');
         // a brief graze: eased down until she touches, and the ring lifted at once
-        const g = yield* ring((0.5 / Math.max(fl.air.V, 20)) / DEG, 9, wetNow);
+        // (given until she touches, up to twenty-five seconds: at half a metre a second from three and a half metres up over a
+        // swell, nine seconds ran out with her still coming down, and since 2026-12-22 a graze that never touches fails the run)
+        const g = yield* ring((0.5 / Math.max(fl.air.V, 20)) / DEG, 25, wetNow);
         snap(g ? 'graze:touch' : 'graze:none'); yield* ring(-1.5, 0.12); yield* H.still(name + '-graze'); yield* ring(-1.5, 2.2); snap('graze:away');
         // a longer brush: level again, a degree under, three seconds on the water, and away
         yield* ring(0, 1.5);
