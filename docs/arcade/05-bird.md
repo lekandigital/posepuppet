@@ -1084,16 +1084,16 @@ and below (`d76e3f6`). The air and the manner are the same from `-a` on; the way
 house from `-f` on. A check that failed on an earlier build and was mended is left in the table as
 it was flown.
 
-**1. Mechanical** (the Mac, no page; each command of `tools/arcade/check.sh` by hand at `b867bbe`,
-whose game code is the final `f9d852c`; logs in `.local/evidence/r22/checks-b867bbec-132052/`, and
+**1. Mechanical** (the Mac, no page; each command of `tools/arcade/check.sh` by hand at `a46ae05`,
+whose game code is the final `d76e3f6`; logs in `.local/evidence/r22/checks-a46ae057-142359/`, and
 the earlier runs of the day beside it):
 
 | Check | Result |
 |---|---|
 | Type check | clean |
 | `test/unit.ts`, `test/controls.ts` | all passed |
-| `test/arcade.ts` (every area on this branch) | 658 checks in 29 files, all passed (552 in 26 on the 20th) |
-| `test/arcade.ts bird` | 454 checks in 17 files, all passed (348 in 14 on the 20th) |
+| `test/arcade.ts` (every area on this branch) | 659 checks in 29 files, all passed (552 in 26 on the 20th) |
+| `test/arcade.ts bird` | 455 checks in 17 files, all passed (348 in 14 on the 20th) |
 | Golden signals | 23 of 23 streams byte-identical to the baseline |
 | Kick v2; local assets only; flag list current (25 flags); every tool parses | all passed |
 | `vendor/tidewater`, `apps/flight` | not one line changed since the checkpoint `7de5276` |
@@ -1105,7 +1105,8 @@ Aim holding its track across a wind and asking no more nose-up than W, the Ptera
 of it), `bay.ts` (35: the route in the finished bay in five moods by keys and by Mouse Aim, the
 lee bed, the same player failing on the air as it was and with each needed part left out, perches
 and shelter made again), eight more in `lighthouse.ts` (47: the keeper's house against the model
-file) and six more in `camera.ts` (35: lift-off in a breeze, a hard turn while hardly moving).
+file) and seven more in `camera.ts` (36: lift-off in a breeze, a hard turn while hardly moving, the
+stoop).
 `glide.ts` (the Pteranodon's six unpowered flights against the checkpoint's numbers) passes
 unchanged.
 
