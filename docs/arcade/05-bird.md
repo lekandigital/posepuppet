@@ -816,7 +816,7 @@ now.
 
 In a page (this branch merged with `game/08-bay` `a5b6b7f` and `game/02-current` `64e189a`, on the
 box; every run, with its build, is in "Evidence of 2026-12-22"): the route completes in all four
-moods by keys, and by Mouse Aim where it has been flown. The first seconds differ from flight to
+moods by keys, and by Mouse Aim in the three it was flown in (calm noon, sunny haze, evening). The first seconds differ from flight to
 flight on a breezy day (the gusts are the page's own): the same sunny haze afternoon took 11.8,
 26.2 and 28.9 s to the flower in three flights.
 
@@ -839,7 +839,7 @@ where they were.
 - It does not make the lighthouse a calm place on a breezy day. At the rail's flank the monarch sits
   in 4.6 m/s (the tower keeps three tenths off); the instant it lifts off, the breeze has it going
   east at seven metres a second, and on a sunny afternoon the air over the windward face of the
-  headland lifts it three to four metres before the stoop wins. It stays within about 25 m of the
+  headland lifts it three to four metres before the stoop wins. It stays within about 30 m of the
   tower, comes down in the lee of the keeper's house and flies on from there. That is a windy
   headland; whether it is how the first seconds should feel is Lekan's (see "For a person").
 - The shadow behind the tower and the house is a mean wake: no eddies, no gusts of its own, no
@@ -1076,10 +1076,13 @@ removed by me; its size is in "What is left".
 The same four kinds. Everything is under `.local/evidence/r20/bay22-*/` in the worktree (results,
 traces, tracks, stills, a contact sheet of each film) and whole, with its film, under
 `~/tidewater-store/work/05-bird-r20/out/bay22-*/` on the box. The run names end in a letter for the
-build they flew: `-a` `96e9075`, `-c` `59e9424`, `-d` `8ec1768`, `-f` `e979020`, `-g` `f9d852c` (the
-final game code). What changed between them: the pull-out near the ground (`59e9424`), the camera
-at lift-off (`8ec1768`), the keeper's house made solid and gone round (`e979020`), the camera's keep
-toward itself (`f9d852c`). The route, the air and the manner are the same from `-a` on.
+build they flew: `-a` `96e9075`, `-c` `59e9424`, `-d` `8ec1768`, `-f` `e979020`, `-g` `f9d852c`,
+`-i` `d76e3f6` (**the final game code**; later commits change only this record). What changed
+between them: the pull-out near the ground (`59e9424`), the camera at lift-off (`8ec1768`), the
+keeper's house made solid and gone round (`e979020`), the camera's keep toward itself (`f9d852c`)
+and below (`d76e3f6`). The air and the manner are the same from `-a` on; the way home goes round the
+house from `-f` on. A check that failed on an earlier build and was mended is left in the table as
+it was flown.
 
 **1. Mechanical** (the Mac, no page; each command of `tools/arcade/check.sh` by hand at `b867bbe`,
 whose game code is the final `f9d852c`; logs in `.local/evidence/r22/checks-b867bbec-132052/`, and
@@ -1119,9 +1122,44 @@ player; no page error.
 
 | Run | Build | Day, hands, flowers | Result |
 |---|---|---|---|
-PAGE_ROWS_22
+| `bay22-noon-keys-g` | `bay-f9d852c1` | calm noon, 12.6 h, 3.5 m/s; keys; the nearest flowers (10.9 m) | PASS, 21 of 21. Flower 8 s, home 14.4 s; at most 14.8 m from the tower and 2.9 m over the rail; out of its picture 0 % (longest 0 s); 59.4 frames a second |
+| `bay22-haze-keys-i` | `bay-f50f2114` | sunny haze, 15.2 h, 7 m/s; keys; the nearest flowers (10.9 m) | PASS, 21 of 21. Flower 12.7 s, home 15.2 s; at most 17 m from the tower and 3.1 m over the rail; out of its picture 0.5 % (longest 0.12 s); 59.5 frames a second |
+| `bay22-evening-keys-g` | `bay-f9d852c1` | evening, 17.4 h, 7 m/s; keys; the nearest flowers (10.9 m) | PASS, 21 of 21. Flower 11.8 s, home 17 s; at most 16.4 m from the tower and 2.5 m over the rail; out of its picture 0.3 % (longest 0.07 s); 59.1 frames a second |
+| `bay22-moonlit-keys-i` | `bay-f50f2114` | moonlit, 21.6 h, 3.5 m/s; keys; the nearest flowers (10.9 m) | PASS, 21 of 21. Flower 6.9 s, home 26.6 s; at most 14.5 m from the tower and 1.6 m over the rail; out of its picture 0 % (longest 0 s); 57.8 frames a second |
+| `bay22-noon-mouse-i` | `bay-f50f2114` | calm noon, 12.6 h, 3.5 m/s; Mouse Aim; the nearest flowers (10.9 m) | PASS, 22 of 22. Flower 8.5 s, home 32.4 s (it came at the tower a second time); at most 20.5 m from the tower and 2.6 m over the rail; out of its picture 0 % (longest 0 s); 59.3 frames a second |
+| `bay22-evening-mouse-i` | `bay-f50f2114` | evening, 17.4 h, 7 m/s; Mouse Aim; the nearest flowers (10.9 m) | PASS, 22 of 22. Flower 14 s, home 14.2 s; at most 14.5 m from the tower and 2.1 m over the rail; out of its picture 0 % (longest 0 s); 59.2 frames a second |
+| `bay22-haze-mouse-f` | `bay-e979020d` | sunny haze, 15.2 h, 7 m/s; Mouse Aim; the nearest flowers (10.9 m) | PASS, 22 of 22. Flower 22.3 s, home 14.2 s; at most 30.5 m from the tower and 2.2 m over the rail; out of its picture 0.9 % (longest 0.13 s); 59.4 frames a second |
+| `bay22-noon-perches-g` | `bay-f9d852c1` | perches, noon (`?animal=butterfly&bayMood=noon`) | PASS, 18 of 18 |
+| `bay22-noon-keys-a` | `bay-96e90757` | calm noon, 12.6 h, 3.5 m/s; keys; the nearest flowers (10.9 m) | PASS, 21 of 21. Flower 7.9 s, home 18.7 s (it came at the tower a second time); at most 13.5 m from the tower and 2.9 m over the rail; out of its picture 0 % (longest 0 s); 57.7 frames a second |
+| `bay22-haze-keys-c` | `bay-59e94248` | sunny haze, 15.2 h, 7 m/s; keys; the nearest flowers (10.9 m) | 20 of 21; FAIL: in flight the monarch is in its own picture. Flower 26.2 s, home 19.7 s (it came at the tower a second time); at most 22.5 m from the tower and 3.8 m over the rail; out of its picture 1.2 % (longest 0.4 s); 51.1 frames a second |
+| `bay22-haze-keys-d` | `bay-8ec1768b` | sunny haze, 15.2 h, 7 m/s; keys; the nearest flowers (10.9 m) | PASS, 21 of 21. Flower 28.9 s, home 19.6 s (it came at the tower a second time); at most 23.4 m from the tower and 4 m over the rail; out of its picture 0 % (longest 0.02 s); 52.4 frames a second |
+| `bay22-haze-keys-f` | `bay-e979020d` | sunny haze, 15.2 h, 7 m/s; keys; the nearest flowers (10.9 m) | 20 of 21; FAIL: in flight the monarch is in its own picture. Flower 11.8 s, home 15.8 s; at most 16.6 m from the tower and 2.6 m over the rail; out of its picture 1.2 % (longest 0.25 s); 59.2 frames a second |
+| `bay22-evening-keys-c` | `bay-59e94248` | evening, 17.4 h, 7 m/s; keys; the nearest flowers (10.9 m) | 20 of 21; FAIL: in flight the monarch is in its own picture. Flower 11.3 s, home 15.6 s; at most 16.4 m from the tower and 2.2 m over the rail; out of its picture 1.6 % (longest 0.32 s); 52.2 frames a second |
+| `bay22-moonlit-keys-c` | `bay-59e94248` | moonlit, 21.6 h, 3.5 m/s; keys; the nearest flowers (10.9 m) | PASS, 21 of 21. Flower 10.5 s, home 48.8 s (it came at the tower 3 times); at most 20.9 m from the tower and 1.2 m over the rail; out of its picture 0.9 % (longest 0.12 s); 42.2 frames a second |
+| `bay22-moonlit-keys-g` | `bay-f9d852c1` | moonlit, 21.6 h, 3.5 m/s; keys; the nearest flowers (10.9 m) | 20 of 21; FAIL: in flight the monarch is in its own picture. Flower 6.8 s, home 37.6 s (it came at the tower a second time); at most 14.1 m from the tower and 1.6 m over the rail; out of its picture 1.9 % (longest 0.4 s); 59.2 frames a second |
 
-RUNS_NOT_DONE_22
+The first rows are the newest build each thing was flown on; under them, the earlier flights of the
+day as they were flown. On the final game code (`-i`): sunny haze and moonlit by keys, calm noon and
+evening by Mouse Aim, all passing every check. One build earlier (`-g`, which differs only in how
+closely the camera keeps the monarch from below): calm noon and evening by keys, and the perches.
+
+**This branch alone, at the final code** (the regressions; `tools/playtest/policies/bird-route.mjs`,
+unchanged since 12-20):
+
+| Run | What | Result |
+|---|---|---|
+| `bay22-base-glide-i` | The Pteranodon left alone from 120 m | PASS, 6 of 6: it glides to the surface in 83.8 s without a wingbeat, 11.81 m/s through the air sinking 1.20 (11.82 and 1.19 on 12-20; the checkpoint's 11.82 and 1.18), in its picture throughout |
+| `bay22-base-monarch-i` | The monarch's route of 12-20 by keys (the old steering rule, which holds S; the old stand of flowers 165 m off; R; V; held C) | PASS, 27 of 27: at the flowers in 62.6 s, settled feet first, home on the rail's side 3, never out of its picture in 6,815 frames |
+
+**Not flown in a page.** They were queued behind these on the box, where two play slots are shared
+by every session and one was held by another session's run from 12:04 on; the day's work was
+closed with them unflown: moonlit by Mouse Aim; sunny haze by Mouse Aim on the final code (flown
+on `-f`, above); the Pteranodon by Mouse Aim and the 12-20 route by Mouse Aim on this branch alone;
+the lee bed in a page (offline: 6 of 6); overcast; a breezy calendar night
+(`?date=2026-12-21`; offline "moonlit, breezy": 6 of 6); the old route flown in the bay on a breezy
+day; calm noon and evening by keys and the perches on the very last build. None of the flights by a
+synthetic body was flown again today: a body's nose comes from its lean, and whether a lean ever
+reaches the seven tenths where the stroke begins to ease was not measured.
 
 **3. Looked at** (contact sheets of the films, a frame every one and a half or two seconds, opened
 and read by Claude; they show what is in the picture, not how smoothly it moved):
@@ -1132,6 +1170,8 @@ and read by Claude; they show what is in the picture, not how smoothly it moved)
 | `bay22-haze-keys-c` (58 s) | The same route on the breezy afternoon. After lift-off about sixteen seconds beside the keeper's house and the tree by it, the read-out saying "stronger than you: slack low down and behind things", before it is down; then the flowers, the bluff, the wall, the rail |
 | `bay22-evening-keys-c` (35 s) | Low sun and long shadows; the route entire; the monarch in every frame looked at |
 | `bay22-moonlit-keys-c` (74 s; the first 60 s looked at) | The route by night, readable throughout. **One frame is the dark inside of the keeper's house, and one a wall filling the picture**: the monarch flew through the house on its way home. That is the fault mended in `e979020` |
+| `bay22-noon-keys-g` (30 s; the house solid) | Calm noon: the rail; the heliconias; round the house's east end among the trees; the bluff and the sea; the tower's base, its wall, the gallery, the rail. No frame inside anything |
+| `bay22-moonlit-keys-i` (44 s; the final code) | By night: the house's white wall beside it as it goes round, outside it; the moonlit sea from the bluff; up the tower's stone, leaf shadows on it, the monarch against it in ten frames; the lantern; the rail. No dark frame |
 | `bay22-haze-mouse-f` (45 s; the house solid) | By Mouse Aim on the breezy afternoon: swept off the rail and down; low over the grass beside the house's wall and its doorway, outside it; the flowers; round the house's corner; the bluff; the wall; the lantern and the rail. No frame inside the house. One frame is a leaf filling the picture as it sits on the heliconia |
 
 **4. For a person:** `COORDINATION/HUMAN_TEST_ADDITIONS.md`, 05-bird, the lines of 2026-12-22. In
@@ -1189,7 +1229,7 @@ Added 2026-12-22 (the monarch in the bay's breeze):
   at seven metres a second within a third of a second of lift-off, and on a sunny afternoon the
   air over the headland lifts it three to four metres; it comes down in the lee of the keeper's
   house, between 5 and 22 s later in the page flights. It is not carried away (23.4 m from the
-  tower at most), and the camera keeps it in the picture now.
+  tower at most by keys, 30.5 m by Mouse Aim), and the camera keeps it in the picture now.
 - **Stopped against the tower's wall it hangs on its wingbeats and backs off the wall.** With no
   speed and its nose up, a monarch's beats lift it and lean it backwards (the flight core's slow
   flight, as built on 12-09); coming home up the wall it can drift off and have to come in again:
@@ -1200,8 +1240,8 @@ Added 2026-12-22 (the monarch in the bay's breeze):
   flanks; the house is a drum for the wind and a block for the monarch.
 - **Only the lighthouse and the keeper's house are solid for it.** Trees, the stone of the bay
   and every other building are still air to a monarch.
-- **Out of its picture for up to an eighth of a second** in a stoop begun at low speed (the moonlit
-  flight, replayed through the final camera: 0.3 % of frames).
+- **Out of its picture for up to an eighth of a second** now and then (0.5 % of the frames of one of
+  the four flights on the final code, 0.12 s at the longest; none in the other three).
 
 ## What the other prompts need
 
@@ -1261,5 +1301,16 @@ half in"). **06**: nothing new to bind; a stoop has no wingbeats.
 - **From 2026-12-22:** Lekan's own flight in the bay's breeze (the lines in
   `HUMAN_TEST_ADDITIONS.md`); whether the home perch should be on the rail's sheltered side on a
   breezy day (it was left exactly where it is); a rougher, truer wake behind the tower; trees and
-  the bay's stone as things a monarch cannot fly through. LEFT_ON_THE_BOX_22
+  the bay's stone as things a monarch cannot fly through.
+- **On the box and the Mac, left where it is on 2026-12-22** (nothing was deleted; Lekan's word is
+  needed to remove any of it): `~/tidewater-store/work/05-bird-r20/` is 12 GB now (7.4 on the
+  20th): thirteen more copies of commits in `trees/` (seven `bay-*`, the merged build as it grew
+  through the day, and six `base-*`; 280 MB each), nine more `toolsets/`, and twenty-odd `bay22-*`
+  run folders in `out/` (250 MB with their films). Six of those are empty: runs I stopped while
+  they waited for a slot because their build had been superseded (`bay22-haze-keys-a`, `-b`, `-g`,
+  `bay22-evening-keys-d`, `-e`), and the one that was waiting when the work was closed. Every
+  server of mine there is stopped. The box had 380 GB free. On the Mac: the trial worktree
+  `/Users/lekan/Dev/tidewater-game/05-bird-trial-bay` (280 MB), 115 MB of films and 3 MB of
+  contact sheets in the day's Context Dumps folder, about 25 MB of fetched results in
+  `.local/evidence/`, and a bundle of the branch in `.local/`.
 - **Nothing is pushed, merged or deployed.** The branch is local from `7de5276` on.
