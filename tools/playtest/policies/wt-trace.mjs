@@ -548,10 +548,12 @@ function program(H, cfg) {
       // happened in and what that phase meant: a crash in a phase that did not mean one is `meant: false`
       const fxN = () => { const k2 = st().f.skim || {}; return [k2.sprayDrops || 0, k2.wakeFed || 0]; };
       const handNow = () => (cfg.profile === 'mouseAim' ? { ringUnderHorizonDeg: r2(-elev(), 1) } : { stickBack: r2(fl.cmd.stick.pitch), stickRight: r2(fl.cmd.stick.roll) });
-      let Ct = null, lastClr = 99, lastT = W2.t, prev = null, ended = 0, counted = { alightings: core.stats.alightings, firm: core.stats.firm, mishaps: core.stats.mishaps };
+      let Ct = null, lastClr = 99, lastT = W2.t, prev = null, ended = 0, dryDamage = fl.damage.airframe, counted = { alightings: core.stats.alightings, firm: core.stats.firm, mishaps: core.stats.mishaps };
       W2.each = () => {
         const a = fl.air, wet = K.wet && fl.rigid, fly = flying(), dtF = W2.t - lastT; lastT = W2.t;
-        if (wet && !Ct) Ct = { n: R.contacts.length + 1, phase: Ph ? Ph.name : '', expect: Ph ? Ph.expect : 'survive', t: r2(W2.t), kmh: r2(V(), 1), timesStall: r2(V() / stallK), sinkMs: r2(-a.v.y), metAtMs: r2(K.hit), keelBeforeM: r2(lastClr), throttle: r2(fl.cmd.throttle), bankDeg: r2(a.phi / DEG, 1), fuselageDeg: r2(a.theta / DEG - 2, 1), ...handNow(), waveFace: r2(K.face, 3), wetS: 0, pushMostW: 0, deepestCm: 0, gMost: 0, bankMostDeg: 0, d0: fl.damage.airframe, n0: fxN() };
+        if (wet && !Ct) Ct = { n: R.contacts.length + 1, phase: Ph ? Ph.name : '', expect: Ph ? Ph.expect : 'survive', t: r2(W2.t), strip: null, kmh: r2(V(), 1), timesStall: r2(V() / stallK), sinkMs: r2(-a.v.y), metAtMs: r2(K.hit), keelBeforeM: r2(lastClr), throttle: r2(fl.cmd.throttle), bankDeg: r2(a.phi / DEG, 1), fuselageDeg: r2(a.theta / DEG - 2, 1), ...handNow(), waveFace: r2(K.face, 3), wetS: 0, pushMostW: 0, deepestCm: 0, gMost: 0, bankMostDeg: 0, d0: dryDamage, n0: fxN() };
+        // (the word in the strip beside her name, a few frames into the contact: 04's status as the page shows it)
+        if (Ct && wet && Ct.strip === null && Ct.wetS > 0.05) Ct.strip = st().c.status || '';
         if (Ct && wet) { Ct.wetS += dtF; if (K.load > Ct.pushMostW) Ct.pushMostW = K.load; if (K.depth * 100 > Ct.deepestCm) Ct.deepestCm = K.depth * 100; if (a.n > Ct.gMost) Ct.gMost = a.n; if (Math.abs(a.phi / DEG) > Ct.bankMostDeg) Ct.bankMostDeg = Math.abs(a.phi / DEG); if (K.hit > Ct.metAtMs) Ct.metAtMs = r2(K.hit); }
         if (Ct && (!fly || (!wet && K.dryT > 0.12))) {
           const n1 = fxN(), c2 = st().c;
@@ -565,7 +567,7 @@ function program(H, cfg) {
         if (s1.mishaps > counted.mishaps) R.crashes.push({ t: r2(W2.t), phase: Ph ? Ph.name : '', expect: Ph ? Ph.expect : 'survive', meant: !!Ph && Ph.expect !== 'survive', cause: K.crash || "04's own rule", contact: ended || null, before: prev });
         if (s1.alightings > counted.alightings) R.alightings.push({ t: r2(W2.t), phase: Ph ? Ph.name : '', hard: s1.firm > counted.firm, before: prev });
         counted = { alightings: s1.alightings, firm: s1.firm, mishaps: s1.mishaps };
-        if (!wet) lastClr = clr();
+        if (!wet) { lastClr = clr(); dryDamage = fl.damage.airframe; }
         if (fly) prev = { kmh: r2(V(), 1), sinkMs: r2(-a.v.y), keelM: r2(clr()), pushW: r2(K.load), deepCm: r2(K.depth * 100, 1), bankDeg: r2(a.phi / DEG, 1), fuselageDeg: r2(a.theta / DEG - 2, 1), throttle: r2(fl.cmd.throttle), g: r2(a.n), ...handNow() };
       };
       // ---- an unsteady hand (--hand=rough): the ring wanders a degree or two up and down and four or five from side to side,
@@ -617,11 +619,13 @@ function program(H, cfg) {
           tapper(rollKeys, ((bankWant - a.phi) * 0.7 - a.pRate * 0.15) / 1.6);
         }
       };
-      /** the stick flown for `seconds` or until `stop`: to a height over the water (`metres`), or at a vertical speed (`vy`), wings at `bank` */
+      /** the stick flown for `seconds` or until `stop`: to a height over the water (`metres`), at a vertical speed (`vy`), or
+       *  brought DOWN (`down`, m/s: that sink near the water, and faster the higher she is, to three metres a second: a
+       *  touch by the stick throws her up, and a hand brings her back at more than a crawl), wings at `bank` */
       const stick = function* (o, seconds, stop) {
         const end = W2.t + seconds;
         while (W2.t < end) {
-          lever(); stickFrame(o.metres !== undefined ? Math.max(-3, Math.min(3, (o.metres - clr()) * 0.6)) : o.vy ?? 0, o.bank ?? 0, o.push ?? 0);
+          lever(); stickFrame(o.metres !== undefined ? Math.max(-3, Math.min(3, (o.metres - clr()) * 0.6)) : o.down !== undefined ? -Math.min(3, o.down + 0.5 * Math.max(clr() - 1.5, 0)) : o.vy ?? 0, o.bank ?? 0, o.push ?? 0);
           watch();
           if (stop && stop()) return true;
           if (!flying()) return false;
@@ -679,7 +683,7 @@ function program(H, cfg) {
         phase('shallow:down'); const touched = yield* stick({ vy: -0.6 }, 30, () => wetNow() || st().c.mode === 'water'); const dn = close();
         ask('brought down at about half a metre a second by the stick: her hull touches the water', touched && !!dn.first, { afterS: dn.seconds, first: dn.first, lowestM: dn.lowestM, events: dn.events });
         yield* H.still('first-touch');
-        phase('shallow:held'); yield* stick({ vy: -0.3 }, 6); const hd = close();
+        phase('shallow:held'); yield* stick({ down: 0.3 }, 6); const hd = close();
         ask('...and kept coming down gently for six seconds she is in the water again and again (or stays in it), still flying, with no arrival counted', hd.wetS > 0.15 && flying() && !hd.events.some((e) => e.startsWith('craft:')), { contacts: hd.contacts, wetS: hd.wetS, pushMostW: hd.pushMostW, deepestCm: hd.deepestCm, gMost: hd.gMost, lostToWaterKmh: hd.lostToWaterKmh, wakeFedFrames: hd.wakeFedFrames, events: hd.events, damage: hd.damage });
         yield* H.still('held-on-the-water');
         phase('away'); let dryAt = -1, upAt = -1; const tA = W2.t;
@@ -691,7 +695,7 @@ function program(H, cfg) {
         // (a stick's touch is a bounce: nothing holds her path for her, and she comes off the water climbing. So she is brought
         // back down from a metre and a half, and given sixteen seconds of it)
         phase('waves:down'); yield* stick({ metres: 1.5 }, 12, () => Math.abs(clr() - 1.5) < 0.5); close();
-        phase('waves'); yield* stick({ vy: -0.5 }, 16); const wv = close();
+        phase('waves'); yield* stick({ down: 0.5 }, 16); const wv = close();
         ask('repeated contact with the waves: sixteen seconds of being brought down again each time she comes off, she touches more than once and flies on', wv.contacts >= 2 && flying(), { contacts: wv.contacts, wetS: wv.wetS, metMostMs: wv.metMostMs, pushMostW: wv.pushMostW, deepestCm: wv.deepestCm, gMost: wv.gMost, damage: wv.damage, events: wv.events });
         if (flying()) {
           // ---- a small bank, held by the hand as she is brought down: a wing-tip float of the M.33 is in the water at under nine degrees
@@ -854,8 +858,8 @@ function program(H, cfg) {
           yield* ring(ang, 12, () => wetNow() || !flying());
           if (flying()) yield* ring(ang, 0.33);
           if (flying()) yield* ring(-6, 3.5);
-          yield* H.wait(0.3); const sp = close(), c1 = R.contacts[n0] || null;
-          R.steps.push({ ringUnderHorizonDeg: ang, expect, flown: true, touched: !!sp.first, first: sp.first, metAtMs: c1 ? c1.metAtMs : null, pushMostW: sp.pushMostW, deepestCm: sp.deepestCm, gMost: sp.gMost, contacts: sp.contacts, sprayDrops: R.contacts.slice(n0).reduce((n, c) => n + (c.sprayDrops || 0), 0), damageAdded: r2(fl.damage.airframe - d0, 3), outcome: flying() ? 'flew on' : st().c.wreck ? 'wrecked' : 'on the water', crash: R.contacts.slice(n0).map((c) => c.crash).filter(Boolean).join(',') || (flying() ? '' : K.crash), events: sp.events });
+          yield* H.wait(0.3); const sp = close(), c1 = R.contacts[n0] || null, went = R.crashes.find((c) => c.phase === 'steps:' + ang) || null;
+          R.steps.push({ ringUnderHorizonDeg: ang, expect, flown: true, touched: !!sp.first || !!went, first: sp.first, metAtMs: c1 ? c1.metAtMs : went && went.before ? went.before.sinkMs : null, pushMostW: sp.pushMostW, deepestCm: sp.deepestCm, gMost: sp.gMost, contacts: sp.contacts, sprayDrops: R.contacts.slice(n0).reduce((n, c) => n + (c.sprayDrops || 0), 0), damageAdded: went ? null : r2(fl.damage.airframe - d0, 3), outcome: flying() ? 'flew on' : st().c.wreck || went ? 'wrecked' : 'on the water', crash: went ? went.cause : R.contacts.slice(n0).map((c) => c.crash).filter(Boolean).join(','), events: sp.events });
           yield* H.still('steps-' + ang);
         }
         yield* H.film('chase', false);

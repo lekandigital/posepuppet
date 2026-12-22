@@ -11,6 +11,7 @@ import { ok, done } from '../_t';
 import { flySortie, type Policy, type RunResult } from '../seaplane/_headless';
 import { Sortie } from '../../../src/arcade/craft/seaplane/Sortie';
 import { Flyer } from '../../../src/arcade/flight/flyer';
+import { assist } from '../../../src/arcade/craft/seaplane/FlightPhysics';
 import { PRESETS, type PresetId } from '../../../src/arcade/flight/modes';
 // @ts-expect-error plain JS policies of the playtest harness
 import sortiePolicy from '../../../../../tools/playtest/policies/fly-sortie.mjs';
@@ -77,4 +78,8 @@ for (const p of ['arcade', 'realistic'] as const) {
     }
   }
 }
+// ---- the aid itself is 04's, and only 04's: `Flyer.aid` is a field so that a change PROPOSED to that aid can be flown
+// by a probe without 04's file being touched (2026-12-22). Left alone, it is 04's own function
+ok('the flying aid a body is flown by is 04\'s own `assist`, the same function, in every Flyer', ['m33', 's6b', 'mc72'].every((id) => new Flyer(id).aid === assist));
+
 done();
