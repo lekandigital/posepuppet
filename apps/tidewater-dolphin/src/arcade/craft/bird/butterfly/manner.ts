@@ -23,6 +23,11 @@
 // settles. [modelled: fliers that flap come down by easing the stroke, and fast by flexing or closing the wing;
 // the shares are chosen]
 //
+// It does not stoop into the ground. Within a metre or so of the ground or the sea the stoop and the eased stroke
+// both give way to working wings (whole again by a hand's width above it): a monarch held "down" all the way comes
+// in on its wings as it always did, touches and is off again, and does not drop onto the grass at four metres a
+// second with its wings half shut. [modelled: fliers pull out of a dive before the ground]
+//
 // The same holds however the nose is asked down: the S key, the aim lowered, a body's lean (a lean reaches six
 // tenths of a nose key: a body eases nothing and stoops by dropping its arms, as it always has).
 
@@ -35,6 +40,9 @@ export const EASE_LEAST = 0.15;
 /** how much of the wing is still spread in the stoop */
 export const STOOP_SPREAD = 0.5;
 
+/** the stoop and the eased stroke are whole from this height over the surface, and gone by PULL_OUT_BY, m */
+export const PULL_OUT_FROM = 1.2, PULL_OUT_BY = 0.3;
+
 /** 0..1: how far toward the stoop a nose asked `pitch` (−1 all the way down … +1 up) is */
 export function stoopFor(pitch: number): number {
   return clamp((clamp(-pitch, 0, 1) - STOOP_FROM) / (STOOP_FULL - STOOP_FROM), 0, 1);
@@ -42,10 +50,11 @@ export function stoopFor(pitch: number): number {
 
 /**
  * This frame's intent as the monarch means it, and the beats it has in hand (`s`): eased, or in the stoop let go.
+ * `agl`: its height over the ground or the sea, m (not given: high up).
  */
-export function manner(it: Intent, s: Flight): Intent {
+export function manner(it: Intent, s: Flight, agl = Infinity): Intent {
   if (it.fold) return it;
-  const k = stoopFor(it.pitch);
+  const k = stoopFor(it.pitch) * clamp((agl - PULL_OUT_BY) / (PULL_OUT_FROM - PULL_OUT_BY), 0, 1);
   if (k <= 0) return it;
   if (k >= 0.9) {
     // the stoop: no new beat, the burst in hand let go, the wings half in

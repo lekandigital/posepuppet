@@ -175,7 +175,7 @@ export function flyBay(mood: string, o: { mouse?: boolean; flower?: string; seed
       aloft += dt;
       vyS += (s.vy - vyS) * (1 - Math.exp(-dt / 0.3));
       if (!aim.on && it.hold > 0 && !it.fold && !held.has('KeyW') && !held.has('KeyS')) it = { ...it, pitch: steadyNose(vyS) };
-      if (parts.manner !== false) it = manner(it, s);
+      if (parts.manner !== false) it = manner(it, s, s.y - Math.max(ground(s.x, s.z), 0));
       flightStep(sp, s, it, a, dt, rand);
       const inside = insideTower(L, s.x, s.y, s.z);
       if (inside > 0) { let nx = s.x - AXIS.x, nz = s.z - AXIS.z; const n = Math.hypot(nx, nz) || 1; nx /= n; nz /= n; s.x += nx * inside; s.z += nz * inside; const vn = s.vx * nx + s.vz * nz; if (vn < 0) { s.vx -= vn * nx; s.vz -= vn * nz; } }

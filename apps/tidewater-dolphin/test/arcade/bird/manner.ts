@@ -11,7 +11,7 @@ import { aimOfHeading, crabFor, CRAB_MAX, moveAim, newAim, seedAim, steerToAim }
 import { newFlight, noIntent, seeded, stillAir, wrapPi, type Flight, type Intent } from '../../../src/arcade/craft/bird/core/types';
 import { MONARCH } from '../../../src/arcade/craft/bird/butterfly/species';
 import { PTERANODON } from '../../../src/arcade/craft/bird/pteranodon/species';
-import { EASE_LEAST, STOOP_FROM, STOOP_SPREAD, manner, stoopFor } from '../../../src/arcade/craft/bird/butterfly/manner';
+import { EASE_LEAST, PULL_OUT_BY, PULL_OUT_FROM, STOOP_FROM, STOOP_SPREAD, manner, stoopFor } from '../../../src/arcade/craft/bird/butterfly/manner';
 import { KEY_NOSE_UP, steadyNose } from '../../../src/arcade/craft/bird/butterfly/Butterfly';
 
 const r2 = (x: number) => Math.round(x * 100) / 100, r1 = (x: number) => Math.round(x * 10) / 10;
@@ -35,6 +35,10 @@ const HZ = 60, dt = 1 / HZ;
   ok(`asked a little more, it does a little more: the stroke eases without a step down to ${EASE_LEAST} of itself, then stops; the wing comes in without a step to ${STOOP_SPREAD}`, jumpH < 0.005 && jumpS < 0.02 && Math.abs(least - EASE_LEAST) < 0.005 && holds.at(-1) === 0 && Math.abs(spreads.at(-1)! - STOOP_SPREAD) < 1e-9 && spreads[0] === 1, { biggestStepOfStroke: r2(jumpH), biggestStepOfWing: r2(jumpS), leastStroke: r2(least) });
   const stoop = manner({ ...level, pitch: -1, beats: 1 }, s);
   ok('all the way down: no new beat, the burst in hand let go within a wingbeat, the wings half in', stoop.beats === 0 && stoop.hold === 0 && stoop.spread === STOOP_SPREAD && s.beatsLeft <= 0.4);
+  // near the ground it pulls out
+  const down: Intent = { ...level, pitch: -1 }, t = () => { const f = newFlight(0, 5, 0, 0); f.beatsLeft = 3; f.beatStrength = 1; return f; };
+  const high = manner(down, t(), 6), from = manner(down, t(), PULL_OUT_FROM), mid = manner(down, t(), (PULL_OUT_FROM + PULL_OUT_BY) / 2), low = manner(down, t(), PULL_OUT_BY), on = manner(down, t(), 0);
+  ok(`it does not stoop into the ground: whole from ${PULL_OUT_FROM} m over it, eased half way down to it (still beating, wings spread), and from ${PULL_OUT_BY} m its wings work as if nothing were asked but the nose`, high.spread === STOOP_SPREAD && from.spread === STOOP_SPREAD && mid.hold > 0.3 && mid.hold < 0.8 && mid.spread === 1 && low === down && on === down, { halfWayStroke: r2(mid.hold) });
 }
 
 // ---------------------------------------------------------------- flown: the keys, in still air
@@ -79,6 +83,18 @@ function byKeys(seconds: number, held: (t: number) => string[], o: { noseUp?: nu
   const tap = byKeys(3, (t) => (t > 1 && t < 1.12 ? ['Space', 'KeyS'] : ['Space']));
   const lowest = Math.min(...tap.rows.map((x) => x.vy)), wing = Math.min(...tap.rows.map((x) => x.open));
   ok('a tap of S (an eighth of a second) is a dip: it comes down less than a metre a second for a moment, and the wings hardly come in', lowest > -1.6 && lowest < -0.1 && wing > 0.8, { fastestDown: r2(lowest), leastWing: r2(wing) });
+  // held all the way to the ground: it comes in on working wings
+  {
+    const sp = MONARCH, s = newFlight(0, 8, 0, 0), a = stillAir(), rand = seeded(4); s.vz = 4.6; s.open = 1;
+    const reader = new IntentReader(), keys = { down: (c: string) => c === 'Space' || c === 'KeyS', hit: () => false };
+    let touch: { vy: number; beating: boolean; open: number } | null = null, fastest = 0;
+    for (let i = 0; i < 8 * HZ && !touch; i++) {
+      const it = manner(reader.read(keys, null, i * dt, dt, { grounded: false, armTilt: null, wingsStayOpen: false, keyBeatHz: 2.2, keyRampOn: 8, keyRampOff: 12, keyNoseUp: KEY_NOSE_UP }), s, s.y);
+      flightStep(sp, s, it, a, dt, rand); fastest = Math.min(fastest, s.vy);
+      if (s.y <= 0.02) touch = { vy: s.vy, beating: s.beatsLeft > 0, open: s.open };
+    }
+    ok('S held all the way down from eight metres: it stoops, pulls out over the last metre and meets the ground on working wings, slower than it was falling (so it touches and is off again, as it always did, and does not drop onto it)', !!touch && touch.beating && touch.open > 0.9 && touch.vy > fastest + 0.8 && fastest < -3, touch && { fastestDown: r2(-fastest), atTheGround: r2(-touch.vy), wing: r2(touch.open) });
+  }
   // steered in the stoop
   const turned = byKeys(2.5, (t) => (t < 1 ? ['Space', 'KeyS'] : ['KeyS', 'KeyA']));
   ok('in the stoop it is still steered (A held: it turns left, a third as fast as on working wings)', wrapPi(turned.psi) > 0.6 && wrapPi(turned.psi) < 2.6, r2(wrapPi(turned.psi)));

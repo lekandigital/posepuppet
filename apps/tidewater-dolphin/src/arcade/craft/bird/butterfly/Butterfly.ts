@@ -286,7 +286,7 @@ export class ButterflyCraft extends FlyingAnimal {
       }
       case 'air': {
         this.aloftT += dt;
-        it = manner(this.steady(this.launching(it), dt), s);
+        it = manner(this.steady(this.launching(it), dt), s, s.y - this.surface(s.x, s.z).h);
         flightStep(sp, s, it, this.airNow, dt, this.rand);
         this.keepOutOfTower();
         const surf = this.surface(s.x, s.z), h = s.y - surf.h;
