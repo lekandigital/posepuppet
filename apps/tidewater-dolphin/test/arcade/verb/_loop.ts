@@ -113,7 +113,7 @@ export interface RunResult {
 const flag = (flags: string, name: string): string | null => new URLSearchParams(flags).get(name);
 
 /** Play one policy offline. `o.flags` adds to the policy's own (as play.mjs --flags does). */
-export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; swellM?: number; floorM?: number; world?: OfflineWorld; fps?: number } = {}): RunResult {
+export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; swellM?: number; floorM?: number; world?: OfflineWorld; fps?: number; /** the pointer's look, as a drag on the view gives it to the camera: radians of yaw and pitch this frame (Tidewater 19, 2026-12-22) */ look?: (t: number) => [number, number] | null } = {}): RunResult {
   nowMs = 0;
   // (the cadence of the page's frames: the policy looks once a frame and the simulation takes two steps a frame at sixty,
   // four at thirty. On 2026-12-21 a route that passed at sixty failed in the page at thirty.)
@@ -372,6 +372,7 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
     }
     const st = sim.state, vb = sim.verb!;
     wlDolphin = wave(st.x, st.z, t);
+    if (o.look) { const l = o.look(t); if (l) rig.addLook(l[0], l[1]); } // (as dolphinPlayer.ts gives the controls' look to the rig)
     rig.update(st, FRAME, { bodyY: st.y, steer: Math.max(Math.abs(intent.pitch), Math.abs(intent.roll)) });
     if (o.world && o.world.onFrame) o.world.onFrame(camera.position as unknown as { x: number; y: number; z: number }, st, t);
 
