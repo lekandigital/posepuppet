@@ -161,7 +161,7 @@ try {
   // ---- one flight by the player: every look, what it saw and what it did
   const byMouse = plan === 'route-mouse';
   if (byMouse) ok('this build has Mouse Aim, and it is on', world.hasMouse && world.settings.mouseAim !== false, world.settings);
-  const seenOf = (s) => ({ x: s.bird.x, y: s.bird.y, z: s.bird.z, psi: s.bird.psi, vy: s.bird.vy, agl: s.bird.agl, mode: s.bird.mode, on: s.bird.on, aim: s.bird.aim || null });
+  const seenOf = (s) => ({ x: s.bird.x, y: s.bird.y, z: s.bird.z, psi: s.bird.psi, vy: s.bird.vy, agl: s.bird.agl, airspeed: s.bird.mode === 'air' ? s.bird.airspeed : 0, mode: s.bird.mode, on: s.bird.on, aim: s.bird.aim || null });
   /** fly the player until it says it is done (or `until` says so), a look about ten times a second */
   const flyPlayer = async (player, seconds, until = null, shotsAt = {}) => {
     const s0 = now(); let last = null, buttonHeld = false; const took = new Set();
@@ -217,7 +217,8 @@ try {
     for (const [name, phases] of Object.entries({ down: ['lift', 'down'], toTheFlower: ['flower'], home: ['lift2', 'to-lee'], upTheTower: ['up'] })) {
       const rows = air.filter((x) => phases.includes(x[0]));
       if (!rows.length) continue;
-      legs[name] = { seconds: r1(rows.at(-1)[1] - rows[0][1]), windAtIt: { middle: r1(quant(rows.map((x) => x[13]), 0.5)), most: r1(Math.max(...rows.map((x) => x[13]))) }, airspeed: { middle: r1(quant(rows.map((x) => x[7]), 0.5)), most: r1(Math.max(...rows.map((x) => x[7]))) }, overTheGround: { middle: r1(quant(rows.map((x) => x[8]), 0.5)) }, heightOverGround: { middle: r1(quant(rows.map((x) => x[6]), 0.5)), most: r1(Math.max(...rows.map((x) => x[6]))) }, risingAir: { middle: r2(quant(rows.map((x) => x[14]), 0.5)), most: r2(Math.max(...rows.map((x) => x[14]))) }, sheltered: r2(quant(rows.map((x) => x[15]), 0.5)) };
+      let secs = 0; for (let i = 1; i < air.length; i++) if (phases.includes(air[i][0]) && phases.includes(air[i - 1][0])) secs += air[i][1] - air[i - 1][1];
+      legs[name] = { seconds: r1(secs), windAtIt: { middle: r1(quant(rows.map((x) => x[13]), 0.5)), most: r1(Math.max(...rows.map((x) => x[13]))) }, airspeed: { middle: r1(quant(rows.map((x) => x[7]), 0.5)), most: r1(Math.max(...rows.map((x) => x[7]))) }, overTheGround: { middle: r1(quant(rows.map((x) => x[8]), 0.5)) }, heightOverGround: { middle: r1(quant(rows.map((x) => x[6]), 0.5)), most: r1(Math.max(...rows.map((x) => x[6]))) }, risingAir: { middle: r2(quant(rows.map((x) => x[14]), 0.5)), most: r2(Math.max(...rows.map((x) => x[14]))) }, sheltered: r2(quant(rows.map((x) => x[15]), 0.5)) };
     }
     notes.route = { flownAt: player.which, flower: { plant: F.plant, plantIndex: F.plantIndex, x: r1(F.x), y: r1(F.y), z: r1(F.z), fromTheRailM: r1(Math.hypot(F.x - H.x, F.z - H.z)), belowTheRailM: r1(H.y - F.y) }, toTheFlowerS: m.landed ? r1(m.landed.t - m.lift) : null, homeS: m.home && m.lift2 !== undefined ? r1(m.home.t - m.lift2) : null, homeSide: onRail.p.k, furthestFromTheTowerM: r1(far), highestOverTheRailM: r1(top), roundsOfTheTower: player.rounds, strays: player.strays, marks: m, legs };
   } else {

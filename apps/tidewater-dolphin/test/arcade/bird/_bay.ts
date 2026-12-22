@@ -84,7 +84,7 @@ export function airOf(mood: string, seed: number, parts: Parts = {}) {
   };
 }
 
-interface Seen { t: number; x: number; y: number; z: number; psi: number; vy: number; agl: number; mode: string; on: string; aim: { yaw: number; pitch: number } | null }
+interface Seen { t: number; x: number; y: number; z: number; psi: number; vy: number; agl: number; airspeed: number; mode: string; on: string; aim: { yaw: number; pitch: number } | null }
 export interface Sample { t: number; phase: string; mode: string; x: number; y: number; z: number; psi: number; agl: number; airspeed: number; wind: number; up: number; vy: number; keys: string; theta: number; open: number; beating: boolean; track: number; aimYaw: number | null }
 export interface Flown {
   mood: string; ok: boolean; fail: string; flownAt: string;
@@ -127,7 +127,7 @@ export function flyBay(mood: string, o: { mouse?: boolean; flower?: string; seed
   for (let i = 0; i < N && !look.done; i++) {
     t = i * dt;
     const gh = Math.max(ground(s.x, s.z), 0), agl = s.y - gh;
-    seen.push({ t, x: s.x, y: s.y, z: s.z, psi: s.psi, vy: mode === 'air' ? s.vy : 0, agl, mode, on, aim: aim.on ? { yaw: aim.yaw, pitch: aim.pitch } : null });
+    seen.push({ t, x: s.x, y: s.y, z: s.z, psi: s.psi, vy: mode === 'air' ? s.vy : 0, agl, airspeed: mode === 'air' ? s.airspeed : 0, mode, on, aim: aim.on ? { yaw: aim.yaw, pitch: aim.pitch } : null });
     // ---- the player: a look every `every`, at what was there `lag` ago
     if (i % every === 0) {
       look = player.step(seen[Math.max(0, seen.length - 1 - lagN)], t);
