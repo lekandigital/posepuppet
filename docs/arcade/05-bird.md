@@ -1333,5 +1333,6 @@ half in"). **06**: nothing new to bind; a stoop has no wingbeats.
   server of mine there is stopped. The box had 380 GB free. On the Mac: the trial worktree
   `/Users/lekan/Dev/tidewater-game/05-bird-trial-bay` (280 MB), 152 MB of films and 7 MB of
   contact sheets in the day's Context Dumps folder, and about 45 MB of fetched results, logs and
-  three small bundles of the branch in `.local/` (265 MB in all, of the 300 allowed).
+  small bundles of the branch (one per milestone, none removed) in `.local/` (265 MB in all, of the
+  300 allowed).
 - **Nothing is pushed, merged or deployed.** The branch is local from `7de5276` on.
