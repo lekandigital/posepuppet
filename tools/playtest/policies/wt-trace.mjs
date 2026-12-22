@@ -551,7 +551,9 @@ function program(H, cfg) {
       let Ct = null, lastClr = 99, lastT = W2.t, prev = null, ended = 0, counted = { alightings: core.stats.alightings, firm: core.stats.firm, mishaps: core.stats.mishaps };
       W2.each = () => {
         const a = fl.air, wet = K.wet && fl.rigid, fly = flying(), dtF = W2.t - lastT; lastT = W2.t;
-        if (wet && !Ct) Ct = { n: R.contacts.length + 1, phase: Ph ? Ph.name : '', expect: Ph ? Ph.expect : 'survive', t: r2(W2.t), kmh: r2(V(), 1), timesStall: r2(V() / stallK), sinkMs: r2(-a.v.y), metAtMs: r2(K.hit), keelBeforeM: r2(lastClr), throttle: r2(fl.cmd.throttle), bankDeg: r2(a.phi / DEG, 1), fuselageDeg: r2(a.theta / DEG - 2, 1), ...handNow(), waveFace: r2(K.face, 3), wetS: 0, pushMostW: 0, deepestCm: 0, gMost: 0, bankMostDeg: 0, d0: fl.damage.airframe, n0: fxN() };
+        if (wet && !Ct) Ct = { n: R.contacts.length + 1, phase: Ph ? Ph.name : '', expect: Ph ? Ph.expect : 'survive', t: r2(W2.t), strip: null, kmh: r2(V(), 1), timesStall: r2(V() / stallK), sinkMs: r2(-a.v.y), metAtMs: r2(K.hit), keelBeforeM: r2(lastClr), throttle: r2(fl.cmd.throttle), bankDeg: r2(a.phi / DEG, 1), fuselageDeg: r2(a.theta / DEG - 2, 1), ...handNow(), waveFace: r2(K.face, 3), wetS: 0, pushMostW: 0, deepestCm: 0, gMost: 0, bankMostDeg: 0, d0: fl.damage.airframe, n0: fxN() };
+        // (the word in the strip beside her name, a few frames into the contact: 04's status as the page shows it)
+        if (Ct && wet && Ct.strip === null && Ct.wetS > 0.05) Ct.strip = st().c.status || '';
         if (Ct && wet) { Ct.wetS += dtF; if (K.load > Ct.pushMostW) Ct.pushMostW = K.load; if (K.depth * 100 > Ct.deepestCm) Ct.deepestCm = K.depth * 100; if (a.n > Ct.gMost) Ct.gMost = a.n; if (Math.abs(a.phi / DEG) > Ct.bankMostDeg) Ct.bankMostDeg = Math.abs(a.phi / DEG); if (K.hit > Ct.metAtMs) Ct.metAtMs = r2(K.hit); }
         if (Ct && (!fly || (!wet && K.dryT > 0.12))) {
           const n1 = fxN(), c2 = st().c;
