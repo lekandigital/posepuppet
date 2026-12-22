@@ -676,3 +676,50 @@ by side by `glide-compare.mjs` (kept on the box as `runs/glide-compare-7de5276-v
 **Unchanged.** (05's own pair, `r20-glide-checkpoint-1` against `t-pteranodon-glide`, says the
 same by the same tool: 11.88 against 11.87, sink 1.16 both, winds 0.29 apart.)
 
+### 9.4 Flight
+
+**The S.6B's "turning timeout" of the 2026-12-09 baseline, classified** (from its kept samples,
+`~/tidewater-store/work/09-lab/out/keel-baseline/fly-s6b/` on the box; nothing replayed). She took
+off at 66 s and turned at about 5 degrees a second with 53 to 57 degrees of bank: at over 600 km/h
+and full throttle, a circle of about 2 km radius. She came within 0.23 rad of the float's bearing
+1,027 m out and overflew the float before the policy's own test for "lined up" (0.12 rad) was
+met; the second circuit ran into the 120 s limit. No mishap, no stall: **a defect of 04's policy
+`tw-fly-s6b` (it never slows her before turning in), not of the aircraft, and nothing to do with
+the skim**, which was not in that build. Filed for 04 (`REQUESTS.md`, 17:56 EST). On 18's follow-up
+the lab's own S.6B flight, which throttles back first, passed 8 of 8 on 12-20.
+
+**The skim.** 18 said its skim build was ready at 16:49 EST. Pinned for the runs: the lab's trial
+worktree `trial-flight-skim` (detached `5887dd7`: 18's tip `1cff5f0` and the red M.33 `34833f8`;
+its game layer is 18's plus the red M.33's five files and nothing else; game `6b43ce88995243ba`).
+Each step is 18's own script `wt-trace.mjs … m33 arcade skim --cadence=60 --sea=calm --stills`,
+unchanged, on a frame clock of its own (the same hand on any machine: nothing here is a speed or a
+frame rate), flown by the lab's `policies/lab-skim.mjs`, which reads 18's record by the limits 18
+proposed. 18's own `ok` (nothing threw, nothing damaged) is not taken for the verdict: a pass that
+never touched the water is a failure of a skim. Run `focus-skim-01` (harness `4380243`), on the
+box's AMD card:
+
+| Step | Result | 200 km/h: contacts, keel lowest m, most g | 280 km/h | What it shows |
+|---|---|---|---|---|
+| `skim` (the build's own M.33) | **pass**, 15 of 15 | 9, −0.43, 1.58 | 8, −0.36, 2.26 | still flying at all 13 named moments of each pass; no `craft:alight`, `craft:takeoff` or `craft:mishap` in any moment's bus; 04's stats unmoved; no damage; `skimOn` true; ended in the air |
+| `skim-red` (the red M.33, filmed) | **pass**, 16 of 16 | 6, −0.40, 1.91 | 6, −0.38, 2.35 | the same; `m33-porco-rosso.glb` was the file loaded |
+| `dive` (assistance off, ten degrees down at 280) | **pass**, 3 of 3 | | | `craft:mishap`, ended on the water, 04's mishaps 0 → 1: a steep dive is still 04's. Reported: a gentle touch with the assistance off was a skim (1 contact, flew on) |
+| `wide` (200 km/h at 30, 120 and uneven frames; the Realistic preset; the S.6B at 314 and the M.C.72 at 311 km/h) | **fail: 38 of 39** | | | every brush still flying, nothing on the bus, no damage, 1 to 5 contacts, 1.63 to 2.48 g, **except the M.C.72: 2.65 g at the most** (the limit 2.6) with her keel's lowest reading 2.16 m under the surface. The limit is 18's for the M.33 at 200 and 280; holding the racers to it is the lab's extension: **for 18 to judge.** Reported, not judged: direct controls never touched; Breezy, Choppy, Storm: 1, 2, 2 contacts, 1.37, 2.48, 1.49 g, no arrival, no damage |
+| `without` (`?flyWithout=skim`) | **control**, as expected | 0, 2.34, 1.41 | 0, 1.99, 2.27 | the layer as it was: held off the water, no contact, no `flight:skim` |
+| `without-dive` | **control**, as expected | | | the dive is a mishap either way; and with the skim off the gentle touch with the assistance off is a mishap too |
+
+The table's file was written after the flights by a corrected harness (`8b4f8bb`) from the six
+kept records: the lab's wrapper had used a field name the table-writer keeps for itself, and the
+writer broke. Nothing was flown again. Its "Build served" column therefore says "not checked";
+the served build was checked before the first step of the original table and of
+`focus-flight-02` on the same copy.
+
+Looked at, four stills of `skim-red/flight/` (the lab's own eyes, the AMD card):
+`19-pass280-side-touch.jpg`: white spray streaming aft along her waterline at 273 km/h, height
+0 m. `14-pass280-brush.jpg`, `20-pass280-side-brush.jpg`: at 1 m and 0 m with no spray in the
+frame (each taken a second and a half after its touch). `17-pass280-wake-behind.jpg`: looking back
+at 286 km/h and 2 m, no wake that could be made out with confidence. Two things for 18 and 07,
+neither a failed check: the strip under the wordmark reads "Macchi M.33 · alighting" while she
+skims at 274 to 276 km/h; and the "alight here" marker's label is drawn over the flight strip in
+two of the four. Whether the spray and the wake look right, and how a skim feels, are a person's
+(the two films are there for it).
+
