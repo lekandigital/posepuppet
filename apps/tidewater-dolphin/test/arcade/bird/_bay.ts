@@ -152,7 +152,7 @@ export function flyBay(mood: string, o: { mouse?: boolean; flower?: string; seed
       moveAim(aim, pointer.dx, pointer.dy, 1, false);
       aim.idle += dt;
       const st = steerToAim(sp, s, aim, dt, D);
-      it.turn = st.turn; it.pitch = st.pitch;
+      it.turn = st.turn; it.pitch = parts.noseUp === false ? st.pitch : Math.min(st.pitch, KEY_NOSE_UP);
     }
     pointer.dx = 0; pointer.dy = 0;
     sample(s.x, s.y, s.z, t, a);

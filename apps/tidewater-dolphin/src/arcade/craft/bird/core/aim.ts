@@ -78,12 +78,14 @@ export function crabFor(s: Flight, yaw: number, drift?: { x: number; z: number }
 
 /** the aim whose track the animal is already holding with the heading it has: yaw + crabFor(yaw) = its heading. What
  *  the aim is set to when it comes on, and while a turn key steers, so that neither moves the animal by itself. With
- *  no drift given it is the heading. (Found by going round a few times: exact in a wind it can hold, near in one it cannot) */
+ *  no drift given it is the heading. (Where it is going over the ground with that heading in that wind: exact in a
+ *  wind it can hold; in one it cannot, the aim it is sixty degrees off) */
 export function aimOfHeading(s: Flight, drift?: { x: number; z: number } | null): number {
   if (!drift) return s.psi;
-  let yaw = s.psi;
-  for (let i = 0; i < 4; i++) yaw = wrapPi(s.psi - crabFor(s, yaw, drift));
-  return yaw;
+  const va = Math.max(Math.hypot(s.vx - drift.x, s.vz - drift.z), 1.5);
+  const gx = va * Math.sin(s.psi) + drift.x, gz = va * Math.cos(s.psi) + drift.z;
+  if (Math.hypot(gx, gz) < 1e-6) return s.psi;
+  return wrapPi(s.psi - clamp(wrapPi(s.psi - Math.atan2(gx, gz)), -CRAB_MAX, CRAB_MAX));
 }
 
 /**

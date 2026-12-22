@@ -280,7 +280,8 @@ export abstract class FlyingAnimal implements Craft {
       A.idle += dt;
       const st = steerToAim(this.species, this.s, A, dt, this.drift());
       if (K.action('turnLeft') || K.action('turnRight')) A.yaw = aimOfHeading(this.s, this.drift()); else it.turn = st.turn;
-      if (K.action('noseUp') || K.action('noseDown')) A.pitch = Math.max(-0.5, Math.min(0.5, A.gamma)); else it.pitch = st.pitch;
+      // (the aim asks no more nose-up than the species' own key does: for most, all of it)
+      if (K.action('noseUp') || K.action('noseDown')) A.pitch = Math.max(-0.5, Math.min(0.5, A.gamma)); else it.pitch = Math.min(st.pitch, this.keyRamp().keyNoseUp ?? 1);
     }
   }
 
