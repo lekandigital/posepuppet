@@ -114,8 +114,13 @@ const DIVER = function (s, t, mem, P, G) {
         { tag: 'straight at the pillar', x: T.x + Math.sin(T.heading + Math.PI + Math.PI / 8) * 4.9, z: T.z + Math.cos(T.heading + Math.PI + Math.PI / 8) * 4.9, clear: 2, r: 0.1, press: G.seconds || 5, fast: !!G.fast },
       ],
       wall: Rn.ruin ? [
-        { tag: 'line up on the ruined wall', x: Rn.ruin.x - 17, z: Rn.ruin.z - 12, clear: 3.0, r: 3 },
-        { tag: 'straight at the ruined wall', x: Rn.ruin.x, z: Rn.ruin.z, clear: 2.2, r: 0.1, press: G.seconds || 5, fast: !!G.fast },
+        // (down the MIDDLE of the colonnade to the line-up, five metres from either row, and three metres over the bed
+        // all the way in: laid along the west row the dolphin brushed a column at 4.5 m/s before it had lined up, and
+        // that brush, not the wall, was the run's first touch. Seen in the page, 2026-12-21; 09 measured the same.)
+        { tag: 'out to the colonnade', x: ax.x, z: ax.z0 - 34, y: -1.4, r: 6 },
+        { tag: 'dive between the rows', x: ax.x, z: ax.z0 + 2, clear: 3.4, r: 3 },
+        { tag: 'line up on the ruined wall', x: ax.x, z: ax.z1 - 1, clear: 3.0, r: 2 },
+        { tag: 'straight at the ruined wall', x: Rn.ruin.x, z: Rn.ruin.z, clear: 3.0, r: 0.1, press: G.seconds || 5, fast: !!G.fast },
       ] : [],
       roof: [
         { tag: 'down to the temple', x: T.in.x, z: T.in.z - 6, clear: 1.6, r: 2.5 },
