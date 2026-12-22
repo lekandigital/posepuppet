@@ -141,9 +141,10 @@ export default defineModule({
         on: !!d && d.on, relax: d ? r2(d.relax) : 0, depth: r2(-s.y), bed: r2(s.y - world.groundAt(s.x, s.z)),
         bodyBed: d ? r2(d.groundClearM) : 99, stone: d ? r2(d.solidClearM) : 99, touching: !!d && d.touching,
         touches: d ? d.touches : 0, pushes: d ? d.pushes : 0, bedPushes: d ? d.bedPushes : 0, worstPen: d ? r2(d.worstPenM) : 0, roofRefused: d ? d.roofRefused : 0,
-        // a pinch (stone on two sides): steps the body was held as it was, eased, set back; times it backed out of a gap
-        // along the path it swam in, and whether it is doing so now
-        pinch: d ? { holds: d.holds, eased: d.easedOut, backOuts: d.backOuts, wedgeBacks: d.wedgeBacks, backing: d.backLeftM > 0 } : null,
+        // a pinch (stone on two sides, or stone and the bed): steps the step was not made, eased, backed off along the
+        // body's own length because the player was steering, set back (a body put in stone); times the way back along
+        // the path was taken (the last resort), and whether it is being taken now
+        pinch: d ? { holds: d.holds, eased: d.easedOut, backOffs: d.backOffs, backOuts: d.backOuts, wedgeBacks: d.wedgeBacks, backing: d.backing } : null,
         last: d && d.last.sphere >= 0 ? { x: r2(d.last.x), y: r2(d.last.y), z: r2(d.last.z), n: [r2(d.last.nx), r2(d.last.ny), r2(d.last.nz)], sphere: d.last.sphere, t: r2(d.last.t) } : null,
         cam: { boom: r2(camera.lastBoom), eye: r2(camera.lastEyeClearM), booms: camera.stats.boom, eyes: camera.stats.eye, sights: camera.stats.sight },
         // the extremes since the page loaded (or arcade.underwater.resetMin())

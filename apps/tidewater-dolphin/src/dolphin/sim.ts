@@ -276,16 +276,15 @@ export const DEEP_SIM = {
   EASE_OUT_M: 0.012,         // a held body is eased out of a pinch this far a step (1.4 m/s)
   BACK_OUT_M: 0.4,           // a body PUT in a pinch narrower than itself is backed out tail first, this far at most
   BACK_STEP_M: 0.03,         // … and in play this far a step (3.6 m/s: it is seen to slide out; the whole way in ONE step was a jump of up to 0.4 m)
-  // wedged: step after step ends in a pinch and the body gets nowhere. A dolphin has no reverse for the player to
-  // order, so the gap sends it back the way it came in: along the path it swam, backwards
-  WEDGE_S: 0.5,              // s in a pinch without getting anywhere before it backs out
-  WEDGE_STILL_M: 0.004,      // getting nowhere: less than this a step (0.5 m/s)
-  WEDGE_BACK_M: 0.012,       // m a step back along the path (1.4 m/s: it is seen to back out; nothing jumps)
-  WEDGE_SPEED: 1.0,          // m/s: the speed it is left with as it backs out
-  WEDGE_BACK_TOTAL_M: 0.9,   // how far back it goes (to where the whole body was in open water; 1.5 m was tried: it left one case of the sweep in the gap)
+  // (a dolphin has no reverse for the player to order: steering in a pinch backs it off the way it came in)
+  STEER_MIN: 0.15,           // a turn or a pitch ordered at least this hard is steering
+  PUSH_MAX_M: 0.15,          // the push-outs may move the body this far in a step and no further (its own travel at the burst is 0.075, the skin 0.05)
+  BACK_EASE_M: 0.015,        // m a step a pinched body backs off, the way it came in, while the player steers (1.8 m/s: it is seen to back off)
+  BACK_CLEAR_M: 0.15,        // … and until every part of it has this much water round it (it is out of the gap, touching nothing)
+  BACK_OFF_SPEED: 2.0,       // m/s: the swim it is left with while it backs off (it does not lunge back in)
   PATH_BREAK_M: 0.5,         // a remembered pose further than this from the body is not a path to where it is
   PATH_EVERY_M: 0.1,         // the path remembered: a pose every this far swum…
-  PATH_POSES: 24,            // …this many of them (2.4 m), kept only from steps that ended clear of any pinch
+  PATH_POSES: 64,            // …this many of them (6.4 m: twice the body's length), kept only from steps that ended clear of any pinch
   KEEP: 0.85,                // tangential speed kept at the first touch (as SIM.CONTACT_KEEP)
   ENTRY_MIN: 0.2,            // m/s into the stone that counts as an impact
   PITCH_RATE: 0.5,           // rad/s the nose eases away from stone above or below it
@@ -315,7 +314,8 @@ export interface DeepState {
   /** times the body was backed out of a pinch tail first, and steps on which it was held as it was (no way to move or turn that was not into stone) */
   backOuts: number; holds: number; easedOut: number;
   /** seconds in a pinch without getting anywhere (0: not wedged); metres still to back out along the path; times it has backed out */
-  wedgeS: number; backLeftM: number; wedgeBacks: number;
+  /** steps on which a pinched body backed off (the way it came in) because the player was steering; the times it began to; whether the last step was one */
+  backOffs: number; wedgeBacks: number; backing: boolean;
   /** the path swum lately, clear of any pinch: x, y, z, yaw, pitch, roll per pose, oldest first; how many are held */
   path: Float64Array; pathN: number;
   /** leaps that came down in water too shallow to swim in and were brought back to the last water they flew over */
@@ -452,6 +452,7 @@ export class SwimSim {
   private readonly bodyP = new Float64Array(DEEP_SIM.BODY.length * 3);
   /** the ways out of every sphere that is touching stone this step (x, y, z each), for the anti-wedge */
   private readonly touchN = new Float64Array(DEEP_SIM.BODY.length * 3);
+  private readonly pushRes = { solidLeast: 0, groundLeast: 0, stone: false, bed: false, worst: 0 };
   private touchCount = 0;
   private readonly tmpN = { x: 0, y: 0, z: 0 };
 
@@ -506,7 +507,7 @@ export class SwimSim {
     return {
       world, on: false, relax: 0, lostS: 0, downS: 0, touching: false,
       touches: 0, pushes: 0, bedPushes: 0, worstPenM: 0, backOuts: 0, holds: 0, easedOut: 0, landedBack: 0,
-      wedgeS: 0, backLeftM: 0, wedgeBacks: 0, path: new Float64Array(DEEP_SIM.PATH_POSES * 6), pathN: 0,
+      backOffs: 0, wedgeBacks: 0, backing: false, path: new Float64Array(DEEP_SIM.PATH_POSES * 6), pathN: 0,
       last: { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, sphere: -1, t: -1 },
       solidClearM: Infinity, groundClearM: Infinity, roofRefused: 0,
     };
@@ -628,11 +629,11 @@ export class SwimSim {
   }
 
   /**
-   * After the step has moved the body: no sphere is left inside stone or the bed. The whole body is
-   * moved out along the way out of whichever sphere is deepest, a few times over (a corner takes two).
+   * The push-outs: the whole body is moved out of stone and off the bed along the way out of whichever
+   * sphere is deepest, a few times over (a corner takes two). What it found is left in pushRes.
    */
-  private clearSolids(x0 = NaN, y0 = NaN, z0 = NaN, yaw0 = 0, pitch0 = 0, roll0 = 0): void {
-    const deep = this.deep!, s = this.state, D = DEEP_SIM, B = D.BODY, n = this.tmpN;
+  private pushOut(): void {
+    const deep = this.deep!, s = this.state, D = DEEP_SIM, B = D.BODY, n = this.tmpN, R = this.pushRes;
     let stone = false, bed = false, worst = 0;
     let solidLeast = Infinity, groundLeast = Infinity;
     for (let it = 0; it <= D.PUSH_ITERS; it++) {
@@ -658,58 +659,148 @@ export class SwimSim {
       const vDotN = s.wvx * nx + s.wvy * ny + s.wvz * nz;
       if (vDotN < 0) { s.wvx -= nx * vDotN; s.wvy -= ny * vDotN; s.wvz -= nz * vDotN; }
     }
-    // (a pinch is stone on two sides, or stone on one and the BED on the other: a body pressed under a boulder's flank
-    // onto rising sand is left with its skin over the stone and a part of it in the sand)
-    const pinchedStep = (solidLeast < D.SKIN - 0.02 || groundLeast < D.GROUND_PINCH) && x0 === x0;
-    const ux = s.x, uy = s.y, uz = s.z, uyaw = s.yaw, upitch = s.pitch, uroll = s.roll; // (as the push-outs left it)
-    if (pinchedStep) {
-      // The pushes did not free it: the turn itself is what swept a part of the body into stone (a body pinched,
-      // turning), or the step drove it into a gap it does not fit.
-      // If where and how it was at the start of this step was better, it stays exactly so for this step: it
-      // does not move and it does not turn into the stone. (A body that STARTED worse, put inside stone or
-      // with a structure switched on around it, keeps what the pushes gained and works its way out.)
-      const ax = s.x, ay = s.y, az = s.z, ayaw = s.yaw, apitch = s.pitch, aroll = s.roll;
-      s.x = x0; s.y = y0; s.z = z0; s.yaw = yaw0; s.pitch = pitch0; s.roll = roll0;
-      const P = this.placeBody();
-      let was = Infinity, wasBed = Infinity;
-      for (let i = 0; i < B.length; i++) {
-        const d = deep.world.solid(P[i * 3]!, P[i * 3 + 1]!, P[i * 3 + 2]!, n) - B[i]![2]; if (d < was) was = d;
-        const g = P[i * 3 + 1]! - deep.world.groundAt(P[i * 3]!, P[i * 3 + 2]!) - B[i]![2]; if (g < wasBed) wasBed = g;
-      }
-      // (better: more water round its worst-placed part, stone or sand)
-      if (Math.min(was, wasBed) > Math.min(solidLeast, groundLeast) + 1e-4) {
-        solidLeast = was; s.wvx = 0; s.wvy = 0; s.wvz = 0; deep.holds++;
-        // …and from there it is eased out of the pinch, a centimetre a step, whichever of three ways opens the
-        // most water round it: back along its own length (the way it came), straight up, or the way the
-        // stone it is touching points. Never left held: a body that cannot turn can always slip out.
-        const f0x = Math.sin(yaw0) * Math.cos(pitch0), f0y = -Math.sin(pitch0), f0z = Math.cos(yaw0) * Math.cos(pitch0);
-        let mx = 0, my = 0, mz = 0;
-        for (let i = 0; i < this.touchCount; i++) { mx += this.touchN[i * 3]!; my += this.touchN[i * 3 + 1]!; mz += this.touchN[i * 3 + 2]!; }
-        const ml = Math.hypot(mx, my, mz);
-        let bestX = x0, bestY = y0, bestZ = z0, best = was;
-        for (let c = 0; c < 3; c++) {
-          let cx = -f0x, cy = -f0y, cz = -f0z;
-          if (c === 1) { cx = 0; cy = 1; cz = 0; } else if (c === 2) { if (ml < 0.2) continue; cx = mx / ml; cy = my / ml; cz = mz / ml; }
-          s.x = x0 + cx * D.EASE_OUT_M; s.y = y0 + cy * D.EASE_OUT_M; s.z = z0 + cz * D.EASE_OUT_M;
-          const Q = this.placeBody();
-          let least = Infinity;
-          for (let i = 0; i < B.length; i++) {
-            const d = deep.world.solid(Q[i * 3]!, Q[i * 3 + 1]!, Q[i * 3 + 2]!, n) - B[i]![2];
-            const g = Q[i * 3 + 1]! - deep.world.groundAt(Q[i * 3]!, Q[i * 3 + 2]!) - B[i]![2] - D.GROUND_SKIN + D.SKIN;
-            if (d < least) least = d; if (g < least) least = g;
-          }
-          if (least > best + 1e-5) { best = least; bestX = s.x; bestY = s.y; bestZ = s.z; }
-        }
-        s.x = bestX; s.y = Math.min(bestY, SIM.SURFACE_Y); s.z = bestZ;
-        if (best > was) { solidLeast = best; deep.easedOut++; }
-      } else { s.x = ax; s.y = ay; s.z = az; s.yaw = ayaw; s.pitch = apitch; s.roll = aroll; }
+    R.solidLeast = solidLeast; R.groundLeast = groundLeast; R.stone = stone; R.bed = bed; R.worst = worst;
+  }
+
+  /** least water round the body as it stands: to stone, and to the bed on the same scale (the bed's skin is 10 cm where
+   *  stone's is 5: a part 8 cm off the sand counts as a part 3 cm off stone) */
+  private leastBoth(): number {
+    const deep = this.deep!, D = DEEP_SIM, B = D.BODY, n = this.tmpN;
+    const P = this.placeBody();
+    let least = Infinity;
+    for (let i = 0; i < B.length; i++) {
+      const d = deep.world.solid(P[i * 3]!, P[i * 3 + 1]!, P[i * 3 + 2]!, n) - B[i]![2];
+      if (d < least) least = d;
+      const g = P[i * 3 + 1]! - deep.world.groundAt(P[i * 3]!, P[i * 3 + 2]!) - B[i]![2] - D.GROUND_SKIN + D.SKIN;
+      if (g < least) least = g;
     }
-    if (solidLeast < D.SKIN - 0.02) {
-      // Still not free, and going back to where it was is no better (or there is no step to go back on: a landing,
-      // a launch): a body PUT in a pinch narrower than itself, the ways out of its two sides fighting. The water it
-      // came through is behind it: it is backed out along its own length until it is clear (never forward, never
-      // through). In play it goes BACK_STEP_M a step, so that it is seen to slide out: the whole way in one step
-      // was a jump of up to 0.4 m (found by the oblique sweep, test/arcade/underwater/_glance.ts, 2026-12-21).
+    return least;
+  }
+
+  /**
+   * Where the body is: of a turn from (yaw0, pitch0, roll0) to (yaw1, pitch1, roll1), each part that leaves every
+   * part of the body at least `least` m from stone (and off the bed) is made: the bank first (the dolphin turns by
+   * banking: the heading follows the bank), then the heading, then the nose's rise. Returns whether any of it was.
+   */
+  private turnWhereFree(yaw0: number, pitch0: number, roll0: number, yaw1: number, pitch1: number, roll1: number, least: number): boolean {
+    const s = this.state;
+    s.yaw = yaw0; s.pitch = pitch0; s.roll = roll0;
+    let any = false;
+    if (roll1 !== roll0) { s.roll = roll1; if (this.leastBoth() >= least) any = true; else s.roll = roll0; }
+    if (yaw1 !== yaw0) { s.yaw = yaw1; if (this.leastBoth() >= least) any = true; else s.yaw = yaw0; }
+    if (pitch1 !== pitch0) { s.pitch = pitch1; if (this.leastBoth() >= least) any = true; else s.pitch = pitch0; }
+    return any;
+  }
+
+  /**
+   * After the step has moved the body: no sphere is left inside stone or the bed (pushOut).
+   *
+   * A PINCH is where the push-outs cannot do that: stone on two sides (or stone and the bed), the ways out
+   * fighting; or where they threw the body further than it came. The step is then not made: the body goes
+   * back to where and how it was at the start of the step (never into stone, never through). And then,
+   * because a dolphin has no reverse for the player to order:
+   *
+   *   steering (a turn or a pitch ordered)   it BACKS OFF the way it came in, BACK_EASE_M a step (along the
+   *                                          path it swam, remembered from steps that ended clear; else
+   *                                          straight back along its own length), for as long as the
+   *                                          steering cannot be made where it is; and whatever of the turn
+   *                                          can be made where it now is, is made (the bank first). So a
+   *                                          player who turns away from a gap the body does not fit comes
+   *                                          back out of it turning, and swims round;
+   *   not steering (the swim held, or nothing) it stays where it is, as it does pressed against any stone.
+   *
+   * History, because each of these was tried and each failed in play:
+   *   2026-12-20  a pinch was answered by backing the body out tail first by up to 0.4 m in ONE step (a jump),
+   *               and then by holding it whole: position, heading and BANK. A body wedged while banked one way
+   *               could never begin the turn the other way (the ruined wall's doorway: there for good).
+   *   2026-12-21  held, and after half a second sent 0.9 m back along the path it had swum, whatever the player
+   *               was doing, and put back as it had pointed on the way in. It came out facing the gap and swam
+   *               in again: in the page a standing body went into and out of an opening of the carved head sixty
+   *               times in two minutes (test/arcade/underwater/_headhook.ts makes that meeting again from the
+   *               page's own frame). Nothing now moves the body back but the player's own steering.
+   */
+  private clearSolids(x0 = NaN, y0 = NaN, z0 = NaN, yaw0 = 0, pitch0 = 0, roll0 = 0, steering = false): void {
+    const deep = this.deep!, s = this.state, D = DEEP_SIM, R = this.pushRes;
+    const PINCH = D.SKIN - 0.02;
+    const started = x0 === x0; // (a call with no start: a landing, a launch: there is no step to take back)
+    // where the step's own motion and turn left the body, before anything is moved out of stone
+    const xa = s.x, ya = s.y, za = s.z, yawa = s.yaw, pitcha = s.pitch, rolla = s.roll;
+    this.pushOut();
+    const stone = R.stone, bed = R.bed, worst = R.worst;
+    let solidLeast = R.solidLeast, groundLeast = R.groundLeast;
+    // (the push-outs may put right what the step did: its own travel, and the skin. More than that is two pieces of
+    // stone throwing the body between them: 0.48 m in one step against the carved head, 0.23 m off a door jamb)
+    const shoved = started && Math.hypot(s.x - xa, s.y - ya, s.z - za) > D.PUSH_MAX_M;
+    const pinchedStep = started && (solidLeast < PINCH || groundLeast < D.GROUND_PINCH || shoved);
+    // (a back-off once begun goes on, step after step, while the player steers and until the body is in clear water:
+    // the swim held would otherwise put back each step what the back-off took, and the body would shiver where it was)
+    const going = started && deep.backing && steering;
+    let backedOff = false, here = Infinity;
+    if (pinchedStep || going) {
+      const px = s.x, py = s.y, pz = s.z, pvx = s.wvx, pvy = s.wvy, pvz = s.wvz; // (as pushed: to come back to)
+      s.x = x0; s.y = y0; s.z = z0; s.yaw = yaw0; s.pitch = pitch0; s.roll = roll0;
+      const was = this.leastBoth();
+      // If where and how it was at the start of this step was better, it goes back there. (A body that STARTED
+      // worse, put inside stone or with a structure switched on round it, keeps what the pushes gained.)
+      if (going || was > Math.min(solidLeast, groundLeast - D.GROUND_SKIN + D.SKIN) + 1e-4 || (shoved && was >= PINCH - 1e-4)) {
+        s.wvx = 0; s.wvy = 0; s.wvz = 0; deep.holds++;
+        here = was;
+        const f0x = Math.sin(yaw0) * Math.cos(pitch0), f0y = -Math.sin(pitch0), f0z = Math.cos(yaw0) * Math.cos(pitch0);
+        if (steering) {
+          // ---- backing off: BACK_EASE_M a step, the way it came in. That is the path it swam, where one is
+          // remembered that leads here (it may have come in turning: straight back along its length would then
+          // clip the stone it came round); else straight back along its own length. Taken where the body is then
+          // clear of a pinch, or at least no nearer stone and sand than it was. It keeps the way it points; only
+          // where that does not fit the way back is it pointed as it was on the way in.
+          const floor = Math.min(was, PINCH) - 1e-4;
+          const N0 = deep.pathN, Q = deep.path;
+          let o = (N0 - 1) * 6;
+          if (N0 > 0 && Math.hypot(x0 - Q[o]!, y0 - Q[o + 1]!, z0 - Q[o + 2]!) <= D.PATH_BREAK_M) {
+            let go: number = D.BACK_EASE_M, qyaw = yaw0, qpitch = pitch0, qroll = roll0;
+            while (go > 0 && deep.pathN > 0) {
+              o = (deep.pathN - 1) * 6;
+              const dx = Q[o]! - s.x, dy = Q[o + 1]! - s.y, dz = Q[o + 2]! - s.z, dist = Math.hypot(dx, dy, dz);
+              if (dist <= go) { s.x = Q[o]!; s.y = Q[o + 1]!; s.z = Q[o + 2]!; qyaw = Q[o + 3]!; qpitch = Q[o + 4]!; qroll = Q[o + 5]!; go -= dist; deep.pathN--; }
+              else { const k = go / dist; s.x += dx * k; s.y += dy * k; s.z += dz * k; qyaw = qyaw + angleDelta(qyaw, Q[o + 3]!) * k; qpitch += (Q[o + 4]! - qpitch) * k; qroll += (Q[o + 5]! - qroll) * k; go = 0; }
+            }
+            let back = this.leastBoth();
+            if (back < floor) { s.yaw = qyaw; s.pitch = qpitch; s.roll = qroll; back = this.leastBoth(); } // (as it pointed on the way in)
+            if (back >= floor) { here = back; backedOff = true; }
+            else { s.x = x0; s.y = y0; s.z = z0; s.yaw = yaw0; s.pitch = pitch0; s.roll = roll0; deep.pathN = N0; }
+          }
+          if (!backedOff) {
+            s.x = x0 - f0x * D.BACK_EASE_M; s.y = Math.min(y0 - f0y * D.BACK_EASE_M, SIM.SURFACE_Y); s.z = z0 - f0z * D.BACK_EASE_M;
+            const back = this.leastBoth();
+            if (back >= floor) { here = back; backedOff = true; } else { s.x = x0; s.y = y0; s.z = z0; }
+          }
+          if (backedOff) { deep.backOffs++; if (!deep.backing) deep.wedgeBacks++; if (s.speed > D.BACK_OFF_SPEED) s.speed = D.BACK_OFF_SPEED; }
+        }
+        if (!backedOff) {
+          // ---- eased: a centimetre a step whichever of three ways opens the most water round it: back along its
+          // own length, straight up, or the way the stone it is touching points
+          let mx = 0, my = 0, mz = 0;
+          for (let i = 0; i < this.touchCount; i++) { mx += this.touchN[i * 3]!; my += this.touchN[i * 3 + 1]!; mz += this.touchN[i * 3 + 2]!; }
+          const ml = Math.hypot(mx, my, mz);
+          let bestX = x0, bestY = y0, bestZ = z0, best = was;
+          for (let c = 0; c < 3; c++) {
+            let cx = -f0x, cy = -f0y, cz = -f0z;
+            if (c === 1) { cx = 0; cy = 1; cz = 0; } else if (c === 2) { if (ml < 0.2) continue; cx = mx / ml; cy = my / ml; cz = mz / ml; }
+            s.x = x0 + cx * D.EASE_OUT_M; s.y = Math.min(y0 + cy * D.EASE_OUT_M, SIM.SURFACE_Y); s.z = z0 + cz * D.EASE_OUT_M;
+            const least = this.leastBoth();
+            if (least > best + 1e-5) { best = least; bestX = s.x; bestY = s.y; bestZ = s.z; }
+          }
+          s.x = bestX; s.y = bestY; s.z = bestZ;
+          if (best > was) { here = best; deep.easedOut++; }
+        }
+        // ---- and of the turn this step made, the parts that can be made where the body now is
+        if (yawa !== yaw0 || pitcha !== pitch0 || rolla !== roll0) { const by = s.yaw, bp = s.pitch, br = s.roll; this.turnWhereFree(by, bp, br, by + angleDelta(yaw0, yawa), bp + (pitcha - pitch0), br + (rolla - roll0), Math.min(here, PINCH) - 1e-4); }
+        solidLeast = this.leastSolid();
+      } else { s.x = px; s.y = py; s.z = pz; s.yaw = yawa; s.pitch = pitcha; s.roll = rolla; s.wvx = pvx; s.wvy = pvy; s.wvz = pvz; }
+    }
+    if (solidLeast < PINCH && !backedOff) {
+      // Still in a pinch, and going back to where it was is no better (or there is no step to go back on: a landing,
+      // a launch): a body PUT in a pinch narrower than itself. The water it came through is behind it: it is backed
+      // out along its own length until it is clear (never forward, never through). In play BACK_STEP_M a step.
       const fx = Math.sin(s.yaw) * Math.cos(s.pitch), fy = -Math.sin(s.pitch), fz = Math.cos(s.yaw) * Math.cos(s.pitch);
       const bx = s.x, by = s.y, bz = s.z;
       let freeAt = 0, freeLeast = 0;
@@ -721,21 +812,19 @@ export class SwimSim {
       s.x = bx; s.y = by; s.z = bz;
       if (freeAt > 0) {
         let b = freeAt, least = freeLeast;
-        if (x0 === x0 && freeAt > D.BACK_STEP_M) {
-          // a short step back; not taken if it would leave the body deeper in stone than it is (then the whole way is)
+        if (started && freeAt > D.BACK_STEP_M) {
+          // a short step back; not taken if it would leave the body deeper in stone than it is
           s.x = bx - fx * D.BACK_STEP_M; s.y = by - fy * D.BACK_STEP_M; s.z = bz - fz * D.BACK_STEP_M;
           const l2 = this.leastSolid();
-          if (l2 >= solidLeast - 0.01) { b = D.BACK_STEP_M; least = l2; }
+          if (l2 >= solidLeast - 0.01) { b = D.BACK_STEP_M; least = l2; } else { b = 0; least = solidLeast; } // (in play nothing is moved the whole way at once)
         }
-        s.x = bx - fx * b; s.y = by - fy * b; s.z = bz - fz * b;
-        solidLeast = least; s.wvx = 0; s.wvy = 0; s.wvz = 0; deep.backOuts++;
+        if (b > 0) { s.x = bx - fx * b; s.y = by - fy * b; s.z = bz - fz * b; solidLeast = least; s.wvx = 0; s.wvy = 0; s.wvz = 0; deep.backOuts++; }
       }
     }
-    if (x0 === x0) {
-      // ---- the path swum, and the way back along it
-      const pinched = pinchedStep || solidLeast < D.SKIN - 0.02 || groundLeast < D.GROUND_PINCH;
-      if (deep.backLeftM > 0) { /* backing out: nothing is remembered, nothing is counted */ } else if (!pinched) {
-        deep.wedgeS = 0;
+    if (started) {
+      // ---- the path swum (the way back for a body that has to back off)
+      const pinched = pinchedStep || solidLeast < PINCH || groundLeast < D.GROUND_PINCH;
+      if (!pinched && !going && !backedOff) {
         // remembered: a pose every PATH_EVERY_M, from steps that ended clear
         let N = deep.pathN;
         const Q = deep.path, o = (N - 1) * 6;
@@ -747,50 +836,16 @@ export class SwimSim {
           Q[w] = s.x; Q[w + 1] = s.y; Q[w + 2] = s.z; Q[w + 3] = s.yaw; Q[w + 4] = s.pitch; Q[w + 5] = s.roll;
           deep.pathN++;
         }
-      } else if (deep.wedgeS > D.WEDGE_S || Math.hypot(s.x - x0, s.y - y0, s.z - z0) < D.WEDGE_STILL_M) deep.wedgeS += SIM.DT;
-      else deep.wedgeS = 0;
-      if (deep.wedgeS > D.WEDGE_S && deep.backLeftM <= 0 && deep.pathN > 0) {
-        const o = (deep.pathN - 1) * 6, Q = deep.path;
-        if (Math.hypot(s.x - Q[o]!, s.y - Q[o + 1]!, s.z - Q[o + 2]!) > D.PATH_BREAK_M) deep.pathN = 0; // (not a path to here)
-        else { deep.backLeftM = D.WEDGE_BACK_TOTAL_M; deep.wedgeBacks++; }
       }
-      if (deep.backLeftM > 0) {
-        // Backing out: toward the newest remembered pose, WEDGE_BACK_M a step, turning as it turned on the way in.
-        // (Every pose on that path was clear when it was swum: nothing is asked of the stone on the way back.)
-        // (This step's own swim and turn are not made: while it backs out, the way back is the only motion. It comes
-        // out slowly and is left slow, so the swim held does not throw it straight back in.)
-        s.x = x0; s.y = y0; s.z = z0; s.yaw = yaw0; s.pitch = pitch0; s.roll = roll0;
-        if (s.speed > D.WEDGE_SPEED) s.speed = D.WEDGE_SPEED;
-        let go = Math.min(D.WEDGE_BACK_M, deep.backLeftM);
-        deep.backLeftM -= go;
-        while (go > 0 && deep.pathN > 0) {
-          const Q = deep.path, o = (deep.pathN - 1) * 6;
-          const dx = Q[o]! - s.x, dy = Q[o + 1]! - s.y, dz = Q[o + 2]! - s.z, dist = Math.hypot(dx, dy, dz);
-          if (dist <= go) {
-            s.x = Q[o]!; s.y = Q[o + 1]!; s.z = Q[o + 2]!; s.yaw = Q[o + 3]!; s.pitch = Q[o + 4]!; s.roll = Q[o + 5]!;
-            go -= dist; deep.pathN--;
-          } else {
-            const k = go / dist;
-            s.x += dx * k; s.y += dy * k; s.z += dz * k;
-            s.yaw += angleDelta(s.yaw, Q[o + 3]!) * k; s.pitch += (Q[o + 4]! - s.pitch) * k; s.roll += (Q[o + 5]! - s.roll) * k;
-            go = 0;
-          }
-        }
-        if (deep.pathN === 0) deep.backLeftM = 0;
-        s.wvx = 0; s.wvy = 0; s.wvz = 0;
-        solidLeast = this.leastSolid();
-        // (Every pose on the path was clear when it was swum. If stone stands on it now, a structure switched on since,
-        // the way back is shut: the body stays where the step began and the path is forgotten.)
-        if (solidLeast < D.SKIN - 0.03) { s.x = x0; s.y = y0; s.z = z0; s.yaw = yaw0; s.pitch = pitch0; s.roll = roll0; deep.pathN = 0; deep.backLeftM = 0; solidLeast = this.leastSolid(); }
-        if (deep.backLeftM <= 0) deep.wedgeS = 0;
-      }
+      deep.backing = backedOff && here < D.BACK_CLEAR_M;
     }
-    if (s.x !== ux || s.y !== uy || s.z !== uz || s.yaw !== uyaw || s.pitch !== upitch || s.roll !== uroll) {
-      // the body was put somewhere else than the push-outs left it (held as it was, eased, backed out): the water
-      // under it is read again for where it IS (the figure was of the pose that was given up)
-      const P = this.placeBody();
-      groundLeast = Infinity;
-      for (let i = 0; i < B.length; i++) { const g = P[i * 3 + 1]! - deep.world.groundAt(P[i * 3]!, P[i * 3 + 2]!) - B[i]![2]; if (g < groundLeast) groundLeast = g; }
+    {
+      // the water under the body is read for where it IS (after a hold, a back-off, an ease or the way back, the
+      // push-outs' figure was of a pose that was given up)
+      const B = D.BODY, P = this.placeBody();
+      let g0 = Infinity;
+      for (let i = 0; i < B.length; i++) { const g = P[i * 3 + 1]! - deep.world.groundAt(P[i * 3]!, P[i * 3 + 2]!) - B[i]![2]; if (g < g0) g0 = g; }
+      groundLeast = g0;
     }
     deep.solidClearM = solidLeast;
     deep.groundClearM = groundLeast;
@@ -1483,7 +1538,9 @@ export class SwimSim {
     s.x = nx2;
     s.y = ny2;
     s.z = nz2;
-    if (deep) this.clearSolids(px0, py0, pz0, yaw0, pitch0, roll0); // no part of the body is left in stone or in the bed
+    // (steering: the player is ordering a turn or a pitch; a body that has lost its player is not. Once it is backing
+    // off, half as much keeps it going: an order that hovers at the threshold does not start and stop it)
+    if (deep) this.clearSolids(px0, py0, pz0, yaw0, pitch0, roll0, !intent.autopilot && Math.max(Math.abs(intent.roll), Math.abs(intent.pitch)) > DEEP_SIM.STEER_MIN * (deep.backing ? 0.5 : 1)); // no part of the body is left in stone or in the bed
     this.lastDispSpeed = Math.hypot(s.x - px0, s.y - py0, s.z - pz0) / dt;
   }
 

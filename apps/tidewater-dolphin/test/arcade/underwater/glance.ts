@@ -53,7 +53,8 @@ for (const assist of ['full', 'standard', 'expert'] as AssistMode[]) {
   // Then the swim is held with the turn held the way that is SHUT (into leg B) for six seconds, which is what a
   // player who wants to go that way does; and then the turn the way that is open. Until 2026-12-21 the first of
   // those left the body where it was for as long as it was held, and the bank it had taken kept the second from
-  // ever beginning.
+  // ever beginning. (On 2026-12-21 the answer was a way back along its path whatever the player was doing; since
+  // 2026-12-22 nothing moves the body back but the player's own steering: hook.ts.)
   const sampler = { inWater: () => true, shoreDistance: () => 500, depthAt: (x: number, z: number) => Math.max(0, -st.w.bareGround(x, z)), containmentBand: 12, terrainHeight: st.w.bareGround };
   const rows: { assist: string; stillS: number; backs: number; least: number; bed: number; jump: number; outS: number }[] = [];
   for (const assist of ['full', 'standard', 'expert'] as AssistMode[]) {
@@ -79,7 +80,7 @@ for (const assist of ['full', 'standard', 'expert'] as AssistMode[]) {
   }
   console.log(`# the doorway wedge, the shut turn held six seconds then the open one: ${JSON.stringify(rows)}`);
   ok('wedged in the doorway with the swim and the SHUT turn held for six seconds: the body is never left still for two seconds', rows.every((r) => r.stillS < 2), Object.fromEntries(rows.map((r) => [r.assist, r.stillS])));
-  ok('…where it wedges it backs out of the gap along the path it swam in (a dolphin has no reverse to order), slowly: 1.4 m/s, 0.9 m', rows.some((r) => r.backs >= 1) && DEEP_SIM.WEDGE_BACK_M * 120 < 1.6 && DEEP_SIM.WEDGE_BACK_TOTAL_M <= 1, Object.fromEntries(rows.map((r) => [r.assist, r.backs])));
+  ok('…where it wedges, the turn the player holds backs it off the way it came in (a dolphin has no reverse to order), slowly: under 2 m/s', rows.some((r) => r.backs >= 1) && DEEP_SIM.BACK_EASE_M * 120 < 2, { timesItBeganToBackOff: Object.fromEntries(rows.map((r) => [r.assist, r.backs])), mPerS: r2(DEEP_SIM.BACK_EASE_M * 120) });
   ok('…never inside stone or the bed through all of it, and no jump', rows.every((r) => r.least >= 0.02 && r.bed >= 0.02 && r.jump <= 0.2), { leastWaterToStoneM: Math.min(...rows.map((r) => r.least)), leastWaterToBedM: Math.min(...rows.map((r) => r.bed)), largestStepBeyondSpeedM: Math.max(...rows.map((r) => r.jump)) });
   ok('…and the turn the open way then takes it out: three metres off and touching nothing within six seconds', rows.every((r) => r.outS >= 0), Object.fromEntries(rows.map((r) => [r.assist, r.outS])));
 }

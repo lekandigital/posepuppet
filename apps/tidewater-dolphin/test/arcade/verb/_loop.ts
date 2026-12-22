@@ -296,7 +296,7 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
         },
         bus: events.slice(-24),
         ...(o.world && o.world.state ? o.world.state() : {}),
-        ...(sim.deep ? { deep: { on: sim.deep.on, depth: -s.y, bed: s.y - sim.deep.world.groundAt(s.x, s.z), bodyBed: sim.deep.groundClearM, stone: sim.deep.solidClearM, touching: sim.deep.touching, touches: sim.deep.touches, pushes: sim.deep.pushes, worstPen: sim.deep.worstPenM, ready: true, roofRefused: sim.deep.roofRefused, pinch: { holds: sim.deep.holds, eased: sim.deep.easedOut, backOuts: sim.deep.backOuts, wedgeBacks: sim.deep.wedgeBacks, backing: sim.deep.backLeftM > 0 }, last: sim.deep.last.sphere >= 0 ? { x: sim.deep.last.x, y: sim.deep.last.y, z: sim.deep.last.z, n: [sim.deep.last.nx, sim.deep.last.ny, sim.deep.last.nz], sphere: sim.deep.last.sphere, t: sim.deep.last.t } : null, ...(o.world && o.world.deepExtra ? o.world.deepExtra() : {}) } } : {}),
+        ...(sim.deep ? { deep: { on: sim.deep.on, depth: -s.y, bed: s.y - sim.deep.world.groundAt(s.x, s.z), bodyBed: sim.deep.groundClearM, stone: sim.deep.solidClearM, touching: sim.deep.touching, touches: sim.deep.touches, pushes: sim.deep.pushes, worstPen: sim.deep.worstPenM, ready: true, roofRefused: sim.deep.roofRefused, pinch: { holds: sim.deep.holds, eased: sim.deep.easedOut, backOffs: sim.deep.backOffs, backOuts: sim.deep.backOuts, wedgeBacks: sim.deep.wedgeBacks, backing: sim.deep.backing }, last: sim.deep.last.sphere >= 0 ? { x: sim.deep.last.x, y: sim.deep.last.y, z: sim.deep.last.z, n: [sim.deep.last.nx, sim.deep.last.ny, sim.deep.last.nz], sphere: sim.deep.last.sphere, t: sim.deep.last.t } : null, ...(o.world && o.world.deepExtra ? o.world.deepExtra() : {}) } } : {}),
       },
     };
   };
