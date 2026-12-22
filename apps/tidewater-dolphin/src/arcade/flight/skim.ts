@@ -123,8 +123,9 @@ export const SKIM = {
   faceShare: 0.5,
   /** nose first: her bow this far under while her keel is this much nose-down against the water, for `steps` steps */
   noseDeep: 0.5, noseDown: -5 * DEG,
-  /** a wing in: banked past this with anything wet (04's own figure for a crash) */
-  wingIn: 35 * DEG,
+  /** a wing in: banked past this with anything wet (04's own figure for a crash); or a float that is out from her
+   *  centre line (a wing-tip float, or one of a pair) this far under, for `steps` steps: by then her wing is in with it */
+  wingIn: 35 * DEG, floatIn: 0.6,
   /** gone under: her deepest point this far down, for `steps` steps running (one reading of the sea a frame old is not a plunge) */
   sunk: 0.8, steps: 4,
   /** after her last wet step she still counts as touching for this long, s (so a frame that holds one wet step shows it) */
@@ -170,7 +171,7 @@ export class Skim {
    *  and the most the water has pushed in it, in weights; the hardest meeting and the most push of any contact since
    *  reset(); and true for the one step in which a contact begins (the flyer charges the meeting to her then) */
   hit = 0; peak = 0; worst = 0; hitMost = 0; began = false;
-  private deepSteps = 0; private noseSteps = 0; private overSteps = 0; private faceKnown = false;
+  private deepSteps = 0; private noseSteps = 0; private overSteps = 0; private sideSteps = 0; private faceKnown = false;
   private readonly bows: number[];
   // (each point this step: where it is from her reference point, its height, the sea under it, how far along her way)
   private readonly R: Float64Array;
@@ -191,7 +192,7 @@ export class Skim {
     this.wet = false; this.crash = ''; this.load = 0; this.clearance = 99; this.closing = 0; this.depth = 0;
     this.wetT = 0; this.dryT = 99; this.contacts = 0; this.speedLost = 0; this.longest = 0; this.lastT = 0;
     this.hit = 0; this.peak = 0; this.worst = 0; this.hitMost = 0; this.began = false; this.face = 0; this.faceKnown = false; this.seaKnown = false;
-    this.deepSteps = 0; this.noseSteps = 0; this.overSteps = 0;
+    this.deepSteps = 0; this.noseSteps = 0; this.overSteps = 0; this.sideSteps = 0;
     const f = this.f; f.x = f.y = f.z = f.tx = f.ty = f.tz = 0;
     for (const t of this.trails) { t.on = false; t.load = t.depth = 0; t.steps = 0; }
   }
@@ -252,7 +253,7 @@ export class Skim {
     }
     // ---- 3. the water on each wet point
     const kAll = W / K.carry, cAll = 2 * K.zeta * Math.sqrt(kAll * m), q2 = Math.min(1.6, (vh / K.ploughV) ** 2);
-    let wet = false, N = 0, closing = 0, deepest = 0, drag = 0, seen = 0, hitNow = 0, bowDeep = 0;
+    let wet = false, N = 0, closing = 0, deepest = 0, drag = 0, seen = 0, hitNow = 0, bowDeep = 0, sideDeep = 0;
     let tx = 0, ty = 0, tz = 0;
     for (let i = 0; i < P.length; i++) {
       const p = P[i], o = i * 6, c = R[o + 3] - R[o + 4];
@@ -269,6 +270,7 @@ export class Skim {
       // ...and her own sink here: what she met the water at
       if (-vy > hitNow) hitNow = -vy;
       if (this.bows.includes(i) && d > bowDeep) bowDeep = d;
+      if (Math.abs(p.x) > 0.5 && d > sideDeep) sideDeep = d;
       // drag along her way over the water: a share of the push, more the deeper the point, and a buried point's own
       const dug = sstep(K.digFrom, K.digTo, d);
       const dAlong = ((a.planeRatio + K.mu + K.dig * dug) * n + K.plough * W * p.share * dug * q2) * (along > 0 ? 1 : -1);
@@ -298,11 +300,13 @@ export class Skim {
       this.overSteps = N / W >= K.breakAt ? this.overSteps + 1 : 0;
       this.noseSteps = bowDeep > K.noseDeep && trim < K.noseDown ? this.noseSteps + 1 : 0;
       this.deepSteps = deepest > K.sunk ? this.deepSteps + 1 : 0;
+      // (a float out from her centre line buried, and she is banked onto it: not both floats of a pair sitting deep together)
+      this.sideSteps = sideDeep > K.floatIn && Math.abs(s.phi) > 6 * DEG ? this.sideSteps + 1 : 0;
       if (this.overSteps >= K.steps) this.crash = 'broke';
-      else if (Math.abs(s.phi) > K.wingIn) this.crash = 'wing';
+      else if (Math.abs(s.phi) > K.wingIn || this.sideSteps >= K.steps) this.crash = 'wing';
       else if (this.noseSteps >= K.steps) this.crash = 'nose';
       else if (this.deepSteps >= K.steps) this.crash = 'deep';
-    } else { this.deepSteps = 0; this.noseSteps = 0; this.overSteps = 0; }
+    } else { this.deepSteps = 0; this.noseSteps = 0; this.overSteps = 0; this.sideSteps = 0; }
     // ---- the contact's own account
     if (wet) {
       this.began = this.wetT <= 0 && this.dryT >= K.latch;

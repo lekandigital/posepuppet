@@ -23,6 +23,7 @@
 //                happens is the water's: a touch, a bounce, damage, or a crash at that step (04's own event for
 //                one, 'crash-water', so everything that follows a mishap follows this). Slow enough to alight,
 //                it is 04's alighting as above. A body that flies the rigid aircraft meets the water the same way
+//                if she reaches it, but 04's own aid still holds a body off the water at speed (see substep)
 //
 // Nothing here knows about keys or the mouse: controls.ts fills `cmd` once a frame.
 
@@ -171,8 +172,10 @@ export class Flyer {
     const cap = capability(this.damage, this.S, this.cap);
     const c = host.ctl;
     // what is asked on the water, and (for a body) in the air: 04's aid, or this layer's
-    // (over open water a body flying the rigid aircraft is not held off the sea either: 04's aid is told so)
-    if (body) assist(a, s, host.pilot, s.y - host.surface, c, host.assist, this.skimOn ? clamp(this.clear, 0, 1) : 0);
+    // (a body's asking is 04's aid, unchanged: its own floor and hold-off still keep a body off the water at speed. Tried
+    // on 2026-12-22 with that hold-off taken away: its round-out then threw her at the sea at four to six metres a second,
+    // which is no way to treat somebody leaning. Left as it was; it is 04's, and Lekan's to decide)
+    if (body) assist(a, s, host.pilot, s.y - host.surface, c, host.assist);
     if (s.mode === 'water') {
       // 04's water model; only the asking is ours
       this.rigid = false;
@@ -229,6 +232,9 @@ export class Flyer {
     host.touching = skimming && K.touching && !judge;
     if (judge) {
       this.toPath(s, env, 0);
+      // (she comes to 04's alighting out of a contact that was violent: 04 is given the sink she MET the water at, so
+      // that what it says of the arrival is what the arrival was, and not the gentle last step of a plough-in)
+      if (skimming && (K.wet || K.dryT < 0.5) && (K.hit > SKIM.hitHard || K.peak > SKIM.hurtFrom)) s.gamma = -Math.asin(clamp(Math.max(K.hit, SKIM.hitHard + 0.1) / Math.max(s.v, 1), 0, 1));
       NEUTRAL.throttle = clamp(body ? c.throttle : cmd.throttle, 0, 1) * cap.power;
       flightStep(a, s, NEUTRAL, env, h);
       this.arrivals(s);
