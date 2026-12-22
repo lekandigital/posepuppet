@@ -417,8 +417,8 @@ order of how hard she was flown at the water, with no step in it and nothing tha
 km/h on the default sea and at 200 km/h on Choppy are physically right, and the model is on the forgiving side of
 physics everywhere else (a real hull would not survive a metre of sea at these speeds at all). Nothing was weakened.
 What a player will actually meet, and should be told, is that **survival on the water is a matter of the sea and of
-time**, not only of how gently she is put down. On the Calm sea a skim costs next to nothing at up to 250 km/h (a
-hundredth of her airframe at the most in any flight). On the default sea a gentle skim at 200 km/h is a run of
+time**, not only of how gently she is put down. On the Calm sea a skim costs next to nothing (three hundredths of
+her airframe at the most in any flight), for the M.33 at up to 250 km/h and for the racers at 310 to 340. On the default sea a gentle skim at 200 km/h is a run of
 mostly harmless touches until a wave's face is met square: of the nine flights made onto it at that speed (this
 morning's four and today's five), two were ended by a wave, 21 and 35 seconds after the first touch; the other seven
 flew on, at a cost of up to a fifth of her airframe. On Choppy every other touch is a nine-weight blow, and she
