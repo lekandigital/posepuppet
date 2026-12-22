@@ -826,3 +826,17 @@ The lab's angle is the path over the 0.3 s before the touch against the stone's 
 simulation's own velocity at the touch, and is the better figure. They differ by 3 to 29 degrees
 and agree in every run on whether the meeting was oblique.
 
+**The Naturalist again** (`focus-naturalist-06trial-02`, harness `7b20c0d`; 06's trial tree, the
+same game and served build as before): **pass.** Lines begun, by the engine's own count:
+`voice.naturalist.start` at 2 s, `.offer` at 102 s, `.peak` at 267 s, `.glide` at 399 s, each at
+its moment on the bus; four expected, four read by the Naturalist; the original narrator read
+nothing; fallbacks counted by the engine: 0; 02's outing finished by body. How the voice sounds is
+a person's.
+
+**The acceptance rehearsal again, the three steps whose tests had changed**
+(`acceptance-rehearsal-06trial-02`, harness `7b20c0d`; the same tree and served build; exit 1):
+`sound` **pass** (the mixer 0.04 s behind the listener at the most); `animal-free` **pass**
+(`bird-took-off`, `no-outing-aloft`, `no-passage-clock`; 176 s in the air); `animal-choose`
+**fail, as before**: "became nothing" (offered s6b, scull, mc72, scull, s6b, scull, mc72, rowboat,
+m33, rowboat; the Pteranodon never). Seen twice now on that tree; with 05 and 10.
+
