@@ -133,8 +133,8 @@ try {
   });
   // ---- chosen through the game itself (--choose): the dolphin, by keys, to the monarch's place by the float; Enter
   if (choose) {
-    const dol = () => page.evaluate(() => { const d = window.__TIDEWATER_DOLPHIN.state(), A = window.__ARCADE, q = A.state(['near', 'prompt', 'mode', 'birds']); const me = (q.birds || []).find((b) => b.id === 'butterfly'); return { x: d.x, y: d.y, z: d.z, yaw: d.yaw, speed: d.speed, near: q.near || null, prompt: q.prompt || null, mode: q.mode, spot: me ? me.choose : null }; });
-    let d = await dol(); const tC = now(), offers = []; let offered = null, kickT = 0;
+    const dol = () => page.evaluate(() => { const d = window.__TIDEWATER_DOLPHIN.state(), A = window.__ARCADE, q = A.state(['near', 'prompt', 'mode', 'birds']); const me = (q.birds || []).find((b) => b.id === 'butterfly'); return { x: d.x, y: d.y, z: d.z, yaw: d.yaw, speed: d.speed, near: q.near || null, prompt: q.prompt || null, mode: q.mode, spot: me ? me.choose : null, steer: typeof A.steerSign === 'number' ? A.steerSign : 1 }; });
+    let d = await dol(); const tC = now(), offers = [], swim = []; let offered = null, kickT = 0, swimT = -9;
     ok('the game opens as the dolphin (no ?animal in the address): the monarch is still to be chosen', d.mode !== 'arcade' && !!d.spot, { mode: d.mode, place: d.spot, metresOff: d.spot ? Math.round(Math.hypot(d.spot.x - d.x, d.spot.z - d.z)) : null });
     await shot('as-the-dolphin');
     while (d.spot && now() - tC < 150) {
@@ -144,7 +144,11 @@ try {
       if (nearId === 'butterfly' && d.prompt && /Enter/.test(d.prompt.text || '')) { offered = { seconds: r1(now() - tC), text: d.prompt.text }; break; }
       const dist = Math.hypot(d.spot.x - d.x, d.spot.z - d.z), e = wrap(Math.atan2(d.spot.x - d.x, d.spot.z - d.z) - d.yaw);
       const want = new Set();
-      if (e > 0.12) want.add('KeyD'); else if (e < -0.12) want.add('KeyA');
+      // (the game turns the dolphin in SCREEN terms, `steerSign` -1: D is right on the screen, which LOWERS the swim's
+      // heading. The first flight of this, 2026-12-22, took D for "heading up" and swam out to sea for 150 s)
+      const turn = e * d.steer;
+      if (turn > 0.12) want.add('KeyD'); else if (turn < -0.12) want.add('KeyA');
+      if (now() - swimT >= 1) { swimT = now(); swim.push([r1(now() - tC), r1(d.x), r1(d.z), r1(dist), r2(e), r1(d.speed)]); }
       if (-d.y > 1.2) want.add('KeyS');                                    // (near the surface: S climbs)
       if (dist > 9 || d.speed < 0.6) want.add('Space');                      // (swim; from nine metres off it glides in)
       for (const k of [...held]) if (!want.has(k)) await up(k);
@@ -159,7 +163,7 @@ try {
     await page.keyboard.down('Enter'); await page.waitForTimeout(80); await page.keyboard.up('Enter');
     for (let i = 0; i < 40; i++) { const q = await page.evaluate(() => window.__ARCADE.state(['mode']).mode); if (q === 'arcade') break; await page.waitForTimeout(100); }
     await page.waitForTimeout(900);
-    notes.chosen = { by: 'the dolphin swum to its place and Enter', offered, offersSeen: offers, swimKeys: [...pressed].map((k) => k.replace(/^Key/, '')).join(' ') };
+    notes.chosen = { by: 'the dolphin swum to its place and Enter', offered, offersSeen: offers, swimKeys: [...pressed].map((k) => k.replace(/^Key/, '')).join(' '), steerSign: d.steer, swim: { columns: ['t', 'x', 'z', 'metresOff', 'headingError', 'speed'], rows: swim } };
     pressed.clear();                                                         // (the dolphin's keys are not the monarch's)
   }
   let world = await worldOf();
