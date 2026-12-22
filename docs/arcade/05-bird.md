@@ -1325,12 +1325,13 @@ half in"). **06**: nothing new to bind; a stoop has no wingbeats.
 - **On the box and the Mac, left where it is on 2026-12-22** (nothing was deleted; Lekan's word is
   needed to remove any of it): `~/tidewater-store/work/05-bird-r20/` is 12 GB now (7.4 on the
   20th): thirteen more copies of commits in `trees/` (seven `bay-*`, the merged build as it grew
-  through the day, and six `base-*`; 280 MB each), nine more `toolsets/`, and twenty-odd `bay22-*`
-  run folders in `out/` (250 MB with their films). Six of those are empty: runs I stopped while
+  through the day, and six `base-*`; 280 MB each), nine more `toolsets/`, and twenty-eight `bay22-*`
+  run folders in `out/` (520 MB with their films). Six of those are empty: runs I stopped while
   they waited for a slot because their build had been superseded (`bay22-haze-keys-a`, `-b`, `-g`,
-  `bay22-evening-keys-d`, `-e`), and the one that was waiting when the work was closed. Every
+  `bay22-evening-keys-d`, `-e`), and one stopped to let a regression go first (`bay22-haze-mouse-i`; it
+  was flown afterwards as `-j`). Every
   server of mine there is stopped. The box had 380 GB free. On the Mac: the trial worktree
-  `/Users/lekan/Dev/tidewater-game/05-bird-trial-bay` (280 MB), 115 MB of films and 3 MB of
-  contact sheets in the day's Context Dumps folder, about 25 MB of fetched results in
-  `.local/evidence/`, and a bundle of the branch in `.local/`.
+  `/Users/lekan/Dev/tidewater-game/05-bird-trial-bay` (280 MB), 152 MB of films and 7 MB of
+  contact sheets in the day's Context Dumps folder, and about 45 MB of fetched results, logs and
+  three small bundles of the branch in `.local/` (265 MB in all, of the 300 allowed).
 - **Nothing is pushed, merged or deployed.** The branch is local from `7de5276` on.
