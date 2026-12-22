@@ -7,11 +7,11 @@ import { ok, done } from '../_t';
 import { ChaseCam, type CamSpec, type CamTarget, type CamView } from '../../../src/arcade/craft/bird/shared/camera';
 import { clamp, wrapPi } from '../../../src/arcade/craft/bird/core/types';
 import { r2, r3 } from './_fly';
-import { POSE_EASE_S } from '../../../src/arcade/craft/bird/butterfly/Butterfly';
+import { POSE_EASE_S, FRAME_UP, FRAME_DOWN, FRAME_SIDE, FRAME_BACK, FRAME_DIVE, FRAME_DIVE_FROM, FRAME_DIVE_FULL } from '../../../src/arcade/craft/bird/butterfly/Butterfly';
 
 // the specs the two animals fly with (butterfly/Butterfly.ts and pteranodon/Pteranodon.ts camSpec(), near view, in the air)
-const MONARCH_AIR: CamSpec = { dist: 0.36, height: 0.108, lookAhead: 0.576, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, leashUp: 0.3, leashDown: 0.12, leashSide: 0.45, leashBack: 0.2, poseEase: 0.4, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
-const MONARCH_REST: CamSpec = { dist: 0.32, height: 0.1344, lookAhead: 0.05, lookUp: 0.01, yawLag: 0.6, posLag: 0.3, bobLag: 0.2, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
+const MONARCH_AIR: CamSpec = { dist: 0.36, height: 0.108, lookAhead: 0.576, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, leashUp: 0.3, leashDown: 0.12, leashSide: 0.45, leashBack: 0.2, diveLook: 0.32, diveFrom: 0.9, diveFull: 2.6, poseEase: 0.4, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
+const MONARCH_REST: CamSpec = { dist: 0.32, height: 0.1344, lookAhead: 0.05, lookUp: 0.01, yawLag: 0.6, posLag: 0.3, bobLag: 0.2, diveLook: 0.32, diveFrom: 0.9, diveFull: 2.6, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
 const PTERANODON_AIR: CamSpec = { dist: 9, height: 2.34, lookAhead: 7.2, lookUp: 0.4, yawLag: 0.9, posLag: 0.22, bobLag: 0.06, clear: 0.9, clearSea: 0.6, fov: 60, near: 0.1 };
 const NONE = () => -1e9;
 const DEG = Math.PI / 180;
@@ -267,5 +267,34 @@ const straight = (v: number, bob: (t: number) => number = () => 0, side: (t: num
   const top = (spec: CamSpec) => Math.max(...run((t) => (t < 2 ? MONARCH_REST : spec), path, 5).filter((r) => r.t > 2).map((r) => inPicture(r)));
   const now = top(MONARCH_AIR), was = top({ ...MONARCH_AIR, leashUp: 0.4 });
   ok('lifting off into rising air (2.5 m/s up within a quarter of a second): it is never more than three quarters of the way up its picture, so its wings are in it; with the keep above as it was it went a fifth of the picture higher (in the bay\'s traced flights, to the very edge: 0.90 to 1.07)', now < 0.76 && was > now + 0.12, { highestNow: r2(now), highestWas: r2(was) });
+}
+// ---- coming down a long way (2026-12-22, afternoon): the view tips down to show what it is coming down to
+{
+  ok('the spec this file flies the monarch with is the one the game gives it (its keeps and its descent view)', MONARCH_AIR.leashUp === FRAME_UP && MONARCH_AIR.leashDown === FRAME_DOWN && MONARCH_AIR.leashSide === FRAME_SIDE && MONARCH_AIR.leashBack === FRAME_BACK && MONARCH_AIR.diveLook === FRAME_DIVE && MONARCH_AIR.diveFrom === FRAME_DIVE_FROM && MONARCH_AIR.diveFull === FRAME_DIVE_FULL && MONARCH_REST.diveLook === FRAME_DIVE);
+  // the view's slope, degrees below level, from where the camera is and where it looks
+  const slope = (r: { cx: number; cy: number; cz: number; lx: number; ly: number; lz: number }): number => -Math.atan2(r.ly - r.cy, Math.hypot(r.lx - r.cx, r.lz - r.cz)) / DEG;
+  const rate = (rows: { t: number; cx: number; cy: number; cz: number; lx: number; ly: number; lz: number }[]): number => { let m = 0; for (let i = 1; i < rows.length; i++) m = Math.max(m, Math.abs(slope(rows[i]) - slope(rows[i - 1])) / (rows[i].t - rows[i - 1].t)); return m; };
+  const level = slope(run(MONARCH_AIR, straight(4.4), 6).at(-1)!);
+  // level for three seconds; then down at 2.8 m/s (reached in a third of a second) for three; then level again
+  const sink = (v: number, from = 3, to = 6) => (t: number): number => { const a = clamp((t - from) / 0.33, 0, 1), b = clamp((t - to) / 0.33, 0, 1); return -v * (Math.max(0, t - from) - 0.33 * 0.5 * (a < 1 ? 1 - (1 - a) * (1 - a) : 1) - (a < 1 ? 0.33 * 0.5 * 0 : 0)) + v * Math.max(0, t - to - 0.165 * b); };
+  const down = run(MONARCH_AIR, straight(4.1, sink(2.8)), 10);
+  const most = Math.max(...down.map(slope)) - level, at4 = slope(down.find((r) => r.t >= 4)!) - level, after = slope(down.at(-1)!) - level;
+  ok('coming down at 2.8 m/s for three seconds the view tips down with it: over twelve degrees, never more than the eighteen it is given; a second in it has hardly begun (the sink it goes by is smoothed); and it is level again four seconds after', most > 12 && most < 18.5 && at4 < 0.6 * most && Math.abs(after) < 1.2, { mostDeg: r2(most), aSecondInDeg: r2(at4), fourSecondsAfterDeg: r2(after) });
+  ok('  it never tips faster than thirty degrees a second, into the descent or out of it (the lift-off that smeared the picture on 12-20 tilted at 75)', rate(down.filter((r) => r.t > 2.5)) < 30, r2(rate(down.filter((r) => r.t > 2.5))));
+  ok('  and the monarch is in its picture all the way down (never under four fifths of the way to the bottom)', Math.min(...down.filter((r) => r.t > 3).map((r) => inPicture(r))) > -0.8, r2(Math.min(...down.filter((r) => r.t > 3).map((r) => inPicture(r)))));
+  // what must NOT tip it: the glide (0.74 m/s down), and S tapped for a quarter of a second (a dip of a third of a metre)
+  const glide = run(MONARCH_AIR, straight(2.7, (t) => -0.74 * Math.max(0, t - 2)), 12);
+  const tap = run(MONARCH_AIR, straight(4.4, (t) => { const u = clamp((t - 3) / 0.5, 0, 1); return -0.33 * u * u * (3 - 2 * u); }), 8);
+  ok('its glide (0.74 m/s down, ten seconds) does not tip the view, and neither does a tap of S (a third of a metre down in half a second)', Math.max(...glide.map(slope)) - level < 0.05 && Math.max(...tap.map(slope)) - level < 0.3, { glideDeg: r3(Math.max(...glide.map(slope)) - level), tapDeg: r3(Math.max(...tap.map(slope)) - level) });
+  // the landing at the bottom of a stoop: the rest view takes over while the view is still tipped
+  const land = run((t) => (t < 6 ? MONARCH_AIR : MONARCH_REST), (t) => ({ x: 0, y: 10 + sink(3.6, 3, 6)(Math.min(t, 6)), z: 4.1 * Math.min(t, 6), psi: 0 }), 9);
+  ok('  settling at the bottom of a stoop, the tipped view comes level slowly too (under forty-five degrees a second, with the change to the view at rest in it)', rate(land.filter((r) => r.t > 5.9)) < 45, r2(rate(land.filter((r) => r.t > 5.9))));
+  // Mouse Aim: the view is the aim's; the descent adds nothing
+  const aimed = run(MONARCH_AIR, straight(4.1, sink(2.8)), 6, 60, () => ({ yaw: 0, pitch: 0, lookYaw: 0, lookPitch: 0 }));
+  ok('flown by Mouse Aim the view is the aim\'s: level while the hand aims level, however fast it comes down', Math.max(...aimed.map(slope)) - level < 0.05, r3(Math.max(...aimed.map(slope)) - level));
+  // the Pteranodon has no such thing in its spec: its camera in a dive is the camera it had
+  const dive: Path = (t) => ({ x: 0, y: 200 - 9 * Math.max(0, t - 2), z: 16 * t, psi: 0 });
+  const P = run(PTERANODON_AIR, dive, 8), Q = run({ ...PTERANODON_AIR, diveLook: 0 }, dive, 8), lvl = slope(run(PTERANODON_AIR, (t) => ({ x: 0, y: 200, z: 16 * t, psi: 0 }), 4).at(-1)!);
+  ok('the Pteranodon is given none of this: diving at nine metres a second its view stays as level as in level flight, frame for frame the camera it was', P.every((r, i) => r.cy === Q[i].cy && r.ly === Q[i].ly) && Math.abs(slope(P.at(-1)!) - lvl) < 0.01 && PTERANODON_AIR.diveLook === undefined, { slopeDiving: r3(slope(P.at(-1)!)), slopeLevel: r3(lvl) });
 }
 done();

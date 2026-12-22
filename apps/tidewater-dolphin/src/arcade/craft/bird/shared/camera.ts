@@ -49,6 +49,12 @@ export interface CamSpec {
    *  where it was; from half the distance the camera's own height above it puts it under the bottom of the picture
    *  (in a page, 2026-12-22: 0.25 s) */
   leashBack?: number;
+  /** radians: how far the view tips DOWN in a long descent, when it follows the animal's own heading (default: not at
+   *  all). It begins where the animal's SMOOTHED sink (the same smoothing as the camera's own height, `bobLag`: a dip
+   *  of a tap never shows in it) passes `diveFrom` m/s and is whole at `diveFull`. A level view a third of a metre
+   *  behind an insect that is coming down at two metres a second shows the far shore and not the flowers under it
+   *  (in a page, 2026-12-22: a second and more with the monarch in the bottom tenth of a picture of the horizon) */
+  diveLook?: number; diveFrom?: number; diveFull?: number;
   /** seconds: when given, the camera's distance, height and where it looks move to a new view (rest to flight, near to
    *  far) as a critically damped spring of this period: from standing still, to standing still, never past. Without
    *  it they ease exponentially over `posLag` (fastest at the first instant: on the monarch's lift-off the picture
@@ -71,6 +77,8 @@ export interface CamView {
 const NO_VIEW: CamView = { yaw: null, pitch: 0, lookYaw: 0, lookPitch: 0 };
 /** how quickly the view takes up the aim's heading and slope, s (the hand moves the view at once, a little eased) */
 const AIM_VIEW_LAG = 0.07;
+/** how slowly the view tips down into a long descent and comes level again after it, s */
+const DIVE_LOOK_LAG = 0.5;
 
 export class ChaseCam {
   x = 0; y = 0; z = 0;
@@ -148,7 +156,13 @@ export class ChaseCam {
       // (a heading that wanders a few degrees is followed slowly; one that has really changed, up to 1 + 2q times as fast)
       const big = q > 0 ? clamp((Math.abs(e) - 0.2) / 0.7, 0, 1) : 0;
       this.yaw += e * (1 - Math.exp(-dt * (1 + 2 * q * big) / Math.max(s.yawLag, 1e-3)));
-      this.pitch += (0 - this.pitch) * (1 - Math.exp(-dt / 0.25));
+      // (level; in a long descent tipped down to show what it is coming down to: eased, never snapped)
+      let look = 0;
+      if (s.diveLook) {
+        const from = s.diveFrom ?? 1, u = clamp((-this.vy - from) / Math.max((s.diveFull ?? 3) - from, 1e-3), 0, 1);
+        look = -s.diveLook * u * u * (3 - 2 * u);
+      }
+      this.pitch += (look - this.pitch) * (1 - Math.exp(-dt / (s.diveLook ? DIVE_LOOK_LAG : 0.25)));
     }
     this.oy = this.yaw + view.lookYaw; this.op = clamp(this.pitch + view.lookPitch, -1.35, 1.35);
     // behind it along the view; the distance and height ease when the view changes (ground to air)

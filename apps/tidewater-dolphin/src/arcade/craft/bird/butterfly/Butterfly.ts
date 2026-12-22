@@ -102,6 +102,13 @@ export const FRAME_SIDE = 0.45;
 /** …and how far back toward the camera (the same share): turning hard while hardly moving over the ground, it does not
  *  come back under the camera and out of the bottom of the picture */
 export const FRAME_BACK = 0.2;
+/** in a long descent flown by keys or by body its view tips down by up to this, radians (18 degrees), from a smoothed
+ *  sink of `FRAME_DIVE_FROM` m/s, whole at `FRAME_DIVE_FULL`: what it is coming down to is in the picture. (Until the
+ *  afternoon of 2026-12-22 the view stayed level: coming down to the flowers at two to three and a half metres a second
+ *  the monarch sat two thirds of the way down a picture of the far shore, and the bed it was landing in was under the
+ *  bottom edge, which looks 35 degrees below level. Its glide sinks 0.74 m/s and a tapped S dips it for a quarter of
+ *  a second: neither tips the view. Mouse Aim looks where the hand aims, as before. 0 turns it off) */
+export const FRAME_DIVE = 0.32, FRAME_DIVE_FROM = 0.9, FRAME_DIVE_FULL = 2.6;
 /** flown by a body: arms that came down with the beat that launched it, and have not moved since, are not a decision
  *  to draw the wings in for this long (then they are: arms down is "fold", as everywhere) */
 export const BODY_OPEN_S = 3.0;
@@ -481,12 +488,13 @@ export class ButterflyCraft extends FlyingAnimal {
       // view's heading follows a real turn and not the wander of the heading (yawLag, yawQuick). Figures from replaying
       // the traced flight of 2026-12-20 through this camera (docs/arcade/05-bird.md, "The camera").
       const dist = far ? 0.7 : 0.36;
-      return { dist, height: 0.3 * dist, lookAhead: 1.6 * dist, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, poseEase: POSE_EASE_S, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, leashUp: FRAME_UP, leashDown: FRAME_DOWN, leashSide: FRAME_SIDE, leashBack: FRAME_BACK, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
+      return { dist, height: 0.3 * dist, lookAhead: 1.6 * dist, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, poseEase: POSE_EASE_S, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, leashUp: FRAME_UP, leashDown: FRAME_DOWN, leashSide: FRAME_SIDE, leashBack: FRAME_BACK, diveLook: FRAME_DIVE, diveFrom: FRAME_DIVE_FROM, diveFull: FRAME_DIVE_FULL, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
     }
     // at rest: a little above it, looking at it (on the lighthouse's rail higher still: from the walkway behind it the
-    // rail's own inner edge hid its feet)
+    // rail's own inner edge hid its feet). (diveLook: it is not sinking, so the view is level; given so that a view
+    // tipped down by the descent that ended here comes level as slowly as it tipped)
     const dist = far ? 0.6 : 0.32;
-    return { dist, height: (this.on === 'lighthouse' ? 0.66 : 0.42) * dist, lookAhead: 0.05, lookUp: 0.01, yawLag: 0.6, posLag: 0.3, poseEase: POSE_EASE_S, bobLag: 0.2, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
+    return { dist, height: (this.on === 'lighthouse' ? 0.66 : 0.42) * dist, lookAhead: 0.05, lookUp: 0.01, yawLag: 0.6, posLag: 0.3, poseEase: POSE_EASE_S, bobLag: 0.2, diveLook: FRAME_DIVE, diveFrom: FRAME_DIVE_FROM, diveFull: FRAME_DIVE_FULL, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
   }
 
   /** its turn and nose keys come on over an eighth of a second: a tap is a small correction, not a lurch */
