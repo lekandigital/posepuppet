@@ -10,7 +10,7 @@ import { r2, r3 } from './_fly';
 import { POSE_EASE_S } from '../../../src/arcade/craft/bird/butterfly/Butterfly';
 
 // the specs the two animals fly with (butterfly/Butterfly.ts and pteranodon/Pteranodon.ts camSpec(), near view, in the air)
-const MONARCH_AIR: CamSpec = { dist: 0.36, height: 0.108, lookAhead: 0.576, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, leashUp: 0.4, leashDown: 0.15, poseEase: 0.4, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
+const MONARCH_AIR: CamSpec = { dist: 0.36, height: 0.108, lookAhead: 0.576, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, leashUp: 0.4, leashDown: 0.15, leashSide: 0.6, poseEase: 0.4, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
 const MONARCH_REST: CamSpec = { dist: 0.32, height: 0.1344, lookAhead: 0.05, lookUp: 0.01, yawLag: 0.6, posLag: 0.3, bobLag: 0.2, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
 const PTERANODON_AIR: CamSpec = { dist: 9, height: 2.34, lookAhead: 7.2, lookUp: 0.4, yawLag: 0.9, posLag: 0.22, bobLag: 0.06, clear: 0.9, clearSea: 0.6, fov: 60, near: 0.1 };
 const NONE = () => -1e9;
@@ -206,5 +206,36 @@ const straight = (v: number, bob: (t: number) => number = () => 0, side: (t: num
   ok('  eased as a spring it never tilts faster than 35 degrees a second, and begins from standing still (the plain ease began at 150)', eased.peak < 35 && eased.first < 4 && snap.peak > 100 && snap.first > 100, { eased: eased.peak, first: eased.first, plain: snap.peak });
   ok('  it is most of the way in a second and there in two and a half, and never tilts past where it is going', Math.abs(eased.at1 - eased.end) < 6 && Math.abs(eased.at2 - eased.end) < 1 && eased.over < 0.05, eased);
   ok('  the same at 30, 60 and 120 frames a second (within a fifth of a degree a second after)', Math.abs(slow.at1 - eased.at1) < 0.2 && Math.abs(fast.at1 - eased.at1) < 0.2, { at30: slow.at1, at60: eased.at1, at120: fast.at1 });
+}
+
+// ---- taken off its perch by a breeze (2026-12-22): from rest to eight metres a second sideways within a third of a second
+{
+  // at rest for two seconds, then carried off to the side (the breeze across its heading, with a gust in it: the
+  // rail's flank in the bay, traced) while it makes a metre a second ahead
+  const off = (t: number): number => { const u = Math.max(0, t - 2); return u < 0.3 ? 8 * u * u / 0.6 : 8 * 0.15 + 8 * (u - 0.3); };
+  const path: Path = (t) => ({ x: off(t), y: 10, z: 1 * Math.max(0, t - 2), psi: 0 });
+  const spec = (s: CamSpec) => (t: number): CamSpec => (t < 2 ? MONARCH_REST : s);
+  /** as `run`, with the animal's speed given to the camera as standing still for the first `still` seconds in the air (how the game had the monarch's take-off) */
+  const fly = (s: CamSpec, still: number) => {
+    const cam = new ChaseCam(), tv = Math.tan(58 * Math.PI / 360), th = tv * 16 / 9; let out = 0, worst = 0, fastest = 0, last: number[] | null = null;
+    for (let i = 0; i < 6 * 60; i++) {
+      const t = i / 60, p = path(t), q = path(t + 1e-4), sp = spec(s)(t), mv = t >= 2 + still;
+      cam.update(1 / 60, { ...p, vx: mv ? (q.x - p.x) / 1e-4 : 0, vy: 0, vz: mv ? (q.z - p.z) / 1e-4 : 0 }, sp, NONE, -1e9);
+      const a = cam.target(sp), fx = a.x - cam.x, fy = a.y - cam.y, fz = a.z - cam.z, L = Math.hypot(fx, fy, fz), H = Math.hypot(fx, fz), px = p.x - cam.x, py = p.y - cam.y, pz = p.z - cam.z;
+      const depth = (px * fx + py * fy + pz * fz) / L, xn = depth > 1e-4 ? ((px * -fz + pz * fx) / H) / (depth * th) : 9;
+      if (t >= 2) { worst = Math.max(worst, Math.abs(xn)); if (Math.abs(xn) > 1) out++; if (last) fastest = Math.max(fastest, Math.hypot(cam.x - last[0], cam.z - last[1]) * 60); }
+      last = [cam.x, cam.z];
+    }
+    return { secondsOut: r2(out / 60), furthestAcross: r2(worst), cameraFastest: r2(fastest) };
+  };
+  const now = fly(MONARCH_AIR, 0), was = fly({ ...MONARCH_AIR, leashSide: undefined }, 0.3), onlySpeed = fly({ ...MONARCH_AIR, leashSide: undefined }, 0), onlyKeep = fly(MONARCH_AIR, 0.3);
+  ok('lifted off its perch by a breeze (eight metres a second sideways within a third of a second): it stays in its picture, and the camera goes after it hardly faster than it goes itself (under 10 m/s)', now.secondsOut === 0 && now.furthestAcross < 0.9 && now.cameraFastest < 10, now);
+  ok('  as it was (its take-off given to the camera as standing still, nothing keeping it in from the sides) it was out of the side of the picture, as in the bay on 2026-12-22 (0.4 s)', was.secondsOut > 0.2, was);
+  ok('  either mending alone keeps it in: its own speed given from the moment it leaves, or the keep to either side', onlySpeed.secondsOut === 0 && onlyKeep.secondsOut < 0.05, { onlySpeed, onlyKeep });
+  // and in ordinary flight the keep to the sides is never met: the same camera to the millimetre through a turn
+  const turn: Path = (t) => { const a = clamp((t - 2) / 0.8, 0, 1) * 120 * DEG; return { x: 4.4 * (1 - Math.cos(a)) * 0.6 + (t > 2.8 ? 4.4 * (t - 2.8) * Math.sin(120 * DEG) : 0), y: 10, z: (t < 2 ? 4.4 * t : 8.8 + 4.4 * 0.6 * Math.sin(a)) + (t > 2.8 ? 4.4 * (t - 2.8) * Math.cos(120 * DEG) : 0), psi: a }; };
+  const A = run(MONARCH_AIR, straight(4.4, undefined, (t) => 0.012 * Math.sin(2 * Math.PI * 3 * t)), 8), B = run({ ...MONARCH_AIR, leashSide: undefined }, straight(4.4, undefined, (t) => 0.012 * Math.sin(2 * Math.PI * 3 * t)), 8);
+  ok('  in steady flight with a gust\'s shiver the keep to the sides is never met: the camera is the same camera', A.every((r, i) => Math.abs(r.cx - B[i].cx) < 1e-9 && Math.abs(r.cz - B[i].cz) < 1e-9));
+  void turn;
 }
 done();

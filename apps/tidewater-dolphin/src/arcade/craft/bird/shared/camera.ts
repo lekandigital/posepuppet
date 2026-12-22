@@ -39,6 +39,11 @@ export interface CamSpec {
    *  is smoothed for seconds. Past either the camera is drawn after it: softly at the limit (over a tenth of a
    *  second), harder the further past */
   leashUp?: number; leashDown?: number;
+  /** the same ACROSS the view, to either side of where the camera takes it to be (a share of `dist`; default: none).
+   *  A breeze that takes an insect off its perch has it going seven metres a second sideways within a third of a
+   *  second: from a third of a metre behind it that is out of the side of the picture before a camera that is carried
+   *  along at its SMOOTHED speed has caught up (in a page, 2026-12-22: out for 0.4 s at lift-off in the bay's breeze) */
+  leashSide?: number;
   /** seconds: when given, the camera's distance, height and where it looks move to a new view (rest to flight, near to
    *  far) as a critically damped spring of this period: from standing still, to standing still, never past. Without
    *  it they ease exponentially over `posLag` (fastest at the first instant: on the monarch's lift-off the picture
@@ -106,6 +111,14 @@ export class ChaseCam {
         // snapped, and a dive of 2.5 m/s is held within about a third of the limit again)
         const L = lim * s.dist, sign = dy > 0 ? 1 : -1, over = Math.abs(dy) - L;
         this.fy += sign * over * (1 - Math.exp(-dt * (1 + 2 * over / L) / 0.1));
+      }
+      // and across the view: it stays in the picture from side to side (leashSide)
+      if (s.leashSide !== undefined) {
+        const rx = -Math.cos(this.oy), rz = Math.sin(this.oy), across = (t.x - this.fx) * rx + (t.z - this.fz) * rz, L = s.leashSide * s.dist;
+        if (Math.abs(across) > L) {
+          const sign = across > 0 ? 1 : -1, over = Math.abs(across) - L, go = sign * over * (1 - Math.exp(-dt * (1 + 2 * over / L) / 0.1));
+          this.fx += rx * go; this.fz += rz * go;
+        }
       }
       const lag = Math.hypot(t.x - this.fx, t.y - this.fy, t.z - this.fz), leash = (s.leash ?? 0.35) * s.dist;
       if (lag > leash) {

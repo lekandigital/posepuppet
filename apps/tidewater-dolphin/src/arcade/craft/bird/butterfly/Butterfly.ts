@@ -88,6 +88,9 @@ export const KEY_NOSE_UP = 0.55;
  *  a dive takes it further than that from a height smoothed over seconds.) Its wingbeat (3 mm), the rise of a burst
  *  (34 mm) and a gust's shiver (14 mm) are inside both and stay on the insect */
 export const FRAME_UP = 0.4, FRAME_DOWN = 0.15;
+/** …and how far to either side (the same share): a breeze that throws it sideways does not throw it out of the picture.
+ *  Wide enough that in ordinary flight it is never met (in the calm it gets half this far to one side) */
+export const FRAME_SIDE = 0.6;
 /** flown by a body: arms that came down with the beat that launched it, and have not moved since, are not a decision
  *  to draw the wings in for this long (then they are: arms down is "fold", as everywhere) */
 export const BODY_OPEN_S = 3.0;
@@ -469,7 +472,7 @@ export class ButterflyCraft extends FlyingAnimal {
       // view's heading follows a real turn and not the wander of the heading (yawLag, yawQuick). Figures from replaying
       // the traced flight of 2026-12-20 through this camera (docs/arcade/05-bird.md, "The camera").
       const dist = far ? 0.7 : 0.36;
-      return { dist, height: 0.3 * dist, lookAhead: 1.6 * dist, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, poseEase: POSE_EASE_S, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, leashUp: FRAME_UP, leashDown: FRAME_DOWN, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
+      return { dist, height: 0.3 * dist, lookAhead: 1.6 * dist, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, poseEase: POSE_EASE_S, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, leashUp: FRAME_UP, leashDown: FRAME_DOWN, leashSide: FRAME_SIDE, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
     }
     // at rest: a little above it, looking at it (on the lighthouse's rail higher still: from the walkway behind it the
     // rail's own inner edge hid its feet)

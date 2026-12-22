@@ -327,7 +327,10 @@ export abstract class FlyingAnimal implements Craft {
   /** place the engine's camera (called by the module's system after the fleet has placed its own) */
   view(dt: number): void {
     const spec = this.camSpec();
-    const p = this.pose(), air = this.mode === 'air', s = this.s;
+    // (carried along at the animal's own speed from the moment it leaves its perch: until 2026-12-22 a butterfly's
+    // third of a second of take-off was given as standing still, and a breeze that took it off the rail at seven
+    // metres a second had it out of the side of its own picture before the camera knew it was moving)
+    const p = this.pose(), air = this.mode === 'air' || this.mode === 'takeoff', s = this.s;
     const V = this.camView;
     V.yaw = this.aim.on ? this.aim.yaw : null; V.pitch = this.aim.on ? this.aim.pitch * AIM_VIEW_PITCH : 0;
     V.lookYaw = this.freeLook.yaw; V.lookPitch = this.freeLook.pitch;
