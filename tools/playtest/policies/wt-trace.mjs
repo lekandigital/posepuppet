@@ -184,7 +184,9 @@ function program(H, cfg) {
       /** her keel over the water: the flight model's own figure where it has one (every hull point, at her attitude, over the sea
        *  there), else her reference point's height less her draught (a build without the skim, or she is slow) */
       const clr = () => (fl.skim && fl.skim.clearance < 90 ? fl.skim.clearance : core.s.y - core.env.waterH + core.spec.ride - core.spec.draft);
-      const wetNow = () => !!(fl.skim && fl.skim.wet);
+      // (in the water now, or within the last tenth of a second: the flight model steps twice a frame and more, and a touch
+      // that began and ended between two frames was not seen at all: `wake:none` with a 4.7-weight contact counted, 2026-12-22)
+      const wetNow = () => !!(fl.skim && (fl.skim.wet || fl.skim.dryT < 0.1));
       const level = () => { const V = Math.max(fl.air.V, 20); return core.A.W / (0.5 * 1.225 * V * V * core.a.wingArea * core.A.clAlpha) / DEG - 2; };
       const keys = (w, s2) => { if (w !== wKey) { wKey = w; H.key('KeyW', w); } if (s2 !== sKey) { sKey = s2; H.key('KeyS', s2); } };
       // (the lever kept about on the speed, and never shut: a closed throttle is an alighting, and she is held off the water for one)
@@ -564,11 +566,12 @@ function program(H, cfg) {
       const splash0 = (st().f.skim || {}).splashes || 0;
       let Ct = null, lastClr = 99, lastT = W2.t, prev = null, ended = 0, dryDamage = fl.damage.airframe, counted = { alightings: core.stats.alightings, firm: core.stats.firm, mishaps: core.stats.mishaps };
       W2.each = () => {
-        const a = fl.air, wet = K.wet && fl.rigid, fly = flying(), dtF = W2.t - lastT; lastT = W2.t;
+        // (wet at this frame, or wet and dry again inside it: a contact shorter than a frame is still a contact)
+        const a = fl.air, wet = fl.rigid && (K.wet || K.dryT < 0.02), fly = flying(), dtF = W2.t - lastT; lastT = W2.t;
         if (wet && !Ct) Ct = { n: R.contacts.length + 1, phase: Ph ? Ph.name : '', expect: Ph ? Ph.expect : 'survive', t: r2(W2.t), strip: null, kmh: r2(V(), 1), timesStall: r2(V() / stallK), sinkMs: r2(-a.v.y), metAtMs: r2(K.hit), keelBeforeM: r2(lastClr), throttle: r2(fl.cmd.throttle), bankDeg: r2(a.phi / DEG, 1), fuselageDeg: r2(a.theta / DEG - 2, 1), ...handNow(), waveFace: r2(K.face, 3), wetS: 0, pushMostW: 0, deepestCm: 0, gMost: 0, bankMostDeg: 0, d0: dryDamage, n0: fxN() };
         // (the word in the strip beside her name, a few frames into the contact: 04's status as the page shows it)
         if (Ct && wet && Ct.strip === null && Ct.wetS > 0.05) Ct.strip = st().c.status || '';
-        if (Ct && wet) { Ct.wetS += dtF; if (K.load > Ct.pushMostW) Ct.pushMostW = K.load; if (K.depth * 100 > Ct.deepestCm) Ct.deepestCm = K.depth * 100; if (a.n > Ct.gMost) Ct.gMost = a.n; if (Math.abs(a.phi / DEG) > Ct.bankMostDeg) Ct.bankMostDeg = Math.abs(a.phi / DEG); if (K.hit > Ct.metAtMs) Ct.metAtMs = r2(K.hit); }
+        if (Ct && wet) { Ct.wetS += dtF; if (Math.max(K.load, K.peak) > Ct.pushMostW) Ct.pushMostW = Math.max(K.load, K.peak); if (K.depth * 100 > Ct.deepestCm) Ct.deepestCm = K.depth * 100; if (a.n > Ct.gMost) Ct.gMost = a.n; if (Math.abs(a.phi / DEG) > Ct.bankMostDeg) Ct.bankMostDeg = Math.abs(a.phi / DEG); if (K.hit > Ct.metAtMs) Ct.metAtMs = r2(K.hit); }
         if (Ct && (!fly || (!wet && K.dryT > 0.12))) {
           const n1 = fxN(), c2 = st().c;
           Ct.wetS = r2(Ct.wetS); Ct.pushMostW = r2(Ct.pushMostW); Ct.deepestCm = r2(Ct.deepestCm, 1); Ct.gMost = r2(Ct.gMost); Ct.bankMostDeg = r2(Ct.bankMostDeg, 1);
@@ -661,7 +664,7 @@ function program(H, cfg) {
       };
       /** level at a height over the water (the ring worked about where it rides in level flight) until `stop` or for `seconds` */
       const hold = function* (metres, seconds, stop) { return yield* ring(() => -(level() + Math.max(-3, Math.min(4, (metres - clr()) * 0.3 - fl.air.v.y * 0.9))), seconds, stop); };
-      const wetNow = () => K.wet && fl.rigid;
+      const wetNow = () => fl.rigid && (K.wet || K.dryT < 0.1);
       R.setup = { build: null, url: location.search, profile: st().f.profile, preset: st().f.preset, scheme: st().f.scheme, conventional: st().f.on, groundAssist: fl.groundAssist, openWaterRule: fl.skimOn, stallKmh: r2(stallK, 1), sea: window.__app.fft && window.__app.fft.local ? { wind: window.__app.fft.local.windSpeed } : null, kmh: kmhWant, throttle: lev, variant: cfg.variant || 'graze' };
       R.setup.hand = cfg.hand || 'steady'; R.setup.paint = W2.paint || null;
       ask(`she is flown by this layer with ${{ mouseAim: 'Mouse Aim', direct: 'Direct controls', mouseJoystick: 'the Mouse joystick' }[cfg.profile]}, the ground assistance ON and the open-water rule in`, st().f.on && st().f.profile === cfg.profile && fl.groundAssist === true && fl.skimOn === true && fl.rigid, R.setup);
