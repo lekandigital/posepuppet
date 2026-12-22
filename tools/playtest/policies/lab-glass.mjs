@@ -1,5 +1,5 @@
 // lab-glass — every glass style through the real menu, over the same scene; what a key does behind an
-// open menu; whether the bay is held and let go (09 Playtest Lab; third version, 2026-12-21; needs
+// open menu; whether the bay is held and let go (09 Playtest Lab; fourth version, 2026-12-21; needs
 // 07 Glass's interface: on a build without it the verdict is SKIP).
 //
 // A keyboard-and-pointer player (no body). Escape opens the menu, the Settings tile is clicked, and each
@@ -11,9 +11,10 @@
 //              "fallback" means the style's own pass is not running: a failure, not a pass)
 //   chosen     its own button shown as pressed, and the choice in the saved progress document
 //   input      with the menu open, Space and D are held for two seconds, sent as a person's keys arrive
-//              (to whatever has the focus: `keysTo: 'focus'`): kicks counted by the game, degrees turned,
-//              metres moved (what a key does to the game behind an open menu; a dolphin still gliding
-//              from before moves a little by itself, so movement is reported and kicks and turning judged)
+//              (to whatever has the focus: `keysTo: 'focus'`): kicks counted by the game (Space) and the
+//              dolphin's ROLL (a steering key banks it 51 degrees at once; nothing else in this run rolls it).
+//              Metres moved and degrees turned are reported and NOT judged: a dolphin gliding from before
+//              moves by itself, and near a shore the game turns it away with no bank at all
 //   held       whether the open card says it pauses (the kernel's `hud.card.pauses`), and how far the
 //              ARCADE SESSION's play clock (`session.playSec`) advanced in those two seconds. The sea's own
 //              clock is reported beside it: 07 holds the arcade's bay, it does not stop the water
@@ -30,7 +31,9 @@
 // 'none', which it took for an open card. That was the lab's mistake, not 07's. The second, earlier on
 // 2026-12-21, sent its keys straight to the window, where no interface can take them first and no
 // person's key ever starts, and read the sea's clock for the bay's: run focus-glass-03 "failed" Astra
-// Reference on both counts, and both were the lab's mistakes again, not 07's.)
+// Reference on both counts, and both were the lab's mistakes again, not 07's. The third judged "no
+// steering" by degrees turned: in focus-glass-04 the dolphin, kicked to the beach by a Space that DID get
+// through under the two styles before, was turned by the shore, and Astra Reference was failed for it.)
 export default {
   name: 'lab-glass',
   describe: 'Open the menu with Escape, go to Settings, choose each glass style in turn by its own button (astra, enhanced, Astra Reference, original, Astra Reference), and with the menu open under each hold Space and D for two seconds: read what the page draws and saves, what the keys did to the game, and whether its clock ran.',
@@ -76,13 +79,14 @@ export default {
       const since = t - mem.clicked;
       if (since < 3.5) return { tag: `looking at ${want}`, keys: [] };
       // two seconds of game keys behind the open menu: what do they do?
-      if (!mem.probe) mem.probe = { t: t, kicks: s.kicks, x: s.x, z: s.z, yaw: s.yaw, time: s.time, play: play(), card: U.card, focus: where() };
+      if (!mem.probe) mem.probe = { t: t, kicks: s.kicks, x: s.x, z: s.z, yaw: s.yaw, time: s.time, play: play(), card: U.card, focus: where(), roll: 0 };
+      mem.probe.roll = Math.max(mem.probe.roll, Math.abs(s.roll || 0));
       if (t - mem.probe.t < 2.0) return { tag: `Space and D held behind the menu (${want})`, keys: ['Space', 'KeyD'] };
       if (t - mem.probe.t < 2.4) return { tag: 'keys let go', keys: [] };
       const h = document.documentElement, b = opt(want), G = window.__GLASS && window.__GLASS.glass, comp = G && G.compositor, p = mem.probe;
       mem.seen.push({ want, page: h.getAttribute('data-ba-glass'), draw: h.getAttribute('data-ba-glass-draw'), state: U.glass, drawn: U.glassDrawn, shell: U.shell ?? null, regions: U.regions, pressed: b ? b.getAttribute('aria-pressed') : null, saved: saved(), card: U.card,
         passes: comp ? (Array.isArray(comp.passes) ? comp.passes.length : comp.passes ?? null) : null, failed: comp ? !!comp.failed : null, atS: +t.toFixed(1),
-        keys: { kicks: s.kicks - p.kicks, movedM: +Math.hypot(s.x - p.x, s.z - p.z).toFixed(2), turnedDeg: +(Math.abs(Math.atan2(Math.sin(s.yaw - p.yaw), Math.cos(s.yaw - p.yaw))) * 180 / Math.PI).toFixed(1), clockS: +(s.time - p.time).toFixed(2), playS: play() !== null && p.play !== null ? +(play() - p.play).toFixed(2) : null, pauses: pauses(), focus: p.focus, overS: +(t - p.t).toFixed(2) } });
+        keys: { kicks: s.kicks - p.kicks, movedM: +Math.hypot(s.x - p.x, s.z - p.z).toFixed(2), turnedDeg: +(Math.abs(Math.atan2(Math.sin(s.yaw - p.yaw), Math.cos(s.yaw - p.yaw))) * 180 / Math.PI).toFixed(1), rollDeg: +(p.roll * 180 / Math.PI).toFixed(1), clockS: +(s.time - p.time).toFixed(2), playS: play() !== null && p.play !== null ? +(play() - p.play).toFixed(2) : null, pauses: pauses(), focus: p.focus, overS: +(t - p.t).toFixed(2) } });
       mem.k++; mem.clicked = 0; mem.since = t;
       return { tag: `${want} read`, keys: [], note: `${want}: the page says "${h.getAttribute('data-ba-glass')}", drawn by "${h.getAttribute('data-ba-glass-draw')}"` };
     }
@@ -104,13 +108,13 @@ export default {
     const check = (id, ok, text) => checks.push({ id, ok, text });
     check('menu', seen.length > 0, mem.why ? mem.why : 'Escape opened the menu and the Settings tile led to the styles');
     for (const x of seen) check(`style ${x.want}${seen.filter((y) => y.want === x.want).indexOf(x) ? ' (again)' : ''}`, x.page === x.want && x.state === x.want && x.pressed === 'true' && x.saved === x.want && !!x.draw && x.draw !== 'fallback' && x.failed !== true,
-      `the page says "${x.page}" and the state "${x.state}"; drawn by "${x.draw}"${x.draw === 'fallback' ? ' (THE STYLE\'S OWN PASS IS NOT RUNNING)' : ''}${x.passes !== null ? `, ${x.passes} passes, ${x.regions} regions` : ''}${x.failed ? ', the compositor reports FAILED' : ''}; its button pressed: ${x.pressed}; saved: ${x.saved} · behind the open menu, Space and D for ${x.keys.overS} s: ${x.keys.kicks} kicks counted, ${x.keys.turnedDeg}° turned, ${x.keys.movedM} m moved; the card ${x.keys.pauses ? 'pauses' : 'does not pause'}; the session's play clock advanced ${x.keys.playS} s (the sea's ${x.keys.clockS} s)`);
+      `the page says "${x.page}" and the state "${x.state}"; drawn by "${x.draw}"${x.draw === 'fallback' ? ' (THE STYLE\'S OWN PASS IS NOT RUNNING)' : ''}${x.passes !== null ? `, ${x.passes} passes, ${x.regions} regions` : ''}${x.failed ? ', the compositor reports FAILED' : ''}; its button pressed: ${x.pressed}; saved: ${x.saved} · behind the open menu, Space and D for ${x.keys.overS} s: ${x.keys.kicks} kicks counted, banked ${x.keys.rollDeg}°, ${x.keys.turnedDeg}° turned, ${x.keys.movedM} m moved; the card ${x.keys.pauses ? 'pauses' : 'does not pause'}; the session's play clock advanced ${x.keys.playS} s (the sea's ${x.keys.clockS} s)`);
     const reached = [...new Set(seen.map((x) => x.page))];
     check('all four', ['original', 'astra', 'enhanced', 'reference'].every((k) => seen.some((x) => x.want === k && x.page === k)), `styles reached: ${reached.join(', ') || 'none'}${(mem.missing ?? []).length ? ` · no button in this build for: ${mem.missing.join(', ')}` : ''}`);
     // Astra Reference holds the bay: nothing of the game under it, its clock still; and let go again
     const ref = seen.filter((x) => x.want === 'reference' && x.page === 'reference');
     if (ref.length) {
-      check('reference captures the keys', ref.every((x) => x.keys.kicks === 0 && x.keys.turnedDeg <= 5), ref.map((x) => `Space and D sent to ${x.keys.focus}: ${x.keys.kicks} kicks, turned ${x.keys.turnedDeg}°, ${x.keys.movedM} m moved (a glide from before is not a key)`).join(' · ') + ' (07: nothing of the game is to be done by accident under it)');
+      check('reference captures the keys', ref.every((x) => x.keys.kicks === 0 && x.keys.rollDeg <= 3), ref.map((x) => `Space and D sent to ${x.keys.focus}: ${x.keys.kicks} kicks, the dolphin banked ${x.keys.rollDeg}° at the most (a steering key banks it 51°); reported: turned ${x.keys.turnedDeg}°, moved ${x.keys.movedM} m`).join(' · ') + ' (07: nothing of the game is to be done by accident under it)');
       check('reference holds the bay', ref.every((x) => x.keys.pauses === true && x.keys.playS !== null && x.keys.playS <= 0.1), ref.map((x) => `the open card ${x.keys.pauses === true ? 'pauses' : x.keys.pauses === false ? 'does NOT pause' : 'could not be asked'}; the session's play clock advanced ${x.keys.playS} s in ${x.keys.overS} s (the sea's own clock ${x.keys.clockS} s: the water is not stopped)`).join(' · '));
       check('the bay is let go', mem.afterPlayS !== undefined && mem.afterPlayS !== null && mem.afterPlayS >= 0.6 * (mem.afterOverS ?? 2.5), mem.afterPlayS !== undefined ? `with the menu closed the session's play clock ran ${mem.afterPlayS} s in ${mem.afterOverS} s` : 'the menu was not closed, so this could not be seen');
     }
@@ -118,7 +122,7 @@ export default {
     check('bus', bus.length >= new Set(seen.map((x) => x.want)).size, `ui:glass on the bus: ${bus.join(', ') || 'none'} (${seen.length} choices made)`);
     check('saved at the end', mem.savedAtEnd === 'reference', `the saved style at the end: ${mem.savedAtEnd}${mem.closeFailed ? ' (and Escape did not close the menu)' : ''}`);
     const failed = checks.filter((c) => !c.ok);
-    const others = seen.filter((x) => x.want !== 'reference').map((x) => `${x.want}: ${x.keys.kicks} kicks, turned ${x.keys.turnedDeg}°, ${x.keys.movedM} m; the card ${x.keys.pauses ? 'pauses' : 'does not pause'}, play clock ${x.keys.playS} s`).join(' · ');
+    const others = seen.filter((x) => x.want !== 'reference').map((x) => `${x.want}: keys sent to ${x.keys.focus}: ${x.keys.kicks} kicks, banked ${x.keys.rollDeg}°, turned ${x.keys.turnedDeg}°, ${x.keys.movedM} m; the card ${x.keys.pauses ? 'pauses' : 'does not pause'}, play clock ${x.keys.playS} s`).join(' · ');
     return { started: `${mem.first.glass} (${mem.first.drawn})`, ...Object.fromEntries(checks.map((c) => [c.id, `${c.ok ? 'yes' : 'NO'}: ${c.text}`])), 'behind the other styles\' menus (reported, not judged)': others || 'none', checks,
       'how it looks': 'not judged: look at the stills (each style is in several, over the same scene)',
       verdict: (mem.missing ?? []).length && !failed.filter((c) => c.id !== 'all four' && c.id !== 'saved at the end').length && !seen.some((x) => x.want === 'reference') ? `SKIP: this build has no ${mem.missing.join(', ')} style: the four-style check cannot be made here (what it has: ${reached.join(', ')})` : failed.length ? `FAIL: ${failed.map((c) => c.id).join(', ')}` : `PASS: ${checks.length} of ${checks.length} checks` };

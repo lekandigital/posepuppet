@@ -17,7 +17,7 @@
 // of the arcade engine's world bus and of its master (window.__ARCADE.audio.driver.core: the mixer, not a
 // flag), and the audio context's state.
 // Judged: with the menu open the card pauses, the session's clock stood still and the keys neither kicked
-// nor turned the dolphin (the bay is held); the world bus went to silence within a second while the master
+// nor banked the dolphin (the bay is held; a steering key banks it 51 degrees, a shore turning it does not); the world bus went to silence within a second while the master
 // stayed up (a pause is not a mute); with the menu closed the session's clock ran again and the world bus
 // came back to what it was within a second and a half.
 // Not covered: whether silence is silence at the loudspeaker, and whether the held world sounds right when
@@ -60,6 +60,7 @@ export default {
     if (mem.stage === 'held') {
       // the world bus is read every frame while the menu is open: how soon it is silent
       const now = read(); mem.track.push([+el.toFixed(2), now.world]);
+      mem.roll = Math.max(mem.roll || 0, Math.abs(s.roll || 0));
       if (el > 1.0 && !mem.r.held1) mem.r.held1 = now;
       if (el > 3.4 && !mem.r.held2) mem.r.held2 = now;
       if (el > 3.6) go('close');
@@ -91,12 +92,12 @@ export default {
     if (mem.why) return { ...lines, verdict: `FAIL: ${mem.why}` };
     if (!h1 || !h2 || !a1 || !a) return { ...lines, verdict: 'FAIL: the run did not get through its five readings' };
     const o = mem.openAt, moved = Math.hypot(h2.x - o.x, h2.z - o.z), playHeld = h2.play !== null && h1.play !== null ? h2.play - h1.play : null, kicks = (h2.kicks ?? 0) - (o.kicks ?? 0);
-    const turned = Math.abs(Math.atan2(Math.sin(h2.yaw - o.yaw), Math.cos(h2.yaw - o.yaw))) * 180 / Math.PI;
+    const turned = Math.abs(Math.atan2(Math.sin(h2.yaw - o.yaw), Math.cos(h2.yaw - o.yaw))) * 180 / Math.PI, rollDeg = (mem.roll || 0) * 180 / Math.PI;
     const silentAt = (mem.track.find(([, w]) => w !== null && w <= 0.02) || [null])[0], backAt = (mem.back.find(([, w]) => w !== null && w >= 0.9 * b.world) || [null])[0];
     const playAfter = a.play !== null && a1.play !== null ? a.play - a1.play : null;
     const checks = [
       { id: 'the world bus was sounding before', ok: b.world > 0.05, text: `world bus ${b.world}, master ${b.master}` },
-      { id: 'the bay is held', ok: h1.pauses === true && h2.pauses === true && playHeld !== null && playHeld <= 0.1 && kicks === 0 && turned <= 5, text: `with the menu open the card ${h2.pauses ? 'pauses' : 'does NOT pause'}; the session's play clock ran ${playHeld === null ? '?' : playHeld.toFixed(2)} s in ${(h2.t - h1.t).toFixed(1)} s (the sea's own ${(h2.clock - h1.clock).toFixed(2)} s); Space and D held for two seconds counted ${kicks} kick(s) and turned the dolphin ${turned.toFixed(1)}° (it moved ${moved.toFixed(2)} m: a glide from before is not a key)` },
+      { id: 'the bay is held', ok: h1.pauses === true && h2.pauses === true && playHeld !== null && playHeld <= 0.1 && kicks === 0 && rollDeg <= 3, text: `with the menu open the card ${h2.pauses ? 'pauses' : 'does NOT pause'}; the session's play clock ran ${playHeld === null ? '?' : playHeld.toFixed(2)} s in ${(h2.t - h1.t).toFixed(1)} s (the sea's own ${(h2.clock - h1.clock).toFixed(2)} s); Space and D held for two seconds counted ${kicks} kick(s) and banked the dolphin ${rollDeg.toFixed(1)}° at the most (a steering key banks it 51°); reported: it turned ${turned.toFixed(1)}° and moved ${moved.toFixed(2)} m (a glide from before, or the shore turning it, is not a key)` },
       { id: 'the world\'s sound is held', ok: silentAt !== null && silentAt <= 1.0 && h2.world <= 0.02, text: `world bus ${b.world} → ${h1.world} a second in → ${h2.world} at the end${silentAt !== null ? `; silent ${silentAt} s after the menu was seen open` : '; never silent'}` },
       { id: 'a pause is not a mute', ok: h2.master > 0.05 && h2.hostMuted === false && Math.abs(h2.master - b.master) <= 0.05, text: `master ${b.master} → ${h2.master}; host ${h2.hostMuted ? 'MUTED' : 'not muted'}; music bus ${b.music} → ${h2.music}` },
       { id: 'the bay is let go', ok: a.pauses === false && playAfter !== null && playAfter >= 0.6 * (a.t - a1.t), text: `with the menu closed the session's play clock ran ${playAfter === null ? '?' : playAfter.toFixed(2)} s in ${(a.t - a1.t).toFixed(1)} s` },
