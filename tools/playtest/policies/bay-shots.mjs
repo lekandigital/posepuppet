@@ -27,7 +27,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const a = argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
 
-/** the cameras. Sets: wide (above water, long views), route (the first route's places), under (the old places under water), far */
+/** the cameras. Sets: wide (above water, long views), route (the first route's places), under (the old places under water), far;
+ *  and two made in the page from its own account: endings (the finishing places) and life (the animals, where they are) */
 export const SHOTS = [
   { set: 'wide', name: 'bay-from-the-float', eye: [30, 3.2, 24], at: [70, 0, 200] },
   { set: 'wide', name: 'east-head-from-the-bay', eye: [60, 2.2, 120], at: [122, 5, 214] },
@@ -119,6 +120,26 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
           here.push({ set: 'endings', name: `ending-${f.id}`, eye: [f.x - sx * 9, 1.9, f.z - sz * 9], at: [f.x + sx * 60, 4.5, f.z + sz * 60], hours: f.hours, line: f.line });
           here.push({ set: 'endings', name: `ending-${f.id}-under`, eye: [f.x - sx * 7, -2.2, f.z - sz * 7], at: [f.x + sx * 30, -3.6, f.z + sz * 30], hours: f.hours, line: f.line });
         }
+      }
+      // the animals: where they are is the page's own account (--set=life): the terns over the shoal, the shoal from
+      // under water, the frigatebirds in the nearest rising air (a build with 05), the boat far out (on a day that has
+      // one: --flags=date=YYYY-MM-DD), the humpback where she is
+      if (sets.includes('life') || sets.includes('all')) {
+        const L = await page.evaluate(() => {
+          const A = window.__ARCADE, s = A && A.state ? A.state(['bayLife', 'bayMap']) : {};
+          const whale = s.bayMap ? s.bayMap.places.find((p) => p.id === 'whale') : null;
+          return { life: s.bayLife || null, shoal: s.bayMap && s.bayMap.sites ? s.bayMap.sites.shoal || null : null, buoy: s.bayMap && s.bayMap.sites ? s.bayMap.sites.buoy || null : null, whale: whale && whale.x !== null ? whale : null };
+        });
+        about.life = L.life;
+        if (L.shoal) {
+          here.push({ set: 'life', name: 'terns-over-the-shoal', eye: [L.shoal.x - 36, 3.2, L.shoal.z + 12], at: [L.shoal.x, 9.5, L.shoal.z] });
+          here.push({ set: 'life', name: 'the-shoal-under-water', eye: [L.shoal.x - 13, -3.6, L.shoal.z + 7], at: [L.shoal.x, -4.2, L.shoal.z] });
+        }
+        const plume = L.life && L.life.plumes && L.life.plumes.length ? L.life.plumes.slice().sort((p, q) => Math.hypot(p.x - 100, p.z - 150) - Math.hypot(q.x - 100, q.z - 150))[0] : null;
+        if (plume) here.push({ set: 'life', name: 'frigatebirds-in-rising-air', eye: [plume.x - 150, 40, plume.z + 90], at: [plume.x, plume.y, plume.z] });
+        if (L.life && L.life.boat && L.buoy) here.push({ set: 'life', name: 'boat-from-the-far-buoy', eye: [L.buoy.x, 3.4, L.buoy.z + 14], at: [L.life.boat[0], 3, L.life.boat[1]] });
+        if (L.life && L.life.boat) here.push({ set: 'life', name: 'boat-near', eye: [L.life.boat[0] - 34, 4, L.life.boat[1] - 44], at: [L.life.boat[0], 3, L.life.boat[1]] });
+        if (L.whale) here.push({ set: 'life', name: 'humpback', eye: [L.whale.x - 26, Math.min(-3, L.whale.y + 4), L.whale.z - 18], at: [L.whale.x, L.whale.y, L.whale.z] });
       }
       for (const hour of hours) {
         const pass = { mood, hour: hour ?? about.hour, about, shots: [] };
