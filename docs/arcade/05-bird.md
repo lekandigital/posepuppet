@@ -1312,6 +1312,7 @@ And the last of the afternoon:
 | `qa22f-body-seated` (box, AMD) | PASS: a heliconia in 118.1 s, home in 53.8 s |
 | `qa22m-pteranodon-seated` (the Pteranodon by a seated body, Mac) | PASS: vaulted by a beat of the arms and flew the whole flight |
 | `qa22m-pteranodon-body`, `-2`, `-3` (the Pteranodon by a standing body, Mac) | **FAIL, three of three, at the landing only** (under "Remaining visible faults": it is not this week's code) |
+| `qa22f-pteranodon-body` (the same, box, AMD) | PASS: vaulted by body, climbed 23 m on beats, glided, turned 144 and 76 degrees, gained 60 m circling, crossed, flared and landed on its feet (clean, 10 m/s), left by both arms |
 
 ### The body
 
@@ -1463,8 +1464,11 @@ Added 2026-12-22, afternoon (the completion pass):
   (13.4 m/s); no file of the Pteranodon, of the flight core or of body-input has changed since;
   the seated body's flight passes; its glide, its keys and its Mouse Aim are to the number. On
   12-20, on the box, the standing flight landed on its feet in one run and the seated one did
-  not in another. Not known: why the script arrives high here. The same flight was queued on the
-  box (`qa22f-pteranodon-body`). What matters is a person's landing by body, which nobody has made.
+  not in another. **On the box, on the final code, the same flight landed on its feet**
+  (`qa22f-pteranodon-body`: PASS, clean, 10 m/s; the crossing took 82 s there and 19 s on the
+  Mac, where the circle had carried it to 122 m: it arrives higher and nearer on the Mac and
+  dives at its beach). So it is how the script's flight unfolds on that machine, not the animal.
+  What matters is a person's landing by body, which nobody has made.
 - **The read-out's Breeze row with its hint is a long strip** across the lower left of the
   picture; coming down, the monarch sits at the end of it.
 - **Through a tree's crown a leaf fills the picture** and the monarch is hidden for about half a
