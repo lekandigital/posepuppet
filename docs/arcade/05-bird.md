@@ -739,6 +739,7 @@ open ground it is the game's 7 m/s, and a monarch still cannot fly against it th
 | Active steering authority; aerodynamic response | W held asks 0.55 of the nose (`KEY_NOSE_UP`): 3.3 m/s ahead and 1.3 up, a climb that still makes way; Mouse Aim asks no more nose-up than W (an aim pointed steeply up stood it on its tail the same way, and the breeze took it backwards off the lighthouse's wall). Turning is what it was: the monarch's 185 degrees a second, its keys coming on over an eighth of a second so that a tap is a small correction. Rising ground flown into is now ground (`touchGround`): until now only a FALL onto the ground counted, and a monarch climbing at a slope steeper than its climb went on into the hill | the cruise and the turn are the species record's; the nose share is chosen |
 | Keep aiming responsive and predictable | Under Mouse Aim the monarch holds its TRACK on the aim, not its heading (`core/aim.ts`, `crabFor`): it heads into a wind across the aim far enough that where it goes is where the aim points, up to sixty degrees. In a 3 m/s crosswind it ends within a tenth of the way to one side where before it went more than half as far sideways as ahead. The hand moves the aim exactly as before; the view still looks along the aim. The drift it corrects for starts from nothing at lift-off (no swing into the wind off the perch), and when the aim comes on or a turn key is let go the aim is set to the track it is already holding, so neither moves the animal by itself. In still air the flight is the same to the millimetre | measured in kind (insects flying near the ground hold a track against a crosswind by the ground moving under them: Srygley & Dudley 2008); the sixty degrees is chosen |
 | Banking | It is not a banking animal and was not made one. It turns by turning its body (slip dies in a sixth of a second); the lean it shows in a turn is under 20 degrees in the page flights. The Pteranodon banks and is pulled round by its lift; the two are kept apart ("The two are not one animal") | measured (Jantzen & Eisner 2008), as before |
+| The keeper's house | Found in the films of the first page flights: only the tower was solid for the monarch, and coming home round the lee of the lighthouse it flew through the keeper's house (one frame of the moonlit film is the dark inside of it). The house is solid for the monarch and its camera now, as the tower is (`lighthouse.ts` `insideWalls`; the block is measured from the model file, a hand's width out from its walls and roof), and the route's player sees it and goes round its far corner | measured (the model file) |
 | The camera | Found in the first breezy page flight: for its third of a second of take-off the camera was told the monarch stood still, and the breeze had it out of the side of its own picture for 0.4 s. The camera is carried along at its speed from the moment it leaves its perch, and has a keep to either side like the ones above and below (never met in ordinary flight). Replayed through the camera, that flight's 0.40 s becomes 0.05 s | |
 
 Why this is the animal and not a convenience (the grounds, with what each is):
@@ -755,7 +756,8 @@ Why this is the animal and not a convenience (the grounds, with what each is):
 
 ### Which parts are needed
 
-Flown offline with each part left out in turn (`test/arcade/bird/bay.ts` keeps three of these):
+Flown offline with each part left out in turn (measured at `96e9075`, before the house was made
+solid; `test/arcade/bird/bay.ts` holds the three that matter at the final commit):
 
 | Left out | The breezy flights (9: haze, evening and a breezy night, three seeds each, by keys) |
 |---|---|
@@ -765,15 +767,16 @@ Flown offline with each part left out in turn (`test/arcade/bird/bay.ts` keeps t
 | the plants' shelter (which it had) | 0 of 9: the flowers cannot be settled on |
 | the lee of a bank | 9 of 9 (not needed by this route) |
 | the stoop | 9 of 9, the flower two to four seconds later (a player's comfort, and the only fast way down in rising air) |
-| W as 0.55 of the nose | 9 of 9 by keys with this player; by Mouse Aim the same limit took the flights that go round the tower a second time from 6 in 15 to 1 in 15 |
+| W as 0.55 of the nose | 9 of 9 by keys with this player; by Mouse Aim the same limit took the flights that come at the tower a second time from 6 in 15 to 1 or 2 in 15 |
 
 ### How it is flown in a breeze
 
 What the read-out says when the breeze is more than the monarch ("stronger than you: slack low
 down and behind things") is the whole method, and it is the insect's: off the rail, S held to come
-down out of the wind; low over the ground to the flowers, which stand among plants; home by the
-foot of the tower's sheltered side, up the wall in its wind shadow with the nose at the rail, and Q
-when the rail is within reach. Blown out of the shadow, down and round again. In a calm it flies
+down out of the wind; low over the ground to the flowers, which stand among plants; home round the
+keeper's house to the foot of the tower's sheltered side, up the wall in its wind shadow with the
+nose at the rail, and Q when the rail is within reach. Blown out of the shadow, down and round
+again. In a calm it flies
 straight there and straight back. `tools/playtest/policies/bird-bay-player.mjs` is that method
 written down once and flown twice: by `bird-bay.mjs` in a real page and by `test/arcade/bird/bay.ts`
 with no page. It has what a player has (where the animal is and how it heads, its height over the
@@ -784,21 +787,23 @@ way to.
 
 ### Measurements
 
-Offline (no page; five moods, three seeds each; `npx tsx test/arcade/bird/bay.ts`):
+Offline (no page; five moods, three seeds each; `npx tsx test/arcade/bird/bay.ts` at `e979020`):
 
 | Day | Breeze | By keys: flower, home | By Mouse Aim: flower, home | Furthest from the tower |
 |---|---|---|---|---|
-| calm noon, 12.6 h | 3.5 m/s | 8.0 to 8.2 s, 15 to 17 s | 9.4 to 10 s, 18 to 25 s | 16 m |
-| sunny haze, 15.2 h | 7 m/s | 12.6 to 13.2 s, 15 to 19 s | 17 to 19 s, 17 to 18 s | 19 m |
-| evening, 17.4 h | 7 m/s | 11.6 to 12.4 s, 17 to 25 s | 15 to 16 s, 18 to 21 s | 18 m |
-| moonlit, calm, 21.6 h | 3.5 m/s | 6.8 to 7.0 s, 20 to 21 s | 8.2 to 8.4 s, 21 to 22 s | 19 m |
-| moonlit, breezy (a calendar night) | 7 m/s | 11.2 to 11.8 s, 18 to 25 s | 15 to 16 s, 20 to 36 s | 18 m |
+| calm noon, 12.6 h | 3.5 m/s | 8.0 to 8.2 s, 16 to 17 s | 9.4 to 10 s, 15 to 18 s | 16 m |
+| sunny haze, 15.2 h | 7 m/s | 12.6 to 13.2 s, 21 to 24 s | 16 to 19 s, 15 to 17 s | 19 m |
+| evening, 17.4 h | 7 m/s | 11.6 to 12.4 s, 18 to 19 s | 15 to 16 s, 16 to 23 s | 18 m |
+| moonlit, calm, 21.6 h | 3.5 m/s | 6.8 to 7.0 s, 20 to 22 s | 8.2 to 8.4 s, 19 to 22 s | 19 m |
+| moonlit, breezy (a calendar night) | 7 m/s | 11.2 to 11.8 s, 21 to 24 s | 14 to 16 s, 16 to 20 s | 18 m |
 
 "Flower": from the beat that lifts it off the rail to rest on the plant flown at (the keeper's
 nearest, 10.9 m out and 8.0 m below the rail). "Home": from the beat off the flower to rest on the
-rail. Over six seeds each: 60 of 60 by keys and Mouse Aim, and 24 of 24 to the lee bed (39 m off,
-behind the knoll) and back on the breezy days. The same player on the air as it was: every breezy
-flight fails; the calm ones pass, more slowly (30 s to the flower where it is 8 now).
+rail. Over six seeds each: 60 of 60 by keys and by Mouse Aim, none of them settling on the ground on
+the way and none coming at the tower a third time; to the lee bed (39 m off, behind the knoll) and
+back on the breezy days, 6 of 6. The same player on the air as it was: every breezy flight fails
+(184 m from the tower on the sunny afternoon); the calm one reaches the flower in 30 s where it is 8
+now.
 
 In a page: PAGE_TABLE_22
 

@@ -44,6 +44,11 @@ export interface CamSpec {
    *  second: from a third of a metre behind it that is out of the side of the picture before a camera that is carried
    *  along at its SMOOTHED speed has caught up (in a page, 2026-12-22: out for 0.4 s at lift-off in the bay's breeze) */
   leashSide?: number;
+  /** …and TOWARD the camera along the view (a share of `dist`; default: none). An insect that turns hard while it is
+   *  hardly moving over the ground (a stoop begun from a flower in a breeze) comes back at a camera that is still
+   *  where it was; from half the distance the camera's own height above it puts it under the bottom of the picture
+   *  (in a page, 2026-12-22: 0.25 s) */
+  leashBack?: number;
   /** seconds: when given, the camera's distance, height and where it looks move to a new view (rest to flight, near to
    *  far) as a critically damped spring of this period: from standing still, to standing still, never past. Without
    *  it they ease exponentially over `posLag` (fastest at the first instant: on the monarch's lift-off the picture
@@ -118,6 +123,13 @@ export class ChaseCam {
         if (Math.abs(across) > L) {
           const sign = across > 0 ? 1 : -1, over = Math.abs(across) - L, go = sign * over * (1 - Math.exp(-dt * (1 + 2 * over / L) / 0.1));
           this.fx += rx * go; this.fz += rz * go;
+        }
+      }
+      if (s.leashBack !== undefined) {
+        const ax = Math.sin(this.oy), az = Math.cos(this.oy), back = -((t.x - this.fx) * ax + (t.z - this.fz) * az), L = s.leashBack * s.dist;
+        if (back > L) {
+          const over = back - L, go = over * (1 - Math.exp(-dt * (1 + 2 * over / L) / 0.1));
+          this.fx -= ax * go; this.fz -= az * go;
         }
       }
       const lag = Math.hypot(t.x - this.fx, t.y - this.fy, t.z - this.fz), leash = (s.leash ?? 0.35) * s.dist;

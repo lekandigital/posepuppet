@@ -10,7 +10,7 @@ import { r2, r3 } from './_fly';
 import { POSE_EASE_S } from '../../../src/arcade/craft/bird/butterfly/Butterfly';
 
 // the specs the two animals fly with (butterfly/Butterfly.ts and pteranodon/Pteranodon.ts camSpec(), near view, in the air)
-const MONARCH_AIR: CamSpec = { dist: 0.36, height: 0.108, lookAhead: 0.576, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, leashUp: 0.4, leashDown: 0.15, leashSide: 0.6, poseEase: 0.4, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
+const MONARCH_AIR: CamSpec = { dist: 0.36, height: 0.108, lookAhead: 0.576, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, leashUp: 0.4, leashDown: 0.15, leashSide: 0.6, leashBack: 0.2, poseEase: 0.4, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
 const MONARCH_REST: CamSpec = { dist: 0.32, height: 0.1344, lookAhead: 0.05, lookUp: 0.01, yawLag: 0.6, posLag: 0.3, bobLag: 0.2, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
 const PTERANODON_AIR: CamSpec = { dist: 9, height: 2.34, lookAhead: 7.2, lookUp: 0.4, yawLag: 0.9, posLag: 0.22, bobLag: 0.06, clear: 0.9, clearSea: 0.6, fov: 60, near: 0.1 };
 const NONE = () => -1e9;
@@ -237,5 +237,21 @@ const straight = (v: number, bob: (t: number) => number = () => 0, side: (t: num
   const A = run(MONARCH_AIR, straight(4.4, undefined, (t) => 0.012 * Math.sin(2 * Math.PI * 3 * t)), 8), B = run({ ...MONARCH_AIR, leashSide: undefined }, straight(4.4, undefined, (t) => 0.012 * Math.sin(2 * Math.PI * 3 * t)), 8);
   ok('  in steady flight with a gust\'s shiver the keep to the sides is never met: the camera is the same camera', A.every((r, i) => Math.abs(r.cx - B[i].cx) < 1e-9 && Math.abs(r.cz - B[i].cz) < 1e-9));
   void turn;
+}
+
+// ---- turning hard while hardly moving over the ground, and coming down (a stoop begun off a flower in a breeze, 2026-12-22)
+{
+  // level at 4.4 m/s; then for a second it slows to one metre a second over the ground, turns 150 degrees and sinks at 3 m/s
+  const path: Path = (t) => {
+    const u = clamp(t - 3, 0, 1), psi = u * 150 * DEG, slow = 4.4 - 3.4 * clamp((t - 2.7) / 0.3, 0, 1);
+    // (its place: where it had got to at 2.7 s, then a slow arc)
+    const z0 = 4.4 * Math.min(t, 2.7), s2 = Math.max(0, t - 2.7) * 1.0;
+    return { x: Math.sin(psi) * s2 * 0.6, y: 10 - 3 * Math.max(0, t - 3), z: z0 + Math.cos(psi) * s2 * 0.6 + 0.3 * Math.max(0, Math.min(t, 3) - 2.7), psi, vslow: slow } as never;
+  };
+  const worst = (spec: CamSpec) => Math.min(...run(spec, path, 4.2).filter((r) => r.t > 2.9).map((r) => inPicture(r)));
+  const kept = worst(MONARCH_AIR), loose = worst({ ...MONARCH_AIR, leashBack: undefined });
+  ok('turning 150 degrees in a second while hardly moving and sinking 3 m/s (harsher than the traced flight): with the keep toward the camera it is at the bottom edge of its picture at worst (within a twentieth), where without it it was four tenths under it', kept > -1.06 && loose < -1.3, { lowestKept: r2(kept), lowestWithout: r2(loose) });
+  const A = run(MONARCH_AIR, straight(4.4, (t) => 0.017 * Math.sin(2 * Math.PI * 1.5 * t)), 8), B = run({ ...MONARCH_AIR, leashBack: undefined }, straight(4.4, (t) => 0.017 * Math.sin(2 * Math.PI * 1.5 * t)), 8);
+  ok('  in steady flight with the rise and fall of its bursts that keep is never met: the camera is the same camera', A.every((r, i) => Math.abs(r.cz - B[i].cz) < 1e-9 && Math.abs(r.cy - B[i].cy) < 1e-9));
 }
 done();
