@@ -542,8 +542,11 @@ same ten: six at an angle, four said not to have been (a keyboard's taps), none 
 | `M-glance-slow-b-185915` | Moanara | **PASS** | leg A, its north face | 3.51 m/s at 78° | 14.1 m | 0.05 / 0.12 m | 0.45 m / 0.17 | 0.03 s | 0 / 0 / 0 | never |
 | `L-glance-b-190614` | original island | **PASS** | leg A, its north face | 5.1 m/s at 74° | 18 m | 0.05 / 0.1 m | 0.45 m / 0.07 | 0.03 s | 0 / 0 / 0 | 1 |
 | `M-glance-corner-b-190920` | Moanara | **PASS** | leg B, its west face | 3.29 m/s at 26° | 8.8 m | 0.05 / 0.1 m | 0.45 m / 0.16 | 4.47 s | 60 / 1 / 0 | never |
+| `L-glance-corner-lean-c-192258` | original island | **PASS** | leg B, its west face | 5.05 m/s at 42° | 2.7 m | 0.05 / 0.1 m | 0.45 m / 0.18 | 5.2 s | 0 / 0 / 0 | never |
+| `M-glance-corner-c-192621` | Moanara | **PASS** | leg B, its west face | 3.84 m/s at 18° | 10.3 m | 0.05 / 0.1 m | 0.45 m / 0.1 | 1.23 s | 0 / 0 / 0 | 1 |
+| `L-glance-lean-c-193051` | original island | **PASS** | leg A, its north face | 5.3 m/s at 27° | 19 m | 0.05 / 0.1 m | 0.45 m / 0.06 | 0.03 s | 0 / 0 / 0 | 1 |
 
-Of these 17 plays: 13 met the wall at an angle and passed, 3 said the meeting was not on the slant or missed (not judged), 1 failed.
+Of these 20 plays: 16 met the wall at an angle and passed, 3 said the meeting was not on the slant or missed (not judged), 1 failed.
 The failure is the first play of `deep-glance-fast`, and it is the route's own: it read a 0.45 m "jump" by the look's clock on a frame that came late (the simulation had moved on 0.1 s; by its own clock the excess is nil, and the same reading appears in open water). Corrected in the policy and played again.
 
 **What was there before, played again on this build:**
@@ -567,8 +570,13 @@ The failure is the first play of `deep-glance-fast`, and it is the route's own: 
 - `L-tw-tour-184125` (original island): **4 of 4**
 - `L-block-wall-fast-b-190146` (original island): **SKIP**: the first touch was at 4.5 m/s on "line up on the ruined wall" (7 or more on the straight is asked): the stone held (never inside it, least water 0.05 m), but not shown at speed; play it again
 - `M-block-wall-fast-b-190448` (Moanara): **PASS**: held against the wall for 8.5 s, first met at 7.7 m/s: never inside it (least water to stone 0.05 m), 2 touch(es), 17 correction(s)
+- `L-tour-lean-c-191309` (original island): **FAIL**: the route was not finished (at leg 9: slow turn round the temple (south)); 3 leg(s) given up: into the temple, under the roof, out of the temple; it did not pass under the temple roof
+- `M-tour-lean-c-191801` (Moanara): **PASS**: the tour in 78 s, to 23.2 m (the basin floor is 23.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `L-tour-keys-c-192759` (original island): **PASS**: the tour in 63 s, to 19.1 m (the basin floor is 19.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
 
-Three of those are not a pass, none of them the game's: `L-tour-lean-175937` (the diver's turn-away as it was for an hour that day swam it back into a hollow of the carved head; played again with the diver as it is), `L-verb-regular-181604` (five clean leaps of 2.7 to 3.6 m, stand to surface 0.95 to 1.08 s, and one cue later than the policy's 150 ms on a box at load 34: played again twice with the layer and twice with `deep=off`), and `L-block-wall-fast-b-190146` (a SKIP: the route brushed a colonnade column at 4.5 m/s before it had lined up; the approach is re-laid down the middle of the colonnade and played again).
+**Not a pass, and the build's own: `deep-tour-lean` on the original island, three plays of three** (`L-tour-lean-175937`, `L-tour-lean-c-191309`; the first with the diver's turn-away as it was for an hour, the later ones with it as it is). The standing body drifts west during its pause on the basin floor, comes against the west side of the carved stone head and stays: wedged, sent 0.9 m back along its path facing the way it came in, swimming in again (sixty times in two minutes). The same tour passed twice in the browser on 2026-12-20's build. See 8.6.
+
+Not a pass, and not the build's: `L-verb-regular-181604` (five clean leaps of 2.7 to 3.6 m, stand to surface 0.95 to 1.08 s, and one cue later than the policy's 150 ms on a box at load 34: played again twice with the layer and twice with `deep=off`), and `L-block-wall-fast-b-190146` (a SKIP: the route brushed a colonnade column at 4.5 m/s before it had lined up; the approach is re-laid down the middle of the colonnade and played again).
 
 Every figure of every play, and the plays still queued when this was written: the run folder, `evidence/browser/TABLE.md`.
 
@@ -576,6 +584,22 @@ Every figure of every play, and the plays still queued when this was written: th
 
 ### 8.6 What this does not settle
 
+- **A REGRESSION, open: the carved stone head.** In the browser the standing body's tour on the original
+  island (`deep-tour-lean`) passed twice on 2026-12-20's build and failed on today's every time it was
+  played. During its pause on the basin floor the dolphin drifts west, comes against the west side of the
+  head at (-9.7, -15.3, 148.0) heading east, and stays there for as long as the run lasts: a step ends
+  pinched, the body is held, after half a second it backs 0.9 m out along its path and is put back
+  facing the way it came in, and it swims in again. The old build's answer to the same pinch was the
+  one-step jump back, which got it out. A candidate change (back out until no part of the body is within
+  0.3 m of stone, from a 6.4 m memory, keeping the turn the player is making) is kept OUT of the branch,
+  as a patch with its measurements, in the run folder's `candidate/`: it has not been played in a
+  browser, and with it one of the sweep's ten-second checks fails in one world or the other depending
+  on one setting. Offline (`test/arcade/underwater/_statue.ts`, 54 approaches to the head from the west)
+  every body comes out on today's build and with the patch, and one of 54 never does on yesterday's: the
+  offline test does not reproduce what the browser shows. Keyboard tours and the Moanara standing-body
+  tour pass.
+- **A shove at the carved head, there before today:** against its west side at one height the push-outs
+  moved the body 0.48 m in one step (0.62 m in Moanara), on 2026-12-20's build too.
 - **Clearances are read from the same distance volumes the simulation uses**, plus the body's centre
   line against them. Near thin stone those volumes are good to about a tenth of a metre (a reading at
   the nose tip fell to 0.01 m where the nose sphere read 0.05). No check here measures the body against
