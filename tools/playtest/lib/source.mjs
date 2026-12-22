@@ -21,7 +21,8 @@
 //
 // The two layers may come from two trees: the game of one worktree played by the harness of
 // another (an owner's branch played by the lab's harness, nothing merged). Then the game tree's
-// own policies come along: every file under tools/playtest/policies/ of the game tree, and any
+// own policies come along: every file under tools/playtest/policies/ of the game tree (but not an older copy of one
+// of the harness's own that the game tree never changed), and any
 // file under tools/playtest/ that the harness tree does not have at all (a helper the policies
 // need). A file both trees have outside policies/ is the harness tree's; when the two differ it is
 // listed under `shadowed`, so a record never hides that the branch's version was not the one used.
@@ -101,7 +102,7 @@ export function manifestOf(root, { harness = null, policies = null } = {}) {
   const proot = policies ? resolve(policies) : root;
   const game = layerOf(root, LAYERS.game);
   const tools = layerOf(hroot, LAYERS.harness);
-  const overlay = [], shadowed = [];
+  const overlay = [], shadowed = [], stale = [];
   const from = Object.fromEntries(Object.keys(tools).map((p) => [p, 'harness']));
   if (hroot !== proot) {
     // a file the two trees hold differently is "shadowed" only when the GAME tree changed it since the two parted
@@ -112,6 +113,11 @@ export function manifestOf(root, { harness = null, policies = null } = {}) {
     try { const hh = gitOf(hroot); base = hh ? execFileSync('git', ['-C', proot, 'merge-base', hh.head, 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() : null; } catch { /* no common history known: every difference is listed */ }
     for (const [p, f] of Object.entries(layerOf(proot, (q) => q.startsWith('tools/playtest/')))) {
       const policy = p.startsWith('tools/playtest/policies/');
+      // A policy both trees hold differently is the GAME tree's only if the game tree changed it since the two parted. Where it
+      // did not, its copy is simply an older one of the harness's own file, and the harness's is used (2026-12-21: a lab trial
+      // tree made at one lab commit was played with a later frozen harness, and the tree's older copy of the lab's own
+      // lab-flight.mjs flew in place of the corrected one). With no common history known, the game tree's is used, as before.
+      if (policy && tools[p] && tools[p].sha !== f.sha && base && !changedSince(base, proot, p, f.sha)) { stale.push(p); continue; }
       if (policy || !tools[p]) { if (!tools[p] || tools[p].sha !== f.sha) overlay.push(p); tools[p] = f; from[p] = 'game'; }
       else if (tools[p].sha !== f.sha && changedSince(base, proot, p, f.sha)) shadowed.push(p);
     }
@@ -119,7 +125,7 @@ export function manifestOf(root, { harness = null, policies = null } = {}) {
   const pack = (files) => ({ fp: fpOf(Object.fromEntries(Object.entries(files).map(([p, f]) => [p, f.sha]))), n: Object.keys(files).length, bytes: Object.values(files).reduce((s, f) => s + f.size, 0), files: Object.fromEntries(Object.keys(files).sort().map((p) => [p, files[p].sha])) });
   const g = gitOf(root), h = hroot === root ? g : gitOf(hroot);
   const deps = sha(DEPS.map((p) => `${game[p] ? game[p].sha : 'none'}  ${p}`).join('\n')).slice(0, 16);
-  const m = { v: 2, made: new Date().toISOString(), git: g, layers: { game: { ...pack(game), from: g }, harness: { ...pack(tools), from: h, overlay: overlay.sort(), shadowed: shadowed.sort(), policiesFrom: proot === root ? null : gitOf(proot) } }, deps };
+  const m = { v: 2, made: new Date().toISOString(), git: g, layers: { game: { ...pack(game), from: g }, harness: { ...pack(tools), from: h, overlay: overlay.sort(), shadowed: shadowed.sort(), stale: stale.sort(), policiesFrom: proot === root ? null : gitOf(proot) } }, deps };
   Object.defineProperty(m, 'ship', { enumerable: false, value: { game: Object.keys(game).sort(), harness: Object.keys(tools).filter((p) => from[p] === 'harness').sort(), overlay: Object.keys(tools).filter((p) => from[p] === 'game').sort() } });
   return m;
 }
@@ -137,7 +143,7 @@ export function sourceLine(m) {
   if (!m) return 'unknown source';
   const one = (g) => (g ? `${g.branch === 'HEAD' ? 'detached' : g.branch} ${g.head.slice(0, 7)}${g.uncommitted ? ` +${g.uncommitted} uncommitted` : ''}` : 'not a git checkout');
   const H = m.layers.harness;
-  return `game ${m.layers.game.fp} (${one(m.layers.game.from ?? m.git)}) · harness ${H.fp} (${one(H.from ?? m.git)}${(H.overlay ?? []).length ? `, with ${H.overlay.length} policy files of ${H.policiesFrom ? `${H.policiesFrom.branch} ${String(H.policiesFrom.head).slice(0, 7)}` : 'the game tree'}` : ''}${(H.shadowed ?? []).length ? `; ${H.shadowed.length} harness files of the game tree NOT used` : ''})`;
+  return `game ${m.layers.game.fp} (${one(m.layers.game.from ?? m.git)}) · harness ${H.fp} (${one(H.from ?? m.git)}${(H.overlay ?? []).length ? `, with ${H.overlay.length} policy files of ${H.policiesFrom ? `${H.policiesFrom.branch} ${String(H.policiesFrom.head).slice(0, 7)}` : 'the game tree'}` : ''}${(H.stale ?? []).length ? `; ${H.stale.length} older copies there of the harness's own policies NOT used` : ''}${(H.shadowed ?? []).length ? `; ${H.shadowed.length} harness files of the game tree NOT used` : ''})`;
 }
 
 /** hash every file of a layer as it lies on disk under `root`, against a manifest: { ok, checked, missing, different } */
