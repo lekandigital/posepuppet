@@ -93,6 +93,12 @@ export const SKIM = {
   /** the wave's face under her: the sea's slope along her way at the scale of her hull (a line through the heights
    *  under her bottom's points), followed over `faceS` seconds and believed no steeper than `faceMost` */
   faceS: 0.08, faceMost: 0.14,
+  /** ...and the sea under any one point of her is believed to rise or fall no faster than that face does at her speed,
+   *  plus `seaOwn` m/s for the wave's own motion. What she is told of the sea can be late (the page's readings are a
+   *  frame or three old, and when none is near there is one height, older still, that moves in steps): flown on the
+   *  box with the readings half a second late, that one height stepped up 49 cm in a frame under her keel, which made a
+   *  kiss at 0.4 m/s into 8 of her weights and a crash. A step in what is known is not a wall of water */
+  seaOwn: 1,
   // ---- how bad a contact is
   /** the water's push, in her own weights: above `hurtFrom` her structure is hurt, by `hurtRate` of itself a second
    *  for each weight over (Arcade's share of that is its DAMAGE_RULES.impact); at `breakAt`, held for `steps` steps,
@@ -155,6 +161,8 @@ export class Skim {
   private readonly bows: number[];
   // (each point this step: where it is from her reference point, its height, the sea under it, how far along her way)
   private readonly R: Float64Array;
+  // (the sea as believed under each point at the last step; and whether there was a last step)
+  private readonly H0: Float64Array; private seaKnown = false;
   /** for the page: one per trail, drained once a frame */
   readonly trails: TrailHit[];
 
@@ -163,13 +171,13 @@ export class Skim {
     this.trails = Array.from({ length: this.hull.trails }, () => ({ on: false, x0: 0, z0: 0, x1: 0, z1: 0, y: 0, load: 0, depth: 0, steps: 0 }));
     const P = this.hull.points, zMost = Math.max(...P.map((p) => p.z));
     this.bows = P.map((p, i) => (p.z > zMost - 0.01 ? i : -1)).filter((i) => i >= 0);
-    this.R = new Float64Array(P.length * 6);
+    this.R = new Float64Array(P.length * 6); this.H0 = new Float64Array(P.length);
   }
 
   reset(): void {
     this.wet = false; this.crash = ''; this.load = 0; this.clearance = 99; this.closing = 0; this.depth = 0;
     this.wetT = 0; this.dryT = 99; this.contacts = 0; this.speedLost = 0; this.longest = 0; this.lastT = 0;
-    this.hit = 0; this.peak = 0; this.worst = 0; this.hitMost = 0; this.began = false; this.face = 0; this.faceKnown = false;
+    this.hit = 0; this.peak = 0; this.worst = 0; this.hitMost = 0; this.began = false; this.face = 0; this.faceKnown = false; this.seaKnown = false;
     this.deepSteps = 0; this.noseSteps = 0; this.overSteps = 0;
     const f = this.f; f.x = f.y = f.z = f.tx = f.ty = f.tz = 0;
     for (const t of this.trails) { t.on = false; t.load = t.depth = 0; t.steps = 0; }
@@ -202,19 +210,24 @@ export class Skim {
     const vh = Math.hypot(s.v.x, s.v.z), ihx = vh > 1 ? s.v.x / vh : Fx, ihz = vh > 1 ? s.v.z / vh : Fz;
     // ---- 1. where each point of her bottom is, and the sea under it
     let lowest = 99, top = -99, lowY = 99, sumA = 0, sumH = 0;
+    const most = (vh * K.faceMost + K.seaOwn) * h;
     for (let i = 0; i < P.length; i++) {
       const p = P[i], o = i * 6;
       const rx = Xx * p.x + Ux * p.y + Fx * p.z, ry = Xy * p.x + Uy * p.y + Fy * p.z, rz = Xz * p.x + Uz * p.y + Fz * p.z;
       const py = s.p.y + ry;
       sea.at(s.p.x + rx, s.p.z + rz, _sea);
+      // (the sea here as believed: what is known of it now, reached no faster than a wave's face can come: SKIM.seaOwn)
+      const seaH = this.seaKnown ? clamp(_sea.h, this.H0[i] - most, this.H0[i] + most) : _sea.h;
+      this.H0[i] = seaH;
       const al = rx * ihx + rz * ihz;
-      R[o] = rx; R[o + 1] = ry; R[o + 2] = rz; R[o + 3] = py; R[o + 4] = _sea.h; R[o + 5] = al;
-      sumA += al; sumH += _sea.h;
-      const c = py - _sea.h;
+      R[o] = rx; R[o + 1] = ry; R[o + 2] = rz; R[o + 3] = py; R[o + 4] = seaH; R[o + 5] = al;
+      sumA += al; sumH += seaH;
+      const c = py - seaH;
       if (c < lowest) lowest = c;
-      if (_sea.h > top) top = _sea.h;
+      if (seaH > top) top = seaH;
       if (py < lowY) lowY = py;
     }
+    this.seaKnown = true;
     // ---- 2. the wave's face at the scale of her hull: the line through those heights, along her way
     {
       const mA = sumA / P.length, mH = sumH / P.length;
@@ -306,6 +319,8 @@ export class SeaPatch implements Sea {
   readonly base = { x: 0, z: 0, h: 0, sx: 0, sz: 0 };
   /** how far a reading reaches, m; how long it is kept, s; the steepest slope believed */
   reach = 3; maxAge = 0.22; steepest = 0.5;
+  /** ...and with nothing within `reach`, readings up to this far off are used before the base, m */
+  far = 18;
   private readonly cap: number;
   private readonly X: Float64Array; private readonly Z: Float64Array; private readonly H: Float64Array;
   private readonly SX: Float64Array; private readonly SZ: Float64Array; private readonly T: Float64Array;
@@ -354,6 +369,17 @@ export class SeaPatch implements Sea {
     }
     this.used = used;
     if (w > 1e-6) { out.h = h / w; out.sx = sx / w; out.sz = sz / w; return out; }
+    // nothing within reach: the readings there are further off (a swell is tens of metres long, and they are fresher
+    // than the one height under her), the nearer the more; and with none of those either, that one height
+    const F2 = this.far * this.far;
+    for (let i = 0; i < this.cap; i++) {
+      if (this.T[i] < -1e8) continue;
+      const dx = x - this.X[i], dz = z - this.Z[i], r2 = dx * dx + dz * dz;
+      if (r2 > F2) continue;
+      const k = 1 / (r2 * r2 + 1);
+      w += k; h += k * this.H[i];
+    }
+    if (w > 1e-9) { out.h = h / w; out.sx = 0; out.sz = 0; return out; }
     const b = this.base;
     out.h = b.h; out.sx = b.sx; out.sz = b.sz;
     return out;
