@@ -24,6 +24,8 @@
 //                            listen to and for measuring; it is not a render.
 //   SOUND_SET=<json>         written into the sound's section of the game's progress document before the player
 //                            starts (a returning player's saved settings: {"voiceOn":true,"narrator":"george"})
+//   SOUND_BLOCK=<glob>       requests for these files are made to fail (`**/voice/naturalist/*.ogg`): a set that cannot
+//                            be fetched, to see the original read its cues in the game and play go on
 //   SOUND_DURING=<list>      things done by a hand on the settings WHILE A LINE IS BEING READ, each as
 //                            <line number>:<what>, comma between: `1:narrator=naturalist` (the choice changed 0.4 s
 //                            into the first line), `2:mute` (the game muted 0.5 s into the second, unmuted 3.5 s
@@ -151,6 +153,7 @@ const HOOK = ({ set, during }) => {
 const recordTo = Number(process.env.SOUND_RECORD_TO || 0) || 0;
 const set = process.env.SOUND_SET ? JSON.parse(process.env.SOUND_SET) : null;
 const during = (process.env.SOUND_DURING || '').split(',').map((x) => x.trim()).filter(Boolean);
+const block = process.env.SOUND_BLOCK || '';
 
 export default {
   ...base,
@@ -159,6 +162,7 @@ export default {
   // (the lab's adapter takes { save, audio } since 2026-12-21; an older one has ?noAudio in every URL)
   url(b, flags = '', o = {}) { return base.url(b, flags, { ...o, audio: true }).replace('?noAudio&', '?'); },
   async begin(page) {
+    if (block) await page.route(block, (r) => r.abort());
     await page.evaluate(METER, recordTo);
     if (set || during.length) await page.evaluate(HOOK, { set, during });
     await base.begin.call(this, page);
