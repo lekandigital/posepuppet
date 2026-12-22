@@ -19,7 +19,7 @@ import { WORLD } from '../../../../vendor/tidewater/src/world/WorldLayout.js';
 import { findThermals, type Thermal } from './core/air';
 import { ButterflyCraft, MODELS } from './butterfly/Butterfly';
 import { Perches, type Perch } from './butterfly/flowers';
-import { insideTower, lighthouseHome, lighthousePlaced, type Placed } from './butterfly/lighthouse';
+import { houseCorners, insideWalls, lighthouseHome, lighthousePlaced, type Placed } from './butterfly/lighthouse';
 import { Plants } from './butterfly/plants';
 import { PteranodonCraft } from './pteranodon/Pteranodon';
 import { SCALE as PTERANODON_SCALE } from './pteranodon/species';
@@ -260,7 +260,9 @@ export default defineModule({
         mouse: pointer.standIn,
         lighthouse: () => lighthousePlaced(app.additions),
         /** how far a point is inside the lighthouse's walls (0 = outside, or no lighthouse) */
-        insideTower: (x: number, y: number, z: number) => { const L = lighthousePlaced(app.additions); return L ? insideTower(L, x, y, z) : 0; },
+        insideTower: (x: number, y: number, z: number) => { const L = lighthousePlaced(app.additions); return L ? insideWalls(L, x, y, z, { x: 0, y: 0, z: 0 }) : 0; },
+        /** the keeper's house from above: its four corners in the world, `margin` metres out (a route's driver goes round it) */
+        house: (margin = 0) => { const L = lighthousePlaced(app.additions); return L ? houseCorners(L, margin) : null; },
       };
     }
   },

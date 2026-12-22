@@ -83,7 +83,7 @@ console.log('     ' + JSON.stringify(table, null, 1).replace(/\n/g, '\n     '));
   ok('the same player on the air and the manner AS THEY WERE: on a breezy day it reaches no flower (the finding of 2026-12-21: carried off, or held above the flowers by air rising faster than it can come down)', was.every((r) => !r.ok && r.toFlowerS === null), was.map((r) => `${r.mood}: ${r.fail}; ${r.furthestFromTowerM} m from the tower, ${r.highestOverRailM} m over the rail`));
   ok('  on a sunny breezy afternoon it was carried over a hundred metres off', was[0].furthestFromTowerM > 100, was[0].furthestFromTowerM);
   const calm = flyBay('noon', { seed: 7, parts: AS_IT_WAS }), now = flyBay('noon', { seed: 7 });
-  ok('  in the calm it did reach them, more slowly than it does now', calm.ok && now.ok && (calm.toFlowerS as number) > (now.toFlowerS as number), { was: calm.toFlowerS, now: now.toFlowerS });
+  ok('  in the calm it did reach them, more slowly than it does now', calm.toFlowerS !== null && now.ok && calm.toFlowerS > (now.toFlowerS as number), { was: calm.toFlowerS, now: now.toFlowerS, cameHomeThen: calm.ok });
   const noNear = flyBay('haze', { seed: 7, parts: { near: false } });
   ok('without the air near the ground as an insect meets it (the slope\'s rise at the air\'s own speed, rising air gathering with height): held up over the headland on a sunny breezy afternoon, it reaches no flower', !noNear.ok && noNear.toFlowerS === null, `${noNear.fail}; ${noNear.highestOverRailM} m over the rail`);
   const noTower = flyBay('haze', { seed: 7, parts: { tower: false } });

@@ -5,7 +5,7 @@
 //   npx tsx test/arcade/bird/lighthouse.ts
 import { readFileSync } from 'node:fs';
 import { ok, done } from '../_t';
-import { RAIL, railPerches, homeSide, lighthousePlaced, lighthouseHome, insideTower, toWorld, axisOf, type Placed } from '../../../src/arcade/craft/bird/butterfly/lighthouse';
+import { RAIL, HOUSE_BOX, railPerches, homeSide, houseCorners, lighthousePlaced, lighthouseHome, insideTower, insideWalls, toWorld, axisOf, type Placed } from '../../../src/arcade/craft/bird/butterfly/lighthouse';
 import { Perches } from '../../../src/arcade/craft/bird/butterfly/flowers';
 import { LIFT_OFF_S, CLEAR_M } from '../../../src/arcade/craft/bird/butterfly/Butterfly';
 import { flightStep } from '../../../src/arcade/craft/bird/core/flight';
@@ -144,4 +144,31 @@ const rail = railPerches(P);
   ok('  it is held outside the foot, as wide as the base (it never comes nearer the axis than 3.9 m down there)', nearest > 3.9, Math.round(nearest * 100) / 100);
   ok('  far under the tower (the foot reaches fifteen metres) and beside it, nothing is kept out', insideTower(M, ax.x, M.y - 16, ax.z) === 0 && insideTower(M, ax.x + 4.2, M.y - 1, ax.z) === 0);
 }
+// ---------------------------------------------------------------- the keeper's house is solid too (2026-12-22)
+{
+  const B = HOUSE_BOX, pts = tris.flat();
+  // the house in the model: what stands further than 4.3 m from the tower's axis below nine metres
+  const house = pts.filter((v) => Math.hypot(v[0] - RAIL.axisX, v[2] - RAIL.axisZ) > 4.3 && v[1] < 9);
+  const lo = [0, 1, 2].map((i) => Math.min(...house.map((v) => v[i]))), hi = [0, 1, 2].map((i) => Math.max(...house.map((v) => v[i])));
+  ok('the model has a keeper\'s house against the tower: a block about seven metres by six, its parapet eight and a half metres up', house.length > 300 && hi[0] - lo[0] > 6 && hi[0] - lo[0] < 7.2 && hi[2] - lo[2] > 5.5 && hi[2] - lo[2] < 6.5 && hi[1] > 8 && hi[1] < 8.6, { x: [r3(lo[0]), r3(hi[0])], z: [r3(lo[2]), r3(hi[2])], top: r3(hi[1]), vertices: house.length });
+  ok('the block the monarch is kept out of holds all of it, and stands no more than a quarter of a metre out from any wall or the roof', house.every((v) => v[0] >= B.x0 - 1e-6 && v[0] <= B.x1 + 1e-6 && v[2] >= B.z0 - 1e-6 && v[2] <= B.z1 + 1e-6 && v[1] <= B.top + 1e-6) && lo[0] - B.x0 < 0.25 && B.x1 - hi[0] < 0.25 && lo[2] - B.z0 < 0.25 && B.z1 - hi[2] < 0.25 && B.top - hi[1] < 0.25, { box: B });
+  const L: Placed = { x: 226, y: 20.855, z: 136, yaw: 0.6116, s: 1 } as Placed, out = { x: 0, y: 0, z: 0 };
+  const at = (lx: number, ly: number, lz: number) => { const w = toWorld(L, lx, ly, lz); return { ...w, d: insideWalls(L, w.x, w.y, w.z, out), n: { ...out } }; };
+  const mid = at((B.x0 + B.x1) / 2, 4, (B.z0 + B.z1) / 2);
+  ok('inside the house is inside (in the middle of it: three metres to the nearest wall)', mid.d > 2.5 && mid.d < 3.5 && insideTower(L, mid.x, mid.y, mid.z) === 0, r3(mid.d));
+  // from a little inside each wall, the way out is out through that wall, and going that far is outside
+  const probes: [string, number, number, number][] = [['its east wall', B.x1 - 0.3, 4, 0.5], ['its north wall', 4, 4, B.z0 + 0.3], ['its south wall', 4, 4, B.z1 - 0.3], ['its west wall, facing the tower', B.x0 + 0.3, 7.5, 0.5], ['its roof', 4, B.top - 0.3, 0.5]];
+  const outs = probes.map(([name, lx, ly, lz]) => { const p = at(lx, ly, lz), q = insideWalls(L, p.x + p.n.x * (p.d + 1e-3), p.y + p.n.y * (p.d + 1e-3), p.z + p.n.z * (p.d + 1e-3), { x: 0, y: 0, z: 0 }); return { name, depth: r3(p.d), up: p.n.y, after: q }; });
+  ok('from just inside each wall and the roof the way out is through it (a third of a metre), level out of a wall and up out of the roof, and going that far is outside', outs.every((o) => Math.abs(o.depth - 0.3) < 1e-6 && o.after === 0 && (o.name === 'its roof' ? o.up === 1 : o.up === 0)), outs);
+  ok('over the roof, beside the walls, and in the gap between the house and the tower it is open air', at(4, B.top + 0.1, 0.5).d === 0 && at(B.x1 + 0.2, 4, 0).d === 0 && at(4, 4, B.z1 + 0.2).d === 0 && at(B.x0 - 0.25, 7.8, 0).d === 0);
+  // the tower is what it was
+  const inTower = toWorld(L, RAIL.axisX + 1, 5, RAIL.axisZ), o2 = { x: 0, y: 0, z: 0 }, dT = insideWalls(L, inTower.x, inTower.y, inTower.z, o2), A = axisOf(L);
+  ok('inside the tower the depth is the tower\'s own and the way out is straight out from its axis, as it was', dT === insideTower(L, inTower.x, inTower.y, inTower.z) && dT > 2 && Math.abs(o2.x - (inTower.x - A.x) / Math.hypot(inTower.x - A.x, inTower.z - A.z)) < 1e-9 && o2.y === 0);
+  // nothing the monarch sits on is inside it, and the rail is well over its roof
+  const rail = railPerches(L), free = { x: 0, y: 0, z: 0 };
+  ok('every place on the rail is outside the house and five metres over its roof', rail.every((q) => insideWalls(L, q.x, q.y + 0.012, q.z, free) === 0 && q.y - (L.y + B.top) > 5), { railOverRoof: r3(rail[0].y - (L.y + B.top)) });
+  const C = houseCorners(L);
+  ok('from above it is four corners in the world, east of the tower', C.length === 4 && C.every((q) => q.x > A.x) && Math.min(...C.map((q) => Math.hypot(q.x - A.x, q.z - A.z))) > 4 && Math.max(...C.map((q) => Math.hypot(q.x - A.x, q.z - A.z))) < 13, C.map((q) => [Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10]));
+}
+
 done();

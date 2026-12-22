@@ -18,7 +18,7 @@ import { newFlight, seeded, stillAir, type AirSample, type Intent } from '../../
 import { MONARCH } from '../../../src/arcade/craft/bird/butterfly/species';
 import { Plants, type PlantRecord } from '../../../src/arcade/craft/bird/butterfly/plants';
 import { Perches, type Perch } from '../../../src/arcade/craft/bird/butterfly/flowers';
-import { axisOf, insideTower, lighthouseHome, towerShadow, type Placed } from '../../../src/arcade/craft/bird/butterfly/lighthouse';
+import { HOUSE_BOX, axisOf, houseCorners, insideWalls, lighthouseHome, towerShadow, type Placed } from '../../../src/arcade/craft/bird/butterfly/lighthouse';
 import { bankLee, nearGround } from '../../../src/arcade/craft/bird/butterfly/nearAir';
 import { manner } from '../../../src/arcade/craft/bird/butterfly/manner';
 import { CLEAR_M, KEY_NOSE_UP, LIFT_OFF_S, steadyNose, touchGround } from '../../../src/arcade/craft/bird/butterfly/Butterfly';
@@ -94,6 +94,8 @@ export interface Flown {
   furthestFromTowerM: number; highestOverRailM: number; lowestAglM: number;
   /** settled anywhere it did not mean to, times it went round the tower again, touches of the ground with wings working */
   strays: number; rounds: number; touches: number;
+  /** frames in which it was against the tower's or the house's wall */
+  wallFrames: number;
   /** its first three seconds off the rail: how far out it was, the lowest it was below the rail */
   firstOutM: number; firstDropM: number;
   marks: Record<string, unknown>; track: Sample[];
@@ -106,7 +108,7 @@ export interface Flown {
 export function flyBay(mood: string, o: { mouse?: boolean; flower?: string; seed?: number; parts?: Parts; every?: number; lag?: number; fps?: number; seconds?: number } = {}): Flown {
   const seed = o.seed ?? 7, parts = o.parts ?? {}, fps = o.fps ?? 60, dt = 1 / fps;
   const M = MOODS[mood], sample = airOf(mood, seed, parts), a = stillAir(), rand = seeded(seed), sp = MONARCH;
-  const player = bayPlayer({ home: HOME_PERCH, rail: RAIL, axis: AXIS, flowers: PERCHES.all, wind: M.wind, ground }, { mouse: !!o.mouse, flower: o.flower ?? 'nearest' });
+  const player = bayPlayer({ home: HOME_PERCH, rail: RAIL, axis: AXIS, flowers: PERCHES.all, wind: M.wind, ground, house: { corners: houseCorners(L), top: L.y + HOUSE_BOX.top * L.s } }, { mouse: !!o.mouse, flower: o.flower ?? 'nearest' });
   const F = player.F as Perch;
   const s = newFlight(HOME_PERCH.x, HOME_PERCH.y + FOOT, HOME_PERCH.z, HOME_PERCH.psi);
   let mode: 'perched' | 'takeoff' | 'air' | 'landing' = 'perched', perch: Perch | null = HOME_PERCH, on = 'lighthouse', leftPerch: Perch | null = null;
@@ -119,6 +121,7 @@ export function flyBay(mood: string, o: { mouse?: boolean; flower?: string; seed
   type Tap = { key: string; for: number } | null;
   let look = { phase: 'rest', keys: [] as string[], turn: null as Tap, nose: null as Tap, mouse: null as [number, number] | null, button: false, done: false, fail: '' };
   let turnOff = 0, noseOff = 0;
+  const wayOut = { x: 0, y: 0, z: 0 }; let walls = 0;
   let far = 0, top = -1e9, low = 1e9, touches = 0, firstOut = 0, firstDrop = 0, tLift = -1, landed: { on: string; off: number; perch: Perch } | null = null, homeSide: number | null = null;
   const groundPerch = (x: number, z: number): Perch => ({ x, y: Math.max(ground(x, z), 0), z, psi: s.psi, tilt: 0, on: 'ground', plant: 'ground', plantIndex: -1 } as unknown as Perch);
   const sit = (p: Perch) => { s.x = p.x; s.y = p.y + FOOT; s.z = p.z; s.psi = p.psi; s.vx = s.vy = s.vz = 0; s.beatsLeft = 0; };
@@ -177,8 +180,8 @@ export function flyBay(mood: string, o: { mouse?: boolean; flower?: string; seed
       if (!aim.on && it.hold > 0 && !it.fold && !held.has('KeyW') && !held.has('KeyS')) it = { ...it, pitch: steadyNose(vyS) };
       if (parts.manner !== false) it = manner(it, s, s.y - Math.max(ground(s.x, s.z), 0));
       flightStep(sp, s, it, a, dt, rand);
-      const inside = insideTower(L, s.x, s.y, s.z);
-      if (inside > 0) { let nx = s.x - AXIS.x, nz = s.z - AXIS.z; const n = Math.hypot(nx, nz) || 1; nx /= n; nz /= n; s.x += nx * inside; s.z += nz * inside; const vn = s.vx * nx + s.vz * nz; if (vn < 0) { s.vx -= vn * nx; s.vz -= vn * nz; } }
+      const inside = insideWalls(L, s.x, s.y, s.z, wayOut);
+      if (inside > 0) { walls++; s.x += wayOut.x * inside; s.y += wayOut.y * inside; s.z += wayOut.z * inside; const vn = s.vx * wayOut.x + s.vy * wayOut.y + s.vz * wayOut.z; if (vn < 0) { s.vx -= vn * wayOut.x; s.vy -= vn * wayOut.y; s.vz -= vn * wayOut.z; } }
       const g = ground(s.x, s.z), water = g <= 0, h = s.y - Math.max(g, 0);
       const land = (p: Perch, quick = 0) => { mode = 'landing'; target = p; landT = 0; landDur = quick > 0 ? quick : Math.max(0.45, Math.min(2.2, 0.45 + Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z) / 1.6)); s.beatsLeft = 0; };
       if (it.fold && aloft > LIFT_OFF_S) {
@@ -218,6 +221,6 @@ export function flyBay(mood: string, o: { mouse?: boolean; flower?: string; seed
     toFlowerS: m.landed ? r1(m.landed.t - m.lift) : null, homeS: m.home && m.lift2 !== undefined ? r1(m.home.t - m.lift2) : null, homeSide,
     landedOn: landed ? landed.on : null, landedOffM: landed ? Math.round(landed.off * 100) / 100 : null,
     furthestFromTowerM: r1(far), highestOverRailM: r1(top), lowestAglM: Math.round(low * 100) / 100,
-    strays: player.strays, rounds: player.rounds, touches, firstOutM: r1(firstOut), firstDropM: r1(firstDrop), marks: m, track,
+    strays: player.strays, rounds: player.rounds, touches, wallFrames: walls, firstOutM: r1(firstOut), firstDropM: r1(firstDrop), marks: m, track,
   };
 }

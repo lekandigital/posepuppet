@@ -38,7 +38,8 @@ export function tapFor(a) {
 /**
  * world   home {x,y,z,psi}; rail [{x,y,z}] (the eight places on the lighthouse's rail); axis {x,z} (the tower's);
  *         flowers [{x,y,z,plant,plantIndex}] (the perches there are now); wind {x,z} (the day's, at 10 m);
- *         ground(x, z) (the island's height; under 0 is sea)
+ *         ground(x, z) (the island's height; under 0 is sea); house {corners: [{x,z} x4], top} (the keeper's house
+ *         from above and the height of its roof, if there is one: it is gone round, or flown over, never through)
  * opts    mouse (Mouse Aim, else keys); flower 'nearest' (the plant nearest the rail: the default), 'lee' (the plant
  *         nearest 40 m down the wind from the tower) or 'auto' (lee in a breeze over 5 m/s); sensitivity (the aim's)
  * Returns { F, which, breezy, railAt, marks, step(b, t) }.
@@ -61,6 +62,35 @@ export function bayPlayer(world, opts = {}) {
   let phase = 'rest', t0 = null, tPhase = 0, tLast = null, mem = {}, done = false, fail = '', strays = 0, rounds = 0;
   const go = (p, t) => { marks[p] = r1(t - t0); phase = p; tPhase = t; mem = {}; };
   const bearing = (b, x, z) => Math.atan2(x - b.x, z - b.z);
+
+  // ---- the keeper's house: seen, and gone round
+  const HOUSE = world.house && world.house.corners && world.house.corners.length >= 3 ? world.house : null;
+  const hc = HOUSE ? { x: HOUSE.corners.reduce((a, q) => a + q.x, 0) / HOUSE.corners.length, z: HOUSE.corners.reduce((a, q) => a + q.z, 0) / HOUSE.corners.length } : null;
+  /** its outline pushed out by `m` metres (from its middle: near enough for a block) */
+  const grown = (m) => HOUSE.corners.map((q) => { const dx = q.x - hc.x, dz = q.z - hc.z, n = Math.hypot(dx, dz) || 1; return { x: q.x + (dx / n) * m, z: q.z + (dz / n) * m }; });
+  const wall = HOUSE ? grown(0.7) : null, wide = HOUSE ? grown(2.2) : null;
+  const crosses = (ax, az, bx, bz, poly) => {
+    const side = (px, pz, qx, qz, rx, rz) => (qx - px) * (rz - pz) - (qz - pz) * (rx - px);
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length];
+      const d1 = side(ax, az, bx, bz, p.x, p.z), d2 = side(ax, az, bx, bz, q.x, q.z), d3 = side(p.x, p.z, q.x, q.z, ax, az), d4 = side(p.x, p.z, q.x, q.z, bx, bz);
+      if (d1 * d2 < 0 && d3 * d4 < 0) return true;
+    }
+    return false;
+  };
+  /** the place to fly at for P: P itself, or, with the house in the way and the monarch not over its roof, the corner
+   *  of the house to go round (the one that makes the shorter way; never the corner that is against the tower) */
+  const round = (b, P) => {
+    if (!HOUSE || b.y > HOUSE.top + 0.8 || !crosses(b.x, b.z, P.x, P.z, wall)) return P;
+    let best = null;
+    for (const c of wide) {
+      if (Math.hypot(c.x - AX.x, c.z - AX.z) < 6.5) continue;                       // (against the tower: no way through)
+      if (crosses(b.x, b.z, c.x, c.z, wall)) continue;                               // (not to be seen from here)
+      const len = Math.hypot(c.x - b.x, c.z - b.z) + Math.hypot(P.x - c.x, P.z - c.z) + (crosses(c.x, c.z, P.x, P.z, wall) ? 8 : 0);
+      if (!best || len < best.len) best = { c, len };
+    }
+    return best ? { x: best.c.x, y: P.y, z: best.c.z } : P;
+  };
   /** the height that is "low" where it is: under a metre over the ground here and the ground it is about to be over
    *  (a bank ahead is seen coming) */
   const lowAt = (b) => { const fx = Math.sin(b.psi), fz = Math.cos(b.psi); return Math.max(g0(b.x, b.z), g0(b.x + fx * 2, b.z + fz * 2), g0(b.x + fx * 4, b.z + fz * 4)) + 0.9; };
@@ -104,7 +134,7 @@ export function bayPlayer(world, opts = {}) {
     else if (Math.min(b.agl, b.y - (lowAt(b) - 0.9)) < 0.9 + 0.5 * Math.max(-(b.vy || 0), 0)) pitch = Math.max(pitch, -0.15);
     return { keys: [], button: true, mouse: lay(b, dtLook, straight ? (b.aim ? b.aim.yaw : b.psi) : bearing(b, P.x, P.z), pitch) };
   };
-  const to = (b, dtLook, P, band, straight) => (byMouse ? aimTo(b, dtLook, P, straight) : keysTo(b, P, band, straight));
+  const to = (b, dtLook, P0, band, straight) => { const P = straight ? P0 : round(b, P0); return byMouse ? aimTo(b, dtLook, P, straight) : keysTo(b, P, band, straight); };
   /** wings in, nose at it */
   const settle = (b, dtLook, P) => (byMouse
     ? { keys: ['KeyQ'], button: false, mouse: lay(b, dtLook, bearing(b, P.x, P.z), Math.atan2(P.y - b.y, Math.max(Math.hypot(P.x - b.x, P.z - b.z), 0.6))) }

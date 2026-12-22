@@ -25,7 +25,7 @@ import type { CamSpec } from '../shared/camera';
 import type { RestState } from '../shared/events';
 import { FlyingAnimal, type AnimalHost, type Home, type Model } from '../shared/FlyingAnimal';
 import type { Perch, Perches } from './flowers';
-import { axisOf, insideTower, towerShadow, type Placed } from './lighthouse';
+import { insideWalls, towerShadow, type Placed } from './lighthouse';
 import { manner } from './manner';
 import { bankLee, nearGround } from './nearAir';
 import type { Plants } from './plants';
@@ -367,28 +367,26 @@ export class ButterflyCraft extends FlyingAnimal {
   }
   private vyS = 0;
 
-  /** the lighthouse's stonework and lantern: it does not fly through them (nothing else in the game is changed:
-   *  the lighthouse stays non-solid for everything but the animal that lives on it) */
+  /** the lighthouse's stonework and lantern, and the keeper's house: it does not fly through them (nothing else in the
+   *  game is changed: the lighthouse stays non-solid for everything but the animal that lives on it). Put outside the
+   *  wall, what it had of speed into the wall is gone: it goes along it */
   private keepOutOfTower(): void {
-    const L = this.lighthouse, s = this.s;
+    const L = this.lighthouse, s = this.s, n = this.wayOut;
     if (!L) return;
-    const inside = insideTower(L, s.x, s.y, s.z);
+    const inside = insideWalls(L, s.x, s.y, s.z, n);
     if (inside <= 0) return;
-    const { x: ax, z: az } = axisOf(L);
-    let nx = s.x - ax, nz = s.z - az; const n = Math.hypot(nx, nz) || 1; nx /= n; nz /= n;
-    s.x += nx * inside; s.z += nz * inside;
-    const vn = s.vx * nx + s.vz * nz;
-    if (vn < 0) { s.vx -= vn * nx; s.vz -= vn * nz; }
+    s.x += n.x * inside; s.y += n.y * inside; s.z += n.z * inside;
+    const vn = s.vx * n.x + s.vy * n.y + s.vz * n.z;
+    if (vn < 0) { s.vx -= vn * n.x; s.vy -= vn * n.y; s.vz -= vn * n.z; }
   }
+  private readonly wayOut = { x: 0, y: 0, z: 0 };
 
   protected clearCamera(): void {
-    const L = this.lighthouse, c = this.cam;
+    const L = this.lighthouse, c = this.cam, n = this.wayOut;
     if (!L) return;
-    const inside = insideTower(L, c.x, c.y, c.z);
+    const inside = insideWalls(L, c.x, c.y, c.z, n);
     if (inside <= 0) return;
-    const { x: ax, z: az } = axisOf(L);
-    let nx = c.x - ax, nz = c.z - az; const n = Math.hypot(nx, nz) || 1; nx /= n; nz /= n;
-    c.x += nx * (inside + 0.02); c.z += nz * (inside + 0.02);
+    c.x += n.x * (inside + 0.02); c.y += n.y * (inside + 0.02); c.z += n.z * (inside + 0.02);
   }
 
   private groundPerch(x: number, z: number): Perch {

@@ -112,6 +112,7 @@ try {
       bayFlowers: fl ? { heliconias: P(fl.heliconias), strelitzias: P(fl.strelitzias) } : null,
       ownFlowers: { heliconias: (app.vegetation.records.heliconias || []).filter((r) => !r.bay).length, strelitzias: (app.vegetation.records.strelitzias || []).filter((r) => !r.bay).length },
       wind: { x: A.fleet.ctx.wind.x, z: A.fleet.ctx.wind.z }, bay,
+      house: B.house && L ? { corners: B.house(0), top: L.y + 8.5 * (L.s || 1) } : null,
       settings: { ...B.settings }, hasMouse: !!B.mouse,
     };
   });
@@ -186,7 +187,7 @@ try {
       if (spent < 90) await page.waitForTimeout(90 - spent);
     }
   };
-  const playerWorld = { home: H, rail: world.rail, axis: AX, flowers: world.perches, wind: world.wind, ground };
+  const playerWorld = { home: H, rail: world.rail, axis: AX, flowers: world.perches, wind: world.wind, ground, house: world.house };
 
   if (plan === 'route' || plan === 'route-mouse') {
     const player = bayPlayer(playerWorld, { mouse: byMouse, flower, sensitivity: world.settings.aimSensitivity ?? 1 });
@@ -262,7 +263,7 @@ try {
   writeFileSync(`${out}/trace.json`, JSON.stringify(T));
   const C = Object.fromEntries(T.columns.map((c, i) => [c, i])), rows = T.rows, AIR = T.modes.indexOf('air'), TAKE = T.modes.indexOf('takeoff');
   const inside = await page.evaluate((pts) => pts.map(([x, y, z]) => window.__BIRD.insideTower(x, y, z)), rows.filter((_, i) => i % 3 === 0).flatMap((x) => [[x[C.x], x[C.y], x[C.z]], [x[C.camX], x[C.camY], x[C.camZ]]]));
-  ok('neither the monarch nor the camera was ever inside the lighthouse\'s walls (by a millimetre or more)', Math.max(0, ...inside) < 0.001, { deepestMm: Math.round(Math.max(0, ...inside) * 1e6) / 1e3, samples: inside.length });
+  ok('neither the monarch nor the camera was ever inside the lighthouse\'s walls or the keeper\'s house (by a millimetre or more)', Math.max(0, ...inside) < 0.001, { deepestMm: Math.round(Math.max(0, ...inside) * 1e6) / 1e3, samples: inside.length });
   let stepA = 0, stepC = 0, dtMax = 0, n = 0, fpsDt = 0, under = 0;
   const flying = (mo) => mo === AIR || mo === TAKE;
   for (let i = 1; i < rows.length; i++) {

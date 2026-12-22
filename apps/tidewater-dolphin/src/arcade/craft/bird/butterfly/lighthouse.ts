@@ -141,6 +141,47 @@ export function insideTower(p: Placed, x: number, y: number, z: number): number 
   return r < wall ? (wall - r) * p.s : 0;
 }
 
+/** The keeper's house, in the model's frame: a block against the tower's +x side. Measured from the model file (its
+ *  walls at x 0.65 and 7.23, z −2.67 and 2.99; the top of its parapet at 8.40), with a hand's width added. Until
+ *  2026-12-22 only the tower was solid for the monarch: coming home round the lee of the lighthouse in the bay it flew
+ *  through the house, and the camera showed the dark inside of it. */
+export const HOUSE_BOX = { x0: 0.55, x1: 7.33, z0: -2.95, z1: 3.21, top: 8.5 };
+
+/** the house's four corners on the ground, in the world (for anything that has to go round it) */
+export function houseCorners(p: Placed, margin = 0): { x: number; z: number }[] {
+  const B = HOUSE_BOX, m = margin / p.s;
+  return [[B.x0 - m, B.z0 - m], [B.x1 + m, B.z0 - m], [B.x1 + m, B.z1 + m], [B.x0 - m, B.z1 + m]].map(([lx, lz]) => { const w = toWorld(p, lx, 0, lz); return { x: w.x, z: w.z }; });
+}
+
+/**
+ * How far a point is inside the lighthouse's stonework, its lantern or the keeper's house (m; 0 = outside), and into
+ * `out` the way out of it: a unit vector in the world (level out of a wall, up out of the house's roof). For keeping
+ * the monarch's flight and its camera out of all of it.
+ */
+export function insideWalls(p: Placed, x: number, y: number, z: number, out: { x: number; y: number; z: number }): number {
+  const tower = insideTower(p, x, y, z);
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+  const dx = (x - p.x) / p.s, dz = (z - p.z) / p.s, ly = (y - p.y) / p.s;
+  const lx = dx * c - dz * s, lz = dx * s + dz * c, B = HOUSE_BOX;
+  let house = 0, k = -1;
+  if (lx > B.x0 && lx < B.x1 && lz > B.z0 && lz < B.z1 && ly > -FOOT_M && ly < B.top) {
+    // the nearest way out: a wall, or the roof (its west wall faces the tower: out of it is into the gap between them)
+    const d = [lx - B.x0, B.x1 - lx, lz - B.z0, B.z1 - lz, B.top - ly];
+    k = 0; for (let i = 1; i < 5; i++) if (d[i] < d[k]) k = i;
+    house = d[k] * p.s;
+  }
+  if (tower <= 0 && house <= 0) { out.x = 0; out.y = 0; out.z = 0; return 0; }
+  if (tower >= house) {
+    const a = axisOf(p); let nx = x - a.x, nz = z - a.z; const n = Math.hypot(nx, nz) || 1;
+    out.x = nx / n; out.y = 0; out.z = nz / n;
+    return tower;
+  }
+  const nx = k === 0 ? -1 : k === 1 ? 1 : 0, nz = k === 2 ? -1 : k === 3 ? 1 : 0;
+  // (out of the model's frame: the inverse of the turn above)
+  out.x = nx * c + nz * s; out.y = k === 4 ? 1 : 0; out.z = -nx * s + nz * c;
+  return house;
+}
+
 // ------------------------------------------------------------------ the wind round it
 
 /** The keeper's house, as a drum in the model's frame: where its middle is, how wide, how tall (read off the model's
