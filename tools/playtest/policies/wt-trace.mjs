@@ -619,11 +619,13 @@ function program(H, cfg) {
           tapper(rollKeys, ((bankWant - a.phi) * 0.7 - a.pRate * 0.15) / 1.6);
         }
       };
-      /** the stick flown for `seconds` or until `stop`: to a height over the water (`metres`), or at a vertical speed (`vy`), wings at `bank` */
+      /** the stick flown for `seconds` or until `stop`: to a height over the water (`metres`), at a vertical speed (`vy`), or
+       *  brought DOWN (`down`, m/s: that sink near the water, and faster the higher she is, to three metres a second: a
+       *  touch by the stick throws her up, and a hand brings her back at more than a crawl), wings at `bank` */
       const stick = function* (o, seconds, stop) {
         const end = W2.t + seconds;
         while (W2.t < end) {
-          lever(); stickFrame(o.metres !== undefined ? Math.max(-3, Math.min(3, (o.metres - clr()) * 0.6)) : o.vy ?? 0, o.bank ?? 0, o.push ?? 0);
+          lever(); stickFrame(o.metres !== undefined ? Math.max(-3, Math.min(3, (o.metres - clr()) * 0.6)) : o.down !== undefined ? -Math.min(3, o.down + 0.5 * Math.max(clr() - 1.5, 0)) : o.vy ?? 0, o.bank ?? 0, o.push ?? 0);
           watch();
           if (stop && stop()) return true;
           if (!flying()) return false;
@@ -681,7 +683,7 @@ function program(H, cfg) {
         phase('shallow:down'); const touched = yield* stick({ vy: -0.6 }, 30, () => wetNow() || st().c.mode === 'water'); const dn = close();
         ask('brought down at about half a metre a second by the stick: her hull touches the water', touched && !!dn.first, { afterS: dn.seconds, first: dn.first, lowestM: dn.lowestM, events: dn.events });
         yield* H.still('first-touch');
-        phase('shallow:held'); yield* stick({ vy: -0.3 }, 6); const hd = close();
+        phase('shallow:held'); yield* stick({ down: 0.3 }, 6); const hd = close();
         ask('...and kept coming down gently for six seconds she is in the water again and again (or stays in it), still flying, with no arrival counted', hd.wetS > 0.15 && flying() && !hd.events.some((e) => e.startsWith('craft:')), { contacts: hd.contacts, wetS: hd.wetS, pushMostW: hd.pushMostW, deepestCm: hd.deepestCm, gMost: hd.gMost, lostToWaterKmh: hd.lostToWaterKmh, wakeFedFrames: hd.wakeFedFrames, events: hd.events, damage: hd.damage });
         yield* H.still('held-on-the-water');
         phase('away'); let dryAt = -1, upAt = -1; const tA = W2.t;
@@ -693,7 +695,7 @@ function program(H, cfg) {
         // (a stick's touch is a bounce: nothing holds her path for her, and she comes off the water climbing. So she is brought
         // back down from a metre and a half, and given sixteen seconds of it)
         phase('waves:down'); yield* stick({ metres: 1.5 }, 12, () => Math.abs(clr() - 1.5) < 0.5); close();
-        phase('waves'); yield* stick({ vy: -0.5 }, 16); const wv = close();
+        phase('waves'); yield* stick({ down: 0.5 }, 16); const wv = close();
         ask('repeated contact with the waves: sixteen seconds of being brought down again each time she comes off, she touches more than once and flies on', wv.contacts >= 2 && flying(), { contacts: wv.contacts, wetS: wv.wetS, metMostMs: wv.metMostMs, pushMostW: wv.pushMostW, deepestCm: wv.deepestCm, gMost: wv.gMost, damage: wv.damage, events: wv.events });
         if (flying()) {
           // ---- a small bank, held by the hand as she is brought down: a wing-tip float of the M.33 is in the water at under nine degrees
