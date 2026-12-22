@@ -143,6 +143,10 @@ function program(H, cfg) {
     if (A.fleet.active) A.fleet.leave(true);
     A.fleet.board(plane);
     yield* H.wait(1.2);
+    // (aboard, or tried again: on a busy machine the page was once not ready to be boarded this soon, the script went on
+    // as a dolphin, and six runs "never cast off". A second of game time is a few hundredths of a second of the machine's)
+    for (let i = 0; i < 1500 && !(A.fleet.active && A.fleet.active.id === plane); i++) { if (i % 60 === 0) { if (A.fleet.active) A.fleet.leave(true); A.fleet.board(plane); } yield; }
+    if (!(A.fleet.active && A.fleet.active.id === plane)) throw new Error('never got aboard the ' + plane);
     F.trace.start();
     H.mark('aboard');
     yield* H.still('aboard');
@@ -201,7 +205,9 @@ function program(H, cfg) {
         yield* ring(1, 8, () => clr() < 1.6); yield* ring((0.35 / Math.max(fl.air.V, 20)) / DEG, 8, () => clr() < 0.5);
         snap('near-miss:down'); yield* ring(0, 1.8); yield* H.still(name + '-near-miss'); yield* ring(0, 1.8); snap('near-miss:held');
         // a brief graze: eased down until she touches, and the ring lifted at once
-        const g = yield* ring((0.5 / Math.max(fl.air.V, 20)) / DEG, 9, wetNow);
+        // (given until she touches, up to twenty-five seconds: at half a metre a second from three and a half metres up over a
+        // swell, nine seconds ran out with her still coming down, and since 2026-12-22 a graze that never touches fails the run)
+        const g = yield* ring((0.5 / Math.max(fl.air.V, 20)) / DEG, 25, wetNow);
         snap(g ? 'graze:touch' : 'graze:none'); yield* ring(-1.5, 0.12); yield* H.still(name + '-graze'); yield* ring(-1.5, 2.2); snap('graze:away');
         // a longer brush: level again, a degree under, three seconds on the water, and away
         yield* ring(0, 1.5);
@@ -463,6 +469,8 @@ function program(H, cfg) {
       const level = () => { const v = Math.max(fl.air.V, 20); return core.A.W / (0.5 * 1.225 * v * v * core.a.wingArea * core.A.clAlpha) / DEG - 2; };
       const bus = () => (A.state(['bus']).bus || []).map((e) => e.type + (e.data && e.data.what ? ':' + e.data.what : '') + (e.type === 'flight:skim' ? (e.data.on ? ':on' : ':off') : '')).filter((e) => /^(craft:(alight|takeoff|mishap)|flight:skim)/.test(e));
       const arrivals = () => bus().filter((e) => !e.startsWith('flight:skim'));
+      /** what 04 has counted since a phase began (its own counters: the bus keeps only its last few events, and a run of skims fills it) */
+      const since = (s0) => { const s1 = core.stats, out = []; if (s1.flights > s0.flights) out.push('craft:takeoff'); if (s1.alightings > s0.alightings) out.push('craft:alight'); if (s1.firm > s0.firm) out.push('craft:alight:hard'); if (s1.mishaps > s0.mishaps) out.push('craft:mishap'); return out; };
       const ask = (name, ok, detail) => { R.asserts.push({ name, ok: !!ok, detail }); H.say((ok ? 'ok   ' : 'FAIL ') + name); };
       let wKey = false, sKey = false, lev = cfg.throttle || 'hold', speed = kmhWant, Ph = null;
       const keys = (w, s2) => { if (w !== wKey) { wKey = w; H.key('KeyW', w); } if (s2 !== sKey) { sKey = s2; H.key('KeyS', s2); } };
@@ -482,11 +490,11 @@ function program(H, cfg) {
         if (fl.clear < Ph.clearLeast) Ph.clearLeast = fl.clear;
         const sk = st().f.skim; if (sk && sk.wake) Ph.wakeFrames++;
       };
-      const phase = (name) => { Ph = { name, t0: W2.t, frames: 0, wetFrames: 0, first: null, lowestM: 99, pushMostW: 0, deepestM: 0, metMostMs: 0, gMost: 0, sinkMostMs: -99, assistFrames: 0, assistMost: 0, openLeast: 1, clearLeast: 1, wakeFrames: 0, c0: K.contacts, d0: fl.damage.airframe, v0: V(), thr0: fl.cmd.throttle, e0: arrivals().length }; H.mark('water:' + name); return Ph; };
+      const phase = (name) => { Ph = { name, t0: W2.t, frames: 0, wetFrames: 0, first: null, lowestM: 99, pushMostW: 0, deepestM: 0, metMostMs: 0, gMost: 0, sinkMostMs: -99, assistFrames: 0, assistMost: 0, openLeast: 1, clearLeast: 1, wakeFrames: 0, c0: K.contacts, d0: fl.damage.airframe, v0: V(), thr0: fl.cmd.throttle, s0: { ...core.stats } }; H.mark('water:' + name); return Ph; };
       const close = () => {
         const p = Ph; Ph = null; if (!p) return null;
         const out = { name: p.name, seconds: r2(W2.t - p.t0), kmh: [r2(p.v0, 1), r2(V(), 1)], throttle: [r2(p.thr0), r2(fl.cmd.throttle)], lowestM: r2(p.lowestM, 3), contacts: Math.max(K.contacts - p.c0, p.first ? 1 : 0), wetS: r2(p.wetFrames * dtMean()), first: p.first, metMostMs: r2(p.metMostMs), pushMostW: r2(p.pushMostW), deepestCm: r2(p.deepestM * 100, 1), gMost: r2(p.gMost), sinkMostMs: r2(p.sinkMostMs),
-          assistance: { framesLimiting: p.assistFrames, shareMost: r2(p.assistMost), heldOffMost: r2(1 - p.openLeast), openWaterLeast: r2(p.clearLeast) }, wakeFedFrames: p.wakeFrames, damage: [r2(p.d0), r2(fl.damage.airframe)], lostToWaterKmh: r2(K.speedLost * 3.6), mode: st().c.mode, wreck: !!st().c.wreck, events: arrivals().slice(p.e0) };
+          assistance: { framesLimiting: p.assistFrames, shareMost: r2(p.assistMost), heldOffMost: r2(1 - p.openLeast), openWaterLeast: r2(p.clearLeast) }, wakeFedFrames: p.wakeFrames, damage: [r2(p.d0), r2(fl.damage.airframe)], lostToWaterKmh: r2(K.speedLost * 3.6), mode: st().c.mode, wreck: !!st().c.wreck, events: since(p.s0) };
         R.phases.push(out); return out;
       };
       const dtMean = () => (W2.i > 0 ? W2.t / W2.i : 1 / 60);
@@ -517,6 +525,15 @@ function program(H, cfg) {
       const slow = kmhWant < 1.45 * stallK;
       phase('settle'); tSet = W2.t; yield* settle(variant === 'dive' ? 70 : 12, kmhWant, modeIn); close();
       if (!flying()) { ask('she is flying, low and at her speed, before anything is tried', false, { mode: st().c.mode }); keys(false, false); return 'water'; }
+      // (--seaAfter: the sea is changed once she is up, by the page's own button. She cannot cast off from her float in a
+      // storm, and nobody would: the take-off is made on the sea the page came up with, the meeting on the one asked for)
+      if (cfg.seaAfter) {
+        const el = [...document.querySelectorAll('button, [role=button], .preset, li, div')].find((e) => e.children.length <= 2 && (e.textContent || '').trim().toLowerCase() === String(cfg.seaAfter).toLowerCase());
+        const before = window.__app.fft && window.__app.fft.local ? window.__app.fft.local.windSpeed : null; if (el) el.click();
+        phase('sea-change'); yield* hold(12, 14); close();
+        R.setup.seaAfter = { asked: cfg.seaAfter, found: !!el, windBefore: before, windAfter: window.__app.fft && window.__app.fft.local ? window.__app.fft.local.windSpeed : null };
+        ask(`the sea was changed to ${cfg.seaAfter} once she was up`, !!el && R.setup.seaAfter.windAfter !== before, R.setup.seaAfter);
+      }
       yield* H.still('settled');
 
       if (variant === 'graze' || variant === 'destroy') {
@@ -536,7 +553,8 @@ function program(H, cfg) {
         yield* H.still('first-touch');
         if (slow) {
           phase('alighted'); yield* H.wait(2.5); const al = close();
-          ask('...and it is an alighting 04 does not call hard, with no mishap', al.events.some((e) => e.startsWith('craft:alight')) && !al.events.some((e) => e.includes('mishap')) && fl.damage.airframe === 0, { events: al.events, kmh: al.kmh, damage: al.damage });
+          const ev = dn.events.concat(al.events);
+          ask('...and it is an alighting 04 does not call hard, with no mishap', ev.includes('craft:alight') && !ev.includes('craft:alight:hard') && !ev.includes('craft:mishap') && fl.damage.airframe === 0, { events: ev, kmhAtTheWater: dn.kmh[1], sinkMostMs: dn.sinkMostMs, damage: al.damage });
           yield* H.film('chase', false); keys(false, false); return 'water';
         }
         phase('shallow:held'); yield* ring(2, 6); const hd = close();
@@ -742,7 +760,7 @@ try {
   if (wantPicture && process.env.FLY_MIRROR) note('mirror: ' + JSON.stringify(await page.evaluate(installMirror, { fps: 30 })));
 
   const filmFps = Number(opt('filmFps') || 30);
-  await page.evaluate(`(${installDriver.toString()})({ cadence: ${JSON.stringify(cadence)}, real: ${real}, plane: ${JSON.stringify(plane)}, piece: ${JSON.stringify(piece)}, variant: ${JSON.stringify(variant)}, stills: ${stills}, film: ${JSON.stringify(filmOf)}, filmFps: ${filmFps}, preset: ${JSON.stringify(preset)}, kmh: ${JSON.stringify(String(opt('kmh') || '200,280').split(',').map(Number))}, throttle: ${JSON.stringify(opt('throttle') || '')}, near: ${JSON.stringify(opt('near') || '')}, seas: ${JSON.stringify(opt('seas') ? String(opt('seas')).split(',') : [])}, fx: ${JSON.stringify(opt('fx') ? String(opt('fx')).split('|').map((x) => JSON.parse(x)) : [])}, program: ${program.toString()} })`);
+  await page.evaluate(`(${installDriver.toString()})({ cadence: ${JSON.stringify(cadence)}, real: ${real}, plane: ${JSON.stringify(plane)}, piece: ${JSON.stringify(piece)}, variant: ${JSON.stringify(variant)}, stills: ${stills}, film: ${JSON.stringify(filmOf)}, filmFps: ${filmFps}, preset: ${JSON.stringify(preset)}, kmh: ${JSON.stringify(String(opt('kmh') || '200,280').split(',').map(Number))}, throttle: ${JSON.stringify(opt('throttle') || '')}, near: ${JSON.stringify(opt('near') || '')}, seaAfter: ${JSON.stringify(opt('seaAfter') || '')}, seas: ${JSON.stringify(opt('seas') ? String(opt('seas')).split(',') : [])}, fx: ${JSON.stringify(opt('fx') ? String(opt('fx')).split('|').map((x) => JSON.parse(x)) : [])}, program: ${program.toString()} })`);
 
   let shots = 0;
   const grab = async () => { if (process.env.FLY_MIRROR) await page.evaluate(mirrorFresh); return page.screenshot({ type: 'jpeg', quality: 86 }); };
@@ -779,6 +797,10 @@ try {
   const hard = !!(s.f && s.f.damage && (s.f.damage.airframe > 0 || s.f.damage.engine > 0));
   result = { ...result, ok: errors.length === 0 && !hard, ended: D.result, gameSeconds: Math.round(D.t * 10) / 10, frames: D.i, end: { mode: s.c && s.c.mode, phase: s.c && s.c.phase, kmh: s.c && s.c.kmh, height: s.c && s.c.height }, arrival: D.result === 'landed' ? { hard, firmCountedBy04: s.c && s.c.stats ? s.c.stats.firm : null } : null,
     mishaps: s.bus.filter((e) => e.includes('mishap')).length, summary: sum, films, stills: shots, log: D.log, errors, missing, notes };
+  // (the skim piece, with the rule in: a pass in which she was brought down for a graze or a brush and never touched the
+  // water is a FAILURE. Until 2026-12-22 `brush:none` was only written down, and the 200 km/h brush that never touched
+  // in seven runs passed every time)
+  if (result.skim && result.skim.skimOn) { const none = result.skim.passes.flatMap((P) => P.rows.filter((x) => /^(graze|brush):none$/.test(x.what)).map((x) => `${P.name} ${x.what}`)); if (none.length) { result.ok = false; result.failed = none; } }
   // (the water piece passes by its own assertions and by nothing else: damage and a mishap are what some of its runs are for,
   // and a run in which she never touched the water has failed)
   if (result.water) { const bad = result.water.asserts.filter((x) => !x.ok); result.ok = errors.length === 0 && result.water.asserts.length > 1 && bad.length === 0; result.failed = bad.map((x) => x.name); }
