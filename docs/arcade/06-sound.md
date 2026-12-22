@@ -571,9 +571,12 @@ The swell line is said when the surge falls a tier inside an event. In eight out
 
 New and returning players in a real browser, the set that fails to load, pause and mute by 09's own checks: 14.5.
 
-### 14.5 Runs that were still queued when this was first written
+### 14.5 The rest of the trial (added as the runs came in: the box's two play slots are shared, and one was held idle by another session's check from 12:04)
 
-(the box's two play slots are shared with 05, 07 and 18; results are added below as they came in)
+| Run | What it showed |
+|---|---|
+| **New and returning players** (`make/harness/narrator-returning.mjs`, a real browser, the game's sound on, no probe; 12:52; 11 of 11) | **Before the first click: no audio context, no driver, the sound's phase "waiting", and the state block already lists the narrators the build has whole sets for, with `narration` beside it (ids, a name for each, who will read, off).** After the click the arcade's sound runs in Tidewater's one context, narration off, nothing said. A returning player who saved narration on with `george`: the list before the click again, then on with `george` from the browser's own storage, nothing of the Naturalist's fetched. `naturalist` chosen: heard by the sound within 2.5 s with no reload, its six lines fetched; a reload keeps it. Narration off: the choice kept across a reload, the voice bus shut, the set not fetched. Levels (master 0.5, music 0.4, narration 0.6) are the sound's own gains at once and after a reload. No line was spoken (no outing was played). Reported and not judged: which narrator a player with no saved choice is given |
+| **Pause** (09's `lab-pause`, 07's Astra Reference saved, the sound on and recorded; 12:54; PASS) | the menu held the bay (the session's clock stood still; held keys did nothing) and the arcade's world bus went 1 → 0, silent 0.27 s after the menu was seen open, with the master still 0.64 and music 0.8; back 0.33 s after it closed. **In the recording of the real output:** the swimmer's kicks (-30 dB each half second) stop with the menu; what goes on under it, at about -40 dB, is Tidewater's own sea, which 07 does not stop |
 
 ### 14.6 The game's real output, measured, and what it showed (left as it is, for Lekan's ears)
 
