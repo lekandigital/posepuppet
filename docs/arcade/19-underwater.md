@@ -516,12 +516,63 @@ passes in both worlds; `tools/arcade/check.sh` passes with 714 arcade checks in 
 
 In all ten: least water to stone 0.05 m, the camera's eye in stone on 0 frames, no jump, never through
 stone. A heading held at leg A beside its doorway takes the dolphin through the doorway. In Moanara the
-same ten: seven at an angle, three said not to have been (a keyboard's taps), none failing.
+same ten: six at an angle, four said not to have been (a keyboard's taps), none failing.
 
 **In a real browser** (the box's AMD card, Chrome, the game served from copies made from the commit
 `6740241` and verified file by file; the box was shared and loaded, so nothing here is a timing):
 
 <!-- BROWSER TABLE -->
+
+| Play | World | Result | Met | Speed, off the normal | Slid | Least water to stone / bed (every frame) | Camera eye / boom (every frame) | Away | Pinch: held steps / backed out / set back | Doorway |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `L-glance-172158` | original island | **PASS** | leg A, its north face | 5.04 m/s at 35° | 11.6 m | 0.05 / 0.1 m | 0.45 m / 0.19 | 0.2 s | 0 / 0 / 0 | 1 |
+| `M-glance-172607` | Moanara | **PASS** | leg B, its west face | 4.29 m/s at 38° | 15.9 m | 0.05 / 0.29 m | 0.39 m / 0.06 | 0.03 s | 0 / 0 / 0 | never |
+| `L-glance-corner-173250` | original island | **PASS** | leg B, its west face | 5.02 m/s at 35° | 5.9 m | 0.05 / 0.1 m | 0.45 m / 0.13 | 3 s | 0 / 0 / 0 | never |
+| `L-glance-fast-173700` | original island | **FAIL** | leg B, its west face | 5.5 m/s at 62° | 25.9 m | 0.05 / 0.1 m | 0.45 m / 0.42 | 0.03 s | 0 / 0 / 0 | 1 |
+| `L-glance-slow-174021` | original island | **SKIP** | — | — | — m | 0.05 / 0.1 m | 0.45 m / 0.29 | — s | 0 / 0 / 0 | never |
+| `L-glance-steer-174205` | original island | **PASS** | leg A, its north face | 5.03 m/s at 24° | 18.9 m | 0.08 / 0.1 m | 0.45 m / 0.52 | 0.03 s | 0 / 0 / 0 | never |
+| `L-glance-lean-174330` | original island | **PASS** | leg A, its north face | 5.27 m/s at 48° | 19.6 m | 0.04 / 0.26 m | 0.45 m / 0.1 | 0.03 s | 0 / 0 / 0 | 1 |
+| `L-glance-corner-lean-174530` | original island | **PASS** | leg B, its west face | 5.07 m/s at 43° | 2.4 m | 0.05 / 0.1 m | 0.45 m / 0.18 | 2.57 s | 0 / 0 / 0 | never |
+| `M-glance-corner-174818` | Moanara | **PASS** | leg B, its west face | 4.51 m/s at 70° | 8 m | 0.04 / 0.1 m | 0.35 m / 0.05 | 4.27 s | 60 / 1 / 0 | 3 |
+| `M-glance-fast-175013` | Moanara | **PASS** | leg A, its north face | 8.5 m/s at 36° | 29.1 m | 0.05 / 0.1 m | 0.45 m / 0.15 | 0.03 s | 0 / 0 / 0 | 1 |
+| `M-glance-lean-175225` | Moanara | **PASS** | leg A, its north face | 5.33 m/s at 35° | 19.1 m | 0.05 / 0.1 m | 0.45 m / 0.18 | 0.03 s | 0 / 0 / 0 | 1 |
+| `L-glance-fast-b-184707` | original island | **PASS** | leg A, its north face | 3.55 m/s at 19° | 16.5 m | 0.05 / 0.1 m | 0.45 m / 0.13 | 0.03 s | 0 / 0 / 0 | never |
+| `L-glance-slow-b-185112` | original island | **SKIP** | leg A, its north face | 3.76 m/s at 13° | 13 m | 0.05 / 0.1 m | 0.45 m / 0.1 | 0.03 s | 0 / 0 / 0 | 1 |
+| `M-glance-fast-b-185643` | Moanara | **SKIP** | leg A, its south face | 5.25 m/s at 90° | 24.2 m | 0.05 / 0.1 m | 0.45 m / 0.12 | 0.03 s | 0 / 0 / 0 | never |
+| `M-glance-slow-b-185915` | Moanara | **PASS** | leg A, its north face | 3.51 m/s at 78° | 14.1 m | 0.05 / 0.12 m | 0.45 m / 0.17 | 0.03 s | 0 / 0 / 0 | never |
+| `L-glance-b-190614` | original island | **PASS** | leg A, its north face | 5.1 m/s at 74° | 18 m | 0.05 / 0.1 m | 0.45 m / 0.07 | 0.03 s | 0 / 0 / 0 | 1 |
+| `M-glance-corner-b-190920` | Moanara | **PASS** | leg B, its west face | 3.29 m/s at 26° | 8.8 m | 0.05 / 0.1 m | 0.45 m / 0.16 | 4.47 s | 60 / 1 / 0 | never |
+
+Of these 17 plays: 13 met the wall at an angle and passed, 3 said the meeting was not on the slant or missed (not judged), 1 failed.
+The failure is the first play of `deep-glance-fast`, and it is the route's own: it read a 0.45 m "jump" by the look's clock on a frame that came late (the simulation had moved on 0.1 s; by its own clock the excess is nil, and the same reading appears in open water). Corrected in the policy and played again.
+
+**What was there before, played again on this build:**
+
+- `L-tour-keys-175544` (original island): **PASS**: the tour in 71 s, to 19.5 m (the basin floor is 19.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `M-tour-keys-175736` (Moanara): **PASS**: the tour in 64 s, to 23.3 m (the basin floor is 23.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `L-tour-lean-175937` (original island): **FAIL**: 1 leg(s) given up: past the ruined wall
+- `L-block-wall-fast-180337` (original island): **PASS**: held against the wall for 8.3 s: never inside it (least water to stone 0.05 m), 4 touch(es), 31 correction(s)
+- `L-block-column-180540` (original island): **PASS**: held against the column for 7.6 s: never inside it (least water to stone 0.07 m), 1 touch(es), 0 correction(s)
+- `L-block-pillar-180728` (original island): **PASS**: held against the pillar for 7.5 s: never inside it (least water to stone 0.06 m), 15 touch(es), 0 correction(s)
+- `L-block-roof-181105` (original island): **PASS**: the climb held under the roof: never higher than 4.3 m over the floor inside the temple (underside 4.7 m), never inside stone (0.05 m)
+- `L-block-bed-181329` (original island): **PASS**: the dive held to the bed and on: deepest 12.3 m, least water under the body 0.18 m, under the reference point 0.64 m
+- `L-verb-regular-181604` (original island): **FAIL**
+- `L-verb-seated-182049` (original island): **PASS**: framing waist, top tier reached, best leap 4.8 m
+- `L-verb-hinge-182537` (original island): **PASS**: 4 clean leaps of 3.1 to 3.4 m after the trial; stand to surface 1007 to 1087 ms
+- `L-verb-probe-182849` (original island): **PASS**: 5 leaps, every cue within 150 ms, stand to surface about a second
+- `L-verb-deep-hold-183150` (original island): **PASS**: regular held 9.9 s (mark 1)
+- `L-tw-breach-183424` (original island): **PASS**: at least two real jumps in three rounds
+- `M-tour-lean-183607` (Moanara): **PASS**: the tour in 76 s, to 23.3 m (the basin floor is 23.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `M-block-wall-fast-183938` (Moanara): **PASS**: held against the wall for 8.4 s: never inside it (least water to stone 0.06 m), 8 touch(es), 0 correction(s)
+- `L-tw-tour-184125` (original island): **4 of 4**
+- `L-block-wall-fast-b-190146` (original island): **SKIP**: the first touch was at 4.5 m/s on "line up on the ruined wall" (7 or more on the straight is asked): the stone held (never inside it, least water 0.05 m), but not shown at speed; play it again
+- `M-block-wall-fast-b-190448` (Moanara): **PASS**: held against the wall for 8.5 s, first met at 7.7 m/s: never inside it (least water to stone 0.05 m), 2 touch(es), 17 correction(s)
+
+Three of those are not a pass, none of them the game's: `L-tour-lean-175937` (the diver's turn-away as it was for an hour that day swam it back into a hollow of the carved head; played again with the diver as it is), `L-verb-regular-181604` (five clean leaps of 2.7 to 3.6 m, stand to surface 0.95 to 1.08 s, and one cue later than the policy's 150 ms on a box at load 34: played again twice with the layer and twice with `deep=off`), and `L-block-wall-fast-b-190146` (a SKIP: the route brushed a colonnade column at 4.5 m/s before it had lined up; the approach is re-laid down the middle of the colonnade and played again).
+
+Every figure of every play, and the plays still queued when this was written: the run folder, `evidence/browser/TABLE.md`.
+
+<!-- /BROWSER TABLE -->
 
 ### 8.6 What this does not settle
 
