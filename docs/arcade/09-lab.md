@@ -840,3 +840,112 @@ a person's.
 **fail, as before**: "became nothing" (offered s6b, scull, mc72, scull, s6b, scull, mc72, rowboat,
 m33, rowboat; the Pteranodon never). Seen twice now on that tree; with 05 and 10.
 
+**19's two oblique routes again, with the lab's two measures corrected** (`focus-swimming-06`,
+harness `4879ba6`; the same game, served build and policies as `-05`; exit 1):
+
+| Step | Result | First contact: m/s, degrees off the normal | What it shows |
+|---|---|---|---|
+| `glance` | **pass**, every fact | 5.08, 50 (19's own: 37°) | met on the slant, slid, never inside, 21.6 m from its last contact nine seconds on, not touching, no stone within reach |
+| `glance-fast` | **fail: a FALSE SUCCESS, and this time a real one** | **6.55**, 44 (19's own: 6.55 m/s, 20°) | 19's policy says PASS; everything held (5 touches, never inside, away), **but the burst had not built: she met the wall at 6.55 m/s, under the 7 the table asks of a "fast" meeting.** In `-05` the same route on the same build arrived at 7.78 m/s (the dolphin's own speed in the frame before the touch). So the fast oblique meeting was flown at speed once in two tries; the route does not arrive fast every time. For 19 (its own SKIP rule for a slow arrival is on `deep-block-wall-fast`, not on this route) |
+
+**The ordinary flights on the skim build** (`trial-flight-skim`, game `6b43ce88995243ba`):
+
+| Run | Served | Result | Cause |
+|---|---|---|---|
+| `focus-flight-02` (harness `4380243`) | `7139ee497a605e37`, verified | **harness** (all four recorded FAIL on `look` alone) | the lab's limit on the camera's way back from a free look was 15 degrees in ONE FRAME whatever the frame's length. In each flight one frame was of double length (33 ms: the loaded box, capturing) and turned 16.3 to 16.4 degrees at the very rate (480 to 490 °/s) at which its 16.7 ms neighbours turned 8: no jump. Take-off framing, pitch and bank ripple, views, the soft arrival: all yes, in all four. Corrected `d34ed4a` (a rate: 900 °/s, which is 15 degrees in a sixtieth of a second) |
+| `focus-flight-03` (harness `d34ed4a`) | the same | **pass: M.33, the red M.33, S.6B, M.C.72 each 8 of 8, captured, every video's stamp agreeing with its record** | on the picture through the take-off (never off it); pitch and bank reversals even; C steers nothing, the view goes 250 to 254 degrees round and is back in 0.4 s; V cycles the three views; `craft:alight` with `hard: false` at 147, 146, 221 and 224 km/h, no mishap. **These four were flown under the ORIGINAL limit, not the corrected one**: the trial tree carries the lab's own `lab-flight.mjs` as it was when the tree was made, and the runner let a game tree's copy of a policy override the harness's. No frame was dropped this time (8.3 to 8.5 degrees in a frame at the most), so they pass the stricter reading. The runner is corrected (`acd1141`: an older copy of one of the harness's own policies that the game tree never changed no longer overrides it); no other run of the day was touched by it (only the lab's own trial trees carry `lab-*` policies, and the others were played at the harness they were made from, or with an owner's policies) |
+
+So the skim build flies its ordinary flights as 18's follow-up did on 12-20, and the skim's own
+table stands as in section 9.4.
+
+**Glass a third time, clean** (`focus-glass-05`, harness `744107f`; 07 `34a8366`, game
+`120d52b2996540e1`, served `e797d371f99c3797`, verified): **pass, 12 of 12.** All four styles
+reached, drawn by their own pass, pressed and saved; Astra Reference captures the keys (0 kicks, 0
+degrees of bank, the keys having gone to its own button), holds the bay (the card pauses; the
+session's clock 0 s in 2.4 s, twice) and lets it go (5.07 s in 5.07 s). Reported, and 07's: Space
+under astra and enhanced with the focus on nothing, one kick each (9.3 and 10.9 m): the third run
+to show it.
+
+**And on 06's 06 + 07 tree** (`focus-glass-sound-0607-02`, harness `744107f`; game
+`e8fd8b821d19e11c`, served `df5fb03388ac7d45`): `glass` **pass, 12 of 12**; `pause` **pass** again
+(world bus 1 → 0 with the master at 0.64, and back).
+
+### 9.7 The lab's own mistakes of the day
+
+Thirteen recorded failures, or tables, of 2026-12-21 were wrong because the lab was. Each is kept
+as recorded, named where it is cited, corrected in the commit given, and held by a planted case in
+`tools/playtest/tests/lab-facts.mjs` (59 cases; in the one check command) where a case can hold it.
+None was reported to an owner as the owner's.
+
+| What the lab did | Where it showed | Corrected |
+|---|---|---|
+| read "came back up" from the run's last sample | `focus-swimming-03/tour-keys-expert` | `58a8726` |
+| took "no stone within reach" (no number) for a missing reading | `focus-swimming-03/bed`, `/getaway` | `97df69a` |
+| counted, as an outing in free flight, the one 02 begins as the dolphin and sets aside at the boarding | `focus-animals-free-01`, `acceptance-rehearsal-06trial-01/animal-free` | `e138b75` (`no-outing-aloft`) |
+| sent keys straight to the window, where no open menu can take them | `focus-glass-03/glass` | `40b005e` (`keysTo: 'focus'`) |
+| read the sea's clock for the bay's | `focus-glass-03/glass` | `40b005e` (the card's `pauses`, the session's `playSec`) |
+| judged "no steering" by degrees turned (the shore was turning the dolphin) | `focus-glass-04/glass`, `focus-glass-sound-0607-01/glass` | `744107f` (the bank) |
+| judged a change of the listener that came after its last look at the mixer | `acceptance-rehearsal-06trial-01/sound` | `1763a14` |
+| read who had spoken from a list that keeps the last 400 sounds | `focus-naturalist-06trial-01` | `7b20c0d` (the engine's own voice state) |
+| used, in its own wrapper's result, a name the table-writer keeps for itself; and a broken table-writer exited 1 like a failed step | `focus-skim-01` (no table until rebuilt) | `8b4f8bb` (and exit 6) |
+| limited the camera's return in degrees per frame whatever the frame's length | `focus-flight-02`, all four | `d34ed4a` (a rate) |
+| read a contact's speed from the 0.3 s before it | `focus-swimming-05/glance-fast` | `4879ba6` (the frame before the touch) |
+| asked for half a metre of water to stone where the game reports 0.35 at the most | `focus-swimming-05/glance` | `4879ba6` |
+| let a game tree's older copy of a lab policy override the harness's own | `focus-flight-03` (a pass, under the older limit) | `acd1141` |
+
+And two of 2026-12-20, withdrawn today: the sound's "under water" figure (the lab had compared the
+mixer with the swimmer, and the sound listens from the camera), and the question put to 07 about
+Escape (the lab had read a closed menu as open).
+
+What the pattern says, for whoever uses the harness next: a first run of a new check is a test of
+the check. Read the owner's own figures beside the lab's before calling a failure theirs.
+
+### 9.8 What is left
+
+**Found, and with its owner** (all in `COORDINATION/REQUESTS.md` of 2026-12-21):
+
+| Owner | What | State |
+|---|---|---|
+| 19 | the "fast" wall route arrived at 5 m/s | closed: 19 reworked it; flown at 8.2 m/s and held (`focus-swimming-05`) |
+| 19 | `deep-glance-fast` does not arrive fast every time (7.78, then 6.55 m/s) | open, for 19 |
+| 07 | Space with the focus on nothing reaches the game behind an open menu (astra, enhanced; three runs, two builds) | open, for 07 |
+| 18 | the M.C.72's brush at 2.65 g against a 2.6 the lab extended to the racers, her keel reading 2.16 m under; the strip reading "alighting" in a skim; the alight marker's label over the flight strip | open, for 18 to judge |
+| 05, 10 | on 06's merged tree the body-chosen Pteranodon never came on offer (the S.6B was offered at its spot), twice | open |
+| 02, 10 | a `journey` load begins the day's current two seconds in, for a player who then only flies | open, a question for 10 |
+| 04 | `tw-fly-s6b`'s approach test (the S.6B "timeout" of 12-09) | open, for 04 |
+| 10 | the acceptance command set | given; no integration build yet |
+
+**Not played, and why:**
+- **Real Sound and Glass acceptance on a pinned integrated build, and both worlds in the
+  integration tree:** there is no integration branch or worktree (none on the Mac, none on the
+  remote, no status file from 10). What stands in for it is above: 06's own two trial trees.
+  Moanara is on no game branch the lab could find merged with any of today's work.
+- **Mute from 07's Sound tile, and the Naturalist chosen in 07's settings:** the first is not
+  checked (the lab presses M); the second control is not built (06 asked 07 for it today).
+- **The Keel baseline with today's harness** (`keel-followup-01`, 22 steps): never started. It is
+  history beside the current branches; an hour and a half of the box's card that today went to the
+  owners' current work.
+- **`focus-animals-02`** of 12-20: superseded by `focus-animals-03` on 05's later tip; never started,
+  and not to be resumed (a different build).
+- **Uncontended performance:** nothing here is a timing. Every frame rate in every table is the
+  box's, shared; the integration session's own runs are the ones for that.
+
+**For a person** (added to `HUMAN_TEST_ADDITIONS.md`): how a skim feels and whether its spray and
+wake look right (`focus-skim-01/skim-red/flight/film-chase200.mp4`, `film-chase280.mp4`); how the
+Naturalist sounds; whether a world that falls silent behind Astra Reference's menu and comes back
+a third of a second after it closes sounds right; whether the monarch coming to the ground thirteen
+times in three aimless minutes (one of two such flights) is how it should wander; the four glass
+styles by eye.
+
+**To carry on:**
+
+```
+cd /Users/lekan/Dev/tidewater-game/09-lab
+H=$(git rev-parse --short HEAD); F=~/.local/state/posepuppet/lab-harness/$H        # a frozen copy of the harness for a series
+[ -e "$F" ] || { mkdir -p "$F" && git archive HEAD tools | tar -x -C "$F" && printf '{"head":"%s","branch":"game/09-lab (frozen copy)","uncommitted":0,"subject":"frozen harness for a series of runs"}\n' "$(git rev-parse HEAD)" > "$F/.lab-source.json"; }
+export TW_LAB_FETCH=$PWD/.local/box
+$F/tools/playtest/box.sh scenario acceptance --from=<10's integration worktree> --name=accept-<its tag>-01      # when there is one
+$F/tools/playtest/box.sh scenario focus-swimming --from=<a pinned tree of 19's next tip> --name=focus-swimming-07 --only=glance-fast   # when 19 has looked at it
+$F/tools/playtest/box.sh scenario baseline --from=00-keel --name=keel-followup-01                                # the historical baseline, if wanted
+```
+
