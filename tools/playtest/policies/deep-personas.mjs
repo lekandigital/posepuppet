@@ -440,10 +440,42 @@ const DIVER = function (s, t, mem, P, G) {
   return { tag: leg.tag, pose, kick, point: point && !brake };
 };
 
+// The pointer (2026-12-22). A pointer only LOOKS: a drag on the view turns the camera round the dolphin and tips it
+// (swimControls.ts "mouse look"); it steers nothing. Where a goal says `drag`, the diver also drags the view without
+// stopping, through the page's OWN mouse handlers (mousedown, mousemove and mouseup dispatched on the game's canvas:
+// synthetic events, so everything from the browser's listener inward is the game's; nothing of the game is reached
+// round them), a turn of the view every five seconds, tipped up and down every three, and measures from the page's
+// own camera how far the view was in fact turned round the dolphin. Offline there is no page to drag in: this does
+// nothing there (the offline player takes a `look` of its own: test/arcade/underwater/look.ts), and the verdict says so.
+const DRAG = (s, t, mem) => {
+  mem.wantDrag = true;
+  if (typeof document === 'undefined' || typeof window === 'undefined' || !s) return;
+  const d = mem.drag || (mem.drag = { t, sent: 0, px: 0, swept: 0, last: null });
+  const dt = Math.min(0.2, Math.max(0, t - d.t)); d.t = t;
+  // how far round the dolphin the eye stands from its heading, by the page's camera (forward is (sin yaw, cos yaw))
+  const cam = window.__app && window.__app.camera;
+  if (cam && cam.position && typeof s.x === 'number') {
+    let rel = Math.atan2(cam.position.x - s.x, cam.position.z - s.z) - s.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+    if (d.last !== null) { const q = rel - d.last; d.swept += Math.atan2(Math.sin(q), Math.cos(q)); }
+    d.last = rel;
+  }
+  const c = document.querySelector('canvas');
+  if (!c || !(dt > 0)) return;
+  const RAD_PER_PX = 0.0022; // MOUSE_LOOK_RAD_PER_PX at the default sensitivity
+  const dx = -Math.round(((2 * Math.PI / 5) * dt) / RAD_PER_PX), dy = -Math.round((0.9 * Math.cos((2 * Math.PI * t) / 3) * dt) / RAD_PER_PX);
+  if (!dx && !dy) return;
+  const r = c.getBoundingClientRect(), x0 = Math.round(r.left + r.width / 2), y0 = Math.round(r.top + r.height / 2);
+  const ev = (type, o) => c.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, button: 0, ...o }));
+  ev('mousedown', { buttons: 1, clientX: x0, clientY: y0 });
+  ev('mousemove', { buttons: 1, clientX: x0 + dx, clientY: y0 + dy, movementX: dx, movementY: dy });
+  ev('mouseup', { buttons: 0, clientX: x0 + dx, clientY: y0 + dy });
+  d.sent++; d.px += Math.abs(dx) + Math.abs(dy);
+};
+
 export function diverFor(body, goal) {
   const P = BODIES[body];
   if (!P) throw new Error(`unknown diver body ${body}`);
-  return new Function('s', 't', 'mem', `const P = ${JSON.stringify(P)}; const G = ${JSON.stringify(goal)}; return (${DIVER.toString()})(s, t, mem, P, G);`);
+  return new Function('s', 't', 'mem', `const P = ${JSON.stringify(P)}; const G = ${JSON.stringify(goal)}; ${goal && goal.drag ? `(${DRAG.toString()})(s, t, mem); ` : ''}return (${DIVER.toString()})(s, t, mem, P, G);`);
 }
 
 /** what the diver did, as a score's rows */
@@ -457,6 +489,7 @@ export function summary(mem) {
     'least water between the body and stone (m)': f(mem.minStone),
     'camera: least water between the eye and stone (m)': f(mem.minEye),
     'camera: shortest boom (share of its length)': f(mem.minBoom),
+    ...(mem.wantDrag ? { 'the pointer (a drag on the view that never stops, through the page\'s own mouse handlers): drags sent / pixels dragged / the view turned round the dolphin, by the page\'s camera (turns)': mem.drag ? `${mem.drag.sent} / ${mem.drag.px} / ${(Math.abs(mem.drag.swept) / (2 * Math.PI)).toFixed(1)}` : 'no page to drag in (an offline play)' } : {}),
     'seconds in the deep layer': f(mem.deepS, 1),
     'the layer (on / off, depth)': (mem.layerOn ?? []).map((l) => `${l.on ? 'on' : 'off'} ${l.depth} m @${l.t}`).join(', '),
     'under the temple roof': !!mem.through,
@@ -491,6 +524,17 @@ export function summary(mem) {
 export const FAST_MIN = 7;
 /** the verdict of a route, from what the diver measured (a negative passes when the solid held) */
 export function verdict(mem, route, body) {
+  const v = verdictOf(mem, route, body);
+  if (!mem || !mem.wantDrag || !/^PASS/.test(v)) return v;
+  // a pointer result is one in which the view was in fact dragged round (by the page's own camera): otherwise said, not passed
+  const d = mem.drag, turns = d ? Math.abs(d.swept) / (2 * Math.PI) : 0, cm = mem.cum || {};
+  const eye = Number(typeof cm.eye === 'number' ? cm.eye : mem.minEye), boom = Number(typeof cm.boom === 'number' ? cm.boom : mem.minBoom); // the page's own minima over every frame, where it gives them
+  if (!d || !d.sent) return `SKIP: the view was not dragged (no page to drag in), so this is not a pointer result; play it in a browser. Without the pointer: ${v}`;
+  if (turns < 1) return `SKIP: ${d.sent} drags were sent and the view turned ${turns.toFixed(2)} of a turn round the dolphin: the pointer did not turn the view, so this is not a pointer result. Without the pointer: ${v}`;
+  if (!(eye >= 0.25)) return `FAIL: with the view dragged round the dolphin ${turns.toFixed(1)} times the camera's eye came within ${eye.toFixed(2)} m of stone (0.25 at the least is asked). Without the pointer: ${v}`;
+  return `${v}; the pointer dragged the view round the dolphin ${turns.toFixed(1)} times (${d.sent} drags), the camera's eye never nearer stone than ${eye.toFixed(2)} m, its boom never shorter than ${boom.toFixed(2)} of its length`;
+}
+function verdictOf(mem, route, body) {
   const c = mem.cum || {}, blocked = (mem.blocked ?? []).length;
   const stone = typeof c.stone === 'number' ? c.stone : mem.minStone, bodyBed = typeof c.bodyBed === 'number' ? c.bodyBed : mem.minBodyBed;
   const fail = [];
