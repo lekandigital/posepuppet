@@ -516,7 +516,8 @@ stopped (roof and bed passed; the layer-off run failed as it should). `focus-ani
 `keel-followup-01` were never started. No integration build exists yet (no branch, no status file
 from 10): real Sound and Glass acceptance, and "both worlds in the proper integration tree", are
 blocked on it. One server of the lab's own had been left running on the box since 12-20 (`box.sh
-serve` keeps what it starts): stopped by its own id at the end of this sitting.
+serve` keeps what it starts): stopped by its own id at the end of this sitting (pid 753324, port
+5500, 20:42 EST, after checking it was the lab's and idle; nobody else's server was touched).
 
 ### 9.1 Swimming (19 at `7d4ba60`, game `6270363daea27edb`, served `28fef36b2702295a`)
 

@@ -164,5 +164,5 @@ check('14 m off but 0.2 m from stone at the end: not clear away', met('got-away'
   check("18's script wrote no result: not a verdict (exit 6)", reads('skim', null), 6);
 }
 
-console.log(`\n${ok} of ${ok + bad} read as they should`);
+console.log(`\nlab-facts: ${ok} passed, ${bad} failed (${ok} of ${ok + bad} planted runs read as they should)`);
 process.exit(bad ? 1 : 0);
