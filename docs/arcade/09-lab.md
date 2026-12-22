@@ -676,6 +676,40 @@ by side by `glide-compare.mjs` (kept on the box as `runs/glide-compare-7de5276-v
 **Unchanged.** (05's own pair, `r20-glide-checkpoint-1` against `t-pteranodon-glide`, says the
 same by the same tool: 11.88 against 11.87, sink 1.16 both, winds 0.29 apart.)
 
+**Glass again, with the lab's two mistakes corrected** (`focus-glass-04`, harness `7b20c0d`; 07
+`34a8366`, the same game, served `e797d371f99c3797`): every style reached, drawn, pressed and saved
+as before, and **Astra Reference holds the bay: yes** (its card says `pauses`; the session's play
+clock advanced 0 s in 2.4 s, twice; 8.6 s in 8.57 s once the menu was closed; the sea's own clock
+ran on). The step is still recorded FAIL, on "captures the keys", **and that is a third mistake of
+the lab's**: it judged "no steering" by degrees turned, and the dolphin was turning because the
+shore was turning it (no bank at all; a steering key banks it 51 degrees at once). By the kept
+samples Astra Reference took both keys: 0 kicks, 0 degrees of bank, the keys having gone to
+`button[data-v=reference]`. Corrected (`744107f`: the bank is the measure) and played again as
+`focus-glass-05` (section 9.6).
+
+**What that run did find, and it is 07's:** under astra and under enhanced, with the menu open and
+the focus on nothing (the body), **a Space reached the game**: one kick counted each time and the
+dolphin went from 0.5 to 5.0 m/s behind the open menu (9.3 and 10.9 m; that is how it came to the
+beach). D did nothing. In `arcade/ui/cards.ts` the key handler returns for Space without stopping
+it unless the focus is on a button inside the layer. Seen again on 06's 06 + 07 tree below
+(9.4 and 10.9 m). Filed for 07 (`REQUESTS.md`, 19:32 EST).
+
+**Sound and glass in one build: 06's own 06 + 07 tree** (`06-sound-trial-07-20261221`, detached
+`7b4fdb1`: 06 `69ed277` merged with 07 `34a8366`; game `e8fd8b821d19e11c`, served
+`df5fb03388ac7d45`, verified; run `focus-glass-sound-0607-01`, harness `7b20c0d`). Not 10's pinned
+build, which does not exist: the nearest thing to it.
+
+| Step | Result | What was read |
+|---|---|---|
+| `glass` | **harness** (recorded FAIL on "captures the keys": the lab's turn measure again) | all four styles reached, drawn by their own pass, pressed, saved; Astra Reference's card pauses and the session's clock stands still; under it 0 kicks. Space under astra and enhanced: one kick each (07's, above) |
+| `glass-restore` | **pass** | Astra Reference saved before the load: started in it, drawn by its own pass |
+| `sound` | **pass** | six changes of the listener: the mixer half way across 0.02 s later at the median, 0.09 s at the most; disagreeing at 0 % of 2,019 looks |
+| `mute` (sound on) | **pass** | master 0.64 → 0 → 0.64 |
+| `pause` (`lab-pause`: sound on, Astra Reference saved, Escape opens the menu) | **pass**, 6 of 6 | the card pauses; the session's play clock ran 0.00 s in 2.4 s (the sea's 2.37 s); Space and D behind it: 0 kicks, no turn; **06's world bus 1 → 0, silent 0.3 s after the menu was seen open, while the master stayed at 0.64 and the music bus at 0.8** (a pause is not a mute); menu closed: the clock ran again and the world bus was back 0.33 s later |
+
+Not covered by any of it: mute from 07's own Sound tile (the lab presses M); the Naturalist offered
+in 07's settings (06 asked 07 for the control on 12-21: it is not built); how anything sounds.
+
 ### 9.4 Flight
 
 **The S.6B's "turning timeout" of the 2026-12-09 baseline, classified** (from its kept samples,
