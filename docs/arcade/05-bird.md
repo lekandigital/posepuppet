@@ -683,6 +683,152 @@ metres over them 4.7, eight over them 6.3. A monarch cruises at 4.3 m/s. It is s
 crossing in the default breeze (53 to 73 s in the final runs), and that is the animal: see
 "Remaining visible faults" and "What is left".
 
+## The monarch in the ordinary breeze (2026-12-22)
+
+**What Lekan asked.** The butterfly "is still incomplete under ordinary wind conditions": it must
+begin at the lighthouse and be enjoyable to fly in the finished bay, and the normal breeze must not
+carry it away from the lighthouse, keep it from nearby flowers or make returning practically
+impossible. Biologically plausible; not a miniature airplane; the wind not removed; the other
+flying animals and the Pteranodon's glide untouched; coordinated with 08's 19 headland flowers.
+
+**What 08 had found** (`REQUESTS.md`, 2026-12-21 19:06 and 20:25; `08-bay/.local/firstflight/`).
+In a build with 08's bay, by this file's own steering rule: on a calm day (3.5 m/s) the route
+passed; on a breezy one (7 m/s, the bay's ordinary afternoon and evening) the monarch reached no
+flower near the lighthouse, was "carried to 54 m and 190 m out over the sea" on the sunny haze
+afternoon, and did not get home. "The breeze, not the flowers, is the difference."
+
+### What was wrong
+
+The same flights were flown here with no page (the island's own terrain, 08's headland as
+Tidewater's scatter and 08's placement give it, the game's air and flight: `test/arcade/bird/_bay.ts`),
+and the air was measured along them. A monarch flaps along at about 4.8 m/s, sinks 0.75 m/s gliding,
+and came down 2 m/s at most with its nose all the way down. The bay's ordinary breeze is 7 m/s at
+ten metres, blowing east across the headland. Against that:
+
+| What the air did at a butterfly's size | Figure | Why it was wrong for an insect |
+|---|---|---|
+| It rose over every slope at the WHOLE breeze's speed times the slope, at any height | 1.3 to 2.5 m/s of rising air from a hand to two metres over the headland's grass | Air over ground rises at its own speed there, and the air a hand above the ground moves at a third of the breeze. The shared air is a soaring animal's (the Pteranodon flies it at fifty to two hundred metres) |
+| Rising air off sun-warmed ground was as strong at two metres as at twenty | 0.7 to 1.9 m/s near the ground under a high sun (one of the island's thermals stands over the lighthouse headland) | A plume gathers speed with height; the ground stops air moving through it |
+| Nothing kept the wind off low down but plants | no lee behind a bank or a knoll under forty metres; no wind shadow behind the lighthouse | A hummock ten metres upwind, and a stone tower eight metres across, are exactly where a small flier goes in a breeze |
+| W held gave all of the nose-up there is | 2.4 m/s ahead, 1.6 up | Slower than the wind anywhere but the ground: it was carried backwards while it climbed |
+
+So a monarch that left the rail on a breezy afternoon was lifted faster than it could come down
+and carried east faster than it could fly west; where the wind was slack enough to fly in (a metre
+or two over the ground) the air there was rising two metres a second; and at the rail, nine metres
+up a tower with nothing round it, there was nowhere out of the wind to come home to. With the
+air as it was, the player of `bird-bay-player.mjs` (below) fails every breezy flight offline:
+carried 184 m from the tower and 15 m above the rail on the sunny haze afternoon, held 12 m over
+the rail and never down to a flower in the evening and on a breezy night.
+
+### What was changed, and on what grounds
+
+Everything here is the butterfly's own. The shared air (`core/air.ts`), the flight core
+(`core/flight.ts`) and the Pteranodon are as they were: the shared animal class gained hooks that
+do nothing unless a species overrides them (`shapeAir`, `drift`, the nose-up share in `keyRamp`),
+the Pteranodon overrides none (a test reads its file for it), its glide baseline holds to the
+number, and its camera is the same camera. The breeze itself is not turned down: at ten metres over
+open ground it is the game's 7 m/s, and a monarch still cannot fly against it there.
+
+| Asked to be looked at | What was found and done | Grade |
+|---|---|---|
+| Local wind exposure; altitude-dependent wind | The wind already fell toward the ground (a log profile: 7 m/s at ten metres is 3.9 at one metre over grass, 2.5 at a hand's height). What did not follow it was the air's RISE over a slope, which used the ten-metre wind at every height. Now (`butterfly/nearAir.ts`, `nearGround`) the air rises at its own speed there times the slope it follows, and from higher up only ground of a size to match that height is felt (a two-metre hummock no longer moves the air ten metres over it). Rising air off warm ground gathers with height: nothing at the ground, half at five metres, whole from twenty | modelled (air over ground follows the ground; a plume accelerates with height). The sizes are chosen |
+| Shelter near terrain | The lee of a bank (`bankLee`): ground standing above the flier within 24 m upwind at one in four or more keeps three quarters of the wind off; level ground none | modelled, as the island's own wake already was |
+| Shelter near the lighthouse | The tower's wind shadow (`lighthouse.ts`, `towerShadow`): most of the breeze kept off close behind it, half by twenty metres, little at forty; narrower and weaker near its top; the stopped air against its windward wall; the keeper's house the same, lower. The speeding of the wind round its flanks is NOT modelled | modelled (the mean wake of a bluff body, the usual sizes for a cylinder; not measured for this tower) |
+| Shelter near vegetation | Already there (12-09, 12-20) and needed: without the plants' own shelter the keeper's flowers stand in a 4.9 m/s wind at flower height and cannot be settled on. 08's flowering plants are now in the shelter as well as in the perches, and both are made again when the scenery's flowers change | as before |
+| The ability to descend toward a flower | `butterfly/manner.ts`. Nose asked down to seven tenths: as it was (it leans forward on working wings and hurries, 5.1 to 5.3 m/s, down 0.5 to 1 m/s). From there the stroke is eased; all the way down it stops beating and draws its wings HALF in (the stoop): down 3.9 m/s, still going ahead at 4.1 and still steered, never faster than 5.6 m/s through the air. Let go, the wings are open and working within half a second. A tap of S is a dip (1 m/s down for a moment), not a stoop. Within a metre or so of the ground or the sea the stoop gives way to working wings, so S held all the way down meets the ground on its wings at 2 m/s, touches and is off again as it always did. Nothing is added: the half-drawn wing is the flight core's own `spread`, flown by its own lift and drag | modelled (fliers that flap come down by easing the stroke, and fast by flexing the wing); the shares are chosen |
+| Active steering authority; aerodynamic response | W held asks 0.55 of the nose (`KEY_NOSE_UP`): 3.3 m/s ahead and 1.3 up, a climb that still makes way; Mouse Aim asks no more nose-up than W (an aim pointed steeply up stood it on its tail the same way, and the breeze took it backwards off the lighthouse's wall). Turning is what it was: the monarch's 185 degrees a second, its keys coming on over an eighth of a second so that a tap is a small correction. Rising ground flown into is now ground (`touchGround`): until now only a FALL onto the ground counted, and a monarch climbing at a slope steeper than its climb went on into the hill | the cruise and the turn are the species record's; the nose share is chosen |
+| Keep aiming responsive and predictable | Under Mouse Aim the monarch holds its TRACK on the aim, not its heading (`core/aim.ts`, `crabFor`): it heads into a wind across the aim far enough that where it goes is where the aim points, up to sixty degrees. In a 3 m/s crosswind it ends within a tenth of the way to one side where before it went more than half as far sideways as ahead. The hand moves the aim exactly as before; the view still looks along the aim. The drift it corrects for starts from nothing at lift-off (no swing into the wind off the perch), and when the aim comes on or a turn key is let go the aim is set to the track it is already holding, so neither moves the animal by itself. In still air the flight is the same to the millimetre | measured in kind (insects flying near the ground hold a track against a crosswind by the ground moving under them: Srygley & Dudley 2008); the sixty degrees is chosen |
+| Banking | It is not a banking animal and was not made one. It turns by turning its body (slip dies in a sixth of a second); the lean it shows in a turn is under 20 degrees in the page flights. The Pteranodon banks and is pulled round by its lift; the two are kept apart ("The two are not one animal") | measured (Jantzen & Eisner 2008), as before |
+| The camera | Found in the first breezy page flight: for its third of a second of take-off the camera was told the monarch stood still, and the breeze had it out of the side of its own picture for 0.4 s. The camera is carried along at its speed from the moment it leaves its perch, and has a keep to either side like the ones above and below (never met in ordinary flight). Replayed through the camera, that flight's 0.40 s becomes 0.05 s | |
+
+Why this is the animal and not a convenience (the grounds, with what each is):
+- Monarchs flap along at 16 to 19 km/h (4.4 to 5.3 m/s) and are reported to reach about 40 km/h
+  when alarmed (a 1986 news report of D. L. Gibo's field work, read at second hand); they glide at
+  2.6 to 3.0 m/s with a ratio of 3.5 (Gibo & Pallett 1979). Here: 4.8 m/s level by keys, never over
+  5.6 m/s even in the stoop. No dash was added.
+- In head winds they flap "within a metre of the ground", or sit it out (Gibo & Pallett 1979). Small
+  insects fly where their own speed is more than the wind's: near the ground and the canopy, the
+  "flight boundary layer" (Taylor 1974; Srygley & Dudley 2008). That layer is what was missing
+  here: the wind fell toward the ground, but the air next to the ground rose like a ridge's.
+- They do not stop in the open wind to feed: the flowers a monarch can use in a breeze are the ones
+  in shelter. 08 planted a lee bed for that reason, and the keeper's flowers are among plants.
+
+### Which parts are needed
+
+Flown offline with each part left out in turn (`test/arcade/bird/bay.ts` keeps three of these):
+
+| Left out | The breezy flights (9: haze, evening and a breezy night, three seeds each, by keys) |
+|---|---|
+| nothing | 9 of 9 |
+| the near-ground air | 2 of 9 (held up over the headland on the sunny afternoon; no way home at night) |
+| the tower's wind shadow | 0 of 9: the flower is reached and the rail is not |
+| the plants' shelter (which it had) | 0 of 9: the flowers cannot be settled on |
+| the lee of a bank | 9 of 9 (not needed by this route) |
+| the stoop | 9 of 9, the flower two to four seconds later (a player's comfort, and the only fast way down in rising air) |
+| W as 0.55 of the nose | 9 of 9 by keys with this player; by Mouse Aim the same limit took the flights that go round the tower a second time from 6 in 15 to 1 in 15 |
+
+### How it is flown in a breeze
+
+What the read-out says when the breeze is more than the monarch ("stronger than you: slack low
+down and behind things") is the whole method, and it is the insect's: off the rail, S held to come
+down out of the wind; low over the ground to the flowers, which stand among plants; home by the
+foot of the tower's sheltered side, up the wall in its wind shadow with the nose at the rail, and Q
+when the rail is within reach. Blown out of the shadow, down and round again. In a calm it flies
+straight there and straight back. `tools/playtest/policies/bird-bay-player.mjs` is that method
+written down once and flown twice: by `bird-bay.mjs` in a real page and by `test/arcade/bird/bay.ts`
+with no page. It has what a player has (where the animal is and how it heads, its height over the
+ground, the wind's direction) and ordinary controls: A D W S Space Q, each turn or nose key held for
+a large change and tapped for a small one as a hand does, or Mouse Aim laid on a bearing and a
+slope with the left button for the wings. It never asks for R, a warp or a debug move and has no
+way to.
+
+### Measurements
+
+Offline (no page; five moods, three seeds each; `npx tsx test/arcade/bird/bay.ts`):
+
+| Day | Breeze | By keys: flower, home | By Mouse Aim: flower, home | Furthest from the tower |
+|---|---|---|---|---|
+| calm noon, 12.6 h | 3.5 m/s | 8.0 to 8.2 s, 15 to 17 s | 9.4 to 10 s, 18 to 25 s | 16 m |
+| sunny haze, 15.2 h | 7 m/s | 12.6 to 13.2 s, 15 to 19 s | 17 to 19 s, 17 to 18 s | 19 m |
+| evening, 17.4 h | 7 m/s | 11.6 to 12.4 s, 17 to 25 s | 15 to 16 s, 18 to 21 s | 18 m |
+| moonlit, calm, 21.6 h | 3.5 m/s | 6.8 to 7.0 s, 20 to 21 s | 8.2 to 8.4 s, 21 to 22 s | 19 m |
+| moonlit, breezy (a calendar night) | 7 m/s | 11.2 to 11.8 s, 18 to 25 s | 15 to 16 s, 20 to 36 s | 18 m |
+
+"Flower": from the beat that lifts it off the rail to rest on the plant flown at (the keeper's
+nearest, 10.9 m out and 8.0 m below the rail). "Home": from the beat off the flower to rest on the
+rail. Over six seeds each: 60 of 60 by keys and Mouse Aim, and 24 of 24 to the lee bed (39 m off,
+behind the knoll) and back on the breezy days. The same player on the air as it was: every breezy
+flight fails; the calm ones pass, more slowly (30 s to the flower where it is 8 now).
+
+In a page: PAGE_TABLE_22
+
+### 08's flowers as perches
+
+`additions.flowers()` (08's answer of 12-21 17:45) is read beside Tidewater's own records, and
+looked at again every two seconds: when the list changes the perches and the plants' shelter are
+made again in place, a monarch at rest on a flower that has gone lifts off, and one nobody is
+flying goes home. Before this a flower switched off in the Play tab kept its perch until the page
+was loaded again. The home perch is where it was, with and without the flowers: the rail's side 3,
+(223.37, 35.01, 135.37). PERCH_RESULT_22
+
+### What it does not do
+
+- It does not make the lighthouse a calm place on a breezy day. At the rail's flank the monarch sits
+  in 4.6 m/s (the tower keeps three tenths off); the instant it lifts off, the breeze has it going
+  east at seven metres a second, and on a sunny afternoon the air over the windward face of the
+  headland lifts it three to four metres before the stoop wins. It stays within about 25 m of the
+  tower, comes down in the lee of the keeper's house and flies on from there. That is a windy
+  headland; whether it is how the first seconds should feel is Lekan's (see "For a person").
+- The shadow behind the tower and the house is a mean wake: no eddies, no gusts of its own, no
+  speeding round the flanks. The tower's real flow would be rougher than this.
+- The offline flights use the island's thermals as recorded on 12-09 and the moods' wind and sun as
+  figures; the page has its own gusts and finds its own thermals. On the sunny breezy afternoon the
+  page's flight took longer than the offline one (PAGE_VS_OFFLINE_22).
+- S held is a different thing from what it was (a stoop, not a hurry). Lekan has not flown it.
+- A breeze stronger than the bay's ordinary one, or from another quarter, was not flown in a page.
+  The rule is general (the shadow turns with the wind; the player comes home to whichever side of
+  the rail is in the lee), and offline it was only flown with the bay's wind.
+
 ## Evidence
 
 Four kinds, kept apart. **Mechanical checks** run without a page. **Automated play** is the game
