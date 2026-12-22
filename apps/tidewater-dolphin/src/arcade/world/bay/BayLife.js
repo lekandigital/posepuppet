@@ -322,13 +322,15 @@ export class BayLife {
 		if ( want && ! P.on ) { P.on = true; P.since = this.t; this.emit( 'pod', player.x, player.z ); }
 		else if ( ! want && P.on ) { P.on = false; if ( comps ) for ( const c of comps ) c.release(); this.emit( 'pod-leaves', player.x, player.z ); }
 		if ( ! P.on || ! comps ) return;
-		// alongside: one a little ahead on each quarter, at the swimmer's own pace and depth
+		// alongside: one on each bow, a little ahead, at the swimmer's own pace and depth
 		const yaw = player.yaw ?? 0, fx = Math.sin( yaw ), fz = Math.cos( yaw ), sx = Math.cos( yaw ), sz = - Math.sin( yaw );
 		const depth = Math.min( 6, Math.max( 1.2, - player.y + 0.2 ) );
 		comps.forEach( ( c, i ) => {
 
-			const side = i % 2 ? - 1 : 1, off = 3.4 + 1.4 * Math.floor( i / 2 );
-			c.station( player.x + sx * side * off - fx * ( 1.2 + i * 0.8 ), player.z + sz * side * off - fz * ( 1.2 + i * 0.8 ), yaw, Math.max( player.speed, 3 ), depth );
+			// (ahead of the swimmer, not behind: the camera is behind, and a companion on the quarter was half out of
+			// the picture at its edge: seen in the page, 2026-12-21)
+			const side = i % 2 ? - 1 : 1, off = 3.0 + 1.3 * Math.floor( i / 2 ), ahead = 1.8 + i * 0.9;
+			c.station( player.x + sx * side * off + fx * ahead, player.z + sz * side * off + fz * ahead, yaw, Math.max( player.speed, 3 ), depth );
 
 		} );
 
