@@ -505,3 +505,126 @@ The first run of this check, on the build before item 4 was mended, passed six a
 
 **To hear it.** Without a server: the run folder `~/Downloads/Context Dumps/2026-12-21/Tidewater 06 Sound - Naturalist narrator (2026-12-21)/listen/` (the two sample readings in both voices; all six; an unlabelled pair with its key in a separate file; the runner-up; the casting paragraph in each voice; the offer and the way home over water and music; a whole narrated outing by each). On the listening page: "Narrators", the Narrator control in its settings, and the two sequences "An outing with narration, all six lines".
 
+## 14. The sound in the playable game, integrated (2026-12-22)
+
+**What was asked, and the part not done.** Lekan's brief of 2026-12-22 ("Complete in-game sound and narrator integration") has five parts: verify the new default narrator; verify that the real game triggers every kind of sound; give 07 the selector's contract; an integrated trial with the actual output listened to; the handoff for Prompt 10. **The first is not done, and will not be by me**: the note at the head of this record says why. Nothing in this section tests, measures or vouches for the `voxcpm2` set, and no run below has narration on with it. Everything else follows.
+
+One sentence of the brief governs the rest: "Preserve the current mix unless listening provides a concrete reason to change it." I cannot listen. So **no level and no timing of the existing mix was changed today.** What the game's real output showed is set out in 14.6 for his ears, with the recordings.
+
+### 14.1 The build that was played
+
+| | |
+|---|---|
+| The tree | `06-sound-trial-20261222` (a detached worktree, nothing on a branch): yesterday's trial `8ccd12c` (06 with 09, 01 `cd3e34e`, 02 `64e189a`, 03 `ec0ec28`, 18, 05) and merged into it `game/06-sound`, 09 `85e4d57`, 05 `bec89c0`, 18-flight-polish `208d9c9` (the skim), 19 `566706d`, 07 `34a8366`, 08 `a5b6b7f`. **Each merged with one conflict, the generated `docs/arcade/FLAGS.md`, regenerated (76 flags).** HEAD `729ce95` (06 at `77860ff`), then `9b78893` (06 at `8bb9068`) |
+| Its checks | types pass; 3,476 arcade checks pass and 5 fail, all five in 19's `underwater/glance.ts` and `route.ts` (the waist-up tour's depth: the fault 08 reported on 2026-12-21 in a merge of 09 with 19; not the sound's); the sound's own 263 pass; golden signals 23 of 23; kick v2; the lab's 59 planted cases |
+| Where it ran | the box, `~/tidewater-store/work/06-sound/trial-20261222/checkout`, served by Vite on 127.0.0.1:5467; the AMD card (RADV POLARIS10), headless Chrome 149 |
+| That it is that build | every one of the 4,055 tracked files on the box is byte for byte the Mac's (`evidence/served-build/`); the server's `manifest.json` has the checkout's hash; the lab's own record of a run: 80 audio files asked for, none missing |
+| One change during the day | at 16:26:45Z the checkout was brought from 06 `77860ff` to `8bb9068`, at a moment when no play of the trial had a page open. What differs is the state block's `narration` and tools: nothing that sounds. Runs whose page loaded after it: the Pteranodon, the butterfly, the newcomer's outing and everything in 14.5 |
+
+### 14.2 What the game tells the sound, and what was heard to answer it
+
+Every run below was played in the real game by the playtest lab's policies (by body unless said), with the sound's probe on. "Sound on" means the game's own sound was left on (no `noAudio`): Tidewater's soundscape and the arcade's in the one context, metered, and since today recorded. **In every run: no fault of the sound's, no page error, and no event that the sound neither answers nor has a stated reason to leave silent.**
+
+| Asked to check | What the game published | The run, and what answered |
+|---|---|---|
+| Dolphin: swimming, diving, breaching, landing | `kick`, `surge:tier`, `dive:start`, `burst`, `dive:end`, `air:start`, `air:apex`, `entry`, `jump` (01) | three whole outings (505, 508 and 463 kicks, each with its stroke: 1,476 of 1,476; the surge's tiers up and down); `verb-flat` (two leaps from tier 2 to 3.5 and 3.7 m, each ending in a flat entry: the slap, and its bubbles below) |
+| Underwater transitions and acoustics | the listener's depth; `deep:layer`, `deep:touch` (19) | 19's tour to 19.7 m and back (a PASS by the lab): the weight of water from 0 at the surface to full by 16 m, the temple's own air from 0.33 at 12 m to 1 inside, both back to 0 at the surface; **`deep:touch`, 23 times, each a knock of stone: the first time this event has sounded in a page.** 19's wall at burst speed: 10 knocks. (The mixer following the listener through the surface was read by 09 on 2026-12-21 on two of my trees: half way across 0.02 to 0.03 s later, 0 % of 2,000 looks disagreeing) |
+| A skim | `flight:skim`, `state().flight.skim` (18) | **new today: 14.3** |
+| Flying animals | `bird:takeoff`, `bird:beat`, `bird:gust`, `bird:vault`, `bird:rest`, the `bird` block (05) | the Pteranodon, 176 s in the air (a PASS): 37 strokes, 6 gusts, the vault, each with its sound, its first sample 50 to 58 ms after the event. The monarch, 177 s in the air (a PASS): 34 gusts, each with its gust (one about every five seconds), and its two flutters. Nothing spoken to either (a player flying is asked nothing) |
+| Music | `outing:start`, `outing:segment`, `event:accept`, `event:end`, `outing:peak`, `outing:glide`, `outing:end`, `surge:tier`, the kick's tempo | read every five seconds through an outing: the bed at the start; ripple, swell and surge in with tiers 1, 2 and 3 and out when the surge falls; the events layer in at each `event:accept` and out at its end; the peak layer with `outing:peak`; at `outing:glide` the bed down to a third and the glide layer up; everything out over ten seconds from `outing:end`; the tempo following the kick (140 to 136.8) |
+| Outing progression and completion | `event:offer`, `mark:earned`, `place:arrive`, `place:first`, `tide:kept`, `outing:end` | in the regular player's outing: 4 offers, 4 marks, 16 places, the tide kept, the ending, each with its sound; the same in the other two (the newcomer's: 5 marks, 22 places) |
+| Weather, wind, wildlife, the island | `world:time`, `world:weather`, `world:appearance` (08: 43 to 55 appearances an outing) | the arcade leaves these silent by design (section 6): the hour, wind, surf and birds are Tidewater's own soundscape. See 14.5 for what that soundscape did in three moods |
+| Rowing; seaplane engines, throttle, take-off, landing | `row:*`, `stroke`; `craft:engine`, `craft:takeoff`, `craft:alight`, telemetry | on this build: 14.5. On 2026-12-20's: three rowed outings and seven sorties (section 6.3) |
+| The six narration cues | | 14.4 |
+
+**Nothing else in the merged build makes sound.** `kernel.sound.attach` is called once, by 06's module; no other file under `src/arcade/` outside `audio/` opens an audio context or starts a source.
+
+### 14.3 A skim (new: the one missing connection found)
+
+18's skim (too fast to alight, she brushes the water and stays in the air) keeps her `mode` at `air` and announces no alighting, and every water sound of mine followed `mode`: **a skim made no sound of water at all.** Now (`parts/seaplane.ts`, `3fcde69`, 8 checks): at `flight:skim { on: true }` one light bright touch; while `state().flight.skim.touching` is true the hiss of the water, harder the harder it pushes (`load`), and quick light slaps; a tenth of a second after she lifts clear, nothing; at `{ on: false }` one light skip, as at unstick. No wash and no lapping: she displaces nothing. Without 18's block the two events alone carry it. From sounds already in the build.
+
+Played: 18's own script (`wt-trace.mjs … m33 arcade skim --real --kmh=200,280 --sea=calm`) with the probe: **14 skims at 198 to 288 km/h of 0.03 to 0.75 s each, each answered** (16 touches, 60 slaps); the script's own verdict `ok`. **Not in the game's actual output:** that script puts `noAudio` in every URL, so there is the arcade's sound alone, rendered from that flight's tape (it peaks where the take-off run's renders do). A request to 18 is in `REQUESTS.md`.
+
+### 14.4 Narration in the game (the original and the Naturalist)
+
+**All six cues have now been said in the game, at their moments.**
+
+| Cue | Said by | In which run (sound on, recorded, unless said) | When |
+|---|---|---|---|
+| start | George; the Naturalist | every outing | started in the call that heard `outing:start` (under a millisecond) |
+| offer | George; the Naturalist | every outing | at the first `event:offer` |
+| peak | George; the Naturalist | every outing | at `outing:peak` |
+| way home | George; the Naturalist | every outing | at `outing:glide` |
+| **flat** | the Naturalist | `verb-flat-sound-rec-nat-a`: **the first time in the game** | 800.2 ms after the second flat entry, as set |
+| swell | | see below | |
+
+The swell line is said when the surge falls a tier inside an event. In eight outings by the lab's regular and newcomer personas over three days the surge fell only in the rests (nine times in the newcomer's, none inside an event), so the line had never been said. A person does tire inside an event; `make/harness/sound-outing-tiring.mjs` is 02's outing unchanged, by a player who stops kicking for five seconds ten seconds into the first event. Its result is in 14.5.
+
+**A hand on the settings while a line was being read** (`cur-outing-sound-hand-a`: the same outing, started as a returning player with narration on and `george` saved; what happened is read from the recording of the real output):
+
+| Done | What the real output shows |
+|---|---|
+| the narrator changed to `naturalist` 0.4 s into the start line | the whole of George's start line is there (its correlation with the clip 0.92, as in the run where nothing was touched): **finished by the voice that began it** |
+| | the next three cues were read by the Naturalist; four lines in all, none said twice, none read by a stand-in |
+| the game muted half a second into the offer line | the output is under -85 dB 0.18 s after it was last over -60, digital silence 0.08 s later, for 3.1 s; back at -35 dB within 0.08 s of the unmute |
+| narration switched off half a second into the peak line | the clip is whole in the output until 0.80 s in, a third at 0.85 s, gone from 0.90 s: **the voice is out within a tenth of a second, and the game's level stays where it was** (-33 dB before, -34 after) |
+
+New and returning players in a real browser, the set that fails to load, pause and mute by 09's own checks: 14.5.
+
+### 14.5 Runs that were still queued when this was first written
+
+(the box's two play slots are shared with 05, 07 and 18; results are added below as they came in)
+
+### 14.6 The game's real output, measured, and what it showed (left as it is, for Lekan's ears)
+
+`make/output-measure.py` takes a recording of everything that reached the loudspeakers in a play (`make/harness/tidewater-sound.mjs` with `SOUND_RECORD_TO`; Opus at 256 kbit/s) and finds each narration line in it by laying the shipped clip itself against the recording, in the band speech lives in (300 Hz to 4 kHz). From that correlation: how far the line stands over everything else sounding in that band at that moment. (A clip alone through the same resampling and coding reads 35 dB, so the figures below are not a ceiling.) A speech recogniser is run over the whole recording as well; **it made out every line said in every run, and it also "heard" thirty-odd phrases nobody said in the water and the music ("thank you", "thank you for watching"), which is how much its word is worth.** Its word times were 0.9 s early before the line that follows a splash, and are used for nothing.
+
+| Run (real output) | Whole: loudness, peak, at full scale | start | offer | peak | way home |
+|---|---|---|---|---|---|
+| the regular player's outing, George | -28.5 LUFS (every half minute within 1.2 of it), -5.9 dBFS, 0 | 7.6 dB | 8.4 | 7.2 | **2.8** |
+| the same with a hand on the settings | -28.5, -5.9, 0 | 7.4 (George) | (muted) | (switched off) | **2.0** (Naturalist) |
+| a newcomer's outing, the Naturalist | -28.9, -8.0, 0 | 7.7 | 9.8 | 5.7 | **3.1** |
+| two flat entries, the Naturalist | -28.7, -7.5, 0 | 8.3 | | | flat: 8.0 |
+
+Each figure is the line over everything else across the whole of the clip, its pauses included, so it reads lower than section 13's (which compared a render with the line against one without); inside a line the first words stand 12 to 16 dB clear and the last ones 3 to 10.
+
+**1. The way-home line begins in the same instant as the last event's mark sound.** 02 publishes `event:end`, `mark:earned` and `outing:glide` in one frame; the sound answers the mark with its chime and the glide with "Home is this way. Let the bay carry you." For the first 1.2 s ("Home is this way.") the line stands 2 dB over to 2 dB under everything else; from "Let the bay…" it is 6 to 10 dB clear. The same in all three outings, with either narrator. Section 13's scripted outing had no mark at that moment and read 15 dB: **a render of a script did not show what the game does.** Not changed. If it is wrong to the ear, the line can wait for the mark as the flat line waits for its splash (about 1.2 s; one constant).
+
+**2. The loudest peak of an outing is a knock of stone, and it falls on that same line.** In all three outings the dolphin, following Luma home, met stone at 5.3 to 6.6 m/s between 2.7 and 6.2 s after `outing:glide`, at 1.5 m depth near (130, 224): 19's `deep:touch`, my knock. In the real output it is -5.9 dBFS, 2 dB over anything else in eight minutes, 2.6 s after the line begins (inside the Naturalist's reading, just after George's). The collision itself is a question for 08, 02 and 19 (`REQUESTS.md`, 2026-12-22); the knock's level was set before it had ever sounded in a page, and is not changed.
+
+**3. The flat line and its splash, as the game played them.** The slap's loudest 50 ms comes 60 ms after the entry and 0.74 s before the first word, 4.2 dB over the line's own loudest 50 ms; by the first word the water has fallen 12 dB and the word begins at the level of what is left of it (-28 dB each); across its length the line stands 8.0 dB over everything else, 9.0 in its last half second of speech. The recogniser made out every word. Whether "The" is lost under the last of the bubbles is for an ear: `listen/` file 1.
+
+**4. A tour of the ruins touches stone 23 times in a minute** (19's own passing route runs within 4 cm of it), and a body held against a wall knocks six times in a second. Each is one knock, by speed. Whether that is a rattle is for an ear: files 9 and 10 (renders).
+
+### 14.7 For 07: the selector
+
+`audio.narration` in the sound's state block (`parts/voice.ts` `narrationFor`; 5 checks): the ids this build has whole sets for, in order; the name to show for each; the one the next cue will really be read by; what was saved; on or off. **There before the first click, with no audio context** (read in the page: 14.5). The exact contract is in `COORDINATION/REQUESTS.md`, 2026-12-22, to 07: build the choice from the list and never from a fixed set. Nothing under `src/arcade/ui/` is touched by 06.
+
+### 14.8 For Prompt 10: bringing the sound into the consolidated game
+
+| | |
+|---|---|
+| What to merge | `game/06-sound` at its tip (`STATUS/06-sound.md` has the SHA). From `game-keel-v1`. `origin` has it only as far as `abf4ba0`; my commits after that are local. **Every commit before `3306739` breaks the game on boarding a craft with sound on: take the tip** |
+| What a merge touches | 06's own folders and nothing else: `src/arcade/audio/`, `public/audio/arcade/`, `test/arcade/audio/`, `docs/arcade/06-sound*.md`. The one shared file is the generated `docs/arcade/FLAGS.md`: regenerate it (`npx tsx ../../tools/arcade/gen-flags.mjs` from `apps/tidewater-dolphin`). **No patch to re-apply and no file of another owner changed**: seven branches were merged over it today with that one conflict |
+| How it comes alive | `src/arcade/modules.ts` finds `audio/module.ts` by its name; the module attaches one driver to `kernel.sound.attach` and reads the bus with `onAny`. **One driver, and nothing else in the merged build makes sound** (14.2). It starts in Tidewater's own audio context at the player's first click; under `?noAudio` it does nothing |
+| What it reads, and from whom | events: 14.2 and `driver.ts` (`ANSWERED`, and `SILENT` with a reason for each; a test fails if the lists and the code disagree, and an event in neither is counted in the state block's `unknown`: none in any run today). State blocks, all optional: `bird` (05), `flight` with `damage`, `buffet`, `skim` (18), `flyCourse.ghosts` (04), `current.luma` (02). The craft in hand's `telemetry()`, `pose()`, `velocity()`. The place `temple`. Settings: `progress.section('sound')`, read from the live document each time. It writes nothing of anyone's. **A branch that is absent is simply not heard** |
+| What it gives | state block `audio` (`narration`, `narrators`, `muted`, `phase`, `faults`, each part's state); `arcade.audio`; flags `soundProbe`, `soundTapeTo`, `soundAuto`, `soundQuiet`, `soundVoice`, `soundNarrator`, `soundPteroVoice` |
+| Assets | `public/audio/arcade/`: `manifest.json`, `CREDITS.md`, 204 files (11.4 MB), all local, nothing fetched from a network while the game runs; three sounds are played in place from Tidewater's own audio folder |
+| Tests | `npx tsx test/arcade.ts audio`: 262 checks on the branch, 263 in a tree with 07's sheet. In a served build: `make/harness/sound-controls.mjs`, `narrator-returning.mjs`, and any policy played with the game's sound on (`play.mjs --audio`, or `make/harness/tidewater-sound.mjs` copied into `tools/playtest/games/`, which also meters and records) |
+| With 07 | the sheet's Sound switch is the kernel's mute seam; a card that pauses holds the sound's `world` bus (read by 09 on 2026-12-21 and again today: 14.5); the Narrator choice is 07's to build (14.7) |
+| **Not to carry as it is** | the `voxcpm2` set and its place as the default (the note at the head of this record). It is 6 records in the manifest, 6 files (143 kB), one entry of `NARRATORS` in `mix.ts` and one group in `parts/voice.ts`. Taking it out is a change of a few lines, which I will make on Lekan's word; until he decides, a consolidated build made from this tip has it as the default for anyone who turns narration on |
+| Known, and not the sound's | 19's five waist-up checks fail in a merge with 09 (08's finding); the stone on the way home (14.6); the body-chosen Pteranodon never on offer in a merged tree (09's finding of 2026-12-21) |
+
+### 14.9 What kind of evidence each thing has
+
+| | |
+|---|---|
+| **Heard by a person** | nothing |
+| **The game's actual output, recorded and measured** (today) | four outings, the flat-entry run, and the runs of 14.5 marked "recorded": `listen/` files 1 to 7 and 11 on |
+| **Played in the game, read from the sound's own state** (the probe, silent) | the skim, the ruins, both animals |
+| **Rendered offline from a run's own tape** (the arcade's sound alone; not the game's output) | the skim, the ruins: `listen/` files 8 to 10, each named as a render |
+| **The listening page only** | nothing in this section. (Section 13's comparison of the narrators, and the two-narrator sequences, are the listening page's; the way-home line's 15 dB there is what item 1 of 14.6 corrects) |
+| **Tests on the stand-in** | 262 checks |
+
+**Not verified.** Whether any of it sounds right. A skim in the actual output. The butterfly, rowing and a sortie on today's build unless 14.5 has them. Any narration with the game's volume at full, on a phone or through Bluetooth. The Narrator choice made by a hand on a control (07's does not exist). **And sound is not complete:** six cues have been said in the game and the real output has been measured, but nobody has listened, and the way-home line and the knock in 14.6 are open.
+
