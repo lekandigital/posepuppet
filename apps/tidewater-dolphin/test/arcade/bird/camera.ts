@@ -10,7 +10,7 @@ import { r2, r3 } from './_fly';
 import { POSE_EASE_S } from '../../../src/arcade/craft/bird/butterfly/Butterfly';
 
 // the specs the two animals fly with (butterfly/Butterfly.ts and pteranodon/Pteranodon.ts camSpec(), near view, in the air)
-const MONARCH_AIR: CamSpec = { dist: 0.36, height: 0.108, lookAhead: 0.576, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, leashUp: 0.4, leashDown: 0.15, leashSide: 0.6, leashBack: 0.2, poseEase: 0.4, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
+const MONARCH_AIR: CamSpec = { dist: 0.36, height: 0.108, lookAhead: 0.576, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, leashUp: 0.4, leashDown: 0.12, leashSide: 0.6, leashBack: 0.2, poseEase: 0.4, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
 const MONARCH_REST: CamSpec = { dist: 0.32, height: 0.1344, lookAhead: 0.05, lookUp: 0.01, yawLag: 0.6, posLag: 0.3, bobLag: 0.2, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
 const PTERANODON_AIR: CamSpec = { dist: 9, height: 2.34, lookAhead: 7.2, lookUp: 0.4, yawLag: 0.9, posLag: 0.22, bobLag: 0.06, clear: 0.9, clearSea: 0.6, fov: 60, near: 0.1 };
 const NONE = () => -1e9;
@@ -250,7 +250,11 @@ const straight = (v: number, bob: (t: number) => number = () => 0, side: (t: num
   };
   const worst = (spec: CamSpec) => Math.min(...run(spec, path, 4.2).filter((r) => r.t > 2.9).map((r) => inPicture(r)));
   const kept = worst(MONARCH_AIR), loose = worst({ ...MONARCH_AIR, leashBack: undefined });
-  ok('turning 150 degrees in a second while hardly moving and sinking 3 m/s (harsher than the traced flight): with the keep toward the camera it is at the bottom edge of its picture at worst (within a twentieth), where without it it was four tenths under it', kept > -1.06 && loose < -1.3, { lowestKept: r2(kept), lowestWithout: r2(loose) });
+  ok('turning 150 degrees in a second while hardly moving and sinking 3 m/s (harsher than the traced flight): with the keep toward the camera it stays in its picture, where without it it was a quarter and more under the bottom of it', kept > -1 && loose < -1.2, { lowestKept: r2(kept), lowestWithout: r2(loose) });
+  // the stoop: four metres a second down, held (the keep below was set for a dive of 2.5 on 12-20)
+  const stoop = (t: number): number => -3.9 * Math.max(0, t - 3 - 0.15) - 3.9 * 0.15 * Math.pow(clamp((t - 3) / 0.3, 0, 1), 2) * 0.5;
+  const low = (down: number) => Math.min(...run({ ...MONARCH_AIR, leashDown: down }, straight(4.1, stoop), 6.5).filter((r) => r.t > 3).map((r) => inPicture(r)));
+  ok('in the stoop (3.9 m/s down, held three seconds) it stays above the bottom of its picture; with the keep below as it was until today it sat at the very edge', low(0.12) > -0.97 && low(0.15) < low(0.12) - 0.04, { lowestNow: r2(low(0.12)), lowestWas: r2(low(0.15)) });
   const A = run(MONARCH_AIR, straight(4.4, (t) => 0.017 * Math.sin(2 * Math.PI * 1.5 * t)), 8), B = run({ ...MONARCH_AIR, leashBack: undefined }, straight(4.4, (t) => 0.017 * Math.sin(2 * Math.PI * 1.5 * t)), 8);
   ok('  in steady flight with the rise and fall of its bursts that keep is never met: the camera is the same camera', A.every((r, i) => Math.abs(r.cz - B[i].cz) < 1e-9 && Math.abs(r.cy - B[i].cy) < 1e-9));
 }

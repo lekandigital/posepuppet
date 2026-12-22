@@ -86,8 +86,9 @@ export const KEY_NOSE_UP = 0.55;
  *  as shares of the camera's distance: what keeps it in its own picture. (Without them it was out of the picture for
  *  43 % of a flight by keys and 65 % of one by body, 2026-12-20: the view from 0.36 m shows 0.2 m above and below, and
  *  a dive takes it further than that from a height smoothed over seconds.) Its wingbeat (3 mm), the rise of a burst
- *  (34 mm) and a gust's shiver (14 mm) are inside both and stay on the insect */
-export const FRAME_UP = 0.4, FRAME_DOWN = 0.15;
+ *  (34 mm) and a gust's shiver (14 mm) are inside both and stay on the insect. (Below: 0.15 until 2026-12-22, set for a
+ *  dive of 2.5 m/s; the stoop comes down at 3.9 and sat a hair under the bottom edge for 0.4 s in a page. 0.12 is 43 mm) */
+export const FRAME_UP = 0.4, FRAME_DOWN = 0.12;
 /** …and how far to either side (the same share): a breeze that throws it sideways does not throw it out of the picture.
  *  Wide enough that in ordinary flight it is never met (in the calm it gets half this far to one side) */
 export const FRAME_SIDE = 0.6;
