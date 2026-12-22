@@ -211,8 +211,13 @@ function program(H, cfg) {
       const watch = () => { if (!P) return; const K = fl.skim, c = clr(); if (st().c.mode === 'air' && c < P.low) P.low = c; if (fl.air.n > P.peakG) P.peakG = fl.air.n; if (K.load > P.most) P.most = K.load; if (K.depth > P.deepest) P.deepest = K.depth; };
       /** the hand off the mouse (the ring stays where it is), the lever still kept on the speed */
       const hold = function* (seconds, stop) { const end = W2.t + seconds; while (W2.t < end) { lever(); watch(); if (stop && stop()) return true; if (st().c.mode !== 'air') return false; yield; } return false; };
-      /** (`intent`: 'survive', the default: a crash in this pass was not meant and fails the run; 'destroy': it is flown to wreck her; 'either': 04's old rule or the sea decides, and it is recorded) */
-      const begin = (name, o) => { keys(false, false); P = { name, plane: id, kmh: o.kmh, intent: o.intent ?? 'survive', mishaps0: core.stats ? core.stats.mishaps : 0, low: 99, peakG: 0, most: 0, deepest: 0, rows: [] }; R.passes.push(P); speed = o.kmh; if (!F.place({ x: o.x ?? 20, z: o.z ?? 700, psi: 0, height: o.height ?? 6, kmh: o.kmh, throttle: o.throttle ?? 0.4, stillAir: true })) throw new Error('place refused (is ?flyHarness on?)'); };
+      /** (`intent`: 'survive': a crash in this pass was not meant and fails the run; 'destroy': it is flown to wreck her; 'either':
+       *  04's old rule or the sea decides, and it is recorded. Unless a pass says, it is 'survive' on the Calm sea, and on
+       *  the game's default sea for the M.33 at up to 210 km/h; on any other sea, and for the racers and for faster passes
+       *  on the default one, it is 'either': a metre or two of sea at a racer's speed breaks her, and that is the model) */
+      const windNow = () => { const f = window.__app.fft; return f && f.local ? f.local.windSpeed : 7; };
+      const meansFor = (kmh) => (windNow() <= 4 || (id === 'm33' && kmh <= 210 && windNow() <= 7.5) ? 'survive' : 'either');
+      const begin = (name, o) => { keys(false, false); P = { name, plane: id, kmh: o.kmh, wind: windNow(), intent: o.intent ?? meansFor(o.kmh), mishaps0: core.stats ? core.stats.mishaps : 0, low: 99, peakG: 0, most: 0, deepest: 0, rows: [] }; R.passes.push(P); speed = o.kmh; if (!F.place({ x: o.x ?? 20, z: o.z ?? 700, psi: 0, height: o.height ?? 6, kmh: o.kmh, throttle: o.throttle ?? 0.4, stillAir: true })) throw new Error('place refused (is ?flyHarness on?)'); };
       const end = () => { keys(false, false); if (P) { P.mishaps = (core.stats ? core.stats.mishaps : 0) - P.mishaps0; delete P.mishaps0; P.low = r2(P.low, 3); P.peakG = r2(P.peakG); P.most = r2(P.most, 3); P.deepestCm = r2(P.deepest * 100, 1); delete P.deepest; P.end = snap('end:' + P.name); } P = null; };
       /** one whole pass at a speed: near miss, graze, brush, pull away, the wake behind, the brush from the side */
       const whole = function* (name, kmh, o = {}) {
@@ -346,13 +351,21 @@ function program(H, cfg) {
         F.set({ profile: 'direct' });
         begin('direct' + cfg.kmh[0], { kmh: cfg.kmh[0], height: 1.5 });
         yield* H.wait(0.3);
-        // (direct controls: the up arrow is stick forward, the down arrow stick back. A key is the whole stick, so it is tapped: one
-        // frame in eight, to keep a sink of about half a metre a second until she touches. Held, it dives her in, as it would anyone)
-        const dEnd = W2.t + 20; let touchedD = false;
-        while (W2.t < dEnd && st().c.mode === 'air') { const sink = -fl.air.v.y, wet = wetNow(), beat = Math.round(W2.t * 60) % 8 === 0; if (wet) touchedD = true; H.key('ArrowUp', !wet && beat && sink < 0.3); H.key('ArrowDown', !wet && beat && sink > 0.7); watch(); if (touchedD && (fl.skim.wetT > 0.6 || fl.skim.contacts >= 3)) break; yield; }
-        H.key('ArrowDown', false); H.key('ArrowUp', false);
-        snap(touchedD ? 'direct:touch' : 'direct:none'); yield* H.still('direct');
-        H.key('ArrowDown', true); yield* H.wait(0.1); H.key('ArrowDown', false); yield* H.wait(2); snap('direct:away');
+        // (direct controls: the up arrow is stick forward, the down arrow stick back. A key is the whole stick, on its way there
+        // at six a second, so it is PRESSED AND LET GO as a hand does it: never under a twentieth of a second nor over three
+        // tenths, about five times a second at most, for as much change of her sink as is wanted. Until 2026-12-22 this was
+        // one frame in eight, which no hand can do and which never brought her down: `direct:none` in every run, and it passed)
+        {
+          const perStick = () => 9.81 * (fl.H.elevUp / Math.max(fl.air.trim, 0.5 * DEG)), tap = { code: null, until: 0, next: 0 };
+          const letGo = () => { if (tap.code) { H.key(tap.code, false); tap.code = null; } };
+          const to = (vy) => { const want = ((vy - fl.air.v.y) * 0.7) / perStick(); if (tap.code) { if (W2.t >= tap.until) { H.key(tap.code, false); tap.code = null; tap.next = W2.t + 0.14; } return; } if (W2.t < tap.next || Math.abs(want) < 0.00625) return; tap.code = want > 0 ? 'ArrowDown' : 'ArrowUp'; tap.until = W2.t + Math.max(0.05, Math.min(0.3, Math.sqrt(Math.abs(want) / 5))); H.key(tap.code, true); };
+          const dEnd = W2.t + 25; let touchedD = false;
+          while (W2.t < dEnd && st().c.mode === 'air') { if (wetNow()) touchedD = true; to(-Math.min(3, 0.5 + 0.5 * Math.max(clr() - 1.5, 0))); watch(); if (touchedD && (fl.skim.wetT > 0.6 || fl.skim.contacts >= 3)) break; yield; }
+          letGo();
+          snap(touchedD ? 'direct:touch' : 'direct:none'); yield* H.still('direct');
+          const aEnd = W2.t + 2.2; while (W2.t < aEnd && st().c.mode === 'air') { to(3); watch(); yield; }
+          letGo(); snap('direct:away');
+        }
         end();
         // ---- and by the mouse joystick: the mouse is the stick, and the stick stays where it is put. Moved in whole counts, no
         // more than six a frame, for a sink of about half a metre a second until she touches; then drawn back, and away
