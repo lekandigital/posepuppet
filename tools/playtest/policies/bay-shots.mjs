@@ -125,8 +125,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       // under water, the frigatebirds in the nearest rising air (a build with 05), the boat far out (on a day that has
       // one: --flags=date=YYYY-MM-DD), the humpback where she is
       if (sets.includes('life') || sets.includes('all')) {
-        // (the first seconds: the day is heard, the frigatebirds are put in their plumes, the boat's model comes in)
-        await page.waitForTimeout(6000);
+        // (the first seconds of the GAME, not of the clock: the day is heard, the frigatebirds are put in their plumes,
+        // the boat's model comes in. The frames are stepped here because nothing else is stepping them)
+        await page.waitForTimeout(1500);
+        await page.evaluate(async () => { const a = window.__app; for (let i = 0; i < 420; i++) { a.frame(1 / 60); if (i % 4 === 0) await a.gpu.queue.onSubmittedWorkDone(); } });
         const L = await page.evaluate(() => {
           const A = window.__ARCADE, s = A && A.state ? A.state(['bayLife', 'bayMap']) : {};
           const whale = s.bayMap ? s.bayMap.places.find((p) => p.id === 'whale') : null;
@@ -138,7 +140,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
           here.push({ set: 'life', name: 'the-shoal-under-water', eye: [L.shoal.x - 13, -3.6, L.shoal.z + 7], at: [L.shoal.x, -4.2, L.shoal.z] });
         }
         const plume = L.life && L.life.plumes && L.life.plumes.length ? L.life.plumes.slice().sort((p, q) => Math.hypot(p.x - 100, p.z - 150) - Math.hypot(q.x - 100, q.z - 150))[0] : null;
-        if (plume) here.push({ set: 'life', name: 'frigatebirds-in-rising-air', eye: [plume.x - 150, 40, plume.z + 90], at: [plume.x, plume.y, plume.z] });
+        if (plume) here.push({ set: 'life', name: 'frigatebirds-in-rising-air', eye: [plume.x - 70, plume.y - 25, plume.z + 45], at: [plume.x, plume.y, plume.z] });
+        if (plume) here.push({ set: 'life', name: 'frigatebirds-from-the-water', eye: [plume.x - 120, 3, plume.z + 80], at: [plume.x, plume.y, plume.z] });
         if (L.life && L.life.boat && L.buoy) here.push({ set: 'life', name: 'boat-from-the-far-buoy', eye: [L.buoy.x, 3.4, L.buoy.z + 14], at: [L.life.boat[0], 3, L.life.boat[1]] });
         if (L.life && L.life.boat) here.push({ set: 'life', name: 'boat-near', eye: [L.life.boat[0] - 34, 4, L.life.boat[1] - 44], at: [L.life.boat[0], 3, L.life.boat[1]] });
         if (L.whale) here.push({ set: 'life', name: 'humpback', eye: [L.whale.x - 26, Math.min(-3, L.whale.y + 4), L.whale.z - 18], at: [L.whale.x, L.whale.y, L.whale.z] });
