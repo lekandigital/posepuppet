@@ -779,6 +779,10 @@ try {
   const hard = !!(s.f && s.f.damage && (s.f.damage.airframe > 0 || s.f.damage.engine > 0));
   result = { ...result, ok: errors.length === 0 && !hard, ended: D.result, gameSeconds: Math.round(D.t * 10) / 10, frames: D.i, end: { mode: s.c && s.c.mode, phase: s.c && s.c.phase, kmh: s.c && s.c.kmh, height: s.c && s.c.height }, arrival: D.result === 'landed' ? { hard, firmCountedBy04: s.c && s.c.stats ? s.c.stats.firm : null } : null,
     mishaps: s.bus.filter((e) => e.includes('mishap')).length, summary: sum, films, stills: shots, log: D.log, errors, missing, notes };
+  // (the skim piece, with the rule in: a pass in which she was brought down for a graze or a brush and never touched the
+  // water is a FAILURE. Until 2026-12-22 `brush:none` was only written down, and the 200 km/h brush that never touched
+  // in seven runs passed every time)
+  if (result.skim && result.skim.skimOn) { const none = result.skim.passes.flatMap((P) => P.rows.filter((x) => /^(graze|brush):none$/.test(x.what)).map((x) => `${P.name} ${x.what}`)); if (none.length) { result.ok = false; result.failed = none; } }
   // (the water piece passes by its own assertions and by nothing else: damage and a mishap are what some of its runs are for,
   // and a run in which she never touched the water has failed)
   if (result.water) { const bad = result.water.asserts.filter((x) => !x.ok); result.ok = errors.length === 0 && result.water.asserts.length > 1 && bad.length === 0; result.failed = bad.map((x) => x.name); }
