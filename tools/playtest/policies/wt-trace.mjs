@@ -517,6 +517,15 @@ function program(H, cfg) {
       const slow = kmhWant < 1.45 * stallK;
       phase('settle'); tSet = W2.t; yield* settle(variant === 'dive' ? 70 : 12, kmhWant, modeIn); close();
       if (!flying()) { ask('she is flying, low and at her speed, before anything is tried', false, { mode: st().c.mode }); keys(false, false); return 'water'; }
+      // (--seaAfter: the sea is changed once she is up, by the page's own button. She cannot cast off from her float in a
+      // storm, and nobody would: the take-off is made on the sea the page came up with, the meeting on the one asked for)
+      if (cfg.seaAfter) {
+        const el = [...document.querySelectorAll('button, [role=button], .preset, li, div')].find((e) => e.children.length <= 2 && (e.textContent || '').trim().toLowerCase() === String(cfg.seaAfter).toLowerCase());
+        const before = window.__app.fft && window.__app.fft.local ? window.__app.fft.local.windSpeed : null; if (el) el.click();
+        phase('sea-change'); yield* hold(12, 14); close();
+        R.setup.seaAfter = { asked: cfg.seaAfter, found: !!el, windBefore: before, windAfter: window.__app.fft && window.__app.fft.local ? window.__app.fft.local.windSpeed : null };
+        ask(`the sea was changed to ${cfg.seaAfter} once she was up`, !!el && R.setup.seaAfter.windAfter !== before, R.setup.seaAfter);
+      }
       yield* H.still('settled');
 
       if (variant === 'graze' || variant === 'destroy') {
@@ -742,7 +751,7 @@ try {
   if (wantPicture && process.env.FLY_MIRROR) note('mirror: ' + JSON.stringify(await page.evaluate(installMirror, { fps: 30 })));
 
   const filmFps = Number(opt('filmFps') || 30);
-  await page.evaluate(`(${installDriver.toString()})({ cadence: ${JSON.stringify(cadence)}, real: ${real}, plane: ${JSON.stringify(plane)}, piece: ${JSON.stringify(piece)}, variant: ${JSON.stringify(variant)}, stills: ${stills}, film: ${JSON.stringify(filmOf)}, filmFps: ${filmFps}, preset: ${JSON.stringify(preset)}, kmh: ${JSON.stringify(String(opt('kmh') || '200,280').split(',').map(Number))}, throttle: ${JSON.stringify(opt('throttle') || '')}, near: ${JSON.stringify(opt('near') || '')}, seas: ${JSON.stringify(opt('seas') ? String(opt('seas')).split(',') : [])}, fx: ${JSON.stringify(opt('fx') ? String(opt('fx')).split('|').map((x) => JSON.parse(x)) : [])}, program: ${program.toString()} })`);
+  await page.evaluate(`(${installDriver.toString()})({ cadence: ${JSON.stringify(cadence)}, real: ${real}, plane: ${JSON.stringify(plane)}, piece: ${JSON.stringify(piece)}, variant: ${JSON.stringify(variant)}, stills: ${stills}, film: ${JSON.stringify(filmOf)}, filmFps: ${filmFps}, preset: ${JSON.stringify(preset)}, kmh: ${JSON.stringify(String(opt('kmh') || '200,280').split(',').map(Number))}, throttle: ${JSON.stringify(opt('throttle') || '')}, near: ${JSON.stringify(opt('near') || '')}, seaAfter: ${JSON.stringify(opt('seaAfter') || '')}, seas: ${JSON.stringify(opt('seas') ? String(opt('seas')).split(',') : [])}, fx: ${JSON.stringify(opt('fx') ? String(opt('fx')).split('|').map((x) => JSON.parse(x)) : [])}, program: ${program.toString()} })`);
 
   let shots = 0;
   const grab = async () => { if (process.env.FLY_MIRROR) await page.evaluate(mirrorFresh); return page.screenshot({ type: 'jpeg', quality: 86 }); };
