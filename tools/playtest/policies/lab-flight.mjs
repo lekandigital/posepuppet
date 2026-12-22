@@ -156,9 +156,8 @@ export function flightPolicy(plane) {
         const moved = heldLook.reduce((n, r) => n + Math.abs(r[C.mdx]) + Math.abs(r[C.mdy]), 0);
         const aimMoved = heldLook.length ? Math.hypot(span(C.aimPsi), span(C.aimElev)) / (Math.PI / 180) : null;
         const far = heldLook.length ? Math.max(...heldLook.map((r) => Math.abs(r[C.lookYaw]))) / (Math.PI / 180) : 0;
-        let jump = 0, settled = null;
-        for (let i = 1; i < after.length; i++) { const a = after[i - 1], b = after[i]; const dot = a[C.cfx] * b[C.cfx] + a[C.cfy] * b[C.cfy] + a[C.cfz] * b[C.cfz]; jump = Math.max(jump, Math.acos(Math.min(1, Math.max(-1, dot))) / (Math.PI / 180)); if (settled === null && Math.abs(b[C.lookYaw]) < 2 * Math.PI / 180) settled = b[C.t] - after[0][C.t]; }
-        check('look', heldLook.length > 20 && moved > 500 && aimMoved <= 0.2 && far >= 200 && jump <= 15 && settled !== null, heldLook.length > 20 ? `C held for ${heldLook.length} frames with ${Math.round(moved)} mouse counts: the aim moved ${r2(aimMoved, 3)}° (no steering means none); the view went ${r2(far, 0)}° round (240 asked for; a stop at 180 is a failure); released, it was back within 2° after ${settled === null ? 'NEVER in 2.5' : r2(settled)} s, the largest single-frame turn of the camera on the way ${r2(jump, 1)}° (the lab's limit: 15°)` : 'the look was not flown');
+        const { jump, jumpRate, jumpMs, settled } = cameraReturn(after, C);
+        check('look', heldLook.length > 20 && moved > 500 && aimMoved <= 0.2 && far >= 200 && jumpRate <= JUMP_DEG_S && settled !== null, heldLook.length > 20 ? `C held for ${heldLook.length} frames with ${Math.round(moved)} mouse counts: the aim moved ${r2(aimMoved, 3)}° (no steering means none); the view went ${r2(far, 0)}° round (240 asked for; a stop at 180 is a failure); released, it was back within 2° after ${settled === null ? 'NEVER in 2.5' : r2(settled)} s, the camera turning at ${r2(jumpRate, 0)}°/s at the most on the way (the lab's limit: ${JUMP_DEG_S}°/s, which is 15° in a sixtieth of a second); its largest turn in one frame ${r2(jump, 1)}°, in a frame of ${r2(jumpMs, 1)} ms` : 'the look was not flown');
       }
       // ---- the views
       {
@@ -189,4 +188,24 @@ export function flightPolicy(plane) {
     },
   };
 }
+/** the most the camera may turn, degrees a second, as it comes back from a free look: 15 degrees in a frame at 60 a second.
+ *  Until 2026-12-21 the limit was 15 degrees in ONE FRAME whatever the frame's length: on the loaded box a captured run
+ *  drops frames, a frame of 33 ms turned 16.4 degrees at the very rate its 16.7 ms neighbours turned 8, and two flights
+ *  were called a jump that had none. A jump is a rate, so it is judged as one (the game's own time step, not the look's clock). */
+export const JUMP_DEG_S = 900;
+/** the camera's way back after C is let go: the largest turn in one frame (degrees), the frame's length (ms), the highest
+ *  rate (degrees a second), and when the view was back within 2 degrees (seconds; null: never). `after`: the trace's rows */
+export function cameraReturn(after, C) {
+  let jump = 0, jumpRate = 0, jumpMs = 0, settled = null;
+  for (let i = 1; i < after.length; i++) {
+    const a = after[i - 1], b = after[i];
+    const dot = a[C.cfx] * b[C.cfx] + a[C.cfy] * b[C.cfy] + a[C.cfz] * b[C.cfz];
+    const deg = Math.acos(Math.min(1, Math.max(-1, dot))) / (Math.PI / 180), dt = b[C.dt] > 0 ? b[C.dt] : b[C.t] - a[C.t];
+    if (deg > jump) { jump = deg; jumpMs = dt * 1000; }
+    if (dt > 0) jumpRate = Math.max(jumpRate, deg / dt);
+    if (settled === null && Math.abs(b[C.lookYaw]) < 2 * Math.PI / 180) settled = b[C.t] - after[0][C.t];
+  }
+  return { jump, jumpRate, jumpMs, settled };
+}
+
 export default flightPolicy('m33');

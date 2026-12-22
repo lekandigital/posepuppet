@@ -104,6 +104,24 @@ check('a slow first contact is not a fast impact', met('fast-impact:7', touchThe
   check('two lines begun between two looks: who read the offer cannot be said', r.unsure.map((c) => c.line).join(), 'offer');
 }
 
+// ---- flight: the camera's way back from a free look (policies/lab-flight.mjs)
+{
+  const { cameraReturn, JUMP_DEG_S } = await import('../policies/lab-flight.mjs');
+  const C = { t: 0, dt: 1, cfx: 2, cfy: 3, cfz: 4, lookYaw: 5 };
+  // the camera swings back from 120 degrees round at `rate` degrees a second; `frames` are the frames' lengths in ms
+  const swing = (rate, frames, snapAt = -1, snapDeg = 0) => { const rows = []; let t = 0, yaw = 120; rows.push([0, 0, Math.sin(yaw * Math.PI / 180), 0, Math.cos(yaw * Math.PI / 180), yaw * Math.PI / 180]); frames.forEach((ms, i) => { t += ms / 1000; yaw = Math.max(0, yaw - rate * ms / 1000 - (i === snapAt ? snapDeg : 0)); rows.push([t, ms / 1000, Math.sin(yaw * Math.PI / 180), 0, Math.cos(yaw * Math.PI / 180), yaw * Math.PI / 180]); }); return rows; };
+  const even = Array(30).fill(16.7), dropped = [...Array(8).fill(16.7), 33.3, ...Array(20).fill(16.7)];
+  console.log('flight');
+  let r = cameraReturn(swing(480, even), C);
+  check('a steady return at 480 degrees a second on even frames is no jump', r.jumpRate <= JUMP_DEG_S && r.jump < 15 && r.settled !== null, true);
+  r = cameraReturn(swing(480, dropped), C);
+  check('the same return with one frame of double length: over 15 degrees in that frame, and still no jump', r.jump > 15 && r.jumpRate <= JUMP_DEG_S, true);
+  r = cameraReturn(swing(480, even, 5, 40), C);
+  check('a snap of 40 degrees in one frame is a jump', r.jumpRate > JUMP_DEG_S, true);
+  r = cameraReturn(swing(10, even), C);
+  check('a camera that never comes back is not settled', r.settled, null);
+}
+
 // ---- the skim (18 Flight): the lab's reading of a record 18's wt-trace.mjs wrote (policies/lab-skim.mjs --read=)
 // Made-up records in a fresh temporary folder of this test's own; nothing is flown.
 {
