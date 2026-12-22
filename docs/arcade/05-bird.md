@@ -1224,12 +1224,15 @@ that flies the page; `test/arcade/bird/bay.ts`) and in a page:
 
 | Pilot | What it knows | Sunny, breezy afternoon and evening (7 m/s), three seeds each | Calm noon and moonlit night |
 |---|---|---|---|
-| reads nothing (`--knows=nothing`: the steering rule of 12-20: nose at the flower, hold the height) | the keys | **2 of 6: none of the three hazy afternoons.** It is carried downwind of the flowers at height and never comes down to them | flower in 9 to 10 s, home in 7 s |
+| reads nothing (`--knows=nothing`: the steering rule of 12-20: nose at the flower, hold the height) | the keys | **11 of 24 (twelve seeds each): 3 of 12 on the hazy afternoon, 8 of 12 in the evening.** When it fails it is carried downwind of the flowers at height and never comes down to them; when it makes it, flower in 14 to 17 s and home in 21 to 235 s | flower in 9 to 10 s, home in 7 s |
 | reads the screen (`--knows=screen`) | the keys, the Breeze row, the Flower and Rail rows | 6 of 6: flower in 12 to 13 s; **home in 18 to 149 s**: it finds slack air by going low round the tower the way it is carried, 12 to 79 degrees round from the wind's line | 15 of 15 over five moods |
 | knows the route (`--knows=route`, the morning's player) | where the wind comes from and that the tower's far side is slack | 6 of 6: 11 to 13 s; home in 19 to 24 s | straight home in 6 to 10 s |
 
-So in a breeze the monarch is flown by reading the Breeze row, and not otherwise: that is the
-finding to put to Lekan, not something a test can settle. The hint is on the screen exactly while
+In a page the pilot who reads nothing was flown once on the hazy afternoon and made it
+(`qa22m-naive-haze-keys`: flower in 14.9 s, home in 22.3 s), and the 12-20 route's own pilot,
+which is as blind, twice did not (below). So in a breeze the monarch is flown surely by reading
+the Breeze row, and by luck otherwise: that is the finding to put to Lekan, not something a test
+can settle. The hint is on the screen exactly while
 it applies. What the keys do, measured (no page; `scratchpad` figures in the run's PROGRESS):
 
 - **S tapped against S held.** Pressed 60 to 150 ms it dips 1 to 13 cm with the wings unchanged;
@@ -1296,8 +1299,19 @@ the monarch never out of its picture in any of them):
 | `qa22m-moonlit-keys` (`?bayMood=moonlit`) | moonlit, 21.6 h, 3.5 m/s | 6.9 s | 6.2 s | 13.6 m |
 | `qa22m-evening-keys` | evening, 17.4 h, 7 m/s | 11.1 s | 15.3 s | 15.8 m |
 
-Whatever was flown after this was written is in the run's `PROGRESS.md` (the Context Dumps folder
-of the afternoon), with its result.
+And the last of the afternoon:
+
+| Run | Result |
+|---|---|
+| `qa22m-haze-mouse` (sunny haze by Mouse Aim, Mac) | PASS, 23 of 23, **but home took 74.4 s**: 65 s of it low at the tower's foot (under "Remaining visible faults") |
+| `qa22m-naive-haze-keys` (the pilot who reads nothing, in a page) | PASS, 22 of 22: flower in 14.9 s, home in 22.3 s (offline it makes the flowers in 3 of 12) |
+| `qa22m-newcomer-evening-keys` | PASS, 22 of 22: flower in 11.6 s, home in 69.5 s |
+| `qa22m-body-standing-bay-noon` (a synthetic standing body in the merged bay, calm noon) | PASS: 7.0 m out two seconds after one lift, a heliconia in 8.7 s, home in 14 s, left by both arms |
+| `qa22f-chosen-evening-mouse` (box, AMD, filmed: chosen through the game, Mouse Aim) | PASS, 25 of 25: flower in 13.7 s, home in 14.7 s, never out of its picture. Its film, a frame a second: the route entire, no line of text over the flight, the view looking where the hand aims; the low sun washes out two or three frames by the flowers |
+| `qa22f-night1221-clock-keys` (box, AMD, filmed: the calendar night) | PASS, 21 of 21: moonlit, 21.6 h, night 1, sea Breezy, 7 m/s; flower in 10.8 s, home in 17.7 s. Its film: readable throughout by moonlight, the monarch in every frame |
+| `qa22f-body-seated` (box, AMD) | PASS: a heliconia in 118.1 s, home in 53.8 s |
+| `qa22m-pteranodon-seated` (the Pteranodon by a seated body, Mac) | PASS: vaulted by a beat of the arms and flew the whole flight |
+| `qa22m-pteranodon-body`, `-2`, `-3` (the Pteranodon by a standing body, Mac) | **FAIL, three of three, at the landing only** (under "Remaining visible faults": it is not this week's code) |
 
 ### The body
 
@@ -1429,10 +1443,28 @@ soon it is met.
 
 Added 2026-12-22, afternoon (the completion pass):
 
-- **In a breeze the monarch is flown by reading the Breeze row.** A pilot who does not is carried
-  downwind of the flowers on a sunny 7 m/s afternoon and does not get to them (offline, and the
-  12-20 route in a page); one who reads only the screen gets to them in 12 s and takes 18 to 149 s
-  to find the way home (56 s in the page). Whether that is the right game is Lekan's to say.
+- **In a breeze the monarch is flown surely only by reading the Breeze row.** A pilot who does
+  not is carried downwind of the flowers on a sunny 7 m/s afternoon in three flights of four
+  (offline, twelve seeds: 3 reach them; the 12-20 route in a page: neither of two; its steering
+  rule transplanted into the bay's driver, in a page: the one flight did); one who reads only
+  the screen gets to them in 12 s every time and takes 18 to 149 s to find the way home (56 s in
+  the page). Whether that is the right game is Lekan's to say.
+- **By Mouse Aim, low and slow in the dead air at the tower's foot, it can dither**: one flight of
+  five on the final code (`qa22m-haze-mouse`) spent 65 s there, half a metre up at a metre a
+  second with its nose swinging between 58 degrees down and 45 up, before it climbed (the other
+  four came home in 13 to 18 s). It is the slow flight of 12-09 met by a script; not changed.
+- **The Pteranodon by a synthetic standing body does not land cleanly on the Mac.** Three flights
+  of three on the final code touched the beach at 15.4 to 16.2 m/s (`qa22m-pteranodon-body`, `-2`,
+  `-3`). The vault, the climb on beats, the glide (11.6 m/s sinking 1.14), both turns, the circle
+  up to 122 m in rising air and the crossing are as they were; the script comes over its beach
+  high, leans forward in its flare and is on the ground two and a half seconds later. **It is not
+  this week's code:** flown against the revision of 12-20 (`bec89c0`, a detached worktree;
+  `qa22m-OLD-bec89c0-pteranodon-body-2`) the same script does the same on the same machine
+  (13.4 m/s); no file of the Pteranodon, of the flight core or of body-input has changed since;
+  the seated body's flight passes; its glide, its keys and its Mouse Aim are to the number. On
+  12-20, on the box, the standing flight landed on its feet in one run and the seated one did
+  not in another. Not known: why the script arrives high here. The same flight was queued on the
+  box (`qa22f-pteranodon-body`). What matters is a person's landing by body, which nobody has made.
 - **The read-out's Breeze row with its hint is a long strip** across the lower left of the
   picture; coming down, the monarch sits at the end of it.
 - **Through a tree's crown a leaf fills the picture** and the monarch is hidden for about half a
