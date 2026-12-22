@@ -61,6 +61,15 @@ check('touched, then 14 m off in clear water with no stone near: got away', met(
 const touchAndStay = deepRun([[0, 5, 6, 3, 4], [1, 5, 0.05, 1, 4, 1, true], [2, 5, 0.02, 1, 4, 2, true], [3, 5, 0.02, 1, 4, 3, true]]);
 check('touched and still touching at the end: did not get away', met('got-away', touchAndStay), false);
 check('a slow first contact is not a fast impact', met('fast-impact:7', touchThenAway), false);
+// an approach still gathering speed (19's burst from twelve metres out): 6.6 m/s three tenths of a second before, 7.8 in the frame before the touch
+const sp = (rows) => { const run = deepRun(rows.map((r) => r.slice(0, 7))); rows.forEach((r, i) => { run.samples[i].s.speed = r[7]; run.samples[i].s.x = r[8]; }); return run; };
+const burst = sp([[0, 5, 6, 3, 4, 0, false, 6.0, 0], [0.3, 5, 2, 3, 4, 0, false, 6.6, 1.9], [0.5, 5, 0.3, 3, 4, 0, false, 7.4, 3.3], [0.6, 5, 0.08, 3, 4, 0, false, 7.8, 4.05], [0.62, 5, 0.05, 1, 4, 1, true, 6.7, 4.2], [2.6, 5, null, null, 4, 1, false, 8, 12]]);
+check('gathering speed up to the touch: judged by the speed in the frame before it (7.8), a fast impact', met('fast-impact:7', burst), true);
+check('the same approach is not an impact at 8 m/s', met('fast-impact:8', burst), false);
+const awayInBox = deepRun([[0, 5, 6, 3, 4], [1, 5, 0.05, 1, 4, 1, true], [2, 5, 0.05, 1, 4, 2, true], [6, 5, 0.35, 1, 4, 2, false], [9, 5, 0.35, 1, 4, 2, false]]);
+check('14 m off, not touching, the game reading its most (0.35 m) inside a structure\'s box: got away', met('got-away', awayInBox), true);
+const stillNear = deepRun([[0, 5, 6, 3, 4], [1, 5, 0.05, 1, 4, 1, true], [2, 5, 0.05, 1, 4, 2, true], [6, 5, 0.2, 1, 4, 2, false], [9, 5, 0.2, 1, 4, 2, false]]);
+check('14 m off but 0.2 m from stone at the end: not clear away', met('got-away', stillNear), false);
 
 // ---- sound: does the mixer follow the listener through the surface (policies/lab-sound.mjs)
 {

@@ -106,7 +106,10 @@ export function factsFromRun({ events = [], samples = [], loaded = null }) {
       const speed = v ? Math.hypot(...v) : null, n = A(SD[first]).deep.last && A(SD[first]).deep.last.n;
       // the angle between the path and the face's normal: 0 is head-on, 90 is along the face
       const inc = v && speed > 0.2 && Array.isArray(n) && Math.hypot(...n) > 0.5 ? (Math.acos(Math.min(1, Math.abs(v[0] * n[0] + v[1] * n[1] + v[2] * n[2]) / (speed * Math.hypot(...n)))) * 180) / Math.PI : null;
-      impact = { atS: r(SD[first].t / 1000), speedMs: r(Math.max(speed ?? 0, at(j).speed ?? 0), 2), normal: Array.isArray(n) ? n : null, incidenceDeg: inc === null ? null : r(inc, 0), slidM: r(dist(k, first), 2), speedAfterMs: r(at(k).speed ?? 0, 2) };
+      // (the speed she ARRIVED at: the dolphin's own speed at the last sample before the touch was seen, or failing that what the
+      // 0.3 s before it show. Until 2026-12-21 only the latter: an approach still gathering speed, 19's burst from twelve metres
+      // out, read 6.75 m/s where the frame before the touch said 7.78)
+      impact = { atS: r(SD[first].t / 1000), speedMs: r(Math.max(speed ?? 0, at(j).speed ?? 0, at(first - 1).speed ?? 0), 2), normal: Array.isArray(n) ? n : null, incidenceDeg: inc === null ? null : r(inc, 0), slidM: r(dist(k, first), 2), speedAfterMs: r(at(k).speed ?? 0, 2) };
     }
     const end = SD.length - 1;
     const away = lastTouch >= 0 ? { lastTouchAtS: r(SD[lastTouch].t / 1000), movedM: r(dist(end, lastTouch), 2), secondsAfter: r((SD[end].t - SD[lastTouch].t) / 1000), endStoneM: num(A(SD[end]).deep.stone) === null ? null : r(A(SD[end]).deep.stone, 2), endTouching: !!A(SD[end]).deep.touching } : null;
@@ -178,6 +181,10 @@ export function factsFromRun({ events = [], samples = [], loaded = null }) {
   };
 }
 
+/** "Got away" asks for this much water to stone at the end, where the game can say (metres). The game's `deep.stone` is
+ *  0.35 m AT THE MOST inside a structure's own box and no number outside every box (19, REQUESTS.md 2026-12-21 18:12): the
+ *  lab's first limit, half a metre, could not be met by any dolphin still inside a box, however far from the stone. */
+export const AWAY_STONE_M = 0.34;
 /** [{ fact, met, why }] for a list of requirements */
 export function checkRequires(requires = [], F) {
   return requires.map((q) => {
@@ -207,7 +214,7 @@ export function checkRequires(requires = [], F) {
       if (name === 'fast-impact') return { fact: q, met: !!(D.impact && D.impact.speedMs >= Number(arg)), why: D.impact ? `first contact at ${D.impact.atS} s, at ${D.impact.speedMs} m/s (asked: ${arg} or more)` : 'there was no contact' };
       if (name === 'oblique-impact') return { fact: q, met: !!(D.impact && D.impact.incidenceDeg !== null && D.impact.incidenceDeg >= 20 && D.impact.incidenceDeg <= 70), why: !D.impact ? 'there was no contact' : D.impact.incidenceDeg === null ? 'the angle could not be measured (no surface normal reported, or the dolphin was hardly moving)' : `first contact at ${D.impact.atS} s, ${D.impact.incidenceDeg} degrees off the face's normal at ${D.impact.speedMs} m/s (0 is head-on, 90 along the face; oblique is 20 to 70)` };
       if (name === 'slid') return { fact: q, met: !!(D.impact && D.impact.slidM >= 2), why: D.impact ? `${D.impact.slidM} m travelled in the two seconds after the first contact; ${D.impact.speedAfterMs} m/s at the end of them` : 'there was no contact' };
-      if (name === 'got-away') return { fact: q, met: !!(D.away && D.away.movedM >= 3 && !D.away.endTouching && (D.away.endStoneM === null || D.away.endStoneM >= 0.5)), why: D.away ? `last contact at ${D.away.lastTouchAtS} s; ${D.away.secondsAfter} s later the dolphin was ${D.away.movedM} m from there, ${D.away.endTouching ? 'STILL touching' : 'not touching'}, ${D.away.endStoneM === null ? 'no stone within reach' : `${D.away.endStoneM} m of water to stone`}` : 'there was no contact to get away from' };
+      if (name === 'got-away') return { fact: q, met: !!(D.away && D.away.movedM >= 3 && !D.away.endTouching && (D.away.endStoneM === null || D.away.endStoneM >= AWAY_STONE_M)), why: D.away ? `last contact at ${D.away.lastTouchAtS} s; ${D.away.secondsAfter} s later the dolphin was ${D.away.movedM} m from there, ${D.away.endTouching ? 'STILL touching' : 'not touching'}, ${D.away.endStoneM === null ? 'no stone within reach' : `${D.away.endStoneM} m of water to stone${D.away.endStoneM >= AWAY_STONE_M ? ' (0.35 m is the most the game reports inside a structure\'s own box: that far or further)' : ''}`}` : 'there was no contact to get away from' };
       return { fact: q, met: D.maxDepthM >= 5 && D.returnedToM <= 2.5, why: `deepest ${D.maxDepthM} m; came back up to ${D.returnedToM} m; the run ended at ${D.endDepthM} m` };
     }
     if (name === 'bird-landed') { const L = F.bird ? F.bird.lands.filter((l) => l.clean && (!arg || l.on === arg)) : []; return { fact: q, met: L.length > 0, why: F.bird ? `landings the game called clean: ${F.bird.lands.filter((l) => l.clean).map((l) => `${l.on} at ${l.atS} s`).join(', ') || 'none'}; ${F.bird.dips} dips` : 'the bus carried no bird event at all' }; }
