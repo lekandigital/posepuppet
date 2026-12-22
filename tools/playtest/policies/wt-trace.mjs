@@ -26,6 +26,18 @@
 //   --real   the game's own loop on the browser's own clock; the same hand by the clock; frame intervals are the
 //            machine's. Uncaptured (no stills, no film): this is the one for p50 / p95 / p99.
 //
+//   water    (a piece, 2026-12-22) open water from a REAL take-off: taxi, run, lift-off, then down onto the sea by the hand
+//            the page was loaded with. --profile=mouseAim|direct|mouseJoystick (the whole flight is flown with it: the
+//            arrow keys pressed as a hand presses them, or the mouse as a stick in whole counts); --kmh; --throttle=hold|
+//            full|closed; --hand=rough (an unsteady hand: the ring wanders a degree or two and from side to side);
+//            --variant=graze|destroy|increase|dive|closed|long|bank|steps (long: --seconds of the ring held --under
+//            degrees down, what becomes of her recorded and not asserted; bank: touched while turning each way and with
+//            a wing put down by its key; steps: --angles=4,8,10,… one approach at each, from a kiss to a wreck);
+//            --seaAfter=calm|choppy|storm (the sea changed once she is up); --expectModel=<file> (the aircraft file the
+//            page must have asked for and got, e.g. m33-porco-rosso.glb). Every contact is in result.water.contacts and
+//            every ending in result.water.crashes, each with the phase it happened in and whether that phase MEANT it.
+//   --audio  the page is loaded with its sound on (06's request of 2026-12-22: `noAudio` is left out)
+//
 // --film=<names> films the named stretches of the flight (takeoff, manoeuvres, look, landing, or all) at --filmFps
 // frames of GAME time a second (30); --filmRate plays them back at another rate (film every frame of an 80 Hz
 // cadence with --filmFps=80 and play it at --filmRate=20 to see each drawn frame for four times as long).
@@ -44,6 +56,9 @@ const out = args[0], base = args[1], plane = args[2] ?? 'm33', preset = args[3] 
 if (!out || !base) { console.error('usage: wt-trace.mjs <new out dir> <url> [plane] [preset] [piece] [--cadence=…]'); process.exit(2); }
 if (existsSync(out)) { console.error(`wt-trace: ${out} exists. A run is never written over another: name a new folder.`); process.exit(2); }
 const cadence = String(opt('cadence') || '60'), real = !!opt('real'), variant = String(opt('variant') || '');
+const profile = ['direct', 'mouseJoystick'].includes(String(opt('profile'))) ? String(opt('profile')) : 'mouseAim';
+const hand = String(opt('hand') || ''), expectModel = opt('expectModel') ? String(opt('expectModel')) : '';
+if (profile !== 'mouseAim' && piece !== 'water' && piece !== 'skim') { console.error('wt-trace: --profile is flown by the water piece (the skim piece flies each profile in --variant=modes). wt-fly.mjs has the smoke flights by direct controls and the mouse joystick.'); process.exit(2); }
 const filmOf = opt('film') ? String(opt('film')).split(',') : [];
 const stills = !!opt('stills') && !real;
 const sizes = { wide: { width: 1720, height: 720 }, narrow: { width: 720, height: 900 } };
@@ -102,7 +117,7 @@ function installDriver(cfg) {
   };
   const gen = cfg.program(H, cfg);
   D.program = gen;
-  const stepProgram = () => { if (D.done) return; try { const r = gen.next(); if (r.done) { D.done = true; D.result = r.value ?? null; } } catch (e) { D.done = true; D.error = String(e && e.stack ? e.stack : e).slice(0, 600); } };
+  const stepProgram = () => { if (D.done) return; try { if (D.each) D.each(); const r = gen.next(); if (r.done) { D.done = true; D.result = r.value ?? null; } } catch (e) { D.done = true; D.error = String(e && e.stack ? e.stack : e).slice(0, 600); } };
 
   if (cfg.real) {
     // the game's own loop: the hand is moved once a frame, just before it, by the page's own clock
@@ -150,6 +165,9 @@ function program(H, cfg) {
     F.trace.start();
     H.mark('aboard');
     yield* H.still('aboard');
+    // (what she is painted with, for the record: the materials of the model that was loaded)
+    try { const root = A.fleet.active.model && A.fleet.active.model.root, seen = {}; if (root) root.traverse((o) => { const m = o.material; if (m && m.color && !seen[m.name || m.uuid]) seen[m.name || m.uuid] = '#' + m.color.getHexString() + (m.map ? ' +map' : ''); }); window.__WTT.paint = seen; } catch (e) { window.__WTT.paint = { error: String(e) }; }
+    const aimHand = cfg.profile === 'mouseAim';
     if (cfg.piece === 'skim') {
       // ---- a skim (2026-12-20): begun in the air over open water, in still air, and flown from there by the mouse and
       // the lever's keys. For each speed asked for: a dry near miss, a brief graze, a longer brush and a pull away; the
@@ -193,8 +211,9 @@ function program(H, cfg) {
       const watch = () => { if (!P) return; const K = fl.skim, c = clr(); if (st().c.mode === 'air' && c < P.low) P.low = c; if (fl.air.n > P.peakG) P.peakG = fl.air.n; if (K.load > P.most) P.most = K.load; if (K.depth > P.deepest) P.deepest = K.depth; };
       /** the hand off the mouse (the ring stays where it is), the lever still kept on the speed */
       const hold = function* (seconds, stop) { const end = W2.t + seconds; while (W2.t < end) { lever(); watch(); if (stop && stop()) return true; if (st().c.mode !== 'air') return false; yield; } return false; };
-      const begin = (name, o) => { keys(false, false); P = { name, plane: id, kmh: o.kmh, low: 99, peakG: 0, most: 0, deepest: 0, rows: [] }; R.passes.push(P); speed = o.kmh; if (!F.place({ x: o.x ?? 20, z: o.z ?? 700, psi: 0, height: o.height ?? 6, kmh: o.kmh, throttle: o.throttle ?? 0.4, stillAir: true })) throw new Error('place refused (is ?flyHarness on?)'); };
-      const end = () => { keys(false, false); if (P) { P.low = r2(P.low, 3); P.peakG = r2(P.peakG); P.most = r2(P.most, 3); P.deepestCm = r2(P.deepest * 100, 1); delete P.deepest; P.end = snap('end:' + P.name); } P = null; };
+      /** (`intent`: 'survive', the default: a crash in this pass was not meant and fails the run; 'destroy': it is flown to wreck her; 'either': 04's old rule or the sea decides, and it is recorded) */
+      const begin = (name, o) => { keys(false, false); P = { name, plane: id, kmh: o.kmh, intent: o.intent ?? 'survive', mishaps0: core.stats ? core.stats.mishaps : 0, low: 99, peakG: 0, most: 0, deepest: 0, rows: [] }; R.passes.push(P); speed = o.kmh; if (!F.place({ x: o.x ?? 20, z: o.z ?? 700, psi: 0, height: o.height ?? 6, kmh: o.kmh, throttle: o.throttle ?? 0.4, stillAir: true })) throw new Error('place refused (is ?flyHarness on?)'); };
+      const end = () => { keys(false, false); if (P) { P.mishaps = (core.stats ? core.stats.mishaps : 0) - P.mishaps0; delete P.mishaps0; P.low = r2(P.low, 3); P.peakG = r2(P.peakG); P.most = r2(P.most, 3); P.deepestCm = r2(P.deepest * 100, 1); delete P.deepest; P.end = snap('end:' + P.name); } P = null; };
       /** one whole pass at a speed: near miss, graze, brush, pull away, the wake behind, the brush from the side */
       const whole = function* (name, kmh, o = {}) {
         begin(name, { kmh, z: o.z ?? 700 });
@@ -299,7 +318,7 @@ function program(H, cfg) {
       // ---- the ground assistance off: the same gentle touch. As it was, this is 04's hard arrival at the first speed and its crash at the second
       if (want('noassist')) for (const kmh of cfg.kmh) {
         F.set({ groundAssist: false });
-        begin('noassist' + kmh, { kmh, height: 2.5 });
+        begin('noassist' + kmh, { kmh, height: 2.5, intent: 'either' });
         yield* H.wait(0.2); yield* ring(0, 2);
         const t = yield* ring((0.5 / Math.max(fl.air.V, 20)) / DEG, 14, () => wetNow() || st().c.mode !== 'air');
         snap(t ? 'noassist:touch' : 'noassist:none'); yield* ring((0.5 / Math.max(fl.air.V, 20)) / DEG, 1.5); snap('noassist:held'); yield* H.still('noassist' + kmh);
@@ -311,7 +330,7 @@ function program(H, cfg) {
       // ---- not a skim: flown into the sea at ten degrees with the assistance off. 04's rule decides, as it always did
       if (want('unsafe')) {
         F.set({ groundAssist: false });
-        begin('unsafe' + cfg.kmh[cfg.kmh.length - 1], { kmh: cfg.kmh[cfg.kmh.length - 1], height: 40 });
+        begin('unsafe' + cfg.kmh[cfg.kmh.length - 1], { kmh: cfg.kmh[cfg.kmh.length - 1], height: 40, intent: 'destroy' });
         yield* H.wait(0.2); yield* ring(0, 1.5);
         yield* ring(10, 14, () => st().c.mode !== 'air' || !!st().c.wreck);
         snap('unsafe:met'); yield* H.wait(0.4); yield* H.still('unsafe'); yield* H.wait(3.2);
@@ -335,13 +354,29 @@ function program(H, cfg) {
         snap(touchedD ? 'direct:touch' : 'direct:none'); yield* H.still('direct');
         H.key('ArrowDown', true); yield* H.wait(0.1); H.key('ArrowDown', false); yield* H.wait(2); snap('direct:away');
         end();
+        // ---- and by the mouse joystick: the mouse is the stick, and the stick stays where it is put. Moved in whole counts, no
+        // more than six a frame, for a sink of about half a metre a second until she touches; then drawn back, and away
+        F.set({ profile: 'mouseJoystick' });
+        begin('joystick' + cfg.kmh[0], { kmh: cfg.kmh[0], height: 1.5 });
+        yield* H.wait(0.3);
+        {
+          const pos = F.controls.stickPos, kS = 0.004 * (F.settings.stickSensitivity || 1), perStick = () => 9.81 * (fl.H.elevUp / Math.max(fl.air.trim, 0.5 * DEG));
+          const to = (vy) => { const py = Math.max(-0.3, Math.min(0.3, (vy - fl.air.v.y) / 0.6 / perStick())), px = Math.max(-0.3, Math.min(0.3, -fl.air.phi * 1.6 - fl.air.pRate * 0.35)); const dy = Math.max(-6, Math.min(6, Math.round((py - pos.y) / kS))), dx = Math.max(-6, Math.min(6, Math.round((px - pos.x) / kS))); if (dx || dy) F.mouse(dx, dy); };
+          const jEnd = W2.t + 20; let touchedJ = false;
+          while (W2.t < jEnd && st().c.mode === 'air') { if (wetNow()) touchedJ = true; to(-0.5); watch(); if (touchedJ && (fl.skim.wetT > 0.6 || fl.skim.contacts >= 3)) break; yield; }
+          snap(touchedJ ? 'joystick:touch' : 'joystick:none'); yield* H.still('joystick');
+          const aEnd = W2.t + 2.2; while (W2.t < aEnd && st().c.mode === 'air') { to(3); watch(); yield; }
+          snap('joystick:away');
+          for (let i = 0; i < 60 && (Math.abs(pos.x) > 0.004 || Math.abs(pos.y) > 0.004); i++) { F.mouse(Math.max(-12, Math.min(12, Math.round(-pos.x / kS))), Math.max(-12, Math.min(12, Math.round(-pos.y / kS)))); yield; }
+        }
+        end();
         F.set({ profile: 'mouseAim' });
       }
       // ---- rougher seas (the game's own presets): crest after crest
       for (const label of cfg.seas) {
         R['sea:' + label] = sea(label);
         yield* H.wait(4);   // (the sea takes a few seconds to become what was asked for)
-        begin('sea-' + label, { kmh: cfg.kmh[0], height: 3.5 });
+        begin('sea-' + label, { kmh: cfg.kmh[0], height: 3.5, intent: 'either' });
         yield* H.wait(0.2); yield* ring(0, 2.5);
         // the ring a little under level flight for ten seconds: down onto the crests
         const t = yield* ring(0.5, 12, wetNow); snap(t ? 'crests:first' : 'crests:none');
@@ -372,7 +407,7 @@ function program(H, cfg) {
     yield* H.film('takeoff', true);
     H.mark('taxi');
     yield* H.wait(2.0);
-    yield* H.drag(6, 0, 0.5); yield* H.wait(1.5); yield* H.drag(-6, 0, 0.5); yield* H.wait(1.5);
+    if (aimHand) { yield* H.drag(6, 0, 0.5); yield* H.wait(1.5); yield* H.drag(-6, 0, 0.5); yield* H.wait(1.5); } else yield* H.wait(4.0);
     yield* H.still('taxi');
 
     // ---- the run: the lever held until it is open, up to flying speed, the ring lifted
@@ -443,23 +478,30 @@ function program(H, cfg) {
     }
     if (!(yield* H.until((x) => x.c.kmh > stall * 1.12, 90, 'flying speed'))) throw new Error('never reached flying speed');
     H.mark('rotate');
-    yield* H.drag(0, cfg.piece === 'takeoff' && cfg.variant === 'steep' ? 32 : 9, 0.5);
+    // (the stick eased back: the ring lifted; or the mouse drawn back a hundred and thirty counts over half a second, a little
+    // over half the stick; or the down arrow, which is the whole stick, held until she is off)
+    if (aimHand) yield* H.drag(0, cfg.piece === 'takeoff' && cfg.variant === 'steep' ? 32 : 9, 0.5);
+    else if (cfg.profile === 'mouseJoystick') { for (let i = 0; i < 26; i++) { F.mouse(0, 5); yield; } }
+    else H.key('ArrowDown', true);
     if (!(yield* H.until((x) => x.c.mode === 'air' && x.c.height > 0.5, 40, 'off the water'))) throw new Error('never left the water');
+    if (cfg.profile === 'direct') H.key('ArrowDown', false);
     H.mark('liftoff');
     yield* H.still('liftoff');
-    yield* H.wait(1.2);
-    yield* H.still('liftoff-1s');
-    // ---- ease into a climb, then steepen it
-    H.mark('climb-ease');
-    yield* H.drag(0, 4, 1.0); yield* H.wait(3.0);
-    yield* H.still('climb-eased');
+    if (aimHand) {
+      yield* H.wait(1.2);
+      yield* H.still('liftoff-1s');
+      // ---- ease into a climb, then steepen it
+      H.mark('climb-ease');
+      yield* H.drag(0, 4, 1.0); yield* H.wait(3.0);
+      yield* H.still('climb-eased');
+    }
     if (cfg.piece === 'water') {
       // ---- open water (2026-12-22): flown from the take-off above (no placing), by the mouse and the lever's keys, with
       // the profile, preset and assistance the page came up with. --kmh is the speed flown at; --throttle is how the
       // lever is worked (hold: kept on the speed; full; closed: shut before she is brought down); --variant is what is
       // done (graze, increase, dive, closed, slow, destroy). Every thing the piece is FOR is an assertion: a run in
       // which she never touched the water is a failure, whatever else it shows. What happened is in result.water.
-      const W2 = window.__WTT, COUNT = 0.0022, R = W2.water = { setup: null, asserts: [], phases: [], timeline: [] };
+      const W2 = window.__WTT, COUNT = 0.0022, R = W2.water = { setup: null, asserts: [], phases: [], timeline: [], contacts: [], crashes: [], alightings: [] };
       const r2 = (x, d = 2) => Math.round(x * 10 ** d) / 10 ** d;
       const fl = F.flyers().find((x) => x.id === plane).flyer, core = A.fleet.active.core, K = fl.skim;
       const stallK = core.A.stall * 3.6, kmhWant = Number(cfg.kmh[0]), V = () => fl.air.V * 3.6;
@@ -490,19 +532,54 @@ function program(H, cfg) {
         if (fl.clear < Ph.clearLeast) Ph.clearLeast = fl.clear;
         const sk = st().f.skim; if (sk && sk.wake) Ph.wakeFrames++;
       };
-      const phase = (name) => { Ph = { name, t0: W2.t, frames: 0, wetFrames: 0, first: null, lowestM: 99, pushMostW: 0, deepestM: 0, metMostMs: 0, gMost: 0, sinkMostMs: -99, assistFrames: 0, assistMost: 0, openLeast: 1, clearLeast: 1, wakeFrames: 0, c0: K.contacts, d0: fl.damage.airframe, v0: V(), thr0: fl.cmd.throttle, s0: { ...core.stats } }; H.mark('water:' + name); return Ph; };
+      /** a phase, and what it means for her: 'survive' (she is to fly on: a crash in it was not meant), 'destroy' (it is flown
+       *  to wreck her: no crash in it is a failure) or 'either' (a measurement: what becomes of her is recorded, not asserted) */
+      const phase = (name, expect = 'survive') => { Ph = { name, expect, t0: W2.t, frames: 0, wetFrames: 0, first: null, lowestM: 99, pushMostW: 0, deepestM: 0, metMostMs: 0, gMost: 0, sinkMostMs: -99, assistFrames: 0, assistMost: 0, openLeast: 1, clearLeast: 1, wakeFrames: 0, c0: K.contacts, d0: fl.damage.airframe, v0: V(), thr0: fl.cmd.throttle, s0: { ...core.stats } }; H.mark('water:' + name); return Ph; };
       const close = () => {
         const p = Ph; Ph = null; if (!p) return null;
-        const out = { name: p.name, seconds: r2(W2.t - p.t0), kmh: [r2(p.v0, 1), r2(V(), 1)], throttle: [r2(p.thr0), r2(fl.cmd.throttle)], lowestM: r2(p.lowestM, 3), contacts: Math.max(K.contacts - p.c0, p.first ? 1 : 0), wetS: r2(p.wetFrames * dtMean()), first: p.first, metMostMs: r2(p.metMostMs), pushMostW: r2(p.pushMostW), deepestCm: r2(p.deepestM * 100, 1), gMost: r2(p.gMost), sinkMostMs: r2(p.sinkMostMs),
+        const out = { name: p.name, expect: p.expect, seconds: r2(W2.t - p.t0), kmh: [r2(p.v0, 1), r2(V(), 1)], throttle: [r2(p.thr0), r2(fl.cmd.throttle)], lowestM: r2(p.lowestM, 3), contacts: Math.max(K.contacts - p.c0, p.first ? 1 : 0), wetS: r2(p.wetFrames * dtMean()), first: p.first, metMostMs: r2(p.metMostMs), pushMostW: r2(p.pushMostW), deepestCm: r2(p.deepestM * 100, 1), gMost: r2(p.gMost), sinkMostMs: r2(p.sinkMostMs),
           assistance: { framesLimiting: p.assistFrames, shareMost: r2(p.assistMost), heldOffMost: r2(1 - p.openLeast), openWaterLeast: r2(p.clearLeast) }, wakeFedFrames: p.wakeFrames, damage: [r2(p.d0), r2(fl.damage.airframe)], lostToWaterKmh: r2(K.speedLost * 3.6), mode: st().c.mode, wreck: !!st().c.wreck, events: since(p.s0) };
         R.phases.push(out); return out;
       };
       const dtMean = () => (W2.i > 0 ? W2.t / W2.i : 1 / 60);
+      // ---- every contact and every ending, whatever the script is doing at the time (the driver calls this once a frame).
+      // A contact is from her first wet step to an eighth of a second dry; what is SEEN of it is the spray thrown (drops)
+      // and the times the ocean's wake was fed. An ending is counted by 04's own counters, and is given the phase it
+      // happened in and what that phase meant: a crash in a phase that did not mean one is `meant: false`
+      const fxN = () => { const k2 = st().f.skim || {}; return [k2.sprayDrops || 0, k2.wakeFed || 0]; };
+      const handNow = () => (cfg.profile === 'mouseAim' ? { ringUnderHorizonDeg: r2(-elev(), 1) } : { stickBack: r2(fl.cmd.stick.pitch), stickRight: r2(fl.cmd.stick.roll) });
+      let Ct = null, lastClr = 99, lastT = W2.t, prev = null, ended = 0, counted = { alightings: core.stats.alightings, firm: core.stats.firm, mishaps: core.stats.mishaps };
+      W2.each = () => {
+        const a = fl.air, wet = K.wet && fl.rigid, fly = flying(), dtF = W2.t - lastT; lastT = W2.t;
+        if (wet && !Ct) Ct = { n: R.contacts.length + 1, phase: Ph ? Ph.name : '', expect: Ph ? Ph.expect : 'survive', t: r2(W2.t), kmh: r2(V(), 1), timesStall: r2(V() / stallK), sinkMs: r2(-a.v.y), metAtMs: r2(K.hit), keelBeforeM: r2(lastClr), throttle: r2(fl.cmd.throttle), bankDeg: r2(a.phi / DEG, 1), fuselageDeg: r2(a.theta / DEG - 2, 1), ...handNow(), waveFace: r2(K.face, 3), wetS: 0, pushMostW: 0, deepestCm: 0, gMost: 0, bankMostDeg: 0, d0: fl.damage.airframe, n0: fxN() };
+        if (Ct && wet) { Ct.wetS += dtF; if (K.load > Ct.pushMostW) Ct.pushMostW = K.load; if (K.depth * 100 > Ct.deepestCm) Ct.deepestCm = K.depth * 100; if (a.n > Ct.gMost) Ct.gMost = a.n; if (Math.abs(a.phi / DEG) > Ct.bankMostDeg) Ct.bankMostDeg = Math.abs(a.phi / DEG); if (K.hit > Ct.metAtMs) Ct.metAtMs = r2(K.hit); }
+        if (Ct && (!fly || (!wet && K.dryT > 0.12))) {
+          const n1 = fxN(), c2 = st().c;
+          Ct.wetS = r2(Ct.wetS); Ct.pushMostW = r2(Ct.pushMostW); Ct.deepestCm = r2(Ct.deepestCm, 1); Ct.gMost = r2(Ct.gMost); Ct.bankMostDeg = r2(Ct.bankMostDeg, 1);
+          Ct.lostToWaterKmh = r2(K.speedLost * 3.6); Ct.kmhAfter = r2(V(), 1); Ct.damageAdded = r2(fl.damage.airframe - Ct.d0, 3); Ct.damageAfter = r2(fl.damage.airframe, 3);
+          Ct.sprayDrops = n1[0] - Ct.n0[0]; Ct.wakeFed = n1[1] - Ct.n0[1];
+          Ct.outcome = fly ? 'flew on' : c2.wreck ? 'wrecked' : 'on the water'; Ct.crash = K.crash || '';
+          delete Ct.d0; delete Ct.n0; if (!fly) ended = Ct.n; R.contacts.push(Ct); Ct = null;
+        }
+        const s1 = core.stats;
+        if (s1.mishaps > counted.mishaps) R.crashes.push({ t: r2(W2.t), phase: Ph ? Ph.name : '', expect: Ph ? Ph.expect : 'survive', meant: !!Ph && Ph.expect !== 'survive', cause: K.crash || "04's own rule", contact: ended || null, before: prev });
+        if (s1.alightings > counted.alightings) R.alightings.push({ t: r2(W2.t), phase: Ph ? Ph.name : '', hard: s1.firm > counted.firm, before: prev });
+        counted = { alightings: s1.alightings, firm: s1.firm, mishaps: s1.mishaps };
+        if (!wet) lastClr = clr();
+        if (fly) prev = { kmh: r2(V(), 1), sinkMs: r2(-a.v.y), keelM: r2(clr()), pushW: r2(K.load), deepCm: r2(K.depth * 100, 1), bankDeg: r2(a.phi / DEG, 1), fuselageDeg: r2(a.theta / DEG - 2, 1), throttle: r2(fl.cmd.throttle), g: r2(a.n), ...handNow() };
+      };
+      // ---- an unsteady hand (--hand=rough): the ring wanders a degree or two up and down and four or five from side to side,
+      // slowly, the same way every run (--seed moves it). Nothing is corrected for it: she touches when it brings her down
+      const rough = cfg.hand === 'rough', seedPh = Number(cfg.seed || 1) * 1.7;
+      const wander = () => { const t = W2.t * 2 * Math.PI; return { v: 1.1 * Math.sin(0.29 * t + seedPh) + 0.6 * Math.sin(0.83 * t + 2.3 * seedPh), h: 3.5 * Math.sin(0.11 * t + 0.7 * seedPh) + 1.5 * Math.sin(0.37 * t + 1.9 * seedPh) }; };
+      let sideGiven = null;
       /** the ring brought to `e` degrees under the HORIZON (a quarter of what is left to go, each frame) and held, the lever worked, for `seconds` or until `stop` */
       const ring = function* (e, seconds, stop) {
         const end = W2.t + seconds;
         while (W2.t < end) {
-          lever(); const want = typeof e === 'function' ? e() : e; F.mouse(0, (-((-want - elev()) * DEG) / COUNT) * 0.25);
+          lever(); const w = rough ? wander() : null, want = (typeof e === 'function' ? e() : e) + (w ? w.v : 0);
+          let dx = 0; if (w) { if (sideGiven === null) sideGiven = w.h; dx = ((w.h - sideGiven) * DEG) / COUNT; sideGiven = w.h; }
+          F.mouse(dx, (-((-want - elev()) * DEG) / COUNT) * 0.25);
           watch();
           if (stop && stop()) return true;
           if (!flying()) return false;
@@ -510,38 +587,141 @@ function program(H, cfg) {
         }
         return false;
       };
+      // ---- the stick (the other two profiles). Direct controls: the arrow keys and A / D. A key is the whole stick, on its
+      // way there at six a second, so it is PRESSED AND LET GO as a hand does it: never for less than a twentieth of a
+      // second nor more than three tenths, never more than about five times a second. Mouse joystick: the mouse, in whole counts, no more than
+      // fourteen a frame. Either way the hand does what a pilot's does: it looks at how fast she is coming down and at
+      // her wings, and moves the stick for them
+      const stickPerG = () => 9.81 * (fl.H.elevUp / Math.max(fl.air.trim, 0.5 * DEG));        // m/s2 of vertical acceleration for the whole stick
+      const mkTap = (plus, minus) => ({ plus, minus, code: null, until: 0, next: 0 });
+      const pitchKeys = mkTap('ArrowDown', 'ArrowUp'), rollKeys = mkTap('KeyD', 'KeyA');
+      /** one key press that gives about `want` of (the axis x seconds): a press of T seconds is 5 T^2 of it (up at 6 a second, back at 9) */
+      const tapper = (S, want) => {
+        if (S.code) { if (W2.t >= S.until) { H.key(S.code, false); S.code = null; S.next = W2.t + 0.14; } return; }
+        if (W2.t < S.next || Math.abs(want) < 0.5 * 5 * 0.05 * 0.05) return;
+        S.code = want > 0 ? S.plus : S.minus; S.until = W2.t + Math.max(0.05, Math.min(0.3, Math.sqrt(Math.abs(want) / 5))); H.key(S.code, true);
+      };
+      const letGo = () => { for (const S of [pitchKeys, rollKeys]) { if (S.code) { H.key(S.code, false); S.code = null; } } };
+      /** one frame of the hand on the stick: her vertical speed brought to `vyW` m/s and her bank to `bankW` degrees; or (`push`) the stick simply held that far forward */
+      const stickFrame = (vyW, bankW = 0, push = 0) => {
+        const a = fl.air, w = rough ? wander() : null;
+        const vyWant = vyW + (w ? w.v * 0.35 : 0), bankWant = (bankW + (w ? w.h * 0.9 : 0)) * DEG;
+        if (cfg.profile === 'mouseJoystick') {
+          const pos = F.controls.stickPos, k = 0.004 * (F.settings.stickSensitivity || 1), most = 14;
+          const py = push ? -push : Math.max(-0.5, Math.min(0.5, (vyWant - a.v.y) / 0.6 / stickPerG())), px = Math.max(-0.4, Math.min(0.4, (bankWant - a.phi) * 1.6 - a.pRate * 0.35));
+          const dx = Math.max(-most, Math.min(most, Math.round((px - pos.x) / k))), dy = Math.max(-most, Math.min(most, Math.round((py - pos.y) / k)));
+          if (dx || dy) F.mouse(dx, dy);
+        } else {
+          if (push) { if (pitchKeys.code !== 'ArrowUp') { letGo(); pitchKeys.code = 'ArrowUp'; pitchKeys.until = 1e9; H.key('ArrowUp', true); } }
+          else tapper(pitchKeys, ((vyWant - a.v.y) * 0.7) / stickPerG());
+          tapper(rollKeys, ((bankWant - a.phi) * 0.7 - a.pRate * 0.15) / 1.6);
+        }
+      };
+      /** the stick flown for `seconds` or until `stop`: to a height over the water (`metres`), or at a vertical speed (`vy`), wings at `bank` */
+      const stick = function* (o, seconds, stop) {
+        const end = W2.t + seconds;
+        while (W2.t < end) {
+          lever(); stickFrame(o.metres !== undefined ? Math.max(-3, Math.min(3, (o.metres - clr()) * 0.6)) : o.vy ?? 0, o.bank ?? 0, o.push ?? 0);
+          watch();
+          if (stop && stop()) return true;
+          if (!flying()) return false;
+          yield;
+        }
+        return false;
+      };
+      /** every crash is one that was meant, or the run has failed; and the hands are taken off */
+      const finish = () => {
+        const not = R.crashes.filter((c) => !c.meant);
+        ask('no crash but those that were meant (a phase flown to wreck her, or one that only measures)', not.length === 0, { crashes: R.crashes.map((c) => ({ t: c.t, phase: c.phase, expect: c.expect, meant: c.meant, cause: c.cause, kmh: c.before && c.before.kmh, sinkMs: c.before && c.before.sinkMs })) });
+        const wreckers = R.phases.filter((x) => x.expect === 'destroy');
+        if (wreckers.length) ask('every phase flown to wreck her did', wreckers.every((x) => x.events.some((e) => e.includes('mishap'))), wreckers.map((x) => ({ phase: x.name, events: x.events })));
+        keys(false, false); letGo();
+        return 'water';
+      };
       /** level at a height over the water (the ring worked about where it rides in level flight) until `stop` or for `seconds` */
       const hold = function* (metres, seconds, stop) { return yield* ring(() => -(level() + Math.max(-3, Math.min(4, (metres - clr()) * 0.3 - fl.air.v.y * 0.9))), seconds, stop); };
       const wetNow = () => K.wet && fl.rigid;
       R.setup = { build: null, url: location.search, profile: st().f.profile, preset: st().f.preset, scheme: st().f.scheme, conventional: st().f.on, groundAssist: fl.groundAssist, openWaterRule: fl.skimOn, stallKmh: r2(stallK, 1), sea: window.__app.fft && window.__app.fft.local ? { wind: window.__app.fft.local.windSpeed } : null, kmh: kmhWant, throttle: lev, variant: cfg.variant || 'graze' };
-      ask('she is flown by this layer with Mouse Aim, the ground assistance ON and the open-water rule in', st().f.on && st().f.profile === 'mouseAim' && fl.groundAssist === true && fl.skimOn === true && fl.rigid, R.setup);
+      R.setup.hand = cfg.hand || 'steady'; R.setup.paint = W2.paint || null;
+      ask(`she is flown by this layer with ${{ mouseAim: 'Mouse Aim', direct: 'Direct controls', mouseJoystick: 'the Mouse joystick' }[cfg.profile]}, the ground assistance ON and the open-water rule in`, st().f.on && st().f.profile === cfg.profile && fl.groundAssist === true && fl.skimOn === true && fl.rigid, R.setup);
       // ---- level off low and get the speed
       const settle = function* (metres, kmh, mode) {
         speed = kmh; lev = mode; let good = 0;
-        yield* hold(metres, 45, () => { const okV = mode === 'full' ? fl.cmd.throttle > 0.97 && W2.t - tSet > 10 : mode === 'closed' ? fl.cmd.throttle < 0.01 : Math.abs(V() - kmh) < 6; good = okV && Math.abs(clr() - metres) < 1.5 ? good + 1 : 0; return good > 45; });
+        const there = () => { const okV = mode === 'full' ? fl.cmd.throttle > 0.97 && W2.t - tSet > 10 : mode === 'closed' ? fl.cmd.throttle < 0.01 : Math.abs(V() - kmh) < 6; good = okV && Math.abs(clr() - metres) < 1.5 ? good + 1 : 0; return good > 45; };
+        if (cfg.profile === 'mouseAim') yield* hold(metres, 45, there); else yield* stick({ metres }, 70, there);
       };
       let tSet = W2.t;
       const variant = cfg.variant && cfg.variant !== '' ? String(cfg.variant) : 'graze', modeIn = lev === 'closed' ? 'hold' : lev;
       const slow = kmhWant < 1.45 * stallK;
       phase('settle'); tSet = W2.t; yield* settle(variant === 'dive' ? 70 : 12, kmhWant, modeIn); close();
-      if (!flying()) { ask('she is flying, low and at her speed, before anything is tried', false, { mode: st().c.mode }); keys(false, false); return 'water'; }
+      if (!flying()) { ask('she is flying, low and at her speed, before anything is tried', false, { mode: st().c.mode }); return finish(); }
       // (--seaAfter: the sea is changed once she is up, by the page's own button. She cannot cast off from her float in a
       // storm, and nobody would: the take-off is made on the sea the page came up with, the meeting on the one asked for)
       if (cfg.seaAfter) {
         const el = [...document.querySelectorAll('button, [role=button], .preset, li, div')].find((e) => e.children.length <= 2 && (e.textContent || '').trim().toLowerCase() === String(cfg.seaAfter).toLowerCase());
         const before = window.__app.fft && window.__app.fft.local ? window.__app.fft.local.windSpeed : null; if (el) el.click();
-        phase('sea-change'); yield* hold(12, 14); close();
+        phase('sea-change'); if (aimHand) yield* hold(12, 14); else yield* stick({ metres: 12 }, 14); close();
         R.setup.seaAfter = { asked: cfg.seaAfter, found: !!el, windBefore: before, windAfter: window.__app.fft && window.__app.fft.local ? window.__app.fft.local.windSpeed : null };
         ask(`the sea was changed to ${cfg.seaAfter} once she was up`, !!el && R.setup.seaAfter.windAfter !== before, R.setup.seaAfter);
       }
       yield* H.still('settled');
+
+      if (!aimHand) {
+        // ---- by the stick (Direct controls, or the Mouse joystick): the same things, asked of the hand a stick has. There is
+        // no ring to hold two degrees down: she is brought down at about half a metre a second, as she is by the ring
+        const near = Number(cfg.near || 3), quick = cfg.profile === 'direct' ? 1.5 : 1, bank = Number(cfg.bank || 8);
+        phase('near-miss:down'); yield* stick({ metres: near }, 25, () => Math.abs(clr() - near) < 0.6 && Math.abs(fl.air.v.y) < 0.5); close();
+        phase('near-miss'); yield* stick({ metres: near }, 5); const nm = close();
+        if (!rough) ask(`a dry near miss: held about ${near} m over the water for five seconds by the stick, nothing touches`, nm.contacts === 0 && nm.wetS === 0 && flying(), { lowestM: nm.lowestM, contacts: nm.contacts });
+        yield* H.still('near-miss');
+        if (cfg.throttle === 'closed') lev = 'closed';
+        yield* H.film('chase', true);
+        phase('shallow:down'); const touched = yield* stick({ vy: -0.6 }, 30, () => wetNow() || st().c.mode === 'water'); const dn = close();
+        ask('brought down at about half a metre a second by the stick: her hull touches the water', touched && !!dn.first, { afterS: dn.seconds, first: dn.first, lowestM: dn.lowestM, events: dn.events });
+        yield* H.still('first-touch');
+        phase('shallow:held'); yield* stick({ vy: -0.3 }, 6); const hd = close();
+        ask('...and kept coming down gently for six seconds she is in the water again and again (or stays in it), still flying, with no arrival counted', hd.wetS > 0.15 && flying() && !hd.events.some((e) => e.startsWith('craft:')), { contacts: hd.contacts, wetS: hd.wetS, pushMostW: hd.pushMostW, deepestCm: hd.deepestCm, gMost: hd.gMost, lostToWaterKmh: hd.lostToWaterKmh, wakeFedFrames: hd.wakeFedFrames, events: hd.events, damage: hd.damage });
+        yield* H.still('held-on-the-water');
+        phase('away'); let dryAt = -1, upAt = -1; const tA = W2.t;
+        yield* stick({ vy: 4 }, 4, () => { if (dryAt < 0 && !K.wet && clr() > 0.05) dryAt = W2.t - tA; if (upAt < 0 && clr() > 1.5) upAt = W2.t - tA; return false; });
+        const aw = close();
+        ask(`an immediate pull-away: the stick eased back, she is clear of the water within ${quick} s and a metre and a half up within three, no arrival and no take-off counted`, dryAt >= 0 && dryAt < quick && upAt >= 0 && upAt < 3 && flying() && !aw.events.some((e) => e.startsWith('craft:')), { clearAfterS: r2(dryAt), aMetreAndAHalfUpAfterS: r2(upAt), gMost: aw.gMost, events: aw.events });
+        yield* H.film('chase', false);
+        yield* H.still('pulled-away');
+        // (a stick's touch is a bounce: nothing holds her path for her, and she comes off the water climbing. So she is brought
+        // back down from a metre and a half, and given sixteen seconds of it)
+        phase('waves:down'); yield* stick({ metres: 1.5 }, 12, () => Math.abs(clr() - 1.5) < 0.5); close();
+        phase('waves'); yield* stick({ vy: -0.5 }, 16); const wv = close();
+        ask('repeated contact with the waves: sixteen seconds of being brought down again each time she comes off, she touches more than once and flies on', wv.contacts >= 2 && flying(), { contacts: wv.contacts, wetS: wv.wetS, metMostMs: wv.metMostMs, pushMostW: wv.pushMostW, deepestCm: wv.deepestCm, gMost: wv.gMost, damage: wv.damage, events: wv.events });
+        if (flying()) {
+          // ---- a small bank, held by the hand as she is brought down: a wing-tip float of the M.33 is in the water at under nine degrees
+          phase('bank:level'); yield* stick({ metres: 2.5 }, 12, () => Math.abs(clr() - 2.5) < 0.6); close();
+          yield* H.film('bank', true);
+          phase('bank'); const tb = yield* stick({ vy: -0.5, bank }, 16, wetNow); if (tb) yield* stick({ vy: -0.3, bank }, 1.5); const bk = close();
+          ask(`a small bank (${bank} degrees) held as she is brought down: she touches with a wing down, and flies on`, tb && !!bk.first && Math.abs(bk.first.bankDeg) >= bank / 2 && flying(), { first: bk.first, contacts: bk.contacts, pushMostW: bk.pushMostW, deepestCm: bk.deepestCm, damage: bk.damage, events: bk.events });
+          yield* H.still('banked-touch');
+          phase('bank:away'); yield* stick({ vy: 4 }, 3); close();
+          yield* H.film('bank', false);
+        }
+        if (variant === 'destroy' && flying()) {
+          phase('destroy:up'); tSet = W2.t; yield* settle(12, kmhWant, modeIn); const up = close();
+          yield* H.film('chase2', true);
+          phase('destroy', 'destroy'); yield* stick({ push: 0.5 }, 12, () => !flying()); letGo(); yield* H.wait(0.3); const ds = close();
+          yield* H.still('destroyed'); yield* H.wait(0.8); yield* H.film('chase2', false);
+          ask('at the same speed, the stick held forward: she goes into the sea and the flight ends there', ds.events.some((e) => e.includes('mishap')) && Math.abs(up.kmh[1] - kmhWant) < 25, { kmhBefore: up.kmh[1], metMostMs: r2(K.hitMost), sinkMostMs: ds.sinkMostMs, first: ds.first, events: ds.events });
+        } else if (flying()) {
+          phase('end'); yield* stick({ vy: 3 }, 3); const en = close();
+          ask('she ends the piece flying', flying(), { mode: en.mode, damage: en.damage, events: en.events });
+        } else ask('she ends the piece flying', false, { mode: st().c.mode, wreck: !!st().c.wreck });
+        return finish();
+      }
 
       if (variant === 'graze' || variant === 'destroy') {
         // ---- a dry near miss: level, a few metres up (--near, 3), for five seconds: nothing touches
         const near = Number(cfg.near || 3);
         phase('near-miss:down'); yield* hold(near, 20, () => Math.abs(clr() - near) < 0.5 && Math.abs(fl.air.v.y) < 0.5); close();
         phase('near-miss'); yield* hold(near, 5); const nm = close();
-        if (!slow) ask(`a dry near miss: held level about ${near} m over the water for five seconds, nothing touches`, nm.contacts === 0 && nm.wetS === 0 && flying(), { lowestM: nm.lowestM, contacts: nm.contacts });
+        if (!slow && !rough) ask(`a dry near miss: held level about ${near} m over the water for five seconds, nothing touches`, nm.contacts === 0 && nm.wetS === 0 && flying(), { lowestM: nm.lowestM, contacts: nm.contacts });
         yield* H.still('near-miss');
         // ---- sustained shallow downward input: the ring two degrees under the horizon, held until she touches, then six seconds more
         if (lev !== 'full' && cfg.throttle === 'closed') lev = 'closed';
@@ -555,7 +735,7 @@ function program(H, cfg) {
           phase('alighted'); yield* H.wait(2.5); const al = close();
           const ev = dn.events.concat(al.events);
           ask('...and it is an alighting 04 does not call hard, with no mishap', ev.includes('craft:alight') && !ev.includes('craft:alight:hard') && !ev.includes('craft:mishap') && fl.damage.airframe === 0, { events: ev, kmhAtTheWater: dn.kmh[1], sinkMostMs: dn.sinkMostMs, damage: al.damage });
-          yield* H.film('chase', false); keys(false, false); return 'water';
+          yield* H.film('chase', false); return finish();
         }
         phase('shallow:held'); yield* ring(2, 6); const hd = close();
         ask('...and with the ring still held there for six seconds she is in the water again and again (or stays in it), still flying, with no arrival counted', hd.wetS > 0.15 && flying() && !hd.events.some((e) => e.startsWith('craft:')), { contacts: hd.contacts, wetS: hd.wetS, pushMostW: hd.pushMostW, deepestCm: hd.deepestCm, gMost: hd.gMost, lostToWaterKmh: hd.lostToWaterKmh, wakeFedFrames: hd.wakeFedFrames, events: hd.events, damage: hd.damage });
@@ -589,7 +769,7 @@ function program(H, cfg) {
           // ---- and at the same speed, a destructive one: up to twelve metres, then the ring twenty degrees under the horizon
           phase('destroy:up'); tSet = W2.t; yield* settle(12, kmhWant, modeIn); const up = close();
           yield* H.film('chase2', true);
-          phase('destroy'); yield* ring(20, 12, () => !flying()); yield* H.wait(0.3); const ds = close();
+          phase('destroy', 'destroy'); yield* ring(20, 12, () => !flying()); yield* H.wait(0.3); const ds = close();
           yield* H.still('destroyed'); yield* H.wait(0.8); yield* H.film('chase2', false);
           ask('at the same speed, the ring held twenty degrees under the horizon: she goes into the sea and the flight ends there', ds.events.some((e) => e.includes('mishap')) && Math.abs(up.kmh[1] - kmhWant) < 25, { kmhBefore: up.kmh[1], metMostMs: r2(K.hitMost), sinkMostMs: ds.sinkMostMs, first: ds.first, events: ds.events });
         } else {
@@ -598,7 +778,7 @@ function program(H, cfg) {
         }
       } else if (variant === 'increase') {
         // ---- gradually increasing downward input: from two degrees over the horizon, a degree further down every second
-        phase('increase'); const t1 = W2.t; let lastRow = -1;
+        phase('increase', 'destroy'); const t1 = W2.t; let lastRow = -1;
         yield* H.film('chase', true);
         yield* ring(() => -2 + (W2.t - t1), 26, () => { const k = Math.floor((W2.t - t1) * 4); if (k !== lastRow) { lastRow = k; R.timeline.push({ t: r2(W2.t - t1), ringUnderHorizonDeg: r2(-elev(), 1), kmh: r2(V(), 0), clearanceM: r2(clr()), vyMs: r2(fl.air.v.y), wet: K.wet, pushW: r2(K.load), deepCm: r2(K.depth * 100, 0), metAtMs: r2(K.hit), contacts: K.contacts, assistShare: r2(fl.inst.ground), damage: r2(fl.damage.airframe) }); } return !flying(); });
         yield* H.wait(0.3); const inc = close(); yield* H.still('increase-end'); yield* H.wait(0.8); yield* H.film('chase', false);
@@ -607,7 +787,7 @@ function program(H, cfg) {
       } else if (variant === 'dive') {
         // ---- a catastrophic dive: from seventy metres, the ring thirty degrees under the horizon and left there
         yield* H.film('chase', true);
-        phase('dive'); yield* ring(30, 14, () => !flying()); yield* H.wait(0.3); const dv = close();
+        phase('dive', 'destroy'); yield* ring(30, 14, () => !flying()); yield* H.wait(0.3); const dv = close();
         yield* H.still('dived-in'); yield* H.wait(0.8); yield* H.film('chase', false);
         ask('a dive at the sea with the ring left thirty degrees down: she is not pulled out, and she crashes at the moment she meets the water', dv.events.some((e) => e.includes('mishap')) && dv.sinkMostMs > 8, { sinkMostMs: dv.sinkMostMs, metMostMs: r2(K.hitMost), lowestM: dv.lowestM, assistance: dv.assistance, events: dv.events });
       } else if (variant === 'closed') {
@@ -619,9 +799,73 @@ function program(H, cfg) {
         phase('closed:on'); yield* ring(2, 45, () => st().c.mode === 'water' || !flying()); yield* H.wait(1.5); const co = close();
         yield* H.film('chase', false);
         ask('...and left so she skims, slows, and alights without a mishap', co.events.some((e) => e.startsWith('craft:alight')) && !co.events.some((e) => e.includes('mishap')), { events: co.events, contacts: co.contacts, kmh: co.kmh, damage: co.damage });
+      } else if (variant === 'long') {
+        // ---- a long skim, measured: the ring held --under degrees below the horizon (1) for --seconds (30). What becomes of
+        // her is RECORDED and not asserted (the sea decides): how long she flew, every contact, the push of each. The one
+        // assertion is the one that matters: her hull touched the water
+        const secs = Number(cfg.seconds || 30), under = Number(cfg.under || 1);
+        phase('long:down'); yield* hold(2.5, 12, () => Math.abs(clr() - 2.5) < 0.6); close();
+        yield* H.film('chase', true);
+        phase('long', 'either'); const t1 = W2.t; yield* ring(under, secs, () => !flying()); const flew = W2.t - t1; yield* H.wait(0.3); const lg = close();
+        yield* H.still('long-end'); yield* H.film('chase', false);
+        const mine = R.contacts.filter((c) => c.phase === 'long');
+        R.long = { askedS: secs, ringUnderHorizonDeg: under, flewS: r2(flew), survived: flying(), contacts: mine.length, wetS: lg.wetS, pushes: mine.map((c) => c.pushMostW), deepestCm: lg.deepestCm, gMost: lg.gMost, damage: lg.damage, kmh: lg.kmh, sprayDrops: mine.reduce((n, c) => n + (c.sprayDrops || 0), 0), wakeFed: mine.reduce((n, c) => n + (c.wakeFed || 0), 0), crash: R.crashes.length ? R.crashes[R.crashes.length - 1] : null };
+        ask(`a long skim: the ring ${under} degree${under === 1 ? '' : 's'} under the horizon for ${secs} s. Her hull touches the water (what becomes of her is recorded, not asserted)`, mine.length >= 1, R.long);
+        ask('...and every contact threw spray', mine.length >= 1 && mine.every((c) => c.sprayDrops > 0 || c.wetS < 0.02), { without: mine.filter((c) => !(c.sprayDrops > 0)).map((c) => ({ n: c.n, wetS: c.wetS, pushMostW: c.pushMostW })) });
+        if (flying()) { phase('end'); yield* ring(-5, 3); close(); }
+      } else if (variant === 'bank') {
+        // ---- small banks: the ring put --bank degrees (12) to one side and two under the horizon, so she is turning as she
+        // comes onto the water, each way; then a wing put down by its own key (D held a quarter of a second) just over it
+        const deg = Number(cfg.bank || 12);
+        for (const side of [1, -1]) {
+          if (!flying()) break;
+          const name = side > 0 ? 'right' : 'left';
+          phase('bank:level'); yield* hold(2.5, 12, () => Math.abs(clr() - 2.5) < 0.6); close();
+          if (side > 0) yield* H.film('chase', true);
+          phase('bank:' + name); yield* H.drag(side * deg, 0, 0.3);
+          const tb = yield* ring(2, 14, wetNow); if (tb) yield* ring(2, 1.5); const bk = close();
+          ask(`turning ${name} (the ring ${deg} degrees to that side, two under the horizon): her hull or a float touches the water, and she flies on`, tb && !!bk.first && flying(), { first: bk.first, contacts: bk.contacts, pushMostW: bk.pushMostW, deepestCm: bk.deepestCm, damage: bk.damage, events: bk.events });
+          yield* H.still('bank-' + name);
+          phase('bank:away'); yield* ring(-6, 3); close();
+          if (side > 0) yield* H.film('chase', false);
+        }
+        if (flying()) {
+          phase('bank:keys:level'); yield* hold(2.5, 12, () => Math.abs(clr() - 2.5) < 0.6); close();
+          phase('bank:keys', 'either'); yield* ring(2, 14, () => clr() < 0.6);
+          H.key('KeyD', true); yield* ring(2, 0.25); H.key('KeyD', false);
+          const tk = yield* ring(2, 6, wetNow); if (tk) yield* ring(2, 1.2); const kk = close();
+          ask('a wing put down by its own key (D held a quarter of a second) just over the water: she touches banked (what becomes of her is recorded)', (tk || kk.contacts > 0) && !!kk.first, { first: kk.first, contacts: kk.contacts, pushMostW: kk.pushMostW, deepestCm: kk.deepestCm, damage: kk.damage, events: kk.events, flying: flying() });
+          yield* H.still('bank-keys');
+          if (flying()) { phase('end'); yield* ring(-5, 3); close(); }
+        }
+      } else if (variant === 'steps') {
+        // ---- steeper and steeper (--angles=4,8,10,11,12,13,16): one approach at each, from ten metres up, the ring put that far
+        // under the horizon and held until she touches, a third of a second more (a hand's), then lifted. Up to eight
+        // degrees she is to fly on; at sixteen she is to be wrecked; between them the sea and her speed decide, and it is
+        // recorded. She meets the water harder as the ring goes lower: that, and that every approach flown touched
+        const angles = cfg.angles && cfg.angles.length ? cfg.angles : [4, 8, 10, 11, 12, 13, 16]; R.steps = [];
+        yield* H.film('chase', true);
+        for (const ang of angles) {
+          if (!flying()) { R.steps.push({ ringUnderHorizonDeg: ang, flown: false }); continue; }
+          const expect = ang <= 8 ? 'survive' : ang >= 16 ? 'destroy' : 'either';
+          phase('steps:up'); tSet = W2.t; yield* settle(10, kmhWant, modeIn); close();
+          const d0 = fl.damage.airframe, n0 = R.contacts.length;
+          phase('steps:' + ang, expect);
+          yield* ring(ang, 12, () => wetNow() || !flying());
+          if (flying()) yield* ring(ang, 0.33);
+          if (flying()) yield* ring(-6, 3.5);
+          yield* H.wait(0.3); const sp = close(), c1 = R.contacts[n0] || null;
+          R.steps.push({ ringUnderHorizonDeg: ang, expect, flown: true, touched: !!sp.first, first: sp.first, metAtMs: c1 ? c1.metAtMs : null, pushMostW: sp.pushMostW, deepestCm: sp.deepestCm, gMost: sp.gMost, contacts: sp.contacts, sprayDrops: R.contacts.slice(n0).reduce((n, c) => n + (c.sprayDrops || 0), 0), damageAdded: r2(fl.damage.airframe - d0, 3), outcome: flying() ? 'flew on' : st().c.wreck ? 'wrecked' : 'on the water', crash: R.contacts.slice(n0).map((c) => c.crash).filter(Boolean).join(',') || (flying() ? '' : K.crash), events: sp.events });
+          yield* H.still('steps-' + ang);
+        }
+        yield* H.film('chase', false);
+        const flown = R.steps.filter((x) => x.flown);
+        ask('steeper and steeper: every approach that was flown touched the water', flown.length > 0 && flown.every((x) => x.touched), R.steps);
+        ask('...up to eight degrees under the horizon she flies on', flown.filter((x) => x.expect === 'survive').every((x) => x.outcome === 'flew on'), flown.filter((x) => x.expect === 'survive').map((x) => ({ deg: x.ringUnderHorizonDeg, metAtMs: x.metAtMs, pushMostW: x.pushMostW, damageAdded: x.damageAdded, outcome: x.outcome })));
+        ask('...she meets the water harder as the ring goes lower (her own sink at the first wet point never less by more than half a metre a second)', flown.every((x, i) => i === 0 || x.metAtMs === null || flown[i - 1].metAtMs === null || x.metAtMs >= flown[i - 1].metAtMs - 0.5), flown.map((x) => ({ deg: x.ringUnderHorizonDeg, metAtMs: x.metAtMs })));
+        ask('...and by the steepest she is wrecked: nothing pulls her out', !flying() && R.crashes.length > 0, { crashes: R.crashes.map((c) => ({ phase: c.phase, cause: c.cause, kmh: c.before && c.before.kmh, sinkMs: c.before && c.before.sinkMs })) });
       }
-      keys(false, false);
-      return 'water';
+      return finish();
     }
     H.mark('climb-steepen');
     yield* H.drag(0, 16, 0.8); yield* H.wait(4.0);
@@ -729,13 +973,13 @@ function program(H, cfg) {
   })();
 }
 
-let result = { plane, preset, piece, cadence, real, variant, ok: false };
+let result = { plane, preset, piece, cadence, real, variant, profile, hand: hand || 'steady', ok: false };
 let ff = null, filmName = null;
 const films = [];
 try {
   const flags = [
-    real ? '' : 'bench', 'noAudio', 'noCamera', 'noSave', 'flyHarness', opt('debug') ? 'flyDebug' : '',
-    `flyMode=${preset}`, 'flyProfile=mouseAim', opt('flags') ? String(opt('flags')) : '',
+    real ? '' : 'bench', opt('audio') ? '' : 'noAudio', 'noCamera', 'noSave', 'flyHarness', opt('debug') ? 'flyDebug' : '',
+    `flyMode=${preset}`, `flyProfile=${profile}`, opt('flags') ? String(opt('flags')) : '',
   ].filter(Boolean).join('&');
   const url = `${base}/?${flags}`;
   result.url = url;
@@ -760,7 +1004,7 @@ try {
   if (wantPicture && process.env.FLY_MIRROR) note('mirror: ' + JSON.stringify(await page.evaluate(installMirror, { fps: 30 })));
 
   const filmFps = Number(opt('filmFps') || 30);
-  await page.evaluate(`(${installDriver.toString()})({ cadence: ${JSON.stringify(cadence)}, real: ${real}, plane: ${JSON.stringify(plane)}, piece: ${JSON.stringify(piece)}, variant: ${JSON.stringify(variant)}, stills: ${stills}, film: ${JSON.stringify(filmOf)}, filmFps: ${filmFps}, preset: ${JSON.stringify(preset)}, kmh: ${JSON.stringify(String(opt('kmh') || '200,280').split(',').map(Number))}, throttle: ${JSON.stringify(opt('throttle') || '')}, near: ${JSON.stringify(opt('near') || '')}, seaAfter: ${JSON.stringify(opt('seaAfter') || '')}, seas: ${JSON.stringify(opt('seas') ? String(opt('seas')).split(',') : [])}, fx: ${JSON.stringify(opt('fx') ? String(opt('fx')).split('|').map((x) => JSON.parse(x)) : [])}, program: ${program.toString()} })`);
+  await page.evaluate(`(${installDriver.toString()})({ cadence: ${JSON.stringify(cadence)}, real: ${real}, plane: ${JSON.stringify(plane)}, piece: ${JSON.stringify(piece)}, variant: ${JSON.stringify(variant)}, stills: ${stills}, film: ${JSON.stringify(filmOf)}, filmFps: ${filmFps}, preset: ${JSON.stringify(preset)}, kmh: ${JSON.stringify(String(opt('kmh') || '200,280').split(',').map(Number))}, profile: ${JSON.stringify(profile)}, hand: ${JSON.stringify(hand)}, seed: ${JSON.stringify(opt('seed') || '')}, seconds: ${JSON.stringify(opt('seconds') || '')}, under: ${JSON.stringify(opt('under') || '')}, bank: ${JSON.stringify(opt('bank') || '')}, angles: ${JSON.stringify(opt('angles') ? String(opt('angles')).split(',').map(Number) : [])}, throttle: ${JSON.stringify(opt('throttle') || '')}, near: ${JSON.stringify(opt('near') || '')}, seaAfter: ${JSON.stringify(opt('seaAfter') || '')}, seas: ${JSON.stringify(opt('seas') ? String(opt('seas')).split(',') : [])}, fx: ${JSON.stringify(opt('fx') ? String(opt('fx')).split('|').map((x) => JSON.parse(x)) : [])}, program: ${program.toString()} })`);
 
   let shots = 0;
   const grab = async () => { if (process.env.FLY_MIRROR) await page.evaluate(mirrorFresh); return page.screenshot({ type: 'jpeg', quality: 86 }); };
@@ -785,7 +1029,8 @@ try {
     }
     await endFilm();
   }
-  const D = await page.evaluate(() => ({ t: window.__WTT.t, i: window.__WTT.i, log: window.__WTT.log, result: window.__WTT.result, realDts: window.__WTT.realDts, owner: window.__WTT.owner || null, paused: window.__WTT.paused || null, skim: window.__WTT.skim || null, water: window.__WTT.water || null }));
+  const D = await page.evaluate(() => ({ t: window.__WTT.t, i: window.__WTT.i, log: window.__WTT.log, result: window.__WTT.result, realDts: window.__WTT.realDts, owner: window.__WTT.owner || null, paused: window.__WTT.paused || null, skim: window.__WTT.skim || null, water: window.__WTT.water || null, paint: window.__WTT.paint || null }));
+  if (D.paint) result.paint = D.paint;
   if (D.owner) result.owner = D.owner;
   if (D.paused) result.paused = D.paused;
   if (D.skim) result.skim = D.skim;
@@ -800,9 +1045,33 @@ try {
   // (the skim piece, with the rule in: a pass in which she was brought down for a graze or a brush and never touched the
   // water is a FAILURE. Until 2026-12-22 `brush:none` was only written down, and the 200 km/h brush that never touched
   // in seven runs passed every time)
-  if (result.skim && result.skim.skimOn) { const none = result.skim.passes.flatMap((P) => P.rows.filter((x) => /^(graze|brush):none$/.test(x.what)).map((x) => `${P.name} ${x.what}`)); if (none.length) { result.ok = false; result.failed = none; } }
+  // (2026-12-22, later: EVERY contact a pass is flown for is required, by whichever hand: `direct:none` was written down
+  // and passed, as `brush:none` had been. A stick's pass must also be flown away from the water afterwards. A crash in a
+  // pass that did not mean one fails the run; a pass flown to wreck her that does not, fails it; where 04's old rule or
+  // the sea decides (the assistance off, the rougher seas) it is recorded. DAMAGE is not a failure of this piece any
+  // more: on a real sea a skim costs her something, and that is the model, not a fault of the run)
+  if (result.skim && result.skim.skimOn) {
+    const fails = [];
+    for (const P of result.skim.passes) {
+      for (const x of P.rows) if (/:none$/.test(x.what)) fails.push(`${P.name} ${x.what}: the contact this was flown for never happened`);
+      for (const x of P.rows) if (/^(direct|joystick):away$/.test(x.what) && !(x.mode === 'air' && !x.wet && x.keelOverWaterM > 0.3)) fails.push(`${P.name} ${x.what}: she was not flown away from the water (${x.mode}, keel ${x.keelOverWaterM} m over it)`);
+      const intent = P.intent || 'survive', crashed = (P.mishaps || 0) > 0;
+      if (intent === 'survive' && crashed) fails.push(`${P.name}: a crash that was not meant`);
+      if (intent === 'destroy' && !crashed) fails.push(`${P.name}: flown to wreck her, and she was not wrecked`);
+    }
+    result.skim.crashes = result.skim.passes.filter((P) => (P.mishaps || 0) > 0).map((P) => ({ pass: P.name, intent: P.intent, meant: P.intent !== 'survive' }));
+    result.ok = errors.length === 0 && fails.length === 0; result.failed = fails;
+  }
   // (the water piece passes by its own assertions and by nothing else: damage and a mishap are what some of its runs are for,
   // and a run in which she never touched the water has failed)
+  // (--expectModel: the aircraft file the page asked for and was given. The red M.33 is m33-porco-rosso.glb; the blue one m33.glb)
+  if (expectModel) {
+    const got = models.filter((m) => m.includes('/' + expectModel)), other = result.models.filter((m) => !m.includes('/' + expectModel));
+    result.model = { expected: expectModel, ok: got.some((m) => m.startsWith('200')) && other.length === 0, asked: result.models, paint: result.paint || null };
+    if (result.water) result.water.asserts.push({ name: `the aircraft drawn is ${expectModel}: the page asked for that file, was given it, and asked for no other ${plane}`, ok: result.model.ok, detail: { asked: result.models } });
+    else if (!result.model.ok) { result.ok = false; result.failed = [...(result.failed || []), `the aircraft file was not ${expectModel}`]; }
+  }
+  if (result.water) { result.water.summary = { contacts: result.water.contacts.length, crashes: result.water.crashes.length, crashesNotMeant: result.water.crashes.filter((c) => !c.meant).length, alightings: result.water.alightings.length, sprayDrops: result.water.contacts.reduce((n, c) => n + (c.sprayDrops || 0), 0), wakeFed: result.water.contacts.reduce((n, c) => n + (c.wakeFed || 0), 0), pushMostW: Math.max(0, ...result.water.contacts.map((c) => c.pushMostW)), damageAtEnd: s.f && s.f.damage ? s.f.damage.airframe : null }; }
   if (result.water) { const bad = result.water.asserts.filter((x) => !x.ok); result.ok = errors.length === 0 && result.water.asserts.length > 1 && bad.length === 0; result.failed = bad.map((x) => x.name); }
   // (the paused piece passes only if the card did pause, neither the aim nor the lever moved behind it or afterwards, and the hand still reaches her)
   if (result.paused) { const P = result.paused; if (!(P.cardOpen && P.cardOpen.pauses) || P.aimMovedBehindTheCardRad !== 0 || P.aimMovedAfterwardsRad !== 0 || P.leverBehindTheCard !== P.leverBefore || !(P.aimMovedByTheHandAfterwardsRad > 0)) result.ok = false; }
