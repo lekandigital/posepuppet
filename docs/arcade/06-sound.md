@@ -547,7 +547,7 @@ Played: 18's own script (`wt-trace.mjs … m33 arcade skim --real --kmh=200,280 
 
 ### 14.4 Narration in the game (the original and the Naturalist)
 
-**All six cues have now been said in the game, at their moments.**
+**All six cues have now been said in the game, at their moments** (four of them by both narrators; the flat line by the Naturalist and the swell line by George, with the other narrator's run of each in 14.5 if it was played).
 
 | Cue | Said by | In which run (sound on, recorded, unless said) | When |
 |---|---|---|---|
@@ -556,9 +556,9 @@ Played: 18's own script (`wt-trace.mjs … m33 arcade skim --real --kmh=200,280 
 | peak | George; the Naturalist | every outing | at `outing:peak` |
 | way home | George; the Naturalist | every outing | at `outing:glide` |
 | **flat** | the Naturalist | `verb-flat-sound-rec-nat-a`: **the first time in the game** | 800.2 ms after the second flat entry, as set |
-| swell | | see below | |
+| **swell** | George | `tiring-sound-rec-geo-a`: **the first time in the game** | in the call that heard the surge fall, 12.7 s into the first event |
 
-The swell line is said when the surge falls a tier inside an event. In eight outings by the lab's regular and newcomer personas over three days the surge fell only in the rests (nine times in the newcomer's, none inside an event), so the line had never been said. A person does tire inside an event; `make/harness/sound-outing-tiring.mjs` is 02's outing unchanged, by a player who stops kicking for five seconds ten seconds into the first event. Its result is in 14.5.
+The swell line is said when the surge falls a tier inside an event. In eight outings by the lab's regular and newcomer personas over three days the surge fell only in the rests (nine times in the newcomer's, none inside an event), so the line had never been said. A person does tire inside an event; `make/harness/sound-outing-tiring.mjs` is 02's outing unchanged, by a player who stops kicking for five seconds ten seconds into the first event. Played with the sound on and recorded (cut at 175 s, so the lab's verdict is "no outing reached its ending", which says nothing of the sound): the surge fell from tier 3 to 2 at 114.70 s, 12.7 s after `event:accept`, and George said "The swell is still there, if you want it." in that call. In the real output the line stands 8.3 dB over everything else and its last half second 11.0 dB: **better than section 13's scripted render, which had the end of this line under the music (-2.7 dB). In the game the fall of the surge that causes the line also takes the music's surge layer away.** The recogniser made out every word.
 
 **A hand on the settings while a line was being read** (`cur-outing-sound-hand-a`: the same outing, started as a returning player with narration on and `george` saved; what happened is read from the recording of the real output):
 
@@ -620,11 +620,11 @@ Each figure is the line over everything else across the whole of the clip, its p
 | | |
 |---|---|
 | **Heard by a person** | nothing |
-| **The game's actual output, recorded and measured** (today) | four outings, the flat-entry run, and the runs of 14.5 marked "recorded": `listen/` files 1 to 7 and 11 on |
+| **The game's actual output, recorded and measured** (today) | four outings and the start of a fifth, the flat-entry run, a sortie, and the runs of 14.5 marked "recorded": `listen/` files 1 to 7b and 11 on |
 | **Played in the game, read from the sound's own state** (the probe, silent) | the skim, the ruins, both animals |
 | **Rendered offline from a run's own tape** (the arcade's sound alone; not the game's output) | the skim, the ruins: `listen/` files 8 to 10, each named as a render |
 | **The listening page only** | nothing in this section. (Section 13's comparison of the narrators, and the two-narrator sequences, are the listening page's; the way-home line's 15 dB there is what item 1 of 14.6 corrects) |
 | **Tests on the stand-in** | 262 checks |
 
-**Not verified.** Whether any of it sounds right. A skim in the actual output. The butterfly, rowing and a sortie on today's build unless 14.5 has them. Any narration with the game's volume at full, on a phone or through Bluetooth. The Narrator choice made by a hand on a control (07's does not exist). **And sound is not complete:** six cues have been said in the game and the real output has been measured, but nobody has listened, and the way-home line and the knock in 14.6 are open.
+**Not verified.** Whether any of it sounds right. A skim in the actual output. The butterfly, rowing and a sortie on today's build unless 14.5 has them. Any narration with the game's volume at full, on a phone or through Bluetooth. The Narrator choice made by a hand on a control (07's does not exist). **And sound is not complete:** six cues have been said in the game and the real output has been measured, but nobody has listened, the way-home line and the knock in 14.6 are open, and the default narrator of this tip is one I have not verified and will not.
 
