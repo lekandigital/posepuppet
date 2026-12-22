@@ -456,8 +456,12 @@ const ROUND_G = 0.6;
 const FLARE_REF = 40;
 const PATH_TAU = 1.5;
 
-export function assist(a: Airframe, s: FlightState, stick: PilotStick, height: number, out: FlightControls, level: AssistLevel = 'standard'): FlightControls {
+export function assist(a: Airframe, s: FlightState, stick: PilotStick, height: number, out: FlightControls, level: AssistLevel = 'standard', openWater = 0): FlightControls {
   const A = aero(a), K = AID[level];
+  // (18 Flight, 2026-12-22: `openWater`, 0..1, takes that share off the floor and the hold-off below. It is 0 unless the
+  // flight layer passes it, for a body flying its rigid aircraft over clear water: she is then rounded out AT the sea,
+  // not above it, and what she meets there is the flight layer's. Absent, everything here is exactly as it was)
+  const kept = 1 - clamp(openWater, 0, 1), FLOOR = K.floor * kept, HOLD = HOLD_OFF * kept;
   const x = clamp(stick.x, -1, 1), y = clamp(stick.y, -1, 1);
   out.throttle = clamp(stick.lever, 0, 1);
   if (s.mode === 'water') {
@@ -493,12 +497,12 @@ export function assist(a: Airframe, s: FlightState, stick: PilotStick, height: n
     want = Math.max(want, Math.min(5 * DEG, (K.climbTo - height + 5) * 0.5 * DEG));
   } else if (K.floor > 0 && !closed && want < 0) {
     // floor: with the power on, a descent levels out above the sea (to alight, close the throttle)
-    const floor = height > K.floor ? -round(K.floor) : Math.min(((K.floor - height) * 0.35) / V, 4 * DEG);
-    if (floor > want) { want = floor; pull = height > K.floor ? ROUND_G : 0; }
+    const floor = height > FLOOR ? -round(FLOOR) : Math.min(((FLOOR - height) * 0.35) / V, 4 * DEG);
+    if (floor > want) { want = floor; pull = height > FLOOR ? ROUND_G : 0; }
   } else if (K.alight && V > ALIGHT_MAX * A.stall) {
     // hold-off: too fast to alight, she is held a few metres up until the speed comes off
-    const floor = height > HOLD_OFF ? -round(HOLD_OFF) : Math.min((HOLD_OFF - height) * 0.35 / V, 4 * DEG);
-    if (floor > want) { want = floor; pull = height > HOLD_OFF ? ROUND_G : 0; }
+    const floor = height > HOLD ? -round(HOLD) : Math.min((HOLD - height) * 0.35 / V, 4 * DEG);
+    if (floor > want) { want = floor; pull = height > HOLD ? ROUND_G : 0; }
   } else if (K.alight) {
     // flare: the last metres are let down gently. How early it begins goes with her speed (a
     // quarter of a degree of descent for every metre of height at 40 m/s, less if she is faster),
