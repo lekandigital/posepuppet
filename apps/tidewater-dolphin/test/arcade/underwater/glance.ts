@@ -15,7 +15,7 @@ import { allCases, runCase, digest } from './_glance';
 import { playOffline } from '../verb/_loop';
 import { SwimSim, SIM, DEEP_SIM, NEUTRAL_INTENT, type AssistMode } from '../../../src/dolphin/sim';
 // @ts-expect-error plain JS shared with the playtest harness
-import { diverFor, verdict, BODIES } from '../../../../../tools/playtest/policies/deep-personas.mjs';
+import { diverFor, verdict, BODIES, FAST_MIN } from '../../../../../tools/playtest/policies/deep-personas.mjs';
 
 const r2 = (v: number): number => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 99);
 const st = await makeStage();
@@ -100,10 +100,11 @@ const plays: [string, string, string, Record<string, unknown>][] = [
   ['KEYBOARD, Expert assist, into the inside corner (deep-glance-corner)', 'keys', 'expert', NB],
 ];
 let passes = 0, skips = 0, doors = 0, through = 0;
+const fastMems: Record<string, unknown>[] = [];
 for (const [name, body, assist, goal] of plays) {
   const world = st.world({});
   const r = playOffline({ name: 'deep-glance', seconds: 150, flags: `assist=${assist}`, performer: BODIES[body].performer, policy: diverFor(body, { route: 'glance', seconds: 4, ...goal }) } as never, { world });
-  const m = r.mem as { g: { met: { speed: number; incidence: number; face: string; depth: number } | null; slid: number; after?: number; minStone: number; minBed: number; minEye: number; minBoom: number; rise: number; sink: number; jump: number; away: { s: number } | null } | null; doorPasses?: number; throughStone?: unknown; pinch?: { holds: number; wedgeBacks: number; backOuts: number }; stuckS: number; blocked: unknown[] };
+  const m = r.mem as { g: { met: { speed: number; speedIn: number; speedAt: number; incidence: number; face: string; depth: number } | null; slid: number; after?: number; minStone: number; minBed: number; minEye: number; minBoom: number; rise: number; sink: number; jump: number; away: { s: number } | null } | null; doorPasses?: number; throughStone?: unknown; pinch?: { holds: number; wedgeBacks: number; backOuts: number }; stuckS: number; blocked: unknown[] };
   const v = verdict(r.mem, 'glance', body) as string, g = m.g;
   console.log(`# ${name}: ${v}`);
   if (v.startsWith('PASS')) passes++; else if (v.startsWith('SKIP')) skips++;
@@ -111,12 +112,29 @@ for (const [name, body, assist, goal] of plays) {
   // (a SKIP: the meeting was not at an angle this time, a keyboard's taps being what they are: it is said and not judged)
   ok(`${name}: the wall is met and the route finished; at an angle by the game's own contact normal, or said not to have been (never a failure)`, (v.startsWith('PASS') || v.startsWith('SKIP')) && !!g && !!g.met, g && g.met ? { result: v.slice(0, 4), met: g.met.face, speedMs: g.met.speed, degreesOffTheNormal: g.met.incidence, depthM: g.met.depth } : { verdict: v.slice(0, 160) });
   if (!g || !g.met) continue;
+  if (goal.pace === 'fast') {
+    // (2026-12-22, 09's finding: on 12-21 a meeting at 6.55 m/s was passed as deep-glance-fast)
+    const fastPass = v.startsWith('PASS'), slowSaid = /not a fast-contact result/.test(v);
+    ok(`…a FAST-contact result only if first contact was at ${FAST_MIN} m/s or more (the dolphin's own speed at the last look before the touch): passed as one at that or more, said not to be one below`, (fastPass && g.met.speedIn >= FAST_MIN) || (!fastPass && (g.met.speedIn < FAST_MIN ? slowSaid : true)), { firstContactMs: g.met.speedIn, atTheLookThatSawIt: g.met.speedAt, mostInTheThirdOfASecondBefore: g.met.speed, result: v.slice(0, 4) });
+    fastMems.push(r.mem as Record<string, unknown>);
+  }
   ok('…it moved along the stone while pressed, was never inside it or the bed, and did not jump', g.slid >= 0.5 && g.minStone >= 0 && g.minBed >= 0.03 && g.jump <= 0.4 && !m.throughStone, { slidM: r2(g.slid), speedHalfASecondOn: g.after ?? null, leastWaterToStoneM: r2(g.minStone), leastWaterToBedM: r2(g.minBed), roseM: r2(g.rise), sankM: r2(g.sink), largestJumpInALookM: r2(Math.max(0, g.jump)) });
   ok('…it got away after the press, within eight seconds', !!g.away && g.away.s <= 8, { awayS: g.away ? g.away.s : null, heldInAPinchSteps: m.pinch?.holds ?? null, backedOutAlongItsPath: m.pinch?.wedgeBacks ?? null, throughTheDoorway: m.doorPasses ?? 0 });
   ok('…the camera\'s eye was never in stone or in the sand (every frame, against the stone and the bed themselves)', world.cam.eyeInStone === 0 && world.cam.minEyeStone > 0.3 && world.cam.minEyeBed > 0.6, { leastEyeToStoneM: r2(world.cam.minEyeStone), leastEyeToBedM: r2(world.cam.minEyeBed), shortestBoom: r2(world.cam.minBoom), frames: world.cam.frames });
 }
 ok(`of the ${plays.length} plays of the route in this world, at least half met the wall at an angle (the rest say they did not)`, passes >= plays.length / 2 && passes + skips === plays.length, { atAnAngle: passes, notAtAnAngle: skips });
 ok('a heading held at the wall beside its doorway takes the dolphin THROUGH the doorway (1.25 m wide): an open passage beside the stone stays one; and never through the stone', doors >= 1 && through === 0, { timesThroughTheDoorway: doors, throughStone: through });
+{
+  // the rule itself, on a real play of the fast route with its first-contact speed set either side of the line, and
+  // with nothing else touched: 6.55 m/s (what was passed on 12-21) is not a fast contact; 7 is
+  const base = fastMems.find((m) => !!(m.g as { away?: unknown }).away && !(m as { throughStone?: unknown }).throughStone);
+  const at = (speedIn: number): string => { const c = JSON.parse(JSON.stringify(base)) as { g: { met: { speedIn: number; speed: number; incidence: number } } }; c.g.met.speedIn = speedIn; c.g.met.speed = 8.9; c.g.met.incidence = 45; return verdict(c, 'glance', 'keys') as string; };
+  ok('the fast-contact rule: the same play with first contact at 6.55 m/s is a SKIP that says it is not a fast-contact result (though the most in the third of a second before was 8.9); at 6.99 the same; at 7.00 and at 8.5 a PASS', !!base && /^SKIP: first contact was at 6.55 m\/s .*not a fast-contact result/.test(at(6.55)) && at(6.99).startsWith('SKIP') && at(7).startsWith('PASS') && at(8.5).startsWith('PASS'), base ? { at655: at(6.55).slice(0, 96), at700: at(7).slice(0, 60) } : { noFastPlayToTry: true });
+  // …and a play of the route at the cadence of a loaded box (thirty looks a second: the keys are coarser, the burst comes later)
+  const slow = playOffline({ name: 'deep-glance', seconds: 150, flags: 'assist=standard', performer: BODIES.keys.performer, policy: diverFor('keys', { route: 'glance', seconds: 4, pace: 'fast' }) } as never, { world: st.world({}), fps: 30 });
+  const vs = verdict(slow.mem, 'glance', 'keys') as string, gm = (slow.mem as { g?: { met?: { speedIn: number } } }).g?.met;
+  ok('the fast route played at thirty looks a second: whatever speed it met the wall at, it is passed as a fast contact only at 7 m/s or more', !!gm && (vs.startsWith('PASS') ? gm.speedIn >= FAST_MIN : true) && !(vs.startsWith('PASS') && gm.speedIn < FAST_MIN), { firstContactMs: gm?.speedIn ?? null, verdict: vs.slice(0, 120) });
+}
 {
   const play = (): string => playOffline({ name: 'deep-glance', seconds: 150, flags: 'assist=full', performer: BODIES.keys.performer, policy: diverFor('keys', { route: 'glance', seconds: 4 }) } as never, { world: st.world({}) }).digest;
   ok('the same keys twice: the same run, byte for byte', play() === play());

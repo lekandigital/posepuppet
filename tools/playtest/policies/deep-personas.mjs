@@ -87,7 +87,7 @@ const DIVER = function (s, t, mem, P, G) {
       return { tag: 'trial' };
     }
   }
-  if (mem.startT === null) { mem.startT = t; mem.legAt = t; mem.wantFast = !!G.fast; }
+  if (mem.startT === null) { mem.startT = t; mem.legAt = t; mem.wantFast = !!G.fast || G.pace === 'fast'; }
 
   // ---- the route, laid once from where the ruins are in this world
   if (!mem.route) {
@@ -178,7 +178,7 @@ const DIVER = function (s, t, mem, P, G) {
           { tag: 'dive on the wall\'s line', x: t2.x, z: t2.z, clear: 5, r: 3.5 },
           { tag: 'over the boulders', x: t3.x, z: t3.z, clear: 4.5, r: 3 },
           { tag: 'onto the run-in', x: pre.x, z: pre.z, clear: 4.5, r: 2.6 },
-          { tag: 'at the wall, at an angle', x: far.x, z: far.z, clear: 4.5, low: lo, r: 0.1, glance: true, press: G.seconds || 4, fast: G.pace === 'fast', pace, hand: G.hand || 'hold', d: V(d[0], d[1]), P: P0, limit: 40 },
+          { tag: 'at the wall, at an angle', x: far.x, z: far.z, clear: 4.5, low: lo, r: 0.1, glance: true, press: G.seconds || 4, fast: G.pace === 'fast',  pace, hand: G.hand || 'hold', d: V(d[0], d[1]), P: P0, limit: 40 },
           // away: to open water on whichever side of the wall the press left it (a heading held at leg A beside its
           // doorway takes the dolphin through the doorway: it is then south of the wall), and on out past the ruin
           { tag: 'away to open water', pick: [nook, W(3.6, 6.5)], x: nook.x, z: nook.z, clear: lo + 0.3, r: 2.2, away: true, limit: 25 },
@@ -221,7 +221,7 @@ const DIVER = function (s, t, mem, P, G) {
   // ---- the first touch of stone on the route: when, on which leg, and how fast the dolphin was going (the fastest of
   // the third of a second before: a "fast" negative that arrived at the cruising pace is not one; seen by 09, 2026-12-21)
   { const h = mem.spd || (mem.spd = []); h.push({ t, v: s.speed, x: s.x, y: s.y, z: s.z }); if (h.length > 24) h.shift();
-    if (mem.touch1 === undefined && (D.touches || 0) > mem.touches0) { let j = h.length - 1; while (j > 0 && t - h[j].t < 0.3) j--; const dt = t - h[j].t, path = dt > 0 ? Math.hypot(s.x - h[j].x, s.y - h[j].y, s.z - h[j].z) / dt : 0; mem.touch1 = { t: +t.toFixed(1), leg: leg ? leg.tag : 'done', speed: +Math.max(...h.slice(j).map((q) => q.v)).toFixed(2), pathSpeed: +path.toFixed(2), depth: +D.depth.toFixed(1) }; } }
+    if (mem.touch1 === undefined && (D.touches || 0) > mem.touches0) { let j = h.length - 1; while (j > 0 && t - h[j].t < 0.3) j--; const dt = t - h[j].t, path = dt > 0 ? Math.hypot(s.x - h[j].x, s.y - h[j].y, s.z - h[j].z) / dt : 0; mem.touch1 = { t: +t.toFixed(1), leg: leg ? leg.tag : 'done', speed: +Math.max(...h.slice(j).map((q) => q.v)).toFixed(2), pathSpeed: +path.toFixed(2), speedIn: +(h.length > 1 ? h[h.length - 2].v : s.speed).toFixed(2), depth: +D.depth.toFixed(1) }; } }
   // ---- an oblique meeting, measured: from the run-in to the moment it is away
   if (D.pinch && mem.pinch0 === null) mem.pinch0 = { holds: D.pinch.holds, wedgeBacks: D.pinch.wedgeBacks, backOuts: D.pinch.backOuts, backOffs: D.pinch.backOffs || 0 };
   if (D.pinch && mem.pinch0) mem.pinch = { holds: D.pinch.holds - mem.pinch0.holds, wedgeBacks: D.pinch.wedgeBacks - mem.pinch0.wedgeBacks, backOuts: D.pinch.backOuts - mem.pinch0.backOuts, backOffs: (D.pinch.backOffs || 0) - mem.pinch0.backOffs };
@@ -244,7 +244,11 @@ const DIVER = function (s, t, mem, P, G) {
       // which leg of the corner (in the wall's own frame the way out of leg A is along z, of leg B along x)
       const nmx = nx * w.W[2] - nz * w.W[3], nmz = nx * w.W[3] + nz * w.W[2];
       const dxw = s.x - w.W[0], dzw = s.z - w.W[1];
-      g.met = { t: +t.toFixed(2), x: +s.x.toFixed(2), y: +s.y.toFixed(2), z: +s.z.toFixed(2), depth: +D.depth.toFixed(1), speed: +Math.max(sp, ...h.slice(j).map((q) => q.v)).toFixed(2), incidence: sp > 0.3 ? +((Math.acos(Math.min(1, Math.max(0, into / sp))) * 180) / Math.PI).toFixed(0) : null, into: +into.toFixed(2), along: +Math.abs(alongRaw).toFixed(2), normal: gn ? gn.map((q) => +q.toFixed(2)) : null, wallNormal: nl > 0.3, part: D.last ? D.last.sphere : null,
+      g.met = { t: +t.toFixed(2), x: +s.x.toFixed(2), y: +s.y.toFixed(2), z: +s.z.toFixed(2), depth: +D.depth.toFixed(1), speed: +Math.max(sp, ...h.slice(j).map((q) => q.v)).toFixed(2),
+        // AT FIRST CONTACT: the dolphin's own speed at the last look before the one that saw the touch (the look that
+        // sees it is already slowed by the stone), and at that look. `speed` above is the most over the last third of
+        // a second, which a burst that died on the way in still shows: it qualifies nothing (2026-12-22)
+        speedIn: +(h.length > 1 ? h[h.length - 2].v : s.speed).toFixed(2), speedAt: +s.speed.toFixed(2), incidence: sp > 0.3 ? +((Math.acos(Math.min(1, Math.max(0, into / sp))) * 180) / Math.PI).toFixed(0) : null, into: +into.toFixed(2), along: +Math.abs(alongRaw).toFixed(2), normal: gn ? gn.map((q) => +q.toFixed(2)) : null, wallNormal: nl > 0.3, part: D.last ? D.last.sphere : null,
         face: Math.abs(nmz) >= Math.abs(nmx) ? (nmz < 0 ? 'leg A, its north face' : 'leg A, its south face') : (nmx < 0 ? 'leg B, its west face' : 'leg B, its east face'),
         inWallFrame: [+(dxw * w.W[2] - dzw * w.W[3]).toFixed(2), +(dxw * w.W[3] + dzw * w.W[2]).toFixed(2)], fromP: +Math.hypot(s.x - leg.P.x, s.z - leg.P.z).toFixed(2) };
       g.y0 = s.y; g.tx = tx * sg; g.tz = tz * sg; g.nx = nx; g.nz = nz; g.p0 = { x: s.x, z: s.z };
@@ -337,6 +341,11 @@ const DIVER = function (s, t, mem, P, G) {
         // ten and a half, a metre aside: sooner than that brushes it) and up to its pace (the burst from twelve: it takes room)
         const toGo = -along;
         leg.clear = toGo > 9 ? 4.5 : leg.low;
+        // (2026-12-22, tried and dropped for the fast run-in: the burst held from twelve to twenty-four metres out
+        // whatever the line does, the aim further ahead the faster it goes, the bank counted in the turn. Each met the
+        // stone at 9 m/s and each lost the line more often than this does: the keys are all or nothing, and at 9 m/s
+        // the piers a metre either side of the line are met first. So the run-in is as it was, and a meeting slower
+        // than FAST_MIN is said to be what it is: not a fast contact. test/arcade/underwater/_fastin.ts has the figures.)
         leg.settle = toGo > (leg.fast ? 12 : 9) || (toGo > 3 && (off > (leg.fast ? 1.2 : 0.7) || Math.abs(turn) > 0.5));
       }
     } else if (leg.press !== undefined) {
@@ -438,7 +447,7 @@ export function summary(mem) {
     'height over the temple floor while inside its plan (m, least to most; the roof\'s underside is 4.7)': mem.inTempleMin !== undefined ? `${f(mem.inTempleMin, 1)} to ${f(mem.inTempleMax, 1)}` : 'never inside',
     'touches of stone / corrections out of stone / deepest overlap before one (m)': `${mem.touches ?? 0} / ${mem.pushes ?? 0} / ${f(mem.worstPen ?? 0, 3)}`,
     'the page\'s own minima over every frame': mem.cum ? `stone ${mem.cum.stone} m, bed ${mem.cum.bodyBed} m, eye ${mem.cum.eye} m, boom ${mem.cum.boom}, deepest ${mem.cum.maxDepth} m` : '(none: the layer is off)',
-    'the first touch of stone (when, on which leg, the dolphin\'s speed m/s, the speed of its path m/s, depth)': mem.touch1 ? `${mem.touch1.t} s, on "${mem.touch1.leg}", ${mem.touch1.speed} m/s (path ${mem.touch1.pathSpeed}), ${mem.touch1.depth} m down` : 'none',
+    'the first touch of stone (when, on which leg, the dolphin\'s speed m/s at the last look before it, the most in the third of a second before, the speed of its path, depth)': mem.touch1 ? `${mem.touch1.t} s, on "${mem.touch1.leg}", ${mem.touch1.speedIn ?? '?'} m/s at first contact (most ${mem.touch1.speed}, path ${mem.touch1.pathSpeed}), ${mem.touch1.depth} m down` : 'none',
     'in a pinch: steps not made / of them backing off because the player steered / times it began to back off / steps set back (a body put in stone)': mem.pinch ? `${mem.pinch.holds} / ${mem.pinch.backOffs} / ${mem.pinch.wedgeBacks} / ${mem.pinch.backOuts}` : '(this copy of the game does not say)',
     'legs given up (blocked)': (mem.blocked ?? []).length ? mem.blocked : 0,
     'times held up and turned away': mem.turnedAway ?? 0,
@@ -446,7 +455,7 @@ export function summary(mem) {
     'leaps': mem.leapt ?? 0,
     'bursts': mem.bursts ?? 0,
     ...(mem.g ? {
-      'the meeting (where, depth, speed m/s, degrees off the face\'s normal: 0 head-on, 90 along; speed into and along the face)': mem.g.met ? `(${mem.g.met.x}, ${mem.g.met.y}, ${mem.g.met.z}) ${mem.g.met.depth} m down, ${mem.g.met.speed} m/s at ${mem.g.met.incidence}° (into ${mem.g.met.into}, along ${mem.g.met.along}); ${mem.g.met.face}, at ${JSON.stringify(mem.g.met.inWallFrame)} in the wall's frame, ${mem.g.met.fromP} m from the point aimed at${mem.g.runIn ? ` (${mem.g.runIn.off} m off the line at the last look)` : ''}; the game's own normal there ${JSON.stringify(mem.g.met.normal)}, body part ${mem.g.met.part}` : 'never met',
+      'the meeting (where, depth, speed m/s, degrees off the face\'s normal: 0 head-on, 90 along; speed into and along the face)': mem.g.met ? `(${mem.g.met.x}, ${mem.g.met.y}, ${mem.g.met.z}) ${mem.g.met.depth} m down, ${mem.g.met.speedIn} m/s at first contact (the last look before the touch; ${mem.g.met.speedAt} at the look that saw it, most in the third of a second before ${mem.g.met.speed}) at ${mem.g.met.incidence}° (into ${mem.g.met.into}, along ${mem.g.met.along}); ${mem.g.met.face}, at ${JSON.stringify(mem.g.met.inWallFrame)} in the wall's frame, ${mem.g.met.fromP} m from the point aimed at${mem.g.runIn ? ` (${mem.g.runIn.off} m off the line at the last look)` : ''}; the game's own normal there ${JSON.stringify(mem.g.met.normal)}, body part ${mem.g.met.part}` : 'never met',
       'speed half a second after the meeting / least while pressed / at the end of the press (m/s)': mem.g.met ? `${mem.g.after ?? '—'} / ${f(mem.g.minSpeed)} / ${mem.g.pressEnd ? mem.g.pressEnd.speed : '—'}` : '—',
       'slid while pressed (m of path / m along the face)': mem.g.met ? `${f(mem.g.slid, 1)} / ${mem.g.pressEnd ? mem.g.pressEnd.along : '—'}` : '—',
       'least water to stone / to the bed, from the meeting until away (m)': mem.g.met ? `${f(mem.g.minStone)} / ${f(mem.g.minBed)}` : '—',
@@ -461,6 +470,8 @@ export function summary(mem) {
   };
 }
 
+/** a fast-contact test is one whose first contact was at this or more (m/s, the dolphin's own speed at the last look before the touch) */
+export const FAST_MIN = 7;
 /** the verdict of a route, from what the diver measured (a negative passes when the solid held) */
 export function verdict(mem, route, body) {
   const c = mem.cum || {}, blocked = (mem.blocked ?? []).length;
@@ -483,8 +494,9 @@ export function verdict(mem, route, body) {
     if (!(mem.touches > 0)) fail.push('it never met the stone (the line missed)');
     // (a negative that is meant to be AT SPEED and arrived slower, or met something else on the way first, tested the
     // stone at the cruising pace: said, not passed)
-    if (mem.wantFast && fail.length === 0 && mem.touch1 && (mem.touch1.pathSpeed < 7 || !/straight at/.test(mem.touch1.leg))) return `SKIP: the first touch was at ${mem.touch1.pathSpeed} m/s on "${mem.touch1.leg}" (7 or more on the straight is asked): the stone held (never inside it, least water ${Number(stone).toFixed(2)} m), but not shown at speed; play it again`;
-    return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: held against the ${route} for ${(mem.legs ?? []).slice(-1)[0]?.s ?? '?'} s${mem.touch1 ? `, first met at ${mem.touch1.pathSpeed} m/s` : ''}: never inside it (least water to stone ${Number(stone).toFixed(2)} m), ${mem.touches} touch(es), ${mem.pushes} correction(s)`;
+    // (2026-12-22: "at speed" is the dolphin's own speed AT FIRST CONTACT, the last look before the touch: FAST_MIN or more)
+    if (mem.wantFast && fail.length === 0 && mem.touch1 && (!(mem.touch1.speedIn >= FAST_MIN) || !/straight at/.test(mem.touch1.leg))) return `SKIP: the first touch was at ${mem.touch1.speedIn} m/s on "${mem.touch1.leg}" (${FAST_MIN} or more at first contact, on the straight, is asked): the stone held (never inside it, least water ${Number(stone).toFixed(2)} m), but this is not a fast-contact result; play it again`;
+    return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: held against the ${route} for ${(mem.legs ?? []).slice(-1)[0]?.s ?? '?'} s${mem.touch1 ? `, first met at ${mem.touch1.speedIn} m/s` : ''}: never inside it (least water to stone ${Number(stone).toFixed(2)} m), ${mem.touches} touch(es), ${mem.pushes} correction(s)`;
   }
   if (route === 'roof') {
     if (mem.inTempleMax === undefined) fail.push('it never got inside the temple');
@@ -517,7 +529,11 @@ export function verdict(mem, route, body) {
     if (typeof c.eye === 'number' && c.eye < 0) fail.push(`the camera's eye was inside stone at some frame (${c.eye} m)`);
     if (blocked) fail.push(`${blocked} leg(s) given up: ${mem.blocked.map((b) => b.leg).join(', ')}`);
     if (mem.route && mem.route.some((l) => l.mark === 'door') && !mem.doorPassed) fail.push('it never went through the wall\'s doorway');
-    return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: met ${g.met.face} at ${g.met.speed} m/s, ${g.met.incidence}° off the face's normal; slid ${Number(g.slid).toFixed(1)} m along it while pressed (${g.after ?? '?'} m/s half a second on); never inside it (least water to stone ${Number(stone).toFixed(2)} m, to the bed ${Number(bodyBed).toFixed(2)} m); away in ${g.away.s} s${mem.doorPassed ? `; through its doorway ${mem.doorPasses}×` : ''}${mem.pinch && mem.pinch.wedgeBacks ? `; backed out of a gap ${mem.pinch.wedgeBacks}×` : ''}`;
+    // A FAST-contact meeting is one that was at FAST_MIN or more at first contact (the dolphin's own speed at the last
+    // look before the touch). Slower, and with nothing wrong, it is a good oblique meeting at another pace: said, not
+    // passed as this test. (2026-12-22: on 12-21 a meeting at 6.55 m/s was passed as deep-glance-fast: 09's finding.)
+    if (mem.wantFast && fail.length === 0 && !(g.met.speedIn >= FAST_MIN)) return `SKIP: first contact was at ${g.met.speedIn} m/s (${FAST_MIN} or more is asked of a fast-contact test): met ${g.met.face} at ${g.met.incidence}° and nothing went wrong (never inside it, least water to stone ${Number(stone).toFixed(2)} m, away in ${g.away.s} s), but this is not a fast-contact result; play it again`;
+    return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: met ${g.met.face} at ${g.met.speedIn} m/s at first contact, ${g.met.incidence}° off the face's normal; slid ${Number(g.slid).toFixed(1)} m along it while pressed (${g.after ?? '?'} m/s half a second on); never inside it (least water to stone ${Number(stone).toFixed(2)} m, to the bed ${Number(bodyBed).toFixed(2)} m); away in ${g.away.s} s${mem.doorPassed ? `; through its doorway ${mem.doorPasses}×` : ''}${mem.pinch && mem.pinch.wedgeBacks ? `; backed out of a gap ${mem.pinch.wedgeBacks}×` : ''}`;
   }
   if (route === 'bed') {
     return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: the dive held to the bed and on: deepest ${mem.maxDepth.toFixed(1)} m, least water under the body ${Number(bodyBed).toFixed(2)} m, under the reference point ${Number(mem.minBed).toFixed(2)} m`;
