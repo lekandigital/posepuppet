@@ -91,22 +91,11 @@ def measure_rise(sounds, root, tidewater):
 
 
 def narration_line(sounds):
-    """Credit local and hosted voices separately, using the records in this build."""
-    readers = {'voice.voxcpm2': 'Tidewater (default)', 'voice': 'Original (George)', 'voice.naturalist': 'Naturalist'}
-    credits = {}
-    for s in sounds.values():
-        if s['class'] != 'voice':
-            continue
-        group = s['group']
-        if group == 'voice.voxcpm2':
-            credit = 'generated locally with VoxCPM2'
-        else:
-            credit = s['author'] + ' (elevenlabs.io)'
-        credits[group] = credit
-    if not credits:
-        return '- **Narration** is unavailable in this build.'
-    items = [readers.get(g, g) + ' — ' + credits[g] for g in dict.fromkeys([*readers, *credits]) if g in credits]
-    return '- **Narration** is optional. ' + '. '.join(items) + '.'
+    """who reads the narration in this build, from its own records"""
+    authors = list(dict.fromkeys(s['author'] for s in sounds.values() if s['class'] == 'voice'))
+    if not authors:
+        return '- **Narration**: there is none in this build.'
+    return '- **Narration** is optional, and off unless the player turns it on. One narrator reads every line: ' + ' and '.join(authors) + ' (elevenlabs.io).'
 
 
 def kind_line(s):

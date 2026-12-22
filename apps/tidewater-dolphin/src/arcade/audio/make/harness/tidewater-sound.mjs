@@ -23,13 +23,14 @@
 //                            <its out>.webm. This is the game's actual output in the browser, for a person to
 //                            listen to and for measuring; it is not a render.
 //   SOUND_SET=<json>         written into the sound's section of the game's progress document before the player
-//                            starts (a returning player's saved settings: {"voiceOn":true,"narrator":"george"})
-//   SOUND_BLOCK=<glob>       requests for these files are made to fail (`**/voice/naturalist/*.ogg`): a set that cannot
-//                            be fetched, to see the original read its cues in the game and play go on
+//                            starts (a returning player's saved settings: {"voiceOn":true})
+//   SOUND_BLOCK=<glob>       requests for these files are made to fail (`**/voice/david/*.ogg`): recordings that
+//                            cannot be fetched, to see in the game that nothing is said for their cues, by anyone,
+//                            and that play goes on
 //   SOUND_DURING=<list>      things done by a hand on the settings WHILE A LINE IS BEING READ, each as
-//                            <line number>:<what>, comma between: `1:narrator=naturalist` (the choice changed 0.4 s
-//                            into the first line), `2:mute` (the game muted 0.5 s into the second, unmuted 3.5 s
-//                            later), `3:off` (narration switched off 0.5 s into the third, on again 3 s later).
+//                            <line number>:<what>, comma between: `2:mute` (the game muted 0.5 s into the second
+//                            line, unmuted 3.5 s later), `3:off` (narration switched off 0.5 s into the third, on
+//                            again 3 s later), `1:level=0.4` (the narration level written 0.4 s into the first).
 //                            What was done and what the sound's gains read just after is kept in
 //                            window.__TW_HOOK.marks and sent to the run's tape receiver (<run>.marks.ndjson).
 import base from './tidewater.mjs';
@@ -140,7 +141,7 @@ const HOOK = ({ set, during }) => {
       mark('a line begins', { line: lines });
       const what = todo.get(lines);
       try {
-        if (what && what.startsWith('narrator=')) setTimeout(() => { write({ narrator: what.slice(9) }); mark(`the narrator written as ${what.slice(9)}, 0.4 s into the line`, { line: lines }); setTimeout(() => mark('0.6 s after the narrator was written', { line: lines }), 600); }, 400);
+        if (what && what.startsWith('level=')) setTimeout(() => { write({ voice: Number(what.slice(6)) }); mark(`the narration level written as ${what.slice(6)}, 0.4 s into the line`, { line: lines }); setTimeout(() => mark('0.6 s after the level was written', { line: lines }), 600); }, 400);
         else if (what === 'mute') setTimeout(() => { window.__app.audio.setMuted(true); mark('the game muted, 0.5 s into the line', { line: lines }); setTimeout(() => mark('0.15 s after the mute', { line: lines }), 150); setTimeout(() => { window.__app.audio.setMuted(false); mark('unmuted, 3.5 s later', { line: lines }); setTimeout(() => mark('0.5 s after the unmute', { line: lines }), 500); }, 3500); }, 500);
         else if (what === 'off') setTimeout(() => { write({ voiceOn: false }); mark('narration switched off, 0.5 s into the line', { line: lines }); setTimeout(() => mark('0.5 s after narration was switched off', { line: lines }), 500); setTimeout(() => { write({ voiceOn: true }); mark('narration switched on again, 3 s later', { line: lines }); }, 3000); }, 500);
       } catch (e) { H.failed = String(e); }

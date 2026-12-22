@@ -8,7 +8,7 @@ import { ANSWERED, SILENT } from '../../../src/arcade/audio/driver';
 import { APP } from './_fakeaudio';
 import { PTERO_VOICE, FLUTTER_WITHIN_M } from '../../../src/arcade/audio/parts/animals';
 import { LINE_GAP_S } from '../../../src/arcade/audio/parts/voice';
-import { TEMPLE_RANGE_M } from '../../../src/arcade/audio/parts/underwater';
+import { TEMPLE_RANGE_M, STONE } from '../../../src/arcade/audio/parts/underwater';
 import { BESIDE_TIDEWATER_DB, OWN_CRAFT_HOLD_M, startAt, MIX, WINGS_UNDER_GRASS_DB } from '../../../src/arcade/audio/mix';
 import { Placed } from '../../../src/arcade/audio/graph/placed';
 import { OnsetProbe, type OnsetResult } from '../../../src/arcade/audio/graph/onset';
@@ -382,6 +382,24 @@ ok('in a world with no temple there is no temple sound (the original island, ?wo
 u.listener = { ...u.listener, y: -15, underwater: true, depth: 15 };
 u.step(1);
 ok('prompt 19\'s deep:touch (the dolphin\'s body meets stone at the ruins): one dull knock, and going into the deep layer is silent (it is heard as depth)', u.emit('deep:touch', { speed: 4, depthM: 15, part: 0 }).join() === 'under.stone' && u.emit('deep:layer', { on: true, depthM: 8 }).length === 0 && !u.audio.unknown.has('deep:layer'));
+// ---- stone met again and again (2026-12-22: a held push against the ruined wall brought the event six times a second)
+{
+  const k = await makeRig({}, 'all');
+  k.listener = { ...k.listener, y: -6, underwater: true, depth: 6 };
+  k.step(1);
+  const seen: number[] = [];
+  const shots = (k.audio as unknown as { shots: { play(id: string, o: { lufs: number }): unknown } }).shots, play = shots.play.bind(shots);
+  shots.play = (id, o) => { if (id === 'under.stone') seen.push(o.lufs); return play(id, o); };
+  for (let i = 0; i < 12; i++) { k.emit('deep:touch', { speed: 3, depthM: 6, part: 0 }); k.step(1 / 6); }
+  const held = S(k.audio.parts.underwater.state());
+  ok('pressed along a wall (the event six times a second for two seconds): under three knocks a second, every one after the first a lighter touch, and the rest counted as the same meeting', seen.length === 4 && seen.slice(1).every((l) => Math.abs(l - (seen[0] - STONE.softDb)) < 1e-9) && Number(held.knocks) === 4 && Number(held.sameMeeting) === 8, { seen, held: { knocks: held.knocks, sameMeeting: held.sameMeeting } });
+  k.step(STONE.softS + 0.1);
+  k.emit('deep:touch', { speed: 3, depthM: 6, part: 0 });
+  ok('after a moment clear of the stone the next meeting is a knock at its full level again', seen.length === 5 && Math.abs(seen[4] - seen[0]) < 1e-9, seen);
+  const at = (speed: number): number => { k.step(STONE.softS + 0.5); k.emit('deep:touch', { speed, depthM: 6, part: 0 }); return seen[seen.length - 1]; };
+  const slow = at(1), five = at(5), home = at(6.4), fast = at(9);
+  ok(`the knock is louder the faster the stone is met, up to ${STONE.topSpeed} m/s and no further (at the 6.4 m/s of the way home it was the loudest peak of a whole outing)`, slow < seen[0] && seen[0] < five && home === five && fast === five && five - MIX.stone < 3, { slow, at3: seen[0], five, home, fast });
+}
 ok('Luma\'s whistle and clicks are wired and silent: their recordings are held back, so no placed source is made for them', S(u.audio.parts.underwater.state()).luma === false);
 
 // ------------------------------------------------------------------ narration: off unless the player turns it on
@@ -395,7 +413,7 @@ const said1 = v.emit('outing:start', { length: 'swim', seed: 1, date: '2026-12-2
 const said2 = v.emit('outing:peak', {});
 v.step(LINE_GAP_S + 1);
 const said3 = v.emit('outing:peak', {});
-ok(`switched on: a line at the outing's start, none again inside ${LINE_GAP_S} s, the peak's line after that`, said1.join() === 'voice.voxcpm2.start' && said2.length === 0 && said3.join() === 'voice.voxcpm2.peak');
+ok(`switched on: a line at the outing's start, none again inside ${LINE_GAP_S} s, the peak's line after that`, said1.join() === 'voice.david.start' && said2.length === 0 && said3.join() === 'voice.david.peak');
 v.step(LINE_GAP_S + 1);
 v.emit('craft:board', { craft: 'pteranodon', kind: 'bird', name: 'Pteranodon' });
 ok('nothing is ever said to a player flying an animal for its own sake, or resting in an aircraft', v.emit('outing:glide', {}).filter((id) => id.startsWith('voice.')).length === 0);

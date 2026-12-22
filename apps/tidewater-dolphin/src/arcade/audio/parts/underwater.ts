@@ -28,6 +28,17 @@ export const TEMPLE_RANGE_M = 42;
 /** Luma speaks when she is within this distance, and no more often than this, seconds */
 export const LUMA = { withinM: 35, everyS: 14, chance: 0.6 } as const;
 
+/**
+ * Stone met again and again. Prompt 19 says `deep:touch` once for each meeting, and a body pressed along a wall
+ * meets it over and over: in the game on 2026-12-22 a held push against the ruined wall brought the event six
+ * times a second, each a full knock, and a tour of the ruins 23 in a minute. So: another meeting inside `againS`
+ * of a knock is the same meeting and makes no new sound; one inside `softS` of the last is a lighter touch,
+ * `softDb` down. And the knock stops growing with speed at `topSpeed`: the recording is all transient (its peak
+ * stands 22 dB over its loudness), and at the 6.4 m/s of the dolphin following Luma home it was the loudest peak of
+ * a whole outing in the game's real output, 2 dB over anything else, where the design asks for a soft dull knock.
+ */
+export const STONE = { againS: 0.35, softS: 1.6, softDb: 6, topSpeed: 5 } as const;
+
 export class Underwater implements Part {
   groups = ['underwater'];
   private deep: Loop | null = null;
@@ -39,6 +50,8 @@ export class Underwater implements Part {
   private sinceLuma = 6;
   private depth = 0;
   private templeD = Infinity;
+  private knockAt = -99;
+  private knocks = 0; private sameMeeting = 0;
 
   constructor(private d: Deps) {}
 
@@ -47,7 +60,10 @@ export class Underwater implements Part {
       // prompt 19: the dolphin's body has just met stone (a column, a wall, the temple's roof), once per meeting.
       // One soft dull knock, heard only below: louder the faster it met it, lower for the flukes than for the nose.
       const speed = clamp(num(e, 'speed', 2), 0, 9), part = clamp(Math.round(num(e, 'part', 1)), 0, 4);
-      this.d.play('under.stone', { lufs: MIX.stone + 7 * (clamp(speed / 5, 0.15, 1.3) - 0.6), dest: this.d.core.under, cat: 'water', rate: 1.12 - 0.07 * part });
+      const since = this.d.now() - this.knockAt;
+      if (since < STONE.againS) { this.sameMeeting++; return; }
+      this.knockAt = this.d.now(); this.knocks++;
+      this.d.play('under.stone', { lufs: MIX.stone + 7 * (clamp(Math.min(speed, STONE.topSpeed) / 5, 0.15, 1.3) - 0.6) - (since < STONE.softS ? STONE.softDb : 0), dest: this.d.core.under, cat: 'water', rate: 1.12 - 0.07 * part });
       return;
     }
     if (type === 'entry') {
@@ -110,6 +126,6 @@ export class Underwater implements Part {
   }
 
   state(): Record<string, unknown> {
-    return { depth: Math.round(this.depth * 10) / 10, deep: Math.round(this.gDeep * 100) / 100, temple: Math.round(this.gTemple * 100) / 100, templeM: Number.isFinite(this.templeD) ? Math.round(this.templeD) : null, luma: !!this.lumaAt };
+    return { depth: Math.round(this.depth * 10) / 10, deep: Math.round(this.gDeep * 100) / 100, temple: Math.round(this.gTemple * 100) / 100, templeM: Number.isFinite(this.templeD) ? Math.round(this.templeD) : null, luma: !!this.lumaAt, knocks: this.knocks, sameMeeting: this.sameMeeting };
   }
 }

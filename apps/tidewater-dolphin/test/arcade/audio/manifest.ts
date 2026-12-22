@@ -5,8 +5,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { ok, done } from '../_t';
 import { KIND_REQUIRED, kindLine, labelFaults, type SoundEntry, type SoundManifest } from '../../../src/arcade/audio/manifest';
-import { lineId, LINES, NARRATOR_SETS } from '../../../src/arcade/audio/parts/voice';
-import { BODY, bodyFirst, MUSIC_BPM, NARRATORS, startAt } from '../../../src/arcade/audio/mix';
+import { lineId, LINES, NARRATOR_SET } from '../../../src/arcade/audio/parts/voice';
+import { BODY, bodyFirst, MUSIC_BPM, startAt } from '../../../src/arcade/audio/mix';
 import { APP, AUDIO_DIR, VENDOR_AUDIO, readManifest } from './_fakeaudio';
 
 const man = readManifest();
@@ -74,7 +74,7 @@ ok(`${stems.length} music layers, each ${lens[0]} samples long (32 beats at ${MU
 ok('each layer says its tempo, and which are rhythmic (started on the player\'s beat) and which are not', stems.every(([, s]) => s.meta?.bpm === MUSIC_BPM) && stems.filter(([, s]) => s.meta?.rhythmic === 1).length === 5);
 
 // ---- narration
-const said = LINES.map((l) => man.sounds[`voice.${l.id}`]);
+const said = LINES.map((l) => man.sounds[lineId(l.id)]);
 ok('each of the six lines of the script has its file, and its text is the script\'s', said.every((s, i) => !!s && s.meta?.text === LINES[i].text), LINES.filter((_, i) => !said[i]).map((l) => l.id));
 ok('each line was transcribed word for word by a speech recogniser (faster-whisper, on the box\'s CPU): the words are there. Whether it is well spoken is for a person', said.every((s) => s && s.meta?.wordsMatch === 1), said.map((s) => s?.meta?.heardAs));
 
@@ -86,7 +86,7 @@ const expand = (id: string): string[] => {
   if (id.startsWith('progress.mark.$')) return ['progress.mark.1', 'progress.mark.2', 'progress.mark.3'];
   if (id.startsWith('eng.$')) return crafts.map((c) => id.replace(/\$\{[^}]+\}/, c));
   if (id.startsWith('music.$')) return ['bed', 'glide', 'ripple', 'swell', 'surge', 'events', 'peak'].map((s) => `music.${s}`);
-  if (id.startsWith('voice.$')) return LINES.map((l) => `voice.${l.id}`);
+  if (id.startsWith('voice.$')) return LINES.map((l) => lineId(l.id));
   return [`?${id}`];
 };
 const asked = new Set<string>();
@@ -95,18 +95,14 @@ for (const f of [...readdirSync(join(SRC, 'parts')).map((n) => join(SRC, 'parts'
   const text = readFileSync(f, 'utf8').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
   for (const m of text.matchAll(/['`]((?:move|water|progress|music|sea|wind|air|eng|oar|ptero|meadow|under|world|voice)\.[A-Za-z0-9_.${}]+)['`]/g)) for (const id of expand(m[1])) asked.add(id);
 }
-// narration is asked for through the narrators' table (parts/voice.ts NARRATOR_SETS), not by a literal name
-for (const n of NARRATORS) {
-  asked.delete(NARRATOR_SETS[n].prefix);
-  asked.delete(NARRATOR_SETS[n].group);
-  for (const l of LINES) asked.add(lineId(n, l.id));
-}
+// narration is asked for through the narrator's table (parts/voice.ts NARRATOR_SET), not by a literal name
+asked.delete(NARRATOR_SET.prefix);
+asked.delete(NARRATOR_SET.group);
+for (const l of LINES) asked.add(lineId(l.id));
 const families = all.filter(([, s]) => !!s.meta?.family && s.meta.family !== 'shot').map(([id]) => id);
 const held = Object.keys(man.held ?? {});
 const unbuilt = [...asked].filter((id) => !man.sounds[id]);
-// the second narrator's set may be absent from a build as a whole (then the build does not offer it): never in part
-const secondAbsent = LINES.every((l) => !man.sounds[lineId('naturalist', l.id)]);
-ok(`the code asks for ${asked.size} sounds by name; each has a file, except those held back with a reason and a second narrator's set that is absent as a whole (${unbuilt.join(', ') || 'none'})`, unbuilt.every((id) => id === 'under.whistle' || held.includes(id) || (secondAbsent && id.startsWith('voice.naturalist.'))) && ![...asked].some((id) => id.startsWith('?')), unbuilt);
+ok(`the code asks for ${asked.size} sounds by name; each has a file, except those held back with a reason (${unbuilt.join(', ') || 'none'})`, unbuilt.every((id) => id === 'under.whistle' || held.includes(id)) && ![...asked].some((id) => id.startsWith('?')), unbuilt);
 const orphans = all.map(([id]) => id).filter((id) => !asked.has(id) && !families.includes(id));
 ok('every sound in the manifest is asked for by the code (no file ships that can never play)', orphans.length === 0, orphans);
 ok('a sound made and held back says why, and has no file', held.every((id) => !man.sounds[id] && (man.held![id] ?? '').length > 20), man.held);

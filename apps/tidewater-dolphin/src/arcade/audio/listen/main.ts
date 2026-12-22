@@ -8,8 +8,8 @@
 
 import { dB } from '../acoustics';
 import { kindLine, type SoundEntry, type SoundManifest } from '../manifest';
-import { DEFAULT_SETTINGS, NARRATOR_NAME, NARRATORS, type AudioSettings, type Narrator } from '../mix';
-import { lineId, LINES, narratorsIn } from '../parts/voice';
+import { DEFAULT_SETTINGS, type AudioSettings } from '../mix';
+import { lineId, LINES, narrationIn } from '../parts/voice';
 import { Runner } from './runner';
 import { SEQUENCES, type Sequence } from './sequences';
 
@@ -145,17 +145,6 @@ function buildSettings(): void {
   sw('quieter', 'Quieter', 'Engines, wind and music held down; a move\'s confirmation exactly as loud.');
   sw('voiceOn', 'Narration', 'Six short spoken lines at an outing\'s moments. Off unless you turn it on.');
   range('voice', 'Narration level', 'Only when narration is on.');
-  {
-    // The saved narrator ID. A narrator this build has no recordings for is shown and cannot be chosen
-    const w = el('div', { class: 'ctl' });
-    const sel = el('select');
-    const have = narratorsIn(manifest);
-    for (const n of NARRATORS) { const o = el('option', { value: n }, `${NARRATOR_NAME[n]}${have.includes(n) ? '' : ' (not in this build)'}`); if (!have.includes(n)) o.disabled = true; sel.append(o); }
-    sel.value = have.includes(settings.narrator) ? settings.narrator : (have[0] ?? '');
-    sel.setAttribute('aria-label', 'Narrator');
-    sel.onchange = () => applySettings({ ...settings, narrator: sel.value as Narrator });
-    w.append(el('label', {}, 'Narrator'), sel, el('small', {}, 'Who reads the six lines. Kept while narration is off; a line that has begun is finished by the voice that began it.')); box.append(w);
-  }
   sw('pteranodonVoice', 'A voice for the Pteranodon', 'Nobody knows what one sounded like. This is a guess, labelled as one. Off unless you turn it on.');
   const m = el('div', { class: 'ctl' });
   const i = el('input', { type: 'checkbox' });
@@ -169,9 +158,9 @@ const FIRST = new Set(['breach', 'sortie-m33-cockpit', 'sortie-s6b-chase', 'pass
 function buildSequences(): void {
   const box = $('sequences');
   const sorted = [...SEQUENCES].sort((a, b) => Number(FIRST.has(b.id)) - Number(FIRST.has(a.id)));
-  const available = narratorsIn(manifest);
+  const speaks = narrationIn(manifest);
   for (const seq of sorted) {
-    if (seq.needs?.narrator && !available.includes(seq.needs.narrator)) continue;
+    if (seq.needs?.voiceOn && !speaks) continue;
     const row = el('div', { class: 'row' });
     const btn = el('button', {}, 'Play');
     btn.onclick = () => { void playSequence(seq, btn); };
@@ -231,57 +220,19 @@ async function playCandidate(file: string, bus: 'world' | 'voice', loop: boolean
   return true;
 }
 
-// ---- the narrators: the same six lines in each voice, at the same loudness, with nothing under them
-interface Audition { file: string; voice: string; take: string; cue: string; text: string; shipsAs?: string; note?: string }
+// ---- the narrator: the six lines on their own, with nothing under them
 function buildNarrators(): void {
   const box = $('narrators');
-  const have = narratorsIn(manifest);
-  const on = (): void => applySettings({ ...settings, voiceOn: true, voice: 1 }, false);
-  const say = (n: Narrator, id: string): void => { on(); void playOne(lineId(n, id)); };
-  const btn = (label: string, f: () => void): HTMLButtonElement => { const b = el('button', {}, label); b.onclick = f; return b; };
-  const readers = (id: string) => have.map((n) => btn(NARRATOR_NAME[n], () => say(n, id)));
-  const info = have.includes('voxcpm2') ? 'Tidewater is the default narrator. ' : '';
-  box.append(el('p', { class: 'sub' }, `${info}Each recording plays at ${LISTEN_LUFS} LUFS. Compare the same line before revealing the names.`));
-  let into: HTMLElement = box; // where a row goes: the section, or (when its file has arrived) the audition's own block
-  const row = (title: string, what: string, key: string, ...buttons: HTMLElement[]): void => {
+  if (!narrationIn(manifest)) { box.append(el('p', { class: 'sub' }, 'This build has no narration: the six lines are not all in its manifest.')); return; }
+  const who = String((manifest.sounds[lineId(LINES[0].id)] as { author?: string }).author ?? '');
+  box.append(el('p', { class: 'sub' }, `One narrator reads every line: ${who}. Each line plays at ${LISTEN_LUFS} LUFS, with narration switched on for the page. In the game narration is off unless the player turns it on, and there is no choice of narrator.`));
+  for (const l of LINES) {
     const r = el('div', { class: 'ab' });
-    const d = el('div'); d.append(el('b', {}, title), el('p', {}, what));
-    r.append(d, ...buttons, noteField(`narrator ${key}`)); into.append(r);
-  };
-  box.append(el('h3', {}, 'Two sample readings'));
-  // Use the same shuffled order for both samples.
-  const order = [...have];
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [order[i], order[j]] = [order[j], order[i]];
+    const d = el('div'); d.append(el('b', {}, `"${l.text}"`), el('p', {}, l.when));
+    const b = el('button', {}, 'Play'); b.onclick = () => { applySettings({ ...settings, voiceOn: true, voice: 1 }, false); void playOne(lineId(l.id)); };
+    r.append(d, b, noteField(`narrator line ${l.id}`)); box.append(r);
   }
-  for (const id of ['offer', 'glide']) {
-    const l = LINES.find((x) => x.id === id)!;
-    row(`"${l.text}"`, l.when, `sample ${id}`, ...readers(id));
-    if (order.length < 2) continue;
-    const reveal = el('span', { class: 'mono' });
-    const blind = order.map((n, i) => btn(`Voice ${i + 1}`, () => say(n, id)));
-    row('The same line, unlabelled', 'Which sits better over the bay?', `blind ${id}`, ...blind,
-      btn('Reveal voices', () => { reveal.textContent = order.map((n, i) => `${i + 1}. ${NARRATOR_NAME[n]}`).join(' · '); }), reveal);
-  }
-  box.append(el('h3', {}, 'All six lines'));
-  for (const l of LINES) row(`"${l.text}"`, l.when, `line ${l.id}`, ...readers(l.id));
-  // what was auditioned and did not ship (made on the box at -23 LUFS, played here at the page's level): only on a
-  // machine that has the audition files
-  const aud = el('div'); box.append(el('h3', {}, 'The audition: every voice that was tried'), aud);
-  aud.append(el('p', { class: 'sub' }, 'looking for the audition files…'));
-  void fetch(CAND + 'narrator-audition.json').then((r) => { if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) throw new Error('not there'); return r.json() as Promise<{ about: string; takes: Audition[] }>; }).then((a) => {
-    aud.textContent = '';
-    aud.append(el('p', { class: 'sub' }, a.about));
-    const byCue = new Map<string, Audition[]>();
-    for (const t of a.takes) { if (!byCue.has(t.cue)) byCue.set(t.cue, []); byCue.get(t.cue)!.push(t); }
-    into = aud; // the list arrives after the section's last paragraph was written: its rows stay under its own heading
-    for (const [cue, takes] of byCue) {
-      const buttons = takes.map((t) => btn(`${t.voice}${t.take ? ' ' + t.take : ''}${t.shipsAs ? ' (ships)' : ''}`, () => { on(); void playCandidate(t.file, 'voice', false); }));
-      row(cue === 'cast' ? 'The casting paragraph (five lines together, for casting only)' : `"${takes[0].text}"`, cue === 'cast' ? takes[0].text : `Every take of this line. ${takes.filter((t) => t.note).map((t) => `${t.voice} ${t.take}: ${t.note}`).join(' ')}`, `audition ${cue}`, ...buttons);
-    }
-  }).catch(() => { aud.textContent = ''; aud.append(el('p', { class: 'sub' }, 'The audition files are not on this machine (they are kept beside the page in candidates/, which is not in Git).')); });
-  box.append(el('p', { class: 'sub' }, 'Use the narrated outings above to hear each reader over the same water and music. The original River audition is in the A/B list below.'));
+  box.append(el('p', { class: 'sub' }, 'Use the narrated outing above to hear the lines over the water and the music.'));
 }
 
 function buildAB(): void {
@@ -294,10 +245,6 @@ function buildAB(): void {
     const d = el('div'); d.append(el('b', {}, name), el('p', {}, what));
     row.append(d, ba, bb, noteField(`A/B ${key}`)); box.append(row);
   };
-  const voice = (b: boolean): void => { applySettings({ ...settings, voiceOn: true, voice: 1 }, false); void b; };
-  for (const l of LINES) {
-    pair(`Narration: "${l.text}"`, `A is the original voice (George). B is River, the runner-up when the original was cast. ${l.when}.`, () => { voice(true); void playOne(`voice.${l.id}`); }, () => { voice(true); return playCandidate(`voice_${l.id}__river.ogg`, 'voice', false); }, `voice ${l.id}`);
-  }
   pair('The Pteranodon\'s wing stroke', 'A: a fishing rod swung through the air, slowed four times (a recording standing in). B: generated by ElevenLabs from a description. Both are approximations.', () => { void playOne('ptero.stroke', 0); }, () => playCandidate('ptero_stroke_gen.ogg', 'world', false), 'ptero stroke');
   pair('The membrane filling in the flare', 'A: wind in palm fronds, slowed. B: generated ("a large canvas sail filling with wind and luffing softly").', () => { void playOne('ptero.flare'); }, () => playCandidate('ptero_flare_gen.ogg', 'world', true), 'ptero flare');
   for (const [c, name] of [['m33', 'Macchi M.33 (Curtiss D-12)'], ['s6b', 'Supermarine S.6B (Rolls-Royce R)'], ['mc72', 'Macchi-Castoldi M.C.72 (Fiat AS.6)']]) {

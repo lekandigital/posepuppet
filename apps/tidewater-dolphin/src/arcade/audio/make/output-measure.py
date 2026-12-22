@@ -9,8 +9,8 @@ measured, and its speech read back by a recogniser.
 What it says, and what it cannot:
   - the whole recording: length, peak, samples at full scale, loudness (whole, and the loudest and quietest 30 s);
   - WHERE each narration line is in it, to the millisecond, found by laying the shipped clip itself against the
-    recording (a correlation in the band speech lives in, 300 Hz to 4 kHz). Only the two sets this tool is for are
-    looked for: the original (`voice/<cue>.ogg`) and the Naturalist (`voice/naturalist/<cue>.ogg`);
+    recording (a correlation in the band speech lives in, 300 Hz to 4 kHz). The clips looked for are the build's
+    one narrator's (`voice/david/<cue>.ogg`; TW_VOICE_SETS=name:folder,... looks for others, for an older recording);
   - for each line found: how far it stands over everything else sounding in that band AT THAT MOMENT (from the
     correlation itself: the share of the recording's energy there that is the clip, against the share that is
     not; a clip alone through the same resampling and Opus coding reads 35 dB, so that is the most this can say), the same for its
@@ -66,7 +66,7 @@ def script_lines():
 
 
 BANK = os.path.join(HERE, '..', '..', '..', '..', 'public', 'audio', 'arcade')
-SETS = {'george': 'voice', 'naturalist': os.path.join('voice', 'naturalist')}
+SETS = dict(p.split(':', 1) for p in os.environ['TW_VOICE_SETS'].split(',')) if os.environ.get('TW_VOICE_SETS') else {'david': os.path.join('voice', 'david')}
 DS = 4  # the correlation is made at 12 kHz
 
 

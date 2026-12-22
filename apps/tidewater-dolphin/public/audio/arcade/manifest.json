@@ -5092,84 +5092,24 @@
    "url": "https://freesound.org/people/KaleidacousticsAudio/sounds/630436/",
    "when": "under water within about forty metres of the drowned temple (place `temple`)"
   },
-  "voice.flat": {
-   "author": "ElevenLabs (synthetic voice)",
+  "voice.david.flat": {
+   "author": "ElevenLabs (synthetic voice \"David - Raspy and Soft\")",
    "bus": "voice",
-   "bytes": 17961,
+   "bytes": 26977,
    "class": "voice",
-   "duration": 1.7842,
-   "file": "voice/flat.ogg",
+   "duration": 3.1718,
+   "file": "voice/david/flat.ogg",
    "group": "voice",
-   "licence": "ElevenLabs output under the account's terms; use approved by Lekan (2026-12-20). The Free plan asks for attribution: elevenlabs.io",
+   "licence": "ElevenLabs output under the account's terms; the voice was chosen by Lekan (2026-12-22). The Free plan asks for attribution: elevenlabs.io. Whether the account's plan covers a public release is to be settled with the service's terms before one.",
    "lufs": -22.98,
-   "made": "make/elevenlabs.py tts (2026-12-20T07:53:27Z), then make/generated.py: trimmed, high-passed at 70 Hz, levelled",
+   "made": "ElevenLabs text to speech (2026-12-22T02:43:48Z) with the cue's direction (pause marks, and the sentences imagined before and after the line, which are never spoken; the settings are in this record), then make/generated.py --narrator --sole: high-passed at 70 Hz, trimmed, levelled",
    "meta": {
+    "headCutDb": -55.4,
     "heardAs": "The sea laughed. So can you.",
-    "text": "The sea laughed. So can you.",
-    "wordsMatch": 1
-   },
-   "origin": "generated",
-   "peak": -6.12,
-   "says": "Spoken: \"The sea laughed. So can you.\"",
-   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"George\" (JBFqnCBsd6RMkjVDRZzb), generated 2026-12-20 on the account's free plan",
-   "url": "https://elevenlabs.io",
-   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
-   "rise": [
-    [
-     0.0244,
-     0.0656,
-     0.0715
-    ]
-   ]
-  },
-  "voice.glide": {
-   "author": "ElevenLabs (synthetic voice)",
-   "bus": "voice",
-   "bytes": 24603,
-   "class": "voice",
-   "duration": 2.4296,
-   "file": "voice/glide.ogg",
-   "group": "voice",
-   "licence": "ElevenLabs output under the account's terms; use approved by Lekan (2026-12-20). The Free plan asks for attribution: elevenlabs.io",
-   "lufs": -22.99,
-   "made": "make/elevenlabs.py tts (2026-12-20T07:53:27Z), then make/generated.py: trimmed, high-passed at 70 Hz, levelled",
-   "meta": {
-    "heardAs": "Home is this way. Let the bay carry you.",
-    "text": "Home is this way. Let the bay carry you.",
-    "wordsMatch": 1
-   },
-   "origin": "generated",
-   "peak": -9.01,
-   "says": "Spoken: \"Home is this way. Let the bay carry you.\"",
-   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"George\" (JBFqnCBsd6RMkjVDRZzb), generated 2026-12-20 on the account's free plan",
-   "url": "https://elevenlabs.io",
-   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
-   "rise": [
-    [
-     0.0229,
-     0.0565,
-     0.08
-    ]
-   ]
-  },
-  "voice.naturalist.flat": {
-   "author": "ElevenLabs (synthetic voice \"Lily\")",
-   "bus": "voice",
-   "bytes": 23559,
-   "class": "voice",
-   "duration": 2.6784,
-   "file": "voice/naturalist/flat.ogg",
-   "group": "voice.naturalist",
-   "licence": "ElevenLabs output under the account's terms, in one of the service's own stock voices (Lekan, 2026-12-20: a voice authorized for this project). The Free plan asks for attribution: elevenlabs.io",
-   "lufs": -22.99,
-   "made": "make/elevenlabs.py tts (2026-12-21T20:53:13Z) with the cue's direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: high-passed at 70 Hz, trimmed, levelled",
-   "meta": {
-    "headCutDb": -80.2,
-    "heardAs": "The sea laughed. So can you.",
-    "imaginedAfter": " she said, almost deadpan, with the smallest smile.",
+    "imaginedAfter": " he said, almost deadpan, with the smallest smile.",
+    "imaginedBefore": "For a minute neither of them had spoken. They watched the water together.",
     "model": "eleven_multilingual_v2",
-    "provisional": 1,
-    "secondsCutAtTheTail": 0.0,
+    "secondsCutAtTheTail": 0.25,
     "seed": 20261220,
     "sent": "The sea laughed. <break time=\"0.5s\" /> So can you.",
     "settings": {
@@ -5179,44 +5119,48 @@
      "style": 0.18,
      "use_speaker_boost": true
     },
+    "tailCutDb": -34.2,
     "take": "take1",
+    "takeSha256": "bc06f91264d78ffe85882bcb5f29a3c97dc38076347a365e66e275835d5f1ad8",
     "text": "The sea laughed. So can you.",
-    "voice": "Lily",
-    "voiceId": "pFZP5JQG7iQjIQuC4Bku",
+    "voice": "David",
+    "voiceId": "WdZjiN0nNcik2LBjOHiv",
+    "voiceKind": "library",
+    "voiceName": "David - Raspy and Soft",
     "wordsMatch": 1
    },
    "origin": "generated",
-   "peak": -9.56,
+   "peak": -12.73,
    "says": "Spoken: \"The sea laughed. So can you.\"",
-   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, the service's stock voice \"Lily\" (pFZP5JQG7iQjIQuC4Bku), generated 2026-12-21 on the account's free plan.",
+   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"David - Raspy and Soft\" (WdZjiN0nNcik2LBjOHiv): a voice shared in the service's Voice Library by one of its users, not one of the service's own stock voices. Generated 2026-12-22. The account's plan: not recorded with the take; Free when read on 2026-12-22.",
    "url": "https://elevenlabs.io",
-   "when": "narration read by the second narrator (\"naturalist\"), which is off unless the player turns narration on and chooses it: see parts/voice.ts LINES",
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
    "rise": [
     [
-     0.0225,
-     0.0536,
-     0.063
+     0.0124,
+     0.0488,
+     0.053
     ]
    ]
   },
-  "voice.naturalist.glide": {
-   "author": "ElevenLabs (synthetic voice \"Lily\")",
+  "voice.david.glide": {
+   "author": "ElevenLabs (synthetic voice \"David - Raspy and Soft\")",
    "bus": "voice",
-   "bytes": 30945,
+   "bytes": 39051,
    "class": "voice",
-   "duration": 3.6037,
-   "file": "voice/naturalist/glide.ogg",
-   "group": "voice.naturalist",
-   "licence": "ElevenLabs output under the account's terms, in one of the service's own stock voices (Lekan, 2026-12-20: a voice authorized for this project). The Free plan asks for attribution: elevenlabs.io",
-   "lufs": -22.98,
-   "made": "make/elevenlabs.py tts (2026-12-20T16:14:49Z) with the cue's direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: high-passed at 70 Hz, trimmed, levelled",
+   "duration": 4.8325,
+   "file": "voice/david/glide.ogg",
+   "group": "voice",
+   "licence": "ElevenLabs output under the account's terms; the voice was chosen by Lekan (2026-12-22). The Free plan asks for attribution: elevenlabs.io. Whether the account's plan covers a public release is to be settled with the service's terms before one.",
+   "lufs": -23.0,
+   "made": "ElevenLabs text to speech (2026-12-22T02:43:49Z) with the cue's direction (pause marks, and the sentences imagined before and after the line, which are never spoken; the settings are in this record), then make/generated.py --narrator --sole: high-passed at 70 Hz, trimmed, levelled",
    "meta": {
-    "headCutDb": -77.8,
+    "headCutDb": -52.9,
     "heardAs": "Home is this way. Let the bay carry you.",
-    "imaginedAfter": " she said gently, and then left the sea to itself.",
+    "imaginedAfter": " he said gently, and then left the sea to itself.",
+    "imaginedBefore": "For a minute neither of them had spoken. They watched the water together.",
     "model": "eleven_multilingual_v2",
-    "provisional": 1,
-    "secondsCutAtTheTail": 0.15,
+    "secondsCutAtTheTail": 0.18,
     "seed": 20261220,
     "sent": "Home is this way. <break time=\"0.45s\" /> Let the bay carry you.",
     "settings": {
@@ -5226,93 +5170,99 @@
      "style": 0.18,
      "use_speaker_boost": true
     },
-    "tailCutDb": -19.9,
+    "tailCutDb": -45.2,
     "take": "take1",
+    "takeSha256": "f8579f89caea2309d9afaa27c36871958e73eaca6d4cd9eb7f6d49ae383b27be",
     "text": "Home is this way. Let the bay carry you.",
-    "voice": "Lily",
-    "voiceId": "pFZP5JQG7iQjIQuC4Bku",
+    "voice": "David",
+    "voiceId": "WdZjiN0nNcik2LBjOHiv",
+    "voiceKind": "library",
+    "voiceName": "David - Raspy and Soft",
     "wordsMatch": 1
    },
    "origin": "generated",
-   "peak": -8.7,
+   "peak": -9.53,
    "says": "Spoken: \"Home is this way. Let the bay carry you.\"",
-   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, the service's stock voice \"Lily\" (pFZP5JQG7iQjIQuC4Bku), generated 2026-12-20 on the account's free plan.",
+   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"David - Raspy and Soft\" (WdZjiN0nNcik2LBjOHiv): a voice shared in the service's Voice Library by one of its users, not one of the service's own stock voices. Generated 2026-12-22. The account's plan: not recorded with the take; Free when read on 2026-12-22.",
    "url": "https://elevenlabs.io",
-   "when": "narration read by the second narrator (\"naturalist\"), which is off unless the player turns narration on and chooses it: see parts/voice.ts LINES",
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
    "rise": [
     [
-     0.0217,
-     0.0792,
-     0.1095
+     0.0131,
+     0.0715,
+     0.0961
     ]
    ]
   },
-  "voice.naturalist.offer": {
-   "author": "ElevenLabs (synthetic voice \"Lily\")",
+  "voice.david.offer": {
+   "author": "ElevenLabs (synthetic voice \"David - Raspy and Soft\")",
    "bus": "voice",
-   "bytes": 17105,
+   "bytes": 21062,
    "class": "voice",
-   "duration": 1.749,
-   "file": "voice/naturalist/offer.ogg",
-   "group": "voice.naturalist",
-   "licence": "ElevenLabs output under the account's terms, in one of the service's own stock voices (Lekan, 2026-12-20: a voice authorized for this project). The Free plan asks for attribution: elevenlabs.io",
-   "lufs": -23.03,
-   "made": "make/elevenlabs.py tts (2026-12-21T21:01:44Z) with the cue's direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: high-passed at 70 Hz, trimmed, levelled",
+   "duration": 2.1775,
+   "file": "voice/david/offer.ogg",
+   "group": "voice",
+   "licence": "ElevenLabs output under the account's terms; the voice was chosen by Lekan (2026-12-22). The Free plan asks for attribution: elevenlabs.io. Whether the account's plan covers a public release is to be settled with the service's terms before one.",
+   "lufs": -23.0,
+   "made": "ElevenLabs text to speech (2026-12-22T02:43:44Z) with the cue's direction (pause marks, and the sentences imagined before and after the line, which are never spoken; the settings are in this record), then make/generated.py --narrator --sole: high-passed at 70 Hz, trimmed, levelled",
    "meta": {
-    "headCutDb": -71.0,
+    "headCutDb": -32.5,
     "heardAs": "There is a line of light ahead.",
-    "imaginedAfter": " she said, more quietly, as if she had only just made out what it was.",
+    "imaginedAfter": " he said, more quietly, as if he had only just made out what it was.",
+    "imaginedBefore": "For a minute neither of them had spoken. They watched the water together.",
     "model": "eleven_multilingual_v2",
-    "provisional": 1,
-    "secondsCutAtTheTail": 0.29,
+    "secondsCutAtTheTail": 0.63,
     "seed": 20261220,
     "sent": "There is a line of light ahead.",
     "settings": {
      "similarity_boost": 0.75,
      "speed": 0.94,
-     "stability": 0.6,
+     "stability": 0.42,
      "style": 0.18,
      "use_speaker_boost": true
     },
-    "tailCutDb": -18.1,
-    "take": "take2",
+    "tailCutDb": -34.9,
+    "take": "take1",
+    "takeSha256": "7aa6c34cbd4805cea08ac728100c5a557dcc649747ae826eabcf25f9e3b8003c",
     "text": "There is a line of light ahead.",
-    "voice": "Lily",
-    "voiceId": "pFZP5JQG7iQjIQuC4Bku",
+    "voice": "David",
+    "voiceId": "WdZjiN0nNcik2LBjOHiv",
+    "voiceKind": "library",
+    "voiceName": "David - Raspy and Soft",
     "wordsMatch": 1
    },
    "origin": "generated",
-   "peak": -10.35,
+   "peak": -10.0,
    "says": "Spoken: \"There is a line of light ahead.\"",
-   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, the service's stock voice \"Lily\" (pFZP5JQG7iQjIQuC4Bku), generated 2026-12-21 on the account's free plan.",
+   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"David - Raspy and Soft\" (WdZjiN0nNcik2LBjOHiv): a voice shared in the service's Voice Library by one of its users, not one of the service's own stock voices. Generated 2026-12-22. The account's plan: not recorded with the take; Free when read on 2026-12-22.",
    "url": "https://elevenlabs.io",
-   "when": "narration read by the second narrator (\"naturalist\"), which is off unless the player turns narration on and chooses it: see parts/voice.ts LINES",
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
    "rise": [
     [
-     0.0075,
-     0.0373,
-     0.0612
+     0.0064,
+     0.035,
+     0.0547
     ]
    ]
   },
-  "voice.naturalist.peak": {
-   "author": "ElevenLabs (synthetic voice \"Lily\")",
+  "voice.david.peak": {
+   "author": "ElevenLabs (synthetic voice \"David - Raspy and Soft\")",
    "bus": "voice",
-   "bytes": 20970,
+   "bytes": 25926,
    "class": "voice",
-   "duration": 2.3984,
-   "file": "voice/naturalist/peak.ogg",
-   "group": "voice.naturalist",
-   "licence": "ElevenLabs output under the account's terms, in one of the service's own stock voices (Lekan, 2026-12-20: a voice authorized for this project). The Free plan asks for attribution: elevenlabs.io",
-   "lufs": -23.01,
-   "made": "make/elevenlabs.py tts (2026-12-21T20:53:11Z) with the cue's direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: high-passed at 70 Hz, trimmed, levelled",
+   "duration": 3.0849,
+   "file": "voice/david/peak.ogg",
+   "group": "voice",
+   "licence": "ElevenLabs output under the account's terms; the voice was chosen by Lekan (2026-12-22). The Free plan asks for attribution: elevenlabs.io. Whether the account's plan covers a public release is to be settled with the service's terms before one.",
+   "lufs": -23.03,
+   "made": "ElevenLabs text to speech (2026-12-22T02:43:45Z) with the cue's direction (pause marks, and the sentences imagined before and after the line, which are never spoken; the settings are in this record), then make/generated.py --narrator --sole: high-passed at 70 Hz, trimmed, levelled",
    "meta": {
-    "headCutDb": -60.2,
+    "headCutDb": -48.8,
     "heardAs": "The water is with you. Take it.",
-    "imaginedAfter": " she said, the last two words almost in confidence.",
+    "imaginedAfter": " he said, the last two words almost in confidence.",
+    "imaginedBefore": "For a minute neither of them had spoken. They watched the water together.",
     "model": "eleven_multilingual_v2",
-    "provisional": 1,
-    "secondsCutAtTheTail": 0.29,
+    "secondsCutAtTheTail": 0.21,
     "seed": 20261220,
     "sent": "The water is with you. <break time=\"0.35s\" /> Take it.",
     "settings": {
@@ -5322,45 +5272,48 @@
      "style": 0.18,
      "use_speaker_boost": true
     },
-    "tailCutDb": -27.9,
+    "tailCutDb": -36.8,
     "take": "take1",
+    "takeSha256": "410c3d577a977cde7d887463fca86b08a40247740de6cd10c704663a815d879a",
     "text": "The water is with you. Take it.",
-    "voice": "Lily",
-    "voiceId": "pFZP5JQG7iQjIQuC4Bku",
+    "voice": "David",
+    "voiceId": "WdZjiN0nNcik2LBjOHiv",
+    "voiceKind": "library",
+    "voiceName": "David - Raspy and Soft",
     "wordsMatch": 1
    },
    "origin": "generated",
-   "peak": -9.53,
+   "peak": -9.42,
    "says": "Spoken: \"The water is with you. Take it.\"",
-   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, the service's stock voice \"Lily\" (pFZP5JQG7iQjIQuC4Bku), generated 2026-12-21 on the account's free plan.",
+   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"David - Raspy and Soft\" (WdZjiN0nNcik2LBjOHiv): a voice shared in the service's Voice Library by one of its users, not one of the service's own stock voices. Generated 2026-12-22. The account's plan: not recorded with the take; Free when read on 2026-12-22.",
    "url": "https://elevenlabs.io",
-   "when": "narration read by the second narrator (\"naturalist\"), which is off unless the player turns narration on and chooses it: see parts/voice.ts LINES",
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
    "rise": [
     [
-     0.021,
-     0.0369,
-     0.0371
+     0.0095,
+     0.035,
+     0.0437
     ]
    ]
   },
-  "voice.naturalist.start": {
-   "author": "ElevenLabs (synthetic voice \"Lily\")",
+  "voice.david.start": {
+   "author": "ElevenLabs (synthetic voice \"David - Raspy and Soft\")",
    "bus": "voice",
-   "bytes": 12019,
+   "bytes": 15638,
    "class": "voice",
-   "duration": 1.2869,
-   "file": "voice/naturalist/start.ogg",
-   "group": "voice.naturalist",
-   "licence": "ElevenLabs output under the account's terms, in one of the service's own stock voices (Lekan, 2026-12-20: a voice authorized for this project). The Free plan asks for attribution: elevenlabs.io",
-   "lufs": -23.08,
-   "made": "make/elevenlabs.py tts (2026-12-21T20:53:10Z) with the cue's direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: high-passed at 70 Hz, trimmed, levelled",
+   "duration": 1.7689,
+   "file": "voice/david/start.ogg",
+   "group": "voice",
+   "licence": "ElevenLabs output under the account's terms; the voice was chosen by Lekan (2026-12-22). The Free plan asks for attribution: elevenlabs.io. Whether the account's plan covers a public release is to be settled with the service's terms before one.",
+   "lufs": -23.05,
+   "made": "ElevenLabs text to speech (2026-12-22T02:43:22Z) with the cue's direction (pause marks, and the sentences imagined before and after the line, which are never spoken; the settings are in this record), then make/generated.py --narrator --sole: high-passed at 70 Hz, trimmed, levelled",
    "meta": {
-    "headCutDb": -80.0,
+    "headCutDb": -48.8,
     "heardAs": "The current is waiting.",
-    "imaginedAfter": " she said quietly, as if the two of them had been watching it for some time.",
+    "imaginedAfter": " he said quietly, as if the two of them had been watching it for some time.",
+    "imaginedBefore": "For a minute neither of them had spoken. They watched the water together.",
     "model": "eleven_multilingual_v2",
-    "provisional": 1,
-    "secondsCutAtTheTail": 0.33,
+    "secondsCutAtTheTail": 0.45,
     "seed": 20261220,
     "sent": "The current is waiting.",
     "settings": {
@@ -5370,45 +5323,48 @@
      "style": 0.18,
      "use_speaker_boost": true
     },
-    "tailCutDb": -25.0,
+    "tailCutDb": -41.9,
     "take": "take1",
+    "takeSha256": "4604d5d02bedcc760581c600562bd5027b84b22a73fe9315ee2be75c04505259",
     "text": "The current is waiting.",
-    "voice": "Lily",
-    "voiceId": "pFZP5JQG7iQjIQuC4Bku",
+    "voice": "David",
+    "voiceId": "WdZjiN0nNcik2LBjOHiv",
+    "voiceKind": "library",
+    "voiceName": "David - Raspy and Soft",
     "wordsMatch": 1
    },
    "origin": "generated",
-   "peak": -7.26,
+   "peak": -9.92,
    "says": "Spoken: \"The current is waiting.\"",
-   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, the service's stock voice \"Lily\" (pFZP5JQG7iQjIQuC4Bku), generated 2026-12-21 on the account's free plan.",
+   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"David - Raspy and Soft\" (WdZjiN0nNcik2LBjOHiv): a voice shared in the service's Voice Library by one of its users, not one of the service's own stock voices. Generated 2026-12-22. The account's plan: not recorded with the take; Free when read on 2026-12-22.",
    "url": "https://elevenlabs.io",
-   "when": "narration read by the second narrator (\"naturalist\"), which is off unless the player turns narration on and chooses it: see parts/voice.ts LINES",
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
    "rise": [
     [
-     0.0225,
-     0.0462,
-     0.0501
+     0.0096,
+     0.0455,
+     0.0459
     ]
    ]
   },
-  "voice.naturalist.swell": {
-   "author": "ElevenLabs (synthetic voice \"Lily\")",
+  "voice.david.swell": {
+   "author": "ElevenLabs (synthetic voice \"David - Raspy and Soft\")",
    "bus": "voice",
-   "bytes": 18833,
+   "bytes": 28808,
    "class": "voice",
-   "duration": 2.046,
-   "file": "voice/naturalist/swell.ogg",
-   "group": "voice.naturalist",
-   "licence": "ElevenLabs output under the account's terms, in one of the service's own stock voices (Lekan, 2026-12-20: a voice authorized for this project). The Free plan asks for attribution: elevenlabs.io",
-   "lufs": -23.0,
-   "made": "make/elevenlabs.py tts (2026-12-21T20:53:12Z) with the cue's direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: high-passed at 70 Hz, trimmed, levelled",
+   "duration": 3.4543,
+   "file": "voice/david/swell.ogg",
+   "group": "voice",
+   "licence": "ElevenLabs output under the account's terms; the voice was chosen by Lekan (2026-12-22). The Free plan asks for attribution: elevenlabs.io. Whether the account's plan covers a public release is to be settled with the service's terms before one.",
+   "lufs": -23.06,
+   "made": "ElevenLabs text to speech (2026-12-22T02:43:47Z) with the cue's direction (pause marks, and the sentences imagined before and after the line, which are never spoken; the settings are in this record), then make/generated.py --narrator --sole: high-passed at 70 Hz, trimmed, levelled",
    "meta": {
-    "headCutDb": -60.1,
-    "heardAs": "The swell is still there if you want it.",
-    "imaginedAfter": " she added easily, leaving it entirely to the swimmer.",
+    "headCutDb": -38.9,
+    "heardAs": "The swell is still there, if you want it.",
+    "imaginedAfter": " he added easily, leaving it entirely to the swimmer.",
+    "imaginedBefore": "For a minute neither of them had spoken. They watched the water together.",
     "model": "eleven_multilingual_v2",
-    "provisional": 1,
-    "secondsCutAtTheTail": 0.35,
+    "secondsCutAtTheTail": 0.65,
     "seed": 20261220,
     "sent": "The swell is still there, if you want it.",
     "settings": {
@@ -5418,396 +5374,27 @@
      "style": 0.18,
      "use_speaker_boost": true
     },
-    "tailCutDb": -24.3,
+    "tailCutDb": -30.3,
     "take": "take1",
+    "takeSha256": "2768be689254e61c17fca49a15f837dc569454facb326721ad7a7876696cce14",
     "text": "The swell is still there, if you want it.",
-    "voice": "Lily",
-    "voiceId": "pFZP5JQG7iQjIQuC4Bku",
+    "voice": "David",
+    "voiceId": "WdZjiN0nNcik2LBjOHiv",
+    "voiceKind": "library",
+    "voiceName": "David - Raspy and Soft",
     "wordsMatch": 1
    },
    "origin": "generated",
-   "peak": -9.67,
+   "peak": -11.62,
    "says": "Spoken: \"The swell is still there, if you want it.\"",
-   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, the service's stock voice \"Lily\" (pFZP5JQG7iQjIQuC4Bku), generated 2026-12-21 on the account's free plan.",
-   "url": "https://elevenlabs.io",
-   "when": "narration read by the second narrator (\"naturalist\"), which is off unless the player turns narration on and chooses it: see parts/voice.ts LINES",
-   "rise": [
-    [
-     0.0063,
-     0.0119,
-     0.0434
-    ]
-   ]
-  },
-  "voice.offer": {
-   "author": "ElevenLabs (synthetic voice)",
-   "bus": "voice",
-   "bytes": 15981,
-   "class": "voice",
-   "duration": 1.6299,
-   "file": "voice/offer.ogg",
-   "group": "voice",
-   "licence": "ElevenLabs output under the account's terms; use approved by Lekan (2026-12-20). The Free plan asks for attribution: elevenlabs.io",
-   "lufs": -23.02,
-   "made": "make/elevenlabs.py tts (2026-12-20T07:53:25Z), then make/generated.py: trimmed, high-passed at 70 Hz, levelled",
-   "meta": {
-    "heardAs": "There is a line of light ahead.",
-    "text": "There is a line of light ahead.",
-    "wordsMatch": 1
-   },
-   "origin": "generated",
-   "peak": -8.88,
-   "says": "Spoken: \"There is a line of light ahead.\"",
-   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"George\" (JBFqnCBsd6RMkjVDRZzb), generated 2026-12-20 on the account's free plan",
+   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"David - Raspy and Soft\" (WdZjiN0nNcik2LBjOHiv): a voice shared in the service's Voice Library by one of its users, not one of the service's own stock voices. Generated 2026-12-22. The account's plan: not recorded with the take; Free when read on 2026-12-22.",
    "url": "https://elevenlabs.io",
    "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
    "rise": [
     [
-     0.0021,
-     0.1142,
-     0.1266
-    ]
-   ]
-  },
-  "voice.peak": {
-   "author": "ElevenLabs (synthetic voice)",
-   "bus": "voice",
-   "bytes": 17922,
-   "class": "voice",
-   "duration": 1.7325,
-   "file": "voice/peak.ogg",
-   "group": "voice",
-   "licence": "ElevenLabs output under the account's terms; use approved by Lekan (2026-12-20). The Free plan asks for attribution: elevenlabs.io",
-   "lufs": -23.0,
-   "made": "make/elevenlabs.py tts (2026-12-20T07:53:26Z), then make/generated.py: trimmed, high-passed at 70 Hz, levelled",
-   "meta": {
-    "heardAs": "The water is with you. Take it.",
-    "text": "The water is with you. Take it.",
-    "wordsMatch": 1
-   },
-   "origin": "generated",
-   "peak": -9.52,
-   "says": "Spoken: \"The water is with you. Take it.\"",
-   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"George\" (JBFqnCBsd6RMkjVDRZzb), generated 2026-12-20 on the account's free plan",
-   "url": "https://elevenlabs.io",
-   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
-   "rise": [
-    [
-     0.0277,
-     0.0455,
-     0.0549
-    ]
-   ]
-  },
-  "voice.start": {
-   "author": "ElevenLabs (synthetic voice)",
-   "bus": "voice",
-   "bytes": 12876,
-   "class": "voice",
-   "duration": 1.2485,
-   "file": "voice/start.ogg",
-   "group": "voice",
-   "licence": "ElevenLabs output under the account's terms; use approved by Lekan (2026-12-20). The Free plan asks for attribution: elevenlabs.io",
-   "lufs": -23.0,
-   "made": "make/elevenlabs.py tts (2026-12-20T07:53:24Z), then make/generated.py: trimmed, high-passed at 70 Hz, levelled",
-   "meta": {
-    "heardAs": "The current is waiting.",
-    "text": "The current is waiting.",
-    "wordsMatch": 1
-   },
-   "origin": "generated",
-   "peak": -7.06,
-   "says": "Spoken: \"The current is waiting.\"",
-   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"George\" (JBFqnCBsd6RMkjVDRZzb), generated 2026-12-20 on the account's free plan",
-   "url": "https://elevenlabs.io",
-   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
-   "rise": [
-    [
-     0.0284,
-     0.0607,
-     0.0609
-    ]
-   ]
-  },
-  "voice.swell": {
-   "author": "ElevenLabs (synthetic voice)",
-   "bus": "voice",
-   "bytes": 21811,
-   "class": "voice",
-   "duration": 2.0937,
-   "file": "voice/swell.ogg",
-   "group": "voice",
-   "licence": "ElevenLabs output under the account's terms; use approved by Lekan (2026-12-20). The Free plan asks for attribution: elevenlabs.io",
-   "lufs": -23.01,
-   "made": "make/elevenlabs.py tts (2026-12-20T07:53:26Z), then make/generated.py: trimmed, high-passed at 70 Hz, levelled",
-   "meta": {
-    "heardAs": "The swell is still there if you want it.",
-    "text": "The swell is still there, if you want it.",
-    "wordsMatch": 1
-   },
-   "origin": "generated",
-   "peak": -9.31,
-   "says": "Spoken: \"The swell is still there, if you want it.\"",
-   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"George\" (JBFqnCBsd6RMkjVDRZzb), generated 2026-12-20 on the account's free plan",
-   "url": "https://elevenlabs.io",
-   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
-   "rise": [
-    [
-     0.0002,
-     0.091,
-     0.1176
-    ]
-   ]
-  },
-  "voice.voxcpm2.flat": {
-   "author": "Tidewater (synthetic narrator)",
-   "bus": "voice",
-   "bytes": 23483,
-   "class": "voice",
-   "duration": 3.0542,
-   "file": "voice/voxcpm2/flat.ogg",
-   "group": "voice.voxcpm2",
-   "licence": "Project voice. Public redistribution rights have not been verified.",
-   "lufs": -22.94,
-   "made": "voice-mp3 studio WAV, then make/voxcpm2.py, 70 Hz high-pass, trim and level",
-   "meta": {
-    "cfg": 1.5,
-    "checkpoint": 60,
-    "headCutDb": -101.2,
-    "heardAs": "The sea laughed. So can you.",
-    "mode": "ultimate",
-    "model": "VoxCPM2",
-    "rank": 64,
-    "reference": "ref_02",
-    "secondsCutAtTheTail": 0.0,
-    "seed": 1238,
-    "steps": 60,
-    "tailCutDb": null,
-    "text": "The sea laughed. So can you.",
-    "voice": "Tidewater",
-    "voiceId": "voxcpm2-r64-step60-ref02",
-    "wordsMatch": 1
-   },
-   "origin": "generated",
-   "peak": -10.74,
-   "says": "Spoken: \"The sea laughed. So can you.\"",
-   "source": "VoxCPM2, locally generated with the project voice on 2026-12-22",
-   "when": "Default narrator when narration is enabled. See parts/voice.ts LINES.",
-   "rise": [
-    [
-     0.0211,
-     0.1058,
-     0.1106
-    ]
-   ]
-  },
-  "voice.voxcpm2.glide": {
-   "author": "Tidewater (synthetic narrator)",
-   "bus": "voice",
-   "bytes": 35515,
-   "class": "voice",
-   "duration": 4.455,
-   "file": "voice/voxcpm2/glide.ogg",
-   "group": "voice.voxcpm2",
-   "licence": "Project voice. Public redistribution rights have not been verified.",
-   "lufs": -23.01,
-   "made": "voice-mp3 studio WAV, then make/voxcpm2.py, 70 Hz high-pass, trim and level",
-   "meta": {
-    "cfg": 1.5,
-    "checkpoint": 60,
-    "headCutDb": null,
-    "heardAs": "Home is this way. Let the bay carry you.",
-    "mode": "ultimate",
-    "model": "VoxCPM2",
-    "rank": 64,
-    "reference": "ref_02",
-    "secondsCutAtTheTail": 0.0,
-    "seed": 1234,
-    "steps": 60,
-    "tailCutDb": null,
-    "text": "Home is this way. Let the bay carry you.",
-    "voice": "Tidewater",
-    "voiceId": "voxcpm2-r64-step60-ref02",
-    "wordsMatch": 1
-   },
-   "origin": "generated",
-   "peak": -8.21,
-   "says": "Spoken: \"Home is this way. Let the bay carry you.\"",
-   "source": "VoxCPM2, locally generated with the project voice on 2026-12-22",
-   "when": "Default narrator when narration is enabled. See parts/voice.ts LINES.",
-   "rise": [
-    [
-     0.0258,
-     0.0634,
-     0.0812
-    ]
-   ]
-  },
-  "voice.voxcpm2.offer": {
-   "author": "Tidewater (synthetic narrator)",
-   "bus": "voice",
-   "bytes": 19118,
-   "class": "voice",
-   "duration": 2.2512,
-   "file": "voice/voxcpm2/offer.ogg",
-   "group": "voice.voxcpm2",
-   "licence": "Project voice. Public redistribution rights have not been verified.",
-   "lufs": -22.98,
-   "made": "voice-mp3 studio WAV, then make/voxcpm2.py, 70 Hz high-pass, trim and level",
-   "meta": {
-    "cfg": 1.5,
-    "checkpoint": 60,
-    "headCutDb": -104.2,
-    "heardAs": "There is a line of light ahead.",
-    "mode": "ultimate",
-    "model": "VoxCPM2",
-    "rank": 64,
-    "reference": "ref_02",
-    "secondsCutAtTheTail": 0.0,
-    "seed": 1234,
-    "steps": 60,
-    "tailCutDb": null,
-    "text": "There is a line of light ahead.",
-    "voice": "Tidewater",
-    "voiceId": "voxcpm2-r64-step60-ref02",
-    "wordsMatch": 1
-   },
-   "origin": "generated",
-   "peak": -10.39,
-   "says": "Spoken: \"There is a line of light ahead.\"",
-   "source": "VoxCPM2, locally generated with the project voice on 2026-12-22",
-   "when": "Default narrator when narration is enabled. See parts/voice.ts LINES.",
-   "rise": [
-    [
-     0.0377,
-     0.1263,
-     0.1344
-    ]
-   ]
-  },
-  "voice.voxcpm2.peak": {
-   "author": "Tidewater (synthetic narrator)",
-   "bus": "voice",
-   "bytes": 23145,
-   "class": "voice",
-   "duration": 2.9286,
-   "file": "voice/voxcpm2/peak.ogg",
-   "group": "voice.voxcpm2",
-   "licence": "Project voice. Public redistribution rights have not been verified.",
-   "lufs": -22.97,
-   "made": "voice-mp3 studio WAV, then make/voxcpm2.py, 70 Hz high-pass, trim and level",
-   "meta": {
-    "cfg": 1.5,
-    "checkpoint": 60,
-    "headCutDb": -85.0,
-    "heardAs": "The water is with you. Take it.",
-    "mode": "ultimate",
-    "model": "VoxCPM2",
-    "rank": 64,
-    "reference": "ref_02",
-    "secondsCutAtTheTail": 0.0,
-    "seed": 1234,
-    "steps": 60,
-    "tailCutDb": null,
-    "text": "The water is with you. Take it.",
-    "voice": "Tidewater",
-    "voiceId": "voxcpm2-r64-step60-ref02",
-    "wordsMatch": 1
-   },
-   "origin": "generated",
-   "peak": -6.72,
-   "says": "Spoken: \"The water is with you. Take it.\"",
-   "source": "VoxCPM2, locally generated with the project voice on 2026-12-22",
-   "when": "Default narrator when narration is enabled. See parts/voice.ts LINES.",
-   "rise": [
-    [
-     0.0187,
-     0.0642,
-     0.0878
-    ]
-   ]
-  },
-  "voice.voxcpm2.start": {
-   "author": "Tidewater (synthetic narrator)",
-   "bus": "voice",
-   "bytes": 14957,
-   "class": "voice",
-   "duration": 1.825,
-   "file": "voice/voxcpm2/start.ogg",
-   "group": "voice.voxcpm2",
-   "licence": "Project voice. Public redistribution rights have not been verified.",
-   "lufs": -22.99,
-   "made": "voice-mp3 studio WAV, then make/voxcpm2.py, 70 Hz high-pass, trim and level",
-   "meta": {
-    "cfg": 1.5,
-    "checkpoint": 60,
-    "headCutDb": null,
-    "heardAs": "The current is waiting.",
-    "mode": "ultimate",
-    "model": "VoxCPM2",
-    "rank": 64,
-    "reference": "ref_02",
-    "secondsCutAtTheTail": 0.0,
-    "seed": 1234,
-    "steps": 60,
-    "tailCutDb": null,
-    "text": "The current is waiting.",
-    "voice": "Tidewater",
-    "voiceId": "voxcpm2-r64-step60-ref02",
-    "wordsMatch": 1
-   },
-   "origin": "generated",
-   "peak": -11.85,
-   "says": "Spoken: \"The current is waiting.\"",
-   "source": "VoxCPM2, locally generated with the project voice on 2026-12-22",
-   "when": "Default narrator when narration is enabled. See parts/voice.ts LINES.",
-   "rise": [
-    [
-     0.019,
-     0.0559,
-     0.0803
-    ]
-   ]
-  },
-  "voice.voxcpm2.swell": {
-   "author": "Tidewater (synthetic narrator)",
-   "bus": "voice",
-   "bytes": 27041,
-   "class": "voice",
-   "duration": 3.33,
-   "file": "voice/voxcpm2/swell.ogg",
-   "group": "voice.voxcpm2",
-   "licence": "Project voice. Public redistribution rights have not been verified.",
-   "lufs": -23.0,
-   "made": "voice-mp3 studio WAV, then make/voxcpm2.py, 70 Hz high-pass, trim and level",
-   "meta": {
-    "cfg": 1.5,
-    "checkpoint": 60,
-    "headCutDb": null,
-    "heardAs": "The swell is still there, if you want it.",
-    "mode": "ultimate",
-    "model": "VoxCPM2",
-    "rank": 64,
-    "reference": "ref_02",
-    "secondsCutAtTheTail": 0.0,
-    "seed": 1234,
-    "steps": 60,
-    "tailCutDb": null,
-    "text": "The swell is still there, if you want it.",
-    "voice": "Tidewater",
-    "voiceId": "voxcpm2-r64-step60-ref02",
-    "wordsMatch": 1
-   },
-   "origin": "generated",
-   "peak": -9.72,
-   "says": "Spoken: \"The swell is still there, if you want it.\"",
-   "source": "VoxCPM2, locally generated with the project voice on 2026-12-22",
-   "when": "Default narrator when narration is enabled. See parts/voice.ts LINES.",
-   "rise": [
-    [
-     0.0233,
-     0.0718,
-     0.0812
+     0.0069,
+     0.0355,
+     0.0459
     ]
    ]
   },

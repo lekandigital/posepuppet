@@ -29,8 +29,9 @@ marks and compared word for word with the line in voice.ts: if they differ, noth
 `cast` reads one casting paragraph in several voices the account may already use, one folder for each,
 so that voices can be compared on the same words before any cue is recorded.
 
-WHAT THIS IS NOT FOR: making a voice that passes for a particular real person. The voices used here are
-the service's own stock voices, by their own names, and a recording is credited as what it is.
+WHAT THIS IS NOT FOR: making a voice that passes for a particular real person. A voice is used under the name
+the service lists it by and is never directed towards anyone's; a recording is credited as what it is, and its
+record says whether the voice is one of the service's own stock voices or one shared in its library.
 """
 import argparse
 import datetime

@@ -1,14 +1,11 @@
-// Narration and who reads it: off by default; Tidewater unless a saved choice overrides it; the
-// choice kept through a save, with narration off, and across a change in mid-line; the second set fetched only
-// when it is wanted; the original reading any cue the chosen narrator cannot.
-//
-// Where the build's own manifest has no second set, these run on LABELLED FIXTURES (entries added to the test's
-// own copy of the manifest, marked `fixture`): they prove the wiring, and say nothing of any recording.
+// Narration: off by default; ONE narrator (Lekan, 2026-12-22), with no choice of one and no other voice in the
+// build; the only settings are on or off and its level, kept through a save; a clip that is not there means
+// nothing is said for that cue, by anyone.
 import { ok, done } from '../_t';
-import { busLevels, DEFAULT_SETTINGS, narratorOf, NARRATORS, readSettings, type Narrator } from '../../../src/arcade/audio/mix';
+import { busLevels, DEFAULT_SETTINGS, NARRATOR, readSettings } from '../../../src/arcade/audio/mix';
 import type { SoundManifest } from '../../../src/arcade/audio/manifest';
-import { FLAT_LINE_AFTER_S, LINE_DUCK_S, LINE_GAP_S, lineId, LINES, NARRATOR_SETS, narrationFor, narratorsIn } from '../../../src/arcade/audio/parts/voice';
-import { existsSync } from 'node:fs';
+import { FLAT_LINE_AFTER_S, LINE_AFTER_PHRASE_S, LINE_DUCK_S, LINE_GAP_S, lineId, LINES, NARRATOR_SET, narrationFor, narrationIn } from '../../../src/arcade/audio/parts/voice';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { liveSection } from '../../../src/arcade/audio/adapter';
 import { Progress } from '../../../src/arcade/core/Progress';
@@ -17,35 +14,15 @@ import { makeRig, type Rig } from './_rig';
 
 const SRC_ARCADE = join(APP, 'src', 'arcade');
 const real = readManifest();
-const shipped = narratorsIn(real);
-
-// ---- what a settings sheet is given to build the choice from (the state block's `narration`, in either phase)
-{
-  const offer = narrationFor(real, { voiceOn: true, narrator: 'naturalist' });
-  ok('a sheet is told, from the manifest alone: the ids of the whole sets in this build, a name to show for each, which one the next cue will be read by, and whether narration is on', JSON.stringify(offer.narrators) === JSON.stringify(shipped) && shipped.every((n) => typeof offer.names[n] === 'string' && offer.names[n]!.length > 0) && Object.keys(offer.names).length === shipped.length && (!shipped.includes('naturalist') || offer.chosen === 'naturalist') && offer.on === true, offer);
-  ok('the original is named "Original (George)" and the second narrator "Naturalist"', offer.names.george === 'Original (George)' && (!shipped.includes('naturalist') || offer.names.naturalist === 'Naturalist'), offer.names);
-  const onlyGeorge = { sounds: Object.fromEntries(Object.entries(real.sounds).filter(([id]) => !id.startsWith('voice.') || id.split('.').length === 2)) };
-  const fall = narrationFor(onlyGeorge, { voiceOn: true, narrator: 'naturalist' });
-  ok('a save that asks for a narrator the build has not got: the sheet is told who will really read (the original), and what was saved is still said', fall.narrators.join() === 'george' && fall.chosen === 'george' && fall.saved === 'naturalist', fall);
-  const none = narrationFor(null, { voiceOn: false, narrator: 'george' });
-  ok('before the manifest has been read there is nothing to offer, and nothing is offered', none.narrators.length === 0 && none.chosen === null && Object.keys(none.names).length === 0, none);
-  ok('with narration off the choice is still told (it is kept while narration is off)', narrationFor(real, { voiceOn: false, narrator: 'george' }).chosen === 'george' && narrationFor(real, { voiceOn: false, narrator: 'george' }).on === false);
-}
-const hasSecond = shipped.includes('naturalist');
-
-/** the second set as fixtures, for a manifest that has none: copies of the original's records under the second's ids */
-const withFixtures = (m: SoundManifest): void => {
-  for (const l of LINES) {
-    const id = lineId('naturalist', l.id);
-    if (m.sounds[id]) continue;
-    const g = m.sounds[lineId('george', l.id)];
-    m.sounds[id] = { ...g, file: `voice/naturalist/${l.id}.ogg`, group: NARRATOR_SETS.naturalist.group, source: 'TEST FIXTURE: not a recording', says: `TEST FIXTURE for "${l.text}"`, meta: { ...(g.meta ?? {}), fixture: 1 } };
-  }
-};
-const without = (m: SoundManifest): void => { for (const l of LINES) delete m.sounds[lineId('naturalist', l.id)]; };
+const IDS = LINES.map((l) => lineId(l.id));
 const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 const voiceState = (r: Rig): Record<string, unknown> => r.audio.parts.voice.state();
 const spoken = (ids: string[]): string[] => ids.filter((id) => id.startsWith('voice.'));
+const withWarnings = async <T>(f: (warns: string[]) => Promise<T>): Promise<T> => {
+  const warns: string[] = [], warn = console.warn;
+  console.warn = (...a: unknown[]) => { warns.push(a.map(String).join(' ')); };
+  try { return await f(warns); } finally { console.warn = warn; }
+};
 
 /** every cue of the script, each by its own path through the game's events, a full gap apart; returns what was read */
 function allSixCues(r: Rig): string[] {
@@ -62,16 +39,44 @@ function allSixCues(r: Rig): string[] {
   return read;
 }
 
-// ---- the setting: stable values, and what an old save hears
-ok('Tidewater leads the three stable save IDs', NARRATORS.join() === 'voxcpm2,george,naturalist' && DEFAULT_SETTINGS.narrator === 'voxcpm2');
-ok('unset and unknown IDs use Tidewater', readSettings({ master: 1 }).narrator === 'voxcpm2' && readSettings(null).narrator === 'voxcpm2' &&
-  [undefined, null, '', 'Naturalist', 'river', 7, true, {}].every((v) => narratorOf(v) === 'voxcpm2'));
-ok('every explicit choice survives a save, including George', NARRATORS.every((narrator) =>
-  readSettings(JSON.parse(JSON.stringify({ narrator, voiceOn: true }))).narrator === narrator));
-const saved = JSON.parse(JSON.stringify({ master: 0.9, music: 0.5, effects: 1, quieter: false, voiceOn: false, voice: 0.6, narrator: 'naturalist', pteranodonVoice: true }));
-const back = readSettings(saved);
-ok('the choice is kept through a save and a reload while narration is off, and leaves the switch, the level and the Pteranodon\'s setting as they were', back.narrator === 'naturalist' && back.voiceOn === false && back.voice === 0.6 && back.pteranodonVoice === true && back.music === 0.5);
-ok('who reads changes no level: the buses are the same for either narrator, and silent for both while narration is off', JSON.stringify(busLevels({ ...back, voiceOn: true })) === JSON.stringify(busLevels({ ...back, voiceOn: true, narrator: 'george' })) && busLevels(back).voice === 0);
+// ---- one narrator, and nothing else of narration in the build
+{
+  const voiceRecords = Object.entries(real.sounds).filter(([, s]) => s.class === 'voice').map(([id]) => id).sort();
+  ok(`the build's manifest has exactly six spoken records, the narrator's: ${NARRATOR.id}`, voiceRecords.join() === [...IDS].sort().join() && narrationIn(real), voiceRecords);
+  const underVoice = Object.values(real.sounds).filter((s) => s.file.startsWith('voice/')).map((s) => s.file).sort();
+  ok('and no record of any class points into voice/ but those six files', underVoice.join() === LINES.map((l) => `voice/${NARRATOR.id}/${l.id}.ogg`).sort().join(), underVoice);
+  const dir = join(APP, 'public', 'audio', 'arcade', 'voice');
+  const walk = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f).slice(dir.length + 1)])).filter((f) => !f.endsWith('.DS_Store'));
+  const onDisk = walk(dir).sort();
+  ok('on disk, the folder the game serves narration from holds those six files and no other (no other speaker\'s recording can be fetched from the build)', onDisk.join() === LINES.map((l) => `${NARRATOR.id}/${l.id}.ogg`).sort().join(), onDisk);
+  // the code the game runs names no other narrator: the sound's own source, without its archive and its workshop
+  const skip = new Set(['archive', 'make', 'listen']);
+  const files = (d: string): string[] => readdirSync(d).flatMap((f) => (skip.has(f) ? [] : statSync(join(d, f)).isDirectory() ? files(join(d, f)) : f.endsWith('.ts') ? [join(d, f)] : []));
+  const naming = files(join(SRC_ARCADE, 'audio')).filter((f) => { const t = readFileSync(f, 'utf8'); return /voxcpm2|naturalist|george/i.test(t) || /soundNarrator|\bNARRATORS\b|narratorOf|NARRATOR_NAME|NARRATOR_SETS/.test(t); }).map((f) => f.slice(SRC_ARCADE.length + 1));
+  ok('the sound\'s running code names no other narrator and no choice of one (the earlier sets are in archive/narrators/, which nothing imports or fetches)', naming.length === 0, naming);
+  ok('the earlier sets are kept, outside what the game serves', ['george', 'naturalist', 'voxcpm2'].every((n) => LINES.every((l) => existsSync(join(SRC_ARCADE, 'audio', 'archive', 'narrators', n, `${l.id}.ogg`)))) && existsSync(join(SRC_ARCADE, 'audio', 'archive', 'narrators', 'records.json')));
+}
+
+// ---- what a settings sheet is told: whether this build can speak, and whether narration is on. No choice.
+{
+  const offer = narrationFor(real, { voiceOn: true });
+  ok('a sheet is told, from the manifest alone, that this build speaks with one narrator and that narration is on', offer.narrators.join() === NARRATOR.id && offer.names[NARRATOR.id] === NARRATOR.name && Object.keys(offer.names).length === 1 && offer.chosen === NARRATOR.id && offer.on === true, offer);
+  ok('there is never more than one entry, so a sheet that offers a choice only for two or more offers none', narrationFor(real, { voiceOn: false }).narrators.length === 1 && narrationFor(real, { voiceOn: false }).on === false);
+  const none = narrationFor(null, { voiceOn: false });
+  ok('before the manifest has been read there is nothing to say and nothing is claimed', none.narrators.length === 0 && none.chosen === null && Object.keys(none.names).length === 0, none);
+  const five = readManifest(); delete five.sounds[lineId('glide')];
+  ok('five lines of six is not narration: a build with one missing does not claim it', !narrationIn(five) && narrationFor(five, { voiceOn: true }).narrators.length === 0 && narrationFor(five, { voiceOn: true }).chosen === null);
+}
+
+// ---- the setting: on or off and a level; a narrator saved by an earlier build is not read and changes nothing
+ok('narration is off in a new save, and the settings have no narrator in them', DEFAULT_SETTINGS.voiceOn === false && !('narrator' in DEFAULT_SETTINGS) && !('narrator' in readSettings({ master: 1 })) && readSettings(null).voiceOn === false);
+{
+  const base = { master: 0.9, music: 0.5, effects: 1, quieter: false, voiceOn: true, voice: 0.6, pteranodonVoice: true };
+  const plain = JSON.stringify(readSettings(base));
+  ok('a save that an earlier build wrote a narrator into (any of the three, or anything else) reads exactly as one without: narration stays as the player left it', ['voxcpm2', 'george', 'naturalist', 'someone else', 7, null].every((narrator) => JSON.stringify(readSettings(JSON.parse(JSON.stringify({ ...base, narrator })))) === plain) && readSettings(base).voiceOn === true && readSettings(base).voice === 0.6);
+  const off = readSettings({ ...base, voiceOn: false, narrator: 'naturalist' });
+  ok('narration left off stays off, with its level and the other settings as they were', off.voiceOn === false && off.voice === 0.6 && off.pteranodonVoice === true && off.music === 0.5 && busLevels(off).voice === 0 && busLevels({ ...off, voiceOn: true }).voice === 0.6);
+}
 
 // ---- through the game's own progress document (core/Progress.ts), as it is written to the browser's storage and read back
 {
@@ -80,15 +85,17 @@ ok('who reads changes no level: the buses are the same for either narrator, and 
   const SHEET = { master: 1, music: 0.8, effects: 1, quieter: false, pteranodonVoice: false }; // the keys 07's sheet makes the section with
   const p1 = new Progress(store, () => new Date(2026, 11, 21, 9));
   const s1 = p1.section<Record<string, unknown>>('sound', { ...SHEET });
-  const fresh = readSettings(s1.data).narrator;
-  s1.data.narrator = 'naturalist'; s1.save();                 // one key written in place, as a control of the sheet writes
-  s1.data.voiceOn = false; s1.data.quieter = true; s1.save();   // and the sheet's other controls after it
-  const p2 = new Progress(store, () => new Date(2026, 11, 22, 9)); // the page loaded again: a new document read from storage
-  const again = readSettings(p2.section<Record<string, unknown>>('sound', { ...SHEET }).data);
-  ok('a new save selects Tidewater; the choice written into the game\'s progress document is there when the page is loaded again, with narration off and after other settings were changed', fresh === 'voxcpm2' && again.narrator === 'naturalist' && again.voiceOn === false && again.quieter === true, { fresh, again: again.narrator });
+  const fresh = readSettings(s1.data).voiceOn;
+  s1.data.voiceOn = true; s1.data.voice = 0.7; s1.save();        // narration turned on, and its level set, as the sheet's controls write
+  s1.data.quieter = true; s1.save();
+  const again = readSettings(new Progress(store, () => new Date(2026, 11, 22, 9)).section<Record<string, unknown>>('sound', { ...SHEET }).data); // the page loaded again
+  ok('a new save has narration off; turned on, with its level, it is there when the page is loaded again, after other settings were changed', fresh === false && again.voiceOn === true && again.voice === 0.7 && again.quieter === true, { fresh, again });
+  // a save from a build that had a choice of narrator
   const s3 = new Progress(store, () => new Date(2026, 11, 23, 9)).section<Record<string, unknown>>('sound', { ...SHEET });
-  s3.data.narrator = 'someone else'; s3.save();
-  ok('an unknown saved value selects Tidewater', readSettings(new Progress(store, () => new Date(2026, 11, 24, 9)).section<Record<string, unknown>>('sound', { ...SHEET }).data).narrator === 'voxcpm2');
+  s3.data.narrator = 'george'; s3.save();
+  const doc = new Progress(store, () => new Date(2026, 11, 24, 9)).section<Record<string, unknown>>('sound', { ...SHEET });
+  const read = readSettings(doc.data);
+  ok('a narrator in an old save is left where it is (nothing of the player\'s is rewritten) and is not read: narration is still on, at the level set', doc.data.narrator === 'george' && read.voiceOn === true && read.voice === 0.7 && !('narrator' in read), { saved: doc.data.narrator, read });
 }
 
 // ---- the settings are read from the document as it is now, not from an object kept since the game loaded
@@ -97,9 +104,9 @@ ok('who reads changes no level: the buses are the same for either narrator, and 
   const p = new Progress({ getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v); } }, () => new Date(2026, 11, 21, 9));
   const kept = p.section<Record<string, unknown>>('sound', { master: 1, music: 0.8, effects: 1, quieter: false, pteranodonVoice: false }); // what the sound was given as the game loaded
   const later = p.section<Record<string, unknown>>('sound', {}); // anyone asking for the section again: the store puts a NEW object in the document
-  later.data.voiceOn = true; later.data.narrator = 'naturalist'; later.save();
+  later.data.voiceOn = true; later.save();
   const stale = readSettings(kept.data), live = readSettings(liveSection(p, 'sound', kept.data));
-  ok('a narrator chosen through progress.section() after the game has loaded is heard without a reload (the store hands out a new object each time: the one kept from the first call never sees it)', stale.narrator === 'voxcpm2' && stale.voiceOn === false && live.narrator === 'naturalist' && live.voiceOn === true, { keptSince: stale.narrator, fromTheDocument: live.narrator });
+  ok('narration turned on through progress.section() after the game has loaded is heard without a reload (the store hands out a new object each time: the one kept from the first call never sees it)', stale.voiceOn === false && live.voiceOn === true);
   ok('with no section in the document at all, what the sound was given is used', liveSection({ data: {} }, 'sound', kept.data) === kept.data && liveSection({ data: null }, 'sound', kept.data) === kept.data);
 }
 
@@ -107,169 +114,102 @@ ok('who reads changes no level: the buses are the same for either narrator, and 
 {
   const gearPath = join(SRC_ARCADE, 'ui', 'logic', 'gear.ts'), fixPath = join(SRC_ARCADE, 'ui', 'gallery', 'fixtures.ts');
   if (existsSync(gearPath) && existsSync(fixPath)) {
-    type Ctl = { kind: string; id: string; options?: { value: string; label: string }[]; get(): unknown; set(v: unknown): void };
+    type Ctl = { kind: string; id: string; get(): unknown; set(v: unknown): void };
     const gear = (await import(gearPath)) as { gearSections(s: unknown): { id: string; controls: Ctl[] }[]; SOUND_DEFAULTS: Record<string, unknown> };
     const fix = (await import(fixPath)) as { gearFixture(a: () => void, b: () => string, c: () => void, d: () => boolean): { sectionOrMake(n: string, d: Record<string, unknown>): Record<string, unknown> } };
     const host = fix.gearFixture(() => {}, () => 'plain', () => {}, () => true);
     const snd = host.sectionOrMake('sound', { ...gear.SOUND_DEFAULTS });
-    const sound = (): Ctl[] => gear.gearSections(host).find((x) => x.id === 'sound')!.controls;
-    const ctl = (id: string): Ctl | undefined => sound().find((c) => c.id === id);
-    snd.narrator = 'naturalist';
-    ctl('voiceOn')!.set(true); ctl('voice')?.set(0.6); ctl('quieter')!.set(true); ctl('pteranodonVoice')!.set(true); ctl('voiceOn')!.set(false);
-    const after = readSettings(snd);
-    ok('07\'s sheet: its own controls (narration on and off, its level, Quieter, the Pteranodon\'s voice) write beside the narrator and leave it as it was; the sound reads the same section', after.narrator === 'naturalist' && after.voiceOn === false && after.voice === 0.6 && after.quieter === true && after.pteranodonVoice === true && !('narrator' in gear.SOUND_DEFAULTS), after);
-    ctl('voiceOn')!.set(true);
-    const n = ctl('narrator');
-    if (n) {
-      const ids = sound().map((c) => c.id);
-      ok('07\'s Narrator choice: between Narration and its level, all available narrator IDs, and it writes the key the sound reads', n.kind === 'choice' && (n.options ?? []).map((o) => o.value).join() === shipped.join() && ids.indexOf('narrator') === ids.indexOf('voiceOn') + 1 && ids.indexOf('voice') === ids.indexOf('narrator') + 1 && shipped.every((id) => { n.set(id); return snd.narrator === id && readSettings(snd).narrator === id; }), { ids, options: n.options });
-    } else ok('07\'s sheet has no Narrator control yet (the handoff is in COORDINATION/REQUESTS.md, 2026-12-21): the choice is made by the flag and on the listening page until it has', true);
+    const ctl = (id: string): Ctl | undefined => gear.gearSections(host).find((x) => x.id === 'sound')!.controls.find((c) => c.id === id);
+    ctl('voiceOn')!.set(true); ctl('voice')?.set(0.6); ctl('quieter')!.set(true); ctl('pteranodonVoice')!.set(true);
+    const on = readSettings(snd);
+    ctl('voiceOn')!.set(false);
+    const off = readSettings(snd);
+    ok('07\'s sheet: Narration on and off, its level, Quieter and the Pteranodon\'s voice write the keys the sound reads, in the same section', on.voiceOn === true && on.voice === 0.6 && on.quieter === true && on.pteranodonVoice === true && off.voiceOn === false && off.voice === 0.6, { on, off });
   } else ok('prompt 07\'s sheet is not in this tree (this branch is cut from the Keel tag): the check with its own controls runs in a merge with game/07-glass', true);
 }
 
-// ---- what a build can offer
-ok(`this build's manifest speaks with: ${shipped.join(' and ')} (a narrator is offered only when all six of its lines are there)`, shipped[0] === 'voxcpm2' && shipped.includes('george') && LINES.every((l) => !!real.sounds[lineId('george', l.id)]));
-const five = readManifest(); withFixtures(five); delete five.sounds[lineId('naturalist', 'glide')];
-const none = readManifest(); without(none);
-ok('five lines of six is not a narrator: with one missing the second is not offered; with none it is not; with all six it is', narratorsIn(five).join() === 'voxcpm2,george' && narratorsIn(none).join() === 'voxcpm2,george' && (() => { const m = readManifest(); withFixtures(m); return narratorsIn(m).join() === NARRATORS.join(); })());
-const partial = LINES.filter((l) => !!real.sounds[lineId('naturalist', l.id)]).length;
-ok('in the shipped manifest the second set is whole or absent, never part of one', partial === 0 || partial === LINES.length, { linesOfTheSecondSet: partial });
-
-// ---- the default: silent, and nothing of the second set is fetched
+// ---- the default: silent
 {
-  const r = await makeRig({}, 'core', 7, { manifest: withFixtures });
+  const r = await makeRig({}, 'core');
   r.step(0.5);
   const read = allSixCues(r);
   await settle();
   const st = voiceState(r);
-  ok('NARRATION IS OFF BY DEFAULT: a whole outing through all six cues and nothing is said by any narrator', read.length === 0 && st.said === 0 && st.on === false && st.narrator === 'voxcpm2' && st.voxcpm2 === LINES.length);
-  ok('and the second narrator\'s clips are not fetched for a player who has not asked for them', st.naturalist === 0 && st.files === LINES.length);
-  // chosen, but narration still off: kept, silent, and still not fetched
-  r.audio.setSettings({ ...r.audio.settings, narrator: 'naturalist' });
-  r.step(1); await settle();
-  const read2 = allSixCues(r);
-  ok('the second narrator chosen with narration off: still nothing is said and nothing fetched (the choice waits)', read2.length === 0 && voiceState(r).naturalist === 0 && voiceState(r).narrator === 'naturalist');
+  ok('NARRATION IS OFF BY DEFAULT: a whole outing through all six cues and nothing is said', read.length === 0 && st.said === 0 && st.missed === 0 && st.on === false && st.narrator === NARRATOR.id);
 }
 
-// ---- all six cues, by each narrator
-for (const n of NARRATORS as readonly Narrator[]) {
-  const r = await makeRig({ voiceOn: true, narrator: n }, 'core', 7, { manifest: withFixtures });
-  r.step(0.5); await settle(); r.step(0.1);
-  const read = allSixCues(r);
-  ok(`${n} reads all six cues, each from its own moment (start, offer, peak, swell, flat, glide), with its own clips and no other`, read.join() === LINES.map((l) => lineId(n, l.id)).join() && voiceState(r).fellBack === 0, read);
-}
-
-// The default set is ready for the first cue. A failed file must not change the saved narrator.
+// ---- all six cues
 {
   const r = await makeRig({ voiceOn: true }, 'core');
-  const expected = LINES.map((l) => lineId('voxcpm2', l.id));
-  ok('the main voice is ready immediately, without a frame or a saved choice',
-    allSixCues(r).join() === expected.join() && voiceState(r).fellBack === 0 && voiceState(r).naturalist === 0);
-  ok('the six main clips match the script, the verified audio and the original level', LINES.every((line, i) => {
-    const clip = real.sounds[expected[i]];
-    return clip?.file === `voice/voxcpm2/${line.id}.ogg` && clip.group === 'voice.voxcpm2' &&
-      clip.bus === 'voice' && clip.class === 'voice' && clip.origin === 'generated' &&
-      clip.meta?.text === line.text && clip.meta.wordsMatch === 1 && clip.meta.model === 'VoxCPM2' &&
-      Math.abs(clip.lufs - real.sounds[lineId('george', line.id)].lufs) < 0.5;
-  }));
-  const file = real.sounds[lineId('voxcpm2', 'peak')].file;
-  const missing = readManifest();
-  delete missing.sounds[lineId('voxcpm2', 'peak')];
-  ok('a partial main set is not advertised', !narratorsIn(missing).includes('voxcpm2') && narratorsIn(missing).includes('george'));
-  const warn = console.warn;
-  const warnings: string[] = [];
-  try {
-    console.warn = (...a: unknown[]) => { warnings.push(a.map(String).join(' ')); };
-    const broken = await makeRig({ voiceOn: true }, 'core', 7, { failFiles: [file] });
-    const cues = allSixCues(broken);
-    ok('George covers only a failed main clip, then Tidewater resumes', cues.join() ===
-      LINES.map((l) => lineId(l.id === 'peak' ? 'george' : 'voxcpm2', l.id)).join() &&
-      voiceState(broken).fellBack === 1 && voiceState(broken).narrator === 'voxcpm2' &&
-      warnings.filter((w) => w.includes('original voice reads this cue')).length === 1, { cues, warnings });
-  } finally { console.warn = warn; }
+  const read = allSixCues(r); // no frame has run: the clips came with the core
+  const st = voiceState(r);
+  ok('with narration on the narrator reads all six cues, each from its own moment (start, offer, peak, swell, flat, glide), ready from the first without a frame, and nothing else is spoken', read.join() === IDS.join() && st.said === LINES.length && st.missed === 0 && st.files === LINES.length && st.last === lineId('glide'), read);
+  ok('every sound of the whole run that went to the voice bus was one of the narrator\'s six', r.audio.heard.filter((h) => r.manifest.sounds[h.id]?.bus === 'voice').every((h) => IDS.includes(h.id)));
 }
 
-// ---- the second set is fetched when it is first wanted; a cue that comes before it has arrived is read by the original
+// ---- two readings never overlap
 {
-  const warns: string[] = [];
-  const warn = console.warn; console.warn = (...a: unknown[]) => { warns.push(a.map(String).join(' ')); };
-  const r = await makeRig({ voiceOn: true }, 'core', 7, { manifest: withFixtures });
-  r.step(0.5);
-  r.audio.setSettings({ ...r.audio.settings, narrator: 'naturalist' });
-  // the very next event, before a frame has run and before any fetch could have come back
-  const first = spoken(r.emit('outing:start', { length: 'swim', seed: 1, date: '2026-12-20' }));
-  ok('the narrator changed and a cue arrives before the new set is in: the original reads it (never silence), and it is counted', first.join() === 'voice.start' && voiceState(r).fellBack === 1);
-  r.step(0.1); await settle(); r.step(LINE_GAP_S + 1);
-  const second = spoken(r.emit('outing:peak', {}));
-  ok('the set is fetched by then, and the next cue is the new narrator\'s', second.join() === 'voice.naturalist.peak' && voiceState(r).naturalist === LINES.length);
-  ok('the fallback was said once in the console, with which clip and why', warns.filter((w) => w.includes('voice.naturalist.start')).length === 1 && /original voice reads this cue/.test(warns.join('\n')), warns);
-  console.warn = warn;
-}
-
-// ---- changing narrator while a line is being read
-{
-  const r = await makeRig({ voiceOn: true, narrator: 'george' }, 'all', 7, { manifest: withFixtures });
+  const r = await makeRig({ voiceOn: true }, 'core');
   r.step(0.5);
   const a = spoken(r.emit('outing:start', { length: 'swim', seed: 1, date: '2026-12-20' }));
-  r.step(0.3);
-  const src = r.ctx.lastSource, startedBefore = r.ctx.started, saidBefore = r.audio.parts.voice.said;
-  r.audio.setSettings({ ...r.audio.settings, narrator: 'naturalist' });
-  r.step(0.4);
-  const during = voiceState(r);
-  ok('the narrator is changed 0.3 s into a line: the line goes on to its end in the voice that began it (nothing is stopped, nothing restarted, nothing said twice)',
-    a.join() === 'voice.start' && !!src && !src.ended && during.speaking === true && r.ctx.started === startedBefore && r.audio.parts.voice.said === saidBefore && during.last === 'voice.start');
-  r.step(LINE_GAP_S + 1);
-  const b = spoken(r.emit('outing:peak', {}));
-  ok('and the next cue is read by the new narrator', b.join() === 'voice.naturalist.peak');
-  // back again, and at once another cue: the gap still holds, so two readings never overlap
-  r.audio.setSettings({ ...r.audio.settings, narrator: 'george' });
-  const c = spoken(r.emit('outing:glide', {}));
-  ok(`a change of narrator does not open the ${LINE_GAP_S} s gap: a cue straight after one is not read by anyone, so two readings never overlap`, c.length === 0 && r.audio.parts.voice.said === saidBefore + 1);
-  // changing back and forth many times starts nothing
-  const n0 = r.ctx.started;
-  for (let i = 0; i < 40; i++) { r.audio.setSettings({ ...r.audio.settings, narrator: i % 2 ? 'george' : 'naturalist' }); r.step(0.05); }
-  ok('flicking the choice forty times starts no sound and replays no cue', r.ctx.started === n0 && r.audio.parts.voice.said === saidBefore + 1);
+  r.step(3);
+  const b = spoken(r.emit('event:offer', { event: 'narrows' }));
+  r.step(LINE_GAP_S);
+  const c = spoken(r.emit('outing:peak', {}));
+  ok(`a cue inside ${LINE_GAP_S} s of the last line is not read; the next one after the gap is`, a.join() === lineId('start') && b.length === 0 && c.join() === lineId('peak') && voiceState(r).said === 2 && voiceState(r).missed === 0);
 }
+
+// ---- a clip that is not there: nothing is said for that cue, by anyone, and play goes on
+await withWarnings(async (warns) => {
+  // (a) one file of the six fails to load
+  const r = await makeRig({ voiceOn: true }, 'core', 7, { failFiles: [real.sounds[lineId('peak')].file] });
+  const read: string[] = [];
+  read.push(...spoken(r.emit('outing:start', { length: 'swim', seed: 1, date: '2026-12-20' }))); r.step(LINE_GAP_S + 1);
+  read.push(...spoken(r.emit('event:offer', { event: 'narrows' }))); r.step(LINE_GAP_S + 1);
+  const n0 = r.audio.heard.length;
+  const atPeak = r.emit('outing:peak', {});
+  const ducked = r.audio.core.isDucked('music');
+  const st = voiceState(r);
+  ok('one clip fails to load: at its cue nothing is spoken by anyone, the music is not turned down for a line that is not there, and it is counted', spoken(atPeak).length === 0 && r.audio.heard.slice(n0).every((h) => r.manifest.sounds[h.id]?.bus !== 'voice') && !ducked && st.missed === 1 && st.speaking === false && st.files === LINES.length - 1, { atPeak, st });
+  // the next cue straight away: a line that was not said does not open the gap
+  r.step(1);
+  r.emit('event:accept', { event: 'narrows' });
+  const next = spoken(r.emit('surge:tier', { tier: 1, direction: 'down' }));
+  ok('and the next cue is read as usual, a second later (a line that was not said does not start the gap)', next.join() === lineId('swell'));
+  r.step(LINE_GAP_S + 1);
+  r.emit('outing:peak', {}); r.step(LINE_GAP_S + 1);
+  read.push(...spoken(r.emit('outing:glide', {})));
+  ok('the other cues are the narrator\'s own, and the missing clip is said once in the console however often its cue comes', read.join() === [lineId('start'), lineId('offer'), lineId('glide')].join() && voiceState(r).missed === 2 && warns.filter((w) => w.includes('narration:') && w.includes(lineId('peak'))).length === 1 && /nothing is said for this cue/.test(warns.join('\n')) && !/reads this cue/.test(warns.join('\n')), warns);
+});
+await withWarnings(async (warns) => {
+  // (b) a build with no narration at all, and a save with narration on
+  const r = await makeRig({ voiceOn: true }, 'core', 7, { manifest: (m: SoundManifest) => { for (const id of IDS) delete m.sounds[id]; } });
+  r.step(0.5); await settle();
+  const read = allSixCues(r);
+  ok('a build without the recordings, and a save with narration on: nothing is spoken, nothing throws, every cue is counted, each is said once in the console as not in this build, and the build claims no narration', read.length === 0 && voiceState(r).missed === LINES.length && voiceState(r).said === 0 && IDS.every((id) => warns.filter((w) => w.includes(id) && w.includes('not in this build')).length === 1) && !r.audio.narrates() && !r.audio.core.isDucked('music'), { read, warns });
+});
 
 // ---- narration off, and mute, in the middle of a line
 {
-  const r = await makeRig({ voiceOn: true, narrator: 'naturalist' }, 'all', 7, { manifest: withFixtures });
+  const r = await makeRig({ voiceOn: true }, 'all');
   r.step(0.5);
   r.emit('outing:start', { length: 'swim', seed: 1, date: '2026-12-20' });
   r.step(0.3);
   const gain = (): number => (r.audio.core.bus.voice.gain as unknown as { value: number }).value;
   const before = gain();
   r.audio.setSettings({ ...r.audio.settings, voiceOn: false });
-  ok('narration switched off in the middle of a line: the voice bus is shut in that call, whoever is reading', before > 0.5 && gain() === 0);
+  ok('narration switched off in the middle of a line: the voice bus is shut in that call', before > 0.5 && gain() === 0);
   r.audio.setSettings({ ...r.audio.settings, voiceOn: true });
   r.audio.setMaster(0.8, true);
   ok('muted in the middle of a line: the master is at zero in that call', (r.audio.core.master.gain as unknown as { value: number }).value === 0);
   r.audio.setMaster(0.8, false);
   r.step(LINE_GAP_S + 1);
-  ok('and when both are back the next cue is read, once, by the narrator still chosen', spoken(r.emit('outing:peak', {})).join() === 'voice.naturalist.peak');
+  ok('and when both are back the next cue is read, once', spoken(r.emit('outing:peak', {})).join() === lineId('peak'));
 }
 
-// ---- clips that are not there
+// ---- when nothing is said, and what the music does under a line
 {
-  const warns: string[] = [];
-  const warn = console.warn; console.warn = (...a: unknown[]) => { warns.push(a.map(String).join(' ')); };
-  // (a) a build without the second set, and a save that asks for it
-  const r = await makeRig({ voiceOn: true, narrator: 'naturalist' }, 'core', 7, { manifest: without });
-  r.step(0.5); await settle();
-  const read = allSixCues(r);
-  ok('a build without the second set, and a save that asks for it: the original reads every cue, play is not interrupted, and the build offers Tidewater and the original', read.join() === LINES.map((l) => lineId('george', l.id)).join() && voiceState(r).fellBack === LINES.length && r.audio.narrators().join() === 'voxcpm2,george', read);
-  ok('each of those is said once in the console as not in this build', LINES.every((l) => warns.filter((w) => w.includes(lineId('naturalist', l.id)) && w.includes('not in this build')).length === 1));
-  // (b) one file of the set fails to load
-  const r2 = await makeRig({ voiceOn: true, narrator: 'naturalist' }, 'core', 7, { manifest: withFixtures, failFiles: [(() => { const m = readManifest(); withFixtures(m); return m.sounds[lineId('naturalist', 'peak')].file; })()] });
-  r2.step(0.5); await settle(); r2.step(0.1);
-  const read2 = allSixCues(r2);
-  ok('one clip of the set fails to load: that cue alone is read by the original, the other five by the chosen narrator, and nothing throws', read2.join() === LINES.map((l) => lineId(l.id === 'peak' ? 'george' : 'naturalist', l.id)).join() && voiceState(r2).fellBack === 1, read2);
-  console.warn = warn;
-}
-
-// ---- the rules that hold whoever reads
-{
-  const r = await makeRig({ voiceOn: true, narrator: 'naturalist' }, 'all', 7, { manifest: withFixtures });
+  const r = await makeRig({ voiceOn: true }, 'all');
   r.step(0.5);
   r.emit('outing:start', { length: 'free', seed: 1, date: '2026-12-20' });
   const free = spoken(r.emit('event:offer', { event: 'x' })).length + spoken(r.emit('outing:peak', {})).length;
@@ -277,59 +217,93 @@ for (const n of NARRATORS as readonly Narrator[]) {
   r.emit('craft:board', { craft: 'm33', kind: 'fly', name: 'Macchi M.33' });
   const flying = spoken(r.emit('outing:glide', {})).length;
   r.emit('craft:leave', { craft: 'm33', kind: 'fly', forced: false });
-  ok('free exploration and flight are as silent with the second narrator as with the first', free === 0 && flying === 0);
-  // the music is held down for the whole of a line, whoever reads it and however long they take, and comes back after
-  const longest = Math.max(...LINES.map((l) => r.manifest.sounds[lineId('naturalist', l.id)].duration));
-  const glide = r.manifest.sounds[lineId('naturalist', 'glide')].duration;
+  ok('free exploration and flight are silent', free === 0 && flying === 0);
+  // the music is held down for the whole of a line, however long it is, and comes back after
+  const longest = Math.max(...IDS.map((id) => r.manifest.sounds[id].duration));
+  const glide = r.manifest.sounds[lineId('glide')].duration;
   r.emit('outing:glide', {});
   r.step(0.3);
-  const speaking = r.audio.parts.voice.state().speaking === true, down = r.audio.core.isDucked('music');
+  const speaking = voiceState(r).speaking === true, down = r.audio.core.isDucked('music');
   r.step(glide - 0.4);
   const stillDown = r.audio.core.isDucked('music');
   r.step(Math.max(0.6, LINE_DUCK_S - glide + 0.6));
   const back = !r.audio.core.isDucked('music');
-  ok(`the music gives way to the second narrator and stays down to the end of the line (the way home, ${glide.toFixed(2)} s; the longest of this set is ${longest.toFixed(2)} s), then comes back`, speaking && down && stillDown && back, { speaking, down, stillDown, back });
+  ok(`the music gives way to the narrator and stays down to the end of the line (the way home, ${glide.toFixed(2)} s, the longest: ${longest.toFixed(2)} s), then comes back`, speaking && down && stillDown && back && glide === longest, { speaking, down, stillDown, back });
 }
 {
-  // and for the original it is as it was: down for at least 2.2 s, and to the end of any line longer than that
-  const r = await makeRig({ voiceOn: true, narrator: 'george' }, 'all', 7, { manifest: withFixtures });
+  // a short line: down for at least LINE_DUCK_S
+  const r = await makeRig({ voiceOn: true }, 'all');
   r.step(0.5);
   r.emit('outing:start', { length: 'swim', seed: 1, date: '2026-12-20' });
+  const first = r.manifest.sounds[lineId('start')].duration;
   r.step(LINE_DUCK_S - 0.1);
   const held = r.audio.core.isDucked('music');
   r.step(0.4);
-  ok(`under the original's first line (${r.manifest.sounds['voice.start'].duration.toFixed(2)} s) the music is down for ${LINE_DUCK_S} s, as it always was`, held && !r.audio.core.isDucked('music'));
+  ok(`under the first line (${first.toFixed(2)} s) the music is down for ${LINE_DUCK_S} s`, first < LINE_DUCK_S && held && !r.audio.core.isDucked('music'));
 }
 
 // ---- the line about a flat entry waits for the splash it is about
 {
-  const r = await makeRig({ voiceOn: true, narrator: 'naturalist' }, 'all', 7, { manifest: withFixtures });
+  const r = await makeRig({ voiceOn: true }, 'all');
   r.step(0.5);
   r.emit('outing:start', { length: 'swim', seed: 1, date: '2026-12-20' }); r.step(LINE_GAP_S + 1);
   r.emit('entry', { kind: 'flat' });
   const n = r.audio.heard.length;
   r.emit('entry', { kind: 'flat' });
   const h = r.audio.heard.slice(n).find((x) => x.id.startsWith('voice.'));
-  ok(`a second flat entry: the line is asked for in that call and begins ${FLAT_LINE_AFTER_S} s later, after the slap (it was said in the same instant, under it)`, !!h && h.id === 'voice.naturalist.flat' && Math.abs(h.lateMs - FLAT_LINE_AFTER_S * 1000) < 5 && r.audio.core.isDucked('music'), h ?? null);
-  r.step(FLAT_LINE_AFTER_S + r.manifest.sounds[lineId('naturalist', 'flat')].duration - 0.2);
+  ok(`a second flat entry: the line is asked for in that call and begins ${FLAT_LINE_AFTER_S} s later, after the slap`, !!h && h.id === lineId('flat') && Math.abs(h.lateMs - FLAT_LINE_AFTER_S * 1000) < 5 && r.audio.core.isDucked('music'), h ?? null);
+  r.step(FLAT_LINE_AFTER_S + r.manifest.sounds[lineId('flat')].duration - 0.2);
   ok('and the music is still down as that line ends', r.audio.core.isDucked('music'));
 }
 
-// ---- the recordings themselves, when the build has them
-if (hasSecond) {
+// ---- a line lets a phrase of progress ring first (the way home is announced in the same frame as the last event's mark)
+{
+  const r = await makeRig({ voiceOn: true }, 'all');
+  r.step(0.5);
+  r.emit('outing:start', { length: 'swim', seed: 1, date: '2026-12-20' }); r.step(LINE_GAP_S + 1);
+  r.emit('event:end', { event: 'breach-line', number: 5.8, unit: 'm', mark: 1 });
+  const n = r.audio.heard.length;
+  r.emit('mark:earned', { on: 'breach-line', mark: 1 });
+  r.emit('outing:glide', { place: 'lighthouse' });
+  const h = r.audio.heard.slice(n), mark = h.find((x) => x.id.startsWith('progress.mark')), line = h.find((x) => x.id === lineId('glide'));
+  ok(`the last event's mark and the way home in the same instant, as the game sends them: the mark sounds at once and the line begins ${LINE_AFTER_PHRASE_S} s later, when the mark has rung (they began together, and the line's first sentence stood level with the bell)`, !!mark && mark.lateMs < 5 && !!line && Math.abs(line.lateMs - LINE_AFTER_PHRASE_S * 1000) < 5 && r.audio.core.isDucked('music'), { mark: mark ?? null, line: line ?? null });
+  r.step(LINE_AFTER_PHRASE_S + r.manifest.sounds[lineId('glide')].duration - 0.2);
+  ok('the music stays down through the wait and to the end of the line', r.audio.core.isDucked('music') && voiceState(r).speaking === true);
+  // a phrase that began half a second before the cue: the line waits the rest; one long past: no wait
+  r.step(LINE_GAP_S + 1);
+  r.emit('place:first', { place: 'lighthouse', name: 'The lighthouse', found: 4, total: 9 }); r.step(0.5);
+  const n2 = r.audio.heard.length; r.emit('outing:peak', {});
+  const part = r.audio.heard.slice(n2).find((x) => x.id === lineId('peak'));
+  r.step(LINE_GAP_S + 1);
+  r.emit('mark:earned', { on: 'x', mark: 2 }); r.step(LINE_AFTER_PHRASE_S + 0.3);
+  const n3 = r.audio.heard.length; r.emit('outing:peak', {});
+  const none = r.audio.heard.slice(n3).find((x) => x.id === lineId('peak'));
+  ok('a phrase that began half a second before the cue: the line waits only the rest of the time; one that has rung already: the line is said at once', !!part && Math.abs(part.lateMs - (LINE_AFTER_PHRASE_S - 0.5) * 1000) < 40 && !!none && none.lateMs < 5, { part: part?.lateMs, none: none?.lateMs });
+  // with the flat entry's own wait: the longer of the two, not their sum
+  r.step(LINE_GAP_S + 1);
+  r.emit('entry', { kind: 'flat' }); r.emit('mark:earned', { on: 'x', mark: 1 });
+  const n4 = r.audio.heard.length; r.emit('entry', { kind: 'flat' });
+  const flat = r.audio.heard.slice(n4).find((x) => x.id === lineId('flat'));
+  ok('a flat entry\'s line beside a mark waits the longer of its two waits, not both', !!flat && Math.abs(flat.lateMs - Math.max(FLAT_LINE_AFTER_S, LINE_AFTER_PHRASE_S) * 1000) < 5, flat ?? null);
+}
+
+// ---- the recordings themselves
+{
   const bad: string[] = [];
   for (const l of LINES) {
-    const s = real.sounds[lineId('naturalist', l.id)], g = real.sounds[lineId('george', l.id)];
-    if (s.class !== 'voice' || s.bus !== 'voice' || s.group !== NARRATOR_SETS.naturalist.group) bad.push(`${l.id}: class, bus or group`);
-    if (s.file === g.file || !s.file.startsWith('voice/naturalist/')) bad.push(`${l.id}: file ${s.file}`);
-    if ((s.meta as Record<string, unknown> | undefined)?.fixture) bad.push(`${l.id}: a fixture has been shipped`);
-    if ((s.meta as Record<string, unknown> | undefined)?.text !== l.text || (s.meta as Record<string, unknown> | undefined)?.wordsMatch !== 1) bad.push(`${l.id}: the words were not confirmed`);
-    if (Math.abs(s.lufs - g.lufs) > 0.5) bad.push(`${l.id}: ${s.lufs} LUFS against the original's ${g.lufs}`);
-    if (s.origin !== 'generated' || !/synthetic/i.test(String(s.author)) || !s.source || !s.licence) bad.push(`${l.id}: provenance`);
-    if (/attenborough|sound(s)? like|in the style of|imitat|resembl/i.test(`${s.source} ${s.says} ${s.author} ${JSON.stringify(s.meta)}`)) bad.push(`${l.id}: the record likens the voice to a person`);
+    const s = real.sounds[lineId(l.id)];
+    const meta = (s.meta ?? {}) as Record<string, unknown>;
+    if (s.class !== 'voice' || s.bus !== 'voice' || s.group !== NARRATOR_SET.group) bad.push(`${l.id}: class, bus or group`);
+    if (s.file !== `voice/${NARRATOR.id}/${l.id}.ogg` || !existsSync(join(APP, 'public', 'audio', 'arcade', s.file))) bad.push(`${l.id}: file ${s.file}`);
+    if (meta.fixture) bad.push(`${l.id}: a fixture has been shipped`);
+    if (meta.text !== l.text || meta.wordsMatch !== 1) bad.push(`${l.id}: the words were not confirmed`);
+    if (Math.abs(s.lufs - -23) > 0.5) bad.push(`${l.id}: ${s.lufs} LUFS (the line is recorded at -23)`);
+    if (s.origin !== 'generated' || !/synthetic voice/i.test(String(s.author)) || !s.source || !s.licence) bad.push(`${l.id}: provenance`);
+    if (meta.voiceKind === 'library' && !/Voice Library/.test(String(s.source))) bad.push(`${l.id}: a library voice not said to be one`);
+    if (/attenborough|sound(s)? like|in the style of|imitat|resembl/i.test(`${s.source} ${s.says} ${s.author} ${s.made} ${JSON.stringify(s.meta)}`)) bad.push(`${l.id}: the record likens the voice to a person`);
   }
-  ok('the second narrator\'s six clips: their own files and group, levelled with the original\'s (within 0.5 LU), the words confirmed, credited as a synthetic voice by its own name, likened to nobody', bad.length === 0, bad);
-  const voices = new Set(LINES.map((l) => String((real.sounds[lineId('naturalist', l.id)].meta as Record<string, unknown>).voiceId ?? '')));
+  ok('the six clips: their own files in the core voice group, at the line\'s level, the words confirmed by a recogniser, credited as a synthetic voice by the name its service lists it under and as what kind of voice it is, likened to nobody', bad.length === 0, bad);
+  const voices = new Set(LINES.map((l) => String((real.sounds[lineId(l.id)].meta as Record<string, unknown>).voiceId ?? '')));
   ok('all six are one speaker (the same voice id in every record)', voices.size === 1 && ![...voices][0].includes(' ') && [...voices][0].length > 8, [...voices]);
-} else ok('this build has no second set of recordings: the wiring above ran on labelled fixtures, and the build offers Tidewater and the original', narratorsIn(real).join() === 'voxcpm2,george');
+}
 done();

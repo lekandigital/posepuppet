@@ -7,7 +7,13 @@ levelled, checked, and either shipped or kept as a runner-up for the listening p
                          --pick=start:voice-lily-take1,offer:voice-lily-take2,... [--cast=<folder of casting paragraphs>]
                          [--audition=<voice-audition.py report>] [--no-asr]
 
-A SECOND NARRATOR (--narrator=naturalist). The six lines are shipped as voice.naturalist.<id> from the takes
+THE NARRATOR (--narrator=david --sole, from 2026-12-22: Lekan's decision that one voice reads everything). The six
+lines are shipped as voice.<narrator>.<id> in the core `voice` group from the takes named by --pick, ALL OF ONE
+VOICE (refused otherwise). The record of each clip says which voice read it, by the name the service lists it
+under, whether it is one of the service's own stock voices or one shared in its library, and with what settings.
+No candidates are written and no other set is read, made again or touched.
+
+A SECOND NARRATOR (--narrator=naturalist; how the set archived on 2026-12-22 was made). The six lines are shipped as voice.naturalist.<id> from the takes
 named by --pick, one take for each cue, ALL OF ONE VOICE (refused otherwise). The original set (voice.<id>)
 is not read, made again or touched. Every other take, and each casting paragraph, goes to <out>/candidates/
 at the loudness of what ships, with narrator-audition.json listing them for the listening page. The record
@@ -160,17 +166,33 @@ def narrator_set(o, root, asr):
         heard = transcribe(asr, x, cue) if asr is not None else None
         same = (words(heard) == words(rec['text'])) if heard is not None else None
         name, take = short_name(rec), folder.rsplit('-', 1)[-1]
-        e = {'file': f'voice/{o.narrator}/{cue}.ogg', 'group': f'voice.{o.narrator}', 'class': 'voice', 'bus': 'voice', 'origin': 'generated',
-             'when': f'narration read by the second narrator ("{o.narrator}"), which is off unless the player turns narration on and chooses it: see parts/voice.ts LINES', 'says': f'Spoken: "{rec["text"]}"',
-             'made': f'make/elevenlabs.py tts ({rec["at"]}) with the cue\'s direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: high-passed at 70 Hz, trimmed, levelled',
-             'source': f'ElevenLabs text to speech, model {rec["model"]}, the service\'s stock voice "{name}" ({rec["voice"]}), generated {rec["at"][:10]} on the account\'s {rec["plan"]} plan.',
-             'licence': 'ElevenLabs output under the account\'s terms, in one of the service\'s own stock voices (Lekan, 2026-12-20: a voice authorized for this project). The Free plan asks for attribution: elevenlabs.io',
-             'url': 'https://elevenlabs.io', 'author': f'ElevenLabs (synthetic voice "{name}")',
-             'meta': {'text': rec['text'], 'heardAs': heard or '', 'wordsMatch': 1 if same else 0 if same is not None else -1, 'voice': name, 'voiceId': rec['voice'], 'take': take, 'model': rec['model'],
-                      'settings': rec['settings'], 'seed': rec.get('seed'), 'sent': rec.get('sent', rec['text']), 'imaginedAfter': rec.get('next_text') or '', 'provisional': 1, **{k: v for k, v in cut.items() if v is not None}}}
+        full, library = rec.get('voice_name') or name, rec.get('voice_kind') == 'library'
+        if o.sole:
+            e = {'file': f'voice/{o.narrator}/{cue}.ogg', 'group': 'voice', 'class': 'voice', 'bus': 'voice', 'origin': 'generated',
+                 'when': 'narration, which is off unless the player turns it on: see parts/voice.ts LINES', 'says': f'Spoken: "{rec["text"]}"',
+                 'made': f'ElevenLabs text to speech ({rec["at"]}) with the cue\'s direction (pause marks, and the sentences imagined before and after the line, which are never spoken; the settings are in this record), then make/generated.py --narrator --sole: high-passed at 70 Hz, trimmed, levelled',
+                 'source': f'ElevenLabs text to speech, model {rec["model"]}, voice "{full}" ({rec["voice"]})' + (': a voice shared in the service\'s Voice Library by one of its users, not one of the service\'s own stock voices' if library else ', one of the service\'s own stock voices') + f'. Generated {rec["at"][:10]}. The account\'s plan: {rec["plan"]}.',
+                 'licence': 'ElevenLabs output under the account\'s terms; the voice was chosen by Lekan (2026-12-22). The Free plan asks for attribution: elevenlabs.io. Whether the account\'s plan covers a public release is to be settled with the service\'s terms before one.',
+                 'url': 'https://elevenlabs.io', 'author': f'ElevenLabs (synthetic voice "{full}")',
+                 'meta': {'text': rec['text'], 'heardAs': heard or '', 'wordsMatch': 1 if same else 0 if same is not None else -1, 'voice': name, 'voiceName': full, 'voiceId': rec['voice'], 'voiceKind': 'library' if library else 'stock', 'take': take, 'model': rec['model'],
+                          'settings': rec['settings'], 'seed': rec.get('seed'), 'sent': rec.get('sent', rec['text']), 'imaginedBefore': rec.get('previous_text') or '', 'imaginedAfter': rec.get('next_text') or '', 'takeSha256': rec.get('sha256') or '', **{k: v for k, v in cut.items() if v is not None}}}
+        else:
+            e = {'file': f'voice/{o.narrator}/{cue}.ogg', 'group': f'voice.{o.narrator}', 'class': 'voice', 'bus': 'voice', 'origin': 'generated',
+                 'when': f'narration read by the second narrator ("{o.narrator}"), which is off unless the player turns narration on and chooses it: see parts/voice.ts LINES', 'says': f'Spoken: "{rec["text"]}"',
+                 'made': f'make/elevenlabs.py tts ({rec["at"]}) with the cue\'s direction (make/narrator-direction*.json: pause marks and the sentence imagined after the line, never spoken), then make/generated.py --narrator: high-passed at 70 Hz, trimmed, levelled',
+                 'source': f'ElevenLabs text to speech, model {rec["model"]}, the service\'s stock voice "{name}" ({rec["voice"]}), generated {rec["at"][:10]} on the account\'s {rec["plan"]} plan.',
+                 'licence': 'ElevenLabs output under the account\'s terms, in one of the service\'s own stock voices (Lekan, 2026-12-20: a voice authorized for this project). The Free plan asks for attribution: elevenlabs.io',
+                 'url': 'https://elevenlabs.io', 'author': f'ElevenLabs (synthetic voice "{name}")',
+                 'meta': {'text': rec['text'], 'heardAs': heard or '', 'wordsMatch': 1 if same else 0 if same is not None else -1, 'voice': name, 'voiceId': rec['voice'], 'take': take, 'model': rec['model'],
+                          'settings': rec['settings'], 'seed': rec.get('seed'), 'sent': rec.get('sent', rec['text']), 'imaginedAfter': rec.get('next_text') or '', 'provisional': 1, **{k: v for k, v in cut.items() if v is not None}}}
         e = save(root, sid_of(cue), x, e, kbps=64)
         report[cue] = {'ships': folder, 'voice': name, 'seconds': e['duration'], 'lufs': e['lufs'], 'peak': e['peak'], 'heardAs': heard, 'wordsMatch': same, **cut}
         say(f'  {sid_of(cue):24s} {name} {take}  {e["lufs"]:6.1f} LUFS  {e["duration"]:.2f} s  cut at the head {cut["headCutDb"]} dB, at the tail {cut["tailCutDb"]} dB  heard as: {heard!r}  {"MATCH" if same else "DIFFERS" if same is not None else "not checked"}')
+    if o.sole:
+        os.makedirs(os.path.join(root, 'candidates'), exist_ok=True)
+        with open(os.path.join(root, 'candidates', f'narrator-{o.narrator}-report.json'), 'w', encoding='utf-8') as fh:
+            json.dump(report, fh, indent=1)
+        return
     # ---- every take, as a candidate at the same loudness (those that ship too, so that all of them are in one list)
     note_for = {'offer': lambda c: f'"light" {c.get("turn", {}).get("liftSemitones")} st against the words before it, held {c.get("turn", {}).get("heldAgainstTheAverageWord")} times the average word; "ahead" falls {c.get("aheadFallSemitones")} st.' if c.get('turn') else '',
                 'glide': lambda c: f'"Home" to "way" {c.get("homeToWaySemitones")} st; a beat of {c.get("beatSeconds")} s; "you" {c.get("youLevelDb")} dB against the phrase.' if c else ''}
@@ -211,7 +233,8 @@ def main():
     ap.add_argument('--in', dest='src', required=True)
     ap.add_argument('--ship', default='voice-george')
     ap.add_argument('--no-asr', action='store_true')
-    ap.add_argument('--narrator', default='', help="'naturalist': ship the picked takes as voice.naturalist.<id>; the original set is not touched")
+    ap.add_argument('--narrator', default='', help="ship the picked takes as voice.<narrator>.<id>; no other set is touched")
+    ap.add_argument('--sole', action='store_true', help='the one narrator of the build: its clips go in the core voice group')
     ap.add_argument('--pick', default='')
     ap.add_argument('--cast', default='')
     ap.add_argument('--audition', default='')

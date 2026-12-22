@@ -6,7 +6,8 @@ import { clamp } from '../acoustics';
 import { MIX } from '../mix';
 import { num, str, type Data, type Deps, type Part } from '../driver';
 
-const GIVES_WAY = new Set(['mark:earned', 'rival:beaten', 'tide:kept', 'tide:lighthouse', 'chapter:open', 'place:first']);
+/** the events that bring a phrase of progress the music gives way to (the narrator waits for the same ones: parts/voice.ts) */
+export const GIVES_WAY = new Set(['mark:earned', 'rival:beaten', 'tide:kept', 'tide:lighthouse', 'chapter:open', 'place:first']);
 
 export class Progress implements Part {
   groups = ['progress'];
