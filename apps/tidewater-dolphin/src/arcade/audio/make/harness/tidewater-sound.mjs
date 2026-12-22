@@ -15,10 +15,25 @@
 // The meter's readings travel in the sound's own `audio:probe` events (module.ts reads window.__TW_SUM), so
 // make/tape.mjs prints them with everything else: how many contexts were made, how many things are connected
 // to a destination, and for each of them and for their sum: peak, RMS, and samples over full scale.
+//
+// Three more things, each only when the run asks for it by an environment variable (2026-12-22):
+//   SOUND_RECORD_TO=<port>   everything that reaches a destination is also recorded (a MediaRecorder on a stream
+//                            destination beside the real one: the same sum, Tidewater's soundscape and the arcade's)
+//                            and posted every four seconds to make/tape-receiver.mjs on that port, which writes
+//                            <its out>.webm. This is the game's actual output in the browser, for a person to
+//                            listen to and for measuring; it is not a render.
+//   SOUND_SET=<json>         written into the sound's section of the game's progress document before the player
+//                            starts (a returning player's saved settings: {"voiceOn":true,"narrator":"george"})
+//   SOUND_DURING=<list>      things done by a hand on the settings WHILE A LINE IS BEING READ, each as
+//                            <line number>:<what>, comma between: `1:narrator=naturalist` (the choice changed 0.4 s
+//                            into the first line), `2:mute` (the game muted 0.5 s into the second, unmuted 3.5 s
+//                            later), `3:off` (narration switched off 0.5 s into the third, on again 3 s later).
+//                            What was done and what the sound's gains read just after is kept in
+//                            window.__TW_HOOK.marks, which the run's record carries (`final.soundHook`).
 import base from './tidewater.mjs';
 
-const METER = () => {
-  const S = (window.__TW_SUM = { contexts: 0, rates: [], inputs: [], ready: false, now: null, failed: null });
+const METER = (recordTo) => {
+  const S = (window.__TW_SUM = { contexts: 0, rates: [], inputs: [], ready: false, now: null, failed: null, recorded: 0, recordFailed: null });
   const AC = window.AudioContext;
   window.AudioContext = new Proxy(AC, { construct(target, args) { const c = new target(...args); S.contexts++; S.rates.push(c.sampleRate); return c; } });
   const CODE = `
@@ -53,8 +68,19 @@ const METER = () => {
   const meterFor = (ctx) => {
     let m = meters.get(ctx);
     if (m) return m;
-    m = { node: null, waiting: [], used: 0 };
+    m = { node: null, waiting: [], used: 0, rec: null };
     meters.set(ctx, m);
+    if (recordTo) {
+      // the same sum the loudspeakers get, into a recorder: posted in numbered pieces, put in order by the receiver
+      try {
+        m.rec = ctx.createMediaStreamDestination();
+        const r = new MediaRecorder(m.rec.stream, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 256000 });
+        let seq = 0;
+        r.ondataavailable = (e) => { if (!e.data || !e.data.size) return; const n = seq++; fetch(`http://127.0.0.1:${recordTo}/audio?seq=${n}`, { method: 'POST', body: e.data }).then(() => { S.recorded++; }).catch((err) => { S.recordFailed = String(err); }); };
+        r.start(4000);
+        S.recorder = r;
+      } catch (e) { S.recordFailed = String(e); m.rec = null; }
+    }
     ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([CODE], { type: 'application/javascript' }))).then(() => {
       m.node = new AudioWorkletNode(ctx, 'tw-sum', { numberOfInputs: 8, numberOfOutputs: 0 });
       m.node.port.onmessage = (e) => {
@@ -78,20 +104,63 @@ const METER = () => {
     S.inputs.push({ get who() { return mine() ? 'arcade' : 'tidewater'; }, node: node.constructor.name });
     connect.call(node, m.node, 0, i);
   };
+  const record = (node, m) => { if (m.rec) { try { connect.call(node, m.rec); } catch (e) { S.recordFailed = String(e); } } };
   AudioNode.prototype.connect = function (dest, ...rest) {
     const r = connect.call(this, dest, ...rest);
-    try { if (dest instanceof AudioDestinationNode) { const m = meterFor(dest.context); if (m.node) tap(this, m); else m.waiting.push(this); } } catch (e) { S.failed = String(e); }
+    try { if (dest instanceof AudioDestinationNode) { const m = meterFor(dest.context); record(this, m); if (m.node) tap(this, m); else m.waiting.push(this); } } catch (e) { S.failed = String(e); }
     return r;
   };
 };
+
+/** a returning player's saved sound settings, and a hand on them while a line is being read */
+const HOOK = ({ set, during }) => {
+  const H = (window.__TW_HOOK = { marks: [], set: null, failed: null });
+  const at = () => Math.round(performance.now()) / 1000;
+  const sound = () => window.__TW_SOUND && window.__TW_SOUND.driver;
+  const gains = () => { const d = sound(); if (!d) return null; const g = (n) => Math.round(n.gain.value * 1000) / 1000; return { master: g(d.core.master), voice: g(d.core.bus.voice), music: g(d.core.bus.music), contextTime: Math.round(d.core.ctx.currentTime * 100) / 100 }; };
+  const voice = () => { const d = sound(); try { return d ? d.parts.voice.state() : null; } catch { return null; } };
+  const mark = (what, more = {}) => H.marks.push({ at: at(), what, ...more, voice: voice(), gains: gains() });
+  // the game's own progress document, written the way its settings sheet writes (in place), never saved to storage in
+  // a run that has noSave
+  const write = (v) => { const P = window.__ARCADE && window.__ARCADE.progress; if (!P) throw new Error('no progress document'); const s = P.section('sound', {}); Object.assign(s.data, v); try { s.save(); } catch { /* a run with noSave */ } };
+  try { if (set) { write(set); H.set = set; } } catch (e) { H.failed = String(e); }
+  const todo = new Map();
+  for (const item of during) { const [n, what] = item.split(':'); todo.set(Number(n), what); }
+  let lines = 0, was = false;
+  setInterval(() => {
+    const v = voice();
+    if (!v) return;
+    if (v.speaking && !was) {
+      lines++;
+      mark('a line begins', { line: lines });
+      const what = todo.get(lines);
+      try {
+        if (what && what.startsWith('narrator=')) setTimeout(() => { write({ narrator: what.slice(9) }); mark(`the narrator written as ${what.slice(9)}, 0.4 s into the line`, { line: lines }); setTimeout(() => mark('0.6 s after the narrator was written', { line: lines }), 600); }, 400);
+        else if (what === 'mute') setTimeout(() => { window.__app.audio.setMuted(true); mark('the game muted, 0.5 s into the line', { line: lines }); setTimeout(() => mark('0.15 s after the mute', { line: lines }), 150); setTimeout(() => { window.__app.audio.setMuted(false); mark('unmuted, 3.5 s later', { line: lines }); setTimeout(() => mark('0.5 s after the unmute', { line: lines }), 500); }, 3500); }, 500);
+        else if (what === 'off') setTimeout(() => { write({ voiceOn: false }); mark('narration switched off, 0.5 s into the line', { line: lines }); setTimeout(() => mark('0.5 s after narration was switched off', { line: lines }), 500); setTimeout(() => { write({ voiceOn: true }); mark('narration switched on again, 3 s later', { line: lines }); }, 3000); }, 500);
+      } catch (e) { H.failed = String(e); }
+    }
+    if (!v.speaking && was) mark('the line has ended', { line: lines });
+    was = v.speaking;
+  }, 40);
+};
+
+const recordTo = Number(process.env.SOUND_RECORD_TO || 0) || 0;
+const set = process.env.SOUND_SET ? JSON.parse(process.env.SOUND_SET) : null;
+const during = (process.env.SOUND_DURING || '').split(',').map((x) => x.trim()).filter(Boolean);
 
 export default {
   ...base,
   id: 'tidewater',
   label: 'Tidewater Dolphin (sound on, metered)',
-  url(b, flags = '') { return base.url(b, flags).replace('?noAudio&', '?'); },
+  // (the lab's adapter takes { save, audio } since 2026-12-21; an older one has ?noAudio in every URL)
+  url(b, flags = '', o = {}) { return base.url(b, flags, { ...o, audio: true }).replace('?noAudio&', '?'); },
   async begin(page) {
-    await page.evaluate(METER);
+    await page.evaluate(METER, recordTo);
+    if (set || during.length) await page.evaluate(HOOK, { set, during });
     await base.begin.call(this, page);
   },
+  // the hook's marks and the recorder's count go into the run's record with what the lab's adapter reads at the end
+  // (play.mjs keeps it as `final`)
+  finalSrc: `() => { const f = (${base.finalSrc})() || {}; f.soundHook = window.__TW_HOOK ? { set: window.__TW_HOOK.set, failed: window.__TW_HOOK.failed, marks: window.__TW_HOOK.marks } : null; f.soundRecorder = window.__TW_SUM ? { pieces: window.__TW_SUM.recorded, failed: window.__TW_SUM.recordFailed } : null; return f; }`,
 };
