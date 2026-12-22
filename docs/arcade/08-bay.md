@@ -386,6 +386,8 @@ persona with a 220 ms reaction; "body" is a synthetic player through the real bo
 | `bay08-a8ac861-block-capstone` | the same, waiting for the stone (19 s) | PASS: never higher than 3.3 m over the floor inside its plan (underside 5.2 m) |
 | `bay08-3d01b88-block-crown` | climb under the arch | **FAIL** the same way (8.4 m over the floor) |
 | `bay08-a8ac861-block-crown` | the same, waiting for the stone (18 s) | PASS: never higher than 2.6 m over the floor inside its plan (underside 3.7 m), never inside stone |
+| `bay08-a8ac861-route-keys` (captured), `-route-reverse`, `-route-bottom`, `-route-fast`, `-block-stack`, `-moanara-route` | the routes again at the final build, each waiting 13 to 19 s for the stone | PASS: 97 s; in reverse 102 s; along the bottom 101 s, to 19.5 m; at the burst's pace 69 s; the stack held 12.7 s; Moanara 118 s, to 22.0 m |
+| `bay08-18e5704-route-moonlit` (captured) | `bay-route-keys` by moonlight with the living light made faint | PASS: 99 s, to 18.0 m |
 | `bay08-3d01b88-monarch` | 05's own `bird-route.mjs monarch`, a breezy moonlit night | **FAIL** at "it flies down to the flowers" and at "home" (see "Flowers") |
 | `bay08-a8ac861-monarch-calm` | 05's own `bird-route.mjs monarch`, a calm day (`bayMood=noon`) | PASS, 27 of 27: down to one of 08's flowers in 16 s, settled feet first on the plant it flew at, off again, home on the same side of the rail |
 
@@ -397,6 +399,19 @@ On the Mac, in the trial merge (`trial-bay-mac`):
   4.5 s after the tier fell.
 - 19's volumes whole 24.9 s after Start at 60 frames a second (73 jobs, 4.0 s of building).
 
+**The same day twice** (`bay-dump.mjs --flags=date=…` in the merged game on the box, `bay08-18e5704-day-*`):
+2026-12-24 twice: the same to every figure (clear, 13.0 h, swell 0.48, Tidewater's "Breezy", the
+humpback offshore, the boat at 68, 804). 2026-12-26: clear, 13.0 h, swell 0.38, the boat at 62, 864.
+2027-01-02, the first weekend of the month: haze, 8.6 h, **the humpback inshore**. Node says the same
+boat for the same dates from the same clock (`life.ts`).
+
+**The switches** (08 alone on the box, `bay08-18e5704-original` and `-noarcade`; no page error in
+either): with `?original` all fourteen categories start off and none of 08's plants is told to the
+vegetation (70 heliconias and 16 birds of paradise, as Tidewater scattered them); with `?noArcade`
+there are exactly the Checkpoint 10 app's eight categories with their own counts, none of 08's exists,
+and there is no arcade state at all. The swim simulation is not touched by any file of 08's, and its
+replay checks in `test/unit.ts` and `test/controls.ts` pass unchanged.
+
 What the merged page says of itself (`bay-dump.mjs`, `bay08-a8ac861-trial-dump`): no page error, no
 warning; three terns patrolling; eight frigatebirds in four plumes; the humpback offshore (not her
 weekend); no boat today, and Node says the same of 2026-12-21 from the same clock; 370 perches; the
@@ -407,12 +422,17 @@ butterfly's home as above.
 | What | Where | Seen |
 |---|---|---|
 | Before: the Keel build, 25 cameras at three hours | `bay08-baseline-keel-20261221a` | The bay as it was |
-| After, the same cameras | `bay08-after-78d262c-20261221a` | The stack reads from below the lighthouse and from the float; the bridge behind its kelp; the roof stone over the aisle; the figure in the weed |
+| After, the same cameras, early in the build | `bay08-after-78d262c-20261221a` | The stack reads from below the lighthouse and from the float; the first bridge and roof stone |
+| After, the same cameras, at the final build | `bay08-18e5704-after` (pairs with the baseline in the run record's `evidence/16` and `17`) | The stack on the horizon from the float, beside the east head and from 400 m out; the bridge behind its kelp where there was open blue; the arch from inside; the roof stone on its columns; a column drum in the garden |
 | Four moods, 19 cameras, above and below water | `bay08-moods-c37178c-a` | Each readable under water; overcast flat and quiet; the long swell |
 | The moonlit night, three settings | `bay08-moon-2493915-a`, `-b`, `-c` | At 3.2 times the moon the roof stone was black from under water, at 11 the sea's glitter was white: eight |
 | Lights, markers and flowers by day and night at the final build | `bay08-3d01b88-lights` (the build is `a8ac861`) | The lamp lit from its own water, from across the bay and from the far buoy; lanterns on the pier and the five buoys; markers thin and pale by day, dim by night; the keeper's flowers below the rail |
 | The five ending views in five moods, above and below | `bay08-3d01b88-endings` (the build is `a8ac861`) | Each a view worth stopping for at its hours; at night the lamp, the lanterns and the far buoy's light |
 | The route, recorded, in both worlds | `…-route-moonlit/contact.jpg`, `…-moanara-route/contact.jpg` | The place cards come up at the stack, the bridge, the temple, the garden. **This "moonlit" recording was an over-exposed evening**: the fault found by looking at it and mended (see "Limits") |
+| The merged game in four moods, 25 cameras | `bay08-18e5704-trial-moods` | Each mood at its own hour (12.6, 17.4, 12.2, 21.6) with 02 present; the stack on the horizon from the float in every one. By moonlight the bridge behind its kelp and the roof stone are hard to make out in a still |
+| The route by moonlight again | `bay08-18e5704-route-moonlit/contact.jpg` | The living light a faint trail of sparks; the columns and the temple readable at 18 m in motion |
+| The animals, on a day with a boat (2026-12-22 by the game's date) | `bay08-18e5704-life`, `-life-inshore` | The boat a speck from the far buoy and a small hull from 55 m; the humpback's shape offshore and, by flag, inshore; the shoal as streaks (it flees the free camera). The terns are too small to see in these |
+| The animals a minute in, and the frigatebirds | `bay08-0f66dbd-minute-in` (the page's own account), `bay08-77c079f-frigates` | By the page: three terns, eight plunges in 82 s, each published once where it happened; eight frigatebirds in four plumes rising 2.8 to 4.1 m/s at noon; the boat out; the fish following the swimmer. In the pictures a frigatebird is one dark speck 200 m up from the water: a sign to something flying at its height, hardly one from the sea. The boat from 55 m is a small hull with a mast |
 | The pod | `08-bay/.local/pod/mac-b/pod-alongside.jpg` | One dolphin on each bow, in the picture (the first placing had them at its edges) |
 | 05's route, the butterfly | `bay08-3d01b88-monarch` | Day on the rail and night two seconds after leaving it: the fault found and mended |
 
