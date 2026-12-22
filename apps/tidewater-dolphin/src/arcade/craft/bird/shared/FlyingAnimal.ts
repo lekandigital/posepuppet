@@ -52,7 +52,7 @@ export interface AnimalHost {
   cameraWaterHeight?: number;
   qs: URLSearchParams;
   /** the scenery additions (the lighthouse is one of them): read, never changed */
-  additions?: { enabled?: Record<string, boolean>; manifest(): { records?: unknown[] } | unknown[] };
+  additions?: { enabled?: Record<string, boolean>; manifest(): { records?: unknown[] } | unknown[]; /** 08's flowering plants that are in the page and switched on now (absent in a build without them) */ flowers?(): { heliconias: unknown[]; strelitzias: unknown[] } };
 }
 
 export interface Home { x: number; y: number; z: number; psi: number; on: Surface; plant?: string }
@@ -233,6 +233,7 @@ export abstract class FlyingAnimal implements Craft {
       if (K.action('home', true)) { this.toHome(); this.cam.reset(); }
       this.pointing(dt, it, P);
       this.air.sample(this.s.x, this.s.y, this.s.z, this.t, this.airNow);
+      this.shapeAir(dt);
       this.step(dt, ctx, it);
       this.tell(dt, it);
     } else if (!this.aboard) this.idle(dt);
@@ -277,7 +278,7 @@ export abstract class FlyingAnimal implements Craft {
     }
     if (aimOn) {
       A.idle += dt;
-      const st = steerToAim(this.species, this.s, A, dt);
+      const st = steerToAim(this.species, this.s, A, dt, this.drift());
       if (K.action('turnLeft') || K.action('turnRight')) A.yaw = this.s.psi; else it.turn = st.turn;
       if (K.action('noseUp') || K.action('noseDown')) A.pitch = Math.max(-0.5, Math.min(0.5, A.gamma)); else it.pitch = st.pitch;
     }
@@ -286,7 +287,11 @@ export abstract class FlyingAnimal implements Craft {
   /** may the aim steer it now? (in the air; a species may add its own launch) */
   protected steerable(): boolean { return this.mode === 'air'; }
   /** how its turn and nose keys come on (nothing: at once, all or nothing) */
-  protected keyRamp(): { keyRampOn?: number; keyRampOff?: number } { return {}; }
+  protected keyRamp(): { keyRampOn?: number; keyRampOff?: number; keyNoseUp?: number } { return {}; }
+  /** the sample of the shared air just taken (`airNow`), made what this animal meets (nothing: as the shared air has it) */
+  protected shapeAir(_dt: number): void { /* the shared air as it is */ }
+  /** the air's movement over the ground that this animal holds its track against under Mouse Aim (none: it holds its heading) */
+  protected drift(): { x: number; z: number } | null { return null; }
 
   /** the species' own state machine for one frame aboard */
   protected abstract step(dt: number, ctx: CraftContext, it: Intent): void;

@@ -25,7 +25,9 @@ import type { CamSpec } from '../shared/camera';
 import type { RestState } from '../shared/events';
 import { FlyingAnimal, type AnimalHost, type Home, type Model } from '../shared/FlyingAnimal';
 import type { Perch, Perches } from './flowers';
-import { axisOf, insideTower, type Placed } from './lighthouse';
+import { axisOf, insideTower, towerShadow, type Placed } from './lighthouse';
+import { manner } from './manner';
+import { bankLee, nearGround } from './nearAir';
 import type { Plants } from './plants';
 import { MONARCH } from './species';
 
@@ -64,6 +66,10 @@ export const CLEAR_M = 1.6;
 /** the view's change from rest to flight and back (its height over the animal, how far ahead it looks: 22 degrees of
  *  tilt on the lighthouse's rail) is made as a spring of this period: about two seconds, from still to still, never faster than 35 degrees a second */
 export const POSE_EASE_S = 0.4;
+/** a breeze over this carries a monarch whatever it does (it flies 4.8 m/s level): the read-out says so, m/s */
+export const STRONG_BREEZE = 4.6;
+/** how much of the full nose-up the W key gives the butterfly */
+export const KEY_NOSE_UP = 0.55;
 /** how far above and below where its camera takes it to be the monarch may get before the camera is drawn after it,
  *  as shares of the camera's distance: what keeps it in its own picture. (Without them it was out of the picture for
  *  43 % of a flight by keys and 65 % of one by body, 2026-12-20: the view from 0.36 m shows 0.2 m above and below, and
@@ -144,12 +150,28 @@ export class ButterflyCraft extends FlyingAnimal {
     super.toHome();
   }
 
-  /** what keeps the wind off it: the lee of a single plant, and the canopy it is flying in (the two together) */
+  /** what keeps the wind off it: the lee of a single plant, the canopy it is flying in, the lee of a bank or a knoll
+   *  close upwind, and the lighthouse's own wind shadow (all together; the last two are butterfly/nearAir.ts and
+   *  lighthouse.ts: 2026-12-22) */
   protected shelterAt(x: number, y: number, z: number, wx: number, wz: number): number {
     if (!this.plants) return 0;
     const lee = this.plants.shelter(x, y, z, wx, wz), can = this.plants.canopy(x, z, y - Math.max(this.ground(x, z), 0));
-    return 1 - (1 - lee) * (1 - can);
+    const bank = bankLee(this.groundAt, x, y, z, -wx, -wz);
+    const tower = this.lighthouse ? towerShadow(this.lighthouse, x, y, z, wx, wz) : 0;
+    return 1 - (1 - lee) * (1 - can) * (1 - bank) * (1 - tower);
   }
+  private readonly groundAt = (x: number, z: number): number => this.ground(x, z);
+
+  /** the shared air made what an insect near the ground meets (nearAir.ts), and the breeze it holds its track against */
+  protected shapeAir(dt: number): void {
+    const s = this.s, a = this.airNow;
+    nearGround(a, this.groundAt, s.x, s.y, s.z, this.wind, this.species.slopeScaleM);
+    // (the wind it corrects for is the wind of the last half second: it does not chase every lump)
+    const k = 1 - Math.exp(-dt / 0.5);
+    this.driftS.x += (a.x - this.driftS.x) * k; this.driftS.z += (a.z - this.driftS.z) * k;
+  }
+  private readonly driftS = { x: 0, z: 0 };
+  protected drift(): { x: number; z: number } | null { return this.driftS; }
   protected shadeAt(x: number, y: number, z: number): number { return this.plants ? this.plants.shade(x, y, z) : 0; }
 
   protected atHome(): void {
@@ -194,12 +216,25 @@ export class ButterflyCraft extends FlyingAnimal {
     this.s.vigor = 0.55 + 0.45 * smooth(22, 31, this.warmth);
   }
 
+  /** asked every couple of seconds, aboard or not: have the plants changed? (the module answers; true = they have) */
+  lookAgain: (() => boolean) | null = null;
+  private lookT = 0;
+  /** the perches were made again: a flower it is sitting on that is gone is no perch (it flutters up); a home that moved is gone to */
+  private plantsChanged(): void {
+    if (this.mode !== 'perched' && this.mode !== 'home') return;
+    const p = this.perch;
+    if (!p || p.on === 'ground' || this.perches.has(p)) return;
+    if (this.mode === 'home' || !this.aboard) { this.toHome(); return; }
+    this.takeoff({ ...this.intent, strength: 0.8 });
+  }
+
   protected idle(dt: number): void {
     // (where it lives can change while nobody is it: the scenery is placed after the craft are made, and the
     // headland can be switched off. Looked at every couple of seconds; a change sends it to its new home)
     this.homeLookT -= dt;
-    if (this.homeLookT <= 0 && this.findHome) { this.homeLookT = 2; if (this.findHome().perch !== this.homePerch) this.toHome(); }
+    if (this.homeLookT <= 0 && this.findHome) { this.homeLookT = 2; if (this.lookAgain && this.lookAgain()) this.plantsChanged(); if (this.findHome().perch !== this.homePerch) this.toHome(); }
     this.air.sample(this.s.x, this.s.y, this.s.z, this.t, this.airNow);
+    this.shapeAir(dt);
     this.warm(dt);
     // nobody aboard: it opens its wings to the sun now and then
     const open = this.airNow.sun > 0.3 && Math.sin(this.t * 0.21 + 1.3) > 0.25 ? 1 : 0;
@@ -212,6 +247,8 @@ export class ButterflyCraft extends FlyingAnimal {
     const s = this.s, sp = this.species;
     this.warm(dt);
     this.wetCool -= dt;
+    this.lookT -= dt;
+    if (this.lookT <= 0) { this.lookT = 2; if (this.lookAgain && this.lookAgain()) this.plantsChanged(); }
     switch (this.mode) {
       case 'home':
       case 'perched': {
@@ -234,7 +271,7 @@ export class ButterflyCraft extends FlyingAnimal {
       }
       case 'air': {
         this.aloftT += dt;
-        it = this.steady(this.launching(it), dt);
+        it = manner(this.steady(this.launching(it), dt), s);
         flightStep(sp, s, it, this.airNow, dt, this.rand);
         this.keepOutOfTower();
         const surf = this.surface(s.x, s.z), h = s.y - surf.h;
@@ -424,7 +461,9 @@ export class ButterflyCraft extends FlyingAnimal {
   }
 
   /** its turn and nose keys come on over an eighth of a second: a tap is a small correction, not a lurch */
-  protected keyRamp(): { keyRampOn: number; keyRampOff: number } { return { keyRampOn: 8, keyRampOff: 12 }; }
+  /** …and W, held, is a little over half of all the nose-up there is: it climbs as it flies (3.3 m/s ahead, 1.3 up),
+   *  where all of it stands it on its tail at walking pace and any breeze takes it (2026-12-22) */
+  protected keyRamp(): { keyRampOn: number; keyRampOff: number; keyNoseUp: number } { return { keyRampOn: 8, keyRampOff: 12, keyNoseUp: KEY_NOSE_UP }; }
 
   // ------------------------------------------------------------------ words
 
@@ -438,7 +477,7 @@ export class ButterflyCraft extends FlyingAnimal {
       { move: 'Arms wide while it sits', does: 'Open the wings to the sun. A warm butterfly flies better.' },
       { move: 'Both arms straight up, held, at rest', does: 'Leave it.' },
       { move: 'Mouse (click the picture)', does: 'Mouse Aim: point where to go. The view follows your hand and it turns to it as fast as a butterfly can. The left button beats. Esc lets the pointer go.' },
-      { move: 'Keys', does: 'Space burst of beats / lift off (held: it flies level) · A D turn · W S climb / dip · Q settle, close the wings · Shift open the wings at rest · V view · hold C to look round · hold X to look back · R home · Backspace leave' },
+      { move: 'Keys', does: 'Space burst of beats / lift off (held: it flies level) · A D turn · W climb · S down: a tap dips, held it stoops with its wings half in · Q settle, close the wings · Shift open the wings at rest · V view · hold C to look round · hold X to look back · R home · Backspace leave' },
     ] };
   }
 
@@ -461,7 +500,9 @@ export class ButterflyCraft extends FlyingAnimal {
     const rows: string[][] = [['Warmth', `${Math.round(this.warmth)} °C`]];
     if (this.mode === 'air') {
       rows.unshift(['Height', `${this.agl() < 10 ? this.agl().toFixed(1) : Math.round(this.agl())} m`], ['Airspeed', `${s.airspeed.toFixed(1)} m/s`]);
-      rows.push(['Breeze', `${Math.hypot(this.airNow.x, this.airNow.z).toFixed(1)} m/s${this.airNow.shelter > 0.3 ? ' (sheltered)' : ''}`]);
+      // (information, not a task: a breeze over its own speed carries it, and where to find slack air)
+      const breeze = Math.hypot(this.airNow.x, this.airNow.z);
+      rows.push(['Breeze', `${breeze.toFixed(1)} m/s${this.airNow.shelter > 0.3 ? ' (sheltered)' : breeze > STRONG_BREEZE ? ' · stronger than you: slack low down and behind things' : ''}`]);
       // what it is flying at, when it is near enough to settle on (information: nothing is asked)
       const aim = this.perches.aimed(s.x, s.y, s.z, Math.sin(s.psi), Math.cos(s.psi));
       if (aim) rows.push(['Flower', `${aim.perch.plant}, ${aim.dist.toFixed(1)} m`]);

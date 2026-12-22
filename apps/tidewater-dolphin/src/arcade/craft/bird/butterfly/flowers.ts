@@ -135,14 +135,33 @@ export class Perches {
   private readonly cell = 4;
   private readonly grid = new Map<string, number[]>();
 
-  constructor(heliconias: PlantRecord[], strelitzias: PlantRecord[]) {
+  constructor(heliconias: PlantRecord[], strelitzias: PlantRecord[]) { this.rebuild(heliconias, strelitzias); }
+
+  /** how many plants it was last made from */
+  plants = 0;
+
+  /**
+   * Made again from the plants that are there now (the same array is kept: what holds `all` sees the new perches).
+   * A plant that has gone takes its perches with it; one that has come has its own.
+   */
+  rebuild(heliconias: PlantRecord[], strelitzias: PlantRecord[]): void {
     const H = heliconiaPerches(), S = strelitziaPerches();
+    this.all.length = 0; this.grid.clear();
     heliconias.forEach((r, i) => placePerches(H, r, 'heliconia', i, this.all));
     strelitzias.forEach((r, i) => placePerches(S, r, 'bird of paradise', i, this.all));
     this.all.forEach((p, i) => {
       const k = `${Math.floor(p.x / this.cell)},${Math.floor(p.z / this.cell)}`;
       const a = this.grid.get(k); if (a) a.push(i); else this.grid.set(k, [i]);
     });
+    this.plants = heliconias.length + strelitzias.length;
+  }
+
+  /** is there a perch (a flower's or one of the extras) where this one is? (a perch held from before the plants changed) */
+  has(p: { x: number; y: number; z: number }): boolean {
+    const near = (q: Perch) => Math.abs(q.x - p.x) < 0.02 && Math.abs(q.y - p.y) < 0.02 && Math.abs(q.z - p.z) < 0.02;
+    if (this.extras.some(near)) return true;
+    const a = this.grid.get(`${Math.floor(p.x / this.cell)},${Math.floor(p.z / this.cell)}`);
+    return !!a && a.some((k) => near(this.all[k]));
   }
 
   /**

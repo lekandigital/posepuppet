@@ -68,9 +68,14 @@ interface Plant { x: number; z: number; y: number; r: number; h: number; stop: n
 export class Plants {
   private readonly cell = 8;
   private readonly grid = new Map<string, Plant[]>();
+  private readonly covers = new Map<string, { c: number; h: number }>();
   count = 0;
 
-  constructor(records: Record<string, PlantRecord[]> | null | undefined) {
+  constructor(records: Record<string, PlantRecord[]> | null | undefined) { this.replace(records); }
+
+  /** made again from the plants that are there now (some were switched off, or on) */
+  replace(records: Record<string, PlantRecord[]> | null | undefined): void {
+    this.grid.clear(); this.covers.clear(); this.count = 0;
     if (!records) return;
     for (const [name, k] of Object.entries(KINDS)) for (const r of records[name] ?? []) {
       const s = r.s || 1;
@@ -110,8 +115,6 @@ export class Plants {
     });
     return 1 - pass;
   }
-
-  private readonly covers = new Map<string, { c: number; h: number }>();
 
   /**
    * The canopy round a point: how much of the ground within twelve metres is under plants or buildings

@@ -37,6 +37,9 @@ export interface ReadOptions {
   /** how fast a turn or nose key comes on and goes off, per second (absent or 0: at once, all or nothing). With these
    *  a tap is a small correction and a held key is the whole of it a moment later */
   keyRampOn?: number; keyRampOff?: number;
+  /** how much of the full nose-up a held key gives (absent: all of it). The butterfly's: with the key held it
+   *  climbs as it flies (a little over half), where all of it stands it on its tail at walking pace */
+  keyNoseUp?: number;
 }
 
 const FLIGHT_KEYS = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'];
@@ -118,7 +121,7 @@ export class IntentReader {
       const kp = (keys.down('KeyW') || keys.down('ArrowUp') ? 1 : 0) - (keys.down('KeyS') || keys.down('ArrowDown') ? 1 : 0);
       this.keyTurn = ramp(this.keyTurn, kt, o.keyRampOn, o.keyRampOff, dt);
       this.keyPitch = ramp(this.keyPitch, kp, o.keyRampOn, o.keyRampOff, dt);
-      c.turn = this.keyTurn; c.pitch = this.keyPitch;
+      c.turn = this.keyTurn; c.pitch = this.keyPitch > 0 ? this.keyPitch * (o.keyNoseUp ?? 1) : this.keyPitch;
       c.fold = keys.down('KeyQ');
       c.spread = c.fold ? 0 : 1;
       const shift = keys.down('ShiftLeft') || keys.down('ShiftRight');

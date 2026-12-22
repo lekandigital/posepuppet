@@ -140,3 +140,74 @@ export function insideTower(p: Placed, x: number, y: number, z: number): number 
   const wall = up < RAIL.deckY ? 3.95 - (3.95 - 2.6) * (up / RAIL.deckY) : ly < 16.4 ? RAIL.glassR + 0.08 : ly < 17.5 ? RAIL.eaveR + 0.08 : (RAIL.eaveR + 0.08) * Math.max(0, (19 - ly) / 1.5);
   return r < wall ? (wall - r) * p.s : 0;
 }
+
+// ------------------------------------------------------------------ the wind round it
+
+/** The keeper's house, as a drum in the model's frame: where its middle is, how wide, how tall (read off the model's
+ *  bounds: the house lies toward +x of the tower, its roof six metres under the rail). For the wind only. */
+const HOUSE = { x: 3.3, z: 0, r: 3.6, top: 8.0 };
+
+/** how wide the tower is at a height (the same stone the flight is kept out of): metres from its axis, 0 above its cap */
+function girth(ly: number): number {
+  if (ly > 19 || ly < -FOOT_M) return 0;
+  const up = Math.max(ly, 0);
+  if (up < RAIL.deckY - 0.4) return 3.95 - (3.95 - 2.6) * (up / RAIL.deckY);
+  if (ly < RAIL.y + 0.3) return RAIL.deckR;                     // the gallery: its deck, its posts and its rail
+  if (ly < 16.4) return RAIL.glassR + 0.08;
+  if (ly < 17.5) return RAIL.eaveR + 0.08;
+  return (RAIL.eaveR + 0.08) * Math.max(0, (19 - ly) / 1.5);
+}
+
+/**
+ * How much of the wind one upright drum keeps off a point (0..1), in its own plan: `along` metres downwind of its axis,
+ * `across` metres to one side, `R` its radius there.
+ *   behind it    a wake: nearly still against its lee side, a little over four tenths of the wind lost three widths
+ *                back, a quarter at six, a sixth at ten (the mean wake of a bluff cylinder), widening slowly
+ *   before it    the air piles up against the windward face: still at the wall, half speed 0.4 of a radius out
+ *                (flow round a cylinder, along the line that meets it square)
+ * What is left out, said plainly: the air QUICKENS round the two sides of a cylinder, by a third or more close in.
+ * It is not modelled: on those sides this gives the open wind and no more.
+ */
+export function drumShadow(along: number, across: number, R: number): number {
+  if (R <= 0) return 0;
+  const r = Math.hypot(along, across);
+  if (r < R) return 0.92;
+  if (along > 0) {
+    const b = R * (1 + 0.3 * Math.sqrt(along / (2 * R)));
+    const lost = 0.92 / (1 + Math.max(along - R, 0) / (4.4 * R));
+    return lost * Math.exp(-(across * across) / (b * b));
+  }
+  const b = 0.8 * R;
+  return ((R * R) / (r * r)) * Math.exp(-(across * across) / (b * b));
+}
+
+/**
+ * The lighthouse's wind shadow: how much of the wind it keeps off a point (0..1). (wx, wz): the way the wind blows,
+ * a unit vector. The tower and the keeper's house, each a drum as wide as it is at that height; near the top of
+ * either the air comes down over it and the shadow is shorter.
+ *
+ * Why it is here at all: nothing in the game's air knew the lighthouse was there. A monarch that lives on its rail
+ * met the whole breeze on every side of it, and the one sheltered way back up to that rail in a breeze (its lee
+ * side, as any small flier uses a building) did not exist. Butterfly-sized and the butterfly's own: the shared
+ * air (core/air.ts) and the other animals do not read it. [modelled: the mean wake of a bluff body; the sizes are
+ * the usual ones for a cylinder, not measured for this tower]
+ */
+export function towerShadow(p: Placed, x: number, y: number, z: number, wx: number, wz: number): number {
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+  const dx = (x - p.x) / p.s, dz = (z - p.z) / p.s, ly = (y - p.y) / p.s;
+  if (ly > 19.5 || ly < -FOOT_M) return 0;
+  // into the model's frame: the point, and the wind's direction
+  const lx = dx * c - dz * s, lz = dx * s + dz * c;
+  const ux = wx * c - wz * s, uz = wx * s + wz * c;
+  const shadow = (cx: number, cz: number, R: number, top: number): number => {
+    if (R <= 0) return 0;
+    const ex = lx - cx, ez = lz - cz;
+    const along = ex * ux + ez * uz, across = ex * -uz + ez * ux;
+    // (within a width and a half of its top the wake is fed from above: shorter, weaker)
+    const head = Math.min(1, Math.max(0, (top - ly) / (1.5 * R)));
+    return drumShadow(along, across, R) * (0.35 + 0.65 * head);
+  };
+  const tower = shadow(RAIL.axisX, RAIL.axisZ, girth(ly), 19);
+  const house = ly < HOUSE.top ? shadow(HOUSE.x, HOUSE.z, HOUSE.r, HOUSE.top) : 0;
+  return 1 - (1 - tower) * (1 - house);
+}

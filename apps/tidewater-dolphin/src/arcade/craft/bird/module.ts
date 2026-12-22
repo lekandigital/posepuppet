@@ -71,11 +71,30 @@ async function makeButterfly(world: CraftWorld): Promise<ButterflyCraft> {
   const host = world.app as AnimalHost;
   const g = (x: number, z: number) => host.terrainData.heightAt(x, z);
   const rec = host.vegetation?.records ?? {};
-  const perches = new Perches(rec.heliconias ?? [], rec.strelitzias ?? []);
+  // The flowers. Tidewater's own are the vegetation's records. 08's (the keeper's flowers, the lee bed, the stand) are
+  // appended to those same lists when the scenery is built, marked `bay`, IF their category started switched on; and
+  // the scenery says which of them are in the page and on at this moment (`additions.flowers()`: 08's request of
+  // 2026-12-21). So: Tidewater's own from the records, 08's from what the scenery says now, and where a build has no
+  // `flowers()` (05 alone, or an older 08) the appended ones as they stand. Looked at again every couple of seconds
+  // (`lookAgain`): a category switched off in the Play tab takes its perches and its shelter with it, at once.
+  type Rec = { x: number; y: number; z: number; s: number; yaw: number; bay?: boolean };
+  const own = (list: unknown): Rec[] => ((list as Rec[] | undefined) ?? []).filter((p) => !p.bay);
+  const appended = (list: unknown): Rec[] => ((list as Rec[] | undefined) ?? []).filter((p) => !!p.bay);
+  const bayFlowers = (): { heliconias: Rec[]; strelitzias: Rec[] } => {
+    const f = typeof host.additions?.flowers === 'function' ? host.additions.flowers() : null;
+    return f ? { heliconias: f.heliconias as Rec[], strelitzias: f.strelitzias as Rec[] } : { heliconias: appended(rec.heliconias), strelitzias: appended(rec.strelitzias) };
+  };
+  const flowersNow = (): { heliconias: Rec[]; strelitzias: Rec[]; key: string } => {
+    const b = bayFlowers(), sum = (l: Rec[]) => l.reduce((a, p) => a + p.x * 3 + p.z, 0).toFixed(2);
+    return { heliconias: [...own(rec.heliconias), ...b.heliconias], strelitzias: [...own(rec.strelitzias), ...b.strelitzias], key: `${b.heliconias.length}:${b.strelitzias.length}:${sum(b.heliconias)}:${sum(b.strelitzias)}` };
+  };
+  let flowers = flowersNow();
+  const perches = new Perches(flowers.heliconias, flowers.strelitzias);
   // (the village's buildings keep the wind off as well: its footprints, as the plant scatter knows them)
   const site = host.vegetation?.site as unknown as { footprints?: { x: number; z: number; r: number }[] } | undefined;
   const houses = (site?.footprints ?? []).map((f) => ({ x: f.x, y: g(f.x, f.z), z: f.z, s: f.r }));
-  const plants = new Plants({ ...(rec as Record<string, never>), houses } as never);
+  const plantRecords = () => ({ ...(rec as Record<string, never>), heliconias: flowers.heliconias, strelitzias: flowers.strelitzias, houses }) as never;
+  const plants = new Plants(plantRecords());
   const village = WORLD.village.center as { x: number; z: number };
   // its home: the flower with the most flowers round it, near the village
   const patch = findPatch(perches.all, village, { maxR: 170, patch: 12 });
@@ -97,6 +116,15 @@ async function makeButterfly(world: CraftWorld): Promise<ButterflyCraft> {
   const look = MODELS.monarch;
   const model = await FlyingAnimal.loadModel(`${world.baseUrl}${look.file}`, look.scale);
   const c = new ButterflyCraft('butterfly', model, host, home, perches, plants, look, findHome);
+  c.lookAgain = () => {
+    const now = flowersNow();
+    if (now.key === flowers.key) return false;
+    flowers = now;
+    perches.rebuild(now.heliconias, now.strelitzias);
+    plants.replace(plantRecords());
+    at = null; // (the side of the rail is chosen by the nearest flower: asked again)
+    return true;
+  };
   c.thermals.push(...thermalsOf(host));
   finish(world, c);
   return c;

@@ -64,6 +64,18 @@ export function aimLaw(sp: Species): { fullTurn: number; lean: number; learn: nu
     : { fullTurn: 0.7, lean: 2.4, learn: 0.8, forget: 6 };
 }
 
+/** the most it heads off the aim to hold its track against a wind across it, rad (60 degrees) */
+export const CRAB_MAX = Math.PI / 3;
+
+/** how far to the left of the aim it must head for its track over the ground to lie along the aim, rad */
+export function crabFor(s: Flight, yaw: number, drift?: { x: number; z: number } | null): number {
+  if (!drift) return 0;
+  // the wind's part across the aim, to the right of it (the right of a heading ψ is (−cos ψ, sin ψ))
+  const across = drift.x * -Math.cos(yaw) + drift.z * Math.sin(yaw);
+  const va = Math.max(Math.hypot(s.vx - drift.x, s.vz - drift.z), 1.5);
+  return clamp(Math.asin(clamp(across / va, -1, 1)), -CRAB_MAX, CRAB_MAX);
+}
+
 /**
  * What the animal asks of its own wings to bring its path to the aim: `turn` (+ = to the right) and `pitch` (+ = nose
  * up), each −1..1 and never more. `dt` smooths the slope it measures and paces what it learns.
@@ -72,9 +84,13 @@ export function aimLaw(sp: Species): { fullTurn: number; lean: number; learn: nu
  *           animal with its wings working ends on the slope the aim has; one without the power for it (a glider aimed
  *           at the horizon) ends with its nose as high as its kind allows, and no higher, sinking below the aim
  */
-export function steerToAim(sp: Species, s: Flight, a: Aim, dt: number): { turn: number; pitch: number } {
+export function steerToAim(sp: Species, s: Flight, a: Aim, dt: number, drift?: { x: number; z: number } | null): { turn: number; pitch: number } {
   const L = aimLaw(sp);
-  const e = wrapPi(a.yaw - s.psi); // + = the aim is to the left
+  // `drift`: the air's own movement over the ground where it is (given by an animal that holds its TRACK on the aim:
+  // the butterfly). It heads far enough into the wind across the aim that where it GOES is where the aim points, as
+  // insects flying near the ground do (by the ground moving under them: Srygley and Dudley 2008); a wind across it
+  // that is most of its own speed it can only partly hold, and it is carried.
+  const e = wrapPi(a.yaw + crabFor(s, a.yaw, drift) - s.psi); // + = where it should head is to the left
   const turn = clamp(-e / L.fullTurn, -1, 1);
   const vh = Math.hypot(s.vx, s.vz);
   const g = vh > 0.3 ? Math.atan2(s.vy, vh) : 0;
