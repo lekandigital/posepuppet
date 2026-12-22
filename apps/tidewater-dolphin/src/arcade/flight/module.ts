@@ -223,6 +223,9 @@ export default defineModule({
       fan: 0.5, fanMore: 0.5,
       /** (the harness only) a touch that is not there, for looking at what is drawn of one: its push in weights (0: none) */
       force: 0,
+      /** a wreck in the sea: the splash of it. Drops for each m/s she had (and no more than `splashMost` in all), how hard they
+       *  are thrown up and outward, m/s, how long they live, s, their size, m, and the share of her speed the splash keeps */
+      splashPer: 25, splashMost: 2400, splashUp: 9, splashOut: 5, splashLife: 1.5, splashDrop: 0.09, splashCarry: 0.1,
       /** the wake: the speed the ocean's own wake simulation is TOLD (never hers), and its strength, foam, pressure and wash as
        *  shares of the fleet's own; seconds a wake is left on the water. Set by looking (the Mac, 2026-12-21, a forced touch seen
        *  from 22 m up): at a boat's own figures nothing was left on the water at all (she is over each patch of it for an eighth
@@ -237,7 +240,7 @@ export default defineModule({
       /** how far ahead of the touch the simulation's boat is put, m (see wakeFor) */
       wakeAhead: 6,
     };
-    const skimFx = { owed: [0, 0, 0], turn: 0, alive: 0, x: 0, y: 0, z: 0, source: false, said: false, wake: 0, fx: null as number | null, fz: null as number | null, drops: 0, fed: 0 };
+    const skimFx = { owed: [0, 0, 0], turn: 0, alive: 0, x: 0, y: 0, z: 0, source: false, said: false, wake: 0, fx: null as number | null, fz: null as number | null, drops: 0, fed: 0, splashes: 0 };
     /** how much of a touch a trail's last frame was, 0..1: by the water's push, or by how far under she was */
     const touchOf = (t: { on: boolean; load: number; depth: number }): number => (t.on ? Math.sqrt(clamp(Math.max(t.load / fx.full, t.depth / fx.deep), 0, 1)) : 0);
     /** (the harness only) the aircraft in hand feels no wind: a pass flown twice is then the same pass */
@@ -289,9 +292,41 @@ export default defineModule({
       // (a hull with wing-tip floats: one point under each, so that a float is met by the water that is under it)
       for (let i = 0; i < tips; i++) { const tp = f.skim.hull.points[f.skim.hull.points.length - 2 + i], a = tp.z + vh * lead; query.setPoint(qSlot + near + i, s.x + hx * a + hz * tp.x, s.z + hz * a - hx * tp.x); }
     };
+    /** A wreck in the sea, at the frame it happens: the splash of it, where she went in. Until 2026-12-22 nothing was
+     *  drawn of a crash: one frame she was flying at 220 km/h, the next she sat still in the water with the words "She
+     *  went in" over her, and no water had moved (the graded approaches flown that day, the film of the last one). The
+     *  wreck, its seconds, its words and its camera are 04's and are as they were; this is only the water. A crown thrown
+     *  up and outward along her length, heavier drops through it, and mist that hangs: more the faster she was */
+    const wrecks = new WeakMap<Plane, { was: boolean; v: number; hx: number; hz: number }>();
+    const wreckSplash = (p: Plane): void => {
+      const core = p.core, s = core.s, W = wrecks.get(p) ?? { was: core.wreck > 0, v: 0, hx: 0, hz: 1 };
+      wrecks.set(p, W);
+      const now = core.wreck > 0;
+      if (now && !W.was && W.v > 8 && core.env.groundH < core.env.waterH - 0.3) {
+        const sp = (app as unknown as { spray?: { emit(p: unknown, v: unknown, n: number, size?: number, kind?: number, opts?: Record<string, unknown>): void } }).spray;
+        if (sp) {
+          const n = Math.min(fx.splashMost, Math.round(fx.splashPer * W.v)), y = (arcade.fleet as unknown as FleetWater).waterAt(p).h + 0.1, fwd = W.v * fx.splashCarry, half = 0.5 * core.a.span * 0.45;
+          // along her length, from her tail to a little ahead of her bows
+          _sp.set(s.x - W.hx * half, y, s.z - W.hz * half); _st.set(s.x + W.hx * half * 1.4, y, s.z + W.hz * half * 1.4);
+          for (const side of [1, -1]) {
+            _sv.set(W.hx * fwd + W.hz * side * fx.splashOut, fx.splashUp, W.hz * fwd - W.hx * side * fx.splashOut);
+            sp.emit(_sp, _sv, Math.round(n * 0.3), fx.splashDrop, 3 /* SPRAY.SPRAY */, { spread: 3.2, jitter: 0.9, life: fx.splashLife, to: _st, sizeJitter: 0.6 });
+          }
+          _sv.set(W.hx * fwd, fx.splashUp * 1.25, W.hz * fwd);
+          sp.emit(_sp, _sv, Math.round(n * 0.2), fx.splashDrop * 0.8, 0 /* SPRAY.DROPLET */, { spread: 4.5, jitter: 1.2, life: fx.splashLife * 1.2, to: _st, sizeJitter: 0.7 });
+          _sv.set(W.hx * fwd * 0.6, fx.splashUp * 0.4, W.hz * fwd * 0.6);
+          sp.emit(_sp, _sv, Math.round(n * 0.2), 0.35, 1 /* SPRAY.MIST */, { spread: 2.4, jitter: 1.6, life: fx.splashLife * 1.8, to: _st, sizeJitter: 0.5 });
+          skimFx.drops += n; skimFx.splashes++;
+        }
+      }
+      W.was = now;
+      // (what she had the frame before: 04 stops her dead at the wreck, so her speed there is the one she came with)
+      if (!now) { const vx = Math.sin(s.chi) * s.v, vz = Math.cos(s.chi) * s.v, v = Math.hypot(vx, vz); W.v = s.mode === 'air' ? Math.max(s.v, v) : s.v; if (v > 1) { W.hx = vx / v; W.hz = vz / v; } }
+    };
     /** after her flight model has stepped: the spray of whatever touched, thrown out and up from the water where it
      *  touched and left behind her; and the word of it on the bus. One trail for a hull, one for each float */
     const sprayFor = (p: Plane, f: Flyer): void => {
+      wreckSplash(p);
       const K = f.skim, air = f.air, vh = Math.hypot(air.v.x, air.v.z);
       if (f.rigid && K.wet && !skimFx.said) { skimFx.said = true; k.bus.emit('flight:skim', { craft: p.id, on: true, kmh: Math.round(air.V * 3.6) }); }
       else if (skimFx.said && (!f.rigid || K.dryT > 0.33)) { skimFx.said = false; k.bus.emit('flight:skim', { craft: p.id, on: false, kmh: Math.round(air.V * 3.6), seconds: Math.round((K.wetT > 0 ? K.wetT : K.lastT) * 100) / 100, lostKmh: Math.round(K.speedLost * 36) / 10 }); }
@@ -670,7 +705,7 @@ export default defineModule({
         speedOverLimit: f.rigid ? r2(air.V / vne(p.core.a, f.S)) : 0, loadOverLimit: r2(f.damage.gShare),
         damage: { airframe: r2(f.damage.airframe), engine: r2(f.damage.engine), stress: r2(f.damage.stress), flutter: r2(f.damage.flutter), failed: f.damage.failed, power: r2(f.cap.power), control: r2(f.cap.control) },
         // a skim (for the sound and the lab): touching now, the water's push in weights, how far under, how long, how many since she last flew dry of the water, and what lets her down to it
-        skim: { on: f.skimOn, touching: f.rigid && f.skim.touching, load: r2(f.skim.load), depth: r2(f.skim.depth), clearance: r2(f.rigid ? f.skim.clearance : 99), seconds: r2(f.skim.wetT), contacts: f.skim.contacts, lostKmh: r2(f.skim.speedLost * 3.6), open: r2(i.open), clear: r2(f.clear), crash: f.skim.crash, closing: r2(f.skim.closing), hit: r2(f.skim.hit), peak: r2(f.skim.peak), worst: r2(f.skim.worst), face: Math.round(f.skim.face * 1000) / 1000, seaPoints: qN, seaReadings: patch.count, wake: skimFx.wake, wakeLeft: r2(skimFx.alive), sprayDrops: skimFx.drops, wakeFed: skimFx.fed },
+        skim: { on: f.skimOn, touching: f.rigid && f.skim.touching, load: r2(f.skim.load), depth: r2(f.skim.depth), clearance: r2(f.rigid ? f.skim.clearance : 99), seconds: r2(f.skim.wetT), contacts: f.skim.contacts, lostKmh: r2(f.skim.speedLost * 3.6), open: r2(i.open), clear: r2(f.clear), crash: f.skim.crash, closing: r2(f.skim.closing), hit: r2(f.skim.hit), peak: r2(f.skim.peak), worst: r2(f.skim.worst), face: Math.round(f.skim.face * 1000) / 1000, seaPoints: qN, seaReadings: patch.count, wake: skimFx.wake, wakeLeft: r2(skimFx.alive), sprayDrops: skimFx.drops, wakeFed: skimFx.fed, splashes: skimFx.splashes },
       };
     });
 
