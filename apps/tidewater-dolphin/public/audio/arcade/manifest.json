@@ -5559,6 +5559,258 @@
     ]
    ]
   },
+  "voice.voxcpm2.flat": {
+   "author": "Tidewater (synthetic narrator)",
+   "bus": "voice",
+   "bytes": 23483,
+   "class": "voice",
+   "duration": 3.0542,
+   "file": "voice/voxcpm2/flat.ogg",
+   "group": "voice.voxcpm2",
+   "licence": "Project voice. Public redistribution rights have not been verified.",
+   "lufs": -22.94,
+   "made": "voice-mp3 studio WAV, then make/voxcpm2.py, 70 Hz high-pass, trim and level",
+   "meta": {
+    "cfg": 1.5,
+    "checkpoint": 60,
+    "headCutDb": -101.2,
+    "heardAs": "The sea laughed. So can you.",
+    "mode": "ultimate",
+    "model": "VoxCPM2",
+    "rank": 64,
+    "reference": "ref_02",
+    "secondsCutAtTheTail": 0.0,
+    "seed": 1238,
+    "steps": 60,
+    "tailCutDb": null,
+    "text": "The sea laughed. So can you.",
+    "voice": "Tidewater",
+    "voiceId": "voxcpm2-r64-step60-ref02",
+    "wordsMatch": 1
+   },
+   "origin": "generated",
+   "peak": -10.74,
+   "says": "Spoken: \"The sea laughed. So can you.\"",
+   "source": "VoxCPM2, locally generated with the project voice on 2026-12-22",
+   "when": "Default narrator when narration is enabled. See parts/voice.ts LINES.",
+   "rise": [
+    [
+     0.0211,
+     0.1058,
+     0.1106
+    ]
+   ]
+  },
+  "voice.voxcpm2.glide": {
+   "author": "Tidewater (synthetic narrator)",
+   "bus": "voice",
+   "bytes": 35515,
+   "class": "voice",
+   "duration": 4.455,
+   "file": "voice/voxcpm2/glide.ogg",
+   "group": "voice.voxcpm2",
+   "licence": "Project voice. Public redistribution rights have not been verified.",
+   "lufs": -23.01,
+   "made": "voice-mp3 studio WAV, then make/voxcpm2.py, 70 Hz high-pass, trim and level",
+   "meta": {
+    "cfg": 1.5,
+    "checkpoint": 60,
+    "headCutDb": null,
+    "heardAs": "Home is this way. Let the bay carry you.",
+    "mode": "ultimate",
+    "model": "VoxCPM2",
+    "rank": 64,
+    "reference": "ref_02",
+    "secondsCutAtTheTail": 0.0,
+    "seed": 1234,
+    "steps": 60,
+    "tailCutDb": null,
+    "text": "Home is this way. Let the bay carry you.",
+    "voice": "Tidewater",
+    "voiceId": "voxcpm2-r64-step60-ref02",
+    "wordsMatch": 1
+   },
+   "origin": "generated",
+   "peak": -8.21,
+   "says": "Spoken: \"Home is this way. Let the bay carry you.\"",
+   "source": "VoxCPM2, locally generated with the project voice on 2026-12-22",
+   "when": "Default narrator when narration is enabled. See parts/voice.ts LINES.",
+   "rise": [
+    [
+     0.0258,
+     0.0634,
+     0.0812
+    ]
+   ]
+  },
+  "voice.voxcpm2.offer": {
+   "author": "Tidewater (synthetic narrator)",
+   "bus": "voice",
+   "bytes": 19118,
+   "class": "voice",
+   "duration": 2.2512,
+   "file": "voice/voxcpm2/offer.ogg",
+   "group": "voice.voxcpm2",
+   "licence": "Project voice. Public redistribution rights have not been verified.",
+   "lufs": -22.98,
+   "made": "voice-mp3 studio WAV, then make/voxcpm2.py, 70 Hz high-pass, trim and level",
+   "meta": {
+    "cfg": 1.5,
+    "checkpoint": 60,
+    "headCutDb": -104.2,
+    "heardAs": "There is a line of light ahead.",
+    "mode": "ultimate",
+    "model": "VoxCPM2",
+    "rank": 64,
+    "reference": "ref_02",
+    "secondsCutAtTheTail": 0.0,
+    "seed": 1234,
+    "steps": 60,
+    "tailCutDb": null,
+    "text": "There is a line of light ahead.",
+    "voice": "Tidewater",
+    "voiceId": "voxcpm2-r64-step60-ref02",
+    "wordsMatch": 1
+   },
+   "origin": "generated",
+   "peak": -10.39,
+   "says": "Spoken: \"There is a line of light ahead.\"",
+   "source": "VoxCPM2, locally generated with the project voice on 2026-12-22",
+   "when": "Default narrator when narration is enabled. See parts/voice.ts LINES.",
+   "rise": [
+    [
+     0.0377,
+     0.1263,
+     0.1344
+    ]
+   ]
+  },
+  "voice.voxcpm2.peak": {
+   "author": "Tidewater (synthetic narrator)",
+   "bus": "voice",
+   "bytes": 23145,
+   "class": "voice",
+   "duration": 2.9286,
+   "file": "voice/voxcpm2/peak.ogg",
+   "group": "voice.voxcpm2",
+   "licence": "Project voice. Public redistribution rights have not been verified.",
+   "lufs": -22.97,
+   "made": "voice-mp3 studio WAV, then make/voxcpm2.py, 70 Hz high-pass, trim and level",
+   "meta": {
+    "cfg": 1.5,
+    "checkpoint": 60,
+    "headCutDb": -85.0,
+    "heardAs": "The water is with you. Take it.",
+    "mode": "ultimate",
+    "model": "VoxCPM2",
+    "rank": 64,
+    "reference": "ref_02",
+    "secondsCutAtTheTail": 0.0,
+    "seed": 1234,
+    "steps": 60,
+    "tailCutDb": null,
+    "text": "The water is with you. Take it.",
+    "voice": "Tidewater",
+    "voiceId": "voxcpm2-r64-step60-ref02",
+    "wordsMatch": 1
+   },
+   "origin": "generated",
+   "peak": -6.72,
+   "says": "Spoken: \"The water is with you. Take it.\"",
+   "source": "VoxCPM2, locally generated with the project voice on 2026-12-22",
+   "when": "Default narrator when narration is enabled. See parts/voice.ts LINES.",
+   "rise": [
+    [
+     0.0187,
+     0.0642,
+     0.0878
+    ]
+   ]
+  },
+  "voice.voxcpm2.start": {
+   "author": "Tidewater (synthetic narrator)",
+   "bus": "voice",
+   "bytes": 14957,
+   "class": "voice",
+   "duration": 1.825,
+   "file": "voice/voxcpm2/start.ogg",
+   "group": "voice.voxcpm2",
+   "licence": "Project voice. Public redistribution rights have not been verified.",
+   "lufs": -22.99,
+   "made": "voice-mp3 studio WAV, then make/voxcpm2.py, 70 Hz high-pass, trim and level",
+   "meta": {
+    "cfg": 1.5,
+    "checkpoint": 60,
+    "headCutDb": null,
+    "heardAs": "The current is waiting.",
+    "mode": "ultimate",
+    "model": "VoxCPM2",
+    "rank": 64,
+    "reference": "ref_02",
+    "secondsCutAtTheTail": 0.0,
+    "seed": 1234,
+    "steps": 60,
+    "tailCutDb": null,
+    "text": "The current is waiting.",
+    "voice": "Tidewater",
+    "voiceId": "voxcpm2-r64-step60-ref02",
+    "wordsMatch": 1
+   },
+   "origin": "generated",
+   "peak": -11.85,
+   "says": "Spoken: \"The current is waiting.\"",
+   "source": "VoxCPM2, locally generated with the project voice on 2026-12-22",
+   "when": "Default narrator when narration is enabled. See parts/voice.ts LINES.",
+   "rise": [
+    [
+     0.019,
+     0.0559,
+     0.0803
+    ]
+   ]
+  },
+  "voice.voxcpm2.swell": {
+   "author": "Tidewater (synthetic narrator)",
+   "bus": "voice",
+   "bytes": 27041,
+   "class": "voice",
+   "duration": 3.33,
+   "file": "voice/voxcpm2/swell.ogg",
+   "group": "voice.voxcpm2",
+   "licence": "Project voice. Public redistribution rights have not been verified.",
+   "lufs": -23.0,
+   "made": "voice-mp3 studio WAV, then make/voxcpm2.py, 70 Hz high-pass, trim and level",
+   "meta": {
+    "cfg": 1.5,
+    "checkpoint": 60,
+    "headCutDb": null,
+    "heardAs": "The swell is still there, if you want it.",
+    "mode": "ultimate",
+    "model": "VoxCPM2",
+    "rank": 64,
+    "reference": "ref_02",
+    "secondsCutAtTheTail": 0.0,
+    "seed": 1234,
+    "steps": 60,
+    "tailCutDb": null,
+    "text": "The swell is still there, if you want it.",
+    "voice": "Tidewater",
+    "voiceId": "voxcpm2-r64-step60-ref02",
+    "wordsMatch": 1
+   },
+   "origin": "generated",
+   "peak": -9.72,
+   "says": "Spoken: \"The swell is still there, if you want it.\"",
+   "source": "VoxCPM2, locally generated with the project voice on 2026-12-22",
+   "when": "Default narrator when narration is enabled. See parts/voice.ts LINES.",
+   "rise": [
+    [
+     0.0233,
+     0.0718,
+     0.0812
+    ]
+   ]
+  },
   "water.entry.clean": {
    "author": "JoelMcDaniel, BranndyBottle, felix.blume",
    "bus": "effects",

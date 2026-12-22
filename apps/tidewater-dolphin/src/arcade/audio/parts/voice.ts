@@ -5,14 +5,10 @@
 // invitations, tied to an outing's hard moments. The research says brief invitational cues help effort in hard
 // moments and says nothing about whether they bring anyone back: this is an option to test, not an assumption.
 //
-// THE CLIPS ARE FILES IN THE GAME. Every line is a recording made ahead of time (make/elevenlabs.py on the Mac,
-// make/generated.py on the box) and shipped in public/audio/arcade/voice/ with its record in the manifest: who
-// (which synthetic voice), with what settings, when, and what a speech recogniser heard it say. Nothing is
-// synthesised while the game runs and nothing here reaches a network.
-//
-//   narrator 'george'      the original set: the sounds voice.<id>            (group `voice`, loaded with the game)
-//   narrator 'naturalist'  the second set:   the sounds voice.naturalist.<id>  (group `voice.naturalist`, loaded the
-//                          first time narration is on with this narrator chosen)
+// All lines are generated ahead of time. See make/voxcpm2.py for Tidewater, and make/elevenlabs.py
+// and make/generated.py for the older sets. Only the Opus clips and manifest are used during play.
+// Tidewater and the fallback (George) load with the core so an immediate cue can use the main voice.
+// Naturalist loads on demand. Saved IDs and the original voice.<id> asset names are stable.
 //
 // The rules, whoever reads:
 //   - nothing is said while narration is off, in free exploration, or to a player flying an animal or an aircraft;
@@ -50,6 +46,7 @@ export const LINE_DUCK_S = 2.2;
 
 /** where each narrator's clips are: the sound ids' prefix, and the group they are fetched as */
 export const NARRATOR_SETS: Record<Narrator, { prefix: string; group: string }> = {
+  voxcpm2: { prefix: 'voice.voxcpm2.', group: 'voice.voxcpm2' },
   george: { prefix: 'voice.', group: 'voice' },
   naturalist: { prefix: 'voice.naturalist.', group: 'voice.naturalist' },
 };
@@ -64,7 +61,7 @@ export function narratorsIn(manifest: { sounds: Record<string, unknown> }): Narr
 }
 
 export class Voice implements Part {
-  groups = [NARRATOR_SETS.george.group];
+  groups = [NARRATOR_SETS.voxcpm2.group, NARRATOR_SETS.george.group];
   private last = -99;
   private offered = false;
   private inEvent = false;
@@ -74,7 +71,7 @@ export class Voice implements Part {
   private flying = false;
   /** the line being read, if one is */
   private shot: Shot | null = null;
-  private asked = new Set<string>();
+  private asked = new Set(this.groups);
   private warned = new Set<string>();
   said = 0;
   /** cues the original read because the chosen narrator's clip was not there */
@@ -84,10 +81,10 @@ export class Voice implements Part {
 
   constructor(private d: Deps) {}
 
-  /** the chosen narrator's set is fetched the first time narration is on with that narrator chosen */
+  /** Fetch a non-core set the first time it is wanted. */
   frame(): void {
     const s = this.d.settings();
-    if (!s.voiceOn || s.narrator === 'george') return;
+    if (!s.voiceOn) return;
     const g = NARRATOR_SETS[s.narrator].group;
     if (this.asked.has(g) || !this.d.bank.ids(g).length) return;
     this.asked.add(g);
@@ -137,6 +134,6 @@ export class Voice implements Part {
   state(): Record<string, unknown> {
     const d = this.d, s = d.settings();
     const loaded = (n: Narrator): number => LINES.filter((l) => d.bank.has(lineId(n, l.id))).length;
-    return { on: s.voiceOn, narrator: s.narrator, files: loaded('george'), naturalist: loaded('naturalist'), said: this.said, fellBack: this.fellBack, last: this.lastRead, speaking: !!this.shot && !this.shot.done };
+    return { on: s.voiceOn, narrator: s.narrator, files: loaded('george'), voxcpm2: loaded('voxcpm2'), naturalist: loaded('naturalist'), said: this.said, fellBack: this.fellBack, last: this.lastRead, speaking: !!this.shot && !this.shot.done };
   }
 }

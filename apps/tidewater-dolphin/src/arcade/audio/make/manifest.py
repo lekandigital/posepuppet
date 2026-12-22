@@ -91,21 +91,22 @@ def measure_rise(sounds, root, tidewater):
 
 
 def narration_line(sounds):
-    """the credit for the spoken lines: each narrator's set by the stock voice that read it, from the records"""
-    import re
-    sets = {}
-    for sid, s in sorted(sounds.items()):
+    """Credit local and hosted voices separately, using the records in this build."""
+    readers = {'voice.voxcpm2': 'Tidewater (default)', 'voice': 'Original (George)', 'voice.naturalist': 'Naturalist'}
+    credits = {}
+    for s in sounds.values():
         if s['class'] != 'voice':
             continue
-        m = re.search(r'voice "([^"]+)"', s.get('source', ''))
-        who = sid.split('.')[1] if sid.count('.') == 2 else 'the original'
-        sets.setdefault(who, set()).add(m.group(1) if m else 'a synthetic voice')
-    if not sets:
-        return '- **Narration**: none in this build.'
-    parts = [f'{"the original set" if who == "the original" else "the second narrator (" + who.capitalize() + ")"} in the service\'s stock voice {", ".join(sorted(v))}' for who, v in sorted(sets.items(), key=lambda kv: kv[0] != 'the original')]
-    return ('- **Narration** (off unless the player turns it on): synthetic voices, generated ahead of time with ElevenLabs (elevenlabs.io): ' + '; '.join(parts)
-            + '. Neither is a recording of a person, and neither was made to sound like one.' if len(sets) > 1 else
-            '- **Narration** (off unless the player turns it on): a synthetic voice, generated ahead of time with ElevenLabs (elevenlabs.io): ' + parts[0] + '. Not a recording of a person, and not made to sound like one.')
+        group = s['group']
+        if group == 'voice.voxcpm2':
+            credit = 'generated locally with VoxCPM2'
+        else:
+            credit = s['author'] + ' (elevenlabs.io)'
+        credits[group] = credit
+    if not credits:
+        return '- **Narration** is unavailable in this build.'
+    items = [readers.get(g, g) + ' — ' + credits[g] for g in dict.fromkeys([*readers, *credits]) if g in credits]
+    return '- **Narration** is optional. ' + '. '.join(items) + '.'
 
 
 def kind_line(s):

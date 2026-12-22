@@ -118,7 +118,7 @@ export default defineModule({
     let swim: { x: number; y: number; z: number; speed: number } | null = null;
 
     // The manifest is read as the game loads, before there is any sound to make: it says which narrators this build
-    // can speak with, and an interface must know that before it offers the choice (a build without the second set
+    // can speak with, and an interface must know that before it offers the choice (a build without a particular set
     // never offers a silent one). The audio context still waits for the player's first click.
     let manifest: SoundManifest | null = null;
     const manifestRead: Promise<SoundManifest> = fetch(`${base}manifest.json`).then((r) => { if (!r.ok) throw new Error(`manifest.json: ${r.status}`); return r.json() as Promise<SoundManifest>; }).then((m) => (manifest = m));
@@ -272,9 +272,8 @@ export default defineModule({
     const api = {
       get driver(): ArcadeAudio | null { return audio; },
       get onset(): OnsetProbe | null { return onset; },
-      /** the narrators this build can speak with ('george' always first; 'naturalist' only when all six of its
-       *  lines are in the manifest). Known as soon as the manifest is read, before the first click. */
-      narrators: (): Narrator[] => (manifest ? narratorsIn(manifest) : ['george']),
+      /** Complete sets only. Wait for the manifest before advertising the selector. */
+      narrators: (): Narrator[] => (manifest ? narratorsIn(manifest) : []),
       /** under ?soundProbe: every five-second chunk of the last hour (tape and measurements); the last half minute when a receiver has the rest */
       record: (): Record<string, unknown>[] => record,
       // `narrators` is in the block from the moment the manifest is read, with or without a running context: it is

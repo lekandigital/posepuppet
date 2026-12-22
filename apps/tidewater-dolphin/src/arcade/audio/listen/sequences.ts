@@ -9,7 +9,7 @@
 
 import type { CraftNow } from '../driver';
 import type { Listener } from '../graph/placed';
-import type { Narrator } from '../mix';
+import { NARRATORS, NARRATOR_NAME, type Narrator } from '../mix';
 
 export interface WorldNow { craft: CraftNow | null; blocks: Record<string, Record<string, unknown> | null>; listener: Listener; paused?: boolean }
 export type Ev = [number, string, Record<string, unknown>];
@@ -269,13 +269,13 @@ const outing: Sequence = {
  * An outing with narration on, read by one narrator: ALL SIX cues over water and music, each from the event that
  * brings it in the game and at least 25 s after the one before (the game's own gap): the start (1 s), the first
  * offer (30), the swell (58: the surge falls a tier inside the event), the peak (90), a second flat entry (125),
- * the way home (151). The same events for either narrator, so the two can be heard on the same outing.
+ * the way home (151). Every narrator has the same outing.
  */
 function narrated(n: Narrator): Sequence {
   const flats = [117, 121.4];
   return {
-    id: `narrated-${n}`, name: `An outing with narration, all six lines, read by ${n === 'george' ? 'the original voice (George)' : 'the Naturalist'}`, seconds: 186, needs: { voiceOn: true, narrator: n },
-    listen: 'Narration is switched on for this sequence, with this narrator. The six lines over the music and the water: "The current is waiting." at 1 s; "There is a line of light ahead." at 30; "The swell is still there, if you want it." at 58, as the surge falls; "The water is with you. Take it." at 90; "The sea laughed. So can you." at 125, after a second flat entry; "Home is this way. Let the bay carry you." at 151. Does the music step back for each and come back after? Is a line clear over the kicks and the water? Is the longest (the last) too long for the music to be held under?',
+    id: `narrated-${n}`, name: `An outing with narration, all six lines, read by ${NARRATOR_NAME[n]}`, seconds: 186, needs: { voiceOn: true, narrator: n },
+    listen: 'Narration is switched on for this sequence, with this narrator. The six lines over the music and the water: "The current is waiting." at 1 s; "There is a line of light ahead." at 30; "The swell is still there, if you want it." at 58, as the surge falls; "The water is with you. Take it." at 90; "The sea laughed. So can you." at 126.1, after a second flat entry; "Home is this way. Let the bay carry you." at 151. Does the music step back for each and come back after? Is a line clear over the kicks and the water? Is the longest (the last) too long for the music to be held under?',
     events: (() => {
       const e: Ev[] = [[0.2, 'body:calibrated', { calibrations: 1, summary: { kick: { cadence: 65 / 60 } } }], [1, 'outing:start', { length: 'swim', mood: 'steady', seed: 7, date: '2026-12-20' }], [1.1, 'outing:segment', { name: 'warm', index: 0 }]];
       const kicks = (a: number, b: number, q = 0.85): void => { for (let t = a; t < b; t += 60 / 65) e.push([t, 'kick', { rate: 1.08, quality: q }]); };
@@ -301,7 +301,7 @@ function narrated(n: Narrator): Sequence {
 export const SEQUENCES: Sequence[] = [
   breach, depth, powerTen,
   ...['m33', 's6b', 'mc72'].flatMap((c) => [sortie(c, 'cockpit'), sortie(c, 'chase'), pass(c), sweep(c)]),
-  pteranodon, pteroVoice, butterfly, outing, narrated('george'), narrated('naturalist'),
+  pteranodon, pteroVoice, butterfly, outing, ...NARRATORS.map(narrated),
 ];
 
 export const byId = (id: string): Sequence | undefined => SEQUENCES.find((s) => s.id === id);

@@ -2,12 +2,12 @@
 // 06 Sound, for a TRIAL tree: the narrator's choice in the real game in a real browser, through the game's own
 // progress document and the browser's own storage, across a reload.
 //
-//   the default            a new player: narration off, the original narrator, and what the build offers
+//   the default            a new player: narration off, Tidewater, and what the build offers
 //   chosen                 voiceOn and narrator written into progress.section('sound') and saved, the way a control of
 //                          the sheet writes them: the sound has both within half a second, with no reload
 //   after a reload         the page loaded again in the same browser profile: both are still there, and they came from
 //                          the browser's storage (the saved document is read and shown)
-//   an unknown value       written and saved: after a reload the original reads, and the page throws nothing
+//   an unknown value       written and saved: after a reload Tidewater reads, and the page throws nothing
 //
 // The profile is the launcher's own temporary one: nobody's saved game is touched. The run takes a play slot through
 // the lab's lock like any run of the game. The game's sound is not needed for this (it is the settings that are
@@ -58,12 +58,12 @@ try {
   await load(true);
   const odd = await note('an unknown value saved, the page loaded again');
   const check = (name, ok, detail) => { result.checks.push({ name, ok: !!ok, detail }); console.error(`${ok ? 'ok  ' : 'FAIL'} ${name} — ${JSON.stringify(detail)}`); };
-  check('a new player: narration is off, the narrator is the original, and nothing of the second set has been fetched', fresh.on === false && fresh.narrator === 'george' && fresh.secondSetLoaded === 0, { on: fresh.on, narrator: fresh.narrator, secondSetLoaded: fresh.secondSetLoaded });
-  check('the build offers both narrators (all six lines of each are in it)', Array.isArray(fresh.narrators) && fresh.narrators.join() === 'george,naturalist', { narrators: fresh.narrators });
+  check('a new player: narration is off, the narrator is Tidewater, and nothing of the second set has been fetched', fresh.on === false && fresh.narrator === 'voxcpm2' && fresh.secondSetLoaded === 0, { on: fresh.on, narrator: fresh.narrator, secondSetLoaded: fresh.secondSetLoaded });
+  check('the build offers all three narrators (all six lines of each are in it)', Array.isArray(fresh.narrators) && fresh.narrators.join() === 'voxcpm2,george,naturalist', { narrators: fresh.narrators });
   check('chosen through the game\'s progress document: the sound has the switch and the narrator within two and a half seconds, with no reload, and has fetched the second set', chosen.on === true && chosen.narrator === 'naturalist' && chosen.secondSetLoaded === 6, { on: chosen.on, narrator: chosen.narrator, secondSetLoaded: chosen.secondSetLoaded });
   check('after a reload both are still there, read from the browser\'s own storage', again.on === true && again.narrator === 'naturalist' && !!again.inStorage && again.inStorage.sound.narrator === 'naturalist', { on: again.on, narrator: again.narrator, inStorage: again.inStorage });
   check('with narration switched off the choice is kept across a reload, and the second set is not fetched for a player who is not listening', off.on === false && off.narrator === 'naturalist' && off.secondSetLoaded === 0, { on: off.on, narrator: off.narrator, secondSetLoaded: off.secondSetLoaded });
-  check('a value that is not one of the two is read as the original after a reload', odd.narrator === 'george', { narrator: odd.narrator, saved: odd.inStorage && odd.inStorage.sound.narrator });
+  check('an unknown value selects Tidewater after a reload', odd.narrator === 'voxcpm2', { narrator: odd.narrator, saved: odd.inStorage && odd.inStorage.sound.narrator });
   check('the sound had no fault of its own and the page threw nothing', [fresh, chosen, again, off, odd].every((r) => r.faults === 0) && result.errors.length === 0, { errors: result.errors });
   result.ok = result.checks.every((c) => c.ok);
   code = result.ok ? 0 : 1;

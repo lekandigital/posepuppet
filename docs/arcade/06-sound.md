@@ -1,5 +1,16 @@
 # 06 Sound: the record
 
+## 2026-12-22 · Tidewater is the default narrator
+
+The local sound branch now contains **207 sounds, including three complete sets of six spoken lines**. The earlier sections below record the previous builds. The new narrator is **Tidewater** (`voxcpm2`). Narration remains off for a new player. Enabling it uses Tidewater when the saved ID is missing or unknown. Explicit choices of Original (George) or Naturalist (Lily) survive. George can cover a missing clip for one cue. The driver and listening page support all three. The player-facing picker belongs to 07 Glass.
+
+- Listen on the sound page under **Narrators** or play **An outing with narration, all six lines, read by Tidewater**. In a combined trial use `?soundVoice&soundNarrator=voxcpm2` to hear it for one visit. Test actual saves without either override.
+- The script is `src/arcade/audio/parts/voice.ts`. The six `voice.voxcpm2.<cue>` entries use `public/audio/arcade/voice/voxcpm2/<cue>.ogg`. They are prerecorded, mono 48 kHz Opus. Only the audio files and manifest are needed to play them.
+- The source was VoxCPM2 Ultimate, rank 64, checkpoint 60, reference 02, CFG 1.5, 60 diffusion steps. The off-repo WAVs went through `src/arcade/audio/make/voxcpm2.py` with `--input`, `--out` and `--verification` in a staging bank, followed by `make/manifest.py` with the existing fragments and holds. Keep the selected 24-bit masters, take log, decoded speech verification and 320 kbps exports outside the public folder. Check the project voice's redistribution terms before a public release.
+- The six decoded clips matched their lines in the independent Whisper pass. Chrome decoded all 207 sounds. A 186-second scripted Web Audio outing read all six with no fallback or clipping. The narration-off control read none. The audio suite passed 249 checks. Listen to the second flat entry around 126 seconds on speakers before signing off on that mix.
+
+---
+
 Prompt 06 of the Tidewater package (version 3), by Claude Fable 5.2. Started 2026-12-09, cut off the same evening by a usage limit, resumed on 2026-12-20 on Lekan's instructions of that day, which take precedence over the brief where the two differ. Branch `game/06-sound` (from `game-keel-v1`). The research is its own record: `06-sound-research.md`.
 
 **One fact governs everything here: nobody has heard any of it.** I cannot hear. What follows is built, counted, measured and, since the morning of 2026-12-20, played in the game by the playtest lab's policies; whether it is good is Lekan's to say, and section 8 is the list for his ears.

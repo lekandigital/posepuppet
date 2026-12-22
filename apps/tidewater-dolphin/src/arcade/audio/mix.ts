@@ -71,14 +71,11 @@ export const WINGS_UNDER_GRASS_DB = 8;
  * `effects`, so that row works as labelled. `world`, `voice`, `voiceOn` and `narrator` are the rows asked of
  * 07 in REQUESTS.md (2026-12-20); they work the moment they are written.
  */
-/**
- * Who reads the narration. The values are what a save holds, so they do not change: 'george' is the original set
- * (the sounds voice.<id>), 'naturalist' the second (voice.naturalist.<id>). Nothing, or anything else, is 'george':
- * a save from before there was a choice hears what it always heard.
- */
-export type Narrator = 'george' | 'naturalist';
-export const NARRATORS: readonly Narrator[] = ['george', 'naturalist'];
-export const narratorOf = (v: unknown): Narrator => (v === 'naturalist' ? 'naturalist' : 'george');
+/** Persist these IDs, never the display labels. The first entry is the default for a missing or unknown ID. */
+export const NARRATORS = ['voxcpm2', 'george', 'naturalist'] as const;
+export type Narrator = typeof NARRATORS[number];
+export const NARRATOR_NAME: Record<Narrator, string> = { voxcpm2: 'Tidewater', george: 'Original (George)', naturalist: 'Naturalist' };
+export const narratorOf = (v: unknown): Narrator => NARRATORS.find((n) => n === v) ?? NARRATORS[0];
 
 export interface AudioSettings {
   /** everything (on top of the host's own volume and mute) */
@@ -94,7 +91,7 @@ export interface AudioSettings {
   pteranodonVoice: boolean;
 }
 
-export const DEFAULT_SETTINGS: AudioSettings = { master: 1, music: 0.8, effects: 1, world: 1, voice: 1, quieter: false, voiceOn: false, narrator: 'george', pteranodonVoice: false };
+export const DEFAULT_SETTINGS: AudioSettings = { master: 1, music: 0.8, effects: 1, world: 1, voice: 1, quieter: false, voiceOn: false, narrator: NARRATORS[0], pteranodonVoice: false };
 
 /** what "quieter" takes off, dB */
 export const QUIETER = { engineDb: -8, musicDb: -6, windDb: -4, waterDb: -5 } as const;

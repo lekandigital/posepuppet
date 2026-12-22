@@ -26,7 +26,7 @@ Add them to the page URL: `http://127.0.0.1:5201/?open&date=2026-12-25`. The pla
 | `mood` | calm | steady | lively | 02-current | The mood of the outing (event length and count). |
 | `open` | nothing (present or absent) | 02-current | Open bay: every body, place and event available at once, whatever chapter the player has reached (demonstrations). |
 | `soundAuto` | nothing (present or absent) | 06-sound | Do not wait for Tidewater's own sound to be unlocked by a click: open an audio context at once (automated play, where the browser allows it). |
-| `soundNarrator` | a value | 06-sound | Who reads the narration for this visit: george (the original) or naturalist. Anything else is george. It chooses the reader only: narration is still off unless it is turned on (?soundVoice, or the player's setting). |
+| `soundNarrator` | a value | 06-sound | Choose voxcpm2 (Tidewater, the default), george (Original) or naturalist for this visit. Unknown values use Tidewater. Enable narration separately with soundVoice or the saved setting. |
 | `soundProbe` | nothing (present or absent) | 06-sound | Run the arcade sound and measure it (event to sound, rendered onset, voices, nodes) for automated play. With ?noAudio the whole sound engine still runs and nothing reaches the device. |
 | `soundPteroVoice` | nothing (present or absent) | 06-sound | The Pteranodon's speculative voice on for this visit (nobody knows what one sounded like; it is off unless the player turns it on). |
 | `soundQuiet` | nothing (present or absent) | 06-sound | The "Quieter" setting for this visit: engines, wind and music held down; the moves' confirmations as they are. |

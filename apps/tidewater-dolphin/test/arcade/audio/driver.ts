@@ -360,7 +360,7 @@ const said1 = v.emit('outing:start', { length: 'swim', seed: 1, date: '2026-12-2
 const said2 = v.emit('outing:peak', {});
 v.step(LINE_GAP_S + 1);
 const said3 = v.emit('outing:peak', {});
-ok(`switched on: a line at the outing's start, none again inside ${LINE_GAP_S} s, the peak's line after that`, said1.join() === 'voice.start' && said2.length === 0 && said3.join() === 'voice.peak');
+ok(`switched on: a line at the outing's start, none again inside ${LINE_GAP_S} s, the peak's line after that`, said1.join() === 'voice.voxcpm2.start' && said2.length === 0 && said3.join() === 'voice.voxcpm2.peak');
 v.step(LINE_GAP_S + 1);
 v.emit('craft:board', { craft: 'pteranodon', kind: 'bird', name: 'Pteranodon' });
 ok('nothing is ever said to a player flying an animal for its own sake, or resting in an aircraft', v.emit('outing:glide', {}).filter((id) => id.startsWith('voice.')).length === 0);

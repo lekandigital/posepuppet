@@ -8,7 +8,7 @@
 
 import { dB } from '../acoustics';
 import { kindLine, type SoundEntry, type SoundManifest } from '../manifest';
-import { DEFAULT_SETTINGS, NARRATORS, type AudioSettings, type Narrator } from '../mix';
+import { DEFAULT_SETTINGS, NARRATOR_NAME, NARRATORS, type AudioSettings, type Narrator } from '../mix';
 import { lineId, LINES, narratorsIn } from '../parts/voice';
 import { Runner } from './runner';
 import { SEQUENCES, type Sequence } from './sequences';
@@ -146,12 +146,13 @@ function buildSettings(): void {
   sw('voiceOn', 'Narration', 'Six short spoken lines at an outing\'s moments. Off unless you turn it on.');
   range('voice', 'Narration level', 'Only when narration is on.');
   {
-    // who reads: the two values a save holds. A narrator this build has no recordings for is shown and cannot be chosen
+    // The saved narrator ID. A narrator this build has no recordings for is shown and cannot be chosen
     const w = el('div', { class: 'ctl' });
     const sel = el('select');
     const have = narratorsIn(manifest);
     for (const n of NARRATORS) { const o = el('option', { value: n }, `${NARRATOR_NAME[n]}${have.includes(n) ? '' : ' (not in this build)'}`); if (!have.includes(n)) o.disabled = true; sel.append(o); }
-    sel.value = settings.narrator;
+    sel.value = have.includes(settings.narrator) ? settings.narrator : (have[0] ?? '');
+    sel.setAttribute('aria-label', 'Narrator');
     sel.onchange = () => applySettings({ ...settings, narrator: sel.value as Narrator });
     w.append(el('label', {}, 'Narrator'), sel, el('small', {}, 'Who reads the six lines. Kept while narration is off; a line that has begun is finished by the voice that began it.')); box.append(w);
   }
@@ -163,14 +164,14 @@ function buildSettings(): void {
   m.append(el('label', {}, 'Mute'), i, el('small', {}, 'What the game\'s M key and its Sound switch do.')); box.append(m);
 }
 
-const NARRATOR_NAME: Record<Narrator, string> = { george: 'Original (George)', naturalist: 'Naturalist' };
-
 // ---- sequences
 const FIRST = new Set(['breach', 'sortie-m33-cockpit', 'sortie-s6b-chase', 'pass-mc72', 'depth', 'power-ten', 'pteranodon', 'butterfly', 'outing']);
 function buildSequences(): void {
   const box = $('sequences');
   const sorted = [...SEQUENCES].sort((a, b) => Number(FIRST.has(b.id)) - Number(FIRST.has(a.id)));
+  const available = narratorsIn(manifest);
   for (const seq of sorted) {
+    if (seq.needs?.narrator && !available.includes(seq.needs.narrator)) continue;
     const row = el('div', { class: 'row' });
     const btn = el('button', {}, 'Play');
     btn.onclick = () => { void playSequence(seq, btn); };
@@ -238,35 +239,33 @@ function buildNarrators(): void {
   const on = (): void => applySettings({ ...settings, voiceOn: true, voice: 1 }, false);
   const say = (n: Narrator, id: string): void => { on(); void playOne(lineId(n, id)); };
   const btn = (label: string, f: () => void): HTMLButtonElement => { const b = el('button', {}, label); b.onclick = f; return b; };
-  const second = have.includes('naturalist');
-  const first = manifest.sounds[lineId('naturalist', 'offer')];
-  const p = el('p', { class: 'sub' });
-  p.textContent = second
-    ? `Both sets are in this build. The Naturalist's six lines are ${String(first?.source ?? '')} Each button plays one line by itself at ${LISTEN_LUFS} LUFS, the same for every voice here, with no music or water under it. Nobody has listened to any of these: the choice of this voice is provisional until you have.`
-    : 'This build has only the original set: the Naturalist is not offered in the game, and its buttons here are off.';
-  box.append(p);
+  const readers = (id: string) => have.map((n) => btn(NARRATOR_NAME[n], () => say(n, id)));
+  const info = have.includes('voxcpm2') ? 'Tidewater is the default narrator. ' : '';
+  box.append(el('p', { class: 'sub' }, `${info}Each recording plays at ${LISTEN_LUFS} LUFS. Compare the same line before revealing the names.`));
   let into: HTMLElement = box; // where a row goes: the section, or (when its file has arrived) the audition's own block
   const row = (title: string, what: string, key: string, ...buttons: HTMLElement[]): void => {
     const r = el('div', { class: 'ab' });
     const d = el('div'); d.append(el('b', {}, title), el('p', {}, what));
     r.append(d, ...buttons, noteField(`narrator ${key}`)); into.append(r);
   };
-  const nat = (id: string): HTMLButtonElement => { const b = btn('Naturalist', () => say('naturalist', id)); b.disabled = !second; return b; };
-  // the two sample readings, first, and blind
-  box.append(el('h3', {}, 'Two sample readings, both voices'));
+  box.append(el('h3', {}, 'Two sample readings'));
+  // Use the same shuffled order for both samples.
+  const order = [...have];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
   for (const id of ['offer', 'glide']) {
     const l = LINES.find((x) => x.id === id)!;
-    row(`"${l.text}"`, l.when, `sample ${id}`, btn('Original', () => say('george', id)), nat(id));
-    // unlabelled: which is which is decided when the page loads, and shown only when asked
-    const flip = Math.random() < 0.5;
-    const order: Narrator[] = flip ? ['naturalist', 'george'] : ['george', 'naturalist'];
+    row(`"${l.text}"`, l.when, `sample ${id}`, ...readers(id));
+    if (order.length < 2) continue;
     const reveal = el('span', { class: 'mono' });
-    const b1 = btn('First', () => say(order[0], id)), b2 = btn('Second', () => say(order[1], id));
-    b1.disabled = b2.disabled = !second;
-    row(`The same line, unlabelled`, 'Listen before you look. Which sits better over the bay?', `blind ${id}`, b1, b2, btn('Which was which?', () => { reveal.textContent = ` first: ${NARRATOR_NAME[order[0]]}; second: ${NARRATOR_NAME[order[1]]}`; }), reveal);
+    const blind = order.map((n, i) => btn(`Voice ${i + 1}`, () => say(n, id)));
+    row('The same line, unlabelled', 'Which sits better over the bay?', `blind ${id}`, ...blind,
+      btn('Reveal voices', () => { reveal.textContent = order.map((n, i) => `${i + 1}. ${NARRATOR_NAME[n]}`).join(' · '); }), reveal);
   }
   box.append(el('h3', {}, 'All six lines'));
-  for (const l of LINES) row(`"${l.text}"`, l.when, `line ${l.id}`, btn('Original', () => say('george', l.id)), nat(l.id));
+  for (const l of LINES) row(`"${l.text}"`, l.when, `line ${l.id}`, ...readers(l.id));
   // what was auditioned and did not ship (made on the box at -23 LUFS, played here at the page's level): only on a
   // machine that has the audition files
   const aud = el('div'); box.append(el('h3', {}, 'The audition: every voice that was tried'), aud);
@@ -282,7 +281,7 @@ function buildNarrators(): void {
       row(cue === 'cast' ? 'The casting paragraph (five lines together, for casting only)' : `"${takes[0].text}"`, cue === 'cast' ? takes[0].text : `Every take of this line. ${takes.filter((t) => t.note).map((t) => `${t.voice} ${t.take}: ${t.note}`).join(' ')}`, `audition ${cue}`, ...buttons);
     }
   }).catch(() => { aud.textContent = ''; aud.append(el('p', { class: 'sub' }, 'The audition files are not on this machine (they are kept beside the page in candidates/, which is not in Git).')); });
-  box.append(el('p', { class: 'sub' }, 'Over water and music: the two sequences "An outing with narration, all six lines" above, one for each narrator. River, an earlier runner-up for the original voice, is still in the A/B list below.'));
+  box.append(el('p', { class: 'sub' }, 'Use the narrated outings above to hear each reader over the same water and music. The original River audition is in the A/B list below.'));
 }
 
 function buildAB(): void {

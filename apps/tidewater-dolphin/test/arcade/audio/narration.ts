@@ -1,4 +1,4 @@
-// Narration and who reads it: off by default; the original reader unless the player chooses the other; the
+// Narration and who reads it: off by default; Tidewater unless a saved choice overrides it; the
 // choice kept through a save, with narration off, and across a change in mid-line; the second set fetched only
 // when it is wanted; the original reading any cue the chosen narrator cannot.
 //
@@ -50,8 +50,11 @@ function allSixCues(r: Rig): string[] {
 }
 
 // ---- the setting: stable values, and what an old save hears
-ok('the narrator\'s values are the two that a save holds, the original first', NARRATORS.join() === 'george,naturalist' && DEFAULT_SETTINGS.narrator === 'george');
-ok('a save from before there was a choice, and any value that is not one of the two, hear the original', readSettings({ master: 1, music: 0.8, effects: 1 }).narrator === 'george' && [undefined, null, '', 'Naturalist', 'river', 7, true, {}].every((v) => narratorOf(v) === 'george') && narratorOf('naturalist') === 'naturalist' && readSettings(null).narrator === 'george');
+ok('Tidewater leads the three stable save IDs', NARRATORS.join() === 'voxcpm2,george,naturalist' && DEFAULT_SETTINGS.narrator === 'voxcpm2');
+ok('unset and unknown IDs use Tidewater', readSettings({ master: 1 }).narrator === 'voxcpm2' && readSettings(null).narrator === 'voxcpm2' &&
+  [undefined, null, '', 'Naturalist', 'river', 7, true, {}].every((v) => narratorOf(v) === 'voxcpm2'));
+ok('every explicit choice survives a save, including George', NARRATORS.every((narrator) =>
+  readSettings(JSON.parse(JSON.stringify({ narrator, voiceOn: true }))).narrator === narrator));
 const saved = JSON.parse(JSON.stringify({ master: 0.9, music: 0.5, effects: 1, quieter: false, voiceOn: false, voice: 0.6, narrator: 'naturalist', pteranodonVoice: true }));
 const back = readSettings(saved);
 ok('the choice is kept through a save and a reload while narration is off, and leaves the switch, the level and the Pteranodon\'s setting as they were', back.narrator === 'naturalist' && back.voiceOn === false && back.voice === 0.6 && back.pteranodonVoice === true && back.music === 0.5);
@@ -69,10 +72,10 @@ ok('who reads changes no level: the buses are the same for either narrator, and 
   s1.data.voiceOn = false; s1.data.quieter = true; s1.save();   // and the sheet's other controls after it
   const p2 = new Progress(store, () => new Date(2026, 11, 22, 9)); // the page loaded again: a new document read from storage
   const again = readSettings(p2.section<Record<string, unknown>>('sound', { ...SHEET }).data);
-  ok('a new save hears the original; the choice written into the game\'s progress document is there when the page is loaded again, with narration off and after other settings were changed', fresh === 'george' && again.narrator === 'naturalist' && again.voiceOn === false && again.quieter === true, { fresh, again: again.narrator });
+  ok('a new save selects Tidewater; the choice written into the game\'s progress document is there when the page is loaded again, with narration off and after other settings were changed', fresh === 'voxcpm2' && again.narrator === 'naturalist' && again.voiceOn === false && again.quieter === true, { fresh, again: again.narrator });
   const s3 = new Progress(store, () => new Date(2026, 11, 23, 9)).section<Record<string, unknown>>('sound', { ...SHEET });
   s3.data.narrator = 'someone else'; s3.save();
-  ok('a value in the saved document that is not one of the two is read as the original, and nothing throws', readSettings(new Progress(store, () => new Date(2026, 11, 24, 9)).section<Record<string, unknown>>('sound', { ...SHEET }).data).narrator === 'george');
+  ok('an unknown saved value selects Tidewater', readSettings(new Progress(store, () => new Date(2026, 11, 24, 9)).section<Record<string, unknown>>('sound', { ...SHEET }).data).narrator === 'voxcpm2');
 }
 
 // ---- the settings are read from the document as it is now, not from an object kept since the game loaded
@@ -83,7 +86,7 @@ ok('who reads changes no level: the buses are the same for either narrator, and 
   const later = p.section<Record<string, unknown>>('sound', {}); // anyone asking for the section again: the store puts a NEW object in the document
   later.data.voiceOn = true; later.data.narrator = 'naturalist'; later.save();
   const stale = readSettings(kept.data), live = readSettings(liveSection(p, 'sound', kept.data));
-  ok('a narrator chosen through progress.section() after the game has loaded is heard without a reload (the store hands out a new object each time: the one kept from the first call never sees it)', stale.narrator === 'george' && stale.voiceOn === false && live.narrator === 'naturalist' && live.voiceOn === true, { keptSince: stale.narrator, fromTheDocument: live.narrator });
+  ok('a narrator chosen through progress.section() after the game has loaded is heard without a reload (the store hands out a new object each time: the one kept from the first call never sees it)', stale.narrator === 'voxcpm2' && stale.voiceOn === false && live.narrator === 'naturalist' && live.voiceOn === true, { keptSince: stale.narrator, fromTheDocument: live.narrator });
   ok('with no section in the document at all, what the sound was given is used', liveSection({ data: {} }, 'sound', kept.data) === kept.data && liveSection({ data: null }, 'sound', kept.data) === kept.data);
 }
 
@@ -106,16 +109,16 @@ ok('who reads changes no level: the buses are the same for either narrator, and 
     const n = ctl('narrator');
     if (n) {
       const ids = sound().map((c) => c.id);
-      ok('07\'s Narrator choice: between Narration and its level, the two stable values and no other, and it writes the key the sound reads', n.kind === 'choice' && (n.options ?? []).map((o) => o.value).join() === 'george,naturalist' && ids.indexOf('narrator') === ids.indexOf('voiceOn') + 1 && ids.indexOf('voice') === ids.indexOf('narrator') + 1 && (n.set('george'), readSettings(snd).narrator === 'george') && (n.set('naturalist'), readSettings(snd).narrator === 'naturalist'), { ids, options: n.options });
+      ok('07\'s Narrator choice: between Narration and its level, all available narrator IDs, and it writes the key the sound reads', n.kind === 'choice' && (n.options ?? []).map((o) => o.value).join() === shipped.join() && ids.indexOf('narrator') === ids.indexOf('voiceOn') + 1 && ids.indexOf('voice') === ids.indexOf('narrator') + 1 && shipped.every((id) => { n.set(id); return snd.narrator === id && readSettings(snd).narrator === id; }), { ids, options: n.options });
     } else ok('07\'s sheet has no Narrator control yet (the handoff is in COORDINATION/REQUESTS.md, 2026-12-21): the choice is made by the flag and on the listening page until it has', true);
   } else ok('prompt 07\'s sheet is not in this tree (this branch is cut from the Keel tag): the check with its own controls runs in a merge with game/07-glass', true);
 }
 
 // ---- what a build can offer
-ok(`this build's manifest speaks with: ${shipped.join(' and ')} (a narrator is offered only when all six of its lines are there)`, shipped[0] === 'george' && LINES.every((l) => !!real.sounds[lineId('george', l.id)]));
+ok(`this build's manifest speaks with: ${shipped.join(' and ')} (a narrator is offered only when all six of its lines are there)`, shipped[0] === 'voxcpm2' && shipped.includes('george') && LINES.every((l) => !!real.sounds[lineId('george', l.id)]));
 const five = readManifest(); withFixtures(five); delete five.sounds[lineId('naturalist', 'glide')];
 const none = readManifest(); without(none);
-ok('five lines of six is not a narrator: with one missing the second is not offered; with none it is not; with all six it is', narratorsIn(five).join() === 'george' && narratorsIn(none).join() === 'george' && (() => { const m = readManifest(); withFixtures(m); return narratorsIn(m).join() === 'george,naturalist'; })());
+ok('five lines of six is not a narrator: with one missing the second is not offered; with none it is not; with all six it is', narratorsIn(five).join() === 'voxcpm2,george' && narratorsIn(none).join() === 'voxcpm2,george' && (() => { const m = readManifest(); withFixtures(m); return narratorsIn(m).join() === NARRATORS.join(); })());
 const partial = LINES.filter((l) => !!real.sounds[lineId('naturalist', l.id)]).length;
 ok('in the shipped manifest the second set is whole or absent, never part of one', partial === 0 || partial === LINES.length, { linesOfTheSecondSet: partial });
 
@@ -126,7 +129,7 @@ ok('in the shipped manifest the second set is whole or absent, never part of one
   const read = allSixCues(r);
   await settle();
   const st = voiceState(r);
-  ok('NARRATION IS OFF BY DEFAULT: a whole outing through all six cues and nothing is said, by either narrator', read.length === 0 && st.said === 0 && st.on === false && st.narrator === 'george');
+  ok('NARRATION IS OFF BY DEFAULT: a whole outing through all six cues and nothing is said by any narrator', read.length === 0 && st.said === 0 && st.on === false && st.narrator === 'voxcpm2' && st.voxcpm2 === LINES.length);
   ok('and the second narrator\'s clips are not fetched for a player who has not asked for them', st.naturalist === 0 && st.files === LINES.length);
   // chosen, but narration still off: kept, silent, and still not fetched
   r.audio.setSettings({ ...r.audio.settings, narrator: 'naturalist' });
@@ -141,6 +144,36 @@ for (const n of NARRATORS as readonly Narrator[]) {
   r.step(0.5); await settle(); r.step(0.1);
   const read = allSixCues(r);
   ok(`${n} reads all six cues, each from its own moment (start, offer, peak, swell, flat, glide), with its own clips and no other`, read.join() === LINES.map((l) => lineId(n, l.id)).join() && voiceState(r).fellBack === 0, read);
+}
+
+// The default set is ready for the first cue. A failed file must not change the saved narrator.
+{
+  const r = await makeRig({ voiceOn: true }, 'core');
+  const expected = LINES.map((l) => lineId('voxcpm2', l.id));
+  ok('the main voice is ready immediately, without a frame or a saved choice',
+    allSixCues(r).join() === expected.join() && voiceState(r).fellBack === 0 && voiceState(r).naturalist === 0);
+  ok('the six main clips match the script, the verified audio and the original level', LINES.every((line, i) => {
+    const clip = real.sounds[expected[i]];
+    return clip?.file === `voice/voxcpm2/${line.id}.ogg` && clip.group === 'voice.voxcpm2' &&
+      clip.bus === 'voice' && clip.class === 'voice' && clip.origin === 'generated' &&
+      clip.meta?.text === line.text && clip.meta.wordsMatch === 1 && clip.meta.model === 'VoxCPM2' &&
+      Math.abs(clip.lufs - real.sounds[lineId('george', line.id)].lufs) < 0.5;
+  }));
+  const file = real.sounds[lineId('voxcpm2', 'peak')].file;
+  const missing = readManifest();
+  delete missing.sounds[lineId('voxcpm2', 'peak')];
+  ok('a partial main set is not advertised', !narratorsIn(missing).includes('voxcpm2') && narratorsIn(missing).includes('george'));
+  const warn = console.warn;
+  const warnings: string[] = [];
+  try {
+    console.warn = (...a: unknown[]) => { warnings.push(a.map(String).join(' ')); };
+    const broken = await makeRig({ voiceOn: true }, 'core', 7, { failFiles: [file] });
+    const cues = allSixCues(broken);
+    ok('George covers only a failed main clip, then Tidewater resumes', cues.join() ===
+      LINES.map((l) => lineId(l.id === 'peak' ? 'george' : 'voxcpm2', l.id)).join() &&
+      voiceState(broken).fellBack === 1 && voiceState(broken).narrator === 'voxcpm2' &&
+      warnings.filter((w) => w.includes('original voice reads this cue')).length === 1, { cues, warnings });
+  } finally { console.warn = warn; }
 }
 
 // ---- the second set is fetched when it is first wanted; a cue that comes before it has arrived is read by the original
@@ -211,7 +244,7 @@ for (const n of NARRATORS as readonly Narrator[]) {
   const r = await makeRig({ voiceOn: true, narrator: 'naturalist' }, 'core', 7, { manifest: without });
   r.step(0.5); await settle();
   const read = allSixCues(r);
-  ok('a build without the second set, and a save that asks for it: the original reads every cue, play is not interrupted, and the build offers only the original', read.join() === LINES.map((l) => lineId('george', l.id)).join() && voiceState(r).fellBack === LINES.length && r.audio.narrators().join() === 'george', read);
+  ok('a build without the second set, and a save that asks for it: the original reads every cue, play is not interrupted, and the build offers Tidewater and the original', read.join() === LINES.map((l) => lineId('george', l.id)).join() && voiceState(r).fellBack === LINES.length && r.audio.narrators().join() === 'voxcpm2,george', read);
   ok('each of those is said once in the console as not in this build', LINES.every((l) => warns.filter((w) => w.includes(lineId('naturalist', l.id)) && w.includes('not in this build')).length === 1));
   // (b) one file of the set fails to load
   const r2 = await makeRig({ voiceOn: true, narrator: 'naturalist' }, 'core', 7, { manifest: withFixtures, failFiles: [(() => { const m = readManifest(); withFixtures(m); return m.sounds[lineId('naturalist', 'peak')].file; })()] });
@@ -285,5 +318,5 @@ if (hasSecond) {
   ok('the second narrator\'s six clips: their own files and group, levelled with the original\'s (within 0.5 LU), the words confirmed, credited as a synthetic voice by its own name, likened to nobody', bad.length === 0, bad);
   const voices = new Set(LINES.map((l) => String((real.sounds[lineId('naturalist', l.id)].meta as Record<string, unknown>).voiceId ?? '')));
   ok('all six are one speaker (the same voice id in every record)', voices.size === 1 && ![...voices][0].includes(' ') && [...voices][0].length > 8, [...voices]);
-} else ok('this build has no second set of recordings: the wiring above ran on labelled fixtures, and the build offers only the original', narratorsIn(real).join() === 'george');
+} else ok('this build has no second set of recordings: the wiring above ran on labelled fixtures, and the build offers Tidewater and the original', narratorsIn(real).join() === 'voxcpm2,george');
 done();
