@@ -246,7 +246,7 @@ export default defineModule({
     const CLEAR_AHEAD = [0, 0.4, 0.8, 1.3, 1.9];
     interface FleetWater { waterAt(c: unknown): { h: number; nx: number; ny: number; nz: number } }
     /** before her flight model steps: the sea's readings that have come back, the points to ask about next, and whether
-     *  the water under her and for two seconds ahead is open (deep, and with nothing solid in it) */
+     *  the water under her and for two seconds ahead is open (over 1.3 m deep, and with nothing solid in it) */
     const seaFor = (p: Plane, f: Flyer, dt: number, now: number): void => {
       const core = p.core, s = core.s, air = f.air;
       if (!f.skimOn || !f.rigid || core.height > 30) { f.sea = null; f.clear = 1; if (patch.count) patch.clear(); return; }
@@ -254,7 +254,9 @@ export default defineModule({
       let clear = 1;
       for (const t of CLEAR_AHEAD) {
         const x = s.x + air.v.x * t, z = s.z + air.v.z * t;
-        clear = Math.min(clear, sstep(1, 2.5, w.h - app.terrainData.heightAt(x, z)));
+        // (open water is water she can be IN without touching bottom: her keel is half a metre down and she is gone at 0.8.
+        // It was a metre to two and a half, which held her off water a boat floats in)
+        clear = Math.min(clear, sstep(0.7, 1.3, w.h - app.terrainData.heightAt(x, z)));
         if (clear > 0 && app.colliders) { _e.set(x, w.h + 0.6, z); app.colliders.resolveCapsule(_e, 2.5, 1.2, 0); if (Math.hypot(_e.x - x, _e.z - z) > 0.05) clear = 0; }
       }
       f.clear = clear;
