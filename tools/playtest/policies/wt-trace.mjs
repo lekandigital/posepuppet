@@ -551,7 +551,8 @@ function program(H, cfg) {
         yield* H.still('first-touch');
         if (slow) {
           phase('alighted'); yield* H.wait(2.5); const al = close();
-          ask('...and it is an alighting 04 does not call hard, with no mishap', al.events.some((e) => e.startsWith('craft:alight')) && !al.events.some((e) => e.includes('mishap')) && fl.damage.airframe === 0, { events: al.events, kmh: al.kmh, damage: al.damage });
+          const ev = dn.events.concat(al.events);
+          ask('...and it is an alighting 04 does not call hard, with no mishap', ev.includes('craft:alight') && !ev.includes('craft:alight:hard') && !ev.includes('craft:mishap') && fl.damage.airframe === 0, { events: ev, kmhAtTheWater: dn.kmh[1], sinkMostMs: dn.sinkMostMs, damage: al.damage });
           yield* H.film('chase', false); keys(false, false); return 'water';
         }
         phase('shallow:held'); yield* ring(2, 6); const hd = close();
