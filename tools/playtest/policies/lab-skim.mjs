@@ -59,7 +59,7 @@ const write = (result) => {
   for (const c of result.checks ?? []) console.log(`  ${c.judged ? (c.ok ? 'yes ' : 'NO  ') : 'note'} ${c.name}: ${c.text}`);
   process.exit(result.ok === true ? 0 : result.ok === false ? 1 : result.class === 'unavailable' ? 4 : 6);
 };
-const base = { lab: 'lab-skim', which, url, flight: readFrom ? flight : 'flight/', ...(readFrom ? { read: 'a flight already flown: nothing was flown for this record' } : {}) };
+const base = { readBy: 'lab-skim', which, url, flight: readFrom ? flight : 'flight/', ...(readFrom ? { read: 'a flight already flown: nothing was flown for this record' } : {}) };
 if (!readFrom && !existsSync(TRACE)) write({ ...base, class: 'unavailable', outcome: 'not in this build: tools/playtest/policies/wt-trace.mjs (18 Flight) is not in this tree' });
 if (!readFrom && !/cfg\.piece === 'skim'/.test(readFileSync(TRACE, 'utf8'))) write({ ...base, class: 'unavailable', outcome: "not in this build: this tree's wt-trace.mjs has no skim piece (18 Flight's skim is after 72ab1f9)" });
 if (!readFrom && existsSync(flight)) { console.error(`lab-skim: ${flight} exists. A flight is never written over: name a new folder.`); process.exit(2); }

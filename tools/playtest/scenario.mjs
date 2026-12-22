@@ -34,6 +34,9 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hostname } from 'node:os';
 import { verifyServed, servedLine } from './lib/served.mjs';
+// the table-writer breaking is the HARNESS breaking (exit 6), never "a step failed" (exit 1, which is what Node gives an
+// uncaught error by itself: on 2026-12-21 focus-skim-01 ended "exit 1" for that reason with one real failure beside it)
+for (const kind of ['uncaughtException', 'unhandledRejection']) process.on(kind, (e) => { console.error(`scenario.mjs: the harness broke (${kind}): ${e && e.stack ? e.stack : e}`); process.exit(6); });
 
 const PT = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(PT, '..', '..');
@@ -130,7 +133,9 @@ await Promise.all(Array.from({ length: jobs }, async () => { for (;;) { const i 
 
 // ---------------------------------------------------------------- read them
 const R = results.map((x) => {
-  const run = x.run ?? null, lab = run && run.lab ? run.lab : null;
+  // (the lab's judgement is an object with its warnings; a script's own result may use the name `lab` for something else:
+  // on 2026-12-21 the lab's own lab-skim.mjs did, and the table of focus-skim-01 could not be written)
+  const run = x.run ?? null, lab = run && run.lab && typeof run.lab === 'object' && Array.isArray(run.lab.warnings) ? run.lab : null;
   // (a run that shared the graphics card: its frame time changing over the run is another game's doing, and its response
   // times are a frame or two late: neither is a finding.
   // The judge says so itself now; this keeps a table made from older records to the same rule.)
