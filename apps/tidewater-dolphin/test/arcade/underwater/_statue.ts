@@ -7,7 +7,7 @@
 import { makeStage, type Stage } from './_play';
 import { SwimSim, SIM, NEUTRAL_INTENT, type AssistMode } from '../../../src/dolphin/sim';
 
-export interface HeadTry { assist: string; dz: number; h: number; lean: number; met: boolean; outS: number; backs: number; holds: number; least: number; bed: number; jump: number; stillS: number; end: string }
+export interface HeadTry { assist: string; dz: number; h: number; lean: number; met: boolean; outS: number; backs: number; holds: number; least: number; bed: number; jump: number; bedLift: number; stillS: number; end: string }
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 export function headTries(st: Stage, assists: AssistMode[] = ['full', 'standard', 'expert']): HeadTry[] {
   const rec = st.w.additions.placed.drownedTemple!.models!.statue_head![0]!;
@@ -17,9 +17,12 @@ export function headTries(st: Stage, assists: AssistMode[] = ['full', 'standard'
   for (const assist of assists) for (const dz of [0.4, 1.0, 1.6]) for (const h of [1.8, 2.6, 3.2]) for (const lean of [1, 0.5]) {
     const sim = new SwimSim(sampler as never); sim.assist = assist; sim.setVerb(true); sim.verb!.float = assist !== 'expert'; sim.setDeep(st.deep);
     const s = sim.state, d = sim.deep!;
-    s.x = rec.x - 5.5; s.z = rec.z + dz; s.y = rec.y + h; s.yaw = Math.PI / 2; s.pitch = 0; s.roll = 0; s.speed = 3; s.wvx = 3; s.wvz = 0; s.wvy = 0; d.on = true; d.relax = 1;
+    s.x = rec.x - 5.5; s.z = rec.z + dz;
+    // (no lower than a body's own room over the bed there: until 2026-12-22 the 1.8 m starts were IN the sand, 0.24 to
+    // 0.49 m over a bed the body needs 0.52 m over, and the first step lifted them out: the "0.48 m step" this file reported)
+    s.y = Math.max(rec.y + h, st.w.bareGround(s.x, s.z) + 0.6); s.yaw = Math.PI / 2; s.pitch = 0; s.roll = 0; s.speed = 3; s.wvx = 3; s.wvz = 0; s.wvy = 0; d.on = true; d.relax = 1;
     const gx = rec.x + 12, gz = rec.z + 2; // (the goal: on the far side of the head, as the temple was)
-    let least = Infinity, bed = Infinity, jump = 0, still = 0, stillMax = 0, met = false, outS = -1, metT = -1;
+    let least = Infinity, bed = Infinity, jump = 0, bedLift = 0, still = 0, stillMax = 0, met = false, outS = -1, metT = -1;
     let probeT = 0, px = s.x, pz = s.z, awayUntil = 0, awaySide = -1, awayYaw = 0;
     for (let t = 0; t < 30; t += SIM.DT) {
       const e = wrap(Math.atan2(gx - s.x, gz - s.z) - s.yaw);
@@ -30,12 +33,12 @@ export function headTries(st: Stage, assists: AssistMode[] = ['full', 'standard'
       sim.step({ ...NEUTRAL_INTENT, swim: 1, roll });
       const step = Math.hypot(s.x - x, s.y - y, s.z - z);
       still = step < 0.0005 ? still + SIM.DT : 0; stillMax = Math.max(stillMax, still);
-      least = Math.min(least, d.solidClearM); bed = Math.min(bed, d.groundClearM); jump = Math.max(jump, step - Math.max(v, s.speed) * SIM.DT);
+      least = Math.min(least, d.solidClearM); bed = Math.min(bed, d.groundClearM); if (t >= 0.1) { const over = step - Math.max(v, s.speed) * SIM.DT; if (d.touching || d.solidClearM < 0.2) jump = Math.max(jump, over); else bedLift = Math.max(bedLift, over); } // (not the first steps: a body put down over a sloping bed is settled onto its skin there, which is the harness's doing)
       if (!met && d.touching) { met = true; metT = t; }
       // out: past the head on the way to the goal, or three metres from it and touching nothing
       if (met && outS < 0 && !d.touching && Math.hypot(s.x - rec.x, s.z - rec.z) > 3.2) outS = t - metT;
     }
-    out.push({ assist, dz, h, lean, met, outS: +outS.toFixed(1), backs: d.wedgeBacks ?? 0, holds: d.holds, least: +Math.min(9, least).toFixed(3), bed: +Math.min(9, bed).toFixed(3), jump: +jump.toFixed(3), stillS: +stillMax.toFixed(2), end: `(${(s.x - rec.x).toFixed(1)}, ${(s.z - rec.z).toFixed(1)})` });
+    out.push({ assist, dz, h, lean, met, outS: +outS.toFixed(1), backs: d.wedgeBacks ?? 0, holds: d.holds, least: +Math.min(9, least).toFixed(3), bed: +Math.min(9, bed).toFixed(3), jump: +jump.toFixed(3), bedLift: +bedLift.toFixed(3), stillS: +stillMax.toFixed(2), end: `(${(s.x - rec.x).toFixed(1)}, ${(s.z - rec.z).toFixed(1)})` });
   }
   return out;
 }
@@ -43,6 +46,6 @@ if (process.argv[1] && process.argv[1].endsWith('_statue.ts')) {
   const st = await makeStage();
   const rs = headTries(st), met = rs.filter((r) => r.met);
   console.log(`# ${st.w.name}: ${rs.length} approaches to the carved head from the west; ${met.length} met it; NEVER OUT in 30 s: ${met.filter((r) => r.outS < 0).length}; slowest out ${Math.max(...met.map((r) => r.outS))} s; times backed out along the path ${rs.reduce((n, r) => n + r.backs, 0)}; steps held ${rs.reduce((n, r) => n + r.holds, 0)}`);
-  console.log(`# least water to stone ${Math.min(...rs.map((r) => r.least))} m, to the bed ${Math.min(...rs.map((r) => r.bed))} m; largest step beyond speed ${Math.max(...rs.map((r) => r.jump))} m; longest still ${Math.max(...rs.map((r) => r.stillS))} s`);
+  console.log(`# least water to stone ${Math.min(...rs.map((r) => r.least))} m, to the bed ${Math.min(...rs.map((r) => r.bed))} m; largest step beyond speed with stone touching ${Math.max(...rs.map((r) => r.jump))} m (lifted by the bed alone, away from stone: ${Math.max(...rs.map((r) => r.bedLift))} m); longest still ${Math.max(...rs.map((r) => r.stillS))} s`);
   for (const r of met.filter((r) => r.outS < 0 || r.outS > 8).slice(0, 8)) console.log(JSON.stringify(r));
 }

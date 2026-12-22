@@ -262,7 +262,11 @@ export const DEEP_SIM = {
   // at rest (SwimForward, frame 0): nose +1.19, flukes −1.67, belly −0.39, dorsal fin +0.63,
   // half-width 0.33 (flukes 0.42)
   BODY: [
-    [0.92, -0.08, 0.28],     // nose and melon
+    [0.80, -0.04, 0.40],     // nose and melon: AS WIDE AS THE CHEST, its tip where the model's is (+1.20). (Until
+                             // 2026-12-22: [0.92, -0.08, 0.28], the melon's own width. The nose then went into
+                             // openings the chest could not follow it through, 0.66 to 0.90 m wide, and was held there
+                             // by its own shoulders: the carved head's shell has one, 0.67 m. Where the front goes
+                             // the chest now follows; nothing a body could swim through is any narrower for it.)
     [0.28, -0.02, 0.40],     // chest and pectoral fins
     [-0.40, 0.10, 0.36],     // back
     [-0.25, 0.42, 0.22],     // dorsal fin
@@ -282,6 +286,8 @@ export const DEEP_SIM = {
   BACK_EASE_M: 0.015,        // m a step a pinched body backs off, the way it came in, while the player steers (1.8 m/s: it is seen to back off)
   BACK_CLEAR_M: 0.15,        // … and until every part of it has this much water round it (it is out of the gap, touching nothing)
   BACK_OFF_SPEED: 2.0,       // m/s: the swim it is left with while it backs off (it does not lunge back in)
+  BACK_TURN: 3.0,            // rad/s at most: backing off, the body is turned toward the way it pointed on the way in
+                             // where the way it points now does not fit the way back. Turned, never snapped round
   PATH_BREAK_M: 0.5,         // a remembered pose further than this from the body is not a path to where it is
   PATH_EVERY_M: 0.1,         // the path remembered: a pose every this far swum…
   PATH_POSES: 64,            // …this many of them (6.4 m: twice the body's length), kept only from steps that ended clear of any pinch
@@ -730,12 +736,17 @@ export class SwimSim {
     let solidLeast = R.solidLeast, groundLeast = R.groundLeast;
     // (the push-outs may put right what the step did: its own travel, and the skin. More than that is two pieces of
     // stone throwing the body between them: 0.48 m in one step against the carved head, 0.23 m off a door jamb)
-    const shoved = started && Math.hypot(s.x - xa, s.y - ya, s.z - za) > D.PUSH_MAX_M;
-    const pinchedStep = started && (solidLeast < PINCH || groundLeast < D.GROUND_PINCH || shoved);
+    // A pinch is between two things: stone and stone, or stone and the bed. The bed ALONE is a slope: the body is
+    // lifted up it as it always was, however steep (straight up is the way out of sand, so a steep rise lifts a fast
+    // body far in a step, and that is not a shove). Until 2026-12-22 (in this day's first build) the bed alone
+    // counted: on a steep rise of the Moanara bed, with no stone within metres, steps were refused for six seconds.
+    const byStone = stone || solidLeast < D.SKIN + D.TOUCH;
+    const shoved = started && byStone && Math.hypot(s.x - xa, s.y - ya, s.z - za) > D.PUSH_MAX_M;
+    const pinchedStep = started && (solidLeast < PINCH || (groundLeast < D.GROUND_PINCH && byStone) || shoved);
     // (a back-off once begun goes on, step after step, while the player steers and until the body is in clear water:
     // the swim held would otherwise put back each step what the back-off took, and the body would shiver where it was)
     const going = started && deep.backing && steering;
-    let backedOff = false, here = Infinity;
+    let backedOff = false, aligned = false, here = Infinity;
     if (pinchedStep || going) {
       const px = s.x, py = s.y, pz = s.z, pvx = s.wvx, pvy = s.wvy, pvz = s.wvz; // (as pushed: to come back to)
       s.x = x0; s.y = y0; s.z = z0; s.yaw = yaw0; s.pitch = pitch0; s.roll = roll0;
@@ -764,7 +775,24 @@ export class SwimSim {
               else { const k = go / dist; s.x += dx * k; s.y += dy * k; s.z += dz * k; qyaw = qyaw + angleDelta(qyaw, Q[o + 3]!) * k; qpitch += (Q[o + 4]! - qpitch) * k; qroll += (Q[o + 5]! - qroll) * k; go = 0; }
             }
             let back = this.leastBoth();
-            if (back < floor) { s.yaw = qyaw; s.pitch = qpitch; s.roll = qroll; back = this.leastBoth(); } // (as it pointed on the way in)
+            if (back < floor) {
+              // The way it points does not fit the way back. It is turned toward how it pointed on the way in,
+              // BACK_TURN a second at the most; and where even that does not fit yet, it turns where it is on this
+              // step and backs on from the next. (Until 2026-12-22 it was pointed as it had been AT ONCE: fifteen
+              // degrees in one step at a door jamb, after a metre backed along a curved path without turning.)
+              const dyw = angleDelta(yaw0, qyaw), dpt = qpitch - pitch0, drl = qroll - roll0;
+              const most = Math.max(Math.abs(dyw), Math.abs(dpt), Math.abs(drl)), lim = D.BACK_TURN * SIM.DT, k = most > lim ? lim / most : 1;
+              s.yaw = yaw0 + dyw * k; s.pitch = pitch0 + dpt * k; s.roll = roll0 + drl * k;
+              back = this.leastBoth();
+              if (back < floor) {
+                s.x = x0; s.y = y0; s.z = z0; deep.pathN = N0;
+                back = this.leastBoth();
+                // (and where it cannot turn that way where it is either, the path is not taken: straight back along
+                // its own length, or eased, below. Pointing it as it was on the way in AT ONCE was the last resort
+                // here until 2026-12-22, and at a rock in Moanara that was 102 degrees in one step.)
+              }
+              aligned = back >= floor;
+            }
             if (back >= floor) { here = back; backedOff = true; }
             else { s.x = x0; s.y = y0; s.z = z0; s.yaw = yaw0; s.pitch = pitch0; s.roll = roll0; deep.pathN = N0; }
           }
@@ -793,7 +821,8 @@ export class SwimSim {
           if (best > was) { here = best; deep.easedOut++; }
         }
         // ---- and of the turn this step made, the parts that can be made where the body now is
-        if (yawa !== yaw0 || pitcha !== pitch0 || rolla !== roll0) { const by = s.yaw, bp = s.pitch, br = s.roll; this.turnWhereFree(by, bp, br, by + angleDelta(yaw0, yawa), bp + (pitcha - pitch0), br + (rolla - roll0), Math.min(here, PINCH) - 1e-4); }
+        // (not on a step on which it was turned toward the way it came in: the two would undo each other)
+        if (!aligned && (yawa !== yaw0 || pitcha !== pitch0 || rolla !== roll0)) { const by = s.yaw, bp = s.pitch, br = s.roll; this.turnWhereFree(by, bp, br, by + angleDelta(yaw0, yawa), bp + (pitcha - pitch0), br + (rolla - roll0), Math.min(here, PINCH) - 1e-4); }
         solidLeast = this.leastSolid();
       } else { s.x = px; s.y = py; s.z = pz; s.yaw = yawa; s.pitch = pitcha; s.roll = rolla; s.wvx = pvx; s.wvy = pvy; s.wvz = pvz; }
     }

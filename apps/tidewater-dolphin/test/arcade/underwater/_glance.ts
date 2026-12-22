@@ -45,6 +45,10 @@ export interface Result {
   liftM: number;
   slidM: number; netAlongM: number; pressSpeedMean: number; pressSpeedEnd: number;
   riseM: number; sinkM: number; maxUpMs: number; maxStepM: number; maxStepOverM: number; maxYawStepDeg: number;
+  /** the most a step carried the body beyond its speed with only the bed lifting it (no stone touching or pushing) */
+  maxBedLiftM: number;
+  /** the step that carried the body furthest beyond its speed: when, and what was pushing */
+  overAt?: Record<string, unknown>;
   holds: number; backOuts: number; easedOut: number; pushes: number; touches: number; turnsRefused: number; turnsInPlace: number; wedgeBacks: number;
   /** times the hand, held up while turning away, went round the other way instead */
   triedOtherWay: number;
@@ -113,7 +117,7 @@ export function runCase(st: Stage, c: Case): Result {
     approachM: L, skipped: null,
     met: false, metAtS: -1, speedBefore: 0, speedAfter: 0, incidenceDeg: null, intoMs: 0, alongMs: 0, metTheLeg: false, metAt: null,
     minSphereM: Infinity, minAxisM: Infinity, minBedM: Infinity, worstPenM: 0, axisAt: null, bedAt: null, liftM: 0,
-    slidM: 0, netAlongM: 0, pressSpeedMean: 0, pressSpeedEnd: 0, riseM: 0, sinkM: 0, maxUpMs: 0, maxStepM: 0, maxStepOverM: 0, maxYawStepDeg: 0,
+    slidM: 0, netAlongM: 0, pressSpeedMean: 0, pressSpeedEnd: 0, riseM: 0, sinkM: 0, maxUpMs: 0, maxStepM: 0, maxStepOverM: 0, maxBedLiftM: 0, maxYawStepDeg: 0,
     holds: 0, backOuts: 0, easedOut: 0, pushes: 0, touches: 0, turnsRefused: 0, turnsInPlace: 0, wedgeBacks: 0, triedOtherWay: 0, escaped: false, escapeS: -1, endStoneM: 0, endTouching: false, awayM: 0, stillS: 0,
     crossed: false, crossedAt: null, end: null, path: [],
   };
@@ -158,7 +162,7 @@ export function runCase(st: Stage, c: Case): Result {
       }
       roll = awaySide !== 0 ? awaySide : clamp(3 * e, -1, 1);
     }
-    const touchesB = deep.touches, wasTouching = deep.touching;
+    const touchesB = deep.touches, wasTouching = deep.touching, pushesB = deep.pushes;
     sim.step({ ...NEUTRAL_INTENT, ...base, roll, ...(phase === 'away' ? { swim: 1, burst: false } : {}) });
     t += SIM.DT;
     // ---- measured against the stone itself
@@ -171,7 +175,13 @@ export function runCase(st: Stage, c: Case): Result {
     if (step > R.maxStepM) R.maxStepM = step;
     // how much further the body went this step than its own speed carries it (a teleport shows here; a slide does not)
     const over = step - Math.max(vb, s.speed, Math.hypot(wvx, wvy, wvz)) * SIM.DT;
-    if (over > R.maxStepOverM) R.maxStepOverM = over;
+    // (told apart: a step on which stone was pushing or touching, and a step on which only the bed lifted the body.
+    // The bed is a height under each part of the body and straight up is the way out of sand: where it has an upright
+    // step, Tidewater's own reef, a body crossing it fast is lifted the step's height at once. That is the seabed as it
+    // has been since 2026-12-20, not the ruins' collision, and is reported on its own line.)
+    const stoneStep = deep.touching || wasTouching || deep.pushes > pushesB || deep.solidClearM < 0.2;
+    if (!stoneStep) { if (over > R.maxBedLiftM) R.maxBedLiftM = over; }
+    else if (over > R.maxStepOverM) { R.maxStepOverM = over; R.overAt = { t: +t.toFixed(3), phase, lifted: +(s.y - yb).toFixed(3), moved: +step.toFixed(3), stone: +Math.min(9, deep.solidClearM).toFixed(3), bed: +deep.groundClearM.toFixed(3), touching: deep.touching, pushes: deep.pushes, bedPushes: deep.bedPushes, pitchDeg: +((s.pitch * 180) / Math.PI).toFixed(0), x: +s.x.toFixed(2), y: +s.y.toFixed(2), z: +s.z.toFixed(2) }; }
     const dyaw = Math.abs(wrap(s.yaw - yawb)) * 180 / Math.PI;
     if (dyaw > R.maxYawStepDeg) R.maxYawStepDeg = dyaw;
     if (deep.touching) lastTouch = [s.x, s.y, s.z];
@@ -249,7 +259,7 @@ export function digest(rs: Result[]): Record<string, unknown> {
     leastSphereM: +mn((r) => r.minSphereM).toFixed(3), leastAxisM: +mn((r) => r.minAxisM).toFixed(3), leastBedM: +mn((r) => r.minBedM).toFixed(3), worstPenM: +mx((r) => r.worstPenM).toFixed(3),
     through: met.filter((r) => r.crossed === 'through').length, throughTheDoorway: met.filter((r) => r.crossed === 'door').length, over: met.filter((r) => r.crossed === 'over').length,
     notAway: met.filter((r) => !r.escaped).length, turnedTheOtherWay: met.filter((r) => r.triedOtherWay > 0).length, slowestAwayS: +mx((r) => (r.escaped ? r.escapeS : -1)).toFixed(2),
-    mostRiseM: +mx((r) => r.riseM).toFixed(2), mostLiftM: +mx((r) => r.liftM).toFixed(2), fastestUpMs: +mx((r) => r.maxUpMs).toFixed(2), largestStepOverM: +mx((r) => r.maxStepOverM).toFixed(3), largestYawStepDeg: +mx((r) => r.maxYawStepDeg).toFixed(2),
+    mostRiseM: +mx((r) => r.riseM).toFixed(2), mostLiftM: +mx((r) => r.liftM).toFixed(2), fastestUpMs: +mx((r) => r.maxUpMs).toFixed(2), largestStepOverM: +mx((r) => r.maxStepOverM).toFixed(3), largestBedLiftM: +mx((r) => r.maxBedLiftM).toFixed(3), largestYawStepDeg: +mx((r) => r.maxYawStepDeg).toFixed(2),
     holds: met.reduce((n, r) => n + r.holds, 0), backOuts: met.reduce((n, r) => n + r.backOuts, 0), timesBackedOutAlongThePath: met.reduce((n, r) => n + r.wedgeBacks, 0), casesThatDid: met.filter((r) => r.wedgeBacks > 0).length, mostStillS: +mx((r) => r.stillS).toFixed(2),
   };
 }

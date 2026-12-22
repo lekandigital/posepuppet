@@ -4,9 +4,14 @@
 // and at one height it has an opening 0.67 m wide. The dolphin's nose (0.66 m with its skin) goes in; its chest (0.9 m)
 // does not. Forward is shut, a turn is shut (the nose is inside), and a dolphin has no reverse. The build of that day
 // held it there and sent it 0.9 m back along its path every half second, facing the opening: sixty times in two minutes.
-// Since 2026-12-22: a step that ends pinched is not made, and a turn the player orders that cannot be made there backs
-// the body off the way it came in until it is in clear water; not steering, it stays.
-//   1. the rule itself, on shapes whose numbers can be read off them: a slit, a doorway, a dead-end passage;
+// Since 2026-12-22:
+//   - the front of the body is as wide as its chest (DEEP_SIM.BODY: the nose sphere 0.40 m, as the chest's): where the
+//     front goes the chest follows, so an opening is either gone through or not gone into. The carved head's opening
+//     is met as a dent in its surface, and the body slides round the head as round any stone;
+//   - for the pinches that are left (a passage that ends, stone over a rising bed): a step that ends pinched is not
+//     made, and a turn the player orders that cannot be made there backs the body off the way it came in until it is
+//     in clear water, turning as it goes at 3 rad/s at the most (never pointed round at once); not steering, it stays.
+//   1. the rule itself, on shapes whose numbers can be read off them: slits, doorways, a dead-end passage;
 //   2. the carved head from the page's own frames (_headhook.ts), in each assist;
 //   3. the route the browser plays (deep-head-*), by keys, a standing body and a waist-up body, at sixty frames a
 //      second and at thirty (the cadence the page had when it failed).
@@ -37,21 +42,37 @@ function drive(R: ReturnType<typeof rig>, seconds: number, intent: (s: { x: numb
 const fresh = (): Watch => ({ minStone: Infinity, jump: 0, stillMax: 0, still: 0 });
 for (const assist of ['full', 'standard', 'expert'] as AssistMode[]) {
   const who = assist.toUpperCase();
-  // ---- a slit 0.70 m wide: the nose (0.66 m with its skin) fits it, the chest (0.90 m) does not. In a wall 0.3 m thick,
-  // and in a sheet 5 cm thick (the carved head is a shell: there the nose is THROUGH the sheet and cannot swing)
+  // ---- a slit 0.70 m wide: narrower than the body (0.90 m with its skin, at the chest and now at the front too; until
+  // 2026-12-22 the nose, 0.66 m, went in). In a wall 0.3 m thick, and in a sheet 5 cm thick (the carved head is a shell)
   for (const thick of [0.3, 0.05]) {
     const R = rig({ set: wallWithGap(0.7, thick), at: [0, -15, 3], yaw: 0, speed: 3, assist });
     const s = R.sim.state, d = R.sim.deep!, W = fresh();
     drive(R, 6, () => ({ swim: 1 }), W);
-    const noseIn = s.z + 0.92; // (the nose sphere's middle)
-    ok(`${who} ASSIST, a slit 0.70 m wide in ${thick === 0.3 ? 'a wall 0.3 m thick' : 'a sheet 5 cm thick'}, swum at straight, the swim held six seconds: the dolphin does not go through (its chest is 0.90 m), and no part of it is inside the stone`, s.z < 10 && W.minStone >= 0.02, { referencePointZ: r2(s.z), theWallIsAtZ: 10, noseMiddleAtZ: r2(noseIn), leastWaterM: r2(W.minStone) });
+    const noseIn = s.z + DEEP_SIM.BODY[0]![0]; // (the front sphere's middle)
+    ok(`${who} ASSIST, a slit 0.70 m wide in ${thick === 0.3 ? 'a wall 0.3 m thick' : 'a sheet 5 cm thick'}, swum at straight, the swim held six seconds: the dolphin does not go into it (the middle of its front stays short of the wall's face: the front is as wide as the chest), and no part of it is inside the stone`, s.z < 10 && noseIn < 10 && W.minStone >= 0.02, { referencePointZ: r2(s.z), theWallIsAtZ: 10, frontMiddleAtZ: r2(noseIn), leastWaterM: r2(W.minStone) });
     ok('…not steering, nothing moves it back: it stays, as against any stone', d.backOffs === 0 && d.backOuts === 0 && W.jump <= 0.05, { stepsBackedOff: d.backOffs, stepsSetBack: d.backOuts, largestStepBeyondSpeedM: r2(W.jump) });
     // ---- the turn held: it backs off, turns and is away
     const W2 = fresh(), z0 = s.z, x0 = s.x;
     let awayS = -1;
     for (let t = 0; t < 8 && awayS < 0; t += 0.25) { drive(R, 0.25, () => ({ swim: 1, roll: 1 }), W2); if (!d.touching && Math.hypot(s.x - x0, s.z - z0) > 3) awayS = t + 0.25; }
-    ok('…with a turn held it comes out of the slit turning and is three metres away, touching nothing, within eight seconds', awayS > 0, { awayAfterS: awayS, stepsBackedOff: d.backOffs, timesItBeganToBackOff: d.wedgeBacks });
+    ok('…with a turn held it turns away from the slit as from any wall and is three metres away, touching nothing, within eight seconds: nothing had to back it off', awayS > 0 && d.backOffs === 0 && d.wedgeBacks === 0, { awayAfterS: awayS, stepsBackedOff: d.backOffs, timesItBeganToBackOff: d.wedgeBacks, stepsNotMadeInAPinch: d.holds });
     ok(`…slowly (${r2(DEEP_SIM.BACK_EASE_M * 120)} m/s at the most), never still for a second, never inside the stone, and no jump`, W2.stillMax < 1 && W2.minStone >= 0.02 && W2.jump <= 0.05 && DEEP_SIM.BACK_EASE_M * 120 <= 2, { longestStillS: r2(W2.stillMax), leastWaterM: r2(W2.minStone), largestStepBeyondSpeedM: r2(W2.jump) });
+  }
+  // ---- any opening narrower than the body is not gone into; any it fits is gone through (0.90 m is the body with its skin)
+  {
+    const res: Record<string, string> = {}; let good = true;
+    for (const w of [0.5, 0.6, 0.8, 0.86, 0.98, 1.1]) {
+      const R = rig({ set: wallWithGap(w), at: [0, -15, 3], yaw: 0, speed: 3, assist });
+      const s = R.sim.state, d = R.sim.deep!, W = fresh();
+      drive(R, 6, () => ({ swim: 1 }), W);
+      const through = s.z > 11, frontIn = s.z + DEEP_SIM.BODY[0]![0] >= 10;
+      let away = through ? 0 : -1; const x0 = s.x, z0 = s.z;
+      for (let t = 0; t < 8 && away < 0; t += 0.25) { drive(R, 0.25, () => ({ swim: 1, roll: 1 }), W); if (!d.touching && Math.hypot(s.x - x0, s.z - z0) > 3) away = t + 0.25; }
+      res[`${w} m`] = through ? 'through' : `not into it; away in ${away} s, backed off ${d.backOffs} steps`;
+      if (w < 0.9 ? through || frontIn || away < 0 || d.backOffs > 0 : !through) good = false;
+      if (W.minStone < 0.02 || W.jump > 0.05) good = false;
+    }
+    ok(`${who} ASSIST, openings 0.5 to 1.1 m wide swum at straight: one narrower than the body is not gone into (and is turned away from with nothing backing it off), one it fits is gone through; never inside the stone, no jump`, good, res);
   }
   // ---- again and again: five times at the slit, five times away
   {

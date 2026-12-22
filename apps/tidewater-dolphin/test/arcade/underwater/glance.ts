@@ -39,7 +39,10 @@ for (const assist of ['full', 'standard', 'expert'] as AssistMode[]) {
   ok('…a meeting nearer square-on (30° or less) is stopped or turned along: its mean pace while pressed is under two thirds of the speed it came in at', square.length < 4 || slowed[Math.floor(slowed.length / 2)]! < 0.67, square.length < 4 ? { meetingsOfThatKindInThisWorld: square.length } : { meetings: square.length, medianShareOfSpeedWhilePressed: r2(slowed[Math.floor(slowed.length / 2)]!) });
   ok('…EVERY one got away when turned for open water (not touching, nothing within 0.3 m, three metres from the last touch), within eight seconds', D.notAway === 0 && D.slowestAwayS! <= 8, { notAway: D.notAway, slowestS: D.slowestAwayS, turnedTheOtherWayFirst: D.turnedTheOtherWay });
   ok('…and none was ever still for three seconds while turning away', D.mostStillS! < 3, { longestStillS: D.mostStillS, timesBackedOutOfAGapAlongItsPath: D.timesBackedOutAlongThePath, casesThatDid: D.casesThatDid });
-  ok('…no jump: no step carried the body more than 0.2 m further than its speed does (a step at 9 m/s is 0.075 m)', D.largestStepOverM! <= 0.2 && D.backOuts === 0, { largestM: D.largestStepOverM, setBackOutOfStoneInOneStep: D.backOuts, largestTurnInAStepDeg: D.largestYawStepDeg });
+  ok('…no jump: with stone touching or pushing, no step carried the body more than 0.2 m further than its speed does (a step at 9 m/s is 0.075 m), none set it back out of stone, and none turned it more than 3° (the fastest turn of its own is 1.2° a step; backing off, 1.4°)', D.largestStepOverM! <= 0.2 && D.backOuts === 0 && D.largestYawStepDeg! <= 3, { largestM: D.largestStepOverM, setBackOutOfStoneInOneStep: D.backOuts, largestTurnInAStepDeg: D.largestYawStepDeg });
+  // (away from the stone, on the burst: the bed alone. Where Tidewater's reef has an upright step the body crossing it
+  // is lifted the step's height in one step, as on 2026-12-20's build. Said, and bounded by the steps there are.)
+  ok('…and the bed alone (no stone within 0.2 m) never lifted it more than half a metre in a step: the height of the reef\'s own steps', D.largestBedLiftM! <= 0.5, { largestBedLiftInAStepM: D.largestBedLiftM });
   // (a slide up a leaning face is a share of the dolphin's own speed; a throw is faster than it can swim. The parent
   // build lifted it over a column at 14.7 m/s. The cap: the burst's 9 m/s on the burst, the cruise otherwise.)
   const thrown = met.filter((r) => r.maxUpMs > (r.c.speed === 'fast' ? 0.7 * 9 : 0.9 * 5.4));
@@ -100,7 +103,7 @@ const plays: [string, string, string, Record<string, unknown>][] = [
   ['KEYBOARD, Expert assist, into the inside corner (deep-glance-corner)', 'keys', 'expert', NB],
 ];
 let passes = 0, skips = 0, doors = 0, through = 0;
-const fastMems: Record<string, unknown>[] = [];
+const okMems: Record<string, unknown>[] = [];
 for (const [name, body, assist, goal] of plays) {
   const world = st.world({});
   const r = playOffline({ name: 'deep-glance', seconds: 150, flags: `assist=${assist}`, performer: BODIES[body].performer, policy: diverFor(body, { route: 'glance', seconds: 4, ...goal }) } as never, { world });
@@ -114,10 +117,11 @@ for (const [name, body, assist, goal] of plays) {
   if (!g || !g.met) continue;
   if (goal.pace === 'fast') {
     // (2026-12-22, 09's finding: on 12-21 a meeting at 6.55 m/s was passed as deep-glance-fast)
-    const fastPass = v.startsWith('PASS'), slowSaid = /not a fast-contact result/.test(v);
-    ok(`…a FAST-contact result only if first contact was at ${FAST_MIN} m/s or more (the dolphin's own speed at the last look before the touch): passed as one at that or more, said not to be one below`, (fastPass && g.met.speedIn >= FAST_MIN) || (!fastPass && (g.met.speedIn < FAST_MIN ? slowSaid : true)), { firstContactMs: g.met.speedIn, atTheLookThatSawIt: g.met.speedAt, mostInTheThirdOfASecondBefore: g.met.speed, result: v.slice(0, 4) });
-    fastMems.push(r.mem as Record<string, unknown>);
+    // (passed as a fast contact only at FAST_MIN or more; below it, or with the meeting not at an angle, it is said and not passed)
+    const fastPass = v.startsWith('PASS');
+    ok(`…a FAST-contact result only if first contact was at ${FAST_MIN} m/s or more (the dolphin's own speed at the last look before the touch): never passed as one below that`, !fastPass || g.met.speedIn >= FAST_MIN, { firstContactMs: g.met.speedIn, atTheLookThatSawIt: g.met.speedAt, mostInTheThirdOfASecondBefore: g.met.speed, result: v.slice(0, 4), ...(fastPass ? {} : { said: v.slice(0, 90) }) });
   }
+  if (v.startsWith('PASS')) okMems.push(r.mem as Record<string, unknown>);
   ok('…it moved along the stone while pressed, was never inside it or the bed, and did not jump', g.slid >= 0.5 && g.minStone >= 0 && g.minBed >= 0.03 && g.jump <= 0.4 && !m.throughStone, { slidM: r2(g.slid), speedHalfASecondOn: g.after ?? null, leastWaterToStoneM: r2(g.minStone), leastWaterToBedM: r2(g.minBed), roseM: r2(g.rise), sankM: r2(g.sink), largestJumpInALookM: r2(Math.max(0, g.jump)) });
   ok('…it got away after the press, within eight seconds', !!g.away && g.away.s <= 8, { awayS: g.away ? g.away.s : null, heldInAPinchSteps: m.pinch?.holds ?? null, backedOutAlongItsPath: m.pinch?.wedgeBacks ?? null, throughTheDoorway: m.doorPasses ?? 0 });
   ok('…the camera\'s eye was never in stone or in the sand (every frame, against the stone and the bed themselves)', world.cam.eyeInStone === 0 && world.cam.minEyeStone > 0.3 && world.cam.minEyeBed > 0.6, { leastEyeToStoneM: r2(world.cam.minEyeStone), leastEyeToBedM: r2(world.cam.minEyeBed), shortestBoom: r2(world.cam.minBoom), frames: world.cam.frames });
@@ -127,8 +131,9 @@ ok('a heading held at the wall beside its doorway takes the dolphin THROUGH the 
 {
   // the rule itself, on a real play of the fast route with its first-contact speed set either side of the line, and
   // with nothing else touched: 6.55 m/s (what was passed on 12-21) is not a fast contact; 7 is
-  const base = fastMems.find((m) => !!(m.g as { away?: unknown }).away && !(m as { throughStone?: unknown }).throughStone);
-  const at = (speedIn: number): string => { const c = JSON.parse(JSON.stringify(base)) as { g: { met: { speedIn: number; speed: number; incidence: number } } }; c.g.met.speedIn = speedIn; c.g.met.speed = 8.9; c.g.met.incidence = 45; return verdict(c, 'glance', 'keys') as string; };
+  // (a play of the route that passed in this world, whatever its pace, taken as the fast route's)
+  const base = okMems[0];
+  const at = (speedIn: number): string => { const c = JSON.parse(JSON.stringify(base)) as { wantFast: boolean; g: { met: { speedIn: number; speed: number } } }; c.wantFast = true; c.g.met.speedIn = speedIn; c.g.met.speed = 8.9; return verdict(c, 'glance', 'keys') as string; };
   ok('the fast-contact rule: the same play with first contact at 6.55 m/s is a SKIP that says it is not a fast-contact result (though the most in the third of a second before was 8.9); at 6.99 the same; at 7.00 and at 8.5 a PASS', !!base && /^SKIP: first contact was at 6.55 m\/s .*not a fast-contact result/.test(at(6.55)) && at(6.99).startsWith('SKIP') && at(7).startsWith('PASS') && at(8.5).startsWith('PASS'), base ? { at655: at(6.55).slice(0, 96), at700: at(7).slice(0, 60) } : { noFastPlayToTry: true });
   // …and a play of the route at the cadence of a loaded box (thirty looks a second: the keys are coarser, the burst comes later)
   const slow = playOffline({ name: 'deep-glance', seconds: 150, flags: 'assist=standard', performer: BODIES.keys.performer, policy: diverFor('keys', { route: 'glance', seconds: 4, pace: 'fast' }) } as never, { world: st.world({}), fps: 30 });

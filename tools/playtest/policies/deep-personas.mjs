@@ -138,7 +138,13 @@ const DIVER = function (s, t, mem, P, G) {
       ],
       head: (() => {
         // the page's frames: L-tour-lean-c-191309 at 59.43 s, and L-tour-lean-175937 at 88.34 s
-        const frames = [{ x: -8.43, y: -16.19, z: 149.76, yaw: 3.587, pitch: -0.24, roll: -0.71, speed: 4.7 }, { x: -8.79, y: -15.82, z: 150.35, yaw: 3.532, pitch: -0.34, roll: -0.63, speed: 3.9 }];
+        // (taken on the original island, where the head is at (-9, -17.91, 147). In a world that has it elsewhere, in
+        // Moanara 2.85 m lower, the frames are moved with it: the same approach to the same stone, no longer the page's own)
+        const H0 = { x: -9, y: -17.91, z: 147 }, H = Rn.head || H0, sh = { x: H.x - H0.x, y: H.y - H0.y, z: H.z - H0.z };
+        const moved = Math.hypot(sh.x, sh.y, sh.z) > 0.05;
+        mem.headShift = moved ? +sh.y.toFixed(2) : 0;
+        const frames = [{ x: -8.43, y: -16.19, z: 149.76, yaw: 3.587, pitch: -0.24, roll: -0.71, speed: 4.7 }, { x: -8.79, y: -15.82, z: 150.35, yaw: 3.532, pitch: -0.34, roll: -0.63, speed: 3.9 }]
+          .map((f) => (moved ? { ...f, x: f.x + sh.x, y: f.y + sh.y, z: f.z + sh.z } : f));
         const legs = [];
         for (let i = 0; i <= (G.again || 0); i++) {
           legs.push({ tag: `put where the page had it (${i + 1})`, place: G.place || frames[i % 2] });
@@ -520,7 +526,7 @@ export function verdict(mem, route, body) {
     const slow = heads.filter((l) => l.s > 25);
     if (slow.length) fail.push(`from the head to the temple's gate took ${slow.map((l) => l.s).join(', ')} s`);
     const p = mem.pinch || {};
-    return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: put at the carved head ${mem.placed}× where the page had it, and each time on to the temple's gate (${heads.map((l) => l.s + ' s').join(', ')}), under its roof and out; never inside stone (least water ${Number(stone).toFixed(2)} m, to the bed ${Number(bodyBed).toFixed(2)} m); steps not made in a pinch ${p.holds ?? '?'}, of them backing off ${p.backOffs ?? '?'} (it began to ${p.wedgeBacks ?? '?'}×)`;
+    return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: put at the carved head ${mem.placed}× where the page had it${mem.headShift ? ` on the original island (moved ${mem.headShift} m with this world's head)` : ''}, and each time on to the temple's gate (${heads.map((l) => l.s + ' s').join(', ')}), under its roof and out; never inside stone (least water ${Number(stone).toFixed(2)} m, to the bed ${Number(bodyBed).toFixed(2)} m); steps not made in a pinch ${p.holds ?? '?'}, of them backing off ${p.backOffs ?? '?'} (it began to ${p.wedgeBacks ?? '?'}×)`;
   }
   if (route === 'glance') {
     const g = mem.g;

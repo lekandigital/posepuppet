@@ -34,5 +34,8 @@ export function ruinsOf(P: RuinsPlaced | undefined, groundAt: (x: number, z: num
     // (… and the height of its base: its doorway's lintel is 3.4 m over that, whatever the bed is in this world)
     ruin: P.ruin ? { x: r2(P.ruin.x), z: r2(P.ruin.z), yaw: r2(P.models && P.models.ruin_wall && P.models.ruin_wall[0] ? (P.models.ruin_wall[0].yaw ?? 0) : 0), base: r2(P.models && P.models.ruin_wall && P.models.ruin_wall[0] ? P.models.ruin_wall[0].y : groundAt(P.ruin.x, P.ruin.z) - 1.4) } : null,
     bed: { north: r2(groundAt(axisX, Math.min(...zs))), south: r2(groundAt(axisX, Math.max(...zs))) },
+    // (the carved head's own placement: it sits at another height in each world, and the route that puts the dolphin
+    // beside it, deep-head-*, is laid from it)
+    head: P.models && P.models.statue_head && P.models.statue_head[0] ? { x: r2(P.models.statue_head[0].x), y: r2(P.models.statue_head[0].y), z: r2(P.models.statue_head[0].z) } : null,
   };
 }
