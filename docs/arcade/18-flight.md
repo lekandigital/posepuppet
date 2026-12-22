@@ -266,6 +266,60 @@ water (she is not held off there). Over shallows or by anything solid, where she
 - **Direct controls and the mouse joystick** never had a hold-off; they meet the water by the same contact.
 - 04's flight model, its alighting, take-off and taxi; the camera; the ocean and everything vendored.
 
+### Evidence, by its level
+
+**1. Without a screen (Node, the Mac).** The nine mechanical steps pass at `d0f82e80` (`wt-checks.sh`: arcade 1,056
+checks in 31 files, golden signals 23 of 23 identical). `test/arcade/flight/skim.ts` (187 checks) was rewritten: the
+contact's law (bow up against bow down, soft at the surface and stiff with depth, the believed sea taking a step a
+little at a time), each thing she cannot survive and each just inside it, that its figures for a sink are still
+04's; then flown, all three aircraft, both presets: what the ring means (2 or 8 degrees under the horizon a soft
+arrival, 11 the sink of a path three degrees down, 20 into the sea), throttle closed and fast she is flown down and
+skims to an alighting, a float touched at 22 degrees of bank and a wing in at 42, a swell met and not flown over,
+and what is kept: held off where the water is not clear, held off with the rule out, the take-off the same flight to
+the last digit. `mouseaim.ts` (96): a dive left pointing at the open sea goes in; raised in time, over water that is
+not clear, or with the rule out, it is pulled out as ever; and the alightings of 2026-12-09 untouched.
+
+**2. Flown in the page**, every flight from a real take-off (boarded, cast off, taxied, run, lifted off; nothing
+placed), by the mouse and the lever's keys, Mouse Aim, the ground assistance on, the red M.33 unless said
+(`wt-trace.mjs`, the `water` piece; contact is a required assertion). On the box's AMD card from a verified copy of
+`d0f82e80` (`ow5-d0f82e80-114916`, in memory-backed storage: see `DECISIONS.md` of the day), and on the Mac (Metal)
+from the red trial tree at the same game code. The ring 2 degrees under the horizon, held:
+
+| Flown at | Sea | Touched after | at | then | Damage |
+|---|---|---|---|---|---|
+| 150 km/h | Calm | 2.1 s | 159 km/h | slow enough to alight: 04's clean alighting | none |
+| 200 km/h | Calm | 3.8 s | 212 km/h, sink 0.39 m/s | 4 contacts in 6 s, 1.7 weights at most, 19 cm | none |
+| 200 km/h | default | 3.2 s | 204 km/h, sink 0.55 | 4 contacts, 3.4 weights, 26 cm; later one of 8 weights | 0.11 after eleven contacts |
+| 250 km/h | Calm | 3.6 s | 257 km/h | 2 contacts, 2.8 weights, 29 cm | none |
+| lever full | Calm | 4.2 s | 336 km/h | one contact of 7.6 weights, 50 cm, 8.7 g; flew on | 0.08 |
+| lever full | default | 3.0 s | 335 km/h | a wave 75 cm over her keel | wrecked |
+| 200 km/h | Choppy | 2.8 s | 214 km/h | a wave 61 cm over her keel | wrecked |
+| 200 km/h | Storm | 2.6 s | 195 km/h | a tenth of a second later | wrecked |
+| S.6B, 320 km/h | Calm | 4.3 s | 340 km/h | 2 contacts, 4.0 weights | none |
+| Realistic, 200 km/h | Calm | 6.3 s | 199 km/h | 2 contacts, 3.2 weights | 0.02 |
+
+And: the lever shut at 247 km/h, she touched at 198 km/h with it shut, skimmed seven seconds and alighted cleanly at
+167; level two or three metres up for five seconds, no contact, in every run; lifted, clear of the water at once in
+every run; the ring a degree further down each second, first touch soft at 6.7 degrees, harder ones to 5.3 m/s and
+6.4 weights, into the sea at 16; a graze survived and then, at the same 200 km/h, the ring 20 degrees down: into
+the sea at 12 m/s; a dive left 30 degrees down: not pulled out, 27 m/s. With `flyWithout=skim` the same script never
+came nearer the water than a metre, and fails. Slowed toward 120 km/h (her stalling speed is 111) she settled onto
+the water in a clean alighting. Also on the final build, on the Mac: the acceptance sortie (148 s in the air,
+alighted, not hard), a take-off, turn and landing by direct controls and by the mouse joystick, 04's classic keys.
+What is kept of each run (its result, stills, films) is in the run folder of 2026-12-22 (`evidence/`).
+
+**3. Looked at.** Chase and side films of the calm and the default sea at the game's own speed; the destructive
+one; stills of the first touch, of her held on the water, of the pull-away and of the wreck.
+
+**4. Not done, or not known.**
+- Nobody has flown it. Whether a touch feels right and whether the limits are where they should be is a person's.
+- A body, and the old keys, are still held off the water at speed by 04's aid (above).
+- Direct controls and the mouse joystick MEETING THE WATER AT SPEED: under Node only (their take-off and landing
+  were flown in the page).
+- How hard the default sea is on her (a tenth of her airframe in a minute of skimming at 200 km/h; a wreck at
+  335) and that Choppy wrecks her at 200 are what the model gives; whether they are what is wanted is a judgement.
+- The racers' M.C.72, and the S.6B in Realistic, were not flown in the page.
+
 ## A skim (2026-12-20 and 21): brushing the water at speed, and what it leaves there
 
 (Superseded in part by "Open water" above: the hold-off's door, the level of the crests and 04's judgement of an
