@@ -395,13 +395,16 @@ export default defineModule({
       // (the word in the strip beside her name. 04's is "alighting" for anything under twelve metres and sinking, which
       // was true of every low flight when she could not be on the water fast. Flown by this layer she can touch it at
       // twice her alighting speed and fly on: that is a skim, and reading "alighting" at 275 km/h was 09's finding of
-      // 2026-12-21. Only that one word is replaced, only while this layer flies her; every other word is 04's own)
+      // 2026-12-21. Two words are this layer's, only while it flies her in the air: "skimming" while her hull or a float
+      // is in the water (and for 0.6 s after: a skim is touch after touch), whichever of 04's words for flying it
+      // stands in for; and "low over the water" for 04's "alighting" while she is too fast to alight. All else is 04's)
       const worded = p as unknown as { status(): string }, status = worded.status.bind(p);
+      const flyingWords = new Set(['alighting', 'airborne', 'climbing', 'descending']);
       worded.status = () => {
         const word = status();
-        if (word !== 'alighting' || !state.conventional || !f.rigid) return word;
+        if (!state.conventional || !f.rigid || !flyingWords.has(word)) return word;
         if (f.skim.wet || f.skim.dryT < 0.6) return 'skimming';
-        return f.air.V > ALIGHT_MAX * aero(core.a).stall ? 'low over the water' : word;
+        return word === 'alighting' && f.air.V > ALIGHT_MAX * aero(core.a).stall ? 'low over the water' : word;
       };
       let wasFree = false;
       p.update = (dt, ctx, active) => {
