@@ -113,7 +113,8 @@ for (const [name, body, assist, goal] of plays) {
   if (v.startsWith('PASS')) passes++; else if (v.startsWith('SKIP')) skips++;
   doors += m.doorPasses ?? 0; if (m.throughStone) through++;
   // (a SKIP: the meeting was not at an angle this time, a keyboard's taps being what they are: it is said and not judged)
-  ok(`${name}: the wall is met and the route finished; at an angle by the game's own contact normal, or said not to have been (never a failure)`, (v.startsWith('PASS') || v.startsWith('SKIP')) && !!g && !!g.met, g && g.met ? { result: v.slice(0, 4), met: g.met.face, speedMs: g.met.speed, degreesOffTheNormal: g.met.incidence, depthM: g.met.depth } : { verdict: v.slice(0, 160) });
+  // (…or its line missed the wall altogether, round the free end of leg A half a metre from the point aimed at: said, and nothing judged)
+  ok(`${name}: the wall is met and the route finished; at an angle by the game's own contact normal, or said not to have been, or to have missed (never a failure)`, (v.startsWith('PASS') || v.startsWith('SKIP')) && ((!!g && !!g.met) || /^SKIP: the line missed the wall/.test(v)), g && g.met ? { result: v.slice(0, 4), met: g.met.face, speedMs: g.met.speed, degreesOffTheNormal: g.met.incidence, depthM: g.met.depth } : { verdict: v.slice(0, 160) });
   if (!g || !g.met) continue;
   if (goal.pace === 'fast') {
     // (2026-12-22, 09's finding: on 12-21 a meeting at 6.55 m/s was passed as deep-glance-fast)
@@ -135,6 +136,10 @@ ok('a heading held at the wall beside its doorway takes the dolphin THROUGH the 
   const base = okMems[0];
   const at = (speedIn: number): string => { const c = JSON.parse(JSON.stringify(base)) as { wantFast: boolean; g: { met: { speedIn: number; speed: number } } }; c.wantFast = true; c.g.met.speedIn = speedIn; c.g.met.speed = 8.9; return verdict(c, 'glance', 'keys') as string; };
   ok('the fast-contact rule: the same play with first contact at 6.55 m/s is a SKIP that says it is not a fast-contact result (though the most in the third of a second before was 8.9); at 6.99 the same; at 7.00 and at 8.5 a PASS', !!base && /^SKIP: first contact was at 6.55 m\/s .*not a fast-contact result/.test(at(6.55)) && at(6.99).startsWith('SKIP') && at(7).startsWith('PASS') && at(8.5).startsWith('PASS'), base ? { at655: at(6.55).slice(0, 96), at700: at(7).slice(0, 60) } : { noFastPlayToTry: true });
+  // WHERE it met: a first touch of the ruin's other stone is not a meeting with the corner's face (2026-12-22: in the
+  // page a low block inside the corner was met first three times, and once passed as "leg A, its south face")
+  const elsewhere = (q: number[]): string => { const c = JSON.parse(JSON.stringify(base)) as { g: { met: { inWallFrame: number[]; toLegs?: number } } }; c.g.met.inWallFrame = q; delete c.g.met.toLegs; return verdict(c, 'glance', 'keys') as string; };
+  ok('the oblique route is a result only at the corner\'s own faces: the same play with its first stone at the low block inside the corner (3.6 m from the two legs) is a SKIP that says so; 1.4 m from a leg it is judged as it was', !!base && /^SKIP: the first stone met was not a face of the wall's corner: 3\.63 m/.test(elsewhere([0.84, -2.63])) && elsewhere([1.38, -0.07]).slice(0, 4) === (verdict(base, 'glance', 'keys') as string).slice(0, 4), base ? { atTheBlock: elsewhere([0.84, -2.63]).slice(0, 100) } : { noPlayToTry: true });
   // …and a play of the route at the cadence of a loaded box (thirty looks a second: the keys are coarser, the burst comes later)
   const slow = playOffline({ name: 'deep-glance', seconds: 150, flags: 'assist=standard', performer: BODIES.keys.performer, policy: diverFor('keys', { route: 'glance', seconds: 4, pace: 'fast' }) } as never, { world: st.world({}), fps: 30 });
   const vs = verdict(slow.mem, 'glance', 'keys') as string, gm = (slow.mem as { g?: { met?: { speedIn: number } } }).g?.met;

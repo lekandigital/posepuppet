@@ -7,7 +7,7 @@ import { ok, done } from '../_t';
 import { makeStage } from './_play';
 import { playOffline, type RunResult } from '../verb/_loop';
 // @ts-expect-error plain JS shared with the playtest harness
-import { diverFor, summary, verdict, BODIES } from '../../../../../tools/playtest/policies/deep-personas.mjs';
+import { diverFor, summary, verdict, BODIES, FAST_MIN, AT_WALL_M, AT_STONE_M, legsOf } from '../../../../../tools/playtest/policies/deep-personas.mjs';
 
 const r2 = (v: number): number => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 99);
 const st = await makeStage();
@@ -64,6 +64,30 @@ for (const [route, fast, what] of [['column', false, 'a standing column'], ['wal
   show(`held against ${what}`, p);
   const m = p.r.mem as { minStone: number; touches: number; pushes: number; worstPen: number };
   ok(`KEYBOARD held straight at ${what} for six seconds: it is met, and no part of the body is ever inside it`, p.v.startsWith('PASS') && m.touches >= 1 && m.minStone > 0.03, { leastToStoneM: r2(m.minStone), touches: m.touches, corrections: m.pushes, deepestOverlapBeforeOneM: r2(m.worstPen) });
+  // WHAT it met first, and how fast: the stone it was sent at, not other stone on the way (2026-12-22: the wall's run
+  // was passed four times in the page with its first touch eight to nineteen metres from the wall)
+  const w = p.r.mem as { touch1?: { leg: string; speedIn: number; fromTarget: number | null; x: number; z: number }; g?: { met?: { speedIn: number; incidence: number; face: string; inWallFrame: number[]; toLegs: number } } };
+  if (route === 'wall') {
+    const met = w.g?.met;
+    ok('…and the first stone it met was the wall\'s own corner (its middle within 1.8 m of the two legs), run into and not brushed (under 60° off the face\'s normal), at 7 m/s or more at first contact', !!met && legsOf(met) !== null && legsOf(met)! <= AT_WALL_M && met.incidence <= 60 && met.speedIn >= FAST_MIN && /straight at/.test(w.touch1?.leg ?? ''), met ? { face: met.face, firstContactMs: met.speedIn, degreesOffItsNormal: met.incidence, fromTheCornersLegsM: legsOf(met), inTheWallsFrame: met.inWallFrame } : { neverMet: true });
+  } else {
+    ok(`…and the first stone it met was that one: within ${AT_STONE_M} m of its middle, on the straight`, !!w.touch1 && typeof w.touch1.fromTarget === 'number' && w.touch1.fromTarget <= AT_STONE_M && /straight at/.test(w.touch1.leg), w.touch1 ? { fromItsMiddleM: w.touch1.fromTarget, firstContactMs: w.touch1.speedIn, at: [w.touch1.x, w.touch1.z] } : { neverMet: true });
+  }
+}
+{
+  // the rule itself: a real play of the wall's run, with where it first met stone moved off the wall, slowed, turned
+  // into a brush, or met on the way there; and a column's with its first touch somewhere else
+  const p = play('keys', 'wall', { fast: true }), base = p.r.mem;
+  const alter = (f: (c: { touch1: { leg: string; speedIn: number }; g: { met: { speedIn: number; incidence: number; inWallFrame: number[]; toLegs?: number } } }) => void): string => { const c = JSON.parse(JSON.stringify(base)); f(c); return verdict(c, 'wall', 'keys') as string; };
+  const off = alter((c) => { c.g.met.inWallFrame = [-8.84, -1.3]; delete c.g.met.toLegs; }), block = alter((c) => { c.g.met.inWallFrame = [2.33, -3.07]; delete c.g.met.toLegs; });
+  const slow = alter((c) => { c.g.met.speedIn = 6.5; }), brush = alter((c) => { c.g.met.incidence = 79; }), early = alter((c) => { c.touch1.leg = 'dive between the rows'; });
+  ok('the wall\'s run is a result only AT THE WALL: the same play with its first stone 10.6 m from the corner\'s legs (a fallen column on the way), or 2.8 m (the low block inside the corner), is a SKIP that says where it was; at 6.5 m/s a SKIP that says it is not a fast contact; as a brush 79° off the normal, or with stone touched on the way there, a SKIP',
+    p.v.startsWith('PASS') && /^SKIP: the first stone met on the run-in was not the wall's corner: 10\.5\d? m/.test(off) && /^SKIP: .*not the wall's corner: 2\.8/.test(block) && /^SKIP: first contact was at 6\.5 m\/s .*not a fast-contact result/.test(slow) && /^SKIP: the meeting was a brush/.test(brush) && /^SKIP: the first stone touched was on the way there/.test(early),
+    { asPlayed: p.v.slice(0, 110), offTheWall: off.slice(0, 96), theLowBlock: block.slice(0, 80), slow: slow.slice(0, 60), brush: brush.slice(0, 60), early: early.slice(0, 60) });
+  const col = play('keys', 'column', { fast: false });
+  const moved = JSON.parse(JSON.stringify(col.r.mem)) as { touch1: { fromTarget: number } }; moved.touch1.fromTarget = 5.6;
+  const vc = verdict(moved, 'column', 'keys') as string;
+  ok('…and a column\'s: the same play with its first touch 5.6 m from the column is a SKIP that says it was not the column', col.v.startsWith('PASS') && /^SKIP: the first stone met was 5\.6 m from the column's middle/.test(vc), { asPlayed: col.v.slice(0, 90), moved: vc.slice(0, 90) });
 }
 {
   const p = play('keys', 'roof');
