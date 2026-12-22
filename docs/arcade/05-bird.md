@@ -1246,7 +1246,8 @@ Added 2026-12-22 (the monarch in the bay's breeze):
 - **The first seconds off the rail on a breezy day are the wind's.** The breeze has it going east
   at seven metres a second within a third of a second of lift-off, and on a sunny afternoon the
   air over the headland lifts it three to four metres; it comes down in the lee of the keeper's
-  house, between 5 and 22 s later in the page flights. It is not carried away (23.4 m from the
+  house, between 4 and 22 s later in the page flights (4 to 8 s in the four breezy flights on the
+  final code). It is not carried away (23.4 m from the
   tower at most by keys, 30.5 m by Mouse Aim), and the camera keeps it in the picture now.
 - **Stopped against the tower's wall it hangs on its wingbeats and backs off the wall.** With no
   speed and its nose up, a monarch's beats lift it and lean it backwards (the flight core's slow
