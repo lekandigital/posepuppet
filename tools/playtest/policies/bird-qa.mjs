@@ -13,7 +13,9 @@
 //                   how much the picture round the animal alternates from one frame to the next.
 //         passage   02's passage clock over an animal. The Pteranodon is put in the air over one of the game's places
 //                   heading for another and left to glide; every look writes down what the interface was told to show
-//                   (number, cue, card, the fleet's line), the `passage` state block, and the bus.
+//                   (number, cue, card, the fleet's line), the `passage` state block, and the bus. --height=<m> is how
+//                   far over the sea it is put (default 45: over the place; 12 is INSIDE a sunken place as 02's rule
+//                   counts it, height by half, and leaving a place is what starts a passage); --beat holds Space.
 //
 // Both need the frame mirror (the box: FLY_MIRROR) for the shadow frames. Nothing is deleted or overwritten; the run
 // refuses a folder that already has a result. Takes a play slot like every game run.
@@ -144,10 +146,16 @@ try {
     if (!from || !to) throw new Error('this build has no two places to fly between');
     const hdg = Math.round((Math.atan2(to.x - from.x, to.z - from.z) * 180) / Math.PI);
     const g = await page.evaluate(([x, z]) => Math.max(window.__app.terrainData.heightAt(x, z), 0), [from.x, from.z]);
-    const y = Math.round(g + 45);
-    say(`the Pteranodon is put ${45} m over "${from.id}" heading for "${to.id}" (${Math.round(Math.hypot(to.x - from.x, to.z - from.z))} m off, bearing ${hdg})`);
+    // (02's places count height by half: a place 16.5 m down with a radius of 17 m holds an animal up to 17.5 m over the
+    // sea above it, and LEAVING a place is what starts a passage. --height=12 flies it through the place; 45 is over it)
+    const up = Number(opt('height', 45));
+    const y = Math.round(g + up);
+    const reach = (p, at) => Math.hypot(p.x - at.x, (p.y - at.y) * 0.5, p.z - at.z);
+    say(`the Pteranodon is put ${up} m over "${from.id}" heading for "${to.id}" (${Math.round(Math.hypot(to.x - from.x, to.z - from.z))} m off, bearing ${hdg})`, { insideThePlaceAsItsRuleCountsIt: reach(from, { x: from.x, y, z: from.z }) <= from.r, itsReach: r1(reach(from, { x: from.x, y, z: from.z })), itsRadius: from.r });
     await open(`noAudio&noCamera&noSave&birdDebug&animal=${who}&birdAt=${Math.round(from.x)},${y},${Math.round(from.z)},${hdg},11.5${extra ? '&' + extra : ''}`);
     console.log(`   build ${build ? build.id : 'unknown'} · ${env.gpu}`);
+    // (--beat: Space held, so that a low start stays in the air long enough to arrive)
+    if (args.includes('--beat')) await page.keyboard.down('Space');
     const rows = [], shown = []; let lastSeq = 0; const events = [];
     const t0 = Date.now();
     for (;;) {
@@ -165,6 +173,7 @@ try {
       if (t > 110 || !s.bird || (s.bird.mode !== 'air' && t > 8)) break;
       await page.waitForTimeout(200);
     }
+    if (args.includes('--beat')) await page.keyboard.up('Space');
     notes.shown = shown; notes.events = events; notes.seconds = rows.at(-1)[0];
     const numbered = shown.filter((q) => q.number), passages = events.filter((e) => /^passage:/.test(e.type));
     say('a number was put up over the animal in flight', numbered.length ? numbered.slice(0, 3) : 'no: none in the whole flight');
