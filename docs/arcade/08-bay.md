@@ -391,7 +391,7 @@ persona with a 220 ms reaction; "body" is a synthetic player through the real bo
 
 On the Mac, in the trial merge (`trial-bay-mac`):
 
-- `bay-firstflight.mjs`: the table under "Flowers" (thirteen flights).
+- `bay-firstflight.mjs`: twenty-two flights on record in `08-bay/.local/firstflight/`; the table under "Flowers" gives the eleven that bear on the plants as they now stand (the others tried places the bed is not in).
 - `bay-pod.mjs` (with `02-pod.patch` applied to that copy only): PASS: both dolphins alongside 2.5 s
   after the surge's second tier was said on the bus (3 m off each bow), `pod` published once, let go
   4.5 s after the tier fell.

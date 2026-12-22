@@ -125,6 +125,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       // under water, the frigatebirds in the nearest rising air (a build with 05), the boat far out (on a day that has
       // one: --flags=date=YYYY-MM-DD), the humpback where she is
       if (sets.includes('life') || sets.includes('all')) {
+        // (the first seconds: the day is heard, the frigatebirds are put in their plumes, the boat's model comes in)
+        await page.waitForTimeout(6000);
         const L = await page.evaluate(() => {
           const A = window.__ARCADE, s = A && A.state ? A.state(['bayLife', 'bayMap']) : {};
           const whale = s.bayMap ? s.bayMap.places.find((p) => p.id === 'whale') : null;

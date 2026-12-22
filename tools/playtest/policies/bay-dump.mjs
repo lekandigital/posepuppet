@@ -3,8 +3,9 @@
 // plants the vegetation scattered, where 05's butterfly lives and what it can settle on (in a build
 // that has 05), the bay layer's map, the scenery's own account. For laying things out against the
 // real page and for comparing two builds' facts. One page, one play slot, no camera, no save.
-//   node tools/playtest/policies/bay-dump.mjs --out=<file.json> [--url=…] [--flags=<url query>] [--plantsNear=<x>,<z>,<metres>]
+//   node tools/playtest/policies/bay-dump.mjs --out=<file.json> [--url=…] [--flags=<url query>] [--plantsNear=<x>,<z>,<metres>] [--wait=<seconds>]
 // --plantsNear: every plant of every kind the vegetation scattered within that distance of a point (what keeps the wind off there).
+// --wait: let the game run that long before it is asked (the terns' plunges, the boat's model, the frigatebirds are things of the first minute).
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { launch } from '../lib/browser.mjs';
@@ -30,7 +31,7 @@ try {
   await page.waitForFunction('!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui)', null, { timeout: 20 * 60 * 1000, polling: 500 });
   await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 120000 }).catch(() => {});
   await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
-  await page.waitForTimeout(2500);
+  await page.waitForTimeout(2500 + 1000 * Math.max(0, Number(opt('wait', '0')) || 0));
   const near = (opt('plantsNear', '') || '').split(',').map(Number);
   const data = await page.evaluate((near) => {
     const a = window.__app, A = window.__ARCADE;
@@ -54,6 +55,8 @@ try {
       butterfly: fly ? { home: fly.home ?? null, perches: fly.perches ? fly.perches.all.length : null, extras: fly.perches ? fly.perches.extras.map((p) => ({ x: r3(p.x), y: r3(p.y), z: r3(p.z), psi: r3(p.psi), side: p.plantIndex })) : null, lighthouse: fly.lighthouse ?? null, pos: fly.pos ? { x: r3(fly.pos.x), y: r3(fly.pos.y), z: r3(fly.pos.z) } : null, psi: fly.psi ?? null } : null,
       pteranodon: ptero ? { home: ptero.home ?? null, thermals: (ptero.thermals || []).map((t) => ({ x: r3(t.x), z: r3(t.z), r: r3(t.r ?? 0), w: r3(t.w ?? t.strength ?? 0), top: r3(t.top ?? 0) })) } : null,
       birdDebug: B && B.thermals ? B.thermals() : null,
+      // what has come into the world, as 08 published it (world:appearance), in order
+      appearances: A && A.kernel ? A.kernel.bus.recent(256).filter((e) => e.type === 'world:appearance' || e.type === 'world:time' || e.type === 'world:weather' || e.type === 'current:day').map((e) => ({ t: Math.round(e.t * 10) / 10, type: e.type, ...e.data })) : null,
       wind: fly && fly.wind ? { x: fly.wind.x, z: fly.wind.z } : null,
       plantsNear: near.length === 3 && near.every(Number.isFinite) ? Object.fromEntries(Object.entries(rec).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.filter((p) => p && Math.hypot(p.x - near[0], p.z - near[1]) <= near[2]).map((p) => ({ x: r3(p.x), y: r3(p.y), z: r3(p.z), s: typeof p.s === 'number' ? r3(p.s) : p.s, bay: !!p.bay }))])) : null,
     };
