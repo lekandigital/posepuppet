@@ -751,7 +751,7 @@ Section 14.5 closed at 13:30 with nine runs still queued for the one free play s
 | `tiring-sound-rec-david-b` (sound on, recorded; cut at 175 s by design, so the lab says "no outing reached its ending") | `44f2192` | **The swell line, by the narrator, in the game:** the player stops kicking inside the first event, the surge falls a tier, and `voice.david.swell` is said in that instant. Start, offer and swell read; missed 0; no fault |
 | the scripted outing, rendered offline (`renders/narrated-david-17/`) | `44f2192` | Not a play: the listening page's outing through the real driver, all six lines at -17: 0 samples clipped, peak -1.96 dB before the game's own volume (it was -2.04 with the set before) |
 | `verb-flat-sound-rec-david-b` (sound on, recorded) | `44f2192` | **Lab PASS** (two flat entries, 3.6 and 3.5 m). Both heard as flat; **the flat line read by the narrator 0.8 s after the second**; start and flat read, missed 0; no fault, no page error. Peak -8.3 dBFS |
-| `cur-outing-sound-missing-b` (the narrator's six files made to fail; sound on, recorded) | `44f2192` | QUEUED when this record was last written: not played, nothing claimed |
+| `cur-outing-sound-missing-b` (the narrator's six files made to fail; sound on, recorded; cut at 45 s) | `44f2192` | **A recording that fails to load, in the game: nothing is said, by anyone.** Narration on, none of the six files could be fetched: the outing started, its start cue was counted as missed (`files` 0, `said` 0, `missed` 1), the sound had no fault, the page threw nothing, and play went on (47 kicks, each answered). **The recording was searched for every narrator's reading of every line** (this one's and the two archived stock voices'): none is in it |
 | `narration-returning-b` (a real browser, the sound on) | `44f2192` | QUEUED when this record was last written: not played, nothing claimed |
 | `lab-pause-sound-b`, `lab-mute-sound-b` (09's checks, sound on) | `44f2192` | QUEUED when this record was last written: not played, nothing claimed. On the morning's build both passed (14.5) |
 | `deep-wall-probe-b`, `deep-tour-probe-b` (19's routes, the probe) | `44f2192` | QUEUED when this record was last written: not played, nothing claimed (how many touches became knocks under the new rule) |
@@ -762,6 +762,7 @@ Section 14.5 closed at 13:30 with nine runs still queued for the one free play s
 | `lab-narration-david-b` (`sound-narration`: each line at its moment by the one narrator, nothing else spoken) | `44f2192` | QUEUED when this record was last written: not played, nothing claimed |
 | `tw-fly-sound-rec-b`, `bird-ptero-probe-b`, `bird-butterfly-probe-b`, `sound-controls-b` | `44f2192` | QUEUED when this record was last written: not played, nothing claimed. On the morning's build each was played (14.5, 15.6) |
 | `verb-regular-sound-{noon,moonlit,overcast}-b`, `cur-outing-sound-rec-david-newcomer-b`, `tw-tour-sound-*-b` | `44f2192` | QUEUED when this record was last written: not played, nothing claimed |
+| the listening page in a real browser, light and dark (`play/listen-page-b/`; not a play) | `44f2192` | The section is "The narrator": the six lines, one Play button each, who reads taken from the build's own record, no selector anywhere, one narrated outing in the list, no other narrator named, no comparison and no audition. Of narration the page fetched his six files, as audio, and nothing from the archive or the audition folder. A line played. 6 of 6 in each scheme; the one console error is the page's missing icon (`favicon.ico`, as before) |
 
 ### 15.8 The narrator in the game's real output, measured
 
@@ -812,11 +813,11 @@ So "does the sound follow the weather" is the question of whether what 08's mood
 | Kind of evidence | What has it, as of this section |
 |---|---|
 | Heard by a person | Nothing. The recordings are in the run folder for that |
-| The game's actual output, recorded and measured | On this build: two whole outings with the narrator (four lines each), the swell line, the flat entry and its line. On the morning's build: rowing, clean entries, a sortie, pause, the three under-water tours (15.6, 14.5) |
+| The game's actual output, recorded and measured | On this build: two whole outings with the narrator (four lines each), the swell line, the flat entry and its line, and a start with his recordings made to fail. On the morning's build: rowing, clean entries, a sortie, pause, the three under-water tours (15.6, 14.5) |
 | Played in the game, read from the sound's own state and tape | On this build: nothing yet beyond the runs above. On the morning's build: 18's skim, graze and destroy, 19's wall and tour, both flying animals (14.5, 15.6) |
 | A real browser, the game's own sound on, no play | On this build: nothing yet (queued). On the morning's build: new and returning players, the controls (14.5, 15.6) |
 | Rendered offline through the real driver | The scripted outing with all six lines at -17 (no clipping) |
-| The listening page only | Nothing: the page was rewritten for one narrator and typechecks; it was not opened in a browser today |
+| The listening page, in a headless browser | That it shows one narrator and six lines, fetches only his files and plays a line, in light and in dark |
 | Tests on the stand-in | 257 checks: one narrator and nothing else in the build; a missing clip is silence; the wait for the mark; stone folded and capped; the level |
 
 **For Lekan's ears** (`COORDINATION/HUMAN_TEST_ADDITIONS.md`, S33 on; the files are in the run folder's `listen/`):
@@ -834,4 +835,4 @@ So "does the sound follow the weather" is the question of whether what 08's mood
 - **07's approved design is not in any merge** (it is uncommitted in 07's worktree), so the settings sheet a player will see has not been tried against this build; 07's committed sheet has no Narrator row and its Narration switch and level write the keys the sound reads.
 - **Six of 19's own checks fail in the merged tree** (15.7); they are not the sound's and were not looked into here.
 - **The account's plan** (Free: attribution, in `CREDITS.md`) **is not settled for a public release**, and the library's wording about the voice is Lekan's to weigh (15.2).
-- **The listening page** was rewritten for one narrator and typechecks; it was not opened in a browser today.
+- **The listening page** was opened in a headless browser in both colour schemes and one line was played on it (15.7); nobody has looked at it or listened on it.
