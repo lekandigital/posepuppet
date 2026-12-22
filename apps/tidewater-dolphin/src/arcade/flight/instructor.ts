@@ -190,13 +190,15 @@ export interface Surface {
  *    · a ring held within MEANT_FROM of the horizon is an approach, and her sink is rounded off as she arrives
  *      (to SKIM_SINK when she is too fast to alight, to SINK_KIND when she may alight): she touches, softly;
  *    · a ring held further under than that MEANS it. She is let meet the water at the sink of a path as far under
- *      the horizon as the ring is under MEANT_FROM, and what happens then is the water's (skim.ts): a ring ten degrees
- *      down at 200 km/h is six metres a second into the sea.
+ *      the horizon as the ring is under MEANT_FROM, and what happens then is the water's (skim.ts): a ring fourteen
+ *      degrees down at 200 km/h is six metres a second into the sea.
  *  Over shallows, shore and anything solid it is as it always was. */
 /** the sink, m/s, the ground assistance rounds an approach off to over open water when she is too fast to alight */
 export const SKIM_SINK = 0.4;
-/** how far under the horizon the ring may be held and still be taken for an approach, rad */
-export const MEANT_FROM = 4 * DEG;
+/** how far under the horizon the ring may be held and still be taken for an approach, rad. Eight degrees: the
+ *  alightings of 2026-12-09 ("throttle closed and the ring left anywhere from 8 degrees under the horizon to 25 above
+ *  it: every arrival is one 04 does not call hard") are kept exactly, and so is every landing flown since */
+export const MEANT_FROM = 8 * DEG;
 /** open water is believed over OPEN_S seconds and disbelieved over SHUT_S (nothing snaps); and let down to it, her
  *  bank is kept to LOW_BANK in the last metre while she is fast (a wing-tip float of the M.33 is in the water at under nine degrees) */
 export const OPEN_S = 0.6, SHUT_S = 0.35, LOW_BANK = 7 * DEG;

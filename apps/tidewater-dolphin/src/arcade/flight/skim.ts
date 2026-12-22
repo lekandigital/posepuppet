@@ -104,10 +104,14 @@ export const SKIM = {
    *  kiss at 0.4 m/s into 8 of her weights and a crash. A step in what is known is not a wall of water */
   seaOwn: 1,
   // ---- how bad a contact is
-  /** the water's push, in her own weights: above `hurtFrom` her structure is hurt, by `hurtRate` of itself a second
+  /** (set against the real sea, flown in the page: on the game's default sea at 200 km/h a swell's face comes up under
+   *  her at four to five metres a second, and met gently she is thirty to forty-five centimetres into it a tenth of a
+   *  second later with six of her weights on her. That is a violent bounce that costs her something, not a wreck; a
+   *  storm's faces, or the same sea at 280 km/h, are more than she can take)
+   *  the water's push, in her own weights: above `hurtFrom` her structure is hurt, by `hurtRate` of itself a second
    *  for each weight over (Arcade's share of that is its DAMAGE_RULES.impact); at `breakAt`, held for `steps` steps,
    *  it gives way and she crashes */
-  hurtFrom: 3.2, hurtRate: 0.9, breakAt: 6.5,
+  hurtFrom: 4, hurtRate: 0.9, breakAt: 9,
   /** the speed she meets the water at: her OWN sink at the point that first goes in, m/s, by 04's own two figures for
    *  an arrival. Over `hitHard` she is hurt at the moment of it, by `hitHurt` of herself at `hitCrash` (less below,
    *  as the square of how far over); at `hitCrash` she does not survive. (A wave coming up at her is not counted
@@ -118,11 +122,11 @@ export const SKIM = {
    *  meets a face at a glance, and the short steep ones are half under her hull at a time) */
   faceShare: 0.5,
   /** nose first: her bow this far under while her keel is this much nose-down against the water, for `steps` steps */
-  noseDeep: 0.35, noseDown: -1.5 * DEG,
+  noseDeep: 0.5, noseDown: -5 * DEG,
   /** a wing in: banked past this with anything wet (04's own figure for a crash) */
   wingIn: 35 * DEG,
   /** gone under: her deepest point this far down, for `steps` steps running (one reading of the sea a frame old is not a plunge) */
-  sunk: 0.7, steps: 4,
+  sunk: 0.8, steps: 4,
   /** after her last wet step she still counts as touching for this long, s (so a frame that holds one wet step shows it) */
   latch: 0.1,
 };
