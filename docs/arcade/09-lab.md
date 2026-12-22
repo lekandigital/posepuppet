@@ -757,3 +757,45 @@ skims at 274 to 276 km/h; and the "alight here" marker's label is drawn over the
 two of the four. Whether the spray and the wake look right, and how a skim feels, are a person's
 (the two films are there for it).
 
+### 9.5 The acceptance set for an integration build, and its rehearsal
+
+`scenarios/acceptance.mjs` (given to 10 in `REQUESTS.md` at 16:30 EST, before any integration
+build exists): fifteen short checks, each proved on its owner's branch first, taking the build as
+`--from=`:
+
+```
+L=/Users/lekan/Dev/tidewater-game/09-lab/tools/playtest/box.sh
+$L scenario acceptance --from=<the integration worktree> --name=accept-<tag>-01          # the whole set
+$L scenario acceptance --from=<…> --name=accept-<tag>-01 --only=alive,glass,sound,mute   # a part; the same name carries on a table
+$L scenario acceptance --from=<…> --name=accept-<tag>-legacy-01 --flags=world=legacy     # the other world: a new name
+$L scenario acceptance --from=<…> --name=accept-<tag>-01 --dry                           # what a half-played table holds; plays nothing
+```
+
+Steps: `alive` (the standing start and a tour by body), `glass`, `glass-restore`, `sound`, `mute`,
+`pause`, `naturalist`, `flight`, `skim`, `swim-tour`, `swim-wall`, `swim-control` (a control),
+`animal-choose`, `animal-free`, `animal-route`. The served build is hashed against the worktree
+before the first step (a wrong build: exit 5). Exit 0 only if every step passed; 1 if one failed;
+4 if nothing failed but something is unsettled; 6 if the harness itself broke. A feature or policy
+not in the build, a SKIP, and a process that merely ended cleanly are never a pass.
+
+**Rehearsed on 06's merged trial tree** (`06-sound-trial-20261220`, detached `8ccd12c`: 06 merged
+with 09, 01, 02, 03, 18 and 05 as they stood on 12-20; game `41a47f5d8374e24e`, served
+`d3d060f60c5fa116`, verified; run `acceptance-rehearsal-06trial-01`, harness `97df69a`; table
+exit 1). It is an old merge of one owner's making, not an integration build: the table is a
+rehearsal of the commands and of the classes, not an acceptance of anything.
+
+| Step | Class | Cause |
+|---|---|---|
+| `alive` | **pass** (4 of 4) | the merged game loads, takes the standing start and is swum by body |
+| `glass` | **not in this build** | the tree has no 07 (no `ui` state): said so, counted as unsettled |
+| `sound` | **harness** (recorded FAIL) | the lab's judge: a wave uncovered the camera a second after the policy's last look at the mixer, and the lab judged a change it had no looks for. Corrected `1763a14`; replayed in `-02` |
+| `mute` | **pass** | master 0.64 → 0 → 0.64 with the sound on |
+| `flight` | **not in this build** | the tree has 18's first branch, not its follow-up (`?flyTrace`): `lab-flight` says SKIP |
+| `swim-tour` | **not in this tree** | no 19 there (`deep-tour-keys.mjs` absent) |
+| `animal-choose` | **fail** (cause not established) | 05's `bird-choose` "became nothing": at the Pteranodon's choosing spot (12, 0.43) the game offered the S.6B (berthed at 21, 1.78) at all 14 sampled frames within 4 m; the swimmer passed at 5.6 m/s. Either two offers in reach of one spot in the merged game, or 05's swimmer too fast on a tree with 01's swimming. Filed for 05 and 10 (`REQUESTS.md`, 18:29 EST) |
+| `animal-free` | **harness** (recorded FALSE SUCCESS) | the lab's `no-outing` (section 9.2). Replayed in `-02` with `no-outing-aloft` |
+
+Not rehearsed there (not in that tree, or added to the set afterwards): `glass-restore`, `pause`,
+`naturalist` (played separately on the same tree: section 9.3), `skim`, `swim-wall`,
+`swim-control`, `animal-route`.
+
