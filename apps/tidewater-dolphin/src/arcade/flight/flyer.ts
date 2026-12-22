@@ -99,6 +99,10 @@ export class Flyer {
   rigid = false;
   /** a body flies the rigid body too (true), or 04's point mass exactly as before (false) */
   bodyRigid = false;
+  /** the flying aid a body (and the old keys) is flown by: 04's own `assist`, and nothing else in the game. It is a
+   *  field so that a CHANGE PROPOSED to that aid can be flown by the tests and the probes here without 04's file being
+   *  touched (2026-12-22: the round-out a body needs to be let down onto open water; see docs/arcade/18-flight.md) */
+  aid: typeof assist = assist;
   /** player options (the Instructor's two switches), applied over the preset's rules */
   groundAssist = true;
   spinGuard = true;
@@ -164,7 +168,7 @@ export class Flyer {
     if (body && !this.bodyRigid) {
       // exactly 04's
       this.rigid = false;
-      assist(a, s, host.pilot, s.y - host.surface, host.ctl, host.assist);
+      this.aid(a, s, host.pilot, s.y - host.surface, host.ctl, host.assist);
       flightStep(a, s, host.ctl, env, h);
       this.arrivals(s);
       return;
@@ -175,7 +179,7 @@ export class Flyer {
     // (a body's asking is 04's aid, unchanged: its own floor and hold-off still keep a body off the water at speed. Tried
     // on 2026-12-22 with that hold-off taken away: its round-out then threw her at the sea at four to six metres a second,
     // which is no way to treat somebody leaning. Left as it was; it is 04's, and Lekan's to decide)
-    if (body) assist(a, s, host.pilot, s.y - host.surface, c, host.assist);
+    if (body) this.aid(a, s, host.pilot, s.y - host.surface, c, host.assist);
     if (s.mode === 'water') {
       // 04's water model; only the asking is ours
       this.rigid = false;

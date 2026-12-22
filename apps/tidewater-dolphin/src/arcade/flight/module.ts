@@ -237,7 +237,7 @@ export default defineModule({
       /** how far ahead of the touch the simulation's boat is put, m (see wakeFor) */
       wakeAhead: 6,
     };
-    const skimFx = { owed: [0, 0, 0], turn: 0, alive: 0, x: 0, y: 0, z: 0, source: false, said: false, wake: 0, fx: null as number | null, fz: null as number | null };
+    const skimFx = { owed: [0, 0, 0], turn: 0, alive: 0, x: 0, y: 0, z: 0, source: false, said: false, wake: 0, fx: null as number | null, fz: null as number | null, drops: 0, fed: 0 };
     /** how much of a touch a trail's last frame was, 0..1: by the water's push, or by how far under she was */
     const touchOf = (t: { on: boolean; load: number; depth: number }): number => (t.on ? Math.sqrt(clamp(Math.max(t.load / fx.full, t.depth / fx.deep), 0, 1)) : 0);
     /** (the harness only) the aircraft in hand feels no wind: a pass flown twice is then the same pass */
@@ -316,6 +316,7 @@ export default defineModule({
         for (const side of [1, -1]) {
           _sv.set(hx * fwd + hz * side * out, 0.6 + fx.sprayUp * kk, hz * fwd - hx * side * out);
           sp.emit(_sp, _sv, Math.max(1, Math.round(n / 2)), fx.drop, 3 /* the engine's SPRAY.SPRAY */, { spread: fx.fan + fx.fanMore * kk, jitter: 0.15, life: fx.life + 0.1 * kk, to: _st, sizeJitter: 0.5 });
+          skimFx.drops += Math.max(1, Math.round(n / 2));
         }
         if (fx.mist > 0) { _sv.set(hx * fwd, 0.5 + 0.6 * kk, hz * fwd); sp.emit(_sp, _sv, Math.max(1, Math.round(n * fx.mist)), fx.mistSize, 1 /* SPRAY.MIST */, { spread: 0.8, jitter: 0.3, life: 1.3 * fx.life + 0.1 * kk, to: _st, sizeJitter: 0.4 }); }
       }
@@ -344,7 +345,7 @@ export default defineModule({
         const t = K.trails[pick], air = f.air, vh = Math.max(Math.hypot(air.v.x, air.v.z), 1), kk = touchOf(t);
         // (the simulation lays a boat's churn from its transom aft, three to ten metres behind the point it is given:
         // the stand-in is put that far AHEAD of the touch, so that what is left on the water is left where she touched)
-        skimFx.turn = pick; skimFx.alive = fx.keepS; skimFx.x = t.x1 + (air.v.x / vh) * fx.wakeAhead; skimFx.y = t.y; skimFx.z = t.z1 + (air.v.z / vh) * fx.wakeAhead; skimFx.wake = 1;
+        skimFx.turn = pick; skimFx.alive = fx.keepS; skimFx.fed++; skimFx.x = t.x1 + (air.v.x / vh) * fx.wakeAhead; skimFx.y = t.y; skimFx.z = t.z1 + (air.v.z / vh) * fx.wakeAhead; skimFx.wake = 1;
         proxy.position.set(skimFx.x, t.y, skimFx.z);
         proxy.velocity.set((air.v.x / vh) * fx.wakeSpeed, 0, (air.v.z / vh) * fx.wakeSpeed);
         proxy.driven = true; proxy.throttle = fx.wakeWash * kk; proxy.rpm = 1;
@@ -391,6 +392,17 @@ export default defineModule({
     for (const p of planes) {
       const f = flyers.get(p)!, core = p.core;
       const update = p.update.bind(p), hint = p.hint.bind(p), help = p.help.bind(p);
+      // (the word in the strip beside her name. 04's is "alighting" for anything under twelve metres and sinking, which
+      // was true of every low flight when she could not be on the water fast. Flown by this layer she can touch it at
+      // twice her alighting speed and fly on: that is a skim, and reading "alighting" at 275 km/h was 09's finding of
+      // 2026-12-21. Only that one word is replaced, only while this layer flies her; every other word is 04's own)
+      const worded = p as unknown as { status(): string }, status = worded.status.bind(p);
+      worded.status = () => {
+        const word = status();
+        if (word !== 'alighting' || !state.conventional || !f.rigid) return word;
+        if (f.skim.wet || f.skim.dryT < 0.6) return 'skimming';
+        return f.air.V > ALIGHT_MAX * aero(core.a).stall ? 'low over the water' : word;
+      };
       let wasFree = false;
       p.update = (dt, ctx, active) => {
         if (!active) {
@@ -655,7 +667,7 @@ export default defineModule({
         speedOverLimit: f.rigid ? r2(air.V / vne(p.core.a, f.S)) : 0, loadOverLimit: r2(f.damage.gShare),
         damage: { airframe: r2(f.damage.airframe), engine: r2(f.damage.engine), stress: r2(f.damage.stress), flutter: r2(f.damage.flutter), failed: f.damage.failed, power: r2(f.cap.power), control: r2(f.cap.control) },
         // a skim (for the sound and the lab): touching now, the water's push in weights, how far under, how long, how many since she last flew dry of the water, and what lets her down to it
-        skim: { on: f.skimOn, touching: f.rigid && f.skim.touching, load: r2(f.skim.load), depth: r2(f.skim.depth), clearance: r2(f.rigid ? f.skim.clearance : 99), seconds: r2(f.skim.wetT), contacts: f.skim.contacts, lostKmh: r2(f.skim.speedLost * 3.6), open: r2(i.open), clear: r2(f.clear), crash: f.skim.crash, closing: r2(f.skim.closing), hit: r2(f.skim.hit), peak: r2(f.skim.peak), worst: r2(f.skim.worst), face: Math.round(f.skim.face * 1000) / 1000, seaPoints: qN, seaReadings: patch.count, wake: skimFx.wake, wakeLeft: r2(skimFx.alive) },
+        skim: { on: f.skimOn, touching: f.rigid && f.skim.touching, load: r2(f.skim.load), depth: r2(f.skim.depth), clearance: r2(f.rigid ? f.skim.clearance : 99), seconds: r2(f.skim.wetT), contacts: f.skim.contacts, lostKmh: r2(f.skim.speedLost * 3.6), open: r2(i.open), clear: r2(f.clear), crash: f.skim.crash, closing: r2(f.skim.closing), hit: r2(f.skim.hit), peak: r2(f.skim.peak), worst: r2(f.skim.worst), face: Math.round(f.skim.face * 1000) / 1000, seaPoints: qN, seaReadings: patch.count, wake: skimFx.wake, wakeLeft: r2(skimFx.alive), sprayDrops: skimFx.drops, wakeFed: skimFx.fed },
       };
     });
 
