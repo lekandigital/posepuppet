@@ -584,7 +584,7 @@ Every figure of every play, and the plays still queued when this was written: th
 
 ### 8.6 What this does not settle
 
-- **A REGRESSION, open: the carved stone head.** In the browser the standing body's tour on the original
+- **(Resolved on 2026-12-22: section 9.)** **A REGRESSION, open: the carved stone head.** In the browser the standing body's tour on the original
   island (`deep-tour-lean`) passed twice on 2026-12-20's build and failed on today's every time it was
   played. During its pause on the basin floor the dolphin drifts west, comes against the west side of the
   head at (-9.7, -15.3, 148.0) heading east, and stays there for as long as the run lasts: a step ends
@@ -600,6 +600,8 @@ Every figure of every play, and the plays still queued when this was written: th
   tour pass.
 - **A shove at the carved head, there before today:** against its west side at one height the push-outs
   moved the body 0.48 m in one step (0.62 m in Moanara), on 2026-12-20's build too.
+  (2026-12-22: this was the test's own doing. Its lowest starts put the body IN the sand, 0.24 to 0.49 m
+  over a bed it needs 0.52 m over, and the first step lifted it out. Section 9.6.)
 - **Clearances are read from the same distance volumes the simulation uses**, plus the body's centre
   line against them. Near thin stone those volumes are good to about a tenth of a metre (a reading at
   the nose tip fell to 0.01 m where the nose sphere read 0.05). No check here measures the body against
@@ -628,3 +630,213 @@ Every figure of every play, and the plays still queued when this was written: th
     npx tsx test/arcade.ts underwater                          # 240 checks
     node tools/playtest/play.mjs tidewater --policy=deep-glance --inject --persona=keyboard --capture   # (with 09's harness: keys)
     /Users/lekan/Dev/tidewater-game/09-lab/tools/playtest/box.sh play deep-glance --persona=keyboard --capture --from=19-underwater
+
+## 9. The carved head, the body's front, cold start, and what counts as a fast contact (2026-12-22)
+
+The third brief (kept verbatim in the run folder of 2026-12-22): the standing body's tour is trapped at
+the west side of the carved head; reproduce it, fix the collision response at its source, keep the stone
+solid; say when a "fast" test is one; check a cold start.
+
+### 9.1 The failure, made again
+
+In the page on 2026-12-21 (`L-tour-lean-175937`, `L-tour-lean-c-191309`, box, thirty frames a second
+under load) the standing body's tour ended at (-9.7, -15.3, 148.0) on the head's west side: held, sent
+0.9 m back along its path facing the way it had come in, swimming in again, sixty times in two minutes.
+
+- **In the browser, on the unchanged copy of that build, today:** `L-tour-lean-before-105830` PASSED (78 s,
+  no leg given up). The box was no longer loaded: 53 frames a second against 30 the day before. So in the
+  page the failure depended on the cadence of the frames, and the plain route does not show it at will.
+- **Offline, from the page's own frames** (`test/arcade/underwater/_headhook.ts`: the simulation put where
+  a frame of each failing run had the dolphin, a second and a half before it was held, and steered for the
+  temple's gate as the diver was): on the build of 12-21 the body is first held 1.4 s later at
+  (-9.68, -15.27, 147.93), **0.01 m from the page's pose**, and in forty seconds is held for 1,364 steps
+  of 4,800, backs out 22 times and is never past the head.
+- **What holds it** (`_headlook.ts`, at that pose): the head is a hollow shell, and at that height its
+  west side has an opening 0.67 m wide. The nose sphere (0.56 m, 0.66 with its skin) is INSIDE the hollow,
+  touching the shell's inner side; the chest (0.80 m, 0.90 with its skin) is in the opening's mouth and
+  cannot follow. Forward is shut. A turn is shut (the nose is inside). A dolphin has no reverse. The build
+  of 12-21 answered with a retreat on a clock that put the body back facing the opening.
+- **As a route the browser can play** (`deep-head-keys`, `-lean`, `-point`; they need `?deepTestPlace`, a
+  test hook that is off unless named): the dolphin is put where the page had it, three times over, and
+  swum on for the gate. Offline on the simulation of 12-21: 10 of 18 plays FAIL (keys 5 of 6, the standing
+  body 5 of 6; legs given up at (-9.7, -15.3, 147.9)).
+
+### 9.2 The cause, and the change
+
+**The body's front was narrower than its chest.** `DEEP_SIM.BODY` had the nose as a sphere of 0.28 m at
++0.92 m and the chest as one of 0.40 m at +0.28 m. Any opening between 0.66 and 0.90 m wide let the nose in
+and stopped the chest: the body was held by its own shoulders, pointing into the stone. The carved head
+has such an opening; so would any gap between two rocks.
+
+**The front is now as wide as the chest:** `[0.80, -0.04, 0.40]`, its tip where the model's is (+1.20 m).
+Where the front goes the chest follows, so an opening is either gone through or not gone into. No opening a
+body could swim straight through is any narrower for it (the chest had to pass anyway; in a tight bend
+the front now needs the room the chest does): the ruined wall's doorway (1.25 m) is gone through as
+before, at every angle the sweep has, 34 to 39 times in each sweep. What is given up: the nose can no longer
+be put into an opening the rest cannot follow, and beside a wall the head keeps 0.12 m more water than the
+melon's own width did.
+
+This is a change of the body, not of the stone: no structure's volume was altered, nothing was added
+round the head, nothing is moved by a rule.
+
+From the page's own failing frames the body now meets the opening as a dent in the head's surface and
+slides round the head: past it in **1.9 to 2.8 s with either hand** (steering round it, or steering
+straight on for the gate through the stone), never held, never backed off, least water 0.05 m (its skin),
+largest step beyond its speed 0.007 m.
+
+### 9.3 The pinches that are left
+
+A passage that ends, or stone over a rising bed, can still leave the body with no way forward and no room
+to turn. For those the response written this morning stays, with two corrections found by testing it in
+Moanara:
+
+- **A step that ends pinched is not made.** If the player is steering (a turn or a pitch ordered that
+  cannot be made there), the body backs off the way it came in, 1.8 m/s, until it is in clear water
+  (0.15 m), making what of the turn it can as it goes. Not steering, it stays, as against any stone.
+  There is no retreat on a clock any more. The push-outs may move the body 0.15 m in a step and no further.
+- **Backing off, the body is turned, never pointed round at once.** Where the way it points does not fit
+  the way back, it is turned toward how it pointed on the way in at 3 rad/s at the most, and where that
+  does not fit yet it turns where it is and backs on from the next step. This morning's build pointed it
+  as it had been AT ONCE: 15 degrees in one step at the wall's door jamb, 102 at a rock in Moanara. The
+  largest turn in a step in either world's sweep is now 1.43 degrees.
+- **A pinch is between two things:** stone and stone, or stone and the bed. This morning's rule also
+  refused a step on which the bed ALONE had lifted the body far, and on a steep rise of the Moanara bed,
+  with no stone within metres, steps were refused for six seconds. The bed alone is a slope the body is
+  lifted up, as it was on 12-20 and 12-21.
+
+Tried today and dropped: refusing only the part of a turn that pinches (a fin stayed pinned under the
+doorway's lintel); straight back along the body's own length (refused at the head: the nose had come in
+turning); a retreat that ended as soon as the body was clear (the swim held put it back each step: 2,130
+retreats of one step); pointing the body as it was on the way in at once (above).
+
+### 9.4 A cold start
+
+The solid volumes are built a little a frame after the page starts: 46 structures, 504 slices of 400
+triangles (0.9 s of work in node on the Mac; **2.4 to 3.8 s in the page on the box under load**, the
+longest single frame 26 to 44 ms). Until a structure's volume is there its category's max-height field
+stands in for it as ground: solid, never passed through, but a block (a doorway shut, nothing to swim
+under). Until today a category's volumes were put in use only when ALL of it was built, in a fixed order
+at 3 ms a frame: every volume whole **7.7 to 16.6 s** after a play began on the box (seven plays of
+12-21), 25 s on the Mac with 08's stone (08's measure). 08's routes had to wait for `deep.ready`.
+
+Now (`src/arcade/underwater/build.ts`):
+
+- **each structure's volume is in use the moment it is built**, and the field goes on answering only
+  where a structure that is NOT built yet stands (its plan box and 0.75 m: the field's cells are 0.25 m).
+  At every stage of building, in three orders, 8,663 points inside stone (8,568 in Moanara): none is
+  unmet, and nowhere is the field still a block once every structure that stands there is built;
+- **the structure nearest the swimmer is built first** (`SolidBuilder.focus`);
+- **the pace follows the clock:** a fifth of the frame (3.3 ms at sixty frames a second, 6.7 at thirty),
+  8 ms before the player has the dolphin, 12 ms while a structure with no volume yet is within 30 m.
+
+A dolphin that leaves the start at once on the burst, straight for a column, the head, the wall, the
+temple or the wreck (`coldstart.ts`; the work's own clock, at the Mac's cost and at the loaded box's,
+sixty frames a second and thirty): each is whole **0.5 to 4.9 s** after the start and the dolphin arrives
+after 6.6 to 10.1 s; it never comes within **26.8 m** of stone that is still a block (23.8 m in Moanara). By the rule of 12-21
+two of those twenty were not whole on arrival (a column and the wreck, at thirty frames a second).
+
+The page says `deep.readyS` (seconds of play before every volume was whole) and `deep.nearUnbuilt`
+(metres to the nearest structure with no volume yet); every play's report has a "cold start" row.
+
+### 9.5 What counts as a fast contact
+
+09's finding of 12-21: `deep-glance-fast` passed a meeting at 6.55 m/s. The route had no speed rule, and
+the speed it reported was the most of the third of a second before the touch. Now the dolphin's own speed
+**at the last look before the one that saw the touch** is what counts (`speedIn`; the look that sees the
+touch is already slowed by the stone), and under `FAST_MIN` (7 m/s) with nothing wrong the verdict is
+`SKIP … not a fast-contact result; play it again`, never PASS. `deep-block-wall-fast` uses the same
+measure. `glance.ts` holds the rule on a real play with first contact set to 6.55, 6.99, 7.00 and 8.5 m/s.
+
+The keyboard diver reaches 7 m/s at the wall reliably only at sixty looks a second (offline: 7.0 to 8.3 m/s
+at sixty; 4 to 7.5 at thirty and below, where its taps are coarser and the burst comes later). Making the
+run-in faster was tried four ways and dropped: each arrived at 9 m/s and lost the line more often
+(`_fastin.ts`). So on a loaded box the fast route will often say SKIP, and that is the truth of it.
+
+### 9.6 Results, offline
+
+- `npx tsx test/arcade.ts underwater`: **339 checks on the original island, 300 in Moanara** (nine files), all hold.
+  `tools/arcade/check.sh`: all (807 arcade checks in 26 files, the 23 golden signals byte for byte, the
+  flag list, 28). `verb/loop.ts` 56, `verb/sim.ts` 46: the default replay's digest holds.
+- **The head route** (`hook.ts`): keys, the standing body and the waist-up body, at sixty frames a second
+  and at thirty, in each assist: 12 of 12 pass, from the head to the temple's gate in 4.9 to 13.6 s, no
+  step not made, none backed off. In Moanara (the head is 2.85 m lower; the frames are moved with it): 6 of 6.
+- **54 approaches to the head from the west**, each world (`_statue.ts`): all out, 5.6 s at the slowest,
+  no step not made, none backed off, never still for more than 0.03 s, least water 0.05 m, largest step
+  beyond the body's speed with stone touching 0.007 m. (The "0.48 m step" this file reported since 12-21
+  was its own doing: its lowest starts were in the sand.)
+- **The pointer** (`look.ts`): the view dragged all the way round every five seconds and tipped up and
+  down, through the tour, the head route and the oblique meeting, each world: no frame with the eye in
+  stone (least water round it 0.45 m; over the bed 0.75 m; the boom drawn in to a twentieth of its length);
+  the swim byte for byte what it is without the pointer.
+- **Openings** (`hook.ts`): 0.5, 0.6, 0.8 and 0.86 m wide are not gone into and are turned away from in 2 s
+  with nothing backing the body off; 0.98 and 1.1 m are gone through; a dead-end passage a metre wide is
+  swum into to its end and, with a turn held, backed the whole way out of (234 steps) and left in 3.5 s.
+- **The oblique sweep** (117 meetings on the original island, 72 in Moanara, each assist):
+
+  | | original island (Full / Standard / Expert) | Moanara |
+  |---|---|---|
+  | not away | 0 / 0 / 0 | 0 / 0 / 0 |
+  | slowest away (s) | 4.89 / 3.48 / 2.67 | 7.15 / 2.81 / 2.51 |
+  | longest still (s) | 0.34 / 0.25 / 0.25 | 0.33 / 0.15 / 0.15 |
+  | least water to stone (m) | 0.03 / 0.03 / 0.03 | 0.03 / 0.03 / 0.03 |
+  | least water to the bed (m) | 0.097 / 0.099 / 0.10 | 0.092 / 0.27 / 0.41 |
+  | through stone | 0 | 0 |
+  | through the doorway | 34 / 39 / 38 | 29 / 31 / 31 |
+  | largest step beyond speed, stone touching (m) | 0.006 / 0.01 / 0.01 | 0.016 / 0.013 / 0.013 |
+  | largest turn in a step (degrees) | 1.43 / 0.93 / 0.93 | 1.43 / 1.43 / 1.43 |
+  | times it began to back off | 1 / 0 / 0 | 2 / 1 / 1 |
+  | lifted by the bed alone in a step (m) | 0.30 / 0.25 / 0.22 | 0 / 0 / 0 |
+
+BROWSER_RESULTS_HERE
+
+### 9.8 What this does not settle
+
+Exact differences that remain, each with its measure:
+
+- **The front of the body is 0.12 m wider each side than the model's melon** (0.40 m against its 0.28).
+  Beside a wall the head keeps 0.17 m of water where it kept 0.05, and the nose cannot be put into an
+  opening the chest cannot follow. Whether the head now looks as if it stops short of stone is a person's
+  call. The camera is as it was.
+- **The bed alone still lifts the body the height of one of its own steps in one step.** Tidewater's reef
+  has upright steps of 0.3 to 0.5 m in its height. A body crossing one fast and low, away from the ruins,
+  is lifted up to 0.30 m in a step on the original island (the sweep, on the burst, 16 m east of the wall)
+  and 0.37 m in Moanara (low past the head, over the reef). So it has been since 12-20; it is the seabed,
+  not the ruins' collision, and I did not change it. With stone touching, the most a step carries the body
+  beyond its speed is 0.016 m. A candidate (a step met as a short ramp in the direction of travel) is not
+  built: it would put a little unseen slope in front of every reef step.
+- **Backing off still happens where there is a real pinch:** it began to once in 117 meetings on the
+  original island (Full) and twice in 72 in Moanara; out of a dead-end passage a metre wide the body backs
+  2 m at 1.8 m/s. The slowest escape in the sweep is 4.9 s (original island) and 7.2 s (Moanara, Full, on
+  the burst, where stone stands over a rising bed beside the wall's doorway).
+- **A fast oblique contact by keyboard is not dependable below sixty looks a second:** offline 7.0 to
+  8.3 m/s at sixty, 4 to 7.5 at thirty. The route says SKIP when it is slower than 7 m/s. Offline the
+  sweep covers the burst (9 m/s) at 20 to 70 degrees on every line there is.
+- **A cold start's stand-in is not the stone:** a structure with no volume yet is a block as tall as
+  itself. In Moanara the wreck has one notch (three points of 8,568) where the block is 1.4 m lower than
+  the volume that replaces it. 08's sea stack has its field cut at -2.5 m by 08's own choice, so until its
+  volume is built nothing of it is solid above that; it is now built first when the swimmer is near. The
+  longest single frame of building is one slice of a large structure: 26 to 44 ms in the page on the
+  loaded box, as before. Slices were not made smaller.
+- **The failure in the page depended on the cadence of its frames.** The plain route on the unchanged
+  build of 12-21 passed today on an idle box. It is shown in the browser by the head route on a copy with
+  that day's simulation (section 9.7), and offline from the page's frames to 0.01 m.
+- **The Moanara head route is not the page's own frames:** they are moved 2.85 m down with that world's head.
+- **The pointer only looks** (a drag on the view turns the camera round the dolphin; it steers nothing).
+  Its path is verified offline, as the camera: dragged round and round through the tour, the head route and
+  the oblique meeting in both worlds, the eye is never in stone (0.45 m of water round it at the least) or
+  in the sand, and the swim is the same run byte for byte (`look.ts`). It is not played in the browser: the
+  harness does not drag. "Seated" is the waist-up body (`point`).
+- **Clearances are read from the simulation's own distance volumes** (good to about 0.1 m near thin
+  stone: the body's centre line read 0.019 m at one thin edge where its spheres read 0.03 m or more).
+  Nothing measures the body against the triangles themselves.
+- **No person has played it.**
+
+### 9.9 To play it again
+
+    npx tsx test/arcade/underwater/_headhook.ts               # the page's frames at the head, both hands
+    npx tsx test/arcade/underwater/_statue.ts                 # 54 approaches to the head
+    npx tsx test/arcade/underwater/hook.ts                    # openings, a dead end, the head route by three bodies
+    npx tsx test/arcade/underwater/coldstart.ts               # the hand-over, the order, the pace
+    npx tsx test/arcade/underwater/_sweepdigest.ts            # the oblique sweep's digest, three assists
+    npx tsx test/arcade/underwater/_fastin.ts 60,30 glance    # first-contact speeds of the fast route by cadence
+    node tools/playtest/play.mjs tidewater --policy=deep-head-lean --inject --capture   # (the hook is in the policy's flags)
