@@ -2,7 +2,7 @@
 // build; the only settings are on or off and its level, kept through a save; a clip that is not there means
 // nothing is said for that cue, by anyone.
 import { ok, done } from '../_t';
-import { busLevels, DEFAULT_SETTINGS, NARRATOR, readSettings } from '../../../src/arcade/audio/mix';
+import { busLevels, DEFAULT_SETTINGS, MIX, NARRATOR, readSettings } from '../../../src/arcade/audio/mix';
 import type { SoundManifest } from '../../../src/arcade/audio/manifest';
 import { FLAT_LINE_AFTER_S, LINE_AFTER_PHRASE_S, LINE_DUCK_S, LINE_GAP_S, lineId, LINES, NARRATOR_SET, narrationFor, narrationIn } from '../../../src/arcade/audio/parts/voice';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -145,6 +145,16 @@ ok('narration is off in a new save, and the settings have no narrator in them', 
   const st = voiceState(r);
   ok('with narration on the narrator reads all six cues, each from its own moment (start, offer, peak, swell, flat, glide), ready from the first without a frame, and nothing else is spoken', read.join() === IDS.join() && st.said === LINES.length && st.missed === 0 && st.files === LINES.length && st.last === lineId('glide'), read);
   ok('every sound of the whole run that went to the voice bus was one of the narrator\'s six', r.audio.heard.filter((h) => r.manifest.sounds[h.id]?.bus === 'voice').every((h) => IDS.includes(h.id)));
+}
+
+// ---- the level a line is read at
+{
+  const r = await makeRig({ voiceOn: true }, 'core');
+  const seen: { id: string; lufs: number }[] = [];
+  const shots = (r.audio as unknown as { shots: { play(id: string, o: { lufs: number }): unknown } }).shots, play = shots.play.bind(shots);
+  shots.play = (id, o) => { if (id.startsWith('voice.')) seen.push({ id, lufs: o.lufs }); return play(id, o); };
+  allSixCues(r);
+  ok(`every line is read at one level, the narrator's own (${MIX.line} LUFS: three over where the earlier voices were read, because this voice's speech band is three under theirs at equal loudness)`, seen.length === LINES.length && seen.every((x) => x.lufs === MIX.line) && MIX.line === -17, seen);
 }
 
 // ---- two readings never overlap

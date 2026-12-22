@@ -11,6 +11,10 @@ What it says, and what it cannot:
   - WHERE each narration line is in it, to the millisecond, found by laying the shipped clip itself against the
     recording (a correlation in the band speech lives in, 300 Hz to 4 kHz). The clips looked for are the build's
     one narrator's (`voice/david/<cue>.ogg`; TW_VOICE_SETS=name:folder,... looks for others, for an older recording);
+  - for each line found, WHILE WORDS ARE BEING SAID (windows of a fifth of a second in which the clip itself is
+    sounding): the middle and the lowest quarter of how far it stands over the rest, and the share of that time
+    in which it is under 3 dB over (this is the figure to compare two readers by: the next one marks a reader down
+    for every pause);
   - for each line found: how far it stands over everything else sounding in that band AT THAT MOMENT (from the
     correlation itself: the share of the recording's energy there that is the clip, against the share that is
     not; a clip alone through the same resampling and Opus coding reads 35 dB, so that is the most this can say), the same for its
@@ -119,6 +123,25 @@ def speech_end(clip):
     return float((live[-1] + 1) * w / SR)
 
 
+def while_speaking(band, clip, t0, win=0.2, within_db=12):
+    """How far the line stands over everything else WHILE WORDS ARE BEING SAID: the clip's stretch in windows of
+    `win` seconds, keeping those where the clip itself is within `within_db` of its own loudest window (a reader who
+    pauses between sentences is not marked down for the pause, as the whole-clip figure marks them down), and for
+    each the same measure as for the whole. Returns the middle window, the lowest quarter, and the share of the
+    speaking time in which the line is less than 3 dB over the rest."""
+    w = int(win * SR)
+    own = [rms(clip[i:i + w]) for i in range(0, len(clip) - w + 1, w)]
+    if not own or max(own) <= 0:
+        return None
+    floor = max(own) * 10 ** (-within_db / 20)
+    over = [over_db(coefficient(band, clip, t0, k * win, (k + 1) * win)) for k, v in enumerate(own) if v >= floor]
+    if not over:
+        return None
+    over.sort()
+    return {'windows': len(over), 'secondsSpeaking': round(len(over) * win, 2), 'middleDb': round(float(np.median(over)), 1), 'lowestQuarterDb': round(float(np.percentile(over, 25)), 1), 'lowestDb': over[0],
+            'shareUnder3Db': round(sum(1 for o in over if o < 3) / len(over), 2)}
+
+
 def over_db(c):
     c = min(max(c, 1e-6), 0.99999)
     return round(10 * np.log10(c * c / (1 - c * c)), 1)
@@ -204,6 +227,7 @@ def main():
                 row = {'narrator': narrator, 'line': lid, 'text': text, 'from': round(t0, 3), 'to': round(t1, 3), 'lastWordEnds': round(t0 + said_to, 3), 'correlation': round(c_all, 3),
                        'overWhatIsUnderItDb': over_db(c_all), 'lastHalfSecondOfSpeechOverWhatIsUnderItDb': over_db(c_tail),
                        'speechBandDb': db(in_line), 'overTheTwoSecondsBeforeDb': round(db(in_line) - db(before), 1), 'overTheTwoSecondsAfterDb': round(db(in_line) - db(after), 1)}
+                row['whileSpeaking'] = while_speaking(band, clip, t0)
                 if not a.no_asr:
                     row['heardByTheRecogniser'] = ' '.join(words_of(text)) in said
                 if lid == 'flat':
@@ -220,6 +244,9 @@ def main():
     print(json.dumps({k: rep[k] for k in ('seconds', 'whole', 'linesFoundIds') if k in rep}))
     for r in lines:
         print(' ', f"{r['narrator']}.{r['line']}", f"{r['from']:.2f}-{r['to']:.2f} s", f"r {r['correlation']}: over what is under it {r['overWhatIsUnderItDb']} dB (its last half second of speech {r['lastHalfSecondOfSpeechOverWhatIsUnderItDb']}); over the 2 s before {r['overTheTwoSecondsBeforeDb']}, after {r['overTheTwoSecondsAfterDb']}", 'heard' if r.get('heardByTheRecogniser') else ('NOT heard by the recogniser' if 'heardByTheRecogniser' in r else ''), r.get('splash', ''))
+        ws = r.get('whileSpeaking')
+        if ws:
+            print('     while words are being said:', f"middle {ws['middleDb']} dB, lowest quarter {ws['lowestQuarterDb']}, lowest {ws['lowestDb']}; under 3 dB for {round(100 * ws['shareUnder3Db'])} % of {ws['secondsSpeaking']} s")
     if not a.no_asr:
         print('  heard:', rep['transcript'][:400])
 

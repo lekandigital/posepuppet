@@ -57,7 +57,13 @@ export const MIX = {
   // ---- under water (under): what the dolphin's own world adds to Tidewater's reef bed
   bubbles: -27, deep: -33, temple: -35, clicks: -34, whistle: -31, drops: -25, stone: -27,
   // ---- the voice (voice bus; off)
-  line: -20,
+  // -17 since 2026-12-22 (it was -20 for the two earlier narrators). This narrator's voice sits low: about two
+  // thirds of its energy is under 300 Hz (a third, for the earlier two), so at equal loudness the band that carries
+  // speech (300 Hz to 4 kHz) is 2.8 to 3.0 dB weaker than theirs was. Measured in the game's real output at -20: while
+  // words were being said the line stood 7.4, 7.1, 4.5 and 7.5 dB over everything else (start, offer, peak, way home)
+  // where the first narrator had stood 13.7, 7.9 and 8.6 on the first three, and at the peak, the busiest moment of an
+  // outing, it was under 3 dB over for 40 % of its speaking time. Three dB puts its speech band where theirs was.
+  line: -17,
 } as const;
 
 /** how far the butterfly's wings must sit under the grass it flies through, dB (a tested rule) */
