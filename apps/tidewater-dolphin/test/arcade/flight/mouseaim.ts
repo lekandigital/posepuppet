@@ -163,18 +163,24 @@ for (const id of PLANES) {
         { alphaMaxShare: r1(aMax / A.alphaStall), slowestOverStall: r1(vMin / A.stall), limiter: r.flyer.inst.limiter });
     }
 
-    // ---- the sea: a dive at the water is pulled out of (and with the assistance off, it is not)
+    // ---- the sea. Until 2026-12-22 a dive at the water was pulled out of whatever the ring said, and this test held
+    // that. Lekan flew it and asked for the water itself ("do not keep it artificially suspended"): over OPEN water a ring
+    // left pointing into the sea takes her into it, assistance on or off. What is kept is the safety that is real: raised
+    // in time she is pulled out; and over water that is not clear (shallows, a shore, something solid ahead: the page says),
+    // or with the open-water rule left out (?flyWithout=skim), she is pulled out whatever the ring says, as she always was.
     {
-      const dive = (assist: boolean): { minH: number; mishap: boolean } => {
-        const r = rig(id, preset); airborne(r, { height: 400 }); r.flyer.groundAssist = assist;
+      const dive = (o: { assist?: boolean; clear?: number; raiseAt?: number; rule?: boolean } = {}): { lowestM: number; mishap: boolean } => {
+        const r = rig(id, preset); airborne(r, { height: 400 }); r.flyer.groundAssist = o.assist ?? true; r.flyer.clear = o.clear ?? 1; r.flyer.skimOn = o.rule ?? true;
         fly(r, 3);
         aim(r, r.aimPsi, -35 * DEG);
         let minH = 1e9;
-        fly(r, 14, (q) => { if (q.sortie.s.mode === 'air') minH = Math.min(minH, q.sortie.height); return q.events.includes('mishap'); });
-        return { minH, mishap: r.events.includes('mishap') };
+        fly(r, 14, (q) => { if (o.raiseAt && q.sortie.height < o.raiseAt) aim(r, r.aimPsi, 3 * DEG); if (q.sortie.s.mode === 'air') minH = Math.min(minH, q.sortie.height); return q.events.includes('mishap'); });
+        return { lowestM: r1(minH), mishap: r.events.includes('mishap') };
       };
-      const on = dive(true), off = dive(false);
-      ok(`${tag}: with ground assistance a dive at the sea is pulled out of; without it she goes in`, !on.mishap && on.minH > 1.2 && off.mishap, { assisted: { lowestM: r1(on.minH), mishap: on.mishap }, unassisted: off });
+      const held = dive(), off = dive({ assist: false }), raised = dive({ raiseAt: 200 }), shore = dive({ clear: 0 }), was = dive({ rule: false });
+      ok(`${tag}: a dive at the open sea with the ring left 35 degrees down takes her into it, with the ground assistance or without`, held.mishap && off.mishap, { assisted: held, unassisted: off });
+      ok(`${tag}: the ring raised again at 200 m she is pulled out of the same dive; and over water that is not clear, or with the open-water rule out, she is pulled out whatever the ring says, as she always was`,
+        !raised.mishap && raised.lowestM > 1.2 && !shore.mishap && shore.lowestM > 1.2 && !was.mishap && was.lowestM > 1.2, { ringRaised: raised, notClear: shore, ruleOut: was });
     }
 
     // ---- an alighting: throttle closed, the aim a little below the horizon, onto the water by 04's own rule

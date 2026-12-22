@@ -27,16 +27,24 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
 BOX="${TW_BOX:-box}"
-AREA="tidewater-store/work/18-flight-r20"        # relative to the box's home
+# The area: relative to the box's home, or (WT_AREA=/dev/shm/…, since 2026-12-22) an absolute path. On 2026-12-22 the
+# box's disk had 1.2 GiB free and the harness rightly refuses a game run under 8: a copy, its runs and the browser's
+# scratch are then put in memory-backed storage (they use no disk and are gone at a restart; fetch what is to be kept),
+# with the node_modules of a copy already installed in the standing area (read, never written).
+STANDING="tidewater-store/work/18-flight-r20"
+AREA="${WT_AREA:-$STANDING}"
+case "$AREA" in /*) WPATH="$AREA"; VOLUME="$AREA" ;; *) WPATH="\$HOME/$AREA"; VOLUME="\$HOME/tidewater-store" ;; esac
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=15 "$BOX")
 
 read -r -d '' ENVIRONMENT <<EOF || true
 set -uo pipefail
 export PATH="\$(ls -d \$HOME/.nvm/versions/node/v22*/bin | tail -1):\$PATH"
-W="\$HOME/$AREA"
+W="$WPATH"
+STANDING="\$HOME/$STANDING"
 OUT="\$W/out"
 export TIDEWATER_COORDINATION="\$HOME/tidewater-store/work/COORDINATION"   # the play slots of every session playing on the box
-export TW_MAC_VOLUME="\$HOME/tidewater-store"                                # the disk the harness's limits are read against
+mkdir -p "\$W"
+export TW_MAC_VOLUME="$VOLUME"                                # the storage the harness's limits are read against: where this area is
 export PLAYTEST_CHANNEL=chrome
 export PLAYTEST_CHROME_ARGS="--use-angle=vulkan --enable-features=Vulkan --disable-vulkan-surface"
 export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_icd.x86_64.json       # the AMD card only
@@ -82,8 +90,9 @@ case "$cmd" in
     box '
 cd "$W/trees/'"$id"'"
 want="$(cat package-lock.json apps/tidewater-dolphin/package-lock.json 2>/dev/null | sha1sum | cut -c1-12)"
-if [ -f "$W/deps-$want.path" ] && [ -d "$(cat "$W/deps-$want.path")/node_modules" ]; then
-  d="$(cat "$W/deps-$want.path")"; ln -s "$d/node_modules" node_modules; ln -s "$d/apps/tidewater-dolphin/node_modules" apps/tidewater-dolphin/node_modules
+depsAt=""; for b in "$W" "$STANDING"; do [ -z "$depsAt" ] && [ -f "$b/deps-$want.path" ] && [ -d "$(cat "$b/deps-$want.path")/node_modules" ] && depsAt="$b/deps-$want.path"; done
+if [ -n "$depsAt" ]; then
+  d="$(cat "$depsAt")"; ln -s "$d/node_modules" node_modules; ln -s "$d/apps/tidewater-dolphin/node_modules" apps/tidewater-dolphin/node_modules
   echo "node_modules: those of $(basename "$d") (the same lock files, $want)"
 else
   nice -n 19 npm ci > "$W/trees/'"$id"'.npm-ci.log" 2>&1 && (cd apps/tidewater-dolphin && nice -n 19 npm ci >> "$W/trees/'"$id"'.npm-ci.log" 2>&1) \
@@ -101,7 +110,7 @@ echo "'"$id"' · $(du -sh --exclude node_modules . | cut -f1) · '"$made"'"'
     box '
 cd "$W/toolsets/'"$ts"'"
 want="$(cat package-lock.json | sha1sum | cut -c1-12)"
-d=""; for f in "$W"/deps-*.path; do [ -f "$f" ] && [ "$(sha1sum < "$(cat "$f")/package-lock.json" | cut -c1-12)" = "$want" ] && d="$(cat "$f")"; done
+d=""; for f in "$W"/deps-*.path "$STANDING"/deps-*.path; do [ -f "$f" ] && [ "$(sha1sum < "$(cat "$f")/package-lock.json" | cut -c1-12)" = "$want" ] && d="$(cat "$f")"; done
 [ -n "$d" ] || { echo "no installed copy has this root lock file ($want): make a tree first"; exit 1; }
 ln -s "$d/node_modules" node_modules
 echo "'"$ts"' · $(du -sh --exclude node_modules . | cut -f1) · node_modules of $(basename "$d")"'
