@@ -23,6 +23,15 @@ is deleted or overwritten. The sections "What the flights of 2026-12-20 showed",
 the lighthouse", "Mouse Aim", "The camera", "The Pteranodon's glide, held" and "The wind over a
 wood" are that day's work; "Evidence" covers both days and says which.
 
+**What Lekan asked on 2026-12-22.** The butterfly was still incomplete in ordinary wind: the bay's
+normal breeze carried the monarch away from the lighthouse, kept it from the nearby flowers and
+made coming home practically impossible (08's flights of 12-21 in the finished bay). Mend that,
+plausibly for the animal, without making it a miniature airplane, without taking the wind away and
+without touching the other fliers; coordinate with 08's 19 headland flowers; fly the route in calm
+noon, sunny haze, evening and moonlit by ordinary controls, with recordings and measurements. The
+section "The monarch in the ordinary breeze" is that day's work, and "Evidence of 2026-12-22" what
+shows it.
+
 The rules everyone works to are in `CONTRACT.md`. This file is the record: what was built, the
 species and where each figure comes from, what each level of evidence shows, what is left for a
 person, and what the other prompts need from it.
@@ -787,13 +796,13 @@ way to.
 
 ### Measurements
 
-Offline (no page; five moods, three seeds each; `npx tsx test/arcade/bird/bay.ts` at `e979020`):
+Offline (no page; five moods, three seeds each; `npx tsx test/arcade/bird/bay.ts` at `b867bbe`):
 
 | Day | Breeze | By keys: flower, home | By Mouse Aim: flower, home | Furthest from the tower |
 |---|---|---|---|---|
 | calm noon, 12.6 h | 3.5 m/s | 8.0 to 8.2 s, 16 to 17 s | 9.4 to 10 s, 15 to 18 s | 16 m |
 | sunny haze, 15.2 h | 7 m/s | 12.6 to 13.2 s, 21 to 24 s | 16 to 19 s, 15 to 17 s | 19 m |
-| evening, 17.4 h | 7 m/s | 11.6 to 12.4 s, 18 to 19 s | 15 to 16 s, 16 to 23 s | 18 m |
+| evening, 17.4 h | 7 m/s | 11.4 to 12.4 s, 19 to 21 s | 15 to 16 s, 15 to 19 s | 18 m |
 | moonlit, calm, 21.6 h | 3.5 m/s | 6.8 to 7.0 s, 20 to 22 s | 8.2 to 8.4 s, 19 to 22 s | 19 m |
 | moonlit, breezy (a calendar night) | 7 m/s | 11.2 to 11.8 s, 21 to 24 s | 14 to 16 s, 16 to 20 s | 18 m |
 
@@ -805,7 +814,11 @@ back on the breezy days, 6 of 6. The same player on the air as it was: every bre
 (184 m from the tower on the sunny afternoon); the calm one reaches the flower in 30 s where it is 8
 now.
 
-In a page: PAGE_TABLE_22
+In a page (this branch merged with `game/08-bay` `a5b6b7f` and `game/02-current` `64e189a`, on the
+box; every run, with its build, is in "Evidence of 2026-12-22"): the route completes in all four
+moods by keys, and by Mouse Aim where it has been flown. The first seconds differ from flight to
+flight on a breezy day (the gusts are the page's own): the same sunny haze afternoon took 11.8,
+26.2 and 28.9 s to the flower in three flights.
 
 ### 08's flowers as perches
 
@@ -814,7 +827,12 @@ looked at again every two seconds: when the list changes the perches and the pla
 made again in place, a monarch at rest on a flower that has gone lifts off, and one nobody is
 flying goes home. Before this a flower switched off in the Play tab kept its perch until the page
 was loaded again. The home perch is where it was, with and without the flowers: the rail's side 3,
-(223.37, 35.01, 135.37). PERCH_RESULT_22
+(223.37, 35.01, 135.37). In a page (`bay22-noon-perches-g`, the final build): 370 perches, 312 on
+Tidewater's own 86 flowering plants and 58 on 08's 19, every one of the 19 with a perch; the
+headland's flowers switched off as the Play tab switches them (`additions.setCategory`), 1.5 s
+later there are 312 perches and 19 fewer plants in the shelter, the monarch that sat on one of them
+is in the air, and it still lives on the lighthouse; switched on, 1.3 s later all 370 are back
+where they were.
 
 ### What it does not do
 
@@ -828,7 +846,9 @@ was loaded again. The home perch is where it was, with and without the flowers: 
   speeding round the flanks. The tower's real flow would be rougher than this.
 - The offline flights use the island's thermals as recorded on 12-09 and the moods' wind and sun as
   figures; the page has its own gusts and finds its own thermals. On the sunny breezy afternoon the
-  page's flight took longer than the offline one (PAGE_VS_OFFLINE_22).
+  page's flight took longer than the offline one twice in three (26 and 29 s to the flower against
+  13 offline, held over the keeper's house by 1.8 to 3 m/s of rising air while it stooped; 11.8 s
+  the third time).
 - S held is a different thing from what it was (a stoop, not a hurry). Lekan has not flown it.
 - A breeze stronger than the bay's ordinary one, or from another quarter, was not flown in a page.
   The rule is general (the shadow turns with the wind; the player comes home to whichever side of
@@ -1051,6 +1071,75 @@ of a commit, checked byte for byte against that commit's tree (`bird-box.sh veri
 what it is to the page (`/bird-build.json`, which every route result records). Nothing there was
 removed by me; its size is in "What is left".
 
+### Evidence of 2026-12-22
+
+The same four kinds. Everything is under `.local/evidence/r20/bay22-*/` in the worktree (results,
+traces, tracks, stills, a contact sheet of each film) and whole, with its film, under
+`~/tidewater-store/work/05-bird-r20/out/bay22-*/` on the box. The run names end in a letter for the
+build they flew: `-a` `96e9075`, `-c` `59e9424`, `-d` `8ec1768`, `-f` `e979020`, `-g` `f9d852c` (the
+final game code). What changed between them: the pull-out near the ground (`59e9424`), the camera
+at lift-off (`8ec1768`), the keeper's house made solid and gone round (`e979020`), the camera's keep
+toward itself (`f9d852c`). The route, the air and the manner are the same from `-a` on.
+
+**1. Mechanical** (the Mac, no page; each command of `tools/arcade/check.sh` by hand at `b867bbe`,
+whose game code is the final `f9d852c`; logs in `.local/evidence/r22/checks-b867bbec-132052/`, and
+the earlier runs of the day beside it):
+
+| Check | Result |
+|---|---|
+| Type check | clean |
+| `test/unit.ts`, `test/controls.ts` | all passed |
+| `test/arcade.ts` (every area on this branch) | 658 checks in 29 files, all passed (552 in 26 on the 20th) |
+| `test/arcade.ts bird` | 454 checks in 17 files, all passed (348 in 14 on the 20th) |
+| Golden signals | 23 of 23 streams byte-identical to the baseline |
+| Kick v2; local assets only; flag list current (25 flags); every tool parses | all passed |
+| `vendor/tidewater`, `apps/flight` | not one line changed since the checkpoint `7de5276` |
+
+New on the 22nd: `nearair.ts` (25: the slope's rise at the air's own speed, rising air gathering
+with height, the lee of a bank, the lighthouse's wind shadow, a touch of rising ground),
+`manner.ts` (32: the eased stroke, the stoop and its pull-out, W as a climb that makes way, Mouse
+Aim holding its track across a wind and asking no more nose-up than W, the Pteranodon given none
+of it), `bay.ts` (35: the route in the finished bay in five moods by keys and by Mouse Aim, the
+lee bed, the same player failing on the air as it was and with each needed part left out, perches
+and shelter made again), eight more in `lighthouse.ts` (47: the keeper's house against the model
+file) and six more in `camera.ts` (35: lift-off in a breeze, a hard turn while hardly moving).
+`glide.ts` (the Pteranodon's six unpowered flights against the checkpoint's numbers) passes
+unchanged.
+
+**2. Automated play** (the box's AMD card, a real page; `tools/playtest/policies/bird-bay.mjs`
+with the player of `bird-bay-player.mjs`; `?noAudio&noCamera&noSave&birdDebug&animal=butterfly`
+and the mood). A route's 21 checks (22 by Mouse Aim): chosen at rest on the rail; the day is the
+one asked for; all 19 of 08's plants have perches; nothing moves in a second and a half at rest;
+one beat lifts it off; it settles on a flower, on the plant it flew at, without settling anywhere
+else on the way; it flies again; it settles on the rail with its feet on the rail's top; only A D
+W S Space Q (and the mouse) were used; it was never carried away; neither it nor its camera was
+inside the tower's walls or the house; no step between two frames that its own speed does not
+explain, and no camera jump; never under the ground; in its own picture; nothing asked of the
+player; no page error.
+
+| Run | Build | Day, hands, flowers | Result |
+|---|---|---|---|
+PAGE_ROWS_22
+
+RUNS_NOT_DONE_22
+
+**3. Looked at** (contact sheets of the films, a frame every one and a half or two seconds, opened
+and read by Claude; they show what is in the picture, not how smoothly it moved):
+
+| Film | What is in it |
+|---|---|
+| `bay22-noon-keys-a` (38 s) | At rest on the rail, the monarch small in the middle; over the headland; at the heliconias and on one; off past the tower's foot; low over the bluff with the sea beyond; up the tower's stone wall, the monarch against it; the gallery; the rail. It is in every frame looked at |
+| `bay22-haze-keys-c` (58 s) | The same route on the breezy afternoon. After lift-off about sixteen seconds beside the keeper's house and the tree by it, the read-out saying "stronger than you: slack low down and behind things", before it is down; then the flowers, the bluff, the wall, the rail |
+| `bay22-evening-keys-c` (35 s) | Low sun and long shadows; the route entire; the monarch in every frame looked at |
+| `bay22-moonlit-keys-c` (74 s; the first 60 s looked at) | The route by night, readable throughout. **One frame is the dark inside of the keeper's house, and one a wall filling the picture**: the monarch flew through the house on its way home. That is the fault mended in `e979020` |
+| `bay22-haze-mouse-f` (45 s; the house solid) | By Mouse Aim on the breezy afternoon: swept off the rail and down; low over the grass beside the house's wall and its doorway, outside it; the flowers; round the house's corner; the bluff; the wall; the lantern and the rail. No frame inside the house. One frame is a leaf filling the picture as it sits on the heliconia |
+
+**4. For a person:** `COORDINATION/HUMAN_TEST_ADDITIONS.md`, 05-bird, the lines of 2026-12-22. In
+short: whether the first seconds off the rail on a breezy afternoon are a pleasure or a fight;
+whether S held (the stoop) feels like the animal coming down or like a mode; whether coming home up
+the tower's sheltered side is a thing one would find without being told; whether Mouse Aim across a
+wind feels like pointing where one goes.
+
 ## Remaining visible faults
 
 What a player can see that is not right, or that I could not make right. In rough order of how
@@ -1094,6 +1183,26 @@ soon it is met.
 14. **A 404 in the console** on the stills pages only (`bird-look.mjs`; the address was not
     recorded). No route, flight or event run has it.
 
+Added 2026-12-22 (the monarch in the bay's breeze):
+
+- **The first seconds off the rail on a breezy day are the wind's.** The breeze has it going east
+  at seven metres a second within a third of a second of lift-off, and on a sunny afternoon the
+  air over the headland lifts it three to four metres; it comes down in the lee of the keeper's
+  house, between 5 and 22 s later in the page flights. It is not carried away (23.4 m from the
+  tower at most), and the camera keeps it in the picture now.
+- **Stopped against the tower's wall it hangs on its wingbeats and backs off the wall.** With no
+  speed and its nose up, a monarch's beats lift it and lean it backwards (the flight core's slow
+  flight, as built on 12-09); coming home up the wall it can drift off and have to come in again:
+  49 s home on the calm night in one page flight, 14 to 20 s in the others. A climbing circle in
+  the tower's lee was tried offline: steadier by keys (13 to 27 s), worse by Mouse Aim, not flown
+  in a page; the player's rule is still the wall.
+- **The tower's and the house's wind shadow is a smooth one.** No eddies and no speeding round the
+  flanks; the house is a drum for the wind and a block for the monarch.
+- **Only the lighthouse and the keeper's house are solid for it.** Trees, the stone of the bay
+  and every other building are still air to a monarch.
+- **Out of its picture for up to an eighth of a second** in a stoop begun at low speed (the moonlit
+  flight, replayed through the final camera: 0.3 % of frames).
+
 ## What the other prompts need
 
 - **07 Glass.** The settings table of 2026-12-20 03:21 in `REQUESTS.md` stands unchanged
@@ -1120,6 +1229,16 @@ soon it is met.
 - **18 Flight.** Followed: V the view, C held free look, X held look back, a camera not pushed
   back. Not taken: your shadow periods (they act on aircraft).
 
+Added 2026-12-22: **08** has its answers in `REQUESTS.md` (its flowers are read by
+`additions.flowers()`; the route in its moods). If 08 moves the lighthouse or the keeper's house,
+nothing here holds a position: the tower, the rail, the house's block and the wind shadow are all
+taken from the scenery's own placement record. **09**: the bay route's driver and player are
+`bird-bay.mjs` and `bird-bay-player.mjs` (a plain module; the offline test imports the same one);
+`bird-route.mjs` is unchanged and is the old way of flying it (it holds S, which is now a stoop).
+**10 First Light**: merging with 08 and 02 conflicts only in the generated `docs/arcade/FLAGS.md`.
+**07**: the monarch's help text changed in one place (S: "a tap dips, held it stoops with its wings
+half in"). **06**: nothing new to bind; a stoop has no wingbeats.
+
 ## What is left
 
 - **The murre**: deferred by Lekan; `murre/README.md` says what its scan needs.
@@ -1139,4 +1258,8 @@ soon it is met.
   free at the end. On the Mac: a full bundle of the branch (208 MB), made by mistake for a small
   one, was moved out of the worktree to `/Users/lekan/Dev/tidewater-game/05-bird-backups/`; the
   small ones in `.local/` are enough.
+- **From 2026-12-22:** Lekan's own flight in the bay's breeze (the lines in
+  `HUMAN_TEST_ADDITIONS.md`); whether the home perch should be on the rail's sheltered side on a
+  breezy day (it was left exactly where it is); a rougher, truer wake behind the tower; trees and
+  the bay's stone as things a monarch cannot fly through. LEFT_ON_THE_BOX_22
 - **Nothing is pushed, merged or deployed.** The branch is local from `7de5276` on.
