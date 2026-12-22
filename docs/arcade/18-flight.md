@@ -17,7 +17,8 @@ engine and feedback, simple damage) are built, tested without a screen and flown
 the box. No person had flown it when this was written, and nothing was measured against War Thunder.**
 **Lekan flew it afterwards, and a follow-up of 2026-12-20 (the next section) changed what is drawn, the
 camera on take-off, free look, the Instructor's dive, turn and climb, and the aircraft's shadows. A second one
-(2026-12-20 and 21, the section after it) lets her skim the water at speed.** Phase 3 is a plan
+(2026-12-20 and 21) let a gentle touch of the water through. Lekan flew that too and was still held off the
+water; on 2026-12-22 the water was made hers to meet at any speed ("Open water", after the follow-up's section).** Phase 3 is a plan
 only (at the end). The Phase 1 checkpoint is tag `flight-phase1` (`0b23c25`). What each research
 report asked for and what became of it is `18-flight-coverage.md`.
 
@@ -174,7 +175,102 @@ frames running for the shadows (`shadow-sheets/`: a float that flashes, and one 
 **4. Not done by anyone.** No person has flown it since the changes. Nothing is measured against War
 Thunder. Whether the turn, the dive, the climb and free look's return FEEL right is a person's to say.
 
+## Open water (2026-12-22): she is flown down onto the sea, and what happens is the water's
+
+Lekan flew the skim of the section below and it did not do what he wanted: "the water-skimming problem is still
+present. I want unrestricted physical access to the water surface." If the contact is survivable she skims; if it is
+violent enough she crashes at that moment; she is not to be kept suspended over the water, and nothing is to be asked
+first (not a slower speed, not a closed throttle, not a narrow angle, not a mode). This section is what was found and
+what was changed. `?flyWithout=skim` is still the flight layer of before 2026-12-20, for flying it both ways.
+
+### Every thing that kept her off the water at speed (traced from the mouse to the hull)
+
+The mouse moves the ring (`controls.ts`: nothing there knows about the surface). The Instructor flies her nose to the
+ring (`instructor.ts`). Between that and her hull, these stood, all of them in the Instructor's "ground assistance"
+block or fed to it:
+
+1. **The hold-off, `HOLD_OFF_M` = 3.5 m**, while faster than 1.5 times her stalling speed. The skim of 2026-12-20 let
+   it go only through `SKIM_OPEN`: four gates multiplied together, each fading in.
+2. **The throttle gate**: engine power under 3 to 8 %, the hold-off came back. So with the lever shut she was held off
+   until she was slow: the cue said so ("Close the throttle and she is let down").
+3. **The aim gate**: the ring more than 5 to 9 degrees under the horizon, the hold-off came back. A player who wants
+   the water points at it; that was read as a dive and she was pulled out and held 3.5 m up. This is most likely
+   what Lekan met.
+4. **The bank gate** (8 to 14 degrees) **and the sink gate** (3 to 6 m/s).
+5. **The dive pull-out**: at every height her sink was limited to what could still be stopped (`byBrake`, `byFlare`),
+   whatever the ring said, over water as over land.
+6. **The level of the crests** (`flyer.ts`): once let down, she was let down not to the water but to the highest the
+   sea stood along her way for the next second and a half, held across the troughs, and brought up when her keel was
+   5 cm under that level (`SKIM_UP`, `SKIM_PULL`). Over the swell of even the calm sea this is what the report of
+   2026-12-21 called "she rode 0.3 to 2 m above the water for ten seconds without touching".
+7. **A let-down of 0.4 m/s, taken back** as her keel went 3 cm under that level (`SKIM_EASE`).
+8. **04's surface rule** (`FlightPhysics.ts`), for anything the skim called unsafe: by speed alone a hard arrival over
+   1.7 times her stalling speed and a crash over 2.4, so a firm touch at 280 km/h could only be a wreck.
+9. **For a body** (not the mouse): 04's own flying aid (`assist()`: its floor, its hold-off of 3.5 m, its 15 degree
+   dive). See "What was not changed".
+
+### What it is now
+
+**The Instructor, over open water** (deep enough and nothing solid for two seconds ahead: the page says, as before).
+1 to 7 are gone. Three things are left of the ground assistance there:
+- she is not held off at any speed, throttle or bank, and nothing ahead of her is looked at;
+- a ring within `MEANT_FROM` (8 degrees) of the horizon is an approach: her sink is rounded off as she arrives, to
+  0.4 m/s when she is too fast to alight and to 1.4 when she may (04's alighting, as ever). She touches, softly. Eight
+  degrees because the alightings of 2026-12-09 ("the ring left anywhere from 8 degrees under the horizon to 25 above
+  it: none is an arrival 04 calls hard") are kept exactly;
+- a ring held further under than that means it. She is let meet the water at the sink of a path as far under the
+  horizon as the ring is under those 8 degrees: at 200 km/h a ring 11 degrees down is 3 m/s, 14 degrees is 6. A dive
+  at the sea with the ring left on it is a dive into it; the ring raised in time, she is pulled out as before.
+Over shallows, by a shore, with something solid ahead, and with the rule left out, everything is as it was. Near the
+water her bank is still limited (a low turn does not put a wing in by itself).
+
+**The water** (`skim.ts`, rewritten). At each of her hull's points (four along the M.33's keel and one under each
+wing-tip float; four along each float of the racers), at the flight model's step:
+- a spring on how far under the point is, soft at the surface and stiffening with depth (the top of a crest clipped a
+  hand's breadth deep is a nudge; a face taken thirty centimetres deep is three of her weights);
+- a damper on the speed at which her BOTTOM closes with the water along the bottom's own normal: her sink, plus her
+  forward speed times her keel's angle to the water (bow up she planes on it, the faster the harder; bow down there is
+  nothing to plane on and she buries), plus half of what a wave's face coming up at her adds;
+- drag by a share of the push, more with depth, and on a buried point whatever it carries;
+- the sea under each point is believed to move no faster than a wave's face can at her speed. What the page knows of
+  the sea is a frame or three old, and when nothing is near it is one older height that moves in steps: a step in
+  what is known is not a wall of water.
+**How bad a contact is** comes out of that: the water's push in her own weights, and the sink she met it at.
+- met at under 2.6 m/s and pushed under 4 weights: a touch or a bounce, nothing lost but a little speed;
+- met at 2.6 to 6 m/s (04's two figures for an arrival), or pushed at over 4 weights: she is hurt, more the harder
+  and the longer (her airframe's damage: less control, more drag, a lower g limit, as any damage);
+- met at 6 m/s or more, pushed at 9 weights, her bow half a metre under and five degrees nose-down, a float out from
+  her centre buried 0.6 m while she is banked onto it, banked past 35 degrees with anything wet, or under by 0.8 m:
+  she does not survive it. The flight ends at that step, by 04's own event for a crash into the sea (so the mishap,
+  the tow and everything that follows one are 04's, unchanged).
+Slower than 1.5 times her stalling speed a touch is 04's alighting exactly as it was. Coming to that alighting out of
+a violent contact, 04 is given the sink she met the water at, so a plough-in is not announced as a clean alighting.
+
+**What is drawn** is as on 2026-12-21 (spray by the metre of water she wets, the ocean's wake where she touched),
+now from a contact that is physically there: nothing is drawn while she is over the water.
+
+**The cue.** "Too fast to alight: she is held off the water. Close the throttle..." is no longer said over open
+water (she is not held off there). Over shallows or by anything solid, where she still is, it says that.
+
+### What was not changed, and why
+
+- **A body's flight.** A body flies through 04's own aid, which holds it 3.5 m off the water while too fast to alight
+  (and, at the fullest help, 12 m off with the power on), and never dives steeper than 15 degrees. It was tried with
+  that hold-off taken away through one optional argument (2026-12-22, `55dc2ef`, taken out again in `c77c7ca`): 04's
+  round-out then overshot and threw her at the sea at 4 to 6 m/s with a moderate lean, which is no way to treat a
+  person leaning. 04's file is exactly as it was. If she does reach the water in the rigid aircraft, the water treats
+  her as it treats anyone. Whether a body should be able to hit the sea at speed, and with what round-out, is 04's
+  aid's to be redesigned for and Lekan's to decide.
+- **The old keys** (`?flyControls=classic`) fly through the same aid: as a body. **`?flyBody=classic`** is 04's
+  point mass and 04's surface rule, exactly.
+- **Direct controls and the mouse joystick** never had a hold-off; they meet the water by the same contact.
+- 04's flight model, its alighting, take-off and taxi; the camera; the ocean and everything vendored.
+
 ## A skim (2026-12-20 and 21): brushing the water at speed, and what it leaves there
+
+(Superseded in part by "Open water" above: the hold-off's door, the level of the crests and 04's judgement of an
+unsafe touch, described below, are gone. The record of how it was reached, the sea as surveyed, the two lines in 04's
+files and what is drawn still stand.)
 
 Lekan asked (2026-12-20, "High-speed water skimming and visible ripples") to carry speed low over the bay in the red
 M.33, ease the nose down a fraction, brush the water with the hull, leave a thin spreading wake and pull away in one
