@@ -814,7 +814,11 @@ function program(H, cfg) {
         const secs = Number(cfg.seconds || 30), under = Number(cfg.under || 1);
         phase('long:down'); yield* hold(2.5, 12, () => Math.abs(clr() - 2.5) < 0.6); close();
         yield* H.film('chase', true);
-        phase('long', 'either'); const t1 = W2.t; yield* ring(under, secs, () => !flying()); const flew = W2.t - t1; yield* H.wait(0.3); const lg = close();
+        phase('long', 'either'); const t1 = W2.t; yield* ring(under, secs * 0.55, () => !flying());
+        // (what she has left on the water, seen looking back over her tail with X held, the ring held where it is: her wake)
+        if (flying()) { H.key('KeyX', true); yield* ring(under, 0.7, () => !flying()); yield* H.still('long-wake-behind'); yield* ring(under, 0.9, () => !flying()); yield* H.still('long-wake-behind-2'); H.key('KeyX', false); }
+        if (flying()) yield* ring(under, Math.max(0, secs - (W2.t - t1)), () => !flying());
+        const flew = W2.t - t1; yield* H.wait(0.3); const lg = close();
         yield* H.still('long-end'); yield* H.film('chase', false);
         const mine = R.contacts.filter((c) => c.phase === 'long');
         R.long = { askedS: secs, ringUnderHorizonDeg: under, flewS: r2(flew), survived: flying(), contacts: mine.length, wetS: lg.wetS, pushes: mine.map((c) => c.pushMostW), deepestCm: lg.deepestCm, gMost: lg.gMost, damage: lg.damage, kmh: lg.kmh, sprayDrops: mine.reduce((n, c) => n + (c.sprayDrops || 0), 0), wakeFed: mine.reduce((n, c) => n + (c.wakeFed || 0), 0), crash: R.crashes.length ? R.crashes[R.crashes.length - 1] : null };
