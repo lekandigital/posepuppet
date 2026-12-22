@@ -1,5 +1,9 @@
 # 06 Sound: the record
 
+## 2026-12-22, afternoon · One narrator (this is the state of the branch; the block below it is the morning's and is superseded)
+
+Lekan's decision of 2026-12-22, about 14:43 EST: **one voice reads all of the narration, the player's only narration setting is on or off, and there is no other narrator in the build, not even as a fallback.** The narrator is the ElevenLabs Voice Library voice "David - Raspy and Soft" (`WdZjiN0nNcik2LBjOHiv`), six clips, `voice.david.<cue>`. The three sets the block below speaks of (`voxcpm2`, George, the Naturalist) are no longer in the build: they are archived under `src/arcade/audio/archive/narrators/` and nothing loads them. The build has **195 sounds, 192 files, 10.7 MB**. **Section 15** is the record of this: the voice and what was checked before it was used, how it is held that nothing else can speak, three changes to the mix with their measured reasons, what was played in the game, and the handoff for Prompt 10.
+
 ## 2026-12-22 · Tidewater is the default narrator
 
 The local sound branch now contains **207 sounds, including three complete sets of six spoken lines**. The earlier sections below record the previous builds. The new narrator is **Tidewater** (`voxcpm2`). Narration remains off for a new player. Enabling it uses Tidewater when the saved ID is missing or unknown. Explicit choices of Original (George) or Naturalist (Lily) survive. George can cover a missing clip for one cue. The driver and listening page support all three. The player-facing picker belongs to 07 Glass.
@@ -636,3 +640,98 @@ Each figure is the line over everything else across the whole of the clip, its p
 
 **Not verified.** Whether any of it sounds right. A skim in the actual output. On today's build: rowing, a clean entry, and what Tidewater's soundscape does with 08's weather (queued: 14.5). Any narration with the game's volume at full, on a phone or through Bluetooth. The Narrator choice made by a hand on a control (07's does not exist). **And sound is not complete:** six cues have been said in the game and the real output has been measured, but nobody has listened, the way-home line and the knock in 14.6 are open, and the default narrator of this tip is one I have not verified and will not.
 
+
+## 15. One narrator, and the rest of Prompt 06 (2026-12-22, afternoon)
+
+Lekan's brief of 2026-12-22, about 14:43 EST (kept word for word in the run folder, `INSTRUCTIONS-2026-12-22-b.md`): "I've made my final decision regarding narration. Use David by ElevenLabs exclusively. Disregard my previous instructions regarding VoxCPM2, the locally generated narrator and the multiple-narrator selection system. … David should be the only production narrator. Do not use VoxCPM2, George, Lily, Naturalist or another substitute narrator, including as an automatic fallback. If a recording fails to load, handle that gracefully without substituting another speaker. Keep previous assets and experiments archived. Do not delete anything. … The only player-facing narration setting should be Narration — On / Off. No narrator selection menu." And: finish the outstanding verification, in the actual playable game.
+
+Sections 13 and 14 are left as they were written: they are the history of a build with a choice of narrator. Where they speak of a choice, a second set, a fallback voice, `?soundNarrator` or `audio.narration.saved`, this section replaces them.
+
+### 15.1 What changed, in one screen
+
+| | Before (the tip at `f7f02b0`) | Now |
+|---|---|---|
+| Who reads | three sets to choose from; `voxcpm2` the default; George read any cue the chosen set could not | one narrator: `voice.david.<cue>`, six clips in the core `voice` group |
+| A clip that is not there | another voice read the cue | nothing is said for that cue, by anyone: counted (`audio.voice.missed`), said once in the console, the music left alone, play goes on |
+| The player's settings | Narration on or off, its level, and a narrator | Narration on or off, and its level. `voiceOn` and `voice` are read exactly as before |
+| A `narrator` in a save | read | left where it is, not read |
+| `?soundNarrator` | a flag | gone (`FLAGS.md` regenerated: 25 flags on this branch) |
+| The build's audio | 207 sounds, 204 files, 11.4 MB | **195 sounds, 192 files, 10.7 MB**. The other 189 records are identical to the build before, record for record |
+| The earlier sets | in `public/audio/arcade/voice/` | moved byte for byte to `src/arcade/audio/archive/narrators/` with their eighteen records (`records.json`) and a README. Outside `public/`; nothing imports or fetches it |
+| The line's level | -20 LUFS | **-17 LUFS** (15.5) |
+| The way home | said in the same frame as the last event's mark | begins 1.3 s after the mark (15.5) |
+| Stone met under water | every `deep:touch` a full knock | 15.5 |
+| Sound checks | 262 in 7 files | **257 in 7 files** (the narrator's file is shorter: there is no choice to test; 8 checks are new) |
+
+### 15.2 The voice: what it is, where the clips came from, and what was checked before it was used
+
+**Located.** `~/Dev/misccomputerthings/tidewater-listen/david/` on the Mac: an audition another session made on 2026-12-21 at 21:43 EST, with a README, three listening files and `takes/`: six MP3s, one for each cue, and a `log.jsonl` of what was sent. Its record names the voice as "David - Raspy and Soft", id `WdZjiN0nNcik2LBjOHiv`, model `eleven_multilingual_v2`, with the direction this branch already keeps for narration (`make/narrator-direction*.json`: pause marks, the sentence imagined before and after each line, stability 0.42, similarity 0.75, style 0.18, speed 0.94, seed 20261220). Its README gives the cost as 99 credits.
+
+**The id, verified with the service on 2026-12-22.** The service's library lists `WdZjiN0nNcik2LBjOHiv` under exactly that name: English, British, male, "old", use "narrative_story", listed since 2025-07-07, added by about 82,500 of the service's users, open to accounts on the Free plan. **It is a voice shared in the service's Voice Library by one of its users, not one of the service's own stock voices** (the account's own list of 21 stock voices does not contain it; the library's category for it is `high_quality`). Every clip's record in the manifest says so, and `CREDITS.md` credits it by the name the service lists it under.
+
+**What its listing says, and what was measured because of it.** The library's own description of the voice is: "A national treasure, aged to perfection. Wise, knowledgeable, and respectful, with the timeless charm of a classic nature narrator." No owner is named. That wording trades on a likeness to a well-known broadcaster, the same one whose recordings the archived `voxcpm2` set was made from (section 14's note). This session does not put a real person's voice in the game, so before using the voice it measured whether this is that speaker: a speaker-verification model (SpeechBrain ECAPA-TDNN trained on VoxCeleb, and its ResNet-TDNN as a second opinion; the box's CPU), the six takes and the library's own preview against that broadcaster's narration, with pairs of known answer on the same material.
+
+| Pair | ECAPA | ResNet |
+|---|---|---|
+| The broadcaster against himself (two halves of the reference) | 0.97 | 0.97 |
+| Single six-second pieces of him against the other half | 0.72 to 0.89 | 0.74 to 0.88 |
+| This voice against itself (the six takes against the library's preview) | 0.81 | 0.83 |
+| **This voice against the broadcaster** (the takes; the preview) | **0.51; 0.49** | **0.52; 0.49** |
+| Three other library voices that are plainly other men's own | 0.42 to 0.44 | 0.46 to 0.52 |
+| Any two different library voices of older British men (1,711 pairs): middle, 95th, 99th percentile | 0.12, 0.33, 0.44 | 0.15, 0.37, 0.47 |
+| The service's stock voice George against the broadcaster | 0.22 to 0.32 | 0.23 to 0.29 |
+
+**What that shows:** to both models this is a different speaker from that broadcaster. It is the nearest to him of the eighty voices compared, by a small margin over other men's own voices of the same kind, and far below what the same speaker scores on this material (0.72 and up). It does not show how alike the two sound to a person, which nobody here can judge. The voice was not directed towards anyone: the six takes carry the direction written on 2026-12-20 for this game's own narrator, nothing was generated today, and no record, credit or label likens it to a person (a test holds that). Whether the listing's wording matters for a public release is Lekan's to weigh; it is in `DECISIONS.md` as his.
+
+**The clips.** Made on the box by the pipeline every other narration clip went through (`make/generated.py --narrator=david --sole`: high-passed at 70 Hz, trimmed to the speech, levelled to -23 LUFS with a ceiling of -2 dB, Opus at 64 kbit/s), from those six takes, byte for byte the audition's (each take's SHA-256 is in its record). A speech recogniser (faster-whisper large-v3, CPU) heard every line word for word.
+
+| Cue | Line | Seconds | Words a second | Cut at the tail | Heard as |
+|---|---|---|---|---|---|
+| start | The current is waiting. | 1.77 | 2.3 | 0.45 s, 42 dB down | match |
+| offer | There is a line of light ahead. | 2.18 | 3.2 | 0.63 s, 35 dB down | match |
+| peak | The water is with you. Take it. | 3.08 | 2.3 | 0.21 s, 37 dB down | match |
+| swell | The swell is still there, if you want it. | 3.45 | 2.6 | 0.65 s, 30 dB down (the stray sound the audition's README mentions) | match |
+| flat | The sea laughed. So can you. | 3.17 | 1.9 | 0.25 s, 34 dB down | match |
+| glide | Home is this way. Let the bay carry you. | 4.83 | 1.9 | 0.18 s, 45 dB down | match |
+
+The six together are 18.5 s, where George's were 10.9 and the Naturalist's 13.8: this is the slowest of the three readers by a wide margin. The music is held down for the whole of each line, so it is down for longer; the 25 s between lines stands. Whether the reading is calm, warm and restrained is for a person: what is measured is that the words are right, the pace is slow, and the marked pauses are there.
+
+**Credits and the account.** No credit was spent today. The account read 8,426 of 10,000 left, on the service's Free plan, which asks for attribution (it is in `CREDITS.md` and in each record). Whether that plan covers a public release is to be settled with the service's terms before one; the records say so.
+
+### 15.3 Nothing else can speak: how that is held
+
+- **The manifest** has six records of class `voice` and they are the narrator's. No record of any class points into `voice/` but those six files.
+- **On disk**, `public/audio/arcade/voice/` holds `david/` with six files and nothing else, so no other speaker's recording can be fetched from a build.
+- **The code the game runs** (the sound's own source, without its archive, its workshop `make/` and the listening page) names no other narrator and has no choice of one. `test/arcade/audio/narration.ts` checks all three of these, and that the archive is there.
+- **In the driver**, every sound that went to the voice bus in a whole run through all six cues was one of the six; with a clip made to fail, nothing at all went to the voice bus at its cue.
+- **In a real browser** (15.7), every request the page made for the arcade's audio over five loads was recorded.
+
+### 15.4 The settings, and 07
+
+The sound reads `voiceOn` and `voice` from the live `sound` section of the progress document, as it did; a new save has narration off; a returning player's saved switch and level are kept. `audio.narration` in the sound's state block, there before the first click, is now `{ narrators: ['david'] or [], names: { david: 'David' }, chosen: 'david' or null, on }`, and `arcade.audio.narrators()` the same list: one entry when the build can speak, none when it cannot or before the manifest is read. The shape is the one 07 was given on 2026-12-22 at 11:10, so a sheet written to it (a choice only for two or more) shows no choice, whether or not its row is taken out. `REQUESTS.md` (2026-12-22 15:26) tells 07 the selector is cancelled, in Lekan's words. 07's interface was not touched.
+
+### 15.5 Three changes to the mix, each with a measured reason
+
+Lekan's rule in the morning was to keep the mix unless listening gave a concrete reason; in the afternoon, to "preserve completed work and the current mix wherever it already performs well" and to finish the items below. Nobody has listened. Each change here rests on a measurement of the game's real output, is one constant, and is listed for his ears (15.11).
+
+**1. The way home waits for the mark** (`parts/voice.ts` `LINE_AFTER_PHRASE_S` = 1.3 s). 02's director announces the way home in the same frame as the last event's end and its mark. The line (-20 LUFS then) and the mark's bell (-21) began together, and in the three outings recorded in the morning "Home is this way." stood from 2 dB over to 2 dB under everything else for its first 1.2 s. The three marks have fallen 10 to 15 dB by 1.3 s after they begin. A line asked for while a phrase of progress is still ringing now begins 1.3 s after the phrase did; a phrase that has rung costs nothing; with the flat entry's own wait it is the longer of the two, not their sum. The scripted outing on the listening page was wrong in the same way the game was right: it put four seconds between the mark and the way home. It now sends them together, as the game does.
+
+**2. Stone met again and again** (`parts/underwater.ts` `STONE`). 19 says `deep:touch` once for each meeting, and a body pressed along a wall meets it over and over: six times a second in 19's own wall route, 23 in a minute's tour, each a full knock. And the recording is all transient (its peak stands 22 dB over its loudness): at the 6.4 m/s of the dolphin following Luma home it was the loudest peak of a whole outing in the real output (-5.9 dBFS; the next was 2 dB down), where the design asks for one soft dull knock. Now: a touch inside 0.35 s of a knock is the same meeting and makes no new sound; one inside 1.6 s of the last is 6 dB lighter; the knock stops growing with speed at 5 m/s. Nothing is asked of 19, whose event is as it was.
+
+**3. The narrator is read 3 dB up** (`mix.ts` `MIX.line` -17, was -20). Found after the first outing was played with him at -20. His voice sits low: 62 to 76 % of each clip's energy is under 300 Hz, where George's is 30 to 42 % and the Naturalist's 19 to 55 %. So at equal loudness the band that carries speech (300 Hz to 4 kHz) is 2.8 dB weaker than George's was and 3.0 weaker than the Naturalist's. In the game's real output, while words were being said (15.8 says how that is measured), he stood 7.4, 7.1, 4.5 and 7.5 dB over everything else at the start, the offer, the peak and the way home, where George in the morning had stood 13.7, 7.9 and 8.6 on the first three; at the peak, the busiest moment of an outing, he was under 3 dB over for 40 % of his speaking time. Three dB puts his speech band where theirs was. On small loudspeakers, which give little under 300 Hz, the difference at -20 would have been larger than these figures.
+
+The flat entry's line was left as it is (15.8).
+
+### 15.6 The queue of the morning, recovered (the build of section 14: trial `7fabab2`, 06 at `8bb9068`)
+
+Section 14.5 closed at 13:30 with nine runs still queued for the one free play slot. All nine ran by themselves and ended by 14:40; each exited 0, with no fault in the sound, no page error, no event unknown to the sound and nothing over full scale. They were on the morning's build, so the lines in them are the earlier narrators'.
+
+| Run | What it showed |
+|---|---|
+| `row-outing-sound-rec-b` (sound on, recorded) | **Rowing, in the game: lab PASS** (boarded, rowed out round the mark and back, stepped off, by body). 24 catches and 24 releases, each answered (`oar.catch`, `oar.release`), the hull's run rising and falling with the tier, boarding and leaving heard; every confirmation within 150 ms of the body (median 58 ms). Real output -25.2 LUFS, peak -3.9 dBFS, which is Tidewater's own soundscape (the arcade's peak was -12) |
+| `verb-regular-sound-rec-a` (sound on, recorded) | **Clean entries: lab PASS** (four clean leaps of 3.0 to 3.5 m after the trial). Five entries, all five heard as `water.entry.clean`; each leap's dive, coil, burst, tear and apex heard once; every cue within 150 ms. -29.6 LUFS, peak -9.3 dBFS |
+| `verb-flat-sound-rec-geo-a` (sound on, recorded) | Two flat entries, both heard as flat; the flat line said by George 0.8 s after the second. While words were being said it stood 11.1 dB over everything else. The splash was at its loudest 0.74 s before the first word, 5.0 dB over the line's own loudest 50 ms |
+| `tiring-sound-rec-nat-a` (sound on, recorded; cut at 175 s by design) | The swell line said by the Naturalist as the surge fell a tier inside an event: 13.1 dB over the rest while speaking |
+| `tw-tour-sound-noon-a`, `-moonlit-a`, `-overcast-a` (sound on, recorded) | 08's tour in three moods: lab "4 of 4" each. 6 or 7 touches of stone, 2 marks, 3 rivals beaten, 5 or 6 places found, each answered. **These do not show weather in the sound:** the tour is under water for most of its 45 s, where the surface is not heard; Tidewater's own bus read -44.6, -45.7 and -45.3 dB. The question was put properly in 15.9. Their loudest peak (-5.1 to -5.4 dBFS) was the knock of stone, as in the outings |
+| `water-graze-probe-a`, `water-destroy-probe-a` (18's own `wt-trace … water --real`, with the probe) | 18's open water of 2026-12-22 (`d0f82e8`). Graze: 11 skims, each a touch and a skip, the hiss while she touched; nothing else of the water. Destroy: 7 skims, then `flight:failure` heard as a crack and `craft:mishap` as the mishap, and the engine and propeller run down. Nothing unknown to the sound |
+| `sound-controls-a` | One audio context; both soundscapes reach the loudspeakers and nothing else; mute silences both and the state block says so; the master volume moves both; hidden and shown again: all pass |
