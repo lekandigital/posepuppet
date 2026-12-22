@@ -1,0 +1,28 @@
+--- a/apps/tidewater-dolphin/src/arcade/director/module.ts	2026-12-21 18:53:00
++++ b/apps/tidewater-dolphin/src/arcade/director/module.ts	2026-12-21 18:53:00
+@@ -151,6 +151,14 @@
+     station(x, z, yaw, speed, depth = 1.6) { if (!podAt[i]) b.place(x - Math.sin(yaw) * 22, z - Math.cos(yaw) * 22, yaw, depth); podAt[i] = { x, z, yaw, speed, depth }; },
+     release() { podAt[i] = null; },
+     pose: () => b.pose(),
++  }));
++  // (08 The Bay's request of 2026-12-21: the pod offered to the bay, which calls it alongside at the surge's second
++  // tier. `bayHas`: which of them the bay has called. An event of the current that stations one takes it back.)
++  const bayHas = [false, false];
++  const podForBay = podCompanions.map((c, i) => ({
++    station(x: number, z: number, yaw: number, speed: number, depth?: number) { bayHas[i] = true; c.station(x, z, yaw, speed, depth); },
++    release() { if (bayHas[i]) { bayHas[i] = false; c.release(); } },
++    pose: () => c.pose(),
+   }));
+ 
+   // ---- leaps and strokes, counted from the bus (what the stand-in events read)
+@@ -643,6 +651,10 @@
+     again() { nth++; newOuting(); },
+     /** start today's current now, whatever body the player is in (07's Start; in a body that asks nothing it is then set aside until they are in the water). True if it began. */
+     begin(): boolean { if (!outing || outing.phase !== 'offered') return false; const q = now(); outing.begin({ x: q.x, z: q.z }); return true; },
++    /** the pod, for 08's bay (world/bay/BayLife.js): two companions to station and release */
++    pod: podForBay,
++    /** true while no event of the current has them out (the bay's own calling of them does not count) */
++    podFree: (): boolean => podAt.every((p, i) => !p || bayHas[i]),
+   };
+   // the director, on the arcade: `arcade.director` (what other owners' stand-in runners look for: they
+   // stand down when it is there) and `arcade.current` (the same object)
