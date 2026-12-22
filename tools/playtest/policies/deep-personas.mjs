@@ -221,7 +221,9 @@ const DIVER = function (s, t, mem, P, G) {
   // structure whose volume was not built yet (there its category's field stands in for it, as a block)
   if (typeof D.nearUnbuilt === 'number' || D.ready !== undefined) {
     const c = mem.cold || (mem.cold = { least: 999, looks: 0, seenReadyAt: null, builtAtFirstLook: D.built ?? null, of: D.of ?? null, says: typeof D.nearUnbuilt === 'number' });
-    if (!D.ready) { c.looks++; if (typeof D.nearUnbuilt === 'number') c.least = Math.min(c.least, D.nearUnbuilt); }
+    // (… and for how long it was AT one, in its plan box where the stand-in is the block, and within five metres of one)
+    const dl = c.lastT === undefined ? 0 : Math.min(0.2, t - c.lastT); c.lastT = t;
+    if (!D.ready) { c.looks++; if (typeof D.nearUnbuilt === 'number') { c.least = Math.min(c.least, D.nearUnbuilt); if (D.nearUnbuilt <= 0) c.atS = (c.atS || 0) + dl; if (D.nearUnbuilt < 5) c.nearS = (c.nearS || 0) + dl; } }
     else if (c.seenReadyAt === null) c.seenReadyAt = +(t - (mem.startT ?? t)).toFixed(1);
     c.readyS = D.readyS ?? null; c.buildMs = D.buildMs ?? null; c.worstMs = D.sliceMs ?? null;
   }
@@ -461,7 +463,7 @@ export function summary(mem) {
     'height over the temple floor while inside its plan (m, least to most; the roof\'s underside is 4.7)': mem.inTempleMin !== undefined ? `${f(mem.inTempleMin, 1)} to ${f(mem.inTempleMax, 1)}` : 'never inside',
     'touches of stone / corrections out of stone / deepest overlap before one (m)': `${mem.touches ?? 0} / ${mem.pushes ?? 0} / ${f(mem.worstPen ?? 0, 3)}`,
     'the page\'s own minima over every frame': mem.cum ? `stone ${mem.cum.stone} m, bed ${mem.cum.bodyBed} m, eye ${mem.cum.eye} m, boom ${mem.cum.boom}, deepest ${mem.cum.maxDepth} m` : '(none: the layer is off)',
-    'cold start: every volume whole after (s of the page\'s play; s into this route when the diver saw it) / nearest the dolphin came to a structure with no volume yet (m) / building in all, the longest in one frame (ms)': mem.cold ? `${mem.cold.readyS ?? '?'} (${mem.cold.seenReadyAt ?? 'not seen'}) / ${mem.cold.says ? (mem.cold.looks ? mem.cold.least : 'whole before the first look') : '(this copy of the game does not say)'} / ${mem.cold.buildMs}, ${mem.cold.worstMs}; ${mem.cold.builtAtFirstLook} of ${mem.cold.of} built at the first look` : '(the layer is off)',
+    'cold start: every volume whole after (s of the page\'s play; s into this route when the diver saw it) / nearest the dolphin came to a structure with no volume yet (m) / building in all, the longest in one frame (ms)': mem.cold ? `${mem.cold.readyS ?? '?'} (${mem.cold.seenReadyAt ?? 'not seen'}) / ${mem.cold.says ? (mem.cold.looks ? `${mem.cold.least} (at one for ${(mem.cold.atS || 0).toFixed(2)} s, within 5 m of one for ${(mem.cold.nearS || 0).toFixed(2)} s)` : 'whole before the first look') : '(this copy of the game does not say)'} / ${mem.cold.buildMs}, ${mem.cold.worstMs}; ${mem.cold.builtAtFirstLook} of ${mem.cold.of} built at the first look` : '(the layer is off)',
     'the first touch of stone (when, on which leg, the dolphin\'s speed m/s at the last look before it, the most in the third of a second before, the speed of its path, depth)': mem.touch1 ? `${mem.touch1.t} s, on "${mem.touch1.leg}", ${mem.touch1.speedIn ?? '?'} m/s at first contact (most ${mem.touch1.speed}, path ${mem.touch1.pathSpeed}), ${mem.touch1.depth} m down` : 'none',
     'in a pinch: steps not made / of them backing off because the player steered / times it began to back off / steps set back (a body put in stone)': mem.pinch ? `${mem.pinch.holds} / ${mem.pinch.backOffs} / ${mem.pinch.wedgeBacks} / ${mem.pinch.backOuts}` : '(this copy of the game does not say)',
     'legs given up (blocked)': (mem.blocked ?? []).length ? mem.blocked : 0,
