@@ -799,3 +799,30 @@ Not rehearsed there (not in that tree, or added to the set afterwards): `glass-r
 `naturalist` (played separately on the same tree: section 9.3), `skim`, `swim-wall`,
 `swim-control`, `animal-route`.
 
+### 9.6 Played again after a correction, and on the owners' later tips
+
+Each of these is a new named run: a changed test or a changed build never carried on an old table.
+
+**Swimming on 19's reworked routes** (`focus-swimming-05`, harness `7b20c0d`; the lab's pinned
+tree `trial-deep-3532006`, whose game is 19's as 19 played it, game `8bb835f5d3ae2c7c`, served
+`4953af82190ba895`, verified: the same game as `-04`; 19's policies from a frozen copy of
+`63d79cc`). Table exit 1.
+
+| Step | Result | First contact by the lab: m/s, degrees off the normal | 19's own figure | What it shows |
+|---|---|---|---|---|
+| `tour-keys` (captured; the video's stamp agrees) | **pass** | | | to 19.1 m and back; stone never nearer than 0.05 m, the bed 0.10 m |
+| `tour-lean` | **pass** | | | to 20.5 m and back by a standing body |
+| `impact-wall-fast` | **pass, with `fast-impact:7`** | 8.99, 26 | 8.16 m/s | **the fast impact, flown at last**: held against the ruined wall for 9.2 s, 8 touches, never inside. Closes the finding of section 9.1 |
+| `glance` (19's oblique route, cruising) | **harness** (recorded FALSE SUCCESS: the lab's `got-away`) | 3.97, 31 | 4.88 m/s, 28° | met on the slant, slid 7.2 m in two seconds, ended 23 m from its last contact and not touching. The lab asked for half a metre of water to stone; the game reports 0.35 m at the most inside a structure's box. Corrected `4879ba6`; replayed as `-06` |
+| `glance-fast` (on the burst) | **harness** (recorded FALSE SUCCESS: the lab's speed) | 6.75, 56 | 7.78 m/s, 36° | the lab read the 0.3 s before the touch, while the burst was still gathering; the dolphin's own speed in the frame before the touch was 7.78. Corrected `4879ba6`; replayed as `-06` |
+| `glance-steer` (the turn held into the wall) | **pass** | 5.1, 33 | 5.1 m/s, 23° | slid 16.3 m along it; never inside; away |
+| `glance-lean` (a standing body) | **pass** | 5.23, 67 | 5.33 m/s, 38° | slid 19.3 m; never inside; away |
+| `glance-corner-lean` (a standing body into the inside corner) | **pass** | 5.38, 65 | 5.41 m/s, 49° | 46 touches in the corner, never inside, 0.53 m over the bed at the least, away |
+| `glance-slow`, `glance-corner` | **not judged** (19's own SKIP: met 11° and 1° off the normal, not an oblique meeting) | | | unsettled, not a pass |
+| `impact-oblique-a` (the lab's own line) | **not judged** (the lab's SKIP: 73° off the normal) | 5.13, 73 | | 19's routes are the ones to go by now |
+| `getaway` | **pass** | | | 37 m from the column, not touching |
+
+The lab's angle is the path over the 0.3 s before the touch against the stone's normal; 19's is the
+simulation's own velocity at the touch, and is the better figure. They differ by 3 to 29 degrees
+and agree in every run on whether the meeting was oblique.
+
