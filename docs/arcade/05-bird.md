@@ -1173,6 +1173,7 @@ them unflown: the lee bed (offline: 6 of 6); overcast; a breezy calendar night
 day; the 12-20 route by Mouse Aim on this branch alone; the perches on the very last build. None of
 the flights by a synthetic body was flown again today: a body's nose comes from its lean, and
 whether a lean ever reaches the seven tenths where the stroke begins to ease was not measured.
+(Measured that afternoon, and the flights flown: "The completion pass", below.)
 
 **3. Looked at** (contact sheets of the films, a frame every one and a half or two seconds, opened
 and read by Claude; they show what is in the picture, not how smoothly it moved):
@@ -1198,15 +1199,201 @@ whether S held (the stoop) feels like the animal coming down or like a mode; whe
 the tower's sheltered side is a thing one would find without being told; whether Mouse Aim across a
 wind feels like pointing where one goes.
 
+## The completion pass (2026-12-22, afternoon)
+
+Lekan's brief of 15:00: finish the flights left unflown, meet the monarch as an ordinary player
+would, finish the body checks, review the camera and the picture, mend what is 05's and send the
+rest to its owner, verify. Three commits of game code after `64d458d` (`7f6dd527`, `32c2ec6a`,
+`6fefa5bb`) and one of tools (`950293c8`); nothing pushed. The decisions are in
+`COORDINATION/DECISIONS.md` (15:45).
+
+### What was found and mended
+
+| Found | Where it was seen | What was done |
+|---|---|---|
+| **"Come down and settle first (or Backspace to leave from the air)" on the screen from the instant of lift-off, and again all the way up the tower coming home** | every film of the morning; in the frame-by-frame sheets it sits exactly where the monarch is when it comes down, and hid it | `FlyingAnimal.canLeave()` gave its reason whenever the animal was in the air, and the fleet shows a reason whenever a craft is within its home radius. The reason is now given for 3.5 s after the player presses Enter in the air, and otherwise not. Both animals. `Fleet.js` untouched |
+| **At lift-off the monarch went to the very top of its picture, its wings cut by the edge** (out of it for 0.12 s on the breezy afternoon), and rode the side edge when swept off the rail | `dense/bay22-haze-keys-i-dense-launch.jpg`, `…noon…launch.jpg`; nine traced flights replayed through the camera: 0.90 of the way up in the calm, 1.07 in the haze, 0.80 across | The keep above is 0.3 of the camera's distance (was 0.4) and to the sides 0.45 (0.6). The same flights: 0.55 to 0.74 up, 0.68 across at most, never out |
+| **Coming down, the view stayed level**: the monarch two thirds of the way down a picture of the far shore, the bed it was landing in under the bottom edge (the picture's bottom looks 35 degrees below level; it comes down at 25 to 45) | `dense/bay22-noon-keys-i-dense-launch.jpg` and `…tree.jpg`; the page's own camera in the traces | In a long descent by keys or by body the view tips down by up to 18 degrees, slowly (never over 30 degrees a second; the smoothed sink it goes by ignores a tapped S and the glide). Butterfly only: the Pteranodon's camera is frame for frame the camera it was. `FRAME_DIVE = 0` turns it off |
+| **A body's lean could reach the stoop, and the stoop takes no beats** | the reader, measured: 12 degrees of lean is all of the nose and the reader's gain is 1.6, so 5.5 degrees is seven tenths and 7.5 is all of it | `manner.ts` passes a body's intent through untouched: by body the nose is the lean and the wings are the arms, as on 12-20 |
+| **The read-out said a flower was "within reach" and not what to do** | read as a newcomer | The row says "· Q to settle" (the key as bound; "arms down to settle" by body), is "Rail" at the lighthouse, and the Breeze row's hint names the lighthouse when it is within thirty metres |
+
+### The ordinary player
+
+Three pilots fly the same route with the same keys, offline in the bay's air (the same module
+that flies the page; `test/arcade/bird/bay.ts`) and in a page:
+
+| Pilot | What it knows | Sunny, breezy afternoon and evening (7 m/s), three seeds each | Calm noon and moonlit night |
+|---|---|---|---|
+| reads nothing (`--knows=nothing`: the steering rule of 12-20: nose at the flower, hold the height) | the keys | **2 of 6: none of the three hazy afternoons.** It is carried downwind of the flowers at height and never comes down to them | flower in 9 to 10 s, home in 7 s |
+| reads the screen (`--knows=screen`) | the keys, the Breeze row, the Flower and Rail rows | 6 of 6: flower in 12 to 13 s; **home in 18 to 149 s**: it finds slack air by going low round the tower the way it is carried, 12 to 79 degrees round from the wind's line | 15 of 15 over five moods |
+| knows the route (`--knows=route`, the morning's player) | where the wind comes from and that the tower's far side is slack | 6 of 6: 11 to 13 s; home in 19 to 24 s | straight home in 6 to 10 s |
+
+So in a breeze the monarch is flown by reading the Breeze row, and not otherwise: that is the
+finding to put to Lekan, not something a test can settle. The hint is on the screen exactly while
+it applies. What the keys do, measured (no page; `scratchpad` figures in the run's PROGRESS):
+
+- **S tapped against S held.** Pressed 60 to 150 ms it dips 1 to 13 cm with the wings unchanged;
+  200 ms 25 cm; 300 ms half a metre; 600 ms 1.5 m; a second 3 m at 3.7 m/s with the wings half in.
+  Level again a tenth of a second after it is let go. There is no step between the two.
+- **W.** 80 ms lifts it 8 cm; 300 ms 0.38 m; a second 1.36 m, never slower than 3.5 m/s.
+- **Turning.** A held: 10 degrees in 0.10 s, 45 in 0.30 s, 90 in 0.53 s.
+- **Height held.** Space held for twenty seconds: it wanders 0.32 m, airspeed 4.6 to 5.0 m/s. One
+  tap of Space is 0.22 m. The glide is 2.74 m/s sinking 0.74.
+- **Across a wind.** By keys the heading is held, not the track: 23, 36 and 46 degrees off the nose
+  in 2, 3.5 and 5 m/s. By Mouse Aim it goes where the aim points (the morning's change).
+- **The perch was tried on the rail's sheltered side** (offline): the flight to the flowers then
+  takes 42 to 46 s against 13, and goes 69 to 77 m from the tower against 18. It stays where it is.
+
+In a page, chosen through the game itself (`--choose`: the page opens as the dolphin, which swims
+to the monarch's place by keys and takes it with Enter): see the table below.
+
+### The flights that were left
+
+Flown in a page, 05 merged with 08 `a5b6b7f` and 02 `64e189a`. "Morning's code" is game code
+`d76e3f6` (`bay-f50f2114`, the box). "Final" is game code `6fefa5bb`: on the box (AMD) the copies
+`bay-6fefa5bb-153625` and `base-6fefa5bb-153645`, verified byte for byte against their trees
+(runs `qa22f-*`, filmed); on the Mac (Apple GPU) the trial worktree at `8af8ff04` and this
+worktree (runs `qa22m-*`, no films). The Mac was used because the box had one play slot for four
+sessions all afternoon (the other was held from 12:04 by another session's check): a run there
+waited eighteen to forty minutes. The afternoon's changes do not touch the air or the flight,
+only what is shown and said.
+
+| Case | Run | Build | Result |
+|---|---|---|---|
+| The sheltered bed, sunny haze, 7 m/s, keys | `qa22-lee-haze-keys` | morning's | PASS, 21 of 21: a heliconia 39 m from the rail and 9.6 m below it in 7.6 s (the wind behind it: 7.9 m/s over the ground), settled 0.5 m off; home in 15.9 s; 38.5 m from the tower at most |
+| Overcast, 7 m/s, keys | `qa22-overcast-keys` | morning's | PASS, 21 of 21: the day read from the page: overcast, 12.2 h, sea Breezy, wind 7 m/s. Flower (10.9 m off, 8 m down) in 13.2 s, home in 17.6 s, 17.1 m from the tower at most |
+| `?date=2026-12-21`, keys | `qa22-night1221-keys` | morning's | PASS, 20 of 20, **and it is not a night**: the page says haze, 8.6 h, sea Breezy, night 0, wind 7 m/s. 02's `?date=` starts its clock at noon, and its calendar gives a moonlit night only to a player whose own clock is past dusk on a moon night (`progress/calendar.ts`). Flower in 12 s, home in 15.7 s |
+| The real breezy calendar night (the player's clock at 21:00 on 2026-12-21: `--clock`) | `qa22m-night1221-clock-keys` | final, Mac | PASS, 21 of 21: the page says **moonlit, 21.6 h, night 1, sea Breezy, wind 7 m/s**. Flower in 10.9 s, home in 15.9 s, 15.6 m from the tower at most, never out of its picture |
+| The 12-20 route (`bird-route.mjs monarch`) in the breezy bay | `qa22-oldroute-bay-haze` | morning's | **FAIL at the flowers, 24 of 27**: its own pilot is the one that reads nothing; 240 s, never nearer than 20.9 m. Home, R, V and held C pass. It is the first row of the table above, in a page. The route stays what it was: a regression test for the calm |
+| The 12-20 route by Mouse Aim, this branch alone | `qa22m-base-monarch-mouse` | final, Mac | PASS, 28 of 28, never out of its picture (0.44 up and 0.63 down at most) |
+| The perches | `qa22m-perches-noon` | final, Mac | PASS, 18 of 18: all 19 of 08's headland plants registered, each with a perch; switched off and on again the perches and the plants' shelter follow; a monarch at rest on a flower that is switched off lifts off it |
+| The monarch chosen through the game, sunny haze, 7 m/s, keys | `qa22f-chosen-haze-keys-2` (box, filmed), `qa22m-chosen-haze-keys` (Mac) | final | PASS, 24 of 24, both: the page opens as the dolphin 48 m from the monarch's place; swum there by keys in 10.8 s (11.1); the game offers "Fly as the butterfly · Enter, or raise both arms"; Enter, and it is at rest on the rail. One beat; flower in 12.5 s (12.1); home in 14.2 s (14.7); 16.9 m from the tower at most. **From lift-off to settling the fleet's line said nothing.** Never out of its picture: 0.52 of the way up at its highest (it was 1.07 on this afternoon in the morning). Keys used: Space A S W Q D. (A first try, `qa22f-chosen-haze-keys`, never got there: the driver turned the dolphin the wrong way, `steerSign`, and swam it out to sea. The driver's fault; mended in `1620e188`.) |
+| The same by Mouse Aim, evening, 7 m/s | `qa22m-chosen-evening-mouse` | final, Mac | PASS, 25 of 25: flower in 14.6 s, home in 13.8 s, 14.4 m from the tower at most; the aim steered for 97 % of its time in the air; the fleet's line said nothing; out of its picture for 0.05 s once |
+| The newcomer who reads only the screen, sunny haze, keys | `qa22m-newcomer-haze-keys` | final, Mac | PASS, 22 of 22: flower in 12.2 s; **home in 56.4 s** (the pilot who knows the route: 14); never out of its picture |
+| What the fleet's line says (`leave-line`) | `qa22m-leave-line-noon` | final, Mac | PASS, 17 of 17: nothing after the beat that lifts it; Enter in the air, and it says "Come down and settle first (or Backspace to leave from the air)"; five seconds on it is empty again; Backspace leaves from the air |
+| The Pteranodon left alone from 120 m | `qa22m-base-glide` | final, Mac | PASS, 6 of 6: to the surface in 84.3 s without a wingbeat, 11.81 m/s sinking 1.20 (the morning: 11.81 and 1.20; the checkpoint: 11.82 and 1.18), in its picture throughout |
+
+Flown again on the final code, and what must not have changed:
+
+| Case | Run | Result |
+|---|---|---|
+| Overcast, 7 m/s, keys | `qa22m-overcast-keys` (Mac) | PASS, 22 of 22: flower in 11.8 s, home in 14.7 s, 16.4 m from the tower at most |
+| The sheltered bed, sunny haze, keys | `qa22m-lee-haze-keys` (Mac) | PASS, 22 of 22: the heliconia 39 m off in 7.3 s, home in 16.5 s, 38.4 m from the tower at most |
+| The 12-20 route by keys, this branch alone | `qa22m-base-monarch` (Mac) | PASS, 27 of 27, never out of its picture |
+| The Pteranodon by Mouse Aim, this branch alone | `qa22m-base-pteranodon-mouse` (Mac) | PASS, 14 of 14, the same fourteen as on 12-20 |
+| The 12-20 route in the breezy bay, again | `qa22m-oldroute-bay-haze` (Mac) | the same FAIL at the flowers (240 s, 19.9 m short): its pilot reads nothing |
+| A standing body, on the box as well | `qa22f-body-standing` (AMD) | PASS: a heliconia in 111.8 s, home in 52 s (the Mac: 110.1 and 52.4) |
+
+And by Mouse Aim and in the moods again, on the final code (the Mac; every check of each passing,
+the monarch never out of its picture in any of them):
+
+| Run | Day read from the page | Flower | Home | Furthest from the tower |
+|---|---|---|---|---|
+| `qa22m-lee-evening-mouse` (the sheltered bed) | evening, 17.4 h, 7 m/s | 39 m off in 7.0 s | 17.6 s | 38.5 m |
+| `qa22m-overcast-mouse` | overcast, 12.2 h, 7 m/s | 15.6 s | 13.0 s | 14.6 m |
+| `qa22m-night1221-clock-mouse` | moonlit, 21.6 h, night 1, 7 m/s | 13.4 s | 16.0 s | 14.7 m |
+| `qa22m-noon-keys` | noon, 12.6 h, 3.5 m/s | 7.8 s | 5.5 s (straight home: it is calm) | 13.6 m |
+| `qa22m-moonlit-keys` (`?bayMood=moonlit`) | moonlit, 21.6 h, 3.5 m/s | 6.9 s | 6.2 s | 13.6 m |
+| `qa22m-evening-keys` | evening, 17.4 h, 7 m/s | 11.1 s | 15.3 s | 15.8 m |
+
+Whatever was flown after this was written is in the run's `PROGRESS.md` (the Context Dumps folder
+of the afternoon), with its result.
+
+### The body
+
+- **Does an ordinary simulated lean reach seven tenths of the nose?** The route's synthetic bodies
+  (standing and seated, through the real body-input chain, in a page) lean 7 degrees: in the two
+  traced flights of 12-20 (`n-bird-route-body`, `s-bird-route-body-seated`; 13,784 frames in the
+  air) the nose they asked was never under −0.63. So that lean stops just short of it. The free
+  flight policies lean 9 and 10 degrees, which is −0.97 and all of it. Through the reader
+  (`test/arcade/bird/manner.ts`): an axis of 0.46 is −0.70 and 0.63 and over is −1, which is 5.5
+  and 7.5 degrees of lean. A person leaning to come down would have gone through the eased stroke
+  into the stoop within two degrees, with the arms then doing nothing. That is why a body is out of
+  it (above).
+- **On the final code** (`qa22m-body-standing`, `qa22m-body-seated`: this branch alone, the Mac,
+  the synthetic body through the real body-input chain, every frame traced): both PASS. Off the
+  rail by one lift (3.4 m out and 0.95 m above it two seconds on), down to a heliconia in 110 and
+  115 s, off again, home in 52 and 58 s, left by both arms. The nose the body asked was never
+  under −0.64 standing and −0.63 seated (no frame of 20,090 at seven tenths). Leaning down (the
+  nose at or under −0.5, 2,684 frames): it sinks 1.15 m/s in the middle and 2.6 at the fastest
+  with its wings open (0.88 to 1.00) and still turning as asked; arms down it drops at up to
+  6.6 m/s. **In its own picture in every one of 20,090 frames** (on 12-20 a standing body lost it
+  under the bottom edge twice, for up to half a second); 0.63 of the way up and 0.84 down at most;
+  the view tipped down by up to seventeen degrees in the arms-down drops.
+- **What a synthetic body cannot say, and a person must** (never to be read as a person's result):
+  whether nine degrees of lean is a comfortable "all the way down"; whether the lean drifts while
+  the arms beat (the synthetic one holds still); whether arms tire on the climb up the tower
+  (twenty to thirty beats); whether seated leaning forward reads at all on a laptop's camera;
+  whether the view tipping down in a descent helps or unsettles someone who is themselves leaning.
+
+### The camera and the picture, looked at
+
+Frame by frame (ten a second) from the morning's final films, opened and read; and the page's own
+camera read back from the traces (every frame: where it stood and looked).
+
+- **Launch:** above, mended. **Vertical movement:** the picture tilts at most 31 degrees a second
+  (the eased change from the resting view); it never jumps.
+- **Rapid turns:** in the hardest turn of the 12-20 route (179 degrees a second) the picture turns
+  at 159 to 183 degrees a second with it and the monarch is 0.62 across at most; by the house's
+  corner in the haze it sat at the left edge for about 0.4 s (0.93 across; 0.68 with the new keep,
+  replayed). A fast turn still smears for a frame or a few (the engine's motion blur).
+- **C held and V:** no frame out of the picture; the camera moves against the animal by 77 mm in a
+  frame at most. The free look's first frame turns the picture 11 degrees at once: that is the
+  test's hand (a mouse moved in one step), not the camera.
+- **Coming down with the wings in:** in its picture throughout, low in it (0.55 to 0.68 down; 0.83
+  to 0.93 at worst); the level view is mended above.
+- **By the keeper's house:** outside it in every frame; the wall or a pillar fills the picture for
+  several frames as it goes round; no dark frame.
+- **Foliage:** through a tree's crown a leaf fills the picture and the monarch is hidden for about
+  half a second (`dense/bay22-noon-keys-i-dense-tree.jpg`). Trees are not solid and are not 05's.
+- **Back to the rail:** up the wall in the upper third of the picture; at the gallery it goes to
+  the right edge for three or four frames behind the gallery's roof; on the rail the view comes
+  round to it without a jump.
+- **Evening:** strong bloom round the low sun in several frames (08's light; an observation).
+- **On the final build** (`dense/qa22f-chosen-haze-keys-2-dense-launch-descent.jpg`, ten frames a
+  second from the box's film, and `sheets/qa22f-chosen-haze-keys-2-coarse.jpg`, one a second):
+  at lift-off the monarch goes to the upper right of the picture and is whole in it; there is no
+  line of text over the flight in any frame; coming down, the horizon climbs in the picture as the
+  view tips, and the keeper's roof and the grass under the monarch come into it. In every final
+  flight it was in its picture in all frames, or out for a twentieth of a second once (0.44 to
+  0.60 of the way up at its highest; 0.62 to 0.89 down at its lowest). **One new thing seen:** the
+  read-out's Breeze row with its hint is a long strip across the lower left of the picture, and
+  the monarch coming down sits just at the end of it.
+
+### The Pteranodon's shadows
+
+`bird-qa.mjs shadow` (`qa22-shadow-base`): the Pteranodon over the bay at 13 m/s, the near view
+(9 m) and the far one (16 m), twelve consecutive frames read back from the card with the engine's
+redraw periods `[1, 2, 4]` and again with every map redrawn every frame. Brightness round the
+animal alternating from frame to frame: 0.13 of 255 at worst near and 0.12 far with the engine's
+periods; 0.08 and 0.15 with every map every frame. **No flicker**: the difference is under the
+noise, where 18 measured ±20 of 255 on an aircraft. The twelve frames of each are on the box and
+their sheets in the run's folder; they are the same picture twelve times. Its glide is unchanged
+(`glide.ts`, number for number).
+
+### The passage clock over an animal
+
+02 starts a passage when a traveller LEAVES a place, and counts a place's height by half
+(`play/Passages.ts`, `kernel/places.ts`): the drowned temple, 16.5 m down with a radius of 17 m,
+holds anything up to 17.5 m over the sea above it. A first probe 45 m over it
+(`qa22-passage-bay`) was never in it and saw no clock, which settles nothing.
+A second, 12 m over the sea above it and so inside it (`qa22f-passage-low-bay`, the final build
+merged with 02 `64e189a`), flew out of it toward the pier for 46 s with its wings beating: **no
+number, no passage on the bus, nothing in the `passage` state.** 02 mended it on its own branch
+after the request of 12-20 (`efca2169`, `play/passages.module.ts`: "a body that asks nothing … is
+never timed: no passage starts under it, and one in hand when it is boarded is put down without a
+word"). On this branch alone the file is still the checkpoint's and the clock would still start;
+it goes when 02 is merged. Nothing left to ask of 02.
+
 ## Remaining visible faults
 
 What a player can see that is not right, or that I could not make right. In rough order of how
 soon it is met.
 
-1. **For a few seconds after lift-off, near home, a line of the fleet's is on the screen**:
-   "Come down and settle first (or Backspace to leave from the air)". It is what the fleet shows
-   within 14 m of a craft's home when it cannot be left; it is the first thing over the first
-   flight. In every film.
+1. ~~For a few seconds after lift-off, near home, a line of the fleet's is on the screen:
+   "Come down and settle first (or Backspace to leave from the air)".~~ **Mended on the afternoon
+   of 2026-12-22** (`7f6dd527`): it is said only for 3.5 s after Enter in the air. Flown in a
+   page: `qa22m-leave-line-noon`, and the line check of every `route` run.
 2. **At rest on the rail the rail is a grey bar across the lower third of the picture.**
 3. **The picture goes with every real climb and dip of the monarch** (three quarters of its quick
    up-and-down by keys, nine tenths by Mouse Aim and body). That is the price of keeping it in the
@@ -1224,9 +1411,9 @@ soon it is met.
    DOWN (3.5 m out and 2.3 m under the rail two seconds after one beat): the air falls there.
 8. **The crossing to the flowers is a minute against the default breeze** (53 to 73 s in the
    final runs; 165 m).
-9. **A passage clock can start over a flying animal** (02's "Home to the pier" over a Pteranodon
-   that had left the temple: seen on the checkpoint build). Asked of 02 in `REQUESTS.md`; not
-   mine to change.
+9. ~~A passage clock can start over a flying animal.~~ **Mended by 02** (`efca2169`) and flown
+   on 2026-12-22 in the merged build (`qa22f-passage-low-bay`: no clock). On this branch alone
+   the file is still the checkpoint's: it goes when 02 is merged.
 10. **"The lighthouse", the Keel's place card, comes up as the monarch comes home to it.** A
     place found is the game's own; it is over the top of the picture for a few seconds.
 11. **The flower round at the hill's heliconia has one plant in reach** (three flowers a third of
@@ -1234,12 +1421,29 @@ soon it is met.
     needs flowers nearer one another: 08's.
 12. **The Pteranodon's folded wing passes through itself** (not visible from the game's cameras;
     a slit by the wrist from one metre). Under "The folded membrane".
-13. **Not checked: the Pteranodon's own shadows.** 18 found that the engine redraws its further
-    shadow maps every second and fourth frame, and an aircraft ten metres or more from the camera
-    flashes; the Pteranodon's far view is nine metres behind a six-metre animal. Nothing was seen
-    in the glide film's sheet, which is not a test of it. 18's cure acts on aircraft only.
+13. ~~Not checked: the Pteranodon's own shadows.~~ **Checked on 2026-12-22** (`qa22-shadow-base`):
+    twelve consecutive frames in the near and the far view, the engine's periods against every
+    map every frame: no flicker (0.13 of 255 at worst, the same either way).
 14. **A 404 in the console** on the stills pages only (`bird-look.mjs`; the address was not
     recorded). No route, flight or event run has it.
+
+Added 2026-12-22, afternoon (the completion pass):
+
+- **In a breeze the monarch is flown by reading the Breeze row.** A pilot who does not is carried
+  downwind of the flowers on a sunny 7 m/s afternoon and does not get to them (offline, and the
+  12-20 route in a page); one who reads only the screen gets to them in 12 s and takes 18 to 149 s
+  to find the way home (56 s in the page). Whether that is the right game is Lekan's to say.
+- **The read-out's Breeze row with its hint is a long strip** across the lower left of the
+  picture; coming down, the monarch sits at the end of it.
+- **Through a tree's crown a leaf fills the picture** and the monarch is hidden for about half a
+  second; by the keeper's house a wall or a pillar fills it for several frames.
+- **At the gallery, coming home,** it goes to the right edge of the picture for three or four
+  frames behind the gallery's roof.
+- **Evening: strong bloom round the low sun** (08's light).
+- **By keys the heading is held across a wind, not the track** (23 to 46 degrees of drift in 2 to
+  5 m/s); Mouse Aim holds the track.
+- **The view tips down in a long descent** (new this afternoon): right or wrong is a person's
+  call; `FRAME_DIVE = 0` turns it off.
 
 Added 2026-12-22 (the monarch in the bay's breeze):
 
@@ -1335,4 +1539,13 @@ half in"). **06**: nothing new to bind; a stoop has no wingbeats.
   contact sheets in the day's Context Dumps folder, and about 45 MB of fetched results, logs and
   small bundles of the branch (one per milestone, none removed) in `.local/` (265 MB in all, of the
   300 allowed).
-- **Nothing is pushed, merged or deployed.** The branch is local from `7de5276` on.
+- **From the afternoon of 2026-12-22:** Lekan's own flight (the list of 16:46 in
+  `HUMAN_TEST_ADDITIONS.md`), above all a first flight on a breezy afternoon with nothing but the
+  screen; a real body, standing and seated (no synthetic run stands for one); whether the view's
+  tip in a descent stays; whether the read-out's hint should be shorter. On the box, left where
+  they are: four more copies of commits in `trees/` (`bay-` and `base-6fefa5bb`), three more
+  `toolsets/`, the run folders `qa22-*` and `qa22f-*` with their films, `qa22-sheets/`, and five
+  chain scripts in `tmp/`. On the Mac: `/Users/lekan/Dev/tidewater-game/05-bird-backups/qa22m-runs/`
+  (the afternoon's page flights there; the two body runs are 70 MB each).
+- **Nothing is pushed, merged or deployed.** `origin/game/05-bird` is `64d458d` (Lekan pushed it);
+  the afternoon's commits are local.
