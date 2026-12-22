@@ -102,7 +102,7 @@ ok('the way through it (in by the gap that faces the colonnade, out opposite) is
   ok('…and over its top, open water (the field and the volume agree there)', set.sample(c0[0]!, field.at(c0[0]!, c0[1]!) + 1.0, c0[1]!) > 0.6);
 }
 
-// ---- built a little at a time, a category at a time, with no gap and no double
+// ---- built a little at a time, a structure at a time, with no gap and no double
 {
   const isSolid = (id: string) => w.solidIds.has(id);
   let clock = 0;
@@ -110,9 +110,16 @@ ok('the way through it (in by the gap that faces the colonnade, out opposite) is
   const col = ruins.columns[0]!;
   const fieldTop = field.at(col[0]!, col[1]!);
   ok('before anything is built the bed still includes the category\'s own height field (nothing is unmet)', b.ground(col[0]!, col[1]!) === fieldTop && b.set.sample(col[0]!, fieldTop - 2, col[1]!) === SOLID.FAR, { groundAtColumn: r2(b.ground(col[0]!, col[1]!)) });
-  let slices = 0, sawPartial = false;
-  while (!b.done.has('drownedTemple')) { b.step(3); slices++; if (b.built > 0 && !b.done.has('drownedTemple')) { sawPartial = sawPartial || (b.set.grids.length === 0 && b.ground(col[0]!, col[1]!) === fieldTop); } if (slices > 5000) break; }
-  ok('while the temple\'s volumes are being built none of them is in use and its field still answers', sawPartial && slices > 3, { slices });
+  // (2026-12-22: a structure's volume is in use the moment it is built, not when its whole category is: coldstart.ts)
+  let slices = 0, sawEarly = false, neitherOrBoth = 0;
+  while (!b.done.has('drownedTemple')) {
+    b.step(3); slices++;
+    const byVolume = b.set.sample(col[0]!, fieldTop - 2, col[1]!) < 0, byField = b.ground(col[0]!, col[1]!) === fieldTop;
+    if (byVolume === byField) neitherOrBoth++;
+    if (byVolume && !b.done.has('drownedTemple')) sawEarly = true;
+    if (slices > 5000) break;
+  }
+  ok('while the temple\'s structures are being built: at a column its field answers until its own volume is built and its volume from then on, before the rest of its category is built; at every visit one of the two, never both, never neither', sawEarly && neitherOrBoth === 0 && slices > 3, { visits: slices, neitherOrBoth });
   ok('the moment all of the category is built: its volumes answer and its field no longer counts as bed (met once, not twice)', b.set.sample(col[0]!, fieldTop - 2, col[1]!) < 0 && b.ground(col[0]!, col[1]!) < fieldTop - 3, { groundAtColumn: r2(b.ground(col[0]!, col[1]!)), bare: r2(w.bareGround(col[0]!, col[1]!)) });
   while (!b.ready) b.step(3);
   ok('all of it built in slices is what is built in one go', b.set.grids.length === grids.length && b.total === grids.length && b.set.grids.every((g) => { const o = grids.find((x) => x.id === g.id)!; return o && o.d.length === g.d.length && o.inside === g.inside; }), { grids: b.set.grids.length });

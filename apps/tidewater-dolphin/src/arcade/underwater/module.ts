@@ -24,7 +24,7 @@ import { TidewaterCameraCollision, type CollidersLike, type TidewaterWorldSample
 import { DEEP_POINT, type DeepControlModel } from '../../input/swimControls';
 // (read only: which imported models are solid)
 import { MODELS } from '../../additions/SceneryAdditions.js';
-import { SolidBuilder, type AdditionsLike } from './build';
+import { SolidBuilder, buildBudgetMs, type AdditionsLike } from './build';
 import { DeepCameraCollision } from './camera';
 import { ruinsOf, type RuinsPlaced } from './site';
 
@@ -52,8 +52,6 @@ export interface UnderwaterApi {
   camera: DeepCameraCollision;
 }
 
-/** build budget a frame, ms (the whole bay is about a second of work on the Mac M5) */
-const BUILD_MS = 3;
 const r2 = (v: number): number => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 99);
 
 export default defineModule({
@@ -111,13 +109,21 @@ export default defineModule({
 
     // ---- the frame
     const debug = k.flags.has('deepDebug');
-    let wasDeep = false, told = 0, debugT = 0, touchesSeen = 0;
+    let wasDeep = false, told = 0, debugT = 0, touchesSeen = 0, nearUnbuilt = Infinity, clockS = 0, readyS = -1;
     // extremes since the page loaded, or since resetMin() (a 30 Hz sample would miss a one-step touch)
     const ext = { stone: Infinity, bed: Infinity, eye: Infinity, boom: 1, maxDepth: 0 };
     k.registry.systems.add({
       id: 'underwater', order: 46,
       update(f) {
-        if (!builder.ready) builder.step(BUILD_MS);
+        // the volumes: what is nearest the dolphin first, on a share of the frame's own time, harder when unbuilt stone
+        // is close (build.ts)
+        if (!builder.ready) {
+          builder.focus(sim.state.x, sim.state.z);
+          nearUnbuilt = builder.nearestUnbuiltM(sim.state.x, sim.state.z);
+          builder.step(buildBudgetMs({ frameMs: f.dt * 1000, controlled: app.playerMode === 'dolphin' && dol.state().controlled, nearM: nearUnbuilt }));
+          if (builder.ready) { nearUnbuilt = Infinity; readyS = clockS; }
+        }
+        clockS += f.dt;
         builder.syncEnabled();
         const d = sim.deep;
         if (!d) return;
@@ -149,6 +155,8 @@ export default defineModule({
       const d = sim.deep, s = sim.state;
       const out = {
         ready: builder.ready, built: builder.built, of: builder.total, buildMs: Math.round(builder.ms), sliceMs: r2(builder.worstSliceMs),
+        // seconds of play before every volume was whole (-1: not yet); metres to the nearest solid thing with no volume yet (99: none)
+        readyS: r2(readyS), nearUnbuilt: r2(nearUnbuilt),
         on: !!d && d.on, relax: d ? r2(d.relax) : 0, depth: r2(-s.y), bed: r2(s.y - world.groundAt(s.x, s.z)),
         bodyBed: d ? r2(d.groundClearM) : 99, stone: d ? r2(d.solidClearM) : 99, touching: !!d && d.touching,
         touches: d ? d.touches : 0, pushes: d ? d.pushes : 0, bedPushes: d ? d.bedPushes : 0, worstPen: d ? r2(d.worstPenM) : 0, roofRefused: d ? d.roofRefused : 0,
