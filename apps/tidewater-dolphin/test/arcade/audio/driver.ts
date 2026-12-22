@@ -171,6 +171,41 @@ ok('THE MOMENT: at craft:takeoff the lapping, the wash and the spray are all at 
 const heardAir = f.audio.heard.length;
 f.step(3);
 ok('and nothing of the water sounds again while she is in the air: no slap, no wash', f.heardSince(heardAir).filter((id) => id.startsWith('sea.')).length === 0 && Number(S(S(f.audio.parts.seaplane.state()).water).wash) === 0);
+// a skim (18-flight): too fast to alight, a float brushes the water and she stays in the air
+f.world.craft.t = flyTelemetry({ engine: true, rev: 0.9, power: 0.8, load: 0.5, mode: 'air', kmh: 240, airKmh: 240 });
+f.world.blocks.flight = { skim: { on: true, touching: true, load: 0.7 } };
+const brush = f.emit('flight:skim', { craft: 'm33', on: true, kmh: 240 });
+ok('a skim begins with one light touch and nothing else (no alighting, no arrival)', brush.join() === 'sea.touch', brush);
+const heardSkim = f.audio.heard.length;
+f.step(0.6);
+st = S(f.audio.parts.seaplane.state());
+const skimSlaps = f.heardSince(heardSkim).filter((id) => id === 'sea.slap').length;
+ok('while she touches the water hisses and slaps quick and light, with no wash and no lapping (she displaces nothing and is not afloat)', Number(S(st.water).spray) > 0.6 && Number(S(st.water).skim) > 0.9 && Number(S(st.water).wash) === 0 && Number(S(st.water).lap) === 0 && skimSlaps >= 3 && f.heardSince(heardSkim).every((id) => id === 'sea.slap'), { water: st.water, skimSlaps });
+f.world.blocks.flight = { skim: { on: true, touching: true, load: 0.15 } };
+f.step(0.2);
+const light = Number(S(S(f.audio.parts.seaplane.state()).water).spray);
+ok('a lighter touch is quieter (the water\'s push, in her own weights)', light < Number(S(st.water).spray) - 0.15 && light > 0.3, { hard: S(st.water).spray, light });
+f.world.blocks.flight = { skim: { on: true, touching: false, load: 0 } };
+f.step(0.1);
+ok('the hiss lasts exactly as long as the touch: a tenth of a second after she lifts clear it is under a twentieth', Number(S(S(f.audio.parts.seaplane.state()).water).spray) < 0.05, S(f.audio.parts.seaplane.state()).water);
+f.world.blocks.flight = { skim: { on: true, touching: true, load: 0.5 } };
+f.step(0.2);
+ok('and comes back with a second touch inside the same skim, without a second "first touch"', Number(S(S(f.audio.parts.seaplane.state()).water).spray) > 0.5 && f.emit('flight:skim', { craft: 'm33', on: true, kmh: 236 }).length === 0);
+const clear = f.emit('flight:skim', { craft: 'm33', on: false, kmh: 232, seconds: 0.9, lostKmh: 8 });
+st = S(f.audio.parts.seaplane.state());
+ok('clear of the water: one light skip, and the spray at zero in the same call (as at unstick)', clear.join() === 'sea.slap' && Number(S(st.water).spray) === 0 && Number(S(st.water).skim) === 0, { clear, water: st.water });
+f.world.blocks.flight = { skim: { on: true, touching: false, load: 0 } };
+const heardAfterSkim = f.audio.heard.length;
+f.step(2);
+ok('after a skim nothing of the water sounds while she flies on', f.heardSince(heardAfterSkim).filter((id) => id.startsWith('sea.')).length === 0 && Number(S(S(f.audio.parts.seaplane.state()).water).spray) === 0);
+// a build whose flight block has no `skim` (an older 18): the events alone carry it
+f.world.blocks.flight = null;
+f.emit('flight:skim', { craft: 'm33', on: true, kmh: 250 });
+f.step(0.3);
+const byEvent = Number(S(S(f.audio.parts.seaplane.state()).water).spray);
+f.emit('flight:skim', { craft: 'm33', on: false, kmh: 245 });
+ok('without 18\'s skim block the two events alone start and stop the hiss', byEvent > 0.5 && Number(S(S(f.audio.parts.seaplane.state()).water).spray) === 0, { byEvent });
+f.step(0.5);
 // cockpit and outside
 f.world.craft.t = flyTelemetry({ engine: true, rev: 0.9, power: 0.8, load: 0.5, mode: 'air', kmh: 420, view: 'cockpit', airKmh: 420 });
 f.step(1.5);

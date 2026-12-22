@@ -227,7 +227,7 @@ export const ANSWERED: readonly string[] = [
   'air:apex', 'air:start', 'bird:beat', 'bird:dip', 'bird:gust', 'bird:land', 'bird:rest', 'bird:stall', 'bird:takeoff', 'bird:vault',
   'body:calibrated', 'burst', 'chapter:open', 'coil:full', 'craft:alight', 'craft:board', 'craft:engine', 'craft:leave', 'craft:mishap',
   'craft:takeoff', 'deep:touch', 'dive:end', 'dive:start', 'entry', 'event:accept', 'event:end', 'event:offer', 'flight:damage', 'flight:failure',
-  'flight:flutter', 'flight:strain', 'fly:lap', 'fly:pylon', 'fly:touch', 'jump', 'kick', 'mark:earned', 'outing:aside', 'outing:end',
+  'flight:flutter', 'flight:skim', 'flight:strain', 'fly:lap', 'fly:pylon', 'fly:touch', 'jump', 'kick', 'mark:earned', 'outing:aside', 'outing:end',
   'outing:glide', 'outing:peak', 'outing:resume', 'outing:segment', 'outing:start', 'passage:end', 'passage:start', 'place:arrive', 'place:first',
   'porpoise', 'rival:beaten', 'row:catch', 'row:powerten', 'row:release', 'row:run', 'stroke', 'surge:tier', 'tide:kept', 'tide:lighthouse',
   'trial:step', 'verb:run',

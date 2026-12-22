@@ -12,6 +12,11 @@
 //   alighting         the touch by speed and hardness, a skip, the run-out,   sea.touch, sea.wash
 //                     the settling, and the lapping coming back
 //   a mishap          one heavy fall of water and the engine gone             sea.mishap
+//   a skim            (18-flight, flight:skim) too fast to alight, she brushes  sea.touch, sea.spray,
+//                     the water and stays in the air: a light bright touch,     sea.slap
+//                     the hiss of the water for exactly as long as she
+//                     touches, quick light slaps, and at the end it is gone
+//                     as at unstick. No wash: she displaces nothing.
 //
 // Wind is the air over the cockpit (telemetry `air.kmh`): it is the first thing to change in a dive
 // and the last thing left when the engine stops.
@@ -35,6 +40,10 @@ export class Seaplane implements Part {
   private g = { lap: 0, wash: 0, spray: 0, windIn: 0, windOut: 0, creak: 0, flutter: 0 };
   private wet = 0;
   private slapIn = 0;
+  /** 18's skim: flight:skim has said she is brushing the water (and has not yet said she is clear) */
+  private skimming = false;
+  /** how much of the skim's water is sounding, 0 to 1 (follows `touching`) */
+  private skim = 0;
   private strain = false; private fluttering = false;
   private ticked = true;
   private tick: Shot | null = null;
@@ -94,6 +103,7 @@ export class Seaplane implements Part {
     this.tick?.stop(0.3); this.tick = null;
     if (cooling) { this.ticked = true; this.tick = this.d.play('eng.tick', { lufs: MIX.tick, dest: this.d.core.air, cat: 'engine', attack: 1.5, delay: 0.5 }); }
     this.craft = null; this.strain = false; this.fluttering = false;
+    this.skimming = false; this.skim = 0;
   }
 
   onEvent(type: string, e: Data): void {
@@ -122,13 +132,34 @@ export class Seaplane implements Part {
         break;
       }
       case 'craft:alight': {
+        this.skimming = false;
         const hard = !!e.hard, kmh = num(e, 'kmh', 110);
         d.play('sea.touch', { lufs: (hard ? MIX.touchHard : MIX.touch) + 3 * (clamp(kmh / 150, 0.4, 1.3) - 1), dest: this.at(), cat: 'water', rate: hard ? 0.86 : 1 });
         // a hard arrival skips: a second, lighter touch
         if (hard) d.play('sea.touch', { lufs: MIX.touch - 4, dest: this.at(), cat: 'water', rate: 1.12, delay: 0.55 });
         break;
       }
-      case 'craft:mishap': d.play('sea.mishap', { lufs: MIX.mishap, dest: this.at(), cat: 'water' }); break;
+      case 'craft:mishap': this.skimming = false; d.play('sea.mishap', { lufs: MIX.mishap, dest: this.at(), cat: 'water' }); break;
+      case 'flight:skim': {
+        // 18-flight: too fast to alight, her keel or a float brushes the water and she stays in the air (`mode` stays
+        // 'air', no craft:alight, no craft:takeoff). `on` at the first touch; `off` once she has been clear a third
+        // of a second. The hiss between the two follows state().flight.skim.touching, frame by frame (below).
+        if (!this.craft) break;
+        if (e.on) {
+          if (this.skimming) break;
+          this.skimming = true;
+          this.slapIn = 0.06; // the chop is heard at once, not after the touch has died away
+          const kmh = num(e, 'kmh', 220);
+          // a brush, not an arrival: lighter and brighter than an alighting's touch, and short
+          d.play('sea.touch', { lufs: MIX.touch - 4 + 3 * (clamp(kmh / 260, 0.4, 1.3) - 1), dest: this.at(), cat: 'water', rate: 1.22, maxS: 0.6 });
+        } else if (this.skimming) {
+          // clear of it: as at unstick, what is heard is the water's sound gone, after one light skip
+          this.skimming = false; this.skim = 0;
+          this.g.spray = 0; this.loops.get('spray')?.gain(0, 0.025);
+          d.play('sea.slap', { lufs: MIX.shed, dest: this.at(), cat: 'water', rate: 1.4, maxS: 0.2 });
+        }
+        break;
+      }
       case 'flight:strain': this.strain = !!e.on; break;
       case 'flight:flutter': this.fluttering = !!e.on; break;
       case 'flight:damage': d.play('air.crack', { lufs: MIX.crack - 6 + 5 * clamp(num(e, 'level', 0.5), 0, 1), dest: this.at(), cat: 'engine', rate: 1.15 }); break;
@@ -160,21 +191,36 @@ export class Seaplane implements Part {
     // On the step she rides on a hand's breadth of float: the wash thins and the hiss of planing takes over. It does
     // not fade as she gathers speed; it stays until the instant she lifts, which is what makes that instant heard.
     const hiss = planing * smoothstep(8, 20, v);
+    // a skim: in the air by every other measure, with the water under a float or her keel. It sounds only while
+    // she touches (18's state().flight.skim.touching; without that block, for as long as the event says), and
+    // harder the harder the water pushes (`load`, in her own weights, 1.2 at the most)
+    const sk = ((flight?.skim ?? null) as Data | null);
+    const brushing = !onWater && this.skimming && (sk ? !!sk.touching : true);
+    const push = sk ? clamp(num(sk, 'load', 0.5) / 1.2, 0, 1) : 0.5;
+    this.skim = follow(this.skim, brushing ? 1 : 0, dt, brushing ? 0.04 : 0.03);
     const want = {
       lap: this.wet * (1 - smoothstep(0.8, 3.5, v)),
       wash: this.wet * smoothstep(1.2, 13, v) * (1 - 0.25 * planing),
-      spray: this.wet * Math.max(Math.pow(spray, 1.2), 0.9 * hiss),
+      spray: Math.max(this.wet * Math.max(Math.pow(spray, 1.2), 0.9 * hiss), this.skim * (0.55 + 0.45 * push)),
     };
     this.g.lap = follow(this.g.lap, want.lap, dt, 0.6);
     this.g.wash = follow(this.g.wash, want.wash, dt, 0.25);
-    this.g.spray = follow(this.g.spray, want.spray, dt, 0.18);
+    // (the skim's hiss comes and goes with the touch itself, not with the take-off run's slower breath)
+    this.g.spray = this.skimming ? want.spray : follow(this.g.spray, want.spray, dt, 0.18);
     // "Quieter" holds the take-off run's water down with the engine (it is the loudest half minute of a sortie)
     const wq = s.quieter ? dB(QUIETER.waterDb) : 1;
     this.loops.get('lap')?.gain(this.g.lap, 0.1);
     this.loops.get('wash')?.gain(this.g.wash * wq, 0.05); this.loops.get('wash')?.rate(0.8 + 0.5 * clamp(v / 30, 0, 1.2) + 0.25 * planing, 0.1);
-    this.loops.get('spray')?.gain(this.g.spray * wq, 0.05); this.loops.get('spray')?.rate(0.9 + 0.35 * planing, 0.1);
+    this.loops.get('spray')?.gain(this.g.spray * wq, this.skimming ? 0.025 : 0.05); this.loops.get('spray')?.rate(0.9 + 0.35 * Math.max(planing, this.skim), 0.1);
     // the hull slapping the chop: quickening with speed, lighter and faster once she is on the step
-    if (onWater && v > 2) {
+    if (brushing) {
+      // the chop under a float at speed: quick and light, harder with the push
+      this.slapIn -= dt;
+      if (this.slapIn <= 0) {
+        this.slapIn = 0.09 + 0.13 * d.rnd();
+        d.play('sea.slap', { lufs: MIX.slap - 4 + 4 * push + (s.quieter ? QUIETER.waterDb : 0), dest: this.at(), cat: 'water', rate: 1.25 + 0.15 * d.rnd(), maxS: 0.25, pan: (d.rnd() - 0.5) * 0.5 });
+      }
+    } else if (onWater && v > 2) {
       this.slapIn -= dt;
       if (this.slapIn <= 0) {
         const per = clamp(2.4 / (v / 4), 0.11, 1.6) * (1 - 0.35 * planing) * (0.7 + 0.6 * d.rnd());
@@ -240,7 +286,7 @@ export class Seaplane implements Part {
       craft: this.craft, rev: r(v.out.rev), fire: r(v.state.fire), open: r(v.state.open), eased: r(v.state.eased), cockpit: r(v.state.cockpit),
       pull: r(v.out.pull), coast: r(v.out.coast), motor: r(v.out.motor), prop: r(v.out.prop), charge: r(v.out.charge), exhaustHz: Math.round(v.out.exhaustHz),
       stretch: r(v.stretch), distance: Math.round(v.placed.distance), doppler: r(v.placed.rate),
-      water: { lap: r(this.g.lap), wash: r(this.g.wash), spray: r(this.g.spray) }, wind: r(this.g.windIn + this.g.windOut),
+      water: { lap: r(this.g.lap), wash: r(this.g.wash), spray: r(this.g.spray), skim: r(this.skim) }, wind: r(this.g.windIn + this.g.windOut),
       ghosts: this.ghosts.length, derived: this.derived,
     };
   }
