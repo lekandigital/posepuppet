@@ -835,11 +835,12 @@ function program(H, cfg) {
         if (flying()) { H.key('KeyX', true); yield* ring(under, 0.7, () => !flying()); yield* H.still('long-wake-behind'); yield* ring(under, 0.9, () => !flying()); yield* H.still('long-wake-behind-2'); H.key('KeyX', false); }
         if (flying()) yield* ring(under, Math.max(0, secs - (W2.t - t1)), () => !flying());
         const flew = W2.t - t1; yield* H.wait(0.3); const lg = close();
-        yield* H.still('long-end'); yield* H.film('chase', false);
+        yield* H.still('long-end'); if (!flying()) { yield* H.wait(1.0); yield* H.still('long-wreck-1s'); yield* H.wait(1.2); } yield* H.film('chase', false);
         const mine = R.contacts.filter((c) => c.phase === 'long');
         R.long = { askedS: secs, ringUnderHorizonDeg: under, flewS: r2(flew), survived: flying(), contacts: mine.length, wetS: lg.wetS, pushes: mine.map((c) => c.pushMostW), deepestCm: lg.deepestCm, gMost: lg.gMost, damage: lg.damage, kmh: lg.kmh, sprayDrops: mine.reduce((n, c) => n + (c.sprayDrops || 0), 0), wakeFed: mine.reduce((n, c) => n + (c.wakeFed || 0), 0), crash: R.crashes.length ? R.crashes[R.crashes.length - 1] : null };
         ask(`a long skim: the ring ${under} degree${under === 1 ? '' : 's'} under the horizon for ${secs} s. Her hull touches the water (what becomes of her is recorded, not asserted)`, mine.length >= 1, R.long);
-        ask('...and every contact threw spray', mine.length >= 1 && mine.every((c) => c.sprayDrops > 0 || c.wetS < 0.02), { without: mine.filter((c) => !(c.sprayDrops > 0)).map((c) => ({ n: c.n, wetS: c.wetS, pushMostW: c.pushMostW })) });
+        // (a kiss of under a tenth of her weight, a hand's breadth deep, throws nothing that could be seen, and none is drawn)
+        ask('...and every contact of a tenth of her weight or more threw spray', mine.length >= 1 && mine.every((c) => c.sprayDrops > 0 || (c.pushMostW < 0.1 && c.deepestCm < 8)), { without: mine.filter((c) => !(c.sprayDrops > 0)).map((c) => ({ n: c.n, wetS: c.wetS, pushMostW: c.pushMostW, deepestCm: c.deepestCm })) });
         if (flying()) { phase('end'); yield* ring(-5, 3); close(); }
       } else if (variant === 'bank') {
         // ---- small banks: the ring put --bank degrees (12) to one side and two under the horizon, so she is turning as she
