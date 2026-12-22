@@ -155,6 +155,24 @@ export function damageHardArrival(R: DamageRules, d: DamageState, events: Damage
   if (d.airframe >= 1) fail(d, 'hard arrival', 'She broke up on the water', events);
 }
 
+/** the water's push on her hull or floats while she is flying (skim.ts), in her own weights: over `from` of them her
+ *  planing bottom, floats and bracing are hurt, by `rate` of herself a second for each weight over, for as long as it lasts */
+export function damageWater(R: DamageRules, d: DamageState, load: number, from: number, rate: number, dt: number, events: DamageEvent[]): void {
+  if (d.failed || load <= from) return;
+  hurt(d, 'airframe', rate * R.impact * (load - from) * dt, 'water', events);
+  if (d.airframe >= 1) fail(d, 'water', 'She broke up on the water', events);
+}
+
+/** meeting the water while flying (skim.ts): `speed` is how fast she met it along its own normal, m/s; over `hard`
+ *  she is hurt, by `most` of herself at `crash` and less below it (as the square of how far over) */
+export function damageWaterHit(R: DamageRules, d: DamageState, speed: number, hard: number, crash: number, most: number, events: DamageEvent[]): void {
+  if (d.failed || speed <= hard) return;
+  const k = clamp((speed - hard) / Math.max(crash - hard, 0.1), 0, 1);
+  hurt(d, 'airframe', most * R.impact * k * k, 'water', events);
+  hurt(d, 'engine', 0.3 * most * R.impact * k * k, 'water', events);
+  if (d.airframe >= 1) fail(d, 'water', 'She broke up on the water', events);
+}
+
 /** a bump against something solid on the water at a speed, m/s (04 stops or slides her; faster than 14 it is already a mishap) */
 export function damageBump(R: DamageRules, d: DamageState, speed: number, events: DamageEvent[]): void {
   if (speed < 3) return;

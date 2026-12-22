@@ -19,10 +19,10 @@
 //   the surface  when the rigid body is about to meet the sea or the ground, one step of 04's own
 //                airborne model is run from where she is: its judgement (a touchdown, a hard one, a
 //                crash, the speed she keeps on the water) is the judgement, unchanged
-//   a skim       (2026-12-20, skim.ts) too fast to alight, her hull or a float brushing the water gently
-//                is not an arrival at all: she flies on with the water's push and drag on her. Steep,
-//                nose-first, banked or deep, it is 04's judgement as above; slow enough to alight, it
-//                is 04's alighting as above. A body's flight never skims: it is 04's, as it was
+//   the water    (2026-12-22, skim.ts) too fast to alight, the sea is met by her hull or her floats and what
+//                happens is the water's: a touch, a bounce, damage, or a crash at that step (04's own event for
+//                one, 'crash-water', so everything that follows a mishap follows this). Slow enough to alight,
+//                it is 04's alighting as above. A body that flies the rigid aircraft meets the water the same way
 //
 // Nothing here knows about keys or the mouse: controls.ts fills `cmd` once a frame.
 
@@ -32,9 +32,9 @@ import { instructorAir, instructorWater, guardDirect, followAid, instructorState
 /** the multiple of her stalling speed kept in hand in a climb she cannot sustain [E] */
 export const KEEP_SPEED = 1.2;
 import { PRESETS, type Preset } from './modes';
-import { STRUCTURE, DAMAGE_RULES, damageState, damageAir, damageHardArrival, capability, mend, revInAir, type Capability, type DamageEvent, type DamageState, type Structure } from './damage';
+import { STRUCTURE, DAMAGE_RULES, damageState, damageAir, damageHardArrival, damageWater, damageWaterHit, capability, mend, revInAir, type Capability, type DamageEvent, type DamageState, type Structure } from './damage';
 import { type V3, v3, clamp, sstep } from './vec';
-import { Skim, FlatSea, type Sea } from './skim';
+import { Skim, FlatSea, SKIM, type Sea } from './skim';
 
 /** what the player is asking for this frame (controls.ts writes it; a test can write it directly) */
 export interface FlightCommand {
@@ -75,21 +75,6 @@ export interface FlyerHost {
 }
 
 const NEUTRAL: FlightControls = { pitch: 0, roll: 0, yaw: 0, throttle: 0, turnG: 1.6 };
-/** The level of the crests under her (a skim over a sea that is running): the highest the sea stands under her bottom,
- *  or has stood lately: it is let fall at this many metres a second (slowly: it stays near the height of a swell's crests
- *  while she crosses its troughs, so that she meets a crest at its top and not on its face). The ground assistance lets her down to THAT, not to the sea's height at
- *  the one point under her this instant: over metre-high waves at 200 km/h the second is a wave's face a tenth of a second
- *  ahead (flown in the page, 2026-12-20: 36 cm into one, 2.2 g) */
-export const CREST_FALL = 0.25, CREST_FALL_SEEN = 1;
-/** ...and where the page has looked along her way (`ahead`: the sea's height up to LOOK_AHEAD seconds on), a crest that
- *  stands higher than she could climb to in the time she has (at CLIMB m/s, after REACT_S to begin) counts NOW: she is brought up over a swell's
- *  crest before it arrives, not met by its face (flown in the page: a 1.5 m swell came up under her at 2.2 m/s as she
- *  was let down at 0.6) */
-export const LOOK_AHEAD = [0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4], CLIMB = 0.25, REACT_S = 0.3;
-/** ...and let rise no faster than this, m/s: one reading of a crest of chop a frame long moves it five centimetres, a
- *  swell's crest seen coming for a third of a second lifts it a metre. (Taken at once, the highest reading ahead put it
- *  over every crest there was, she touched nothing, and each jump of it was a 3 g pull: flown in the page) */
-export const CREST_RISE = 3;
 /** a skim's push stays with her until she is this much slower than the speed she may alight at (as a multiple of her
  *  stalling speed): the water does not let go of her at the instant an alighting becomes possible */
 export const SKIM_BELOW = 0.08;
@@ -132,20 +117,13 @@ export class Flyer {
   /** 1: open water under her and ahead (the page says, once a frame); 0: shallows, shore or something solid */
   clear = 1;
   private readonly flat = new FlatSea();
-  /** the level of the crests under her, m (see CREST_FALL); -99: not known (she is high, slow, or not skimming) */
-  crest = -99;
-  /** the sea along her way for the next second or so (the page's, from the readings it asks for ahead of her; null: not
-   *  looked at). `known(x, z)` says whether it has anything near a place */
-  ahead: (Sea & { known?(x: number, z: number): boolean }) | null = null;
-  private under = 0;
-  private readonly aheadPt = { h: 0, sx: 0, sz: 0 };
   /** her propeller's speed as a share of its full speed, with the air's effect on a fixed-pitch propeller */
   rev = 0;
   /** fixed steps taken since this was last set to zero (the page counts them a frame at a time: trace.ts) */
   steps = 0;
   private readonly rules: InstructorRules = { ...PRESETS.arcade.rules };
   private readonly tune: Tune = { ...PRESETS.arcade.tune };
-  private readonly surf: { height: number; span: number; clear?: number; under?: number } = { height: 0, span: 0 };
+  private readonly surf: { height: number; span: number; clear?: number } = { height: 0, span: 0 };
   /** rough air: gusts, m/s (x, z along the sea, y up). A wind is never steady: each component wanders about zero
    *  with a spread of a tenth of the wind's speed and a memory of a second or so [E]. No wind, no gusts. The
    *  numbers come from a generator of this flyer's own, so a flight is the same every time it is flown the same */
@@ -219,35 +197,37 @@ export class Flyer {
     }
     // ---- in the air
     const air = this.air, K = this.skim;
-    if (!this.rigid) { airFromPath(air, s, env.wind); this.rigid = true; this.inst.pushing = false; this.inst.recovering = false; this.inst.open = 0; K.reset(); }
+    if (!this.rigid) { airFromPath(air, s, env.wind); this.rigid = true; this.inst.pushing = false; this.inst.recovering = false; this.inst.open = this.skimOn ? clamp(this.clear, 0, 1) : 0; K.reset(); }
     // the surface: 04's rule decides. If this step would take her into the sea or onto the ground, it is 04's step
     const yNext = air.p.y + air.v.y * h;
     const onGround = env.groundH > env.waterH - 0.3 && yNext <= env.groundH + env.floatDrop + 0.2;
     const onWater = yNext <= env.waterH && air.v.y <= 0;
-    // ...unless she is too fast to alight and it is a skim (skim.ts): then the water pushes and drags her and she flies on
+    // ...unless she is too fast to alight (skim.ts): then the sea is met by her hull and floats, and what happens is the water's
     const ratio = air.V / aero(a).stall;
-    const skimming = this.skimOn && !body && !onGround && ratio > ALIGHT_MAX - SKIM_BELOW;
-    let judge = onGround || (onWater && !skimming), sunk = false;
+    const skimming = this.skimOn && !onGround && ratio > ALIGHT_MAX - SKIM_BELOW;
+    let judge = onGround || (onWater && !skimming);
     if (skimming) {
       let sea = this.sea;
       if (!sea) { this.flat.h = env.waterH - (host.spec ? host.spec.ride : 0.85 * env.floatDrop); sea = this.flat; }
       K.step(a, air, sea, h);
-      {
-        let top = K.seaTop;
-        const A2 = this.ahead;
-        if (A2) for (const tau of LOOK_AHEAD) { const x = air.p.x + air.v.x * tau, z = air.p.z + air.v.z * tau; if (A2.known && !A2.known(x, z)) continue; const need = A2.at(x, z, this.aheadPt).h - CLIMB * Math.max(tau - REACT_S, 0); if (need > top) top = need; }
-        // (with the sea ahead in sight it is let fall four times as fast: the next crest will be seen coming)
-        this.crest = this.crest < -90 ? top : top > this.crest ? Math.min(top, this.crest + CREST_RISE * h) : Math.max(top, this.crest - (A2 ? CREST_FALL_SEEN : CREST_FALL) * h);
+      if (K.crash) {
+        // she cannot survive it: the flight ends here, at this step, by 04's own event for a crash into the sea
+        this.toPath(s, env, 0);
+        if (s.y > env.waterH) s.y = env.waterH;
+        this.events.push({ what: 'failure', cause: 'water', say: K.crash === 'broke' ? 'She broke up on the water' : K.crash === 'wing' ? 'She caught a wing' : K.crash === 'steep' ? 'She hit the water too hard' : 'She went in' });
+        s.events.push('crash-water');
+        this.rigid = false; host.touching = false;
+        return;
       }
-      // not a skim: steep, nose-first, banked or deep, and still going down. 04 judges it where she is: in the water
-      if (K.wet && K.unsafe && air.v.y <= 0) { judge = true; sunk = true; }
+      // (met hard, she is hurt at that moment; and a push hard enough to hurt her does, for as long as it lasts)
+      if (K.began) damageWaterHit(DAMAGE_RULES[this.preset.id], this.damage, K.hit, SKIM.hitHard, SKIM.hitCrash, SKIM.hitHurt, this.events);
+      if (K.wet) damageWater(DAMAGE_RULES[this.preset.id], this.damage, K.load, SKIM.hurtFrom, SKIM.hurtRate, h, this.events);
       // slow enough to alight, and her reference point at the water: an alighting, as ever
-      else if (onWater && ratio <= ALIGHT_MAX) judge = true;
-    } else if (K.wet || K.dryT < 99 || this.crest > -99) { this.crest = -99; K.wet = false; K.load = 0; K.depth = 0; K.closing = 0; K.clearance = 99; K.unsafe = ''; K.dryT += h; if (K.dryT > 1) K.wetT = 0; }
+      if (onWater && ratio <= ALIGHT_MAX) judge = true;
+    } else if (K.wet || K.dryT < 99) { K.wet = false; K.load = 0; K.depth = 0; K.closing = 0; K.clearance = 99; K.crash = ''; K.seaTop = -99; K.dryT += h; if (K.dryT > 1) K.wetT = 0; }
     host.touching = skimming && K.touching && !judge;
     if (judge) {
       this.toPath(s, env, 0);
-      if (sunk && s.y > env.waterH) s.y = env.waterH;
       NEUTRAL.throttle = clamp(body ? c.throttle : cmd.throttle, 0, 1) * cap.power;
       flightStep(a, s, NEUTRAL, env, h);
       this.arrivals(s);
@@ -272,10 +252,9 @@ export class Flyer {
     // a structure that has failed does not glide home: most of her lift is gone, unevenly, her engine with it, and
     // nothing answers. She falls, and what ends the flight is 04's own rule for meeting the sea
     if (this.damage.failed) { T.control = 0; T.thrust = 0; T.lift = 0.25; T.asym = 0.06; T.drag *= 2; }
-    // (her height for the ground assistance: over the sea or the ground under her, or over the level of the crests if that is higher)
-    this.surf.height = air.p.y - Math.max(host.surface, this.crest > -99 ? this.crest + (host.spec ? host.spec.ride : 0.85 * env.floatDrop) : -1e9); this.surf.span = a.span;
-    // (how far under the level of the crests her lowest point is: smoothed over a tenth of a second, or every crest would nudge the stick)
-    { const u = skimming && this.crest > -99 ? Math.max(this.crest - K.lowY, 0) : 0; this.under = skimming ? this.under + (u - this.under) * (1 - Math.exp(-h / 0.06)) : 0; this.surf.under = this.under; }
+    // (her height for the ground assistance: over the sea or the ground under her; while the water is hers to meet,
+    // over the highest the sea stands under her own bottom this step. Nothing ahead of her is looked at: a wave is met)
+    this.surf.height = air.p.y - Math.max(host.surface, skimming && K.seaTop > -90 ? K.seaTop + (host.spec ? host.spec.ride : 0.85 * env.floatDrop) : -1e9); this.surf.span = a.span;
     const throttle = body ? c.throttle : cmd.throttle;
     if (body) followAid(a, this.H, P.tune, this.inst, air, c, this.surfaces);
     else if (cmd.source === 'mouseAim') instructorAir(a, this.H, P.tune, R, this.inst, air, cmd.aim, cmd.manual, this.surf, s.power, h, this.surfaces, cmd.aimIdle);
@@ -317,7 +296,7 @@ export class Flyer {
     this.surfaces.aileron = this.surfaces.elevator = this.surfaces.rudder = 0;
     mend(this.damage);
     this.events.length = 0;
-    this.skim.reset(); this.inst.open = 0; this.crest = -99; this.under = 0;
+    this.skim.reset(); this.inst.open = 0;
     this.reseed();
   }
 }

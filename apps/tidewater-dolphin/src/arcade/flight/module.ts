@@ -203,8 +203,6 @@ export default defineModule({
     const query = (app as unknown as { query?: Query }).query ?? null;
     const patch = new SeaPatch(96);
     /** ...and the sea along her way for the next second: readings asked for further ahead, kept until she has passed them */
-    const aheadPatch = new SeaPatch(128); aheadPatch.reach = 5; aheadPatch.maxAge = 2; aheadPatch.steepest = 0.25;
-    const FAR_S = [0.35, 0.7, 1.05, 1.4];
     // (the engine answers 64 points a frame, for everyone. Up to twelve are asked for here and four are left for whoever
     // comes later; with fewer than three to be had, the one height the fleet keeps under her is the sea)
     let qSlot = -1, qN = 0, qSeen = -1, qFlip = 0;
@@ -251,7 +249,7 @@ export default defineModule({
      *  the water under her and for two seconds ahead is open (deep, and with nothing solid in it) */
     const seaFor = (p: Plane, f: Flyer, dt: number, now: number): void => {
       const core = p.core, s = core.s, air = f.air;
-      if (!f.skimOn || !f.rigid || core.height > 30) { f.sea = null; f.ahead = null; f.clear = 1; if (patch.count) patch.clear(); if (aheadPatch.count) aheadPatch.clear(); return; }
+      if (!f.skimOn || !f.rigid || core.height > 30) { f.sea = null; f.clear = 1; if (patch.count) patch.clear(); return; }
       const w = (arcade.fleet as unknown as FleetWater).waterAt(p);
       let clear = 1;
       for (const t of CLEAR_AHEAD) {
@@ -260,23 +258,20 @@ export default defineModule({
         if (clear > 0 && app.colliders) { _e.set(x, w.h + 0.6, z); app.colliders.resolveCapsule(_e, 2.5, 1.2, 0); if (Math.hypot(_e.x - x, _e.z - z) > 0.05) clear = 0; }
       }
       f.clear = clear;
-      if (!query || qN < 3) { f.sea = null; f.ahead = null; return; }
-      // the engine's answers to what was asked a frame or three ago: a height and a slope at each place. The last four
-      // places are further off (up to a second and a half ahead along her way): they are kept apart, as the sea she
-      // is coming to, so that she can be brought over a crest before it arrives
-      const far = qN >= 10 ? FAR_S.length : 0, near = qN - far;
+      if (!query || qN < 3) { f.sea = null; return; }
+      // the engine's answers to what was asked a frame or three ago: a height and a slope at each place. All of them
+      // are under her or just ahead of where she is: nothing further along her way is looked at (a wave is met, not avoided)
+      const tips = f.skim.hull.trails === 3 && qN >= 8 ? 2 : 0, near = qN - tips;
       if (query.cpuValid && query.version !== qSeen) {
         qSeen = query.version;
         for (let i = 0; i < qN; i++) {
           const j = (qSlot + i) * 4, x = query.resultInputs[j], z = query.resultInputs[j + 1];
           if (Math.hypot(x - s.x, z - s.z) > 220) continue;
-          if (i >= near) { const nx2 = query.cpu[j + 1], nz2 = query.cpu[j + 2], ny2 = Math.sqrt(Math.max(1 - nx2 * nx2 - nz2 * nz2, 0.05)); aheadPatch.add(x, z, query.cpu[j], -nx2 / ny2, -nz2 / ny2, now); continue; }
           const nx = query.cpu[j + 1], nz = query.cpu[j + 2], ny = Math.sqrt(Math.max(1 - nx * nx - nz * nz, 0.05));
           patch.add(x, z, query.cpu[j], -nx / ny, -nz / ny, now);
         }
       }
-      patch.prune(now); aheadPatch.prune(now);
-      f.ahead = far ? aheadPatch : null;
+      patch.prune(now);
       const b = patch.base, ny = Math.max(w.ny, 0.3);
       b.x = s.x; b.z = s.z; b.h = w.h; b.sx = -w.nx / ny; b.sz = -w.nz / ny;
       f.sea = patch;
@@ -289,7 +284,8 @@ export default defineModule({
         const a = a0 + j * step, o = lines === 2 ? (l === 0 ? side : -side) : 0;
         query.setPoint(qSlot + l * n + j, s.x + hx * a + hz * o, s.z + hz * a - hx * o);
       }
-      for (let i = 0; i < far; i++) { const a = vh * (lead + FAR_S[i]); query.setPoint(qSlot + near + i, s.x + hx * a, s.z + hz * a); }
+      // (a hull with wing-tip floats: one point under each, so that a float is met by the water that is under it)
+      for (let i = 0; i < tips; i++) { const tp = f.skim.hull.points[f.skim.hull.points.length - 2 + i], a = tp.z + vh * lead; query.setPoint(qSlot + near + i, s.x + hx * a + hz * tp.x, s.z + hz * a - hx * tp.x); }
     };
     /** after her flight model has stepped: the spray of whatever touched, thrown out and up from the water where it
      *  touched and left behind her; and the word of it on the bus. One trail for a hull, one for each float */
@@ -503,10 +499,13 @@ export default defineModule({
         }
         if (mouseProfile && !locked()) return { key: '◎', text: 'Click the picture to take the mouse again' };
         if (f.inst.limiter === 'spin') return { key: '…', text: 'Spinning: the Instructor is recovering her' };
-        // held off the water by the ground assistance because she is too fast to alight: say what lets her down
-        // (not while the hold-off is let go for a skim: she is not being held off then, and the cue would argue with the hand)
-        if (settings.profile === 'mouseAim' && settings.groundAssist && f.rigid && core.height < 8 && f.inst.ground > 0.5 && f.inst.open < 0.5 && f.cmd.aim.y < 0 && f.cmd.throttle > 0.05 && f.air.V > ALIGHT_MAX * aero(core.a).stall)
-          return { key: key('throttleDown'), text: `Too fast to alight: she is held off the water. Close the throttle (hold ${key('throttleDown')}) and she is let down` + (f.skimOn ? ', or give her power and ease the ring to just under the horizon to skim it' : '') };
+        // held off by the ground assistance while too fast to alight. Over open water that no longer happens (2026-12-22:
+        // she is flown down to it), so this is said only where it still does: over shallows, by a shore, with something
+        // solid ahead, or with the open-water rule left out (?flyWithout=skim), and it says which
+        if (settings.profile === 'mouseAim' && settings.groundAssist && f.rigid && core.height < 8 && f.inst.ground > 0.5 && f.inst.open < 0.5 && f.cmd.aim.y < 0 && f.air.V > ALIGHT_MAX * aero(core.a).stall)
+          return f.skimOn
+            ? { key: '…', text: 'Shallows, shore or something solid ahead: she is held off it. Over open water she can be flown down onto the sea' }
+            : { key: key('throttleDown'), text: `Too fast to alight: she is held off the water. Close the throttle (hold ${key('throttleDown')}) and she is let down` };
         return null;
       };
       p.help = () => {
@@ -631,6 +630,7 @@ export default defineModule({
             ci.waterH, cam.lifted,
             f.rigid ? f.skim.clearance : 99, f.skim.closing, f.skim.load, f.skim.wetT, f.skim.speedLost,
             f.inst.open, f.inst.ground, skimFx.wake, f.damage.airframe, patch.used,
+            f.rigid ? f.air.v.y : core.s.vs, f.skim.depth, f.skim.contacts, f.skim.hit, f.skim.face, f.clear,
           ]);
         }
       },
@@ -653,7 +653,7 @@ export default defineModule({
         speedOverLimit: f.rigid ? r2(air.V / vne(p.core.a, f.S)) : 0, loadOverLimit: r2(f.damage.gShare),
         damage: { airframe: r2(f.damage.airframe), engine: r2(f.damage.engine), stress: r2(f.damage.stress), flutter: r2(f.damage.flutter), failed: f.damage.failed, power: r2(f.cap.power), control: r2(f.cap.control) },
         // a skim (for the sound and the lab): touching now, the water's push in weights, how far under, how long, how many since she last flew dry of the water, and what lets her down to it
-        skim: { on: f.skimOn, touching: f.rigid && f.skim.touching, load: r2(f.skim.load), depth: r2(f.skim.depth), clearance: r2(f.rigid ? f.skim.clearance : 99), seconds: r2(f.skim.wetT), contacts: f.skim.contacts, lostKmh: r2(f.skim.speedLost * 3.6), open: r2(i.open), clear: r2(f.clear), unsafe: f.skim.unsafe, seaPoints: qN, seaReadings: patch.count, wake: skimFx.wake, wakeLeft: r2(skimFx.alive) },
+        skim: { on: f.skimOn, touching: f.rigid && f.skim.touching, load: r2(f.skim.load), depth: r2(f.skim.depth), clearance: r2(f.rigid ? f.skim.clearance : 99), seconds: r2(f.skim.wetT), contacts: f.skim.contacts, lostKmh: r2(f.skim.speedLost * 3.6), open: r2(i.open), clear: r2(f.clear), crash: f.skim.crash, closing: r2(f.skim.closing), hit: r2(f.skim.hit), peak: r2(f.skim.peak), worst: r2(f.skim.worst), face: Math.round(f.skim.face * 1000) / 1000, seaPoints: qN, seaReadings: patch.count, wake: skimFx.wake, wakeLeft: r2(skimFx.alive) },
       };
     });
 

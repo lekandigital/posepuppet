@@ -180,32 +180,26 @@ export interface Surface {
   height: number; span: number;
   /** 1: open water under her and ahead, deep enough and with nothing solid in it; 0: not (absent: 1) */
   clear?: number;
-  /** how far her lowest point is under the level of the crests, m (a skim; absent: 0) */
-  under?: number;
 }
 
-/** What lets the hold-off go for a skim (each fades in between its two figures): power on (a closed throttle is an
- *  alighting, and is held off until she is slow, as ever: the figures are the engine's delivered power, and a racer at
- *  half her top speed is flying on an eighth of hers); the ring no more than a little under the horizon (held far
- *  under it she is being dived at the sea, and is pulled out and held off, as ever); wings near level; a sink she is
- *  already master of. It is let go over `openS` seconds and taken back over `shutS`: nothing snaps. */
-/** the sink, m/s, at which the ground assistance lets her meet the water for a skim (an alighting's is SINK_KIND) */
+/** Open water (2026-12-22). Lekan flew the first skim and was still held off: the hold-off was let go only for a
+ *  powered, level approach with the ring inside a few degrees, and over a running sea she was let down to the level of
+ *  the crests along her way, which left her riding over the troughs. He asked for the water itself. So over clear
+ *  water (deep enough, nothing solid ahead: the page says) the ground assistance now does three things and no more:
+ *    · she is not held off it at any speed, throttle or bank, and nothing lifts her over a wave;
+ *    · a ring held within MEANT_FROM of the horizon is an approach, and her sink is rounded off as she arrives
+ *      (to SKIM_SINK when she is too fast to alight, to SINK_KIND when she may alight): she touches, softly;
+ *    · a ring held further under than that MEANS it. She is let meet the water at the sink of a path as far under
+ *      the horizon as the ring is under MEANT_FROM, and what happens then is the water's (skim.ts): a ring ten degrees
+ *      down at 200 km/h is six metres a second into the sea.
+ *  Over shallows, shore and anything solid it is as it always was. */
+/** the sink, m/s, the ground assistance rounds an approach off to over open water when she is too fast to alight */
 export const SKIM_SINK = 0.4;
-/** ...and with her lowest point more than SKIM_FREE under the level of the crests that allowance is taken back, at this
- *  many m/s for each metre further: a ring held down keeps her keel in the tops of the crests (to about 9 cm) and no deeper: a sea that is running holds
- *  her up only at its crests, and a crest met 20 cm deep is her whole weight for a moment (2 g: flown without a screen). More
- *  than SKIM_UNDER below that level (a swell's crest ahead stands that far over her keel) she is brought up, at SKIM_UP
- *  m/s for each metre more: chop is a few tenths of a metre and is ridden; a swell is a metre and more and is flown over */
-export const SKIM_EASE = 6, SKIM_FREE = 0.03, SKIM_UNDER = 0.05, SKIM_UP = 8;
-/** How deep into the crests is the hand's: with the ring held under where her nose sits in level flight, SKIM_FREE (and
- *  the depth at which she is brought up) grows by as much as SKIM_DEEPER m, all of it at SKIM_DEEPER_AT under. On the
- *  horizon-high ring of level flight she kisses the highest crests; a ring three degrees lower rides a hand's breadth
- *  into most of them. (On a sea that is running, how firmly she is pushed is how deep she meets the crests) */
-export const SKIM_DEEPER = 0.2, SKIM_DEEPER_AT = 3 * DEG;
-/** ...and on that account alone she is asked for no more than SKIM_PULL m/s2 of upward acceleration (about four tenths
- *  of a g): being brought over a crest is a nudge, never a snatch. The sea and the ground proper are not so limited */
-export const SKIM_PULL = 4;
-export const SKIM_OPEN = { power: [0.03, 0.08], aim: [-9 * DEG, -5 * DEG], bank: [8 * DEG, 14 * DEG], sink: [3, 6], openS: 0.6, shutS: 0.35, lowBank: 7 * DEG } as const;
+/** how far under the horizon the ring may be held and still be taken for an approach, rad */
+export const MEANT_FROM = 4 * DEG;
+/** open water is believed over OPEN_S seconds and disbelieved over SHUT_S (nothing snaps); and let down to it, her
+ *  bank is kept to LOW_BANK in the last metre while she is fast (a wing-tip float of the M.33 is in the water at under nine degrees) */
+export const OPEN_S = 0.6, SHUT_S = 0.35, LOW_BANK = 7 * DEG;
 
 /**
  * The Instructor in the air. `aim` is the unit direction the player has asked for, in the world.
@@ -259,33 +253,29 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
   // ---- 1. the sea and the ground. At every height there is a sink she can still be stopped from, using
   // under half of the pull she has: sqrt(2 * brake * room); and close to the surface she may sink no faster
   // than her height over FLARE_S, which is a flare. The aim's asking downward is trimmed as her sink
-  // nears that, and past it she is pulled up, so a dive at the sea flattens into a run above it instead of a
-  // fight between the aim and a late pull. Where it ends is 04's own rule for its flying aid: too fast to
-  // alight (over ALIGHT_MAX times her stalling speed) she is held a few metres off; slower, she is let down
-  // at a sink a float takes kindly. With the power on and the aim not below the horizon she is not let down at
-  // all (the climb away after lift-off).
+  // nears that, and past it she is pulled up, so a pull-out that was left late is still made, and the ground,
+  // the shore and anything solid are kept clear of. Over them, and over water that is not clear, it ends by 04's
+  // own rule for its flying aid: too fast to alight (over ALIGHT_MAX times her stalling speed) she is held a few
+  // metres off; slower, she is let down at a sink a float takes kindly. With the power on and the aim not below
+  // the horizon she is not let down at all (the climb away after lift-off). Over OPEN water it yields to the
+  // pilot: see MEANT_FROM.
   let ground = 0, bankMax = Math.PI, flare = 0;
   if (R.groundAssist) {
     const sink = -s.v.y;
     // (too fast to alight she is held off; the change from one to the other is made over a tenth of her stalling speed)
     const fast = sstep(ALIGHT_MAX, ALIGHT_MAX + 0.1, V / A.stall);
-    // (a skim: the hold-off is let go, smoothly, for a powered, shallow, level approach over clear water. She is not then
-    // held at the surface either: the water is what she meets there)
+    // (open water: over it she is not held off at all, whatever her speed, her throttle or her bank. `open` is the
+    // page's word for it, followed over a moment so that nothing snaps as a shore comes into reach)
     if (R.skim) {
-      const O = SKIM_OPEN;
-      const want = sstep(O.power[0], O.power[1], power) * sstep(O.aim[0], O.aim[1], Math.asin(clamp(aim.y, -1, 1))) * (1 - sstep(O.bank[0], O.bank[1], Math.abs(s.phi)))
-        * (1 - sstep(O.sink[0], O.sink[1], sink)) * clamp(surf.clear ?? 1, 0, 1);
-      st.open += (want - st.open) * (1 - Math.exp(-dt / (want > st.open ? O.openS : O.shutS)));
-      // (taken back, it is gone: not a millionth of it left to make two flights differ in their last digit)
-      if (want <= 0 && st.open < 1e-3) st.open = 0;
+      const want = clamp(surf.clear ?? 1, 0, 1);
+      st.open += (want - st.open) * (1 - Math.exp(-dt / (want > st.open ? OPEN_S : SHUT_S)));
+      // (taken back or given, it is whole: not a millionth of it left to make two flights differ in their last digit)
+      if (want <= 0 && st.open < 1e-3) st.open = 0; else if (want >= 1 && st.open > 1 - 1e-3) st.open = 1;
     } else st.open = 0;
     const floor = fast * HOLD_OFF_M * (1 - st.open);
-    // (...and let go, she may meet the water at up to SKIM_SINK: without that she would be flared to a stop just above it
-    // and held there, which is the hold-off again, lower)
-    // (...less what is taken back with her lowest point under the level of the crests: never less than nothing, so it
-    // stops her being let down further and never by itself hauls her up)
-    const deeper = SKIM_DEEPER * clamp(((A.W / (qS * A.clAlpha) - NOSE_DATUM) - Math.asin(clamp(aim.y, -1, 1))) / SKIM_DEEPER_AT, 0, 1);
-    const kind = (1 - fast) * (power > 0.35 && aim.y > -0.01 ? 0.3 : SINK_KIND) + fast * st.open * Math.max(SKIM_SINK - SKIM_EASE * Math.max((surf.under ?? 0) - SKIM_FREE - deeper, 0), 0);
+    // (too fast to alight, an approach is rounded off to SKIM_SINK, not to nothing: flared to a stop just over the water
+    // she would be held there, which is the hold-off again, lower)
+    const kind = (1 - fast) * (power > 0.35 && aim.y > -0.01 ? 0.3 : SINK_KIND) + fast * st.open * SKIM_SINK;
     const nAero = (qS * A.clAlpha * R.alpha * A.alphaStall) / A.W;
     const have = Math.max(0.8 * (Math.min(R.gMax, nAero) - 1) * G0, 0.5), brake = 0.4 * have;
     // (her path answers the stick a third of a second late: that much of the room is already spent)
@@ -293,7 +283,10 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
     const byBrake = Math.sqrt(2 * brake * room), byFlare = room / FLARE_S;
     // (under the hold-off height the allowance is a climb back up to it)
     const allowed0 = kind + Math.min(byBrake, byFlare) - 0.8 * Math.max(floor - surf.height, 0);
-    const allowed = allowed0 - SKIM_UP * fast * st.open * Math.max((surf.under ?? 0) - SKIM_UNDER - deeper, 0);
+    // (...and over open water she is never held to less than her ring MEANS: held further under the horizon than an
+    // approach is, it means the water, at the sink of a path that much steeper. A dive at the sea is a dive into it)
+    const meant = st.open * V * Math.sin(clamp(-Math.asin(clamp(aim.y, -1, 1)) - MEANT_FROM, 0, 1.4));
+    const allowed = Math.max(allowed0, meant);
     // the flare proper: her sink has come to within two metres a second of what her height over FLARE_S allows
     flare = sstep(-2, 0, sink - (kind + byFlare));
     // The least upward acceleration of her path that keeps her inside that: back to the allowed sink within
@@ -302,8 +295,7 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
     // (It was once a blend that let the aim's whole push back in the moment she was inside the allowance: three
     // metres up and fast, that was a dive of six metres a second onto the water, and a hard arrival.)
     const slope = byBrake < byFlare ? brake / Math.max(byBrake, 0.5) : 1 / FLARE_S;
-    const least0 = Math.min((sink - allowed0) / GROUND_S + Math.max(sink, 0) * slope, 1.5 * have);
-    const least = Math.min((sink - allowed) / GROUND_S + Math.max(sink, 0) * slope, 1.5 * have, Math.max(least0, 0) + SKIM_PULL);
+    const least = Math.min((sink - allowed) / GROUND_S + (meant > allowed0 ? 0 : Math.max(sink, 0) * slope), 1.5 * have);
     const gh = Math.max(Math.hypot(_g.x, _g.y), 0.2), wu = _g.y / gh, wr = -_g.x / gh;
     const asked = aUp * wu + aRight * wr;
     if (asked < least) { aUp += (least - asked) * wu; aRight += (least - asked) * wr; }
@@ -314,7 +306,7 @@ export function instructorAir(a: Airframe, H: Handling, T: Tune, R: InstructorRu
     bankMax = k >= 1 ? Math.PI : (12 + 68 * k) * DEG;
     // (let down to the water for a skim, her wings are kept more nearly level still in the last metres: a wing-tip float
     // of the M.33 is in the water at under nine degrees)
-    if (st.open > 0 && bankMax < Math.PI) bankMax -= (12 * DEG - SKIM_OPEN.lowBank) * st.open * fast * (1 - sstep(1, 3, surf.height));
+    if (st.open > 0 && bankMax < Math.PI) bankMax -= (12 * DEG - LOW_BANK) * st.open * fast * (1 - sstep(1, 3, surf.height));
     if (bankMax < 80 * DEG && Math.abs(s.theta) < 60 * DEG) {
       // ...and with it the turn that is asked for: no more sideways than a level turn at that bank gives. Without
       // this the pull meant for a steep turn is made with the wings nearly level, and she climbs away instead of turning
