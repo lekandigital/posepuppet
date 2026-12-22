@@ -87,6 +87,17 @@ export default defineModule({
     const world: DeepWorld = { groundAt: builder.ground, solid: (x, y, z, out) => set.sample(x, y, z, out) };
     sim.setDeep(world);
     dol.controls.setDeepModel?.(DEEP_POINT);
+    // (a test hook, only with ?deepTestPlace: a playtest policy puts the dolphin where a frame of an earlier run had it,
+    // as it was moving then. As 08's ?bayStart= starts a run beside the colonnade. Nothing in play calls it.)
+    if (k.flags.has('deepTestPlace')) {
+      (globalThis as unknown as { __deepTestPlace?: (p: { x: number; y: number; z: number; yaw: number; pitch?: number; roll?: number; speed?: number }) => boolean }).__deepTestPlace = (p) => {
+        const s = sim.state, v = p.speed ?? 0, pitch = p.pitch ?? 0;
+        s.x = p.x; s.y = p.y; s.z = p.z; s.yaw = p.yaw; s.pitch = pitch; s.roll = p.roll ?? 0; s.speed = v;
+        s.wvx = Math.sin(p.yaw) * Math.cos(pitch) * v; s.wvy = -Math.sin(pitch) * v; s.wvz = Math.cos(p.yaw) * Math.cos(pitch) * v;
+        if (sim.deep) { sim.deep.on = SIM.SURFACE_Y - p.y > DEEP_SIM.LAYER_ON_M; sim.deep.relax = 1; sim.deep.pathN = 0; sim.deep.backing = false; }
+        return true;
+      };
+    }
 
     // ---- the camera: the host's own collision class over the bed, and the structures at the eye's own depth
     const bed = new TidewaterCameraCollision({ terrain: app.terrainData, terrainHeight: builder.ground } as unknown as TidewaterWorldSampler, app.colliders, RIG.COLLISION_RADIUS, 5);

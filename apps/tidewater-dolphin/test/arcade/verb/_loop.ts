@@ -37,7 +37,8 @@ let nowMs = 0;
 (globalThis.performance as unknown as { now: () => number }).now = () => nowMs;
 
 const ENVELOPE = 'bodyarcade.body-input.v1';
-const FRAME = 1 / 60;
+/** the page's frame: sixty a second unless a run asks for another cadence (playOffline's `fps`: a loaded machine draws thirty) */
+let FRAME = 1 / 60;
 type Listener = (e: unknown) => void;
 function fakeWindow() {
   const ls = new Map<string, Set<Listener>>();
@@ -112,8 +113,11 @@ export interface RunResult {
 const flag = (flags: string, name: string): string | null => new URLSearchParams(flags).get(name);
 
 /** Play one policy offline. `o.flags` adds to the policy's own (as play.mjs --flags does). */
-export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; swellM?: number; floorM?: number; world?: OfflineWorld } = {}): RunResult {
+export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; swellM?: number; floorM?: number; world?: OfflineWorld; fps?: number } = {}): RunResult {
   nowMs = 0;
+  // (the cadence of the page's frames: the policy looks once a frame and the simulation takes two steps a frame at sixty,
+  // four at thirty. On 2026-12-21 a route that passed at sixty failed in the page at thirty.)
+  FRAME = 1 / (o.fps ?? 60);
   const flags = [pol.flags ?? '', o.flags ?? ''].filter(Boolean).join('&');
   // the page's query, for policies that read it (verb-probe's `probe=`)
   (globalThis as unknown as { location: { search: string } }).location = { search: `?${flags}` };
@@ -146,6 +150,14 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
   // (Tidewater 19: the world with depth, as src/arcade/underwater/module.ts gives it to the simulation and the controls)
   if (o.world && o.world.deep) {
     sim.setDeep(o.world.deep);
+    // (the page's test hook of ?deepTestPlace, src/arcade/underwater/module.ts: the same policies call it here)
+    (globalThis as unknown as { __deepTestPlace?: (p: { x: number; y: number; z: number; yaw: number; pitch?: number; roll?: number; speed?: number }) => boolean }).__deepTestPlace = (p) => {
+      const s = sim.state, v = p.speed ?? 0, pitch = p.pitch ?? 0;
+      s.x = p.x; s.y = p.y; s.z = p.z; s.yaw = p.yaw; s.pitch = pitch; s.roll = p.roll ?? 0; s.speed = v;
+      s.wvx = Math.sin(p.yaw) * Math.cos(pitch) * v; s.wvy = -Math.sin(pitch) * v; s.wvz = Math.cos(p.yaw) * Math.cos(pitch) * v;
+      if (sim.deep) { sim.deep.on = SIM.SURFACE_Y - p.y > 8; sim.deep.relax = 1; sim.deep.pathN = 0; sim.deep.backing = false; }
+      return true;
+    };
     controls.setDeepModel(DEEP_POINT);
   }
   const camera = new PerspectiveCamera(55, 16 / 9, 0.1, 60000);

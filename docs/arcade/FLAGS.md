@@ -34,9 +34,10 @@ Add them to the page URL: `http://127.0.0.1:5201/?open&date=2026-12-25`. The pla
 | `deep` | off | 19-underwater | deep=off leaves the underwater layer out: the ruins are met through the max-height field and a dive floats back up, exactly as at game/01-verb (to compare). |
 | `deepBuild` | now | 19-underwater | deepBuild=now builds the ruins' solid volumes in one go behind the loading screen instead of a few milliseconds a frame (automation that starts at the ruins). |
 | `deepDebug` | nothing (present or absent) | 19-underwater | Show the underwater numbers (depth, water under the body, water to stone, the camera boom) in a toast every second (development). |
+| `deepTestPlace` | nothing (present or absent) | 19-underwater | A test hook, off unless named: lets a playtest policy put the dolphin at a pose recorded from an earlier run (window.__deepTestPlace), so that a meeting with stone can be made again from the frame before it. Never used in play. |
 | `noAudio` | nothing (present or absent) | host | No sound at all: Tidewater's soundscape is not created, and the sound seam stays silent. |
 
-27 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/verb/verb.flags.ts`, `apps/tidewater-dolphin/src/arcade/underwater/underwater.flags.ts`.
+28 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/verb/verb.flags.ts`, `apps/tidewater-dolphin/src/arcade/underwater/underwater.flags.ts`.
 
 The Checkpoint 10 app has flags of its own that are not the arcade layer's (`noDolphin`, `noClouds`, `fly`, `scale`,
 `bench`, …); they are in `apps/tidewater-dolphin/README.md`.

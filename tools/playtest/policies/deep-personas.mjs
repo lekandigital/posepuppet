@@ -21,6 +21,11 @@
 //   'wall'    straight at the ruined wall (a target wide enough to be hit at the burst's nine metres a second)
 //   'roof'    under the temple's roof, then the climb held (the roof must hold it down)
 //   'bed'     the dive held all the way down over open sand, then held on (the bed must hold it up)
+//   'head'    the carved stone head, from a frame of the page (needs ?deepTestPlace): the dolphin is put where the page
+//             had it a second and a half before it was first held there on 2026-12-21 (coming round the head's
+//             south-west flank in a hard turn, 4.7 m/s), and swum on as the tour swims it: for the temple's gate,
+//             under its roof, out, and up. G.again does it over (0: once). The head's shell has an opening 0.67 m
+//             wide there: the dolphin's nose fits it and its chest does not
 //   'glance'  AT AN ANGLE at a face of the ruined wall's corner (G.face, G.angle off the face's normal, G.pace
 //             slow | cruise | fast, G.hand hold | steer): the heading held through the stone (or the turn held
 //             into it) for G.seconds while it slides along, then away to open water, then through the wall's
@@ -131,6 +136,20 @@ const DIVER = function (s, t, mem, P, G) {
         { tag: 'out over open sand', x: ax.x - 38, z: ax.z0 + 4, y: -1.4, r: 6 },
         { tag: 'the dive held to the bed and on', x: ax.x - 38, z: ax.z0 + 60, press: G.seconds || 8, dive: true, r: 0.1 },
       ],
+      head: (() => {
+        // the page's frames: L-tour-lean-c-191309 at 59.43 s, and L-tour-lean-175937 at 88.34 s
+        const frames = [{ x: -8.43, y: -16.19, z: 149.76, yaw: 3.587, pitch: -0.24, roll: -0.71, speed: 4.7 }, { x: -8.79, y: -15.82, z: 150.35, yaw: 3.532, pitch: -0.34, roll: -0.63, speed: 3.9 }];
+        const legs = [];
+        for (let i = 0; i <= (G.again || 0); i++) {
+          legs.push({ tag: `put where the page had it (${i + 1})`, place: G.place || frames[i % 2] });
+          legs.push({ tag: 'into the temple', x: T.in.x, z: T.in.z, clear: 1.5, r: 1.6, slow: true, limit: 40, head: true });
+          legs.push({ tag: 'under the roof', x: T.x, z: T.z, clear: 1.6, r: 1.6, slow: true, mark: 'through' });
+          legs.push({ tag: 'out of the temple', x: T.out.x, z: T.out.z, clear: 1.6, r: 1.8, slow: true });
+        }
+        legs.push({ tag: 'back up the colonnade', x: ax.x, z: ax.z1 - 4, clear: 3, r: 3 });
+        legs.push({ tag: 'climb to open water', x: ax.x, z: ax.z0 - 22, y: -2.2, r: 7, surface: true });
+        return legs;
+      })(),
       glance: (() => {
         if (!Rn.ruin) return [];
         const yw = typeof Rn.ruin.yaw === 'number' ? Rn.ruin.yaw : -0.5, c = Math.cos(yw), sn = Math.sin(yw); // (-0.5: where the wall is first tried; a copy of the game older than 2026-12-21 does not say)
@@ -204,8 +223,8 @@ const DIVER = function (s, t, mem, P, G) {
   { const h = mem.spd || (mem.spd = []); h.push({ t, v: s.speed, x: s.x, y: s.y, z: s.z }); if (h.length > 24) h.shift();
     if (mem.touch1 === undefined && (D.touches || 0) > mem.touches0) { let j = h.length - 1; while (j > 0 && t - h[j].t < 0.3) j--; const dt = t - h[j].t, path = dt > 0 ? Math.hypot(s.x - h[j].x, s.y - h[j].y, s.z - h[j].z) / dt : 0; mem.touch1 = { t: +t.toFixed(1), leg: leg ? leg.tag : 'done', speed: +Math.max(...h.slice(j).map((q) => q.v)).toFixed(2), pathSpeed: +path.toFixed(2), depth: +D.depth.toFixed(1) }; } }
   // ---- an oblique meeting, measured: from the run-in to the moment it is away
-  if (D.pinch && mem.pinch0 === null) mem.pinch0 = { holds: D.pinch.holds, wedgeBacks: D.pinch.wedgeBacks, backOuts: D.pinch.backOuts };
-  if (D.pinch && mem.pinch0) mem.pinch = { holds: D.pinch.holds - mem.pinch0.holds, wedgeBacks: D.pinch.wedgeBacks - mem.pinch0.wedgeBacks, backOuts: D.pinch.backOuts - mem.pinch0.backOuts };
+  if (D.pinch && mem.pinch0 === null) mem.pinch0 = { holds: D.pinch.holds, wedgeBacks: D.pinch.wedgeBacks, backOuts: D.pinch.backOuts, backOffs: D.pinch.backOffs || 0 };
+  if (D.pinch && mem.pinch0) mem.pinch = { holds: D.pinch.holds - mem.pinch0.holds, wedgeBacks: D.pinch.wedgeBacks - mem.pinch0.wedgeBacks, backOuts: D.pinch.backOuts - mem.pinch0.backOuts, backOffs: (D.pinch.backOffs || 0) - mem.pinch0.backOffs };
   if (leg && leg.glance && !mem.g) mem.g = { t0: t, hist: [], met: null, slid: 0, along: 0, minSpeed: 99, minStone: 99, minBed: 99, minEye: 99, minBoom: 1, rise: 0, sink: 0, jump: 0, pressEnd: null, away: null, lastTouch: null, touches0: D.touches || 0 };
   if (mem.g && !mem.g.done) {
     const g = mem.g, h = g.hist;
@@ -270,6 +289,17 @@ const DIVER = function (s, t, mem, P, G) {
   const el = t - mem.legAt;
   if (leg.pick && !leg.picked) { const south = !!(mem.doorPrev && mem.wall && mem.doorPrev.mz > mem.wall.Az); const q = leg.pick[south ? 1 : 0]; leg.x = q.x; leg.z = q.z; leg.picked = south ? 'south of the wall' : 'north of the wall'; }
 
+  // ---- put where a frame of the page had it (the test hook of ?deepTestPlace)
+  if (leg.place) {
+    const put = globalThis.__deepTestPlace;
+    if (typeof put !== 'function') { mem.noPlace = true; mem.i = mem.route.length; return { tag: 'no test hook', done: true, note: mem.said.hook ? undefined : (mem.said.hook = 'this build has no ?deepTestPlace hook: nothing was played') }; }
+    // (not while it is in the air or coming down: a body's sea trial ends in a leap, and a dolphin put at the head in
+    // mid-leap finishes the leap from there. Played offline at thirty frames a second it landed fifty metres off.)
+    if (s.phase !== 'swim') mem.legAt = t; // (in the air: the two and a half seconds begin when it is back in the water)
+    if (s.phase !== 'swim' || t - mem.legAt < 2.5) return { tag: 'settling before it is put', pose: {} };
+    put(leg.place); mem.placed = (mem.placed || 0) + 1; mem.lastP = null; mem.awayUntil = 0;
+    next('placed'); return { tag: leg.tag };
+  }
   // ---- steering and depth, as intents
   let turn = 0, pitchWant = null, swim = 1, brake = false;
   if (leg.hold !== undefined) {
@@ -409,6 +439,7 @@ export function summary(mem) {
     'touches of stone / corrections out of stone / deepest overlap before one (m)': `${mem.touches ?? 0} / ${mem.pushes ?? 0} / ${f(mem.worstPen ?? 0, 3)}`,
     'the page\'s own minima over every frame': mem.cum ? `stone ${mem.cum.stone} m, bed ${mem.cum.bodyBed} m, eye ${mem.cum.eye} m, boom ${mem.cum.boom}, deepest ${mem.cum.maxDepth} m` : '(none: the layer is off)',
     'the first touch of stone (when, on which leg, the dolphin\'s speed m/s, the speed of its path m/s, depth)': mem.touch1 ? `${mem.touch1.t} s, on "${mem.touch1.leg}", ${mem.touch1.speed} m/s (path ${mem.touch1.pathSpeed}), ${mem.touch1.depth} m down` : 'none',
+    'in a pinch: steps not made / of them backing off because the player steered / times it began to back off / steps set back (a body put in stone)': mem.pinch ? `${mem.pinch.holds} / ${mem.pinch.backOffs} / ${mem.pinch.wedgeBacks} / ${mem.pinch.backOuts}` : '(this copy of the game does not say)',
     'legs given up (blocked)': (mem.blocked ?? []).length ? mem.blocked : 0,
     'times held up and turned away': mem.turnedAway ?? 0,
     'seconds without moving (outside a pause)': f(mem.stuckS, 1),
@@ -459,6 +490,16 @@ export function verdict(mem, route, body) {
     if (mem.inTempleMax === undefined) fail.push('it never got inside the temple');
     else if (mem.inTempleMax > 4.6) fail.push(`inside the temple's plan it was ${mem.inTempleMax.toFixed(1)} m over the floor: through or over the roof (underside 4.7 m)`);
     return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: the climb held under the roof: never higher than ${mem.inTempleMax.toFixed(1)} m over the floor inside the temple (underside 4.7 m), never inside stone (${Number(stone).toFixed(2)} m)`;
+  }
+  if (route === 'head') {
+    if (mem.noPlace) return 'SKIP: this build has no ?deepTestPlace hook: nothing was played';
+    const heads = (mem.legs ?? []).filter((l) => l.tag === 'into the temple');
+    if (blocked) fail.push(`${blocked} leg(s) given up: ${mem.blocked.map((b) => `${b.leg} at (${b.x}, ${b.y}, ${b.z})`).join(', ')}`);
+    if (!mem.through) fail.push('it did not pass under the temple roof');
+    const slow = heads.filter((l) => l.s > 25);
+    if (slow.length) fail.push(`from the head to the temple's gate took ${slow.map((l) => l.s).join(', ')} s`);
+    const p = mem.pinch || {};
+    return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: put at the carved head ${mem.placed}× where the page had it, and each time on to the temple's gate (${heads.map((l) => l.s + ' s').join(', ')}), under its roof and out; never inside stone (least water ${Number(stone).toFixed(2)} m, to the bed ${Number(bodyBed).toFixed(2)} m); steps not made in a pinch ${p.holds ?? '?'}, of them backing off ${p.backOffs ?? '?'} (it began to ${p.wedgeBacks ?? '?'}×)`;
   }
   if (route === 'glance') {
     const g = mem.g;
