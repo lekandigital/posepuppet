@@ -243,7 +243,9 @@ function program(H, cfg) {
         if (o.film) yield* H.film('chase' + kmh, false);
         // once more, for the wake she leaves: looking back over her tail as she climbs away from it (X held)
         yield* ring(0, 1.2);
-        const w = yield* ring(1, 10, wetNow); yield* ring(1, 2); snap(w ? 'wake:brushed' : 'wake:none');
+        // (given until she touches, up to twenty-five seconds, as the graze is: from the seven metres the pull-away leaves her at,
+        // ten seconds ran out a second before she touched, and `wake:none` was written over a contact that then happened)
+        const w = yield* ring(1, 25, wetNow); yield* ring(1, 2); snap(w ? 'wake:brushed' : 'wake:none');
         H.key('KeyX', true); yield* ring(1, 0.5); yield* H.still(name + '-wake-behind-while-brushing'); yield* ring(-2, 0.7); yield* H.still(name + '-wake-behind'); yield* ring(-2, 1.0); yield* H.still(name + '-wake-behind-2'); H.key('KeyX', false); yield* ring(-2, 1.0); snap('wake:away');
         // the brush from the side: the ring set for it first, then C and a quarter turn of the view
         yield* ring(1, 6, () => clr() < 2.2); yield* ring(1, 0.3); keys(false, false);
