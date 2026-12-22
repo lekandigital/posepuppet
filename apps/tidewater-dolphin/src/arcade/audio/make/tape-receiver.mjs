@@ -9,7 +9,8 @@
 //
 // It also takes the game's recorded output when a run asks for one (make/harness/tidewater-sound.mjs with
 // SOUND_RECORD_TO=<this port>): numbered pieces of one WebM stream posted to /audio?seq=<n>, written in order to
-// <file>.webm beside the tape (a piece that arrives early waits for the one before it).
+// <file>.webm beside the tape (a piece that arrives early waits for the one before it). And the marks of a hand on
+// the settings during a line (SOUND_DURING): one line of JSON each, posted to /marks, written to <file>.marks.ndjson.
 import { createServer } from 'node:http';
 import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
 
@@ -27,6 +28,10 @@ const server = createServer((q, s) => {
   if (q.method !== 'POST') { s.statusCode = 405; s.end(); return; }
   const parts = [];
   q.on('data', (c) => parts.push(c));
+  if ((q.url || '').startsWith('/marks')) {
+    q.on('end', () => { const body = Buffer.concat(parts).toString('utf8'); try { JSON.parse(body); } catch { s.statusCode = 400; s.end('not JSON'); return; } appendFileSync(out.replace(/\.ndjson$/, '') + '.marks.ndjson', body.replace(/\n/g, ' ') + '\n'); s.end('ok'); });
+    return;
+  }
   if ((q.url || '').startsWith('/audio')) {
     q.on('end', () => {
       const seq = Number(new URL(q.url, 'http://x').searchParams.get('seq'));

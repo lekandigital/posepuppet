@@ -13,7 +13,7 @@ What it says, and what it cannot:
     looked for: the original (`voice/<cue>.ogg`) and the Naturalist (`voice/naturalist/<cue>.ogg`);
   - for each line found: how far it stands over everything else sounding in that band AT THAT MOMENT (from the
     correlation itself: the share of the recording's energy there that is the clip, against the share that is
-    not; Opus and the browser's resampling put a ceiling of about 20 dB on what this can read), the same for its
+    not; a clip alone through the same resampling and Opus coding reads 35 dB, so that is the most this can say), the same for its
     last half second, and its level against the two seconds before and after it;
   - what a speech recogniser heard in the whole recording. A line is HEARD when every word of the script's line is
     in the transcript in order. A recogniser making out a line through the water and the music is a measure of the

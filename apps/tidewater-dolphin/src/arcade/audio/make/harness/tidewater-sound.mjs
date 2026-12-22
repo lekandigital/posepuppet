@@ -29,7 +29,7 @@
 //                            into the first line), `2:mute` (the game muted 0.5 s into the second, unmuted 3.5 s
 //                            later), `3:off` (narration switched off 0.5 s into the third, on again 3 s later).
 //                            What was done and what the sound's gains read just after is kept in
-//                            window.__TW_HOOK.marks, which the run's record carries (`final.soundHook`).
+//                            window.__TW_HOOK.marks and sent to the run's tape receiver (<run>.marks.ndjson).
 import base from './tidewater.mjs';
 
 const METER = (recordTo) => {
@@ -119,7 +119,10 @@ const HOOK = ({ set, during }) => {
   const sound = () => window.__TW_SOUND && window.__TW_SOUND.driver;
   const gains = () => { const d = sound(); if (!d) return null; const g = (n) => Math.round(n.gain.value * 1000) / 1000; return { master: g(d.core.master), voice: g(d.core.bus.voice), music: g(d.core.bus.music), contextTime: Math.round(d.core.ctx.currentTime * 100) / 100 }; };
   const voice = () => { const d = sound(); try { return d ? d.parts.voice.state() : null; } catch { return null; } };
-  const mark = (what, more = {}) => H.marks.push({ at: at(), what, ...more, voice: voice(), gains: gains() });
+  // (kept in the page, and sent at once to the run's tape receiver, which writes <run>.marks.ndjson: the lab's
+  // player keeps only part of what an adapter reads at the end of a run)
+  const port = new URLSearchParams(location.search).get('soundTapeTo');
+  const mark = (what, more = {}) => { const m = { at: at(), what, ...more, voice: voice(), gains: gains() }; H.marks.push(m); if (port) fetch(`http://127.0.0.1:${port}/marks`, { method: 'POST', body: JSON.stringify(m) }).catch(() => {}); };
   // the game's own progress document, written the way its settings sheet writes (in place), never saved to storage in
   // a run that has noSave
   const write = (v) => { const P = window.__ARCADE && window.__ARCADE.progress; if (!P) throw new Error('no progress document'); const s = P.section('sound', {}); Object.assign(s.data, v); try { s.save(); } catch { /* a run with noSave */ } };
