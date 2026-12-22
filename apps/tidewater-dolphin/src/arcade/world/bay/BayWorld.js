@@ -431,11 +431,11 @@ export class BayWorld {
 		}
 
 		// ---- living light: woken by the dolphin's own movement, fading behind it
-		this._living( dt, player, dolphin, night );
+		this._living( dt, player, dolphin, night, camera );
 
 	}
 
-	_living( dt, player, dolphin, night ) {
+	_living( dt, player, dolphin, night, camera ) {
 
 		const glow = this.glow * Math.min( 1, night * 1.4 );
 		const t = this.t, M = this.motes;
@@ -443,19 +443,21 @@ export class BayWorld {
 
 			const L = this._lastMote;
 			const moved = L ? Math.hypot( player.x - L.x, player.y - L.y, player.z - L.z ) : 1;
-			// a mote every fifteen centimetres swum (more of them the faster the body moves), a few thrown wide
-			if ( moved > 0.15 ) {
+			// a spark every thirty centimetres swum (more of them the faster the body moves), a few thrown wide.
+			// FAINT: the first setting (a mote every 15 cm, up to 7 cm across, at 5.5) was a string of lamps behind
+			// the dolphin in the recorded route of 2026-12-21, and the chase camera flew through them.
+			if ( moved > 0.3 ) {
 
-				const n = Math.min( 4, Math.floor( moved / 0.15 ) );
+				const n = Math.min( 3, Math.floor( moved / 0.3 ) );
 				for ( let i = 0; i < n && M.length < this.trailN; i ++ ) {
 
 					const R = this._rand, k = ( i + R.next() ) / n;
-					const wide = R.next() < 0.18 ? 1.3 : 0.42;
+					const wide = R.next() < 0.18 ? 1.0 : 0.34;
 					M.push( {
 						x: ( L ? L.x + ( player.x - L.x ) * k : player.x ) + ( R.next() - 0.5 ) * wide,
 						y: ( L ? L.y + ( player.y - L.y ) * k : player.y ) + ( R.next() - 0.5 ) * wide * 0.8,
 						z: ( L ? L.z + ( player.z - L.z ) * k : player.z ) + ( R.next() - 0.5 ) * wide,
-						t0: t, life: 2.2 + R.next() * 2.4, r: 0.028 + R.next() * 0.04,
+						t0: t, life: 1.1 + R.next() * 1.5, r: 0.009 + R.next() * 0.016,
 					} );
 
 				}
@@ -474,7 +476,9 @@ export class BayWorld {
 
 			const m = M[ i ], age = ( t - m.t0 ) / m.life;
 			// it flares as it wakes and dies away slowly; it drifts up a little as it goes
-			const k = Math.min( 1, age * 9 ) * Math.pow( 1 - age, 1.6 );
+			let k = Math.min( 1, age * 9 ) * Math.pow( 1 - age, 1.6 );
+			// (nothing glows against the lens: gone within a metre and a half of the eye, whole from four)
+			if ( camera ) { const c = camera.position, dc = Math.hypot( m.x - c.x, m.y - c.y, m.z - c.z ), f = Math.min( 1, Math.max( 0, ( dc - 1.5 ) / 2.5 ) ); k *= f * f * ( 3 - 2 * f ); }
 			_s.setScalar( Math.max( 1e-4, m.r * k ) );
 			_m.compose( _v.set( m.x, m.y + age * 0.25, m.z ), _q, _s );
 			mesh.setMatrixAt( i, _m );
@@ -486,7 +490,7 @@ export class BayWorld {
 		mesh.instanceMatrix.clearUpdateRanges();
 		mesh.instanceMatrix.addUpdateRange( 0, n * 16 );
 		mesh.instanceMatrix.needsUpdate = true;
-		setGlow( this.mats.glow, LIGHT.glow, 5.5 * Math.max( glow, 0.0001 ) );
+		setGlow( this.mats.glow, LIGHT.glow, 2.0 * Math.max( glow, 0.0001 ) );
 
 	}
 
