@@ -13,7 +13,7 @@ const goal = route === 'head' ? { again: 2 } : route === 'glance' ? { from: [-6.
 const drag = (t: number): [number, number] => [(2 * Math.PI / 5) / fps, 0.9 * Math.cos((2 * Math.PI * t) / 3) / fps];
 const world = st.world({});
 type V = { x: number; y: number; z: number; set(x: number, y: number, z: number): V; clone(): V };
-const cam = world.camera as unknown as { resolve(from: V, to: V): { pos: V; obstructed: boolean }; lastBoom: number; lastEyeClearM: number; stats: { boom: number; eye: number; sight: number; asked: number } };
+const cam = world.camera as unknown as { resolve(from: V, to: V): { pos: V; obstructed: boolean }; lastBoom: number; lastCutClearM: number; stats: { boom: number; eye: number; sight: number; asked: number } };
 const orig = cam.resolve.bind(cam);
 const SHORT_M = 1.6; // (a boom shorter than this puts the eye within the dolphin's own length of its middle)
 const AZ = [0, 30, -30, 60, -60, 90, -90, 135, -135, 180], EL = [null, 25, 45, 65] as (number | null)[];
@@ -23,7 +23,7 @@ cam.resolve = (from: V, to: V) => {
   const r = orig(from, to);
   if (askedThisFrame === frame) return r; // (the rig's second question in a frame is a probe of its own)
   askedThisFrame = frame;
-  const keep = { boom: cam.lastBoom, eye: cam.lastEyeClearM, stats: { ...cam.stats } };
+  const keep = { boom: cam.lastBoom, eye: cam.lastCutClearM, stats: { ...cam.stats } };
   const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z, len = Math.hypot(dx, dy, dz);
   if (len < 2) return r; // (not the chase boom)
   const got = Math.hypot(r.pos.x - from.x, r.pos.y - from.y, r.pos.z - from.z);
@@ -44,7 +44,7 @@ cam.resolve = (from: V, to: V) => {
       if (g > swAny) swAny = g;
       if (g > best + 1e-6) { best = g; bestKey = `${el === null ? 'as high as it was' : el + '° up'}, ${az === 0 ? 'straight behind' : Math.abs(az) + '° round'}`; }
     }
-    cam.lastBoom = keep.boom; cam.lastEyeClearM = keep.eye; Object.assign(cam.stats, keep.stats);
+    cam.lastBoom = keep.boom; cam.lastCutClearM = keep.eye; Object.assign(cam.stats, keep.stats);
     T.bestWhenShortSum += best;
     if (best >= SHORT_M) { T.helped++; T.how[bestKey] = (T.how[bestKey] ?? 0) + 1; } else T.none++;
     if (up >= SHORT_M) T.byRaising++;

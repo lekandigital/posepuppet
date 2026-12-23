@@ -4,7 +4,7 @@
 import { buildWorld, samplerFor, obstaclesFor, solidsFor, type World } from './_world';
 import { TidewaterCameraCollision, type TidewaterWorldSampler } from '../../../src/dolphin/tidewaterWorld';
 import { RIG } from '../../../src/dolphin/cameraRig';
-import { DeepCameraCollision } from '../../../src/arcade/underwater/camera';
+import { DeepCameraCollision, DEEP_SWING, type LensLike } from '../../../src/arcade/underwater/camera';
 import { ruinsOf } from '../../../src/arcade/underwater/site';
 import type { SolidSet } from '../../../src/arcade/underwater/solids';
 import type { DeepWorld, SimState } from '../../../src/dolphin/sim';
@@ -41,10 +41,18 @@ export async function makeStage(): Promise<Stage> {
         start: o.start ?? { x: 0, y: -2.5, z: 66, yaw: Math.PI },
         state: () => ({ ruins }),
         camera: (deepCam ?? bed) as never,
-        deepExtra: () => (deepCam ? { cam: { boom: deepCam.lastBoom, eye: deepCam.lastEyeClearM, booms: deepCam.stats.boom, eyes: deepCam.stats.eye, sights: deepCam.stats.sight } } : {}),
+        // (as module.ts publishes them: `eye` the eye itself, `near` its lens's near plane, `cut` the point the boom was cut at)
+        deepExtra: () => (deepCam ? { cam: { boom: deepCam.lastBoom, boomM: deepCam.lastBoomM, wantM: deepCam.lastWantM, cut: deepCam.lastCutClearM, eye: deepCam.lens.eye, near: deepCam.lens.near, dist: deepCam.lens.dist, sight: deepCam.lens.sight, booms: deepCam.stats.boom, eyes: deepCam.stats.eye, sights: deepCam.stats.sight, mode: deepCam.swinging ? 'swing' : 'default' } } : {}),
         // the eye as it actually was this frame, measured against the REAL stone and the real bed (whatever the collision believed)
-        onFrame: (c: { x: number; y: number; z: number }, _s: SimState) => {
+        onFrame: (c: { x: number; y: number; z: number }, _s: SimState, _t?: number, view?: { camera: unknown; rig: unknown; dt: number }) => {
           cam.frames++;
+          // (as module.ts does after the rig has moved the camera: the lens measured, and a frame told to the collision)
+          if (deepCam && view) {
+            deepCam.measureLens(view.camera as LensLike, _s);
+            let pointer = false;
+            if (deepCam.swinging) { const e = (view.rig as { evalState(): { orbitYawRad: number; orbitPitchRad: number } }).evalState(); pointer = Math.abs(e.orbitYawRad) > DEEP_SWING.POINTER_RAD || Math.abs(e.orbitPitchRad) > DEEP_SWING.POINTER_RAD; }
+            deepCam.advance(view.dt, _s, pointer);
+          }
           const d = set.sample(c.x, c.y, c.z, n);
           if (d < cam.minEyeStone) cam.minEyeStone = d;
           if (d < 0.1) cam.eyeInStone++;

@@ -25,7 +25,7 @@ import { DEEP_POINT, type DeepControlModel } from '../../input/swimControls';
 // (read only: which imported models are solid)
 import { MODELS } from '../../additions/SceneryAdditions.js';
 import { SolidBuilder, buildBudgetMs, type AdditionsLike } from './build';
-import { DeepCameraCollision } from './camera';
+import { DeepCameraCollision, DEEP_SWING, type LensLike } from './camera';
 import { ruinsOf, type RuinsPlaced } from './site';
 
 interface DolphinLike {
@@ -106,12 +106,19 @@ export default defineModule({
     dol.camCollision.addBox = (cx, cz, hx, hz, rotY, yMin, yMax) => { hostAdd(cx, cz, hx, hz, rotY, yMin, yMax); bed.addBox(cx, cz, hx, hz, rotY, yMin, yMax); };
     const camera = new DeepCameraCollision(bed as CameraCollisionLike, world.solid);
     rig.setCollision(camera);
+    // (an experiment, off unless named: where stone would cut the boom shorter than the dolphin's own length, the eye
+    // is taken round or above the dolphin to a direction that has room. camera.ts; docs/arcade/19-underwater.md 11)
+    if (k.flags.get('deepCam') === 'swing') camera.setSwing(true);
 
     // ---- the frame
     const debug = k.flags.has('deepDebug');
     let wasDeep = false, told = 0, debugT = 0, touchesSeen = 0, nearUnbuilt = Infinity, clockS = 0, readyS = -1;
     // extremes since the page loaded, or since resetMin() (a 30 Hz sample would miss a one-step touch)
-    const ext = { stone: Infinity, bed: Infinity, eye: Infinity, boom: 1, maxDepth: 0 };
+    // (the camera, each under its own name since 2026-12-23: `eye` the eye ITSELF and `near` its lens's near plane, as
+    // the page drew with them; `cut` the point the boom was cut at, which until then was published as "eye"; `boomM` the
+    // boom allowed in metres; `dist` the eye's distance from the dolphin's middle; `closeS` the seconds it was nearer
+    // than the dolphin's own length; `blindS` the seconds stone lay on the line between them)
+    const ext = { stone: Infinity, bed: Infinity, eye: Infinity, near: Infinity, cut: Infinity, boom: 1, boomM: Infinity, dist: Infinity, closeS: 0, blindS: 0, maxDepth: 0 };
     k.registry.systems.add({
       id: 'underwater', order: 46,
       update(f) {
@@ -128,9 +135,21 @@ export default defineModule({
         const d = sim.deep;
         if (!d) return;
         ext.stone = Math.min(ext.stone, d.solidClearM); ext.bed = Math.min(ext.bed, d.groundClearM);
-        ext.eye = Math.min(ext.eye, camera.lastEyeClearM); ext.boom = Math.min(ext.boom, camera.lastBoom);
         ext.maxDepth = Math.max(ext.maxDepth, -sim.state.y);
         const dolphinMode = app.playerMode === 'dolphin';
+        // the camera. This runs after the rig has moved it and the page has drawn with it: the lens is measured as it
+        // was drawn; and the collision is told a frame has passed (its next question from the dolphin is the chase
+        // boom's) and, for the swing only, whether the player's own look has the view (it is then left alone)
+        ext.cut = Math.min(ext.cut, camera.lastCutClearM); ext.boom = Math.min(ext.boom, camera.lastBoom); ext.boomM = Math.min(ext.boomM, camera.lastBoomM);
+        if (dolphinMode) {
+          camera.measureLens(rig.camera as unknown as LensLike, sim.state);
+          const L = camera.lens;
+          ext.eye = Math.min(ext.eye, L.eye); ext.near = Math.min(ext.near, L.near); ext.dist = Math.min(ext.dist, L.dist);
+          if (sim.state.phase === 'swim') { if (L.dist < DEEP_SWING.SHORT_M) ext.closeS += f.dt; if (!L.sight) ext.blindS += f.dt; }
+        }
+        let pointer = false;
+        if (camera.swinging) { const e = rig.evalState(); pointer = Math.abs(e.orbitYawRad) > DEEP_SWING.POINTER_RAD || Math.abs(e.orbitPitchRad) > DEEP_SWING.POINTER_RAD; }
+        camera.advance(f.dt, sim.state, pointer);
         // one line the first times the dolphin is taken deep: how to come back (07 draws toasts; the words are in docs/arcade/19-underwater.md)
         if (d.on && !wasDeep && dolphinMode && told < 2) {
           told++;
@@ -144,7 +163,7 @@ export default defineModule({
           debugT += f.dt;
           if (debugT > 1) {
             debugT = 0;
-            k.hud.toast.show({ text: `depth ${(-sim.state.y).toFixed(1)} m · bed ${r2(sim.state.y - world.groundAt(sim.state.x, sim.state.z))} · body-bed ${r2(d.groundClearM)} · stone ${r2(d.solidClearM)} · boom ${r2(camera.lastBoom)} · eye ${r2(camera.lastEyeClearM)}${d.on ? ' · DEEP' : ''}`, ms: 1100 });
+            k.hud.toast.show({ text: `depth ${(-sim.state.y).toFixed(1)} m · bed ${r2(sim.state.y - world.groundAt(sim.state.x, sim.state.z))} · body-bed ${r2(d.groundClearM)} · stone ${r2(d.solidClearM)} · boom ${r2(camera.lastBoomM)} m, cut at ${r2(camera.lastCutClearM)} · eye ${r2(camera.lens.eye)}, lens ${r2(camera.lens.near)}${camera.swinging ? ` · swing ${camera.swingState().on ? Math.round(camera.swingState().roundDeg) + '° round ' + Math.round(camera.swingState().upDeg) + '° up' : 'ready'}` : ''}${d.on ? ' · DEEP' : ''}`, ms: 1100 });
           }
         }
       },
@@ -165,9 +184,20 @@ export default defineModule({
         // the path was taken (the last resort), and whether it is being taken now
         pinch: d ? { holds: d.holds, eased: d.easedOut, backOffs: d.backOffs, backOuts: d.backOuts, wedgeBacks: d.wedgeBacks, backing: d.backing } : null,
         last: d && d.last.sphere >= 0 ? { x: r2(d.last.x), y: r2(d.last.y), z: r2(d.last.z), n: [r2(d.last.nx), r2(d.last.ny), r2(d.last.nz)], sphere: d.last.sphere, t: r2(d.last.t) } : null,
-        cam: { boom: r2(camera.lastBoom), eye: r2(camera.lastEyeClearM), booms: camera.stats.boom, eyes: camera.stats.eye, sights: camera.stats.sight },
-        // the extremes since the page loaded (or arcade.underwater.resetMin())
-        min: { stone: r2(ext.stone), bodyBed: r2(ext.bed), eye: r2(ext.eye), boom: r2(ext.boom), maxDepth: r2(ext.maxDepth) },
+        // the camera, each thing under its own name (2026-12-23): `eye` is the water between stone and the eye ITSELF,
+        // `near` between stone and its lens's near plane (negative: in stone), `dist` the eye's distance from the
+        // dolphin's middle, `sight` whether the line between them is clear of stone: all as the page last drew.
+        // `cut` is the water round the point the boom was cut at (what `eye` named until 2026-12-23: where the rig
+        // steers the eye, not where it is); `boom` the share of the boom stone allowed, `boomM` the boom allowed in
+        // metres of the `wantM` the rig wanted. `mode`: 'default', or 'swing' with ?deepCam=swing (an experiment)
+        cam: {
+          boom: r2(camera.lastBoom), boomM: r2(camera.lastBoomM), wantM: r2(camera.lastWantM), cut: r2(camera.lastCutClearM),
+          eye: r2(camera.lens.eye), near: r2(camera.lens.near), dist: r2(camera.lens.dist), sight: camera.lens.sight,
+          booms: camera.stats.boom, eyes: camera.stats.eye, sights: camera.stats.sight, mode: camera.swinging ? 'swing' : 'default',
+          ...(camera.swinging ? { swing: { on: camera.swingState().on, roundDeg: Math.round(camera.swingState().roundDeg), upDeg: Math.round(camera.swingState().upDeg), ...camera.swingStats } } : {}),
+        },
+        // the extremes since the page loaded (or arcade.underwater.resetMin()); closeS and blindS are seconds, summed
+        min: { stone: r2(ext.stone), bodyBed: r2(ext.bed), eye: r2(ext.eye), near: r2(ext.near), cut: r2(ext.cut), boom: r2(ext.boom), boomM: r2(ext.boomM), dist: r2(ext.dist), closeS: r2(ext.closeS), blindS: r2(ext.blindS), maxDepth: r2(ext.maxDepth) },
         asked: set.stats.asked, near: set.stats.near,
       };
       return out;
@@ -185,7 +215,7 @@ export default defineModule({
       ready: () => builder.ready,
       deep: () => !!sim.deep && sim.deep.on,
       immersion: () => Math.min(1, Math.max(0, (SIM.SURFACE_Y - sim.state.y - DEEP_SIM.LAYER_OFF_M) / (20 - DEEP_SIM.LAYER_OFF_M))),
-      resetMin: () => { ext.stone = Infinity; ext.bed = Infinity; ext.eye = Infinity; ext.boom = 1; ext.maxDepth = 0; },
+      resetMin: () => { ext.stone = Infinity; ext.bed = Infinity; ext.eye = Infinity; ext.near = Infinity; ext.cut = Infinity; ext.boom = 1; ext.boomM = Infinity; ext.dist = Infinity; ext.closeS = 0; ext.blindS = 0; ext.maxDepth = 0; },
       builder, world, camera,
     };
     (arcade as unknown as { underwater: UnderwaterApi }).underwater = api;

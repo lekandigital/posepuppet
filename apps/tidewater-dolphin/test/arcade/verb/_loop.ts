@@ -79,7 +79,7 @@ export interface OfflineWorld {
   /** more for the sample's `deep` block (the camera's numbers) */
   deepExtra?: () => Record<string, unknown>;
   /** called once a frame after the camera has moved (the camera's own position, for a test's measurements) */
-  onFrame?: (cam: { x: number; y: number; z: number }, s: SimState, t: number) => void;
+  onFrame?: (cam: { x: number; y: number; z: number }, s: SimState, t: number, view?: { camera: unknown; rig: unknown; dt: number }) => void;
 }
 export interface ShotCheck { airFrames: number; inFrame: number; lensAbove: number; level: number; shots: number; refused: number; worstOffAxisDeg: number }
 /** one breach shot's composition, in frame coordinates: x −1 (left edge) to +1 (right), y −1 (bottom) to +1 (top) */
@@ -379,7 +379,7 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
     wlDolphin = wave(st.x, st.z, t);
     if (o.look) { const l = o.look(t); if (l) rig.addLook(l[0], l[1]); } // (as dolphinPlayer.ts gives the controls' look to the rig)
     rig.update(st, FRAME, { bodyY: st.y, steer: Math.max(Math.abs(intent.pitch), Math.abs(intent.roll)) });
-    if (o.world && o.world.onFrame) o.world.onFrame(camera.position as unknown as { x: number; y: number; z: number }, st, t);
+    if (o.world && o.world.onFrame) o.world.onFrame(camera.position as unknown as { x: number; y: number; z: number }, st, t, { camera, rig, dt: FRAME });
 
     // the verb's drive() and update(), as in module.ts
     const inp = core.simInputs();

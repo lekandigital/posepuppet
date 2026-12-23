@@ -1,6 +1,6 @@
 // Scratch (not collected): the camera's EYE ITSELF and the point its boom was CUT at, frame by frame, offline, with
 // the view dragged round and round (the real CameraRig on the real collision; the stone the game uses). The layer
-// publishes the second as "the eye" (cam.eye, min.eye: DeepCameraCollision.lastEyeClearM); a route failed on it in the
+// published the second as "the eye" until 2026-12-23 (now cam.cut, min.cut: DeepCameraCollision.lastCutClearM); a route failed on it in the
 // page on 2026-12-22 (0.16 m and 0.24 m at the carved head). Tidewater 19, 2026-12-23.
 //   npx tsx test/arcade/underwater/_eyecut.ts [route: head|tour|glance] [fps] [assist]
 import { makeStage } from './_play';
@@ -18,7 +18,8 @@ for (const dragged of [false, true]) {
   const inner = world.onFrame!;
   world.onFrame = (c, s, t) => {
     inner(c, s, t);
-    const ex = (world.deepExtra as () => { cam?: { eye: number; boom: number } })().cam;
+    const ex0 = (world.deepExtra as () => { cam?: { cut: number; boom: number } })().cam;
+    const ex = ex0 ? { eye: ex0.cut, boom: ex0.boom } : undefined; // (`eye` here is the old name of the cut point: the figure this tool is about)
     if (!ex) return;
     const d = st.set.sample(c.x, c.y, c.z, n), far = Math.hypot(c.x - s.x, c.y - s.y, c.z - s.z);
     const say = () => `t ${t.toFixed(2)} s: the eye ${d.toFixed(3)} m from stone, the boom cut at ${Math.min(9, ex.eye).toFixed(3)} m with ${ex.boom.toFixed(2)} of its length left, the eye ${far.toFixed(2)} m from the dolphin; eye (${c.x.toFixed(2)}, ${c.y.toFixed(2)}, ${c.z.toFixed(2)}), dolphin (${s.x.toFixed(2)}, ${s.y.toFixed(2)}, ${s.z.toFixed(2)})`;
