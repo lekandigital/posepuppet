@@ -649,11 +649,20 @@ export function verdict(mem, route, body) {
   if (!mem || !mem.wantDrag || !/^PASS/.test(v)) return v;
   // a pointer result is one in which the view was in fact dragged round (by the page's own camera): otherwise said, not passed
   const d = mem.drag, turns = d ? Math.abs(d.swept) / (2 * Math.PI) : 0, cm = mem.cum || {};
-  const eye = Number(typeof cm.eye === 'number' ? cm.eye : mem.minEye), boom = Number(typeof cm.boom === 'number' ? cm.boom : mem.minBoom); // the page's own minima over every frame, where it gives them
+  // (cm.eye, mem.minEye: the layer's own "eye" figure, which is the point the camera's boom was CUT at; EYE above)
+  const cut = Number(typeof cm.eye === 'number' ? cm.eye : mem.minEye), boom = Number(typeof cm.boom === 'number' ? cm.boom : mem.minBoom); // the page's own minima over every frame, where it gives them
   if (!d || !d.sent) return `SKIP: the view was not dragged (no page to drag in), so this is not a pointer result; play it in a browser. Without the pointer: ${v}`;
   if (turns < 1) return `SKIP: ${d.sent} drags were sent and the view turned ${turns.toFixed(2)} of a turn round the dolphin: the pointer did not turn the view, so this is not a pointer result. Without the pointer: ${v}`;
-  if (!(eye >= 0.25)) return `FAIL: with the view dragged round the dolphin ${turns.toFixed(1)} times the camera's eye came within ${eye.toFixed(2)} m of stone (0.25 at the least is asked). Without the pointer: ${v}`;
-  return `${v}; the pointer dragged the view round the dolphin ${turns.toFixed(1)} times (${d.sent} drags), the camera's eye never nearer stone than ${eye.toFixed(2)} m, its boom never shorter than ${boom.toFixed(2)} of its length`;
+  // (2026-12-23) Judged on the EYE ITSELF: the page's camera, every frame, and the lens's near plane. Until then it was
+  // judged on `cut`, and on 12-22 two plays were FAILED as "the camera's eye came within 0.16 m (0.24 m) of stone" when
+  // the eye itself had kept the rig's 0.45 m: played again with the eye measured, 0.449 m at the least in 4,084 frames
+  // while the same figure read 0.15 m. Those two verdicts are withdrawn.
+  const E = mem.eyeProbe && mem.eyeProbe.frames ? mem.eyeProbe : null;
+  const said = `the pointer dragged the view round the dolphin ${turns.toFixed(1)} times (${d.sent} drags)`;
+  if (!E) return `${v}; ${said}; the camera's eye itself was not measured here (no page's camera with the game's stone), the point its boom was cut at never nearer stone than ${cut.toFixed(2)} m, its boom never shorter than ${boom.toFixed(2)} of its length`;
+  if (E.framesNearInStone > 0 || !(E.near > 0)) return `FAIL: with the view dragged round the dolphin ${turns.toFixed(1)} times the lens's near plane was in stone (${E.near} m at the least; ${E.framesNearInStone} frame(s) of ${E.frames}): the picture would show the inside of stone. Without the pointer: ${v}`;
+  if (!(E.eye >= 0.25)) return `FAIL: with the view dragged round the dolphin ${turns.toFixed(1)} times the camera's eye ITSELF came within ${E.eye} m of stone (0.25 at the least is asked; the camera's own rule is 0.45), in ${E.framesEyeUnder25} frame(s) of ${E.frames}. Without the pointer: ${v}`;
+  return `${v}; ${said}: the camera's eye itself never nearer stone than ${E.eye} m in ${E.frames} frames (its near plane ${E.near} m; the camera's rule is 0.45 m), ${E.framesEyeUnder45} frame(s) under 0.45; the point its boom was cut at came within ${cut.toFixed(2)} m (not where the eye is); its boom never shorter than ${boom.toFixed(2)} of its length, the eye never nearer the dolphin than ${E.closest} m`;
 }
 function verdictOf(mem, route, body) {
   const c = mem.cum || {}, blocked = (mem.blocked ?? []).length;

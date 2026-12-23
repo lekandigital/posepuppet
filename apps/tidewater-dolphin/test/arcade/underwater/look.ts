@@ -72,5 +72,17 @@ for (const [name, route, goal] of [['the tour', 'tour', {}], ['the carved head, 
     { framesWithTheEyeInStone: turned.world.cam.eyeInStone, leastWaterRoundTheEyeM: r2(turned.world.cam.minEyeStone), same: turned.r.digest === plain.digest });
   ok('a drag the page swallows (the view does not turn) is NOT passed as a pointer result: the verdict says the pointer did not turn the view', /^SKIP: \d+ drags were sent and the view turned/.test(swallowed.v) && swallowed.r.digest === plain.digest, { verdict: swallowed.v.slice(0, 90) });
   ok('with no page to drag in (an offline play) it is not a pointer result either: SKIP, never PASS', /^SKIP: the view was not dragged/.test(noPage.v), { verdict: noPage.v.slice(0, 60) });
+  // ---- (2026-12-23) a pointer result is judged on the camera's EYE ITSELF (the page's camera, every frame) and on the
+  // lens's near plane, not on the point the boom was cut at (the layer's own "eye" figure). On 12-22 two plays in the
+  // page were failed on that figure (0.16 m and 0.24 m) while the eye itself had kept the rig's 0.45 m. Held here on a
+  // real play's record with the page's measurements put in as the page gave them on 2026-12-23 (L-head-keys-look-b).
+  {
+    const base = turned.r.mem as Record<string, unknown>;
+    const withEye = (e: Record<string, unknown>, cutM: number) => verdict({ ...base, cum: { ...(base.cum as object), eye: cutM, boom: 0.05 }, minEye: cutM, eyeProbe: { frames: 4084, eye: 0.449, near: 0.301, cut: cutM, framesEyeUnder45: 0, framesEyeUnder25: 0, framesNearUnder5cm: 0, framesNearInStone: 0, framesCutUnder25: 16, framesBoomUnderAFifth: 238, closest: 0.279, ...e } }, 'tour', 'keys') as string;
+    const asThePageWas = withEye({}, 0.15), eyeNear = withEye({ eye: 0.2, framesEyeUnder45: 9, framesEyeUnder25: 4 }, 0.15), lensIn = withEye({ near: -0.02, framesNearInStone: 3 }, 0.4);
+    ok('a pointer play in which the boom was cut 0.15 m from stone and the eye itself kept 0.449 m (the page, 2026-12-23) is a PASS that says both figures: the cut is not where the eye is', /^PASS/.test(asThePageWas) && /eye itself never nearer stone than 0\.449 m/.test(asThePageWas) && /cut at came within 0\.15 m/.test(asThePageWas), { verdict: asThePageWas.slice(-260) });
+    ok('…the eye itself within 0.25 m of stone is a FAIL', /^FAIL: .*eye ITSELF came within 0\.2 m/.test(eyeNear), { verdict: eyeNear.slice(0, 120) });
+    ok('…the lens\'s near plane in stone is a FAIL, whatever the cut figure says', /^FAIL: .*near plane was in stone/.test(lensIn), { verdict: lensIn.slice(0, 120) });
+  }
 }
 done();
