@@ -19,7 +19,7 @@
 
 import { ACROSS_SURFACE_DB, clamp, dB, underwaterCutoffHz } from '../acoustics';
 import type { BusName, SoundEntry, SoundManifest } from '../manifest';
-import { bodyFirst, startAt } from '../mix';
+import { bodyFirst, NARRATOR, startAt } from '../mix';
 
 export type Ctx = BaseAudioContext;
 
@@ -196,6 +196,7 @@ export class Bank {
   constructor(private ctx: Ctx, readonly manifest: SoundManifest, private baseUrl: string, private fetcher: Fetcher = defaultFetch) {}
 
   entry(id: string): SoundEntry | undefined { return this.manifest.sounds[id]; }
+  unavailable(id: string): boolean { return this.failed.has(id); }
   has(id: string): boolean { return this.buffers.has(id); }
   get(id: string): AudioBuffer | undefined { return this.buffers.get(id); }
   ids(group: string): string[] { return Object.keys(this.manifest.sounds).filter((id) => this.manifest.sounds[id].group === group); }
@@ -216,6 +217,15 @@ export class Bank {
     if (this.buffers.has(id)) return;
     const e = this.manifest.sounds[id];
     try {
+      // Refuse legacy/foreign voice entries even if mixed into a core effects group.
+      if (e.class === 'voice' || e.bus === 'voice' || id.startsWith('voice.') || e.file.startsWith('voice/')) {
+        const cue = id.split('.').pop()!;
+        if (id !== `voice.${NARRATOR.id}.${cue}` || !['start', 'offer', 'peak', 'swell', 'flat', 'glide'].includes(cue)
+          || e.file !== `voice/${NARRATOR.id}/${cue}.ogg` || e.meta?.voiceId !== NARRATOR.voiceId
+          || e.class !== 'voice' || e.bus !== 'voice' || e.group !== `voice.${NARRATOR.id}`) {
+          throw new Error('unexpected narration record');
+        }
+      }
       const data = await this.fetcher(this.baseUrl + e.file);
       const buf = await new Promise<AudioBuffer>((ok, no) => {
         const r = this.ctx.decodeAudioData(data, ok, no);

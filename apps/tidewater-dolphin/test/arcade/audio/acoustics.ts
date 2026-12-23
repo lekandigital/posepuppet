@@ -50,7 +50,7 @@ ok('the tempo never asks the player to change pace by more than a fifth', [0.7, 
 
 // ---- settings
 const d = DEFAULT_SETTINGS;
-ok('narration is off by default, and so is the pteranodon\'s speculative voice', d.voiceOn === false && d.pteranodonVoice === false && busLevels(d).voice === 0);
+ok('narration is on by default, independent of the disabled pteranodon\'s speculative voice', d.voiceOn === true && d.pteranodonVoice === false && busLevels(d).voice === 1);
 ok('07\'s single "effects" row moves the world too until a world row exists', readSettings({ effects: 0.4 }).world === 0.4 && readSettings({ effects: 0.4, world: 0.9 }).world === 0.9);
 ok('settings read from an old or damaged save fall back to the defaults', JSON.stringify(readSettings({ music: 'loud', quieter: 1 })) === JSON.stringify(d));
 ok('a butterfly\'s wings are set at least 8 dB under the grass it flies through', MIX.flutter_ <= MIX.meadow - WINGS_UNDER_GRASS_DB, { flutter: MIX.flutter_, grass: MIX.meadow });

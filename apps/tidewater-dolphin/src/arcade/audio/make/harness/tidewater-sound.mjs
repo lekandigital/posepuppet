@@ -24,7 +24,7 @@
 //                            listen to and for measuring; it is not a render.
 //   SOUND_SET=<json>         written into the sound's section of the game's progress document before the player
 //                            starts (a returning player's saved settings: {"voiceOn":true})
-//   SOUND_BLOCK=<glob>       requests for these files are made to fail (`**/voice/david/*.ogg`): recordings that
+//   SOUND_BLOCK=<glob>       requests for these files are made to fail (`**/voice/voxcpm2/*.ogg`): recordings that
 //                            cannot be fetched, to see in the game that nothing is said for their cues, by anyone,
 //                            and that play goes on
 //   SOUND_DURING=<list>      things done by a hand on the settings WHILE A LINE IS BEING READ, each as
@@ -67,6 +67,37 @@ export const METER = (recordTo) => {
     }
   }
   registerProcessor('tw-sum', Sum);`;
+  // Observe what the game actually schedules, without connecting a source to the output
+  // or modifying the buffer. In particular, do not trust a sound ID alone.
+  if (recordTo) {
+    const start = AudioBufferSourceNode.prototype.start;
+    const report = (data) => fetch(`http://127.0.0.1:${recordTo}/marks`, { method: 'POST', body: JSON.stringify(data) }).catch(() => {});
+    const drivers = new Set();
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const result = start.apply(this, args);
+      const api = window.__ARCADE?.audio, d = api?.driver;
+      if (!d) return result;
+      drivers.add(d);
+      const bank = d.bank, id = Object.keys(bank.manifest.sounds)
+        .find((key) => key.startsWith('voice.') && bank.get(key) === this.buffer);
+      if (!id) return result;
+      const ctx = this.context, [when, offset = 0] = args, entry = bank.entry(id);
+      const base = { id, when, offset, requestedAt: ctx.currentTime, t: d.t, by: d.late(), entry,
+        duration: this.buffer.duration, sampleRate: this.buffer.sampleRate, sameHost: ctx === window.__app.audio.ctx,
+        sameBuffer: this.buffer === bank.get(id), drivers: drivers.size };
+      const snapshot = (what) => {
+        const sum = window.__TW_SUM;
+        report({ ...base, what, at: ctx.currentTime, state: d.parts.voice.state(), contexts: sum.contexts,
+          mute: window.__app.audio.muted, sample: sum.now, master: d.core.master.gain.value,
+          music: d.core.bus.music.gain.value, duck: d.core.duck.music.g.gain.value, duckUntil: d.core.duck.music.until,
+          voice: d.core.bus.voice.gain.value, files: performance.getEntriesByType('resource').filter((r) => r.name.includes('/voice/')).map((r) => new URL(r.name).pathname) });
+      };
+      queueMicrotask(() => snapshot('scheduled'));
+      setTimeout(() => snapshot('during'), 1000 * (when - ctx.currentTime + 0.7));
+      this.addEventListener('ended', () => snapshot('ended'), { once: true });
+      return result;
+    };
+  }
   const meters = new Map();
   const connect = AudioNode.prototype.connect;
   const meterFor = (ctx) => {

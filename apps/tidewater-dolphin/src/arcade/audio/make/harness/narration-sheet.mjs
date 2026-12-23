@@ -74,10 +74,13 @@ try {
   await open(false);
   await start();
   const fresh = await note('a new player: the sheet open, nothing touched');
-  await page.screenshot({ path: join(out, '01-narration-off.png') });
+  await page.screenshot({ path: join(out, '01-fresh-on.png') });
+  await flick();
+  const off = await note('Narration switched off');
+  await page.screenshot({ path: join(out, '02-narration-off.png') });
   await flick();
   const on = await note('the Narration switch pressed', 3);
-  await page.screenshot({ path: join(out, '02-narration-on.png') });
+  await page.screenshot({ path: join(out, '03-narration-on.png') });
   // ---- a save an older sheet wrote: a level, and a narrator
   const OLD = { master: 1, music: 0.8, effects: 1, quieter: false, pteranodonVoice: false, voiceOn: false, voice: 0.6, narrator: 'george' };
   const seeded = await seed(OLD);
@@ -125,13 +128,13 @@ try {
   const paths = [...asked.keys()], voicePaths = paths.filter((p) => /\/audio\/arcade\/voice\//.test(p)).sort();
   const check = (name, ok, detail) => { result.checks.push({ name, ok: !!ok, detail }); console.error(`${ok ? 'ok  ' : 'FAIL'} ${name} — ${JSON.stringify(detail)}`); };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  check('07\'s approved sheet is open and has a Narration row; narration is off for a new player and nothing has been said', fresh.rows.includes('Narration') && fresh.sound.on === false && fresh.sound.said === 0 && fresh.sound.voiceBus === 0, { rows: fresh.rows, sound: fresh.sound });
-  check('WHAT IS SHOWN FOR NARRATION, narration off: the switch and no other row', same(fresh.aboutNarration, ['Narration']) && !fresh.radioGroups.includes('Narrator'), { aboutNarration: fresh.aboutNarration, radioGroups: fresh.radioGroups });
+  check('07\'s approved sheet is open and has a Narration row; narration is on for a new player and nothing has been said', fresh.rows.includes('Narration') && fresh.sound.on === true && fresh.sound.said === 0 && fresh.sound.voiceBus === 1 && fresh.sound.narrator === 'voxcpm2' && fresh.sound.files === 6 && fresh.sound.narration.names.voxcpm2 === 'David', { rows: fresh.rows, sound: fresh.sound });
+  check('WHAT IS SHOWN FOR NARRATION, narration off: the switch and no other row', off.sound.on === false && off.stored.sound.voiceOn === false && off.sound.voiceBus === 0 && [fresh, off].every((r) => same(r.aboutNarration, ['Narration']) && !r.radioGroups.includes('Narrator')), { aboutNarration: off.aboutNarration, radioGroups: off.radioGroups });
   check('THE SWITCH ALONE turns narration on: saved, and the sound has it with no reload (the voice bus opens)', on.sound.on === true && on.sound.voiceBus > 0.5 && !!on.stored && on.stored.sound && on.stored.sound.voiceOn === true && !('narrator' in on.stored.sound), { sound: on.sound, stored: on.stored && on.stored.sound });
   check('WHAT IS SHOWN FOR NARRATION, narration on: still the switch and no other row (Lekan, 2026-12-23: "Only Narration On/Off may be visible"). If this fails the row named is 07\'s to take out', same(on.aboutNarration, ['Narration']) && !on.radioGroups.includes('Narrator'), { aboutNarration: on.aboutNarration, radioGroups: on.radioGroups });
   check('an old save is in the browser as it was put there before the game started', seeded && !!beforeStart && same(beforeStart.sound, OLD), beforeStart && beforeStart.sound);
   check('NO REWRITE ON OPEN: with that save loaded and the sheet open, its sound section is exactly as it was (the level, the old narrator key and all)', !!opened.stored && same(opened.stored.sound, OLD), { was: OLD, is: opened.stored && opened.stored.sound });
-  check('an old saved level is kept by the switch and is the level he is read at (0.6), and the old narrator key is left alone', old.sound.on === true && Math.abs(old.sound.voiceBus - 0.6) < 0.02 && old.stored.sound.voice === 0.6 && old.stored.sound.voiceOn === true && old.stored.sound.narrator === 'george' && old.sound.narrator === 'david', { sound: old.sound, stored: old.stored.sound });
+  check('an old saved level is kept by the switch and is the level he is read at (0.6), and the old narrator key is left alone', old.sound.on === true && Math.abs(old.sound.voiceBus - 0.6) < 0.02 && old.stored.sound.voice === 0.6 && old.stored.sound.voiceOn === true && old.stored.sound.narrator === 'george' && old.sound.narrator === 'voxcpm2', { sound: old.sound, stored: old.stored.sound });
   check('an old save with the level at zero is not rewritten by opening the sheet either', !!zeroOpened.stored && same(zeroOpened.stored.sound, ZERO), zeroOpened.stored && zeroOpened.stored.sound);
   const near = (a, b) => Math.abs(a - b) < 0.02;
   check('THE LEVEL PUT BACK AT THE SWITCH (Lekan, 2026-12-23): on a save whose narration level is ZERO the Narration switch turns narration on and the saved level is 1; the sound has it with no reload (the voice bus is at 1); the old narrator key and every other setting are as they were', zero.sound.on === true && near(zero.sound.voiceBus, 1) && zero.stored.sound.voice === 1 && zero.stored.sound.voiceOn === true && same({ ...zero.stored.sound, voice: 0, voiceOn: false }, ZERO) && zero.sound.levelsRestored === 1, { sound: zero.sound, stored: zero.stored.sound });
@@ -141,8 +144,8 @@ try {
   check('A SAVE THAT ALREADY HAS NARRATION ON AT ZERO is not rewritten by loading or by opening the sheet: it is as it was left, enabled and silent (the raw legacy save)', !!onZeroOpened.stored && same(onZeroOpened.stored.sound, ONZERO) && onZeroOpened.sound.on === true && onZeroOpened.sound.voiceBus === 0 && onZeroOpened.sound.levelsRestored === 0, { stored: onZeroOpened.stored && onZeroOpened.stored.sound, sound: onZeroOpened.sound });
   check('and the player switching it off and on again is the switch: off leaves the level at zero, on puts it back to 1 and he is heard (the voice bus is at 1)', onZeroOff.sound.on === false && onZeroOff.stored.sound.voice === 0 && onZeroOn.sound.on === true && onZeroOn.stored.sound.voice === 1 && near(onZeroOn.sound.voiceBus, 1) && onZeroOn.sound.levelsRestored === 1, { off: onZeroOff.stored.sound, on: onZeroOn.stored.sound, voiceBus: onZeroOn.sound.voiceBus });
   check('THE MUTE IS RESPECTED: with the game muted the switch still puts the level back in the save, the output stays shut (its gain is 0), and lifting the mute opens it', mutedOpened.sound.muted === true && mutedOpened.sound.master === 0 && mutedOn.sound.on === true && mutedOn.stored.sound.voice === 1 && mutedOn.sound.muted === true && mutedOn.sound.master === 0 && unmuted.sound.muted === false && unmuted.sound.master > 0, { muted: { saved: mutedOn.stored.sound, outputGain: mutedOn.sound.master }, unmuted: { outputGain: unmuted.sound.master } });
-  check('THE NETWORK, over every load: of narration the page asked for the narrator\'s six files and nothing else', same(voicePaths.map((p) => p.slice(p.indexOf('/voice/') + 1)), ['flat', 'glide', 'offer', 'peak', 'start', 'swell'].map((c) => `voice/david/${c}.ogg`)) && !paths.some((p) => /george|naturalist|voxcpm2|\/archive\//i.test(p)), voicePaths.map((p) => `${p} x${asked.get(p).n} ${asked.get(p).status.join('/')}`));
-  check('nothing was said, no cue was missed, the sound had no fault and the page threw nothing', [fresh, on, opened, old, zeroOpened, zero, zeroOff, zeroOnAgain, onZeroOpened, onZeroOff, onZeroOn, mutedOpened, mutedOn, unmuted].every((r) => r.sound.said === 0 && r.sound.missed === 0 && r.sound.faults === 0) && result.errors.length === 0, { errors: result.errors });
+  check('THE NETWORK, over every load: of narration the page asked for the narrator\'s six files and nothing else', same(voicePaths.map((p) => p.slice(p.indexOf('/voice/') + 1)), ['flat', 'glide', 'offer', 'peak', 'start', 'swell'].map((c) => `voice/voxcpm2/${c}.ogg`)) && !paths.some((p) => /george|naturalist|david|\/archive\//i.test(p)), voicePaths.map((p) => `${p} x${asked.get(p).n} ${asked.get(p).status.join('/')}`));
+  check('nothing was said, no cue was missed, the sound had no fault and the page threw nothing', [fresh, off, on, opened, old, zeroOpened, zero, zeroOff, zeroOnAgain, onZeroOpened, onZeroOff, onZeroOn, mutedOpened, mutedOn, unmuted].every((r) => r.sound.said === 0 && r.sound.missed === 0 && r.sound.faults === 0) && result.errors.length === 0, { errors: result.errors });
   check('the interface\'s `settings:change` is known to the sound (it is not counted among events nobody had told it of)', [on, zero, onZeroOn, mutedOn].every((r) => !('settings:change' in r.sound.unknown)), { unknown: [on, zero, onZeroOn, mutedOn].map((r) => r.sound.unknown) });
   result.ok = result.checks.every((c) => c.ok);
   code = result.ok ? 0 : 1;

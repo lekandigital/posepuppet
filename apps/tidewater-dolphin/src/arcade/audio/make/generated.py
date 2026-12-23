@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""What ElevenLabs generated (on the Mac, by elevenlabs.py), made ready on the box: trimmed,
+"""Historical processing notes. Narrator generation and writing into an existing bank
+are disabled. Use manifest.py --refresh-narration to restore David from the verified archive.
+
+What ElevenLabs generated (on the Mac, by elevenlabs.py), made ready on the box: trimmed,
 levelled, checked, and either shipped or kept as a runner-up for the listening page.
 
     python3 generated.py --out=<folder> --in=<folder holding voice-*/ and sfx/ with their log.jsonl> [--no-asr]
@@ -38,6 +41,7 @@ That shows the words are there and in order. It does not show the line is well s
 import argparse
 import json
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -231,7 +235,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', required=True)
     ap.add_argument('--in', dest='src', required=True)
-    ap.add_argument('--ship', default='voice-george')
+    ap.add_argument('--ship', default='', help='historical option, no longer accepted')
     ap.add_argument('--no-asr', action='store_true')
     ap.add_argument('--narrator', default='', help="ship the picked takes as voice.<narrator>.<id>; no other set is touched")
     ap.add_argument('--sole', action='store_true', help='the one narrator of the build: its clips go in the core voice group')
@@ -239,6 +243,8 @@ def main():
     ap.add_argument('--cast', default='')
     ap.add_argument('--audition', default='')
     o = ap.parse_args()
+    if o.sole or o.narrator or o.ship or (Path(o.out) / 'manifest.json').exists():
+        ap.error('Historical workshop only. Restore David with manifest.py --refresh-narration instead.')
     root = out_dirs(o.out)
     report = {'voice': {}, 'sfx': {}}
 
@@ -254,7 +260,7 @@ def main():
         narrator_set(o, root, asr)
         return
 
-    # ---- the narration
+    # Archived takes can only be candidates. No folder is eligible to ship.
     for folder in sorted(f for f in os.listdir(o.src) if f.startswith('voice-')):
         lg = logs(os.path.join(o.src, folder))
         for i, rec in lg.items():

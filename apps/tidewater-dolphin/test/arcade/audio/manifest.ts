@@ -136,7 +136,7 @@ ok(`what is a swell by nature keeps its own attack and loses only the silence at
 // ---- the credits are written from the same records
 const credits = readFileSync(join(AUDIO_DIR, 'CREDITS.md'), 'utf8');
 const uncredited = all.filter(([id, s]) => !(s.meta?.family && s.meta.family !== 'shot') && !credits.includes(`\`${id}\``)).map(([id]) => id);
-ok('CREDITS.md lists every sound, says what "kind" means, and carries the attribution the narration\'s licence asks for', uncredited.length === 0 && credits.includes('elevenlabs.io') && credits.includes('**approximation**'), uncredited);
+ok('CREDITS.md lists every sound, says what "kind" means, and carries the synthetic narrator and rights notice', uncredited.length === 0 && credits.includes('David') && credits.includes('VoxCPM2') && credits.includes('Public redistribution rights') && !credits.includes('Raspy and Soft') && credits.includes('**approximation**'), uncredited);
 ok('CREDITS.md never calls anything here authentic', !/\|\s*\*\*authentic\*\*/.test(credits) && /There are none in this game yet/.test(credits));
 
 // ---- the figures the loops were made from are still prompt 04's (checked wherever 04's file is in the tree)

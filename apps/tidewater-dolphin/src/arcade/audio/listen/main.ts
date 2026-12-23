@@ -8,7 +8,7 @@
 
 import { dB } from '../acoustics';
 import { kindLine, type SoundEntry, type SoundManifest } from '../manifest';
-import { DEFAULT_SETTINGS, type AudioSettings } from '../mix';
+import { DEFAULT_SETTINGS, NARRATOR, type AudioSettings } from '../mix';
 import { lineId, LINES, narrationIn } from '../parts/voice';
 import { Runner } from './runner';
 import { SEQUENCES, type Sequence } from './sequences';
@@ -125,7 +125,7 @@ function applySettings(s: AudioSettings, keep = true): void {
 }
 function buildSettings(): void {
   const box = $('controls');
-  const range = (key: 'master' | 'music' | 'effects' | 'world' | 'voice', label: string, note: string): void => {
+  const range = (key: 'master' | 'music' | 'effects' | 'world', label: string, note: string): void => {
     const w = el('div', { class: 'ctl' });
     const out = el('span', { class: 'mono' }, String(settings[key]));
     const i = el('input', { type: 'range', min: '0', max: '1', step: '0.05' }); i.value = String(settings[key]);
@@ -143,8 +143,7 @@ function buildSettings(): void {
   range('effects', 'Effects', 'Your own moves and the marks of progress.');
   range('world', 'World', 'Engines, water, wind, wings, places.');
   sw('quieter', 'Quieter', 'Engines, wind and music held down; a move\'s confirmation exactly as loud.');
-  sw('voiceOn', 'Narration', 'Six short spoken lines at an outing\'s moments. Off unless you turn it on.');
-  range('voice', 'Narration level', 'Only when narration is on.');
+  sw('voiceOn', 'Narration', 'Six short spoken lines at an outing\'s moments. Read by David, on by default.');
   sw('pteranodonVoice', 'A voice for the Pteranodon', 'Nobody knows what one sounded like. This is a guess, labelled as one. Off unless you turn it on.');
   const m = el('div', { class: 'ctl' });
   const i = el('input', { type: 'checkbox' });
@@ -224,8 +223,8 @@ async function playCandidate(file: string, bus: 'world' | 'voice', loop: boolean
 function buildNarrators(): void {
   const box = $('narrators');
   if (!narrationIn(manifest)) { box.append(el('p', { class: 'sub' }, 'This build has no narration: the six lines are not all in its manifest.')); return; }
-  const who = String((manifest.sounds[lineId(LINES[0].id)] as { author?: string }).author ?? '');
-  box.append(el('p', { class: 'sub' }, `One narrator reads every line: ${who}. Each line plays at ${LISTEN_LUFS} LUFS, with narration switched on for the page. In the game narration is off unless the player turns it on, and there is no choice of narrator.`));
+  const who = NARRATOR.name;
+  box.append(el('p', { class: 'sub' }, `One narrator reads every line: ${who}. Each line plays at ${LISTEN_LUFS} LUFS, with narration switched on for the page. In the game David is on by default.`));
   for (const l of LINES) {
     const r = el('div', { class: 'ab' });
     const d = el('div'); d.append(el('b', {}, `"${l.text}"`), el('p', {}, l.when));
@@ -260,7 +259,7 @@ function buildSounds(): void {
   $('count').textContent = `${all.length} sounds, each played at ${LISTEN_LUFS} LUFS here (the game sets each one's own level)`;
   const groups = new Map<string, [string, SoundEntry][]>();
   for (const x of all) { const k = x[1].group; if (!groups.has(k)) groups.set(k, []); groups.get(k)!.push(x); }
-  const title: Record<string, string> = { moves: 'The verb\'s moves and their water', progress: 'Places and progress', music: 'Music', underwater: 'Under water', seaplane: 'The aircraft on the water, the wind, the airframe', rowing: 'Oars', voice: 'Narration (off unless switched on)', 'engine:m33': 'Macchi M.33: Curtiss D-12', 'engine:s6b': 'Supermarine S.6B: Rolls-Royce R', 'engine:mc72': 'Macchi-Castoldi M.C.72: Fiat AS.6', 'animal:pteranodon': 'The Pteranodon', 'animal:butterfly': 'The monarch butterfly' };
+  const title: Record<string, string> = { moves: 'The verb\'s moves and their water', progress: 'Places and progress', music: 'Music', underwater: 'Under water', seaplane: 'The aircraft on the water, the wind, the airframe', rowing: 'Oars', 'voice.voxcpm2': 'Narration by David', 'engine:m33': 'Macchi M.33: Curtiss D-12', 'engine:s6b': 'Supermarine S.6B: Rolls-Royce R', 'engine:mc72': 'Macchi-Castoldi M.C.72: Fiat AS.6', 'animal:pteranodon': 'The Pteranodon', 'animal:butterfly': 'The monarch butterfly' };
   for (const [group, list] of groups) {
     const d = el('details');
     const sum = el('summary', {}, title[group] ?? group); sum.append(el('small', {}, `  ${list.length}`));

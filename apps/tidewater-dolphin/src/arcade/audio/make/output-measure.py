@@ -10,7 +10,7 @@ What it says, and what it cannot:
   - the whole recording: length, peak, samples at full scale, loudness (whole, and the loudest and quietest 30 s);
   - WHERE each narration line is in it, to the millisecond, found by laying the shipped clip itself against the
     recording (a correlation in the band speech lives in, 300 Hz to 4 kHz). The clips looked for are the build's
-    one narrator's (`voice/david/<cue>.ogg`; TW_VOICE_SETS=name:folder,... looks for others, for an older recording);
+    one narrator's (`voice/voxcpm2/<cue>.ogg`; TW_VOICE_SETS=name:folder,... looks for others, for an older recording);
   - for each line found, WHILE WORDS ARE BEING SAID (windows of a fifth of a second in which the clip itself is
     sounding): the middle and the lowest quarter of how far it stands over the rest, and the share of that time
     in which it is under 3 dB over (this is the figure to compare two readers by: the next one marks a reader down
@@ -70,7 +70,7 @@ def script_lines():
 
 
 BANK = os.path.join(HERE, '..', '..', '..', '..', 'public', 'audio', 'arcade')
-SETS = dict(p.split(':', 1) for p in os.environ['TW_VOICE_SETS'].split(',')) if os.environ.get('TW_VOICE_SETS') else {'david': os.path.join('voice', 'david')}
+SETS = dict(p.split(':', 1) for p in os.environ['TW_VOICE_SETS'].split(',')) if os.environ.get('TW_VOICE_SETS') else {'voxcpm2': os.path.join('voice', 'voxcpm2')}
 DS = 4  # the correlation is made at 12 kHz
 
 

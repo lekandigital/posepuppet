@@ -402,18 +402,18 @@ ok('prompt 19\'s deep:touch (the dolphin\'s body meets stone at the ruins): one 
 }
 ok('Luma\'s whistle and clicks are wired and silent: their recordings are held back, so no placed source is made for them', S(u.audio.parts.underwater.state()).luma === false);
 
-// ------------------------------------------------------------------ narration: off unless the player turns it on
-const v = await makeRig();
+// ------------------------------------------------------------------ narration: deliberately disabled
+const v = await makeRig({ voiceOn: false });
 v.step(0.3);
 v.emit('outing:start', { length: 'swim', seed: 1, date: '2026-12-20' });
 v.emit('outing:peak', {}); v.emit('outing:glide', {});
-ok('NARRATION IS OFF BY DEFAULT: an outing starts, peaks and turns for home, and nothing is said', v.audio.parts.voice.said === 0);
+ok('NARRATION SWITCHED OFF: an outing starts, peaks and turns for home, and nothing is said', v.audio.parts.voice.said === 0);
 v.audio.setSettings({ ...v.audio.settings, voiceOn: true });
 const said1 = v.emit('outing:start', { length: 'swim', seed: 1, date: '2026-12-20' });
 const said2 = v.emit('outing:peak', {});
 v.step(LINE_GAP_S + 1);
 const said3 = v.emit('outing:peak', {});
-ok(`switched on: a line at the outing's start, none again inside ${LINE_GAP_S} s, the peak's line after that`, said1.join() === 'voice.david.start' && said2.length === 0 && said3.join() === 'voice.david.peak');
+ok(`switched on: a line at the outing's start, none again inside ${LINE_GAP_S} s, the peak's line after that`, said1.join() === 'voice.voxcpm2.start' && said2.length === 0 && said3.join() === 'voice.voxcpm2.peak');
 v.step(LINE_GAP_S + 1);
 v.emit('craft:board', { craft: 'pteranodon', kind: 'bird', name: 'Pteranodon' });
 ok('nothing is ever said to a player flying an animal for its own sake, or resting in an aircraft', v.emit('outing:glide', {}).filter((id) => id.startsWith('voice.')).length === 0);

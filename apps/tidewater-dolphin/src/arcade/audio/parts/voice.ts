@@ -1,24 +1,6 @@
-// Narration: six short spoken lines, OFF unless the player turns it on (settings.voiceOn), read by one narrator.
-//
-// A handful of lines in the game's own words, about the world and never about the player's body, phrased as
-// invitations, tied to an outing's hard moments. The research says brief invitational cues help effort in hard
-// moments and says nothing about whether they bring anyone back: this is an option to test, not an assumption.
-//
-// All lines are recorded ahead of time (make/generated.py --narrator --sole, from takes made with the service named
-// in each clip's manifest record). Only the Opus clips and the manifest are used during play. The six clips load
-// with the core, so a cue in the first seconds of an outing can be read.
-//
-// ONE NARRATOR (Lekan, 2026-12-22). There is no choice of narrator and no second voice in the build: the sets that
-// were selectable on 2026-12-20 to 22 are in ../archive/narrators/ and nothing here knows of them.
-//
-// The rules:
-//   - nothing is said while narration is off, in free exploration, or to a player flying an animal or an aircraft;
-//   - at least LINE_GAP_S between two lines, so two readings never overlap;
-//   - if the clip for a cue is not there (it is not in this build, or its file failed to load), NOTHING is said for
-//     that cue: no other voice reads it. The fact is counted (`missed`), said once in the console, the music is
-//     left alone, and play goes on. The next cue is tried as usual.
-// Turning narration off, or muting, silences a line at once: that is the voice bus and the master (mix.ts, driver.ts).
-
+// David reads the six locally supplied clips. No selection, generation or fallback.
+// The game can begin an outing before a click has unlocked the host context or before
+// the bank has decoded the first line. Only the opening can wait, never gameplay.
 import { MIX, NARRATOR } from '../mix';
 import { str, type Data, type Deps, type Part } from '../driver';
 import type { Shot } from '../graph/core';
@@ -47,12 +29,12 @@ export const FLAT_LINE_AFTER_S = 0.8;
  *  together, and "Home is this way." stood from 2 dB over to 2 dB under everything else for its first 1.2 s (2 to
  *  3 dB over as a whole, where the other lines stand 6 to 10). The three marks have fallen 10 to 15 dB by 1.3 s. */
 export const LINE_AFTER_PHRASE_S = 1.3;
-/** the music stays down under a line for this long at least, and for the whole of a longer line (the narrator's
- *  longest reading is 4.8 s: with a fixed 2.2 s the music would come back up under its last words) */
+/** the music stays down under a line for this long at least, and for the whole of a longer line (the longest
+ *  reading is 4.455 s: with a fixed 2.2 s the music would come back up under its last words) */
 export const LINE_DUCK_S = 2.2;
 
 /** where the narrator's clips are: the sound ids' prefix, and the group they are fetched as (the core's) */
-export const NARRATOR_SET = { prefix: `voice.${NARRATOR.id}.`, group: 'voice' } as const;
+export const NARRATOR_SET = { prefix: `voice.${NARRATOR.id}.`, group: `voice.${NARRATOR.id}` } as const;
 
 /** the sound the narrator reads a line with */
 export const lineId = (id: string): string => `${NARRATOR_SET.prefix}${id}`;
@@ -63,7 +45,7 @@ export function narrationIn(manifest: { sounds: Record<string, unknown> }): bool
 }
 
 /**
- * What a settings sheet is told about narration. The only setting a player has is on or off (and its level).
+ * What a settings sheet is told about narration. The only setting a player has is on or off.
  * `narrators` has ONE entry when this build can speak and none when it cannot (or before the manifest has been
  * read), so a sheet written to the contract of 2026-12-22 morning ("offer a choice only for two or more") offers
  * none. `manifest` is null until it has been read; it is read as the game loads, so this is known before the
@@ -75,15 +57,62 @@ export function narrationFor(manifest: { sounds: Record<string, unknown> } | nul
   return { narrators: can ? [NARRATOR.id] : [], names: can ? { [NARRATOR.id]: NARRATOR.name } : {}, chosen: can ? NARRATOR.id : null, on: s.voiceOn };
 }
 
-export class Voice implements Part {
-  groups = [NARRATOR_SET.group];
-  private last = -99;
+export const OPENING_WAIT_MS = 5000;
+
+/** Exists from module installation. Retain the outing state across loading, even for an
+ * explicitly silent start. Never replay bus events into music, other parts or the kernel. */
+export class VoiceCues {
+  opening: number | null = null;
   private offered = false;
   private inEvent = false;
   private saidSwell = false;
   private flats = 0;
   private free = true;
   private flying = false;
+
+  get quiet(): boolean { return this.free || this.flying; }
+
+  observe(type: string, e: Data, ms: number, enabled: boolean): string | undefined {
+    switch (type) {
+      case 'outing:start': {
+        const len = str(e, 'length');
+        this.free = len === 'free' || len === '';
+        this.offered = this.inEvent = this.saidSwell = false;
+        this.flats = 0;
+        this.opening = enabled && !this.flying && (len === 'swim' || len === 'voyage') ? ms : null;
+        break;
+      }
+      case 'outing:end': this.free = true; this.opening = null; break;
+      case 'outing:aside': this.flying = true; this.opening = null; break;
+      case 'outing:resume': case 'craft:leave': this.flying = false; break;
+      case 'craft:board': {
+        const k = str(e, 'kind');
+        this.flying = k === 'bird' || k === 'fly';
+        this.opening = null;
+        break;
+      }
+      case 'event:offer':
+        this.opening = null;
+        if (!this.offered) { this.offered = true; return 'offer'; }
+        break;
+      case 'event:accept': this.opening = null; this.inEvent = true; this.saidSwell = false; break;
+      case 'event:end': this.inEvent = false; break;
+      case 'outing:peak': this.opening = null; return 'peak';
+      case 'outing:glide': this.opening = null; return 'glide';
+      case 'surge:tier':
+        if (this.inEvent && !this.saidSwell && str(e, 'direction') === 'down') { this.saidSwell = true; return 'swell'; }
+        break;
+      case 'entry':
+        if (str(e, 'kind') !== 'flat') this.flats = 0;
+        else if (++this.flats >= 2) { this.flats = 0; this.opening = null; return 'flat'; }
+        break;
+    }
+  }
+}
+
+export class Voice implements Part {
+  groups = [NARRATOR_SET.group];
+  private last = -99;
   /** the line being read, if one is */
   private shot: Shot | null = null;
   private warned = new Set<string>();
@@ -95,12 +124,17 @@ export class Voice implements Part {
   /** the last sound read */
   lastRead = '';
 
-  constructor(private d: Deps) {}
+  constructor(private d: Deps, readonly cues = new VoiceCues()) {}
+
+  disable(): void {
+    this.cues.opening = null;
+    // Closing the bus alone lets a rapid off/on reveal the tail or a scheduled line.
+    if (this.shot && !this.shot.done) this.shot.stop(0.025);
+  }
 
   private say(id: string, after = 0): void {
     const d = this.d, s = d.settings();
-    // off by default; nothing is asked of a player who is flying an animal for its own sake, or resting in an aircraft
-    if (!s.voiceOn || this.free || this.flying) return;
+    if (!s.voiceOn || this.cues.quiet) return;
     if (d.now() - this.last < LINE_GAP_S) return;
     const sid = lineId(id);
     if (!d.bank.has(sid)) {
@@ -124,23 +158,26 @@ export class Voice implements Part {
     d.core.duckBus('music', 6, after + Math.max(LINE_DUCK_S, seconds + 0.15), 0.15, 0.8);
   }
 
-  onEvent(type: string, e: Data): void {
+  onEvent(type: string, e: Data, at: { ms: number }): void {
     if (GIVES_WAY.has(type)) this.phraseAt = this.d.now();
-    switch (type) {
-      case 'outing:start': { const len = str(e, 'length'); this.free = len === 'free' || len === ''; this.offered = false; if (len === 'swim' || len === 'voyage') this.say('start'); break; }
-      case 'outing:end': this.free = true; break;
-      case 'outing:aside': this.flying = true; break;
-      case 'outing:resume': this.flying = false; break;
-      case 'craft:board': { const k = str(e, 'kind'); this.flying = k === 'bird' || k === 'fly'; break; }
-      case 'craft:leave': this.flying = false; break;
-      case 'event:offer': if (!this.offered) { this.offered = true; this.say('offer'); } break;
-      case 'event:accept': this.inEvent = true; this.saidSwell = false; break;
-      case 'event:end': this.inEvent = false; break;
-      case 'outing:peak': this.say('peak'); break;
-      case 'outing:glide': this.say('glide'); break;
-      case 'surge:tier': if (this.inEvent && !this.saidSwell && str(e, 'direction') === 'down') { this.saidSwell = true; this.say('swell'); } break;
-      case 'entry': if (str(e, 'kind') === 'flat') { if (++this.flats >= 2) { this.flats = 0; this.say('flat', FLAT_LINE_AFTER_S); } } else this.flats = 0; break;
-    }
+    const cue = this.cues.observe(type, e, at.ms, this.d.settings().voiceOn);
+    if (this.cues.quiet && this.shot && this.shot.startedAt > this.d.core.ctx.currentTime) this.shot.stop(0);
+    if (cue) this.say(cue, cue === 'flat' ? FLAT_LINE_AFTER_S : 0);
+    if (type === 'outing:start') this.tryOpening();
+  }
+
+  /** Consume once, before playing. A bank failure is final, a decode in progress is not. */
+  tryOpening(): void {
+    const ms = this.cues.opening;
+    if (ms === null) return;
+    const bank = this.d.bank, id = lineId('start');
+    const expired = this.d.nowMs() - ms > OPENING_WAIT_MS;
+    if (!expired && bank.entry(id) && !bank.has(id) && !bank.unavailable(id)) return;
+    this.cues.opening = null;
+    if (expired) {
+      this.missed++;
+      console.warn(`[arcade audio] ${id} expired before audio was ready`);
+    } else this.say('start');
   }
 
   state(): Record<string, unknown> {

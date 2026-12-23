@@ -4,7 +4,11 @@ one manifest the game reads, and write the credits from the same records.
 
     python3 manifest.py --out=<folder> [--tidewater=<Tidewater's audio folder>] [--skip=id,id] [--skip-why="..."]
 
-For every sound that is played once (not a loop) it also measures, from the file as it ships, how long
+    python3 manifest.py --refresh-narration --out=public/audio/arcade
+
+Refresh keeps all other records and requires no fragments or generation. Both modes verify and
+copy the six archived narration masters, keeping their measured timing. The full build measures
+the other sounds that play once (not a loop) from the files as they ship. For each it finds how long
 into the file (or each of its slices) the sound really begins: `rise` is, for each slice, three times in
 seconds: the end of any silence at the head, the first sample within 20 dB of the sound's own peak, and
 the first within 12 dB. A sound started on time whose body arrives 240 ms into its file is 240 ms late;
@@ -18,6 +22,8 @@ test/arcade/audio/manifest.ts, checked here first so that a bad label never reac
 import argparse
 import array
 import glob
+import hashlib
+from pathlib import Path
 import json
 import os
 import subprocess
@@ -90,12 +96,45 @@ def measure_rise(sounds, root, tidewater):
     return missing
 
 
-def narration_line(sounds):
-    """who reads the narration in this build, from its own records"""
-    authors = list(dict.fromkeys(s['author'] for s in sounds.values() if s['class'] == 'voice'))
-    if not authors:
-        return '- **Narration**: there is none in this build.'
-    return '- **Narration** is optional, and off unless the player turns it on. One narrator reads every line: ' + ' and '.join(authors) + ' (elevenlabs.io).'
+# Restore the approved Opus files verbatim. Never run an encoder or trust a workshop
+# fragment for narration. A stale staging directory must be archived before reuse.
+BLOBS = {
+    'start': '71a29ca88cf821651c377a8dedbadcb2f7d61d55',
+    'offer': 'c95b688285e563079db3c91c89f98c8614215ba3',
+    'peak': '9200eea05427bf9fd6d918eac9dcbe160786b60b',
+    'swell': '239ccf59114f200a5cd2c1f72edf00050e9c1f22',
+    'flat': '6ae6a57dcbbe1267fb40dbe67c71c2a4b8786b69',
+    'glide': '2c96a5c307efb39621e5ba3158c244706ec7f40c',
+}
+
+
+def narration(sounds, root):
+    archive = Path(__file__).resolve().parents[1] / 'archive/narrators'
+    records = json.loads((archive / 'records.json').read_text())['sounds']
+    folder = Path(root) / 'voice'
+    expected = {folder / 'voxcpm2' / (cue + '.ogg') for cue in BLOBS}
+    for file in folder.rglob('*'):
+        if file.is_file() and file.name != '.DS_Store' and file not in expected:
+            sys.exit(f'Unexpected narration file {file}. Preserve it outside the build first.')
+    for sid, entry in list(sounds.items()):
+        if sid.startswith('voice.') or entry['class'] == 'voice' or entry['file'].startswith('voice/'):
+            del sounds[sid]
+    for cue, blob in BLOBS.items():
+        sid = 'voice.voxcpm2.' + cue
+        entry = records[sid]
+        name = 'voxcpm2/' + cue + '.ogg'
+        data = (archive / name).read_bytes()
+        if (entry['file'] != 'voice/' + name or entry['meta']['voiceId'] != 'voxcpm2-r64-step60-ref02'
+                or hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest() != blob):
+            sys.exit(f'Wrong archived recording or metadata for {sid}')
+        dest = folder / name
+        if dest.exists() and dest.read_bytes() != data:
+            sys.exit(f'Unexpected bytes at {dest}. Archive them before rebuilding.')
+        if not dest.exists():
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+        entry['meta']['voice'] = 'David'
+        sounds[sid] = entry
 
 
 def kind_line(s):
@@ -114,13 +153,24 @@ def kind_line(s):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', required=True)
+    ap.add_argument('--refresh-narration', action='store_true',
+                    help='reuse the shipped non-voice records and measurements, no workshop inputs needed')
     ap.add_argument('--skip', default='')
     ap.add_argument('--skip-why', default='')
     ap.add_argument('--tidewater', default='')
     o = ap.parse_args()
     skip = [x for x in o.skip.split(',') if x]
     sounds, figures, figures_from = {}, None, ''
-    for f in sorted(glob.glob(os.path.join(o.out, 'manifest.d', '*.json'))):
+    held = {s: o.skip_why for s in skip}
+    if o.refresh_narration:
+        if skip:
+            ap.error('--skip requires a full build')
+        previous = json.loads((Path(o.out) / 'manifest.json').read_text())
+        sounds, figures, figures_from, held = (previous[k] for k in ('sounds', 'figures', 'figuresFrom', 'held'))
+    fragments = [] if o.refresh_narration else sorted(glob.glob(os.path.join(o.out, 'manifest.d', '*.json')))
+    if not fragments and not o.refresh_narration:
+        ap.error('no fragments, use --refresh-narration with an existing production manifest')
+    for f in fragments:
         d = json.load(open(f, encoding='utf-8'))
         if os.path.basename(f) == '_figures.json':
             figures, figures_from = d['figures'], d.get('figuresFrom', '')
@@ -129,15 +179,17 @@ def main():
             if sid in skip:
                 continue
             sounds[sid] = e
+    narration(sounds, o.out)
     bad = faults(sounds, o.out)
     if bad:
         print('\n'.join(bad), file=sys.stderr)
         sys.exit(1)
-    unmeasured = measure_rise(sounds, o.out, o.tidewater)
+    unmeasured = [] if o.refresh_narration else measure_rise(
+        {k: v for k, v in sounds.items() if v['class'] != 'voice'}, o.out, o.tidewater)
     if unmeasured:
         print('rise not measured (give --tidewater=<its audio folder> for the sounds played in place): ' + ', '.join(unmeasured), file=sys.stderr)
         sys.exit(1)
-    man = {'version': 1, 'sampleRate': 48000, 'figures': figures, 'figuresFrom': figures_from, 'held': {s: o.skip_why for s in skip}, 'sounds': dict(sorted(sounds.items()))}
+    man = {'version': 1, 'sampleRate': 48000, 'figures': figures, 'figuresFrom': figures_from, 'held': held, 'sounds': dict(sorted(sounds.items()))}
     with open(os.path.join(o.out, 'manifest.json'), 'w', encoding='utf-8') as fh:
         json.dump(man, fh, indent=1, ensure_ascii=False)
         fh.write('\n')
@@ -166,7 +218,7 @@ def main():
     for (group, cls, line), ids in sorted(groups.items()):
         L.append(f'- **{names.get(group, group)}**, {cls} ({len(ids)} sound{"s" if len(ids) > 1 else ""}): {line}')
     L += ['', '- **Music**: original, composed and synthesised for this game. Not generated by a music model; quotes nothing.',
-          narration_line(sounds),
+          '- **Narration** is on by default. David reads all six lines, generated locally with VoxCPM2 (Ultimate, rank 64, step 60, ref_02, CFG 1.5, 60 diffusion steps). Public redistribution rights are unverified.',
           '- **Water, wind, wood and stone**: Tidewater\'s own field recordings from Freesound, all Creative Commons 0, by the recordists named below.', '']
     held = man['held']
     if held:

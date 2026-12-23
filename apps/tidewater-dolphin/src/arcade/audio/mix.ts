@@ -56,48 +56,32 @@ export const MIX = {
   meadow: -33, flutter_: -45, land: -46, breeze: -33,
   // ---- under water (under): what the dolphin's own world adds to Tidewater's reef bed
   bubbles: -27, deep: -33, temple: -35, clicks: -34, whistle: -31, drops: -25, stone: -27,
-  // ---- the voice (voice bus; off)
-  // -17 since 2026-12-22 (it was -20 for the two earlier narrators). This narrator's voice sits low: about two
-  // thirds of its energy is under 300 Hz (a third, for the earlier two), so at equal loudness the band that carries
-  // speech (300 Hz to 4 kHz) is 2.8 to 3.0 dB weaker than theirs was. Measured in the game's real output at -20: while
-  // words were being said the line stood 7.4, 7.1, 4.5 and 7.5 dB over everything else (start, offer, peak, way home)
-  // where the first narrator had stood 13.7, 7.9 and 8.6 on the first three, and at the peak, the busiest moment of an
-  // outing, it was under 3 dB over for 40 % of its speaking time. Three dB puts its speech band where theirs was.
+  // Narration bus target before host volume and trim. The Opus masters stay at their original loudness.
   line: -17,
 } as const;
 
 /** how far the butterfly's wings must sit under the grass it flies through, dB (a tested rule) */
 export const WINGS_UNDER_GRASS_DB = 8;
 
-/**
- * The player's sound settings, kept with their progress in `progress.section('sound')`: the section
- * and the key names are the ones prompt 07's gear sheet already binds (`ui/logic/gear.ts`,
- * SOUND_DEFAULTS: master, music, effects, quieter, pteranodonVoice). 07's sheet has one row for
- * "the bay, the engines, your own moves": while `world` is absent from the section it follows
- * `effects`, so that row works as labelled. `world`, `voice` and `voiceOn` are the rows asked of
- * 07 in REQUESTS.md (2026-12-20); they work the moment they are written.
- */
-/**
- * The narrator. ONE voice reads every line (Lekan, 2026-12-22): there is no choice of narrator, and the only
- * narration settings a player has are on or off (`voiceOn`) and its level (`voice`). A `narrator` key that a build
- * of 2026-12-20 to 22 wrote into a save is left where it is and is not read. The sets that were once selectable
- * are in archive/narrators/ and the game loads none of them.
- */
-export const NARRATOR = { id: 'david', name: 'David' } as const;
+export const NARRATOR = { id: 'voxcpm2', name: 'David', voiceId: 'voxcpm2-r64-step60-ref02' } as const;
 
+/**
+ * The only narration control is voiceOn. Keep positive legacy levels and ignore any saved narrator ID.
+ * While world is absent it follows effects (07 presents them as a single control).
+ */
 export interface AudioSettings {
   /** everything (on top of the host's own volume and mute) */
   master: number;
   music: number; effects: number; world: number; voice: number;
   /** one switch that tames engines, wind and music and leaves the moves' confirmations alone */
   quieter: boolean;
-  /** narration: spoken lines. Off unless the player turns it on */
+  /** narration: spoken lines. On unless explicitly disabled */
   voiceOn: boolean;
   /** the pteranodon's voice is unknown; the game's guess at it is OFF unless the player turns it on (Lekan, 2026-12-20) */
   pteranodonVoice: boolean;
 }
 
-export const DEFAULT_SETTINGS: AudioSettings = { master: 1, music: 0.8, effects: 1, world: 1, voice: 1, quieter: false, voiceOn: false, pteranodonVoice: false };
+export const DEFAULT_SETTINGS: AudioSettings = { master: 1, music: 0.8, effects: 1, world: 1, voice: 1, quieter: false, voiceOn: true, pteranodonVoice: false };
 
 /** what "quieter" takes off, dB */
 export const QUIETER = { engineDb: -8, musicDb: -6, windDb: -4, waterDb: -5 } as const;

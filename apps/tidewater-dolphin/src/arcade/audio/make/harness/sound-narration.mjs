@@ -3,7 +3,7 @@
 // tools/playtest/policies/. It needs 02 The Current's outing beside it, cur-outing.mjs, which it plays unchanged.
 // On a build with one narrator it takes the place of 09's lab-naturalist, which looks for a second set and SKIPs.)
 //
-// The play is 02's whole outing by body, with 06's probe and narration on for the visit: ?soundProbe&soundVoice.
+// The play is 02's whole outing by body, with 06's probe and narration on by default: ?soundProbe.
 // Read from the engine's own voice state at every sampled frame (`audio.voice`: how many lines it has begun, the
 // clip of the last, and how many cues it had no clip for) and from the bus:
 //   - each moment a line is for, as the bus shows it (outing:start, the first event:offer, outing:peak,
@@ -57,7 +57,7 @@ export default !outing ? skip : {
   ...outing,
   name: 'sound-narration',
   describe: `${outing.describe} With narration on: is each line read at its moment by the build's one narrator, and is nothing else spoken?`,
-  flags: [typeof outing.flags === 'string' ? outing.flags : '', 'soundProbe', 'soundVoice'].filter(Boolean).join('&'),
+  flags: [typeof outing.flags === 'string' ? outing.flags : '', 'soundProbe'].filter(Boolean).join('&'),
   state: [...new Set([...(outing.state ?? []), 'audio'])],
   requires: ['sound-running', 'outing-finished'],
   score(x) {
@@ -67,7 +67,7 @@ export default !outing ? skip : {
     const a = A.s.arcade.audio, v = a.voice;
     if (!v || typeof v.narrator !== 'string') return { ...own, verdict: 'SKIP: the engine\'s state names no narrator (a build of 06 before 2026-12-22): nothing to judge, and not a pass' };
     const can = a.narration && Array.isArray(a.narration.narrators) ? a.narration.narrators : [];
-    if (can.length !== 1 || can[0] !== v.narrator) return { ...own, narrators: can.join(', ') || 'none', verdict: `FAIL: the build should speak with one narrator and says: ${can.join(', ') || 'none'} (its voice part names ${v.narrator})` };
+    if (v.narrator !== 'voxcpm2' || v.files !== 6 || !v.on || can.length !== 1 || can[0] !== v.narrator) return { ...own, narrators: can.join(', ') || 'none', verdict: `FAIL: the build should speak with one narrator and says: ${can.join(', ') || 'none'} (its voice part names ${v.narrator})` };
     const prefix = `voice.${v.narrator}.`;
     const readings = linesRead(x.samples);
     const ev = x.events.filter((e) => !e.early), cues = [];

@@ -1,0 +1,311 @@
+{
+ "about": "ElevenLabs David - Raspy and Soft. Production entries at ef005dc5, superseded on 2026-12-23. Historical paths relative to public/audio/arcade.",
+ "sounds": {
+  "voice.david.flat": {
+   "author": "ElevenLabs (synthetic voice \"David - Raspy and Soft\")",
+   "bus": "voice",
+   "bytes": 26977,
+   "class": "voice",
+   "duration": 3.1718,
+   "file": "voice/david/flat.ogg",
+   "group": "voice",
+   "licence": "ElevenLabs output under the account's terms; the voice was chosen by Lekan (2026-12-22). The Free plan asks for attribution: elevenlabs.io. Whether the account's plan covers a public release is to be settled with the service's terms before one.",
+   "lufs": -22.98,
+   "made": "ElevenLabs text to speech (2026-12-22T02:43:48Z) with the cue's direction (pause marks, and the sentences imagined before and after the line, which are never spoken; the settings are in this record), then make/generated.py --narrator --sole: high-passed at 70 Hz, trimmed, levelled",
+   "meta": {
+    "headCutDb": -55.4,
+    "heardAs": "The sea laughed. So can you.",
+    "imaginedAfter": " he said, almost deadpan, with the smallest smile.",
+    "imaginedBefore": "For a minute neither of them had spoken. They watched the water together.",
+    "model": "eleven_multilingual_v2",
+    "secondsCutAtTheTail": 0.25,
+    "seed": 20261220,
+    "sent": "The sea laughed. <break time=\"0.5s\" /> So can you.",
+    "settings": {
+     "similarity_boost": 0.75,
+     "speed": 0.94,
+     "stability": 0.42,
+     "style": 0.18,
+     "use_speaker_boost": true
+    },
+    "tailCutDb": -34.2,
+    "take": "take1",
+    "takeSha256": "bc06f91264d78ffe85882bcb5f29a3c97dc38076347a365e66e275835d5f1ad8",
+    "text": "The sea laughed. So can you.",
+    "voice": "David",
+    "voiceId": "WdZjiN0nNcik2LBjOHiv",
+    "voiceKind": "library",
+    "voiceName": "David - Raspy and Soft",
+    "wordsMatch": 1
+   },
+   "origin": "generated",
+   "peak": -12.73,
+   "says": "Spoken: \"The sea laughed. So can you.\"",
+   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"David - Raspy and Soft\" (WdZjiN0nNcik2LBjOHiv): a voice shared in the service's Voice Library by one of its users, not one of the service's own stock voices. Generated 2026-12-22. The account's plan: not recorded with the take; Free when read on 2026-12-22.",
+   "url": "https://elevenlabs.io",
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
+   "rise": [
+    [
+     0.0124,
+     0.0488,
+     0.053
+    ]
+   ]
+  },
+  "voice.david.glide": {
+   "author": "ElevenLabs (synthetic voice \"David - Raspy and Soft\")",
+   "bus": "voice",
+   "bytes": 39051,
+   "class": "voice",
+   "duration": 4.8325,
+   "file": "voice/david/glide.ogg",
+   "group": "voice",
+   "licence": "ElevenLabs output under the account's terms; the voice was chosen by Lekan (2026-12-22). The Free plan asks for attribution: elevenlabs.io. Whether the account's plan covers a public release is to be settled with the service's terms before one.",
+   "lufs": -23.0,
+   "made": "ElevenLabs text to speech (2026-12-22T02:43:49Z) with the cue's direction (pause marks, and the sentences imagined before and after the line, which are never spoken; the settings are in this record), then make/generated.py --narrator --sole: high-passed at 70 Hz, trimmed, levelled",
+   "meta": {
+    "headCutDb": -52.9,
+    "heardAs": "Home is this way. Let the bay carry you.",
+    "imaginedAfter": " he said gently, and then left the sea to itself.",
+    "imaginedBefore": "For a minute neither of them had spoken. They watched the water together.",
+    "model": "eleven_multilingual_v2",
+    "secondsCutAtTheTail": 0.18,
+    "seed": 20261220,
+    "sent": "Home is this way. <break time=\"0.45s\" /> Let the bay carry you.",
+    "settings": {
+     "similarity_boost": 0.75,
+     "speed": 0.94,
+     "stability": 0.42,
+     "style": 0.18,
+     "use_speaker_boost": true
+    },
+    "tailCutDb": -45.2,
+    "take": "take1",
+    "takeSha256": "f8579f89caea2309d9afaa27c36871958e73eaca6d4cd9eb7f6d49ae383b27be",
+    "text": "Home is this way. Let the bay carry you.",
+    "voice": "David",
+    "voiceId": "WdZjiN0nNcik2LBjOHiv",
+    "voiceKind": "library",
+    "voiceName": "David - Raspy and Soft",
+    "wordsMatch": 1
+   },
+   "origin": "generated",
+   "peak": -9.53,
+   "says": "Spoken: \"Home is this way. Let the bay carry you.\"",
+   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"David - Raspy and Soft\" (WdZjiN0nNcik2LBjOHiv): a voice shared in the service's Voice Library by one of its users, not one of the service's own stock voices. Generated 2026-12-22. The account's plan: not recorded with the take; Free when read on 2026-12-22.",
+   "url": "https://elevenlabs.io",
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
+   "rise": [
+    [
+     0.0131,
+     0.0715,
+     0.0961
+    ]
+   ]
+  },
+  "voice.david.offer": {
+   "author": "ElevenLabs (synthetic voice \"David - Raspy and Soft\")",
+   "bus": "voice",
+   "bytes": 21062,
+   "class": "voice",
+   "duration": 2.1775,
+   "file": "voice/david/offer.ogg",
+   "group": "voice",
+   "licence": "ElevenLabs output under the account's terms; the voice was chosen by Lekan (2026-12-22). The Free plan asks for attribution: elevenlabs.io. Whether the account's plan covers a public release is to be settled with the service's terms before one.",
+   "lufs": -23.0,
+   "made": "ElevenLabs text to speech (2026-12-22T02:43:44Z) with the cue's direction (pause marks, and the sentences imagined before and after the line, which are never spoken; the settings are in this record), then make/generated.py --narrator --sole: high-passed at 70 Hz, trimmed, levelled",
+   "meta": {
+    "headCutDb": -32.5,
+    "heardAs": "There is a line of light ahead.",
+    "imaginedAfter": " he said, more quietly, as if he had only just made out what it was.",
+    "imaginedBefore": "For a minute neither of them had spoken. They watched the water together.",
+    "model": "eleven_multilingual_v2",
+    "secondsCutAtTheTail": 0.63,
+    "seed": 20261220,
+    "sent": "There is a line of light ahead.",
+    "settings": {
+     "similarity_boost": 0.75,
+     "speed": 0.94,
+     "stability": 0.42,
+     "style": 0.18,
+     "use_speaker_boost": true
+    },
+    "tailCutDb": -34.9,
+    "take": "take1",
+    "takeSha256": "7aa6c34cbd4805cea08ac728100c5a557dcc649747ae826eabcf25f9e3b8003c",
+    "text": "There is a line of light ahead.",
+    "voice": "David",
+    "voiceId": "WdZjiN0nNcik2LBjOHiv",
+    "voiceKind": "library",
+    "voiceName": "David - Raspy and Soft",
+    "wordsMatch": 1
+   },
+   "origin": "generated",
+   "peak": -10.0,
+   "says": "Spoken: \"There is a line of light ahead.\"",
+   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"David - Raspy and Soft\" (WdZjiN0nNcik2LBjOHiv): a voice shared in the service's Voice Library by one of its users, not one of the service's own stock voices. Generated 2026-12-22. The account's plan: not recorded with the take; Free when read on 2026-12-22.",
+   "url": "https://elevenlabs.io",
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
+   "rise": [
+    [
+     0.0064,
+     0.035,
+     0.0547
+    ]
+   ]
+  },
+  "voice.david.peak": {
+   "author": "ElevenLabs (synthetic voice \"David - Raspy and Soft\")",
+   "bus": "voice",
+   "bytes": 25926,
+   "class": "voice",
+   "duration": 3.0849,
+   "file": "voice/david/peak.ogg",
+   "group": "voice",
+   "licence": "ElevenLabs output under the account's terms; the voice was chosen by Lekan (2026-12-22). The Free plan asks for attribution: elevenlabs.io. Whether the account's plan covers a public release is to be settled with the service's terms before one.",
+   "lufs": -23.03,
+   "made": "ElevenLabs text to speech (2026-12-22T02:43:45Z) with the cue's direction (pause marks, and the sentences imagined before and after the line, which are never spoken; the settings are in this record), then make/generated.py --narrator --sole: high-passed at 70 Hz, trimmed, levelled",
+   "meta": {
+    "headCutDb": -48.8,
+    "heardAs": "The water is with you. Take it.",
+    "imaginedAfter": " he said, the last two words almost in confidence.",
+    "imaginedBefore": "For a minute neither of them had spoken. They watched the water together.",
+    "model": "eleven_multilingual_v2",
+    "secondsCutAtTheTail": 0.21,
+    "seed": 20261220,
+    "sent": "The water is with you. <break time=\"0.35s\" /> Take it.",
+    "settings": {
+     "similarity_boost": 0.75,
+     "speed": 0.94,
+     "stability": 0.42,
+     "style": 0.18,
+     "use_speaker_boost": true
+    },
+    "tailCutDb": -36.8,
+    "take": "take1",
+    "takeSha256": "410c3d577a977cde7d887463fca86b08a40247740de6cd10c704663a815d879a",
+    "text": "The water is with you. Take it.",
+    "voice": "David",
+    "voiceId": "WdZjiN0nNcik2LBjOHiv",
+    "voiceKind": "library",
+    "voiceName": "David - Raspy and Soft",
+    "wordsMatch": 1
+   },
+   "origin": "generated",
+   "peak": -9.42,
+   "says": "Spoken: \"The water is with you. Take it.\"",
+   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"David - Raspy and Soft\" (WdZjiN0nNcik2LBjOHiv): a voice shared in the service's Voice Library by one of its users, not one of the service's own stock voices. Generated 2026-12-22. The account's plan: not recorded with the take; Free when read on 2026-12-22.",
+   "url": "https://elevenlabs.io",
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
+   "rise": [
+    [
+     0.0095,
+     0.035,
+     0.0437
+    ]
+   ]
+  },
+  "voice.david.start": {
+   "author": "ElevenLabs (synthetic voice \"David - Raspy and Soft\")",
+   "bus": "voice",
+   "bytes": 15638,
+   "class": "voice",
+   "duration": 1.7689,
+   "file": "voice/david/start.ogg",
+   "group": "voice",
+   "licence": "ElevenLabs output under the account's terms; the voice was chosen by Lekan (2026-12-22). The Free plan asks for attribution: elevenlabs.io. Whether the account's plan covers a public release is to be settled with the service's terms before one.",
+   "lufs": -23.05,
+   "made": "ElevenLabs text to speech (2026-12-22T02:43:22Z) with the cue's direction (pause marks, and the sentences imagined before and after the line, which are never spoken; the settings are in this record), then make/generated.py --narrator --sole: high-passed at 70 Hz, trimmed, levelled",
+   "meta": {
+    "headCutDb": -48.8,
+    "heardAs": "The current is waiting.",
+    "imaginedAfter": " he said quietly, as if the two of them had been watching it for some time.",
+    "imaginedBefore": "For a minute neither of them had spoken. They watched the water together.",
+    "model": "eleven_multilingual_v2",
+    "secondsCutAtTheTail": 0.45,
+    "seed": 20261220,
+    "sent": "The current is waiting.",
+    "settings": {
+     "similarity_boost": 0.75,
+     "speed": 0.94,
+     "stability": 0.42,
+     "style": 0.18,
+     "use_speaker_boost": true
+    },
+    "tailCutDb": -41.9,
+    "take": "take1",
+    "takeSha256": "4604d5d02bedcc760581c600562bd5027b84b22a73fe9315ee2be75c04505259",
+    "text": "The current is waiting.",
+    "voice": "David",
+    "voiceId": "WdZjiN0nNcik2LBjOHiv",
+    "voiceKind": "library",
+    "voiceName": "David - Raspy and Soft",
+    "wordsMatch": 1
+   },
+   "origin": "generated",
+   "peak": -9.92,
+   "says": "Spoken: \"The current is waiting.\"",
+   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"David - Raspy and Soft\" (WdZjiN0nNcik2LBjOHiv): a voice shared in the service's Voice Library by one of its users, not one of the service's own stock voices. Generated 2026-12-22. The account's plan: not recorded with the take; Free when read on 2026-12-22.",
+   "url": "https://elevenlabs.io",
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
+   "rise": [
+    [
+     0.0096,
+     0.0455,
+     0.0459
+    ]
+   ]
+  },
+  "voice.david.swell": {
+   "author": "ElevenLabs (synthetic voice \"David - Raspy and Soft\")",
+   "bus": "voice",
+   "bytes": 28808,
+   "class": "voice",
+   "duration": 3.4543,
+   "file": "voice/david/swell.ogg",
+   "group": "voice",
+   "licence": "ElevenLabs output under the account's terms; the voice was chosen by Lekan (2026-12-22). The Free plan asks for attribution: elevenlabs.io. Whether the account's plan covers a public release is to be settled with the service's terms before one.",
+   "lufs": -23.06,
+   "made": "ElevenLabs text to speech (2026-12-22T02:43:47Z) with the cue's direction (pause marks, and the sentences imagined before and after the line, which are never spoken; the settings are in this record), then make/generated.py --narrator --sole: high-passed at 70 Hz, trimmed, levelled",
+   "meta": {
+    "headCutDb": -38.9,
+    "heardAs": "The swell is still there, if you want it.",
+    "imaginedAfter": " he added easily, leaving it entirely to the swimmer.",
+    "imaginedBefore": "For a minute neither of them had spoken. They watched the water together.",
+    "model": "eleven_multilingual_v2",
+    "secondsCutAtTheTail": 0.65,
+    "seed": 20261220,
+    "sent": "The swell is still there, if you want it.",
+    "settings": {
+     "similarity_boost": 0.75,
+     "speed": 0.94,
+     "stability": 0.42,
+     "style": 0.18,
+     "use_speaker_boost": true
+    },
+    "tailCutDb": -30.3,
+    "take": "take1",
+    "takeSha256": "2768be689254e61c17fca49a15f837dc569454facb326721ad7a7876696cce14",
+    "text": "The swell is still there, if you want it.",
+    "voice": "David",
+    "voiceId": "WdZjiN0nNcik2LBjOHiv",
+    "voiceKind": "library",
+    "voiceName": "David - Raspy and Soft",
+    "wordsMatch": 1
+   },
+   "origin": "generated",
+   "peak": -11.62,
+   "says": "Spoken: \"The swell is still there, if you want it.\"",
+   "source": "ElevenLabs text to speech, model eleven_multilingual_v2, voice \"David - Raspy and Soft\" (WdZjiN0nNcik2LBjOHiv): a voice shared in the service's Voice Library by one of its users, not one of the service's own stock voices. Generated 2026-12-22. The account's plan: not recorded with the take; Free when read on 2026-12-22.",
+   "url": "https://elevenlabs.io",
+   "when": "narration, which is off unless the player turns it on: see parts/voice.ts LINES",
+   "rise": [
+    [
+     0.0069,
+     0.0355,
+     0.0459
+    ]
+   ]
+  }
+ }
+}

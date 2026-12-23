@@ -1,4 +1,16 @@
-# Archived narrator sets (not in the game)
+# Narration masters and historical sets
+
+**2026-12-23 · David**. The six VoxCPM2 masters in `voxcpm2/` are authoritative again.
+The manifest builder verifies each original Git blob before copying it unchanged to the public bank.
+The game serves only those copies. The archive stays outside the distribution. The public name is David,
+the set ID is `voxcpm2` and the voice ID is `voxcpm2-r64-step60-ref02`. Check rights before redistribution.
+
+The superseded ElevenLabs David from `ef005dc5` is preserved in `elevenlabs-david/`.
+Its original manifest records are in `elevenlabs-david.json`. The earlier eighteen entries in
+`records.json` remain untouched. See section 18 of the Sound notes for the superseding decision and evidence.
+
+## Historical note from 2026-12-22, superseded
+
 
 On 2026-12-22 Lekan decided that one voice reads all of the game's narration and that a player has no choice of
 narrator. The three sets that were selectable between 2026-12-20 and 2026-12-22 were moved here from

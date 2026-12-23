@@ -1,0 +1,215 @@
+#!/usr/bin/env node
+// From a combined checkout, with 09's lab, 02 and 07. Each case runs in a clean page.
+// node apps/tidewater-dolphin/src/arcade/audio/make/harness/narration-startup.mjs --url=http://127.0.0.1:5206 --out=<new folder>
+// The first cases use the actual Today controls. The fault cases explicitly inject bus events.
+import { resolve, join } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+
+const arg = (name) => process.argv.find((s) => s.startsWith('--' + name + '='))?.split('=')[1];
+const out = arg('out'), url = arg('url');
+if (!out || !url) throw new Error('Give --url and --out');
+mkdirSync(out);
+const { launch } = await import(resolve('tools/playtest/lib/browser.mjs'));
+const { browser, context } = await launch({ label: '06 David cold start, delays, cancellation and failures', slot: 'play' });
+const checks = [];
+const check = (label, pass, detail) => {
+  checks.push({ label, pass: !!pass, detail });
+  console.log(pass ? 'ok' : 'FAIL', label);
+};
+const start = 'voice.voxcpm2.start';
+const cases = arg('cases')?.split(',') ?? ['normal', 'fresh', 'manifest', 'decode', 'failures', 'cancel'];
+const blobs = {
+  start: '71a29ca88cf821651c377a8dedbadcb2f7d61d55', offer: 'c95b688285e563079db3c91c89f98c8614215ba3',
+  peak: '9200eea05427bf9fd6d918eac9dcbe160786b60b', swell: '239ccf59114f200a5cd2c1f72edf00050e9c1f22',
+  flat: '6ae6a57dcbbe1267fb40dbe67c71c2a4b8786b69', glide: '2c96a5c307efb39621e5ba3158c244706ec7f40c',
+};
+try {
+  for (const scenario of cases) {
+    const page = await context.newPage();
+    const warnings = [], errors = [], requests = [], voices = {};
+    let release;
+    const gate = new Promise((yes) => { release = yes; });
+    const state = () => page.evaluate(() => {
+      const app = window.__ARCADE, d = app.audio.driver, a = app.state(['audio']).audio;
+      return { voice: a.voice, on: a.narration.on, phase: a.phase, faults: a.faults, own: a.own,
+        attached: app.kernel.sound.attached, host: !!d && d.core.ctx === window.__app.audio.ctx,
+        running: d?.core.ctx.state, master: d?.core.master.gain.value, sources: d?.core.census.sources,
+        played: d?.heard.filter((h) => h.id.startsWith('voice.')), events: app.kernel.bus.recent(256).filter((e) => e.type === 'outing:start') };
+    });
+    const emit = (type, data = {}) => page.evaluate(([t, v]) => window.__ARCADE.kernel.bus.emit(t, v), [type, data]);
+    const wait = (f, timeout = 12000) => page.waitForFunction(f, null, { timeout });
+    const launchSwim = async () => {
+      const shell = page.locator('.ba-shell .apv');
+      // The director makes the first implicit outing a Dip. Choose the duration explicitly
+      // to recompose it via Glass, just as a player does. The fresh noSave case takes one click.
+      if (scenario === 'normal') {
+        await shell.locator('[role=radio]', { hasText: /^Voyage/ }).first().click();
+        await wait(() => window.__GLASS.approved.plan.length === 'voyage');
+      }
+      if (await page.evaluate(() => window.__GLASS.approved.plan.length !== 'swim')) {
+        await shell.locator('[role=radio]', { hasText: /^Swim/ }).first().click();
+      }
+      await wait(() => window.__GLASS.approved.plan.length === 'swim');
+      await shell.locator('[data-primary]').first().click();
+    };
+    try {
+      page.on('pageerror', (e) => errors.push(String(e)));
+      page.on('console', (m) => { if (/arcade audio/.test(m.text())) warnings.push(m.text()); });
+      page.on('request', (r) => { if (/\/voice\/|\/archive\/narrators/.test(r.url())) requests.push(new URL(r.url()).pathname); });
+      page.on('response', async (r) => {
+        if (!r.url().includes('/voice/')) return;
+        try {
+          const data = await r.body();
+          voices[new URL(r.url()).pathname] = createHash('sha1').update(`blob ${data.length}\0`).update(data).digest('hex');
+        } catch (err) { errors.push(String(err)); }
+      });
+      await page.addInitScript(() => {
+        const startNode = AudioBufferSourceNode.prototype.start;
+        const drivers = new Set();
+        window.spoken = [];
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          const d = window.__ARCADE?.audio?.driver;
+          if (d) {
+            drivers.add(d);
+            const id = Object.keys(d.bank.manifest.sounds).find((id) => id.startsWith('voice.') && d.bank.get(id) === this.buffer);
+            if (id) {
+              const row = { id, when: args[0], drivers: drivers.size, file: d.bank.entry(id).file, host: this.context === window.__app.audio.ctx };
+              window.spoken.push(row);
+              this.addEventListener('ended', () => { row.end = this.context.currentTime; }, { once: true });
+            }
+          }
+          return startNode.apply(this, args);
+        };
+      });
+      if (scenario === 'manifest' || scenario === 'cancel') {
+        await page.route('**/audio/arcade/manifest.json', async (route) => { await gate; await route.continue(); });
+      }
+      if (scenario === 'decode') {
+        // Suspend the completion of only the selected opening's native decode.
+        await page.addInitScript(() => {
+          const decode = BaseAudioContext.prototype.decodeAudioData;
+          const gate = new Promise((resolve) => { window.releaseStart = resolve; });
+          BaseAudioContext.prototype.decodeAudioData = function (data, success, failure) {
+            if (data.byteLength !== 14957) return decode.call(this, data, success, failure);
+            window.heldStart = true;
+            return decode.call(this, data).then(async (buffer) => { await gate; success?.(buffer); return buffer; }, failure);
+          };
+        });
+      }
+      if (scenario === 'failures') {
+        await page.route('**/voxcpm2/start.ogg', (r) => r.fulfill({ status: 404, body: '' }));
+        await page.route('**/voxcpm2/offer.ogg', (r) => r.fulfill({ status: 200, contentType: 'audio/ogg', body: 'not an audio recording' }));
+      }
+      await page.goto(scenario === 'normal' ? url : scenario === 'fresh' ? url + '/?noSave&length=swim&today=1' : url + '/?noSave&noCamera&today=1', { waitUntil: 'domcontentloaded' });
+      await wait(() => window.__ARCADE?.audio && document.querySelector('.tw-start.is-on'), 150000);
+      const before = await state();
+      check(scenario + ' discovered, default on, waiting for click', before.attached && before.on && before.phase === 'waiting', before);
+      await wait(() => window.__GLASS?.approved?.isOpen, 30000);
+      if (scenario === 'normal') await page.screenshot({ path: join(out, 'today.jpg') });
+      // Glass hides the vendor overlay. Real pointerdown anywhere wakes the host.
+      // For a fresh normal player the launch button itself can be that first press.
+      if (!['normal', 'fresh'].includes(scenario)) await page.mouse.click(10, 10);
+      if (scenario === 'cancel') {
+        await emit('outing:start', { length: 'swim' });
+        await emit('outing:end');
+        release();
+        await wait(() => window.__ARCADE.audio.driver?.parts.voice.state().files === 6);
+        await page.waitForTimeout(900);
+        const stopped = await state();
+        check('injected end before driver cancels the opening', stopped.voice.said === 0 && !stopped.voice.missed, stopped);
+      } else if (scenario === 'failures') {
+        await wait(() => window.__ARCADE.audio.driver?.bank.unavailable('voice.voxcpm2.start') && window.__ARCADE.audio.driver.bank.unavailable('voice.voxcpm2.offer') && window.__ARCADE.audio.driver.parts.voice.state().files === 4);
+        await emit('outing:start', { length: 'swim' });
+        await emit('event:offer', { event: 'narrows' });
+        await emit('outing:peak');
+        await page.waitForTimeout(450);
+        const failed = await state();
+        check('injected 404 and failed decode miss exactly two cues, peak works immediately', failed.voice.missed === 2 && failed.voice.said === 1 && failed.voice.last === 'voice.voxcpm2.peak' && ['start', 'offer'].every((cue) => warnings.some((s) => s.includes('voice.voxcpm2.' + cue) && s.includes('could not be loaded'))), { failed, warnings });
+        await page.evaluate(() => window.__app.audio.setMuted(true));
+        await page.waitForTimeout(400);
+        const muted = await state();
+        await page.evaluate(() => window.__app.audio.setMuted(false));
+        await page.waitForTimeout(500);
+        const restored = await state();
+        check('master mute during speech, restored without duplicate', muted.voice.speaking && muted.master < 0.01 && restored.master > 0.1 && restored.voice.said === 1, { muted, restored });
+      } else {
+        if (scenario === 'decode') await wait(() => window.heldStart && window.__ARCADE.audio.driver?.parts.voice.state().files === 5);
+        await launchSwim();
+        if (scenario === 'manifest' || scenario === 'decode') {
+          await page.waitForTimeout(700);
+          const delayed = await state();
+          check(scenario + ' delayed while actual outing begins', delayed.events.length === 1 && (scenario === 'manifest' ? delayed.phase === 'loading' : delayed.voice.said === 0 && delayed.voice.files === 5), delayed);
+          release();
+          if (scenario === 'decode') await page.evaluate(() => window.releaseStart());
+        }
+        await wait(() => window.__ARCADE.audio.driver?.parts.voice.said === 1);
+        if (scenario === 'decode') {
+          await page.waitForTimeout(350);
+          // Simulate the sheet contract mid-utterance. The sheet itself is tested by narration-sheet.mjs.
+          await page.evaluate(() => {
+            const a = window.__ARCADE;
+            for (const value of [false, true]) {
+              a.progress.data.sections.sound.voiceOn = value;
+              a.kernel.bus.emit('settings:change', { area: 'sound', key: 'voiceOn', value });
+            }
+          });
+          await page.waitForTimeout(240);
+          const off = await state();
+          check('rapid injected off/on ends original source promptly', off.voice.on && !off.voice.speaking && off.voice.said === 1, off);
+          const since = off.played[0].t;
+          await page.waitForFunction((then) => window.__ARCADE.audio.driver.t - then > 25.25, since, { timeout: 65000 });
+          await emit('event:offer', { event: 'narrows' });
+          const next = await state();
+          check('subsequent injected offer, after real cooldown', next.voice.said === 2 && next.voice.last === 'voice.voxcpm2.offer', next);
+        } else {
+          await page.waitForTimeout(2600);
+        }
+        const snapshot = await state();
+        const shots = await page.evaluate(() => window.spoken);
+        check(scenario + ' one opening on the normal host, all six decoded', snapshot.host && !snapshot.own && snapshot.running === 'running' && snapshot.voice.files === 6 && !snapshot.voice.missed && shots.filter((r) => r.id === start).length === 1 && shots[0].end && shots[0].drivers === 1 && snapshot.played[0]?.by === 'outing:start', { snapshot, shots });
+        if (scenario === 'fresh') {
+          await page.evaluate(() => { window.firstDriver = window.__ARCADE.audio.driver; });
+          for (const id of ['pteranodon', 'rowboat', 'm33', 'dolphin']) {
+            await page.evaluate((next) => {
+              const f = window.__ARCADE.fleet;
+              if (f.active) f.leave(true);
+              if (next !== 'dolphin') f.board(next);
+            }, id);
+            await page.waitForTimeout(1800);
+            const body = await page.evaluate(() => {
+              const a = window.__ARCADE;
+              return { id: a.fleet.active?.id ?? 'dolphin', sameDriver: window.firstDriver === a.audio.driver,
+                craft: a.kernel.bus.recent(150).filter((e) => e.type.startsWith('craft:')).slice(-2) };
+            });
+            const sound = await state();
+            check('controlled fleet switch to ' + id, body.id === id && body.sameDriver && sound.host && sound.running === 'running' && !sound.faults && sound.voice.said === 1 && sound.sources > 0, { body, sound });
+          }
+        }
+        if (scenario === 'normal') {
+          await page.keyboard.press('Escape');
+          await wait(() => window.__GLASS.approved.isOpen);
+          await page.waitForTimeout(800);
+          const hold = await page.evaluate(() => window.__ARCADE.audio.driver.core.bus.world.gain.value);
+          await page.keyboard.press('Escape');
+          await wait(() => !window.__GLASS.approved.isOpen);
+          await page.waitForTimeout(1800);
+          const resumed = await page.evaluate(() => window.__ARCADE.audio.driver.core.bus.world.gain.value);
+          check('ordinary Escape pause and resume preserve the driver without a new opening', hold < 0.05 && resumed > 0.5 && (await state()).voice.said === 1, { hold, resumed });
+        }
+      }
+      const final = await state();
+      const exact = Object.entries(blobs).every(([cue, hash]) =>
+        (scenario === 'failures' && ['start', 'offer'].includes(cue)) || voices['/audio/arcade/voice/voxcpm2/' + cue + '.ogg'] === hash);
+      check(scenario + ' exact network set, no driver faults', exact && requests.length === 6 && new Set(requests).size === 6 && requests.every((p) => /^\/audio\/arcade\/voice\/voxcpm2\/(start|offer|swell|peak|flat|glide)\.ogg$/.test(p)) && !errors.length && final.faults === 0, { requests, voices, errors });
+    } catch (err) {
+      check(scenario, false, { error: String(err), errors, warnings, requests, state: await state().catch(() => null) });
+      await page.screenshot({ path: join(out, scenario + '-error.jpg'), timeout: 5000 }).catch(() => {});
+    } finally {
+      release();
+      await page.close();
+      writeFileSync(join(out, 'result.json'), JSON.stringify(checks, null, 2));
+    }
+  }
+} finally { await browser.close(); }
+if (checks.some((c) => !c.pass)) process.exitCode = 1;

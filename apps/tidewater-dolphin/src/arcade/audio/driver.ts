@@ -20,7 +20,7 @@ import { Progress } from './parts/progress';
 import { Rowing } from './parts/rowing';
 import { Seaplane } from './parts/seaplane';
 import { Underwater } from './parts/underwater';
-import { narrationIn, Voice } from './parts/voice';
+import { narrationIn, Voice, VoiceCues } from './parts/voice';
 
 /** the craft the player is aboard: what it says of itself, where it is, how it moves */
 export interface CraftNow { id: string; kind: string; t: Record<string, unknown>; pos: Vec3; vel: Vec3 }
@@ -41,6 +41,7 @@ export interface Deps {
   rnd: () => number;
   /** seconds on the driver's own clock (advances with frame()) */
   now: () => number;
+  nowMs: () => number;
   /** play a file once (graph/core Shots.play), and note how late it started after the event that asked for it */
   play: (id: string, o: ShotOpts) => Shot | null;
 }
@@ -75,11 +76,11 @@ export class ArcadeAudio {
   /** events that arrived and that no part answers and no reason covers (SILENT below): a new event from another owner */
   readonly unknown = new Map<string, number>();
 
-  constructor(ctx: BaseAudioContext, bank: Bank, world: AudioWorld, settings: AudioSettings, rnd: () => number = Math.random, private nowMs: () => number = () => (typeof performance !== 'undefined' ? performance.now() : 0)) {
+  constructor(ctx: BaseAudioContext, bank: Bank, world: AudioWorld, settings: AudioSettings, rnd: () => number = Math.random, private nowMs: () => number = () => (typeof performance !== 'undefined' ? performance.now() : 0), cues?: VoiceCues) {
     this.core = new Core(ctx); this.bank = bank; this.shots = new Shots(this.core, bank, rnd);
     this.settingsNow = settings;
     const deps: Deps = {
-      core: this.core, bank, shots: this.shots, world, settings: () => this.settingsNow, rnd, now: () => this.t,
+      core: this.core, bank, shots: this.shots, world, settings: () => this.settingsNow, rnd, now: () => this.t, nowMs,
       play: (id, o) => {
         const shot = this.shots.play(id, o);
         if (shot) {
@@ -91,7 +92,7 @@ export class ArcadeAudio {
         return shot;
       },
     };
-    this.parts = { moves: new Moves(deps), music: new Music(deps), seaplane: new Seaplane(deps), rowing: new Rowing(deps), animals: new Animals(deps), underwater: new Underwater(deps), progress: new Progress(deps), voice: new Voice(deps) };
+    this.parts = { moves: new Moves(deps), music: new Music(deps), seaplane: new Seaplane(deps), rowing: new Rowing(deps), animals: new Animals(deps), underwater: new Underwater(deps), progress: new Progress(deps), voice: new Voice(deps, cues) };
     this.list = Object.values(this.parts) as Part[];
     this.applySettings();
   }
@@ -100,10 +101,14 @@ export class ArcadeAudio {
   narrates(): boolean { return narrationIn(this.bank.manifest); }
 
   /** the groups to fetch before anything can sound (the rest load when they are first wanted) */
-  coreGroups(): string[] { return [...new Set(this.list.flatMap((p) => p.groups ?? []))]; }
+  coreGroups(): string[] { return [...new Set([...this.parts.voice.groups, ...this.list.flatMap((p) => p.groups ?? [])])]; }
   async loadCore(): Promise<void> { await Promise.all(this.coreGroups().map((g) => this.bank.load(g))); }
 
-  setSettings(s: AudioSettings): void { this.settingsNow = s; this.applySettings(); }
+  setSettings(s: AudioSettings): void {
+    if (!s.voiceOn && this.settingsNow.voiceOn) this.parts.voice.disable();
+    this.settingsNow = s;
+    this.applySettings();
+  }
   get settings(): AudioSettings { return this.settingsNow; }
   private applySettings(): void {
     const b = busLevels(this.settingsNow);
@@ -129,6 +134,11 @@ export class ArcadeAudio {
   /** once a frame */
   frame(dt: number, l: Listener): void {
     this.t += dt;
+    const voice = this.parts.voice;
+    if (voice.cues.opening !== null) {
+      this.pendingEvent = { type: 'outing:start', ms: voice.cues.opening };
+      try { voice.tryOpening(); } finally { this.pendingEvent = null; }
+    }
     this.core.tick();
     this.core.listen(l.underwater, l.depth, dt);
     for (const p of this.list) p.frame?.(dt, l);
@@ -213,7 +223,7 @@ export const SILENT: Record<string, string> = {
   'craft:refuse': 'Being refused is said in the prompt; a sound would scold.',
   'fly:lap:start': 'Crossing the line starts a clock the interface shows.',
   'deep:layer': 'Going into the deep layer and coming out of it (prompt 19) is heard as depth itself: the weight of water follows the listener\'s depth continuously, and a signal at one depth would be a step in it.',
-  'settings:change': 'The interface saying a setting was changed (prompt 07). The sound reads its settings from the save itself, every quarter second, so it needs no telling; the one thing done on this event is a rule about the save and not a sound (a narration level of zero put back to the default when narration is switched on: adapter.ts narrationSwitchedOn, called by module.ts).',
+  'settings:change': 'The interface saying a setting was changed (prompt 07). The narration switch is applied immediately, including the legacy level rule (a narration level of zero put back to the default when narration is switched on: adapter.ts narrationSwitchedOn, called by module.ts).',
   'ui:theme': 'The interface changing between its light and dark themes (prompt 07): something seen. Listed because it arrives in any build that has the interface: of the 68 kinds of event the merged game sent the sound over twenty-one plays on 2026-12-23 it was the only one in neither list.',
   'audio:tape': 'The sound\'s own record of what it was told, published only under ?soundProbe for the harness to keep.',
   'audio:probe': 'The sound\'s own measurements, published only under ?soundProbe for the harness to keep.',

@@ -27,7 +27,7 @@ import { OnsetProbe } from './graph/onset';
 import type { Listener } from './graph/placed';
 import type { SoundManifest } from './manifest';
 import { BESIDE_TIDEWATER_DB, readSettings, type AudioSettings } from './mix';
-import { narrationFor } from './parts/voice';
+import { narrationFor, VoiceCues } from './parts/voice';
 
 // Two events of sound's own, published only under ?soundProbe: a few plain numbers every five seconds, so that any
 // harness run holds the sound's census. Nobody else need listen to them.
@@ -62,10 +62,16 @@ export default defineModule({
     // A rule about the SAVE, not a sound, so it holds whatever the audio is doing (before the first click, with
     // ?noAudio, in a browser with no audio at all): when the player switches narration on in the settings sheet and
     // the saved narration level is zero, the level is put back to the default (Lekan, 2026-12-23: adapter.ts
-    // narrationSwitchedOn). The sound itself hears the new level the way it hears every setting: from the document,
-    // within a quarter of a second (settings() below).
+    // narrationSwitchedOn). The seam receives the event before this listener. Read the switch after restoration.
     let levelsRestored = 0;
-    k.bus.onAny((ev) => { if (narrationSwitchedOn(arcade.progress, ev)) levelsRestored++; });
+    const cues = new VoiceCues();
+    let syncSwitch: (() => void) | undefined;
+    k.bus.onAny((ev) => {
+      if (narrationSwitchedOn(arcade.progress, ev)) levelsRestored++;
+      if ((ev.type as string) !== 'settings:change') return;
+      const data = ev.data as { area?: string; key?: string } | null;
+      if (data?.area === 'sound' && data.key === 'voiceOn') syncSwitch?.();
+    });
     if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return;
     const probing = k.flags.has('soundProbe');
     const silent = k.sound.disabled; // ?noAudio
@@ -98,9 +104,15 @@ export default defineModule({
       // from the document itself, each time: an object kept from progress.section() is left behind by the next call (adapter.ts)
       const s = readSettings(liveSection(arcade.progress, 'sound', section.data));
       if (k.flags.has('soundQuiet')) s.quieter = true;
-      if (k.flags.has('soundVoice')) s.voiceOn = true;
       if (k.flags.has('soundPteroVoice')) s.pteranodonVoice = true;
       return s;
+    };
+
+    syncSwitch = () => {
+      const s = settings();
+      if (!s.voiceOn) cues.opening = null;
+      audio?.setSettings(s);
+      settingsKey = JSON.stringify(s);
     };
 
     const world: AudioWorld = {
@@ -143,7 +155,8 @@ export default defineModule({
       const use = ctx;
       manifestRead.then((read) => {
         const bank = new Bank(use, read, base);
-        audio = new ArcadeAudio(use, bank, world, settings());
+        audio = new ArcadeAudio(use, bank, world, settings(), undefined, undefined, cues);
+        if (!audio.settings.voiceOn) cues.opening = null;
         // beside Tidewater's own soundscape: room for the sum of the two (not in a silent probe run's own context, which reaches nothing)
         if (!own) audio.setHostTrim(BESIDE_TIDEWATER_DB);
         if (silent) audio.core.output(false, 0);
@@ -245,7 +258,11 @@ export default defineModule({
       if (phase === 'failed') return;
       try {
         if (probing && tape.t0 >= 0) tape.events.push([Math.round((k.time.t - tape.t0) * 1000) / 1000, type, ev.data]);
-        audio?.onEvent(ev as unknown as { type: string; t: number; ms: number; data: unknown });
+        if (!audio) {
+          cues.observe(type, (ev.data ?? {}) as Record<string, unknown>, ev.ms, type === 'outing:start' && settings().voiceOn);
+          return;
+        }
+        audio.onEvent(ev as unknown as { type: string; t: number; ms: number; data: unknown });
       } catch (err) { fault(`event ${type}`, err); }
     };
 

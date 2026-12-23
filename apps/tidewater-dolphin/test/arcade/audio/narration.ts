@@ -1,6 +1,6 @@
-// Narration: off by default; ONE narrator (Lekan, 2026-12-22), with no choice of one and no other voice in the
-// build; the only settings are on or off and its level, kept through a save; a clip that is not there means
-// nothing is said for that cue, by anyone.
+// One narrator, on by default. The legacy level survives without a player-facing slider.
+import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { ok, done } from '../_t';
 import { busLevels, DEFAULT_SETTINGS, MIX, NARRATOR, narrationLevelAtSwitchOn, readSettings } from '../../../src/arcade/audio/mix';
 import type { SoundManifest } from '../../../src/arcade/audio/manifest';
@@ -54,9 +54,9 @@ function allSixCues(r: Rig): string[] {
   // the code the game runs names no other narrator: the sound's own source, without its archive and its workshop
   const skip = new Set(['archive', 'make', 'listen']);
   const files = (d: string): string[] => readdirSync(d).flatMap((f) => (skip.has(f) ? [] : statSync(join(d, f)).isDirectory() ? files(join(d, f)) : f.endsWith('.ts') ? [join(d, f)] : []));
-  const naming = files(join(SRC_ARCADE, 'audio')).filter((f) => { const t = readFileSync(f, 'utf8'); return /voxcpm2|naturalist|george/i.test(t) || /soundNarrator|\bNARRATORS\b|narratorOf|NARRATOR_NAME|NARRATOR_SETS/.test(t); }).map((f) => f.slice(SRC_ARCADE.length + 1));
+  const naming = files(join(SRC_ARCADE, 'audio')).filter((f) => { const t = readFileSync(f, 'utf8'); return /voice\.david|naturalist|george|raspy and soft|speechSynthesis/i.test(t) || /soundNarrator|\bNARRATORS\b|narratorOf|NARRATOR_NAME|NARRATOR_SETS/.test(t); }).map((f) => f.slice(SRC_ARCADE.length + 1));
   ok('the sound\'s running code names no other narrator and no choice of one (the earlier sets are in archive/narrators/, which nothing imports or fetches)', naming.length === 0, naming);
-  ok('the earlier sets are kept, outside what the game serves', ['george', 'naturalist', 'voxcpm2'].every((n) => LINES.every((l) => existsSync(join(SRC_ARCADE, 'audio', 'archive', 'narrators', n, `${l.id}.ogg`)))) && existsSync(join(SRC_ARCADE, 'audio', 'archive', 'narrators', 'records.json')));
+  ok('the earlier sets are kept, outside what the game serves', ['george', 'naturalist', 'voxcpm2', 'elevenlabs-david'].every((n) => LINES.every((l) => existsSync(join(SRC_ARCADE, 'audio', 'archive', 'narrators', n, `${l.id}.ogg`)))) && existsSync(join(SRC_ARCADE, 'audio', 'archive', 'narrators', 'records.json')));
 }
 
 // ---- what a settings sheet is told: whether this build can speak, and whether narration is on. No choice.
@@ -71,11 +71,11 @@ function allSixCues(r: Rig): string[] {
 }
 
 // ---- the setting: on or off and a level; a narrator saved by an earlier build is not read and changes nothing
-ok('narration is off in a new save, and the settings have no narrator in them', DEFAULT_SETTINGS.voiceOn === false && !('narrator' in DEFAULT_SETTINGS) && !('narrator' in readSettings({ master: 1 })) && readSettings(null).voiceOn === false);
+ok('narration is on in a new save, and the settings have no narrator in them', DEFAULT_SETTINGS.voiceOn === true && !('narrator' in DEFAULT_SETTINGS) && !('narrator' in readSettings({ master: 1 })) && readSettings(null).voiceOn === true);
 {
   const base = { master: 0.9, music: 0.5, effects: 1, quieter: false, voiceOn: true, voice: 0.6, pteranodonVoice: true };
   const plain = JSON.stringify(readSettings(base));
-  ok('a save that an earlier build wrote a narrator into (any of the three, or anything else) reads exactly as one without: narration stays as the player left it', ['voxcpm2', 'george', 'naturalist', 'someone else', 7, null].every((narrator) => JSON.stringify(readSettings(JSON.parse(JSON.stringify({ ...base, narrator })))) === plain) && readSettings(base).voiceOn === true && readSettings(base).voice === 0.6);
+  ok('a save that an earlier build wrote a narrator into (any of the three, or anything else) reads exactly as one without: narration stays as the player left it', ['voxcpm2', 'george', 'naturalist', 'david', 'someone else', 7, {}, [], null].every((narrator) => JSON.stringify(readSettings(JSON.parse(JSON.stringify({ ...base, narrator })))) === plain) && readSettings(base).voiceOn === true && readSettings(base).voice === 0.6);
   const off = readSettings({ ...base, voiceOn: false, narrator: 'naturalist' });
   ok('narration left off stays off, with its level and the other settings as they were', off.voiceOn === false && off.voice === 0.6 && off.pteranodonVoice === true && off.music === 0.5 && busLevels(off).voice === 0 && busLevels({ ...off, voiceOn: true }).voice === 0.6);
 }
@@ -91,7 +91,7 @@ ok('narration is off in a new save, and the settings have no narrator in them', 
   s1.data.voiceOn = true; s1.data.voice = 0.7; s1.save();        // narration turned on, and its level set, as the sheet's controls write
   s1.data.quieter = true; s1.save();
   const again = readSettings(new Progress(store, () => new Date(2026, 11, 22, 9)).section<Record<string, unknown>>('sound', { ...SHEET }).data); // the page loaded again
-  ok('a new save has narration off; turned on, with its level, it is there when the page is loaded again, after other settings were changed', fresh === false && again.voiceOn === true && again.voice === 0.7 && again.quieter === true, { fresh, again });
+  ok('a new save enables David, and with a legacy level, it is there when the page is loaded again, after other settings were changed', fresh === true && again.voiceOn === true && again.voice === 0.7 && again.quieter === true, { fresh, again });
   // a save from a build that had a choice of narrator
   const s3 = new Progress(store, () => new Date(2026, 11, 23, 9)).section<Record<string, unknown>>('sound', { ...SHEET });
   s3.data.narrator = 'george'; s3.save();
@@ -105,6 +105,7 @@ ok('narration is off in a new save, and the settings have no narrator in them', 
   const mem = new Map<string, string>();
   const p = new Progress({ getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v); } }, () => new Date(2026, 11, 21, 9));
   const kept = p.section<Record<string, unknown>>('sound', { master: 1, music: 0.8, effects: 1, quieter: false, pteranodonVoice: false }); // what the sound was given as the game loaded
+  kept.data.voiceOn = false;
   const later = p.section<Record<string, unknown>>('sound', {}); // anyone asking for the section again: the store puts a NEW object in the document
   later.data.voiceOn = true; later.save();
   const stale = readSettings(kept.data), live = readSettings(liveSection(p, 'sound', kept.data));
@@ -244,6 +245,8 @@ ok('narration is off in a new save, and the settings have no narrator in them', 
     const asSaved = JSON.stringify(snd);
     for (const c of sound()) c.get(); // the sheet opened: every control built and read
     ok('07\'s sheet, opened and read: nothing in the saved sound section is rewritten, nothing is written to storage, and no narrator is written into it', JSON.stringify(snd) === asSaved && !('narrator' in snd) && writes === 0, { before: asSaved, after: JSON.stringify(snd), writes });
+    ok('fresh Glass switch is on, without an explicit preference or a write', ctl('voiceOn')!.get() === true && !('voiceOn' in snd) && writes === 0);
+    ctl('voiceOn')!.set(false);
     const shownOff = forNarration();
     ctl('voiceOn')!.set(true);
     const on = readSettings(snd), shownOn = forNarration();
@@ -266,19 +269,19 @@ ok('narration is off in a new save, and the settings have no narrator in them', 
   } else ok('prompt 07\'s sheet is not in this tree (this branch is cut from the Keel tag): the checks with its own controls run in a merge with game/07-glass', true);
 }
 
-// ---- the default: silent
+// ---- explicit off
 {
-  const r = await makeRig({}, 'core');
+  const r = await makeRig({ voiceOn: false }, 'core');
   r.step(0.5);
   const read = allSixCues(r);
   await settle();
   const st = voiceState(r);
-  ok('NARRATION IS OFF BY DEFAULT: a whole outing through all six cues and nothing is said', read.length === 0 && st.said === 0 && st.missed === 0 && st.on === false && st.narrator === NARRATOR.id);
+  ok('EXPLICITLY DISABLED: a whole outing through all six cues and nothing is said', read.length === 0 && st.said === 0 && st.missed === 0 && st.on === false && st.narrator === NARRATOR.id);
 }
 
 // ---- all six cues
 {
-  const r = await makeRig({ voiceOn: true }, 'core');
+  const r = await makeRig({}, 'core');
   const read = allSixCues(r); // no frame has run: the clips came with the core
   const st = voiceState(r);
   ok('with narration on the narrator reads all six cues, each from its own moment (start, offer, peak, swell, flat, glide), ready from the first without a frame, and nothing else is spoken', read.join() === IDS.join() && st.said === LINES.length && st.missed === 0 && st.files === LINES.length && st.last === lineId('glide'), read);
@@ -292,7 +295,7 @@ ok('narration is off in a new save, and the settings have no narrator in them', 
   const shots = (r.audio as unknown as { shots: { play(id: string, o: { lufs: number }): unknown } }).shots, play = shots.play.bind(shots);
   shots.play = (id, o) => { if (id.startsWith('voice.')) seen.push({ id, lufs: o.lufs }); return play(id, o); };
   allSixCues(r);
-  ok(`every line is read at one level, the narrator's own (${MIX.line} LUFS: three over where the earlier voices were read, because this voice's speech band is three under theirs at equal loudness)`, seen.length === LINES.length && seen.every((x) => x.lufs === MIX.line) && MIX.line === -17, seen);
+  ok(`every line is read at one level, the narrator's own (${MIX.line} LUFS before master trim)`, seen.length === LINES.length && seen.every((x) => x.lufs === MIX.line) && MIX.line === -17, seen);
 }
 
 // ---- two readings never overlap
@@ -455,6 +458,35 @@ await withWarnings(async (warns) => {
   ok('a flat entry\'s line beside a mark waits the longer of its two waits, not both', !!flat && Math.abs(flat.lateMs - Math.max(FLAT_LINE_AFTER_S, LINE_AFTER_PHRASE_S) * 1000) < 5, flat ?? null);
 }
 
+// ---- exact masters and provenance. Git hashes include the blob header.
+{
+  const archive = join(SRC_ARCADE, 'audio/archive/narrators');
+  const records = JSON.parse(readFileSync(join(archive, 'records.json'), 'utf8')).sounds;
+  const blobs: Record<string, string> = {
+    start: '71a29ca88cf821651c377a8dedbadcb2f7d61d55',
+    offer: 'c95b688285e563079db3c91c89f98c8614215ba3',
+    peak: '9200eea05427bf9fd6d918eac9dcbe160786b60b',
+    swell: '239ccf59114f200a5cd2c1f72edf00050e9c1f22',
+    flat: '6ae6a57dcbbe1267fb40dbe67c71c2a4b8786b69',
+    glide: '2c96a5c307efb39621e5ba3158c244706ec7f40c',
+  };
+  ok('David has the selected voice ID', NARRATOR.id === 'voxcpm2' && NARRATOR.name === 'David' && NARRATOR.voiceId === 'voxcpm2-r64-step60-ref02');
+  for (const [cue, blob] of Object.entries(blobs)) {
+    const id = lineId(cue), s = real.sounds[id], m = s.meta!;
+    const clip = readFileSync(join(APP, 'public/audio/arcade', s.file));
+    const hash = createHash('sha1').update(`blob ${clip.length}\0`).update(clip).digest('hex');
+    ok(`${id} is the original Git blob, also preserved in the archive`, hash === blob && clip.equals(readFileSync(join(archive, 'voxcpm2', cue + '.ogg'))), hash);
+    const original = records[id];
+    ok(`${id} retains all measurements and provenance except the display name`,
+      isDeepStrictEqual(s, { ...original, meta: { ...original.meta, voice: 'David' } }) && m.voiceId === NARRATOR.voiceId
+      && m.model === 'VoxCPM2' && m.mode === 'ultimate' && m.rank === 64 && m.checkpoint === 60
+      && m.reference === 'ref_02' && m.cfg === 1.5 && m.steps === 60);
+  }
+}
+ok('missing and malformed preferences default on, only a boolean false turns narration off',
+  [null, 42, [], {}, { voiceOn: 'false' }, { voiceOn: 0 }, { voiceOn: null }, { voiceOn: {} }].every((v) => readSettings(v).voiceOn)
+  && !readSettings({ voiceOn: false }).voiceOn);
+
 // ---- the recordings themselves
 {
   const bad: string[] = [];
@@ -466,11 +498,11 @@ await withWarnings(async (warns) => {
     if (meta.fixture) bad.push(`${l.id}: a fixture has been shipped`);
     if (meta.text !== l.text || meta.wordsMatch !== 1) bad.push(`${l.id}: the words were not confirmed`);
     if (Math.abs(s.lufs - -23) > 0.5) bad.push(`${l.id}: ${s.lufs} LUFS (the line is recorded at -23)`);
-    if (s.origin !== 'generated' || !/synthetic voice/i.test(String(s.author)) || !s.source || !s.licence) bad.push(`${l.id}: provenance`);
+    if (s.origin !== 'generated' || !/synthetic narrator/i.test(String(s.author)) || !s.source || !s.licence) bad.push(`${l.id}: provenance`);
     if (meta.voiceKind === 'library' && !/Voice Library/.test(String(s.source))) bad.push(`${l.id}: a library voice not said to be one`);
     if (/attenborough|sound(s)? like|in the style of|imitat|resembl/i.test(`${s.source} ${s.says} ${s.author} ${s.made} ${JSON.stringify(s.meta)}`)) bad.push(`${l.id}: the record likens the voice to a person`);
   }
-  ok('the six clips: their own files in the core voice group, at the line\'s level, the words confirmed by a recogniser, credited as a synthetic voice by the name its service lists it under and as what kind of voice it is, likened to nobody', bad.length === 0, bad);
+  ok('the six clips: their own files in the core voice group, at the line\'s level, the words confirmed by a recogniser, credited as a synthetic voice generated locally, likened to nobody', bad.length === 0, bad);
   const voices = new Set(LINES.map((l) => String((real.sounds[lineId(l.id)].meta as Record<string, unknown>).voiceId ?? '')));
   ok('all six are one speaker (the same voice id in every record)', voices.size === 1 && ![...voices][0].includes(' ') && [...voices][0].length > 8, [...voices]);
 }
