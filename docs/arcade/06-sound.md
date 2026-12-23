@@ -1,5 +1,7 @@
 # 06 Sound: the record
 
+> **Current decision, 23 December 2026.** See [section 18](#18-david-the-supplied-voxcpm2-recordings--23-december-2026). David is the supplied VoxCPM2 recording set, enabled by default. The earlier reader, selection rules, approval and playback evidence below are historical. The new game captures and Prompt 10 handoff are in section 18.
+
 ## 2026-12-23, morning · Approved, and the newest part of this record is section 17
 
 **Lekan listened on 2026-12-23 and approved the sound design, the music, the narrator, the effects and the mix.** Section 17 is what came after: his three final decisions on narration; a save with the narration level at zero (the level goes back to 1 when the player switches narration on); the final review of the original requirements against the code and a seventh round of renders from the final code; one defect that review found and mended (the camera's movement round the player's aircraft bent the pitch of her own engine); and the handoffs for Prompt 10A, for 09 and for 10. No level, sound, asset, cue or event of the approved sound was changed.
@@ -1186,3 +1188,56 @@ Rendered twice from `0b512a7f` on 2026-12-23: the two agree within 0.1 % and 0.2
 2. **Nothing else of the sound's own.** The two changes after his listening are for him to know of: the zero-level rule he asked for, and the mend of 17.4, which he did not hear before or after.
 
 **Not the sound's, and still open:** the monarch's free flight against the lab's policy (05, 09); 07's `approved-narrator.mjs` still holding one of the box's two play slots since 12:04 on 2026-12-22; and, as before and his alone: the account's plan and a public release, and the wording of the voice's listing (15.2).
+
+## 18. David, the supplied VoxCPM2 recordings · 23 December 2026
+
+### 18.1 Decision and scope
+
+Use **David** with ID `voxcpm2` and voice ID `voxcpm2-r64-step60-ref02`. These are the existing VoxCPM2 Ultimate clips, rank 64, checkpoint 60, reference `ref_02`, CFG 1.5 and 60 diffusion steps. This supersedes every earlier selection, audition, picker and off-by-default decision. The listening approval in section 17 covered the earlier ElevenLabs reader. Its mix is preserved. Hearing this particular voice in that mix is still a human check.
+
+The local Sound code is `e7def9f62870bd22bff54cda852b3cd5feb09822`. Bring both implementation commits after `ef005dc5c762fbbe228de0e26e590aa6aa202054`, including `a98f5c062c3ae2eac8a477860ae677221e652f7c`. The next commit adds this record only. There is no dependency on uncommitted Sound files.
+
+### 18.2 What ships
+
+Keep the entire `apps/tidewater-dolphin/public/audio/arcade` directory together. Its 195 sound records are the 189 unchanged non-narration records and these six. IDs and bank keys are `voice.voxcpm2.<cue>`. Paths relative to the bank are `voice/voxcpm2/<cue>.ogg`. The table shows real game triggers, scheduled seconds on the host audio clock and correlations against the final captures.
+
+| Cue | Original Git blob | Event | Scheduled s | r |
+|---|---|---|---:|---:|
+| start | `71a29ca88cf821651c377a8dedbadcb2f7d61d55` | `outing:start`, Swim | 3.632 | .9489 |
+| offer | `c95b688285e563079db3c91c89f98c8614215ba3` | `event:offer`, Narrows | 97.912 | .9058 |
+| peak | `9200eea05427bf9fd6d918eac9dcbe160786b60b` | `outing:peak`, lighthouse | 252.432 | .8573 |
+| swell | `239ccf59114f200a5cd2c1f72edf00050e9c1f22` | `surge:tier`, down to 2 during breach-line | 163.411 | .8605 |
+| flat | `6ae6a57dcbbe1267fb40dbe67c71c2a4b8786b69` | second flat `entry` in a separate outing | 42.011 | .9203 |
+| glide | `2c96a5c307efb39621e5ba3158c244706ec7f40c` | `outing:glide`, Colonnade | 415.052 | .9019 |
+
+All six files match the source archive, `abf4ba005faf83f74abfbc5820912443ba214d65`, the built game and HTTP responses byte for byte. Only the display name in the active metadata changed. The manifest SHA-256 is `2839041e14bc7d4e4317d1446eadc82000cd219b22e8485560cf3f488b972d76`. The old reader and records are preserved under `src/arcade/audio/archive/narrators/elevenlabs-david/` and `elevenlabs-david.json` alongside the untouched historical material. Keep archives out of the package. The bank rejects foreign voice identities and paths before requesting them.
+
+No generation step is needed. To verify an existing bank in a disposable copy, run `python3 src/arcade/audio/make/manifest.py --refresh-narration --out=public/audio/arcade` from the app. Two refreshes produced identical files. An extra file in the voice folder was rejected.
+
+### 18.3 Runtime, settings and flight
+
+Use the registry's `audio` module once. `kernel.sound.attach` owns one driver. A real first gesture wakes Tidewater's own `app.audio.ctx`. Manifest fetch starts earlier. Order the six clips first, start other loading normally and keep gameplay moving. Only the eligible Swim or Voyage opening can wait for initialization or decoding, for up to five seconds. Consume that cue once, cancel obsolete work and keep the original event time. Individual file faults identify the precise ID and count a miss. Later available cues continue.
+
+Read `sound.voiceOn` as on unless it is explicitly false. Ignore old narrator values and the retired URL overrides. Loading and opening Settings do not migrate the save. Keep positive levels. Leave a historical zero silent until the player deliberately switches narration on, restoring 1. Apply a switch change immediately and stop any scheduled or active line. The Pteranodon call is independent and defaults off. The old human voice selector and level have no place on the sheet.
+
+A real AMD Pteranodon run started a Swim moments before free flight. David continued for the entire 1.82 s opener. The follow-up stops pending speech and fades an active line over 25 ms on entering flight or free exploration, or ending the outing. The repeated Mac flight ended the opener 0.352 s after its scheduled start and remained quiet for 176 s in the air. This correction is in the final app and audio-only review files. The earlier game film shows a Dolphin throughout.
+
+### 18.4 Measured output
+
+Lab body input drove the real game for each cue. The full Swim had no audio flags. The controlled flat-entry policy added telemetry and used two airborne crouches. Neither policy injected the six narration events. The observer checked the actual decoded buffer by identity, the selected bank entry, timing, state, completion and output. Both rounds matched all six. The strongest other match in the final 24-reference search was .2485. There was one host context and driver per game, no alternate reader, substitution, duplicate or missed cue in these outings. The separate failure test deliberately missed two clips. A check with Chrome unmuted, standard autoplay and low temporary game volume confirmed the connection, advancing device clock and output energy.
+
+Retain the −17 one-shot target, 25 s cooldown, 0.8 s flat delay, 1.3 s progress-phrase clearance and 6 dB music reduction with a 2.2 s minimum and protection through the actual ending. In the first captures the active speech-band median was 9.6–13.9 dB above the remainder. The first 250 ms of Swell and Flat deserve a personal listen. The final Swim measured −28.2 LUFS-I and the reel −24.6 LUFS-I, both −6.1 dBTP with zero full-scale samples. No level or mix change is recommended. There is no alternate mix to compare.
+
+The selected bank was also present for the scull, clean leaps, deep tour, five weather states and real-time red M.33 traces. The flight caught all 11 water contacts without false touches. View changes added no pitch bend. Forty-five underwater contacts produced 14 knocks through the existing grouping. A separate injected return-journey stress test confirmed the cap and the softer repeats. Master mute, pause and the 30-minute browser soak passed.
+
+### 18.5 First Light handoff
+
+The clean detached trial `eb03675755cecf555ed352b671189b3f9227d8a5` contains the same Sound sources, public files and audio tests. Build the integration from the owner revisions, keeping 18 after 04 and red M.33, and 19's combined underwater corrections. Preserve the listener rules in 17.5. Regenerate shared `docs/arcade/FLAGS.md` with `npx tsx ../../tools/arcade/gen-flags.mjs` from the app. Keep the experimental trial history separate.
+
+**07 Glass.** The approved uncommitted snapshot still exposed the extra narration level. Its owner worktree is untouched. In the combined trial the only human narration control is Narration On / Off, default on. Write just `sound.voiceOn` for this switch, save and call the existing changed hook, publishing `settings:change` with `area='sound'`, `key='voiceOn'` and the boolean value. The owner needs the changes in `07-David.patch` and `07-test-alignment.patch` and to include the four ignored glyph PNGs if missing. Recheck against the actual 07 commit. The newly saving Today screen can display Swim while 02 starts its short introductory Dip. The plan/display discrepancy is logged for 02/07. Keep the intentional Dip silence.
+
+Run `tools/arcade/check.sh` from the root and `npx tsx test/arcade.ts audio` from the app. The final Sound checks passed 321 audio and 525 arcade assertions. The combined trial passed 327 audio checks, all 13 mechanical groups and 4,262 counted checks, including 3,949 arcade assertions across 110 files and 23/23 golden signals. The six known movement detector misses did not regress. Browser checks passed 32 startup and interruption, 18 sheet, 13 returning, 9 real Glass and 19 gallery checks. Repeat `narration-startup.mjs`, `narration-sheet.mjs`, `narration-returning.mjs`, the approved Glass checks and 09 gameplay policies against the final First Light package. Preserve the 09 lab controls without `soundAuto`. See the command record for the exact sequence.
+
+**Local evidence.** `~/Downloads/Context Dumps/2026-12-23/Tidewater 06 VoxCPM2 David/` contains `First Light.md` with every tested input, `PROGRESS.md`, `Commands.md`, `Listening evidence.md`, patches, trace and measurement files. `~/Downloads/Tidewater David 2026-12-23/` contains `Listen to David.html`, `Listening guide.md`, `runs/final-audio/`, the film and raw captures. The fresh [Mac Swim](http://127.0.0.1:5206/?noSave&length=swim&today=1) uses the production game and ignores saved progress. Press Swim. On the [saving route](http://127.0.0.1:5206/) explicitly choose Voyage then Swim before starting to avoid the first implicit Dip.
+
+**Disposition.** Freeze 06 for local Prompt 10 integration. Keep publication on hold. Human listening to this recording set, final cross-branch UI acceptance and public redistribution rights remain outstanding. Nothing was pushed or deployed.
