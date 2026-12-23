@@ -110,22 +110,47 @@ ok('narration is off in a new save, and the settings have no narrator in them', 
   ok('with no section in the document at all, what the sound was given is used', liveSection({ data: {} }, 'sound', kept.data) === kept.data && liveSection({ data: null }, 'sound', kept.data) === kept.data);
 }
 
+// ---- a saved level from an older sheet, zero included (the sound's side of it; no sheet needed)
+{
+  const kept = readSettings({ master: 1, music: 0.8, effects: 1, quieter: false, voiceOn: true, voice: 0.35, pteranodonVoice: false });
+  ok('an old save\'s narration level is the level he is read at, whatever a sheet shows of it', kept.voice === 0.35 && busLevels(kept).voice === 0.35 && busLevels({ ...kept, voiceOn: false }).voice === 0);
+  const zero = readSettings({ master: 1, music: 0.8, effects: 1, quieter: false, voiceOn: true, voice: 0, pteranodonVoice: false });
+  ok('FLAGGED FOR A DECISION, and held here as the build stands: a save with the narration level at ZERO and narration on has the narrator enabled and silent (the voice bus is at 0). Nothing here raises a saved level by itself', zero.voiceOn === true && zero.voice === 0 && busLevels(zero).voice === 0, zero);
+}
+
 // ---- with prompt 07's sheet, in a tree that has it (a merge of game/07-glass: this branch does not)
+// 07 owns the interface. Lekan, 2026-12-23: only Narration on or off may be visible for narration. So nothing here
+// uses a level control: an old saved level is put into the section directly, as a save has it.
 {
   const gearPath = join(SRC_ARCADE, 'ui', 'logic', 'gear.ts'), fixPath = join(SRC_ARCADE, 'ui', 'gallery', 'fixtures.ts');
   if (existsSync(gearPath) && existsSync(fixPath)) {
-    type Ctl = { kind: string; id: string; get(): unknown; set(v: unknown): void };
+    type Ctl = { kind: string; id: string; label?: string; get(): unknown; set(v: unknown): void };
     const gear = (await import(gearPath)) as { gearSections(s: unknown): { id: string; controls: Ctl[] }[]; SOUND_DEFAULTS: Record<string, unknown> };
-    const fix = (await import(fixPath)) as { gearFixture(a: () => void, b: () => string, c: () => void, d: () => boolean): { sectionOrMake(n: string, d: Record<string, unknown>): Record<string, unknown> } };
+    const fix = (await import(fixPath)) as { gearFixture(a: () => void, b: () => string, c: () => void, d: () => boolean): Record<string, unknown> & { sectionOrMake(n: string, d: Record<string, unknown>): Record<string, unknown> } };
     const host = fix.gearFixture(() => {}, () => 'plain', () => {}, () => true);
+    // the sheet is given what THIS build's sound gives a sheet (one narrator), not the gallery's own stand-in list
+    const offer = narrationFor(real, { voiceOn: true });
+    host.narrators = () => offer.narrators.map((id) => ({ id, name: offer.names[id] ?? id }));
     const snd = host.sectionOrMake('sound', { ...gear.SOUND_DEFAULTS });
-    const ctl = (id: string): Ctl | undefined => gear.gearSections(host).find((x) => x.id === 'sound')!.controls.find((c) => c.id === id);
-    ctl('voiceOn')!.set(true); ctl('voice')?.set(0.6); ctl('quieter')!.set(true); ctl('pteranodonVoice')!.set(true);
-    const on = readSettings(snd);
+    const sound = (): Ctl[] => gear.gearSections(host).find((x) => x.id === 'sound')!.controls;
+    const ctl = (id: string): Ctl | undefined => sound().find((c) => c.id === id);
+    const forNarration = (): string[] => sound().filter((c) => ['voiceOn', 'voice', 'narrator'].includes(c.id) || /narrat/i.test(c.label ?? '')).map((c) => c.id);
+    snd.voice = 0.6; // a level an older sheet saved
+    const asSaved = JSON.stringify(snd);
+    for (const c of sound()) c.get(); // the sheet opened: every control built and read
+    ok('07\'s sheet, opened and read: nothing in the saved sound section is rewritten, and no narrator is written into it', JSON.stringify(snd) === asSaved && !('narrator' in snd), { before: asSaved, after: JSON.stringify(snd) });
+    const shownOff = forNarration();
+    ctl('voiceOn')!.set(true);
+    const on = readSettings(snd), shownOn = forNarration();
     ctl('voiceOn')!.set(false);
     const off = readSettings(snd);
-    ok('07\'s sheet: Narration on and off, its level, Quieter and the Pteranodon\'s voice write the keys the sound reads, in the same section', on.voiceOn === true && on.voice === 0.6 && on.quieter === true && on.pteranodonVoice === true && off.voiceOn === false && off.voice === 0.6, { on, off });
-  } else ok('prompt 07\'s sheet is not in this tree (this branch is cut from the Keel tag): the check with its own controls runs in a merge with game/07-glass', true);
+    ok('07\'s sheet: the Narration switch alone turns narration on and off, in the keys the sound reads; the level an older sheet saved is left as it was and is the level he is read at', on.voiceOn === true && off.voiceOn === false && on.voice === 0.6 && off.voice === 0.6 && snd.voice === 0.6 && busLevels(on).voice === 0.6 && busLevels(off).voice === 0, { on, off });
+    ok('07\'s sheet shows ONE control for narration, the switch, with narration off and with it on (Lekan, 2026-12-23: "Only Narration On/Off may be visible"). If this fails, the control named here is 07\'s to take out: nothing in the sound depends on it', shownOff.join() === 'voiceOn' && shownOn.join() === 'voiceOn', { narrationOff: shownOff, narrationOn: shownOn });
+    snd.voice = 0; // a level an older sheet saved at the bottom of its slider
+    ctl('voiceOn')!.set(true);
+    const zero = readSettings(snd);
+    ok('FLAGGED FOR A DECISION, with 07\'s sheet: on a save whose narration level is zero the switch turns narration on, leaves the level at zero, and the narrator is enabled and silent; a sheet that shows only the switch gives the player no way to hear him', zero.voiceOn === true && snd.voice === 0 && busLevels(zero).voice === 0, { saved: { voiceOn: snd.voiceOn, voice: snd.voice }, voiceBus: busLevels(zero).voice });
+  } else ok('prompt 07\'s sheet is not in this tree (this branch is cut from the Keel tag): the checks with its own controls run in a merge with game/07-glass', true);
 }
 
 // ---- the default: silent

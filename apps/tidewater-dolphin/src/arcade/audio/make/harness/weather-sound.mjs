@@ -14,7 +14,7 @@
 //                                  level as an energy mean, and its quietest and loudest second (the wind comes in
 //                                  gusts, so one second says little)
 //
-// It judges only that every mood ran and that the soundscape was given the mood's hour and wind. Whether two moods
+// It judges only that every mood ran and that the soundscape was given the mood's daylight and wind. Whether two moods
 // SOUND different enough is for a person; the figures are reported for that.
 //
 //   cd <trial tree> && node <this file> --url=http://127.0.0.1:<port> --out=<new result.json> [--moods=noon,evening,haze,overcast,moonlit] [--seconds=24]
@@ -66,7 +66,10 @@ try {
   const M = result.moods;
   check('every mood ran with the sound on: one audio context, no fault in the sound, nothing over full scale, no page error', M.length === moods.length && M.every((m) => m.contexts === 1 && m.sound.phase === 'running' && !m.sound.faults && m.over === 0 && m.errors.length === 0), M.map((m) => ({ mood: m.mood, contexts: m.contexts, phase: m.sound.phase, faults: m.sound.faults, over: m.over, errors: m.errors })));
   check('the bay says which mood it is showing, and it is the one asked for', M.every((m) => m.bay && m.bay.mood === m.mood), M.map((m) => m.bay && m.bay.mood));
-  check('THE HOUR REACHES THE SOUNDSCAPE: Tidewater\'s own record of its surroundings has the hour the bay shows in every mood, and its daylight is low only in the night mood', M.every((m) => m.bay && typeof m.env.hour === 'number' && Math.abs(m.env.hour - m.bay.hour) < 0.6) && M.every((m) => (m.mood === 'moonlit') === (m.env.day < 0.3)), M.map((m) => ({ mood: m.mood, bayHour: m.bay && m.bay.hour, heardHour: m.env.hour, daylight: m.env.day })));
+  // (Tidewater's own App hands its soundscape `daylight`, never the hour: `env.hour` is null in the game as shipped,
+  // and the soundscape then works the hour out from the daylight. So daylight is what is judged; the hour is reported.
+  // The first version of this check asked for the hour and failed on every mood for that reason alone, 2026-12-22.)
+  check('DAY AND NIGHT REACH THE SOUNDSCAPE: its daylight is one minus the bay\'s night in every mood, low only in the night mood', M.every((m) => m.bay && typeof m.env.day === 'number' && Math.abs(m.env.day - (1 - m.bay.night)) < 0.15) && M.every((m) => (m.mood === 'moonlit') === (m.env.day < 0.3)), M.map((m) => ({ mood: m.mood, bayNight: m.bay && m.bay.night, bayHour: m.bay && m.bay.hour, daylightGiven: m.env.day, hourGiven: m.env.hour })));
   check('THE WIND REACHES THE SOUNDSCAPE: it is given the wind the bay reports, in every mood', M.every((m) => m.bay && typeof m.env.wind === 'number' && Math.abs(m.env.wind - m.bay.wind) < 0.6), M.map((m) => ({ mood: m.mood, bayWind: m.bay && m.bay.wind, heardWind: m.env.wind })));
   const winds = [...new Set(M.map((m) => m.env.wind))], surfs = [...new Set(M.map((m) => m.env.surf))];
   result.reportedNotJudged = {

@@ -35,7 +35,8 @@
 //                            window.__TW_HOOK.marks and sent to the run's tape receiver (<run>.marks.ndjson).
 import base from './tidewater.mjs';
 
-const METER = (recordTo) => {
+// (exported: sound-capture-preload.mjs puts the same meter and recorder into a page another owner's script opens)
+export const METER = (recordTo) => {
   const S = (window.__TW_SUM = { contexts: 0, rates: [], inputs: [], ready: false, now: null, failed: null, recorded: 0, recordFailed: null });
   const AC = window.AudioContext;
   window.AudioContext = new Proxy(AC, { construct(target, args) { const c = new target(...args); S.contexts++; S.rates.push(c.sampleRate); return c; } });
@@ -130,20 +131,26 @@ const HOOK = ({ set, during }) => {
   // a run that has noSave
   const write = (v) => { const P = window.__ARCADE && window.__ARCADE.progress; if (!P) throw new Error('no progress document'); const s = P.section('sound', {}); Object.assign(s.data, v); try { s.save(); } catch { /* a run with noSave */ } };
   try { if (set) { write(set); H.set = set; } } catch (e) { H.failed = String(e); }
+  // the last two seconds before each mark of a line's beginning: the voice bus, whether the sound thinks narration is on,
+  // and what the progress document's sound section says, every 40 ms (a line that began with the bus part shut, once,
+  // on 2026-12-22, after narration had been switched off and on again: this is what was missing to say why)
+  const ring = [];
+  const look = () => { const d = sound(), P = window.__ARCADE && window.__ARCADE.progress, sec = P && P.data && P.data.sections ? P.data.sections.sound : undefined; return [at(), d ? Math.round(d.core.bus.voice.gain.value * 1000) / 1000 : null, d ? (d.settings.voiceOn ? 1 : 0) : null, sec === undefined ? null : sec.voiceOn === true ? 1 : 0, sec === undefined ? null : typeof sec.voice === 'number' ? sec.voice : 'unset']; };
   const todo = new Map();
   for (const item of during) { const [n, what] = item.split(':'); todo.set(Number(n), what); }
   let lines = 0, was = false;
   setInterval(() => {
     const v = voice();
     if (!v) return;
+    ring.push(look()); if (ring.length > 55) ring.shift();
     if (v.speaking && !was) {
       lines++;
-      mark('a line begins', { line: lines });
+      mark('a line begins', { line: lines, before: { columns: ['at', 'voice bus', 'the sound has narration on', 'the saved switch', 'the saved level'], every40ms: ring.slice() } });
       const what = todo.get(lines);
       try {
         if (what && what.startsWith('level=')) setTimeout(() => { write({ voice: Number(what.slice(6)) }); mark(`the narration level written as ${what.slice(6)}, 0.4 s into the line`, { line: lines }); setTimeout(() => mark('0.6 s after the level was written', { line: lines }), 600); }, 400);
         else if (what === 'mute') setTimeout(() => { window.__app.audio.setMuted(true); mark('the game muted, 0.5 s into the line', { line: lines }); setTimeout(() => mark('0.15 s after the mute', { line: lines }), 150); setTimeout(() => { window.__app.audio.setMuted(false); mark('unmuted, 3.5 s later', { line: lines }); setTimeout(() => mark('0.5 s after the unmute', { line: lines }), 500); }, 3500); }, 500);
-        else if (what === 'off') setTimeout(() => { write({ voiceOn: false }); mark('narration switched off, 0.5 s into the line', { line: lines }); setTimeout(() => mark('0.5 s after narration was switched off', { line: lines }), 500); setTimeout(() => { write({ voiceOn: true }); mark('narration switched on again, 3 s later', { line: lines }); }, 3000); }, 500);
+        else if (what === 'off') setTimeout(() => { write({ voiceOn: false }); mark('narration switched off, 0.5 s into the line', { line: lines }); setTimeout(() => mark('0.5 s after narration was switched off', { line: lines }), 500); setTimeout(() => { write({ voiceOn: true }); mark('narration switched on again, 3 s later', { line: lines }); setTimeout(() => mark('0.6 s after narration was switched on again', { line: lines }), 600); setTimeout(() => mark('3 s after narration was switched on again', { line: lines }), 3000); }, 3000); }, 500);
       } catch (e) { H.failed = String(e); }
     }
     if (!v.speaking && was) mark('the line has ended', { line: lines });
