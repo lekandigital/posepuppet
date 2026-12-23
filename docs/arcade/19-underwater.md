@@ -1498,8 +1498,9 @@ staying the default; nothing of the ordinary camera's motion, steering, smoothin
 pointer's own look left alone. Compare the two at the Moanara corner, the carved head, under the temple's
 roof and through the tour, in both worlds, with matched recordings.
 
-The commit is `2a715bc9`. It changes `src/arcade/underwater/camera.ts`, `module.ts` and
-`underwater.flags.ts` only (all 19's). **The shared rig, `src/dolphin/cameraRig.ts`, is not touched**; the
+The commits are `2a715bc9` (the figures; the swing as first built) and `855f0f3b` (the swing may also lower
+the eye: 11.2). They change `src/arcade/underwater/camera.ts`, `module.ts` and `underwater.flags.ts` only (all
+19's). **The shared rig, `src/dolphin/cameraRig.ts`, is not touched**; the
 simulation is not touched (it is `61797f07`'s).
 
 ### 11.1 What the layer says now (made; reading only, no motion)
@@ -1545,7 +1546,13 @@ way to where I want it": the rig's motion, its springs, its lens and its states 
 - **Where to.** The first direction from the dolphin that has 1.6 m, tried in this order: round it at the
   boom's own height by 30 degrees to either side (the side the eye already is on first; failing that the
   side the stone that cut the boom faces), then 60; then above it, straight behind, at 25, 45 and 65
-  degrees up. If none has room, the boom is cut as it always was.
+  degrees up; then below it, straight behind: level, then 15 and 30 degrees under level (never lower than
+  the rig's own look goes). **Where the stone that cut the boom is a ceiling** (its way out points down)
+  **below is tried first.** If none has room, the boom is cut as it always was.
+- (Below was added in `855f0f3b`, after the first matched recordings under the temple's roof: with the
+  dolphin held up against the roof's underside, round and above are all roof, and the swing as first built
+  did nothing for the picture there: 0.73 s in against the dolphin by default, 0.78 s with it, and the
+  dolphin's middle off the picture for 0.57 s with it where it never was without. 11.5.)
 - **How.** The direction is eased, never stepped: 90 % of a change in 0.4 s, and never faster than 126
   degrees a second. The eye's place along the eased direction is found by the same walk out from the
   dolphin as any boom, cut by the bed and by stone; the rig then eases the eye to it at the rate it already
@@ -1562,7 +1569,7 @@ way to where I want it": the rig's motion, its springs, its lens and its states 
   use when a drag begins is eased away.
 
 **Not built: 3 of section 10.6** (testing the first 0.45 m of the boom). With the swing on, the frames in
-which the boom is cut inside that stretch and no direction has room are few without the pointer (62 frames
+which the boom is cut inside that stretch and no direction has room are few without the pointer (2 frames
 in 36 plays), and with the pointer the brief asks for the camera to be left alone. And since 11.1 the cut
 point is no longer called the eye, which was the confusion 3 was for.
 
@@ -1586,7 +1593,8 @@ the eye is within 1.6 m of the dolphin's middle for **16.55 s** of them, in spel
 | at once; a swing under 15 degrees goes straight back | 3.88 | 129 | 163 | worse in none |
 | … eased in 0.3 s / 0.5 s for 0.4 s | 3.13 / 4.83 | 131 / 125 | 147 / 178 | 0.3 s turns the picture harder (2,412 frames over 120 degrees a second for 2,363) |
 | … back after 0.2 s for a third | 3.82 | 129 | 153 | |
-| **kept: after 0.05 s; under 15 degrees straight back; 0.4 s; a third of a second** | **4.05** | **121** | **143** | worse in none; across 0 times; a swing lasts 1.2 s on average, 3.0 s at the longest |
+| after 0.05 s; under 15 degrees straight back; 0.4 s; a third of a second (as committed in `2a715bc9`) | 4.05 | 121 | 143 | worse in none; across 0 times; under the roof 0.33 → 0.10 s and 0.83 → 0.57 s; no direction had room in 62 frames |
+| **kept (`855f0f3b`): the same, and the eye may be lowered (level, 15, 30 degrees under), first of all under a ceiling** | **3.27** | **123** | **144** | under the roof 0.33 → 0 s and 0.83 → 0.03 s; no direction had room in 2 frames; elsewhere as the row above (one play 0.04 s worse than default: the island's corner at thirty frames a second, 0.33 → 0.37 s); across 0 times; a swing lasts 1.2 s on average, 3.0 s at the longest |
 
 ### 11.4 Offline, the same plays both ways
 
@@ -1600,9 +1608,9 @@ dolphin). Sixty frames a second unless said; "close" is the eye within 1.6 m of 
 | … waist-up body | 0.8 / 2 / 0.7 | 0.27 / 1 / 0.27 | 6,680, 86, 2 | 6,680, 88, 2 | 2, 2.9 s, 1.7 s, 0 |
 | The wall's inside corner, original island, keys, Expert | 0.35 / 1 / 0.35 | 0.1 / 1 / 0.1 | 192, 109, 0 | 192, 109, 0 | 1, 1.6 s, 1.6 s, 0 |
 | … waist-up body | 1.45 / 3 / 0.77 | 0.23 / 2 / 0.18 | 6,654, 103, 3 | 6,654, 97, 2 | 4, 4.5 s, 1.9 s, 0 |
-| **The carved head** (three times, then the temple's gate, under its roof and out), original island / Moanara | 0.25 / 1 / 0.25 and 0.02 / 1 / 0.02 | 0 and 0 | 6,200, 253, 46 and 5,896, 230, 45 | 6,200, 237, 39 and 5,896, 208, 34 | 6, 6.7 s, 1.8 s, 7 and 7, 9.0 s, 1.8 s, 4 |
-| … at thirty frames a second | 2.1 / 8 / 0.53 and 0.87 / 5 / 0.33 | 0.7 / 2 / 0.37 and 0.57 / 3 / 0.27 | 4,755, 238, 24 and 4,687, 215, 19 | 4,755, 227, 20 and 4,687, 243, 22 | 13, 17.5 s, 2.6 s, 5 and 8, 9.9 s, 2.8 s, 4 |
-| **Under the temple's roof** (the climb held against it), original island / Moanara | 0.33 / 2 / 0.3 and 0.83 / 2 / 0.62 | 0.1 / 2 / 0.07 and 0.57 / 2 / 0.35 | 437, 179, 15 and 459, 122, 2 | 437, 179, 14 and 459, 124, 2 | 2, 2.5 s, 1.8 s, **13** and 1, 1.9 s, 1.9 s, **23** |
+| **The carved head** (three times, then the temple's gate, under its roof and out), original island / Moanara | 0.25 / 1 / 0.25 and 0.02 / 1 / 0.02 | 0 and 0 | 6,200, 253, 46 and 5,896, 230, 45 | 6,200, 237, 39 and 5,896, 208, 34 | 7, 7.3 s, 1.8 s, 0 and 8, 9.5 s, 1.8 s, 0 |
+| … at thirty frames a second | 2.1 / 8 / 0.53 and 0.87 / 5 / 0.33 | 0.57 / 2 / 0.33 and 0.53 / 3 / 0.27 | 4,755, 238, 24 and 4,687, 215, 19 | 4,755, 220, 18 and 4,687, 220, 19 | 13, 17.4 s, 2.5 s, 0 and 8, 9.8 s, 2.8 s, 0 |
+| **Under the temple's roof** (the climb held against it), original island / Moanara | 0.33 / 2 / 0.3 and 0.83 / 2 / 0.62 | **0 and 0.03 / 1 / 0.03** (as first built: 0.1 and 0.57) | 437, 179, 15 and 459, 122, 2 | 437, 179, 14 and 459, 122, 2 | 2, 2.2 s, 1.5 s, 0 and 1, 2.5 s, 2.5 s, 0 (the eye lowered 10 and 25 degrees) |
 | **The tour**, keys, original island / Moanara | 0.08 / 1 / 0.08 and 1.2 / 1 / 1.2 | 0 and 0 | 538, 164, 12 and 509, 137, 9 | 538, 164, 15 and 469, 136, 9 | 9, 6.8 s, 1.3 s, 0 and 4, 4.0 s, 2.3 s, 0 |
 | … standing body | 0.4 / 3 / 0.23 and 0.33 / 1 / 0.33 | 0 and 0 | 5,345, 92, 2 and 5,345, 92, 3 | 5,345, 92, 2 and 5,345, 93, 5 | 5, 5.8 s, 1.4 s, 0 and 3, 3.2 s, 1.5 s, 0 |
 | … waist-up body | 1.32 / 3 / 0.78 and 1.33 / 4 / 0.8 | 0.2 / 1 / 0.2 and 0.22 / 2 / 0.15 | 6,597, 101, 2 and 6,597, 91, 2 | 6,597, 103, 3 and 6,597, 92, 2 | 4, 5.9 s, 1.9 s, 0 and 6, 8.2 s, 1.9 s, 0 |
@@ -1614,29 +1622,30 @@ somewhere, or a body's sea trial ends in a breach shot. It is the same in both c
   the swing alike (the camera's rule is 0.45 m; the 0.434 is one frame of the Moanara head route, the same
   frame in both); the near plane never nearer than 0.306 m and never in stone.
 - **Visibility.** Stone on the line from the eye to the dolphin: 1.93 s in all by default, 1.97 s with the
-  swing. The dolphin's middle off the picture: 4.05 s and 4.20 s (the cuts above).
+  swing. The dolphin's middle off the picture: 4.05 s and 3.86 s (the cuts above).
 - **Where the eye is.** More than 30 degrees round from straight behind the dolphin for 30.7 s in all by
-  default (a turning dolphin leaves its camera behind) and 63.8 s with the swing. That is the swing's cost,
-  and it is what a person has to look at: 143 s with a swing in use to take away 12.5 s of close framing.
+  default (a turning dolphin leaves its camera behind) and 61.5 s with the swing. That is the swing's cost,
+  and it is what a person has to look at: 144 s with a swing in use to take away 13.3 s of close framing.
   (The commit message of `2a715bc9` says 120 s: that counted the thirty-frame plays' frames as sixtieths.)
 - **Recovery.** After a close spell the eye is 3 m off again within 0.05 to 2.4 s by default (the longest
   in each play) and within 0.03 to 0.67 s with the swing (it was not as far in). A swing itself lasts 1.2 s on average and 3.0 s at the
-  longest; none went from one side to the other; a direction in use was changed for another 7 times.
-- **Turning the picture.** Frames turning faster than 120 degrees a second: 2,138 by default, 2,317 with the
-  swing; faster than 240: 348 and 333.
+  longest; none went from one side to the other; a direction in use was changed for another 13 times.
+- **Turning the picture.** Frames turning faster than 120 degrees a second: 2,138 by default, 2,291 with the
+  swing; faster than 240: 348 and 325.
 - **The pointer.** With the view dragged from the start (the tour, the head and the corner in each world)
   the eye's path with the swing on is the default's, position for position, in 6 of 6: no swing begins.
   With a drag that begins in the middle of a tour, a swing that was in use is eased away in 40 frames (12
   degrees at the most) and none begins while the drag lasts. So with the pointer the close framing is what
   it was: 2.0 to 9.2 s in a tour, 5.5 s at the head, 3.4 s at the corner. The brief asks for that.
-- **Under the roof** the swing does least: straight up is stone, and for 13 and 23 frames no direction of
-  the seven had room.
+- **Under the roof** the swing as first built did least: round and above are the roof, and for 13 and 23
+  frames no direction of its seven had room. Lowering the eye is what has room there (10 and 25 degrees).
 
-`swing.ts` (31 checks in each world) holds: the three names; the default's path with the frame tick and
+`swing.ts` (32 checks in each world) holds: the three names; the default's path with the frame tick and
 without; the swing's path equal to the default's where the boom is never short and wherever the pointer
 drags; the eye's 0.45 m and the near plane; the same play; no swing across, none longer than four seconds;
 the picture's turn within the default's; and, against a made-up wall, the direction eased inside the top
-rate, out once and back once, and every answer the default's again afterwards.
+rate, out once and back once, and every answer the default's again afterwards; and under a made-up
+ceiling the eye lowered to level, not taken round.
 
 ### 11.5 In the browser, matched and recorded
 
@@ -1649,7 +1658,8 @@ BROWSER_11_HERE
 - **Whether the swing is better to play with.** It takes the eye out of the dolphin for three quarters of the
   time it was in it, and it has the eye off to one side for eleven times as long as it saves. No person has looked at it. It is
   off by default.
-- **Under the roof**, and at thirty frames a second at the head, it does about half of what it does elsewhere.
+- **At thirty frames a second at the head** it does about half of what it does elsewhere (2.1 s → 0.57 s
+  and 0.87 s → 0.53 s offline).
 - **With the pointer the framing is untouched**, by the brief's word; that is where most of the close
   framing is.
 - The swing's first tenths of a second are the default's dolly-in: the eased direction starts where the
@@ -1660,7 +1670,7 @@ BROWSER_11_HERE
 
 ### 11.7 To play it again
 
-    npx tsx test/arcade/underwater/swing.ts                                  # the 31 checks
+    npx tsx test/arcade/underwater/swing.ts                                  # the 32 checks
     npx tsx test/arcade/underwater/_swing.ts corner keys default 0 60 expert  # one play, measured: <route> <body> <default|swing> <view: 0|1|late> <fps> <assist>
     npx tsx test/arcade/underwater/_swing.ts corner keys swing 0 60 expert --rows
     npx tsx test/arcade/underwater/_swing.ts tour keys swing 0 60 --set=DWELL_S=0.2,T90_S=0.5   # a trial of other figures
