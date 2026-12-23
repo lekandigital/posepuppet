@@ -758,8 +758,9 @@ the rest miss the wall or meet other stone first, and say so). A meeting slower 
 
 ### 9.6 Results, offline
 
-- `npx tsx test/arcade.ts underwater`, at the game's commit `cadf4c6`: **339 checks on the original island,
-  300 in Moanara** (nine files), all hold. `tools/arcade/check.sh`: all (807 arcade checks in 26 files, the 23
+- `npx tsx test/arcade.ts underwater`, at the game's commit `cadf4c6`: **333 checks on the original island,
+  294 in Moanara** (eight files), all hold; with the pointer's checks added (`cf38fe4`, nine files): 343 and
+  304, all hold. `tools/arcade/check.sh` at `cadf4c6`: all (807 arcade checks in 26 files, the 23
   golden signals byte for byte, the flag list, 28). `verb/loop.ts` 56, `verb/sim.ts` 46: the default
   replay's digest holds.
 - The same at the branch's tip, `f70e278` (the game is not changed after `cadf4c6`; the routes and their
@@ -826,7 +827,7 @@ corrected routes (a toolset of `f70e278` merged with `game/09-lab`), on the same
 |---|---|---|---|---|---|---|---|
 | `B-head-lean-115451` | 12-21 (`566706d`) | standing | **FAIL** | 27.2 | 437 / 7 | 0.03 | 42.5 |
 | `L-head-lean-120004` | new | standing | **PASS** | 5.4, 6, 6.7 | 0 / 0 | 0.05 | 50.8 |
-| `B-head-keys-123103` | 12-21 (`566706d`) | keys | **FAIL** | 40 | 4565 / 69 | 0.03 | 57.2 |
+| `B-head-keys-123103` | 12-21 (`566706d`) | keys | **FAIL** | not reached: 3 leg(s) given up | 4565 / 69 | 0.03 | 57.2 |
 | `L-head-keys-124407` | new | keys | **PASS** | 5.2, 5.7, 5.7 | 0 / 0 | 0.05 | 55.8 |
 | `B-head-point-125004` | 12-21 (`566706d`) | waist-up | **PASS** | 5.9, 17.2, 5.1 | 188 / 3 | 0.03 | 52 |
 | `L-head-point-125659` | new | waist-up | **PASS** | 5.2, 6.2, 15.8 | 0 / 0 | 0.05 | 51.4 |
@@ -834,7 +835,8 @@ corrected routes (a toolset of `f70e278` merged with `game/09-lab`), on the same
 | `M-head-keys-133203` | new, Moanara | keys | **PASS** | 4.6, 7.3, 5.8 | 0 / 0 | 0.04 | 59.3 |
 | `L-head-keys-cold-161151` | new | keys | **PASS** | 4.8, 7.3, 5.6 | 0 / 0 | 0.05 | 59.1 |
 | `M-head-keys-cold-162948` | new, Moanara | keys | **PASS** | 7.2, 8.3, 5.9 | 0 / 0 | 0.05 | 59.4 |
-| `L-head-keys-look-173951` | new | keys | **FAIL** | 4.6, 7.4, 5.5 | 0 / 0 | 0.05 | 59.6 |
+| `L-head-keys-look-173951` | new | keys | **FAIL** (the camera's margin with the view dragged: below; the swim passed) | 4.6, 7.4, 5.5 | 0 / 0 | 0.05 | 59.6 |
+| `M-head-keys-look-174125` | new, Moanara | keys | **FAIL** (the camera's margin with the view dragged: below; the swim passed) | 4.6, 5.5, 5.7 | 0 / 0 | 0.05 | 58.4 |
 
 **The tour** (down between the ruins to the basin floor, round the structures, under the temple roof and back to the surface):
 
@@ -861,6 +863,14 @@ corrected routes (a toolset of `f70e278` merged with `game/09-lab`), on the same
 - `L-block-wall-fast-cold-163301` (original island): **WITHDRAWN**: as a result at the wall. Its report says PASS, 'first met at 7.68 m/s'. That first touch (22.4 s) was at about (0.0, -14.5, 144.7), 19 m from the wall (the page named 'The stone head' found a moment later). Its cold-start row stands. Stands as: stone met at 7.68 m/s and never entered.
 - `M-block-wall-fast-b-164907` (Moanara, recorded): **WITHDRAWN**: as a result at the wall. Its report says PASS, 'first met at 7.8 m/s'. That first touch (22.5 s) was at about (14.4, -20.1, 146.9): a fragment of the ruin 7 m from the corner's two legs. Stands as: stone met at 7.8 m/s and never entered.
 - `M-block-wall-fast-c-170905` (Moanara): **WITHDRAWN**: as a result at the wall. Its report says PASS, 'first met at 8.83 m/s'. That first touch (23.2 s) was at about (9.7, -21.3, 147.8), 9 m west of the wall. Stands as: stone met at 8.83 m/s and never entered.
+- `L-block-wall-fast-d-181324` (original island, recorded): **PASS**: ran straight at the ruined wall: met leg B, its west face at 8.99 m/s at first contact, 9° off the face's normal, 1.42 m from the corner's legs; the heading held into it for 6.0 s: never inside it (least water to stone 0.05 m), 10 touch(es), 508 correction(s)
+- `M-block-wall-fast-d-181850` (Moanara, recorded): **PASS**: ran straight at the ruined wall: met leg B, its west face at 8.99 m/s at first contact, 9° off the face's normal, 1.53 m from the corner's legs; the heading held into it for 6.0 s: never inside it (least water to stone 0.05 m), 10 touch(es), 528 correction(s)
+- `L-block-pillar-b-184130` (original island): **SKIP**: the first stone met was 3.16 m from the pillar's middle, at (1.12, -17.81, 155.37): not the pillar; the stone held (never inside it, least water 0.05 m), but this is not a result at it; play it again
+- `L-block-wall-fast-e-190815` (original island): **PASS**: ran straight at the ruined wall: met leg A, its north face at 8.99 m/s at first contact, 39° off the face's normal, 0.74 m from the corner's legs; the heading held into it for 6.0 s: never inside it (least water to stone 0.05 m), 22 touch(es), 525 correction(s)
+- `M-block-wall-fast-e-191825` (Moanara): **PASS**: ran straight at the ruined wall: met leg B, its west face at 8.99 m/s at first contact, 12° off the face's normal, 1.51 m from the corner's legs; the heading held into it for 6.0 s: never inside it (least water to stone 0.05 m), 2 touch(es), 617 correction(s)
+- `M-block-pillar-192920` (Moanara): **PASS**: held against the pillar for 9.1 s, first met at 3.92 m/s, 1.33 m from its middle: never inside it (least water to stone 0.06 m), 1 touch(es), 0 correction(s)
+- `L-block-column-b-193032` (original island): **PASS**: held against the column for 8.2 s, first met at 4.67 m/s, 1.44 m from its middle: never inside it (least water to stone 0.05 m), 2 touch(es), 19 correction(s)
+- `M-block-column-b-193515` (Moanara): **PASS**: held against the column for 7.3 s, first met at 4.66 m/s, 1.4 m from its middle: never inside it (least water to stone 0.07 m), 2 touch(es), 0 correction(s)
 
 **Oblique meetings with the ruined wall** (a fast one qualifies only at 7 m/s or more at first contact):
 
@@ -878,6 +888,16 @@ corrected routes (a toolset of `f70e278` merged with `game/09-lab`), on the same
 - `L-glance-fast-b-152407` (original island): **PASS**: met leg A, its north face at 7.14 m/s at first contact, 25° off the face's normal; slid 25.6 m along it while pressed (6.78 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.10 m); away in 0.03 s; through its doorway 1×
 - `M-glance-fast-b-154914` (Moanara): **SKIP**: first contact was at 6.59 m/s (7 or more is asked of a fast-contact test): met leg A, its north face at 19° and nothing went wrong (never inside it, least water to stone 0.05 m, away in 1.5 s), but this is not a fast-contact result; play it again
 - `L-glance-fast-c-160842` (original island): **SKIP**: first contact was at 6.89 m/s (7 or more is asked of a fast-contact test): met leg A, its north face at 58° and nothing went wrong (never inside it, least water to stone 0.05 m, away in 3.3 s), but this is not a fast-contact result; play it again
+- `L-glance-corner-b-180026` (original island): **PASS**: met leg B, its west face at 5.01 m/s at first contact, 39° off the face's normal; swam 3.2 m of path during the press, ending 0.9 m along the face from where it met it (4.99 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.42 m); away in 3.13 s
+- `M-glance-corner-b-182638` (Moanara, recorded): **PASS**: met leg B, its west face at 5.3 m/s at first contact, 67° off the face's normal; swam 6.5 m of path during the press, ending 2.8 m along the face from where it met it (4.19 m/s half a second on); never inside it (least water to stone 0.03 m, to the bed 0.10 m); away in 5.6 s; through its doorway 2×; backed out of a gap 1×
+- `L-glance-b-184706` (original island): **PASS**: met leg A, its north face at 5.14 m/s at first contact, 45° off the face's normal; swam 15.1 m of path during the press, ending 7.4 m along the face from where it met it (4.69 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.10 m); away in 0.43 s; through its doorway 1×
+- `M-glance-b-184817` (Moanara): **PASS**: met leg A, its north face at 5.01 m/s at first contact, 20° off the face's normal; swam 16.8 m of path during the press, ending 5.3 m along the face from where it met it (4.92 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.10 m); away in 0.03 s; through its doorway 1×
+- `L-glance-fast-d-185202` (original island): **SKIP**: the meeting was 14° off the face's normal (leg A, its north face): not an oblique one (15 to 78), so this is not the result asked for; play it again
+- `M-glance-fast-d-185603` (Moanara): **SKIP**: the line missed the wall (least water to stone 0.35 m), so nothing was tested: this is not a collision result; play it again
+- `L-glance-corner-c-192429` (original island): **SKIP**: the meeting was 90° off the face's normal (leg A, its south face): not an oblique one (15 to 78), so this is not the result asked for; play it again
+- `L-glance-steer-b-193737` (original island): **PASS**: met leg A, its north face at 5 m/s at first contact, 58° off the face's normal; swam 14.8 m of path during the press, ending 1.8 m along the face from where it met it (3.8 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.10 m); away in 4.17 s
+- `M-glance-steer-b-193846` (Moanara): **SKIP**: the meeting was 11° off the face's normal (leg A, its north face): not an oblique one (15 to 78), so this is not the result asked for; play it again
+- `M-glance-corner-c-194149` (Moanara): **PASS**: met leg B, its west face at 5.29 m/s at first contact, 51° off the face's normal; swam 6.5 m of path during the press, ending 1.9 m along the face from where it met it (3.72 m/s half a second on); never inside it (least water to stone 0.03 m, to the bed 0.43 m); away in 5.3 s; through its doorway 2×; backed out of a gap 1×
 
 **The surface game, with the layer on** (01's own policies):
 
@@ -889,18 +909,19 @@ corrected routes (a toolset of `f70e278` merged with `game/09-lab`), on the same
 - `L-tw-breach-151321` (original island): **PASS**: at least two real jumps in three rounds
 - `L-tw-tour-152222` (original island): **PASS**: 4 of 4
 
-**Cold start, in the page** (each report's own row; 42 plays of the new build):
+**Cold start, in the page** (each report's own row; 61 plays of the new build):
 
-- every volume whole 5.92 to 7.8 s after the page began to play; 2005 to 2613 ms of building in all; the longest in one frame 24.1 to 41.4 ms;
+- every volume whole 5.92 to 7.8 s after the page began to play; 1948 to 2613 ms of building in all; the longest in one frame 23 to 41.4 ms;
 - in 10 plays (the bodies: the sea trial comes first) every volume was whole before the diver's first look;
-- in 32 plays (keys: the route begins with the page) 2 to 4 structures were built at the first look, and the nearest the dolphin came to a structure with no volume yet was 0 to 61.23 m;
+- in 51 plays (keys: the route begins with the page) 2 to 4 structures were built at the first look, and the nearest the dolphin came to a structure with no volume yet was 0 to 61.23 m;
 - `L-head-keys-124407`: nearest 0 m; 4 of 46 built at the first look; whole after 7.8 s;
 - `M-head-keys-133203`: nearest 0 m; 4 of 42 built at the first look; whole after 6.07 s;
 - `L-head-keys-cold-161151`: nearest 0 m (at one for 0.03 s, within 5 m of one for 0.20 s); 3 of 46 built at the first look; whole after 6 s;
 - `M-head-keys-cold-162948`: nearest 0.04 m (at one for 0.00 s, within 5 m of one for 0.13 s); 4 of 42 built at the first look; whole after 5.92 s;
 - `L-head-keys-look-173951`: nearest 0 m (at one for 0.17 s, within 5 m of one for 0.30 s); 3 of 46 built at the first look; whole after 6 s;
+- `M-head-keys-look-174125`: nearest 0 m (at one for 0.43 s, within 5 m of one for 0.60 s); 4 of 42 built at the first look; whole after 6.37 s;
 
-Of 52 plays: on the new build 36 passed, 1 failed, 7 said it was not the test asked for, and 5 are withdrawn (the report's PASS does not stand: the stone first met was not the one the route names); on the copy with the simulation of 12-21, 2 failed and 1 passed.
+Of 71 plays: on the new build 49 passed, 2 failed, 12 said it was not the test asked for, and 5 are withdrawn (the report's PASS does not stand: the stone first met was not the one the route names); on the copy with the simulation of 12-21, 2 failed and 1 passed.
 
 **The pointer, in the page.** A drag on the view that never stops (once round the dolphin every five
 seconds, tipped up and down), sent through the page's own mouse handlers; how far the view in fact turned is
@@ -916,9 +937,9 @@ read from the page's camera, and a play in which it did not turn is a SKIP.
   **0.16 m of stone** (the route asks 0.25; the camera's own rule keeps 0.45 m; the lens's near plane is
   0.1 m). Never in stone. Offline the same route with the same drag keeps 0.45 m (`look.ts`): the offline
   player's camera is a stand-in for the page's rig, and here it did not foretell it. Open (section 9.8).
-- The carved head with the view dragged in Moanara (`M-head-keys-look`, recorded) and the corrected routes of
-  `f70e278` (the wall at speed, the pillar, the columns and the oblique routes, seventeen plays): **being played
-  as this is written**; this section is made again from the reports when they are in.
+- The carved head by keys with the view dragged, Moanara (`M-head-keys-look-174125`, recorded): **FAIL, the
+  same way.** Past the head three times in 4.6, 5.5 and 5.7 s with no step not made; with the view turned
+  11.6 times round, the camera's eye within **0.24 m of stone** (0.25 asked). Never in stone. Open (section 9.8).
 
 **Looked at** (the twelve-frame contact sheet of each recorded play: frames at even intervals and at the
 route's own marks; no recording was watched from end to end, so nothing here says the motion is smooth):
@@ -936,24 +957,69 @@ route's own marks; no recording was watched from end to end, so nothing here say
 - `L-tour-keys-look-172322`: the dolphin seen from the side, from ahead and from below as the view goes
   round; a frame at 36.9 s is a blur of the bed and weed with the camera drawn in; at 70.4 s, with the
   dolphin 2.3 m down, the view is from above the surface.
+- `M-head-keys-look-174125`: the dolphin beside the stone head at 20.1 s. At 14.3 and 48.8 s, under the
+  temple roof, the upper right of the frame is black: in the full frames it has a clean edge and the water's
+  specks are drawn in front of it, so it reads as the unlit underside of the roof, not the inside of stone.
+  Both frames are blurred by the turning view.
+- `L-block-wall-fast-d-181324`, `M-block-wall-fast-d-181850` (the corrected run at the wall): the readout at
+  9.0 m/s with the dolphin at the wall's stonework and arch (28.3 s; 29.0 s), then in front of the wall and
+  against it for the rest of the press; outside the stone in every frame.
+- `M-glance-corner-b-182638` (the wall's inside corner in Moanara), the sheet and sixteen frames taken every
+  half second from 28.5 to 36 s: at the corner at 24.2 s, beside the wall and a fallen beam at 27.9 s; from
+  about 29.5 to 32 s **the camera is drawn right in behind the dolphin** (its boom at a tenth of its
+  length): the dolphin is a third to a half of the picture and at about 31 s nearly all of it; then out
+  through the doorway and away over the bed. No frame shows the inside of stone.
 
 **Not a pass, and why:**
 
 - `B-head-lean-115451`, `B-head-keys-123103` (FAIL): the simulation of 12-21. That is the failure, shown.
   (`B-head-point-125004`, the waist-up body on that simulation, passed, with 188 steps not made and 3 retreats.)
-- `L-head-keys-look-173951` (FAIL): the camera's margin with the view dragged at the head, above; the
-  collision part passed.
+- `L-head-keys-look-173951`, `M-head-keys-look-174125` (FAIL): the camera's margin with the view dragged at
+  the head, above; the collision part passed in both.
 - The five WITHDRAWN (section 9.10): four runs at the wall at speed whose first touch was other stone, and
   one oblique play that met the ruin's low ridge and was named a face.
 - `M-block-wall-fast-134848` (SKIP): the old route's line missed the wall altogether; its first touch came
   after the route was done.
+- `L-block-pillar-b-184130` (SKIP, by the new rule): its first touch was other stone of the temple, 3.16 m
+  from the pillar's middle. The pillar's own results are `L-block-pillar-142848` (first touch 1.8 m from its
+  middle) and `M-block-pillar-192920` (1.33 m).
 - `L-glance-fast-c-160842`, `M-glance-fast-145321`, `M-glance-fast-b-154914` (SKIP): they met the wall's own
   face at an angle, at 6.89, 6.92 and 6.59 m/s: good oblique meetings, not fast ones. The rule of section 9.5
   at work in the page.
+- `L-glance-fast-d-185202` (SKIP): met leg A at 8.99 m/s, 14 degrees off head-on: fast, at the wall (0.98 m
+  from its legs), and one degree short of oblique (15 to 78 is asked).
+- `M-glance-fast-d-185603` (SKIP): the line missed the wall (least water to stone 0.35 m) and touched nothing.
+  (The diver then swam straight on for the leg's forty seconds, some 220 m: the route has no rule for
+  having passed the wall. Nothing of the game's.)
+- Five more tries at the fast oblique meeting (four in Moanara, one on the original island) were queued when this
+  was written (`tmp/queue7-r22-*` on the box); this section is made again when they are in.
 - `L-glance-corner-144758` (SKIP): met leg A 11 degrees off head-on, not at an angle.
+  `L-glance-corner-c-192429` (SKIP): a brush along stone, 90 degrees off its normal, 1.74 m from the legs.
+  The corner's own results on the original island are `L-glance-corner-lean-144912` and `L-glance-corner-b-180026`.
+- `M-glance-steer-b-193846` (SKIP): met leg A 11 degrees off head-on. The steering route has a result on the
+  original island (`L-glance-steer-b-193737`: 58 degrees, away in 4.2 s) and none in Moanara.
 - `L-glance-steer-145211`, `M-glance-145456` (SKIP, as "4 and 2 degrees off the normal"): by the measure of
   section 9.10 what each met first was the ruin's low stone inside the corner (2.9 and 3.2 m from the legs,
-  the normal pointing up), not a face of the wall. They were SKIPs for the wrong reason.
+  the normal pointing up), not a face of the wall. They were SKIPs for the wrong reason. Played again by the
+  corrected route: `L-glance-steer-b-193737` and `M-glance-b-184817` pass at the wall's own face.
+
+**The corrected routes, in short** (`f70e278`; the plays from `L-block-wall-fast-d` on; each PASS below met
+the stone its route names, by where the dolphin was):
+
+- **Straight into the ruined wall on the burst: 4 of 4** met the wall's own leg at **8.99 m/s** at first
+  contact and held into it for six seconds, never inside it (least water 0.05 m): on the original island
+  leg B's west face 9 degrees off its normal (1.42 m from the legs) and leg A at its free end at 39 degrees
+  (0.74 m); in Moanara leg B's west face at 9 and 12 degrees (1.53 and 1.51 m).
+- **The inside corner in Moanara, twice** (`M-glance-corner-b-182638`, `-c-194149`): leg B's west face at 5.3
+  m/s, 67 and 51 degrees; **5.6 and 5.3 s to get away, 263 and 241 steps not made, one back-off each, twice
+  through the doorway**, least water 0.03 m, never in stone. It is the slow escape of section 9.10, in the
+  page, inside the limit of eight seconds; on the original island the corner by keys is left in 3.1 s with
+  no step not made (`L-glance-corner-b-180026`).
+- **The plain oblique route by keys:** leg A at 5.14 m/s and 45 degrees on the original island and 5.01 m/s
+  and 20 degrees in Moanara, through the doorway once each, away in 0.43 and 0.03 s.
+- **The column in both worlds and the pillar in Moanara:** first touch 1.33 to 1.44 m from the stone's middle.
+- **The fast oblique route:** no qualifying play yet with the corrected route (8.99 m/s at 14 degrees on the
+  original island: fast, not oblique; a clean miss in Moanara).
 <!-- /BROWSER 9.7 -->
 
 ### 9.8 What this does not settle
@@ -979,12 +1045,21 @@ Exact differences that remain, each with its measure:
   corner of the ruined wall: 8.07 s to get away, 467 steps not made, two back-offs, the turn the player
   holds refused for 1.6 s in a pocket that never has the 0.15 m of water the rule waits for. Offline, one
   play of ten there; on the original island the same play takes 3.1 s. The head's mechanism at another
-  stone; not fixed (section 9.10). Three checks of `glance.ts` fail in Moanara for it.
+  stone; not fixed (section 9.10). Three checks of `glance.ts` fail in Moanara for it. **In the page it is
+  there too, inside the limit:** the corner in Moanara by keys, two plays of two, 5.6 and 5.3 s to get away
+  with 263 and 241 steps not made and one back-off each (`M-glance-corner-b-182638`, `-c-194149`; and the
+  withdrawn `M-glance-corner-145817`, which came to the corner by way of the ridge: 235 steps, one
+  back-off, away in 3.1 s); on the original island 3.1 s with none (`L-glance-corner-b-180026`). **These
+  three are the only plays on this build in the page in which any step was not made.**
 - **A fast contact by keyboard, in the page.** With the diver's keys as they were until `f70e278`, the fast
   oblique route met the wall at 7 m/s or more in two plays of five in the page (7.88 and 7.14 m/s; the
   others 6.59 to 6.92: SKIP). With the keys let go as the nose comes round it is 8 of 12 and 9 of 12
-  offline at every cadence (section 9.10); in the page: section 9.7. The run straight into the wall on the
-  burst had no true result in the page before `f70e278` (its four passes are withdrawn). Offline the sweep
+  offline at every cadence (section 9.10). In the page with the corrected routes: **the run straight into
+  the wall on the burst met the wall's own leg at 8.99 m/s in 4 plays of 4**, two a world (before `f70e278`
+  it had no true result in the page: its four passes are withdrawn). <!-- FAST-OBLIQUE-PAGE -->The fast oblique route has not yet
+  qualified with them (the original island: 8.99 m/s at leg A, 14 degrees off head-on: fast and not
+  oblique; Moanara: a clean miss), so **in Moanara no oblique meeting at 7 m/s or more has been made in the
+  page** (6.92 and 6.59 m/s before; five more tries were queued when this was written).<!-- /FAST-OBLIQUE-PAGE --> Offline the sweep
   covers the burst (9 m/s) at 20 to 70 degrees on every line there is.
 - **The earlier sittings' "wall at speed" passes are not known to have been at the wall** (12-20: "the wall
   at 9 m/s"; 12-21: "first met at 7.7 m/s" in Moanara; sections 6 and 8): the same route judged them, by
@@ -993,8 +1068,9 @@ Exact differences that remain, each with its measure:
   itself. In Moanara the wreck has one notch (three points of 8,568) where the block is 1.4 m lower than
   the volume that replaces it. 08's sea stack has its field cut at -2.5 m by 08's own choice, so until its
   volume is built nothing of it is solid above that; it is now built first when the swimmer is near. The
-  longest single frame of building is one slice of a large structure: 26 to 44 ms in the page on the
-  loaded box, as before. Slices were not made smaller.
+  longest single frame of building is one slice of a large structure: 23 to 41 ms in the page today on the
+  shared box. Slices were not made smaller. A dolphin put beside the head as the page begins is beside its
+  stand-in for 0.43 s at the most before the volume is there (section 9.7).
 - **The failure in the page depended on the cadence of its frames.** The plain route on the unchanged
   build of 12-21 passed today on an idle box. It is shown in the browser by the head route on a copy with
   that day's simulation (section 9.7), and offline from the page's frames to 0.01 m.
@@ -1006,9 +1082,14 @@ Exact differences that remain, each with its measure:
   the diver drags the view through the page's own mouse handlers): the tour passes in both worlds (the eye
   never nearer stone than 0.34 m). "Seated" is the waist-up body (`point`).
 - **OPEN: close against the carved head, with the view dragged round, the camera's eye came within 0.16 m
-  of stone in the page** (once; never in stone; the camera's rule is 0.45 m and the lens's near plane 0.1 m,
-  whose corners reach about 0.16 m). The offline player's camera is a stand-in for the page's rig and kept
+  of stone in the page** (once; never in stone; the camera's rule is 0.45 m; the lens's near plane is 0.1 m, and its corners are
+  0.146 m from the eye at the chase lens's 55 degrees on a 16:9 picture: a centimetre and a half to spare).
+  In Moanara the same route: 0.24 m. The offline player's camera is a stand-in for the page's rig and kept
   0.45 m on the same route: it did not foretell this. The camera was to be preserved and is not changed.
+- **In the wall's inside corner the camera is drawn right in behind the dolphin** (its boom at a tenth of
+  its length; the eye keeps its 0.45 m from stone): in `M-glance-corner-b-182638` the dolphin is a third
+  to a half of the picture for about two and a half seconds and at one frame nearly all of it. The
+  camera's own rule at work, as since 12-20; whether it is acceptable to look at is a person's call.
 - **Clearances are read from the simulation's own distance volumes** (good to about 0.1 m near thin
   stone: the body's centre line read 0.019 m at one thin edge where its spheres read 0.03 m or more).
   Nothing measures the body against the triangles themselves.
@@ -1100,6 +1181,18 @@ a second, three assists, twelve plays a route a world):
 In Moanara, with the first touch judged and the keys as they were, 3 of those ten plays met a face at an
 angle; 6 met the ridge first and 1 met leg B head-on. (The commit's own message says "11 of 12 in Moanara" for the wall's run: it counted
 the brush, which the same commit's rule does not pass. 10 is right.)
+
+**In the page, with these** (section 9.7: the plays from `L-block-wall-fast-d` on, on the same copies of
+the game; each PASS checked against where the dolphin was):
+
+| | original island | Moanara |
+|---|---|---|
+| the wall's fast run: met the wall's own leg at 7 m/s or more | 2 of 2, at 8.99 m/s (leg B's west face 9 degrees off its normal; leg A at its free end, 39) | 2 of 2, at 8.99 m/s (leg B's west face, 9 and 12 degrees) |
+| the fast oblique route: a face at 7 m/s or more, at an angle | <!-- FO-L -->0 of 1 (8.99 m/s at leg A, 14 degrees: not oblique)<!-- /FO-L --> | <!-- FO-M -->0 of 1 (a clean miss)<!-- /FO-M --> |
+| the oblique routes at the cruise: a face of the corner at an angle | 2 of 3 (plain 45 degrees; with a turn held 58; the corner play a brush at 90) | 3 of 4 (plain 20 degrees; the corner twice, 67 and 51; with a turn held 11: not oblique) |
+| a column, a pillar: the first touch at that stone | the column (1.44 m from its middle); the pillar NOT (other stone of the temple first, 3.16 m: SKIP) | the column (1.40 m); the pillar (1.33 m) |
+
+No play was passed on a first touch that was not its own stone's; the ones that were not say so (SKIP).
 
 **What it found in the game, and is OPEN.** With the keyboard's run-in now reaching the corner in Moanara,
 one play of ten fails its own limit: by keys at Expert assist, pressed into the inside corner of the wall
