@@ -1053,7 +1053,7 @@ Exact differences that remain, each with its measure:
   original island (Full) and twice in 72 in Moanara; out of a dead-end passage a metre wide the body backs
   2 m at 1.8 m/s. The slowest escape in the sweep is 4.9 s (original island) and 7.2 s (Moanara, Full, on
   the burst, where stone stands over a rising bed beside the wall's doorway).
-- **OPEN: in one place a back-off holds on too long.** In Moanara, by keys at Expert, out of the inside
+- **(2026-12-23: FIXED, section 10. As written on 12-22:)** **OPEN: in one place a back-off holds on too long.** In Moanara, by keys at Expert, out of the inside
   corner of the ruined wall: 8.07 s to get away, 467 steps not made, two back-offs, the turn the player
   holds refused for 1.6 s in a pocket that never has the 0.15 m of water the rule waits for. Offline, one
   play of ten there; on the original island the same play takes 3.1 s. The head's mechanism at another
@@ -1093,7 +1093,8 @@ Exact differences that remain, each with its measure:
   swim is the same run byte for byte (`look.ts`). In the page (`deep-tour-keys-look`, `deep-head-keys-look`:
   the diver drags the view through the page's own mouse handlers): the tour passes in both worlds (the eye
   never nearer stone than 0.34 m). "Seated" is the waist-up body (`point`).
-- **OPEN: close against the carved head, with the view dragged round, the camera's eye came within 0.16 m
+- **(2026-12-23: THIS WAS NOT THE EYE. The figure is the point the boom was cut at; the eye itself kept
+  0.45 m. Played again and measured: section 10.6. As written on 12-22:)** **OPEN: close against the carved head, with the view dragged round, the camera's eye came within 0.16 m
   of stone in the page** (once; never in stone; the camera's rule is 0.45 m; the lens's near plane is 0.1 m, and its corners are
   0.146 m from the eye at the chase lens's 55 degrees on a 16:9 picture: a centimetre and a half to spare).
   In Moanara the same route: 0.24 m. The offline player's camera is a stand-in for the page's rig and kept
@@ -1231,3 +1232,255 @@ again from the beginning, and the rule it would change is the one that brings a 
 passage. The candidate: end a back-off when the body is out of the pinch and the turn the player holds can
 be made where it is, not when it has 0.15 m of water all round. Three checks of `glance.ts` fail in
 Moanara because of this play, and are left failing.
+
+## 10. Where a back-off ends, and what the camera's "eye" figure was (2026-12-23)
+
+Lekan's brief of 2026-12-23 (kept in the run folder as it was given): reproduce the slow escape from the
+inside corner of the ruined wall in Moanara before editing; trace `clearSolids`, `deep.backing` and
+`BACK_CLEAR_M`; try letting the retreat go once the pinch has cleared and the turn asked for can be made;
+keep the way out of real dead ends; no threshold relaxed, no body shrunk, no barrier, no route forced.
+Separately: reproduce the two close-camera failures in the page's own rig, explain them against the
+camera's 0.45 m, show the corner's framing, and PROPOSE a correction before any camera motion is changed.
+
+The game's change is commit `61797f07` (`src/dolphin/sim.ts`, the opt-in path only). The commits after it
+are a route, the routes' own measures, tests and this record.
+
+### 10.1 The failure, made again
+
+Before any edit, in the Moanara tree (the tip `b4cb133` merged with `bodyarcade-tidewater-archipelago`
+`aa4cfad`), section 9.9's command:
+
+    npx tsx test/arcade/underwater/_glancetrace2.ts 60 expert '{"from":[-6.4,-12.4],"aim":[5.02,-1.2]}' 0.25
+
+`FAIL: it took 8.07 s to get away`; 467 steps not made, two back-offs. The same figures as 12-22
+(`evidence/offline/BEFORE-moanara-corner-escape-trace-b4cb133.txt` in the run folder).
+
+### 10.2 The cause
+
+Times after the press ended, in the wall's frame (leg A along x at z 0.94 with its doorway at x 3.06 to
+4.31; leg B along z at x 5.15):
+
+- 1.7 s: turning as the keys ask, the dolphin goes into the doorway aslant and is pinched between its jambs
+  at (3.45, 1.18). A step that ends pinched is not made, and because the player is steering the body is
+  backed off the way it came, 1.5 cm a step.
+- 1.7 to 4.6 s: **it is backed off on every one of 351 steps.** A back-off went on until every part of the
+  body had 0.15 m of water round it (`deep.backing = backedOff && here < BACK_CLEAR_M`). The way back is
+  the path the body remembers, and here that path is the one it swam while it was pressed into the corner:
+  it runs along the wall, five centimetres off it, the whole way. So the condition is never met. The
+  back-off ran until the remembered path ran out, 5.3 m of it.
+- On each of those steps the player's swim is thrown away (the step is not made), and wherever the body's
+  present heading does not fit the way back it is turned toward how it pointed when it came that way, which
+  is against the turn the player is holding. The heading wandered between -0.65 and -1.37 rad for three
+  seconds. That is the steering the player loses.
+- 4.8 s: the path is used up; the dolphin swims on, into the doorway again, and the same follows for
+  another second; then the diver's other hand takes it through the doorway.
+
+So the cause is the END of a back-off, not the pinch and not the stone: "clear water on every side" is a
+thing some places do not have, and waiting for it there means walking the whole path back.
+
+### 10.3 The change
+
+A back-off still ends in clear water (`BACK_CLEAR_M`, 0.15 m, as it was). It now also ends, sooner, where
+**the body is out of the pinch and the turn the player orders can be made from where it is**
+(`SwimSim.turnFits`):
+
+- the turn is tried as a dolphin makes it, swimming on: a radian of it (`BACK_FREE_TURN`) with the bank the
+  order leads to and the 0.9 m it swims meanwhile at the speed a back-off leaves it, in twelve parts
+  (`BACK_FREE_PARTS`);
+- after each part the body is moved out of whatever stone or sand that part put it into, exactly as a step
+  does it;
+- it FITS as long as everything that has to push the body pushes it from one side: a wall beside it, the bed
+  under it, the two walls of a corner. Pushed from two sides that face each other (two ways out whose dot
+  product is under `BACK_FREE_FACING`, -0.3: a door's jambs, a slot's walls, stone over the bed), or left
+  nearer stone than a pinch is, it is between two things and the turn does not fit: the back-off goes on;
+- a pitch held together with a turn is left out of the trial (a nose held down on the bed is against one
+  thing; it could never be put further into it);
+- a body let go this way and pinched again before it has been clear of stone could not in fact make its
+  turn from there: the next back-off goes half a metre further than the last (`BACK_MORE_M`) before it may
+  be let go this way again, and the one after further still.
+
+Not changed: `BACK_CLEAR_M`, the pinch's own measure (`SKIN` - 0.02), the body's five spheres, every
+structure's stone, the bed, the camera. Nothing is put in the dolphin's way and nothing steers it.
+
+**Tried and not kept**, each measured at the corner (8.07 s as it was), at a slot at the end of a wall the
+body had swum along (`_pocket.ts`: backed 5.6 m past the slot's mouth as it was) and in the sweep:
+
+| What | Result |
+|---|---|
+| let go where the turn fits, turned where it is, touching NOTHING | the corner 4.33 s when the nose was ordered up at that instant and 10.13 s when it was not (a held pitch decided it); the slot unchanged (beside one wall the tail's swing always touches it) |
+| the same, with no guard on being let go again | the sweep's worst case hovered at the doorway, let go and pinched again 227 times in ten seconds, and never got away |
+| turned where it is, one wall allowed to push | let go while the nose is still in the doorway (a turn in place meets one jamb only); it swims back into the jamb: 7.0 to 7.9 s |
+| swimming on, judged by whether the push-outs left it in a pinch | the answer turned on how finely the turn was cut: 8.07 s in three parts, 4.33 s in twenty-four, 6.73 s in thirty-two |
+| **swimming on, judged by which sides push it (kept)** | the same from six parts to twenty-four, from 0.7 to 1.4 rad, and with 0.3 to 1.0 m for `BACK_MORE_M`: 4.3 to 4.4 s at the corner |
+
+### 10.4 Results, offline
+
+The same hands before (`b4cb133`) and after (`61797f07`); every file is in the run folder's
+`evidence/offline/` as `BEFORE-…` and `AFTER-…`.
+
+| | Before | After |
+|---|---|---|
+| **The inside corner in Moanara, keys, Expert** (the play that failed): away after the press | **8.07 s** | **4.43 s** |
+| … steps not made / times it began to back off | 467 / 2 | 116 / 1 |
+| … least water to stone, to the bed; through the wall's stone | 0.03 m, 0.10 m; never | 0.03 m, 0.10 m; never |
+| The same play on the original island | 3.13 s, 0 / 0 | 3.13 s, 0 / 0 |
+| The ten oblique plays of `glance.ts` in Moanara | 8 at an angle, 1 not, **1 FAILED** | 9 at an angle, 1 not (a brush); away in 0.03 to 5.4 s |
+| The oblique sweep, Moanara, 72 meetings an assist: slowest way out (Full / Standard / Expert) | 7.15 / 2.81 / 2.51 s | 6.08 / 2.81 / 2.51 s |
+| … steps not made in all | 394 / 158 / 158 | 234 / 123 / 123 |
+| The sweep, original island, 117 meetings: slowest way out | 4.89 / 3.48 / 2.67 s | 4.33 / 3.48 / 2.67 s |
+| … steps not made in all | 79 / 62 / 60 | 41 / 62 / 60 |
+| The sweep, both worlds: not away, through stone, least water to stone, largest turn in a step | 0, 0, 0.03 m, 1.43 degrees | the same |
+| … the most a step carried the body beyond its speed with stone touching | 0.016 m | 0.016 m (0.014 on the original island, was 0.006) |
+| A dead-end passage 1 m wide and 3.5 m deep, the turn held (the three assists) | out in 3.5 to 3.75 s, 234 steps | 3.25 to 3.5 s, 211 steps |
+| Dead-end passages 1 to 2.5 m wide, 3.5 and 6 m deep, the three assists (30 cases) | all out, 3.25 to 5.75 s | all out, 3.0 to 5.5 s; none slower |
+| **A dead end over a stone floor** (stone within 0.15 m all the way back; `_floorslot.ts`) | backed 3 m past its mouth: 351 to 394 steps not made | let go at its mouth: 193 to 212 |
+| **A slot at the end of a wall swum along** (`_pocket.ts`) | backed 5.6 m past its mouth: 532 steps, away in 5.5 s | let go at its mouth: 248 to 266 steps, away in 4.0 to 4.25 s |
+| 54 approaches to the carved head, each world | all out, slowest 5.6 s and 5.5 s, no step not made | the same |
+| The page's own frames at the head (`_headhook.ts`) | past in 1.9 to 2.8 s | the same |
+
+- `tools/arcade/check.sh` at the tip: all pass: types, unit 101, controls 99, **arcade 828 checks in 27
+  files**, the 23 golden signals byte for byte, the flag list (28).
+- The underwater suite at the tip: **354 checks on the original island, 319 in Moanara, all pass in both.**
+  The three that failed in Moanara since 12-22 pass.
+- New in the suite: `hook.ts` holds the dead end over a stone floor in each assist and each hand (six
+  checks; all six fail on `b4cb133`: `evidence/offline/the-new-check-of-hook-ts-on-b4cb133-fails-six.txt`).
+- The commit message of `61797f07` says no step carried the body more than 0.018 m beyond its speed "in any
+  of it". That is the sweep's figure. In the made-up slot beside a wall it is 0.03 m (0.02 before).
+
+### 10.5 Results, in the browser
+
+<!-- BROWSER 10.5 -->
+BROWSER_10_5_HERE
+<!-- /BROWSER 10.5 -->
+
+### 10.6 The camera: what the 0.16 m was, the corner's framing, and a correction PROPOSED (nothing changed)
+
+**The two failures of 12-22, made again in the page's own rig.** The same route on the same copies of the
+game (`cadf4c6`), recorded, with one thing added: the routes now measure the page's camera itself in a
+frame callback of their own (`EYE` in `deep-personas.mjs`): the water round the eye and round the middle
+and four corners of the lens's near plane, against the stone the game uses. It reads; it changes nothing.
+
+| Play | The figure the route failed on | The eye itself, every frame | Its near plane | Frames |
+|---|---|---|---|---|
+| `L-head-keys-look-173951` (12-22) | 0.16 m | not measured | not measured | |
+| `L-head-keys-look-b-033725` (again) | **0.15 m** (16 frames under 0.25) | **0.449 m** at the least; 0 frames under 0.45 | 0.301 m at the least; never in stone | 4,084 |
+| `M-head-keys-look-174125` (12-22) | 0.24 m | not measured | not measured | |
+| `M-head-keys-look-b-034038` (again) | **0.21 m** (7 frames under 0.25) | **0.450 m** at the least; 0 frames under 0.45 | 0.304 m at the least; never in stone | 4,096 |
+
+(A third play of the Moanara one, `M-head-keys-look-b-033659`, read 0.38 m and passed: the figure moves
+from play to play.)
+
+**Three different things had one name.**
+
+- **0.45 m is the camera's rule, and it is kept.** The rig's last act in every frame is to put the eye
+  itself out of stone (`cameraRig.ts`: `collision.clampPoint(camPos)`; `DeepCameraCollision.clampPoint`
+  pushes it out along the stone's own way out, three times over, to `DEEP_CAM.RADIUS`). In 8,180 frames of
+  the two plays the eye was never nearer than 0.449 m.
+- **0.16 m (0.15, 0.24, 0.21) is where the collision CUT THE BOOM**, which is where the rig then steers the
+  eye, not where the eye is. `DeepCameraCollision.resolve` walks the boom out from the dolphin in steps of
+  0.2 m and cuts it at the last step before the eye's sphere would meet stone; but it does not test the
+  first 0.45 m of the boom at all (the dolphin itself may be touching stone there). With stone within about
+  0.6 m of the dolphin in the direction the view has been dragged to, the first step tested is already in
+  stone, and the cut falls back onto an untested step, 0.2 or 0.4 m from the dolphin, where stone may be as
+  near as it likes. The layer published the water round THAT point as the camera's "eye" (`cam.eye`,
+  `min.eye`: `lastEyeClearM`). The eye never arrives there: the clamp holds it 0.45 m off.
+- **0.25 m was my route's own pass mark**, and I had set it on that figure. The verdict "the camera's eye
+  came within 0.16 m of stone" was false of the eye. **The two FAILs of 12-22 are withdrawn** (the run
+  folder's `evidence/browser/corrections.json`), and what section 9.8 says of them is marked above.
+- I also wrote on 12-22 that the offline camera "did not foretell the page". It measured the eye itself
+  (0.45 m) where the page's figure was the cut. Read alike, they agree: offline the cut point is 0.073 m
+  from stone at thirty frames a second and 0.114 m at forty-five on the same route, with the eye at 0.450 m
+  (`_eyecut.ts`; `evidence/offline/camera-the-eye-itself-and-the-point-the-boom-was-cut-at.txt`).
+
+The pointer routes are now judged on the eye itself (0.25 m asked) and on the near plane (never in stone),
+and say the cut figure beside them (`eea8bb7`; `look.ts` holds the three cases).
+
+**What is real: the framing.** When the boom is cut inside its untested first stretch the eye is steered to
+a point 0.2 to 0.4 m from the dolphin's middle and held off the stone by the clamp. It ends up against the
+dolphin, or inside its outline: in `L-head-keys-look-b` the eye was 0.49 m from the dolphin's reference
+point when the cut read 0.15 m, and had less than a fifth of its boom in 238 frames of 4,084.
+
+How often, and what else there was room for (`_boomdetour.ts`: the real rig on the real collision, offline,
+at sixty frames a second; the extra questions are put to the same collision and its figures put back, so
+the play is the same play). "Short" is a boom under 1.6 m: the eye within the dolphin's own length of its
+middle.
+
+| Play | Boom short | Spells; longest | Shortest | Another direction from the dolphin had 1.6 m or more |
+|---|---|---|---|---|
+| The tour, original island | 1.4 s of 67 (2 %) | 9; 0.33 s | 0.47 m | in every one of those frames |
+| The tour, Moanara | 1.6 s of 71 (2 %) | 6; 1.30 s | 0.39 m | every one |
+| The head route, original island | 1.7 s of 68 | 10; 0.45 s | 1.16 m | every one |
+| The wall's corner, original island (Expert) | 0.6 s of 40 | 1; 0.60 s | 0.96 m | every one |
+| **The wall's corner, Moanara, BEFORE today's change** | **4.0 s of 50** | 9; 1.45 s | 0.00 m | every one |
+| **The wall's corner, Moanara, after it** | **1.6 s of 41** | 4; 0.65 s | 0.58 m | every one |
+| The tour with the view dragged round, original island / Moanara | 2.6 s / 9.7 s | 7; 0.97 s / 9; 2.97 s | 0.00 m | every one |
+| The head route with the view dragged, original island / Moanara | 7.1 s / 7.0 s | 18; 0.85 s / 18; 1.07 s | 0.00 m | 96 % / 94 % |
+
+Where the room was: swinging the eye round the dolphin by up to 60 degrees at its own height found it in
+88 to 100 % of those frames; raising it 25 to 65 degrees straight behind found it in 57 to 100 %
+(`evidence/offline/camera-boom-cut-short-and-what-a-detour-would-find.txt`).
+
+Today's change to the back-off shortens the close framing at the corner by itself (4.0 s to 1.6 s): the
+dolphin spends less time being backed about in the pocket. In the page: section 10.5.
+
+**The correction I propose (for Lekan to say; none of it is made):**
+
+1. **Say the eye's figure truly** (no motion): the layer publishes the water round the eye itself after
+   the rig's own clamp as `cam.eye` and `min.eye`, and the cut point under its own name. Until then the
+   routes measure the eye themselves, as above. Two lines in `module.ts`.
+2. **When stone cuts the boom shorter than 1.6 m, take the eye round the dolphin to the nearest direction
+   that has room, instead of into the dolphin.** In `DeepCameraCollision.resolve` only (the opt-in layer's
+   collision; the rig's own motion, lens and smoothing untouched): try the boom 30 and 60 degrees round to
+   either side at its own height (the side nearer where the eye already is first), then 25, 45 and 65
+   degrees up, and take the first with 1.6 m; the rig eases to it at the rate it already uses for an
+   obstruction (0.15 s). Keep it until the straight boom has had its 1.6 m again for a third of a second,
+   so it does not flap. Where no direction has room (4 to 6 % of the short frames with the view dragged,
+   none without), the boom is cut as now.
+3. **Test the first 0.45 m of the boom too, from the dolphin's own skin outward**, so that the cut point is
+   never a point the eye cannot be: the "eye" figure and the eye then agree.
+
+What 2 costs: for those moments (a second or two in a tour) the view is not from straight behind the
+dolphin, and the swing itself is a motion a player sees. Under the temple's roof raising the eye is not
+open; swinging is. I would build 2 behind a flag, measure the same table again, and show before and after
+in the page at the corner and under the roof before it is made the default.
+
+### 10.7 In a merge with 09: the one-arm point made twice
+
+06 found on 2026-12-23 (by merging one branch at a time) that five underwater checks fail only where 09's
+tree is merged with this one: the waist-up body's tour stays at 2 m (`route.ts`, four checks) and its head
+route fails (`hook.ts`, one). Cause, mine: the offline player (`test/arcade/verb/_loop.ts`, 19's block)
+made the waist-up body's one-arm point with a twin body's arm, because game-keel-v1's synthetic body moves
+its arms together. 09's body has had the pose itself since 2026-12-20, on the other arm. In the merge both
+arms went forward: the speed burst, not a dive. The twin is now left out where the body has the pose
+(`ea38d9b`). The underwater suite in a tree merged with `game/09-lab` `85e4d57`: 354 checks, all pass
+(`evidence/offline/AFTER-suite-underwater-MERGED-WITH-09-lab-85e4d57.txt`).
+
+### 10.8 What this does not settle
+
+- **A second pinch in the same pocket still costs a long back-off.** Let go where its turn fitted and
+  pinched again before it has been clear of stone, the body is backed half a metre further each time; with
+  a hand that changes its mind at the doorway (the sweep's slowest case, Moanara, Full) the way out is
+  6.08 s, of which the pinch takes about a second and the hand's own two changes of mind the rest
+  (`evidence/offline/AFTER-sweep-slowest-case-trace-moanara-61797f07.txt`).
+- **The trial of the turn is a forecast, not the swim.** It assumes the full bank and the speed a back-off
+  leaves; a body banked the other way takes longer to come round than the trial allows. Where the forecast
+  is wrong the guard above pays for it, with one short swim back into the gap.
+- **The back-off itself is as it was:** 1.8 m/s along the remembered path, the player's swim not made
+  while it lasts. At the corner that is now 116 steps, a second, where it was 467.
+- **The corner's framing** is better for the shorter back-off and not cured: section 10.6. The camera is
+  not changed.
+- The other limits of section 9.8 stand (the wider front, the bed's lift over reef steps, the cold start's
+  stand-in, clearances read from the simulation's own volumes). **No person has played it.**
+
+### 10.9 To play it again
+
+    npx tsx test/arcade/underwater/_glancetrace2.ts 60 expert '{"from":[-6.4,-12.4],"aim":[5.02,-1.2]}' 0.25   # the corner (in the Moanara tree: 4.43 s; was 8.07)
+    npx tsx test/arcade/underwater/_casetrace.ts A-north 1 60 fast none full 0.25   # one case of the sweep, traced through its way out
+    npx tsx test/arcade/underwater/_deadend.ts full,standard,expert 1,1.25,1.5,2,2.5,3 3.5,6 brief   # dead-end passages
+    npx tsx test/arcade/underwater/_floorslot.ts          # a dead end over a stone floor (hook.ts holds it)
+    npx tsx test/arcade/underwater/_pocket.ts             # a slot at the end of a wall swum along
+    npx tsx test/arcade/underwater/_eyecut.ts head 30     # the camera's eye itself and the point its boom was cut at, frame by frame
+    npx tsx test/arcade/underwater/_boomdetour.ts glance 0 60 expert   # how often the boom is cut short, and the room other directions have
+    node tools/playtest/play.mjs tidewater --policy=deep-glance-corner --inject --persona=keyboard --capture    # the corner in the page
+    node tools/playtest/play.mjs tidewater --policy=deep-glance-corner-point --inject                           # … by a waist-up or seated body
+    node tools/playtest/play.mjs tidewater --policy=deep-head-keys-look --inject --persona=keyboard --capture   # the pointer at the head, the eye measured
