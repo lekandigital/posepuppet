@@ -1425,6 +1425,9 @@ dolphin spends less time being backed about in the pocket. In the page: section 
 
 **The correction I propose (for Lekan to say; none of it is made):**
 
+(Later the same day, by Lekan's word: 1 is MADE, and 2 is BUILT AS AN EXPERIMENT that is off unless
+`?deepCam=swing` is in the address; the camera without it is exactly as it was. 3 is not built. Section 11.)
+
 1. **Say the eye's figure truly** (no motion): the layer publishes the water round the eye itself after
    the rig's own clamp as `cam.eye` and `min.eye`, and the cut point under its own name. Until then the
    routes measure the eye themselves, as above. Two lines in `module.ts`.
@@ -1468,7 +1471,7 @@ arms went forward: the speed burst, not a dive. The twin is now left out where t
 - **The back-off itself is as it was:** 1.8 m/s along the remembered path, the player's swim not made
   while it lasts. At the corner that is now 116 steps, a second, where it was 467.
 - **The corner's framing** is better for the shorter back-off and not cured: section 10.6. The camera is
-  not changed.
+  not changed. (Later the same day: an experiment that is off by default, section 11.)
 - The other limits of section 9.8 stand (the wider front, the bed's lift over reef steps, the cold start's
   stand-in, clearances read from the simulation's own volumes). **No person has played it.**
 
@@ -1484,3 +1487,183 @@ arms went forward: the speed burst, not a dive. The twin is now left out where t
     node tools/playtest/play.mjs tidewater --policy=deep-glance-corner --inject --persona=keyboard --capture    # the corner in the page
     node tools/playtest/play.mjs tidewater --policy=deep-glance-corner-point --inject                           # … by a waist-up or seated body
     node tools/playtest/play.mjs tidewater --policy=deep-head-keys-look --inject --persona=keyboard --capture   # the pointer at the head, the eye measured
+
+## 11. The camera: what it says of itself, and the swing as an experiment (2026-12-23, later)
+
+Lekan's brief of 2026-12-23, 06:35 EST (kept in that sitting's run folder as it was given): the close-camera
+reports were a mistake of measurement, and that finding stands; what is left is the camera being pushed in
+against the dolphin near structures. Say the eye, its near plane and the boom's cut point separately. Build
+the correction proposed in 10.6 as an isolated experiment that is off unless asked for, the camera as it is
+staying the default; nothing of the ordinary camera's motion, steering, smoothing or lens changed, and the
+pointer's own look left alone. Compare the two at the Moanara corner, the carved head, under the temple's
+roof and through the tour, in both worlds, with matched recordings.
+
+The commit is `2a715bc9`. It changes `src/arcade/underwater/camera.ts`, `module.ts` and
+`underwater.flags.ts` only (all 19's). **The shared rig, `src/dolphin/cameraRig.ts`, is not touched**; the
+simulation is not touched (it is `61797f07`'s).
+
+### 11.1 What the layer says now (made; reading only, no motion)
+
+The `deep` state block, and `arcade.underwater.camera`:
+
+| Name | What it is |
+|---|---|
+| `cam.eye`, `min.eye` | water between stone and **the eye itself**, as the page last drew with it (m). Until `2a715bc9` this name held the cut point |
+| `cam.near`, `min.near` | water between stone and **the lens's near plane**: its middle and four corners (m; negative is in stone) |
+| `cam.cut`, `min.cut` | water round **the point the boom was cut at** (m): where the rig then steers the eye, not where the eye is. This is the figure that read 0.16 m |
+| `cam.boom`, `min.boom` | the share of the boom stone allowed (as before) |
+| `cam.boomM`, `min.boomM`, `cam.wantM` | the boom allowed, by the bed and stone together, and the boom the rig wanted (m) |
+| `cam.dist`, `min.dist` | the eye's distance from the dolphin's middle (m) |
+| `cam.sight` | false while stone lies on the line from the eye to the dolphin |
+| `min.closeS`, `min.blindS` | seconds, since the page loaded or `resetMin()`, that the eye was within 1.6 m of the dolphin's middle; that stone lay on the line between them |
+| `cam.mode`, `cam.swing` | `default`, or `swing` with the experiment's own state and counts |
+
+- The eye and the near plane are measured from the camera the page draws with, after the rig has moved it
+  and the frame is drawn (`DeepCameraCollision.measureLens`, called by `module.ts` in dolphin mode).
+- The cut and the boom are now those of the chase boom only. The rig asks its collision a second question in
+  some frames (a probe of its own), and the breach shot asks from a point on the water; before, whichever
+  came last was published. The layer tells the collision once a frame that a frame has passed
+  (`advance`), and the first question after that which starts at the dolphin is the chase boom's. It changes
+  no answer: the eye's path is the same with it and without (`swing.ts`).
+- 09's `facts.mjs` reads `deep.cam.eye` as `minEyeM`: on a copy from `2a715bc9` on, that is the eye itself.
+  `DeepCameraCollision.lastEyeClearM` remains as the old name of `lastCutClearM`, so a toolset from before
+  today still runs against a new copy.
+- **The default camera is as it was.** Measured before the change (`9361d372`) and after it on 44 offline
+  plays (22 in each world: the tour, the head, the corner, the roof, a column, a pillar, the oblique meeting;
+  keys, standing and waist-up; the view left alone, dragged all the way, and dragged from the middle; sixty
+  and thirty frames a second; the three assists): the eye's path is the same, position for position, in 44
+  of 44, and so is the play (`evidence/camera/offline/` in the run folder).
+
+### 11.2 The swing (built; off unless `?deepCam=swing`)
+
+`DEEP_SWING` in `camera.ts`. `module.ts` turns it on only when the address has `deepCam=swing`; nothing
+else reads it. It lives wholly in the layer's own answer to the rig's question "where may the eye be on the
+way to where I want it": the rig's motion, its springs, its lens and its states are the rig's own, unchanged.
+
+- **When.** The boom allowed (by the bed and stone together) is shorter than 1.6 m, the dolphin's own
+  length, for 0.05 s. A boom the rig itself wants shorter than that is never "short".
+- **Where to.** The first direction from the dolphin that has 1.6 m, tried in this order: round it at the
+  boom's own height by 30 degrees to either side (the side the eye already is on first; failing that the
+  side the stone that cut the boom faces), then 60; then above it, straight behind, at 25, 45 and 65
+  degrees up. If none has room, the boom is cut as it always was.
+- **How.** The direction is eased, never stepped: 90 % of a change in 0.4 s, and never faster than 126
+  degrees a second. The eye's place along the eased direction is found by the same walk out from the
+  dolphin as any boom, cut by the bed and by stone; the rig then eases the eye to it at the rate it already
+  uses for an obstruction, and the rig's own last clamp (0.45 m from stone) is applied as always.
+- **Back.** When the straight boom has had its 1.6 m again for a third of a second AND every direction
+  between has its room (looked at every 10 degrees), the eye is eased back behind. A swing that has gone
+  less than 15 degrees goes straight back as soon as the boom has its room: a cut of a few frames moves the
+  eye a few degrees and returns it.
+- **Never from one side straight to the other.** A direction in use that loses its room is changed for
+  another on its own side, or above; failing those the eye goes back behind, and a new swing begins from
+  there like any other.
+- **The pointer.** While the rig's own look offsets are not zero (a drag on the view, the right stick, and
+  the seconds the rig takes to ease the look back) nothing is added: the answer is the default's. A swing in
+  use when a drag begins is eased away.
+
+**Not built: 3 of section 10.6** (testing the first 0.45 m of the boom). With the swing on, the frames in
+which the boom is cut inside that stretch and no direction has room are few without the pointer (62 frames
+in 36 plays), and with the pointer the brief asks for the camera to be left alone. And since 11.1 the cut
+point is no longer called the eye, which was the confusion 3 was for.
+
+**If it were to become the default it would be better made in the rig** (for 10A, or whoever takes the
+shared camera): the rig knows the frame's length, the look offsets and which question is its own, all of
+which the layer has to be told or infer here; and the rig could ease the eye round the dolphin on an arc
+instead of along the straight line between two answers. Nothing of that is asked for now.
+
+### 11.3 What was tried
+
+Each over the same 36 offline plays with the view left alone (18 in each world, 2,297 s of play). By default
+the eye is within 1.6 m of the dolphin's middle for **16.55 s** of them, in spells of up to 1.2 s.
+
+| The swing | Close framing left (s) | Swings begun | Seconds with one in use | Notes |
+|---|---|---|---|---|
+| as 10.6 proposed it: at once; back after a third of a second; any direction that has room | 3.81 | 126 | 181 | went from one side straight to the other 6 times; close framing WORSE in two plays (the eye swept through the short direction) |
+| the same, never across | 4.89 | 126 | 182 | worse in two plays |
+| … and not until the boom has been short for 0.12 s / 0.2 s / 0.3 s | 8.17 / 10.57 / 12.42 | 96 / 64 / 43 | 134 / 86 / 59 | the wait costs what it saves: the eye is already coming in |
+| … with 90 degrees round tried too (0.12 s) | 8.69 | 97 | 137 | fewer frames with no room (17 for 29), no less close framing |
+| at once; a swing under 10 degrees goes straight back | 4.55 | 128 | 168 | worse in one play |
+| at once; a swing under 15 degrees goes straight back | 3.88 | 129 | 163 | worse in none |
+| … eased in 0.3 s / 0.5 s for 0.4 s | 3.13 / 4.83 | 131 / 125 | 147 / 178 | 0.3 s turns the picture harder (2,412 frames over 120 degrees a second for 2,363) |
+| … back after 0.2 s for a third | 3.82 | 129 | 153 | |
+| **kept: after 0.05 s; under 15 degrees straight back; 0.4 s; a third of a second** | **4.05** | **121** | **143** | worse in none; across 0 times; a swing lasts 1.2 s on average, 3.0 s at the longest |
+
+### 11.4 Offline, the same plays both ways
+
+The same hands and the same swim (the play's digest is the same in 44 of 44: the camera does not steer the
+dolphin). Sixty frames a second unless said; "close" is the eye within 1.6 m of the dolphin's middle.
+
+| Play | Close framing, default: s / spells / longest | With the swing | The picture's turn, default: most, 99th percentile (degrees a second), frames over 240 | With the swing | The swing: begun, seconds in use, the longest, frames with no room |
+|---|---|---|---|---|---|
+| **The wall's inside corner, MOANARA, keys, Expert** | **1.02 / 3 / 0.42** | **0.17 / 1 / 0.17** | 274, 115, 5 | 183, 127, 0 | 1, 3.0 s, 3.0 s, 0 |
+| … standing body | 0.65 / 3 / 0.37 | 0.15 / 2 / 0.12 | 5,309, 99, 3 | 5,309, 106, 6 | 2, 4.0 s, 2.4 s, 0 |
+| … waist-up body | 0.8 / 2 / 0.7 | 0.27 / 1 / 0.27 | 6,680, 86, 2 | 6,680, 88, 2 | 2, 2.9 s, 1.7 s, 0 |
+| The wall's inside corner, original island, keys, Expert | 0.35 / 1 / 0.35 | 0.1 / 1 / 0.1 | 192, 109, 0 | 192, 109, 0 | 1, 1.6 s, 1.6 s, 0 |
+| … waist-up body | 1.45 / 3 / 0.77 | 0.23 / 2 / 0.18 | 6,654, 103, 3 | 6,654, 97, 2 | 4, 4.5 s, 1.9 s, 0 |
+| **The carved head** (three times, then the temple's gate, under its roof and out), original island / Moanara | 0.25 / 1 / 0.25 and 0.02 / 1 / 0.02 | 0 and 0 | 6,200, 253, 46 and 5,896, 230, 45 | 6,200, 237, 39 and 5,896, 208, 34 | 6, 6.7 s, 1.8 s, 7 and 7, 9.0 s, 1.8 s, 4 |
+| … at thirty frames a second | 2.1 / 8 / 0.53 and 0.87 / 5 / 0.33 | 0.7 / 2 / 0.37 and 0.57 / 3 / 0.27 | 4,755, 238, 24 and 4,687, 215, 19 | 4,755, 227, 20 and 4,687, 243, 22 | 13, 17.5 s, 2.6 s, 5 and 8, 9.9 s, 2.8 s, 4 |
+| **Under the temple's roof** (the climb held against it), original island / Moanara | 0.33 / 2 / 0.3 and 0.83 / 2 / 0.62 | 0.1 / 2 / 0.07 and 0.57 / 2 / 0.35 | 437, 179, 15 and 459, 122, 2 | 437, 179, 14 and 459, 124, 2 | 2, 2.5 s, 1.8 s, **13** and 1, 1.9 s, 1.9 s, **23** |
+| **The tour**, keys, original island / Moanara | 0.08 / 1 / 0.08 and 1.2 / 1 / 1.2 | 0 and 0 | 538, 164, 12 and 509, 137, 9 | 538, 164, 15 and 469, 136, 9 | 9, 6.8 s, 1.3 s, 0 and 4, 4.0 s, 2.3 s, 0 |
+| … standing body | 0.4 / 3 / 0.23 and 0.33 / 1 / 0.33 | 0 and 0 | 5,345, 92, 2 and 5,345, 92, 3 | 5,345, 92, 2 and 5,345, 93, 5 | 5, 5.8 s, 1.4 s, 0 and 3, 3.2 s, 1.5 s, 0 |
+| … waist-up body | 1.32 / 3 / 0.78 and 1.33 / 4 / 0.8 | 0.2 / 1 / 0.2 and 0.22 / 2 / 0.15 | 6,597, 101, 2 and 6,597, 91, 2 | 6,597, 103, 3 and 6,597, 92, 2 | 4, 5.9 s, 1.9 s, 0 and 6, 8.2 s, 1.9 s, 0 |
+
+(The "most" of five and six thousand degrees a second is a cut, not a turn: the route puts the dolphin
+somewhere, or a body's sea trial ends in a breach shot. It is the same in both columns.)
+
+- **Clearance.** The eye itself never nearer stone than 0.434 m in any of the 36 plays, by default and with
+  the swing alike (the camera's rule is 0.45 m; the 0.434 is one frame of the Moanara head route, the same
+  frame in both); the near plane never nearer than 0.306 m and never in stone.
+- **Visibility.** Stone on the line from the eye to the dolphin: 1.93 s in all by default, 1.97 s with the
+  swing. The dolphin's middle off the picture: 4.05 s and 4.20 s (the cuts above).
+- **Where the eye is.** More than 30 degrees round from straight behind the dolphin for 30.7 s in all by
+  default (a turning dolphin leaves its camera behind) and 63.8 s with the swing. That is the swing's cost,
+  and it is what a person has to look at: 143 s with a swing in use to take away 12.5 s of close framing.
+  (The commit message of `2a715bc9` says 120 s: that counted the thirty-frame plays' frames as sixtieths.)
+- **Recovery.** After a close spell the eye is 3 m off again within 0.05 to 2.4 s by default (the longest
+  in each play) and within 0.03 to 0.67 s with the swing (it was not as far in). A swing itself lasts 1.2 s on average and 3.0 s at the
+  longest; none went from one side to the other; a direction in use was changed for another 7 times.
+- **Turning the picture.** Frames turning faster than 120 degrees a second: 2,138 by default, 2,317 with the
+  swing; faster than 240: 348 and 333.
+- **The pointer.** With the view dragged from the start (the tour, the head and the corner in each world)
+  the eye's path with the swing on is the default's, position for position, in 6 of 6: no swing begins.
+  With a drag that begins in the middle of a tour, a swing that was in use is eased away in 40 frames (12
+  degrees at the most) and none begins while the drag lasts. So with the pointer the close framing is what
+  it was: 2.0 to 9.2 s in a tour, 5.5 s at the head, 3.4 s at the corner. The brief asks for that.
+- **Under the roof** the swing does least: straight up is stone, and for 13 and 23 frames no direction of
+  the seven had room.
+
+`swing.ts` (31 checks in each world) holds: the three names; the default's path with the frame tick and
+without; the swing's path equal to the default's where the boom is never short and wherever the pointer
+drags; the eye's 0.45 m and the near plane; the same play; no swing across, none longer than four seconds;
+the picture's turn within the default's; and, against a made-up wall, the direction eased inside the top
+rate, out once and back once, and every answer the default's again afterwards.
+
+### 11.5 In the browser, matched and recorded
+
+<!-- BROWSER 11 -->
+BROWSER_11_HERE
+<!-- /BROWSER 11 -->
+
+### 11.6 What this does not settle
+
+- **Whether the swing is better to play with.** It takes the eye out of the dolphin for three quarters of the
+  time it was in it, and it has the eye off to one side for eleven times as long as it saves. No person has looked at it. It is
+  off by default.
+- **Under the roof**, and at thirty frames a second at the head, it does about half of what it does elsewhere.
+- **With the pointer the framing is untouched**, by the brief's word; that is where most of the close
+  framing is.
+- The swing's first tenths of a second are the default's dolly-in: the eased direction starts where the
+  straight boom is, which is short. A camera that knew the wall was coming would start sooner; this one does
+  not look ahead.
+- The figures in 11.3 and 11.4 are a diver's plays, not a person's: a person who stops beside a wall and
+  looks about will meet cases these do not have.
+
+### 11.7 To play it again
+
+    npx tsx test/arcade/underwater/swing.ts                                  # the 31 checks
+    npx tsx test/arcade/underwater/_swing.ts corner keys default 0 60 expert  # one play, measured: <route> <body> <default|swing> <view: 0|1|late> <fps> <assist>
+    npx tsx test/arcade/underwater/_swing.ts corner keys swing 0 60 expert --rows
+    npx tsx test/arcade/underwater/_swing.ts tour keys swing 0 60 --set=DWELL_S=0.2,T90_S=0.5   # a trial of other figures
+    node tools/playtest/play.mjs tidewater --policy=deep-glance-corner --inject --persona=keyboard --capture --flags='assist=expert'                 # in the page, as it is
+    node tools/playtest/play.mjs tidewater --policy=deep-glance-corner --inject --persona=keyboard --capture --flags='assist=expert&deepCam=swing'   # … with the swing
+    #   by hand: http://127.0.0.1:<port>/?deepCam=swing        with ?deepDebug the toast says the boom, the cut, the eye, the lens and the swing
