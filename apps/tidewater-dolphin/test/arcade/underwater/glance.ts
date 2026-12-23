@@ -99,7 +99,7 @@ const plays: [string, string, string, Record<string, unknown>][] = [
   ['KEYBOARD, Expert assist, on the burst', 'keys', 'expert', { ...NA, pace: 'fast' }],
   ['STANDING BODY (deep-glance-lean)', 'lean', 'full', NA],
   ['STANDING BODY, into the inside corner of the two legs (deep-glance-corner-lean)', 'lean', 'full', NB],
-  ['WAIST-UP BODY, into the inside corner', 'point', 'full', NB],
+  ['WAIST-UP BODY, into the inside corner (deep-glance-corner-point)', 'point', 'full', NB],
   ['KEYBOARD, Expert assist, into the inside corner (deep-glance-corner)', 'keys', 'expert', NB],
 ];
 let passes = 0, skips = 0, doors = 0, through = 0;
