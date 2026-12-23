@@ -46,16 +46,20 @@ try {
     await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
     await page.waitForFunction('!!window.__GLASS && window.__GLASS.approved && window.__GLASS.approved.isOpen', null, { timeout: 60000 });
     await page.waitForFunction(() => { const a = window.__ARCADE.state(['audio']).audio; return !!(a && a.phase === 'running' && a.voice); }, null, { timeout: 120000 });
-    await page.waitForTimeout(1500);
+    // the shell opens on Today in a build with an outing; Sound is the third tab of its Settings. Reached by the shell's
+    // own way there (what its gear and its Sound tab call), not by a press on either
+    await page.evaluate(() => window.__GLASS.approved.go('Settings', { tab: 2 }));
+    await page.waitForFunction(() => Array.from(document.querySelectorAll('.ba-shell .apv strong')).some((e) => e.textContent.trim() === 'Narration'), null, { timeout: 20000 }).catch(() => {});
+    await page.waitForTimeout(1200);
   };
   const look = (label) => page.evaluate((lab) => {
-    const rows = Array.from(document.querySelectorAll('.ba-shell .apv .options strong')).map((e) => e.textContent.trim());
+    const rows = [...new Set(Array.from(document.querySelectorAll('.ba-shell .apv strong, .ba-shell .apv h3, .ba-shell .apv label')).map((e) => e.textContent.trim()).filter(Boolean))];
     const groups = Array.from(document.querySelectorAll('.ba-shell .apv [role="radiogroup"]')).map((g) => g.getAttribute('aria-label'));
     const a = window.__ARCADE.state(['audio']).audio, d = window.__ARCADE.audio.driver;
     return { step: lab, rows, aboutNarration: rows.filter((r) => /narrat/i.test(r)), radioGroups: groups, sound: { on: a.voice.on, narrator: a.voice.narrator, files: a.voice.files, said: a.voice.said, missed: a.voice.missed, faults: a.faults, narration: a.narration, voiceBus: Math.round(d.core.bus.voice.gain.value * 1000) / 1000 } };
   }, label);
   const note = async (label, wait = 1.2) => { await page.waitForTimeout(wait * 1000); const r = await look(label); r.stored = await stored(); result.steps.push(r); console.error(JSON.stringify(r)); return r; };
-  const flick = async () => { await page.locator(`${S} .row`, { hasText: 'Narration' }).locator('button').first().click(); };
+  const flick = async () => { await page.locator(`${S} .row`, { has: page.locator('strong', { hasText: /^Narration$/ }) }).locator('button, [role="switch"]').first().click({ timeout: 15000 }); };
 
   // ---- a new player
   await open(false);
@@ -101,7 +105,7 @@ try {
   check('nothing was said, no cue was missed, the sound had no fault and the page threw nothing', [fresh, on, opened, old, zeroOpened, zero].every((r) => r.sound.said === 0 && r.sound.missed === 0 && r.sound.faults === 0) && result.errors.length === 0, { errors: result.errors });
   result.ok = result.checks.every((c) => c.ok);
   code = result.ok ? 0 : 1;
-} catch (e) { result.errors.push(String(e).slice(0, 600)); result.ok = false; }
+} catch (e) { result.errors.push(String(e).slice(0, 600)); result.ok = false; try { const p2 = context.pages()[0]; result.sheetAsItWas = await p2.evaluate(() => { const a = document.querySelector('.ba-shell .apv'); return a ? a.innerHTML.replace(/<svg[\s\S]*?<\/svg>/g, '').slice(0, 5000) : null; }); await p2.screenshot({ path: join(out, '99-where-it-stopped.png') }); } catch { /* the page is gone */ } }
 await browser.close().catch(() => {});
 writeFileSync(join(out, 'result.json'), JSON.stringify(result, null, 1), { flag: 'wx' });
 console.log(JSON.stringify({ ok: result.ok, checks: result.checks.map((c) => `${c.ok ? 'ok' : 'FAIL'} ${c.name}`), errors: result.errors }, null, 1));
