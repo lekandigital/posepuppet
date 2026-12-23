@@ -30,7 +30,8 @@ import { VerbCore, type Leap, type VerbSignal, type VerbSimView } from '../../..
 import { Adapter, FramingWatch, SeaTrial, calibrationSummary, defaultCalibration, legsConfigFor, thresholdsFor, type Calibration } from '../../../src/arcade/verb/calibration';
 import { LEGS, VERB, type AssistMode, type Framing } from '../../../src/arcade/verb/tuning';
 // @ts-expect-error plain JS module shared with the playtest harness
-import { createPerformer } from '../../../../../tools/playtest/lib/performer.mjs';
+import * as PERFORMER from '../../../../../tools/playtest/lib/performer.mjs';
+const createPerformer = (PERFORMER as { createPerformer: (o?: unknown) => { step(dt: number, cmd: unknown): unknown } }).createPerformer;
 
 // ---------------------------------------------------------------- a clock that is a counter
 let nowMs = 0;
@@ -285,9 +286,13 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
 
   // ---- the player: the policy, seeing the game 220 ms late, moving a rate-limited body 30 times a second
   const perf = createPerformer(pol.performer ?? {});
-  // (Tidewater 19) One arm held out ahead. The synthetic body moves its two arms together, so a twin body is
-  // told the same things with both hands forward wherever the player points, and one of its arms is the
-  // player's (a request to 09 for a pose of its own is in COORDINATION/REQUESTS.md).
+  // (Tidewater 19) One arm held out ahead. The synthetic body of game-keel-v1 moves its two arms together, so a twin
+  // body is told the same things with both hands forward wherever the player points, and one of its arms is the
+  // player's. 09's body has had the pose itself since 2026-12-20 (`pointFwd`, made from `point: true` on a command,
+  // on the body's OTHER arm): where the body is that one, the twin is left out. With both, the two arms went forward
+  // together, which is the speed burst and not a dive: in a merge of 09 with 19 the waist-up tour stayed at 2 m and
+  // five checks failed (06 found it by merging one branch at a time, REQUESTS.md 2026-12-23 03:16).
+  const bodyPoints = !!(PERFORMER as { EXTRA_RATES?: Record<string, number> }).EXTRA_RATES && 'pointFwd' in (PERFORMER as { EXTRA_RATES: Record<string, number> }).EXTRA_RATES;
   const twin = createPerformer(pol.performer ?? {});
   const ONE_ARM = [14, 16, 18, 20, 22];
   const mem: Record<string, unknown> = {};
@@ -350,7 +355,7 @@ export function playOffline(pol: Policy, o: { flags?: string; seconds?: number; 
       if (!cmd.noBody) {
         const { frame } = perf.step(1 / 30, cmd) as { frame: { tsMs: number; world: unknown[] | null; norm: unknown[] | null } };
         const tw = (twin.step(1 / 30, cmd.point ? { ...cmd, pose: { ...((cmd.pose as object) ?? {}), handsFwd: 1 } } : cmd) as { frame: { world: unknown[] | null; norm: unknown[] | null } }).frame;
-        if (frame.world && tw.world && frame.norm && tw.norm) for (const j of ONE_ARM) { frame.world[j] = tw.world[j]; frame.norm[j] = tw.norm[j]; }
+        if (!bodyPoints && frame.world && tw.world && frame.norm && tw.norm) for (const j of ONE_ARM) { frame.world[j] = tw.world[j]; frame.norm[j] = tw.norm[j]; }
         frame.tsMs = Math.round(t * 1000);
         body.inject(frame as never);
       }
