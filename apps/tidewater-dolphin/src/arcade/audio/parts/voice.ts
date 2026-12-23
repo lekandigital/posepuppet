@@ -160,8 +160,13 @@ export class Voice implements Part {
 
   onEvent(type: string, e: Data, at: { ms: number }): void {
     if (GIVES_WAY.has(type)) this.phraseAt = this.d.now();
+    const wasQuiet = this.cues.quiet;
     const cue = this.cues.observe(type, e, at.ms, this.d.settings().voiceOn);
-    if (this.cues.quiet && this.shot && this.shot.startedAt > this.d.core.ctx.currentTime) this.shot.stop(0);
+    // The director can begin a Swim a fraction of a second before the player takes flight.
+    // Stop once on that transition, including a line already audible. A later resume stays silent.
+    if (!wasQuiet && this.cues.quiet && this.shot && !this.shot.done) {
+      this.shot.stop(this.shot.startedAt > this.d.core.ctx.currentTime ? 0 : 0.025);
+    }
     if (cue) this.say(cue, cue === 'flat' ? FLAT_LINE_AFTER_S : 0);
     if (type === 'outing:start') this.tryOpening();
   }

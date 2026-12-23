@@ -18,7 +18,7 @@ const check = (label, pass, detail) => {
   console.log(pass ? 'ok' : 'FAIL', label);
 };
 const start = 'voice.voxcpm2.start';
-const cases = arg('cases')?.split(',') ?? ['normal', 'fresh', 'manifest', 'decode', 'failures', 'cancel'];
+const cases = arg('cases')?.split(',') ?? ['normal', 'fresh', 'boarding', 'manifest', 'decode', 'failures', 'cancel'];
 const blobs = {
   start: '71a29ca88cf821651c377a8dedbadcb2f7d61d55', offer: 'c95b688285e563079db3c91c89f98c8614215ba3',
   peak: '9200eea05427bf9fd6d918eac9dcbe160786b60b', swell: '239ccf59114f200a5cd2c1f72edf00050e9c1f22',
@@ -144,7 +144,25 @@ try {
           if (scenario === 'decode') await page.evaluate(() => window.releaseStart());
         }
         await wait(() => window.__ARCADE.audio.driver?.parts.voice.said === 1);
-        if (scenario === 'decode') {
+        if (scenario === 'boarding') {
+          await page.waitForTimeout(260);
+          const boarded = await page.evaluate(() => {
+            const a = window.__ARCADE, d = a.audio.driver;
+            const wasSpeaking = d.parts.voice.state().speaking;
+            const when = d.core.ctx.currentTime;
+            return { wasSpeaking, when, ok: a.fleet.board('pteranodon') };
+          });
+          await wait(() => !!window.spoken[0]?.end);
+          const end = await page.evaluate(() => window.spoken[0].end);
+          await page.waitForTimeout(700);
+          const flying = await state();
+          check('boarding during speech stops the active opening, leaves the preference enabled',
+            boarded.ok && boarded.wasSpeaking && end - boarded.when < 0.5 && flying.voice.on &&
+            !flying.voice.speaking && flying.voice.said === 1 && !flying.voice.missed,
+            { boarded, end, flying });
+          await page.evaluate(() => window.__ARCADE.fleet.leave(true));
+          await page.waitForTimeout(500);
+        } else if (scenario === 'decode') {
           await page.waitForTimeout(350);
           // Simulate the sheet contract mid-utterance. The sheet itself is tested by narration-sheet.mjs.
           await page.evaluate(() => {

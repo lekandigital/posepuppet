@@ -30,6 +30,24 @@ const group = NARRATOR_SET.group;
   ok('a later offer still plays once', r.emit('event:offer').includes(offer) && !r.emit('event:offer').includes(offer));
 }
 
+// A real Pteranodon run entered flight 260 ms after the director launched a Swim.
+for (const [type, data] of [
+  ['outing:aside', {}], ['craft:board', { kind: 'bird' }], ['craft:board', { kind: 'fly' }],
+  ['outing:end', {}], ['outing:start', { length: 'free' }],
+] as const) {
+  const r = await makeRig({}, [group]);
+  r.emit('outing:start', startOuting);
+  r.step(0.26);
+  const voice = r.audio.parts.voice;
+  const sounded = voice.state().speaking;
+  r.emit(type, data);
+  r.step(0.12);
+  r.emit('outing:resume', {});
+  r.step(0.5);
+  ok(`an active opening ends on ${type} ${JSON.stringify(data)} and never restarts on resume`,
+    !!sounded && !voice.state().speaking && voice.said === 1 && !voice.missed);
+}
+
 for (const [type, data] of [
   ['outing:end', {}], ['outing:aside', {}], ['craft:board', { kind: 'bird' }],
   ['craft:board', { kind: 'fly' }], ['craft:board', { kind: 'row' }], ['outing:start', { length: 'free' }],
