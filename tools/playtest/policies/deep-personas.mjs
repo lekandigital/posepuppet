@@ -513,10 +513,62 @@ const DRAG = (s, t, mem) => {
   d.sent++; d.px += Math.abs(dx) + Math.abs(dy);
 };
 
+// The page's own camera, every frame (2026-12-23). The figure the layer publishes as the camera's "eye" (cam.eye, min.eye:
+// DeepCameraCollision.lastEyeClearM) is the water round the point at which the collision CUT THE BOOM at the rig's last
+// question, which is where the rig then steers the eye, not where the eye is: the rig damps the eye toward that point
+// and, last of all in its frame, puts it out of stone itself (clampPoint, 0.45 m). On 2026-12-22 a route failed on
+// that figure (0.16 m and 0.24 m with the view dragged round at the carved head). This measures the eye ITSELF: the
+// page's camera, in a frame callback of its own, against the same stone the game uses (arcade.underwater.world.solid):
+// the water round the eye, and round the four corners and the middle of the lens's near plane (what would show the
+// inside of stone if it went in). It reads; it changes nothing. Offline there is no page and it does nothing.
+const EYE = (s, t, mem) => {
+  if (typeof window === 'undefined' || typeof requestAnimationFrame === 'undefined') return;
+  const W = window;
+  if (!W.__deepEyeProbe) {
+    const P = W.__deepEyeProbe = { n: 0, eye: 1e9, eyeAt: null, near: 1e9, nearAt: null, cut: 1e9, cutAt: null, under45: 0, under25: 0, nearUnder5: 0, nearIn: 0, cutUnder25: 0, shortBoom: 0, closest: 1e9, closestAt: null, rows: [], s: null, t: 0, err: null };
+    const n = { x: 0, y: 0, z: 0 }, r3 = (v) => Math.round(v * 1000) / 1000;
+    const tick = () => {
+      try {
+        const app = W.__app, U = app && app.arcade && app.arcade.underwater, cam = app && app.camera, q = P.s;
+        if (U && U.world && U.camera && cam && cam.position && cam.matrixWorld && q && q.deep) {
+          const p = cam.position, e = cam.matrixWorld.elements;
+          const d = U.world.solid(p.x, p.y, p.z, n);
+          // the near plane: its middle and its four corners (the camera looks down its own -z; e holds its right, up and back)
+          const nr = cam.near, th = Math.tan(((cam.fov || 55) * Math.PI) / 360) * nr, tw = th * (cam.aspect || 16 / 9);
+          let dn = U.world.solid(p.x - e[8] * nr, p.y - e[9] * nr, p.z - e[10] * nr, n);
+          for (let a = -1; a <= 1; a += 2) for (let b = -1; b <= 1; b += 2) {
+            const v = U.world.solid(p.x - e[8] * nr + e[0] * tw * a + e[4] * th * b, p.y - e[9] * nr + e[1] * tw * a + e[5] * th * b, p.z - e[10] * nr + e[2] * tw * a + e[6] * th * b, n);
+            if (v < dn) dn = v;
+          }
+          const cut = U.camera.lastEyeClearM, boom = U.camera.lastBoom, far = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+          const row = () => ({ t: r3(P.t), eye: r3(d), near: r3(dn), cut: r3(Math.min(9, cut)), boom: r3(boom), eyeToDolphin: r3(far), cam: [r3(p.x), r3(p.y), r3(p.z)], dolphin: [r3(q.x), r3(q.y), r3(q.z)], fov: cam.fov, nearPlane: nr });
+          P.n++;
+          if (d < P.eye) { P.eye = d; P.eyeAt = row(); }
+          if (dn < P.near) { P.near = dn; P.nearAt = row(); }
+          if (cut < P.cut) { P.cut = cut; P.cutAt = row(); }
+          if (far < P.closest) { P.closest = far; P.closestAt = row(); }
+          if (d < 0.45 - 0.005) P.under45++;
+          if (d < 0.25) P.under25++;
+          if (dn < 0.05) P.nearUnder5++;
+          if (dn < 0) P.nearIn++;
+          if (boom < 0.2) P.shortBoom++;
+          if (cut < 0.25) { P.cutUnder25++; if (P.rows.length < 24 && (P.rows.length === 0 || P.t - P.rows[P.rows.length - 1].t >= 0.1)) P.rows.push(row()); }
+        }
+      } catch (err) { P.err = String(err); }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  const P = W.__deepEyeProbe;
+  P.t = t; P.s = s && typeof s.x === 'number' ? { x: s.x, y: s.y, z: s.z, deep: !!(s.arcade && s.arcade.deep) } : null;
+  const f = (v) => (v > 1e8 ? null : Math.round(v * 1000) / 1000);
+  mem.eyeProbe = { frames: P.n, eye: f(P.eye), eyeAt: P.eyeAt, near: f(P.near), nearAt: P.nearAt, cut: f(P.cut), cutAt: P.cutAt, framesEyeUnder45: P.under45, framesEyeUnder25: P.under25, framesNearUnder5cm: P.nearUnder5, framesNearInStone: P.nearIn, framesCutUnder25: P.cutUnder25, framesBoomUnderAFifth: P.shortBoom, closest: f(P.closest), closestAt: P.closestAt, rows: P.rows, err: P.err };
+};
+
 export function diverFor(body, goal) {
   const P = BODIES[body];
   if (!P) throw new Error(`unknown diver body ${body}`);
-  return new Function('s', 't', 'mem', `const P = ${JSON.stringify(P)}; const G = ${JSON.stringify(goal)}; ${goal && goal.drag ? `(${DRAG.toString()})(s, t, mem); ` : ''}return (${DIVER.toString()})(s, t, mem, P, G);`);
+  return new Function('s', 't', 'mem', `const P = ${JSON.stringify(P)}; const G = ${JSON.stringify(goal)}; ${goal && goal.drag ? `(${DRAG.toString()})(s, t, mem); ` : ''}(${EYE.toString()})(s, t, mem); return (${DIVER.toString()})(s, t, mem, P, G);`);
 }
 
 /** what the diver did, as a score's rows */
@@ -537,6 +589,22 @@ export function summary(mem) {
     'height over the temple floor while inside its plan (m, least to most; the roof\'s underside is 4.7)': mem.inTempleMin !== undefined ? `${f(mem.inTempleMin, 1)} to ${f(mem.inTempleMax, 1)}` : 'never inside',
     'touches of stone / corrections out of stone / deepest overlap before one (m)': `${mem.touches ?? 0} / ${mem.pushes ?? 0} / ${f(mem.worstPen ?? 0, 3)}`,
     'the page\'s own minima over every frame': mem.cum ? `stone ${mem.cum.stone} m, bed ${mem.cum.bodyBed} m, eye ${mem.cum.eye} m, boom ${mem.cum.boom}, deepest ${mem.cum.maxDepth} m` : '(none: the layer is off)',
+    // (2026-12-23) the page's camera itself, every frame, against the game's own stone (EYE, above)
+    ...(mem.eyeProbe && mem.eyeProbe.frames ? (() => {
+      const E = mem.eyeProbe, at = (r) => (r ? `at ${r.t} s: the eye ${r.eye} m from stone, its near plane ${r.near} m, the boom cut at ${r.cut} m with ${r.boom} of its length left, the eye ${r.eyeToDolphin} m from the dolphin; eye (${r.cam.join(', ')}), dolphin (${r.dolphin.join(', ')})` : '—');
+      return {
+        'THE EYE ITSELF (the page\'s camera, every frame; m of water to stone at the least) / frames looked at / of them under 0.45 m (the camera\'s rule) / under 0.25 m': `${E.eye} / ${E.frames} / ${E.framesEyeUnder45} / ${E.framesEyeUnder25}`,
+        '… where the eye was nearest stone': at(E.eyeAt),
+        'the lens\'s near plane (its middle and four corners; m of water to stone at the least) / frames under 0.05 m / frames IN stone (the picture would show its inside)': `${E.near} / ${E.framesNearUnder5cm} / ${E.framesNearInStone}`,
+        '… where the near plane was nearest stone': at(E.nearAt),
+        'the point the boom was cut at (the figure the layer publishes as the "eye"; m at the least) / frames it was under 0.25 m': `${E.cut} / ${E.framesCutUnder25}`,
+        '… and where the eye itself was at that frame': at(E.cutAt),
+        'the eye nearest the dolphin (m) / frames with less than a fifth of the boom': `${E.closest} / ${E.framesBoomUnderAFifth}`,
+        '… at that frame': at(E.closestAt),
+        ...(E.rows && E.rows.length ? { 'frames with the boom cut under 0.25 m from stone (a tenth of a second apart at the least): time, the eye itself, its near plane, the cut, the boom': E.rows.map((r) => `${r.t} s: eye ${r.eye}, near ${r.near}, cut ${r.cut}, boom ${r.boom}`).join(' · ') } : {}),
+        ...(E.err ? { 'the eye\'s probe failed': E.err } : {}),
+      };
+    })() : {}),
     'cold start: every volume whole after (s of the page\'s play; s into this route when the diver saw it) / nearest the dolphin came to a structure with no volume yet (m) / building in all, the longest in one frame (ms)': mem.cold ? `${mem.cold.readyS ?? '?'} (${mem.cold.seenReadyAt ?? 'not seen'}) / ${mem.cold.says ? (mem.cold.looks ? `${mem.cold.least} (at one for ${(mem.cold.atS || 0).toFixed(2)} s, within 5 m of one for ${(mem.cold.nearS || 0).toFixed(2)} s)` : 'whole before the first look') : '(this copy of the game does not say)'} / ${mem.cold.buildMs}, ${mem.cold.worstMs}; ${mem.cold.builtAtFirstLook} of ${mem.cold.of} built at the first look` : '(the layer is off)',
     'the first touch of stone (when, on which leg, the dolphin\'s speed m/s at the last look before it, the most in the third of a second before, the speed of its path, depth)': mem.touch1 ? `${mem.touch1.t} s, on "${mem.touch1.leg}", ${mem.touch1.speedIn ?? '?'} m/s at first contact (most ${mem.touch1.speed}, path ${mem.touch1.pathSpeed}), ${mem.touch1.depth} m down${typeof mem.touch1.x === 'number' ? `, at (${mem.touch1.x}, ${mem.touch1.y}, ${mem.touch1.z})` : ''}${typeof mem.touch1.fromTarget === 'number' ? `, ${mem.touch1.fromTarget} m in plan from the middle of the stone it is held against` : ''}` : 'none',
     'in a pinch: steps not made / of them backing off because the player steered / times it began to back off / steps set back (a body put in stone)': mem.pinch ? `${mem.pinch.holds} / ${mem.pinch.backOffs} / ${mem.pinch.wedgeBacks} / ${mem.pinch.backOuts}` : '(this copy of the game does not say)',
