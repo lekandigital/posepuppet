@@ -20,7 +20,7 @@
 import { defineModule } from '../kernel';
 import type { Envelope } from '../kernel/bus';
 import type { Arcade } from '../index';
-import { craftNow, liveSection, narrationSwitchedOn, scratchVector, type CraftRead } from './adapter';
+import { craftNow, listenerVelocity, liveSection, narrationSwitchedOn, newListenerMotion, scratchVector, type CraftRead } from './adapter';
 import { ArcadeAudio, type AudioWorld, type CraftNow } from './driver';
 import { Bank } from './graph/core';
 import { OnsetProbe } from './graph/onset';
@@ -83,7 +83,7 @@ export default defineModule({
     let paused = false;
     let settingsKey = '';
     let settingsIn = 0;
-    const vel = { x: 0, y: 0, z: 0 }, last = { x: 0, y: 0, z: 0, has: false };
+    const vel = { x: 0, y: 0, z: 0 }, motion = newListenerMotion();
     const tmp = scratchVector();
     // a fault of sound's own must never stop the game: it is caught, counted and said, and after half a second of
     // nothing but faults the sound closes its output and stands down (phase 'failed', with the reason in the state block)
@@ -166,14 +166,10 @@ export default defineModule({
       if (!audio) { if (phase === 'waiting') start(); return; }
       // ---- the listener: where the seam says, facing and moving as the game's camera does
       const e = app.camera.matrixWorldInverse.elements;
-      if (last.has && dt > 1e-4) {
-        const dx = at.x - last.x, dy = at.y - last.y, dz = at.z - last.z;
-        // a cut of the camera is not a movement: it must not bend the pitch of everything for a frame
-        // (the fastest thing in the bay does under 200 m/s)
-        if (Math.hypot(dx, dy, dz) / dt > 400) { vel.x = vel.y = vel.z = 0; }
-        else { const q = 1 - Math.exp(-dt / 0.1); vel.x += (dx / dt - vel.x) * q; vel.y += (dy / dt - vel.y) * q; vel.z += (dz / dt - vel.z) * q; }
-      }
-      last.x = at.x; last.y = at.y; last.z = at.z; last.has = true;
+      // how it moves, for the pitch of things passing: with the craft in hand while the camera is framing her (the
+      // camera's movement round her is framing, not travel), by the camera's own movement otherwise, and a cut of the
+      // camera is never a movement (adapter.ts listenerVelocity, with what was found in a flight on 2026-12-23)
+      listenerVelocity(motion, at, dt, world.craft(), vel);
       const l: Listener = { x: at.x, y: at.y, z: at.z, vx: vel.x, vy: vel.y, vz: vel.z, fx: -e[2], fz: -e[10], underwater: at.underwater, depth: at.depth };
       // ---- the host's own volume and mute, the seam's mute, the player's levels
       const host = app.audio ?? null;

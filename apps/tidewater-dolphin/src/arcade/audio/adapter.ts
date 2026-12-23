@@ -7,7 +7,7 @@
 // kernel's Craft, and tested with a craft that answers the way the real ones do.
 import type { Craft, Vec3Like } from '../kernel/craft';
 import type { CraftNow } from './driver';
-import { narrationLevelAtSwitchOn } from './mix';
+import { narrationLevelAtSwitchOn, OWN_CRAFT_HOLD_M } from './mix';
 
 /** what of a craft the sound reads: all of it read-only */
 export type CraftRead = Pick<Craft, 'id' | 'kind' | 'pose' | 'velocity' | 'telemetry'>;
@@ -75,4 +75,58 @@ export function narrationSwitchedOn(progress: { data: unknown; save(): void } | 
   sound.voice = level;
   progress.save();
   return true;
+}
+
+// ------------------------------------------------------------------ how the listener moves
+
+/** a camera that covers ground faster than this between two frames has been cut, not moved (m/s: the fastest thing in the bay does under 200) */
+export const CAMERA_CUT_MPS = 400;
+/** beyond the distance at which the camera is framing the craft in hand, the camera's own movement comes back in over this many metres, so nothing steps */
+export const FRAMING_BLEND_M = 15;
+
+/** the camera's place a frame ago and its own movement, kept between frames */
+export interface ListenerMotion { x: number; y: number; z: number; has: boolean; cam: { x: number; y: number; z: number } }
+export const newListenerMotion = (): ListenerMotion => ({ x: 0, y: 0, z: 0, has: false, cam: { x: 0, y: 0, z: 0 } });
+
+/**
+ * How fast the listener is moving, for the pitch of things passing (graph/placed.ts). The listener's PLACE is the
+ * camera's, always; this is only its velocity.
+ *
+ * While the camera is framing the craft the player has in hand (it is within OWN_CRAFT_HOLD_M of her: the same
+ * distance inside which she is heard at her own level, for the same reason), the listener travels WITH HER: its
+ * velocity is hers, exactly. The camera's movement round her is framing, not travel. Before 2026-12-23 the velocity
+ * was always the camera's own movement from one frame to the next, and every movement of the camera round the
+ * aircraft bent the pitch of her own engine: in a flight of 18's played in the game (flight-long-sound-rec-b, the
+ * pilot looking back over the tail and forward again: the camera goes round her in a third of a second, 14 m off)
+ * the sound's own tape has the listener at 170 m/s beside an aircraft doing 59, and her engine's loops played a
+ * fourth flat (0.75) for a quarter of a second, twice. A change of view at speed did the same for a frame or two,
+ * because a cut was answered by calling the listener still while she flew on. Now none of these reach the pitch:
+ * her own engine is under no shift at all whatever the camera does, and everything else in the world is shifted by
+ * how she is really flying past it.
+ *
+ * With no craft in hand (swimming), or a camera far from her (beyond the held distance and the blend), it is the
+ * camera's own movement, smoothed over a tenth of a second, and a cut of the camera is not a movement, as before.
+ *
+ * @param m     kept by the caller between frames
+ * @param at    where the camera is now
+ * @param craft the craft in hand as the driver has her this frame (the same place and velocity it gives her sound), or null
+ * @param out   written and returned
+ */
+export function listenerVelocity<T extends { x: number; y: number; z: number }>(m: ListenerMotion, at: { x: number; y: number; z: number }, dt: number, craft: { pos: { x: number; y: number; z: number }; vel: { x: number; y: number; z: number } } | null, out: T): T {
+  const cam = m.cam;
+  if (m.has && dt > 1e-4) {
+    const dx = at.x - m.x, dy = at.y - m.y, dz = at.z - m.z;
+    if (Math.hypot(dx, dy, dz) / dt > CAMERA_CUT_MPS) { cam.x = cam.y = cam.z = 0; }
+    else { const q = 1 - Math.exp(-dt / 0.1); cam.x += (dx / dt - cam.x) * q; cam.y += (dy / dt - cam.y) * q; cam.z += (dz / dt - cam.z) * q; }
+  }
+  m.x = at.x; m.y = at.y; m.z = at.z; m.has = true;
+  let w = 1; // how much of it is the camera's own movement
+  if (craft) {
+    const d = Math.hypot(at.x - craft.pos.x, at.y - craft.pos.y, at.z - craft.pos.z);
+    w = Math.min(1, Math.max(0, (d - OWN_CRAFT_HOLD_M) / FRAMING_BLEND_M));
+  }
+  if (w >= 1 || !craft) { out.x = cam.x; out.y = cam.y; out.z = cam.z; }
+  else if (w <= 0) { out.x = craft.vel.x; out.y = craft.vel.y; out.z = craft.vel.z; }
+  else { out.x = craft.vel.x + (cam.x - craft.vel.x) * w; out.y = craft.vel.y + (cam.y - craft.vel.y) * w; out.z = craft.vel.z + (cam.z - craft.vel.z) * w; }
+  return out;
 }
