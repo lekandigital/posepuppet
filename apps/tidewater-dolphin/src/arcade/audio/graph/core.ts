@@ -129,6 +129,17 @@ export class Core {
     this.busGain[name].to(name === 'world' && this.held ? 0 : this.level[name], 0.08);
   }
 
+  /**
+   * Put a bus at its level AT ONCE, as a step. For a bus that may have been idle (nothing playing into it), before
+   * sound is sent to it. A browser does not run a gain's fade while nothing is playing through the node: a level set
+   * with a fade while the bus is idle is only begun when sound next arrives, and that sound then fades in over the
+   * fade's time. Found in the game on 2026-12-23: narration switched off during a line and on again read 0 on the
+   * voice bus three seconds later (the sound knew it was on), and the next line, a minute and a half on, began 17 dB
+   * down and was up in a quarter of a second. A step is applied whenever the node next runs. Nothing is sounding in
+   * the bus when this is called, so there is nothing to click.
+   */
+  snapBus(name: BusName): void { this.busGain[name].now(name === 'world' && this.held ? 0 : this.level[name]); }
+
   /** the game is stopped behind a card (the ending): the world's own sound waits; music, moves and voice do not */
   hold(on: boolean): void {
     if (on === this.held) return;

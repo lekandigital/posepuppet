@@ -112,6 +112,9 @@ export class Voice implements Part {
     // a phrase of progress that has just begun is let ring first (the mark at the end of the last event, and the way home)
     after = Math.max(after, LINE_AFTER_PHRASE_S - (d.now() - this.phraseAt));
     if (after < 0.02) after = 0;
+    // the voice bus has been idle since the last line (lines are at least LINE_GAP_S apart): whatever its level was
+    // set to meanwhile, it is put there now, as a step, so that the line does not fade in (graph/core.ts snapBus)
+    d.core.snapBus('voice');
     const shot = d.play(sid, { lufs: MIX.line, dest: d.core.bus.voice, cat: 'voice', ...(after > 0 ? { delay: after } : {}) });
     if (!shot) return;
     this.shot = shot; this.lastRead = sid;

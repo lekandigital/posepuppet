@@ -242,6 +242,26 @@ await withWarnings(async (warns) => {
   ok('and when both are back the next cue is read, once', spoken(r.emit('outing:peak', {})).join() === lineId('peak'));
 }
 
+// ---- a line after the voice bus has been idle (found in the game, 2026-12-23)
+{
+  const r = await makeRig({ voiceOn: true }, 'all');
+  const bus = r.audio.core.bus.voice.gain as unknown as { value: number; last: string };
+  r.step(0.5);
+  r.emit('outing:start', { length: 'swim', seed: 1, date: '2026-12-20' });
+  r.step(0.5);
+  r.audio.setSettings({ ...r.audio.settings, voiceOn: false }); // switched off during the line
+  r.step(5);                                                     // the line is over: nothing plays into the voice bus
+  r.audio.setSettings({ ...r.audio.settings, voiceOn: true });  // and on again, while the bus is idle
+  const whileIdle = bus.last;
+  r.step(LINE_GAP_S + 1);
+  const line = spoken(r.emit('outing:peak', {}));
+  ok('narration switched off during a line and on again: the NEXT line puts the voice bus at its level at once, as a step. (The level set while the bus was idle is a fade, and a browser does not run a fade on a node nothing is playing through: in the game the next line began 17 dB down)', whileIdle === 'setTargetAtTime' && line.join() === lineId('peak') && bus.last === 'setValueAtTime' && bus.value === 1, { whileIdle, atTheLine: bus.last, level: bus.value });
+  r.audio.setSettings({ ...r.audio.settings, voice: 0.4 });     // a level changed between lines, the bus idle again
+  r.step(LINE_GAP_S + 1);
+  spoken(r.emit('outing:glide', {}));
+  ok('and a level changed between two lines is the level the next line begins at', bus.last === 'setValueAtTime' && bus.value === 0.4, { atTheLine: bus.last, level: bus.value });
+}
+
 // ---- when nothing is said, and what the music does under a line
 {
   const r = await makeRig({ voiceOn: true }, 'all');

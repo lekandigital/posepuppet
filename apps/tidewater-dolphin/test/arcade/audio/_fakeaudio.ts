@@ -23,10 +23,14 @@ export function readManifest(): SoundManifest {
 export class FakeParam {
   value: number;
   calls = 0;
+  /** the kind of the last automation call. The stand-in applies every call at once; a browser does not run a FADE
+   *  (setTargetAtTime, a ramp) on a node nothing is playing through, and applies a STEP (setValueAtTime) whenever the
+   *  node next runs: so a check that a level reaches an idle bus asks which kind set it (2026-12-23) */
+  last = '';
   constructor(v = 0, private ctx: FakeContext) { this.value = v; }
-  setValueAtTime(v: number): this { this.value = v; this.calls++; this.ctx.automation++; return this; }
-  setTargetAtTime(v: number): this { this.value = v; this.calls++; this.ctx.automation++; return this; }
-  linearRampToValueAtTime(v: number): this { this.value = v; this.calls++; this.ctx.automation++; return this; }
+  setValueAtTime(v: number): this { this.value = v; this.calls++; this.ctx.automation++; this.last = 'setValueAtTime'; return this; }
+  setTargetAtTime(v: number): this { this.value = v; this.calls++; this.ctx.automation++; this.last = 'setTargetAtTime'; return this; }
+  linearRampToValueAtTime(v: number): this { this.value = v; this.calls++; this.ctx.automation++; this.last = 'linearRampToValueAtTime'; return this; }
   cancelScheduledValues(): this { return this; }
 }
 
