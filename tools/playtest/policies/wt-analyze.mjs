@@ -267,3 +267,53 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (T.length === 2 && st) { const [from, to] = st.slice(10).split(','); out.push({ sameStretch: sameStretch(T[0], T[1], from, to) }); }
   console.log(JSON.stringify(out.length === 1 ? out[0] : out, null, 1));
 }
+
+// ---- (2026-12-23) the picture, frame by frame: was she on it, and how far did it turn
+/**
+ * Over rows [from, to) of a trace (all of it by default), in the external views only:
+ *   lost         frames with her whole outline's box off the picture (every point off it, and all on one side of an edge)
+ *   pointsOff    frames with every point of her outline off the picture (a lens close to her can do that with the picture full of her)
+ *   stepDeg      the most the picture turned between two frames, degrees: the one rotation that carries the camera's
+ *                frame (where it looks and how it is rolled) onto the next; stepAtS since `from`; stepDegPerS the same as a rate
+ *   lookStepDeg  the most the line it looks along turned (the playtest's probes' measure)
+ */
+export function picture(trace, from = 0, to = Infinity) {
+  const C = Object.fromEntries(trace.columns.map((c, i) => [c, i])), R = trace.rows, n = Math.min(R.length, to);
+  const out = { frames: 0, lost: 0, lostMs: 0, pointsOff: 0, stepDeg: 0, stepAtS: 0, stepDegPerS: 0, lookStepDeg: 0, liftedMost: 0, counts: 0, dtMs: [1e9, 0] };
+  if (!('cfx' in C) || n - from < 2) return out;
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const cl = (x) => Math.max(-1, Math.min(1, x)), DEG = Math.PI / 180;
+  let pf = null, pu = null, pr = null, t = 0, streak = 0, pv = -1;
+  for (let i = Math.max(0, from); i < n; i++) {
+    const r = R[i], dt = r[C.dt], view = r[C.view], f = [r[C.cfx], r[C.cfy], r[C.cfz]], u = [r[C.cux], r[C.cuy], r[C.cuz]], rt = cross(f, u);
+    out.frames++; out.counts += Math.abs(r[C.mdx]) + Math.abs(r[C.mdy]); out.dtMs[0] = Math.min(out.dtMs[0], dt * 1000); out.dtMs[1] = Math.max(out.dtMs[1], dt * 1000);
+    if (r[C.floorUp] > out.liftedMost) out.liftedMost = r[C.floorUp];
+    if (view !== 2) {
+      const all = r[C.outF] + r[C.outW] + r[C.outT] >= 8;
+      if (all) out.pointsOff++;
+      if (all && (r[C.by1] < -1 || r[C.by0] > 1 || r[C.bx1] < -1 || r[C.bx0] > 1)) { out.lost++; streak += dt; out.lostMs = Math.max(out.lostMs, streak * 1000); } else streak = 0;
+    } else streak = 0;
+    // (the frame a view is changed to or from the cockpit, and the first frame, are not turns of the picture)
+    if (pf && view === pv) {
+      const look = Math.acos(cl(dot(pf, f))) / DEG, whole = Math.acos(cl((dot(pf, f) + dot(pu, u) + dot(pr, rt) - 1) / 2)) / DEG;
+      if (look > out.lookStepDeg) out.lookStepDeg = look;
+      if (whole > out.stepDeg) { out.stepDeg = whole; out.stepAtS = t; out.stepDegPerS = whole / dt; }
+    }
+    pf = f; pu = u; pr = rt; pv = view; t += dt;
+  }
+  for (const k of ['lostMs', 'stepDeg', 'stepAtS', 'stepDegPerS', 'lookStepDeg', 'liftedMost']) out[k] = Math.round(out[k] * 100) / 100;
+  out.dtMs = out.dtMs.map((x) => Math.round(x * 100) / 100);
+  return out;
+}
+
+/** her wings over rows [from, to), from `skipS` seconds in: how far her bank moved, degrees; her roll rate's RMS,
+ *  degrees a second; reversals of it past 1 degree a second; and the same line as it is seen (her wing tips on the picture) */
+export function rocking(trace, from, to, skipS = 0) {
+  const C = Object.fromEntries(trace.columns.map((c, i) => [c, i])), R = trace.rows, DEG = Math.PI / 180;
+  const bank = [], rate = [], psi = [], V = []; let t = 0;
+  for (let i = from; i < Math.min(R.length, to); i++) { const r = R[i]; t += r[C.dt]; if (t < skipS || !r[C.rigid]) continue; bank.push(r[C.phi] / DEG); rate.push(r[C.p] / DEG); psi.push(r[C.psi] / DEG); V.push(r[C.V] * 3.6); }
+  if (bank.length < 2) return { frames: bank.length };
+  const span = (xs) => Math.max(...xs) - Math.min(...xs), r2 = (x) => Math.round(x * 100) / 100;
+  let last = 0, rev = 0; for (const x of rate) { if (Math.abs(x) < 1) continue; if (last * x < 0) rev++; last = x; }
+  return { frames: bank.length, seconds: r2(t - skipS), bankSpanDeg: r2(span(bank)), rollRateRmsDegS: r2(Math.sqrt(rate.reduce((s, x) => s + x * x, 0) / rate.length)), reversalsPast1DegS: rev, headingSpanDeg: r2(span(psi)), kmh: [Math.round(Math.min(...V)), Math.round(Math.max(...V))] };
+}

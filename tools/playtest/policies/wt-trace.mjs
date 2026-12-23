@@ -26,6 +26,14 @@
 //   --real   the game's own loop on the browser's own clock; the same hand by the clock; frame intervals are the
 //            machine's. Uncaptured (no stills, no film): this is the one for p50 / p95 / p99.
 //
+//   frame    (a piece, 2026-12-23) she stays on the picture and her wings settle: after a real take-off, the
+//            playtest's cases flown in the page with whole mouse counts through the page's own pointer path: 500
+//            counts up in 0.2 s from 2 m over the sea at 200 km/h (and the same at 140 m, to measure against); a
+//            smaller sweep; C held, the same sweep, let go a second later; V pressed while the view is being turned
+//            after her; the ring swept past straight up; then a fixed ring for 25 s at 140 m (her wings' rocking in
+//            the sea's own wind). The low cases are begun by placing her (the playtest's cases are seeded too); the
+//            take-off before them is real. result.frame has every case; every drawn frame is in the trace.
+//
 //   water    (a piece, 2026-12-22) open water from a REAL take-off: taxi, run, lift-off, then down onto the sea by the hand
 //            the page was loaded with. --profile=mouseAim|direct|mouseJoystick (the whole flight is flown with it: the
 //            arrow keys pressed as a hand presses them, or the mouse as a stick in whole counts); --kmh; --throttle=hold|
@@ -48,7 +56,7 @@ import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { spawn, execFileSync } from 'node:child_process';
 import { launch, environment } from '../lib/browser.mjs';
 import { installMirror, mirrorFresh } from './fly-mirror.mjs';
-import { summarize } from './wt-analyze.mjs';
+import { summarize, picture, rocking } from './wt-analyze.mjs';
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const opt = (name) => { const a = process.argv.find((x) => x === '--' + name || x.startsWith('--' + name + '=')); return a ? (a.includes('=') ? a.slice(a.indexOf('=') + 1) : true) : null; };
@@ -918,6 +926,39 @@ function program(H, cfg) {
     yield* H.still('climb-steep');
     yield* H.film('takeoff', false);
     if (cfg.piece === 'takeoff') { yield* H.wait(1.0); return 'takeoff only'; }
+    if (cfg.piece === 'frame') {
+      const W2 = window.__WTT, COUNT = 0.0022, R = W2.frame = { cases: [], settings: { sensitivity: F.settings.sensitivity, smoothing: F.settings.smoothing, profile: F.settings.profile, preset: F.settings.preset, countRad: COUNT }, pointerLocked: !!document.pointerLockElement };
+      const core = A.fleet && A.fleet.active ? A.fleet.active.core : null;
+      const aimEl = () => (st().f.aim ? st().f.aim.elev : 0) / DEG;
+      // whole counts, as a mouse gives them: `n` up over `seconds` (the page's pointer path takes them: F.mouse)
+      const counts = function* (right, up, seconds) { let doneX = 0, doneY = 0; const start = W2.t; for (;;) { yield; const share = Math.min(1, (W2.t - start) / seconds), x = Math.round(right * share), y = Math.round(up * share); F.mouse(x - doneX, -(y - doneY)); doneX = x; doneY = y; if (share >= 1) { yield; return; } } };
+      // (level flight over open water, well off the bay, heading out to sea; the ring put on her level line)
+      // (placed where the skim piece places her: open water a kilometre off the bay, heading out. Placing her puts the ring on her nose as she flies level; the page's wind is left as the sea has it)
+      // The ring is put on her level line after she is placed. (Placing her has the controls take the ring from her nose
+      // as it is DRAWN in the next frame, and that is still on its way from where it was: flown 2026-12-23, every case
+      // after the first began with the ring 30 to 80 degrees up, and the sweeps went over the top. So: place, let that
+      // frame pass, then the ring is written, as the skim piece writes it.)
+      const fl = F.flyers().find((x) => x.id === plane).flyer;
+      const put = function* (height, kmh = 200) { if (!F.place({ x: 20, z: 700, psi: 0, height, kmh, throttle: 0.5 })) throw new Error('place refused (is ?flyHarness on?)'); yield; yield; yield; fl.cmd.aim.x = 0; fl.cmd.aim.y = Math.sin(2 * DEG); fl.cmd.aim.z = Math.cos(2 * DEG); yield* H.wait(1.0); };
+      const run = function* (name, height, body) { yield* put(height); const c = { name, heightM: height, kmhAtStart: Math.round(st().c.kmh), aimAtStartDeg: Math.round(aimEl() * 10) / 10, t0: W2.t, i0: W2.i }; H.mark('frame:' + name); yield* body(); c.aimAtEndDeg = Math.round(aimEl() * 10) / 10; c.t1 = W2.t; c.i1 = W2.i; c.mode = st().c.mode; R.cases.push(c); H.mark('frame:end'); };
+      yield* H.wait(2.0);
+      yield* run('sweep500@140m', 140, function* () { yield* counts(0, 500, 0.2); yield* H.wait(2.2); });
+      yield* H.film('frame', true);
+      yield* run('sweep500@2m', 2, function* () { yield* counts(0, 500, 0.2); yield* H.wait(0.4); yield* H.still('frame-sweep500-0.6s'); yield* H.wait(1.8); });
+      yield* run('sweep150@2m', 2, function* () { yield* counts(0, 150, 0.15); yield* H.wait(2.2); });
+      yield* run('look500@2m', 2, function* () { H.key('KeyC', true); yield* counts(0, 500, 0.2); yield* H.wait(0.8); yield* H.still('frame-look-up-held'); H.key('KeyC', false); yield* H.wait(0.25); yield* H.still('frame-look-returning'); yield* H.wait(1.75); });
+      yield* run('views380@2m', 2, function* () { yield* counts(0, 380, 0.2); yield* H.wait(0.15); yield* H.tap('KeyV'); yield* H.wait(0.7); yield* H.tap('KeyV'); yield* H.wait(0.7); yield* H.tap('KeyV'); yield* H.wait(1.2); });
+      yield* run('overTop900@5m', 5, function* () { yield* counts(0, 900, 0.3); yield* H.wait(0.6); yield* H.still('frame-over-the-top-0.9s'); yield* H.wait(2.0); });
+      yield* H.film('frame', false);
+      yield* run('look500@140m', 140, function* () { H.key('KeyC', true); yield* counts(0, 500, 0.2); yield* H.wait(0.8); H.key('KeyC', false); yield* H.wait(2.0); });
+      yield* run('views380@140m', 140, function* () { yield* counts(0, 380, 0.2); yield* H.wait(0.15); yield* H.tap('KeyV'); yield* H.wait(0.7); yield* H.tap('KeyV'); yield* H.wait(0.7); yield* H.tap('KeyV'); yield* H.wait(1.2); });
+      yield* run('overTop900@140m', 140, function* () { yield* counts(0, 900, 0.3); yield* H.wait(2.6); });
+      // her wings on a fixed ring, in the wind the sea has (the page's own: not stilled)
+      // (the lever's keys keep her at 200 km/h, as a hand would)
+      yield* run('hold25s@140m', 140, function* () { const end = W2.t + 25; let wKey = false, sKey = false; const keys = (w, s2) => { if (w !== wKey) { wKey = w; H.key('KeyW', w); } if (s2 !== sKey) { sKey = s2; H.key('KeyS', s2); } }; while (W2.t < end) { const v = fl.air.V * 3.6, thr = fl.cmd.throttle; keys(v < 197 && thr < 0.97, v > 204 && thr > 0.2); yield; } keys(false, false); });
+      R.wind = core && core.env && core.env.wind ? { x: Math.round(core.env.wind.x * 100) / 100, z: Math.round(core.env.wind.z * 100) / 100 } : null;
+      return 'frame';
+    }
     yield* H.until((x) => x.c.height > 220, 60, 'height for the piece');
 
     // ---- level out; small corrections each way
@@ -1075,7 +1116,7 @@ try {
     }
     await endFilm();
   }
-  const D = await page.evaluate(() => ({ t: window.__WTT.t, i: window.__WTT.i, log: window.__WTT.log, result: window.__WTT.result, realDts: window.__WTT.realDts, owner: window.__WTT.owner || null, paused: window.__WTT.paused || null, skim: window.__WTT.skim || null, water: window.__WTT.water || null, paint: window.__WTT.paint || null }));
+  const D = await page.evaluate(() => ({ t: window.__WTT.t, i: window.__WTT.i, log: window.__WTT.log, result: window.__WTT.result, realDts: window.__WTT.realDts, owner: window.__WTT.owner || null, paused: window.__WTT.paused || null, skim: window.__WTT.skim || null, water: window.__WTT.water || null, paint: window.__WTT.paint || null, frame: window.__WTT.frame || null }));
   if (D.paint) result.paint = D.paint;
   if (D.owner) result.owner = D.owner;
   if (D.paused) result.paused = D.paused;
@@ -1085,6 +1126,23 @@ try {
   const s = await page.evaluate(() => { const x = window.__ARCADE.state(['flight', 'craft', 'bus']); return { f: x.flight, c: x.craft, bus: (x.bus || []).map((e) => `${e.type}${e.data && e.data.what ? ':' + e.data.what : ''}`) }; });
   writeFileSync(`${out}/trace.json`, JSON.stringify({ ...trace, cadence, real, plane, preset, piece, variant, url, build: result.build, aspect: viewport.width / viewport.height }));
   const sum = summarize(trace, { real });
+  // (2026-12-23) every run, whatever its piece: was she ever off the picture, and what was the most the picture turned in a frame
+  result.picture = picture(trace);
+  if (D.frame) {
+    // the frame piece: each case from the trace's own frames; asked of each: never off the picture; and near the water
+    // the picture turns in no frame by more than the same hand turns it at 140 m (15 % and half a degree over)
+    const F2 = result.frame = { ...D.frame, asserts: [] }, by = Object.fromEntries(F2.cases.map((c) => [c.name, c]));
+    // (each case's rows are found by the marks the piece put in the trace: 'frame:<name>' to the next 'frame:end')
+    const marks = trace.marks || [], rowsOf = (name) => { const k = marks.findIndex((m) => m.what === 'frame:' + name); const e = k < 0 ? null : marks.slice(k + 1).find((m) => m.what === 'frame:end'); return k < 0 ? [0, 0] : [marks[k].i, e ? e.i : trace.rows.length]; };
+    for (const c of F2.cases) { const [a, b] = rowsOf(c.name); c.rows = [a, b]; Object.assign(c, picture(trace, a, b)); }
+    const ask = (name, ok, detail) => F2.asserts.push({ name, ok: !!ok, detail });
+    const low = F2.cases.filter((c) => c.heightM < 20), brief = (c) => c && ({ lostFrames: c.lost, pointsAllOff: c.pointsOff, largestTurnDeg: c.stepDeg, atS: c.stepAtS, keptLiftedM: c.liftedMost, counts: c.counts, frames: c.frames });
+    ask('near the water she is never off the picture in any case', low.every((c) => c.lost === 0), Object.fromEntries(low.map((c) => [c.name, c.lost])));
+    for (const [a, b] of [['sweep500@2m', 'sweep500@140m'], ['look500@2m', 'look500@140m'], ['views380@2m', 'views380@140m']]) if (by[a] && by[b]) ask(`${a}: the picture turns in no frame by more than the same hand turns it at 140 m`, by[a].stepDeg <= by[b].stepDeg * 1.15 + 0.5, { low: brief(by[a]), high: brief(by[b]) });
+    if (by['overTop900@5m'] && by['overTop900@140m']) ask('the ring swept past straight up from 5 m: never off the picture, and the picture turns no faster than two and a half times what the same hand turns it at 140 m', by['overTop900@5m'].lost === 0 && by['overTop900@5m'].stepDegPerS <= 2.5 * by['overTop900@140m'].stepDegPerS, { low: brief(by['overTop900@5m']), high: brief(by['overTop900@140m']) });
+    if (by['look500@2m']) ask('C held and the view swept up, let go: the aim never moved', Math.abs(by['look500@2m'].aimAtEndDeg - by['look500@2m'].aimAtStartDeg) < 0.05, { aimDeg: [by['look500@2m'].aimAtStartDeg, by['look500@2m'].aimAtEndDeg] });
+    if (by['hold25s@140m']) { const h = by['hold25s@140m']; F2.rocking = rocking(trace, h.rows[0], h.rows[1], 5); ask('a fixed ring for 25 s: recorded (her wings\' rocking in the sea\'s own wind, from the fifth second)', F2.rocking.frames > 100, F2.rocking); }
+  }
   const hard = !!(s.f && s.f.damage && (s.f.damage.airframe > 0 || s.f.damage.engine > 0));
   result = { ...result, ok: errors.length === 0 && !hard, ended: D.result, gameSeconds: Math.round(D.t * 10) / 10, frames: D.i, end: { mode: s.c && s.c.mode, phase: s.c && s.c.phase, kmh: s.c && s.c.kmh, height: s.c && s.c.height }, arrival: D.result === 'landed' ? { hard, firmCountedBy04: s.c && s.c.stats ? s.c.stats.firm : null } : null,
     mishaps: s.bus.filter((e) => e.includes('mishap')).length, summary: sum, films, stills: shots, log: D.log, errors, missing, notes };
@@ -1119,6 +1177,8 @@ try {
   }
   if (result.water) { result.water.summary = { contacts: result.water.contacts.length, crashes: result.water.crashes.length, crashesNotMeant: result.water.crashes.filter((c) => !c.meant).length, alightings: result.water.alightings.length, sprayDrops: result.water.contacts.reduce((n, c) => n + (c.sprayDrops || 0), 0), wakeFed: result.water.contacts.reduce((n, c) => n + (c.wakeFed || 0), 0), pushMostW: Math.max(0, ...result.water.contacts.map((c) => c.pushMostW)), damageAtEnd: s.f && s.f.damage ? s.f.damage.airframe : null }; }
   if (result.water) { const bad = result.water.asserts.filter((x) => !x.ok); result.ok = errors.length === 0 && result.water.asserts.length > 1 && bad.length === 0; result.failed = bad.map((x) => x.name); }
+  // (the frame piece passes by its own assertions)
+  if (result.frame) { const bad = result.frame.asserts.filter((x) => !x.ok); result.ok = errors.length === 0 && bad.length === 0; result.failed = bad.map((x) => x.name); }
   // (the paused piece passes only if the card did pause, neither the aim nor the lever moved behind it or afterwards, and the hand still reaches her)
   if (result.paused) { const P = result.paused; if (!(P.cardOpen && P.cardOpen.pauses) || P.aimMovedBehindTheCardRad !== 0 || P.aimMovedAfterwardsRad !== 0 || P.leverBehindTheCard !== P.leverBefore || !(P.aimMovedByTheHandAfterwardsRad > 0)) result.ok = false; }
 } catch (e) {

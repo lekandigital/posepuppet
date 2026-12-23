@@ -19,9 +19,17 @@
 //     times her keel's angle to the water (bow up, she planes on it; bow down there is nothing to plane on and she
 //     buries), plus her forward speed times the slope of the wave's face under her hull. It drags her back by a share
 //     of the push, more the deeper the point is, and a buried point is dragged whatever it carries
-//   · how bad it is comes out of that and nothing else: the water's push in her own weights. Under about three it is a
-//     touch or a bounce; over that her structure is hurt for as long as it lasts; at six and a half it gives way. Bow
-//     buried and nose-down, a wing in, or gone under: she crashes there and then (`crash`)
+//   · how bad it is has two measures, and they are different things (SKIM, "how bad a contact is"):
+//       - the MEETING: her own sink, at the point of her bottom that goes in, in the step it goes in (that point's
+//         velocity: hers and her turning about her reference point). Over `hitHard` (2.6 m/s) she is hurt there and
+//         then; at `hitCrash` (6 m/s) she does not survive it ('steep'). On flat water with no turning that sink is
+//         her speed times the sine of her path's angle under the horizon: at 5 degrees it is 6 m/s at 247.8 km/h.
+//         It is not a speed limit: at 205 km/h a sink of 0.3 m/s is a skim, and at 204 a sink of 7 is a wreck
+//       - the PUSH while she is in it, in her own weights: under about four it is a touch or a bounce; over `hurtFrom`
+//         (4) her structure is hurt for as long as it lasts; at `breakAt` (9) held for `steps` (4) steps of 1/120 s
+//         it gives way ('broke'). (This line said "six and a half" until 2026-12-23: that was the figure before the
+//         model was set against the real sea on 2026-12-22, and was never the code's since.)
+//     and bow buried and nose-down, a wing in, or gone under: she crashes there and then (`crash`)
 //   · nothing holds her to the water and nothing holds her off it. Lift the nose and she is away
 // Nothing here knows about the screen: what the page draws of it (spray, the wake) it reads from `trails`.
 //
@@ -128,7 +136,11 @@ export const SKIM = {
   wingIn: 35 * DEG, floatIn: 0.6,
   /** gone under: her deepest point this far down, for `steps` steps running (one reading of the sea a frame old is not a plunge) */
   sunk: 0.8, steps: 4,
-  /** after her last wet step she still counts as touching for this long, s (so a frame that holds one wet step shows it) */
+  /** after her last wet step she still counts as touching for this long, s (so a frame that holds one wet step shows
+   *  it), and a wet step within it is the same contact for the page's spray, its wake and the count of contacts. It is
+   *  NOT what decides whether a meeting is judged: every time she goes from dry to wet her sink there is judged
+   *  (2026-12-23; see `again`). Counted in whole steps: dry for under 0.1 s (11 steps or fewer) is the same contact,
+   *  0.1 s or more (12 steps) is a new one */
   latch: 0.1,
 };
 
@@ -171,6 +183,14 @@ export class Skim {
    *  and the most the water has pushed in it, in weights; the hardest meeting and the most push of any contact since
    *  reset(); and true for the one step in which a contact begins (the flyer charges the meeting to her then) */
   hit = 0; peak = 0; worst = 0; hitMost = 0; began = false;
+  /** true for the one step in which she goes back in, inside the same contact, HARDER than the meeting that contact
+   *  has been charged for (`hitWas`, m/s; `hit` is then the new one). The flyer charges her the difference, so the same
+   *  meeting is never charged twice, and a hard strike a tenth of a second after a kiss is not let off as part of the
+   *  kiss. (Until 2026-12-23 a wet step up to 13 steps after the last one took the old contact's figure whatever it
+   *  met the water at: forced, a kiss at 0.4 m/s and a strike at 7 m/s thirteen steps later was no crash, and fourteen
+   *  steps later it was.) */
+  again = false; hitWas = 0;
+  private lastH = 1 / 120;
   private deepSteps = 0; private noseSteps = 0; private overSteps = 0; private sideSteps = 0; private faceKnown = false;
   private readonly bows: number[];
   // (each point this step: where it is from her reference point, its height, the sea under it, how far along her way)
@@ -191,7 +211,7 @@ export class Skim {
   reset(): void {
     this.wet = false; this.crash = ''; this.load = 0; this.clearance = 99; this.closing = 0; this.depth = 0;
     this.wetT = 0; this.dryT = 99; this.contacts = 0; this.speedLost = 0; this.longest = 0; this.lastT = 0;
-    this.hit = 0; this.peak = 0; this.worst = 0; this.hitMost = 0; this.began = false; this.face = 0; this.faceKnown = false; this.seaKnown = false;
+    this.hit = 0; this.peak = 0; this.worst = 0; this.hitMost = 0; this.began = false; this.again = false; this.hitWas = 0; this.face = 0; this.faceKnown = false; this.seaKnown = false;
     this.deepSteps = 0; this.noseSteps = 0; this.overSteps = 0; this.sideSteps = 0;
     const f = this.f; f.x = f.y = f.z = f.tx = f.ty = f.tz = 0;
     for (const t of this.trails) { t.on = false; t.load = t.depth = 0; t.steps = 0; }
@@ -201,7 +221,7 @@ export class Skim {
   drain(): void { for (const t of this.trails) { t.on = false; t.load = t.depth = 0; t.steps = 0; } }
 
   /** she touched within the last `latch` seconds */
-  get touching(): boolean { return this.wet || this.dryT < SKIM.latch; }
+  get touching(): boolean { return this.wet || this.dryT < SKIM.latch - 0.5 * this.lastH; }
 
   /**
    * One step: where her bottom is against the sea, what the water does about it, and whether she can survive it.
@@ -210,6 +230,7 @@ export class Skim {
    */
   step(a: Airframe, s: AirState, sea: Sea, h: number): void {
     const A = aero(a), W = A.W, m = a.massKg, K = SKIM, f = this.f, P = this.hull.points, R = this.R;
+    const wasWet = this.wet; this.lastH = h;
     f.x = f.y = f.z = f.tx = f.ty = f.tz = 0;
     // her axes in the world (X port, Y up, Z along the zero-lift line), and the fuselage's, NOSE_DATUM below it
     const q = s.q, xx = q.x * q.x, yy = q.y * q.y, zz = q.z * q.z, xy = q.x * q.y, xz = q.x * q.z, yz = q.y * q.z, wx = q.w * q.x, wy = q.w * q.y, wz = q.w * q.z;
@@ -308,15 +329,21 @@ export class Skim {
       else if (this.deepSteps >= K.steps) this.crash = 'deep';
     } else { this.deepSteps = 0; this.noseSteps = 0; this.overSteps = 0; this.sideSteps = 0; }
     // ---- the contact's own account
+    this.again = false;
     if (wet) {
-      this.began = this.wetT <= 0 && this.dryT >= K.latch;
-      if (this.began) { this.contacts++; this.speedLost = 0; this.hit = hitNow; this.peak = 0; if (hitNow > this.hitMost) this.hitMost = hitNow; if (hitNow >= K.hitCrash) this.crash = 'steep'; }
+      // (a new contact, for the count and the page: dry for the latch or longer. In whole steps: the times are sums of
+      // steps, and "a tenth of a second" must not turn on the last bit of one)
+      this.began = this.wetT <= 0 && this.dryT > K.latch - 0.5 * h;
+      if (this.began) { this.contacts++; this.speedLost = 0; this.hit = hitNow; this.hitWas = 0; this.peak = 0; }
+      // (back in within the same contact: judged too, for what it is over the meeting already charged)
+      else if (!wasWet && hitNow > this.hit) { this.again = true; this.hitWas = this.hit; this.hit = hitNow; }
+      if (this.began || this.again) { if (hitNow > this.hitMost) this.hitMost = hitNow; if (hitNow >= K.hitCrash) this.crash = 'steep'; }
       this.wetT += h; this.dryT = 0;
       this.speedLost += (drag / m) * h;
       if (this.load > this.peak) this.peak = this.load;
       if (this.load > this.worst) this.worst = this.load;
       if (this.wetT > this.longest) this.longest = this.wetT;
-    } else { this.began = false; if (this.dryT >= K.latch && this.wetT > 0) { this.lastT = this.wetT; this.wetT = 0; } this.dryT += h; }
+    } else { this.began = false; this.dryT += h; if (this.dryT > K.latch - 0.5 * h && this.wetT > 0) { this.lastT = this.wetT; this.wetT = 0; } }
   }
 }
 

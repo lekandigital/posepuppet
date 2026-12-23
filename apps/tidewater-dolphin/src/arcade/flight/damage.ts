@@ -165,11 +165,14 @@ export function damageWater(R: DamageRules, d: DamageState, load: number, from: 
 
 /** meeting the water while flying (skim.ts): `speed` is how fast she met it along its own normal, m/s; over `hard`
  *  she is hurt, by `most` of herself at `crash` and less below it (as the square of how far over) */
-export function damageWaterHit(R: DamageRules, d: DamageState, speed: number, hard: number, crash: number, most: number, events: DamageEvent[]): void {
+export function damageWaterHit(R: DamageRules, d: DamageState, speed: number, hard: number, crash: number, most: number, events: DamageEvent[], already = 0): void {
   if (d.failed || speed <= hard) return;
-  const k = clamp((speed - hard) / Math.max(crash - hard, 0.1), 0, 1);
-  hurt(d, 'airframe', most * R.impact * k * k, 'water', events);
-  hurt(d, 'engine', 0.3 * most * R.impact * k * k, 'water', events);
+  // (`already`: the speed of a meeting this same contact has been charged for, m/s. Only what this one is over it is charged)
+  const k = clamp((speed - hard) / Math.max(crash - hard, 0.1), 0, 1), k0 = clamp((already - hard) / Math.max(crash - hard, 0.1), 0, 1);
+  const share = k * k - k0 * k0;
+  if (share <= 0) return;
+  hurt(d, 'airframe', most * R.impact * share, 'water', events);
+  hurt(d, 'engine', 0.3 * most * R.impact * share, 'water', events);
   if (d.airframe >= 1) fail(d, 'water', 'She broke up on the water', events);
 }
 

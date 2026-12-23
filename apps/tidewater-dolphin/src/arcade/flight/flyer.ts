@@ -79,8 +79,10 @@ const NEUTRAL: FlightControls = { pitch: 0, roll: 0, yaw: 0, throttle: 0, turnG:
 /** a skim's push stays with her until she is this much slower than the speed she may alight at (as a multiple of her
  *  stalling speed): the water does not let go of her at the instant an alighting becomes possible */
 export const SKIM_BELOW = 0.08;
-/** rough air: each gust component's spread as a share of the wind's speed, and its memory, seconds [E] */
-export const GUST = { share: 0.1, memory: 1.2 };
+/** rough air: each gust component's spread as a share of the wind's speed, and its memory, seconds [E]; and `settle`,
+ *  seconds: how long a change in the gust ALONG THE SEA takes to be felt by the whole of her (0: at once, as it was
+ *  before 2026-12-23). See roughAir. */
+export const GUST = { share: 0.1, memory: 1.2, settle: 0.5 };
 
 export class Flyer {
   readonly cmd: FlightCommand = flightCommand();
@@ -133,6 +135,8 @@ export class Flyer {
    *  with a spread of a tenth of the wind's speed and a memory of a second or so [E]. No wind, no gusts. The
    *  numbers come from a generator of this flyer's own, so a flight is the same every time it is flown the same */
   readonly gust = { x: 0, y: 0, z: 0 };
+  /** the gust along the sea as she feels it (GUST.settle), m/s */
+  readonly felt = { x: 0, z: 0 };
   private seed = 1;
   private readonly airEnv = { wind: { x: 0, z: 0 }, up: 0 };
 
@@ -143,21 +147,38 @@ export class Flyer {
     this.reseed();
   }
 
-  private reseed(): void { let h = 2166136261; for (let i = 0; i < this.id.length; i++) h = Math.imul(h ^ this.id.charCodeAt(i), 16777619); this.seed = h >>> 0 || 1; this.gust.x = this.gust.y = this.gust.z = 0; }
+  private reseed(): void { let h = 2166136261; for (let i = 0; i < this.id.length; i++) h = Math.imul(h ^ this.id.charCodeAt(i), 16777619); this.seed = h >>> 0 || 1; this.gust.x = this.gust.y = this.gust.z = 0; this.felt.x = this.felt.z = 0; }
   /** a number about zero with unit spread (three uniforms summed: near enough to a bell) */
   private bell(): number {
     let n = 0;
     for (let i = 0; i < 3; i++) { this.seed = (this.seed + 0x6d2b79f5) >>> 0; let t = this.seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); n += ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
     return (n - 1.5) * 2;
   }
+  /**
+   * The air she is flown in this step: the wind, and the gusts on it.
+   *
+   * The gust along the sea is not given to her as it is drawn. Drawn, it is a number that is kicked 120 times a second:
+   * it wanders with a memory of a second or so, and it also jitters from one step to the next, as if the whole of her
+   * met a new wind every 46 cm of her way. A sideways jitter swings her nose into it by a fraction of a degree (she is
+   * stable in yaw), the Instructor sees a nose that is off the ring and banks for it (its answer to a small error is
+   * quick, and is meant to be: 3 degrees of aim is a bank of 12), and holding a heading in a 7 m/s crosswind her wings
+   * rocked through 4.2 degrees in Arcade and 6.9 in Realistic, reversing sixteen to eighteen times in twenty seconds
+   * (measured 2026-12-23; with only the sideways gust taken away the rocking was nothing at all). So she is given the
+   * gust followed over GUST.settle seconds: what a wing ten metres across and a hull twelve metres long would feel of
+   * it at her speed. What wanders slowly comes through whole (a gust that lasts is felt as it was, and the wind itself
+   * is not touched); the jitter does not. Steering is not touched: no gain of the Instructor's is changed, and in
+   * still air a turn is what it was to the last digit. The gust up and down is given as drawn (it is the bump that is
+   * felt in pitch, and her wings do not rock for it).
+   */
   private roughAir(env: FlightEnv, h: number): void {
-    const w = Math.hypot(env.wind.x, env.wind.z), sd = GUST.share * w * this.preset.rough, g = this.gust;
-    if (sd < 1e-4) { g.x = g.y = g.z = 0; }
+    const w = Math.hypot(env.wind.x, env.wind.z), sd = GUST.share * w * this.preset.rough, g = this.gust, f = this.felt;
+    if (sd < 1e-4) { g.x = g.y = g.z = 0; f.x = f.z = 0; }
     else {
       const k = h / GUST.memory, kick = sd * Math.sqrt(2 * k);
       g.x += -g.x * k + kick * this.bell(); g.z += -g.z * k + kick * this.bell(); g.y += -g.y * k + 0.6 * kick * this.bell();
+      if (GUST.settle > 0) { const e = 1 - Math.exp(-h / GUST.settle); f.x += (g.x - f.x) * e; f.z += (g.z - f.z) * e; } else { f.x = g.x; f.z = g.z; }
     }
-    this.airEnv.wind.x = env.wind.x + g.x; this.airEnv.wind.z = env.wind.z + g.z; this.airEnv.up = g.y;
+    this.airEnv.wind.x = env.wind.x + f.x; this.airEnv.wind.z = env.wind.z + f.z; this.airEnv.up = g.y;
   }
 
   /** one fixed step of the `free` phase (04's Sortie calls this in place of its own two lines when a flyer is set) */
@@ -228,7 +249,8 @@ export class Flyer {
         return;
       }
       // (met hard, she is hurt at that moment; and a push hard enough to hurt her does, for as long as it lasts)
-      if (K.began) damageWaterHit(DAMAGE_RULES[this.preset.id], this.damage, K.hit, SKIM.hitHard, SKIM.hitCrash, SKIM.hitHurt, this.events);
+      // (...and gone back in harder within the same contact, she is hurt by what that is over the meeting already charged)
+      if (K.began || K.again) damageWaterHit(DAMAGE_RULES[this.preset.id], this.damage, K.hit, SKIM.hitHard, SKIM.hitCrash, SKIM.hitHurt, this.events, K.again ? K.hitWas : 0);
       if (K.wet) damageWater(DAMAGE_RULES[this.preset.id], this.damage, K.load, SKIM.hurtFrom, SKIM.hurtRate, h, this.events);
       // slow enough to alight, and her reference point at the water: an alighting, as ever
       if (onWater && ratio <= ALIGHT_MAX) judge = true;

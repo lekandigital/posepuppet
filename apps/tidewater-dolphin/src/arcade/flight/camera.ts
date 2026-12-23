@@ -61,6 +61,8 @@ export interface CameraTune {
   frameSoft: number; frameHard: number;
   /** ...and the same two for a camera that is where its boom put it: only the picture's very edge is kept */
   frameSoftFree: number; frameHardFree: number;
+  /** a view thrown further than this many degrees from her is first brought back to it by the shortest way (keepInFrame) */
+  frameWide: number;
 }
 
 export const CAMERA: CameraTune = {
@@ -71,6 +73,7 @@ export const CAMERA: CameraTune = {
   lagMax: 0.3, hFollow: 0.2, lookUp: 80, lookDown: 70,
   seaClear: 0.6, seaLead: 0.35, seaFall: 0.5, seaRateMax: 4,
   hSea: 0.07, seaLeast: 0.15, lookFar: 0.6, frameSoft: 0.78, frameHard: 0.95, frameSoftFree: 0.93, frameHardFree: 0.995,
+  frameWide: 70,
 };
 
 /** what of the follow-up of 2026-12-20 the camera does (all on; ?flyWithout=… leaves one out, for a flight before and after) */
@@ -162,8 +165,16 @@ export class FlightCamera {
   looking = false;
   /** how far the camera was lifted this frame to clear the sea or the ground, m (0: it was where the boom put it) */
   lifted = 0;
+  /** the camera met the sea or the ground with its picture upside down (the view was carried over the top near the
+   *  water) and the picture has not been upright since; and how far that is being acted on, 0 to 1: see external() */
+  private overTop = false; private held = 0;
   /** a change of view is still being eased (the camera is on its way from one seat to another, through her if it must) */
   get changing(): boolean { return this.viewT < 1; }
+  /** her outline is kept on the picture now (keepInFrame): in the external views, and all the way through a change of
+   *  view into or out of the cockpit. (It used to be left off for the whole of a change of view: a view that was being
+   *  turned after her was let go at the press and taken up again four tenths of a second later, a step each time.
+   *  keepInFrame lets go by itself as the lens comes near her, and takes up again as it leaves.) */
+  keeps(view: CamView): boolean { return view !== 'cockpit' || this.changing; }
   /** free look as it is now, rad (yaw right +, pitch up +): for the trace and the tests */
   get lookNow(): { yaw: number; pitch: number } { return { yaw: this.lookYaw.x, pitch: this.lookPitch.x }; }
 
@@ -197,7 +208,7 @@ export class FlightCamera {
       this.lookYaw.x = this.lookYaw.v = this.lookPitch.x = this.lookPitch.v = 0; this.yawWant = this.pitchWant = 0;
       this.zoomK.x = this.zoomK.v = 0; this.boom = 1; this.joltE = 0;
       this.seaLast = this.seaKept = I.waterH; this.seaRate = 0;
-      this.seaFloor.x = I.waterH; this.seaFloor.v = 0; this.wasLooking = false;
+      this.seaFloor.x = I.waterH; this.seaFloor.v = 0; this.wasLooking = false; this.overTop = false; this.held = 0;
       this.ready = true;
     }
     // the sea under the camera. Its height reaches the page a few frames late (a read-back from the card), and in the open
@@ -223,7 +234,7 @@ export class FlightCamera {
     // The mouse moves the aim across THIS frame (up on the screen is up for the hand). Carried over the top of a
     // loop the frame arrives upside down; turning it upright there and then would reverse the hand's sense in the
     // middle of the pull, so a large correction waits until the hand has paused. Small ones are always made.
-    this.level(halfLife(dt, T.hLevel), T.roll, I.bank, I.aim ? sstep(0.12, 0.4, I.aimIdle ?? 1) : 1);
+    this.level(halfLife(dt, T.hLevel * (1 + this.held)), T.roll, I.bank, I.aim ? sstep(0.12, 0.4, I.aimIdle ?? 1) : 1);
 
     // ---- free look and look back: the camera's own turn, sprung; the aim is not touched
     this.looking = I.freeLook;
@@ -397,7 +408,39 @@ export class FlightCamera {
     // never under the sea or the ground (the sea does not shorten the boom: it lifts the camera over it)
     const floor = Math.max(this.seaFloor.x + T.seaClear, I.ground(o.pos.x, o.pos.z) + 1);
     this.lifted = Math.max(0, floor - o.pos.y);
-    if (o.pos.y < floor) o.pos.y = floor;
+    // Lifted straight up, a camera that wanted to be far under her came up almost underneath her: with the ring swept
+    // to 80 degrees from five metres over the sea it was a metre and a half under her keel, and the picture was her
+    // belly (flown 2026-12-23). Low over the floor it keeps its distance from her instead: on the floor, at the boom's
+    // own length from her, out along the line the boom lies on. While the picture is upright that line is the boom's
+    // own, so the camera leaves the floor exactly where it met it. With the view carried over the top the boom's line
+    // swings through her, from behind her to ahead of her, and a camera on the sea cannot follow it under her keel:
+    // there the line is taken from the picture's own up, which still points back the way she came. The camera stays
+    // behind her and goes round her on the sea as the picture is turned upright again (level, above; `overTop` keeps
+    // it to that line until the picture is upright, and the picture is turned upright more slowly while it does:
+    // turning it is what carries the camera round).
+    // All of that only as far as the floor is near (`near`): with her four fifths of the boom's length or more above
+    // it, a camera lifted straight up is never close to her, and that is what is done, as it always was (from twelve
+    // metres the same sweep was never a fault). Between 0.6 and 0.8 of the boom's length the two are mixed; both stand
+    // on the floor with her that far above them, so no mixture of them is nearer her than 0.6 of the boom (0.9 of her
+    // span: outside where keepInFrame begins to let go).
+    const L2 = (o.pos.x - _piv.x) ** 2 + (o.pos.y - _piv.y) ** 2 + (o.pos.z - _piv.z) ** 2, under = o.pos.y < floor;
+    const near = this.polish.floor ? 1 - sstep(0.6, 0.8, (_piv.y - floor) / Math.max(Math.sqrt(L2), 1e-3)) : 0;
+    const c = Math.hypot(_vf.x, _vf.z), upright = c > 1e-4 ? clamp(_vu.y / c, -1, 1) : 0;
+    if (near <= 0 || upright > 0.98) this.overTop = false; else if (under && upright < 0) this.overTop = true;
+    this.held = this.overTop ? near : 0;
+    if (under) o.pos.y = floor;
+    if (near > 0 && (under || this.overTop)) {
+      const dy = o.pos.y - _piv.y;
+      if (L2 > dy * dy) {
+        const bx = -_vf.x * dist * upright + _vu.x * up, bz = -_vf.z * dist * upright + _vu.z * up, bl = Math.hypot(bx, bz);
+        if (bl > 1e-6) {
+          const h = Math.sqrt(L2 - dy * dy) / bl;
+          o.pos.x += (_piv.x + bx * h - o.pos.x) * near; o.pos.z += (_piv.z + bz * h - o.pos.z) * near;
+          // (the ground out there may stand higher: never under it)
+          const g = I.ground(o.pos.x, o.pos.z) + 1; if (o.pos.y < g) o.pos.y = g;
+        }
+      }
+    }
     // the look: the aim sits a little above the centre
     rotAbout(o.fwd, _vf, _vr, -T.aimAbove * DEG + shP);
     rotAbout(o.fwd, o.fwd, _vu, shY);
@@ -441,6 +484,39 @@ export class FlightCamera {
  *  half-picture, soft < hard); the curve has no corner where it begins */
 const eased = (v: number, soft: number, hard: number): number => (v <= soft ? v : hard - (hard - soft) * Math.exp(-(v - soft) / (hard - soft)));
 
+/** When the whole of her cannot be on the picture, these are kept on it: her fuselage (OUTLINE's own three points) and
+ *  her wing roots, as shares of her span. Her wing tips, fin and tailplane are let go first. */
+export const CORE: { x: number; y: number; z: number }[] = [
+  ...OUTLINE.filter((p) => p.part === 'F').map(({ x, y, z }) => ({ x, y, z })),
+  { x: 0.12, y: 0, z: 0 }, { x: -0.12, y: 0, z: 0 },
+];
+/** her outline is kept whole while it takes up to this share of the picture between the edges it is kept inside; from
+ *  there to all of it, her core is kept in its place (and a core too large in its turn is centred) */
+export const FIT_FROM = 0.85;
+const FRAMED = [...OUTLINE.map(({ x, y, z }) => ({ x, y, z, core: false })), ...CORE.map((p) => ({ ...p, core: true }))];
+/** (nearest: how far the lens is from her middle, m) */
+const _ang = { lo: 0, hi: 0, clo: 0, chi: 0, nearest: 0 };
+
+/** Where her outline and her core lie about the view on one axis, as angles from the picture's centre, rad (`pitch`:
+ *  up positive, about the view's right; else right positive, about its up). An angle, not a place on the flat picture:
+ *  turning the view about that axis moves every one of them by exactly the turn, however far off the picture they are,
+ *  and a point beside or behind the lens still has one. (Each is taken the short way round from her middle's.) */
+function spanOf(o: CamPose, pos: V3, q: Quat, span: number, pitch: boolean): typeof _ang {
+  const A = _ang; A.lo = 9; A.hi = -9; A.clo = 9; A.chi = -9; A.nearest = 9e9;
+  const side = pitch ? o.up : o.right;
+  const mx = pos.x - o.pos.x, my = pos.y - o.pos.y, mz = pos.z - o.pos.z;
+  const mid = Math.atan2(mx * side.x + my * side.y + mz * side.z, mx * o.fwd.x + my * o.fwd.y + mz * o.fwd.z);
+  for (const p of FRAMED) {
+    _op.x = p.x * span; _op.y = p.y * span; _op.z = p.z * span; rot(_ow, q, _op);
+    const dx = mx + _ow.x, dy = my + _ow.y, dz = mz + _ow.z;
+    const a = mid + wrapPi(Math.atan2(dx * side.x + dy * side.y + dz * side.z, dx * o.fwd.x + dy * o.fwd.y + dz * o.fwd.z) - mid);
+    if (p.core) { if (a < A.clo) A.clo = a; if (a > A.chi) A.chi = a; }
+    else { if (a < A.lo) A.lo = a; if (a > A.hi) A.hi = a; }
+  }
+  A.nearest = Math.hypot(mx, my, mz);
+  return A;
+}
+
 /**
  * Keep her on the picture. Called on the pose the camera was finally given, after everything that moves the camera
  * without regard to her (the sea's floor, the ground, the push out of the float and the pier): it turns the view, and
@@ -453,41 +529,73 @@ const eased = (v: number, soft: number, hard: number): number => (v <= soft ? v 
  * was, but for a wing tip that would have left the picture in a hard bank (a level turn at her limit holds her at 87
  * degrees with a tip straight down: 5 % past the bottom edge for 13 frames, traced), which the view now follows by
  * under two degrees. Returns how far it turned the view, rad (0: it did nothing).
+ *
+ * The turn has no step in it (2026-12-23). It used to be let go the moment her outline measured larger than the
+ * picture, and that was measured on the flat picture, where an outline far from the centre is stretched: two metres
+ * over the sea, the ring swept up 50 degrees in a fifth of a second, the camera held up by the sea's floor, she was 25
+ * degrees under the bottom edge, measured "too large to fit", and a turn of 30 degrees after her became none in one
+ * frame; she was off the picture for a third of a second. Now everything is measured as angles about the view, in
+ * which a turn moves her by exactly itself. Her whole outline is kept while it fits (to FIT_FROM of the picture, as it
+ * always was); as it comes to fill the picture the turn passes over, with no step, to the one that keeps her CORE (her
+ * fuselage and wing roots) where the outline was kept; and a core too large in its turn (the lens almost on her) is
+ * centred. Up and down first, then side to side on the picture as that left it; and before either, a view thrown
+ * more than `frameWide` from her is brought back to that by the shortest way.
  */
 export function keepInFrame(o: CamPose, aspect: number, pos: V3, q: Quat, span: number, share = 1, T: CameraTune = CAMERA): number {
   const k = clamp(share, 0, 1), soft = T.frameSoftFree + (T.frameSoft - T.frameSoftFree) * k, hard = T.frameHardFree + (T.frameHard - T.frameHardFree) * k;
   const t = Math.tan((o.fov * DEG) / 2), ta = t * aspect;
-  let x0 = 9, x1 = -9, y0 = 9, y1 = -9, nearest = 9e9;
-  for (const p of OUTLINE) {
-    _op.x = p.x * span; _op.y = p.y * span; _op.z = p.z * span; rot(_ow, q, _op);
-    const dx = pos.x + _ow.x - o.pos.x, dy = pos.y + _ow.y - o.pos.y, dz = pos.z + _ow.z - o.pos.z;
-    const zf = dx * o.fwd.x + dy * o.fwd.y + dz * o.fwd.z;
-    // (a point beside or behind the camera has no place on the picture: the view is inside her, and is left alone)
-    if (zf < 0.05 * span) return 0;
-    if (zf < nearest) nearest = zf;
-    const x = (dx * o.right.x + dy * o.right.y + dz * o.right.z) / zf / ta, y = (dx * o.up.x + dy * o.up.y + dz * o.up.z) / zf / t;
-    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-  }
-  // How far each pair of edges must be shifted, as an angle. An outline too large for the picture (the close view in
-  // a narrow window; a camera on its way through her) is left where it is: there is no turn that would fit it, and
-  // centring it was a jump (traced 2026-12-20: V pressed in mid orbit threw the view 50 degrees down for one frame
-  // as the camera came out of the cockpit).
-  const shift = (lo: number, hi: number, k: number): number => {
-    if (hi - lo > 2 * hard) return 0;
-    const down = -eased(-lo, soft, hard), upTo = eased(hi, soft, hard);
-    return (Math.atan(lo * k) - Math.atan(down * k)) + (Math.atan(hi * k) - Math.atan(upTo * k));
+  // the angle an edge that stands at angle `a` past the centre is let on to (`kk`: the tangent of the half-view on its
+  // axis; `from`: where on the half-picture it begins to be held)
+  const let_ = (a: number, kk: number, from: number): number => {
+    if (a <= 0) return a;
+    const v = a < 1.55 ? Math.tan(a) / kk : 1e9;
+    return v <= from ? a : Math.atan(eased(v, from, hard) * kk);
   };
-  // (and with any part of her close to the lens the turn is let go: a lens that near sees her whole or not at all)
-  const close = sstep(0.05 * span, 0.4 * span, nearest);
-  const pitch = shift(y0, y1, t) * close, yaw = shift(x0, x1, ta) * close;
-  if (Math.abs(pitch) < 1e-7 && Math.abs(yaw) < 1e-7) return 0;
+  // the turn that brings both edges of [lo, hi] inside
+  const fit = (lo: number, hi: number, kk: number, from: number): number => (lo + let_(-lo, kk, from)) + (hi - let_(hi, kk, from));
+  const turn = (A: typeof _ang, kk: number, from = soft): number => {
+    const room = 2 * Math.atan(hard * kk), whole = fit(A.lo, A.hi, kk, from), E = (A.hi - A.lo) / room;
+    if (E <= FIT_FROM) return whole;
+    const Ec = (A.chi - A.clo) / room;
+    let core = fit(A.clo, A.chi, kk, from);
+    if (Ec > FIT_FROM) core += ((A.clo + A.chi) / 2 - core) * sstep(FIT_FROM, 1, Ec);
+    return whole + (core - whole) * sstep(FIT_FROM, 1, E);
+  };
+  // (with the lens close to her the turn is let go: a lens that near sees her whole or not at all, and one inside her,
+  // on its way to or from the cockpit, has her all round it. Close is the lens's distance from her middle: under half
+  // a span it is within her wing tips' reach, and from there to 0.85 of a span the turn comes in. That is where it
+  // came in for a camera behind her when it was measured as the depth of her stern along the view; but far below the
+  // picture's edge she has little depth along the view and is no nearer)
+  const mx = pos.x - o.pos.x, my = pos.y - o.pos.y, mz = pos.z - o.pos.z, D = Math.hypot(mx, my, mz);
+  const close = sstep(0.5 * span, 0.85 * span, D);
+  if (close <= 0) return 0;
+  const fx = o.fwd.x, fy = o.fwd.y, fz = o.fwd.z;
+  // A view thrown far from her (she is beside it, or behind) is first brought back the shortest way, until her middle
+  // is `frameWide` from its centre: wider than any picture's corner, so the two turns below have her in front of them,
+  // where up-and-down and side-to-side are separate things. (Past a right angle they are not: a point behind the lens
+  // and a little to one side is neither above nor below.)
+  const wide = T.frameWide * DEG, off = Math.acos(clamp((mx * fx + my * fy + mz * fz) / D, -1, 1));
+  let back = 0;
+  if (off > wide) {
+    _a.x = fy * mz - fz * my; _a.y = fz * mx - fx * mz; _a.z = fx * my - fy * mx;
+    const l = Math.hypot(_a.x, _a.y, _a.z);
+    if (l > 1e-9) { _a.x /= l; _a.y /= l; _a.z /= l; back = (off - wide) * close; rotAbout(o.fwd, o.fwd, _a, back); rotAbout(o.up, o.up, _a, back); rotAbout(o.right, o.right, _a, back); }
+  }
   // (+pitch: she is too high on the picture, the view turns up after her; +yaw: too far right, it turns right)
-  if (pitch !== 0) { rotAbout(o.fwd, o.fwd, o.right, pitch); rotAbout(o.up, o.up, o.right, pitch); }
-  if (yaw !== 0) { rotAbout(o.fwd, o.fwd, o.up, -yaw); }
+  const pitch = turn(spanOf(o, pos, q, span, true), t) * close;
+  if (Math.abs(pitch) >= 1e-7) { rotAbout(o.fwd, o.fwd, o.right, pitch); rotAbout(o.up, o.up, o.right, pitch); }
+  const yaw = turn(spanOf(o, pos, q, span, false), ta) * close;
+  if (back === 0 && Math.abs(pitch) < 1e-7 && Math.abs(yaw) < 1e-7) return 0;
+  if (Math.abs(yaw) >= 1e-7) {
+    rotAbout(o.fwd, o.fwd, o.up, -yaw); cross(o.right, o.fwd, o.up); norm(o.right, o.right, 1, 0, 0);
+    // (a large turn to the side moves her up or down the picture a little as well: what that put past the edge she
+    // is kept inside, and only that, is taken back. In her ordinary place it is nothing)
+    { const again = turn(spanOf(o, pos, q, span, true), t, hard - 1e-6) * close; if (Math.abs(again) >= 1e-7) { rotAbout(o.fwd, o.fwd, o.right, again); rotAbout(o.up, o.up, o.right, again); } }
+  }
   norm(o.fwd, o.fwd);
   cross(o.right, o.fwd, o.up); norm(o.right, o.right, 1, 0, 0);
   cross(o.up, o.right, o.fwd); norm(o.up, o.up, 0, 1, 0);
-  return Math.hypot(pitch, yaw);
+  return Math.acos(clamp(fx * o.fwd.x + fy * o.fwd.y + fz * o.fwd.z, -1, 1));
 }
 
 /** the engine's camera looks down its own -Z: the pose as a quaternion for it */

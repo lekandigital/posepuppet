@@ -24,6 +24,243 @@ checked", just before it).** Phase 3 is a plan
 only (at the end). The Phase 1 checkpoint is tag `flight-phase1` (`0b23c25`). What each research
 report asked for and what became of it is `18-flight-coverage.md`.
 
+## The playtest follow-up (2026-12-23): she stays on the picture, her wings settle, every meeting with the water is judged
+
+Asked for by Lekan on 2026-12-23 ("PROMPT 18 — Red M.33 playtest follow-up"), after two flights of the red M.33 in the
+preview on port 5228 and a set of numerical probes run against `b8815f76` (`Tidewater-18-Test-Evidence.zip`). Base:
+`game/18-flight-polish` at `b8815f76`. **Nothing of this is committed** (he asked for no commits): it is the worktree's
+uncommitted diff, kept as patches in the run folder (see "Evidence" at the end of this section). The preview on 5228
+was the red trial tree at `49cc53ca`, whose flight code is `b8815f76`'s to the byte: what he flew is what the probes read.
+
+The probes were re-run here first, unchanged, against the unchanged tree: all six gave the ZIP's results byte for byte
+(with the repository's `tsx`: this Mac's Node 26 no longer has the flag the ZIP's commands use).
+
+### 1. The chase camera
+
+**Found.** Two metres over flat water at 200 km/h, 500 mouse counts upward in a fifth of a second put the whole of her
+outline under the picture for 19 frames at 60 a second (20 in Realistic), and the view turned 32.31 degrees between two
+frames. 443 counts did not do it, 444 did; at sensitivity 2, 225 did. C held and the view swept up, let go a second
+later: 33.68 degrees in one frame on the way back.
+
+**Cause.** `keepInFrame` (camera.ts) turns the view after her when something has moved the camera off its boom (here
+the sea's floor: with the ring 60 degrees up the boom wants the camera 13 m under the sea). It let the turn go, all of
+it and at once, when her outline measured larger than the picture; and that was measured on the flat picture, where
+anything far from the centre is stretched. Twenty-five degrees under the bottom edge she measured "too large to fit",
+and a turn of thirty degrees became none in one frame.
+
+**Changed** (camera.ts, one line of module.ts):
+
+- `keepInFrame` measures everything as angles about the view, in which a turn moves her by exactly itself however far
+  off the picture she is. Her whole outline is kept while it fits; as it comes to fill the picture (`FIT_FROM`, 85 %) the
+  turn passes over, with no step, to the one that keeps her **core** on it (`CORE`: her fuselage and wing roots), and a
+  core too large in its turn (the lens almost on her) is centred. A view thrown more than 70 degrees from her
+  (`frameWide`) is first brought back the shortest way, so that up-and-down and side-to-side are separate things when
+  they are worked out. Close to the lens the turn is let go by the lens's distance from her middle (half a span to
+  0.85 of one), not by her depth along the view.
+- A camera held up by the sea or the ground keeps the boom's length from her while she is low: it is moved out along
+  the floor instead of being lifted straight up. Lifted, it came up under her: with the ring at 80 degrees from five
+  metres it was a metre and a half under her keel and the picture was her belly. With her four fifths of the boom's
+  length or more above the floor (12 m for the M.33) a lifted camera is never near her, and it is lifted as it always
+  was; between 0.6 and 0.8 the two are mixed.
+- The picture is kept on her through a change of view as well (`FlightCamera.keeps`). It used to be left off for the
+  four tenths of a second a change takes: a view that was being turned after her was let go at the press and taken up
+  again afterwards, a step each time.
+- The ring swept PAST straight up near the sea (900 counts is 113 degrees). High up the camera passes under her and
+  comes up ahead. Over the sea it cannot; it stays on the water behind her and goes round her as the picture is turned
+  upright again (`overTop`), which is done at half the rate while the camera is on that line.
+
+Nothing else: the aim is not capped, the horizon is not locked, nothing is zoomed out, no input is smoothed. The mouse
+still moves the ring across the camera's own frame, as it did.
+
+**Tests** (in the project): `test/arcade/flight/frame.ts`, 23 checks (the over-the-top case alone is 96 flights), with a helper `_chase.ts` that flies the page's
+own order without a screen (the real Controls, Flyer, DrawnPose, FlightCamera and keepInFrame; whole mouse counts).
+Asked of every case: no frame with none of her on the picture, and no frame in which the picture turns more than the
+same hand turns it at 140 m, where there is no sea to hold the camera (15 % and half a degree over that is allowed).
+
+| Case (60 frames a second unless said) | Before | After |
+|---|---|---|
+| 500 counts up in 0.2 s, 2 m, Arcade: frames with her wholly off the picture | 19 | 0 |
+| ...the most the view turned in a frame | 32.31° | 4.12° (the same hand at 140 m: 4.99°) |
+| ...Realistic | 20 frames, 32.27° | 0, 4.10° |
+| 443 and 444 counts | passes, fails | the same picture to within a hair |
+| sensitivity 2, 225 counts | 15 frames | 0 |
+| 30 and 120 frames a second, uneven frames, 2 / 5 / 20 m, five hands (120 to 640 counts): 120 flights | lost at 2 m | 0 lost, no step |
+| zoom, close view, 4:3, 21:9, 9:16, distance 1.1 and 2.4, crosswind, the racers: 48 flights | steps of 21° to 38° | 0 lost, no step |
+| C held, 500 counts up, let go | 33.68° on the return | 5.1° (at 140 m: 6.5°); the aim never moved |
+| C held and swung round her (760 counts sideways) | | unchanged: the orbit and its return are what they were |
+| V pressed near the water while the view is being turned | | no frame over 3.7° (the same presses at 140 m: 7.5° to 8.2°) |
+| take-off from rest with the ring raised 31°, to 40 s on | | 0 lost |
+| bank reversals, a dive and a pull-out from 5, 20, 140 m: 18 flights | | 0 lost, her core never cut |
+| the same hands at 140 m, up and down: 80 flights | 0 lost | 0 lost, her core never cut |
+| the ring swept past straight up (900 counts, 113°) from 2 and 5 m | 23° to 35° in a frame; her outline cut by the edge for up to 0.75 s | 0 lost, not cut; the picture turns no faster than 1.1 times what the same hand turns it at 140 m |
+| ...to 139° (1,100 counts) from 2, 5 and 8 m | 27° to 42° in a frame | 0 lost, not cut; for a frame or two up to 2.2 times the same hand's rate (14° in a frame at 60 a second) |
+| ...either, from 12 m | no fault | as it was (the camera is simply lifted there, as before) |
+
+The existing camera tests (40) pass unchanged but for one line that modelled "off during a change of view".
+
+**Remaining differences.** (a) Looking up with C from near the water, the view now stops with her at the bottom of the
+picture; it used to leave her. (b) The ring swept past straight up near the sea carries the camera round her on the
+water: swept to 139 degrees, the picture turns for a frame or two up to 2.2 times as fast as the same hand turns it
+high up. (e) **Not fixed, and in one respect worse:** the ring swept more than about 180 degrees in one movement (1,430
+counts or more: over the top and down behind her) within ten metres of the sea. She is never off the picture or cut by
+its edge, but as the view passes dead astern of a camera that is behind her the picture turns 44 to 50 degrees in one
+frame; on `b8815f76` the same sweeps turned it 27 to 37 degrees and cut her outline. (`tools/far-over.ts` in the run
+folder flies it.) (c) In the close
+view, with the camera held on the sea beside her, her wing tips can be cut by the picture's edge; her fuselage is not.
+(d) With her pressed to the bottom edge the interface's strip is over her. No other route to a picture with only sky in
+it was found at height: 80 flights at 140 m with the same hands, none.
+
+### 2. Her wings rocking
+
+**Found.** A fixed ring for thirty seconds at 140 m and 200 km/h in a 7 m/s crosswind: her bank moved through 4.24
+degrees in Arcade and 6.86 in Realistic (seconds 10 to 30), at 2.43 and 3.60 degrees a second RMS, reversing 16 to 18
+times. The frame rate made no difference (30, 60, 120), nor did the camera's shake; with only the gust across her path
+taken away there was none.
+
+**The chain, each link measured** (`test/arcade/flight/settle.ts`): the gust across her path jitters from one 1/120 s
+step to the next (it is a number kicked every step) -> her nose swings into it (0.87 degrees of heading in Arcade) ->
+the Instructor banks for a nose that is off the ring (what it asks, 4.87 degrees, and what she banks, 4.24, move
+together). The Instructor's answer to a small error is quick on purpose (3 degrees of aim is 12 of bank); halving it
+made a 3 degree turn five times slower, which was refused.
+
+**Changed** (flyer.ts, `roughAir`; `GUST.settle = 0.5`): she is given the gust along the sea followed over half a
+second, which is about what a wing ten metres across would feel of it at her speed. What lasts comes through whole,
+and the steady wind is not touched; the jitter does not. No gain of the Instructor's is changed. The gust up and down
+is given as drawn. `GUST.settle = 0` is the air exactly as it was (the tests fly their "before" with it).
+
+| 7 m/s crosswind, 200 km/h, 140 m | Arcade before | after | Realistic before | after |
+|---|---|---|---|---|
+| bank moved through | 4.24° | 2.83° | 6.86° | 4.79° |
+| roll rate, RMS | 2.43°/s | 1.33°/s | 3.60°/s | 2.08°/s |
+| reversals past 1°/s in 20 s | 16 | 12 | 18 | 14 |
+| her wings' line on the picture (real camera, drawn pose) | 3.75° | 2.40° | | |
+
+Other headings, winds, speeds and aircraft (114 flights: M.33 at 160, 200, 260 km/h, S.6B at 300, M.C.72 at 320; winds
+of 3.5, 7 and 12 m/s from ahead, astern and across): never worse; taken together the roll rate is down 46 %. Steering:
+in still air a turn of 3 degrees and one of 25 are what they were to the last digit of every frame; in the crosswind,
+timed with the weather's own wander taken out (the same flight flown without the move, subtracted; six moments of the
+weather each), a 3 degree turn reaches 90 % in 0.91 s before and after (Arcade) and 1.4 to 1.7 s before, 1.42 after
+(Realistic), and 25 degrees in 1.43 and 1.77 s both ways. Pitch: the ring lifted 10 degrees, her nose starts and
+arrives as it did.
+
+**Remaining.** She still rocks through 2.8 degrees (Arcade) in a 7 m/s crosswind, which is the game's default sea's
+wind: that is the Instructor answering a gust that lasts. A longer `settle` takes more away (1 s: 2.15 degrees, 0.80
+degrees a second, in the playtest's own table) and is one number; whether what is left is the settled wing he wants is
+his to see in the page.
+
+### 3. The water: what is judged, and what was wrong
+
+Two measures, and they are different things (skim.ts, as its header now says):
+
+- **the meeting**: her own sink at the point of her bottom that goes in, the step it goes in (that point's velocity:
+  hers and her turning). Hurt over 2.6 m/s; at 6 m/s a wreck at that step (`steep`). On flat water with no turning it is
+  her speed times the sine of her path's angle under the horizon: at 5 degrees, 6 m/s is 247.83 km/h (met at 247 she
+  is not wrecked in that step; at 248 she is). Her nose's pitch and the ring's angle are not in it.
+- **the push** while she is in the water, in her own weights: hurt over 4, a wreck (`broke`) at 9 held for four steps
+  of 1/120 s (an impulse that changes her vertical speed by 2.9 m/s: never one reading).
+
+Neither is a speed limit: flown from 5 m in Arcade, at 212 km/h with the ring 2 degrees under the horizon she met the
+water at 0.31 m/s and skimmed for six seconds unhurt; at 204 with it 20 under she met it at 9.7 and was wrecked in that
+step. Every figure is a gameplay estimate. None is a measured limit of a real M.33, and none is claimed.
+
+**Fixed.**
+
+- *Going back in.* A wet step up to 13 steps after the last one was the same contact and took its figure whatever it
+  met the water at: forced, a kiss at 0.4 m/s and a strike at 7 m/s thirteen steps later was no crash, and fourteen
+  steps later it was. Now every time she goes from dry to wet her sink there is judged; inside one contact she is
+  charged only what it is over the meeting already charged, so one meeting is never charged twice (`again`, `hitWas`;
+  damage.ts `already`). What a "contact" is for the page's spray, its wake and the count is kept apart from that, and is
+  exact: dry for under a tenth of a second (11 steps) is the same one, a tenth or more a new one.
+- *The comment.* skim.ts said her structure gives way "at six and a half"; the code's figure has been nine for four
+  steps since 2026-12-22.
+
+Checked on real paths before and after: the ZIP's 248 free trajectories end exactly as they did (212 flying on, 18
+steep, 8 nose, 4 broke, 5 hurt past mending, 1 hard alighting), with the same damage to every digit; one count of
+contacts went from 3 to 4. Of 1,030 wet transitions in them, eight were inside a contact, the hardest at 1.11 m/s.
+
+**Checked and left as it is.**
+
+- *A wave is not counted twice.* The meeting is her own sink only: on a face sloping up 8 % ahead of her, or on water
+  rising at 1.5 m/s, it is the same figure as on flat water. The wave is felt once, where it belongs: the water's spring
+  takes it whole (her bottom is deeper in it), and the damper takes half of the speed the face comes up at
+  (`faceShare`). What she is told of the sea can be a frame or three old; it is believed to move no faster than a face
+  can (`seaOwn`).
+- *Against two NACA papers, for direction only.* TR-795 (Batterson, 1944: a float dropped in the impact basin at fixed
+  trim) found the greatest normal acceleration rising with the resultant speed, as its square, and with the flight-path
+  angle. Here the push in the first contact rises with both; with speed it goes as about the 0.8 power, not the
+  square: at 300 km/h this model is kinder, against 200, than that float was. TN 3419 (Parkinson, 1955: models in
+  waves) says the measured quantities go with wave length and height; here a contact's cost goes with the sea's
+  preset. Neither paper's numbers are used.
+- *The rise after a gentle touch by Direct controls* (4.5 to 6.5 m in six seconds, stick left alone): about half is the
+  water and half is the wing. The water's push over a third of a second turns a sink of 0.4 to 0.6 m/s into a climb of
+  0.4 to 0.6; its moment lifts her nose by 0.7 to 1.5 degrees, and her climb grows to 1.0 to 1.3 m/s after she has
+  left (without the water's moment: 0.7 to 0.9, and a rise of 2 to 3 m). Six seconds at that is the rise: by Direct
+  controls nothing brings her path back. Eased forward a hair while she climbs, she rises 0.4 to 1.2 m. Not changed.
+
+Tests: `test/arcade/flight/impact.ts`, 15 checks.
+
+### 4. In the page
+
+Flown on the box's AMD card from copies made of the clean red tree (`49cc53ca`) with the patch applied inside them;
+the red aircraft's file asserted in every run. "Before" is `eb015220` (the game code of `b8815f76`), flown with the same
+harness. The camera's cases are begun by placing her (as the playtest's are seeded); the take-off before them, and every
+water flight, is real. The harness does not hold pointer lock: its counts go in where a captured mouse's go.
+
+| The `frame` piece, 60 frames a second, default sea (wind 7 m/s) | Arcade before | after | Realistic before | after |
+|---|---|---|---|---|
+| 500 counts up in 0.2 s at 2 m: frames off the picture | 30 (0.5 s) | 0 | 35 (0.58 s) | 0 |
+| ...the most the picture turned in a frame | 34.87° | 4.10° | 36.03° | 4.03° |
+| ...the same hand at 140 m | 5.02° | 5.02° | | |
+| 150 counts in 0.15 s at 2 m | 0, 1.87° | 0, 1.89° | 0, 1.89° | 0, 1.92° |
+| C held, 500 up, let go a second later | 52 frames, 39.91° | 0, 5.13° | 52 frames, 39.64° | 0, 5.18° |
+| ...the ring before and after | 1.7°, 1.7° | 1.7°, 1.7° | | |
+| 380 counts, then V three times | 12 frames, 10.57° | 0, 3.32° | 13 frames, 12.57° | 0, 3.36° |
+| 900 counts from 5 m | 25.49° | 0, 6.13° | 25.65° | 0, 6.07° |
+| a fixed ring for 25 s at 140 m, 200 km/h: bank moved through | 4.47° | 2.94° | 7.25° | 4.96° |
+| ...roll rate RMS; reversals | 2.41°/s; 16 | 1.31°/s; 11 | 3.43°/s; 18 | 2.02°/s; 13 |
+
+| Water, final build, Arcade, Mouse Aim, from a real take-off | First contact | Contacts | Hardest push | Hurt at end | Ended |
+|---|---|---|---|---|---|
+| 200 km/h, default sea (wind 7) | 202 km/h, sink 0.69 m/s | 10 | 9.01 W | 0.2 | flew on; all 9 assertions |
+| 207 km/h, Choppy (wind 12) | sink 0.64 m/s | 7 | 7.51 W | 0.1 | flew on; all 9 |
+| 260 km/h, Calm (wind 3.5) | sink 0.41 m/s | 11 | 4.95 W | 0.01 | flew on; all 10 |
+| 304 km/h, Calm | sink 0.36 m/s | 6 | 2.16 W | 0 | flew on; all 10 |
+| full throttle, default sea | 335 km/h, sink 0.61 m/s | 1 | 12 W (the ceiling) | | `broke` 0.1 s after the touch |
+
+The full-power breakup the playtest saw is the last line. From the trace: her own sink was 0.6 m/s, a gentle meeting;
+the face of a two-metre swell under her steepened to 0.071 rise per metre, which at 93 m/s is water coming up at her at
+6.6 m/s; worked out independently of the model that is a normal approach of 7.2 m/s, itself over the figure a meeting
+is a wreck at. She went from 11 to 70 cm into the face in five frames, the push reached the twelve-weight ceiling, and
+her structure gave way a tenth of a second after the touch, with 2,356 drops of spray. Not a meeting judged too hard:
+a wave met at speed, judged by the push. Whether the default sea should cost that is Lekan's (`SKIM.faceShare`).
+
+In none of these water flights was she off the picture for a frame (4,682 to 7,998 frames each).
+
+Not flown (the queue was cut; `tools/QUEUE.notflown` in the run folder): 250 and 300 km/h HELD on the default sea, 250
+on Choppy, Realistic on the default sea, Direct controls and the Mouse joystick again, a destructive dive in the page
+(the three test files cover those; the page flights of 2026-12-22 flew the last three on the contact model as it was
+before the re-entry rule), and the `frame` piece at uneven frames and on Calm.
+
+### For the other lanes
+
+- **09** (cases to reproduce): the three test files above are the cases, each a command; `wt-trace.mjs` has a new piece,
+  `frame`, that flies the camera's cases and the 25 s hold in the page, and every run of any piece now reports
+  `result.picture` (frames with her off the picture, the most the picture turned in a frame).
+- **06** (contacts): the times, speeds, sinks and pushes of every contact in the page flights are in each run's
+  `result.json` (`water.contacts`), listed in the run folder's `evidence/page-water.md`. One thing changed that a sound may hang on:
+  `flight:skim` and `skim.contacts` now begin a new contact after 0.1 s dry exactly (it was up to 0.117 s).
+- **10** (integration): everything is inside `src/arcade/flight/`, its tests and `tools/playtest/policies/wt-*.mjs`;
+  no file of another owner, no new flag, no asset. Uncommitted on `b8815f76`.
+- **04**: nothing new. A body and the old keys are still held off open water by `assist()`, as reported on 2026-12-22.
+
+### Where the evidence is
+
+Run folder: `~/Downloads/Context Dumps/2026-12-23/Tidewater 18 playtest follow-up run (2026-12-23)/` (`REPORT.md`;
+`patches/` with a sha256 beside each; `baseline-b8815f76/` the ZIP's probes re-run on the unchanged tree; `after/` the
+same probes on the changed one; `checks/`; `evidence/` the page flights, a sheet of stills before and after, the Node
+probes). Box: `~/tidewater-store/work/18-flight-r20/` copies `pf1-49cc53ca-051439` and `pf4-49cc53ca-053852`, runs
+`out/pa*`, `pb*`, `pw*`.
+
 ## The follow-up of 2026-12-20: what is drawn, the camera on take-off, free look, the Instructor's dive and turn, shadows
 
 Lekan flew it, and asked (2026-12-20) for a focused follow-up: keep the responsive controls, the close
