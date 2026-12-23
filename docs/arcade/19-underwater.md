@@ -1350,7 +1350,151 @@ The same hands before (`b4cb133`) and after (`61797f07`); every file is in the r
 ### 10.5 Results, in the browser
 
 <!-- BROWSER 10.5 -->
-BROWSER_10_5_HERE
+The box, Chrome, WebGPU on the AMD card, no camera, no save, one play at a time. The game's change is `61797f07`; it was played as the copies `lab-d72381b9-033002` and `moanara-d72381b9-033021` (the same simulation; `NL-`, `NM-`) and, later in the day, as the copies `lab-2a715bc9-073255` and `moanara-2a715bc9-073323` (`XL-`, `XM-`) and `lab-855f0f3b-085309` and `moanara-855f0f3b-085328` (`YL-`, `YM-`): the same simulation again, with the camera's figures under their own names and the swing only where `deepCam=swing` is named (section 11). `L-`, `M-` are the copies of 12-22 (`cadf4c6`), played again for comparison. Every case that was queued is accounted for in the run folder's `evidence/browser/ACCOUNTING.md`; a SKIP is a play that was not the test its route asks for, and is not counted as a pass.
+
+**The inside corner of the ruined wall** (pressed into it for four seconds, then turned for open water). A play counts only if it met a face of the corner at 15 to 78 degrees off its normal.
+
+| Play | Build, world | Body, assist | Result | Away after the press (s) | Steps not made / times it began to back off | Least water to stone (m) |
+|---|---|---|---|---|---|---|
+| `NM-glance-corner-033157` | after (`d72381b9`), Moanara | keys, the default (Full) | **SKIP**: the meeting was 2° off the face's normal (leg A, its north face): not an oblique one (15 to 78), so this is no | 2.83 | 0 / 0 | 0.05 |
+| `NM-glance-corner-b-035130` | after (`d72381b9`), Moanara | keys, the default (Full) | **PASS** | 4.5 | 102 / 1 | 0.03 |
+| `M-glance-corner-d-035413` | before (`cadf4c6`), Moanara | keys, the default (Full) | **PASS** | 4.97 | 184 / 1 | 0.03 |
+| `NL-glance-corner-040436` | after (`d72381b9`), original island | keys, the default (Full) | **PASS** | 2.73 | 0 / 0 | 0.05 |
+| `NM-glance-corner-c-040924` | after (`d72381b9`), Moanara | keys, the default (Full) | **PASS** | 2.93 | 0 / 0 | 0.05 |
+| `NM-glance-corner-lean-042234` | after (`d72381b9`), Moanara | standing, the default (Full) | **SKIP**: the meeting was 90° off the face's normal (leg A, its south face): not an oblique one (15 to 78), so this is n | 3.43 | 0 / 0 | 0.05 |
+| `NM-glance-corner-point-042942` | after (`d72381b9`), Moanara | waist-up, the default (Full) | **PASS** | 6.1 | 77 / 1 | 0.03 |
+| `NL-glance-corner-lean-043339` | after (`d72381b9`), original island | standing, the default (Full) | **PASS** | 4.27 | 0 / 0 | 0.05 |
+| `NL-glance-corner-point-043747` | after (`d72381b9`), original island | waist-up, the default (Full) | **PASS** | 4.5 | 0 / 0 | 0.05 |
+| `NL-glance-corner-b-044951` | after (`d72381b9`), original island | keys, the default (Full) | **PASS** | 3.3 | 0 / 0 | 0.05 |
+| `XM-corner-expert-default-082116` | after (`2a715bc9`), Moanara | keys, expert | **PASS** | 3.5 | 0 / 0 | 0.05 |
+| `XL-corner-expert-default-083434` | after (`2a715bc9`), original island | keys, expert | **SKIP**: the meeting was 90° off the face's normal (leg B, its east face): not an oblique one (15 to 78), so this is no | 0.03 | 0 / 0 | 0.05 |
+| `XM-glance-corner-lean-085832` | after (`2a715bc9`), Moanara | standing, the default (Full) | **PASS** | 4.57 | 0 / 0 | 0.05 |
+| `XM-corner-full-090259` | after (`2a715bc9`), Moanara | keys, full | **PASS** | 3.07 | 0 / 0 | 0.05 |
+| `XM-corner-standard-090420` | after (`2a715bc9`), Moanara | keys, standard | **SKIP**: the first stone met was not a face of the wall's corner: 2.13 m from its two legs, at [3.02,-2.7] in the wall' | 4.97 | 0 / 0 | 0.05 |
+| `XM-corner-point-chair-092541` | after (`2a715bc9`), Moanara | waist-up, the default (Full) | **PASS** | 5 | 0 / 0 | 0.05 |
+| `YM-corner-expert-default-092753` | after (`855f0f3b`), Moanara | keys, expert | **PASS** | 0.03 | 0 / 0 | 0.05 |
+| `YL-corner-expert-default-094058` | after (`855f0f3b`), original island | keys, expert | **PASS** | 2.93 | 0 / 0 | 0.05 |
+| `YM-corner-standard-100336` | after (`855f0f3b`), Moanara | keys, standard | **SKIP**: the first stone met was not a face of the wall's corner: 2.8 m from its two legs, at [2.36,-3.69] in the wall' | 2.87 | 0 / 0 | 0.05 |
+| `YM-corner-standard-try2-100504` | after (`855f0f3b`), Moanara | keys, standard | **PASS** | 4.47 | 0 / 0 | 0.05 |
+
+(From 12-22, the same route on the build of that day, Moanara, keys: `M-glance-corner-b-182638` 5.6 s, 263 steps not made, 1 back-off; `M-glance-corner-c-194149` 5.3 s, 241, 1.)
+
+**The carved head (the fix of 12-22 kept): put where the page had it, three times over, and each time on to the temple's gate, under its roof and out:**
+
+- `NL-head-keys-045059` (original island, recorded): **PASS**: put at the carved head 3× where the page had it, and each time on to the temple's gate (4.4 s, 6.2 s, 6.2 s), under its roof and out; never inside stone (least water 0.05 m, to the bed 0.10 m); steps not made in a pinch 0, of them backing off 0 (it began to 0×)
+- `NL-head-lean-045644` (original island): **PASS**: put at the carved head 3× where the page had it, and each time on to the temple's gate (5.6 s, 6.8 s, 14.8 s), under its roof and out; never inside stone (least water 0.05 m, to the bed 0.11 m); steps not made in a pinch 0, of them backing off 0 (it began to 0×)
+- `NL-head-point-050240` (original island): **PASS**: put at the carved head 3× where the page had it, and each time on to the temple's gate (5.3 s, 4.9 s, 6.9 s), under its roof and out; never inside stone (least water 0.05 m, to the bed 0.10 m); steps not made in a pinch 0, of them backing off 0 (it began to 0×)
+- `NM-head-keys-050929` (Moanara): **PASS**: put at the carved head 3× where the page had it on the original island (moved -2.84 m with this world's head), and each time on to the temple's gate (6.8 s, 8.3 s, 5.9 s), under its roof and out; never inside stone (least water 0.05 m, to the bed 0.10 m); steps not made in a pinch 0, of them backing off 0 (it began to 0×)
+- `NM-head-lean-052236` (Moanara): **PASS**: put at the carved head 3× where the page had it on the original island (moved -2.84 m with this world's head), and each time on to the temple's gate (5.2 s, 5.6 s, 6.6 s), under its roof and out; never inside stone (least water 0.05 m, to the bed 0.10 m); steps not made in a pinch 0, of them backing off 0 (it began to 0×)
+- `NM-head-point-052712` (Moanara): **PASS**: put at the carved head 3× where the page had it on the original island (moved -2.84 m with this world's head), and each time on to the temple's gate (5.3 s, 5.8 s, 4.8 s), under its roof and out; never inside stone (least water 0.04 m, to the bed 0.13 m); steps not made in a pinch 0, of them backing off 0 (it began to 0×)
+- `XM-head-keys-default-082411` (Moanara, recorded): **PASS**: put at the carved head 3× where the page had it on the original island (moved -2.84 m with this world's head), and each time on to the temple's gate (4.6 s, 5.5 s, 5.7 s), under its roof and out; never inside stone (least water 0.05 m, to the bed 0.10 m); steps not made in a pinch 0, of them backing off 0 (it began to 0×)
+- `XL-head-keys-default-083708` (original island, recorded): **PASS**: put at the carved head 3× where the page had it, and each time on to the temple's gate (4.6 s, 7.4 s, 6.9 s), under its roof and out; never inside stone (least water 0.05 m, to the bed 0.10 m); steps not made in a pinch 0, of them backing off 0 (it began to 0×)
+- `XL-head-keys-expert-091539` (original island): **PASS**: put at the carved head 3× where the page had it, and each time on to the temple's gate (6.9 s, 5.9 s, 5.7 s), under its roof and out; never inside stone (least water 0.05 m, to the bed 0.10 m); steps not made in a pinch 0, of them backing off 0 (it began to 0×)
+- `XM-head-point-chair-092322` (Moanara): **PASS**: put at the carved head 3× where the page had it on the original island (moved -2.84 m with this world's head), and each time on to the temple's gate (5.9 s, 5.5 s, 5.4 s), under its roof and out; never inside stone (least water 0.05 m, to the bed 0.10 m); steps not made in a pinch 0, of them backing off 0 (it began to 0×)
+- `YM-head-keys-default-093330` (Moanara, recorded): **PASS**: put at the carved head 3× where the page had it on the original island (moved -2.84 m with this world's head), and each time on to the temple's gate (4.5 s, 5.7 s, 5.7 s), under its roof and out; never inside stone (least water 0.05 m, to the bed 0.10 m); steps not made in a pinch 0, of them backing off 0 (it began to 0×)
+- `YL-head-keys-default-094543` (original island, recorded): **PASS**: put at the carved head 3× where the page had it, and each time on to the temple's gate (4.7 s, 7.3 s, 5.7 s), under its roof and out; never inside stone (least water 0.05 m, to the bed 0.10 m); steps not made in a pinch 0, of them backing off 0 (it began to 0×)
+
+**The tour (between the ruins to the basin floor, round the structures, under the temple roof, back to the surface):**
+
+- `NL-tour-keys-052947` (original island): **PASS**: the tour in 65 s, to 19.8 m (the basin floor is 19.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `NL-tour-lean-053313` (original island, recorded): **PASS**: the tour in 70 s, to 19.5 m (the basin floor is 19.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `NL-tour-point-053703` (original island): **PASS**: the tour in 71 s, to 19.7 m (the basin floor is 19.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `NM-tour-keys-054247` (Moanara): **PASS**: the tour in 66 s, to 22.9 m (the basin floor is 23.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `NM-tour-lean-054820` (Moanara, recorded): **PASS**: the tour in 78 s, to 23.6 m (the basin floor is 23.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `NM-tour-point-055438` (Moanara): **PASS**: the tour in 75 s, to 23.8 m (the basin floor is 23.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `XM-tour-keys-default-083035` (Moanara, recorded): **PASS**: the tour in 63 s, to 23.2 m (the basin floor is 23.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `XL-tour-keys-default-084251` (original island, recorded): **PASS**: the tour in 61 s, to 19.7 m (the basin floor is 19.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `XM-tour-point-default-084615` (Moanara, recorded): **PASS**: the tour in 75 s, to 24.1 m (the basin floor is 23.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `XM-tour-keys-standard-091152` (Moanara): **PASS**: the tour in 66 s, to 23.2 m (the basin floor is 23.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `XM-tour-keys-expert-091347` (Moanara): **PASS**: the tour in 65 s, to 23.4 m (the basin floor is 23.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `XL-tour-keys-expert-091713` (original island): **PASS**: the tour in 65 s, to 19.2 m (the basin floor is 19.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `XL-tour-point-chair-091852` (original island): **PASS**: the tour in 66 s, to 19.9 m (the basin floor is 19.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `XM-tour-point-chair-092059` (Moanara): **PASS**: the tour in 69 s, to 23.8 m (the basin floor is 23.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `YM-tour-keys-default-093709` (Moanara, recorded): **PASS**: the tour in 63 s, to 23.3 m (the basin floor is 23.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `YL-tour-keys-default-094900` (original island, recorded): **PASS**: the tour in 61 s, to 19.1 m (the basin floor is 19.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `YM-tour-point-default-095229` (Moanara, recorded): **PASS**: the tour in 84 s, to 23.6 m (the basin floor is 23.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+
+**The negatives (a heading held into stone, the roof from below, the bed), each at the stone its route names; the wall at speed only at 7 m/s or more at first contact:**
+
+- `NL-block-wall-fast-060040` (original island): **PASS**: ran straight at the ruined wall: met leg B, its west face at 8.99 m/s at first contact, 6° off the face's normal, 1.42 m from the corner's legs; the heading held into it for 6.0 s: never inside it (least water to stone 0.05 m), 9 touch(es), 593 correction(s)
+- `NM-block-wall-fast-060525` (Moanara): **PASS**: ran straight at the ruined wall: met leg B, its west face at 8.99 m/s at first contact, 8° off the face's normal, 1.5 m from the corner's legs; the heading held into it for 6.0 s: never inside it (least water to stone 0.05 m), 7 touch(es), 642 correction(s)
+- `NL-block-column-061026` (original island): **SKIP**: the first stone met was 3.6 m from the column's middle, at (0.2, -9.25, 127.53): not the column; the stone held (never inside it, least water 0.05 m), but this is not a result at it; play it again
+- `NM-block-column-063720` (Moanara): **PASS**: held against the column for 7.4 s, first met at 4.33 m/s, 1.32 m from its middle: never inside it (least water to stone 0.06 m), 3 touch(es), 0 correction(s)
+- `NL-block-pillar-070257` (original island): **PASS**: held against the pillar for 9 s, first met at 3.87 m/s, 0.41 m from its middle: never inside it (least water to stone 0.05 m), 5 touch(es), 23 correction(s)
+- `NM-block-pillar-070355` (Moanara): **PASS**: held against the pillar for 10.2 s, first met at 3.78 m/s, 2.37 m from its middle: never inside it (least water to stone 0.05 m), 3 touch(es), 36 correction(s)
+- `NL-block-roof-070508` (original island): **PASS**: the climb held under the roof: never higher than 3.9 m over the floor inside the temple (underside 4.7 m), never inside stone (0.05 m)
+- `NM-block-roof-070610` (Moanara): **PASS**: the climb held under the roof: never higher than 4.2 m over the floor inside the temple (underside 4.7 m), never inside stone (0.05 m)
+- `NL-block-bed-070725` (original island): **PASS**: the dive held to the bed and on: deepest 12.2 m, least water under the body 0.10 m, under the reference point 0.61 m
+- `NM-block-bed-070817` (Moanara): **PASS**: the dive held to the bed and on: deepest 15.3 m, least water under the body 0.10 m, under the reference point 0.57 m
+- `XM-roof-default-082756` (Moanara, recorded): **PASS**: the climb held under the roof: never higher than 4.5 m over the floor inside the temple (underside 4.7 m), never inside stone (0.05 m)
+- `XL-roof-default-084036` (original island, recorded): **PASS**: the climb held under the roof: never higher than 3.1 m over the floor inside the temple (underside 4.7 m), never inside stone (0.05 m)
+- `XL-block-column-090032` (original island): **PASS**: held against the column for 7.3 s, first met at 4.38 m/s, 1.53 m from its middle: never inside it (least water to stone 0.06 m), 6 touch(es), 0 correction(s)
+- `YM-roof-default-093051` (Moanara, recorded): **PASS**: the climb held under the roof: never higher than 3.7 m over the floor inside the temple (underside 4.7 m), never inside stone (0.05 m)
+- `YL-roof-default-094328` (original island, recorded): **PASS**: the climb held under the roof: never higher than 4.2 m over the floor inside the temple (underside 4.7 m), never inside stone (0.05 m)
+
+**Oblique meetings with the ruined wall (a face of the corner, at 15 to 78 degrees off its normal; a fast one only at 7 m/s or more at first contact):**
+
+- `NL-glance-070922` (original island): **PASS**: met leg A, its north face at 5.09 m/s at first contact, 19° off the face's normal; swam 15.5 m of path during the press, ending 2.0 m along the face from where it met it (3.76 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.10 m); away in 0.03 s; through its doorway 1×
+- `NM-glance-071031` (Moanara): **SKIP**: the meeting was 13° off the face's normal (leg A, its north face): not an oblique one (15 to 78), so this is not the result asked for; play it again
+- `NL-glance-lean-071153` (original island): **PASS**: met leg A, its north face at 5.29 m/s at first contact, 43° off the face's normal; swam 20.5 m of path during the press, ending 10.7 m along the face from where it met it (5.25 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.12 m); away in 0.03 s; through its doorway 1×
+- `NM-glance-lean-071339` (Moanara): **PASS**: met leg A, its north face at 5.17 m/s at first contact, 45° off the face's normal; swam 19.3 m of path during the press, ending 10.4 m along the face from where it met it (5.03 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.10 m); away in 0.03 s; through its doorway 1×
+- `NL-glance-fast-071538` (original island): **PASS**: met leg A, its north face at 8.99 m/s at first contact, 35° off the face's normal; swam 35.7 m of path during the press, ending 12.1 m along the face from where it met it (8.91 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.10 m); away in 0.03 s; through its doorway 1×
+- `NM-glance-fast-071652` (Moanara, recorded): **SKIP**: the line missed the wall (least water to stone 0.08 m), so nothing was tested: this is not a collision result; play it again
+- `NL-glance-steer-072007` (original island): **PASS**: met leg A, its north face at 5.07 m/s at first contact, 37° off the face's normal; swam 15.9 m of path during the press, ending 0.9 m along the face from where it met it (4.94 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.10 m); away in 0.03 s; through its doorway 1×
+- `NM-glance-steer-072119` (Moanara): **PASS**: met leg A, its north face at 5.23 m/s at first contact, 23° off the face's normal; swam 15.4 m of path during the press, ending 0.2 m along the face from where it met it (5.02 m/s half a second on); never inside it (least water to stone 0.03 m, to the bed 0.04 m); away in 3.1 s; backed out of a gap 1×
+- `NL-glance-slow-072242` (original island): **SKIP**: the meeting was 10° off the face's normal (leg A, its north face): not an oblique one (15 to 78), so this is not the result asked for; play it again
+- `NM-glance-slow-072355` (Moanara): **PASS**: met leg A, its north face at 3.8 m/s at first contact, 56° off the face's normal; swam 7.6 m of path during the press, ending 4.4 m along the face from where it met it (2.96 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.43 m); away in 0.73 s; through its doorway 1×
+- `NL-glance-fast-b-074644` (original island): **PASS**: met leg A, its north face at 8.99 m/s at first contact, 15° off the face's normal; swam 34.5 m of path during the press, ending 7.8 m along the face from where it met it (8.72 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.10 m); away in 0.03 s; through its doorway 1×
+- `NM-glance-fast-b-075023` (Moanara): **PASS**: met leg A, its north face at 8.99 m/s at first contact, 28° off the face's normal; swam 35.2 m of path during the press, ending 12.0 m along the face from where it met it (8.99 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.10 m); away in 0.03 s; through its doorway 1×
+- `XM-glance-fast-090127` (Moanara, recorded): **PASS**: met leg A, its north face at 8.99 m/s at first contact, 36° off the face's normal; swam 4.1 m of path during the press, ending 1.2 m along the face from where it met it (8.99 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.68 m); away in 5.23 s
+- `XM-glance-090916` (Moanara): **PASS**: met leg A, its north face at 5.01 m/s at first contact, 44° off the face's normal; swam 16.3 m of path during the press, ending 9.3 m along the face from where it met it (3.82 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.10 m); away in 0.03 s; through its doorway 1×
+- `XL-glance-slow-091040` (original island): **PASS**: met leg A, its north face at 3.72 m/s at first contact, 40° off the face's normal; swam 10.0 m of path during the press, ending 4.5 m along the face from where it met it (2.89 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.10 m); away in 0.03 s; through its doorway 1×
+
+**The surface game with the layer on:**
+
+- `NL-verb-regular-072838` (original island): **PASS**: 4 clean leaps of 3.1 to 3.5 m after the trial; every cue within 150 ms; stand to surface 0.8 to 1.4 s
+- `NL-verb-seated-073058` (original island): **PASS**: framing waist, top tier reached, best leap 4.8 m
+- `NL-verb-hinge-073311` (original island): **PASS**: 4 clean leaps of 3.1 to 3.4 m after the trial; stand to surface 982 to 1037 ms
+- `NL-verb-probe-073647` (original island): **PASS**: 5 leaps, every cue within 150 ms, stand to surface about a second
+- `NL-verb-deep-hold-073855` (original island): **PASS**: regular held 9.9 s (mark 1)
+- `NL-tw-breach-074026` (original island): **PASS**: at least two real jumps in three rounds
+- `NL-tw-tour-074432` (original island): **PASS**: 4 of 4
+- `XL-verb-regular-090546` (original island): **PASS**: 4 clean leaps of 3.2 to 3.4 m after the trial; every cue within 150 ms; stand to surface 0.8 to 1.4 s
+- `XL-tw-tour-090803` (original island): **PASS**: 4 of 4
+
+**The pointer, and the camera's eye itself** (the view dragged round and round; the eye and its near plane measured every frame in the page):
+
+| Play | Build, world | Camera | Result | The boom's cut point (m; frames under 0.25) | THE EYE ITSELF: least water to stone (m) / frames / under 0.45 | Its near plane: least (m) / frames in stone | Frames with less than a fifth of the boom |
+|---|---|---|---|---|---|---|---|
+| `M-head-keys-look-b-033659` (recorded) | `cadf4c6e`, Moanara | default | **PASS** | — | not measured (the toolset before the probe) | — | — |
+| `L-head-keys-look-b-033725` (recorded) | `cadf4c6e`, original island | default | **WITHDRAWN** | 0.153 (16) | 0.449 / 4084 / 0 | 0.301 / 0 | 238 |
+| `M-head-keys-look-b-034038` (recorded) | `cadf4c6e`, Moanara | default | **WITHDRAWN** | 0.209 (7) | 0.45 / 4096 / 0 | 0.304 / 0 | 281 |
+| `NL-head-keys-look-041534` (recorded) | `d72381b9`, original island | default | **WITHDRAWN** | 0.146 (9) | 0.448 / 4029 / 0 | 0.302 / 0 | 339 |
+| `NM-head-keys-look-041715` | `d72381b9`, Moanara | default | **PASS** | 0.349 (0) | 0.45 / 4320 / 0 | 0.302 / 0 | 144 |
+| `NL-tour-keys-look-072511` | `d72381b9`, original island | default | **PASS** | 0.45 (0) | 0.45 / 3955 / 0 | 0.304 / 0 | 242 |
+| `NM-tour-keys-look-072649` | `d72381b9`, Moanara | default | **PASS** | 0.45 (0) | 0.45 / 3871 / 0 | 0.305 / 0 | 78 |
+| `L-head-keys-look-c-075719` (recorded) | `cadf4c6e`, original island | default | **PASS** | 0.349 (0) | 0.45 / 4404 / 0 | 0.304 / 0 | 256 |
+| `M-head-keys-look-c-080438` | `cadf4c6e`, Moanara | default | **PASS** | 0.283 (0) | 0.45 / 4284 / 0 | 0.301 / 0 | 196 |
+| `NL-head-keys-look-b-080809` | `d72381b9`, original island | default | **PASS** | 0.278 (0) | 0.449 / 3835 / 0 | 0.304 / 0 | 227 |
+| `NM-head-keys-look-b-081339` (recorded) | `d72381b9`, Moanara | default | **PASS** | 0.175 (3) | 0.45 / 3735 / 0 | 0.312 / 0 | 209 |
+| `NL-tour-keys-look-b-081532` | `d72381b9`, original island | default | **PASS** | 0.45 (0) | 0.45 / 3866 / 0 | 0.306 / 0 | 54 |
+| `NM-tour-keys-look-b-081720` | `d72381b9`, Moanara | default | **PASS** | 0.45 (0) | 0.45 / 3988 / 0 | 0.306 / 0 | 156 |
+| `M-head-keys-look-d-081913` | `cadf4c6e`, Moanara | default | **PASS** | 0.293 (0) | 0.449 / 4011 / 0 | 0.301 / 0 | 339 |
+| `XM-head-keys-look-default-085124` | `2a715bc9`, Moanara | default | **PASS** | 0.236 (3) | 0.449 / 3964 / 0 | 0.299 / 0 | 163 |
+| `XM-head-keys-look-swing-085310` (recorded) | `2a715bc9`, Moanara | swing | **PASS** | 0.214 (10) | 0.447 / 4092 / 0 | 0.303 / 0 | 177 |
+| `XL-head-keys-look-default-085508` | `2a715bc9`, original island | default | **PASS** | 0.117 (11) | 0.45 / 4601 / 0 | 0.297 / 0 | 170 |
+| `XL-head-keys-look-swing-085652` | `2a715bc9`, original island | swing | **PASS** | 0.137 (15) | 0.449 / 4365 / 0 | 0.306 / 0 | 276 |
+| `YM-head-keys-look-default-095758` | `855f0f3b`, Moanara | default | **PASS** | 0.161 (12) | 0.449 / 4058 / 0 | 0.305 / 0 | 194 |
+| `YM-head-keys-look-swing-095949` (recorded) | `855f0f3b`, Moanara | swing | **PASS** | 0.451 (0) | 0.449 / 3808 / 0 | 0.299 / 0 | 99 |
+| `YL-head-keys-look-swing-100145` | `855f0f3b`, original island | swing | **PASS** | 0.389 (0) | 0.45 / 3870 / 0 | 0.308 / 0 | 175 |
+
+**The eye itself in every play that measured it** (117 plays, 414,666 frames; the default camera and the swing alike): never nearer stone than 0.432 m; frames under 0.45 m (less the probe's 5 mm): 4; under 0.25 m: 0. Its near plane: 0.297 m at the least, in stone in 0 frames. The boom's cut point: 0.117 m at the least. The frames under 0.45 m are in `NL-head-lean-045644` (0.445 m, 1 frame(s)), `NM-head-lean-052236` (0.432 m, 2 frame(s)), `XM-head-keys-swing-082600` (0.436 m, 1 frame(s)): each in the frames after its route had PUT the dolphin somewhere else and the eye was flying 10 to 13 m to it (the report's own row says where).
+
+**On the new simulation, every play with the default camera (98; 89 with the layer's figures):** least water to stone 0.03 m, to the bed 0.04 m (under 0.10 m in: `NM-glance-steer-072119` 0.04 m); a body set back out of stone: never; steps not made in a pinch: `NM-glance-corner-b-035130` 102 (1 back-off(s)); `NM-glance-corner-point-042942` 77 (1 back-off(s)); `NM-glance-steer-072119` 108 (1 back-off(s)); `NL-tour-keys-look-072511` 24 (1 back-off(s)).
+
+**Cold start** (every play starts cold: a new page, the volumes built a few milliseconds a frame, nearest the dolphin first): every volume whole 5.87 to 12.92 s after the page's play began, in 89 plays that say so. In the routes that SWIM to the ruins the dolphin was never at, nor within 5 m of, a structure that had no volume yet. The head routes PUT the dolphin beside the carved head about five and a half seconds after the page starts (the test hook), before everything is whole: in 10 of them it was at a structure whose volume was not built yet for 0.03 to 0.2 s (its stand-in answering meanwhile: solid, never passed through, but a block), and within 5 m of one for up to 0.37 s (each report's own row).
+
+Of 128 plays today: on `d72381b9` 58: 51 passed, 0 failed, 6 were not the test asked for, 1 withdrawn (the pointer's old verdict); on `2a715bc9` and `855f0f3b` (the camera work; the same simulation) 63: 60 passed, 0 failed, 3 not the test asked for; on the copies of 12-22, played again, 7: 5 passed, 0 failed, 0 not the test asked for, 2 withdrawn (`corrections.json`). The five verdicts withdrawn on 12-22 stay withdrawn.
 <!-- /BROWSER 10.5 -->
 
 ### 10.6 The camera: what the 0.16 m was, the corner's framing, and a correction PROPOSED (nothing changed)
@@ -1472,6 +1616,18 @@ arms went forward: the speed burst, not a dive. The twin is now left out where t
   while it lasts. At the corner that is now 116 steps, a second, where it was 467.
 - **The corner's framing** is better for the shorter back-off and not cured: section 10.6. The camera is
   not changed. (Later the same day: an experiment that is off by default, section 11.)
+- **One play in the page came within 0.04 m of the bed** (`NM-glance-steer-072119`, Moanara: the turn held
+  into the wall; it met stone 1.4 m from the corner's legs at the wall's west end, was held for 108 steps
+  and backed out of a gap once; never inside stone or the bed). Every other play of the day, and all 76 of
+  12-22, kept 0.10 m. It is the place and not today's change: the same hand aimed there offline is held 125
+  steps, backs out once, and comes within 0.08 m of the bed on `b4cb133` and on `61797f07` alike, the same
+  play to the last figure (`evidence/offline/the-steering-route-aimed-0.9-m-west-moanara-…` in the later
+  run folder of 12-23). The body there is between low stone and the bed; 0.03 m is the measure below which a
+  step is not made.
+- **Five routes needed a second play in the page** before one was the test asked for (they met the wall
+  within 15 degrees of square, or other stone first, or missed): `deep-glance`, `-glance-slow`,
+  `-glance-fast`, `-glance-corner-lean`, `-block-column`; and the corner at Standard assist in Moanara needed
+  three. A SKIP is not a pass and is not counted as one; each passed when it was the test asked for.
 - The other limits of section 9.8 stand (the wider front, the bed's lift over reef steps, the cold start's
   stand-in, clearances read from the simulation's own volumes). **No person has played it.**
 
@@ -1650,7 +1806,127 @@ ceiling the eye lowered to level, not taken round.
 ### 11.5 In the browser, matched and recorded
 
 <!-- BROWSER 11 -->
-BROWSER_11_HERE
+The box, Chrome, WebGPU on the AMD card, no camera, no save, one play at a time; every play recorded unless
+said. The routes measure the framing themselves in the page, every frame (the eye against where the dolphin is
+that frame; the picture's turn; the line of sight; the swing's own state), and each report also has the
+game's own count. The recordings are in the run folder's `video/` (D01 to D10: `a` the camera as it is, `b`
+with the swing; E01 to E10 the same for the swing as first built) with a sheet of sixteen frames for each in
+`evidence/camera/frames/`.
+
+**The swing as it stands** (`855f0f3b`: round the dolphin, above it, or below it; the copies `lab-855f0f3b-085309` and `moanara-855f0f3b-085328`). Each pair is the same route on the same copy, once as it is and once with `deepCam=swing`. In the page two plays of a route are not the same swim frame for frame (the diver answers what it sees at the page's own frame rate), so a pair is two plays of the same thing, not one play seen twice: the offline table (11.4) is the same swim.
+
+| Matched plays (`855f0f3b`) | Camera | Result | Close framing: the eye under 1.6 m from the dolphin (s) / spells / longest (s) | … by the game's own count (s) / eye nearest the dolphin (m) | Where | After a close spell, until 3 m off again (s, longest) | The picture's turn: most / 99th percentile (°/s) / frames over 240 | Stone on the line to the dolphin (s) / dolphin off the picture (s) | Eye round from straight behind: most (°) / s over 30° | THE EYE ITSELF: least water to stone (m) | Near plane (m) / frames in stone | The swing: s in use / furthest round, up (°) / began / no room (frames) / changed / reversed |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `YM-corner-expert-default-092753` (recorded) | default | **PASS** | 0.99 / 2 / 0.71 | 0.98 / 1.04 | at the ruined wall 0.28 s, elsewhere 0.71 s | 0.23 | 264 / 160 / 1 | 0.0 / 0.0 | 22 / 0.0 | 0.45 | 0.343 / 0 | off |
+| `YM-corner-expert-swing-092922` (recorded) | swing | **PASS** | 0.23 / 1 / 0.23 | 0.23 / 0.44 | at the ruined wall 0.23 s | 0.16 | 241 / 180 / 1 | 0.0 / 0.08 | 45 / 1.65 | 0.45 | 0.32 / 0 | 3.08 / 30, 0 / 1 / 0 / 0 / 0 |
+| `YM-roof-default-093051` (recorded) | default | **PASS** | 0.65 / 1 / 0.65 | 0.65 / 0.91 | under the temple 0.65 s | 0.21 | 264 / 160 / 4 | 0.03 / 0.09 | 35 / 0.08 | 0.45 | 0.318 / 0 | off |
+| `YM-roof-swing-093210` (recorded) | swing | **PASS** | 0.1 / 1 / 0.1 | 0.08 / 1.52 | under the temple 0.1 s | 0.08 | 350 / 140 / 3 | 0.0 / 0.05 | 41 / 0.43 | 0.45 | 0.345 / 0 | 3.84 / 29, 0 / 2 / 0 / 1 / 0 |
+| `YM-head-keys-default-093330` (recorded) | default | **PASS** | 0.45 / 3 / 0.3 | 0.45 / 1.15 | at the carved head 0.3 s, under the temple 0.15 s | 0.21 | 4808 / 240 / 34 | 0.12 / 0.1 | 179 / 1.48 | 0.45 | 0.313 / 0 | off |
+| `YM-head-keys-swing-093520` (recorded) | swing | **PASS** | 0.0 / 0 / 0.0 | 0.0 / 1.72 | nowhere | — | 2225 / 220 / 30 | 0.14 / 0.08 | 180 / 1.69 | 0.45 | 0.307 / 0 | 4.95 / 52, 0 / 4 / 0 / 0 / 0 |
+| `YM-tour-keys-default-093709` (recorded) | default | **PASS** | 0.09 / 1 / 0.09 | 0.08 / 1.52 | elsewhere 0.09 s | 0.39 | 410 / 160 / 2 | 0.0 / 0.0 | 29 / 0.0 | 0.45 | 0.316 / 0 | off |
+| `YM-tour-keys-swing-093905` (recorded) | swing | **PASS** | 0.05 / 1 / 0.05 | 0.05 / 1.55 | elsewhere 0.05 s | 0.06 | 498 / 170 / 6 | 0.0 / 0.0 | 27 / 0.0 | 0.45 | 0.322 / 0 | 6.89 / 30, 0 / 6 / 0 / 0 / 0 |
+| `YL-corner-expert-default-094058` (recorded) | default | **PASS** | 0.05 / 1 / 0.05 | 0.05 / 1.59 | at the ruined wall 0.05 s | 0.44 | 278 / 160 / 3 | 0.0 / 0.0 | 21 / 0.0 | 0.45 | 0.369 / 0 | off |
+| `YL-corner-expert-swing-094212` (recorded) | swing | **PASS** | 0.0 / 0 / 0.0 | 0.0 / 1.91 | nowhere | — | 232 / 150 / 0 | 0.0 / 0.0 | 39 / 0.48 | 0.45 | 0.404 / 0 | 1.3 / 29, 0 / 1 / 0 / 0 / 0 |
+| `YL-roof-default-094328` (recorded) | default | **PASS** | 0.82 / 2 / 0.7 | 0.83 / 1.16 | under the temple 0.82 s | 0.27 | 527 / 190 / 10 | 0.0 / 0.07 | 32 / 0.17 | 0.45 | 0.302 / 0 | off |
+| `YL-roof-swing-094436` (recorded) | swing | **PASS** | 0.67 / 1 / 0.67 | 0.67 / 0.66 | under the temple 0.67 s | 0.12 | 213 / 160 / 0 | 0.0 / 0.0 | 46 / 0.87 | 0.45 | 0.324 / 0 | 3.9 / 50, 0 / 3 / 0 / 3 / 0 |
+| `YL-head-keys-default-094543` (recorded) | default | **PASS** | 0.1 / 1 / 0.1 | 0.1 / 1.49 | under the temple 0.1 s | 0.03 | 6184 / 230 / 30 | 0.0 / 0.24 | 180 / 1.63 | 0.45 | 0.309 / 0 | off |
+| `YL-head-keys-swing-094724` (recorded) | swing | **PASS** | 0.21 / 1 / 0.21 | 0.22 / 1.25 | under the temple 0.21 s | 0.39 | 2596 / 270 / 42 | 0.08 / 0.32 | 179 / 2.73 | 0.45 | 0.306 / 0 | 7.15 / 30, 0 / 5 / 1 / 0 / 0 |
+| `YL-tour-keys-default-094900` (recorded) | default | **PASS** | 0.0 / 0 / 0.0 | 0.0 / 1.71 | nowhere | — | 465 / 180 / 4 | 0.0 / 0.0 | 29 / 0.0 | 0.45 | 0.325 / 0 | off |
+| `YL-tour-keys-swing-095041` (recorded) | swing | **PASS** | 0.0 / 0 / 0.0 | 0.0 / 1.95 | nowhere | — | 533 / 220 / 22 | 0.0 / 0.0 | 35 / 0.65 | 0.45 | 0.307 / 0 | 4.86 / 29, 0 / 4 / 0 / 0 / 0 |
+| `YM-tour-point-default-095229` (recorded) | default | **PASS** | 1.03 / 2 / 0.77 | 1.02 / 0.71 | elsewhere 0.77 s, at the carved head 0.25 s | 0.28 | 6945 / 160 / 9 | 0.0 / 0.23 | 123 / 1.7 | 0.45 | 0.334 / 0 | off |
+| `YM-tour-point-swing-095516` (recorded) | swing | **PASS** | 0.33 / 1 / 0.33 | 0.32 / 0.63 | under the temple 0.33 s | 0.03 | 4714 / 150 / 3 | 0.0 / 0.2 | 123 / 3.12 | 0.45 | 0.327 / 0 | 6.0 / 59, 0 / 5 / 0 / 1 / 0 |
+| `YM-head-keys-look-default-095758` | default | **PASS** | 8.0 / 14 / 1.35 | 8.02 / 0.09 | at the carved head 2.92 s, under the temple 3.2 s, elsewhere 1.88 s | 0.4 | 5959 / 610 / 302 | 0.22 / 7.33 | (the pointer has the view) | 0.449 | 0.305 / 0 | off |
+| `YM-head-keys-look-swing-095949` (recorded) | swing | **PASS** | 4.69 / 13 / 1.2 | 4.72 / 0.05 | at the carved head 1.16 s, under the temple 2.88 s, elsewhere 0.65 s | 0.77 | 5372 / 610 / 288 | 0.58 / 3.71 | (the pointer has the view) | 0.449 | 0.299 / 0 | 0.0 / 0, 0 / 0 / 0 / 0 / 0 |
+| `YL-head-keys-look` | default | (not played yet) | | | | | | | | | | |
+| `YL-head-keys-look-swing-100145` | swing | **PASS** | 5.37 / 14 / 1.0 | 5.37 / 0.38 | at the carved head 1.73 s, under the temple 2.78 s, elsewhere 0.85 s | 0.23 | 2188 / 570 / 225 | 0.19 / 5.92 | (the pointer has the view) | 0.45 | 0.308 / 0 | 0.0 / 0, 0 / 0 / 0 / 0 / 0 |
+
+Over these 9 pairs with the view left alone: close framing 4.18 s by default, 1.59 s with the swing; the longest spell 0.77 s and 0.67 s; the dolphin's middle off the picture 0.73 s and 0.73 s; stone on the line to it 0.15 s and 0.22 s; frames turning faster than 240 degrees a second 97 and 107; more than 30 degrees round from straight behind 5.1 s and 11.6 s; the eye itself never nearer stone than 0.45 m in either, its near plane never in stone; the swing in use 42.0 s in all, begun 31 times, no direction with room in 1 frames, to the other side 0 times.
+
+**The swing as first built** (`2a715bc9`: round the dolphin and above it only; the copies `lab-2a715bc9-073255` and `moanara-2a715bc9-073323`). These are the plays that showed it did nothing under the roof.
+
+| Matched plays (`2a715bc9`) | Camera | Result | Close framing: the eye under 1.6 m from the dolphin (s) / spells / longest (s) | … by the game's own count (s) / eye nearest the dolphin (m) | Where | After a close spell, until 3 m off again (s, longest) | The picture's turn: most / 99th percentile (°/s) / frames over 240 | Stone on the line to the dolphin (s) / dolphin off the picture (s) | Eye round from straight behind: most (°) / s over 30° | THE EYE ITSELF: least water to stone (m) | Near plane (m) / frames in stone | The swing: s in use / furthest round, up (°) / began / no room (frames) / changed / reversed |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `XM-smoke-roof` | default | (not played yet) | | | | | | | | | | |
+| `XM-smoke-roof-swing-075723` | swing | **PASS** | 1.45 / 3 / 0.87 | 0.5 / 1.2 | elsewhere 0.32 s, under the temple 1.13 s | 0.23 | 444 / 130 / 1 | 0.0 / 2.2 | 70 / 1.25 | 0.45 | 0.341 / 0 | 4.02 / 60, 0 / 3 / 22 / 0 / 0 |
+| `XM-corner-expert-default-082116` (recorded) | default | **PASS** | 0.08 / 1 / 0.08 | 0.07 / 1.56 | at the ruined wall 0.08 s | 0.26 | 248 / 160 / 2 | 0.0 / 0.0 | 21 / 0.0 | 0.45 | 0.326 / 0 | off |
+| `XM-corner-expert-swing-082243` (recorded) | swing | **PASS** | 0.0 / 0 / 0.0 | 0.0 / 1.92 | nowhere | — | 354 / 160 / 6 | 0.0 / 0.0 | 37 / 0.46 | 0.45 | 0.326 / 0 | 1.33 / 30, 0 / 1 / 0 / 0 / 0 |
+| `XM-head-keys-default-082411` (recorded) | default | **PASS** | 0.06 / 1 / 0.06 | 0.05 / 1.58 | under the temple 0.06 s | 0.1 | 8134 / 220 / 30 | 0.1 / 0.13 | 179 / 1.42 | 0.45 | 0.309 / 0 | off |
+| `XM-head-keys-swing-082600` (recorded) | swing | **PASS** | 0.0 / 0 / 0.0 | 0.0 / 1.93 | nowhere | — | 2426 / 280 / 50 | 0.15 / 0.14 | 178 / 3.36 | 0.436 | 0.313 / 0 | 7.31 / 30, 0 / 8 / 0 / 0 / 0 |
+| `XM-roof-default-082756` (recorded) | default | **PASS** | 0.72 / 3 / 0.36 | 0.73 / 1.3 | elsewhere 0.05 s, under the temple 0.67 s | 0.43 | 288 / 170 / 2 | 0.0 / 0.0 | 26 / 0.0 | 0.45 | 0.355 / 0 | off |
+| `XM-roof-swing-082915` (recorded) | swing | **PASS** | 0.8 / 2 / 0.62 | 0.78 / 1.17 | elsewhere 0.18 s, under the temple 0.62 s | 0.23 | 377 / 160 / 4 | 0.0 / 0.57 | 59 / 1.55 | 0.45 | 0.346 / 0 | 4.27 / 60, 0 / 3 / 22 / 0 / 0 |
+| `XM-tour-keys-default-083035` (recorded) | default | **PASS** | 0.2 / 2 / 0.13 | 0.2 / 1.31 | under the temple 0.13 s, at the carved head 0.07 s | 0.17 | 493 / 180 / 8 | 0.0 / 0.0 | 32 / 0.07 | 0.45 | 0.318 / 0 | off |
+| `XM-tour-keys-swing-083230` (recorded) | swing | **PASS** | 0.0 / 0 / 0.0 | 0.0 / 1.82 | nowhere | — | 309 / 170 / 6 | 0.0 / 0.0 | 30 / 0.12 | 0.45 | 0.319 / 0 | 4.61 / 29, 0 / 5 / 0 / 0 / 0 |
+| `XL-corner-expert-default-083434` (recorded) | default | **SKIP** | 0.33 / 1 / 0.33 | 0.33 / 0.9 | at the ruined wall 0.33 s | 0.23 | 388 / 150 / 3 | 0.0 / 0.0 | 22 / 0.0 | 0.45 | 0.328 / 0 | off |
+| `XL-corner-expert-swing-083550` (recorded) | swing | **PASS** | 0.0 / 0 / 0.0 | 0.0 / 1.95 | nowhere | — | 270 / 160 / 4 | 0.0 / 0.0 | 42 / 0.58 | 0.466 | 0.416 / 0 | 1.4 / 30, 0 / 1 / 0 / 0 / 0 |
+| `XL-head-keys-default-083708` (recorded) | default | **PASS** | 0.22 / 1 / 0.22 | 0.22 / 1.05 | under the temple 0.22 s | 0.15 | 2925 / 300 / 73 | 0.36 / 0.4 | 177 / 2.15 | 0.45 | 0.307 / 0 | off |
+| `XL-head-keys-swing-083852` (recorded) | swing | **PASS** | 0.0 / 0 / 0.0 | 0.0 / 1.81 | nowhere | — | 4166 / 220 / 31 | 0.26 / 0.05 | 177 / 2.66 | 0.45 | 0.309 / 0 | 7.52 / 29, 0 / 8 / 0 / 0 / 0 |
+| `XL-roof-default-084036` (recorded) | default | **PASS** | 0.59 / 1 / 0.59 | 0.58 / 0.77 | under the temple 0.59 s | 0.11 | 355 / 190 / 9 | 0.0 / 0.0 | 32 / 0.09 | 0.45 | 0.323 / 0 | off |
+| `XL-roof-swing-084144` (recorded) | swing | **PASS** | 0.46 / 2 / 0.23 | 0.47 / 1.29 | under the temple 0.46 s | 0.05 | 287 / 160 / 1 | 0.0 / 0.33 | 29 / 0.0 | 0.45 | 0.333 / 0 | 2.73 / 12, 54 / 2 / 22 / 0 / 0 |
+| `XL-tour-keys-default-084251` (recorded) | default | **PASS** | 0.0 / 0 / 0.0 | 0.0 / 1.69 | nowhere | — | 412 / 170 / 10 | 0.0 / 0.0 | 27 / 0.0 | 0.45 | 0.317 / 0 | off |
+| `XL-tour-keys-swing-084431` (recorded) | swing | **PASS** | 0.0 / 0 / 0.0 | 0.0 / 2.02 | nowhere | — | 249 / 160 / 1 | 0.0 / 0.0 | 30 / 0.0 | 0.45 | 0.326 / 0 | 4.72 / 30, 0 / 5 / 0 / 0 / 0 |
+| `XM-tour-point-default-084615` (recorded) | default | **PASS** | 1.28 / 3 / 0.72 | 1.3 / 0.75 | elsewhere 1.11 s, at the carved head 0.17 s | 0.3 | 6621 / 140 / 2 | 0.0 / 0.22 | 123 / 1.68 | 0.45 | 0.335 / 0 | off |
+| `XM-tour-point-swing-084850` (recorded) | swing | **PASS** | 0.01 / 1 / 0.01 | 0.02 / 1.59 | elsewhere 0.01 s | 0.09 | 6135 / 140 / 2 | 0.0 / 0.23 | 123 / 1.7 | 0.45 | 0.314 / 0 | 5.01 / 30, 2 / 4 / 0 / 1 / 0 |
+| `XM-head-keys-look-default-085124` | default | **PASS** | 5.46 / 14 / 1.02 | 5.45 / 0.24 | at the carved head 2.51 s, under the temple 2.75 s, elsewhere 0.2 s | 0.32 | 4575 / 600 / 274 | 0.31 / 6.34 | (the pointer has the view) | 0.449 | 0.299 / 0 | off |
+| `XM-head-keys-look-swing-085310` (recorded) | swing | **PASS** | 5.6 / 11 / 1.05 | 5.6 / 0.08 | at the carved head 2.7 s, under the temple 2.44 s, elsewhere 0.45 s | 0.28 | 2290 / 610 / 262 | 0.19 / 5.64 | (the pointer has the view) | 0.447 | 0.303 / 0 | 0.0 / 0, 0 / 0 / 0 / 0 / 0 |
+| `XL-head-keys-look-default-085508` | default | **PASS** | 5.23 / 13 / 1.38 | 5.23 / 0.15 | at the carved head 1.9 s, elsewhere 1.09 s, under the temple 2.23 s | 0.3 | 2173 / 610 / 344 | 0.45 / 6.85 | (the pointer has the view) | 0.45 | 0.297 / 0 | off |
+| `XL-head-keys-look-swing-085652` | swing | **PASS** | 10.66 / 23 / 1.24 | 10.67 / 0.13 | at the carved head 2.27 s, under the temple 7.13 s, elsewhere 1.25 s | 0.32 | 2403 / 610 / 361 | 0.24 / 10.31 | (the pointer has the view) | 0.449 | 0.306 / 0 | 0.0 / 0, 0 / 0 / 0 / 0 / 0 |
+
+Over these 9 pairs with the view left alone: close framing 3.48 s by default, 1.27 s with the swing; the longest spell 0.72 s and 0.62 s; the dolphin's middle off the picture 0.75 s and 1.32 s; stone on the line to it 0.46 s and 0.41 s; frames turning faster than 240 degrees a second 139 and 105; more than 30 degrees round from straight behind 5.4 s and 10.4 s; the eye itself never nearer stone than 0.436 m in either, its near plane never in stone; the swing in use 38.9 s in all, begun 37 times, no direction with room in 44 frames, to the other side 0 times.
+
+**Other plays on these copies, the camera as it is** (the routes of queue 1b that had no valid play, the other assists, a body seated in a chair, the surface game):
+
+- `XM-glance-corner-lean-085832` (Moanara): **PASS**: met leg B, its west face at 5.15 m/s at first contact, 44° off the face's normal; swam 2.0 m of path during the press, ending 1.7 m along the face from where it met it (1.77 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.63 m); away in 4.57 s
+- `XL-block-column-090032` (original island): **PASS**: held against the column for 7.3 s, first met at 4.38 m/s, 1.53 m from its middle: never inside it (least water to stone 0.06 m), 6 touch(es), 0 correction(s)
+- `XM-glance-fast-090127` (Moanara, recorded): **PASS**: met leg A, its north face at 8.99 m/s at first contact, 36° off the face's normal; swam 4.1 m of path during the press, ending 1.2 m along the face from where it met it (8.99 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.68 m); away in 5.23 s
+- `XM-corner-full-090259` (Moanara, full): **PASS**: met leg B, its west face at 5.01 m/s at first contact, 46° off the face's normal; swam 5.5 m of path during the press, ending 1.7 m along the face from where it met it (4.38 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.10 m); away in 3.07 s
+- `XM-corner-standard-090420` (Moanara, standard): **SKIP**: the first stone met was not a face of the wall's corner: 2.13 m from its two legs, at [3.02,-2.7] in the wall's frame (the ruin's other stone; its way out [0.08,0.96,-0.27]): nothing went wrong (never inside it, least water to stone 0.05 m), but this is not the result asked for; play it again
+- `XL-verb-regular-090546` (original island, standard): **PASS**: 4 clean leaps of 3.2 to 3.4 m after the trial; every cue within 150 ms; stand to surface 0.8 to 1.4 s
+- `XL-tw-tour-090803` (original island): **PASS**: 4 of 4
+- `XM-glance-090916` (Moanara): **PASS**: met leg A, its north face at 5.01 m/s at first contact, 44° off the face's normal; swam 16.3 m of path during the press, ending 9.3 m along the face from where it met it (3.82 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.10 m); away in 0.03 s; through its doorway 1×
+- `XL-glance-slow-091040` (original island): **PASS**: met leg A, its north face at 3.72 m/s at first contact, 40° off the face's normal; swam 10.0 m of path during the press, ending 4.5 m along the face from where it met it (2.89 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.10 m); away in 0.03 s; through its doorway 1×
+- `XM-tour-keys-standard-091152` (Moanara, standard): **PASS**: the tour in 66 s, to 23.2 m (the basin floor is 23.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `XM-tour-keys-expert-091347` (Moanara, expert): **PASS**: the tour in 65 s, to 23.4 m (the basin floor is 23.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `XL-head-keys-expert-091539` (original island, expert): **PASS**: put at the carved head 3× where the page had it, and each time on to the temple's gate (6.9 s, 5.9 s, 5.7 s), under its roof and out; never inside stone (least water 0.05 m, to the bed 0.10 m); steps not made in a pinch 0, of them backing off 0 (it began to 0×)
+- `XL-tour-keys-expert-091713` (original island, expert): **PASS**: the tour in 65 s, to 19.2 m (the basin floor is 19.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `XL-tour-point-chair-091852` (original island): **PASS**: the tour in 66 s, to 19.9 m (the basin floor is 19.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `XM-tour-point-chair-092059` (Moanara): **PASS**: the tour in 69 s, to 23.8 m (the basin floor is 23.9 m), under the roof, no leg given up; least water to stone 0.05 m, under the body 0.10 m
+- `XM-head-point-chair-092322` (Moanara): **PASS**: put at the carved head 3× where the page had it on the original island (moved -2.84 m with this world's head), and each time on to the temple's gate (5.9 s, 5.5 s, 5.4 s), under its roof and out; never inside stone (least water 0.05 m, to the bed 0.10 m); steps not made in a pinch 0, of them backing off 0 (it began to 0×)
+- `XM-corner-point-chair-092541` (Moanara): **PASS**: met leg B, its west face at 4.94 m/s at first contact, 49° off the face's normal; swam 3.8 m of path during the press, ending 1.6 m along the face from where it met it (3.42 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.30 m); away in 5 s
+- `YM-corner-standard-100336` (Moanara, standard): **SKIP**: the first stone met was not a face of the wall's corner: 2.8 m from its two legs, at [2.36,-3.69] in the wall's frame (the ruin's other stone; its way out [0.02,1,-0.09]): nothing went wrong (never inside it, least water to stone 0.05 m), but this is not the result asked for; play it again
+- `YM-corner-standard-try2-100504` (Moanara, standard): **PASS**: met leg B, its west face at 5.31 m/s at first contact, 31° off the face's normal; swam 5.7 m of path during the press, ending 0.4 m along the face from where it met it (4.76 m/s half a second on); never inside it (least water to stone 0.05 m, to the bed 0.30 m); away in 4.47 s
+
+**Pair by pair, the swing as it stands** (seconds with the eye under 1.6 m from the dolphin's middle, by the game's own count, as it is → with the swing): Moanara, the wall's inside corner (Expert): 0.98 s → 0.23 s (the eye nearest the dolphin 1.04 m → 0.44 m; the swing in use 3.08 s, to 30° round); Moanara, the climb held under the roof: 0.65 s → 0.08 s (the eye nearest the dolphin 0.91 m → 1.52 m; the swing in use 3.84 s, to 29° round); Moanara, the carved head and the temple: 0.45 s → 0.0 s (the eye nearest the dolphin 1.15 m → 1.72 m; the swing in use 4.95 s, to 52° round); Moanara, the tour: 0.08 s → 0.05 s (the eye nearest the dolphin 1.52 m → 1.55 m; the swing in use 6.89 s, to 30° round); the original island, the wall's inside corner (Expert): 0.05 s → 0.0 s (the eye nearest the dolphin 1.59 m → 1.91 m; the swing in use 1.3 s, to 29° round); the original island, the climb held under the roof: 0.83 s → 0.67 s (the eye nearest the dolphin 1.16 m → 0.66 m; the swing in use 3.9 s, to 50° round); the original island, the carved head and the temple: 0.1 s → 0.22 s (the eye nearest the dolphin 1.49 m → 1.25 m; the swing in use 7.15 s, to 30° round); the original island, the tour: 0.0 s → 0.0 s (the eye nearest the dolphin 1.71 m → 1.95 m; the swing in use 4.86 s, to 29° round); Moanara, the tour by a waist-up body: 1.02 s → 0.32 s (the eye nearest the dolphin 0.71 m → 0.63 m; the swing in use 6.0 s, to 59° round).
+
+**Pair by pair, the swing as first built:** Moanara, the wall's inside corner (Expert): 0.07 s → 0.0 s (the eye nearest the dolphin 1.56 m → 1.92 m; the swing in use 1.33 s, to 30° round); Moanara, the carved head and the temple: 0.05 s → 0.0 s (the eye nearest the dolphin 1.58 m → 1.93 m; the swing in use 7.31 s, to 30° round); Moanara, the climb held under the roof: 0.73 s → 0.78 s (the eye nearest the dolphin 1.3 m → 1.17 m; the swing in use 4.27 s, to 60° round); Moanara, the tour: 0.2 s → 0.0 s (the eye nearest the dolphin 1.31 m → 1.82 m; the swing in use 4.61 s, to 29° round); the original island, the wall's inside corner (Expert): 0.33 s → 0.0 s (the eye nearest the dolphin 0.9 m → 1.95 m; the swing in use 1.4 s, to 30° round); the original island, the carved head and the temple: 0.22 s → 0.0 s (the eye nearest the dolphin 1.05 m → 1.81 m; the swing in use 7.52 s, to 29° round); the original island, the climb held under the roof: 0.58 s → 0.47 s (the eye nearest the dolphin 0.77 m → 1.29 m; the swing in use 2.73 s, to 12° round); the original island, the tour: 0.0 s → 0.0 s (the eye nearest the dolphin 1.69 m → 2.02 m; the swing in use 4.72 s, to 30° round); Moanara, the tour by a waist-up body: 1.3 s → 0.02 s (the eye nearest the dolphin 0.75 m → 1.59 m; the swing in use 5.01 s, to 30° round).
+
+**With the pointer dragging the view** (the swing adds nothing to the player's own look; 4 plays with the flag, 3 without): a swing in use 0.0, 0.0, 0.0, 0.0 s, begun 0, 0, 0, 0 times. Seconds in against the dolphin: as it is 5.45, 5.23, 8.02; with the flag 5.6, 10.67, 4.72, 5.37: two plays of the same dragged route differ by more than that.
+
+
+**The game's own figures against the probe's**, in the 61 plays on these copies that have both: the eye itself, least water to stone, agrees to 0.004 m at the worst (the game rounds to a centimetre); seconds in against the dolphin agree to 0.03 s at the worst.
+
+What the page adds to the offline table (11.4), as I read it:
+
+- **Without the pointer the swing takes most of the close framing away, and not evenly.** Over the nine
+  pairs on `855f0f3b`: 4.18 s in against the dolphin as it is, 1.59 s with the swing. It is clearest at the
+  Moanara corner (0.98 s → 0.23 s), under the Moanara roof (0.65 s → 0.08 s) and in the waist-up body's tour
+  (1.02 s → 0.32 s). Under the original island's roof it did little in its play (0.83 s → 0.67 s: it took the
+  eye 50 degrees round, and the eye came nearer the dolphin than without it), and at the island's head the
+  play with the swing had MORE close framing than the play without (0.10 s → 0.22 s). Two plays of a route
+  in the page are not one swim, so a pair that goes the wrong way by a tenth of a second is within what two
+  plays differ by; the offline table is the same swim both ways.
+- **Lowering the eye is what made the difference under the roof.** The swing as first built, the same
+  route in Moanara: 0.73 s → 0.78 s, with no direction that had room in 22 frames. As it stands: 0.65 s →
+  0.08 s, one such frame in all nine plays. (The page's table has no column for how far the eye was lowered:
+  its rows were written before lowering was. Offline it is 10 and 25 degrees.)
+- **Clearance held:** the eye itself 0.45 m from stone at the least in every one of the eighteen plays, its
+  near plane never in stone.
+- **What it costs, in the page:** a swing in use for 42 s of the nine plays (1.3 to 7.2 s a play, begun 31
+  times); the eye more than 30 degrees round from straight behind the dolphin for 11.6 s where it was 5.1 s;
+  frames turning faster than 240 degrees a second 107 where they were 97; the dolphin's middle off the
+  picture 0.73 s in both; never from one side to the other.
+- **With the pointer on the view it does nothing**, in the page as offline: a swing in use 0.0 s and begun 0
+  times in all four plays with the flag. The seconds in against the dolphin with the view dragged round
+  (4.7 to 10.7 s at the head) are what two plays of that route differ by, flag or no flag.
 <!-- /BROWSER 11 -->
 
 ### 11.6 What this does not settle
@@ -1667,6 +1943,11 @@ BROWSER_11_HERE
   not look ahead.
 - The figures in 11.3 and 11.4 are a diver's plays, not a person's: a person who stops beside a wall and
   looks about will meet cases these do not have.
+- The first play in the page with the framing measured (`XM-smoke-roof-swing-075723`) read 1.45 s of close
+  framing where the game itself counted 0.5 s: the probe measured the eye against the diver's last look at
+  the dolphin, which is up to a look old, and a dolphin swimming away from its camera read nearer than it
+  was. From `b2f8c80e` it measures against the game's own position that frame; every play in 11.5's tables
+  is after that, and the two counts agree to 0.03 s.
 
 ### 11.7 To play it again
 
