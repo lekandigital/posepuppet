@@ -4,7 +4,7 @@
 //    which the boom was CUT. It now says three things under three names: `eye` (the eye itself, as the page drew),
 //    `near` (its lens's near plane) and `cut` (the point the boom was cut at). Reading only.
 // 2. The swing is an experiment, off unless ?deepCam=swing: where stone would cut the boom shorter than 1.6 m the eye
-//    is taken round the dolphin or above it to a direction that has room. Held here: with it off nothing is changed;
+//    is taken round the dolphin, above it or (under a ceiling) below it to a direction that has room. Held here: with it off nothing is changed;
 //    with it on nothing is changed where the boom has its room, nor while the pointer has the view; the eye keeps its
 //    0.45 m; the direction is eased and comes back.
 import { ok, done } from '../_t';
@@ -106,5 +106,39 @@ const r2 = (v: number): number => Math.round(v * 100) / 100;
   let same = true;
   for (let i = 0; i < 60; i++) { held.advance(dt, from, true); const r = held.resolve(from, to); if (r.pos.distanceTo(cutPlain) !== 0) same = false; }
   ok('…while the player\'s own look has the view the swing adds nothing to it: the same wall, the boom cut exactly as by default, for a second', same && held.swingStats.began === 0, { began: held.swingStats.began });
+}
+
+// ---- 5. under a made-up ceiling: a slab over and behind the dolphin, which the rising boom runs into. Round it at the
+// boom's own height is the same slab, and above is the slab: the room is below
+{
+  let roof = true;
+  const solid = (_x: number, y: number, z: number, out: { x: number; y: number; z: number }): number => {
+    if (!roof) { out.x = 0; out.y = 1; out.z = 0; return 1e6; }
+    // a slab 0.4 m thick whose underside is 0.75 m over the dolphin, everywhere but a metre ahead of it
+    const dy = Math.abs(y - 0.95) - 0.2, dz = z - 1.0;
+    const oy = Math.max(dy, 0), oz = Math.max(dz, 0), outside = Math.hypot(oy, oz), d = outside > 0 ? outside : Math.max(dy, dz);
+    if (outside > 0) { out.x = 0; out.y = (oy / outside) * Math.sign(y - 0.95); out.z = oz / outside; } else if (dy > dz) { out.x = 0; out.y = Math.sign(y - 0.95); out.z = 0; } else { out.x = 0; out.y = 0; out.z = 1; }
+    return d;
+  };
+  const open = { resolve: (_f: Vector3, to: Vector3) => ({ pos: to.clone(), obstructed: false }), clampPoint: (p: Vector3) => p, losClear: () => true };
+  const from = new Vector3(0, 0, 0), to = new Vector3(0, 1.1, -4.8), dt = 1 / 60;
+  const plain = new DeepCameraCollision(open as never, solid), swing = new DeepCameraCollision(open as never, solid);
+  swing.setSwing(true);
+  const cut = plain.resolve(from, to).pos.distanceTo(from);
+  const eye = new Vector3();
+  let least = Infinity, reached = -1, lowest = 0, roundMost = 0, mostStep = 0, lastLift = 0, backAt = -1;
+  for (let i = 0; i < 300; i++) {
+    if (i === 150) roof = false;
+    swing.advance(dt, from);
+    const r = swing.resolve(from, to);
+    eye.copy(r.pos); swing.clampPoint(eye);
+    const s = swing.swingState(), lift = (s.upDeg * Math.PI) / 180;
+    mostStep = Math.max(mostStep, Math.abs(lift - lastLift)); lastLift = lift;
+    if (i < 150) { least = Math.min(least, solid(eye.x, eye.y, eye.z, { x: 0, y: 0, z: 0 })); lowest = Math.min(lowest, s.upDeg); roundMost = Math.max(roundMost, Math.abs(s.roundDeg)); if (reached < 0 && r.pos.distanceTo(from) >= DEEP_SWING.SHORT_M) reached = i; }
+    else if (backAt < 0 && !s.on) backAt = i - 150;
+  }
+  ok('a made-up ceiling over and behind the dolphin: by default the rising boom is cut in against the dolphin; with the swing the eye is LOWERED to level behind it (not taken round: the slab is there too), has its 1.6 m within a second, keeps the camera\'s 0.45 m from the slab, and is back when the slab is gone',
+    cut < 1.6 && reached >= 0 && reached <= 60 && lowest < -8 && lowest > -20 && roundMost < 1 && least >= DEEP_CAM.RADIUS - 1e-6 && backAt > 0 && backAt <= 120 && mostStep <= DEEP_SWING.MAX_RATE * dt + 1e-9 && swing.swingStats.began === 1,
+    { boomByDefaultM: r2(cut), loweredByDeg: r2(-lowest), roundDeg: r2(roundMost), framesUntilTheBoomHadItsRoom: reached, leastWaterToTheSlabM: r2(least), framesUntilBack: backAt });
 }
 done();

@@ -20,8 +20,8 @@
 //
 //  2. THE SWING, AN EXPERIMENT, OFF UNLESS ASKED FOR (`setSwing(true)`: the page's ?deepCam=swing).
 //     When stone (or the bed) would cut the boom shorter than DEEP_SWING.SHORT_M, the eye is taken
-//     round the dolphin, or above it, to the nearest direction that has that much room, instead of
-//     in against the dolphin; and back behind when the straight boom has had its room again for a
+//     round the dolphin, or above it, or (first of all where what cut the boom is a ceiling) below it,
+//     to the nearest direction that has that much room, instead of in against the dolphin; and back behind when the straight boom has had its room again for a
 //     moment and the way back is open. The direction is eased, never stepped. It is the SAME boom
 //     walk and the same clamp that keep the eye out of stone, whichever way the boom points. While
 //     the player's own look (the pointer, the right stick) has the view, nothing is added to it.
@@ -46,8 +46,13 @@ export const DEEP_SWING = {
   SHORT_M: 1.6,
   /** tried in this order when the boom is short: round the dolphin at the boom's own height, degrees to either side … */
   ROUND_DEG: [30, 60],
-  /** … then above it, straight behind: degrees up from level */
+  /** … then above it, straight behind: degrees up from level … */
   UP_DEG: [25, 45, 65],
+  /** … then below it, straight behind: degrees from level (under a roof there is no room above or round at the
+   *  boom's height: the boom rises into the roof; a level or lower one has the water under it). Tried FIRST where
+   *  the stone that cut the boom is a ceiling (its way out points down more steeply than CEILING_NY) */
+  DOWN_DEG: [0, -15, -30],
+  CEILING_NY: -0.5,
   /** the straight boom must have been short for this long before a swing begins (a cut of a few frames, as the eye
    *  passes a column, is over before the eye has come in: nothing is done about it) */
   DWELL_S: 0.05,
@@ -82,7 +87,8 @@ export interface LensLike {
 }
 
 const T90_TO_SMOOTH = 2 / 3.8897; // (the rig's own conversion: cameraRig.ts)
-const MAX_ELEV = 1.4; // rad: the eye is never taken straight overhead
+const MAX_ELEV = 1.4; // rad: the eye is never taken straight overhead …
+const MIN_ELEV = -0.65; // … nor lower than the rig's own look goes (RIG.ORBIT_PITCH_MIN)
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class DeepCameraCollision implements CameraCollisionLike {
@@ -115,11 +121,12 @@ export class DeepCameraCollision implements CameraCollisionLike {
 
   // ---- the swing (inert unless setSwing(true))
   private swing = false;
-  private readonly sw = { on: false, goal: false, goalYaw: 0, goalUp: -1, yaw: 0, lift: 0, vYaw: 0, vLift: 0, clearS: 0, shortS: 0, run: 0 };
+  /** (goalElev: the elevation wanted, degrees from level; NaN = the boom's own) */
+  private readonly sw = { on: false, goal: false, goalYaw: 0, goalElev: NaN, yaw: 0, lift: 0, vYaw: 0, vLift: 0, clearS: 0, shortS: 0, run: 0 };
   /** times a swing began from straight behind, and times one was wanted in all (one on its way back may be wanted
    *  again); frames one was in use, and the longest; frames the boom was short and no direction tried had room; times
    *  the direction in use was changed for another, and of those to the other side; frames the straight boom was short */
-  readonly swingStats = { began: 0, wanted: 0, frames: 0, longestFrames: 0, noRoom: 0, changed: 0, reversed: 0, shortFrames: 0, mostYawDeg: 0, mostLiftDeg: 0 };
+  readonly swingStats = { began: 0, wanted: 0, frames: 0, longestFrames: 0, noRoom: 0, changed: 0, reversed: 0, shortFrames: 0, mostYawDeg: 0, mostLiftDeg: 0, mostDropDeg: 0 };
   private scratch: Vector3 | null = null;
   private held: Vector3 | null = null;
 
@@ -296,7 +303,7 @@ export class DeepCameraCollision implements CameraCollisionLike {
     if (short) T.shortFrames++;
     sw.shortS = short ? sw.shortS + dt : 0;
     const a0 = Math.atan2(bx, bz), e0 = Math.asin(Math.max(-1, Math.min(1, by / len)));
-    const liftOf = (upDeg: number): number => (upDeg < 0 ? 0 : Math.max(0, Math.min(MAX_ELEV, (upDeg * Math.PI) / 180) - e0));
+    const liftOf = (elevDeg: number): number => (Number.isNaN(elevDeg) ? 0 : Math.max(MIN_ELEV, Math.min(MAX_ELEV, (elevDeg * Math.PI) / 180)) - e0);
 
     // ---- which direction is wanted
     if (this.pointer) {
@@ -305,73 +312,79 @@ export class DeepCameraCollision implements CameraCollisionLike {
     } else if (!sw.goal) {
       if (short && sw.shortS >= S.DWELL_S) {
         // (a swing on its way back that is wanted again keeps its side)
-        if (this.pick(from, len, a0, e0, need, sw.on ? (Math.abs(sw.yaw) > 0.02 ? Math.sign(sw.yaw) : sw.lift > 0.02 ? 2 : 0) : 0)) { sw.goal = true; sw.clearS = 0; T.wanted++; if (!sw.on) { sw.on = true; sw.run = 0; T.began++; } }
+        if (this.pick(from, len, a0, e0, need, sw.on ? (Math.abs(sw.yaw) > 0.02 ? Math.sign(sw.yaw) : sw.lift > 0.02 ? 2 : sw.lift < -0.02 ? 3 : 0) : 0)) { sw.goal = true; sw.clearS = 0; T.wanted++; if (!sw.on) { sw.on = true; sw.run = 0; T.began++; } }
         else T.noRoom++;
       }
     } else {
       sw.clearS = short ? 0 : sw.clearS + dt;
-      if (sw.clearS >= (Math.max(Math.abs(sw.yaw), sw.lift) > S.HOLD_FROM_RAD ? S.BACK_S : dt) && this.wayBackOpen(from, len, a0, e0, need)) sw.goal = false;
-      else if (this.room(from, len, a0 + sw.goalYaw, e0 + liftOf(sw.goalUp)) < need - S.KEEP_SLACK_M) {
+      if (sw.clearS >= (Math.max(Math.abs(sw.yaw), Math.abs(sw.lift)) > S.HOLD_FROM_RAD ? S.BACK_S : dt) && this.wayBackOpen(from, len, a0, e0, need)) sw.goal = false;
+      else if (this.room(from, len, a0 + sw.goalYaw, e0 + liftOf(sw.goalElev)) < need - S.KEEP_SLACK_M) {
         // the direction in use has lost its room: another on the same side or above, or back behind (never straight
         // across to the other side: that is a new swing, begun from behind like any other)
         const was = sw.goalYaw;
-        if (this.pick(from, len, a0, e0, need, Math.sign(was) || 2)) { T.changed++; if (was * sw.goalYaw < 0) T.reversed++; }
+        if (this.pick(from, len, a0, e0, need, Math.sign(was) || (liftOf(sw.goalElev) < 0 ? 3 : 2))) { T.changed++; if (was * sw.goalYaw < 0) T.reversed++; }
         else { sw.goal = false; sw.shortS = 0; if (short) T.noRoom++; }
       }
     }
 
     // ---- ease toward it
     this.ease('yaw', 'vYaw', sw.goal ? sw.goalYaw : 0, dt);
-    this.ease('lift', 'vLift', sw.goal ? liftOf(sw.goalUp) : 0, dt);
+    this.ease('lift', 'vLift', sw.goal ? liftOf(sw.goalElev) : 0, dt);
     if (!sw.goal && Math.abs(sw.yaw) < S.DONE_RAD && Math.abs(sw.lift) < S.DONE_RAD) { sw.on = false; sw.yaw = 0; sw.lift = 0; sw.vYaw = 0; sw.vLift = 0; }
     if (!sw.on) return null;
     T.frames++; sw.run++; if (sw.run > T.longestFrames) T.longestFrames = sw.run;
     T.mostYawDeg = Math.max(T.mostYawDeg, Math.round(Math.abs(sw.yaw) * 180 / Math.PI));
     T.mostLiftDeg = Math.max(T.mostLiftDeg, Math.round(sw.lift * 180 / Math.PI));
+    T.mostDropDeg = Math.max(T.mostDropDeg, Math.round(-sw.lift * 180 / Math.PI));
     // where the eye may be that way: the same walk out from the dolphin as any boom, cut by the bed and by stone
-    this.room(from, len, a0 + sw.yaw, Math.min(MAX_ELEV, e0 + sw.lift));
+    this.room(from, len, a0 + sw.yaw, Math.max(MIN_ELEV, Math.min(MAX_ELEV, e0 + sw.lift)));
     return this.held!.copy(this.scratch!);
   }
 
   /**
    * The first direction with `need` metres of boom. A new swing (`keep` 0) tries, as DEEP_SWING orders them: round the
    * dolphin at the boom's own height, nearest first, the side the eye already is on before the other (or failing
-   * that the side the stone that cut the boom faces), then above it. A swing in use that has lost its room (`keep` 1
-   * or -1: its side; 2: it was above) tries its own side, then above, and never the other side. Sets the goal; false
-   * when none has room.
+   * that the side the stone that cut the boom faces); then above it; then below it. Where the stone that cut the
+   * boom is a ceiling, below comes first. A swing in use that has lost its room (`keep` 1 or -1: its side; 2: it was
+   * above; 3: it was below) tries its own kind first, then the others, and never the other side. Sets the goal;
+   * false when none has room.
    */
   private pick(from: Vector3, len: number, a0: number, e0: number, need: number, keep: number): boolean {
     const S = DEEP_SWING, sw = this.sw;
     const round = (sgn: number, deg: number): boolean => {
       const yaw = (sgn * deg * Math.PI) / 180;
       if (this.room(from, len, a0 + yaw, e0) < need) return false;
-      sw.goalYaw = yaw; sw.goalUp = -1; return true;
+      sw.goalYaw = yaw; sw.goalElev = NaN; return true;
     };
-    const ups = (): boolean => {
-      for (const up of S.UP_DEG) {
-        if ((up * Math.PI) / 180 <= e0 + 0.05) continue;
-        if (this.room(from, len, a0, Math.min(MAX_ELEV, (up * Math.PI) / 180)) >= need) { sw.goalYaw = 0; sw.goalUp = up; return true; }
+    const elev = (list: readonly number[], up: boolean): boolean => {
+      for (const deg of list) {
+        const e = Math.max(MIN_ELEV, Math.min(MAX_ELEV, (deg * Math.PI) / 180));
+        if (up ? e <= e0 + 0.05 : e >= e0 - 0.05) continue;
+        if (this.room(from, len, a0, e) >= need) { sw.goalYaw = 0; sw.goalElev = deg; return true; }
       }
       return false;
     };
+    const ups = (): boolean => elev(S.UP_DEG, true), downs = (): boolean => elev(S.DOWN_DEG, false);
     if (keep === 1 || keep === -1) {
       for (const deg of S.ROUND_DEG) if (round(keep, deg)) return true;
-      return ups();
+      return ups() || downs();
     }
     if (keep === 2 && ups()) return true;
+    if (keep === 3 && downs()) return true;
+    // what cut the boom: the stone at the place the boom was cut (its way out), for the side and for a ceiling
+    const ce = Math.cos(e0), reach = Math.min(len, S.SHORT_M);
+    const near = this.solid(from.x + Math.sin(a0) * ce * reach, from.y + Math.sin(e0) * reach, from.z + Math.cos(a0) * ce * reach, this.n);
+    const nx = this.n.x, ny = this.n.y, nz = this.n.z;
+    if (keep === 0 && near < 2 && ny < S.CEILING_NY && downs()) return true;
     let side = 0;
     if (this.eyeAt.known) {
       const off = wrap(Math.atan2(this.eyeAt.x - from.x, this.eyeAt.z - from.z) - a0);
       if (Math.abs(off) > 0.05 && Math.abs(off) < 2.6) side = Math.sign(off);
     }
-    if (!side) {
-      // the stone that cut the boom faces one way: away from it
-      const ce = Math.cos(e0), reach = Math.min(len, S.SHORT_M);
-      this.solid(from.x + Math.sin(a0) * ce * reach, from.y + Math.sin(e0) * reach, from.z + Math.cos(a0) * ce * reach, this.n);
-      side = this.n.x * Math.cos(a0) - this.n.z * Math.sin(a0) >= 0 ? 1 : -1;
-    }
+    // (failing that, away from the stone that cut the boom)
+    if (!side) side = nx * Math.cos(a0) - nz * Math.sin(a0) >= 0 ? 1 : -1;
     for (const deg of S.ROUND_DEG) for (const sgn of [side, -side]) if (round(sgn, deg)) return true;
-    return keep !== 2 && ups();
+    return (keep !== 2 && ups()) || (keep !== 3 && downs());
   }
 
   /** from the direction in use back to straight behind, every BACK_EVERY_DEG: each has its room */
@@ -381,7 +394,7 @@ export class DeepCameraCollision implements CameraCollisionLike {
     const parts = Math.max(1, Math.ceil(span / ((S.BACK_EVERY_DEG * Math.PI) / 180)));
     for (let i = 0; i < parts; i++) {
       const k = i / parts;
-      if (this.room(from, len, a0 + sw.yaw * k, Math.min(MAX_ELEV, e0 + sw.lift * k)) < need - S.KEEP_SLACK_M) return false;
+      if (this.room(from, len, a0 + sw.yaw * k, Math.max(MIN_ELEV, Math.min(MAX_ELEV, e0 + sw.lift * k))) < need - S.KEEP_SLACK_M) return false;
     }
     return true;
   }
