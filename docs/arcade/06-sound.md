@@ -1058,7 +1058,7 @@ Lekan listened on 2026-12-23 and approved the sound design, the music, the narra
 | Change 1, to the save and not to any sound (`c79b2e2a`) | When the player switches narration on and the saved narration level is zero, the level is put back to 1 |
 | Change 2, a defect found by the final review (`0b512a7f`) | The listener travels with the craft in hand while the camera is framing her, so a movement or a cut of the camera no longer bends the pitch of her own engine (17.4) |
 | Change 3, to a list (`b98e8679`) | Two events of 07's interface, `settings:change` and `ui:theme`, are listed as silent by design with their reasons. Of the 68 kinds of event the merged game sent the sound over twenty-one plays, `ui:theme` was the only one in neither list |
-| Tests | 281 sound checks on the branch (261 before); 485 arcade; golden signals 23 of 23; unit, controls, kick v2, local assets (642), flag list (25): all pass, run by hand |
+| Tests | 281 sound checks on the branch (261 before); 485 arcade; golden signals 23 of 23; unit, controls, kick v2, local assets (644 files), flag list (25): all pass, run by hand at the tip |
 | In a merge of everyone | `06-sound-trial-20261223` at `bcbf31d3`: the pinned trial of 16.3 with 06 at `0b512a7f` and 19 at its mended tip `9361d372`. Types pass; **3,818 arcade checks pass and 1 fails, which is 07's** (its sheet shows a "Narration level" row when narration is on); golden signals 23 of 23; kick v2. The five underwater failures of 16.3 are gone with 19's own mend (`ea38d9b6`) |
 | Not changed | `mix.ts` levels, every file under `public/audio/arcade/` (195 sounds, 192 files, 10.7 MB), the narrator's six clips, the music, every cue and its timing |
 
