@@ -120,6 +120,23 @@ export function readSettings(raw: unknown): AudioSettings {
   return { master: n(r.master, D.master), music: n(r.music, D.music), effects, world: n(r.world, effects), voice: n(r.voice, D.voice), quieter: b(r.quieter, D.quieter), voiceOn: b(r.voiceOn, D.voiceOn), pteranodonVoice: b(r.pteranodonVoice, D.pteranodonVoice) };
 }
 
+/**
+ * The narration level a save is given at the moment the player switches narration ON (Lekan's decision, 2026-12-23).
+ *
+ * An older settings sheet had a level slider for narration, and a save may hold that level at zero. The sheet now
+ * shows one control for narration, the switch; with a level of zero the switch would give a narrator who is enabled
+ * and silent, with nothing on the sheet to bring him up. So: when narration is switched from off to on and the
+ * saved level is zero, the level goes back to the default (1). A level above zero is the player's and is kept.
+ *
+ * Returns the level to write, or null to leave the save exactly as it is. It is asked ONLY at the switch
+ * (adapter.ts narrationSwitchedOn, on the interface's own `settings:change`): reading a save never raises a level,
+ * so a save that is loaded, or a sheet that is opened, rewrites nothing, and readSettings above stays a plain read.
+ * Master volume and mute are not touched: they are applied after the voice bus, as before.
+ */
+export function narrationLevelAtSwitchOn(saved: unknown): number | null {
+  return typeof saved === 'number' && Number.isFinite(saved) && saved <= 0 ? DEFAULT_SETTINGS.voice : null;
+}
+
 // ------------------------------------------------------------------ tempo
 
 /** the music is made at this tempo and may be played from 120 to 140 beats a minute */

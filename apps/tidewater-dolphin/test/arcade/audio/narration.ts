@@ -2,13 +2,15 @@
 // build; the only settings are on or off and its level, kept through a save; a clip that is not there means
 // nothing is said for that cue, by anyone.
 import { ok, done } from '../_t';
-import { busLevels, DEFAULT_SETTINGS, MIX, NARRATOR, readSettings } from '../../../src/arcade/audio/mix';
+import { busLevels, DEFAULT_SETTINGS, MIX, NARRATOR, narrationLevelAtSwitchOn, readSettings } from '../../../src/arcade/audio/mix';
 import type { SoundManifest } from '../../../src/arcade/audio/manifest';
 import { FLAT_LINE_AFTER_S, LINE_AFTER_PHRASE_S, LINE_DUCK_S, LINE_GAP_S, lineId, LINES, NARRATOR_SET, narrationFor, narrationIn } from '../../../src/arcade/audio/parts/voice';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { liveSection } from '../../../src/arcade/audio/adapter';
+import { liveSection, narrationSwitchedOn } from '../../../src/arcade/audio/adapter';
+import audioModule from '../../../src/arcade/audio/module';
 import { Progress } from '../../../src/arcade/core/Progress';
+import { Bus } from '../../../src/arcade/kernel/bus';
 import { APP, readManifest } from './_fakeaudio';
 import { makeRig, type Rig } from './_rig';
 
@@ -110,12 +112,100 @@ ok('narration is off in a new save, and the settings have no narrator in them', 
   ok('with no section in the document at all, what the sound was given is used', liveSection({ data: {} }, 'sound', kept.data) === kept.data && liveSection({ data: null }, 'sound', kept.data) === kept.data);
 }
 
-// ---- a saved level from an older sheet, zero included (the sound's side of it; no sheet needed)
+// ---- a saved level from an older sheet, zero included, as a save is READ (the sound's side of it; no sheet needed)
 {
   const kept = readSettings({ master: 1, music: 0.8, effects: 1, quieter: false, voiceOn: true, voice: 0.35, pteranodonVoice: false });
   ok('an old save\'s narration level is the level he is read at, whatever a sheet shows of it', kept.voice === 0.35 && busLevels(kept).voice === 0.35 && busLevels({ ...kept, voiceOn: false }).voice === 0);
   const zero = readSettings({ master: 1, music: 0.8, effects: 1, quieter: false, voiceOn: true, voice: 0, pteranodonVoice: false });
-  ok('FLAGGED FOR A DECISION, and held here as the build stands: a save with the narration level at ZERO and narration on has the narrator enabled and silent (the voice bus is at 0). Nothing here raises a saved level by itself', zero.voiceOn === true && zero.voice === 0 && busLevels(zero).voice === 0, zero);
+  ok('THE RAW LEGACY SAVE, read: a save with the narration level at ZERO and narration on has the narrator enabled and silent (the voice bus is at 0). Reading a save raises no level by itself (decided by Lekan, 2026-12-23: the level goes back only when the player switches narration on, which is checked next)', zero.voiceOn === true && zero.voice === 0 && busLevels(zero).voice === 0, zero);
+}
+
+// ---- the decision of 2026-12-23: switched from off to on with the saved level at zero, the level goes back to 1.
+// Through the module's own install (its listener is the first thing it sets up, before it looks for a browser), the
+// kernel's own bus and the game's own progress document; the settings are changed the way 07's sheet changes them:
+// written in place, saved, then `settings:change { area, key, value }` published (ui/sources.ts `changed`).
+{
+  ok('the rule: a level of zero becomes the default (1); any level above zero, and a save with no level, is left as it is', narrationLevelAtSwitchOn(0) === DEFAULT_SETTINGS.voice && DEFAULT_SETTINGS.voice === 1 && narrationLevelAtSwitchOn(-0.2) === 1 && [0.05, 0.35, 0.6, 1, undefined, null, '0', Number.NaN].every((v) => narrationLevelAtSwitchOn(v) === null));
+  const mem = new Map<string, string>();
+  let writes = 0;
+  const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { writes++; mem.set(k, v); } };
+  const LEGACY = { master: 0.4, music: 0.8, effects: 1, quieter: false, pteranodonVoice: false, voiceOn: false, voice: 0, narrator: 'george' };
+  const before = new Progress(store, () => new Date(2026, 11, 20, 9));
+  (before.data as unknown as { sections: Record<string, unknown> }).sections = { sound: { ...LEGACY } };
+  before.save();                                                          // the save an older build left
+  const asLeft = [...mem.values()][0];
+  const p = new Progress(store, () => new Date(2026, 11, 23, 9));          // the page loaded
+  const bus = new Bus();
+  audioModule.install({ bus } as never, { progress: p } as never);
+  writes = 0;
+  const sec = (): Record<string, unknown> => liveSection(p, 'sound', {});
+  const tell = (area: string, key: string, value: unknown): void => { p.save(); bus.emit('settings:change' as never, { area, key, value } as never); }; // 07's `changed`
+  ok('a save with the level at zero and narration off, LOADED: nothing is rewritten (no write to storage, the section as it was left)', writes === 0 && JSON.stringify(sec()) === JSON.stringify(LEGACY) && [...mem.values()][0] === asLeft, { writes, section: sec() });
+  sec().master = 0.5; tell('sound', 'master', 0.5);                       // another sound setting changed in the sheet
+  tell('sound', 'voiceOn', false);                                        // narration "switched off" (it is off)
+  tell('ui', 'voiceOn', true);                                            // someone else's setting of the same name
+  bus.emit('settings:change' as never, { area: 'sound', key: 'voiceOn', value: true } as never); // said to be on, while the save says off
+  ok('nothing but the switch puts the level back: another setting changed, narration switched off, another owner\'s setting, and an event the save does not agree with all leave it at zero', sec().voice === 0 && sec().voiceOn === false && writes === 3, { voice: sec().voice, writes });
+  writes = 0;
+  sec().voiceOn = true; tell('sound', 'voiceOn', true);                   // THE SWITCH, as 07's sheet makes it
+  const on = readSettings(sec());
+  const reloaded = readSettings(liveSection(new Progress(store, () => new Date(2026, 11, 24, 9)), 'sound', {}));
+  ok('NARRATION SWITCHED ON WITH THE SAVED LEVEL AT ZERO: the level is 1, in the document the sheet holds and in storage (there when the page is loaded again); every other setting is as it was, the master volume among them', sec().voice === 1 && on.voiceOn === true && busLevels(on).voice === 1 && on.master === 0.5 && on.music === 0.8 && sec().narrator === 'george' && reloaded.voiceOn === true && reloaded.voice === 1 && reloaded.master === 0.5 && writes === 2, { section: sec(), reloaded, writes });
+  const kept: unknown[] = [];
+  let extra = 0;
+  for (const level of [0.05, 0.35, 0.6, 1]) {
+    sec().voiceOn = false; sec().voice = level; tell('sound', 'voiceOn', false);
+    writes = 0;
+    sec().voiceOn = true; tell('sound', 'voiceOn', true);
+    kept.push(sec().voice); extra += writes - 1;                          // one write is the sheet's own
+  }
+  ok('A LEVEL ABOVE ZERO IS KEPT by the switch, however low, and the sound writes nothing for it', kept.join() === '0.05,0.35,0.6,1' && extra === 0, { kept, extra });
+  // a save with no level at all (07's sheet makes the section without one): it reads as the default, and nothing is written
+  delete sec().voice; sec().voiceOn = false; p.save(); writes = 0;
+  sec().voiceOn = true; tell('sound', 'voiceOn', true);
+  ok('a save with no narration level at all is read at the default and is given no key it did not have', !('voice' in sec()) && readSettings(sec()).voice === 1 && writes === 1);
+  // a save that ALREADY has narration on at zero: loaded, it is as it is (the raw legacy save above); off and on again brings him back
+  sec().voiceOn = true; sec().voice = 0; p.save();
+  const p2 = new Progress(store, () => new Date(2026, 11, 25, 9));
+  const bus2 = new Bus();
+  audioModule.install({ bus: bus2 } as never, { progress: p2 } as never);
+  const sec2 = (): Record<string, unknown> => liveSection(p2, 'sound', {});
+  const loadedOn = { ...readSettings(sec2()) };
+  sec2().voiceOn = false; p2.save(); bus2.emit('settings:change' as never, { area: 'sound', key: 'voiceOn', value: false } as never);
+  const offStill = sec2().voice;
+  sec2().voiceOn = true; p2.save(); bus2.emit('settings:change' as never, { area: 'sound', key: 'voiceOn', value: true } as never);
+  ok('a save that already has narration ON at zero is not touched by loading (enabled and silent, as it was left); the player switching it off and on again is the switch, and the level is then 1', loadedOn.voiceOn === true && loadedOn.voice === 0 && offStill === 0 && sec2().voice === 1 && readSettings(sec2()).voiceOn === true, { loaded: loadedOn, offStill, after: sec2() });
+  ok('a build with no progress document, and an event with nothing in it, are no fault', narrationSwitchedOn(null, { type: 'settings:change', data: { area: 'sound', key: 'voiceOn', value: true } }) === false && narrationSwitchedOn({ data: {}, save() {} }, { type: 'settings:change', data: null }) === false && narrationSwitchedOn({ data: { sections: {} }, save() {} }, { type: 'settings:change', data: { area: 'sound', key: 'voiceOn', value: true } }) === false);
+}
+
+// ---- and the level that came back is under the master volume and the mute, as every level is
+{
+  const doc = { sections: { sound: { master: 0.4, music: 0.8, effects: 1, quieter: false, pteranodonVoice: false, voiceOn: true, voice: 0 } as Record<string, unknown> } };
+  const r = await makeRig(readSettings({ ...doc.sections.sound, voiceOn: false }), 'all');
+  const voice = r.audio.core.bus.voice.gain as unknown as { value: number };
+  const master = r.audio.core.master.gain as unknown as { value: number };
+  r.audio.setMaster(1, false);
+  r.step(0.5);
+  const masterBefore = master.value;
+  const put = narrationSwitchedOn({ data: doc, save() {} }, { type: 'settings:change', data: { area: 'sound', key: 'voiceOn', value: true } });
+  r.audio.setSettings(readSettings(doc.sections.sound));                  // what the module does a moment later: the settings, from the save
+  r.step(0.5);
+  const line = spoken(r.emit('outing:start', { length: 'swim', seed: 1, date: '2026-12-23' }));
+  ok('after the level comes back the narrator is read at his own level (voice bus 1) UNDER THE MASTER VOLUME, which the switch has not moved (0.4 of the output, before and after)', put && line.join() === lineId('start') && voice.value === 1 && Math.abs(master.value - masterBefore) < 1e-9 && Math.abs(masterBefore - 0.4) < 1e-9 && readSettings(doc.sections.sound).master === 0.4, { voiceBus: voice.value, masterBefore, masterAfter: master.value });
+  r.audio.setMaster(1, true);
+  ok('and UNDER THE MUTE: muted, the output is at zero with narration on and the level back', master.value === 0 && voice.value === 1);
+  // switched on while muted: the level comes back in the save, and nothing is heard until the mute is lifted
+  const doc2 = { sections: { sound: { master: 1, music: 0.8, effects: 1, quieter: false, pteranodonVoice: false, voiceOn: true, voice: 0 } as Record<string, unknown> } };
+  const r2 = await makeRig(readSettings({ ...doc2.sections.sound, voiceOn: false }), 'all');
+  r2.audio.setMaster(1, true);
+  r2.step(0.5);
+  narrationSwitchedOn({ data: doc2, save() {} }, { type: 'settings:change', data: { area: 'sound', key: 'voiceOn', value: true } });
+  r2.audio.setSettings(readSettings(doc2.sections.sound));
+  r2.step(0.5);
+  const m2 = r2.audio.core.master.gain as unknown as { value: number };
+  const whileMuted = m2.value;
+  r2.audio.setMaster(1, false);
+  ok('switched on WHILE MUTED: the level is back in the save, the output stays at zero, and lifting the mute is what lets him be heard', doc2.sections.sound.voice === 1 && whileMuted === 0 && m2.value > 0, { whileMuted, after: m2.value });
 }
 
 // ---- with prompt 07's sheet, in a tree that has it (a merge of game/07-glass: this branch does not)
@@ -135,21 +225,44 @@ ok('narration is off in a new save, and the settings have no narrator in them', 
     const sound = (): Ctl[] => gear.gearSections(host).find((x) => x.id === 'sound')!.controls;
     const ctl = (id: string): Ctl | undefined => sound().find((c) => c.id === id);
     const forNarration = (): string[] => sound().filter((c) => ['voiceOn', 'voice', 'narrator'].includes(c.id) || /narrat/i.test(c.label ?? '')).map((c) => c.id);
+    // The sheet's `changed` as 07's own ui/sources.ts has it (save, then `settings:change` on the kernel's bus): the
+    // gallery's fixture has it empty, and sources.ts itself cannot be loaded outside a browser build. That 07's file
+    // still does exactly this is read from its text below; the same behaviour in the page, with nothing stood in
+    // for, is make/harness/narration-sheet.mjs.
+    const mem = new Map<string, string>();
+    let writes = 0;
+    const p = new Progress({ getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { writes++; mem.set(k, v); } }, () => new Date(2026, 11, 23, 9));
+    (p.data as unknown as { sections: Record<string, unknown> }).sections = { sound: snd }; // the document holds the object the sheet holds, as sectionOrMake leaves it
+    const bus = new Bus();
+    audioModule.install({ bus } as never, { progress: p } as never);
+    (host as { changed: unknown }).changed = (area: string, key: string, value: unknown): void => { p.save(); bus.emit('settings:change' as never, { area, key, value } as never); };
+    const srcOf = (f: string): string => readFileSync(join(SRC_ARCADE, 'ui', f), 'utf8');
+    const changedIn07 = /changed\(area: string, key: string, value: unknown\): void \{\s*this\.save\(\);\s*this\.k\.bus\.emit\('settings:change', \{ area, key, value \}\);\s*\}/.test(srcOf('sources.ts'));
+    const switchIn07 = /id: 'voiceOn'[^\n]*set: \(v\) => \{ snd\.voiceOn = v; s\.changed\('sound', 'voiceOn', v\); \}/.test(srcOf(join('logic', 'gear.ts')));
+    ok('THE CONTRACT WITH 07, read from 07\'s own files: its Narration switch writes `voiceOn` in place and calls `changed(\'sound\', \'voiceOn\', v)`, and `changed` saves and then publishes `settings:change { area, key, value }`. The sound\'s rule hangs on exactly that. If this fails, 07\'s switch has changed and the rule must be looked at again with 07', changedIn07 && switchIn07, { changedIn07, switchIn07 });
     snd.voice = 0.6; // a level an older sheet saved
     const asSaved = JSON.stringify(snd);
     for (const c of sound()) c.get(); // the sheet opened: every control built and read
-    ok('07\'s sheet, opened and read: nothing in the saved sound section is rewritten, and no narrator is written into it', JSON.stringify(snd) === asSaved && !('narrator' in snd), { before: asSaved, after: JSON.stringify(snd) });
+    ok('07\'s sheet, opened and read: nothing in the saved sound section is rewritten, nothing is written to storage, and no narrator is written into it', JSON.stringify(snd) === asSaved && !('narrator' in snd) && writes === 0, { before: asSaved, after: JSON.stringify(snd), writes });
     const shownOff = forNarration();
     ctl('voiceOn')!.set(true);
     const on = readSettings(snd), shownOn = forNarration();
     ctl('voiceOn')!.set(false);
     const off = readSettings(snd);
-    ok('07\'s sheet: the Narration switch alone turns narration on and off, in the keys the sound reads; the level an older sheet saved is left as it was and is the level he is read at', on.voiceOn === true && off.voiceOn === false && on.voice === 0.6 && off.voice === 0.6 && snd.voice === 0.6 && busLevels(on).voice === 0.6 && busLevels(off).voice === 0, { on, off });
-    ok('07\'s sheet shows ONE control for narration, the switch, with narration off and with it on (Lekan, 2026-12-23: "Only Narration On/Off may be visible"). If this fails, the control named here is 07\'s to take out: nothing in the sound depends on it', shownOff.join() === 'voiceOn' && shownOn.join() === 'voiceOn', { narrationOff: shownOff, narrationOn: shownOn });
-    snd.voice = 0; // a level an older sheet saved at the bottom of its slider
+    ok('07\'s sheet: the Narration switch alone turns narration on and off, in the keys the sound reads; the level an older sheet saved (above zero) is left as it was and is the level he is read at', on.voiceOn === true && off.voiceOn === false && on.voice === 0.6 && off.voice === 0.6 && snd.voice === 0.6 && busLevels(on).voice === 0.6 && busLevels(off).voice === 0, { on, off });
+    ok('07\'s sheet shows ONE control for narration, the switch, with narration off and with it on (Lekan, 2026-12-23: "The only narration control visible to players is Narration On/Off"). If this fails, the control named here is 07\'s to take out: nothing in the sound depends on it', shownOff.join() === 'voiceOn' && shownOn.join() === 'voiceOn', { narrationOff: shownOff, narrationOn: shownOn });
+    snd.voice = 0; // a level an older sheet saved at the bottom of its slider; narration is off
+    p.save(); writes = 0;
+    const zeroSaved = JSON.stringify(snd);
+    for (const c of sound()) c.get(); // the sheet opened on that save
+    const openedOnZero = JSON.stringify(snd) === zeroSaved && writes === 0;
     ctl('voiceOn')!.set(true);
     const zero = readSettings(snd);
-    ok('FLAGGED FOR A DECISION, with 07\'s sheet: on a save whose narration level is zero the switch turns narration on, leaves the level at zero, and the narrator is enabled and silent; a sheet that shows only the switch gives the player no way to hear him', zero.voiceOn === true && snd.voice === 0 && busLevels(zero).voice === 0, { saved: { voiceOn: snd.voiceOn, voice: snd.voice }, voiceBus: busLevels(zero).voice });
+    const inStorage = readSettings(liveSection(new Progress({ getItem: (k: string) => mem.get(k) ?? null, setItem: () => {} }, () => new Date(2026, 11, 24, 9)), 'sound', {}));
+    ok('THE AGREED BEHAVIOUR, with 07\'s sheet (Lekan, 2026-12-23): on a save whose narration level is zero, opening the sheet rewrites nothing; the Narration switch turned on puts the level back to 1, in the object the sheet holds and in storage, and the narrator is heard (voice bus 1). The switch is 07\'s; the level is put back by the sound on the switch\'s own `settings:change`', openedOnZero && zero.voiceOn === true && snd.voice === 1 && busLevels(zero).voice === 1 && inStorage.voiceOn === true && inStorage.voice === 1, { openedOnZero, saved: { voiceOn: snd.voiceOn, voice: snd.voice }, voiceBus: busLevels(zero).voice, inStorage: { voiceOn: inStorage.voiceOn, voice: inStorage.voice } });
+    ctl('voiceOn')!.set(false);
+    ctl('voiceOn')!.set(true);
+    ok('and switched off and on again after that, the level stays where it is (1): the rule has nothing more to do', snd.voice === 1 && readSettings(snd).voiceOn === true);
   } else ok('prompt 07\'s sheet is not in this tree (this branch is cut from the Keel tag): the checks with its own controls run in a merge with game/07-glass', true);
 }
 

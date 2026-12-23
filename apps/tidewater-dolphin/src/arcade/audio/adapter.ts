@@ -7,6 +7,7 @@
 // kernel's Craft, and tested with a craft that answers the way the real ones do.
 import type { Craft, Vec3Like } from '../kernel/craft';
 import type { CraftNow } from './driver';
+import { narrationLevelAtSwitchOn } from './mix';
 
 /** what of a craft the sound reads: all of it read-only */
 export type CraftRead = Pick<Craft, 'id' | 'kind' | 'pose' | 'velocity' | 'telemetry'>;
@@ -42,4 +43,36 @@ export function liveSection(progress: { data: unknown }, name: string, fallback:
   const all = (progress.data as { sections?: Record<string, unknown> } | null)?.sections;
   const s = all ? all[name] : null;
   return s && typeof s === 'object' ? (s as Record<string, unknown>) : fallback;
+}
+
+/**
+ * A save with the narration level at ZERO, at the moment the player switches narration on (Lekan, 2026-12-23).
+ *
+ * 07 owns the switch. Its sheet writes `voiceOn` into the sound section in place, saves, and publishes
+ * `settings:change { area: 'sound', key: 'voiceOn', value }` (ui/sources.ts `changed`, called by the Narration
+ * switch in ui/logic/gear.ts). That event with `value: true`, with the document agreeing that narration is on, is
+ * the player deliberately switching narration on, and it is the ONLY thing this answers: not a save being loaded,
+ * not the sheet being opened, not any other setting, not narration being switched off, not the ?soundVoice flag.
+ * Then, if the saved level is zero, it is put back to the default (mix.ts narrationLevelAtSwitchOn) in the section
+ * that is in the document (the object the sheet itself holds: never through progress.section(), which would put a
+ * new object there and cut the sheet off from its own), and the document is saved. A level above zero is left as
+ * it is and nothing is written. Returns true when a level was put back.
+ *
+ * If 07's switch one day puts the level back itself (it may: the same helper, before it calls `changed`), this
+ * finds a level above zero and does nothing.
+ */
+export function narrationSwitchedOn(progress: { data: unknown; save(): void } | null | undefined, ev: { type: string; data: unknown }): boolean {
+  if (ev.type !== 'settings:change' || !progress) return false;
+  const d = ev.data as { area?: unknown; key?: unknown; value?: unknown } | null;
+  if (!d || d.area !== 'sound' || d.key !== 'voiceOn' || d.value !== true) return false;
+  const all = (progress.data as { sections?: Record<string, unknown> } | null)?.sections;
+  const s = all ? all.sound : null;
+  if (!s || typeof s !== 'object') return false;
+  const sound = s as Record<string, unknown>;
+  if (sound.voiceOn !== true) return false;
+  const level = narrationLevelAtSwitchOn(sound.voice);
+  if (level === null) return false;
+  sound.voice = level;
+  progress.save();
+  return true;
 }

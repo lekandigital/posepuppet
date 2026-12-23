@@ -213,6 +213,7 @@ export const SILENT: Record<string, string> = {
   'craft:refuse': 'Being refused is said in the prompt; a sound would scold.',
   'fly:lap:start': 'Crossing the line starts a clock the interface shows.',
   'deep:layer': 'Going into the deep layer and coming out of it (prompt 19) is heard as depth itself: the weight of water follows the listener\'s depth continuously, and a signal at one depth would be a step in it.',
+  'settings:change': 'The interface saying a setting was changed (prompt 07). The sound reads its settings from the save itself, every quarter second, so it needs no telling; the one thing done on this event is a rule about the save and not a sound (a narration level of zero put back to the default when narration is switched on: adapter.ts narrationSwitchedOn, called by module.ts).',
   'audio:tape': 'The sound\'s own record of what it was told, published only under ?soundProbe for the harness to keep.',
   'audio:probe': 'The sound\'s own measurements, published only under ?soundProbe for the harness to keep.',
 };

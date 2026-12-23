@@ -20,7 +20,7 @@
 import { defineModule } from '../kernel';
 import type { Envelope } from '../kernel/bus';
 import type { Arcade } from '../index';
-import { craftNow, liveSection, scratchVector, type CraftRead } from './adapter';
+import { craftNow, liveSection, narrationSwitchedOn, scratchVector, type CraftRead } from './adapter';
 import { ArcadeAudio, type AudioWorld, type CraftNow } from './driver';
 import { Bank } from './graph/core';
 import { OnsetProbe } from './graph/onset';
@@ -59,6 +59,13 @@ export default defineModule({
   order: 90, // after every owner whose state blocks and craft it reads
   install(k, a) {
     const arcade = a as Arcade;
+    // A rule about the SAVE, not a sound, so it holds whatever the audio is doing (before the first click, with
+    // ?noAudio, in a browser with no audio at all): when the player switches narration on in the settings sheet and
+    // the saved narration level is zero, the level is put back to the default (Lekan, 2026-12-23: adapter.ts
+    // narrationSwitchedOn). The sound itself hears the new level the way it hears every setting: from the document,
+    // within a quarter of a second (settings() below).
+    let levelsRestored = 0;
+    k.bus.onAny((ev) => { if (narrationSwitchedOn(arcade.progress, ev)) levelsRestored++; });
     if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return;
     const probing = k.flags.has('soundProbe');
     const silent = k.sound.disabled; // ?noAudio
@@ -280,7 +287,8 @@ export default defineModule({
       // this build can speak (`narrators` has one entry or none) and whether narration is on: parts/voice.ts narrationFor
       // `muted`: the game's own mute (Tidewater's M key, or 07's Sound switch through the seam) as the sound last saw it
       // (asked for by 09: with it an automated check can see mute take hold)
-      state: (): Record<string, unknown> => (audio ? { ...audio.state(), narrators: api.narrators(), narration: narrationFor(manifest, settings()), muted: !!(app.audio && app.audio.muted) || seamMuted, phase, faults, ...(faults ? { fault: faultWhy } : {}), own, silent, device: onset ? onset.deviceMs() : null, sampleRate: audio.core.ctx.sampleRate } : { phase, why, silent, narrators: api.narrators(), narration: narrationFor(manifest, settings()) }),
+      // `levelsRestored`: how many times this page put a narration level of zero back to the default at the switch
+      state: (): Record<string, unknown> => (audio ? { ...audio.state(), narrators: api.narrators(), narration: narrationFor(manifest, settings()), levelsRestored, muted: !!(app.audio && app.audio.muted) || seamMuted, phase, faults, ...(faults ? { fault: faultWhy } : {}), own, silent, device: onset ? onset.deviceMs() : null, sampleRate: audio.core.ctx.sampleRate } : { phase, why, silent, narrators: api.narrators(), narration: narrationFor(manifest, settings()), levelsRestored }),
     };
     (arcade as unknown as Record<string, unknown>).audio = api;
     k.registry.state.add('audio', api.state);
