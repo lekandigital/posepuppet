@@ -285,6 +285,12 @@ export const DEEP_SIM = {
   PUSH_MAX_M: 0.15,          // the push-outs may move the body this far in a step and no further (its own travel at the burst is 0.075, the skin 0.05)
   BACK_EASE_M: 0.015,        // m a step a pinched body backs off, the way it came in, while the player steers (1.8 m/s: it is seen to back off)
   BACK_CLEAR_M: 0.15,        // … and until every part of it has this much water round it (it is out of the gap, touching nothing)
+  BACK_FREE_TURN: 1.0,       // rad … or, sooner, until it is out of the pinch and the turn the player orders can be made from where it
+                             // is: this much of it, with the swim that goes with it (0.9 m), pushed from one side at the most
+                             // (0.7 to 1.4 rad measured alike; under 0.7 it is let go a little early at the ruined wall's corner)
+  BACK_FREE_PARTS: 12,       // … tried in this many parts (a twelfth of that turn moves no part of the body 0.2 m; 6 to 24 measured alike)
+  BACK_FREE_FACING: -0.3,    // … two ways out of stone whose dot product is under this face each other: the body is between two things
+  BACK_MORE_M: 0.5,          // a body let go so and pinched again before it was clear of stone is backed this much further the next time
   BACK_OFF_SPEED: 2.0,       // m/s: the swim it is left with while it backs off (it does not lunge back in)
   BACK_TURN: 3.0,            // rad/s at most: backing off, the body is turned toward the way it pointed on the way in
                              // where the way it points now does not fit the way back. Turned, never snapped round
@@ -322,6 +328,11 @@ export interface DeepState {
   /** seconds in a pinch without getting anywhere (0: not wedged); metres still to back out along the path; times it has backed out */
   /** steps on which a pinched body backed off (the way it came in) because the player was steering; the times it began to; whether the last step was one */
   backOffs: number; wedgeBacks: number; backing: boolean;
+  /** a back-off was ended where the turn the player ordered could be made (not waiting for clear water), and the body has not
+   *  been clear of stone since: the next one has to go further back before it is ended that way; how often one was */
+  freed: boolean; freedBacks: number;
+  /** metres backed in this back-off; metres it has to back before it may be let go that way; metres backed in the last one that was */
+  backedM: number; needM: number; lastBackedM: number;
   /** the path swum lately, clear of any pinch: x, y, z, yaw, pitch, roll per pose, oldest first; how many are held */
   path: Float64Array; pathN: number;
   /** leaps that came down in water too shallow to swim in and were brought back to the last water they flew over */
@@ -458,6 +469,7 @@ export class SwimSim {
   private readonly bodyP = new Float64Array(DEEP_SIM.BODY.length * 3);
   /** the ways out of every sphere that is touching stone this step (x, y, z each), for the anti-wedge */
   private readonly touchN = new Float64Array(DEEP_SIM.BODY.length * 3);
+  private readonly fitW = new Float64Array(16 * 3);  // (turnFits: the ways the body was pushed)
   private readonly pushRes = { solidLeast: 0, groundLeast: 0, stone: false, bed: false, worst: 0 };
   private touchCount = 0;
   private readonly tmpN = { x: 0, y: 0, z: 0 };
@@ -513,7 +525,7 @@ export class SwimSim {
     return {
       world, on: false, relax: 0, lostS: 0, downS: 0, touching: false,
       touches: 0, pushes: 0, bedPushes: 0, worstPenM: 0, backOuts: 0, holds: 0, easedOut: 0, landedBack: 0,
-      backOffs: 0, wedgeBacks: 0, backing: false, path: new Float64Array(DEEP_SIM.PATH_POSES * 6), pathN: 0,
+      backOffs: 0, wedgeBacks: 0, backing: false, freed: false, freedBacks: 0, backedM: 0, needM: 0, lastBackedM: 0, path: new Float64Array(DEEP_SIM.PATH_POSES * 6), pathN: 0,
       last: { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, sphere: -1, t: -1 },
       solidClearM: Infinity, groundClearM: Infinity, roofRefused: 0,
     };
@@ -699,6 +711,72 @@ export class SwimSim {
   }
 
   /**
+   * Whether the turn the player is ordering can be made from where the body is, AS A DOLPHIN MAKES IT: swimming on.
+   * It is turned BACK_FREE_TURN further the way the order turns it (its heading by the roll ordered, with the bank
+   * that order leads to; with no roll ordered, its nose by the pitch ordered) while it swims as far as that much turn
+   * takes at the speed a back-off leaves it, in BACK_FREE_PARTS parts. After each part it is moved out of whatever
+   * stone or sand that part put it into, as on any step. The turn FITS as long as everything that has to push it
+   * pushes it from one side: a wall beside it, the bed under it, the two walls of a corner. Pushed from two sides
+   * that face each other (the jambs of a door, a slot's walls, stone over the bed), or left nearer stone than a
+   * pinch is, it is between two things and the turn does not fit there. The body is left as it was.
+   *
+   * (A pitch held WITH a turn is left out: a nose held down on the bed or up under a roof is against one thing.)
+   *
+   * Tried on 2026-12-23 and not kept, each measured at the ruined wall's inside corner in Moanara (8.07 s to get
+   * away as it was), at a slot at the end of a wall the body had swum along (_pocket.ts: backed 5.6 m past the
+   * slot's mouth as it was) and in the sweep:
+   *   - turned where it is, touching NOTHING: beside the one wall it has just backed along it never fits (its tail
+   *     swings into that wall), so the slot is as it was; and at the corner it turned on which pitch key was down
+   *     at that instant (4.33 s with the nose ordered up, 10.13 s without);
+   *   - turned where it is, one wall allowed to push it: it fits while the nose is still in the doorway (a turn in
+   *     place meets one jamb only), it is let go, swims back into the jamb, and the long back-off follows: 7.0 to 7.9 s;
+   *   - swimming on as here, but judged by whether the push-outs left it in a pinch, not by which sides pushed: the
+   *     answer turned on how finely the turn was cut (8.07 s in three parts, 4.33 s in twenty-four, 6.73 s in
+   *     thirty-two). By the sides that push, it is the same from six parts to twenty-four and from 0.7 to 1.4 rad.
+   */
+  private turnFits(orderRoll: number, orderPitch: number): boolean {
+    const deep = this.deep!, s = this.state, D = DEEP_SIM, B = D.BODY, n = this.tmpN, N = D.BACK_FREE_PARTS, arc = D.BACK_FREE_TURN;
+    const r = Math.abs(orderRoll) > D.STEER_MIN * 0.5 ? clamp(orderRoll, -1, 1) : 0;
+    const p = Math.abs(orderPitch) > D.STEER_MIN * 0.5 ? Math.sign(orderPitch) : 0;
+    if (r === 0 && p === 0) return false;
+    const x = s.x, y = s.y, z = s.z, yaw = s.yaw, pitch = s.pitch, roll = s.roll;
+    const bank = Math.sign(r) * (SIM.BANK_AUTO_MAX * Math.abs(r) + (SIM.ROLL_MAX - SIM.BANK_AUTO_MAX) * r * r);
+    // how far it swims while it turns that much: by the heading at the rate its bank turns it, by the nose at the pitch's
+    const v = D.BACK_OFF_SPEED;
+    const authority = SIM.TURN_AUTHORITY_LOW + (SIM.TURN_AUTHORITY_CRUISE - SIM.TURN_AUTHORITY_LOW) * clamp(v / SIM.MAX_SPEED, 0, 1);
+    const swum = v * arc / (r !== 0 ? Math.abs(bank) * authority : SIM.PITCH_RATE);
+    const W = this.fitW; // the ways the body has been pushed so far
+    let wn = 0, fits = true;
+    for (let k = 1; k <= N && fits; k++) {
+      if (r !== 0) { s.yaw = yaw + Math.sign(r) * arc * k / N; s.roll = roll + (bank - roll) * Math.min(1, 3 * k / N); }
+      else s.pitch = clamp(pitch + p * arc * k / N, -SIM.PITCH_MAX, SIM.PITCH_MAX);
+      const cp = Math.cos(s.pitch);
+      s.x += Math.sin(s.yaw) * cp * swum / N; s.y = Math.min(s.y - Math.sin(s.pitch) * swum / N, SIM.SURFACE_Y); s.z += Math.cos(s.yaw) * cp * swum / N;
+      for (let it = 0; it <= D.PUSH_ITERS && fits; it++) {
+        const P = this.placeBody();
+        let pen = 0, nx = 0, ny = 0, nz = 0, least = Infinity;
+        for (let i = 0; i < B.length; i++) {
+          const rad = B[i]![2], px = P[i * 3]!, py = P[i * 3 + 1]!, pz = P[i * 3 + 2]!;
+          const d = deep.world.solid(px, py, pz, n);
+          if (d - rad < least) least = d - rad;
+          if (rad + D.SKIN - d > pen) { pen = rad + D.SKIN - d; nx = n.x; ny = n.y; nz = n.z; }
+          const g = py - deep.world.groundAt(px, pz) - rad;
+          if (g - D.GROUND_SKIN + D.SKIN < least) least = g - D.GROUND_SKIN + D.SKIN;
+          if (D.GROUND_SKIN - g > pen) { pen = D.GROUND_SKIN - g; nx = 0; ny = 1; nz = 0; }
+        }
+        if (pen <= 1e-4) break;
+        if (it === D.PUSH_ITERS) { if (least < D.SKIN - 0.02) fits = false; break; }
+        // from a side that faces one it has been pushed from already: between two things
+        for (let q = 0; q < wn && fits; q++) if (W[q * 3]! * nx + W[q * 3 + 1]! * ny + W[q * 3 + 2]! * nz < D.BACK_FREE_FACING) fits = false;
+        if (wn < 16) { W[wn * 3] = nx; W[wn * 3 + 1] = ny; W[wn * 3 + 2] = nz; wn++; }
+        s.x += nx * pen; s.y += ny * pen; s.z += nz * pen;
+      }
+    }
+    s.x = x; s.y = y; s.z = z; s.yaw = yaw; s.pitch = pitch; s.roll = roll;
+    return fits;
+  }
+
+  /**
    * After the step has moved the body: no sphere is left inside stone or the bed (pushOut).
    *
    * A PINCH is where the push-outs cannot do that: stone on two sides (or stone and the bed), the ways out
@@ -708,11 +786,13 @@ export class SwimSim {
    *
    *   steering (a turn or a pitch ordered)   it BACKS OFF the way it came in, BACK_EASE_M a step (along the
    *                                          path it swam, remembered from steps that ended clear; else
-   *                                          straight back along its own length), for as long as the
-   *                                          steering cannot be made where it is; and whatever of the turn
-   *                                          can be made where it now is, is made (the bank first). So a
-   *                                          player who turns away from a gap the body does not fit comes
-   *                                          back out of it turning, and swims round;
+   *                                          straight back along its own length), until it is out of the
+   *                                          pinch and the turn ordered can be made from where it is
+   *                                          (turnFits), or it is in clear water (BACK_CLEAR_M);
+   *                                          and whatever of the turn can be made where it now is, is
+   *                                          made (the bank first). So a player who turns away from a gap
+   *                                          the body does not fit comes back out of it turning, and
+   *                                          swims round;
    *   not steering (the swim held, or nothing) it stays where it is, as it does pressed against any stone.
    *
    * History, because each of these was tried and each failed in play:
@@ -724,8 +804,12 @@ export class SwimSim {
    *               in again: in the page a standing body went into and out of an opening of the carved head sixty
    *               times in two minutes (test/arcade/underwater/_headhook.ts makes that meeting again from the
    *               page's own frame). Nothing now moves the body back but the player's own steering.
+   *   2026-12-22  backed off while the player steered UNTIL IT HAD 0.15 m OF WATER ALL ROUND. In a pocket that has none
+   *               (the ruined wall's inside corner in Moanara) the back-off ran the whole of the remembered path,
+   *               the swim thrown away on every step: 8.07 s to get away, 467 steps not made
+   *               (test/arcade/underwater/_glancetrace2.ts). It now ends where the turn ordered can be made.
    */
-  private clearSolids(x0 = NaN, y0 = NaN, z0 = NaN, yaw0 = 0, pitch0 = 0, roll0 = 0, steering = false): void {
+  private clearSolids(x0 = NaN, y0 = NaN, z0 = NaN, yaw0 = 0, pitch0 = 0, roll0 = 0, steering = false, orderRoll = 0, orderPitch = 0): void {
     const deep = this.deep!, s = this.state, D = DEEP_SIM, R = this.pushRes;
     const PINCH = D.SKIN - 0.02;
     const started = x0 === x0; // (a call with no start: a landing, a launch: there is no step to take back)
@@ -743,8 +827,9 @@ export class SwimSim {
     const byStone = stone || solidLeast < D.SKIN + D.TOUCH;
     const shoved = started && byStone && Math.hypot(s.x - xa, s.y - ya, s.z - za) > D.PUSH_MAX_M;
     const pinchedStep = started && (solidLeast < PINCH || (groundLeast < D.GROUND_PINCH && byStone) || shoved);
-    // (a back-off once begun goes on, step after step, while the player steers and until the body is in clear water:
-    // the swim held would otherwise put back each step what the back-off took, and the body would shiver where it was)
+    // (a back-off once begun goes on, step after step, while the player steers, until the turn ordered can be made
+    // where the body is or it is in clear water (the end of this function): the swim held would otherwise put back each
+    // step what the back-off took, and the body would shiver where it was)
     const going = started && deep.backing && steering;
     let backedOff = false, aligned = false, here = Infinity;
     if (pinchedStep || going) {
@@ -866,7 +951,21 @@ export class SwimSim {
           deep.pathN++;
         }
       }
-      deep.backing = backedOff && here < D.BACK_CLEAR_M;
+      // ---- whether the back-off goes on. Until the body is in clear water (BACK_CLEAR_M all round), as before; and,
+      // since 2026-12-23, no longer than until it is out of the pinch AND the turn the player orders can be made from
+      // where it now is (turnFits). (Waiting for clear water alone, a body pinched at the door of a pocket that has
+      // none (the inside corner of the ruined wall in Moanara: leg, leg and a ridge) was backed along the whole of
+      // its remembered path, which there hugs the wall it had been pressed against: 351 steps, 2.9 s, with its swim
+      // thrown away on every one and its turn taken back toward the way it had come. 8.07 s to get away.)
+      // A body let go that way and pinched again before it has been clear of stone could not in fact make its turn
+      // from there: the back-off that follows goes BACK_MORE_M further than the last before it may be let go so
+      // again, and the one after that further still. (Let go at the same place every time it hovers at the gap, let
+      // go and pinched again 227 times in ten seconds: the sweep, Moanara, Full, leg A's north face at 60 degrees on
+      // the burst, with a hand that changes its mind.)
+      let keep = backedOff && here < D.BACK_CLEAR_M;
+      if (backedOff) { if (!deep.backing) { deep.backedM = 0; deep.needM = deep.freed ? deep.lastBackedM + D.BACK_MORE_M : 0; } deep.backedM += D.BACK_EASE_M; }
+      if (keep && deep.backedM >= deep.needM && here >= PINCH - 1e-4 && this.turnFits(orderRoll, orderPitch)) { keep = false; deep.freed = true; deep.freedBacks++; deep.lastBackedM = deep.backedM; }
+      deep.backing = keep;
     }
     {
       // the water under the body is read for where it IS (after a hold, a back-off, an ease or the way back, the
@@ -878,6 +977,7 @@ export class SwimSim {
     }
     deep.solidClearM = solidLeast;
     deep.groundClearM = groundLeast;
+    if (solidLeast >= D.BACK_CLEAR_M) { deep.freed = false; deep.lastBackedM = 0; }
     if (stone) { deep.pushes++; if (worst > deep.worstPenM) deep.worstPenM = worst; }
     if (bed) deep.bedPushes++;
     if ((stone || bed) && s.y > SIM.SURFACE_Y) s.y = SIM.SURFACE_Y;
@@ -1569,7 +1669,7 @@ export class SwimSim {
     s.z = nz2;
     // (steering: the player is ordering a turn or a pitch; a body that has lost its player is not. Once it is backing
     // off, half as much keeps it going: an order that hovers at the threshold does not start and stop it)
-    if (deep) this.clearSolids(px0, py0, pz0, yaw0, pitch0, roll0, !intent.autopilot && Math.max(Math.abs(intent.roll), Math.abs(intent.pitch)) > DEEP_SIM.STEER_MIN * (deep.backing ? 0.5 : 1)); // no part of the body is left in stone or in the bed
+    if (deep) this.clearSolids(px0, py0, pz0, yaw0, pitch0, roll0, !intent.autopilot && Math.max(Math.abs(intent.roll), Math.abs(intent.pitch)) > DEEP_SIM.STEER_MIN * (deep.backing ? 0.5 : 1), intent.roll, intent.pitch); // no part of the body is left in stone or in the bed
     this.lastDispSpeed = Math.hypot(s.x - px0, s.y - py0, s.z - pz0) / dt;
   }
 

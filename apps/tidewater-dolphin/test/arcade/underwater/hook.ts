@@ -20,6 +20,7 @@ import { makeStage } from './_play';
 import { box, setOf, rig } from './_shapes';
 import { hookRun, PAGE_FRAMES } from './_headhook';
 import { tourAt } from './_tourfps';
+import { floorSlot } from './_floorslot';
 import { SIM, DEEP_SIM, type AssistMode } from '../../../src/dolphin/sim';
 
 const r2 = (v: number): number => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 99);
@@ -107,6 +108,15 @@ for (const assist of ['full', 'standard', 'expert'] as AssistMode[]) {
     let a = -1;
     for (let t = 0; t < 12 && a < 0; t += 0.25) { drive(R, 0.25, () => ({ swim: 1, roll: 1 }), W); if (!d.touching && s.z < 8 && Math.hypot(s.x, s.z - 10) > 3) a = t + 0.25; }
     ok(`${who} ASSIST, a dead-end passage a metre wide: the dolphin swims in to its end, cannot turn there, and with a turn held backs the whole way out the way it came and is away`, inZ > 11.5 && a > 0 && W.minStone >= 0.02 && W.jump <= 0.05, { deepestInZ: r2(inZ), thePassageRunsFromZ: '10 to 13.5', awayAfterS: a, stepsBackedOff: d.backOffs, leastWaterM: r2(W.minStone), longestStillS: r2(W.stillMax) });
+  }
+  // ---- the same passage over a STONE FLOOR a tenth of a metre under the belly, all the way in and all the way back: there
+  // is never 0.15 m of water on every side of the body. Until 2026-12-23 a back-off waited for exactly that, so it ran on
+  // past the passage's mouth along the whole of the remembered path (to z 6.7 to 7.0: 350 to 390 steps with the swim
+  // thrown away). It ends where the body is out of the pinch and the turn the player holds can be made: at the mouth.
+  // (The place this was found: the inside corner of the ruined wall in Moanara, 8.07 s to get away: glance.ts there.)
+  for (const hand of [1, -1]) {
+    const f = floorSlot(assist, hand);
+    ok(`${who} ASSIST, a dead-end passage a metre wide over a stone floor (stone within 0.15 m of the body the whole way back), the turn held to the ${hand > 0 ? 'right' : 'left'}: it is backed out of the passage and LET GO THERE, where its turn can be made; it is not backed on along the floor`, f.awayS > 0 && f.backedToZ >= 8.6 && f.freed >= 1 && f.began === 1 && f.mostWaterToStoneOnTheWayBackM < DEEP_SIM.BACK_CLEAR_M && f.least >= 0.02 && f.jump <= 0.05, { deepestInZ: f.inZ, thePassageRunsFromZ: '10 to 13.5', backedOffFromZ: f.backedFromZ, letGoAtZ: f.backedToZ, beforeThisDayAtZ: '6.7 to 7.0', stepsNotMade: f.held, beforeThisDay: '351 to 394', mostWaterToStoneOnTheWayBackM: f.mostWaterToStoneOnTheWayBackM, awayAfterS: f.awayS, leastWaterM: f.least });
   }
 }
 // the push-outs' limit, said once

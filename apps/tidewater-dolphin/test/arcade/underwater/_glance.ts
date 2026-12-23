@@ -26,7 +26,7 @@ export const WALL = {
   half: 0.13, // half the wall's thickness
 };
 export type Face = 'A-north' | 'A-south' | 'B-west' | 'B-east';
-export interface Case { face: Face; dir: 1 | -1; angle: number; speed: 'slow' | 'cruise' | 'fast'; hand: 'hold' | 'steer' | 'none'; assist: AssistMode; at?: number; pressS?: number }
+export interface Case { face: Face; dir: 1 | -1; angle: number; speed: 'slow' | 'cruise' | 'fast'; hand: 'hold' | 'steer' | 'none'; assist: AssistMode; at?: number; pressS?: number; /** called after every step (a trace: _casetrace.ts) */ watch?: (sim: SwimSim, t: number, phase: string, roll: number) => void }
 export interface Result {
   c: Case; label: string;
   /** the approach that was open to this case (m of clear water behind the contact point); a case with none is not run */
@@ -165,6 +165,7 @@ export function runCase(st: Stage, c: Case): Result {
     const touchesB = deep.touches, wasTouching = deep.touching, pushesB = deep.pushes;
     sim.step({ ...NEUTRAL_INTENT, ...base, roll, ...(phase === 'away' ? { swim: 1, burst: false } : {}) });
     t += SIM.DT;
+    if (c.watch) c.watch(sim, t, phase, roll);
     // ---- measured against the stone itself
     const stone = deep.solidClearM;
     if (stone < R.minSphereM) R.minSphereM = stone;
