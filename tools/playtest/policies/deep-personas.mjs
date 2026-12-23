@@ -538,7 +538,11 @@ const EYE = (s, t, mem) => {
     const n = { x: 0, y: 0, z: 0 }, r3 = (v) => Math.round(v * 1000) / 1000;
     const tick = () => {
       try {
-        const app = W.__app, U = app && app.arcade && app.arcade.underwater, cam = app && app.camera, q = P.s;
+        const app = W.__app, U = app && app.arcade && app.arcade.underwater, cam = app && app.camera, q0 = P.s;
+        // (where the dolphin IS this frame: the game's own simulation. The diver's last look at it is up to a look old,
+        // and a dolphin swimming away from its camera was then read as nearer the eye than it was: found 2026-12-23)
+        const ds = app && app.dolphin && app.dolphin.sim && app.dolphin.sim.state;
+        const q = q0 && ds && typeof ds.x === 'number' ? Object.assign({}, q0, { x: ds.x, y: ds.y, z: ds.z, yaw: ds.yaw, swim: ds.phase !== 'air' }) : q0;
         if (U && U.world && U.camera && cam && cam.position && cam.matrixWorld && q && q.deep) {
           const p = cam.position, e = cam.matrixWorld.elements;
           const d = U.world.solid(p.x, p.y, p.z, n);
@@ -659,6 +663,7 @@ export function summary(mem) {
           return {
             'THE FRAMING, in the page (2026-12-23). The camera': F.mode === 'swing' ? 'WITH THE SWING (the experiment: ?deepCam=swing)' : F.mode === 'default' ? 'as it is (default)' : '(this copy of the game has no swing: default)',
             'close framing: the eye under 1.6 m from the dolphin\'s middle (s) / spells / the longest (s) / where': `${F.closeS} / ${F.closeSpells} / ${F.closeLongestS} / ${Object.entries(F.closeBy).map(([k, v]) => `${k} ${v} s`).join(', ') || 'nowhere'}`,
+            '… the same by the game\'s own count (seconds in against the dolphin / seconds stone lay on the line to it / the eye nearest the dolphin, m)': mem.cum && typeof mem.cum.closeS === 'number' ? `${mem.cum.closeS} / ${mem.cum.blindS} / ${mem.cum.dist}` : '(this copy of the game does not say)',
             'after a close spell, until the eye is 3 m off again (s): mean / longest': F.backMeanS === null ? '—' : `${F.backMeanS} / ${F.backMaxS}`,
             'the picture\'s turn (degrees a second, frame to frame): the most / the 99th percentile (to the ten above) / frames over 240': `${F.turnMaxDegS}${F.turnMaxAt !== null ? ` (at ${F.turnMaxAt} s)` : ''} / ${F.turnP99DegS} / ${F.framesOver240}`,
             'visibility: stone on the line from the eye to the dolphin (s) / the dolphin\'s middle off the picture (s)': `${F.blindS} / ${F.offPictureS}`,
