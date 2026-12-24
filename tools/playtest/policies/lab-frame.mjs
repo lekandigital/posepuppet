@@ -107,7 +107,12 @@ async function boot(context, { audio = false, save = false, today = true, query 
   let startBy = 'no start screen was shown';
   if (await page.locator('.tw-start').count()) {
     try { await page.locator('.tw-start').click({ timeout: 8000 }); startBy = 'a real press on the start screen'; }
-    catch { await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); }); startBy = 'a SCRIPTED click on the start screen (the real press was not taken)'; }
+    catch (e) {
+      // (why the browser did not take a real press is kept: an element lying over the start screen is a finding)
+      const why = String(e && e.message ? e.message : e).split('\n').map((l) => l.trim()).filter((l) => /intercepts|not visible|not stable|outside of the viewport|detached|disabled/.test(l)).slice(0, 3).join(' · ').slice(0, 300);
+      await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
+      startBy = `a SCRIPTED click on the start screen (the real press was not taken${why ? `: ${why}` : ''})`;
+    }
   }
   // which interface came up by itself
   await page.waitForFunction('!!window.__GLASS && window.__GLASS.mode === "astra" && !!window.__GLASS.astra && window.__GLASS.astra.isShown', null, { timeout: 60000 }).catch(() => {});
@@ -157,6 +162,10 @@ async function until(page, test, ms) {
   return { s, took: (Date.now() - t0) / 1000, held: !!test(s) };
 }
 const press = async (page, name, { exact = true, wait = 600 } = {}) => { await F(page).getByRole('button', { name, exact }).first().click({ timeout: 8000 }); await page.waitForTimeout(wait); };
+/** the Paused page's own Resume (its name to a reader is more than the word: it is found by what it shows) */
+const resume = async (page) => { await F(page).locator('section.pause button').filter({ hasText: /^\s*Resume\s*$/ }).first().click({ timeout: 8000 }); await page.waitForTimeout(600); };
+/** every control the frame is showing now (kept when a part stops, so that a control that was not found can be told from one that is not there) */
+const controls = (page) => page.evaluate(() => { try { const d = document.querySelector('.ba-astra iframe').contentDocument; return [...d.querySelectorAll('button, [role=button], [role=radio], [role=tab], [role=slider], [role=switch], a[href]')].slice(0, 90).map((e) => `${e.getAttribute('role') || e.tagName.toLowerCase()}${e.getAttribute('aria-label') ? `[${e.getAttribute('aria-label')}]` : ''} "${(e.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40)}"${e.getAttribute('aria-pressed') ? ` pressed=${e.getAttribute('aria-pressed')}` : ''}${e.getAttribute('aria-checked') ? ` checked=${e.getAttribute('aria-checked')}` : ''}${e.closest('section') ? ` in section.${e.closest('section').className.split(' ')[0]}` : ''}`); } catch (e) { return [`unreadable: ${String(e && e.message)}`]; } }).catch(() => []);
 /** one of Settings' pages (Look, Bay, Sound, Data), by its own tab */
 async function tab(page, name) {
   const t = F(page).getByRole('tab', { name, exact: true });
@@ -226,7 +235,7 @@ async function partToday(context) {
   const p0 = await st(page); await page.waitForTimeout(2000); const p1 = await st(page);
   judge('Pause holds the bay', P.held && p1.pauses === true && p1.playSec - p0.playSec <= 0.1, `the Pause button: page "${P.s.astra.page}", card "${P.s.card}"${p1.pauses ? ' (pauses)' : ' (does NOT pause)'}; the play clock went ${p0.playSec} → ${p1.playSec} s in two seconds (the sea's own ${(p1.sea - p0.sea).toFixed(2)} s: the water is not stopped)`);
   await still(page, 'paused');
-  await press(page, 'Resume');
+  await resume(page);
   const R = await until(page, (x) => x.astra.page === 'Play' && x.card === 'none', 5000);
   const r0 = await st(page); await page.waitForTimeout(2000); const r1 = await st(page);
   judge('Resume lets it go', R.held && r1.playSec - r0.playSec >= 1.2, `page "${R.s.astra.page}", card "${R.s.card}"; ${(r1.playSec - r0.playSec).toFixed(2)} s of play in two seconds`);
@@ -287,7 +296,7 @@ async function partKeys(context) {
   if (await slider.count()) { await slider.focus(); await behind('Settings · Sound with the Music slider in focus', { keepFocus: true }); } else note('the Music slider', 'not found by its name: the focused-control case was not played');
   await still(page, 'settings-sound');
   await press(page, 'Back');
-  await press(page, 'Resume');
+  await resume(page);
   const R = await until(page, (x) => x.astra.page === 'Play' && x.card === 'none', 5000);
   await page.waitForTimeout(800);
   const g0 = (await st(page)).kicks; await page.keyboard.press('Space'); await page.waitForTimeout(700); const g1 = (await st(page)).kicks;
@@ -419,7 +428,7 @@ async function partSound(context) {
   } else cannot('Settings · Sound\'s switch', 'no button named "Sound" inside the Sound page: its switch could not be found by its name');
   await still(page, 'settings-sound');
   await press(page, 'Back');
-  await press(page, 'Resume');
+  await resume(page);
   const R = await until(page, (x) => x.astra.page === 'Play' && x.world !== null && x.world >= 0.9 * base.world, 2500);
   judge('Resume gives the world\'s sound back', R.held, `world bus back to ${R.s.world} (it was ${base.world}) in ${R.took.toFixed(1)} s`);
   await page.waitForTimeout(1500);
@@ -519,7 +528,12 @@ try {
   }
   const { browser, context } = await launch({ viewport: { width: 1440, height: 900 }, label: `lab-frame ${part}` });
   try {
-    await ({ today: partToday, keys: partKeys, glass: partGlass, sound: partSound, release: partRelease, roster: partRoster, providers: partProviders })[part](context);
+    try { await ({ today: partToday, keys: partKeys, glass: partGlass, sound: partSound, release: partRelease, roster: partRoster, providers: partProviders })[part](context); }
+    catch (e) {
+      // what the frame was showing when the part stopped, and a picture of it
+      for (const p of context.pages()) { if (await p.locator('.ba-astra iframe').count().catch(() => 0)) { result.controlsWhenStopped = await controls(p); await still(p, 'stopped'); break; } }
+      throw e;
+    }
     code = finish();
   } finally { await browser.close().catch(() => {}); }
 } catch (e) {

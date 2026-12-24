@@ -61,6 +61,8 @@
 //   requires, failOn   what --require= and --fail-on= give on the command line
 //   save: true    the game may save (no noSave), into this run's own throwaway browser profile: for what the game stores
 //   preload()     run in the page BEFORE the game boots (what an earlier visit left in storage); `preloadSays` says what
+//   block         [regular expressions, as strings]: addresses the page is refused (a file that is "not there"); `blockSays`
+//                 says what, and the record lists every address refused (run.withheld). For negative tests only
 // Every file the page asks for under /models/ or /audio/ is noted with its status (run.loaded): which livery really
 // loaded, which clip was missing.
 //
@@ -172,6 +174,14 @@ try {
   await injectAgent(context, await bundle('player'));
   let blocked = 0;
   for (const re of adapter.block ?? []) await context.route(re, (rt) => { blocked++; return rt.abort(); });
+  // a policy may keep files from the page (a recording that is "not there", for a negative test): it must say so, and the
+  // record carries the sentence and every address that was refused (09, 2026-12-24)
+  const withheld = [];
+  if (pol.block && pol.block.length) {
+    if (!pol.blockSays) throw new Error('policy: a policy that withholds files must say what it withholds (blockSays): the record has to carry it');
+    for (const src of pol.block) await context.route(new RegExp(src), (rt) => { const u = rt.request().url().replace(/^https?:\/\/[^/]+/, '').split('?')[0]; if (withheld.length < 200) withheld.push(u); return rt.abort(); });
+    run.withheld = { says: pol.blockSays, patterns: pol.block, refused: withheld };
+  }
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
   page.on('response', (res) => { const u = res.url().replace(/^https?:\/\/[^/]+/, '').split('?')[0]; if (/^\/(models|audio)\//.test(u)) { if (res.status() >= 400) { if (loaded.missing.length < 60) loaded.missing.push(`${res.status()} ${u}`); } else if (loaded.ok.length < 600) loaded.ok.push(u); } });
@@ -335,7 +345,7 @@ try {
   ghosts = ghostsFromRun({ events: pdump.events, samples: Sj, kinds, date: (final && final.clock && final.clock.date) || opt('date') || null, by: persona ? persona.spec : pol.name });
   for (const g of ghosts) if (persona && persona.skill) g.skill = persona.skill;
 } catch (e) { errors.push(`ghosts: ${String(e.message || e)}`); }
-if (pol.score) { try { a.score = pol.score({ samples: S, log: L, notes: a.notes, mem: pdump.mem, events: pdump.events, lab, ghosts, collected, loaded, frames: dump.frames, goal: pol.goal ?? null }); } catch (e) { errors.push(`score: ${String(e)}`); } }
+if (pol.score) { try { a.score = pol.score({ samples: S, log: L, notes: a.notes, mem: pdump.mem, events: pdump.events, lab, ghosts, collected, loaded, withheld: run.withheld ? run.withheld.refused : [], frames: dump.frames, goal: pol.goal ?? null }); } catch (e) { errors.push(`score: ${String(e)}`); } }
 run.analysis = a;
 run.lab = lab;
 run.player = pdump.lab;
@@ -456,6 +466,7 @@ M.push(`- ${measure ? 'A measurement (the machine alone, uncaptured)' : capture 
 if (gameFlags) M.push(`- Game flags: \`${gameFlags}\``);
 if (run.setup) M.push(`- **Placed by a test hook before play began:** ${run.setup.says}`);
 if (run.preload) M.push(`- **In the browser's storage before the game loaded:** ${run.preload}`);
+if (run.withheld) M.push(`- **Kept from the page in this run:** ${run.withheld.says} (${run.withheld.refused.length} requests refused${run.withheld.refused.length ? `: ${[...new Set(run.withheld.refused)].slice(0, 8).join(', ')}` : ''})`);
 if (run.saves) M.push('- This run lets the game save (no noSave), into a browser profile made for this run alone.');
 if (run.loaded.missing.length) M.push(`- **Files the page asked for and did not get:** ${run.loaded.missing.slice(0, 8).join(', ')}`);
 M.push(`- Played ${a.durationS} s · ready after ${r(run.loadSeconds, 1)} s · state kept for one frame in ${sampleEvery}`, '');
