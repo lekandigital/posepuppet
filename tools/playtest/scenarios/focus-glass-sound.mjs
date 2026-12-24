@@ -1,3 +1,7 @@
+// HISTORICAL since 2026-12-24 for a build whose default interface is Astra's own frame: there, use
+// scenarios/focus-frame.mjs (the real controls) and scenarios/acceptance.mjs. This set stays for a build whose
+// interface is the earlier one (an owner's branch before 2026-12-23, or a visit with ?ui=port): `glass` looks for
+// that interface's buttons, and `naturalist` can only SKIP in a build with one narrator.
 // The interface and the sound, against Lekan's feedback of 2026-12-20 and his list of 2026-12-21 (09
 // Playtest Lab): the lab's own policies (each file says what it checks and what it cannot).
 //   glass             all four styles through the real menu (astra, enhanced, Astra Reference, original):

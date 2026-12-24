@@ -32,6 +32,12 @@
 //   providers  which owners' systems are really in this build: Astra's own list of what it could not find, the state
 //              blocks, the registries, and the module files the page was given. A required provider that is missing
 //              is a FAILURE, never a note
+//   expire     a session left to run out: a Dip launched and swum by the keyboard (a kick every second or so) with
+//              nobody pressing Finish; the game must end the outing itself, show its results, and after Done a new
+//              outing must launch from zero
+//   interrupt  a session interrupted: the window loses the focus for three seconds with a key held (another tab is
+//              brought to the front); then the tab is closed in the middle of the outing and the game opened again in
+//              the same profile: Today, no outing under way, the save readable, and a new outing launches and takes a key
 //
 // The result is `<folder>/result.json`: `ok` true or false and a `verdict` only when every check could be judged; a
 // check that could not be judged on this machine leaves the result `inconclusive` (never a pass); a build whose
@@ -48,7 +54,7 @@ import { launch } from '../lib/browser.mjs';
 import { mirrorWanted, installMirror, mirrorFresh } from '../lib/mirror.mjs';
 import { verifyServed, servedLine } from '../lib/served.mjs';
 
-const PARTS = ['today', 'keys', 'glass', 'sound', 'release', 'roster', 'providers'];
+const PARTS = ['today', 'keys', 'glass', 'sound', 'release', 'roster', 'providers', 'expire', 'interrupt'];
 const pos = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const opt = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
 const [part, dir, url] = pos;
@@ -60,7 +66,7 @@ const NEED = opt('need', '').split(',').filter(Boolean);
 const where = process.env.PLAYTEST_WHERE || (process.platform === 'darwin' ? 'mac' : hostname());
 const MIRROR = mirrorWanted();
 /** the fewest judged checks a part can honestly end with */
-const MIN = { today: 9, keys: 7, glass: 10, sound: 9, release: 4, roster: 4, providers: 2 };
+const MIN = { today: 9, keys: 7, glass: 10, sound: 9, release: 4, roster: 4, providers: 2, expire: 5, interrupt: 6 };
 
 // ---------------------------------------------------------------- the record
 const checks = [], pageErrors = [], consoleErrors = [], requests = { audio: [], models: [], modules: [], failed: [] };
@@ -146,7 +152,7 @@ const st = (page) => page.evaluate(() => {
     host: !!host, muted: host ? !!host.muted : null, hostCtx: host && host.ctx ? host.ctx.state : null, engine: !!drv, ctx: core && core.ctx ? core.ctx.state : null,
     master: core ? g(core.master) : null, world: core && core.bus ? g(core.bus.world) : null, music: core && core.bus ? g(core.bus.music) : null,
     voice: as && as.voice ? { on: as.voice.on, said: as.voice.said, missed: as.voice.missed, speaking: !!as.voice.speaking } : null,
-    prefs: snap ? snap.preferences : null, saved, lock: !!document.pointerLockElement, lockOn: document.pointerLockElement ? document.pointerLockElement.tagName.toLowerCase() : null,
+    prefs: snap ? snap.preferences : null, remaining: snap ? snap.remaining ?? null : null, elapsed: snap && snap.session ? snap.session.elapsed ?? null : null, verb: A.verb ? { diving: !!A.verb.diving, kicks: A.verb.kicks ?? null, leaps: A.verb.leaps ?? null } : null, saved, lock: !!document.pointerLockElement, lockOn: document.pointerLockElement ? document.pointerLockElement.tagName.toLowerCase() : null,
     passage: A.passage ?? null, current: A.current ? { phase: A.current.phase ?? null, length: A.current.length ?? null } : null, blocks: Object.keys(A) };
 });
 const F = (page) => page.frameLocator('.ba-astra iframe');
@@ -516,6 +522,85 @@ async function partProviders(context) {
   thrown(s);
 }
 
+async function partExpire(context) {
+  const b = await boot(context); const { page } = b;
+  if (!requireFrame(b)) return;
+  await F(page).getByRole('radio', { name: /^Dip/ }).first().click({ timeout: 8000 }); await page.waitForTimeout(500);
+  let s = await st(page);
+  const planned = s.prefs ? s.prefs.duration : null;
+  const L = await launchOuting(page);
+  judge('a Dip is launched by Today\'s own button', L.held && planned === 0, `the plan's length ${planned} (0 is the Dip, four minutes); "${L.label}": page "${L.s.astra.page}", card "${L.s.card}"; the current: ${JSON.stringify(L.s.current)}`);
+  if (!L.held) return;
+  // swum by the keyboard until the game itself ends it; nobody presses Finish
+  const t0 = Date.now(), LIMIT = 9 * 60 * 1000; let ended = null, last = L.s, zeroAt = null, odd = null;
+  while (Date.now() - t0 < LIMIT) {
+    await page.keyboard.press('Space'); await page.waitForTimeout(1150);
+    last = await st(page);
+    if (last.remaining !== null && last.remaining <= 0 && zeroAt === null) zeroAt = (Date.now() - t0) / 1000;
+    if (last.card === 'ending' || (!!last.astra.completed && !last.astra.active)) { ended = (Date.now() - t0) / 1000; break; }
+    if (last.astra.page !== 'Play' && !odd) odd = `at ${((Date.now() - t0) / 1000).toFixed(0)} s the page was "${last.astra.page}" (card "${last.card}")`;
+    if (zeroAt !== null && (Date.now() - t0) / 1000 - zeroAt > 150) break;
+  }
+  await still(page, ended === null ? 'not-ended' : 'ended-by-itself');
+  const waited = ((Date.now() - t0) / 1000).toFixed(0);
+  if (ended !== null) judge('the game ends the outing itself when its time has run', true, `the ending came ${ended.toFixed(0)} s after the launch with nobody pressing Finish (Astra's clock reached zero at ${zeroAt === null ? 'no look' : `${zeroAt.toFixed(0)} s`}); card "${last.card}", page "${last.astra.page}", ${last.kicks - L.s.kicks} kicks swum; the ended outing: ${JSON.stringify(last.astra.completed).slice(0, 140)}${odd ? ` · ${odd}` : ''}`);
+  else if (zeroAt !== null) judge('the game ends the outing itself when its time has run', false, `Astra's clock reached zero ${zeroAt.toFixed(0)} s after the launch and ${(Number(waited) - zeroAt).toFixed(0)} s later the outing had still not ended (page "${last.astra.page}", card "${last.card}", the current ${JSON.stringify(last.current)})${odd ? ` · ${odd}` : ''}`);
+  else cannot('the game ends the outing itself when its time has run', `in ${waited} s neither the ending came nor did Astra's clock reach zero (remaining ${last.remaining}, the current ${JSON.stringify(last.current)}): a keyboard player who only kicks may not be what the director's plan runs out on; that is 02's to say${odd ? ` · ${odd}` : ''}`);
+  if (ended === null) return;
+  judge('its results are the ended outing\'s own, with nothing still under way', !last.astra.active && !!last.astra.completed, `active: ${JSON.stringify(last.astra.active)}; completed: ${JSON.stringify(last.astra.completed).slice(0, 160)}`);
+  await press(page, 'Done', { wait: 1200 });
+  const D = await until(page, (x) => x.astra.page === 'Today' && x.card === 'menu', 6000);
+  judge('Done returns to Today', D.held, `page "${D.s.astra.page}", card "${D.s.card}"`);
+  const L2 = await launchOuting(page);
+  await page.waitForTimeout(1500); s = await st(page);
+  judge('a new outing launches from zero after the one that ran out', L2.held && s.elapsed !== null && s.elapsed <= 6 && !!s.astra.active, `"${L2.label}": page "${L2.s.astra.page}"; Astra's clock ${s.elapsed} s; active ${JSON.stringify(s.astra.active).slice(0, 120)}`);
+  thrown(s);
+}
+
+async function partInterrupt(context) {
+  let b = await boot(context, { save: true }); let { page } = b;
+  if (!requireFrame(b)) return;
+  const L = await launchOuting(page);
+  judge('the outing is launched by Today\'s own button', L.held, `"${L.label}": page "${L.s.astra.page}", card "${L.s.card}"`);
+  if (!L.held) return;
+  for (let i = 0; i < 3; i++) { await page.keyboard.press('Space'); await page.waitForTimeout(800); }
+  const a = await st(page);
+  // (1) the window loses the focus for three seconds, with the dive key held when it goes
+  const other = await context.newPage(); await other.goto('about:blank');
+  await page.bringToFront(); await page.keyboard.down('KeyC'); await page.waitForTimeout(500);
+  const held = await st(page);
+  await other.bringToFront(); await other.waitForTimeout(3000);
+  const away = await page.evaluate(() => ({ visibility: document.visibilityState, focus: document.hasFocus() })).catch(() => ({ visibility: '?', focus: null }));
+  await page.bringToFront(); await page.waitForTimeout(300);
+  const back = await st(page);
+  await page.keyboard.up('KeyC').catch(() => {}); await page.waitForTimeout(1200);
+  let z = await st(page);
+  await other.close();
+  note('what "away" was on this machine', `with another tab in front the game's page was "${away.visibility}" and ${away.focus ? 'still had' : 'did not have'} the focus; the dive was ${held.verb ? (held.verb.diving ? 'held' : 'NOT held') : 'not readable'} when it went`);
+  if (away.focus !== false) cannot('the outing survives the window losing the focus', `bringing another tab to the front did not take the focus from the game's page in this browser (focus ${away.focus}, visibility "${away.visibility}"): the case did not arise here`);
+  else {
+    judge('the outing survives the window losing the focus', !!z.astra.active && JSON.stringify(z.astra.active) === JSON.stringify(a.astra.active) && ['Play', 'Paused'].includes(z.astra.page) && z.who === a.who, `before: page "${a.astra.page}", the play clock ${a.playSec} s; back: page "${z.astra.page}", card "${z.card}", the play clock ${z.playSec} s (${(z.playSec - a.playSec).toFixed(1)} s over about five and a half); the same outing ${JSON.stringify(z.astra.active).slice(0, 100)}`);
+    if (back.verb) judge('a key held when the focus went is not left held', back.verb.diving === false, `the dive ${back.verb.diving ? 'was STILL held on coming back, before the key was let go' : 'had been let go by the game when the focus went'}`);
+    else cannot('a key held when the focus went is not left held', 'this build has no `verb` state to read (01)');
+  }
+  if (z.astra.page === 'Paused') { await resume(page); z = await st(page); }
+  // (2) the tab is closed in the middle of the outing, and the game opened again in the same profile
+  await page.keyboard.press('Space'); await page.waitForTimeout(700);
+  const mid = await st(page);
+  await still(page, 'mid-outing');
+  await page.close();
+  b = await boot(context, { save: true }); page = b.page;
+  let s = await st(page);
+  judge('opened again after being closed mid-outing: the default interface, on Today, with no outing under way', b.iface.mode === 'astra' && s.astra.page === 'Today' && s.card === 'menu' && !s.astra.active && s.playSec !== null && s.playSec < 1, `it was closed ${mid.playSec} s into an outing (page "${mid.astra.page}"); now: page "${s.astra.page}", card "${s.card}", active ${JSON.stringify(s.astra.active)}, the play clock ${s.playSec} s`);
+  judge('the saved document is readable after the interruption', !!s.saved && !s.saved.unreadable, s.saved ? `${s.saved.key}: sections ${Object.keys(s.saved.sections).join(', ') || 'none'}` : 'no saved document at all (the outing left nothing behind: reported, and judged as not readable)');
+  await still(page, 'opened-again');
+  const L2 = await launchOuting(page);
+  await page.waitForTimeout(1500);
+  const k0 = (await st(page)).kicks; await page.keyboard.press('Space'); await page.waitForTimeout(700); s = await st(page);
+  judge('a new outing launches and takes a key', L2.held && s.kicks - k0 === 1 && s.elapsed !== null && s.elapsed <= 6, `"${L2.label}": page "${L2.s.astra.page}"; one Space: ${s.kicks - k0} kick(s); Astra's clock ${s.elapsed} s`);
+  thrown(s);
+}
+
 // ---------------------------------------------------------------- run
 let code = 6;
 try {
@@ -528,7 +613,7 @@ try {
   }
   const { browser, context } = await launch({ viewport: { width: 1440, height: 900 }, label: `lab-frame ${part}` });
   try {
-    try { await ({ today: partToday, keys: partKeys, glass: partGlass, sound: partSound, release: partRelease, roster: partRoster, providers: partProviders })[part](context); }
+    try { await ({ today: partToday, keys: partKeys, glass: partGlass, sound: partSound, release: partRelease, roster: partRoster, providers: partProviders, expire: partExpire, interrupt: partInterrupt })[part](context); }
     catch (e) {
       // what the frame was showing when the part stopped, and a picture of it
       for (const p of context.pages()) { if (await p.locator('.ba-astra iframe').count().catch(() => 0)) { result.controlsWhenStopped = await controls(p); await still(p, 'stopped'); break; } }
