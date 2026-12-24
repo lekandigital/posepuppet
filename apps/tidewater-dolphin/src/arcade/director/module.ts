@@ -18,7 +18,7 @@ import { parOf, thresholds, markFor, MARK_NAMES, ownPar as isOwnPar } from '../p
 import { GhostRecorder, sampleGhost } from '../progress/ghost';
 import { stage } from './stage';
 import { LAST_READABLE_HOUR, monthKey, lastMonthKey } from '../progress/calendar';
-import { Bay, RouteLayer, anchorsFor, dist, pointAlong, worldOf, type Pt, type Water } from './bay';
+import { Bay, RouteLayer, anchorsFor, dist, pointAlong, stoneKeepOuts, worldOf, type AnchorDef, type Pt, type Water } from './bay';
 import { compose, timeline, type EventChoice, type Length, type OutingPlan } from './compose';
 import { Outing } from './Outing';
 import { Luma } from './Luma';
@@ -103,7 +103,19 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   const water: Water = { inWater: (x, z) => D.sampler.inWater(x, z), depthAt: (x, z) => D.sampler.depthAt(x, z) };
   // (the same bay in either world: the Moanara Isles put the lighthouse elsewhere, and so the point: bay.ts)
   const world = worldOf(app.terrainData ? app.terrainData.size : null);
-  const bay = new Bay(water, [], anchorsFor(world));
+  // Stone that 08 The Bay stood in the water after these anchors were written (the sea stack, at the
+  // east head): the ways keep clear of it, and Luma and the pod do not swim into it.
+  const keepOut = stoneKeepOuts((arcade as unknown as { bay?: { sites?: { stack?: { x: number; z: number } | null } } }).bay?.sites ?? null);
+  // The finishing places other owners have authored on their places (08's five: the meadow, the
+  // mooring field, the far buoy, under the sea stack, over the deep bowl; play/Places.ts on
+  // game/08-bay, `finish { hours, face, line }`). Each is put to the bay's own tests in THIS world
+  // (in the water, deep enough, a clear way to it) and is a place an outing may end and nothing else.
+  // Until 2026-12-24 this list was empty: 08 offered them and the director never looked.
+  const authored: AnchorDef[] = (k.registry.places.list as unknown as { id: string; name: string; x: number; z: number; follow?: unknown; finish?: AnchorDef['finish'] }[])
+    .filter((pl) => pl.finish && !pl.follow && Array.isArray(pl.finish.hours) && Number.isFinite(pl.finish.face))
+    .map((pl) => ({ id: `place:${pl.id}`, name: pl.name.charAt(0).toLowerCase() + pl.name.slice(1), x: pl.x, z: pl.z, finish: pl.finish, leaf: true }));
+  const bay = new Bay(water, authored, anchorsFor(world), { keepOut });
+  if (bay.rejected.length) console.info('[arcade director] finishing places not taken in this world:', bay.rejected.map((r) => `${r.id} (${r.why})`).join(', '));
   const mine = arcade.progress.section('current', { pace: 4.2, finishes: [] as string[], day: '', nth: 0 });
   const lights = built.lights, swimmers = built.swimmers;
   let slot = -1;
@@ -112,7 +124,8 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   const heights = new Float32Array(Q_SWIM + Q_MOTES);
   const qpts = new Float32Array((Q_SWIM + Q_MOTES) * 2);
   const sea = (): number => app.cameraWaterHeight ?? 0;
-  const canGo = (x: number, z: number): boolean => water.inWater(x, z);
+  // (a companion keeps out of the stone itself: six metres inside the ways' own margin)
+  const canGo = (x: number, z: number): boolean => water.inWater(x, z) && !keepOut.some((c) => Math.hypot(x - c.x, z - c.z) < c.r - 6);
 
   // ---- who and where the player is
   const body = (): string => (app.playerMode === 'arcade' && arcade.fleet.active ? arcade.fleet.active.id : app.playerMode === 'dolphin' ? 'dolphin' : 'ashore');
@@ -351,10 +364,35 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     else if (mineNow) k.hud.prompt.set(null);
   };
 
+  /** Where the game's camera is and which way it looks, this frame (the camera the player sees
+   *  through, whoever is driving it): heading as the game's own (forward = (sin, cos)), pitch up. */
+  const cameraNow = (): { x: number; y: number; z: number; yaw: number; pitch: number } | null => {
+    const c = app.camera;
+    if (!c || !c.matrixWorldInverse) return null;
+    const e = c.matrixWorldInverse.elements;
+    const fx = -e[2], fy = -e[6], fz = -e[10];
+    return { x: r1(c.position.x), y: r1(c.position.y), z: r1(c.position.z), yaw: r2(Math.atan2(fx, fz)), pitch: r2(Math.asin(Math.max(-1, Math.min(1, fy)))) };
+  };
+
   const endOuting = (finished: boolean): void => {
     const o = outing, pl = plan;
     if (!o || !pl) return;
     const finish = o.legs[o.legs.length - 1] ? bay.byId(o.legs[o.legs.length - 1]!.to) : null;
+    // ---- the ending as it actually was: the place chosen, how the player came to it, and what the camera showed
+    {
+      const q = now(), cam = cameraNow();
+      const face = finish && finish.finish ? finish.finish.face : null;
+      const off = (a: number | null): number | null => (a === null || face === null ? null : Math.round(Math.abs(Math.atan2(Math.sin(a - face), Math.cos(a - face))) * 57.2958));
+      endView = {
+        place: finish ? finish.id : null, name: finish ? finish.name : null, authoredBy: finish ? (finish.leaf ? 'place' : 'director') : null,
+        at: finish ? { x: r1(finish.x), z: r1(finish.z) } : null, hours: finish && finish.finish ? finish.finish.hours : null, face: face === null ? null : r2(face),
+        hour: r2(worldHour ?? (app.settings ? app.settings.timeOfDay : book.conditions().hour)), hourFrom: worldHour !== null ? 'world:time' : 'director',
+        suitsHour: finish && finish.finish ? finish.finish.hours.some(([lo, hi]) => { const h = worldHour ?? (app.settings ? app.settings.timeOfDay : book.conditions().hour); return h >= lo && h <= hi; }) : null,
+        arrived: finished && !!finish && dist({ x: q.x, z: q.z }, finish) < 14, fromPlaceM: finish ? r1(dist({ x: q.x, z: q.z }, finish)) : null,
+        player: { x: r1(q.x), z: r1(q.z), yaw: r2(q.yaw), kind: q.kind }, headingOffDeg: off(q.yaw),
+        camera: cam, cameraOffDeg: cam ? off(cam.yaw) : null,
+      };
+    }
     if (finished) {
       book.note('creature:luma');
       const s = arcade.session;
@@ -380,9 +418,11 @@ function startDirector(k: Kernel, arcade: Arcade): void {
       },
     });
     // the plan and what happened stay readable after the ending (the harness reads them)
-    lastOuting = { plan: timeline(pl), actual: o.actual, results: o.results, finished, declined: o.declined, waitMax: o.waitMax, waitAll: o.waitAll, finish: finish ? finish.id : null, notes: [...pl.notes, ...o.layer.notes], length: pl.length, mood: pl.mood, date: pl.date, nth: pl.nth };
+    lastOuting = { plan: timeline(pl), actual: o.actual, results: o.results, finished, declined: o.declined, waitMax: o.waitMax, waitAll: o.waitAll, finish: finish ? finish.id : null, view: endView, notes: [...pl.notes, ...o.layer.notes], length: pl.length, mood: pl.mood, date: pl.date, nth: pl.nth };
   };
   let lastOuting: Record<string, unknown> | null = null;
+  /** the last ending's place and view: what was chosen, and what the camera actually showed (for the record and the harness) */
+  let endView: Record<string, unknown> | null = null;
 
   // Finish, on the bar: with a current in hand it is put down, and the ending comes all the same
   const plainFinish = arcade.finish;
@@ -634,6 +674,9 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     conditions: book.conditions(),
     moment: postcard.best ? { what: postcard.best.what, number: postcard.best.number, unit: postcard.best.unit, kind: postcard.best.kind, image: !!postcard.best.image } : null,
     anchors: bay.anchors.length, world,
+    // the places an outing may end at in this world, the ones not taken and why, and what was moved clear of stone
+    finishes: bay.anchors.filter((a) => a.finish).map((a) => ({ id: a.id, x: r1(a.x), z: r1(a.z), face: r2(a.finish!.face), hours: a.finish!.hours, authored: !!a.leaf })),
+    rejected: bay.rejected, moved: bay.moved, keepOut: bay.keepOut,
     last: lastOuting,
   }));
   // for looking, and for a policy that plays a week: move the date on and take up the new day's current
@@ -659,8 +702,12 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   (arcade as unknown as { director: unknown }).director = api;
 }
 
+const r1 = (v: number): number => Math.round(v * 10) / 10;
+const r2 = (v: number): number => Math.round(v * 100) / 100;
+
 interface HostApp {
   playerMode: string;
+  camera?: { position: { x: number; y: number; z: number }; matrixWorldInverse?: { elements: ArrayLike<number> } };
   input?: { hit(code: string): boolean };
   cameraWaterHeight?: number;
   settings?: { timeOfDay: number };

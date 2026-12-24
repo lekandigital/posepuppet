@@ -29,6 +29,26 @@ export interface AnchorDef {
   z: number;
   /** a finishing place: the hours of the day (0..24) at which it is at its best, and which way to face on arriving (radians, forward = (sin, cos)) */
   finish?: { hours: [number, number][]; face: number; line: string };
+  /** Somewhere an outing may END and nothing else: no event is sited at it, no wander passes through
+   *  it, no way to somewhere else goes by it. The finishing places other owners author (08 The Bay's
+   *  five, on its places) come in like this, so that adding them changes where an outing can end and
+   *  not the rest of its route. */
+  leaf?: boolean;
+}
+
+/** Stone standing in the water that a way must keep clear of: a circle on the water (08's sea stack).
+ *  The water sampler knows the sea bed, not what has been stood on it. */
+export interface KeepOut { x: number; z: number; r: number; what?: string }
+
+/** The sea stack's keep-out, from where 08's scenery put it (`arcade.bay.sites.stack`): its rocks
+ *  reach 14 m from its middle (src/additions/BayScenery.js STACK_PARTS, with the models' sizes), and
+ *  a swimmer following the light at speed cuts inside the line by several metres. In a build with all
+ *  lanes the way home ran within reach of it, and the dolphin met stone at 6.4 m/s 2.7 s after the
+ *  glide began in every outing played (06's report, COORDINATION/REQUESTS.md, 2026-12-22 11:29). */
+export const STACK_KEEP_M = 22;
+export function stoneKeepOuts(sites: { stack?: { x: number; z: number } | null } | null | undefined): KeepOut[] {
+  const st = sites && sites.stack;
+  return st && Number.isFinite(st.x) && Number.isFinite(st.z) ? [{ x: st.x, z: st.z, r: STACK_KEEP_M, what: 'the sea stack' }] : [];
 }
 
 /** +z is out to sea, the island is to the north (−z); the pier runs along x = 55 */
@@ -84,6 +104,10 @@ export function anchorsFor(world: WorldName): AnchorDef[] {
 export interface Anchor extends AnchorDef { depth: number }
 
 const EDGE_MAX = 150;
+/** a finishing place that stands alone (the far buoy, beyond the offing) is joined to the bay by a line of up to this */
+const EDGE_MAX_LEAF = 280;
+/** an anchor that turns out to stand inside a keep-out is moved this far outside it */
+const KEEP_CLEAR_M = 3;
 /** A wander is long enough at this share of what was asked. (At 0.8, as first written, and with the
  *  tenth that rounding its corners takes off, every easy stretch was a quarter short: the first voyage
  *  played by body took 13:12 of a planned 17:25, its steady middle 62 s of 165.) */
@@ -184,33 +208,80 @@ export class Bay {
   private D: number[][] = [];
   private next: number[][] = [];
   private adj: number[][] = [];
+  readonly keepOut: KeepOut[];
+  /** anchors that were not taken, and why (a finishing place on land, in the shallows, or with no clear way to it) */
+  readonly rejected: { id: string; why: string }[] = [];
+  /** anchors that stood inside a keep-out and were moved clear of it */
+  readonly moved: { id: string; from: Pt; to: Pt; clearOf: string }[] = [];
 
-  constructor(readonly water: Water, extra: AnchorDef[] = [], defs: AnchorDef[] = ANCHORS) {
-    for (const a of [...defs, ...extra]) {
-      if (this.anchors.some((b) => b.id === a.id)) continue;
-      if (!water.inWater(a.x, a.z)) continue;
+  constructor(readonly water: Water, extra: AnchorDef[] = [], defs: AnchorDef[] = ANCHORS, o: { keepOut?: KeepOut[] } = {}) {
+    this.keepOut = o.keepOut ?? [];
+    const own = new Set(defs.map((d) => d.id));
+    for (const def of [...defs, ...extra]) {
+      if (this.anchors.some((b) => b.id === def.id)) continue;
+      let a = def;
+      // (stone stood where an anchor was written: the anchor moves out of its reach, on the side it was on)
+      const k = this.keepOut.find((c) => dist(c, a) < c.r);
+      if (k) {
+        const d = dist(k, a), ux = d > 0.01 ? (a.x - k.x) / d : -1, uz = d > 0.01 ? (a.z - k.z) / d : 0;
+        const to = { x: Math.round((k.x + ux * (k.r + KEEP_CLEAR_M)) * 10) / 10, z: Math.round((k.z + uz * (k.r + KEEP_CLEAR_M)) * 10) / 10 };
+        this.moved.push({ id: a.id, from: { x: a.x, z: a.z }, to, clearOf: k.what ?? 'stone' });
+        a = { ...a, ...to };
+      }
+      const ownDef = own.has(def.id);
+      if (!water.inWater(a.x, a.z)) { if (!ownDef) this.rejected.push({ id: a.id, why: 'not in the water' }); continue; }
       const depth = water.depthAt(a.x, a.z);
-      if (depth < CLEAR_DEPTH) continue;
+      if (depth < CLEAR_DEPTH) { if (!ownDef) this.rejected.push({ id: a.id, why: `only ${Math.round(depth * 10) / 10} m of water` }); continue; }
+      if (this.keepOut.some((c) => dist(c, a) < c.r)) { if (!ownDef) this.rejected.push({ id: a.id, why: 'in stone' }); continue; }
       this.anchors.push({ ...a, depth });
     }
+    this.build();
+    // a finishing place with no way to it from the float is not offered (said in `rejected`); the bay's own anchors stay as they were
+    const home = Math.max(0, this.index('home'));
+    const lost = this.anchors.filter((a, i) => a.leaf && !Number.isFinite(this.D[home][i]));
+    if (lost.length) {
+      for (const a of lost) { this.rejected.push({ id: a.id, why: 'no clear way to it' }); this.anchors.splice(this.anchors.indexOf(a), 1); }
+      this.build();
+    }
+  }
+
+  private build(): void {
     const n = this.anchors.length;
     this.D = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 0 : Infinity)));
     this.next = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? j : -1)));
     this.adj = Array.from({ length: n }, () => []);
-    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-      const d = dist(this.anchors[i], this.anchors[j]);
-      if (d > EDGE_MAX || !this.clear(this.anchors[i], this.anchors[j])) continue;
+    const link = (i: number, j: number, d: number): void => {
       this.D[i][j] = this.D[j][i] = d;
       this.next[i][j] = j; this.next[j][i] = i;
       this.adj[i].push(j); this.adj[j].push(i);
+    };
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const A = this.anchors[i], B = this.anchors[j];
+      // (a leaf is joined only to the bay's own anchors: a way never goes from one finishing place to another)
+      if (A.leaf && B.leaf) continue;
+      const d = dist(A, B);
+      if (d > EDGE_MAX || !this.clear(A, B)) continue;
+      link(i, j, d);
     }
-    for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-      if (this.D[i][k] + this.D[k][j] < this.D[i][j] - 1e-9) { this.D[i][j] = this.D[i][k] + this.D[k][j]; this.next[i][j] = this.next[i][k]; }
+    // a leaf with nothing within the ordinary reach (the far buoy) takes the nearest two it has a clear line to
+    for (let i = 0; i < n; i++) {
+      if (!this.anchors[i].leaf || this.adj[i].length) continue;
+      const near = this.anchors.map((b, j) => ({ j, d: dist(this.anchors[i], b) })).filter((x) => x.j !== i && !this.anchors[x.j].leaf && x.d <= EDGE_MAX_LEAF).sort((a, b) => a.d - b.d);
+      let made = 0;
+      for (const x of near) { if (made >= 2) break; if (this.clear(this.anchors[i], this.anchors[x.j])) { link(i, x.j, x.d); made++; } }
+    }
+    // (shortest ways; never THROUGH a leaf)
+    for (let k = 0; k < n; k++) {
+      if (this.anchors[k].leaf) continue;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        if (this.D[i][k] + this.D[k][j] < this.D[i][j] - 1e-9) { this.D[i][j] = this.D[i][k] + this.D[k][j]; this.next[i][j] = this.next[i][k]; }
+      }
     }
   }
 
   /** the straight line between two points stays in water deep enough to swim */
   clear(a: Pt, b: Pt, minDepth = CLEAR_DEPTH): boolean {
+    for (const c of this.keepOut) if (segDist(c, a, b) < c.r) return false;
     const d = dist(a, b), n = Math.max(1, Math.ceil(d / CLEAR_STEP));
     for (let i = 0; i <= n; i++) {
       const x = a.x + ((b.x - a.x) * i) / n, z = a.z + ((b.z - a.z) * i) / n;
@@ -226,6 +297,7 @@ export class Bay {
   nearest(p: Pt): Anchor {
     let best = this.anchors[0], bd = Infinity, bestAny = this.anchors[0], bda = Infinity;
     for (const a of this.anchors) {
+      if (a.leaf) continue;
       const d = dist(a, p);
       if (d < bda) { bda = d; bestAny = a; }
       if (d < bd && (d < 3 || this.clear(p, a))) { bd = d; best = a; }
@@ -248,9 +320,10 @@ export class Bay {
     return out;
   }
 
+  /** the anchors an anchor has a clear line to (finishing-only places left out: nothing goes on by way of one) */
   neighbours(id: string): Anchor[] {
     const i = this.index(id);
-    return i < 0 ? [] : this.adj[i].map((j) => this.anchors[j]);
+    return i < 0 ? [] : this.adj[i].map((j) => this.anchors[j]).filter((a) => !a.leaf);
   }
 
   /** A course of `len` metres starting at an anchor: it wanders on from anchor to anchor without
@@ -298,7 +371,7 @@ export class Bay {
     const allowed = (a: Anchor): boolean => a.z <= maxZ && a.id !== 'point';
     // (a long steady stretch is a dozen hops of this bay)
     for (let hop = 0; hop < 16; hop++) {
-      const pool: Anchor[] = curA ? this.neighbours(curA.id) : this.anchors.filter((a) => dist(from, a) > 12 && dist(from, a) < 170 && this.clear(from, a));
+      const pool: Anchor[] = curA ? this.neighbours(curA.id) : this.anchors.filter((a) => !a.leaf && dist(from, a) > 12 && dist(from, a) < 170 && this.clear(from, a));
       const cands = pool.filter(allowed);
       if (!cands.length) break;
       const left = want - total;
@@ -325,7 +398,7 @@ export class Bay {
     if (!o.ok(curA)) {
       // on to the nearest place that will do
       let target: Anchor | null = null, bd = Infinity;
-      for (const a of this.anchors) { if (!allowed(a) || !o.ok(a)) continue; const d = this.graphDist(curA.id, a.id); if (d < bd) { bd = d; target = a; } }
+      for (const a of this.anchors) { if (a.leaf || !allowed(a) || !o.ok(a)) continue; const d = this.graphDist(curA.id, a.id); if (d < bd) { bd = d; target = a; } }
       if (!target) return null;
       for (const a of this.path(curA.id, target.id).slice(1)) pts.push({ x: a.x, z: a.z });
       curA = target;
@@ -357,6 +430,13 @@ export class Bay {
 }
 
 const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** the least distance from a point to the straight line between two others */
+export function segDist(c: Pt, a: Pt, b: Pt): number {
+  const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
+  const k = d2 > 1e-9 ? Math.min(1, Math.max(0, ((c.x - a.x) * dx + (c.z - a.z) * dz) / d2)) : 0;
+  return Math.hypot(c.x - (a.x + dx * k), c.z - (a.z + dz * k));
+}
 
 // ------------------------------------------------------------------ laying an outing's route
 
@@ -402,6 +482,14 @@ export interface Route {
 export const PACE = { easy: 3.3, steady: 4.2, hard: 5.0 } as const;
 /** how far out an outing of each length goes: the largest z its sites may have */
 const REACH: Record<string, number> = { dip: 235, swim: 300, voyage: 400 };
+
+/** how far beyond an outing's reach (its largest z) its ending may lie, metres */
+const FINISH_BEYOND = 40, FINISH_BEYOND_VOYAGE = 140;
+/** How far back from a finishing place the way turns to come in facing its view, metres (the longest
+ *  that is clear is used). A little over half of it stays straight when the corners are rounded
+ *  (nine-sixteenths: 19, 13 and 9 m): at an easy pace two to five seconds on the heading the view is
+ *  on, so the camera that follows the swimmer is behind them, looking where the place's author meant. */
+export const APPROACH_M = [34, 24, 16] as const;
 
 /** the finishing places that suit an hour, best first */
 export function finishesFor(bay: Bay, hour: number): Anchor[] {
@@ -460,7 +548,7 @@ export class RouteLayer {
     const dl = lineLength(direct);
     if (dl >= want * 0.8) return direct;
     let best: Pt[] = direct, bs = Math.abs(dl - want), bl = dl;
-    const vias = this.bay.anchors.filter((v) => v.id !== to.id && v.z <= REACH[this.inp.plan.length] && v.id !== 'point');
+    const vias = this.bay.anchors.filter((v) => !v.leaf && v.id !== to.id && v.z <= REACH[this.inp.plan.length] && v.id !== 'point');
     const firsts = vias.map((v) => ({ v, a: this.way(from, v) }));
     for (const { v, a } of firsts) {
       const b = this.way(v, to);
@@ -496,7 +584,7 @@ export class RouteLayer {
     const reach = REACH[this.inp.plan.length];
     const cands: { a: Anchor; w: number }[] = [];
     for (const a of this.bay.anchors) {
-      if (a.depth < minD || a.z > reach || a.id === 'point') continue;
+      if (a.leaf || a.depth < minD || a.z > reach || a.id === 'point') continue;
       if (this.lastSite && a.id === this.lastSite.id) continue;
       const d = this.wayLen(from, a);
       if (!Number.isFinite(d) || d < 30 || d > want * 1.2 + 40) continue;
@@ -515,7 +603,9 @@ export class RouteLayer {
     const fins = finishesFor(this.bay, this.inp.hour);
     const recent = (this.inp.recentFinishes ?? []).slice(-2);
     const pool = fins.filter((a) => !recent.includes(a.id));
-    const cands = (pool.length ? pool : fins.length ? fins : this.bay.anchors).filter((a) => a.z <= REACH[this.inp.plan.length] + 40 || a.id === 'home');
+    // (how far out an ending may lie: a little beyond the outing's own reach; a voyage's glide is long enough for the far buoy)
+    const most = REACH[this.inp.plan.length] + (this.inp.plan.length === 'voyage' ? FINISH_BEYOND_VOYAGE : FINISH_BEYOND);
+    const cands = (pool.length ? pool : fins.length ? fins : this.bay.anchors.filter((a) => !a.leaf)).filter((a) => a.z <= most || a.id === 'home');
     let best = cands[0] ?? this.bay.nearest(from), bs = Infinity;
     for (const a of cands) {
       const d = this.wayLen(from, a);
@@ -527,10 +617,50 @@ export class RouteLayer {
     return best;
   }
 
+  /** The way to a finishing place, made to arrive FACING ITS VIEW (`finish.face`). The line is brought
+   *  to a point straight back from the place along that heading and turned in from there; when it
+   *  comes from the far side (it would pass the place and double back on itself) it is first taken
+   *  out to one side, so the turn is a wide one. Left as it was, with a note, when no such approach
+   *  is in clear water. `face` had been written on every finishing place since 2026-12-06 and read by
+   *  nothing: a player arrived on whatever heading the last anchor gave. */
+  approach(pts: Pt[], to: Anchor): { pts: Pt[]; faced: boolean } {
+    const face = to.finish ? to.finish.face : undefined;
+    if (face === undefined || pts.length < 2) return { pts, faced: false };
+    const fx = Math.sin(face), fz = Math.cos(face);
+    const T: Pt = { x: to.x, z: to.z };
+    for (const A of APPROACH_M) {
+      const P: Pt = { x: T.x - fx * A, z: T.z - fz * A };
+      if (!this.bay.clear(P, T)) continue;
+      // what of the way lies before the turn: drop its end, and any point nearer the place than the turn is
+      const head = pts.slice(0, -1);
+      while (head.length > 1 && dist(head[head.length - 1], T) < A * 1.25) head.pop();
+      const last = head[head.length - 1];
+      if (dist(last, P) < 2) return { pts: [...head.slice(0, -1), P, T], faced: true };
+      const turn = Math.abs(wrapAngle(heading(last, P) - face));
+      if (turn <= 2.0) {
+        if (!this.bay.clear(last, P)) continue;
+        return { pts: [...head, P, T], faced: true };
+      }
+      // from beyond the place: out to one side first (the nearer clear one), then round to the turn.
+      // (Not the longest turn: come to from beyond, that one put a dip's route over what a dip can cover.)
+      if (A >= APPROACH_M[0]) continue;
+      let best: Pt[] | null = null, bl = Infinity;
+      for (const side of [1, -1]) {
+        const Q: Pt = { x: T.x - fx * A * 0.35 + fz * side * A * 0.95, z: T.z - fz * A * 0.35 - fx * side * A * 0.95 };
+        if (!this.bay.clear(last, Q) || !this.bay.clear(Q, P)) continue;
+        const l = dist(last, Q) + dist(Q, P);
+        if (l < bl) { bl = l; best = [...head, Q, P, T]; }
+      }
+      if (best) return { pts: best, faced: true };
+    }
+    this.notes.push(`${to.id}: no clear approach facing its view; the way arrives as it comes`);
+    return { pts, faced: false };
+  }
+
   /** will this anchor do as the site of an event that asks `need` of the water */
   private okSite(a: Anchor, need: CourseNeeds, reach: number): boolean {
     const minD = need.depth ?? CLEAR_DEPTH;
-    if (a.depth < minD || a.z > reach || a.id === 'point') return false;
+    if (a.leaf || a.depth < minD || a.z > reach || a.id === 'point') return false;
     if (this.lastSite && a.id === this.lastSite.id) return false;
     return !((need.room ?? 0) > 0) || this.bay.neighbours(a.id).some((n) => n.depth >= minD && n.z <= reach + 60);
   }
@@ -572,7 +702,11 @@ export class RouteLayer {
       }
       if (!pts) {
         target = fixed ?? (ev ? this.siteFor(ev, from, want) : this.finishFor(from, want));
-        pts = this.wayOf(from, target, want * ROUNDING);
+        // (the turn in to a finishing place adds to the way: that much less is asked of the way to it)
+        const turnIn = !ev && target.finish ? APPROACH_M[0] : 0;
+        pts = this.wayOf(from, target, Math.max(want * ROUNDING - turnIn, want * 0.5));
+        // the way home arrives facing the finishing place's view
+        if (!ev) pts = this.approach(pts, target).pts;
       }
       pts = this.bay.smooth(pts);
       const total = lineLength(pts), runSec = run.reduce((s, x) => s + x.seconds, 0);

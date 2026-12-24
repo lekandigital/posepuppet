@@ -64,6 +64,10 @@ export interface OutingHooks {
 
 const GATE_WIDTH = 12;
 const REACHED_M = 7;
+/** The way home ends nearer its place than any other stretch ends: the last metres are the ones on
+ *  which the player is facing the finishing place's view (bay.ts, `approach`), and an ending that
+ *  came ten metres short of the place came before they had turned to it. */
+const HOME_REACHED_M = 3;
 /** How far before a gate, along the way to it, the gate can be seen: lit, named and (if the rest has
  *  been long enough) open. As first built a gate appeared when the easy stretch before it was
  *  reached, seven metres and a second and a half short of it: nobody could look at it and swim by.
@@ -334,8 +338,8 @@ export class Outing {
       if (pr.off < 40) this.along = Math.max(this.along, pr.s);
       this.strayT = pr.off > 40 ? this.strayT + dt : this.strayT;
       const end = leg.pts[leg.pts.length - 1];
-      const reached = this.along >= leg.length - REACHED_M || (dist(here, end) < 10 && this.along >= leg.length - 40);
       const last = this.i + 1 >= this.plan.segments.length;
+      const reached = last ? this.along >= leg.length - HOME_REACHED_M : this.along >= leg.length - REACHED_M || (dist(here, end) < 10 && this.along >= leg.length - 40);
       // A gate in sight is come to by any way: cutting the corner to it, or swimming wide of it, is
       // arriving at it. (Otherwise a player who saw it and swam by, off the way, had not "reached"
       // the end of the stretch: nothing was declined and the current waited behind them.)
