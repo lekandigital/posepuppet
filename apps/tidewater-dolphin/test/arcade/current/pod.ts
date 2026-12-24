@@ -1,0 +1,94 @@
+// The pod's two companions, and who has them (director/pod.ts): an event of the current has first
+// call; the bay (08, at the surge's second tier) is refused while an event has one and cannot let
+// go of what an event took; a companion that is let go swims away and fades, it does not vanish.
+// This is 08's 02-pod.patch of 2026-12-21, reconciled: the fault in that patch is the fifth check.
+import { ok, done } from '../_t';
+import { Pod, LEAVE_S, LEAVE_FADE_S } from '../../../src/arcade/director/pod';
+
+const go = (): boolean => true;
+const run = (p: Pod, sec: number, each?: (t: number) => void): ReturnType<Pod['update']> => {
+  let last = p.update(0, 0, go);
+  for (let t = 0; t < sec; t += 1 / 30) { each?.(t); last = p.update(1 / 30, 0, go); }
+  return last;
+};
+
+{
+  const p = new Pod(2);
+  ok('there are exactly two companions, and none is out before anyone asks', p.forBay.length === 2 && p.forEvents.length === 2 && p.out() === 0 && p.free());
+  ok('nothing is drawn before anyone asks', p.update(1 / 30, 0, go).every((m) => !m.visible));
+
+  // ---- the bay calls them alongside (the surge's second tier)
+  const player = { x: 0, z: 0, yaw: 0, speed: 4.5 };
+  const callBay = (): boolean[] => p.forBay.map((c, i) => c.station(player.x + (i ? 3.4 : -3.4), player.z - 1, player.yaw, player.speed, 1.4));
+  ok('the bay may take both while no event has them', callBay().every(Boolean) && p.out() === 2 && p.holders().every((h) => h === 'bay'));
+  ok('the bay\'s calling of them does not make them busy (podFree stays true)', p.free());
+  const first = p.update(1 / 30, 0, go);
+  ok('each is first seen astern of its station, not on it', first.every((m, i) => m.visible && Math.hypot(m.pose.x - (i ? 3.4 : -3.4), m.pose.z + 1) > 9), first.map((m) => [m.pose.x, m.pose.z]));
+  let near = -1;
+  run(p, 8, (t) => { player.z += player.speed / 30; callBay(); const ps = p.forBay.map((c) => c.pose()); if (near < 0 && ps.every((q, i) => Math.hypot(q.x - (player.x + (i ? 3.4 : -3.4)), q.z - (player.z - 1)) < 5)) near = t; });
+  ok('both are alongside a swimmer at an easy pace within four seconds', near >= 0 && near < 4, { near });
+  {
+    // a swimmer in a surge (8.5 m/s, the second tier's pace): the shared body's 7.5 m/s would never come up
+    const q = new Pod(2), pl = { z: 0, v: 8.5 };
+    let at = -1;
+    run(q, 9, (t) => { pl.z += pl.v / 30; q.forBay.forEach((c, i) => c.station(i ? 3.4 : -3.4, pl.z - 1, 0, pl.v, 1.4)); if (at < 0 && q.forBay.every((c, i) => Math.hypot(c.pose().x - (i ? 3.4 : -3.4), c.pose().z - (pl.z - 1)) < 5)) at = t; });
+    ok('and alongside a swimmer in a surge (8.5 m/s) within six', at >= 0 && at < 6, { at });
+  }
+
+  // ---- an event of the current takes them: the bay's claim ends there
+  p.forEvents.forEach((c, i) => c.station(player.x + (i ? 4 : -4), player.z - 5, 0, 4.2, 1.6));
+  ok('an event that stations a companion the bay had out takes it (the patch left the bay\'s claim standing)', p.holders().every((h) => h === 'event') && !p.free(), p.holders());
+  ok('the bay is refused while an event has them', callBay().every((r) => r === false) && p.holders().every((h) => h === 'event'));
+  p.forBay.forEach((c) => c.release());
+  ok('and the bay\'s release does not let go of the event\'s pod', p.holders().every((h) => h === 'event') && p.update(1 / 30, 0, go).every((m) => m.visible && m.solid === 1));
+
+  // ---- the event ends: they leave
+  const before = p.forEvents.map((c) => c.pose());
+  p.forEvents.forEach((c) => c.release());
+  ok('let go, nobody has them and the bay may call again', p.free() && p.holders().every((h) => h === null));
+  const just = p.update(1 / 30, 0, go);
+  ok('a companion that is let go is still in the picture', just.every((m) => m.visible && m.solid === 1) && p.out() === 2);
+  const mid = run(p, LEAVE_S - LEAVE_FADE_S * 0.5 - 1 / 30);
+  const moved = p.forEvents.map((c, i) => Math.hypot(c.pose().x - before[i].x, c.pose().z - before[i].z));
+  ok('it swims away (more than twelve metres in three and a half seconds) and goes down', moved.every((d) => d > 12) && mid.every((m) => m.pose.y < -2.5), { moved, y: mid.map((m) => m.pose.y) });
+  ok('the two leave to opposite sides', Math.sign(p.forEvents[0].pose().x - before[0].x) !== Math.sign(p.forEvents[1].pose().x - before[1].x), p.forEvents.map((c) => c.pose().x));
+  ok('fading as it goes', mid.every((m) => m.visible && m.solid > 0 && m.solid < 1), mid.map((m) => m.solid));
+  const gone = run(p, LEAVE_FADE_S);
+  ok('and is then out of the picture', gone.every((m) => !m.visible) && p.out() === 0);
+}
+
+{
+  // ---- called back while leaving: it turns round from where it is
+  const p = new Pod(2);
+  p.forBay.forEach((c, i) => c.station(i ? 3 : -3, 0, 0, 4, 1.4));
+  run(p, 5);
+  p.forBay.forEach((c) => c.release());
+  run(p, 1.5);
+  const away = p.forBay.map((c) => c.pose());
+  ok('the bay can call them back while they are leaving', p.forBay.every((c, i) => c.station(i ? 3 : -3, 0, 0, 4, 1.4)) && p.holders().every((h) => h === 'bay'));
+  const back = p.update(1 / 30, 0, go);
+  ok('and they come from where they had got to, at full strength', back.every((m, i) => m.visible && m.solid === 1 && Math.hypot(m.pose.x - away[i].x, m.pose.z - away[i].z) < 1));
+}
+
+{
+  // ---- a release that is not yours does nothing; one companion may be held and the other not
+  const p = new Pod(2);
+  p.forEvents[0].station(0, 0, 0, 4);
+  ok('with one companion in an event the pod is not free', !p.free());
+  ok('the bay may still take the other, and only the other', p.forBay[0].station(1, 1, 0, 4) === false && p.forBay[1].station(1, 1, 0, 4) === true, p.holders());
+  p.forEvents[1].release();
+  ok('an event cannot let go of the bay\'s', p.holders()[1] === 'bay');
+  ok('state() is small and says who has each', JSON.stringify(p.state()) === JSON.stringify({ out: 2, holders: ['event', 'bay'], leaving: 0 }), p.state());
+}
+
+{
+  // ---- held water (a card is up): nobody moves, nobody is lost
+  const p = new Pod(2);
+  p.forBay.forEach((c, i) => c.station(i ? 3 : -3, 0, 0, 4));
+  run(p, 3);
+  const a = p.forBay.map((c) => c.pose());
+  for (let i = 0; i < 90; i++) p.update(0, 0, go);
+  const b = p.forBay.map((c) => c.pose());
+  ok('while the bay is held they stay where they are', a.every((q, i) => q.x === b[i].x && q.z === b[i].z) && p.out() === 2);
+}
+done();

@@ -21,7 +21,8 @@ import { LAST_READABLE_HOUR, monthKey, lastMonthKey } from '../progress/calendar
 import { Bay, RouteLayer, anchorsFor, dist, pointAlong, worldOf, type Pt, type Water } from './bay';
 import { compose, timeline, type EventChoice, type Length, type OutingPlan } from './compose';
 import { Outing } from './Outing';
-import { Luma, SwimBody } from './Luma';
+import { Luma } from './Luma';
+import { Pod } from './pod';
 import { whaleAheadOf, whalePose, type WhaleLike, type WhalePose } from './whale';
 import { CALM_SWELL, better, choiceOf, courseNeeds, cueCoveredBy, formatNumber, isFreeBody, otherBodyChance, suitsTheSea, type Companion, type OutingContext, type OutingEvent, type PlayerNow } from './events';
 import { ribbon } from './ribbon';
@@ -144,14 +145,11 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   const luma = new Luma();
   const start0 = now();
   luma.place(start0.x + 9, start0.z - 6, Math.PI);
-  const pods = [new SwimBody(), new SwimBody()];
-  const podAt: ({ x: number; z: number; yaw: number; speed: number; depth: number } | null)[] = [null, null];
+  // (the pod's two, and who has them: an event of the current, or 08's bay at the surge's second tier. pod.ts has the rule)
+  const pod = new Pod(2);
+  const podSolid = [1, 1];
   const lumaCompanion: Companion = { station: (x, z, yaw, speed, depth) => luma.station(x, z, yaw, speed, depth), release: () => luma.release(), pose: () => luma.body.pose() };
-  const podCompanions: Companion[] = pods.map((b, i) => ({
-    station(x, z, yaw, speed, depth = 1.6) { if (!podAt[i]) b.place(x - Math.sin(yaw) * 22, z - Math.cos(yaw) * 22, yaw, depth); podAt[i] = { x, z, yaw, speed, depth }; },
-    release() { podAt[i] = null; },
-    pose: () => b.pose(),
-  }));
+  const podCompanions: Companion[] = pod.forEvents;
 
   // ---- leaps and strokes, counted from the bus (what the stand-in events read)
   let airTotal = 0, strokeTotal = 0;
@@ -459,11 +457,14 @@ function startDirector(k: Kernel, arcade: Arcade): void {
         luma.update({ dt: k.hud.card.pauses ? 0 : dt, player: p, line, waterH: slot >= 0 && Math.abs(heights[0] - sea()) < 3 ? heights[0] : sea(), canGo, resting, holdAtEnd: !!o && ((o.phase === 'gate' && !o.gateOpen) || (!!o.sight && !o.sight.open)), waitAt: leftAt });
         const L = swimmers.get('luma');
         if (L) { L.visible = true; L.apply(dt, luma.body.pose()); }
-        pods.forEach((b, i) => {
-          const S = swimmers.get(`pod${i + 1}`), tgt = podAt[i];
+        // the pod: at its stations, or swimming away after being let go (it fades as it goes, and is then taken in)
+        pod.update(k.hud.card.pauses ? 0 : dt, heights[0], canGo).forEach((m, i) => {
+          const S = swimmers.get(`pod${i + 1}`);
           if (!S) return;
-          if (tgt) { b.chase(dt, tgt.x + Math.sin(tgt.yaw) * 2, tgt.z + Math.cos(tgt.yaw) * 2, Math.hypot(tgt.x - b.x, tgt.z - b.z) > 6 ? Math.max(tgt.speed * 1.6, 5.5) : tgt.speed + 0.4 + Math.hypot(tgt.x - b.x, tgt.z - b.z) * 0.27, tgt.depth, heights[0], canGo); S.visible = true; S.apply(dt, b.pose()); }
-          else S.visible = false;
+          S.visible = m.visible;
+          if (!m.visible) return;
+          if (m.solid !== podSolid[i]) { podSolid[i] = m.solid; S.look({ ghost: m.solid }); }
+          S.apply(dt, m.pose);
         });
         // the ghosts on the stage (a best run, a rival's): translucent swimmers, when the run was swum
         for (const [id, st] of [['ghost', stage.own], ['rival', stage.rival]] as const) {
@@ -622,6 +623,8 @@ function startDirector(k: Kernel, arcade: Arcade): void {
       // the gate of the next event, once it can be seen from the easy stretch before it
       sight: (() => { const g = o ? o.sight : null; return g ? { x: Math.round(g.gate.x * 10) / 10, z: Math.round(g.gate.z * 10) / 10, psi: Math.round(g.gate.psi * 100) / 100, width: g.gate.width, open: g.open, event: g.event } : null; })(),
       moment: postcard.best ? postcard.best.kind : null,
+      // the pod's two: how many are in the picture, who has each ('event', 'bay' or null), how many are swimming away
+      pod: pod.state(),
     };
   });
   k.registry.state.add('outing', () => ({
@@ -643,6 +646,12 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     again() { nth++; newOuting(); },
     /** start today's current now, whatever body the player is in (07's Start; in a body that asks nothing it is then set aside until they are in the water). True if it began. */
     begin(): boolean { if (!outing || outing.phase !== 'offered') return false; const q = now(); outing.begin({ x: q.x, z: q.z }); return true; },
+    /** The pod, for 08's bay (world/bay/BayLife.js): two companions to station and release. An event
+     *  of the current has first call on them: `station` answers false while one has that companion,
+     *  and a `release` of one the bay no longer has does nothing (pod.ts). */
+    pod: swimmers ? pod.forBay : [],
+    /** true while no event of the current has a companion out (the bay's own calling of them does not count) */
+    podFree: (): boolean => pod.free(),
   };
   // the director, on the arcade: `arcade.director` (what other owners' stand-in runners look for: they
   // stand down when it is there) and `arcade.current` (the same object)
