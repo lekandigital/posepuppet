@@ -79,11 +79,18 @@ export class CardHost {
   styleMaker: ((card: CardData) => CardMaker | null) | null = null;
   private shellEl!: HTMLElement;
 
+  /** this host as the card slot's renderer, for an interface that draws most cards itself and hands the rest back
+   *  (Astra's: ui/astra-ui) */
+  renderer(): { show(card: CardData): void; close(): void } { return { show: (c) => this.show(c), close: () => this.close() }; }
+
   /** draw the open card again (the style changed: the same card, the other way) */
   redraw(): void { const c = this.hud.card.current; if (c) this.show(c); }
 
   /** add or replace the drawing of a kind of card (ui/sheet.ts adds 'menu'; 12 and 15 may add their own) */
   register(kind: string, maker: CardMaker): void { this.makers.set(kind, maker); }
+
+  /** another owner has registered its own drawing of this kind (12 and 15 may): theirs is used */
+  registered(kind: string): boolean { const m = this.makers.get(kind); return !!m && m !== this.builtin.get(kind); }
 
   /** draw a card as another kind draws it (the field guide is drawn as the log) */
   make(kind: string, card: CardData, env: CardEnv): CardView { return (this.builtin.get(kind) ?? this.makers.get(kind) ?? plainCard)(card, env); }
@@ -153,7 +160,12 @@ export class CardHost {
       const a = document.activeElement as HTMLElement | null;
       if (a && this.root.contains(a) && a.tagName === 'BUTTON') return; // (it reaches the button; the layer stops it going on to the game: below)
       const p = this.view.primary ? this.view.primary() : null;
-      if (e.key === 'Enter' && p) { e.preventDefault(); e.stopPropagation(); p.click(); }
+      if (e.key === 'Enter' && p) { e.preventDefault(); e.stopPropagation(); p.click(); return; }
+      // The focus is on something of the interface that is not a button (a slider, a field): the key is its own,
+      // and the layer stops it as it leaves. The focus is NOWHERE in the interface (a click on the open water took
+      // it, or nothing was focused yet): the key has no control to go to, and it must not go to the game. It used
+      // to: Space with a menu open and nothing focused kicked the dolphin behind it.
+      if (!(a && this.root.contains(a)) && !(e.ctrlKey || e.metaKey || e.altKey)) { e.preventDefault(); e.stopPropagation(); }
       return;
     }
     // One action per input: while a card is open its keys are the card's. The game's own key

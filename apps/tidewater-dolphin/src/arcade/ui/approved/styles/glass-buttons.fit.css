@@ -1,0 +1,204 @@
+/* Ported verbatim from tidewater-design 087e3e8 src/glass-buttons.css. Wrapped in @scope; :root/html/body subjects rewritten to :scope; asset URLs made relative. Then fitted to the game page by approved/tools/fit-css.mjs (rem, and every selector anchored to :scope). Regenerate with scope-css.mjs, then fit-css.mjs. */
+@scope (.apv) {
+/* The composer's pale Audience and light Submit surfaces carry the ink.
+   Reserved for the prototype, leaving the source board and Saved intact. */
+:scope.glass-buttons .hit {
+  font-family: inherit;
+  letter-spacing: -0.012em;
+}
+:scope.glass-buttons .hit .composer-caption {
+  font-size: 15px;
+  font-weight: 600;
+  color: #102d4c;
+  text-shadow: 0 1px 1px #fff6;
+}
+:scope.glass-buttons .foot .composer-caption {
+  font-size: clamp(15px, calc(1.025 * var(--rem)), 19px);
+}
+:scope.glass-buttons .hit[data-tone="sky"] .composer-caption {
+  font-weight: 670;
+  color: #052442;
+}
+:scope.glass-buttons .hit.audience .composer-caption {
+  font-size: 14px;
+  font-weight: 520;
+}
+:scope.glass-buttons .hit.audience .waves {
+  color: #244665;
+}
+
+/* Preserve the 46 x 45 gear target even on the smaller More topics lens. */
+:scope.glass-buttons .hit[data-tone="glass"] {
+  height: 45px;
+  border-radius: 100px;
+  background: none;
+  text-decoration: none;
+  color: var(--glass-label, #11355a);
+  text-shadow: 0 1px 1px #fff5;
+}
+:scope.glass-buttons .hit.round[data-tone="glass"],
+:scope.glass-buttons .find .hit[data-tone="glass"] {
+  width: 46px;
+}
+:scope.glass-buttons .hit .gear-icon {
+  inset: 3px auto auto 3px;
+}
+:scope.glass-buttons .lens-label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 3px;
+  font-weight: 610;
+}
+:scope.glass-buttons .post:not(.round) .lens-label > svg {
+  margin-left: -5px;
+}
+:scope.glass-buttons .play .round .lens-label > svg {
+  filter: drop-shadow(0 1px 1.4px #032444d9) drop-shadow(0 0 2px #002f67a0);
+}
+:scope.glass-buttons .play [data-tone="glass"] {
+  color: white;
+  text-shadow:
+    0 0 1.2px #002346f0,
+    0 1px 2.2px #002042d9,
+    0 0 4px #0828468c;
+}
+/* The dark panel transmits less light. Deepen only the foreground ink. */
+:scope.glass-buttons[data-theme="dark"] [data-surface] {
+  --glass-label: #031122;
+  --glass-symbol: #052651;
+}
+/* More topics has a one-pixel inset highlight on a 38 x 37 face. */
+:scope.glass-buttons :is([data-surface], dialog) .hit[data-tone="glass"]::before {
+  inset: 5px 1px;
+}
+:scope.glass-buttons
+  :is([data-surface], dialog)
+  :is(.hit.round, .find .hit)[data-tone="glass"]::before {
+  inset-inline: 5px;
+}
+:scope.glass-buttons :is([data-surface], dialog) .lens-label > :is(svg, .gear-icon) {
+  color: var(--glass-symbol, #2969b3);
+}
+:scope.glass-buttons
+  :is([data-surface], dialog)
+  :is(.round, .find)
+  .lens-label
+  > svg {
+  width: 21px;
+  height: 21px;
+  stroke-width: 2.35;
+}
+:scope.glass-buttons [data-surface] .gear-icon {
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: 22px;
+  height: 22px;
+  background: currentColor;
+  mask: url("../assets/glyphs/stacked-gear.svg") center / contain no-repeat;
+}
+:scope.glass-buttons .player .row {
+  gap: 14px;
+}
+:scope.glass-buttons .player [data-tone="glass"] {
+  width: 99px;
+}
+:scope.glass-buttons .player [data-tone="pearl"] {
+  width: clamp(87px, 100vw - 238px, 135px);
+}
+:scope.glass-buttons .assist .link {
+  padding-inline: 13px 9px;
+}
+:scope.glass-buttons .links .link {
+  width: auto;
+  flex: 1 0 auto;
+  padding-inline: 15px;
+}
+:scope.glass-buttons .links .lens-label {
+  gap: 7px;
+}
+:scope.glass-buttons .links {
+  gap: 12px;
+}
+:scope.glass-buttons .popover .hit.round {
+  display: block;
+}
+:scope.glass-buttons .popover .hit.round:is(:hover, :active):not(:focus-visible) {
+  box-shadow: none;
+}
+:scope.glass-buttons .popover [data-popup-lens] {
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  mask-image: radial-gradient(
+    ellipse 26px 25px at 50% 50%,
+    black 76%,
+    transparent 100%
+  );
+}
+:scope.glass-buttons .item[aria-pressed="true"],
+:scope.glass-buttons .item:focus-visible,
+:scope.glass-buttons .pointing .item:hover {
+  background: linear-gradient(160deg, #fff4, #e2f9ff1c);
+  text-decoration: none;
+}
+@media (max-width: 490px) {
+  :scope.glass-buttons .links {
+    gap: 9px;
+  }
+  :scope.glass-buttons .links .lens-label {
+    gap: 4px;
+  }
+  :scope.glass-buttons .links .link {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 410px) {
+  :scope.glass-buttons .links .link {
+    padding-inline: 7px;
+  }
+  :scope.glass-buttons .links .lens-label > svg {
+    display: none;
+  }
+  :scope.glass-buttons .assist .link {
+    width: 80px;
+    padding-inline: 10px 6px;
+  }
+}
+@media (max-width: 365px) {
+  :scope.glass-buttons .daily .notice > svg {
+    display: none;
+  }
+  :scope.glass-buttons.large .links .link {
+    font-size: calc(1 * var(--rem));
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 390px) {
+  :scope.glass-buttons .foot .composer-caption {
+    font-size: 15px;
+  }
+}
+
+/* Only final decisions use a tinted Post face. */
+:scope.glass-buttons .hit[data-accent] .composer-caption {
+  font-weight: 670;
+}
+:scope.glass-buttons .hit[data-tone="finish"] .composer-caption {
+  color: #491e25;
+}
+:scope.glass-buttons .hit[data-tone="replace"] .composer-caption {
+  color: #432709;
+}
+:scope.glass-buttons .hit[data-tone="complete"] .composer-caption {
+  color: #0b3b30;
+}
+:scope.glass-buttons .hit[data-accent]::before {
+  background: linear-gradient(155deg, #ffffff6b, #ffffff14 45%, #ffffff38);
+}
+:scope.glass-buttons .hit[data-accent]:active::before {
+  background: linear-gradient(#0825373b, #1737541f 55%, #ffffff1f);
+}
+}

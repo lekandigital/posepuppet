@@ -123,6 +123,9 @@ const KINDS: Record<string, Kind> = {
 };
 
 const presence = new WeakMap<Element, number>();
+const PANEL1 = shapeOf(SOURCE.panels[1]);
+/** the approved design's presets (tidewater-design src/glass.ts: `uMilk` is [-0.1, 0.035, 0, 0] for Original, Astra, Enhanced, Astra Reference) */
+export const APPROVED = { astraMilk: 0.035 };
 // Astra Reference, at play: a piece of the display that is moving over the bay (a marker following its buoy, a pill
 // sliding in) gives a little as it goes: its rim bends more the faster it moves and eases back when it stops, after
 // liquidGL's fluid interaction, where the glass yields as it is carried. Only its own rim; nothing of the bay, the
@@ -166,7 +169,27 @@ export function collectRegions(root: HTMLElement, dt: number, max = 48): GlassRe
     if (!g || g.stage !== 1 || !el.matches(SHELLS) || (el as HTMLElement).dataset.glassShell === 'none') return;
     out.push({ ...g, stage: 0, kind: 4, outset: SHELL_OUTSET, clip: null }, { ...g, stage: 3, kind: 50, outset: SHELL_OUTSET, clip: null });
   };
-  const reference = document.documentElement.getAttribute('data-ba-glass') === 'reference';
+  const style = document.documentElement.getAttribute('data-ba-glass');
+  const reference = style === 'reference';
+  // ---- The approved design (ui/approved; tidewater-design 087e3e8 src/glass.ts `syncSurfaces`): every element that
+  // says it is a surface is a free-standing panel of the source's feed material, and every glass button is a lens
+  // over whatever it lies on. The same in each style the compositor draws: Astra adds the little milk that design
+  // gives its Astra preset, and at night the panels are smoked.
+  const approved = root.querySelector('.apv');
+  if (approved) {
+    const dark = approved.getAttribute('data-theme') === 'dark';
+    for (const el of Array.from(approved.querySelectorAll('[data-surface]'))) {
+      const g = add(el, 1, 7, 5.2, true);
+      if (!g) continue;
+      g.shape = PANEL1;
+      g.more = [dark ? 1 : 0, style === 'astra' ? APPROVED.astraMilk : 0, 0, 0];
+    }
+    for (const el of Array.from(approved.querySelectorAll('[data-tone="glass"]'))) {
+      // (a native dialog is in the browser's top layer, above the canvas: the page draws its close button itself)
+      if (el.closest('dialog')) continue;
+      add(el, 2, el.closest('[data-surface]') ? 27 : 28, 0, true);
+    }
+  }
   for (const el of Array.from(root.querySelectorAll('[data-glass]'))) {
     const k = KINDS[(el as HTMLElement).dataset.glass ?? ''];
     if (!k) continue;
@@ -187,6 +210,8 @@ export function collectRegions(root: HTMLElement, dt: number, max = 48): GlassRe
     if (reference && !rule.play) continue;
     for (const el of Array.from(root.querySelectorAll(rule.sel))) {
       if ((el as HTMLElement).dataset.glass !== undefined) continue;
+      // (nothing of the approved design is drawn a second time by a rule written for the earlier interface)
+      if (approved && approved.contains(el)) continue;
       if (rule.inside && !(el.parentElement && el.parentElement.closest(rule.inside))) continue;
       if (rule.outside && el.parentElement && el.parentElement.closest(rule.outside)) continue;
       // (Astra Reference at play: the round buttons in the corner are buttons, and as opaque as the gear they are)

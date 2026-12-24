@@ -1,0 +1,278 @@
+--- a/src/Library.tsx
++++ b/src/Library.tsx
+@@ -12,7 +12,14 @@
+ } from "lucide-react";
+ import { Action, NavButton, Row } from "./Action";
+ import { Hubs } from "./Hubs";
+-import { animals, craft, typeOf, type UI, type ListState } from "./model";
++import {
++  animals,
++  craft,
++  typeOf,
++  subject,
++  type UI,
++  type ListState,
++} from "./model";
+ import { DolphinMark } from "./Graph";
+ const notes: Record<string, string> = {
+   Dolphin: "Kick in rhythm and dive below the surface. Rise quickly to leap.",
+@@ -348,7 +355,7 @@
+                   ? "Chosen for next outing"
+                   : "Next outing with " + p.animal}
+               </small>
+-              <p>{notes[item]}</p>
++              <p>{subject(item)?.note ?? notes[item]}</p>
+               <hr />
+               <Row>
+                 <button
+--- a/src/Play.tsx
++++ b/src/Play.tsx
+@@ -18,7 +18,7 @@
+   Waves,
+ } from "lucide-react";
+ import { Action, Gear, Row } from "./Action";
+-import { minutes, typeOf, type UI } from "./model";
++import { minutes, typeOf, floats, type UI } from "./model";
+ import {
+   Speed,
+   SessionTime,
+@@ -274,9 +274,13 @@
+     s.leaps +
+     " " +
+     (s.leaps === 1 ? "leap" : "leaps");
+-  const read = (index: number) => {
++  const read = (entry: number) => {
+     if (s.notice === "place") signal("dismiss");
+-    if (index === 7)
++    // The host names the entry. The sample positions stand without it.
++    const found = entry === 7 ? ui.host.log.discovery : undefined;
++    const index =
++      found?.index ?? (entry === 7 ? entry : (ui.host.log.float ?? entry));
++    if (found ? found.tab === 0 : entry === 7)
+       go("The log", {
+         tab: 0,
+         lists: [{ index, detail: true, direct: true }, {}],
+@@ -289,6 +293,7 @@
+       });
+     }
+   };
++  const quiet = s.hint ? <Hint text={s.hint} /> : null;
+   if (s.dive)
+     return (
+       <Hint text="Release to burst">
+@@ -613,9 +618,9 @@
+       </Hint>
+     );
+   }
+-  if (!s.notice && s.until > 0 && s.elapsed >= s.until) return null;
++  if (!s.notice && s.until > 0 && s.elapsed >= s.until) return quiet;
+   if (row || animal !== "Dolphin") {
+-    if (!s.notice && !s.kick) return null;
++    if (!s.notice && !s.kick) return quiet;
+     const strokes = (row ? "stroke" : "kick") + (s.kick === 1 ? "" : "s");
+     return (
+       <Hint
+@@ -649,7 +654,7 @@
+         <Waves size={18} />
+       </Hint>
+     );
+-  return null;
++  return quiet;
+ }
+ 
+ export function Play(ui: PlayProps) {
+@@ -735,7 +740,7 @@
+     aim(false);
+     moves.signal(action);
+   };
+-  const landing = animal === "Seaplane" && !aiming && canLand(s);
++  const landing = floats(animal) && !aiming && canLand(s);
+   const hideSpeed =
+     secured(s) ||
+     (s.notice && ["week", "leap", "tryAgain", "place"].includes(s.notice)) ||
+@@ -753,7 +758,7 @@
+       className={
+         "play " +
+         (flight
+-          ? "flight " + (animal === "Seaplane" ? "seaplane" : "glider")
++          ? "flight " + (floats(animal) ? "seaplane" : "glider")
+           : row
+             ? "rowing"
+             : "swimming")
+--- a/src/Today.tsx
++++ b/src/Today.tsx
+@@ -216,15 +216,17 @@
+         <Row className="weather">
+           {p.night ? <Moon /> : <Sun />}
+           <div>
+-            <h2>{p.night ? "Moonlit bay" : "Gold afternoon"}</h2>
++            <h2>
++              {ui.host.conditions?.title ??
++                (p.night ? "Moonlit bay" : "Gold afternoon")}
++            </h2>
+             <span>
+-              {
++              {ui.host.conditions?.detail ??
+                 [
+                   "Quiet water along the shore",
+                   "A long swell running",
+                   "A lively current off the reef",
+-                ][p.energy]
+-              }
++                ][p.energy]}
+             </span>
+           </div>
+         </Row>
+@@ -442,7 +444,7 @@
+     0,
+     Math.min(
+       ui.host.log.stories.length - 1,
+-      kind === "flight" ? 7 : kind === "row" ? 4 : 2,
++      ui.host.log.highlight ?? (kind === "flight" ? 7 : kind === "row" ? 4 : 2),
+     ),
+   );
+   return (
+--- a/src/api.ts
++++ b/src/api.ts
+@@ -1,6 +1,23 @@
+-import type { Attempt, Prefs, Session, Page, Plan, ViewState } from "./model";
++import type {
++  Attempt,
++  Prefs,
++  Session,
++  Page,
++  Plan,
++  ViewState,
++  Subject,
++} from "./model";
+ import type { SignalAction } from "./water";
+-export type { Attempt, Prefs, Session, Page, Plan, ViewState, SignalAction };
++export type {
++  Attempt,
++  Prefs,
++  Session,
++  Page,
++  Plan,
++  ViewState,
++  SignalAction,
++  Subject,
++};
+ /** Drawn at viewport size. Readable same-origin media only. */
+ export type SceneSource =
+   | HTMLCanvasElement
+@@ -22,7 +39,18 @@
+   next?: string;
+   location?: string;
+   best?: string;
++  /** Story offered on the results page. */
++  highlight?: number;
++  /** Entry a discovery opens. Tab 0 is Stories and tab 1 is Places. */
++  discovery?: { tab: 0 | 1; index: number };
++  /** Place the float's log link opens. */
++  float?: number;
+ }
++/** The bay as the host reports it, for Today. */
++export interface Conditions {
++  title: string;
++  detail: string;
++}
+ export interface Week {
+   /** Minutes on Monday through Sunday. */
+   days: number[];
+@@ -40,10 +68,13 @@
+   calibration: number;
+   /** Optional gesture progress from tracking. The host commits the transition. */
+   hold: number;
++  conditions?: Conditions;
+ }
+ export type Update = Partial<Omit<Feed, "session">> & {
+   session?: Partial<Session>;
+   preferences?: Partial<Prefs>;
++  /** Every body and craft the host can launch, in menu order. */
++  subjects?: Subject[];
+ };
+ export type AstraEvent =
+   | { type: "navigate"; page: Page }
+--- a/src/model.ts
++++ b/src/model.ts
+@@ -1,12 +1,37 @@
+ export const animals = ["Dolphin", "Seal", "Manta ray", "Gull", "Osprey"];
+ export const craft = ["Rowboat", "Kayak", "Seaplane", "Glider"];
+ export const roster = [...animals, ...craft];
++// The host may supply its own roster. The nine above stay the default.
++export type Subject = {
++  name: string;
++  group: "animal" | "craft";
++  type: "Swim" | "Fly" | "Row";
++  /** One line for Bodies & craft. */
++  note?: string;
++  /** An aircraft that settles on the water and lifts off again. */
++  floats?: boolean;
++};
++const subjects = new Map<string, Subject>();
++export function setRoster(list?: Subject[]) {
++  if (!list?.length) return;
++  subjects.clear();
++  for (const s of list) subjects.set(s.name, s);
++  const names = (group: Subject["group"]) =>
++    list.filter((s) => s.group === group).map((s) => s.name);
++  animals.splice(0, animals.length, ...names("animal"));
++  craft.splice(0, craft.length, ...names("craft"));
++  roster.splice(0, roster.length, ...animals, ...craft);
++}
++export const subject = (who: string) => subjects.get(who);
++export const floats = (who: string) =>
++  subjects.get(who)?.floats ?? who === "Seaplane";
+ export const typeOf = (who: string) =>
+-  ["Seaplane", "Glider", "Gull", "Osprey"].includes(who)
++  subjects.get(who)?.type ??
++  (["Seaplane", "Glider", "Gull", "Osprey"].includes(who)
+     ? "Fly"
+     : ["Kayak", "Rowboat"].includes(who)
+       ? "Row"
+-      : "Swim";
++      : "Swim");
+ export const duration = ["Dip", "Swim", "Voyage"];
+ export const minutes = [4, 10, 18];
+ export const energy = ["Calm", "Steady", "Lively"];
+@@ -139,6 +164,8 @@
+   elapsed: number;
+   leaps: number;
+   best: number;
++  /** A short prompt of the host's own, shown when no cue has the water. */
++  hint?: string;
+ };
+ export const initialSession: Session = {
+   speed: 0,
+--- a/src/surface.tsx
++++ b/src/surface.tsx
+@@ -16,6 +16,7 @@
+ import { blocked } from "./water";
+ import {
+   first,
++  setRoster,
+   parsePrefs,
+   initialSession,
+   planOf,
+@@ -83,6 +84,7 @@
+     },
+   };
+   const emit = (event: AstraEvent) => options.onEvent?.(event);
++  setRoster(options.subjects);
+   let feed: Feed & { preferences: Prefs } = {
+     preferences: parsePrefs(options.preferences),
+     session: { ...initialSession, ...options.session },
+@@ -111,9 +113,13 @@
+     calibration,
+     attempt,
+     log,
++    subjects,
++    conditions,
+   }: Update) {
+     const before = feed;
+     feed = { ...before };
++    if (subjects) setRoster(subjects);
++    if (conditions) feed.conditions = conditions;
+     if (preferences)
+       feed.preferences = parsePrefs(
+         { ...before.preferences, ...preferences },

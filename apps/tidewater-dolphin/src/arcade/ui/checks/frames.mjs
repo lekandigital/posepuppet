@@ -10,6 +10,8 @@
 // the cap shows the cap. Run it again with PLAYTEST_CHROME_ARGS="--disable-frame-rate-limit
 // --disable-gpu-vsync" to see what is left under the cap. Also the script time of the glass pass
 // (collecting panes and recording its passes) and how many passes it drew.
+// (2026-12-22: the interface is now the approved design, checked by approved-game.mjs. This file checks the interface as
+// it was before it, which is still in the build: every page it opens is opened with ui=legacy. No assertion was changed.)
 import { existsSync, writeFileSync, mkdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +31,7 @@ const { browser, context, others } = await launch({ viewport: { width: vw, heigh
 const rows = [];
 try {
   const page = await context.newPage();
-  await page.goto(`${url}/?noAudio&noCamera&noSave`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.goto(`${url}/?noAudio&noCamera&noSave&ui=legacy`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction('!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui && window.__GLASS)', null, { timeout: 15 * 60 * 1000, polling: 500 });
   await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 90000 }).catch(() => {});
   await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });

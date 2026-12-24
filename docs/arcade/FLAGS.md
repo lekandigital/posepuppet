@@ -25,17 +25,19 @@ Add them to the page URL: `http://127.0.0.1:5201/?open&date=2026-12-25`. The pla
 | `length` | dip | swim | voyage | 02-current | The length of the outing: 4, 10 or 18 minutes. |
 | `mood` | calm | steady | lively | 02-current | The mood of the outing (event length and count). |
 | `open` | nothing (present or absent) | 02-current | Open bay: every body, place and event available at once, whatever chapter the player has reached (demonstrations). |
-| `glass` | original | astra | enhanced | 07-glass | The glass style for this visit (Settings, Appearance, Glass Style keeps the player's own choice; this flag never writes it): original is Tidewater's own CSS glass, astra the ported Astra material, enhanced Astra with interaction optics. |
+| `astraExact` | nothing (present or absent) | 07-glass | Adds one rule to the document Astra's interface runs in, so that Chrome composites it as it does a page of its own: its pictures are then identical, pixel for pixel, to Astra's full-page reference (without it about one pixel in a thousand is one colour level away). The rule also lets that document scroll by one pixel, which is why it is not the default. |
+| `glass` | original | astra | enhanced | reference | 07-glass | The glass style for this visit (Settings, Appearance, Glass Style keeps the player's own choice; this flag never writes it): original is Tidewater's own CSS glass, astra the ported Astra material, enhanced Astra with interaction optics. |
 | `glassDebug` | nothing (present or absent) | 07-glass | Outline the glass regions the compositor draws and print its pass count and timings (development). |
 | `notice` | 1 | 07-glass | notice=1 shows the card read once before moving, whether or not it has been read (looking). |
 | `theme` | light | dark | 07-glass | Light or dark for this visit, whatever the player chose and whatever the hour in the bay (looking, screenshots). |
 | `today` | 1 | 0 | 07-glass | today=1 opens the Today screen at the start even in an automated run (which otherwise goes straight to the bay); today=0 never opens it by itself. |
 | `twUI` | nothing (present or absent) | 07-glass | Keep Tidewater's own interface on screen as well (its rail of tools, frame-rate meter, depth gauge, boat gauges and prompt pill): development. |
+| `ui` | port, legacy | 07-glass | Without it the interface is Astra's own package, in its frame over the bay (ui/astra-ui). ui=port shows the approved design as it was first brought in by hand (ui/approved, 2026-12-22), which is also what is shown where Astra's glass cannot run (no WebGL 2). ui=legacy shows the interface before that (the sheet and cards, and Astra Reference's own shell), for comparison and for the earlier checks. |
 | `uiOff` | nothing (present or absent) | 07-glass | Draw none of the arcade layer's interface (clean frames of the bay for backdrops and comparisons). The slots still hold their data. |
 | `persona` | newcomer | regular | chaser | lazy | seated | tired | erratic | 09-lab | The synthetic player the harness is running as (recorded with the run; the game may show it in development). |
 | `noAudio` | nothing (present or absent) | host | No sound at all: Tidewater's soundscape is not created, and the sound seam stays silent. |
 
-26 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/ui/glass.flags.ts`.
+28 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/ui/glass.flags.ts`.
 
 The Checkpoint 10 app has flags of its own that are not the arcade layer's (`noDolphin`, `noClouds`, `fly`, `scale`,
 `bench`, …); they are in `apps/tidewater-dolphin/README.md`.

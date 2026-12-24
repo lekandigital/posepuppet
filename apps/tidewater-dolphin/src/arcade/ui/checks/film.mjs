@@ -19,6 +19,8 @@
 // written straight into two films by ffmpeg, never to disk one by one: normal.mp4 plays them at the times
 // they were made; slow.mp4 plays the very same frames with every interval stretched. FILM.json says how
 // many frames there were and how fast they came. Nothing is overwritten or deleted.
+// (2026-12-22: the interface is now the approved design, checked by approved-game.mjs. This file checks the interface as
+// it was before it, which is still in the build: every page it opens is opened with ui=legacy. No assertion was changed.)
 import { mkdirSync, existsSync, writeFileSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,7 +45,7 @@ if (GAME) {
   const { mirrorWanted, installMirror } = await import(resolve(HERE, '../../../../../../tools/playtest/lib/mirror.mjs'));
   ({ browser, context } = await launch({ viewport: { width: W, height: H }, label: 'ui film: Astra Reference in the real game' }));
   page = await context.newPage();
-  await page.goto(`${url}/?noAudio&noCamera&noSave&glass=reference`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.goto(`${url}/?noAudio&noCamera&noSave&ui=legacy&glass=reference`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction('!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui)', null, { timeout: 15 * 60 * 1000, polling: 500 });
   await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 90000 }).catch(() => {});
   await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });

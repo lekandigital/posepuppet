@@ -72,7 +72,6 @@ export interface GearSources {
 }
 
 export const SOUND_DEFAULTS = { master: 1, music: 0.8, effects: 1, quieter: false, pteranodonVoice: false };
-
 const FRAMING_WORDS: Record<string, string> = { full: 'all of you, head to feet', waist: 'you from the waist up', seated: 'you sitting down' };
 const pct = (v: number): string => `${Math.round(v * 100)}`;
 
@@ -150,9 +149,8 @@ export function gearSections(s: GearSources): GearSection[] {
       const level = (id: 'master' | 'music' | 'effects', label: string, note = ''): Control => ({ kind: 'range', id, label, note, min: 0, max: 1, step: 0.05, get: () => (typeof snd[id] === 'number' ? (snd[id] as number) : SOUND_DEFAULTS[id]), set: (v) => { snd[id] = v; s.changed('sound', id, v); }, format: pct });
       c.push(level('master', 'Everything'), level('music', 'Music'), level('effects', 'The bay, the engines, your own moves'));
       c.push({ kind: 'switch', id: 'quieter', label: 'Quieter', note: 'Engines and loud moments are held down, for a shared room or late at night.', get: () => !!snd.quieter, set: (v) => { snd.quieter = v; s.changed('sound', 'quieter', v); } });
-      // (06, REQUESTS.md 2026-12-20 03:43: narration is off unless asked for; its level means something only when it is on)
-      c.push({ kind: 'switch', id: 'voiceOn', label: 'Narration', note: 'Six short spoken lines at the moments of an outing. Off unless you ask.', get: () => snd.voiceOn === true, set: (v) => { snd.voiceOn = v; s.changed('sound', 'voiceOn', v); } });
-      if (snd.voiceOn === true) c.push({ kind: 'range', id: 'voice', label: 'Narration level', min: 0, max: 1, step: 0.05, get: () => (typeof snd.voice === 'number' ? (snd.voice as number) : 1), set: (v) => { snd.voice = v; s.changed('sound', 'voice', v); } });
+      // Only an explicit false disables David. Reading the switch never materialises a saved preference.
+      c.push({ kind: 'switch', id: 'voiceOn', label: 'Narration', note: 'David reads six short lines during an outing.', get: () => snd.voiceOn !== false, set: (v) => { snd.voiceOn = v; s.changed('sound', 'voiceOn', v); } });
       c.push({ kind: 'switch', id: 'pteranodonVoice', label: 'A voice for the Pteranodon', note: 'Nobody knows what one sounded like. This is a guess, labelled as one, and it is off unless you ask.', get: () => !!snd.pteranodonVoice, set: (v) => { snd.pteranodonVoice = v; s.changed('sound', 'pteranodonVoice', v); } });
     }
     out.push({ id: 'sound', title: 'Sound', controls: c });

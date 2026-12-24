@@ -1,0 +1,311 @@
+/* Ported verbatim from tidewater-design 087e3e8 src/liquid.css. Wrapped in @scope; :root/html/body subjects rewritten to :scope; asset URLs made relative. Regenerate with approved/tools/scope-css.mjs. */
+@scope (.apv) {
+/* Jhey’s tap, drag and bounce with the study lenses on the same 44px targets. */
+:scope {
+  --well-tint: rgb(71 122 158 / 26%);
+  --well-light: linear-gradient(180deg, #133c6419, transparent 44%, #d7f6ff40);
+  --well-edge:
+    inset 0 1px 1px #0927474d, inset 0 3px 5px -1px #14386040,
+    inset 0 0 0 1px #143c6417, 0 1px 0 #ffffffd1;
+}
+:scope[data-theme="dark"] {
+  --well-tint: rgb(111 164 205 / 32%);
+  --well-light: linear-gradient(180deg, #05162a30, transparent 60%, #afdcff15);
+  --well-edge:
+    inset 0 2px 4px #010f2873, inset 0 0 0 1px #c9eaff26, 0 1px 0 #b3e8ff6b;
+}
+
+.liquid-toggle {
+  display: block;
+  touch-action: pan-y;
+  transform-style: preserve-3d;
+  --complete: 0;
+  --delta: 0;
+  width: 100%;
+  height: 44px;
+  border-radius: 100px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  position: relative;
+  overflow: visible;
+  background: transparent;
+  outline-offset: 2px;
+}
+.binary .rail-lens {
+  /* Individual scale precedes the engine's translate. Use the moved
+    centre as the origin so squeezing cannot push the lens off its stop. */
+  transform-origin: calc(
+      var(--stop) + (var(--switch-width) - var(--stop) * 2) * var(--complete) /
+        100
+    )
+    22px;
+  transition: scale 0.2s ease-out;
+}
+.binary [data-active="true"] .rail-lens {
+  --ease: linear(
+    0 0%,
+    0.6091 3.69%,
+    1.0259 7.24%,
+    1.1733 9.05%,
+    1.283 10.92%,
+    1.3562 12.87%,
+    1.3948 14.95%,
+    1.4014 16.03%,
+    1.3999 17.16%,
+    1.3731 19.64%,
+    1.3202 22.27%,
+    1.1394 29.39%,
+    1.0582 33.17%,
+    0.9943 37.45%,
+    0.9734 39.64%,
+    0.9593 41.92%,
+    0.9505 45.08%,
+    0.9517 48.7%,
+    0.9924 63.02%,
+    1.0046 71.2%,
+    1.0061 78.24%,
+    1 100%
+  );
+  transition: scale 0.6s var(--ease);
+  scale: calc(1.1 + var(--delta) * 0.009) calc(1.1 - var(--delta) * 0.006);
+}
+.switch-root {
+  position: relative;
+  flex: none;
+  user-select: none;
+  isolation: isolate;
+}
+.switch-root:has([data-active="true"]) {
+  z-index: 3;
+}
+.binary {
+  --switch-width: 60px;
+  width: var(--switch-width);
+  --stop: 16px;
+  --thumb-height: 28px;
+  --thumb-width: 34px;
+  --rail-height: 22px;
+}
+.liquid-toggle:focus-visible,
+.range input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.binary .liquid-toggle:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 3px -3px;
+  border-radius: 100px;
+  box-shadow:
+    0 0 0 2px #0876de,
+    0 0 0 4px white;
+}
+.choices {
+  padding-inline: 4px;
+  --stop: 36px;
+  --thumb-width: 76px;
+  --thumb-height: 41px;
+  --rail-height: 27px;
+  --well-focus: #3371a8;
+  --well-dot: #386489a6;
+  --well-edge:
+    inset 0 1px 0.9px #0927474a, inset 0 3px 5px -1px #14386034,
+    inset 0 0 0 1px #143c6412, 0 1px #ffffffcf;
+}
+:scope[data-theme="dark"] .choices {
+  --well-focus: #8bc2e9;
+  --well-dot: #93bfecdb;
+  --well-edge:
+    inset 0 2px 4px #010f2873, inset 0 0 0 1px #add7fa1f, 0 1px 0 #a7d2fe69;
+}
+.detents {
+  position: absolute;
+  display: flex;
+  inset: 0 calc(var(--stop) - 2.5px);
+  align-items: center;
+  justify-content: space-between;
+}
+.detents i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: color-mix(
+    in srgb,
+    var(--well-focus) var(--focus, 0%),
+    var(--well-dot)
+  );
+  box-shadow:
+    0 0.5px #ffffff8f,
+    inset 0.25px 0.5px 0.3px #1439568f;
+}
+:scope[data-theme="dark"] .detents i {
+  box-shadow:
+    0 0.95px 1.5px rgb(166 206 255 / calc(var(--focus, 0%) * 0.28)),
+    inset 0 0.45px 0.6px #e8faff36;
+}
+.stop-labels {
+  display: flex;
+  position: relative;
+  margin: 0 var(--stop) -3px;
+  min-height: 36px;
+  align-items: center;
+}
+.stop-labels:has(small) {
+  min-height: 56px;
+}
+.stop-labels button {
+  position: absolute;
+  translate: -50% 0;
+  min-height: 36px;
+  font-size: 0.965rem;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  padding: 3px;
+  border-radius: 8px;
+}
+.stop-labels button[aria-checked="true"] {
+  color: var(--title);
+  font-weight: 700;
+}
+.stop-labels button:hover {
+  color: var(--link);
+}
+.stop-labels small {
+  display: block;
+  font-size: 0.87em;
+  margin-top: 2px;
+  font-weight: 500;
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch-root * {
+    transition: none !important;
+  }
+  .switch-root .rail-lens {
+    scale: 1 !important;
+  }
+}
+.switch-root.choices {
+  container-type: inline-size;
+}
+@container (max-width: 18em) {
+  [data-stops="4"] .stop-labels,
+  [data-stops="5"] .stop-labels {
+    min-height: 72px;
+  }
+  [data-stops="4"] .stop-labels button:nth-child(odd),
+  [data-stops="5"] .stop-labels button:nth-child(odd) {
+    top: 0;
+  }
+  [data-stops="4"] .stop-labels button:nth-child(even),
+  [data-stops="5"] .stop-labels button:nth-child(even) {
+    bottom: 0;
+  }
+}
+
+/* Study 06 has a translucent centre and dense, curved shoulders. */
+.choices .rail-lens {
+  --lip-ink: conic-gradient(
+    #f0ffff,
+    #d1e5f0 52deg,
+    #93b7cead 76deg,
+    #f7ffff 119deg,
+    #fff 151deg,
+    #e9faff 183deg,
+    #c3deed 215deg,
+    #afcad8 252deg,
+    #fff 304deg,
+    #fff 334deg,
+    #f0ffff
+  );
+  --reflection: #ffffff7b;
+  background:
+    radial-gradient(ellipse 63% 56% at 54% 103%, #e6ffff2c, transparent 90%),
+    linear-gradient(
+      #afd0e5de,
+      #c4e4f6f7 9%,
+      #a9cce4fa 16%,
+      #bce0f475 34%,
+      #d4efff52 53%,
+      #c1e3f775 68%,
+      #beddf2fa 82%,
+      #c2deeecc 92%,
+      #a2bad4c2
+    );
+  box-shadow:
+    inset 0 0 1px 0.75px #ddefff80,
+    0 0.35px 0 0.6px #284a6573,
+    0 1.5px 3.5px #18354856,
+    0 5px 9px -2px #1739594d;
+}
+:scope[data-theme="dark"] .choices .rail-lens {
+  --lip-ink: conic-gradient(
+    #eef7ff,
+    #889fb6a1 50deg,
+    #a9bfd0a8 80deg,
+    #cddcedc9 105deg,
+    #fff 138deg,
+    #abbfd7ec 186deg,
+    #758da5a6 236deg,
+    #9db5c7c9 270deg,
+    #fff 315deg,
+    #e8f4ff 336deg,
+    #eef7ff
+  );
+  --reflection: #f5f8ff72;
+  background: linear-gradient(
+    #263652fe,
+    #233c5ae0 9%,
+    #304a67e6 17%,
+    #50749c56 34%,
+    #719fca34 52%,
+    #7d9bbf46 70%,
+    #486787e0 81%,
+    #2e4765e6 89%,
+    #435c7bdd
+  );
+  box-shadow:
+    inset 0 0 2.6px 1px #cee4ff45,
+    0 0 0 0.6px #020f2566,
+    0 2px 6px #03112877;
+}
+/* The two soft reflections follow the drag. The displacement map
+   still bends the channel and magnifies the actual dots below. */
+.choices .rail-lens::before {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+  inset: 2.5px;
+  filter: blur(1.1px);
+  background:
+    radial-gradient(
+      ellipse 62% 99% at calc(13% + var(--glint, 0%)) 8%,
+      var(--reflection),
+      transparent 88%
+    ),
+    radial-gradient(
+      ellipse 50% 80% at calc(92% + var(--glint, 0%)) 107%,
+      var(--reflection),
+      transparent 79%
+    );
+  box-shadow:
+    inset 1px 1px 2.75px 0.25px #f5fcff41,
+    inset -1px -1px 2.6px 0 #ffffff29,
+    0 0 1.4px 0.7px #16374b10;
+  mask-image: linear-gradient(
+    148deg,
+    #000 15%,
+    black 22%,
+    #000b 29%,
+    transparent 39%,
+    transparent 66%,
+    black 83%,
+    black 98%
+  );
+}
+.choices .rail .rail-lens::after {
+  inset: 0.5px 0 -0.5px;
+}
+}

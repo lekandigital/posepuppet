@@ -1,0 +1,366 @@
+/* Ported verbatim from tidewater-design 087e3e8 src/action.css. Wrapped in @scope; :root/html/body subjects rewritten to :scope; asset URLs made relative. Then fitted to the game page by approved/tools/fit-css.mjs (rem, and every selector anchored to :scope). Regenerate with scope-css.mjs, then fit-css.mjs. */
+@scope (.apv) {
+/* Scoped composer, extracted from composer.css and ui.css. */
+:scope .hit {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 87px;
+  height: 42px;
+  border-radius: 100px;
+  font:
+    15px/1.4 "Segoe UI",
+    system-ui,
+    sans-serif;
+  letter-spacing: normal;
+  isolation: isolate;
+  transition:
+    background-color 0.12s,
+    box-shadow 0.12s,
+    color 0.12s,
+    filter 0.12s;
+}
+:scope .hit canvas {
+  position: absolute;
+  inset: -12px;
+  width: calc(100% + 24px);
+  height: 66px;
+  z-index: -1;
+  pointer-events: none;
+}
+:scope .hit.round {
+  width: 42px;
+}
+:scope .hit.audience {
+  width: 135px;
+}
+:scope .hit .glyph {
+  position: absolute;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+:scope .hit .audience-icon {
+  inset: 5px auto auto 10px;
+  width: 120px;
+  height: 31px;
+  background-image: image-set(
+    url("../assets/glyphs/audience.png") 1x,
+    url("../assets/glyphs/audience@2x.png") 2x
+  );
+}
+:scope .hit .caret {
+  clip-path: inset(0 0 0 95px);
+}
+:scope .hit .gear-icon {
+  width: 40px;
+  height: 40px;
+  inset: 1px;
+  background-image: image-set(
+    url("../assets/glyphs/gear.png") 1x,
+    url("../assets/glyphs/gear@2x.png") 2x
+  );
+}
+:scope .hit .waves {
+  position: absolute;
+  left: 14px;
+  top: 12px;
+  color: #295378;
+}
+:scope .hit:focus-visible {
+  outline: 2px solid #0876de;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #ffffffca;
+}
+:scope .hit::before {
+  position: absolute;
+  content: "";
+  inset: 1px;
+  border-radius: inherit;
+  opacity: 0;
+  background:
+    linear-gradient(155deg, #ffffff8c, transparent 40%),
+    linear-gradient(#b8e7ff61, #2382ea38 68%, #a2e7fd6e);
+  box-shadow:
+    inset 0 1px 1px white,
+    inset 0 -1px 1px #fff9,
+    0 2px 5px #0a40844a;
+  transition: opacity 0.115s;
+}
+:scope .pointing .hit:hover::before,
+:scope .hit:focus-visible::before,
+:scope .hit[aria-expanded="true"]::before {
+  opacity: 0.8;
+}
+:scope .hit:active::before,
+:scope .pointing .hit:active::before,
+:scope .hit[aria-pressed="true"]::before {
+  opacity: 1;
+  box-shadow:
+    inset 0 1px 5px #00348366,
+    0 1px 1px #fffc;
+  background-color: #49adff5c;
+}
+:scope .composer-caption {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: #14578a;
+  text-shadow: 0 1px 1px white;
+}
+:scope .audience .composer-caption {
+  left: 36px;
+  right: 28px;
+  font-size: 12px;
+}
+:scope .post.ready .composer-caption {
+  inset: 1px;
+  color: white;
+  text-shadow: 0 1px 2px #004390;
+  border-radius: 23px;
+  box-shadow:
+    inset 0 1px 1px #fff,
+    inset 0 -1px 2px #ceffffd9,
+    0 2px 5px #10447b59;
+  background:
+    linear-gradient(162deg, #ffffff92, transparent 45%),
+    linear-gradient(#18bafaed, #0061d1f7 73%, #159df2df);
+}
+:scope .post.ready:hover .composer-caption {
+  filter: brightness(1.14);
+}
+:scope .post.ready:active .composer-caption {
+  filter: brightness(0.9);
+}
+:scope .popover {
+  position: absolute;
+  z-index: 5;
+  border-radius: 21px;
+  padding: 13px 15px 15px;
+  width: 290px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  animation: appear 0.13s ease-out both;
+  font-size: 15px;
+}
+:scope .popover header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 0 8px 7px;
+}
+:scope .popover header h2 {
+  font-size: 16px;
+  font-weight: 650;
+}
+:scope .popover header button {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 21px;
+  line-height: 1;
+  background: #ffffff54;
+  color: #1a578c;
+}
+:scope .popover-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+:scope .popover-body button {
+  padding: 8px 11px;
+  border-radius: 12px;
+  text-align: left;
+  min-height: 35px;
+  background-color: #fcffff47;
+  overflow-wrap: anywhere;
+}
+:scope .popover button:hover {
+  background-color: #fff9;
+  box-shadow: 0 1px 3px #1867c02b;
+}
+:scope .popover button:active {
+  background-color: #9cd4ff9e;
+  box-shadow: inset 0 1px 4px #0f68cc55;
+}
+:scope .popover {
+  backdrop-filter: blur(5px) saturate(1.23);
+  background:
+    radial-gradient(ellipse 92% 43% at 17% -14%, #ffffffc9, transparent),
+    linear-gradient(157deg, #ffffff55, transparent 42%),
+    linear-gradient(178deg, #def0ffb3, #d6edff98 74%, #effdffac);
+  box-shadow:
+    inset 0 0 0 2px #c1dbff40,
+    inset 0 0 0 3px #fff8,
+    inset 0 1px 2px white,
+    inset 0 -2px 5px #ffffff9e,
+    0 1px 2px #0c467942,
+    0 6px 18px #022d5b35;
+}
+:scope button.hit:active:not(.master .hit, .glass-buttons .hit) {
+  translate: 0 1px;
+}
+:scope .hit.audience .composer-caption {
+  white-space: nowrap;
+}
+:scope .popover {
+  position: fixed;
+  margin: 0;
+  border: 1px solid #ffffffe6;
+  line-height: 1.4;
+  color: #153e6a;
+}
+:scope .popover::backdrop {
+  background: transparent;
+}
+:scope .popover h2 {
+  color: #153e6a;
+}
+:scope .audience-option[aria-pressed="true"]::after {
+  content: "✓";
+  float: right;
+  color: #006cd5;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Selected faces borrow the chooser material at the host control's size.
+   The same native button continues to own shortcuts, hit testing and focus. */
+:scope .hit.picked {
+  --u: 0.46px;
+  display: grid;
+  width: 87px;
+  font:
+    610 15px/1 system-ui,
+    sans-serif;
+  letter-spacing: -0.018em;
+  -webkit-font-smoothing: antialiased;
+}
+:scope .hit.picked.audience {
+  width: 135px;
+  font-size: 15.5px;
+}
+:scope .hit.picked.round {
+  width: 42px;
+}
+:scope .hit.picked .gem {
+  width: 100%;
+  height: 100%;
+}
+:scope .hit.picked::before {
+  display: none;
+}
+:scope .hit.picked .legend {
+  min-width: 0;
+}
+:scope .hit.picked .menu-face .legend {
+  gap: 0.35em;
+}
+:scope .hit.picked .menu-face .ink {
+  font-size: 15.5px;
+  font-weight: 400;
+}
+:scope .hit.picked .menu-face .legend > svg:first-child {
+  width: 19px;
+  height: 19px;
+}
+:scope .hit.picked .menu-face .legend > svg:last-child {
+  width: 15px;
+  height: 15px;
+}
+:scope .hit.picked .ink {
+  white-space: nowrap;
+}
+:scope .hit.picked .gem.legacy {
+  background: linear-gradient(#c3def0, #8dbcea 87%, #bad8f4);
+  color: #214557;
+}
+:scope .hit.picked .gem.legacy-blue {
+  background: linear-gradient(#48bdf5, #056acb 78%, #53acfd);
+  color: white;
+  text-shadow: 0 1px 2px #064a88;
+}
+:scope .hit.picked .gem:is(.legacy, .legacy-blue) {
+  font: 500 14px system-ui;
+  box-shadow:
+    inset 0 0 0 2px #b0d9ff82,
+    0 2px 6px #0d579c7d;
+}
+:scope .hit.picked .gem.legacy.menu-face {
+  background: linear-gradient(#f8fbfc, #d9eaf5);
+}
+:scope .hit.picked .gem:is(.legacy, .legacy-blue)::before,
+:scope .hit.picked .gem:is(.legacy, .legacy-blue)::after {
+  display: none;
+}
+:scope .hit.picked .chosen-disc {
+  display: grid;
+  place-items: center;
+  position: relative;
+  color: #041421;
+  filter: drop-shadow(0 2px 3px #16375670);
+}
+:scope .hit.picked .chosen-disc.bubble {
+  color: white;
+}
+:scope .hit.picked .chosen-disc canvas {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+:scope .hit.picked:active,
+:scope .hit.picked[aria-expanded="true"] {
+  filter: brightness(0.91);
+}
+@media (hover: hover) {
+  :scope .hit.picked:hover:not(:active) {
+    filter: brightness(1.06) saturate(1.08);
+  }
+}
+:scope .hit.picked[data-pick="04.15"] {
+  width: 111px;
+}
+:scope .foot .hit.picked {
+  width: auto;
+  font-size: clamp(15px, calc(1.04 * var(--rem)), 19px);
+}
+:scope .chosen-split.face {
+  width: 132px;
+  height: 42px;
+  --u: 0.54px;
+}
+:scope .chosen-split button:focus-visible {
+  outline: 2px solid #0062a8;
+  outline-offset: 2px;
+}
+:scope .picked-log {
+  font: 600 16px/1 system-ui;
+  min-height: 38px;
+}
+:scope .picked-log:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+:scope.large .hit.picked .menu-face .ink {
+  font-size: 14px;
+}
+:scope[data-theme="dark"] .picked-log {
+  color: #8eddff;
+}
+:scope[data-theme="dark"] .gem.outline {
+  color: white;
+}
+}

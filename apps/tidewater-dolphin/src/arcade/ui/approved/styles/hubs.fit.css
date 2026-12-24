@@ -1,0 +1,312 @@
+/* Ported verbatim from tidewater-design 087e3e8 src/hubs.css. Wrapped in @scope; :root/html/body subjects rewritten to :scope; asset URLs made relative. Then fitted to the game page by approved/tools/fit-css.mjs (rem, and every selector anchored to :scope). Regenerate with scope-css.mjs, then fit-css.mjs. */
+@scope (.apv) {
+/* ToggleDemo, Pallav Agarwal. Original track can be inspected in tests. */
+:scope .toggleWrap {
+  letter-spacing: normal;
+  --border: rgba(255, 255, 255, 0.09);
+  --fg-dim: #8d8d97;
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
+  font-size: calc(1 * var(--rem));
+  line-height: normal;
+  -webkit-font-smoothing: antialiased;
+}
+:scope .toggleWrap.blue .toggle {
+  background: linear-gradient(120deg, #194b70, #103552);
+  --fg-dim: #c1d7ea;
+}
+:scope .toggleWrap.mineral .toggle {
+  background: linear-gradient(120deg, #d0e6f0, #a8c7d8);
+  --fg-selected: #0b2138;
+  --fg-dim: #4f6d85;
+}
+:scope[data-theme="dark"] .toggleWrap.mineral .toggle {
+  background: linear-gradient(120deg, #345873, #1e364a);
+  --fg-selected: #f0f7fc;
+  --fg-dim: #8ba3b8;
+}
+/* toggle group --------------------------------------------------------- */
+
+:scope .toggleWrap {
+  display: flex;
+  justify-content: center;
+  padding: 26px 0 6px;
+}
+:scope .toggle {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: linear-gradient(120deg, #17171d, #101015);
+}
+:scope .toggle button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--fg-dim);
+  font: inherit;
+  font-size: calc(0.875 * var(--rem));
+  padding: 10px 22px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+:scope .toggle button[aria-pressed="true"] {
+  color: var(--fg-selected, #fff);
+}
+
+@media (max-width: 560px) {
+  :scope .toggle {
+    gap: 2px;
+    padding: 5px;
+  }
+  :scope .toggle button {
+    padding: 9px 11px;
+    font-size: calc(0.78 * var(--rem));
+  }
+}
+
+/* The drawing has a 57px matte behind a 74px lens. Retain the full-size
+   filter surface and pointer area, and let the matte pass under the rim. */
+:scope .fitted,
+:scope .binary {
+  --matte: linear-gradient(120deg, #d0e6f0, #a8c7d8);
+  --matte-lip: inset 0 0 0 1px #effbff73;
+  --cast: 0 3px 5px #12355142;
+}
+:scope[data-theme="dark"] :is(.fitted, .binary) {
+  --matte: linear-gradient(120deg, #345873, #1e364a);
+  --matte-lip: inset 0 0 0 1px #abcded47;
+  --cast: 0 3px 6px #0003;
+}
+:scope .toggleWrap.mineral.fitted .toggle {
+  position: relative;
+  background: transparent;
+  border-color: transparent;
+}
+:scope .fitted .toggle::before,
+:scope .binary .rail-groove {
+  background: var(--matte);
+  box-shadow: var(--matte-lip);
+}
+:scope .fitted .toggle::before,
+:scope .fitted [data-liquid-glass]::before,
+:scope .binary .rail::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  inset-inline: 2px;
+  height: 36px;
+  border-radius: inherit;
+}
+/* Outset shadows inside a filtered box change Chromium’s filter bounds.
+   Cast the matte shadow behind the source to keep the map registered. */
+:scope .fitted [data-liquid-glass]::before,
+:scope .binary .rail::before {
+  border-radius: 99px;
+  inset-inline: 3px;
+  box-shadow: var(--cast);
+}
+:scope .binary .rail::before {
+  height: var(--rail-height);
+  inset-inline: 0;
+}
+:scope .fitted .toggle button {
+  position: relative;
+}
+:scope .settings .fitted [data-liquid-glass] {
+  width: min(calc(20.25 * var(--rem)), 100%);
+}
+:scope .settings .fitted .toggle {
+  gap: 4.5px;
+  padding-inline: 4.5px;
+}
+:scope .settings .fitted .toggle button {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 0;
+  font-size: calc(0.8125 * var(--rem));
+  letter-spacing: -0.018em;
+  line-height: 17px;
+  padding-block: 10px;
+}
+
+:scope .fitted,
+:scope .binary {
+  --hub-rim:
+    inset 1px -2px 1px 1px #93a9bc50, inset 0 0 0 0.6px #b7c9d8a3,
+    0 0 0 0.5px #415d7752, 0 1px 3px #17314833, 0 4px 7px -2px #17314842;
+  --hub-glint:
+    radial-gradient(ellipse 66% 62% at 17% 4%, #ffffff67, transparent 81%),
+    radial-gradient(ellipse 42% 48% at 86% 96%, #fdffff68, transparent 85%),
+    linear-gradient(
+      #97b1c34d,
+      #ecfaff17 22%,
+      transparent 42%,
+      transparent 64%,
+      #b9d5e517 80%,
+      #aac7db99
+    );
+  --lip-ink: linear-gradient(
+    145deg,
+    #fff 9%,
+    #ebf8ff 19%,
+    #758b9d92 39%,
+    #fcffff4d 51%,
+    #59748775 64%,
+    white 90%
+  );
+  --lip-inset: 4px;
+  --lip-sheen: inset 0 0 2px 0.6px #ffffff56, 0 0 2px 0.5px #a6b9c932;
+}
+:scope[data-theme="dark"] :is(.fitted, .binary) {
+  --hub-rim:
+    inset 0 0 0 3.6px #37526b6e, inset 0 0 0 0.65px #b1cde46b,
+    0 0 0 0.5px #0c21396e, 0 1px 3px #01081c5c, 0 4px 8px -2px #040e1b5c;
+  --hub-glint:
+    radial-gradient(ellipse 66% 70% at 11% 4%, #f8fbff59, transparent 73%),
+    radial-gradient(ellipse 42% 52% at 89% 96%, #f1f9ff71, transparent 82%),
+    linear-gradient(
+      #5e7c9848,
+      #8dbddd16 25%,
+      #8dbddd13 36%,
+      transparent 49%,
+      transparent 60%,
+      #8dbddd13 67%,
+      #6c91af42
+    );
+  --lip-ink: linear-gradient(
+    145deg,
+    white 3%,
+    #eff8ffdb 16%,
+    #b1c3d34a 40%,
+    #b1c3d354 66%,
+    white 94%
+  );
+  --lip-sheen: inset 1px 1px 1px 0.6px #cee3f73d, 0 0 1px 0.7px #13233855;
+}
+:scope .binary {
+  --lip-inset: 2.5px;
+}
+:scope .fitted [data-liquid-glass] > div:last-child,
+:scope .binary .rail-lens {
+  background: var(--hub-glint);
+  box-shadow: var(--hub-rim);
+}
+:scope .fitted [data-liquid-glass] > div:last-child::before,
+:scope .binary .rail-lens::before {
+  content: "";
+  position: absolute;
+  inset: var(--lip-inset);
+  border-radius: inherit;
+  box-shadow: var(--lip-sheen);
+  background: radial-gradient(
+    ellipse 101% 115% at calc(106% + var(--glint, 0%)) 106%,
+    transparent 87%,
+    #e7f6ff14 90%,
+    transparent 124%
+  );
+}
+:scope .fitted [data-liquid-glass] > div:last-child::after,
+:scope .binary .rail-lens::after,
+:scope .choices .rail-lens::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--lip-ink);
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* The Settings lens projects past the matte in study 04. Only the
+   painted lip extends a further half pixel. The measured surface, label
+   filter and pointer coordinates remain aligned during the spring. */
+:scope .settings .fitted {
+  --matte-lip: inset 0 0 0 1.2px #f0faff7d;
+  --cast: 0 3px 6px #17324c48;
+  --hub-rim:
+    inset 0 0 0 0.65px #bdd4de6b, inset 1px -1px 1.25px 2px #bbd0df2e,
+    0 0 0 0.5px #506d8147, 0 1px 3px #3f596d38, 0 5px 9px -2px #1f415448;
+  --hub-glint:
+    radial-gradient(ellipse 70% 65% at 11% 15%, #ffffff5b, transparent 75%),
+    radial-gradient(ellipse 37% 54% at 91% 88%, #f9feff60, transparent 75%),
+    linear-gradient(
+      #b4c5d460,
+      #efeef439 22%,
+      #f8f3ec20 52%,
+      #eef9fb24 72%,
+      #aac0d081
+    );
+  --lip-ink: conic-gradient(
+    #c3d7e6,
+    #829cad 49deg,
+    #effdff 95deg,
+    #fff 146deg,
+    #c8d5de 183deg,
+    #7a93a9 218deg,
+    #9cb4c4 269deg,
+    #fff 309deg,
+    #fff 333deg,
+    #c3d7e6
+  );
+  --lip-sheen:
+    inset 0.5px 1px 1.4px 0.25px #ffffff6e, 0 0.8px 1.5px 0.25px #6988a13b;
+}
+:scope[data-theme="dark"] .settings .fitted {
+  --matte-lip: inset 0 0 0 1.3px #98bed647;
+  --cast: 0 3px 6px #0004;
+  --hub-rim:
+    inset 0 0 0 3.8px #465f7a78, inset 0 0 0 0.75px #c4e0f556,
+    0 0 0 0.5px #08192f6b, 0 1px 3px #07102342, 0 4px 7px -2px #040e1b55;
+  --hub-glint:
+    radial-gradient(ellipse 56% 70% at 10% 7%, #f7f8f84c, transparent 72%),
+    radial-gradient(ellipse 36% 54% at 96% 89%, #e9f8ff29, transparent 79%),
+    linear-gradient(
+      #788da16f,
+      #9bb7d11f 22%,
+      #c8dbea0d 48%,
+      #a7c8ec09 71%,
+      #5f7d9157
+    );
+  --lip-ink: conic-gradient(
+    #bccbdd,
+    #7e99ae 45deg,
+    #a2b4c2aa 85deg,
+    #e2f3ff 129deg,
+    #96b5c6ca 180deg,
+    #70879c90 226deg,
+    #9daebed1 268deg,
+    #fff 312deg,
+    #dbe9f5 333deg,
+    #bccbdd
+  );
+  --lip-sheen: inset 1px 0.9px 1.45px 0.25px #dcefff46, 0 0 1px 0.5px #11294070;
+}
+:scope .settings .fitted [data-liquid-glass] > div:last-child::before {
+  background: radial-gradient(
+    ellipse 81% 96% at 90% 107%,
+    transparent 95%,
+    #f0f8ff15 101%,
+    #e6f5ff0b
+  );
+  box-shadow:
+    var(--lip-sheen),
+    inset -2px -2px 3.5px -1.75px #f5feff46;
+}
+:scope .settings .fitted [data-liquid-glass] > div:last-child::after {
+  inset: 0 0 -0.5px -0.5px;
+}
+}

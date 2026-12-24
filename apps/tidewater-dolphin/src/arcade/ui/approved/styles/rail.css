@@ -1,0 +1,197 @@
+/* Ported verbatim from tidewater-design 087e3e8 src/rail.css. Wrapped in @scope; :root/html/body subjects rewritten to :scope; asset URLs made relative. Regenerate with approved/tools/scope-css.mjs. */
+@scope (.apv) {
+/* One transparent filter surface per control. Its source is just the rail,
+   so labels, hit targets and the surrounding glass keep their own optics. */
+.rail,
+.rail-source,
+.rail-defs {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.rail-source {
+  will-change: filter;
+}
+.rail-groove {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  border-radius: 99px;
+  height: var(--rail-height);
+  inset-inline: 0;
+  background: var(--well-light), var(--well-tint);
+  box-shadow: var(--well-edge);
+}
+.rail-lens {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--thumb-width);
+  height: var(--thumb-height);
+  border-radius: 99px;
+  will-change: transform;
+}
+:scope[data-theme="dark"] .range-track .rail-lens {
+  background:
+    radial-gradient(
+      ellipse 70% 65% at calc(24% + var(--glint, 0%)) 0%,
+      #f2fbff61,
+      transparent 72%
+    ),
+    linear-gradient(#9cc8f326, #89caff08 42%, #9bd4ff12 60%, #bedcff55);
+  box-shadow:
+    inset 0 1px 1px #ffffffdc,
+    inset 0 -1px 1px #d3edffbd,
+    inset 0 0 0 1px #d8eeff6b,
+    inset 0 -4px 5px -2px #cbe5ff4d,
+    0 0 0 0.7px #020d2666,
+    0 1px 3px #01081980,
+    0 4px 9px -2px #020e287d;
+}
+
+/* The native thumb travels between D/2 and W-D/2. Extend the input
+   past the visible track by 3D/4 on the left and D/4 on the right.
+   At maximum the round cap reaches the end of the channel and the
+   same quarter of the lens stays clear. */
+.range-track {
+  --diameter: 36px;
+  --thumb-width: var(--diameter);
+  --thumb-height: var(--diameter);
+  --rail-height: 10px;
+  position: relative;
+  grid-column: 1 / -1;
+  height: 44px;
+  margin-inline: calc(6px - var(--diameter) * 0.75)
+    calc(var(--diameter) * -0.25);
+}
+@media (max-width: 560px) {
+  .range-track {
+    margin-left: calc(var(--diameter) / -4);
+  }
+}
+.range-track .rail-groove {
+  left: calc(var(--diameter) * 0.75);
+  right: calc(var(--diameter) * 0.25);
+}
+/* The continuous well is deeper than a selector. */
+:scope:not([data-theme="dark"]) .range-track .rail-groove {
+  background: linear-gradient(#557f91, #7196a7 19%, #82a8b7 55%, #90b1bd);
+  box-shadow:
+    inset 0 0.8px 0.75px #214c643f,
+    0 1px #f2ffff;
+}
+.range-track .rail-lens {
+  background:
+    radial-gradient(
+      circle closest-side,
+      transparent 66%,
+      #fcffff2b 80%,
+      #9bbfcf27 94%,
+      #ffffffbc 99%
+    ),
+    linear-gradient(
+      #f7fcffb1,
+      #e8f8ff8a 27%,
+      #e0efff9a 35%,
+      #c9e4f113 36%,
+      #c7e6f013 63%,
+      #e3f1fa98 64%,
+      #effbffcc
+    );
+  box-shadow:
+    inset 0 0 0 0.65px #ebffffcc,
+    inset 0 -1px 0.85px #fff,
+    0 0 1.25px 0.5px #2857736b,
+    0 2px 3px #103a5757;
+}
+.range-track .rail-lens::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    ellipse 50% 35% at calc(23% + var(--glint, 0%)) 16%,
+    #fff9,
+    transparent 90%
+  );
+  box-shadow:
+    inset 1px 0 1px -0.5px #ffffffb3,
+    inset -1px -3px 2px -2px #fffd;
+}
+.rail-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  /* Study 13 supplies the blue for the three-quarter cap in 26.
+    Keep the shading vertical so it never draws a ring around the tip. */
+  background: linear-gradient(
+    #085789,
+    #097cc5 13%,
+    #118ee0 33%,
+    #1f9ce6 56%,
+    #34abf0 93%,
+    #238cca
+  );
+}
+.range-track input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  appearance: none;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+.range-track input:active {
+  cursor: grabbing;
+}
+.range-track input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--diameter);
+  height: var(--diameter);
+}
+.range-track input::-moz-range-thumb {
+  width: var(--diameter);
+  height: var(--diameter);
+  border: 0;
+}
+.range-track:has(input:focus-visible) .rail-lens {
+  outline: 2px solid #075eb5;
+  outline-offset: 2px;
+}
+.range-track:has(input:focus-visible) .rail-lens::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 1px solid #fff;
+  border-radius: inherit;
+}
+@media (forced-colors: active) {
+  .range-track .rail {
+    visibility: hidden;
+  }
+  .range-track input {
+    opacity: 1;
+    appearance: auto;
+  }
+  .range-track input:focus-visible {
+    outline: 2px solid Highlight;
+  }
+  .range-track input::-webkit-slider-thumb {
+    appearance: auto;
+  }
+  .rail-groove,
+  .rail-lens {
+    border: 1px solid ButtonText;
+  }
+  .detents i {
+    background: ButtonText;
+  }
+  .rail-lens {
+    outline: 2px solid Highlight;
+  }
+}
+}

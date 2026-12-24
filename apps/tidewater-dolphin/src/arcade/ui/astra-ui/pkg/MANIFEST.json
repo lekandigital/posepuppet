@@ -1,0 +1,111 @@
+{
+ "what": "Astra's interface for Tidewater, built from Astra's own source",
+ "source": {
+  "repository": "tidewater-astra-ui (local, no remote)",
+  "revision": "3ae833b6f0bd626c348d730dfb3a57427d8f78f8",
+  "archiveSha256": "9f310d68720c2aeea0220657b29f698010743e147b1daa264e62076f413f3c2e",
+  "design": "5c8374e21353b357a1057a1862226748569d4da1"
+ },
+ "adaptation": {
+  "file": "adaptation.patch",
+  "sha256": "6e8d1a8e040efa081d69c72c526dffcfaf22ff159e76efb3443bf2b745d01d7a",
+  "touches": [
+   "src/Library.tsx",
+   "src/Play.tsx",
+   "src/Today.tsx",
+   "src/api.ts",
+   "src/model.ts",
+   "src/surface.tsx"
+  ]
+ },
+ "protected": {
+  "total": 56,
+  "identical": 56
+ },
+ "tools": {
+  "esbuild": "0.28.2",
+  "node": "v26.5.0"
+ },
+ "files": {
+  "NOTICE.md": {
+   "bytes": 1184,
+   "sha256": "6b2e8514a6ac3cb59580f22af3b63ff13e2a2ab093452424b5b136c1bb5b2d9f"
+  },
+  "index.js": {
+   "bytes": 2226,
+   "sha256": "359cee40307abadad64e06aa62f24148b4e7ad18de5aa94e56cc95a93b3f6b2d"
+  },
+  "notices/lucide-react-LICENSE": {
+   "bytes": 3208,
+   "sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57"
+  },
+  "notices/react-LICENSE": {
+   "bytes": 1088,
+   "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "notices/react-dom-LICENSE": {
+   "bytes": 1088,
+   "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "notices/scheduler-LICENSE": {
+   "bytes": 1088,
+   "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  "notices/three-LICENSE": {
+   "bytes": 1081,
+   "sha256": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601"
+  },
+  "notices/vendor-button-studies-aero-LICENSE.txt": {
+   "bytes": 1063,
+   "sha256": "25177f1df6af2ec63e694254a0c9d770fbfeadd5b51b24d854d9c9946350079f"
+  },
+  "notices/vendor-button-studies-glass-LICENSE.txt": {
+   "bytes": 1118,
+   "sha256": "2d756bef8f0f3c09d66cafc2c328c0d9d2e10ec20bbbca662ac580da9659d9f8"
+  },
+  "notices/vendor-button-studies-kit-LICENSE.txt": {
+   "bytes": 1129,
+   "sha256": "cf09a6d76808f5cfc7d4d33b032b81b62dfbebd27bfb155dd47738e782ee9336"
+  },
+  "notices/vendor-button-studies-seven-LICENSE.txt": {
+   "bytes": 1073,
+   "sha256": "5e2bed7a894d6c23a3fc9e2e8f4b90a6b27ed0c6d105eaefb66a8ad985f4b98b"
+  },
+  "notices/vendor-cross-browser-liquid-toggle-drag-tap-LICENSE.txt": {
+   "bytes": 1109,
+   "sha256": "a8e17b14653749a2cd3b470095e9ae1a5d4ae9df3e81922d591ddfd18f205b34"
+  },
+  "notices/vendor-liquid-glass-web-react-LICENSE": {
+   "bytes": 1071,
+   "sha256": "949e33ed2f105f112b392ce9832799a1c6d2c1fe89784a87c919dfc6b115eacc"
+  },
+  "surface.css": {
+   "bytes": 94875,
+   "sha256": "e6167a20e7ce7c68479f7352928f3f1249fbbc60baf90abd62be0c47bea008e4"
+  },
+  "surface.html": {
+   "bytes": 413,
+   "sha256": "b071a5b7db5558c7d20d6c30392dab15c2c0eaee469920da8be9e72a98d9b5da"
+  },
+  "surface.js": {
+   "bytes": 1034201,
+   "sha256": "6dd6a93facffcc87237ad80268dc136831f98aad0a966dcf60524be4e10731e4"
+  },
+  "types/api.d.ts": {
+   "bytes": 3780,
+   "sha256": "fd9e8b0ca0b5ccb9f8b452d7b9f5409905f8c1c7b5ace6411f4d0b9cf882ecb0"
+  },
+  "types/index.d.ts": {
+   "bytes": 565,
+   "sha256": "072ca9c548e3274987091cd1e396fb711143ac03d08e9c9ef4c2f6505f032144"
+  },
+  "types/model.d.ts": {
+   "bytes": 3848,
+   "sha256": "026d7a090a3381e95ede677b5619a4647bc8cab10b98b1687f41f053a081ff52"
+  },
+  "types/water.d.ts": {
+   "bytes": 983,
+   "sha256": "93b87dbb85c67417f6ee7b2d73b3e06ded4e0862cb4cd8471b617af0d93ccea1"
+  }
+ }
+}

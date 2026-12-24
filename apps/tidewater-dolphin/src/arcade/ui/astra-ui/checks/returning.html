@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tidewater · a returning player (a sample save)</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 42rem; margin: 3rem auto; padding: 0 1.25rem; }
+  code { font: 13px ui-monospace, monospace; }
+  button, a.go { font: inherit; padding: .55rem 1rem; border-radius: 999px; border: 1px solid currentColor; background: none; color: inherit; cursor: pointer; text-decoration: none; display: inline-block; margin: .25rem .5rem .25rem 0; }
+  .note { opacity: .75; }
+</style>
+</head>
+<body>
+<h1>A returning player</h1>
+<p>This page puts a <strong>sample</strong> older save into this address's own storage and opens the game with it. It is for looking at what a returning player sees: their own glass style kept (Astra), Dark, Narration off with its level at zero from an older build, a plan for an 18 minute lively row, and three active days this week.</p>
+<p class="note">Storage belongs to the address. Open this page at <code>http://localhost:5247/…</code> and the save lives only there: the same game at <code>http://127.0.0.1:5247/</code> has its own storage and is not touched, and no other port is. An existing save at this address is never replaced.</p>
+<p id="state"></p>
+<p><button id="make">Put the sample save here and open the game</button> <a class="go" href="/">Open the game as this address has it</a></p>
+<script>
+// (07 Glass, astra-ui checks. The figures below are a sample, not a record of anyone's play.)
+const KEYS = ['bodyarcade.tidewater.progress.v2', 'bodyarcade.tidewater.progress.v1'];
+const has = () => KEYS.some((k) => localStorage.getItem(k));
+const pad = (n) => String(n).padStart(2, '0');
+const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+// ISO week, Monday first (the game's clock.weekKey)
+const weekKey = (d) => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return `${t.getUTCFullYear()}-W${pad(Math.ceil(((t - y0) / 86400000 + 1) / 7))}`; };
+const say = () => { document.getElementById('state').textContent = has() ? 'This address already has a save. It is left as it is: the button only opens the game.' : 'This address has no save yet.'; };
+say();
+document.getElementById('make').addEventListener('click', () => {
+  if (!has()) {
+    const now = new Date(), monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    const days = [0, 1, 2].map((i) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i)).filter((d) => d <= now).map(dayKey);
+    const save = {
+      v: 1,
+      weeks: { [weekKey(now)]: { activeSec: 41 * 60, days, sessions: days.length } },
+      totals: { sessions: 9, playSec: 5400, activeSec: 3900, distanceM: { swim: 5200 }, kicks: 1900, strokes: 240, steps: 0, flaps: 0, breaches: 22 },
+      records: { breachM: 2.4, breachGameM: 0, topSpeed: {}, passages: {}, longestActiveSec: 780 },
+      places: {}, feelings: [],
+      settings: { length: 'voyage', mood: 'lively' },
+      sections: {
+        ui: { theme: 'dark', size: 'standard', liquid: true, seenNotice: true, toldFraming: true, glass: 'astra', introduced: true, planBody: 'rowboat' },
+        sound: { master: 0.6, music: 0.5, effects: 1, quieter: false, pteranodonVoice: false, voiceOn: false, voice: 0, narrator: 'george' },
+      },
+    };
+    localStorage.setItem('bodyarcade.tidewater.progress.v1', JSON.stringify(save));
+  }
+  location.href = '/';
+});
+</script>
+</body>
+</html>

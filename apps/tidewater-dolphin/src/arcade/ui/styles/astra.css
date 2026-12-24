@@ -32,7 +32,8 @@ html[data-ba-astra] {
   --ba-scrim: rgba(210, 232, 250, 0.22);
   --ba-lime-ink: #ffffff;
 }
-html[data-ba-astra] .ba-layer :focus-visible { outline: 2px solid #0876de; outline-offset: 2px; box-shadow: 0 0 0 5px #ffffffca; }
+/* (not inside the approved interface, which brings its own focus rings: approved/styles) */
+html[data-ba-astra] .ba-layer :focus-visible:not(.apv *) { outline: 2px solid #0876de; outline-offset: 2px; box-shadow: 0 0 0 5px #ffffffca; }
 /* the one action that matters: the source's own button.primary (ui.css), blue with white type, read from across a room */
 html[data-ba-astra] .ba-btn.primary {
   color: #fff; text-shadow: 0 1px 2px #004390; font-weight: 600; border: 1px solid #fffe;

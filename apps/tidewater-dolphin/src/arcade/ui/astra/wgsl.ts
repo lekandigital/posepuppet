@@ -63,8 +63,11 @@ fn last(row: i32) -> i32 { return i32(param(row).x); }
 // What lies behind a piece of glass: the picture so far, and the same blurred. For a button's opaque face (Astra
 // Reference) both are one solid colour instead, so the face is shaded as it always was and nothing of the scene shows.
 var<private> SOLID: vec4f = vec4f(0.0);
-fn scene(p: vec2f) -> vec3f { if (SOLID.a > 0.5) { return SOLID.rgb; } return textureSampleLevel(srcTex, smp, uvOf(p), 0.0).rgb; }
-fn soft(p: vec2f) -> vec3f { if (SOLID.a > 0.5) { return SOLID.rgb; } return textureSampleLevel(softTex, smp, uvOf(p), 0.0).rgb; }
+// (the approved design's glass buttons are shaded in the source's own coordinates, at the place its More-topics and
+// gear lenses have on its artboard: this is how far those coordinates are from the screen's, for the pixel in hand)
+var<private> LENS_OFFSET: vec2f = vec2f(0.0);
+fn scene(p: vec2f) -> vec3f { if (SOLID.a > 0.5) { return SOLID.rgb; } return textureSampleLevel(srcTex, smp, uvOf(p + LENS_OFFSET), 0.0).rgb; }
+fn soft(p: vec2f) -> vec3f { if (SOLID.a > 0.5) { return SOLID.rgb; } return textureSampleLevel(softTex, smp, uvOf(p + LENS_OFFSET), 0.0).rgb; }
 fn sq(x: f32) -> f32 { return x * x; }
 fn gauss(x: f32, spread: f32) -> f32 { return exp(-0.5 * sq(x / spread)); }
 fn glow(p: vec2f, center: vec2f, radius: vec2f) -> f32 { let d = (p - center) / radius; return exp(-0.5 * dot(d, d)); }
@@ -369,6 +372,9 @@ fn accountFrame(p: vec2f, c: vec3f, R: Region) -> vec3f {
 
 // ---- live.glsl: livePanel(). kind 0: the milkiest (the source's composer), 1: its feed,
 // 2: its side panel, 3: its lower panel (the clearest)
+var<private> PANEL_DARK: f32 = 0.0;
+var<private> PANEL_MILK: f32 = 0.0;
+var<private> PANEL_ANCHOR: f32 = 0.0;
 fn livePanel(p: vec2f, n: vec2f, d: f32, kind: i32, b: vec4f) -> vec3f {
   let frost = kind < 2;
   var haze = 0.63; var milk = 0.12;
@@ -377,6 +383,9 @@ fn livePanel(p: vec2f, n: vec2f, d: f32, kind: i32, b: vec4f) -> vec3f {
   if (kind == 3) { light = vec3f(0.82, 0.95, 0.99); }
   let pos = (p - centreOf(b)) / halfOf(b);
   let t = transmitted(p, n, d, 6.5, haze, pos);
+  // (the approved design, tidewater-design src/glass.ts: at night its panels are smoked, and a preset may add milk)
+  if (PANEL_DARK > 0.5) { light = vec3f(0.036, 0.107, 0.20); milk = 0.82; }
+  milk += PANEL_MILK;
   // The polished edge transmits a stronger, less scattered ray.
   let c = mix(t, light, milk * (1.0 - 0.54 * gauss(d + 3.0, 2.25)));
   var spec = (0.13 * max(-n.y, 0.0) * gauss(d + 7.0, 11.0) + 0.04 * max(0.0, -n.x)) * ramp(-18.0, -9.0, d);
@@ -494,9 +503,25 @@ fn plate(p: vec2f, c: vec3f, R: Region, kind: i32) -> vec3f {
   a = bevel(3 + kind, c, a, n, d, e, p);
   a = shine(a, (0.16 * band(d, -1.0, 1.1) + 0.27 * band(e, -0.59, 0.73) + 0.16 * band(d, -3.3, 0.65)) * bend);
   a = ink(a, 0.045 * band(d, 0.98, 0.57));
-  a = plateRim(p, c, a, n, d, e, bend, kind, b);
-  a = plateLight(p, a, e, kind, b);
+  // (a free-standing panel of the approved design keeps the source feed panel's rim lights where they are on that
+  // panel, in proportion: glass.ts maps the point into the source panel's own rectangle for these two)
+  var q = p; var qb = b;
+  if (PANEL_ANCHOR > 0.5) { qb = vec4f(397.83, 271.76, 1093.91, 1001.49); q = qb.xy + (p - b.xy) * ((qb.zw - qb.xy) / (b.zw - b.xy)); }
+  a = plateRim(q, c, a, n, d, e, bend, kind, qb);
+  a = plateLight(q, a, e, kind, qb);
   return mix(c, a, ramp(3.64, 0.4, d));
+}
+// The approved design's free-standing panel (tidewater-design 087e3e8 src/glass.ts, main): the source's feed panel
+// (kind 1) at whatever size the page gives it, with the shadow it casts on the water below it.
+fn floating(p: vec2f, c0: vec3f, R: Region) -> vec3f {
+  let d = rr(p, R.rect, 22.0);
+  var c = c0;
+  if (d > 0.0) { let shade = rr(p - vec2f(0.0, 6.0), R.rect, 22.0); c = ink(c, 0.29 * gauss(max(0.0, shade), 11.0) * ramp(33.0, 24.0, shade)); }
+  if (d > 8.0) { return c; }
+  PANEL_ANCHOR = 1.0;
+  let o = plate(p, c, R, 1);
+  PANEL_ANCHOR = 0.0;
+  return o;
 }
 
 // ---- controls.glsl: inset() (the LIVE branch), with live.glsl: liveTile()
@@ -541,11 +566,19 @@ fn liveSquare(p: vec2f, c0: vec3f, R: Region) -> vec3f {
 }
 
 // ---- live.glsl: lensPoint(), lensRay(), liveInlay(), headerRay() and its helpers
-fn lensPoint(p: vec2f, delta: vec2f, halfLength: f32, radius: f32, inside: f32) -> vec2f {
+var<private> CAP_ON: f32 = 0.0;
+var<private> CAP_SHIFT: f32 = 0.0;
+var<private> CAP_HALF: f32 = 0.0;
+fn lensPoint(p: vec2f, delta0: vec2f, halfLength0: f32, radius: f32, inside: f32) -> vec2f {
+  // (the approved design's text buttons: the full distance along the capsule is fed to the source's own lens point)
+  var delta = delta0; var halfLength = halfLength0;
+  if (CAP_ON > 0.5) { delta = delta0 + vec2f(CAP_SHIFT, 0.0); halfLength = CAP_HALF; }
   let q = delta - vec2f(clamp(delta.x, -halfLength, halfLength), 0.0);
   let n = q / max(length(q), 0.001);
   var z = p - q * 0.11 - n * EDGE * (5.3 * gauss(inside - 2.1, 2.65) - 1.9 * gauss(inside - 8.0, 3.5));
   z.x -= delta.x / (halfLength + radius) * 3.8 * gauss(inside - 4.0, 5.0);
+  // (there the whole ray scales with the refraction setting, and is none with it off)
+  if (CAP_ON > 0.5) { return mix(p, z, clamp(EDGE, 0.0, 1.0)); }
   return z;
 }
 fn lensRay(p: vec2f, delta: vec2f, halfLength: f32, radius: f32, inside: f32) -> vec3f {
@@ -701,6 +734,40 @@ fn inlay(p: vec2f, c: vec3f, R: Region, row: i32, pill: bool) -> vec3f {
     else { color += k.rgb * angular(i32(k.w), z, d, a, rim, lip, contact, h); }
   }
   return clamp(color / 255.0, vec3f(0.0), vec3f(1.0));
+}
+
+// A glass button of the approved design (tidewater-design 087e3e8 src/button-lenses.glsl, main). On a panel it is the
+// source's More-topics lens (the down caret's, 38 x 37 in a 46 x 45 target); over open water it is the source's gear
+// lens. Either is shaded in the source's own coordinates, at its native size in the middle of the button, reading the
+// screen behind the button. A text button moves the two curved ends apart and extends only the straight middle.
+fn glassButton(p: vec2f, c: vec3f, R: Region, stacked: bool) -> vec3f {
+  let size = R.rect.zw - R.rect.xy;
+  var row = T_Gear; var face = vec2f(46.0, 45.0); var origin = vec2f(1412.0, 41.0); var base = vec2f(1435.39, 63.17); var radius = vec2f(22.72, 21.64);
+  if (stacked) { row = T_Down; face = vec2f(38.0, 37.0); origin = vec2f(1402.0, 775.0); base = vec2f(1421.12, 793.35); radius = vec2f(18.13, 17.63); }
+  let shape = param(row + 1);
+  let center = base + shape.xy;
+  let halfLength = select(max(0.0, (size.x - face.x) * 0.5), 0.0, size.x <= size.y + 1.0);
+  var at = origin + p - R.rect.xy - (size - face) * 0.5;
+  let shift = clamp(at.x - center.x, -halfLength, halfLength);
+  at.x -= shift;
+  // (Down casts its blue contact shadow farther out than the gear)
+  let reach = radius + vec2f(select(4.0, 12.0, stacked));
+  if (abs(at.x - center.x) > reach.x || abs(at.y - center.y) > reach.y) { return c; }
+  LENS_OFFSET = p - at; CAP_ON = 1.0; CAP_SHIFT = shift; CAP_HALF = halfLength;
+  var Q = R;
+  Q.inner = vec4f(base, radius);
+  // (the source's header and its corner light, where they stand on its artboard)
+  let frame = vec4f(383.02, 24.94, 1485.21, 1001.62);
+  Q.host = select(frame, vec4f(0.0), stacked);
+  var o = inlay(at, scene(at), Q, row, false);
+  if (!stacked) {
+    let radii = radius + shape.zw;
+    let edge = (length((at - center) / radii) - 1.0) * radii.y;
+    // The header light shines across the upper right rim: its reflection reaches the glass without painting a star in the bay.
+    o = mix(o, cornerStar(at, o, vec3f(1.0, 0.997, 1.0), frame), ramp(3.1, 1.04, edge));
+  }
+  LENS_OFFSET = vec2f(0.0); CAP_ON = 0.0; CAP_SHIFT = 0.0; CAP_HALF = 0.0;
+  return o;
 }
 
 // ---- overlay.glsl: sheetEdge(). The rim of a surface whose body is drawn by the page: the rays
@@ -1091,7 +1158,8 @@ fn regionDist(p: vec2f, R: Region, kind: i32) -> f32 {
     let R = U.regions[i];
     let kind = i32(R.misc.x);
     // (a shell's star rays reach well past its lip)
-    let reach = select(24.0, 96.0, kind >= 50 && kind < 60);
+    // (a free-standing panel's shadow falls 40 below it)
+    let reach = select(select(24.0, 44.0, kind == 7), 96.0, kind >= 50 && kind < 60);
     if (p.x < R.rect.x - reach || p.y < R.rect.y - reach || p.x > R.rect.z + reach || p.y > R.rect.w + reach) { continue; }
     if (p.x < R.clip.x || p.y < R.clip.y || p.x > R.clip.z || p.y > R.clip.w) { continue; }
     var o = c;
@@ -1106,6 +1174,7 @@ fn regionDist(p: vec2f, R: Region, kind: i32) -> f32 {
       case 4 { o = shell(p, c, R); }
       case 5 { o = navFrame(p, c, R); }
       case 6 { o = accountFrame(p, c, R); }
+      case 7 { PANEL_DARK = R.more.x; PANEL_MILK = R.more.y; o = floating(p, c, R); PANEL_DARK = 0.0; PANEL_MILK = 0.0; }
       case 10 { o = insetTile(p, c, R); }
       case 11 { o = liveSquare(p, c, R); }
       case 20 { o = inlay(p, c, R, T_Gear, false); }
@@ -1115,6 +1184,8 @@ fn regionDist(p: vec2f, R: Region, kind: i32) -> f32 {
       case 24 { o = inlay(p, c, R, T_Audience, true); }
       case 25 { o = inlay(p, c, R, T_Submit, true); }
       case 26 { o = inlay(p, c, R, T_AvatarA, false); }
+      case 27 { o = glassButton(p, c, R, true); }
+      case 28 { o = glassButton(p, c, R, false); }
       case 30 { o = ppHome(p, c, R); }
       case 31 { o = ppPost(p, c, R); }
       case 32 { o = hubs(p, c, R, bendOn); }

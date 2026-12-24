@@ -1,0 +1,22 @@
+import type { Session } from "./model";
+export type Dock = "open" | "approach" | "alongside" | "tied" | "ashore";
+type Notice = "arms" | "frame" | "center" | "ready" | "place" | "week" | "sound" | "minute" | "leap" | "cast" | "edge" | "return" | "released" | "keys" | "streak" | "tryAgain" | "passed" | "breach" | "start";
+export type Signals = {
+    dock: Dock;
+    altitude: number;
+    pitch: number;
+    course: "free" | "down" | "up";
+    found?: boolean;
+    boarded?: boolean;
+    landed?: boolean;
+    pending?: "place" | "week";
+    speed: number;
+    notice?: Notice;
+    until: number;
+    nextFloat: number;
+};
+export type SignalAction = "tie" | "step" | "board" | "cast" | "dismiss" | "center" | "sound" | "keys" | "released" | "homeward" | "descend" | "climb" | "land" | "level" | "recenter";
+export declare const secured: (s: Session) => boolean;
+export declare const blocked: (s: Session) => boolean;
+export declare const canLand: (s: Session) => boolean;
+export {};

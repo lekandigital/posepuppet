@@ -1,0 +1,157 @@
+/* The approved interface, as one layer of the game (07 Glass).
+
+   The four stylesheets beside this one are the approved design's own (tidewater-design 087e3e8), scoped to `.apv`
+   and otherwise unchanged. This file holds only what those could not say, because there the interface was the whole
+   page and here it lies over the running bay:
+
+     1. the page: where it sits, that the bay shows through it, and that it scrolls by itself
+     2. the glass of a panel and of a glass-tone button where the game's compositor is not drawing them
+        (Original Tidewater, which is CSS glass by definition; and a browser with no device for the others)
+     3. the play display (the design's `main.play`), which is not a card
+     4. two small things the design drew with its own WebGL canvas: the close button inside a menu, the ring
+        of a held pose
+
+   Nothing here restyles a component of the design. */
+
+/* ------------------------------------------------------------------ 1. the page */
+
+.ba-layer .apv {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: none;
+  pointer-events: auto;
+  text-align: left;
+  -webkit-font-smoothing: auto;
+  font-feature-settings: normal;
+  font-variant-numeric: normal;
+  --rem: 16px;
+}
+.ba-layer .apv.large { --rem: 20px; }
+/* (the design's <body>: it carries `.pointing` while a mouse is over the page) */
+.apv .apv-body { display: contents; }
+/* the play display's own layer never takes a press meant for the bay */
+.ba-layer .apv.apv-play { overflow: visible; pointer-events: none; }
+.ba-layer .apv.apv-play :is(button, [role='slider']) { pointer-events: auto; }
+.ba-layer .apv[hidden] { display: none; }
+
+/* ------------------------------------------------------------------ 2. glass where the compositor is not drawing */
+
+/* Original Tidewater: its own panel (glass.css `.ba-panel`: a nearly clear shell, and six pixels in, the frosted
+   pane), under the approved layout. The declarations are that file's, with its tokens. */
+html[data-ba-glass='original'] .apv [data-surface] {
+  isolation: isolate;
+  border-radius: calc(var(--ba-u) * 3.6);
+  --bezel: clamp(4px, calc(var(--ba-u) * 0.75), 9px);
+}
+html[data-ba-glass='original'] .apv [data-surface]::before {
+  content: ''; position: absolute; inset: 0; z-index: -2; border-radius: inherit; pointer-events: none;
+  background:
+    radial-gradient(ellipse 90% 34% at 50% -8%, var(--ba-sheen), transparent 68%),
+    var(--ba-shell);
+  -webkit-backdrop-filter: blur(2px) saturate(122%);
+  backdrop-filter: blur(2px) saturate(122%);
+  box-shadow:
+    inset 0 1px 0 var(--ba-rim-top),
+    inset 0 2px 6px var(--ba-sheen),
+    inset 1px 0 0 var(--ba-rim-side),
+    inset -1px 0 0 var(--ba-rim-side),
+    inset 0 -14px 18px -18px var(--ba-shade),
+    inset 0 0 0 1px var(--ba-rim),
+    0 calc(var(--ba-u) * 2.2) calc(var(--ba-u) * 4.6) var(--ba-drop),
+    0 0 calc(var(--ba-u) * 3.4) var(--ba-glow);
+}
+html[data-ba-glass='original'] .apv [data-surface]::after {
+  content: ''; position: absolute; inset: var(--bezel); z-index: -1; border-radius: calc(var(--ba-u) * 3.6 - var(--bezel)); pointer-events: none;
+  background:
+    linear-gradient(180deg, var(--ba-sheen) 0%, transparent 16%),
+    radial-gradient(ellipse 100% 30% at 50% -6%, var(--ba-sheen), transparent 64%),
+    var(--ba-sheet);
+  -webkit-backdrop-filter: blur(calc(var(--ba-u) * 4.2)) saturate(var(--ba-sat)) brightness(var(--ba-bright));
+  backdrop-filter: blur(calc(var(--ba-u) * 4.2)) saturate(var(--ba-sat)) brightness(var(--ba-bright));
+  box-shadow:
+    inset 0 1px 0 var(--ba-hair-lit),
+    inset 0 0 0 1px var(--ba-hair),
+    inset 0 -18px 30px -24px var(--ba-shade);
+}
+/* its ink is the design's; Original's pane is paler by day and darker by night than Astra's, and both hold it */
+
+/* a browser with no device for the drawn styles: the design's own stand-in (style.css, `#bay:not([data-ready])`) */
+html[data-ba-glass-draw='fallback'] .apv [data-surface] { background: #e4f6ffdd; border-radius: 22px; box-shadow: 0 6px 22px #0a2b4a4a, inset 0 1px 0 #ffffffd9; }
+html[data-ba-glass-draw='fallback'] .apv[data-theme='dark'] [data-surface] { background: #10253ee6; box-shadow: 0 6px 22px #00000066, inset 0 1px 0 #caebff40; }
+
+/* a glass-tone button with no compositor under it: Original's own pill (glass.css `.ba-pill::after`), at the size of
+   the face the design gives it (38 x 37 on a panel, 46 x 45 over open water) */
+html:not([data-ba-glass-draw='gpu']) .apv .hit[data-tone='glass']::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, var(--ba-sheen) 0%, transparent 46%), var(--ba-glass);
+  -webkit-backdrop-filter: blur(calc(var(--ba-u) * 2.2)) saturate(var(--ba-sat)) brightness(var(--ba-bright));
+  backdrop-filter: blur(calc(var(--ba-u) * 2.2)) saturate(var(--ba-sat)) brightness(var(--ba-bright));
+  box-shadow: inset 0 1px 0 var(--ba-hair-lit), inset 0 -1px 0 var(--ba-hair), inset 0 0 0 1px var(--ba-rim), 0 1px 4px var(--ba-drop);
+}
+html:not([data-ba-glass-draw='gpu']) .apv :is([data-surface], dialog) .hit[data-tone='glass']::after { inset: 4px 0; }
+html:not([data-ba-glass-draw='gpu']) .apv :is([data-surface], dialog) :is(.hit.round, .find .hit)[data-tone='glass']::after { inset: 4px; }
+
+/* ------------------------------------------------------------------ 3. the play display */
+
+/* (the design's `main.play` fills the page and takes a press on the open water as a kick; here the bay takes its
+   own presses, and the display is only its two groups) */
+.apv.apv-play main.play { pointer-events: none; }
+
+/* ------------------------------------------------------------------ 4. drawn there by the design's own canvas */
+
+/* the close button of a menu: a native dialog lies above every canvas, so its lens is the compositor's only where
+   the menu is not over it. Here it is the menu's own pale disc (action.css `.popover header button`). */
+.apv dialog.popover .hit.round[data-tone='glass']::after {
+  content: ''; position: absolute; inset: 4px; z-index: -1; border-radius: 50%; pointer-events: none;
+  background: linear-gradient(160deg, #ffffffb8, #e6f5ff70 55%, #ffffff8f);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: inset 0 1px 1px #fff, inset 0 -1px 1px #ffffff99, inset 0 0 0 1px #9fc6e85c, 0 1px 3px #0c46793d;
+}
+.apv dialog.popover [data-popup-lens] { display: none; }
+
+/* both arms raised and held: the progress, round the page's one action */
+.apv .apv-hold { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); overflow: visible; pointer-events: none; z-index: 2; }
+.apv .apv-hold rect { x: 1.5px; y: 1.5px; width: calc(100% - 3px); height: calc(100% - 3px); fill: none; stroke: #0876de; stroke-width: 3; stroke-linecap: round; }
+.apv[data-theme='dark'] .apv-hold rect { stroke: #87e2ff; }
+
+/* a line of the game's own that the design has no component for: said plainly, in the design's small text */
+.apv .apv-note { color: var(--muted); font-size: calc(0.9375 * var(--rem)); margin-top: 12px; text-wrap: pretty; }
+
+/* ------------------------------------------------------------------ 5. two pictures the bundler does not follow */
+
+/* action.css gives the Audience caret and the open-water gear as `image-set(url(...) 1x, url(...) 2x)`. The game's
+   bundler rewrites a plain `url()` and leaves the ones inside `image-set()` as they are, where they point nowhere.
+   The same two pictures at the same two resolutions, said the way it follows: */
+.apv .hit .audience-icon { background-image: url("../assets/glyphs/audience.png"); }
+.apv .hit .gear-icon { background-image: url("../assets/glyphs/gear.png"); }
+@media (min-resolution: 1.5dppx) {
+  .apv .hit .audience-icon { background-image: url("../assets/glyphs/audience@2x.png"); }
+  .apv .hit .gear-icon { background-image: url("../assets/glyphs/gear@2x.png"); }
+}
+
+/* ------------------------------------------------------------------ 6. the game's generic rules for its layer, kept out */
+
+/* glass.css draws every <kbd> in the layer as a key cap, and rings whatever has the focus in its own olive. The design
+   sets its keys as plain words and rings only its controls. (The first selector is no stronger than glass.css's own
+   rule and comes after it; every focus ring of the design's is stronger and still shows.) */
+.ba-layer :where(.apv) :focus-visible { outline: none; }
+.ba-layer .apv kbd { display: inline; min-width: 0; height: auto; padding: 0; white-space: normal; background: none; border-radius: 0; box-shadow: none; font-style: normal; }
+
+/* while a page of the interface is open, nothing of the play display shows through it (in every style) */
+html[data-ba-ui='approved'] .ba-layer[data-card='shell'] > :not(.ba-shell),
+html[data-ba-ui='approved'] .ba-layer[data-card='shell'] > :not(.ba-shell) * { visibility: hidden !important; }
+/* the play display's corner is the design's (who, the time, Pause, the gear): the earlier presence pill and menu
+   button stand down. What else lives in that corner (the camera's own chip) moves below it. */
+html[data-ba-ui='approved'] .ba-corner > .ba-presence,
+html[data-ba-ui='approved'] .ba-corner > .ba-menu-btn { display: none !important; }
+html[data-ba-ui='approved'] .ba-corner { top: 82px; right: 24px; }
+
+/* a character's name on the Audience face: the design's samples all fit its 71 px; a longer one of the game's is cut */
+.apv .hit.audience .composer-caption { min-width: 0; }
+.apv .hit.audience .apv-name { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* the game's own prompt, cue and ring (other owners' slots, drawn by ui/hud.ts at the foot of the page) stand above
+   the design's line and its Controls, Kick and Dive, which have the foot: neither covers the other */
+html[data-ba-ui='approved'] .ba-foot { bottom: calc(max(30px, env(safe-area-inset-bottom)) + 104px); }

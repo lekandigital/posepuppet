@@ -1,0 +1,18 @@
+/* Astra's interface over the game (07 Glass): where its frame sits, and what of the earlier arcade layer stays
+   on screen with it. Nothing here styles Astra's own elements: they are in another document. */
+
+/* the frame covers the bay; the arcade layer (z-index 40) stays above it for what Astra does not draw */
+.ba-astra { position: fixed; inset: 0; z-index: 39; }
+.ba-astra[data-up="0"] { visibility: hidden; pointer-events: none; }
+
+/* With Astra up, the earlier play display is not shown: Astra's clock, dial, hints and actions are the display.
+   What Astra has no drawing for stays: world markers, a passing word, and a card of another owner's. */
+html[data-ba-ui="astra"] .ba-play > :not(.ba-marks):not(.ba-top) { display: none !important; }
+html[data-ba-ui="astra"] .ba-play .ba-top .ba-place { display: none !important; }
+html[data-ba-ui="astra"] .ba-stand,
+html[data-ba-ui="astra"] .ba-lost,
+html[data-ba-ui="astra"] .ba-note,
+html[data-ba-ui="astra"] .ba-helpflash,
+html[data-ba-ui="astra"] .apv-play { display: none !important; }
+/* markers are of the water: they are not shown over a menu */
+html[data-ba-ui="astra"][data-ba-astra-page]:not([data-ba-astra-page="Play"]) .ba-play .ba-marks { display: none !important; }

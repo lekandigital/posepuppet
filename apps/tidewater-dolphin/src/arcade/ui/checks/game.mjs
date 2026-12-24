@@ -18,6 +18,8 @@
 //
 // No camera is opened. The first part does not save; the last part saves only to its own profile,
 // which exists for this run alone. Pictures and RESULT.json go to --out (never an existing folder).
+// (2026-12-22: the interface is now the approved design, checked by approved-game.mjs. This file checks the interface as
+// it was before it, which is still in the build: every page it opens is opened with ui=legacy. No assertion was changed.)
 import { mkdirSync, existsSync, writeFileSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,7 +45,7 @@ async function boot(context, query) {
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); });
-  await page.goto(`${url}/?noAudio&noCamera${query ? '&' + query : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.goto(`${url}/?noAudio&noCamera${/noArcade/.test(query || '') ? '' : '&ui=legacy'}${query ? '&' + query : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction('!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui)', null, { timeout: 15 * 60 * 1000, polling: 500 });
   await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 90000 }).catch(() => {});
   await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
