@@ -46,7 +46,7 @@ export default {
     // (the browser's own pointer lock: a headless browser grants none. Off the Mac it is played in a browser with a window
     // on a virtual display; on the Mac it stays headless and says "could not be judged", until a person or --headed)
     frame('lock', { ...o, more: where === 'mac' ? [] : ['--headed'] }),
-    frame('expire', o), frame('interrupt', o), frame('denied', o), frame('returning', o), frame('slow', o),
+    frame('expire', o), frame('interrupt', { ...o, more: where === 'mac' ? [] : ['--headed'] }), frame('denied', o), frame('returning', o), frame('slow', o),
     // ---- the same build as it would be shipped: built once, served as plain files (a missing file is a 404 there)
     { id: 'production', script: 'production.mjs', says: 'built and served as plain files', args: ({ dir }) => [dir, 'providers,today,returning', `--need=${NEED}`, ...(flags ? [`--flags=${flags}`] : []), ...(world ? [`--expect-world=${world}`] : [])] },
     { ...frame('today', { flags: [flags, 'ui=port'].filter(Boolean).join('&'), world }), id: 'control-interface', control: { expect: 'fail', says: 'an earlier interface asked for by address (?ui=port): never the default, so never a pass' } },

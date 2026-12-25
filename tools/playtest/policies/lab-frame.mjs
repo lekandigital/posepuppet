@@ -219,6 +219,8 @@ const resume = async (page) => { await F(page).locator('section.pause button').f
 const controls = (page) => page.evaluate(() => { try { const d = document.querySelector('.ba-astra iframe').contentDocument; return [...d.querySelectorAll('button, [role=button], [role=radio], [role=tab], [role=slider], [role=switch], a[href]')].slice(0, 90).map((e) => `${e.getAttribute('role') || e.tagName.toLowerCase()}${e.getAttribute('aria-label') ? `[${e.getAttribute('aria-label')}]` : ''} "${(e.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40)}"${e.getAttribute('aria-pressed') ? ` pressed=${e.getAttribute('aria-pressed')}` : ''}${e.getAttribute('aria-checked') ? ` checked=${e.getAttribute('aria-checked')}` : ''}${e.closest('section') ? ` in section.${e.closest('section').className.split(' ')[0]}` : ''}`); } catch (e) { return [`unreadable: ${String(e && e.message)}`]; } }).catch(() => []);
 /** the words the frame is showing now */
 const words = (page) => page.evaluate(() => { try { return (document.querySelector('.ba-astra iframe').contentDocument.body.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 1200); } catch (e) { return ''; } }).catch(() => '');
+/** the words the page itself is showing outside the frame (another owner's notice or prompt) */
+const wordsOutside = (page) => page.evaluate(() => { try { return [...document.querySelectorAll('.ba-layer, .ba-body, .ba-prompt, [class*="ba-"]')].filter((e) => !e.closest('.ba-astra') && e.offsetParent !== null).map((e) => (e.innerText || '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' / ').slice(0, 600); } catch (e) { return ''; } }).catch(() => '');
 /** one of Settings' pages (Look, Bay, Sound, Data), by its own tab */
 async function tab(page, name) {
   const t = F(page).getByRole('tab', { name, exact: true });
@@ -707,7 +709,7 @@ async function partExpire(context) {
   const waited = ((Date.now() - t0) / 1000).toFixed(0);
   const name = 'the game ends the outing itself when its time has run';
   if (ended !== null) judge(name, true, `the ending came ${ended.toFixed(0)} s after the launch with nobody pressing Finish (Astra's clock reached zero at ${zeroAt === null ? 'no look' : `${zeroAt.toFixed(0)} s`}); card "${last.card}", page "${last.astra.page}", ${last.kicks - L.s.kicks} kicks swum; the ended outing: ${JSON.stringify(last.astra.completed).slice(0, 140)}${odd ? ` · ${odd}` : ''}`);
-  else if (zeroAt !== null) judge(name, false, `Astra's clock reached zero ${zeroAt.toFixed(0)} s after the launch and ${(Number(waited) - zeroAt).toFixed(0)} s later the outing had still not ended (page "${last.astra.page}", card "${last.card}", the current ${JSON.stringify(last.current)})${odd ? ` · ${odd}` : ''}`);
+  else if (zeroAt !== null) judge(name, false, `the countdown the player is shown reached zero ${zeroAt.toFixed(0)} s after the launch, and ${(Number(waited) - zeroAt).toFixed(0)} s later the outing was still under way with nothing said (a keyboard player who kicks and does not follow the current) (page "${last.astra.page}", card "${last.card}", the current ${JSON.stringify(last.current)})${odd ? ` · ${odd}` : ''}`);
   else cannot(name, `in ${waited} s neither the ending came nor did Astra's clock reach zero (remaining ${last.remaining}, the current ${JSON.stringify(last.current)}): a keyboard player who only kicks may not be what the director's plan runs out on; that is 02's to say${odd ? ` · ${odd}` : ''}`);
   if (ended === null) return;
   judge('its results are the ended outing\'s own, with nothing still under way', !last.astra.active && !!last.astra.completed, `active: ${JSON.stringify(last.astra.active)}; completed: ${JSON.stringify(last.astra.completed).slice(0, 160)}`);
@@ -780,17 +782,21 @@ async function partDenied(context) {
   result.howYouPlay = await controls(page);
   const full = F(page).getByRole('radio', { name: /^Full body/i }).first(), fullB = F(page).getByRole('button', { name: /^Full body/i }).first();
   const pick = (await full.count()) ? full : (await fullB.count()) ? fullB : null;
-  if (!pick) cannot('the body is asked for and the camera refused', `"How you play" shows no "Full body" choice by that name (it shows: ${result.howYouPlay.slice(0, 14).join(' · ').slice(0, 500)})`);
+  if (!pick) cannot('the body is asked for, the camera refused, and the game knows it', `"How you play" shows no "Full body" choice by that name (it shows: ${result.howYouPlay.slice(0, 14).join(' · ').slice(0, 500)})`);
   else {
     await pick.click({ timeout: 8000 }); await page.waitForTimeout(5000);
     s = await st(page);
     const said = await words(page);
     await still(page, 'camera-refused');
-    if (s.camAsked === 0) cannot('the body is asked for and the camera refused', `choosing "Full body" did not ask the browser for the camera at all (0 requests): the refusal did not arise here; the body: ${JSON.stringify(s.body)}`);
-    else judge('the body is asked for and the camera refused', !!s.body && s.body.source === 'none', `the browser was asked for the camera ${s.camAsked} time(s) and refused each; the body's source is "${s.body ? s.body.source : '?'}" (phase "${s.body ? s.body.phase : '?'}")`);
+    if (s.camAsked === 0) cannot('the body is asked for, the camera refused, and the game knows it', `choosing "Full body" did not ask the browser for the camera at all (0 requests): the refusal did not arise here; the body: ${JSON.stringify(s.body)}`);
+    // (the body layer says source "camera", phase "denied" of a camera that was asked for and refused: that IS the game
+    // knowing it was refused. The lab's first version asked for source "none" and failed a correct build for it.)
+    else judge('the body is asked for, the camera refused, and the game knows it', !!s.body && (s.body.phase === 'denied' || s.body.source === 'none') && !['ready', 'live', 'calibrating', 'standing'].includes(String(s.body.phase)), `the browser was asked for the camera ${s.camAsked} time(s) and refused each; the body layer says source "${s.body ? s.body.source : '?'}", phase "${s.body ? s.body.phase : '?'}"`);
     const told = (said.match(/[^.!?]*\b(camera|permission|allow|blocked|denied|keyboard)\b[^.!?]*[.!?]?/gi) || []).map((x) => x.trim()).slice(0, 4);
     note('what the player is told after the refusal (reported: whether it is enough is a person\'s to say)', told.length ? told.join(' / ').slice(0, 500) : `no sentence about the camera or the keyboard is on the page; the page reads: ${said.slice(0, 260)}`);
-    note('Astra\'s way of playing after the refusal', `${s.prefs ? s.prefs.input : '?'} (0 full body, 1 seated, 2 keyboard)`);
+    const outside = await wordsOutside(page);
+    note('what the page shows outside the frame after the refusal (reported)', outside || 'nothing');
+    note('Astra\'s way of playing after the refusal (reported: 0 full body, 1 seated, 2 keyboard)', `${s.prefs ? s.prefs.input : '?'}${s.prefs && s.prefs.input !== 2 ? ': the interface shows a way of playing that needs the camera it was refused' : ''}`);
   }
   // and the game is still played by the keyboard
   const backB = F(page).getByRole('button', { name: 'Back', exact: true }).first();

@@ -33,7 +33,10 @@ function runFolder(dir, root) {
   const names = new Set(readdirSync(dir));
   const run = names.has('run.json') ? read(join(dir, 'run.json')) : null, res = !run && names.has('result.json') ? read(join(dir, 'result.json')) : null;
   const scen = [...names].filter((n) => /^scenario(-\d+)?\.json$/.test(n));
-  if (!run && !res && !scen.length) return null;
+  // a record that is there and cannot be read is said, not passed over
+  const broken = ['run.json', 'result.json', ...scen].filter((n) => names.has(n) && read(join(dir, n)) === null);
+  if (!run && !res && !scen.length && !broken.length) return null;
+  if (!run && !res && broken.length && !scen.some((n) => read(join(dir, n)))) return { folder: relative(root, dir) || '.', kind: 'UNREADABLE record', played: null, said: `cannot be read: ${broken.join(', ')}`, class: null, policy: null, where: null, build: null, source: null, evidence: { videoMB: mb(size(join(dir, 'video.mp4'))), clips: 0, sheets: 0, stills: 0, samplesMB: null, events: names.has('events.json'), report: names.has('report.md'), tables: 0 }, saysVideo: false, lost: [`unreadable: ${broken.join(', ')}`], unreadable: true };
   const files = [...names], sub = (n) => (names.has(n) ? readdirSync(join(dir, n)).length : 0);
   const video = size(join(dir, 'video.mp4')), rec = run ?? res ?? {};
   const saysVideo = !!(rec.video || (rec.kept && rec.kept.video) || (Array.isArray(rec.evidence) && rec.evidence.includes('video.mp4')) || rec.captureStats || rec.capture === true);
@@ -66,7 +69,7 @@ for (const r of roots) {
 }
 const all = report.roots.flatMap((r) => r.runs.map((x) => ({ ...x, root: r.root })));
 report.copies = COPIES;
-report.totals = { folders: all.length, withWholeVideo: all.filter((x) => x.evidence.videoMB !== null).length, packOnly: all.filter((x) => x.evidence.videoMB === null && (x.evidence.clips || x.evidence.sheets)).length,
+report.totals = { unreadable: all.filter((x) => x.unreadable).length, folders: all.length, withWholeVideo: all.filter((x) => x.evidence.videoMB !== null).length, packOnly: all.filter((x) => x.evidence.videoMB === null && (x.evidence.clips || x.evidence.sheets)).length,
   recordedAndNotHere: all.filter((x) => x.lost.length).length, wholeVideoMB: +all.reduce((n, x) => n + (x.evidence.videoMB ?? 0), 0).toFixed(1) };
 if (opt('out')) { const f = resolve(opt('out')); if (existsSync(f)) { console.error(`inventory.mjs: ${f} exists. Nothing is written over: name a new file.`); process.exit(2); } writeFileSync(f, JSON.stringify(report, null, 1), { flag: 'wx' }); }
 if (process.argv.includes('--md')) {
@@ -78,6 +81,6 @@ if (process.argv.includes('--md')) {
     for (const x of r.runs) M.push(`| \`${x.folder}\` | ${x.played ? String(x.played).slice(0, 16).replace('T', ' ') : '?'} | ${(x.said ?? x.kind).replace(/\|/g, '/')} | ${x.evidence.videoMB ?? (x.saysVideo ? (COPIES ? 'not in this copy' : '**gone**') : '—')} | ${x.evidence.clips || '—'} | ${x.evidence.sheets || '—'} | ${x.evidence.stills || '—'} | ${x.evidence.samplesMB ?? '—'} | ${x.lost.join('; ') || '—'} |`);
     M.push('');
   }
-  M.push(`**In all:** ${report.totals.folders} record folders; ${report.totals.withWholeVideo} with their whole video (${report.totals.wholeVideoMB} MB); ${report.totals.packOnly} with a pack and no whole video; ${report.totals.recordedAndNotHere} where the record says something was made that is not ${COPIES ? 'in this copy (these folders are copies: that is not a loss)' : 'there'}.`);
+  M.push(`**In all:** ${report.totals.folders} record folders, ${report.totals.unreadable} of them with a record that cannot be read; ${report.totals.withWholeVideo} with their whole video (${report.totals.wholeVideoMB} MB); ${report.totals.packOnly} with a pack and no whole video; ${report.totals.recordedAndNotHere} where the record says something was made that is not ${COPIES ? 'in this copy (these folders are copies: that is not a loss)' : 'there'}.`);
   console.log(M.join('\n'));
 } else console.log(JSON.stringify(report.totals));

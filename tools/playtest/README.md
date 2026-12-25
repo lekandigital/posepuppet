@@ -253,6 +253,47 @@ To add a scenario, copy one of the files in `scenarios/`: a list of steps (`poli
 script that writes a `result.json`), `columns` for the table, `checks` for what it is meant to show,
 and a step's own `expect(run, lab, { read })` for a second look at what the run recorded.
 
+## Accepting an integration build (since 2026-12-24)
+
+The default interface is Astra's own package in a frame over the bay. A policy that runs inside the page and clicks
+by script cannot say whether a player could have pressed the thing, so the interface is driven from OUTSIDE the page,
+with real presses and real keys, and judged from the game's own state:
+
+```
+F=~/.local/state/posepuppet/lab-harness/<sha>            # a frozen copy of this harness (see "The commands")
+export TW_LAB_FETCH=$PWD/.local/box TW_BOX=box-wifi      # TW_BOX: the box's address when `box` (wired) is down
+C=/Users/lekan/Dev/tidewater-game/10-candidate-<label>   # read, never written
+$F/tools/playtest/box.sh scenario acceptance --from=$C --world=archipelago --name=accept-<label>-moanara-01
+$F/tools/playtest/box.sh scenario acceptance --from=$C --flags=world=legacy --world=legacy --name=accept-<label>-legacy-01
+tools/playtest/tests/make-missing-provider.sh $C ../trial-fixture-<label>-no-sound-<date>     # a copy, one module left out
+$F/tools/playtest/box.sh scenario providers-missing --from=../trial-fixture-<label>-no-sound-<date> --name=providers-missing-<label>-01
+node tools/playtest/split.mjs .local/box/accept-<label>-moanara-01 .local/box/accept-<label>-legacy-01 .local/box/providers-missing-<label>-01 [--offline=<results.json>] --out=<new file.md>
+```
+
+| File | What it is |
+|---|---|
+| `policies/lab-frame.mjs <part> <new folder> <url>` | thirteen parts of the default interface: `today`, `keys`, `glass`, `sound`, `release`, `lock`, `roster`, `providers`, `expire`, `interrupt`, `denied`, `returning`, `slow`. Its header says what each judges. A build whose default interface is not Astra's frame fails every part; `?ui=port` never passes |
+| `scenarios/acceptance.mjs` | the acceptance set, second version: those parts; a standing body, a seated body and the keyboard; the mixer; narration off and a missing recording; flight; the water at speed; stone; the flying animals; the production build; and four controls that show a gate can fail |
+| `scenarios/focus-frame.mjs` | the thirteen parts alone, for a rehearsal on an owner's build |
+| `policies/lab-narration-off.mjs`, `lab-narration-missing.mjs` | narration saved Off is silent through an outing; with its recordings kept from the page (`block` on a policy: the record lists every address refused) the game is silent and nobody else reads. Which recordings the lines are is NOT checked here (docs/arcade/09-lab.md, 10.4) |
+| `policies/lab-water.mjs` | 18's `water` piece (a real take-off; contact required), read by the lab. `lab-skim.mjs` stays to read the flights of 2026-12-21 and is not an acceptance check: 18 withdrew its limits on 2026-12-22 |
+| `production.mjs <new folder> <parts>` | the game built once in a copy and served as plain files, with the frame's parts played on it: a file that is not in the build is a 404 there (a dev server answers it with the page and 200) |
+| `scenarios/providers-missing.mjs`, `tests/make-missing-provider.sh` | a disposable copy with one owner's module left out: the providers part must fail on it |
+| `policies/lab-perf.mjs`, `scenarios/measure-frame.mjs` | cold and warm start, frame pacing with the interface up at the screen's own density, through menus and remounts and with no interface, input latency, heap. A measurement only on the Mac, alone (the measure lock); anywhere else, or with `--trial`, the figures are recorded and the result is inconclusive |
+| `lib/world.mjs`, `--world=archipelago|legacy` on a scenario | every run says which world the page built (the engine's own domain size, and the Moanara files it was given), and a step that can read it is held to the world named |
+| `split.mjs <run folders…>` | one table for a decision: every step sorted into passed, failed, skipped, blocked, unrun; controls apart; every item of the brief (`scenarios/_ids.mjs`) with what its steps said; and what needs a person |
+| `inventory.mjs <folders…> [--copies] [--md]` | what play evidence is still there and what a record says was made and is not. It reads only. `--copies` for folders brought back by `box.sh fetch` (what is not in a copy is not a loss) |
+
+Three things worth knowing before reading a table:
+
+- **A headless browser grants no pointer lock** (asked of a blank page with a real press it answers "WrongDocumentError").
+  `lab-frame.mjs lock --headed` plays in a browser with a window; on Linux without a display it runs itself under
+  `xvfb-run`. Headless, the part says "could not be judged" and never passes.
+- **The glass styles are compared over a fixed test picture**, put under the glass through 07's own
+  `__GLASS.astra.remount(<canvas>)`: the water under the glass differs from itself by about five levels of 255 in half
+  a second, more than two neighbouring styles differ from each other.
+- **A scenario's own check that could not be judged leaves the table unsettled** (exit 4), as an unjudged step does.
+
 ## What a run leaves, and how to read it
 
 `.local/playtest/<run>/` (or `.local/box/<name>/` when it was played on the box; the bulky files

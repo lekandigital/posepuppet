@@ -42,7 +42,10 @@ export function sort(step) {
   if (step.expect && step.expect.ok === false) return 'failed';
   if (cls === 'pass') return 'passed';
   if (cls === 'fail' || cls === 'harness') return 'failed';
-  if (cls === 'environment' || cls === 'unavailable') return 'blocked';
+  // (a policy that was played and said SKIP declined to judge: skipped. A feature or policy that is not there, or a
+  // machine that could not play: blocked)
+  if (cls === 'unavailable') return /^SKIP/.test(String(step.verdict ?? step.why ?? '')) ? 'skipped' : 'blocked';
+  if (cls === 'environment') return 'blocked';
   if (cls === 'inconclusive') return 'skipped';
   return 'skipped'; // an unknown class is never promoted to a pass, whatever its verdict's first word
 }

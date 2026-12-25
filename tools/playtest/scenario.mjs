@@ -25,7 +25,8 @@
 // highest number is the latest. Nothing is captured unless a step asks or --capture is given.
 //
 // The exit status: 0 every step passed and every check held · 1 a step failed or a check did not
-// hold · 4 nothing failed, but something was not run or gave no verdict (inconclusive: never a pass).
+// hold · 4 nothing failed, but something was not run or gave no verdict, or one of the scenario's own
+// checks could not be judged (inconclusive: never a pass).
 //
 // What a scenario's PASS means: the synthetic players did the things and the numbers are inside the
 // limits. It never means the game is enjoyable; SCENARIO.md says so at the bottom, every time.
@@ -214,8 +215,10 @@ writeFileSync(resolve(outDir, `SCENARIO${nth}.md`), M.join('\n') + '\n', { flag:
 const failedSteps = R.filter((x) => x.cls === 'fail' || x.cls === 'harness' || (x.expect && !x.expect.ok));
 const inconclusive = R.filter((x) => !failedSteps.includes(x) && x.cls !== 'pass' && x.cls !== 'control');
 const failedChecks = checks.filter((c) => c.ok === false);
+// (2026-12-25: a scenario's own check that could not be judged leaves the table unsettled, as an unjudged step does)
+const openChecks = checks.filter((c) => c.ok !== true && c.ok !== false);
 const summary = { scenario: name, title: scen.title, where, tree, world: opt('world', null), flags: opt('flags', '') || null, served: servedAll ? { verified: servedAll.verified, sha: servedAll.sha, expected: servedAll.expected, checked: servedAll.checked, game: servedAll.game } : null, at: new Date().toISOString(), steps: R.map((x) => ({ id: x.id, policy: x.step.policy ?? x.step.script, persona: x.run && x.run.persona ? x.run.persona.spec : x.step.persona ?? null, state: x.state, class: x.cls, folder: x.folder, why: x.why, verdict: x.verdict, passed: x.passed, expect: x.expect, repro: x.run ? x.run.repro ?? null : null, served: x.run && x.run.served ? { verified: x.run.served.verified, sha: x.run.served.sha } : null, source: x.run ? x.run.source ?? null : null, world: x.run && x.run.world ? x.run.world.id ?? null : null, route: x.run ? x.run.route ?? null : null, warnings: x.lab ? x.lab.warnings.map((w) => w.text) : [], playedS: x.run && x.run.analysis ? x.run.analysis.durationS : null, fps: x.run && x.run.analysis && x.run.analysis.frame ? x.run.analysis.frame.fps : null, pressure: x.run ? x.run.pressure ?? [] : [], columns: Object.fromEntries(cols.map((c) => [c.title, cell(c.value, x)])) })), checks,
-  ok: failedSteps.length === 0 && failedChecks.length === 0 && inconclusive.length === 0, failed: failedSteps.length, inconclusive: inconclusive.length, played: R.filter((x) => x.run).length, notRun: notRun.length };
+  ok: failedSteps.length === 0 && failedChecks.length === 0 && inconclusive.length === 0 && openChecks.length === 0, openChecks: openChecks.length, failed: failedSteps.length, inconclusive: inconclusive.length, played: R.filter((x) => x.run).length, notRun: notRun.length };
 writeFileSync(resolve(outDir, `scenario${nth}.json`), JSON.stringify(summary, null, 1), { flag: 'wx' });
 
 console.log(`\n${scen.title}: ${summary.played} of ${R.length} steps played${notRun.length ? `, ${notRun.length} not run` : ''} · ${failedSteps.length} failed · ${failedChecks.length} of ${checks.length} scenario checks failed · ${R.reduce((n, x) => n + (x.lab ? x.lab.warnings.length : 0), 0)} warning signs`);
@@ -223,4 +226,4 @@ for (const x of R) console.log(`  ${(x.state === 'not run' ? 'not run' : x.cls =
 for (const c of checks) console.log(`  ${c.ok === true ? 'yes' : c.ok === false ? 'NO ' : '?  '}      ${c.text}`);
 console.log(`  ${resolve(outDir, `SCENARIO${nth}.md`)}`);
 // 0 everything passed · 1 something failed · 4 nothing failed but something is not settled (never reported as a pass)
-process.exit(failedSteps.length || failedChecks.length ? 1 : inconclusive.length ? 4 : 0);
+process.exit(failedSteps.length || failedChecks.length ? 1 : inconclusive.length || openChecks.length ? 4 : 0);
