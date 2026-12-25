@@ -16,7 +16,70 @@
  import { DolphinMark } from "./Graph";
  const notes: Record<string, string> = {
    Dolphin: "Kick in rhythm and dive below the surface. Rise quickly to leap.",
-@@ -348,7 +355,7 @@
+@@ -179,6 +186,12 @@
+                 <h3>This week</h3>
+                 <small>
+                   {week.days.reduce((a, b) => a + b, 0)} active minutes
++                  {week.estimated?.some(Boolean) && (
++                    <>
++                      <br />
++                      Dashed: estimated
++                    </>
++                  )}
+                 </small>
+               </div>
+               <svg
+@@ -186,19 +199,40 @@
+                 viewBox="0 0 224 74"
+                 role="img"
+                 aria-label={
+-                  "Activity this week in minutes. " + week.days.join(", ")
++                  "Activity this week in minutes. " +
++                  week.days
++                    .map((n, i) =>
++                      n && week.estimated?.[i]
++                        ? "about " + n + " (estimated)"
++                        : n,
++                    )
++                    .join(", ")
+                 }
+               >
+                 {week.days.map((n, i) => (
+                   <g key={i}>
+-                    <rect
+-                      x={i * 32 + 7}
+-                      y={50 - n * scale}
+-                      width="18"
+-                      height={n * scale + 3}
+-                      rx="5"
+-                      fill={n ? "#00aace" : "#7293ae"}
+-                    />
++                    {n && week.estimated?.[i] ? (
++                      <rect
++                        x={i * 32 + 8}
++                        y={51 - n * scale}
++                        width="16"
++                        height={n * scale + 1}
++                        rx="4"
++                        fill="none"
++                        stroke="#00aace"
++                        strokeWidth="2"
++                        strokeDasharray="3 3"
++                      />
++                    ) : (
++                      <rect
++                        x={i * 32 + 7}
++                        y={50 - n * scale}
++                        width="18"
++                        height={n * scale + 3}
++                        rx="5"
++                        fill={n ? "#00aace" : "#7293ae"}
++                      />
++                    )}
+                     <text
+                       fontSize="14"
+                       x={i * 32 + 16}
+@@ -348,7 +382,7 @@
                    ? "Chosen for next outing"
                    : "Next outing with " + p.animal}
                </small>
@@ -60,11 +123,55 @@
    if (s.dive)
      return (
        <Hint text="Release to burst">
-@@ -613,9 +618,9 @@
-       </Hint>
+@@ -401,19 +406,23 @@
+   if (flight) {
+     if (s.landed)
+       return (
+-        <Hint text={s.speed > 0 ? "Touchdown" : "Ready for takeoff"}>
+-          <Waves size={18} />
+-        </Hint>
++        quiet ?? (
++          <Hint text={s.speed > 0 ? "Touchdown" : "Ready for takeoff"}>
++            <Waves size={18} />
++          </Hint>
++        )
+       );
+     if (s.course === "up" || (s.pitch > 0.3 && s.altitude < 0.5))
+-      return <Hint text="Climbing" />;
+-    if (s.course === "down") return <Hint text="Descending" />;
++      return quiet ?? <Hint text="Climbing" />;
++    if (s.course === "down") return quiet ?? <Hint text="Descending" />;
+     if (s.pitch < -0.72 && s.altitude < 0.21) return <Hint text="Ease up" />;
+     if (s.altitude <= 0.005)
+       return (
+-        <Hint text={Math.abs(s.turn) > 0.5 ? "Level the wings" : "Skimming"}>
+-          <Waves size={18} />
+-        </Hint>
++        quiet ?? (
++          <Hint text={Math.abs(s.turn) > 0.5 ? "Level the wings" : "Skimming"}>
++            <Waves size={18} />
++          </Hint>
++        )
+       );
+     if (s.altitude < 0.27)
+       return (
+@@ -608,14 +617,18 @@
+         </div>
+       );
+     return (
+-      <Hint text={touch ? "Drag the view to steer" : "Click to steer"}>
+-        <i className="aim-dot" aria-hidden />
+-      </Hint>
++      quiet ?? (
++        <Hint text={touch ? "Drag the view to steer" : "Click to steer"}>
++          <i className="aim-dot" aria-hidden />
++        </Hint>
++      )
      );
    }
 -  if (!s.notice && s.until > 0 && s.elapsed >= s.until) return null;
++  // An offer from the host comes before the tally.
++  if (quiet && !s.notice) return quiet;
 +  if (!s.notice && s.until > 0 && s.elapsed >= s.until) return quiet;
    if (row || animal !== "Dolphin") {
 -    if (!s.notice && !s.kick) return null;
@@ -72,7 +179,7 @@
      const strokes = (row ? "stroke" : "kick") + (s.kick === 1 ? "" : "s");
      return (
        <Hint
-@@ -649,7 +654,7 @@
+@@ -649,7 +662,7 @@
          <Waves size={18} />
        </Hint>
      );
@@ -81,7 +188,7 @@
  }
  
  export function Play(ui: PlayProps) {
-@@ -735,7 +740,7 @@
+@@ -735,7 +748,7 @@
      aim(false);
      moves.signal(action);
    };
@@ -90,7 +197,7 @@
    const hideSpeed =
      secured(s) ||
      (s.notice && ["week", "leap", "tryAgain", "place"].includes(s.notice)) ||
-@@ -753,7 +758,7 @@
+@@ -753,7 +766,7 @@
        className={
          "play " +
          (flight
@@ -132,6 +239,19 @@
      ),
    );
    return (
+@@ -458,7 +460,11 @@
+             <small>
+               {sample
+                 ? "of 10:12 on the water · Sample swim"
+-                : s.elapsed >= minutes[result.duration] * 60
++                : (
++                      s.ended
++                        ? s.ended === "time"
++                        : s.elapsed >= minutes[result.duration] * 60
++                    )
+                   ? "Time’s up"
+                   : "Finished early"}
+             </small>
 --- a/src/api.ts
 +++ b/src/api.ts
 @@ -1,6 +1,23 @@
@@ -160,7 +280,7 @@
  /** Drawn at viewport size. Readable same-origin media only. */
  export type SceneSource =
    | HTMLCanvasElement
-@@ -22,7 +39,18 @@
+@@ -22,11 +39,24 @@
    next?: string;
    location?: string;
    best?: string;
@@ -179,7 +299,13 @@
  export interface Week {
    /** Minutes on Monday through Sunday. */
    days: number[];
-@@ -40,10 +68,13 @@
+   streak: number;
++  /** Days whose minutes are a share of the week's total, not a measurement. */
++  estimated?: boolean[];
+ }
+ export interface Feed {
+   session: Session;
+@@ -40,10 +70,13 @@
    calibration: number;
    /** Optional gesture progress from tracking. The host commits the transition. */
    hold: number;
@@ -193,6 +319,27 @@
  };
  export type AstraEvent =
    | { type: "navigate"; page: Page }
+@@ -91,6 +124,8 @@
+   back(): void;
+   resume(): void;
+   finish(): void;
++  /** The body in the bay changed during an outing. The outing and its clock go on. */
++  embark(animal: string): void;
+   read(): Snapshot;
+   present(): void;
+   focus(): void;
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -55,6 +55,9 @@
+       finish: () => {
+         if (!closed) api.finish();
+       },
++      embark: (animal) => {
++        if (!closed) api.embark(animal);
++      },
+       focus: () => {
+         if (!closed) api.focus();
+       },
 --- a/src/model.ts
 +++ b/src/model.ts
 @@ -1,12 +1,37 @@
@@ -235,26 +382,42 @@
  export const duration = ["Dip", "Swim", "Voyage"];
  export const minutes = [4, 10, 18];
  export const energy = ["Calm", "Steady", "Lively"];
-@@ -139,6 +164,8 @@
+@@ -139,6 +164,10 @@
    elapsed: number;
    leaps: number;
    best: number;
 +  /** A short prompt of the host's own, shown when no cue has the water. */
 +  hint?: string;
++  /** How the host says the outing ended. Without it the clock decides. */
++  ended?: "time" | "early";
  };
  export const initialSession: Session = {
    speed: 0,
 --- a/src/surface.tsx
 +++ b/src/surface.tsx
-@@ -16,6 +16,7 @@
+@@ -16,6 +16,8 @@
  import { blocked } from "./water";
  import {
    first,
++  roster,
 +  setRoster,
    parsePrefs,
    initialSession,
    planOf,
-@@ -83,6 +84,7 @@
+@@ -72,7 +74,11 @@
+   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+   const nightMode = matchMedia("(prefers-color-scheme: dark)");
+   const routes: {
+-    current: Pick<UI, "go" | "back" | "resume" | "finish"> | null;
++    current:
++      | (Pick<UI, "go" | "back" | "resume" | "finish"> & {
++          embark: (animal: string) => void;
++        })
++      | null;
+   } = { current: null };
+   let snapshot: Snapshot;
+   let copy: Prefs | undefined;
+@@ -83,6 +89,7 @@
      },
    };
    const emit = (event: AstraEvent) => options.onEvent?.(event);
@@ -262,7 +425,7 @@
    let feed: Feed & { preferences: Prefs } = {
      preferences: parsePrefs(options.preferences),
      session: { ...initialSession, ...options.session },
-@@ -111,9 +113,13 @@
+@@ -111,9 +118,13 @@
      calibration,
      attempt,
      log,
@@ -276,3 +439,49 @@
      if (preferences)
        feed.preferences = parsePrefs(
          { ...before.preferences, ...preferences },
+@@ -128,6 +139,14 @@
+         days: Array.from({ length: 7 }, (_, i) =>
+           Math.max(0, week.days[i] || 0),
+         ),
++        ...(week.estimated?.some(Boolean)
++          ? {
++              estimated: Array.from(
++                { length: 7 },
++                (_, i) => !!week.estimated![i],
++              ),
++            }
++          : {}),
+       };
+     if (remaining !== undefined)
+       feed.remaining =
+@@ -276,6 +295,11 @@
+         emit({ type: "resume" });
+       }
+     }
++    // The host reports a change of body made in the world. The plan is untouched.
++    function embark(animal: string) {
++      if (active && active.animal !== animal && roster.includes(animal))
++        setActive({ ...active, animal });
++    }
+     function finish() {
+       if (!active) return;
+       cancel();
+@@ -352,7 +376,7 @@
+       emit({ type: "navigate", page });
+     }, [page]);
+     useLayoutEffect(() => {
+-      routes.current = { go, back, resume, finish };
++      routes.current = { go, back, resume, finish, embark };
+       snapshot = { ...feed, page, active, completed };
+     });
+ 
+@@ -512,6 +536,9 @@
+     resume() {
+       routes.current?.resume();
+     },
++    embark(animal) {
++      routes.current?.embark(animal);
++    },
+     update,
+     read: () => structuredClone({ ...snapshot, ...feed }),
+     present: glass.present,

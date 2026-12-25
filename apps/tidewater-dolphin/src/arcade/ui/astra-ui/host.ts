@@ -20,6 +20,12 @@
 //                   event only. A key that arrives in the page's own document is moved into the frame first.
 //   cues            which of Astra's cues has the water, and for how long, follows the timing of Astra's example
 //                   host (example/water.ts): this file decides nothing about how a cue looks or where it sits.
+//   the body        Astra's "active" character is whoever the player IS in the bay, read every frame. A swimmer who
+//                   boards a boat at the float, or a rower the game puts back in the water, changes it (`embark`):
+//                   the outing and its clock go on, the display, the dial and the keys become that body's.
+//   another         the line another owner has for the player now (the fleet's offer of a craft, a craft's own
+//   owner's line    advice, 02's line for the current) is sent as the session's `hint`: Astra shows it where it has
+//                   nothing more pressing of its own.
 
 import './host.css';
 import { mountFrame, astraSupported, type Astra, type Mounted } from './mount';
@@ -64,8 +70,22 @@ export interface Reading {
   centering: number | null;
   /** both arms raised and held, 0 to 1 */
   hold: number;
-  /** the player is at the edge of the bay */
+  /** the player is heading out of the bay and near its limit: Astra's "Edge of the bay" is due */
   edge: boolean;
+  /** `edge` has just ended because the player turned for home (then "Back on course" is said), not because it was said long enough */
+  turnedBack: boolean;
+  /** the line another owner has for the player now, or null */
+  hint: string | null;
+}
+
+/** a part of the game this adapter reads, and whether the build has it */
+export interface Provider {
+  id: string;
+  /** as it is said in `missing()`: '06 sound' */
+  name: string;
+  present: boolean;
+  /** what the interface does without it */
+  without: string;
 }
 
 export interface Game {
@@ -97,6 +117,8 @@ export interface Game {
   kick(): void;
   /** does the game itself act on this key for the body in hand (then Astra's own reading of the key is not used) */
   nativeKey(code: string): boolean;
+  /** a key that is nobody's just now (a boat that is tied up is not rowed): it is not passed on */
+  blocks?(code: string): boolean;
   /** the pointer was pressed on the open water in flight: the game's own pointer lock is asked for */
   aimStart?(): void;
   aimLocked?(): boolean;
@@ -115,6 +137,8 @@ export interface Game {
   backup: { read(): Promise<unknown>; write(value: Prefs): Promise<void> };
   /** the first press of a visit (it wakes the sound) */
   wake(): void;
+  /** every part of the game the adapter reads, and whether this build has it */
+  providers(): Provider[];
   /** what Astra shows that nothing in this build supplies, in a few words each */
   missing(): string[];
 }
@@ -128,6 +152,12 @@ export interface HostState {
   notice: string | null;
   errors: string[];
   missing: string[];
+  providers: Provider[];
+  /** id of the body in the bay, as last read; and how many times the active character followed it */
+  subject: string | null;
+  embarked: number;
+  /** script-made second clicks stopped after a touch on a small switch */
+  doubledClicksStopped: number;
   /** milliseconds `present()` took, averaged; and how many times a second the session was sent */
   presentMs: number;
   feedHz: number;
@@ -160,6 +190,11 @@ class Cues {
   }
   quiet(): void { this.notice = undefined; this.until = 0; }
   say(n: Notice, until: number): void { this.notice = n; this.until = until; }
+  /** the player has become another body in the middle of an outing: its own tally begins, and nothing is offered again */
+  embarked(r: Reading, e: number): void {
+    this.kicks = r.kicks; this.leaps = r.leaps; this.armsOffered = true;
+    if (this.notice === 'start' || this.notice === 'arms' || !this.notice) { this.notice = undefined; this.until = e; }
+  }
 
   step(r: Reading, e: number, limit: number, who: GameSubject | undefined): void {
     const dock = r.dock?.state ?? 'open', fly = who?.type === 'Fly';
@@ -177,7 +212,7 @@ class Cues {
     if (this.notice === 'frame' || this.notice === 'center') return;
     // ---- the edge of the bay, and the way back
     if (r.edge && !this.wasEdge) this.say('edge', Number.POSITIVE_INFINITY);
-    else if (!r.edge && this.wasEdge && this.notice === 'edge') this.say('return', e + 3);
+    else if (!r.edge && this.wasEdge && this.notice === 'edge') { if (r.turnedBack) this.say('return', e + 3); else this.quiet(); }
     this.wasEdge = r.edge;
     // ---- a kick or a leap: the tally shows for five seconds, and the opening hint has done its work
     if (r.kicks !== this.kicks || r.leaps !== this.leaps) {
@@ -235,6 +270,11 @@ export class AstraHost {
   private passed = 0;
   private dropped = 0;
   private remounts = 0;
+  private subjectNow: string | null = null;
+  /** script-made clicks stopped after a touch on a switch (oneTouchOneSwitch) */
+  private doubled = 0;
+  private otherBody = 0;
+  private embarkedN = 0;
   private calibrating: 'stand' | 'trial' | null = null;
   /** the outing under way, as Astra launched it (names, as Astra holds them) */
   private active: Plan | null = null;
@@ -316,6 +356,31 @@ export class AstraHost {
     w.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') this.wake(); this.onFramePointer(e); }, true);
     w.addEventListener('pointerup', () => this.wake(), true);
     w.addEventListener('blur', () => this.release());
+    this.oneTouchOneSwitch(w);
+  }
+
+  /** One touch, one switch. Astra's small switch (Liquid.tsx, one of its protected files) is turned by its drag
+   *  library when a touch ends on it, and then a second time by its own click handler: on every touch browser but
+   *  Android's that library follows a tap with `element.click()`, a script-made click whose `detail` is 0, and the
+   *  handler takes a click of detail 0 for a keyboard press. The switch ends where it began (measured on Astra's own
+   *  reference build with no game, 10 touches of 10, and in the game, 5 of 5: checks/touch-probe.mjs). A keyboard
+   *  press is a TRUSTED click, so the two can be told apart: a script-made click on a switch within 400 ms of a touch
+   *  ending on that same switch is stopped here, in the frame's window, before Astra's handler hears it. Nothing of
+   *  Astra's is changed; a mouse, a keyboard and a drag are untouched. */
+  private oneTouchOneSwitch(w: Window): void {
+    let touched: Element | null = null, at = 0;
+    const SWITCH = '.switch-root.binary .liquid-toggle';
+    const onSwitch = (e: Event): Element | null => { const t = e.target as Element | null; return t && t.closest ? t.closest(SWITCH) : null; };
+    const ended = (e: Event): void => { const t = onSwitch(e); if (t) { touched = t; at = performance.now(); } };
+    w.addEventListener('touchend', ended, true);
+    w.addEventListener('pointerup', (e) => { if ((e as PointerEvent).pointerType === 'touch' || (e as PointerEvent).pointerType === 'pen') ended(e); }, true);
+    w.addEventListener('click', (e) => {
+      if (e.isTrusted || (e as MouseEvent).detail !== 0 || !touched || performance.now() - at > 400 || onSwitch(e) !== touched) return;
+      touched = null;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      this.doubled++;
+    }, true);
   }
 
   /** Take Astra's surface down and put it up again where it was: the page, the outing under way and its figures, the
@@ -366,8 +431,21 @@ export class AstraHost {
     const g = this.game;
     const r = g.read();
     this.elapsedNow = Math.max(0, Math.floor(r.elapsed));
-    const active = this.active;
+    let active = this.active;
     const who = this.subjects.find((s) => s.id === r.subject);
+    this.subjectNow = r.subject;
+    // ---- the body: the outing's character is whoever the player is in the bay now (three frames running, so that
+    // the frame in which a craft is being boarded or left decides nothing)
+    if (active && !this.frozen && who && who.name !== active.animal) {
+      if (++this.otherBody >= 3) {
+        this.otherBody = 0;
+        this.active = active = { ...active, animal: who.name };
+        ui.embark(who.name);
+        this.embarkedN++;
+        this.release(); this.otherAt = 0;
+        this.cues.embarked(r, Math.max(0, Math.floor(r.elapsed)));
+      }
+    } else this.otherBody = 0;
     // ---- the outing's figures
     if (active && !this.frozen) {
       const e = Math.max(0, Math.floor(r.elapsed));
@@ -394,11 +472,15 @@ export class AstraHost {
         dock: r.dock ? r.dock.state : 'open',
         boarded: r.dock ? r.dock.boarded : false,
         notice: this.cues.notice, until: this.cues.until, pending: this.cues.pending,
+        hint: this.page === 'Play' && r.hint ? r.hint : undefined,
+        // (an outing under way has not ended: the last outing's word is taken down)
+        ended: undefined,
       };
       const delta: Partial<Session> = {};
       let changed = false, urgent = false;
       for (const key of Object.keys(s) as (keyof Session)[]) {
-        if (s[key] === this.sent[key]) continue;
+        // (a value not sent yet is sent even when it is "nothing": a line that has ended must be taken down)
+        if (key in this.sent && s[key] === this.sent[key]) continue;
         (delta as Record<string, unknown>)[key] = s[key];
         changed = true;
         if (key !== 'speed' && key !== 'turn' && key !== 'pitch' && key !== 'altitude' && key !== 'power') urgent = true;
@@ -506,7 +588,9 @@ export class AstraHost {
       case 'finish': {
         // the figures on the results page are this outing's, as they stood when it ended
         const mine = !this.ending;
-        if (mine) this.pushFinal();
+        // (the player's own Finish is "early"; the interface's own clock, where nothing else in the game ends an
+        // outing, is "time")
+        if (mine) this.pushFinal(undefined, this.elapsedNow >= MINUTES[e.plan.duration] * 60 ? 'time' : 'early');
         this.frozen = true; this.ending = false; this.active = null;
         if (mine) g.finish();
         break;
@@ -556,12 +640,29 @@ export class AstraHost {
       // (sound has its own control in the corner: it never replaces a cue. example/water.ts)
       case 'sound': if (!c.notice || c.notice === 'sound') c.say('sound', e + 3); break;
       case 'keys': g.signal(action); c.say('keys', e + 3); break;
-      case 'homeward': g.signal(action); c.say('return', e + 3); break;
+      // ("Back on course" is said when she has turned: by the edge's own end for a swimmer, at once for an aircraft
+      // whose aim was put on the float)
+      case 'homeward':
+        if (g.signal(action)) { if (c.notice !== 'edge' || this.subjects.find((x) => x.id === this.subjectNow)?.type === 'Fly') c.say('return', e + 3); } else c.quiet();
+        // The player goes on swimming while she turns: the keys are the game's again at once. Astra leaves the focus
+        // on the cue's button, where the next Space (a kick) would press "Turn back" a second time; as Astra itself
+        // does after a press on Kick, the focus is taken off the play display.
+        this.unfocusPlay();
+        break;
       case 'released': this.aiming = false; g.signal(action); g.steer(0, 0); if (c.notice !== 'edge' && c.notice !== 'place') c.say('released', e + 3); break;
       case 'cast': if (g.signal(action)) c.say('cast', e + 4); break;
       case 'level': this.aiming = false; g.signal(action); g.steer(0, 0); break;
       default: if (g.signal(action)) c.quiet(); break;
     }
+  }
+
+  /** take the focus off whatever control of the play display has it, so that the next key is the game's */
+  private unfocusPlay(): void {
+    const m = this.m;
+    if (!m) return;
+    const blur = (): void => { const a = m.doc.activeElement as HTMLElement | null; if (this.page === 'Play' && a && a !== m.doc.body && a.closest('main.play')) a.blur(); };
+    blur();
+    m.win.requestAnimationFrame(blur);
   }
 
   /** something the game says while playing (a place found, a day of the week earned, a float passed, a best) */
@@ -575,23 +676,27 @@ export class AstraHost {
   /** The game has ended the outing itself (its time was up, or another part of the game finished it): Astra goes to
    *  the results. `final` is the ended outing's own figures where the game gives them with its ending; without it
    *  they are read now. False: Astra has no outing under way, so the results are not Astra's to show. */
-  ended(final?: { elapsed: number; kicks: number; leaps: number; bestM: number }): boolean {
+  ended(final?: { elapsed: number; kicks: number; leaps: number; bestM: number }, by?: string): boolean {
     const ui = this.ui;
     if (!ui) return false;
     if (this.frozen) return true; // (the player finished it from the interface: this is the game's answer to that)
     if (!this.active) return false;
-    this.pushFinal(final);
+    // How it ended is the game's to say (02: 'arrived' home, its 'time' ran out, or 'finish' was asked for by some
+    // other part of the game). An outing the game ended itself is never "finished early": Astra's own guess, the
+    // clock against the length's round minutes, called a current swum to its end early (02, 2026-12-25).
+    this.pushFinal(final, by === 'finish' ? 'early' : 'time');
     this.frozen = true; this.ending = true;
     ui.finish();
     return true;
   }
   /** the last figures of the outing, sent whole before its results are shown */
-  private pushFinal(final?: { elapsed: number; kicks: number; leaps: number; bestM: number }): void {
+  private pushFinal(final?: { elapsed: number; kicks: number; leaps: number; bestM: number }, ended?: 'time' | 'early'): void {
     const ui = this.ui;
     if (!ui) return;
     const r = final ?? this.game.read();
     this.cues.quiet();
-    ui.update({ session: { elapsed: Math.max(0, Math.floor(r.elapsed)), kick: r.kicks, leaps: r.leaps, best: Math.round(r.bestM * 100) / 100, notice: undefined, until: 0, dive: false, speed: 0 } });
+    ui.update({ session: { elapsed: Math.max(0, Math.floor(r.elapsed)), kick: r.kicks, leaps: r.leaps, best: Math.round(r.bestM * 100) / 100, notice: undefined, until: 0, dive: false, speed: 0, hint: undefined, ended } });
+    this.sent.ended = ended; this.sent.hint = undefined;
   }
 
   /** a card of another owner's opened over the interface (true) or closed (false): while it is open the keys are its own */
@@ -630,6 +735,7 @@ export class AstraHost {
     if (this.page !== 'Play' || !this.shown) return;
     if (e.ctrlKey || e.metaKey || e.altKey || OWN_KEYS.has(e.code)) return;
     if (this.focusedControl()) return; // the key belongs to the control that has the focus
+    if (this.game.blocks?.(e.code)) return; // nobody's just now (a boat that is tied up)
     // (a key that went down in a menu and is still down is not the game's: only a press made during play is)
     if (e.repeat && !this.held.has(e.code)) return;
     this.held.add(e.code);
@@ -667,7 +773,8 @@ export class AstraHost {
     return {
       mounted: !!this.ui, shown: this.shown, page: this.ui ? this.page : null,
       active: this.active, completed: snap ? snap.completed : null,
-      notice: this.cues.notice ?? null, errors: [...this.errors], missing: this.game.missing(),
+      notice: this.cues.notice ?? null, errors: [...this.errors], missing: this.game.missing(), providers: this.game.providers(),
+      subject: this.subjectNow, embarked: this.embarkedN, doubledClicksStopped: this.doubled,
       presentMs: Math.round(this.presentMs * 1000) / 1000, feedHz: this.feedHz, passed: this.passed, dropped: this.dropped, remounts: this.remounts,
     };
   }

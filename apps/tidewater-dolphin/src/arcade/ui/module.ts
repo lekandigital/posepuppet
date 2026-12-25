@@ -493,7 +493,9 @@ export default defineModule({
       /** a card another part of the game shows: Astra's own page where it has one, the earlier host's drawing where not */
       const onCard = (c: CardData): void => {
         if (c.kind === ASTRA_CARD) { legacyCards.close(); host.yield(false); return; }
-        if (c.kind === 'ending' && host.ended()) { legacyCards.close(); host.yield(false); return; }
+        // (how it ended, where the ending says: 02's `summary.outing.by`, from its commit of 2026-12-24)
+        const by = c.kind === 'ending' ? (((c.data as Rec | undefined)?.summary as Rec | undefined)?.outing as Rec | undefined)?.by : undefined;
+        if (c.kind === 'ending' && host.ended(undefined, typeof by === 'string' ? by : undefined)) { legacyCards.close(); host.yield(false); return; }
         if (c.kind === 'guide' || c.kind === 'log') { legacyCards.close(); k.hud.card.show({ kind: ASTRA_CARD, pauses: true, plain: { title: 'Menu' } }); host.go('The log'); return; }
         legacyCards.show(c);
         host.yield(true);

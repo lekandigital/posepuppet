@@ -245,6 +245,9 @@ export interface TodayDataLike {
   log?: { chapter?: number; chapterName?: string; found?: number; total?: number; nextLine?: string };
   lengths?: { id: string; minutes: number }[]; moods?: string[];
   suggested?: { length?: string; mood?: string }; offer?: string | null;
+  /** 02's ONE rule for the current Start would begin (core/book.ts planNow, from 2026-12-24): it already counts ?length and ?mood, a choice made
+   *  on this visit, the saved setting, and the first current's and the welcome back's Dip. Shown as it is, Today cannot disagree with the outing. */
+  plan?: { length?: string; mood?: string; why?: string; first?: boolean; welcomeBack?: boolean; minutes?: number };
   coming?: { what: string; line: string; inDays: number }[];
   welcomeBack?: boolean; first?: boolean;
 }
@@ -275,8 +278,9 @@ export function todayModel(src: { data?: TodayDataLike | null; weekActiveSec?: n
   const lengths = d?.lengths && d.lengths.length ? d.lengths : LENGTHS.map((l) => ({ ...l }));
   const moods = d?.moods && d.moods.length ? d.moods : [...MOODS];
   const pick = <T extends string>(want: string | null | undefined, list: T[], dflt: T): T => (want && (list as string[]).includes(want) ? (want as T) : dflt);
-  const length = pick(src.length ?? d?.suggested?.length, lengths.map((l) => l.id), 'swim');
-  const mood = pick(src.mood ?? d?.suggested?.mood, moods, 'steady');
+  // (02's plan first: it is what the director composes. The saved setting alone showed a Swim over a first current's Dip and a welcome back's.)
+  const length = pick(d?.plan?.length ?? src.length ?? d?.suggested?.length, lengths.map((l) => l.id), 'swim');
+  const mood = pick(d?.plan?.mood ?? src.mood ?? d?.suggested?.mood, moods, 'steady');
   const coming = (d?.coming ?? []).find((c) => c.what !== 'tomorrow' && c.inDays > 0) ?? null;
   const found = d?.log?.found ?? src.found, total = d?.log?.total ?? src.total;
   return {

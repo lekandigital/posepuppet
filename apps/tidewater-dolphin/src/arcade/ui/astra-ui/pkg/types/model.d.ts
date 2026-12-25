@@ -87,6 +87,8 @@ export type Session = import("./water").Signals & {
     best: number;
     /** A short prompt of the host's own, shown when no cue has the water. */
     hint?: string;
+    /** How the host says the outing ended. Without it the clock decides. */
+    ended?: "time" | "early";
 };
 export declare const initialSession: Session;
 export type Attempt = {

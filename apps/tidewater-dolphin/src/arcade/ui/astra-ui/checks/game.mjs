@@ -3,6 +3,7 @@
 // clock, who the player is, the host app's mute, the saved progress document), never from the interface alone.
 //
 //   node apps/tidewater-dolphin/src/arcade/ui/astra-ui/checks/game.mjs --out=<new folder> [--url=http://127.0.0.1:5247]
+//        [--profile=integration|standalone] [--flags=world=legacy]   (--flags: added to every address the check opens)
 //
 //   A  Today opens before play; choosing a length or a character starts nothing
 //   B  no key pressed in a menu reaches the game: nothing focused, a slider focused, the character menu open, after a
@@ -18,7 +19,14 @@
 //   G  four glass styles in order, Astra Reference for a save with none (and not written); a chosen style and theme
 //      survive a reload; the plan and a saved copy survive a reload
 //   H  nothing thrown by the page or by Astra's frame
+//   P  the parts of the game the interface reads, judged by PROFILE (checks/providers.mjs):
+//        --profile=integration   (the default) the combined game: every provider is required, one absent FAILS
+//        --profile=standalone    one lane's own branch: another lane's provider that is absent is a named SKIP
+//      and a removed provider is shown to fail the integration profile, twice: a part taken away from the running
+//      page for the length of one read (the adapter must report it gone), and the game loaded with a fleet that
+//      lacks two lanes' craft (`?crafts=`).
 //
+// A skip is never a pass: it is printed as `skip`, counted apart and listed in RESULT.json.
 // No camera is opened. Parts A to E do not save; F and G save only to a profile of their own, made for the run.
 import { mkdirSync, existsSync, writeFileSync, readFileSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
@@ -26,6 +34,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../../../../../../..');
+const { judge, waivedBy, PROFILES } = await import(resolve(HERE, 'providers.mjs'));
 const { launch } = await import(resolve(ROOT, 'tools/playtest/lib/browser.mjs'));
 // On a machine whose browser presents no WebGPU canvas (the box) the harness's mirror paints the game's frame on a 2D
 // canvas: Astra's surface is put up again with that canvas as its picture, so that what is photographed is the bay.
@@ -38,20 +47,34 @@ const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=
 const url = arg('url', process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5247');
 const out = arg('out', '');
 const only = arg('only', '');
+const profile = arg('profile', process.env.TIDEWATER_PROFILE ?? 'integration');
+const extra = arg('flags', '');
+if (!PROFILES[profile]) { console.error(`game.mjs: --profile=${profile}: integration or standalone`); process.exit(2); }
 if (!out) { console.error('game.mjs: --out=<new folder> is required'); process.exit(2); }
 if (existsSync(out)) { console.error(`game.mjs: ${out} exists: give a new folder (nothing is overwritten)`); process.exit(2); }
 mkdirSync(out, { recursive: true });
 
 const results = [];
 const ok = (name, cond, detail = null) => { results.push({ name, ok: !!cond, detail }); console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${detail !== null && detail !== undefined ? ' — ' + JSON.stringify(detail).slice(0, 260) : ''}`); };
+// (not run, and why: never counted as passed)
+const skip = (name, why) => { results.push({ name, ok: true, skipped: true, detail: why }); console.log(`skip ${name} — ${String(why).slice(0, 260)}`); };
+/** the providers of one visit, judged by the profile: one line for the whole, one `skip` for each that is not judged */
+const judged = (label, list, query) => {
+  const j = judge(list, profile, waivedBy(query));
+  ok(`P  ${label}: every part the ${profile} profile requires is in this build`, j.ok, { missing: j.missing, faults: j.faults, present: j.present.length });
+  for (const sk of j.skipped) skip(`P  ${label}: ${sk.id}`, sk.why);
+  return j;
+};
 const errors = [];
 const want = (part) => !only || only.split(',').includes(part);
 
+/** the address of a visit's own flags (what `boot` adds to them) */
+const flagsOf = (query, audio) => `${audio ? '' : 'noAudio&'}noCamera&today=1${query ? '&' + query : ''}${extra ? '&' + extra : ''}`;
 async function boot(context, query, { start = true, audio = false } = {}) {
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push('pageerror: ' + String(e).slice(0, 300)));
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errors.push('console: ' + m.text().slice(0, 300)); });
-  await page.goto(`${url}/?${audio ? '' : 'noAudio&'}noCamera&today=1${query ? '&' + query : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.goto(`${url}/?${flagsOf(query, audio)}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction('!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui)', null, { timeout: 15 * 60 * 1000, polling: 500 });
   await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 90000 }).catch(() => {});
   if (start) await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
@@ -67,7 +90,7 @@ const st = (page) => page.evaluate(() => {
   const off = d ? Math.hypot(cam.x - d.x, cam.y - d.y, cam.z - d.z) : null;
   const snap = G.astra.api ? G.astra.api.read() : null;
   return {
-    mode: G.mode, card: A.ui.card, astra: A.ui.astra, glass: A.ui.glass, who: G.providers.who().id, playerMode: A.mode,
+    mode: G.mode, card: A.ui.card, astra: A.ui.astra, glass: A.ui.glass, who: G.providers.who().id, playerMode: A.mode, whoName: G.providers.who().name,
     simKicks: d ? d.kickCount : null, phase: d ? d.phase : null, playSec: +A.session.playSec.toFixed(2),
     verb: A.verb ? { kicks: A.verb.kicks, leaps: A.verb.leaps, diving: A.verb.diving, inAir: A.verb.inAir } : null,
     current: A.current ? { phase: A.current.phase, length: A.current.length } : null,
@@ -91,7 +114,28 @@ try {
     const page = await boot(context, 'noSave');
     let s = await st(page);
     ok('A  Astra’s interface is the interface, on Today, with the bay held behind it', s.mode === 'astra' && s.astra.page === 'Today' && s.card === 'menu' && s.playSec < 0.5, { page: s.astra.page, card: s.card, playSec: s.playSec });
-    ok('A  nothing of Astra’s is missing a part of this build', s.astra.missing.length === 0 || true, s.astra.missing);
+    const here = judged('this visit', s.astra.providers, flagsOf('noSave', false));
+    {
+      // a removed provider fails the combined check: 01's part is taken from the running page for the length of one
+      // read (no frame runs meanwhile) and put back. The adapter must report it gone, and the integration profile
+      // must fail on exactly that.
+      const without = await page.evaluate(() => {
+        const a = window.__app.arcade, keep = a.verb, had = Object.prototype.hasOwnProperty.call(a, 'verb');
+        a.verb = undefined;
+        let got;
+        try { got = window.__GLASS.astra.state().providers; } finally { if (had) a.verb = keep; else delete a.verb; }
+        return { got, back: window.__GLASS.astra.state().providers };
+      });
+      const gone = judge(without.got, 'integration', waivedBy(flagsOf('noSave', false)));
+      const back = judge(without.back, profile, waivedBy(flagsOf('noSave', false)));
+      ok('P  a provider removed from the running page is reported gone, and the integration profile fails on it by name', gone.ok === false && gone.missing.includes('01-verb'), { missing: gone.missing });
+      ok('P  put back, the judgement is what it was', back.ok === here.ok && JSON.stringify(back.missing) === JSON.stringify(here.missing), { missing: back.missing });
+      // the judge itself: nothing reported, an unknown provider and a provider left out all fail; a waiver is only the caller's
+      const all = Object.keys((await import(resolve(HERE, 'providers.mjs'))).PROVIDERS).map((id) => ({ id, present: true, without: '' }));
+      const j0 = judge([], 'integration'), j1 = judge([...all, { id: '99-new', present: true, without: '' }], 'integration'), j2 = judge(all.slice(1), 'integration');
+      const j3 = judge(all.map((p) => (p.id === '06-sound' ? { ...p, present: false } : p)), 'integration'), j4 = judge(all.map((p) => ({ ...p, present: false })), 'standalone');
+      ok('P  the judge fails on no report, on a provider it does not know, on one left out, and on an absent one that nobody waived; standalone names every absent one as a skip', !j0.ok && !j1.ok && !j2.ok && !j3.ok && j3.missing[0] === '06-sound' && j4.ok && j4.skipped.length === all.length && judge(all, 'integration').ok, { none: j0.faults, unknown: j1.faults, leftOut: j2.faults, unwaived: j3.missing, standaloneSkips: j4.skipped.length });
+    }
     // the stylesheet in Astra's frame is Astra's own build of it, byte for byte (and the module too, in a built game)
     {
       const manifest = JSON.parse(readFileSync(resolve(HERE, '../pkg/MANIFEST.json'), 'utf8'));
@@ -181,7 +225,8 @@ try {
       ok('C  after Controls is closed the keys are the game’s again: hold C dives, letting go bursts', mid.verb.diving === true && s.verb.leaps >= 1 && s.astra.page === 'Play', { diving: mid.verb.diving, leaps: s.verb.leaps, astraLeaps: s.session.leaps, dives: tries });
       ok('C  the leap’s trace is the game’s own measurement (14 heights, not a figure from a best)', !!s.attempt && Array.isArray(s.attempt.samples) && s.attempt.samples.length === 14 && s.attempt.meters.length === 3, s.attempt && s.attempt.samples ? { samples: s.attempt.samples.map((x) => +x.toFixed(2)), meters: s.attempt.meters.map((x) => +x.toFixed(2)), tier: s.attempt.tier } : s.attempt);
       await shot(page, 'c3-leap');
-    } else ok('C  (01’s verb is not in this build: the dive and the leap are not checked here)', true);
+    } else if (profile === 'integration') ok('C  01’s verb is in the build: the dive and the leap can be checked', false, 'window.__ARCADE.state().verb is absent');
+    else skip('C  the dive on hold, the burst on release and the leap’s trace', '01’s verb is not in this build (standalone)');
     // ---- the surface taken down and put up again in the middle of an outing: nothing of the outing is lost
     {
       const b4 = await st(page);
@@ -297,7 +342,10 @@ try {
     await ctx.addInitScript(() => { if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('No camera in playtest runs', 'NotAllowedError'); }; });
     let page = await boot(ctx, '', { audio: true });
     let s = await st(page);
-    ok('F  06’s sound is live in this visit', !s.astra.missing.some((m) => /06 sound/.test(m)), s.astra.missing);
+    {
+      const j = judged('the saving visit, sound on', s.astra.providers, flagsOf('', true));
+      if (profile === 'integration') ok('F  06’s sound is live in this visit', j.present.includes('06-sound'), { present: j.present, missing: j.missing });
+    }
     ok('G  a save with no glass style shows Astra Reference, with refraction on', s.prefs.glass === 3 && s.prefs.bend === true && s.glass === 'reference', { glass: s.prefs.glass, bend: s.prefs.bend });
     await page.waitForTimeout(800);
     const fresh = await saved(page);
@@ -313,11 +361,18 @@ try {
     ok('F  Narration is on when the save holds no choice', narration === 'true' && (!snd0 || !('voiceOn' in snd0)), { pressed: narration, saved: snd0 });
     ok('F  opening Settings and Sound wrote nothing to the save', JSON.stringify(snd0) === JSON.stringify(snd1) && (fresh ? fresh.text : null) === (after ? after.text : null), { same: (fresh ? fresh.text : null) === (after ? after.text : null) });
     await page.evaluate(() => { window.__heard = []; window.__ARCADE.kernel.bus.on('settings:change', (e) => window.__heard.push(e)); });
+    // (what 06 holds, in the game's own document, before and after: the save of a new profile may hold nothing of 06's
+    // until the first write of anything, and that first write then carries all of 06's own defaults with it. What the
+    // switch itself changes is read from the live section, not from which keys happen to be on the disk already.)
+    const liveSound = () => page.evaluate(() => { const x = window.__app.arcade.progress.data.sections.sound; return x ? JSON.parse(JSON.stringify(x)) : null; });
+    const live1 = await liveSound();
     await press(page, 'Narration', 700);
     let heard = await page.evaluate(() => window.__heard.filter((e) => e.area === 'sound'));
+    const live2 = await liveSound();
     const snd2 = JSON.parse((await saved(page)).text).sections?.sound ?? {};
-    const changedKeys = Object.keys(snd2).filter((k) => JSON.stringify(snd2[k]) !== JSON.stringify((snd1 ?? {})[k]));
-    ok('F  switching Narration off writes only `voiceOn`, and says so once', JSON.stringify(changedKeys) === '["voiceOn"]' && snd2.voiceOn === false && heard.length === 1 && heard[0].key === 'voiceOn' && heard[0].value === false, { changedKeys, heard });
+    const changedKeys = [...new Set([...Object.keys(live1 ?? {}), ...Object.keys(live2 ?? {})])].filter((k) => JSON.stringify((live2 ?? {})[k]) !== JSON.stringify((live1 ?? {})[k]));
+    const newOnDisk = Object.keys(snd2).filter((k) => !(k in (snd1 ?? {})) && k !== 'voiceOn');
+    ok('F  switching Narration off changes only `voiceOn` in 06’s section, says so once, and the save then holds that section as it is', JSON.stringify(changedKeys) === '["voiceOn"]' && live2.voiceOn === false && JSON.stringify(snd2) === JSON.stringify(live2) && heard.length === 1 && heard[0].key === 'voiceOn' && heard[0].value === false, { changedKeys, heard, firstWriteAlsoCarried06sOwnDefaults: newOnDisk });
     // M: one mute, Narration left alone
     const m0 = (await st(page)).muted;
     await page.keyboard.press('m'); await page.waitForTimeout(500);
@@ -373,13 +428,28 @@ try {
     await page.close();
     await old.close();
   }
+  // ================================================================ P: the game loaded without two lanes' craft
+  if (want('providers')) {
+    const q = 'noSave&crafts=rowboat,scull';
+    const page = await boot(context, q);
+    const s = await st(page);
+    const strict = judge(s.astra.providers, 'integration', waivedBy(flagsOf(q, false)));
+    const loose = judge(s.astra.providers, 'standalone', waivedBy(flagsOf(q, false)));
+    const options = await (async () => { await F(page).getByRole('button', { name: /^Choose your character/ }).click(); await page.waitForTimeout(500); const o = (await F(page).locator('.audience-option').allInnerTexts()).map((x) => x.trim()).filter(Boolean); await page.keyboard.press('Escape'); return o; })();
+    if (strict.present.includes('03-oars')) {
+      ok('P  loaded with a fleet of the two rowing boats only (?crafts=rowboat,scull), the integration profile FAILS, naming the seaplanes and the flying animals', strict.ok === false && strict.missing.includes('04-seaplanes') && strict.missing.includes('05-bird') && !strict.missing.includes('03-oars'), { missing: strict.missing, menu: options });
+      ok('P  the same page judged as standalone passes, with the same two named as skips', loose.ok === true && ['04-seaplanes', '05-bird'].every((id) => loose.skipped.some((x) => x.id === id)), { skipped: loose.skipped.map((x) => x.id) });
+      ok('P  and the menu offers none of what was left out', !options.some((o) => /Macchi|Supermarine|Pteranodon|Butterfly/.test(o)) && options.some((o) => /Dolphin/.test(o)), options);
+    } else skip('P  the game loaded without two lanes’ craft', 'this build has no rowing boats to keep (?crafts=rowboat,scull leaves an empty fleet): the removal is shown in the running page above');
+    await page.close();
+  }
   ok('H  no page errors', errors.length === 0, errors.slice(0, 6));
 } catch (e) {
   ok('the check ran to its end', false, String(e && e.stack ? e.stack : e).slice(0, 600));
 } finally {
-  const failed = results.filter((r) => !r.ok);
-  writeFileSync(join(out, 'RESULT.json'), JSON.stringify({ url, at: new Date().toISOString(), passed: results.length - failed.length, of: results.length, results, errors }, null, 1));
-  console.log(`\n${results.length - failed.length} of ${results.length} passed${failed.length ? ' — FAILED: ' + failed.map((f) => f.name).join(' | ') : ''}`);
+  const failed = results.filter((r) => !r.ok), skipped = results.filter((r) => r.skipped), ran = results.length - skipped.length;
+  writeFileSync(join(out, 'RESULT.json'), JSON.stringify({ url, profile, flags: extra || null, at: new Date().toISOString(), passed: ran - failed.length, of: ran, skipped: skipped.length, results, errors }, null, 1));
+  console.log(`\n${ran - failed.length} of ${ran} passed${skipped.length ? `, ${skipped.length} skipped (${profile})` : ''}${failed.length ? ' — FAILED: ' + failed.map((f) => f.name).join(' | ') : ''}`);
   await browser.close();
   process.exit(failed.length ? 1 : 0);
 }

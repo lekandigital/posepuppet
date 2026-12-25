@@ -92,6 +92,7 @@ export async function mountFrame(container: HTMLElement, options: AstraOptions =
       back: () => { if (!closed) api.back(); },
       resume: () => { if (!closed) api.resume(); },
       finish: () => { if (!closed) api.finish(); },
+      embark: (animal) => { if (!closed) api.embark(animal); },
       focus: () => { if (!closed) api.focus(); },
       present: () => { if (!closed) api.present(); },
       destroy() {

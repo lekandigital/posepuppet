@@ -16,6 +16,9 @@
 //   05 the animals   the animal's own state() (agl, bank, pitch, mode); the same press for its pointer lock
 //   06 sound         progress.data.sections.sound, in place (master, music, voiceOn), and the settings:change hook
 //   08 the bay       arcade.bay.world()/.mood()/.setDay()
+//   the kernel       hud.prompt and hud.cue (what another owner is telling the player now: the fleet's offer of a
+//                    craft, a craft's own advice, 02's line for the current), the places registry (the pier), the
+//                    terrain's size (the swim simulation holds a swimmer 24 m inside its border)
 
 import type { Kernel } from '../../kernel';
 import type { Arcade } from '../../index';
@@ -25,8 +28,9 @@ import { isCraft, typeOf } from '../approved/model';
 import type { UiPrefs } from '../logic/gear';
 import { LENGTHS, MOODS } from '../logic/models';
 import type { GlassStyle } from '../styles/style';
-import type { Attempt, Conditions, Dock, Game, GameSubject, Journal, Plan, Prefs, Reading, SignalAction, Week } from './host';
+import type { Attempt, Conditions, Dock, Game, GameSubject, Journal, Plan, Prefs, Provider, Reading, SignalAction, Week } from './host';
 import { giveKey } from './own';
+import { EdgeWatch, bearingErr, lineFor, weekKeys, weekMinutes, weekParts, weekPartsFromDays, type DaySource, type DaysView } from './logic';
 
 type Rec = Record<string, unknown>;
 type Fn = (...a: unknown[]) => unknown;
@@ -69,6 +73,10 @@ export interface GameDeps {
 }
 
 export interface TidewaterGame extends Game {
+  /** where each day of this week's minutes comes from (for checks and the handoff) */
+  weekFacts(): { days: { date: string; minutes: number; seconds: number; source: string }[]; totalSec: number; totalMin: number; spreadSec: number; tideWeeks: number; from: '02' | '07' };
+  /** the edge cue's own state (for checks) */
+  edgeFacts(): { on: boolean; dist: number | null; turning: boolean; way: boolean };
   /** the pointer was pressed on the open water during a flight: the game's own pointer lock is asked for */
   aimStart(): void;
   /** is the pointer the game's now (locked to its canvas) */
@@ -89,11 +97,14 @@ export function makeGame(d: GameDeps): TidewaterGame {
   type CraftLike = Rec & { id: string; name: string; kind: string };
   const active = (): CraftLike | null => (arcade.app.playerMode === 'arcade' ? (src.fleet().active as unknown as CraftLike | null) : null);
   let lastCraft: string | null = null;
-  /** the body in the bay now. Ashore from a boat (Tidewater's walker), the outing is still the boat's. */
+  /** The body in the bay now: the craft in hand, or the dolphin. It is read from the game, never remembered from a
+   *  menu: a swimmer who boards a boat at the float is the boat, and a rower the game puts back in the water (the
+   *  fleet's rule for a player who came from the water) is the dolphin. On foot on the float (Tidewater's walker,
+   *  for a player who came aboard on foot) the outing is still the craft's. */
   const subjectNow = (): string => {
     const c = active();
     if (c) { lastCraft = c.id; return c.id; }
-    if (arcade.app.playerMode === 'dolphin') { if (dock.state !== 'ashore') lastCraft = null; return dock.state === 'ashore' && lastCraft ? lastCraft : 'dolphin'; }
+    if (arcade.app.playerMode === 'dolphin') { lastCraft = null; return 'dolphin'; }
     return lastCraft ?? 'dolphin';
   };
   const kindNow = (): string => { const id = subjectNow(); return id === 'dolphin' ? 'swim' : (providers.bodies().find((b) => b.id === id)?.kind ?? 'swim'); };
@@ -237,9 +248,12 @@ export function makeGame(d: GameDeps): TidewaterGame {
   /** the lever, by its own keys (W opens it, S closes it), held until it is where it was asked */
   let leverJob: { code: string; until: number } | null = null;
   const lever = (code: 'KeyW' | 'KeyS', ms: number): void => { if (leverJob) key(leverJob.code, false); leverJob = { code, until: performance.now() + ms }; key(code, true); };
-  const everyFrame = (): void => {
+  const everyFrame = (paused: boolean): void => {
     const now = performance.now(), dt = Math.min(0.1, (now - stickAt) / 1000);
     stickAt = now;
+    edgeStep(dt, paused);
+    turnStep(now, paused);
+    wayStep(dt, paused);
     if (leverJob && now > leverJob.until) { key(leverJob.code, false); leverJob = null; }
     if (rowJob && now > rowJob) { key('KeyW', false); rowJob = 0; }
     // the pointer as a stick: it moves 18's aim as a mouse would, at up to 300 counts a second
@@ -247,6 +261,117 @@ export function makeGame(d: GameDeps): TidewaterGame {
   };
   const canvasOf = (): HTMLCanvasElement | null => ((app.engine as Rec | undefined)?.canvas as HTMLCanvasElement | undefined) ?? (document.querySelector('#app canvas') as HTMLCanvasElement | null);
   const aimLocked = (): boolean => !!document.pointerLockElement && document.pointerLockElement === canvasOf();
+
+  // ------------------------------------------------------------------ the edge of the water, and the way back
+
+  /** The swim simulation holds a swimmer inside the terrain's own square, 24 m in from its border, as it holds one
+   *  off a shore: nothing is drawn there, and nothing is here. A swimmer, a rower or a flying animal heading out is
+   *  told once, in time to turn; never while heading in, and never for long (the rule is logic.ts's EdgeWatch).
+   *  An aircraft has her own word for it from 04 and 18: her cue 'back'. */
+  const edge = new EdgeWatch();
+  /** the heading of the body in the bay (forward is (sin, cos) of it), or null where nothing gives one */
+  const headingNow = (): number | null => {
+    const c = active();
+    if (c) { const p = isFn(c.pose) ? (c.pose() as Rec) : null; return p && typeof p.psi === 'number' ? p.psi : null; }
+    if (arcade.app.playerMode !== 'dolphin') return null;
+    const dol = app.dolphin as Rec | undefined, st = dol && isFn(dol.state) ? (dol.state() as Rec) : null;
+    return st && typeof st.yaw === 'number' ? st.yaw : null;
+  };
+  /** Where "back" is, and where a swimmer goes to board: the float, on its seaward side, where a swimmer is
+   *  offered the craft that lie along it (the fleet's own berths; the animals' perches are elsewhere and do not
+   *  count). Without a fleet at the float, the pier as the places registry has it. */
+  const homePoint = (): { x: number; z: number } => {
+    const fleet = src.fleet() as unknown as Rec;
+    const berths = isObj(fleet.world) && isObj(fleet.world.berths) ? Object.values(fleet.world.berths as Rec).filter((b): b is Rec => isObj(b) && b.tie !== 'none') : [];
+    if (berths.length) return { x: berths.reduce((a, b) => a + num(b.x, 0), 0) / berths.length, z: Math.max(...berths.map((b) => num(b.z, 0))) + 5 };
+    const p = k.registry.places.list.find((q) => q.id === 'pier');
+    return p ? { x: p.x, z: p.z } : { x: 0, z: 0 };
+  };
+  const edgeStep = (dt: number, paused: boolean): void => {
+    if (paused) { edge.turned = false; return; }
+    const size = num((app.terrainData as Rec | undefined)?.size, 0);
+    const yaw = headingNow();
+    const c = active();
+    if (!size || yaw === null || (c && c.kind === 'fly')) { edge.step(dt, null); return; }
+    const p = arcade.sample();
+    edge.step(dt, { x: p.x, z: p.z, yaw, speed: p.speed, size, steered: !!turnJob });
+  };
+  /** "Turn back", for a swimmer, a rower or a flying animal: the body's own turn key (A or D) held for the player
+   *  until it points at the float, for fourteen seconds at most (a dolphin's half-turn takes about eight). Which of the two closes the angle is the body's own
+   *  business (a mirror setting, a rudder): if the angle is opening, the other key is taken. */
+  let turnJob: { until: number; code: 'KeyA' | 'KeyD'; err0: number; at: number; flips: number } | null = null;
+  const endTurn = (): void => { if (turnJob) { key(turnJob.code, false); turnJob = null; } };
+  const homeErr = (): number | null => {
+    const yaw = headingNow();
+    if (yaw === null) return null;
+    const h = homePoint(), p = arcade.sample();
+    return bearingErr(p.x, p.z, yaw, h.x, h.z);
+  };
+  const turnStep = (now: number, paused: boolean): void => {
+    if (!turnJob) return;
+    const err = homeErr();
+    if (err === null || paused || now > turnJob.until || Math.abs(err) < 0.3) { endTurn(); return; }
+    if (now - turnJob.at > 700) {
+      if (Math.abs(err) > Math.abs(turnJob.err0) + 0.04 && turnJob.flips < 2) { key(turnJob.code, false); turnJob.code = turnJob.code === 'KeyA' ? 'KeyD' : 'KeyA'; turnJob.flips++; key(turnJob.code, true); }
+      turnJob.err0 = err; turnJob.at = now;
+    }
+  };
+  const turnHome = (): boolean => {
+    const err = homeErr();
+    if (err === null) return false;
+    // A turn already under way is left to finish. Asked again mid-turn it would choose its side afresh, and with
+    // the float almost dead astern (where a body at the edge always has it) the side flips from one press to the
+    // next: pressed twice, or pressed again by a Space meant for a kick, she swung left and right and never came
+    // about (seen in the page, 2026-12-25).
+    if (turnJob && performance.now() < turnJob.until) return true;
+    endTurn();
+    if (Math.abs(err) < 0.3) return true;
+    turnJob = { until: performance.now() + 14000, code: err > 0 ? 'KeyD' : 'KeyA', err0: err, at: performance.now(), flips: 0 };
+    key(turnJob.code, true);
+    return true;
+  };
+
+  // ------------------------------------------------------------------ what another owner is telling the player
+
+  /** A swimmer who has never been offered a craft is shown once where the craft are: "Swim to the float to board a
+   *  craft" in Astra's hint line, and the float marked on the water (the kernel's own marker, kept at the screen's
+   *  edge when the float is off to one side). From the end of the opening hint until they are first offered a
+   *  craft, for forty seconds at most, once per profile. Not for a player whose only body is the dolphin. */
+  const WAY_ID = 'ui:float';
+  const way = { t: 0, on: false, done: false };
+  const wayStep = (dt: number, paused: boolean): void => {
+    const off = (): void => { if (way.on) { way.on = false; k.markers.clear(WAY_ID); } };
+    if (way.done || prefs.toldFloat === true) { off(); return; }
+    if (paused) return;
+    const fleet = src.fleet() as unknown as Rec;
+    const offered = !!fleet.prompt;
+    if (arcade.app.playerMode !== 'dolphin' || offered) {
+      // aboard, or at a craft's side: they have found it
+      if (offered || active()) { way.done = true; prefs.toldFloat = true; d.save(); }
+      off();
+      return;
+    }
+    // (only where a craft at the float is open to this player: a new player's log may not have opened one yet)
+    if (!providers.bodies().some((b) => isCraft(b))) { off(); return; }
+    way.t += dt;
+    if (way.t < 8 || way.t > 48) { off(); return; }
+    way.on = true;
+    const h = homePoint(), p = arcade.sample(), m = Math.hypot(h.x - p.x, h.z - p.z);
+    k.markers.set({ id: WAY_ID, kind: 'label', x: h.x, y: 2.5, z: h.z, label: `The float · ${Math.round(m / 10) * 10} m`, clamp: true });
+  };
+  /** The line another owner has for the player now, in the words for the way they are playing: the fleet's offer of
+   *  a craft or a craft's own advice (hud.prompt), else 02's line for the current (hud.cue), else the way to the
+   *  float. Astra shows it where it has nothing more pressing of its own. */
+  const lineNow = (input: 0 | 1 | 2, paused: boolean): string | null => {
+    if (paused) return null;
+    const p = k.hud.prompt.get(), c = k.hud.cue.get();
+    const text = (p && typeof p.text === 'string' && p.text.trim()) || (c && typeof c.text === 'string' && c.text.trim()) || (stepped && performance.now() < stepped.until ? stepped.text : '') || (way.on ? 'Swim to the float to board a craft' : '');
+    if (!text) return null;
+    // (the fleet says both ways in; Astra's cues say the one for the player's own input)
+    return lineFor(text, input);
+  };
+  /** a craft has just been stepped off into the water: said for a few seconds */
+  let stepped: { text: string; until: number } | null = null;
 
   // ------------------------------------------------------------------ the float (03's boats, the kernel's fleet)
 
@@ -267,15 +392,18 @@ export function makeGame(d: GameDeps): TidewaterGame {
     const can = isFn(c.canLeave) ? (c.canLeave(fleet.ctx) as Rec) : { ok: true };
     return { near: dist < num(c.homeRadius, 16), can: !!can.ok, dist };
   };
+  let dockCraft = '';
   const dockNow = (): Reading['dock'] => {
     const c = active();
     const mode = arcade.app.playerMode;
-    if (dock.state === 'ashore') {
-      // on the float, on foot: until the player is aboard again (or has become something else)
-      if (c) { dock.state = 'tied'; dock.boarded = true; }
-      else if (mode === 'dolphin') { dock.state = 'open'; dock.boarded = false; }
-      return { state: dock.state, boarded: dock.boarded };
-    }
+    // another craft in hand than a moment ago (boarded at the float, in the water): she begins at her berth
+    if (c && c.id !== dockCraft && dock.state !== 'ashore') { dock.state = 'open'; dock.boarded = false; dock.out = dock.came = false; lastDist = Infinity; closing = 0; }
+    dockCraft = c ? c.id : '';
+    // On foot on the float (Tidewater's walker), having stepped off a craft: ashore, whoever did the stepping off (a
+    // button here, the game's own Enter, a raised pair of arms). A player the game has put back in the water is the
+    // dolphin on open water: `ashore` is never held for a body that is not on the float.
+    if (!c && mode !== 'dolphin' && lastCraft) { dock.state = 'ashore'; dock.boarded = false; return { state: 'ashore', boarded: false }; }
+    if (dock.state === 'ashore') { if (c) { dock.state = 'tied'; dock.boarded = true; } else { dock.state = 'open'; dock.boarded = false; } }
     const f = nearFloat();
     if (!f) { dock.state = 'open'; dock.boarded = false; dock.out = dock.came = false; lastDist = Infinity; return c ? { state: 'open', boarded: false } : null; }
     const speed = arcade.sample().speed;
@@ -283,11 +411,14 @@ export function makeGame(d: GameDeps): TidewaterGame {
     if (Number.isFinite(lastDist)) closing += ((lastDist - f.dist > 0.002 ? 1 : lastDist - f.dist < -0.002 ? -1 : 0) - closing) * 0.05;
     lastDist = f.dist;
     if (f.dist > 45) dock.out = true;
+    // (she has been within reach of the float on this approach, tied up or not, slow enough or not)
+    if (dock.out && f.near) dock.came = true;
     if (dock.state === 'tied') {
-      // tied is at rest by the float: a boat that is rowed away has cast off
-      if (!f.near || speed > 1.6) { dock.state = 'open'; dock.boarded = false; dock.out = false; dock.came = false; }
+      // tied is at rest by the float. The keys do not row her while she is tied (`blocks`); a boat that is under
+      // way all the same (a body rowing) has cast off, and it is said
+      if (!f.near || speed > 1.6) { dock.state = 'open'; dock.boarded = false; dock.out = false; dock.came = false; d.cue('cast'); }
     } else if (!dock.out) dock.state = 'open';
-    else if (f.near && f.can) { dock.state = 'alongside'; dock.came = true; }
+    else if (f.near && f.can) dock.state = 'alongside';
     else if (f.dist < 45 && closing > 0.2) dock.state = 'approach';
     else {
       // she came alongside and has gone on, and nobody tied her up: rowed past
@@ -329,7 +460,10 @@ export function makeGame(d: GameDeps): TidewaterGame {
     if (isObj(m) && typeof m.words === 'string' && m.words) {
       // 08's words for the bay as it is shown ("Golden evening, a long swell running"): the name, then the sea
       const [title, ...rest] = m.words.split(', ');
-      return { title, detail: rest.length ? cap(rest.join(', ')) : c.line };
+      // (a day the bay says in one phrase, "A full moon on the water": the line under it is 02's words for the day
+      // or the hour's own name, whichever is not that same phrase again; failing both, nothing)
+      const same = (a: string, b: string): boolean => a.trim().toLowerCase().replace(/\.$/, '') === b.trim().toLowerCase().replace(/\.$/, '');
+      return { title, detail: rest.length ? cap(rest.join(', ')) : [c.line, c.title].find((x) => !!x && !same(x, title)) ?? '' };
     }
     return { title: c.title, detail: c.line };
   };
@@ -346,10 +480,24 @@ export function makeGame(d: GameDeps): TidewaterGame {
 
   // ------------------------------------------------------------------ the week and the log
 
-  /** Minutes on Monday to Sunday. The game keeps a week's active seconds and which days were active, not each day's
-   *  minutes. This interface keeps each day's own seconds in its section from the day it arrived; before that, a day
-   *  has what 02's record of finished outings says of it, and failing that an even share of what the week's total
-   *  leaves. The seven always add up to the game's own figure for the week. */
+  /** Minutes on Monday to Sunday, and which of them are measurements.
+   *
+   *  Where the build has 02's own day-by-day record (`progress.weekDays()`, 02's commit f1872f0b of 2026-12-24) that
+   *  is what is read: a day it knows in full is measured, a day it does not is an estimate above its floor
+   *  (logic.ts weekPartsFromDays). In a build without it:
+   *
+   *  The game keeps a week's active seconds and which days were active (core/Progress.ts: weeks[...]), not each
+   *  day's seconds. So, in this order, for each active day of the week:
+   *    measured   the seconds this interface has itself added up for that day since it arrived (sections.ui.days,
+   *               written here as the session's active seconds grow)
+   *    recorded   failing that, the active seconds of that date's finished outings in 02's own record
+   *    estimated  failing both, an even share of what the week's total leaves over. Astra is told which days
+   *               these are (`estimated`), and draws them as outlines and says "about".
+   *  The total is the game's own figure in whole minutes passed (never rounded up: a mark of the week, 5, 75 or 150
+   *  minutes, shows as reached when the game has reached it and not half a minute before), and the seven add up to
+   *  it. Time the total holds that no day can be given (a day that is measured or recorded, in a week that also
+   *  has seconds from before this interface kept days) goes to the measured days in proportion and is not called
+   *  an estimate of any one day; `weekFacts()` says how many seconds that was. */
   let lastActive = -1;
   const keepDay = (): void => {
     const s = arcade.session.activeSec;
@@ -361,28 +509,32 @@ export function makeGame(d: GameDeps): TidewaterGame {
     const log = prefs.days as Record<string, number>, key = k.clock.dayKey();
     log[key] = (log[key] ?? 0) + add;
   };
-  const week = (): Week => {
-    const w = src.week();
-    const now = k.clock.now();
-    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
-    const keys = Array.from({ length: 7 }, (_, i) => { const x = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; });
+  /** 02's own day-by-day record, where the build has it (`progress.weekDays()`, 02's f1872f0b): the owner's figures */
+  const days02 = (): DaysView | null => {
+    const p = arcade.progress as unknown as Rec;
+    if (!isFn(p.weekDays)) return null;
+    const v = p.weekDays();
+    return isObj(v) && Array.isArray(v.days) && v.days.length === 7 ? (v as unknown as DaysView) : null;
+  };
+  const partsNow = (): { keys: string[]; parts: ReturnType<typeof weekParts>; from: '02' | '07' } => {
     const mine = (isObj(prefs.days) ? prefs.days : {}) as Record<string, number>;
+    const theirs = days02();
+    if (theirs) return { keys: theirs.days.map((x) => x.day), parts: weekPartsFromDays(theirs, mine), from: '02' };
+    const w = src.week();
+    const keys = weekKeys(k.clock.now());
     const outings = (arcade.progress.data as unknown as { outings?: { date?: string; activeSec?: number }[] }).outings ?? [];
-    const secs = keys.map((key) => {
-      if (!w.days.includes(key)) return 0;
-      const kept = num(mine[key], 0);
-      return kept > 0 ? kept : outings.filter((o) => o.date === key).reduce((a, o) => a + num(o.activeSec, 0), 0);
-    });
-    const unknown = keys.filter((key, i) => w.days.includes(key) && secs[i] <= 0);
-    const rest = Math.max(0, w.activeSec - secs.reduce((a, b) => a + b, 0));
-    keys.forEach((key, i) => { if (unknown.includes(key)) secs[i] = rest / unknown.length; });
-    // whole minutes that add up to the week's own total (largest remainders first)
-    const total = Math.round(w.activeSec / 60);
-    const raw = secs.map((s) => s / 60), days = raw.map((m) => Math.floor(m));
-    let left = total - days.reduce((a, b) => a + b, 0);
-    for (const [, i] of raw.map((m, i) => [m - Math.floor(m), i] as [number, number]).sort((a, b) => b[0] - a[0])) { if (left <= 0) break; if (w.days.includes(keys[i])) { days[i]++; left--; } }
-    for (let i = 0; left < 0 && i < 7; i++) if (days[i] > 0) { const take = Math.min(days[i], -left); days[i] -= take; left += take; }
-    return { days, streak: src.tideWeeks() };
+    const recorded: Record<string, number> = {};
+    for (const o of outings) if (typeof o.date === 'string' && keys.includes(o.date)) recorded[o.date] = (recorded[o.date] ?? 0) + num(o.activeSec, 0);
+    return { keys, parts: weekParts({ keys, active: w.days, measured: mine, recorded, totalSec: w.activeSec }), from: '07' };
+  };
+  const week = (): Week => {
+    const { days, estimated } = weekMinutes(partsNow().parts);
+    return { days, streak: src.tideWeeks(), ...(estimated.some(Boolean) ? { estimated } : {}) };
+  };
+  /** the same week, said plainly for a check or a handoff: where each day's figure comes from */
+  const weekFacts = (): { days: { date: string; minutes: number; seconds: number; source: DaySource }[]; totalSec: number; totalMin: number; spreadSec: number; tideWeeks: number; from: '02' | '07' } => {
+    const { keys, parts, from } = partsNow(), shown = weekMinutes(parts);
+    return { from, days: keys.map((date, i) => ({ date, minutes: shown.days[i], seconds: Math.round(parts.secs[i]), source: parts.source[i] })), totalSec: parts.totalSec, totalMin: Math.floor(parts.totalSec / 60), spreadSec: Math.round(parts.spreadSec), tideWeeks: src.tideWeeks() };
   };
 
   let discovery: { tab: 0 | 1; index: number } | undefined;
@@ -537,7 +689,8 @@ export function makeGame(d: GameDeps): TidewaterGame {
     subjects,
     read(): Reading {
       keepDay();
-      everyFrame();
+      const held = k.hud.card.open !== 'none';
+      everyFrame(held);
       const s = arcade.sample();
       const o = since();
       const dol = arcade.app.playerMode === 'dolphin' ? (app.dolphin as Rec | undefined) : undefined;
@@ -562,8 +715,10 @@ export function makeGame(d: GameDeps): TidewaterGame {
         lost: input !== 2 && body.phase === 'lost',
         centering: input !== 2 && body.phase === 'standing' && body.calibrations > 0 ? (1 - body.standing) * 3 : null,
         hold: input !== 2 ? hold(paused) : 0,
-        // (the aircraft's own cue that she is a long way out; nothing tells a swimmer the bay has an edge)
-        edge: !!t && t.cue === 'back',
+        // the aircraft's own cue that she is a long way out; for every other body, the water's own limit (edgeStep)
+        edge: t && t.kind === 'fly' ? t.cue === 'back' : edge.on,
+        turnedBack: t && t.kind === 'fly' ? true : edge.turned,
+        hint: lineNow(input, paused),
       };
     },
     attempt: () => d.lastLeap(),
@@ -579,6 +734,7 @@ export function makeGame(d: GameDeps): TidewaterGame {
       d.leapsReset();
       discovery = undefined; located = undefined; best = undefined;
       dock.state = 'open'; dock.boarded = false; dock.out = dock.came = false; lastDist = Infinity; closing = 0; course = 'free'; stick.turn = stick.pitch = 0;
+      endTurn(); edge.reset(); way.t = 0; stepped = null;
       // 02 composes a current once, with the length and liveliness of that moment. A new outing is a new current
       // when the last one has run, or when the plan has changed since it was composed. Never while only planning.
       const dir = director();
@@ -600,8 +756,11 @@ export function makeGame(d: GameDeps): TidewaterGame {
       if (code === 'Space') { const kind = kindNow(); return kind !== 'row' && kind !== 'paddle'; }
       return true;
     },
+    // tied up, the keys that row and steer her are not hers until she is cast off
+    blocks: (code: string) => dock.state === 'tied' && (code === 'KeyW' || code === 'KeyS' || code === 'KeyA' || code === 'KeyD' || code.startsWith('Arrow') || code === 'Space'),
     kick(): void {
       const kind = kindNow();
+      if (dock.state === 'tied') return;
       if (kind === 'row' || kind === 'paddle') { if (!rowJob) key('KeyW', true); rowJob = performance.now() + 1300; return; }
       key('Space', true); key('Space', false);
     },
@@ -630,9 +789,18 @@ export function makeGame(d: GameDeps): TidewaterGame {
         case 'sound': case 'dismiss': return true;
         // ---- the float
         case 'tie': if (dock.state !== 'alongside') return false; dock.state = 'tied'; dock.boarded = false; return true;
-        case 'step': if (dock.state !== 'tied' || !c) return false; lastCraft = c.id; if (!fleet.leave(false)) return false; dock.state = 'ashore'; return true;
+        case 'step': {
+          if (dock.state !== 'tied' || !c) return false;
+          lastCraft = c.id;
+          if (!fleet.leave(false)) return false;
+          // the fleet puts a player who came from the water back in it, and one who came on foot on the float
+          if (arcade.app.playerMode === 'dolphin') { dock.state = 'open'; dock.boarded = false; dock.out = dock.came = false; stepped = { text: `${c.name} tied up`, until: performance.now() + 4000 }; }
+          else dock.state = 'ashore';
+          return true;
+        }
         case 'board': if (dock.state !== 'ashore' || !lastCraft) return false; if (!fleet.board(lastCraft)) return false; dock.state = 'tied'; dock.boarded = true; return true;
-        case 'cast': if (dock.state !== 'tied') return false; dock.state = 'open'; dock.boarded = false; return true;
+        // (cast off, she is on open water until she has been away from the float again: not "at the float" the next moment)
+        case 'cast': if (dock.state !== 'tied') return false; dock.state = 'open'; dock.boarded = false; dock.out = dock.came = false; return true;
         // ---- the flight
         case 'released': stick.turn = stick.pitch = 0; if (aimLocked()) document.exitPointerLock(); return true;
         case 'level': course = 'free'; stick.turn = stick.pitch = 0; return aimAt(0);
@@ -650,7 +818,9 @@ export function makeGame(d: GameDeps): TidewaterGame {
         // "Land": level, and the lever closed. She settles onto the water as she slows, by her own rules.
         case 'land': { const t = tele(); if (!t || t.kind !== 'fly') return false; course = 'free'; aimAt(0); lever('KeyS', 4000); return true; }
         case 'homeward': {
-          // toward the float: the aircraft's own home mark gives the bearing
+          // a swimmer, a rower, a flying animal: the body's own turn key, held until it points at the float
+          if (!c || c.kind !== 'fly') return turnHome();
+          // an aircraft, toward the float: her own home mark gives the bearing
           const f = flightApi(), mk = c && isFn(c.homeMark) ? (c.homeMark() as Rec | null) : null, p = arcade.sample();
           if (!f || !isFn(f.aim) || !isObj(mk)) return false;
           f.aim(Math.atan2(num(mk.x, 0) - p.x, num(mk.z, 0) - p.z), 0.05);
@@ -683,16 +853,30 @@ export function makeGame(d: GameDeps): TidewaterGame {
       write: async (value: Prefs) => { prefs.copy = { ...(isObj(prefs.copy) ? prefs.copy : {}), astra: { ...value }, at: k.clock.dayKey() }; d.save(); },
     },
     wake: () => d.wake(),
-    missing(): string[] {
-      const out: string[] = [];
-      if (!director()) out.push('02 the current: not in this build; the plan’s minutes are counted by the interface’s own clock');
-      if (!verb()) out.push('01 the verb: not in this build; no dive on hold, no burst on release');
-      if (!flightApi()) out.push('18 flight: not in this build; no aim, climb, skim or landing for an aircraft');
-      if (!bay()) out.push('08 the bay: not in this build; Night in the bay shows the hour and cannot change it');
-      if (!sound()) out.push('06 sound: not in this build; Narration and the two levels are kept and nothing plays them');
-      if (!src.book()) out.push('02 the book: not in this build; Open bay is always on');
-      return out;
+    providers(): Provider[] {
+      // Each is looked for where its owner put it, now: a part that goes away is seen to have gone. A craft is in the
+      // build when the fleet holds it, whether or not the log has opened it to this player yet (a new player's
+      // roster is short; the build is not).
+      const fleet = src.fleet() as unknown as Rec;
+      const ids = new Set((Array.isArray(fleet.crafts) ? (fleet.crafts as Rec[]) : []).map((c) => String(c.id)));
+      const has = (list: string[]): boolean => list.every((id) => ids.has(id));
+      const dir = director(), v = verb(), f = flightApi(), b = bay();
+      return [
+        { id: '01-verb', name: '01 the verb', present: !!v && isObj(v.core), without: 'no dive on hold, no burst on release' },
+        { id: '02-director', name: '02 the current', present: !!dir && isFn(dir.begin), without: 'the plan’s minutes are counted by the interface’s own clock' },
+        { id: '02-book', name: '02 the book', present: !!src.book(), without: 'Open bay is always on' },
+        { id: '03-oars', name: '03 oars', present: has(['rowboat', 'scull']), without: 'no rowing boat to choose' },
+        { id: '04-seaplanes', name: '04 seaplanes', present: has(['m33', 's6b', 'mc72']), without: 'no aircraft to choose' },
+        { id: '05-bird', name: '05 the animals', present: has(['pteranodon', 'butterfly']), without: 'no flying animal to choose' },
+        { id: '06-sound', name: '06 sound', present: !!sound(), without: 'Narration and the two levels are kept and nothing plays them' },
+        { id: '08-bay', name: '08 the bay', present: !!b && isFn(b.world) && isFn(b.mood), without: 'Night in the bay shows the hour and cannot change it' },
+        { id: '18-flight', name: '18 flight', present: !!f && isFn(f.aim), without: 'no aim, climb, skim or landing for an aircraft' },
+      ];
     },
+    // (the words other owners' checks have read since 2026-12-23: "<nn> <name>: not in this build; <what then>")
+    missing(): string[] { return this.providers().filter((p) => !p.present).map((p) => `${p.name}: not in this build; ${p.without}`); },
+    weekFacts,
+    edgeFacts: () => ({ on: edge.on, dist: Number.isFinite(edge.dist) ? Math.round(edge.dist) : null, turning: !!turnJob, way: way.on }),
   };
   return game;
 }

@@ -4,6 +4,13 @@
 //                    [--only=<regex on the case id>] [--ref=http://127.0.0.1:4708]
 //                    [--cases=<comparison.json>] [--tools=<node_modules with playwright-core + sharp>]
 //                    [--serial] [--no-extras] [--after=1200] [--side-scale=0.5] [--recheck=1] [--min-free-gb=4]
+//                    [--lean]
+//
+// --lean (2026-12-24, for a disk with little room): every picture is still taken, hashed and compared, and every
+// figure is in comparison.json; a case's pictures (shots/, diff/, side/, thumbs/) are WRITTEN only when the case is
+// notable: page differs from ref at all, or frame differs from ref by more than the known framed-layer noise (a
+// pixel more than one colour level away, more than 0.5% of pixels, another size or another layout), or a picture
+// failed. The gallery then shows figures only for the rest. A lean run is a few megabytes instead of several hundred.
 //
 // For each of the author's 51 verified cases (Astra's evidence/comparison.json) it takes three pictures under the
 // same conditions, in three pages of one Chrome, at the same moment:
@@ -58,7 +65,8 @@ const noExtras = !!arg("no-extras", false);
 const after = Number(arg("after", 1200));
 const sideScale = Number(arg("side-scale", 0.5));
 const recheck = Number(arg("recheck", 1));
-const minFreeGb = Number(arg("min-free-gb", 4)); // a full run writes several hundred MB: stop rather than fill the disk
+const lean = !!arg("lean", false);
+const minFreeGb = Number(arg("min-free-gb", lean ? 1 : 4)); // a full run writes several hundred MB: stop rather than fill the disk
 if (!build || build === true || !isAbsolute(build)) {
   console.error("compare: --build=<absolute path to a build folder's dist>");
   process.exit(2);
@@ -229,6 +237,7 @@ try {
       files: {},
     };
     const detail = { id: c.id, url: c.url, targets: {} };
+    const held = []; // lean: pictures not written yet
     targets.forEach((t, i) => {
       const s = settled[i];
       const mine = {
@@ -244,7 +253,7 @@ try {
       // the bytes Chrome gave, as they are. One PNG per distinct picture: a picture byte-equal to an earlier one of
       // this case (ref, then page) is not written again; it is recorded as identical to that file, with its sha256
       const twin = targets.slice(0, i).find((o) => got[o.label] && o.label !== t.label && v.image.equals(got[o.label].image));
-      if (!twin) writeFileSync(path(t.label), v.image);
+      if (!twin) { if (lean) held.push([path(t.label), v.image]); else writeFileSync(path(t.label), v.image); }
       result.targets[t.label] = {
         url: v.url,
         file: rel(path(twin ? twin.label : t.label)),
@@ -273,7 +282,10 @@ try {
         continue;
       }
       const diffPath = join(out, "diff", c.id + "-" + label + "-vs-ref.png");
-      const d = await diffImages(sharp, got.ref.image, got[label].image, diffPath);
+      let d = await diffImages(sharp, got.ref.image, got[label].image, lean ? null : diffPath);
+      // (lean: the difference image is written only for a difference that is more than the framed-layer noise)
+      if (lean && !d.bytesEqual && (label === "page" ? d.changed > 0 || !d.sameSize : !d.sameSize || d.max > 1 || d.changed > 0.005 * d.pixels))
+        d = await diffImages(sharp, got.ref.image, got[label].image, diffPath);
       const layout = diffBoxes(got.ref.boxes, got[label].boxes);
       // what the two documents report differently about their surroundings (never the address itself)
       const skip = new Set(["href", "top", "outer", "title"]);
@@ -301,6 +313,21 @@ try {
         surroundingsThatDiffer: Object.fromEntries(envDiffers.map((k) => [k, { ref: got.ref.env[k], [label]: got[label].env[k] }])),
       };
     }
+    // lean: is this a case whose pictures are worth their room on the disk?
+    const notable =
+      !lean ||
+      targets.some((t) => !got[t.label]) ||
+      ["page", "frame"].some((l) => {
+        const r = result.compare[l];
+        if (!r || r.error) return true;
+        if (r.bytesEqual) return false;
+        return l === "page" ? r.changed > 0 || !r.sameSize || !r.layoutSame : !r.sameSize || !r.layoutSame || r.max > 1 || r.changed > 0.005 * r.pixels;
+      });
+    if (lean) {
+      result.picturesWritten = notable;
+      if (notable) for (const [file, image] of held) writeFileSync(file, image);
+      else for (const t of targets) if (result.targets[t.label] && !result.targets[t.label].error) Object.assign(result.targets[t.label], { file: null, identicalTo: result.targets[t.label].identicalTo ? "(same bytes as " + result.targets[t.label].identicalTo.replace(/^shots\/[^-]+-|\.png$/g, "") + "; not written: lean)" : null, thumb: null });
+    }
     // ---- taken again. One address is not always one picture (noise.mjs measures how often it is not), so when a
     // pair differs the same three pictures are taken once more: a difference that is there every time is told
     // apart from one that comes and goes. The verdict stays that of the first take; this is evidence beside it.
@@ -324,9 +351,9 @@ try {
           if (!same && got[label]) {
             // this address gave a different picture the second time: keep it, and measure it against the first
             const file = join(out, "shots", `${c.id}-${label}-take${k + 1}.png`);
-            writeFileSync(file, m.value.image);
-            const d = await diffImages(sharp, got[label].image, m.value.image, join(out, "diff", `${c.id}-${label}-take${k + 1}-vs-take1.png`));
-            Object.assign(round.pictures[label], { file: rel(file), changed: d.changed, max: d.max, meanOfChanged: d.meanOfChanged, bounds: d.bounds, diffImage: d.diffImage ? rel(d.diffImage) : null });
+            if (notable) writeFileSync(file, m.value.image);
+            const d = await diffImages(sharp, got[label].image, m.value.image, notable ? join(out, "diff", `${c.id}-${label}-take${k + 1}-vs-take1.png`) : null);
+            Object.assign(round.pictures[label], { file: notable ? rel(file) : null, changed: d.changed, max: d.max, meanOfChanged: d.meanOfChanged, bounds: d.bounds, diffImage: d.diffImage ? rel(d.diffImage) : null });
           }
         }
         for (const label of ["page", "frame"]) {
@@ -351,7 +378,7 @@ try {
       result.refReproducesAuthorsPicture = sha256(got.ref.image) === c.author.implementation;
     // thumbnails, and ref | page | frame side by side
     const panels = [];
-    for (const t of targets) {
+    for (const t of notable ? targets : []) {
       const v = got[t.label];
       if (!v) continue;
       if (!result.targets[t.label].identicalTo) await thumbnail(sharp, v.image, join(out, "thumbs", c.id + "-" + t.label + ".jpg"));
@@ -595,6 +622,7 @@ function row(r) {
     .map((l) => {
       const t = r.targets[l];
       if (!t || t.error) return `<td class="pic"><div class="cap">${l}</div><div class="missing">no picture<br>${esc(t?.error ?? "")}</div></td>`;
+      if (!t.file) return `<td class="pic"><div class="cap">${l}</div><div class="same">taken and compared, not written (lean run)</div>${t.identicalTo ? `<div class="same">${esc(t.identicalTo)}</div>` : ""}<div class="same"><code>${short(t.sha256)}</code> · ${t.bytes} bytes</div></td>`;
       return `<td class="pic"><div class="cap">${l}</div><a href="${esc(t.file)}"><img loading="lazy" src="${esc(t.thumb ?? `thumbs/${r.id}-${l}.jpg`)}" alt="${esc(r.id)} ${l}"></a>${t.identicalTo ? `<div class="same">identical to <code>${esc(t.identicalTo)}</code> (one file kept)</div>` : ""}<div class="same"><code>${short(t.sha256)}</code></div></td>`;
     })
     .join("");

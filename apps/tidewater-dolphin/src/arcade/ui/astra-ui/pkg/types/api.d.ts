@@ -36,6 +36,8 @@ export interface Week {
     /** Minutes on Monday through Sunday. */
     days: number[];
     streak: number;
+    /** Days whose minutes are a share of the week's total, not a measurement. */
+    estimated?: boolean[];
 }
 export interface Feed {
     session: Session;
@@ -122,6 +124,8 @@ export interface Astra {
     back(): void;
     resume(): void;
     finish(): void;
+    /** The body in the bay changed during an outing. The outing and its clock go on. */
+    embark(animal: string): void;
     read(): Snapshot;
     present(): void;
     focus(): void;

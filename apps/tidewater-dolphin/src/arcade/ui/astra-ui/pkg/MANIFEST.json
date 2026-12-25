@@ -8,12 +8,13 @@
  },
  "adaptation": {
   "file": "adaptation.patch",
-  "sha256": "6e8d1a8e040efa081d69c72c526dffcfaf22ff159e76efb3443bf2b745d01d7a",
+  "sha256": "0f10cbd3711a39211d2b9f1dfaea25302ee171d459c430a0f0eb047cb78c339d",
   "touches": [
    "src/Library.tsx",
    "src/Play.tsx",
    "src/Today.tsx",
    "src/api.ts",
+   "src/index.ts",
    "src/model.ts",
    "src/surface.tsx"
   ]
@@ -32,8 +33,8 @@
    "sha256": "6b2e8514a6ac3cb59580f22af3b63ff13e2a2ab093452424b5b136c1bb5b2d9f"
   },
   "index.js": {
-   "bytes": 2226,
-   "sha256": "359cee40307abadad64e06aa62f24148b4e7ad18de5aa94e56cc95a93b3f6b2d"
+   "bytes": 2253,
+   "sha256": "83aa69dcd15ec98bdec3343f952f377816a9b4d360f8755aac0265f9ed5987f1"
   },
   "notices/lucide-react-LICENSE": {
    "bytes": 3208,
@@ -88,20 +89,20 @@
    "sha256": "b071a5b7db5558c7d20d6c30392dab15c2c0eaee469920da8be9e72a98d9b5da"
   },
   "surface.js": {
-   "bytes": 1034201,
-   "sha256": "6dd6a93facffcc87237ad80268dc136831f98aad0a966dcf60524be4e10731e4"
+   "bytes": 1034782,
+   "sha256": "dd82206303c8e2cdf0d111fb62df2493fea372147ee567384a7723880395fe3f"
   },
   "types/api.d.ts": {
-   "bytes": 3780,
-   "sha256": "fd9e8b0ca0b5ccb9f8b452d7b9f5409905f8c1c7b5ace6411f4d0b9cf882ecb0"
+   "bytes": 4012,
+   "sha256": "fdfbb5da77090f65881d737860fdb8c225ad0cbf7d05881b3cbcdfcdcde51a4f"
   },
   "types/index.d.ts": {
    "bytes": 565,
    "sha256": "072ca9c548e3274987091cd1e396fb711143ac03d08e9c9ef4c2f6505f032144"
   },
   "types/model.d.ts": {
-   "bytes": 3848,
-   "sha256": "026d7a090a3381e95ede677b5619a4647bc8cab10b98b1687f41f053a081ff52"
+   "bytes": 3955,
+   "sha256": "fdbcdb16a193c2c8783317a8057f7f8dd75da50c999923580bb385d61427e357"
   },
   "types/water.d.ts": {
    "bytes": 983,
