@@ -5,6 +5,11 @@
 // in its own check and is never the thing under test.
 //
 //   node tools/playtest/policies/bird-stage.mjs <plan> <new out dir> [url] [--flags=<query>] [--film] [--mood=<m>]
+//   node tools/playtest/policies/bird-stage.mjs many <new out dir> --plans=<spec>,<spec>,… [--urls=T=<url>,X=<url>] [--film]
+//        several plans in ONE browser, under ONE play slot (the slots are shared by every session on the machine and are
+//        not handed out in turn: one run of twelve minutes waits once, twelve of one minute wait twelve times). A spec is
+//        <plan>[@<mood>][/<world>][^<url name>][:<option>=<value>…]: `wall@noon/legacy`, `astra^X`, `events:event=warm-air`.
+//        A plan that stops on an error is recorded as stopped, and the next one still runs.
 //
 //   plan  course    F029: `arcade.animals.course('climb' | 'descend')`, release(), state() for --animal=pteranodon or
 //                   butterfly (default both, one after the other): refused at rest for 'descend'; 'climb' at rest lifts
@@ -46,23 +51,37 @@ import { bayPlayer } from './bird-bay-player.mjs';
 
 const args = process.argv.slice(2), opt = (n, d = null) => { const a = args.find((x) => x.startsWith(`--${n}=`)); return a ? a.slice(n.length + 3) : d; };
 const pos = args.filter((a) => !a.startsWith('--'));
-const plan = pos[0] ?? 'course', out = pos[1] ?? `.local/bird-stage-${plan}`, base = pos[2] ?? process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5405';
-const extra = opt('flags', ''), film = args.includes('--film'), mood = opt('mood', '');
+const first = pos[0] ?? 'course', out = pos[1] ?? `.local/bird-stage-${first}`, base0 = pos[2] ?? process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5405';
+const film = args.includes('--film');
 const PLANS = ['course', 'wall', 'settle', 'landing', 'posture', 'guide', 'menu', 'astra', 'edge', 'events', 'swim'];
-if (!PLANS.includes(plan)) { console.error(`no such plan: ${plan} (${PLANS.join(', ')})`); process.exit(2); }
+/** the plans to run, in order: one (the old way), or `many` with --plans= */
+const URLS = Object.fromEntries((opt('urls', '') || '').split(',').filter(Boolean).map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; }));
+const SPECS = first === 'many'
+  ? (opt('plans', '') || '').split(',').filter(Boolean).map((spec) => {
+    const [head, ...o] = spec.split(':'), m = /^([a-z]+)(?:@([a-z]+))?(?:\/([a-z]+))?(?:\^([A-Za-z0-9]+))?$/.exec(head);
+    if (!m) { console.error(`not a plan spec: ${spec}`); process.exit(2); }
+    return { spec, plan: m[1], mood: m[2] || '', extra: m[3] && m[3] !== 'moanara' ? `world=${m[3]}` : '', base: m[4] ? URLS[m[4]] : base0, opts: Object.fromEntries(o.map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; })) };
+  })
+  : [{ spec: first, plan: first, mood: opt('mood', ''), extra: opt('flags', ''), base: base0, opts: {} }];
+for (const S of SPECS) { if (!PLANS.includes(S.plan)) { console.error(`no such plan: ${S.plan} (${PLANS.join(', ')})`); process.exit(2); } if (!S.base) { console.error(`no url for ${S.spec} (--urls=)`); process.exit(2); } }
+if (!SPECS.length) { console.error('no plans (--plans=)'); process.exit(2); }
+// (what the plan in hand is flown with: set for each spec in turn)
+let plan = SPECS[0].plan, mood = SPECS[0].mood, extra = SPECS[0].extra, base = SPECS[0].base, tag = '', planOpts = {};
+/** an option of the plan in hand (its own `:name=value`, else the command line's `--name=value`) */
+const popt = (n, d = null) => (planOpts[n] !== undefined ? planOpts[n] : opt(n, d));
 if (existsSync(`${out}/result.json`)) { console.error(`${out} already holds a result: not written over`); process.exit(2); }
 mkdirSync(out, { recursive: true });
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const r1 = (x) => Math.round(x * 10) / 10, r2 = (x) => Math.round(x * 100) / 100;
 const checks = [], notes = {}, events = [];
-const ok = (name, cond, detail = null) => { checks.push({ name, ok: !!cond, detail }); console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${detail !== null ? ' — ' + JSON.stringify(detail) : ''}`); return !!cond; };
-const say = (name, detail = null) => { (notes.seen ??= []).push({ name, detail }); console.log(`--   ${name}${detail !== null ? ' — ' + JSON.stringify(detail) : ''}`); };
+const ok = (name, cond, detail = null) => { name = tag + name; checks.push({ name, ok: !!cond, detail }); console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${detail !== null ? ' — ' + JSON.stringify(detail) : ''}`); return !!cond; };
+const say = (name, detail = null) => { name = tag + name; (notes.seen ??= []).push({ name, detail }); console.log(`--   ${name}${detail !== null ? ' — ' + JSON.stringify(detail) : ''}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const { browser, context } = await launch({ label: `bird-stage ${plan}${mood ? ' ' + mood : ''} (05)` });
+const { browser, context } = await launch({ label: `bird-stage ${SPECS.map((S) => S.spec).join(' ')} (05)`.slice(0, 110) });
 let failed = false, build = null, env = null, shots = 0, ff = null, stopCast = null;
-const errors = [];
+const errors = [], allBuilds = [];
 
 /** a page of the game. `query`: the rest of the address. `today`: leave 07's Today screen up (the default game's first screen) */
 async function boot(query, { today = false, debug = true } = {}) {
@@ -73,6 +92,7 @@ async function boot(query, { today = false, debug = true } = {}) {
   await page.waitForFunction('!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui)', null, { timeout: 15 * 60 * 1000, polling: 500 });
   await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 90000 }).catch(() => {});
   if (!build) build = await page.evaluate(async () => { try { return await (await fetch('/bird-build.json')).json(); } catch { return null; } });
+  if (build && !allBuilds.includes(build.id)) allBuilds.push(build.id);
   if (!env) env = await page.evaluate(async () => { const a = navigator.gpu ? await navigator.gpu.requestAdapter() : null; return { gpu: a && a.info ? `${a.info.vendor} ${a.info.architecture}` : null, size: [innerWidth, innerHeight] }; });
   console.log(`   build ${build ? build.id + ' (' + build.made + ')' : 'unknown'} · ${env.gpu} · ?${q}`);
   await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
@@ -81,10 +101,12 @@ async function boot(query, { today = false, debug = true } = {}) {
   page.__q = q;
   return page;
 }
-const shot = async (page, name) => { if (process.env.FLY_MIRROR) await page.evaluate(mirrorFresh).catch(() => null); const f = `${String(shots++).padStart(2, '0')}-${name}.jpg`; await page.screenshot({ path: `${out}/${f}`, type: 'jpeg', quality: 86 }); return f; };
+/** what a file of the plan in hand is called after (so that two plans of one run do not write the same name) */
+const fileTag = () => `${mood ? '-' + mood : ''}${/world=legacy/.test(extra) ? '-legacy' : ''}`;
+const shot = async (page, name) => { if (process.env.FLY_MIRROR) await page.evaluate(mirrorFresh).catch(() => null); const f = `${String(shots++).padStart(2, '0')}-${name}${fileTag()}.jpg`; await page.screenshot({ path: `${out}/${f}`, type: 'jpeg', quality: 86 }); return f; };
 async function startFilm(page, name = 'film') {
   if (!film) return;
-  ff = spawn('ffmpeg', ['-n', '-loglevel', 'error', '-f', 'image2pipe', '-use_wallclock_as_timestamps', '1', '-i', '-', '-vf', 'fps=30', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '25', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${out}/${name}.mp4`], { stdio: ['pipe', 'ignore', 'inherit'] });
+  ff = spawn('ffmpeg', ['-n', '-loglevel', 'error', '-f', 'image2pipe', '-use_wallclock_as_timestamps', '1', '-i', '-', '-vf', 'fps=30', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '25', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${out}/${name}${fileTag()}.mp4`], { stdio: ['pipe', 'ignore', 'inherit'] });
   ff.stdin.on('error', () => {});
   stopCast = await screencast(context, page, (jpeg) => { if (ff && ff.stdin.writable) ff.stdin.write(jpeg); }, { maxWidth: 1280, maxHeight: 720, quality: 82 });
 }
@@ -140,10 +162,10 @@ const seaStart = (page, agl, speed) => page.evaluate(([agl, speed]) => {
   return { at: `${x.toFixed(1)},${agl},${z.toFixed(1)},${(best.a * 180 / Math.PI).toFixed(1)},${speed}`, seaAheadM: best.sea * 30, from: { x: b0.x, z: b0.z } };
 }, [agl, speed]);
 
-try {
+async function runPlan() {
   // ============================================================================================ swim (F027)
   if (plan === 'swim') {
-    for (const id of opt('animal', 'pteranodon,butterfly').split(',')) {
+    for (const id of popt('animal', 'pteranodon,butterfly').split(',')) {
       const page = await boot('', { debug: true });
       const dol = () => page.evaluate((id) => { const d = window.__TIDEWATER_DOLPHIN.state(), A = window.__ARCADE, q = A.state(['near', 'prompt', 'mode', 'birds', 'berths']); const me = (q.birds || []).find((b) => b.id === id); return { x: d.x, y: d.y, z: d.z, yaw: d.yaw, speed: d.speed, near: q.near || null, prompt: q.prompt || null, mode: q.mode, spot: me ? me.choose : null, steer: typeof A.steerSign === 'number' ? A.steerSign : 1, berths: q.berths || {} }; }, id);
       let d = await dol(); const tC = Date.now(), now = () => (Date.now() - tC) / 1000, offers = []; let offered = null, kickT = 0;
@@ -183,7 +205,7 @@ try {
 
   // ============================================================================================ course (F029)
   if (plan === 'course') {
-    const who = (opt('animal', 'pteranodon,butterfly')).split(',');
+    const who = (popt('animal', 'pteranodon,butterfly')).split(',');
     for (const id of who) {
       const page = await boot(`animal=${id}`);
       await startFilm(page, `course-${id}`);
@@ -267,7 +289,7 @@ try {
       await page.waitForTimeout(900); s = await read(page);
       ok(`[${id}] and the other animal, taken next, has nothing held and is at rest`, s.mode === 'arcade' && s.animals && s.animals.craft === other && s.animals.course === null && s.animals.ended === null && s.animals.flying === false, s.animals);
       const T = await traceTake(page);
-      writeFileSync(`${out}/trace-${id}.json`, JSON.stringify(T));
+      writeFileSync(`${out}/trace-course-${id}${fileTag()}.json`, JSON.stringify(T));
       notes[`${id}:courseEvents`] = events.filter((e) => e.type === 'bird:course').map((e) => `${e.kind} ${e.on ? 'on' : 'off: ' + e.why}`);
       events.length = 0;
       await stopFilm();
@@ -305,7 +327,7 @@ try {
     ok('by Mouse Aim it is brought to a place nine metres out from the keeper\'s wall, two metres up (how it got there is not what is tested)', Math.hypot(A.x - s.bird.x, A.z - s.bird.z) < 4, { metresOff: r1(Math.hypot(A.x - s.bird.x, A.z - s.bird.z)), agl: s.bird.agl });
     await shot(page, 'before-the-wall');
     // the aim on the middle of the wall, a little above level, and held there
-    const aimDeg = Number(opt('aim', '5')), tW = Date.now(), rows = [];
+    const aimDeg = Number(popt('aim', '5')), tW = Date.now(), rows = [];
     let over = null;
     while ((Date.now() - tW) / 1000 < 30) {
       s = await read(page); const b = s.bird;
@@ -320,7 +342,7 @@ try {
     }
     await mouse(page, 0, 0, false);
     const T = await traceTake(page);
-    writeFileSync(`${out}/trace.json`, JSON.stringify(T));
+    writeFileSync(`${out}/trace-wall${fileTag()}.json`, JSON.stringify(T));
     // from the trace: while it was within three metres of the wall and making under 1.5 m/s over the ground, how its nose went
     const C = Object.fromEntries(T.columns.map((c, i) => [c, i])), AIR = T.modes.indexOf('air');
     const near = T.rows.filter((r) => r[C.mode] === AIR && Math.hypot(S.mx - r[C.x], S.mz - r[C.z]) < 4 && Math.hypot(r[C.vx], r[C.vz]) < 1.5);
@@ -399,7 +421,7 @@ try {
       await page.waitForTimeout(1500);
     }
     const T = await traceTake(page);
-    writeFileSync(`${out}/trace.json`, JSON.stringify(T));
+    writeFileSync(`${out}/trace-${plan}${fileTag()}.json`, JSON.stringify(T));
     notes.cycles = cycles.map((c) => ({ ...c, toFlowerS: c.marks.landed ? r1(c.marks.landed.t - c.marks.lift) : null, homeS: c.marks.home && c.marks.lift2 !== undefined ? r1(c.marks.home.t - c.marks.lift2) : null }));
     notes.linesSaid = [...lines.entries()].map(([text, looks]) => ({ text, looks })); notes.marksShown = [...marksSeen.entries()].map(([label, looks]) => ({ label, looks }));
     if (plan === 'settle') {
@@ -422,7 +444,7 @@ try {
 
   // ============================================================================================ landing (F035)
   if (plan === 'landing') {
-    const cases = opt('case', 'flare+nose,flare,nothing,goaround').split(',');
+    const cases = popt('case', 'flare+nose,flare,nothing,goaround').split(',');
     for (const kase of cases) {
       const probe = await boot('animal=pteranodon');
       const S0 = await seaStart(probe, 25, 12);
@@ -454,7 +476,7 @@ try {
       await upAll(page);
       await page.waitForTimeout(700); await shot(page, `${kase.replace('+', '-')}-after`);
       const T = await traceTake(page);
-      writeFileSync(`${out}/trace-${kase.replace('+', '-')}.json`, JSON.stringify(T));
+      writeFileSync(`${out}/trace-landing-${kase.replace('+', '-')}${fileTag()}.json`, JSON.stringify(T));
       notes[`landing:${kase}`] = { land, said, lowestM: r2(lowest), rows: rows.filter((_, i) => i % 6 === 0) };
       if (kase === 'flare+nose') ok('[flare+nose] the flare from ten metres with the nose raised over the last three: it comes down on its feet, at under ten metres a second', !!land && land.clean === true && land.speed < 10, land);
       if (kase === 'flare') ok('[flare] the flare alone from ten metres: down, at about eleven metres a second (inside what a clean landing allows by a hair, or just outside it)', !!land && land.speed > 10 && land.speed < 12.5, land);
@@ -554,7 +576,7 @@ try {
 
     // ========================================================================================== edge (07's request)
     if (plan === 'edge') {
-      for (const name of opt('animal', 'Pteranodon,Butterfly').split(',')) {
+      for (const name of popt('animal', 'Pteranodon,Butterfly').split(',')) {
         const id = name.toLowerCase();
         const page = await bootAstra('journey');
         await choose(page, name);
@@ -598,7 +620,7 @@ try {
 
     // ========================================================================================== astra (F029, F031)
     if (plan === 'astra') {
-      const who = opt('animal', 'Pteranodon,Butterfly').split(',');
+      const who = popt('animal', 'Pteranodon,Butterfly').split(',');
       for (const name of who) {
         const id = name.toLowerCase();
         const page = await bootAstra('journey');
@@ -650,7 +672,7 @@ try {
 
   // ============================================================================================ events (F038)
   if (plan === 'events') {
-    const id = opt('event', 'warm-air'), animal = id === 'warm-air' ? 'pteranodon' : 'butterfly';
+    const id = popt('event', 'warm-air'), animal = id === 'warm-air' ? 'pteranodon' : 'butterfly';
     // ---- (a) through 02's director: asked for by name, as the dolphin the game opens as
     {
       const page = await boot(`events=${id}&open`);
@@ -713,7 +735,29 @@ try {
     }
   }
 
-  ok('no page error', errors.length === 0, errors.slice(0, 3));
+}
+
+const allNotes = {}, stopped = [];
+try {
+  for (const S of SPECS) {
+    plan = S.plan; mood = S.mood; extra = S.extra; base = S.base; planOpts = S.opts; tag = SPECS.length > 1 ? `{${S.spec}} ` : '';
+    for (const k of Object.keys(notes)) delete notes[k];
+    events.length = 0; lastSeq = 0; held.clear(); build = null;
+    console.log(`\n=== ${S.spec} · ${base}`);
+    const e0 = errors.length;
+    try {
+      await runPlan();
+      ok('no page error', errors.length === e0, errors.slice(e0, e0 + 3));
+    } catch (e) {
+      // (this plan stopped: say so, close what it left open, and go on to the next)
+      const why = String(e && e.stack ? e.stack : e).slice(0, 1200);
+      console.log(`STOPPED {${S.spec}}:`, why); stopped.push({ spec: S.spec, why });
+      checks.push({ name: `${tag}the plan ran to its end`, ok: false, detail: why.slice(0, 400) });
+      await stopFilm().catch(() => {});
+      for (const pg of context.pages()) await pg.close().catch(() => {});
+    }
+    allNotes[S.spec] = { url: base, build, ...JSON.parse(JSON.stringify(notes)) };
+  }
 } catch (e) {
   failed = true; console.log('STOPPED:', String(e && e.stack ? e.stack : e).slice(0, 1200));
 } finally {
@@ -722,7 +766,7 @@ try {
 }
 const bad = checks.filter((c) => !c.ok);
 const verdict = failed ? 'STOPPED by an error' : bad.length ? `FAIL: ${bad.map((c) => c.name).join('; ')}` : `PASS: ${checks.length} checks`;
-writeFileSync(`${out}/result.json`, JSON.stringify({ plan, mood: mood || null, flags: extra || null, build, env, verdict, checks, notes }, null, 1));
+writeFileSync(`${out}/result.json`, JSON.stringify({ plans: SPECS.map((S) => S.spec), stopped, env, verdict, checks, notes: SPECS.length > 1 ? allNotes : allNotes[SPECS[0].spec] }, null, 1));
 writeFileSync(`${out}/events.json`, JSON.stringify(events));
 console.log(`\n${verdict}\n${out}`);
 process.exit(failed || bad.length ? 1 : 0);
