@@ -27,6 +27,9 @@
 //         astra     F029 through 07's own controls (needs a build with 07's lines for an animal: see the handoff):
 //                   Astra's "Lift off", "Climb", "Skim" and "Level out" pressed in its frame, the animal's height after
 //                   each; a pause; and what the hint pill and the home mark show in a breeze
+//         edge      07's request of 2026-12-25 07:32 (needs 07's follow-up, 59b3ad1b): each animal flown out toward the
+//                   terrain's limit under Astra (staged: set down 260 m inside it, heading out): whether Astra's "Edge of
+//                   the bay" is said, and what its "Turn back" does to an animal (it holds the animal's own turn key)
 //         events    F038: --event=warm-air | flower-round begun through 02's director (?events=<id>) and, beside it,
 //                   by 05's own runner (?birdEvent=<id>): what is offered, where, the number, the end
 //
@@ -42,7 +45,7 @@ const args = process.argv.slice(2), opt = (n, d = null) => { const a = args.find
 const pos = args.filter((a) => !a.startsWith('--'));
 const plan = pos[0] ?? 'course', out = pos[1] ?? `.local/bird-stage-${plan}`, base = pos[2] ?? process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5405';
 const extra = opt('flags', ''), film = args.includes('--film'), mood = opt('mood', '');
-const PLANS = ['course', 'wall', 'settle', 'landing', 'posture', 'guide', 'menu', 'astra', 'events'];
+const PLANS = ['course', 'wall', 'settle', 'landing', 'posture', 'guide', 'menu', 'astra', 'edge', 'events'];
 if (!PLANS.includes(plan)) { console.error(`no such plan: ${plan} (${PLANS.join(', ')})`); process.exit(2); }
 if (existsSync(`${out}/result.json`)) { console.error(`${out} already holds a result: not written over`); process.exit(2); }
 mkdirSync(out, { recursive: true });
@@ -452,7 +455,7 @@ try {
   }
 
   // ============================================================================================ menu (F026, F027)
-  if (plan === 'menu' || plan === 'astra') {
+  if (plan === 'menu' || plan === 'astra' || plan === 'edge') {
     const F = (page) => page.frameLocator('.ba-astra iframe');
     const bootAstra = async (query) => {
       const page = await boot(query, { today: true });
@@ -501,6 +504,50 @@ try {
         const asked = events.filter((e) => /^event:|^outing:(segment|resume|homeward|end)|^passage:start/.test(e.type)), outingBus = events.filter((e) => /^outing:/.test(e.type)).map((e) => e.type);
         ok(`[${who}] ten seconds as it: nothing is asked of it. No clock on the screen, no event offered, no passage, no number, no goal (what the bus says of an outing is noted beside)`, asked.length === 0 && !(s.number && Object.keys(s.number).length) && (said2.remaining === null || said2.remaining === undefined) && !(s.passage && Object.keys(s.passage).length), { asked: asked.map((e) => e.type), number: s.number, remaining: said2.remaining, outingOnTheBus: outingBus, outing: s.outing && (s.outing.phase ?? s.outing) });
         notes[`menu:${id}`].outingOnTheBus = outingBus;
+        events.length = 0;
+        await page.close();
+      }
+    }
+
+    // ========================================================================================== edge (07's request)
+    if (plan === 'edge') {
+      for (const name of opt('animal', 'Pteranodon,Butterfly').split(',')) {
+        const id = name.toLowerCase();
+        const page = await bootAstra('journey');
+        await choose(page, name);
+        await launchPlan(page);
+        let s = await read(page);
+        for (let i = 0; i < 30 && s.mode !== 'arcade'; i++) { await page.waitForTimeout(200); s = await read(page); }
+        // (staged: set down in the air 260 m inside the terrain's nearest limit along +z, heading straight out)
+        const placed = await page.evaluate((id) => {
+          const c = window.__BIRD.animals.find((a) => a.id === id), size = window.__app.terrainData.size, half = size / 2, s = c.s;
+          const z = half - 260, x = Math.max(-half + 400, Math.min(half - 400, c.home.x)), y = Math.max(window.__app.terrainData.heightAt(x, z), 0) + (id === 'butterfly' ? 6 : 45), v = id === 'butterfly' ? 4.5 : 12.5;
+          s.x = x; s.y = y; s.z = z; s.psi = 0; s.vx = 0; s.vz = v; s.vy = 0; s.theta = 0; s.bank = 0; s.open = 1; c.mode = 'air'; c.on = 'air'; c.plant = undefined; c.cam.reset();
+          return { size, half, x, y, z, speed: v, home: { x: c.home.x, z: c.home.z } };
+        }, id);
+        await page.waitForTimeout(400);
+        const rows = [], t0 = Date.now(); let cueAt = null, pressedAt = null, btn = null, psiAtPress = null;
+        const toHome = (b) => wrap(Math.atan2(placed.home.x - b.x, placed.home.z - b.z) - b.psi);
+        while ((Date.now() - t0) / 1000 < 75) {
+          s = await read(page); const b = s.bird, t = (Date.now() - t0) / 1000;
+          if (!b || s.mode !== 'arcade') break;
+          if (id === 'butterfly' && b.mode === 'air') await down(page, 'Space');
+          const a = await page.evaluate(() => { const g = window.__GLASS.astra, snap = g.api.read(), u = window.__ARCADE.state(['ui']).ui; return { edge: !!snap.session.edge, notice: snap.session.notice ?? null, hint: snap.session.hint ?? null, ui: u && u.astra ? { edge: u.astra.edge ?? null } : null }; }).catch(() => ({}));
+          const names = await buttons(page);
+          const turn = names.find((n) => /turn back/i.test(n)) || null;
+          rows.push([r1(t), r1(placed.half - b.z), r2(b.psi), r1(b.airspeed), r1(b.agl), a.edge ? 1 : 0, turn ? 1 : 0, r2(toHome(b))]);
+          if ((a.edge || turn) && cueAt === null) { cueAt = { t: r1(t), toLimitM: r1(placed.half - b.z), astra: a, buttons: names }; await shot(page, `${id}-edge-of-the-bay`); }
+          if (turn && pressedAt === null) { btn = turn; psiAtPress = b.psi; await F(page).getByRole('button', { name: /turn back/i }).first().click(); pressedAt = { t: r1(t), toLimitM: r1(placed.half - b.z), headingOffHomeDeg: Math.round(toHome(b) * 57.3) }; }
+          if (pressedAt && t - pressedAt.t > 18) break;
+          await page.waitForTimeout(250);
+        }
+        await upAll(page);
+        s = await read(page);
+        const end = s.bird ? { toLimitM: r1(placed.half - s.bird.z), headingOffHomeDeg: Math.round(toHome(s.bird) * 57.3), mode: s.bird.mode, agl: s.bird.agl } : null;
+        await shot(page, `${id}-after-turn-back`);
+        notes[`edge:${id}`] = { placed, cueAt, pressedAt, button: btn, end, leastToLimitM: Math.min(...rows.map((r) => r[1])), rows: rows.filter((_, i) => i % 4 === 0) };
+        ok(`[${name}] (staged: set down 260 m inside the terrain's limit, heading out) Astra says "Edge of the bay" for a flying animal before the limit`, cueAt !== null && cueAt.toLimitM > 0, cueAt);
+        ok(`[${name}] its "Turn back" brings the animal round toward where it lives (within 60 degrees of it eighteen seconds on), and it never reaches the limit`, pressedAt !== null && end && Math.abs(end.headingOffHomeDeg) < 60 && notes[`edge:${id}`].leastToLimitM > 0, { pressedAt, end, leastToLimitM: notes[`edge:${id}`].leastToLimitM });
         events.length = 0;
         await page.close();
       }
