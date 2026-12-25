@@ -22,7 +22,11 @@ each level of evidence shows, what is left for a person, and what the other prom
 ## Stage B of the 24 December pack (2026-12-25): the red M.33 by default, a body onto open water, the cue, the points
 
 Run by Claude Fable 5.2 on 2026-12-25 as prompt 04 of Lekan's 24 December pack ("Seaplanes · red aircraft and
-body-controlled skims"), one session, no helpers; 04 was the only flight writer of the stage, and 18 runs after it.
+body-controlled skims"), no helpers, in three sittings (10:15 to 13:29, when every stage B owner was stopped for the
+Mac's disk; six minutes at 14:01 that only read; and from 15:20); 04 was the only flight writer of the stage, and 18
+runs after it. **What the third sitting found, mended and corrected is under its own heading below, and corrects two
+things written here in the morning (the first body sortie's "no damage"; "a flying event is never left by
+distance").**
 **Where:** this branch, `game/04-seaplanes`, brought forward first: fast-forwarded to `game/18-flight-polish`
 `27abede6` (it was an ancestor: nothing of 18's changed), then `asset/m33-porco-rosso` `34833f8a` merged (`b9096113`).
 So this branch now carries all of 18's flight layer and the red aircraft's file, and the commits below sit on top.
@@ -44,6 +48,10 @@ The run's folder, with every figure, picture and trace:
 | `dea8486a` | **F003.** The cue to close the throttle leads by 1.5 s (was 3); a new cue for coming at the mark from the side |
 | `e4b3d90e` | `arcade.flyCourse.ghost(craft, pose)` for another owner's ghost drawn as the aircraft (02's request) |
 | `9d13e47f`, `52147c54`, `844f749a` | **F005.** A touch at speed counts for the touch-and-go; the three cards are taken on by 02's director by being aboard and flying (`accept: 'near'`); `fly-outing.mjs`; the frame mirror is shown to 07's Astra surface |
+| `b52071e7` | The alighting mark stands aside when the line's label would be drawn on top of it |
+| `72f2bd1f` | **F005, found by playing it.** The three cards ask the director for NO ROOM (`events/seaplane/cards.ts` `flyNeeds`): with room the director laid a course and put every flying event down, unscored, eight seconds after lift-off |
+| `5f399422` | `fly-sortie.mjs`: a player who stops short of the float taxis at the berth itself (the policy handed her between two stages for ever; the game was right) |
+| `adfb1058` | **F003.** The cue for coming at the mark from the side is not given once the throttle is shut |
 
 ### F008: the red M.33 in the normal game
 
@@ -126,7 +134,8 @@ to turn out to sea, then come back in toward the float" (`test/arcade/seaplane/c
 Read from 02's director at `ad7a6fc1` and then tried. Three things stood between an outing and a flying event:
 1. *the gate and the leash.* For an event of another body the director lays a gate along a stretch of water and counts
    the player as having left the event when she is 140 m from that stretch's end for eight seconds. The cards now say
-   `accept: 'near'` (the humpback's way), the thing to be near being the aircraft herself once she flies.
+   `accept: 'near'` (the humpback's way), the thing to be near being the aircraft herself once she flies. (That was
+   half of it: see the third sitting. A card that asks for ROOM is laid a course and is left 75 m off it all the same.)
 2. *what a touch is.* The touch-and-go knew only 04's alighting. A touch at speed (the skim) is now a touch.
 3. *the seconds.* **Not 04's to settle, and open:** the composer gives an event about its card's LEAST seconds (60 for
    the touch-and-go, 70 for the scenic return, 90 or 150 for a lap). From lift-off a touch-and-go fits; a scenic return
@@ -153,6 +162,68 @@ both worlds: 63 of 64 held, `current` 9, no refusal in the console; in the air `
   her shadow, her propeller from ahead and her spray on the step) does not hold her under 18's flight layer: those
   pictures are of empty sea. Not mended here.
 
+### The third sitting (15:20 EST on): what the queue flew by itself, one correction, three things mended
+
+The queue left on the box (ten harness runs by body) went on through the stop. Every run was read where it lay, none
+was replayed. The per-run index is the run folder's `EVIDENCE.md` ("Third sitting"); the traces are in `traces/`.
+
+**A correction (F006).** The first whole sortie by body was written up above as "one contact, no damage". That was
+the first touch. The policy's figures stop when the player stands up, six seconds after the first touch; the flight
+layer's own bus events of that run show a second contact at that moment which cost 0.11 of her airframe. She flew on.
+
+**F006, eleven page flights that reached the water** (six by a generated body, five by the old keys; the default sea):
+
+| Aircraft, hand, level, world | First touch | After it |
+|---|---|---|
+| M.33, body, standard, Moanara (two flights) | 261 km/h, met at 0.46 and 0.47 m/s, 2.3 to 2.5 W, no damage | the lean still held, she is let down again after a 3 m bounce and arrives at 0.61 to 0.68 m/s: **0.11 and 0.07 of her airframe**; both flew on and came home |
+| M.33, body, standard, the original island | 261 km/h, 0.46 m/s, 2.37 W, no damage | the second arrival: airframe 0 to 0.12 in 60 ms, **"She went in"**, a tow |
+| M.33, body, the FULLEST level (a lean of 0.8), Moanara | 260 km/h, 0.59 m/s, 4.21 W, no damage | no second contact; home |
+| M.33, old keys, standard / fullest, Moanara | 249 km/h, 0.64 m/s, no damage / 251 km/h, 0.65 m/s, then a wave: 0.08 | away |
+| **S.6B**, body and old keys (three flights, both worlds) | 370, 408 and 442 km/h, met at 0.52 to 0.60 m/s | 51 to 67 cm under within a quarter of a second: **broken up, three of three** |
+| **M.C.72**, body and old keys (two flights), Moanara | 365 and 407 km/h, met at 0.57 and 0.58 m/s | 25 and 30 cm under, 2.2 and 4 W, no damage: **away, two of two** |
+| M.33, body / old keys, **candidate A (before)** | never touched: held 3.9 m (75 s) and 6 m (60 s) up | |
+
+So the let-down is what was asked: at any speed a lean forward brings her to the water at about half a metre a second,
+with no speed limit and no instruction to slow down, where before the same hands were held off. What becomes of her
+then is the default sea's judgement (18's contact model), and it is severe for a racer (the S.6B, every time) and for a
+player who keeps leaning (the second arrival). Two things in it are specific and are passed to 18 with the traces: the
+S.6B goes twice as deep as the M.C.72 at the same sink and speed; and the second arrival is harder than the first
+because the let-down allows 0.4 m/s plus her height over about five seconds, and a crest meets her a metre up. The
+second is 04's own code; it is not changed at the end of this stage (eleven page flights rest on the present figures)
+and is the first thing to do with 18. Whether the aid should hold a player off a touch that would not be survived is
+Lekan's (`LEKAN.md`, 2026-12-25).
+
+**F007, the film** (`sk-T5-m33-std-moanara-cap-01`, 285 s; four sheets of stills cut from it, in the run folder's
+`evidence/film-stills/`, looked at). A pass 0.4 to 1.4 m over the waves at 261 km/h leaves the sea whole: no foam, no
+wake. Each of the two real contacts throws spray at her hull and leaves puffs on the water, gone a third of a second
+after she is clear; nothing is drawn on the water while she is in the air between them. The damaging contact brings the
+line "Her airframe is strained: she answers more slowly". The alighting draws a wake from the first touch through the
+run and the taxi, and none when she has all but stopped at the float.
+
+**F003 in the page** (M.33, a newcomer, the fullest level, the Moanara Isles). With the lead at 3 s (candidate A) the
+cue came 1,724 m from the resting place, she alighted 507 m short of it and taxied 81 s. With 1.5 s it came at 1,620 m,
+she alighted 405 m short and taxied 59 s. Nobody overran. Both runs then failed on the last forty metres, and that was
+the player script (`5f399422`): she had stopped 41 m from her berth, the game rightly asked her to taxi closer, and the
+policy handed her between two of its stages until the time was up. In the same run telemetry `cue` flickered to
+`'wide'` for 0.9 s one metre up with the throttle shut (the line was not shown): `adfb1058`.
+
+**F005, played, and why it scored nothing.** Two outings were played on the rehearsal (02 `ad7a6fc1` in): a swim with
+the touch-and-go asked for by name, and a voyage of 2026-12-26 with NOTHING asked for, on which the director composes
+it by itself. In both the director led the player to the float, she boarded, the event was offered and taken on at
+lift-off, and **the director put it down as "left" 8.0 s later, mark 0**. That was the game, at the seam between 04's
+cards and 02's director, and the morning's reading of it was incomplete: an event taken on by being near something is
+never left by distance ONLY IF ITS LEG HAS NO COURSE, and a card that asks for room is laid one and held to 75 m of
+it. The cards asked for 2,500 m (or the lap's length); they now ask for none (`72f2bd1f`). The proof in a page is the
+queue left on the box on the mended rehearsal (`e52ab4b3`); what it showed is in `COORDINATION/STATUS/04-seaplanes.md`.
+
+**F004.** Two clean laps of the original island in the M.33 by body, the second beside the ghost of the first: 118.2 s
+then 99.2 s (`lap-T5-m33-legacy-01`).
+
+**Checks, all on the box** (no suite runs on the Mac since 11:49; trials made there with `COORDINATION/box-trial.sh`):
+at `adfb1058` over candidate A, `tsc --noEmit` exit 0 and the flight and seaplane areas 1,032 checks in 28 files; at
+`5f399422` the whole arcade suite on the original island 4,031 of 4,031 in 115 files (the Moanara run and the
+rehearsal's two are in the status file).
+
 ### Evidence, by its level (the per-run index is the run folder's `EVIDENCE.md`)
 
 **Source and Node.** Everything above. `npx tsc --noEmit` clean on the Mac and on the box. Flight and seaplane areas on
@@ -168,7 +239,7 @@ aircraft put in place by the flight layer's harness hook; never a person). The d
 |---|---|---|
 | The water-query budget | trial, both worlds | 63 of 64; `current` 9; no refusal; the loan of 8 while an aircraft is in the air under 30 m, given back after |
 | The red M.33 with no flag | trial, both worlds | the page asks for `m33-porco-rosso.glb` and never `m33.glb`; 7 needles bound, and they move |
-| **A body onto the water, in a whole sortie** (M.33, standard level, a lean of 0.4 from 110 m) | trial, default | touched at 261 km/h met at 0.46 m/s, one contact of 2.54 of her weight, no damage; stood up, turned back, alighted, taxied 48 s, stepped off: PASS, 285 s, no mishap |
+| **A body onto the water, in a whole sortie** (M.33, standard level, a lean of 0.4 from 110 m) | trial, default | touched at 261 km/h met at 0.46 m/s, one contact of 2.54 of her weight, no damage AT THAT TOUCH (corrected in the third sitting: a second contact six seconds later, the lean still held, cost 0.11 of her airframe); stood up, turned back, alighted, taxied 48 s, stepped off: PASS, 285 s, no mishap |
 | **The old keys onto the water** (M.33, standard level, S held from 85 m at 182 km/h) | candidate A / trial, default | A: never touched in 60 s, held 6 m up. Trial: touched after 16 s at 249 km/h met at 0.64 m/s, three contacts, 4.02 of her weight at most, no damage; W: away |
 | The old keys at the fullest level (S held is a full lean) | trial, default | touched at 251 km/h met at 0.65 m/s; a quarter of a second later a wave pushed 7.37 of her weight on her: 0.08 of her airframe, she flew on |
 | **The S.6B by the old keys, far over her cruise** (lever 0.41) | trial, the original island | touched at 442 km/h met at 0.52 m/s; 0.14 s later the first wave had her 64 cm under at the 12-weight ceiling: **broken up**. The sea's judgement, as 18 found by Mouse Aim on 2026-12-23; the aid does not refuse the water by speed |
@@ -189,7 +260,8 @@ and storm presets; in the storm a ragged tan band shows at her waterline, read a
 The label "alight here · … is behind you" lies across the aircraft in the chase view whenever the mark is behind her
 (07's drawing of a clamped mark; 04 hides the mark only while she is low and fast).
 
-**One thing the page showed that Node had not.** Everything that touched the water at about 250 km/h in the M.33 came
+**One thing the page showed that Node had not** (as written at 13:00; the third sitting's table above is the whole
+of it, and is harsher). Everything that touched the water at about 250 km/h in the M.33 came
 through (twice with no damage, once with 0.08 of her airframe from a wave's face). A racer at 440 km/h did not: the
 let-down put her on the water as gently as the M.33, and the default sea's first wave broke her up. That is what the
 same sea does to an aircraft flown by Mouse Aim, and by Lekan's word nothing refuses the water by speed; it is his
