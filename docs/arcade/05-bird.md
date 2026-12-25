@@ -1400,6 +1400,151 @@ never timed: no passage starts under it, and one in hand when it is boarded is p
 word"). On this branch alone the file is still the checkpoint's and the clock would still start;
 it goes when 02 is merged. Nothing left to ask of 02.
 
+## Stage B of the 24 December pack (2026-12-25)
+
+Lekan's prompt 05 of the pack ("Bird · recover the original control promises": F027, F029, F031,
+F032, F033, F035, F036, F037, F038, H16; F026, F028, F030, F034 to be kept intact), run by one
+session with no helpers; the old 05 conversation was not running. The baseline is First Light's
+candidate A (`65368d37`, which holds this branch at `eaa3b786`). Game code after `eaa3b786`:
+`f019698d`, `7134795b`, `67cf4e8b`; the rest are tools, tests and this record. Nothing pushed,
+merged or deployed. Decisions: `COORDINATION/DECISIONS.md`, 2026-12-25 11:15.
+
+**Where it was tried.** Two trial commits on no branch (git plumbing only): candidate A with this
+branch laid over (no conflict), and the same with 07's committed follow-up `59b3ad1b` and the few
+lines 05 proposes for 07's Astra file (below). On the Mac they are the folders
+`/Users/lekan/Dev/tidewater-game/05-bird-trial-A-20261225` and `…/05-bird-trial-A07-20261225`
+(copy-on-write clones of candidate A's folder, which was read and never written). On the box each
+is a copy of the verified copy of candidate A with the changed files laid over, verified again
+byte for byte against its tree, served on 127.0.0.1, and flown on the AMD card under the play lock.
+
+### What was found, and what was done
+
+| | Found | Done |
+|---|---|---|
+| **F029** Astra's Climb and Skim did nothing for an animal | 07's `ui/astra-ui/game.ts` (`59b3ad1b`): `signal('climb')` returns false for a bird ("05 offers no aim from outside"); `descend` and `level` go through an aim that only an aircraft has | **The animals' side:** `arcade.animals = { course('climb' or 'descend'), release(), state() }` (`craft/bird/module.ts`, `shared/course.ts`, `FlyingAnimal.ask`). A course writes the two numbers of the player's intent that a key writes, so every limit of the species holds. The exact lines for 07 are a 69-line patch of one file (`REQUESTS.md`, and the run folder) |
+| The animal flew on behind a menu | Under a card that pauses, an animal in hand was stepped with nobody's hand on it (07 asked on 12-20; Lekan's rule for the dolphin on 12-25) | It is held where it is, as it already was while the free camera is out, and flies on with the speed it had (`AnimalLinks.held`) |
+| **F031** In the default interface a monarch's player was told nothing about the wind | 07's Astra draws no read-out (`hud.gauges`): the Breeze row, the only thing the monarch said about the air, is not on the screen there. What Astra does draw (from `59b3ad1b`): the craft's own line, and the kernel's home label | `butterfly/guide.ts`: one line (`Craft.hint`) and one mark (`Craft.homeMark`): how to settle; in a breeze stronger than it is, where the wind is from as the player sees it and "fly low" or "get behind the lighthouse"; "Sheltered side" and then "Rail" on a breezy day near the lighthouse; "Lighthouse" from far off; nothing in a calm near home. The air itself is untouched |
+| **F032** The 65-second dither of 12-22 | It was not at the tower's foot but against the corner of the KEEPER'S HOUSE (5.5 to 7 m from the tower's axis), the aim into the wall. The cause is in the flight core: a monarch hanging on its wingbeats at under a metre a second was treated as a stalled glider, and its nose was swung to wherever it was drifting (up when it rose, down when it sank). No nose asked short of the stoop made it fly on | One term of `core/flight.ts`: a wing that is beating and carries the animal by its beat is not a weathervane while hardly any air goes past it level. The aim's law is as it was |
+| A settling could not be taken back | Once begun it ran its whole course (up to 2.2 s, then 0.4 s on the perch) | A new beat before four fifths of it is done takes it back (`settleAborted`) |
+| **F033** The wingbeat was in the picture whenever the path changed | Level, the 5 mm bob stayed inside the camera's leash. On any real climb or dip the animal rode the leash, and a sixth to a quarter of the bob rode through into the camera's own height (three traced page flights of 12-22, the beat's own phase used to find it) | `shared/camera.ts` `CamSpec.beatS`: the monarch's height is averaged over exactly one wingbeat, and carried forward at the averaged speed, before the camera is held to it; only while the wings beat |
+| **F035** A first landing was a tumble unless the player knew to flare AND raise the nose | The flare alone lands it with 0.14 m/s to spare (11.32 against 11.46 m/s); nothing on the screen said how. The Mac's hard arrivals of 12-22 were the script leaning forward in its flare (offline: 18.8 m/s) | A line on the way down (`approachLine`): how to flare; flaring, to raise the nose; too fast, that a beat goes round again. **The flared flight itself is not changed**: it is one of the six flights held by `glide.ts`. What a flare that raised the nose itself would do is measured (`landing.ts`) and put to Lekan |
+| **H16** | Nothing to mend: at the same airspeed the swept wing already meets a different drag, by the wing's own figures | `posture.ts` holds it |
+
+### F029: the course, as numbers (no page)
+
+`test/arcade/bird/course.ts`, 31 checks, on the game's own flight core.
+
+| | Left alone | Asked to climb | Asked down |
+|---|---|---|---|
+| Pteranodon, from its glide | sinks 10.3 m in ten seconds | **+27.8 m in ten seconds** (3.0 m/s), 29 % of its strength; the same height TO THE MILLIMETRE as its own beat key held; then it lets go | 2.85 m/s down at 17.9 m/s (its glide: 1.03 at 12.0), exactly its own nose-down key at six tenths; lets go 8 m over the surface, and three seconds later is level at 5.9 m, sinking 0.17 |
+| Monarch | sinks 0.73 m/s in a glide | **1.34 m/s up** making 3.5 m/s ahead (its own W and beat keys: 7.81 m against 7.79 m in six seconds) | **3.82 m/s down** with its wings half in (its own S key: the stoop); in air rising 2 m/s still 1.83 down; arrives 1.2 m up, never under 1.0, and skims between 1.5 and 1.6 m at 4.8 m/s to the end of its fourteen seconds |
+
+Refused: asked down at rest; a Pteranodon on under a quarter of its strength asked to climb. A climb
+on little strength stops with an eighth in hand. Taken back at once by: a nose key, the wings-in
+key, the flare; a beat on the way down; the mouse moved up or down thirty counts under Mouse Aim;
+a body leaning a quarter of the whole nose further than it was. Not by a body's arms hanging at its
+sides. A beat given for the player is flagged and is never counted as the player's work.
+
+### F032: the monarch at low speed (no page)
+
+`test/arcade/bird/slow.ts`, 10 checks. Under Mouse Aim, its beat button held, flown at a wall with
+the aim into it:
+
+| The aim | Before (the core of `eaa3b786`) | Now |
+|---|---|---|
+| level to 10 degrees up, a 4 m wall | nose 57 down to 54 up, 19 to 28 swings in 27 s; never over | nose 10 down to 12 up, no swing; over in 5 to 7 s |
+| 18 and 30 degrees up, a 4 m wall | 3 to 11 swings; over in 7 to 15 s | no swing; over in 4.2 to 4.4 s |
+| 10 to 45 degrees up, a 12 m wall (the tower's) | (30 degrees, measured part-way through the work: 11 swings) | no swing, nose 1 down to 21 up; over in 12 to 14.5 s |
+
+Hanging with its nose asked ALL THE WAY up (a body leaning right back) it still stops making way,
+hangs and climbs exactly as it did: that is left alone on purpose. Eased from there it is flying
+ahead at three metres a second within 2.2 s whatever nose it is eased to (a second, eased to
+level); before, nothing short of the eased stroke did. **Unchanged**, compared bit for bit with the
+core of `eaa3b786` on one machine and held in the test to a billionth of a metre: the Pteranodon
+slow, stalled and beating; the monarch gliding stalled, cruising and turning, and that hang.
+
+What it changed that was not meant, and is said: the monarch climbs the tower's lee wall making way
+now where it used to hang, so a pilot script written for the hang can fly out over the rail into
+the wind. The route's pilot was mended in two places that were the SCRIPT's own (a hand turning
+right round keeps turning the way it began; a corner of the house once set out for is kept), and
+then: sixty offline flights of sixty (six seeds, five moods, keys and Mouse Aim). Home by keys:
+5.4 to 6.8 s calm, 16.8 to 23.4 s in a breeze (it was 5.6 to 7.2 and 17.2 to 24.4). By Mouse Aim:
+5.4 to 10.4 s calm, 15 to 29 s in a breeze with three flights of eighteen going round once more and
+one taking 49.8 s (it was 6.4 to 22.8 and 15 to 19.6, none going round). And the experiment that
+said the perch must not move to the rail's lee side ("three times as long") no longer says that:
+begun there, the flight to the flowers is one to two seconds slower every time on the sunny
+afternoon and, one evening flight in six, much worse (40 s). Nothing is gained by moving it; that
+it would be ruinous was the hang.
+
+### F031: a newcomer with only what the default interface shows (no page)
+
+`test/arcade/bird/guide.ts` (17 checks: the words, the sides, the marks) and `bay.ts`. A pilot that
+has the keys, the picture, the monarch's one line and its one mark, and nothing of the wind, the
+place or the read-out (`bird-bay-player.mjs`, `knows: 'guide'`):
+
+| | Flower | Home |
+|---|---|---|
+| calm noon, moonlit (six seeds each) | 7.0 to 8.6 s | 5.0 to 7.0 s, nothing marked |
+| sunny haze, evening, moonlit breeze, 7 m/s (six seeds each) | 11.6 to 13.4 s | **15.0 to 26.0 s**; four flights of eighteen go round once more |
+| the same by Mouse Aim (three seeds each) | 8.0 to 16.4 s | 5.4 to 17.4 s, never round again |
+
+Thirty of thirty by keys and fifteen of fifteen by Mouse Aim, never more than 18 m from the tower.
+On 12-22, with the read-out's Breeze row alone, home took 18 to 149 s and two or three tries. (The
+pilot of that day, who goes round the tower low until the Breeze figure falls and does not look at
+the mark, now finds the lee in two hazy flights of six: it read its figure while the monarch hung
+in the dead air, and the monarch no longer hangs there. It is kept in `bay.ts` as a measure, not a
+promise; the mark is drawn in every interface.)
+
+### F033: the camera and the wingbeat (no page; five page flights replayed)
+
+`test/arcade/bird/camera.ts` (51 checks): on a descent steepening by 1.5 m/s every second, 3.24 mm
+of the 5 mm bob was in the camera's height and 0.13 mm is; on a climb steepening by 0.7 m/s, 1.25
+and 0.18; the monarch is where it was in its picture to within a fiftieth of it; with the wings not
+beating the camera is exactly where it was. Five traced page flights of 12-22 replayed through the
+camera as it was and as it is: the part of the camera's height in step with the beat falls from
+1.27, 3.49, 0.89, 0.92 and 1.45 mm to 0.73, 2.64, 0.15, 0.01 and 0.70 mm, which is the floor of
+that measure (a flight with no wingbeat in it at all reads 0.79, 2.67, 0.10, 0.11 and 0.61: a
+hand's own rhythm is in step with its beats); its lowest place in its picture is the same in all
+five. The Pteranodon's camera has no such figure and is frame for frame what it was.
+
+### F035: the Pteranodon's landing, as numbers (no page)
+
+`test/arcade/bird/landing.ts`, 17 checks. A landing is on its feet under 11.46 m/s over the ground
+and 2.6 m/s of sink.
+
+| Approach from its glide | Touch | |
+|---|---|---|
+| nothing asked | 11.94 m/s, sinking 1.03 | a tumble (the ordinary miss) |
+| the flare from 10 m, the nose raised over the last 3 m | 8.89, sinking 0.76 | on its feet |
+| the nose raised alone | 10.31, 0.63 | on its feet |
+| **the flare alone**, from 10 m or from 5 m | **11.32, 1.65** | on its feet, by 0.14 m/s |
+| the flare begun under 3 m; the flare alone after a dive | 11.51; 12.64 | tumbles |
+| a dive, then the flare with the nose raised from 8 m | 8.53, 1.03 | on its feet |
+| the flare with the nose held DOWN (the script of 12-22) | 18.81, 3.59 | a hard arrival |
+| the whole landing down a 4 m/s wind; into a 5 m/s wind | 13 over the ground; under 4 | a tumble; on its feet |
+| a beat from 3 m, from 1.5 m, with the flare still held, after a dive | never touches (lowest 2.5, 1.4, 1.0 and 1.5 m); 35 m up and climbing 2.9 m/s twenty seconds on | half its strength |
+
+The same approach with the same hands at 30, 50, 60, 90 and 144 frames a second, steady or uneven:
+the same landing to within a twentieth of a metre a second. So the three hard arrivals on the Mac
+against the clean one on the box on 12-22 were one script arriving differently, as was concluded
+then, and "matching the hosts" is matching the approach. **For Lekan** (`LEKAN.md`): with the flare
+itself raising the nose by six tenths of what the cambered wing allows, the flare alone would
+arrive at 10.7 m/s, a late flare and a flare after a dive would both land, and the flare with the
+nose right up would still not drop it (all of it in the flare stalled it onto the ground at 5 m/s).
+It is one number (`camber.self`) and it changes one of the six held flights.
+
+### H16: posture and the air's resistance (no page)
+
+`test/arcade/bird/posture.ts`, 9 checks. The Pteranodon's wing swept back by the player (Q, or
+arms at the sides): span 6.0 to 3.6 m, area 2.85 to 1.88 m², induced-drag factor 0.0277 to 0.0508;
+profile 0.05 and body 0.0285 m² the same. **At the same airspeed the drag differs**: at 12 m/s the
+swept wing drags 41 % more (31.6 N against 22.3); the same at 16 m/s (30.5 N); 9 % less at 18,
+16 % less at 20, 22 % less at 24, 25 % less at 28. Flown from one start: swept it settles at 14.7
+m/s sinking 1.69 against 12.0 sinking 1.03; against the bay's 7 m/s breeze the spread wing still
+covers more for the height spent (6.3 m against 5.1 for each metre lost), against a 10 m/s wind
+the swept wing does (3.6 against 3.5). In every case the lift is its weight and no more (259 N):
+no speed is given for a posture, and nothing asks for a crouch. No defect; nothing changed.
+
 ## Remaining visible faults
 
 What a player can see that is not right, or that I could not make right. In rough order of how
