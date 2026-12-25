@@ -188,8 +188,10 @@ with no speed limit and no instruction to slow down, where before the same hands
 then is the default sea's judgement (18's contact model), and it is severe for a racer (the S.6B, every time) and for a
 player who keeps leaning (the second arrival). Two things in it are specific and are passed to 18 with the traces: the
 S.6B goes twice as deep as the M.C.72 at the same sink and speed; and the second arrival is harder than the first
-because the let-down allows 0.4 m/s plus her height over about five seconds, and a crest meets her a metre up. The
-second is 04's own code; it is not changed at the end of this stage (eleven page flights rest on the present figures)
+because the let-down allows 0.4 m/s plus her height over about five seconds, and a crest meets her a metre up (the
+three second arrivals flew the same script on the same clock over the same sea and met the same wave at 119.8 s: one
+experiment repeated, not three; what is established is that the 0.4 m/s is over the water under her, and a crest
+ahead is met at 0.45 to 0.68). The second is 04's own code; it is not changed at the end of this stage (eleven page flights rest on the present figures)
 and is the first thing to do with 18. Whether the aid should hold a player off a touch that would not be survived is
 Lekan's (`LEKAN.md`, 2026-12-25).
 
