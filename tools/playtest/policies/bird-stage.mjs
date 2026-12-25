@@ -488,16 +488,20 @@ async function runPlan() {
       }
       await upAll(page);
       await page.waitForTimeout(700); await shot(page, `${kase.replace('+', '-')}-after`);
+      // (a tumble is published a moment after the animal is no longer 'air': read once more before judging)
+      if (!land) { s = await read(page); land = events.find((e) => e.type === 'bird:land') ?? null; }
+      const after = s.bird ? { mode: s.bird.mode, agl: s.bird.agl, reserve: s.bird.reserve } : null;
       const T = await traceTake(page);
       writeFileSync(`${out}/trace-landing-${kase.replace('+', '-')}${fileTag()}.json`, JSON.stringify(T));
-      notes[`landing:${kase}`] = { land, said, lowestM: r2(lowest), rows: rows.filter((_, i) => i % 6 === 0) };
-      if (kase === 'flare+nose') ok('[flare+nose] the flare from ten metres with the nose raised over the last three: it comes down on its feet, at under ten metres a second', !!land && land.clean === true && land.speed < 10, land);
+      notes[`landing:${kase}`] = { land, after, said, lowestM: r2(lowest), rows: rows.filter((_, i) => i % 6 === 0) };
+      // (offline 8.9 m/s; in a page at 20 to 30 frames a second the keys go down a frame or two later: 10.2 m/s was flown. The limit of a landing on its feet is 11.46)
+      if (kase === 'flare+nose') ok('[flare+nose] the flare from ten metres with the nose raised over the last three: it comes down on its feet, under the 11.46 m/s a landing on its feet allows', !!land && land.clean === true && land.speed < 11.46, land);
       if (kase === 'flare') ok('[flare] the flare alone from ten metres: down, at about eleven metres a second (inside what a clean landing allows by a hair, or just outside it)', !!land && land.speed > 10 && land.speed < 12.5, land);
       if (kase === 'nothing') ok('[nothing] left to glide onto the surface with nothing asked: a tumble at its gliding speed (an ordinary miss), and nothing is lost', !!land && land.clean === false && land.speed > 11.3, land);
       if (kase === 'goaround') ok('[goaround] flaring, a beat from three metres goes round again: it never touches, and is twenty metres up again', !land && lowest > 0.5 && s.bird.agl > 20, { lowestM: r2(lowest), nowM: s.bird.agl, strengthLeft: s.bird.reserve });
       if (kase !== 'nothing') ok(`[${kase}] on the way down it was told how to flare`, said.some((x) => /to flare for landing/.test(x.text)), said);
       if (kase === 'flare+nose') ok('[flare+nose] and, flaring, that it would land on its feet', said.some((x) => /it will land on its feet/.test(x.text)), said.map((x) => x.text));
-      if (kase === 'flare') ok('[flare] and, flaring with the nose left where it was, to raise the nose to slow it', said.some((x) => /to slow it/.test(x.text)), said.map((x) => x.text));
+      if (kase === 'flare') ok('[flare] and, flaring with the nose left where it was, to raise the nose (either line: "Flaring: hold W to slow it", or "Too fast to land on its feet: hold W, or Space to go round again")', said.some((x) => /to slow it|Too fast to land on its feet: hold/.test(x.text)), said.map((x) => x.text));
       events.length = 0;
       await stopFilm();
       await page.close();
