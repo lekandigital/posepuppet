@@ -33,6 +33,10 @@ const SKIM = Math.min(Math.max(Number(process.env.FLY_SKIM ?? 0) || 0, 0), 1);
 // FLY_SLOW=<seconds>: a newcomer who takes this much LONGER to act on "close the throttle" than it takes to read it
 // (2026-12-25, F003: where does a slow first-timer come to rest, when the cue's lead is shortened?)
 const SLOW = Math.max(Number(process.env.FLY_SLOW ?? 0) || 0, 0);
+// FLY_TOUCH=1: (2026-12-25, F005) while a touch-and-go card is running and she has not yet touched, the player keeps her
+// low after lift-off with a small lean forward, so that she touches the water again by the buoy (390 m beyond the
+// resting mark, on the line she takes off along), and then flies on as usual.
+const TOUCH = !!Number(process.env.FLY_TOUCH ?? 0);
 const NAMES = { m33: 'Macchi M.33', s6b: 'Supermarine S.6B', mc72: 'Macchi-Castoldi M.C.72' };
 
 export default {
@@ -41,7 +45,7 @@ export default {
   seconds: 660,
   flags: `assist=${ASSIST}&persona=${PERSONA}${EVENT ? '&flyEvent=' + EVENT : ''}`,
   state: ['fly', 'prompt', 'flyCourse', 'flight'],
-  goal: { plane: PLANE, persona: PERSONA, assist: ASSIST, seed: SEED, skim: SKIM, slow: SLOW, climbTo: PLANE === 'm33' ? 80 : 120, outM: PLANE === 'm33' ? 1500 : 3000, laps: Number(process.env.FLY_LAPS ?? 0) },
+  goal: { plane: PLANE, persona: PERSONA, assist: ASSIST, seed: SEED, skim: SKIM, slow: SLOW, touch: TOUCH, climbTo: PLANE === 'm33' ? 80 : 120, outM: PLANE === 'm33' ? 1500 : 3000, laps: Number(process.env.FLY_LAPS ?? 0) },
   policy: withMirror(function (s, t, mem, goal) {
     const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
     const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -204,11 +208,19 @@ export default {
 
     // ---------------------------------------------------------------- in the air
     if (c.mode === 'air' && (mem.stage === 'runout' || mem.stage === 'taxi' || mem.stage === 'stop')) go('out'); // (bounced back into the air, or opened up by mistake)
+    // (FLY_TOUCH) the touch of a touch-and-go: she is on the water again with the power on, which is what was wanted: on with the run
+    const touchEv = goal.touch && A.flyCourse && A.flyCourse.event && A.flyCourse.event.id === 'touch-and-go' ? A.flyCourse.event : null;
+    if (touchEv && c.mode === 'water' && mem.stage === 'climb' && !touchEv.flewOn) { go('run'); L.touchedAtM = L.touchedAtM ?? Math.round(dHome); return out({ tag: 'touched (touch-and-go)', note: `touched the water ${Math.round(dHome)} m from the float at ${Math.round(c.kmh)} km/h (the card says ${touchEv.number === null || touchEv.number === undefined ? '?' : Math.round(touchEv.number)} m from the buoy): power on, and on` }); }
     if (c.mode === 'water' && mem.stage === 'skim' && L.skim) { L.skim.endedBy = 'on the water (04\'s alighting)'; L.skimRows = mem.skim.rows; }
     if (c.mode === 'water' && (mem.stage === 'climb' || mem.stage === 'out' || mem.stage === 'skim' || mem.stage === 'back' || mem.stage === 'goround' || mem.stage === 'toLine' || mem.stage === 'lap')) {
       // back on the water without meaning to be (a mistake closed the throttle): taxi home from wherever she is
       go('runout'); mem.tWater = t; L.alightKmh = L.alightKmh ?? Math.round(c.kmh); L.alightAtM = L.alightAtM ?? Math.round(dHome); L.unplanned = true;
       return out({ tag: 'on the water (unplanned)', note: `alighted ${Math.round(dHome)} m from the float without meaning to` });
+    }
+    if (mem.stage === 'climb' && touchEv && !touchEv.touched && since < 40) {
+      // keep her low for the buoy: a small lean forward, full power, straight
+      const pw = power(3);
+      return out({ tag: 'holding her low for the buoy', pose: { ...(pw || {}), ...stick(steer(c.chi - mem.chi0, 2), -0.35) } });
     }
     if (mem.stage === 'climb') {
       const need = newcomer ? 28 : goal.climbTo;

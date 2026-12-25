@@ -79,13 +79,17 @@ type Card = EventCard & { better?: 'higher' | 'lower'; done?(): boolean; cue?():
 // from anywhere in half a minute, so a flying event begun through a gate would be put down, unscored, eight seconds
 // after she left the water. The director has one other way to take an event on, made for the humpback: by coming
 // near something (`accept: 'near'`, `target()`), and such an event is never "left" by distance. Here the something is
-// the aircraft herself: aboard her IS the yes, nothing is threaded, and where she flies is her own business. Before
-// she is boarded it is her berth (the director asks at composing time whether the thing is about at all).
+// the aircraft herself, once she is in the air: nothing is threaded, where she flies is her own business, and the
+// event's seconds are seconds of flying (her start, her cast-off and her run are the hand-over's way out, which 02's
+// plan already allows a minute for). While she is aboard and still on the water the thing is kept sixty metres off her
+// bow: further than the 21 m that is a yes, nearer than the 70 m that after a while is a no. Before she is boarded it
+// is her berth (the director asks at composing time whether the thing is about at all).
+const AHEAD_M = 60;
 const nearHer = (body: string): { accept: 'near'; target(): { x: number; z: number } | null } => ({
   accept: 'near',
   target() {
     const c = plane();
-    if (c && c.id === body) return { x: c.s.x, z: c.s.z };
+    if (c && c.id === body) return c.s.mode === 'air' ? { x: c.s.x, z: c.s.z } : { x: c.s.x + Math.sin(c.s.chi) * AHEAD_M, z: c.s.z + Math.cos(c.s.chi) * AHEAD_M };
     const b = (H.arcade?.fleet.crafts as unknown as { id: string; berth?: { x: number; z: number } }[] | undefined)?.find((x) => x.id === body)?.berth;
     return b ? { x: b.x, z: b.z } : null;
   },
