@@ -39,6 +39,14 @@
 //                            pressed, all in Astra's own frame; only then does the policy's body play. Without it a
 //                            run goes straight to the water, as every lab run does. What was pressed is kept in
 //                            window.__TW_TODAY and in the run's record (`final.soundToday`).
+//   SOUND_VIEW=<view>:<after>:<hold>   (2026-12-25, afternoon) the view key pressed for the player during a flight, as a
+//                            player presses it: once the aircraft in hand has been more than 30 m up for <after>
+//                            seconds (8), V is pressed until the craft's own state says <view> (`cockpit` or
+//                            `close`), the view is left alone for <hold> seconds (12), and V is pressed until it says
+//                            `chase` again. Real key presses; the body goes on flying. Nothing else is touched. What
+//                            was pressed, and what the craft said its view was, is in the run's record
+//                            (`final.soundView`). For a capture of the cockpit mix IN THE GAME that is long enough
+//                            to measure (18's own look flight stays 0.8 s in it).
 import base from './tidewater.mjs';
 
 // (exported: sound-capture-preload.mjs puts the same meter and recorder into a page another owner's script opens)
@@ -201,6 +209,40 @@ const during = (process.env.SOUND_DURING || '').split(',').map((x) => x.trim()).
 const block = process.env.SOUND_BLOCK || '';
 const today = (process.env.SOUND_TODAY || '').toLowerCase();
 const LENGTHS = { dip: 'Dip', swim: 'Swim', voyage: 'Voyage' };
+const viewSpec = process.env.SOUND_VIEW || '';
+// (not awaited: it watches the flight from Node while the policy's body flies, and can fail without touching the run)
+const watchView = (page, spec) => {
+  const [want = 'cockpit', afterS = '8', holdS = '12'] = spec.split(':');
+  const V = { asked: spec, want, pressed: [], inView: null, heldFromS: null, heldToS: null, backTo: null, failed: null, done: false };
+  const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+  const read = () => page.evaluate(() => { const a = window.__ARCADE && window.__ARCADE.state(['craft', 'mode']); const c = a && a.mode === 'arcade' ? a.craft : null; return c ? { id: c.id, mode: c.mode, height: c.height, view: c.view, t: Math.round(performance.now()) / 1000 } : null; }).catch(() => null);
+  const keep = () => page.evaluate((v) => { window.__TW_VIEW = v; }, V).catch(() => {});
+  const pressTo = async (view) => {
+    for (const key of ['KeyV', 'KeyC']) {          // V is the flight layer's key for it; C is the Sortie's own where that layer is off
+      for (let i = 0; i < 3; i++) {
+        const c = await read(); if (!c) return null; if (c.view === view) return c;
+        await page.keyboard.press(key); V.pressed.push({ key, atS: c.t, from: c.view }); await nap(450);
+      }
+      const c = await read(); if (!c || c.view === view) return c;
+    }
+    return read();
+  };
+  (async () => {
+    try {
+      let up = null;
+      for (;;) {
+        const c = await read();
+        if (c && c.mode === 'air' && c.height > 30) { up = up ?? Date.now(); if (Date.now() - up > Number(afterS) * 1000) break; } else up = null;
+        await nap(300);
+      }
+      const c1 = await pressTo(want); V.inView = c1 ? c1.view : null; V.heldFromS = c1 ? c1.t : null; await keep();
+      await nap(Number(holdS) * 1000);
+      const c2 = await read(); V.heldToS = c2 ? c2.t : null; V.viewAtTheEndOfTheHold = c2 ? c2.view : null;
+      const c3 = await pressTo('chase'); V.backTo = c3 ? c3.view : null;
+    } catch (e) { V.failed = String(e); }
+    V.done = true; await keep();
+  })();
+};
 if (today && !LENGTHS[today]) throw new Error(`SOUND_TODAY=${today}: dip, swim or voyage`);
 
 export default {
@@ -213,6 +255,7 @@ export default {
     if (block) await page.route(block, (r) => r.abort());
     await page.evaluate(METER, recordTo);
     if (set || during.length) await page.evaluate(HOOK, { set, during });
+    if (viewSpec) watchView(page, viewSpec);
     if (!today) { await base.begin.call(this, page); return; }
     // a player's start: Astra's Today, the length chosen, the launch button pressed (real presses in Astra's frame;
     // the first of them is the first press of the visit and wakes the sound, as it does for a person)
@@ -238,5 +281,5 @@ export default {
   },
   // the hook's marks and the recorder's count go into the run's record with what the lab's adapter reads at the end
   // (play.mjs keeps it as `final`)
-  finalSrc: `() => { const f = (${base.finalSrc})() || {}; f.soundHook = window.__TW_HOOK ? { set: window.__TW_HOOK.set, failed: window.__TW_HOOK.failed, marks: window.__TW_HOOK.marks } : null; f.soundRecorder = window.__TW_SUM ? { pieces: window.__TW_SUM.recorded, failed: window.__TW_SUM.recordFailed } : null; f.soundToday = window.__TW_TODAY ?? null; return f; }`,
+  finalSrc: `() => { const f = (${base.finalSrc})() || {}; f.soundHook = window.__TW_HOOK ? { set: window.__TW_HOOK.set, failed: window.__TW_HOOK.failed, marks: window.__TW_HOOK.marks } : null; f.soundRecorder = window.__TW_SUM ? { pieces: window.__TW_SUM.recorded, failed: window.__TW_SUM.recordFailed } : null; f.soundToday = window.__TW_TODAY ?? null; f.soundView = window.__TW_VIEW ?? null; return f; }`,
 };
