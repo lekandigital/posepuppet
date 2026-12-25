@@ -19,7 +19,10 @@ const flags = process.argv[4] ?? '';
 const SHORT = process.env.FLY_LOOK === 'short';
 const ALL = ['m33', 's6b', 'mc72'], SEC2 = SHORT ? ['m33'] : ALL, SEC3 = SHORT ? ['s6b'] : ALL, SEC5 = SHORT ? ['mc72'] : ALL;
 mkdirSync(out, { recursive: true });
-const { browser, context } = await launch({ label: 'look (04 stills)' });
+// (FLY_SLOT_HELD: this script is one of several run one after another under ONE play slot that their caller holds,
+// `node tools/arcade/lib/locks.mjs run -- <the caller>`: it then takes no second slot. Only one browser of the caller's is
+// ever up at a time. Without it, it takes a slot of its own like every game run.)
+const { browser, context } = await launch({ label: 'look (04 stills)', slot: process.env.FLY_SLOT_HELD ? 'none' : 'play' });
 // (with the frame mirror, a still waits for a frame asked for after this moment: see fly-mirror.mjs)
 let worstLag = 0;
 const shot = async (page, name) => { const lag = await page.evaluate(mirrorFresh); worstLag = Math.max(worstLag, lag); await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 86 }); console.log('  ', name, lag > 250 ? `(the picture was ${lag} ms late)` : ''); };
