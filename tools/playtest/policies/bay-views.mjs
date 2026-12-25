@@ -9,6 +9,7 @@
 //        [--settle=36]                                 frames stepped before a still (1/60 s each)
 //        [--viewport=1280x720]
 //        [--hud]                                       leave the interface in the pictures (default: taken off)
+//        [--passes='name|sets|mood|flags|viewport;…']  several passes in one browser and one play slot, each in <out>/<name>/
 //
 // Sets (each is a question; the cameras are computed in the page from bayMap, the terrain and the
 // scenery's own records, never from a table of one world's coordinates):
@@ -38,26 +39,40 @@ import { launch } from '../lib/browser.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const a = argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
-const out = opt('out');
-if (!out) { console.error('usage: bay-views.mjs --out=<new folder> [--url=…] [--set=…] [--mood=…] [--flags=…] [--settle=36] [--viewport=1280x720]'); process.exit(2); }
-if (existsSync(resolve(out, 'views.json'))) { console.error(`bay-views: ${out} already holds a set: a set never writes over another (give a new folder)`); process.exit(3); }
+const outRoot = opt('out');
+if (!outRoot) { console.error('usage: bay-views.mjs --out=<new folder> [--url=…] [--set=…] [--mood=…] [--flags=…] [--settle=36] [--viewport=1280x720] [--passes=…]'); process.exit(2); }
+if (existsSync(resolve(outRoot, 'views.json'))) { console.error(`bay-views: ${outRoot} already holds a set: a set never writes over another (give a new folder)`); process.exit(3); }
 const base = opt('url', process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5208');
-const sets = opt('set', 'all').split(',');
-const has = (s) => sets.includes('all') || sets.includes(s);
-const mood = opt('mood', '');
 const settle = Number(opt('settle', '36'));
-const [vw, vh] = opt('viewport', '1280x720').split('x').map(Number);
-mkdirSync(resolve(out), { recursive: true });
+// one pass (the options above), or several in one browser and one play slot: --passes='name|sets|mood|flags|viewport;…'
+// (each pass is a page of its own and a folder of its own under --out; a slot on a shared machine is waited for once)
+const passes = opt('passes')
+  ? opt('passes').split(';').filter(Boolean).map((p) => { const [name, set, mood, flags, viewport] = p.split('|'); return { name, sets: (set || 'all').split(','), mood: mood || '', flags: flags || '', viewport: viewport || opt('viewport', '1280x720') }; })
+  : [{ name: '', sets: opt('set', 'all').split(','), mood: opt('mood', ''), flags: opt('flags', ''), viewport: opt('viewport', '1280x720') }];
 let mirror = null;
 try { mirror = await import(resolve(HERE, '..', 'lib', 'mirror.mjs')); } catch { mirror = null; }
 const mirrored = !!(mirror && mirror.mirrorWanted && mirror.mirrorWanted());
-const record = { url: '', mood: mood || null, settle, viewport: [vw, vh], mirrored, sets, about: null, shots: [], counts: {}, errors: [], started: new Date().toISOString() };
-const { browser, context } = await launch({ viewport: { width: vw, height: vh }, label: `bay-views ${out.split('/').pop()}` });
-let code = 0;
-try {
-  const url = `${base}/?noAudio&noCamera&noSave&bench${mood ? `&bayMood=${mood}` : ''}${opt('flags') ? '&' + opt('flags') : ''}`;
+const [vw0, vh0] = passes[0].viewport.split('x').map(Number);
+const { browser, context } = await launch({ viewport: { width: vw0, height: vh0 }, label: `bay-views ${outRoot.split('/').pop()}` });
+let worst = 0;
+for (const ps of passes) { const c = await runPass(ps); if (c > worst) worst = c; }
+await browser.close().catch(() => {});
+process.exit(worst);
+
+async function runPass(ps) {
+  const out = ps.name ? resolve(outRoot, ps.name) : resolve(outRoot);
+  if (existsSync(resolve(out, 'views.json'))) { console.error(`bay-views: ${out} already holds a set: not written over`); return 3; }
+  const sets = ps.sets, mood = ps.mood, flags = ps.flags;
+  const has = (s) => sets.includes('all') || sets.includes(s);
+  const [vw, vh] = ps.viewport.split('x').map(Number);
+  mkdirSync(out, { recursive: true });
+  const record = { pass: ps.name || null, url: '', mood: mood || null, settle, viewport: [vw, vh], mirrored, sets, about: null, shots: [], counts: {}, errors: [], started: new Date().toISOString() };
+  let code = 0, page = null;
+  try {
+  const url = `${base}/?noAudio&noCamera&noSave&bench${mood ? `&bayMood=${mood}` : ''}${flags ? '&' + flags : ''}`;
   record.url = url;
-  const page = await context.newPage();
+  page = await context.newPage();
+  await page.setViewportSize({ width: vw, height: vh });
   page.on('pageerror', (e) => record.errors.push(String(e).slice(0, 300)));
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 180000 });
   await page.waitForFunction('!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui)', null, { timeout: 20 * 60 * 1000, polling: 500 });
@@ -452,8 +467,9 @@ try {
 } finally {
   record.ended = new Date().toISOString();
   writeFileSync(resolve(out, 'views.json'), JSON.stringify(record, null, 1));
-  await browser.close().catch(() => {});
+  if (page) await page.close().catch(() => {});
 }
 if (record.errors.length) console.log('[bay-views] errors:', record.errors.slice(0, 5));
-console.log(`[bay-views] ${record.shots.length} pictures in ${resolve(out)}`);
-process.exit(code);
+console.log(`[bay-views] ${record.shots.length} pictures in ${out}`);
+return code;
+}

@@ -3,7 +3,10 @@
 // plants the vegetation scattered, where 05's butterfly lives and what it can settle on (in a build
 // that has 05), the bay layer's map, the scenery's own account. For laying things out against the
 // real page and for comparing two builds' facts. One page, one play slot, no camera, no save.
-//   node tools/playtest/policies/bay-dump.mjs --out=<file.json> [--url=…] [--flags=<url query>] [--plantsNear=<x>,<z>,<metres>] [--wait=<seconds>]
+//   node tools/playtest/policies/bay-dump.mjs --out=<file.json> [--url=…] [--flags=<url query>] [--plantsNear=<x>,<z>,<metres>] [--wait=<seconds>] [--toggle=<category>]
+// --toggle: after the account is taken, the category is switched off as the Play tab switches it (additions.setCategory), the
+//   game runs four seconds, and what the butterfly can settle on and what shelters it are read; then on again, and read again
+//   (K045: 05 looks again every couple of seconds; a build without 05 has no butterfly and says so).
 // --plantsNear: every plant of every kind the vegetation scattered within that distance of a point (what keeps the wind off there).
 // --wait: let the game run that long before it is asked (the terns' plunges, the boat's model, the frigatebirds are things of the first minute).
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
@@ -61,6 +64,30 @@ try {
       plantsNear: near.length === 3 && near.every(Number.isFinite) ? Object.fromEntries(Object.entries(rec).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.filter((p) => p && Math.hypot(p.x - near[0], p.z - near[1]) <= near[2]).map((p) => ({ x: r3(p.x), y: r3(p.y), z: r3(p.z), s: typeof p.s === 'number' ? r3(p.s) : p.s, bay: !!p.bay }))])) : null,
     };
   }, near);
+  const toggle = opt('toggle', '');
+  if (toggle) {
+    const read = () => page.evaluate((id) => {
+      const a = window.__app;
+      const fly = ((a.arcadeWorld && a.arcadeWorld.crafts) || []).find((c) => c && c.id === 'butterfly');
+      const f = a.additions && typeof a.additions.flowers === 'function' ? a.additions.flowers() : null;
+      const st = a.additions && a.additions.stats ? a.additions.stats().categories[id] : null;
+      const r3 = (v) => Math.round(v * 1000) / 1000;
+      return {
+        category: st ? { on: st.enabled, instances: st.instances, drawCalls: st.drawCalls } : null,
+        flowersSaid: f ? { heliconias: f.heliconias.length, strelitzias: f.strelitzias.length } : null,
+        perches: fly && fly.perches ? fly.perches.all.length : null,
+        // what keeps the wind off the monarch: the plants its own model of the air holds (05's Plants)
+        shelter: fly && fly.plants && fly.plants.grid ? [...fly.plants.grid.values()].reduce((n, l) => n + l.length, 0) : null,
+        home: fly && fly.home ? { x: r3(fly.home.x), y: r3(fly.home.y), z: r3(fly.home.z), psi: r3(fly.home.psi), on: fly.home.on } : null,
+      };
+    }, toggle);
+    const set = (on) => page.evaluate(([id, on]) => { window.__app.additions.setCategory(id, on); }, [toggle, on]);
+    const t = { category: toggle, before: await read() };
+    await set(false); await page.waitForTimeout(4000); t.off = await read();
+    await set(true); await page.waitForTimeout(4000); t.onAgain = await read();
+    data.toggle = t;
+    console.log(`[bay-dump] ${toggle}: perches ${t.before.perches} -> off ${t.off.perches} -> on again ${t.onAgain.perches}; shelter ${t.before.shelter} -> ${t.off.shelter} -> ${t.onAgain.shelter}`);
+  }
   data.errors = errors;
   data.warnings = warnings;
   writeFileSync(resolve(out), JSON.stringify(data, null, 1));
