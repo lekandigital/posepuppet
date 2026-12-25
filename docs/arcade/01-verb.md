@@ -413,11 +413,22 @@ the passages as the timed form), or the event should become the design's timed c
 
 ### 0.8 A result for every listed ID
 
-| ID | Result | Revision | Route | Evidence |
+The definitions themselves are byte for byte what they were at the audited snapshot `cd3e34e7`:
+`verb/tuning.ts`, `verb/core.ts`, `verb/calibration.ts`, `dolphin/sim.ts`, `input/swimControls.ts`,
+`events/verb/cards.ts` and `tools/playtest/tests/golden-signals.json` have no difference from it
+(`git diff cd3e34e7 HEAD`). What changed in the game today is `verb/module.ts` (the hold, the
+trial's call-off and its guard beside a craft: all off or inert by default), one line of
+`play/breach.module.ts`, additions to `cameraRig.ts`, and the two new files of the ending beat.
+
+| ID | Result | Revision played | Route | Evidence, and its kind |
 |---|---|---|---|---|
-| K010 | *(queued on the box when this was written, 2026-12-25 13:05 EST: see `COORDINATION/STATUS/01-verb.md` for whether it has been played since)* | | | |
-| K014 | Reconciled in words (0.7); the shipped event kept; nothing added; one decision with Lekan | `bc865e0a` | source | source; the sprint run by the real director in the recorded outing (175 m, 200 m) |
-| K006, K007, K008, K011, K013 | Held in Node in the trial of candidate A in both worlds (the verb's 355 checks, among them the offline play of every persona); in the page: *(queued on the box when this was written, 2026-12-25 13:05 EST: see `COORDINATION/STATUS/01-verb.md` for whether it has been played since)* | `7818205f` | | |
+| K010 (verify) | **Verified; no defect of the game found.** The keyboard's breach, the waterline shot and the view's recovery: played and recorded. The aerial spin and the swell bonus: played by a body, in figures; no picture of the spin (that film shows no bay). Low motion: the shot has no second form and never had (0.6). The splash: in the frames, small; a person says whether it reads. Two faults found were my scripts' (the turns read at the top of a leap; a recorder that does not show the bay under Astra) | `7818205f` = candidate A `65368d37` + 01 `bc865e0a` | The default game, the Moanara Isles. Keyboard: Astra's interface, Today's Swim button, Space and C. Body: the lab's reference body through the real body-input chain, `trial=skip&assist=standard` | Synthetic: `verb-7818205f-keys-hold-01/keys-moanara` (9 of 9; three sheets and a clip, looked at); `verb-7818205f-air-moanara-01` (the script's verdict FAIL by its own fault; the figures from `run.json` and the per-frame record). Source and Node for low motion. Not played: the original island (the verb's air does not read the world); a person |
+| K014 (partial) | Reconciled in words (0.7): the distance sprint is the shipped event and is kept; the timed, named, ghosted form exists as 02's passages; the two units are on separate records; nothing was added, because nothing authorizes it. One decision with Lekan | `bc865e0a` | source; the sprint under the real director in a recorded outing | Source. Synthetic: `verb-71eb5bfd-outing-stack-moanara-01` (175 m and 200 m in two sprints by keys, which cannot skip) |
+| K006 (keep): rhythmic kicks, three surge tiers, decay, speed differences | Intact. Definitions unchanged. In the page today: the second tier reached by tapping Space (the keyboard run), the third by a body kicking at 1.2 a second before each of six leaps (the body run) | `7818205f` | as K010 | Source (no difference from `cd3e34e7`). Node: the verb's 355 checks in the trial of candidate A in both worlds, 548 on the branch at the tip on the box. Synthetic in the page: the two K010 runs. One leap at each tier by `verb-probe`: *(waiting for a play slot when this was written, 2026-12-25 16:05 EST: `verb-7818205f-pack-01`; its record, when it exists, is `01-verb/.local/box/verb-7818205f-pack-01/` with a `pack.json` that says what each policy's verdict was)* |
+| K007 (keep): coil on a squat, breach by standing quickly, a shallow squat viable | Intact. In the page today: six leaps by a squat of 1.7 s and a stand (coil 1, power 0.95 to 1.01, top tier, 4.4 to 5.4 m); at the keyboard C held and let go (out of the water 0.9 s after) | `7818205f` | as K010 | Source; Node (as K006, with the offline play of every persona, the lazy one among them); synthetic in the page: the two K010 runs. `verb-probe` and the newcomer's `verb-first-breach`: *(waiting for a play slot when this was written, 2026-12-25 16:05 EST: `verb-7818205f-pack-01`; its record, when it exists, is `01-verb/.local/box/verb-7818205f-pack-01/` with a `pack.json` that says what each policy's verdict was)* |
+| K008 (keep): clean and flat landings told apart, chained leaps, low porpoising faster than cruise | Intact as far as played: nine leaps today, all judged clean, one shown as "chain 2". A flat landing, a chain of three and a run of skips were not played today before this was written | `7818205f` | as K010 | Source; Node; synthetic: the two K010 runs. `verb-flat`, `verb-chaser`, `verb-skip`: *(waiting for a play slot when this was written, 2026-12-25 16:05 EST: `verb-7818205f-pack-01`; its record, when it exists, is `01-verb/.local/box/verb-7818205f-pack-01/` with a `pack.json` that says what each policy's verdict was)* |
+| K011 (keep): full body, waist-up and seated play, separate calibration, a sea trial, three assists | Intact as far as played: the full-body framing under the standard assist (the body run); a sea trial begun and called off in the page in both worlds (0.5). Waist-up or seated play and the other two assists were not played today before this was written | `7818205f` | as K010; the trial in both worlds | Source; Node (`calibration.ts`, `hold.ts`, the personas); synthetic: `verb-7818205f-keys-hold-01/hold-moanara`, `hold-legacy`. `verb-seated`, and the Full assist in `verb-first-breach`: *(waiting for a play slot when this was written, 2026-12-25 16:05 EST: `verb-7818205f-pack-01`; its record, when it exists, is `01-verb/.local/box/verb-7818205f-pack-01/` with a `pack.json` that says what each policy's verdict was)* |
+| K013 (keep): Breach line, Deep hold and Porpoise sprint through the real director | Deep hold and Porpoise sprint: offered, accepted and ended by the real director in a whole outing by keys (8.6 s; 175 m, 200 m). Breach line under the director: *(playing on the box when this was written, 2026-12-25 16:05 EST: the original island's outing with `events=breach-line,porpoise-sprint`, `01-verb/.local/box/verb-b56b6afa-outings-01/outing-moorings-legacy/`)* | `71eb5bfd` = A + 02 `ad7a6fc1` + 07 `59b3ad1b` + 01 `3407addc` (the verb's events are unchanged since) | The default game, Moanara; Today's Swim button; `?events=porpoise-sprint,deep-hold` | Synthetic: `verb-71eb5bfd-outing-stack-moanara-01` (8 of 8). Source: `events/verb/cards.ts` unchanged |
 
 ### 0.9 The golden tapes and the digests
 
@@ -430,7 +441,7 @@ the passages as the timed form), or the event should become the design's timed c
   the tip, 18 of 18 streams byte for byte (the five landmark tapes are on the Mac only). The default simulation's replay digest
   (held in `test/arcade/verb/sim.ts`) is the Keel tag's. The chase camera's digest (0.2) is the one
   made on `cd3e34e7`.
-- The replay digest as the PAGE computes it (the host's own `runScript`: a fresh simulation over the world's real sea bed) is the same before and after a hold, a called-off trial and an outing's start in each world: `73500578` in the Moanara Isles, `a30492c1` on the original island (trial of candidate A with this branch). The same script on candidate A's own page, for comparison: *(queued on the box when this was written, 2026-12-25 13:05 EST: see `COORDINATION/STATUS/01-verb.md` for whether it has been played since)*
+- The replay digest as the PAGE computes it (the host's own `runScript`: a fresh simulation over the world's real sea bed) is the same before and after a hold, a called-off trial and an outing's start in each world: `73500578` in the Moanara Isles, `a30492c1` on the original island (trial of candidate A with this branch). The hold's replay on the final code read the same two digests (`verb-7818205f-keys-hold-01`). Between candidate A and that trial `dolphin/sim.ts`, `dolphin/dolphinPlayer.ts`, `DolphinApp.js`, the world's data and `input/` have no difference (`git diff 65368d37 7818205f`), so the page's digest cannot differ by anything of this branch. The same script on candidate A's own page, to see it: *(waiting for a play slot when this was written, 2026-12-25 16:05 EST: `verb-A65368d37-digest-both-01`; its record, when it exists, is `01-verb/.local/box/verb-A65368d37-digest-both-01/`)*
 
 ### 0.10 Thresholds that are uncertain, for prompt 11
 
@@ -443,14 +454,33 @@ Every one of these is a number nobody has judged with a body in front of a camer
 | `ENDING_CAM.EYE_ABOVE` 2.0, `DIST` 6.8, `AIM_ABOVE` 1.2 | `cameraRig.ts` | The framing: looked at in stills at twelve places a world, by me only |
 | `ENDING_CAM.MAX_TURN` 1.3 rad | `cameraRig.ts` | Past it the view is not faced at all. Between about 0.6 and 1.3 the turn is a long sweep |
 | `ENDING_CAM.RISE_S` 1.8 (2.7 with less motion) | `cameraRig.ts` | Comfort. Nobody with a sensitivity to camera motion has seen it |
-| `VERB.SWELL_BONUS` 0.05, `SWELL_RISE_MPS` 0.45 | `verb/tuning.ts` | Whether anyone can tell a twentieth of the speed. *(queued on the box when this was written, 2026-12-25 13:05 EST: see `COORDINATION/STATUS/01-verb.md` for whether it has been played since)* |
+| `VERB.SWELL_BONUS` 0.05, `SWELL_RISE_MPS` 0.45 | `verb/tuning.ts` | Whether anyone can tell a twentieth of the speed. In six top-tier leaps by a body the bonus was 0, 0, 5.0, 0, 0 and 0.79 %: one leap in six caught a rising sea; the full bonus was 9.32 m/s and 5.42 m where the leap before left at 8.95 m/s and reached 4.92 m. A number for 11 to make felt or take out |
 | `VERB.SPIN_LEAN` 0.6 | `verb/tuning.ts` | A synthetic body's lean of 22 degrees turns the dolphin; whether a person's lean in the air reaches 0.6 of their own range, and whether they mean it when it does, is not known |
 | `VERB_SIM.LAUNCH_RISE_S` 0.85, the cue and coil times, every detector threshold in `defaultLegs()` | as section 5 | As section 6 said on 2026-12-09: tuned on a synthetic body. Nothing new is known |
 | `EVENTS.SPRINT_MARKS`, `SPRINT_BAND` | `events/verb/cards.ts` | The sprint's marks are metres a second for a body that can skip; a keyboard cannot skip at all (K014, 0.7) |
 
 ### 0.11 What failed, was skipped or could not be made
 
-- *(queued on the box when this was written, 2026-12-25 13:05 EST: see `COORDINATION/STATUS/01-verb.md` for whether it has been played since)*
+- **Failed, by the script and not the game:** `verb-7818205f-air-moanara-01` (verdict FAIL: the
+  script read a leap's turns at the top; the run's own record shows one whole turn and a count of
+  one at each spun leap's entry: 0.6). `verb-b56b6afa-outings-01` / `outing-meadow-moanara` (verdict
+  FAIL: the script gave up at its nine-minute limit with 78 s left on the outing's clock: 0.4).
+  Earlier in the day: one check of `hold` in the two armed runs of `edf212be` (0.3). Each script is
+  corrected on the branch.
+- **No picture:** the aerial spin (the body run's film is Astra's interface over a black bay:
+  `play.mjs --capture` on the box does not give Astra's surface the frame mirror).
+- **Not played:** a person; Safari; a body under a menu (the hold was played by keyboard; a body's
+  signals behind a menu are held in Node only); the sea trial beside a craft; Escape during the
+  results' wait; an ending at an under-water view in a whole outing (the meadow: given up by the
+  script); 09's `lab-pause` and `lab-frame today` against the hold; a real key held as the first
+  key of a visit (0.5).
+- **Refused or skipped by a limit:** nothing was refused. The whole stage was stopped at 13:29 EST
+  when the Mac's disk fell under 3 GiB free; the runs of this lane that had not started then were
+  played, or queued again, from 15:23.
+- **Made on the box, by the orchestrating session's `box-trial.sh`, from 15:33:** two trials
+  (`01-verb-trial-tip-20261225`; `01-verb-trial-A-02-07-08-19-01tip-20261225` at `47ddbbdf`).
+  `tools/arcade/check.sh` passes in both (548 arcade checks at the tip; 4,424 in 129 files in the
+  default world with candidate A and the newest tips of 07, 08, 19 and 02).
 
 ## 1. What was built, and where
 
