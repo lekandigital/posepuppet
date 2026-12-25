@@ -38,8 +38,15 @@ const INBOUND = Math.PI;
 export const TOW = { beyond: 250, wait: 4, hold: 0.9 };
 /** how near the berth counts as home for stepping off (the fleet's rule uses the same number) */
 export const HOME_RADIUS = 34;
-/** how early the cue to close the throttle comes: the seconds a body takes to read it, dip and stay down */
-export const CLOSE_LEAD_S = 3;
+/** how early the cue to close the throttle comes: the seconds a body takes to read it, dip and stay down.
+ *  It was 3 until 2026-12-25. Measured then in whole newcomer sorties (the synthetic body through the tracker chain, the
+ *  rigid aircraft, Arcade): the lever is shut 1.9 s after the cue first shows, and with a lead of 3 s she came to rest
+ *  250 m (M.33), 354 m (S.6B) and 468 m (M.C.72) short of the mark and taxied 88, 117 and 135 s; a newcomer two seconds
+ *  slower still stopped 142 to 269 m short. At 1.5: 169, 205 and 317 m and 72, 84 and 102 s; the slower one 54, 9 and
+ *  111 m short; nobody overran (docs/arcade/04-seaplanes.md, "The cue to close the throttle"). What is left for the
+ *  racers is the prediction's, not the lead's: the cue asks 04's point mass where she would stop, and the rigid
+ *  aircraft a body now flies stops 55 to 250 m shorter */
+export const CLOSE_LEAD_S = 1.5;
 export const VIEWS = ['chase', 'close', 'cockpit'] as const;
 
 export interface SortieInput {
@@ -99,7 +106,9 @@ export class Sortie {
   height = 0;
   /** the sea or the ground under her, whichever is higher: what `height` is measured from */
   surface = 0;
-  readonly cue = { t: 0, stopM: 0, touchM: 0, toStop: 0, room: 0, inbound: false, away: false, close: false, over: false };
+  readonly cue = { t: 0, stopM: 0, touchM: 0, toStop: 0, room: 0, inbound: false, away: false, close: false, over: false, wide: false };
+  /** how early the cue to close the throttle comes, s (CLOSE_LEAD_S; a field so that a probe can fly other leads) */
+  closeLeadS = CLOSE_LEAD_S;
   /** how fast the propeller is turning, 0..1 of its full speed. ONE number: the drawn propeller, the read-out, telemetry
    *  (and so the sound) all take it, so that what is seen and what is heard cannot disagree. It follows the engine's
    *  power with the lag of a heavy airscrew (quicker to pick up than to run down). */
@@ -324,7 +333,7 @@ export class Sortie {
   private cues(dt: number, surface: number): void {
     const s = this.s, C = this.cue;
     C.t -= dt;
-    if (s.mode !== 'air') { C.close = C.over = C.away = false; C.inbound = false; C.stopM = C.touchM = 0; return; }
+    if (s.mode !== 'air') { C.close = C.over = C.away = C.wide = false; C.inbound = false; C.stopM = C.touchM = 0; return; }
     if (C.t > 0) return;
     C.t = 0.5;
     const p = predictAlight(this.a, s, this.assist, this.env, surface);
@@ -342,10 +351,15 @@ export class Sortie {
     // The moment to close the throttle. A body takes about three seconds to read a prompt, dip and
     // stay down, and she covers `lead` metres meanwhile, so the cue comes that much early: a pilot
     // who is quick stops a little short (a longer taxi), one who is slow stops by the mark.
-    const lead = s.v * CLOSE_LEAD_S;
+    const lead = s.v * this.closeLeadS;
     C.close = C.inbound && p.ok && p.stopM + lead >= C.toStop - 100 && p.stopM <= C.toStop + 120;
     // she would run on past the mark by most of the taxi-in: toward the float and the beach
     C.over = C.inbound && p.stopM > C.toStop + 200;
+    // Coming at the mark from the side: headed for it, near enough that the cue to close would be due, and not on the
+    // line up the bay. Until 2026-12-25 nothing was said then: a newcomer who steers by the mark alone and arrives from
+    // the east or the west (a racer's turn is two or three kilometres wide) was given no cue at all, flew over the mark
+    // and on into the island (a whole M.C.72 sortie in Node that day). She is told to go out to sea and come in again
+    C.wide = !C.inbound && !this.racing && bearing < 0.6 && C.toStop > 150 && C.toStop < p.stopM + lead + 500 && Math.cos(s.chi - INBOUND) <= 0.6;
   }
 
   // A long way from the float, stopped, throttle closed: raising both arms (or Enter) sends the
@@ -499,6 +513,7 @@ export class Sortie {
       return null;
     }
     if (C.close) return { key: body ? '↓' : 'Q', text: body ? 'Dip and stay down to close the throttle: she will glide in from here' : 'Close the throttle now (hold Q): she will glide in from here' };
+    if (C.wide) return { key: '↔', text: body ? 'Not lined up to alight: lean to turn out to sea, then come back in toward the float' : 'Not lined up to alight: turn out to sea, then come back in toward the float' };
     // off the water and clear of it at full power, not racing: cruise power is quieter, turns in half the room and comes down sooner
     if (P.notch === 3 && !this.cruised && !this.racing && this.airT > 8 && this.height > 28) return { key: body ? '↓' : 'Q', text: body ? 'Dip your knees once for cruise power: she turns in half the room' : 'Ease the throttle to about a third (Q) for cruise: she turns in half the room' };
     if (C.over && this.height < 60) return { key: '…', text: 'Too close to alight this time: fly on and come round again' };
@@ -536,7 +551,7 @@ export class Sortie {
       load: this.load(), planing: this.planing(), spray: this.sprayAmount(), waterDrag: s.mode === 'water' ? clamp(s.waterDrag / this.a.thrustStatic, 0, 1) : 0, air: this.air(),
       stallKmh: this.A.stall * 3.6, wreck: this.wreck > 0, stats: this.stats, g: s.loadFactor, assist: this.assist, view: VIEWS[this.view], stalled: s.stalled,
       // where she would stop if the throttle were closed now (in the air), how far the resting place is, how much room she needs to turn back, and what the cue says
-      stopM: Math.round(C.stopM), touchM: Math.round(C.touchM), toStop: Math.round(C.toStop), room: Math.round(C.room), cue: C.close ? 'close' : C.over ? 'over' : C.away ? 'back' : '',
+      stopM: Math.round(C.stopM), touchM: Math.round(C.touchM), toStop: Math.round(C.toStop), room: Math.round(C.room), cue: C.close ? 'close' : C.over ? 'over' : C.away ? 'back' : C.wide ? 'wide' : '',
     };
   }
 

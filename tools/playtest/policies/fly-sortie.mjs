@@ -30,6 +30,9 @@ const SEED = Number(process.env.FLY_SEED ?? 1);
 // FLY_EVENT=scenic-return|touch-and-go|pylon-lap: begin that event card on boarding (?flyEvent), and report its number
 const EVENT = process.env.FLY_EVENT ?? '';
 const SKIM = Math.min(Math.max(Number(process.env.FLY_SKIM ?? 0) || 0, 0), 1);
+// FLY_SLOW=<seconds>: a newcomer who takes this much LONGER to act on "close the throttle" than it takes to read it
+// (2026-12-25, F003: where does a slow first-timer come to rest, when the cue's lead is shortened?)
+const SLOW = Math.max(Number(process.env.FLY_SLOW ?? 0) || 0, 0);
 const NAMES = { m33: 'Macchi M.33', s6b: 'Supermarine S.6B', mc72: 'Macchi-Castoldi M.C.72' };
 
 export default {
@@ -38,7 +41,7 @@ export default {
   seconds: 660,
   flags: `assist=${ASSIST}&persona=${PERSONA}${EVENT ? '&flyEvent=' + EVENT : ''}`,
   state: ['fly', 'prompt', 'flyCourse', 'flight'],
-  goal: { plane: PLANE, persona: PERSONA, assist: ASSIST, seed: SEED, skim: SKIM, climbTo: PLANE === 'm33' ? 80 : 120, outM: PLANE === 'm33' ? 1500 : 3000, laps: Number(process.env.FLY_LAPS ?? 0) },
+  goal: { plane: PLANE, persona: PERSONA, assist: ASSIST, seed: SEED, skim: SKIM, slow: SLOW, climbTo: PLANE === 'm33' ? 80 : 120, outM: PLANE === 'm33' ? 1500 : 3000, laps: Number(process.env.FLY_LAPS ?? 0) },
   policy: withMirror(function (s, t, mem, goal) {
     const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
     const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -310,9 +313,13 @@ export default {
       if (Math.abs(e) > 1.6) e = mem.turn * Math.abs(e);
       // a newcomer closes when the prompt says to (it comes a body's reaction time early); a regular reads the
       // game's own estimate of where she would stop and closes when that reaches the resting place
-      const close = newcomer ? /Dip and stay down to close/i.test(prompt) : c.toStop < c.stopM + 40 && c.toStop > c.stopM - 190 && Math.abs(toRight(REST.x, REST.z)) < 0.45 && Math.cos(c.chi - Math.PI) > 0.6;
+      const told = newcomer && /Dip and stay down to close/i.test(prompt);
+      if (told && mem.toldClose === undefined) mem.toldClose = t;
+      const close = newcomer ? told && t - mem.toldClose >= (goal.slow || 0) : c.toStop < c.stopM + 40 && c.toStop > c.stopM - 190 && Math.abs(toRight(REST.x, REST.z)) < 0.45 && Math.cos(c.chi - Math.PI) > 0.6;
       if (close && since > wait) { go('down'); mem.tDown = t; L.closedAtM = Math.round(dHome); L.closedKmh = Math.round(c.kmh); L.closedH = Math.round(c.height); return out({ tag: 'closing the throttle', note: `${L.closedAtM} m out at ${L.closedKmh} km/h and ${L.closedH} m: closing the throttle (the game says she will stop ${c.stopM} m on; the resting place is ${c.toStop} m away)` }); }
       if (c.cue === 'over' && c.toStop < 900 && Math.abs(e) < 0.5) { go('goround'); L.goRounds++; return out({ tag: 'going round', note: `too close to alight (${c.toStop} m to the resting place, she needs ${c.stopM} m): going round` }); }
+      // (2026-12-25) a newcomer coming at the mark from the side is told so, and does what the line says: out to sea, and in again
+      if (newcomer && /Not lined up to alight/i.test(prompt) && since > wait) { go('goround'); L.goRounds++; L.notLinedUp = (L.notLinedUp || 0) + 1; return out({ tag: 'not lined up', note: `the prompt says she is not lined up to alight (${Math.round(dHome)} m from the float, heading ${(c.chi * 57.3).toFixed(0)}°): turning out to sea to come in again` }); }
       if (since > 260) return stuck('never got into position to alight');
       if (newcomer && /cruise power/i.test(prompt)) mem.cruise = true;
       const pw = power(newcomer ? (mem.cruise ? 2 : 3) : 2);
