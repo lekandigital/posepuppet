@@ -1581,6 +1581,9 @@ here are in the day's Context Dumps folder under `runs/` (films stay on the box)
 | `t25g-glide-moanara` | T | the Pteranodon's glide | 6 of 6: 11.93 m/s sinking 0.65 (A: 11.95, 0.65) |
 | `t25g-pteranodon-mouse-legacy` | T | the Pteranodon by Mouse Aim | 14 of 14, the checks of 12-20 |
 | `t25g-q6-edge-legacy-course-menu-swim` | X, T | the terrain's limit under Astra (07's request); the course, the roster and the swim on the original island | 48 pass, 2 fail (the monarch's course on a breezy day, below) |
+| `t25g-pteranodon-seated`, `t25g-body-seated-legacy` | T, original island | a synthetic SEATED body: the Pteranodon's whole flight; the monarch's route | PASS (vaulted by a beat of the arms, landed on its feet); FAIL (the flowers never reached, as standing) |
+| `t25h-haze-mouse-legacy-a` | F: candidate A + `75928d45`, the box trial | the flight that stuck, on the mended code | 23 of 23: home in 18.6 s |
+| `t25h-r1-flowers-noon-warm-air` (three films) | X | the two events with pictures | what a player is shown: nothing of the event ("F038, later the same day"); its flights are the driver's and the mirror's |
 
 **F027, choosing an animal from the water.** By keys, nothing injected, T, Moanara (`t25f-p1`): the game opens as
 the dolphin 60 m from the Pteranodon's place. Swum there, the Pteranodon is offered after 11.4 s ("Fly as the
@@ -1776,6 +1779,39 @@ code too. What the offline case adds is the reason, and that the same held anima
 the wall now. The stills of these runs are Astra's display over black (candidate A's 07 draws the bay itself and
 this driver hands it no mirror); in them the label "Rail" is on the picture's edge, so the mark is drawn by
 candidate A's 07 as well, and only the line in the pill needs `59b3ad1b`.
+
+### F038, later the same day: what a player is shown, the count, and one mend (`3a36f9ee`)
+
+`t25h-r1-flowers-noon-warm-air` (X, with pictures and films; calm noon for the flower round in both worlds; the
+warm air in Moanara):
+
+- **Under the default interface nothing of either event is on the screen.** In the still taken while The warm air
+  ran, in the contact sheet of the whole flower round on the original island (18 frames, five seconds apart) and in
+  the still after The warm air had ended there is Astra's bar, its speed dial, its buttons and, at rest, the
+  animal's own line; no number, no name of the event, no cue, no "leave it any time", no mark at the end
+  (`runs/t25h-r1-flowers-noon-warm-air/05-event-warm-air-running.jpg`, `sheet-event-flower-round-noon-legacy-every-5s.jpg`,
+  `06-event-warm-air-ended.jpg`). 05's runner writes all of that to `hud.number`, which Astra does not draw (03
+  met the same for its regatta: `REQUESTS.md`, 2026-12-25 11:48, to 07). So in a page the scoring is clear on the
+  bus and in the state, and invisible to a player of the default game. 07's.
+- **The flower round counted no flower again, in both worlds, at calm noon:** the `events` plan's simple hand flies
+  at the nearest perch, and off the rail that is the rail it has just left; in the film the monarch is out over
+  the bay for the whole eighty seconds. The driver's, three runs running. Plan `round` (`70d28028`) flies the event
+  with the pilot of `settle` instead: `STATUS/05-bird.md` has its run.
+- With the mirror handed to Astra (`:pic=1`) the keys of an animal in hand were lost too this time (the page threw
+  "W.KeyboardEvent is not a constructor" in each of the three plans): The warm air gained 4 m and the Pteranodon
+  came down in a wood, where it had gained 92 m on T. Its figures of this run say nothing of the event.
+- **One fault of the game's, mended:** six seconds after the Moanara round had ended with 0, its own figure read 1.
+  A landing on a flower was added to the round's count whether or not the round was running. Since `3a36f9ee`
+  (`events/bird/cards.ts`, one flag) it counts from its beginning to its end. What was published at the end was
+  right before and after; what a later reader of the card found was not.
+
+`test/arcade/bird/events.ts` (new, 16 checks, the two cards alone, no page), on the box in a trial of candidate A
+with `3a36f9ee` (`05-bird-trial-A-3a36f9ee-20261225`, trial merge `c4e8cc88`): 16 of 16, types clean. A flower
+settled on twice is counted once (a flower is a place a fifth of a metre across); three different flowers, the
+first three times in all, are three; two, four and six flowers are the three marks; nothing is counted before the
+round begins or after it ends. The warm air counts the metres risen in rising air with the wings still, not what
+a beat gave, not height gained outside rising air, and sinking takes nothing back; twenty, forty-five and eighty
+metres are its marks. Both are easy, ask nothing of the legs, and are nobody's peak.
 
 ### Three things about the driver's own hand
 
