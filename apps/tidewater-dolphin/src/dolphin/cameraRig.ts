@@ -254,11 +254,17 @@ export const ENDING_CAM = {
   FALL_S: 1.3,
   /** behind the dolphin along the view, at least this far (the chase distance where that is further) */
   DIST: 6.8,
-  /** the aim: this far beyond the dolphin along the view, this high above the water: a look two degrees above level, the
-   *  horizon a little below the middle of the picture (at 1.2 m, a degree below level, the sea stack's top was at the
-   *  picture's edge and half the picture was water: looked at 2026-12-25) */
+  /** the aim is this far beyond the dolphin along the view … */
   AIM_AHEAD: 36,
-  AIM_ABOVE: 3.4,
+  /** … and the lens looks this many degrees above level unless the place says otherwise: the horizon a little below the
+   *  middle of the picture (a degree below level, half the picture was water: looked at 2026-12-25). A finishing place
+   *  may ask for its own eye height and tilt (08's `finish.look.eyeM`, `upDeg`: the sea stack stands 17 m over the
+   *  water 16 m from its place and asks for 20 degrees up), within the bounds below */
+  UP_DEG: 1.9,
+  UP_MIN: -8,
+  UP_MAX: 28,
+  EYE_MIN: 1.2,
+  EYE_MAX: 4,
   /** a view further round than this from where the camera already is is not turned to: the eye rises where it is */
   MAX_TURN: 1.3,
   /** a dolphin deeper than this is not at the surface: no lift (the eye would leave it behind) */
@@ -273,6 +279,9 @@ export interface EndingLiftPlan {
   face: number | null;
   /** no turn toward the view and a slower rise (the player asked for less motion) */
   gentle?: boolean;
+  /** the view's own eye height over the water, m, and tilt above level, degrees (the place's author's; else ENDING_CAM's) */
+  eyeM?: number | null;
+  upDeg?: number | null;
 }
 
 export interface EndingLiftState {
@@ -289,6 +298,9 @@ export interface EndingLiftState {
   /** the view it faces (null: the camera's own heading), and how far round it turned to face it, degrees */
   face: number | null;
   turnedDeg: number;
+  /** the eye height over the water and the tilt above level it is going to, m and degrees */
+  eyeM: number;
+  upDeg: number;
   /** why the last one ended or was not begun: 'done' | 'cancel' | 'refused:shot' | 'refused:air' | 'refused:deep' | '' */
   ended: string;
   lifts: number;
@@ -505,6 +517,8 @@ export class CameraRig {
     u: number; up: boolean; t: number; gentle: boolean; waterY: number;
     /** the view to face, whether it is near enough round to be turned to, and how far the turn has come (0..1) */
     face: number | null; useFace: boolean; faceU: number;
+    /** the eye's height over the water and the tilt above level: from what they were to the view's own, over the same turn */
+    eye0: number; eye1: number; up0: number; up1: number;
     eye: Vector3; aim: Vector3; turned: number;
   } | null = null;
   private endingEnded = '';
@@ -1031,7 +1045,7 @@ export class CameraRig {
     if (this.ending) {
       const e = this.ending;
       e.up = true;
-      if (p.face !== null && e.face === null) this.setEndingFace(p.face);
+      if (p.face !== null && e.face === null) this.setEndingView(p);
       return true;
     }
     if (this.shot) { this.endingEnded = 'refused:shot'; return false; }
@@ -1039,37 +1053,48 @@ export class CameraRig {
     if (this.wl - this.lastBodyY > ENDING_CAM.MAX_DEPTH) { this.endingEnded = 'refused:deep'; return false; }
     this.ending = {
       u: 0, up: true, t: 0, gentle: !!p.gentle, waterY: this.shotWater ?? this.wl,
-      face: null, useFace: false, faceU: 0,
+      face: null, useFace: false, faceU: 1,
+      eye0: ENDING_CAM.EYE_ABOVE, eye1: ENDING_CAM.EYE_ABOVE, up0: ENDING_CAM.UP_DEG, up1: ENDING_CAM.UP_DEG,
       eye: new Vector3().copy(this.camPos), aim: new Vector3().copy(this.aimPos), turned: 0,
     };
-    if (p.face !== null) this.setEndingFace(p.face);
+    if (p.face !== null) this.setEndingView(p);
     this.endingCount++;
     this.endingEnded = '';
     return true;
   }
 
-  /** the view to face: turned to only if it is no further round than MAX_TURN from where the eye is (decided once) */
-  private setEndingFace(face: number): void {
-    const e = this.ending!;
+  /** The view to face: turned to only if it is no further round than MAX_TURN from where the eye is (decided once).
+   *  Its own eye height and tilt are gone to over the same time as the turn, from whatever they are now. */
+  private setEndingView(p: EndingLiftPlan): void {
+    const e = this.ending!, E = ENDING_CAM;
     const azC = Math.atan2(this.camPos.x - this.endDolphin.x, this.camPos.z - this.endDolphin.z);
-    e.face = face;
-    e.useFace = !e.gentle && Math.abs(angleDelta(azC, face + Math.PI)) <= ENDING_CAM.MAX_TURN;
+    const s = smoother(e.faceU);
+    e.eye0 += (e.eye1 - e.eye0) * s; e.up0 += (e.up1 - e.up0) * s;
+    e.eye1 = typeof p.eyeM === 'number' && Number.isFinite(p.eyeM) ? MathUtils.clamp(p.eyeM, E.EYE_MIN, E.EYE_MAX) : E.EYE_ABOVE;
+    e.up1 = typeof p.upDeg === 'number' && Number.isFinite(p.upDeg) ? MathUtils.clamp(p.upDeg, E.UP_MIN, E.UP_MAX) : E.UP_DEG;
+    e.face = p.face;
+    e.useFace = p.face !== null && !e.gentle && Math.abs(angleDelta(azC, p.face + Math.PI)) <= E.MAX_TURN;
     e.faceU = 0;
   }
 
-  /** seconds until a lift that is up has finished rising and turning (0: it is settled, or there is none).
-   *  A turn of under three degrees is not waited for: the view is as good as faced already */
+  /** seconds until a lift that is up has finished rising and going to its view (0: it is settled, or there is none).
+   *  A turn of under three degrees, a tilt of under three and a third of a metre of height are not waited for: the
+   *  view is as good as there already */
   endingSettleS(): number {
     const e = this.ending;
     if (!e || !e.up) return 0;
     const rise = e.gentle ? ENDING_CAM.RISE_S * 1.5 : ENDING_CAM.RISE_S;
-    let turnS = 0;
-    if (e.useFace && e.face !== null && e.faceU < 1) {
-      const azC = Math.atan2(this.camPos.x - this.endDolphin.x, this.camPos.z - this.endDolphin.z);
-      const left = Math.abs(angleDelta(azC, e.face + Math.PI)) * (1 - smoother(e.faceU));
-      if (left > 0.05) turnS = (1 - e.faceU) * ENDING_CAM.RISE_S;
+    let viewS = 0;
+    if (e.faceU < 1) {
+      const left = 1 - smoother(e.faceU);
+      let turn = 0;
+      if (e.useFace && e.face !== null) {
+        const azC = Math.atan2(this.camPos.x - this.endDolphin.x, this.camPos.z - this.endDolphin.z);
+        turn = Math.abs(angleDelta(azC, e.face + Math.PI));
+      }
+      if (turn * left > 0.05 || Math.abs(e.up1 - e.up0) * left > 3 || Math.abs(e.eye1 - e.eye0) * left > 0.33) viewS = (1 - e.faceU) * ENDING_CAM.RISE_S;
     }
-    return Math.max((1 - e.u) * rise, turnS);
+    return Math.max((1 - e.u) * rise, viewS);
   }
 
   /** the beat is over: back down to the chase pose (which has been kept running), then gone */
@@ -1092,6 +1117,7 @@ export class CameraRig {
       eye: e ? { x: e.eye.x, y: e.eye.y, z: e.eye.z } : { x: 0, y: 0, z: 0 },
       aboveWaterM: e ? e.eye.y - e.waterY : 0,
       face: e ? e.face : null, turnedDeg: e ? (e.turned * 180) / Math.PI : 0,
+      eyeM: e ? e.eye1 : ENDING_CAM.EYE_ABOVE, upDeg: e ? e.up1 : ENDING_CAM.UP_DEG,
       ended: this.endingEnded, lifts: this.endingCount,
     };
   }
@@ -1119,20 +1145,22 @@ export class CameraRig {
     const d = this.endDolphin, c = this.camPos;
     // round the dolphin from where the chase eye is to straight behind it along the view
     const azC = Math.atan2(c.x - d.x, c.z - d.z);
-    if (e.useFace && e.up) e.faceU = Math.min(1, e.faceU + dt / E.RISE_S);
-    e.turned = e.useFace && e.face !== null ? angleDelta(azC, e.face + Math.PI) * smoother(e.faceU) * w : 0;
+    if (e.up) e.faceU = Math.min(1, e.faceU + dt / E.RISE_S);
+    const v = smoother(e.faceU);
+    e.turned = e.useFace && e.face !== null ? angleDelta(azC, e.face + Math.PI) * v * w : 0;
     const az = azC + e.turned;
     const rC = Math.hypot(c.x - d.x, c.z - d.z);
     const r = rC + (Math.max(rC, E.DIST) - rC) * w;
-    const eyeY = Math.max(e.waterY + E.EYE_ABOVE, wy + E.MIN_CLEAR);
+    const eyeY = Math.max(e.waterY + e.eye0 + (e.eye1 - e.eye0) * v, wy + E.MIN_CLEAR);
     const eye = this.tmpDesired.set(d.x + Math.sin(az) * r, c.y + (eyeY - c.y) * w, d.z + Math.cos(az) * r);
     // never through the land, a pier or stone: drawn in toward the dolphin as the chase eye is
     const from = this.tmpV.set(d.x, Math.max(d.y, e.waterY + 0.3), d.z);
     const res = this.collision.resolve(from, eye);
     e.eye.copy(res.pos);
-    // the aim: from the chase aim to a level look beyond the dolphin along the view
+    // the aim: from the chase aim to a look beyond the dolphin along the view, tilted as the view asks
     const a = this.aimPos;
-    const lx = d.x - Math.sin(az) * E.AIM_AHEAD, lz = d.z - Math.cos(az) * E.AIM_AHEAD, ly = e.waterY + E.AIM_ABOVE;
+    const up = ((e.up0 + (e.up1 - e.up0) * v) * Math.PI) / 180;
+    const lx = d.x - Math.sin(az) * E.AIM_AHEAD, lz = d.z - Math.cos(az) * E.AIM_AHEAD, ly = eyeY + Math.tan(up) * (r + E.AIM_AHEAD);
     e.aim.set(a.x + (lx - a.x) * w, a.y + (ly - a.y) * w, a.z + (lz - a.z) * w);
     this.camera.position.copy(e.eye);
     this.camera.up.set(0, 1, 0);

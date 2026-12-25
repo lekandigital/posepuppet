@@ -19,11 +19,14 @@
 // under it ("Over the seagrass, with the manatees grazing", "Over the deep bowl, with the light going
 // down into it", "Over the kelp wall, with the light coming down through it", "Above the drowned
 // temple"), and the chase camera already shows exactly that (looked at 2026-12-25: the manatees are
-// in the picture). Lifting the eye there would take the place's own view away. So a place says where
-// its view is (`finish.eye: 'above' | 'under'`, for its owner to author); until the places say it
-// themselves the four are named here (UNDER_VIEWS). At an `under` place nothing is lifted: the view
-// is held as it is for HOLD_S, then the results come. Whether the eye should rise there too is
-// Lekan's to say (COORDINATION/LEKAN.md, 2026-12-25).
+// in the picture). Lifting the eye there would take the place's own view away. A place says from
+// where its view is seen: 08 The Bay's `finish.look = { from: 'above' | 'under', eyeM, upDeg }`
+// (game/08-bay, 2026-12-25: its five places; `eyeM` the eye's height over the local water, `upDeg`
+// the lens's tilt above level). A place that does not say it yet (02's seven; 08's five in a build
+// from before that commit) is looked up in UNDER_VIEWS here. At an `under` place nothing is lifted:
+// the view is held as it is for HOLD_S, then the results come (08 offers a tip of the lens down as
+// well: not built). At an `above` place the lifted eye takes the place's own height and tilt.
+// Whether the eye should rise at the four all the same is Lekan's to say (COORDINATION/LEKAN.md).
 
 export const ENDING = {
   /** on the way home the eye begins to rise this far from the finishing place … */
@@ -41,23 +44,29 @@ export const ENDING = {
   /** with no ending card on the screen this long after the hold, the beat is over all the same */
   NO_CARD_S: 1.5,
   /** Finishing places whose view is UNDER the water, by the line their owners wrote for them (08:
-   *  play/Places.ts; 02: director/bay.ts), until each says so itself with `finish.eye`. The director
-   *  names 08's places `place:<id>` */
+   *  play/Places.ts; 02: director/bay.ts), for a place that does not say it itself with
+   *  `finish.look.from`. The director names 08's places `place:<id>` */
   UNDER_VIEWS: ['place:meadow', 'meadow', 'place:bowl', 'bowl', 'wall', 'colonnade'] as readonly string[],
 } as const;
 
 export type ViewEye = 'above' | 'under';
+/** from where a finishing place's view is seen, and who said so */
+export interface ViewLook { from: ViewEye; eyeM: number | null; upDeg: number | null; said: 'place' | 'stand-in' | 'default' }
 
-/** where a finishing place's view is: what its owner authored (`finish.eye`), else the stand-in list, else above */
-export function eyeOf(id: string, authored?: unknown): ViewEye {
-  if (authored === 'under' || authored === 'above') return authored;
-  return ENDING.UNDER_VIEWS.includes(id) ? 'under' : 'above';
+/** A finishing place's view: what its owner authored (`finish.look`), else the stand-in list, else above the water */
+export function lookOf(id: string, authored?: unknown): ViewLook {
+  const a = authored as { from?: unknown; eyeM?: unknown; upDeg?: unknown } | null | undefined;
+  if (a && (a.from === 'under' || a.from === 'above')) {
+    const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+    return { from: a.from, eyeM: num(a.eyeM), upDeg: num(a.upDeg), said: 'place' };
+  }
+  return ENDING.UNDER_VIEWS.includes(id) ? { from: 'under', eyeM: null, upDeg: null, said: 'stand-in' } : { from: 'above', eyeM: null, upDeg: null, said: 'default' };
 }
 
 export type EndingPhase = 'idle' | 'approach' | 'hold' | 'shown';
 
 /** where the way home ends, when it is known */
-export interface EndingTarget { id: string; x: number; z: number; face: number | null; eye: ViewEye }
+export interface EndingTarget { id: string; x: number; z: number; face: number | null; eye: ViewEye; eyeM?: number | null; upDeg?: number | null }
 
 export interface EndingFrame {
   dt: number;
@@ -74,10 +83,11 @@ export interface EndingFrame {
 
 /** what the beat asks of the camera */
 export interface EndingRig {
-  /** Raise the eye; `face`: the view to turn to, or null to go on following the dolphin. Asked again
-   *  with a view of a lift that is already up, it turns to the view. False: the rig will not lift
-   *  (a leap has the lens, the dolphin is deep) */
-  begin(face: number | null): boolean;
+  /** Raise the eye; `face`: the view to turn to, or null to go on following the dolphin; `look`: the
+   *  view's own eye height and tilt, where its place gives them. Asked again with a view of a lift
+   *  that is already up, it goes to the view. False: the rig will not lift (a leap has the lens,
+   *  the dolphin is deep) */
+  begin(face: number | null, look?: { eyeM?: number | null; upDeg?: number | null }): boolean;
   /** seconds until the lift has finished rising and turning */
   settleS(): number;
   /** back down to the chase pose */
@@ -124,7 +134,7 @@ export class EndingBeat {
    * (ended by its clock or by Finish somewhere in the bay: the eye rises where it is). `can`: the
    * dolphin is the player; and it is at the surface.
    */
-  onEnd(view: { id: string; face: number | null; eye: ViewEye } | null, can: { dolphin: boolean; surface: boolean }): void {
+  onEnd(view: { id: string; face: number | null; eye: ViewEye; eyeM?: number | null; upDeg?: number | null } | null, can: { dolphin: boolean; surface: boolean }): void {
     if (this.phase === 'hold' || this.phase === 'shown') return;
     const up = this.phase === 'approach';
     if (!can.dolphin) { if (up) this.rig.cancel(); this.last = 'no-lift'; this.go('idle'); return; }
@@ -137,7 +147,7 @@ export class EndingBeat {
     } else {
       if (!can.surface && !up) { this.last = 'no-lift'; this.go('idle'); return; }
       // (the eye that rose on the way in was still following the dolphin: now it turns to the view)
-      if (!this.rig.begin(face)) { this.last = 'no-lift'; this.go('idle'); return; }
+      if (!this.rig.begin(face, view ? { eyeM: view.eyeM, upDeg: view.upDeg } : undefined)) { this.last = 'no-lift'; this.go('idle'); return; }
       this.lifted = true;
       // what is left of the rise and the turn, then the hold; never longer than HOLD_MAX_S in all
       this.holdLeft = Math.min(ENDING.HOLD_MAX_S, this.rig.settleS() + ENDING.HOLD_S);

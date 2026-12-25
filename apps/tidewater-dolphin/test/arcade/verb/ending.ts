@@ -13,7 +13,7 @@
 import { ok, done } from '../_t';
 import { CameraRig, ENDING_CAM } from '../../../src/dolphin/cameraRig';
 import { PerspectiveCamera, Vector3 } from '../../../vendor/tidewater/src/engine/index.js';
-import { ENDING, EndingBeat, eyeOf, type EndingFrame, type EndingRig } from '../../../src/arcade/verb/ending';
+import { ENDING, EndingBeat, lookOf, type EndingFrame, type EndingRig } from '../../../src/arcade/verb/ending';
 import { cameraDigest, fresh, openCollision, swell, FRAME, type RefState } from './_camref';
 
 /** what `npx tsx test/arcade/verb/_camref.ts` printed on game/01-verb cd3e34e7 (2026-12-25, before the lift) */
@@ -178,6 +178,36 @@ function atSurface(yaw: number, speed = 5): { st: RefState; rig: CameraRig; cam:
   for (let i = 0; i < Math.round((ENDING_CAM.RISE_S + 0.3) / FRAME); i++) { v.step(1); const ff = fwdOf(v.cam); const yy = Math.atan2(ff.x, ff.z); jump = Math.max(jump, Math.abs(wrap(yy - pyaw))); pyaw = yy; }
   ok('… and turns to it without a jump (never more than 0.6 degrees in a frame)', Math.abs(wrap(pyaw - 0.4)) < 0.05 && jump * 57.2958 < 0.6, { endYaw: +pyaw.toFixed(3), worstFrameDeg: +(jump * 57.2958).toFixed(3) });
 
+  // a view with its own eye height and tilt (the sea stack: 2 m, 20 degrees up; the far buoy: 2.5 m, 2 degrees)
+  for (const want of [{ eyeM: 2, upDeg: 20 }, { eyeM: 2.5, upDeg: 2 }, { eyeM: 2, upDeg: 0 }]) {
+    const q = atSurface(0);
+    q.step(120);
+    q.rig.beginEndingLift({ face: 0, ...want });
+    let least = 9, sum = 0, n = 0;
+    q.step(Math.round((ENDING_CAM.RISE_S + 0.4) / FRAME));
+    for (let i = 0; i < 300; i++) { q.step(1); const a = q.cam.position.y - q.water(); least = Math.min(least, a); sum += a; n++; }
+    const fq = fwdOf(q.cam), pitch = Math.asin(fq.y) * 57.2958;
+    ok(`a view that asks for ${want.eyeM} m and ${want.upDeg} degrees up gets them (the tilt within a degree, the height within the swell)`, Math.abs(pitch - want.upDeg) < 1 && Math.abs(sum / n - want.eyeM) < 0.35 && least >= ENDING_CAM.MIN_CLEAR - 0.05, { pitchDeg: +pitch.toFixed(2), meanAboveM: +(sum / n).toFixed(2), leastAboveM: +least.toFixed(2) });
+  }
+  {
+    // risen on the way in at the rig's own height and tilt, then given the sea stack's: it goes there without a jump, and the results wait for it
+    const q = atSurface(0);
+    q.step(120);
+    q.rig.beginEndingLift({ face: null });
+    q.step(Math.round((ENDING_CAM.RISE_S + 0.3) / FRAME));
+    const p0 = Math.asin(fwdOf(q.cam).y) * 57.2958;
+    q.rig.beginEndingLift({ face: 0.02, eyeM: 2, upDeg: 20 });
+    const waits = q.rig.endingSettleS();
+    let worst = 0, prev = p0;
+    for (let i = 0; i < Math.round((ENDING_CAM.RISE_S + 0.3) / FRAME); i++) { q.step(1); const pp = Math.asin(fwdOf(q.cam).y) * 57.2958; worst = Math.max(worst, Math.abs(pp - prev)); prev = pp; }
+    ok('the tilt from the way in to the place\'s own is eased (never more than half a degree in a frame) and is waited for', Math.abs(p0 - ENDING_CAM.UP_DEG) < 0.6 && Math.abs(prev - 20) < 1 && worst < 0.5 && waits > ENDING_CAM.RISE_S - 0.05 && q.rig.endingSettleS() === 0, { before: +p0.toFixed(2), after: +prev.toFixed(2), worstFrameDeg: +worst.toFixed(3), waits });
+    const far = atSurface(0);
+    far.step(120);
+    far.rig.beginEndingLift({ face: 0, eyeM: 40, upDeg: 80 });
+    far.step(Math.round((ENDING_CAM.RISE_S + 0.5) / FRAME));
+    ok('what a place asks for is kept inside the rig\'s own bounds', far.rig.endingLift().upDeg === ENDING_CAM.UP_MAX && far.rig.endingLift().eyeM === ENDING_CAM.EYE_MAX);
+  }
+
   // refused: deep, in the air, while the waterline shot has the lens
   const d = atSurface(0);
   d.st.y = -6; d.step(60);
@@ -203,9 +233,9 @@ function atSurface(yaw: number, speed = 5): { st: RefState; rig: CameraRig; cam:
 // ------------------------------------------------------------------ 5. the beat
 {
   const log: string[] = [];
-  let up = false, settle = 0, refuse = false;
+  let up = false, settle = 0, refuse = false, lastLook: { eyeM?: number | null; upDeg?: number | null } | null = null;
   const rig: EndingRig = {
-    begin(face) { if (refuse) { log.push('refused'); return false; } log.push(`begin ${face === null ? 'null' : face.toFixed(2)}`); if (!up) { up = true; settle = ENDING_CAM.RISE_S; } else if (face !== null) settle = Math.max(settle, ENDING_CAM.RISE_S); return true; },
+    begin(face, look) { if (refuse) { log.push('refused'); return false; } lastLook = look ?? null; log.push(`begin ${face === null ? 'null' : face.toFixed(2)}`); if (!up) { up = true; settle = ENDING_CAM.RISE_S; } else if (face !== null) settle = Math.max(settle, ENDING_CAM.RISE_S); return true; },
     settleS: () => settle,
     end() { log.push('end'); up = false; },
     cancel() { log.push('cancel'); up = false; },
@@ -255,9 +285,21 @@ function atSurface(yaw: number, speed = 5): { st: RefState; rig: CameraRig; cam:
   beat.onEnd(place, { dolphin: true, surface: false });
   ok('nor one deep under the water at a place whose view is above it', beat.phase === 'idle' && log.length === 0 && beat.holdLeftS() === 0);
 
+  // ---- a place that asks for its own eye height and tilt: the rig is told
+  log.length = 0; lastLook = null;
+  beat.onEnd({ id: 'place:stack', face: 1.57, eye: 'above', eyeM: 2, upDeg: 20 }, AT);
+  ok('the view\'s own eye height and tilt are handed to the rig', beat.phase === 'hold' && lastLook !== null && (lastLook as { eyeM: number }).eyeM === 2 && (lastLook as { upDeg: number }).upDeg === 20, { lastLook });
+  run(ENDING.HOLD_MAX_S + ENDING.NO_CARD_S + 0.3, {});
+
   // ---- a place whose view is UNDER the water (the meadow's manatees, the drowned temple): nothing is lifted
-  const under = { id: 'place:meadow', x: 0, z: 0, face: Math.PI, eye: eyeOf('place:meadow') };
-  ok('the four places whose own line speaks of what is under the water are known as such, and a place may say it itself', under.eye === 'under' && eyeOf('place:bowl') === 'under' && eyeOf('wall') === 'under' && eyeOf('colonnade') === 'under' && eyeOf('place:stack') === 'above' && eyeOf('home') === 'above' && eyeOf('place:stack', 'under') === 'under' && eyeOf('place:meadow', 'above') === 'above' && eyeOf('somewhere-new') === 'above');
+  const under = { id: 'place:meadow', x: 0, z: 0, face: Math.PI, eye: lookOf('place:meadow').from };
+  ok('a place that does not say from where its view is seen: the four whose own line speaks of what is under the water are known as such, anything else is above', under.eye === 'under' && lookOf('place:bowl').from === 'under' && lookOf('wall').from === 'under' && lookOf('colonnade').from === 'under' && lookOf('place:stack').from === 'above' && lookOf('home').from === 'above' && lookOf('somewhere-new').from === 'above' && lookOf('wall').said === 'stand-in' && lookOf('home').said === 'default');
+  {
+    // 08's own words for its places (game/08-bay, 2026-12-25): they win over the stand-in
+    const stack = lookOf('place:stack', { from: 'above', eyeM: 2, upDeg: 20, why: 'the rock stands 17 m over the water' });
+    const meadow = lookOf('place:meadow', { from: 'under', eyeM: -1.2, upDeg: -12 });
+    ok('a place that says it (08\'s `finish.look`) is believed: where, the eye\'s height and the tilt', stack.said === 'place' && stack.from === 'above' && stack.eyeM === 2 && stack.upDeg === 20 && meadow.from === 'under' && lookOf('place:meadow', { from: 'above', eyeM: 2, upDeg: 0 }).from === 'above' && lookOf('home', { from: 'sideways' }).said === 'default' && lookOf('x', { from: 'above', eyeM: 'tall' }).eyeM === null);
+  }
   log.length = 0;
   beat.onGlide();
   run(1, { z: 10, target: under });
