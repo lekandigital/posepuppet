@@ -7,7 +7,7 @@ import { ok, done } from '../_t';
 import { flightStep, trimOf, wingOf } from '../../../src/arcade/craft/bird/core/flight';
 import { newFlight, noIntent, seeded, stillAir, type Flight, type Intent, type Species } from '../../../src/arcade/craft/bird/core/types';
 import { PTERANODON } from '../../../src/arcade/craft/bird/pteranodon/species';
-import { APPROACH_M, CLEAN_OVER_FLARE, CLEAN_SINK, SLOW_OVER_FLARE, flareSpeed, landsClean } from '../../../src/arcade/craft/bird/pteranodon/Pteranodon';
+import { APPROACH_AFTER_S, APPROACH_M, APPROACH_SINK, CLEAN_OVER_FLARE, CLEAN_SINK, SLOW_OVER_FLARE, flareSpeed, landsClean } from '../../../src/arcade/craft/bird/pteranodon/Pteranodon';
 import { r2 } from './_fly';
 
 /** its feet meet the ground with the body joint this high (the model's own figure is within a hand of it) */
@@ -75,7 +75,7 @@ ok(`it lands on its feet at under ${CLEAN_OVER_FLARE} times its flare speed over
   ok('the same approach with the same hands is the same landing at 30, 50, 60, 90 and 144 frames a second, steady or uneven: on its feet every time, within a twentieth of a metre a second', [...runs, ...rough].every((l) => l.clean) && Math.max(...vs) - Math.min(...vs) < 0.05 && Math.max(...ss) - Math.min(...ss) < 0.05, { overTheGround: [r2(Math.min(...vs)), r2(Math.max(...vs))], sink: [r2(Math.min(...ss)), r2(Math.max(...ss))] });
 }
 // ---- what its player is told on the way down
-ok(`its line for a landing begins ${APPROACH_M} m up; flaring, it is told to raise the nose while it is over ${SLOW_OVER_FLARE} times its flare speed (${r2(SLOW_OVER_FLARE * vF)} m/s): a flare alone, at 11.3, is told so`, APPROACH_M === 14 && SLOW_OVER_FLARE * vF < 11.2 && SLOW_OVER_FLARE * vF > 9.5);
+ok(`its line for a landing begins ${APPROACH_M} m up, and only once it has been coming down faster than ${APPROACH_SINK} m/s for ${APPROACH_AFTER_S} s (its glide sinks 1.0: a soarer that is merely low, holding its height along a slope, is told nothing); flaring, it is told to raise the nose while it is over ${SLOW_OVER_FLARE} times its flare speed (${r2(SLOW_OVER_FLARE * vF)} m/s): a flare alone, at 11.3, is told so`, APPROACH_M === 14 && APPROACH_SINK < 1.0 && APPROACH_AFTER_S > 1 && SLOW_OVER_FLARE * vF < 11.2 && SLOW_OVER_FLARE * vF > 9.5);
 // ---- for Lekan: what a flare that raised the nose itself would do (NOT applied: the flared flight is part of the glide held since 2026-12-20)
 {
   const SP: Species = { ...PTERANODON, camber: { ...PTERANODON.camber, self: 0.6 } };

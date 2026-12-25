@@ -72,6 +72,8 @@ export function landsClean(vh: number, sink: number, sp: Species = PTERANODON): 
 }
 /** flaring, over the ground faster than this share of its flare speed (10.2 m/s), its player is told to raise the nose */
 export const SLOW_OVER_FLARE = 1.2;
+/** …once it has been sinking faster than `APPROACH_SINK` m/s under that height for this long, s */
+export const APPROACH_AFTER_S = 1.2, APPROACH_SINK = 0.5;
 /** below this height over the ground or the sea, coming down, its player is told about the flare, m */
 export const APPROACH_M = 14;
 
@@ -258,10 +260,14 @@ export class PteranodonCraft extends FlyingAnimal {
     this.emit('bird:vault', { species: this.species.id, craft: this.id, power: Math.round(this.launchPower * 100) / 100, from });
   }
 
+  /** how long it has been coming down under APPROACH_M without a wingbeat (approachLine) */
+  private approachT = 0;
+
   private fly(dt: number, it: Intent): void {
     const s = this.s, sp = this.species;
     flightStep(sp, s, it, this.airNow, dt, this.rand);
     const surf = this.surface(s.x, s.z), h = s.y - surf.h;
+    this.approachT = this.mode === 'air' && h < APPROACH_M && s.vy < -APPROACH_SINK && s.beatsLeft <= 0 ? this.approachT + dt : s.vy > 0 || h >= APPROACH_M || s.beatsLeft > 0 ? 0 : this.approachT;
     // ---- the dip: skimming low over the sea, the head goes down to the surface for a fish
     if (surf.water && h < 1.5 * SCALE && h > 0.45 * SCALE && this.dipCool <= 0 && s.vy < 0.5) {
       this.dipCool = 5; this.biteT = 0; this.model.restart('bite');
@@ -381,10 +387,13 @@ export class PteranodonCraft extends FlyingAnimal {
     return null;
   }
 
-  /** the line for a landing: nothing above APPROACH_M or while it is climbing or beating its way up */
+  /** the line for a landing: nothing above APPROACH_M, nothing while it climbs or beats its way up, and nothing for a
+   *  soarer that is merely low (along a slope, skimming the sea for a fish): only once it has been coming DOWN, under
+   *  that height, for a second and more, or is flaring */
   private approachLine(): { key: string; text: string } | null {
     const s = this.s, h = this.agl();
-    if (h > APPROACH_M || s.vy > 0.3 || s.beatsLeft > 0) return null;
+    if (h > APPROACH_M || s.beatsLeft > 0) return null;
+    if (s.camber < 0.35 && this.approachT < APPROACH_AFTER_S) return null;
     const body = this.intent.source === 'body';
     if (s.camber < 0.35) return { key: body ? '↑' : keyFor(this.settings, 'flare') || 'Shift', text: body ? 'Arms wide and high to flare for landing' : `Hold ${keyFor(this.settings, 'flare') || 'Shift'} to flare for landing` };
     const vh = Math.hypot(s.vx, s.vz), beat = body ? 'beat your arms' : keyFor(this.settings, 'beat') || 'Space', up = body ? 'lean back' : `hold ${keyFor(this.settings, 'noseUp') || 'W'}`;
