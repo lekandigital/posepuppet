@@ -17,13 +17,14 @@ import sortiePolicy from '../../../../../tools/playtest/policies/fly-sortie.mjs'
 
   // ---- coming at the mark: from the sea, and from the side
   /** an aircraft in the air at cruise, `d` metres from the mark on the bearing `from` (0: due south of it, out to sea; π/2: to its east…), flying straight at it */
-  const at = (id: string, d: number, from: number, o: { racing?: boolean; assist?: 'full' | 'standard' } = {}) => {
+  const at = (id: string, d: number, from: number, o: { racing?: boolean; assist?: 'full' | 'standard'; shut?: boolean } = {}) => {
     const c = new Sortie(id, BERTHS[id], SPEC[id]);
     c.assist = o.assist ?? 'full'; c.enter(); c.phase = 'free';
     const s = c.s, A = F.aero(c.a);
     s.mode = 'air'; s.x = ALIGHT_AT.x + Math.sin(from) * d; s.z = ALIGHT_AT.z + Math.cos(from) * d; s.y = 60;
     s.chi = Math.atan2(ALIGHT_AT.x - s.x, ALIGHT_AT.z - s.z); s.gamma = 0; s.phi = 0; s.v = 2 * A.stall; s.airspeed = s.v; s.alpha = A.alphaStall / 4; s.engine = true; s.power = 0.4; s.startT = 0;
     c.pilot.lever = c.notches[2]; c.pilot.notch = 2;
+    if (o.shut) { c.pilot.lever = 0; c.pilot.notch = 0; s.power = 0; }
     if (o.racing) (c as unknown as { racing: boolean }).racing = true;
     for (let t = 0; t < 1.2; t += 1 / 60) c.step(1 / 60, { body: null, keys: { ...P.NO_KEYS }, wind: { x: 0, z: 0 }, waterH: 0, ground }, true);
     return { c, hint: c.hint('body')?.text ?? '', keys: c.hint('keyboard')?.text ?? '', cue: (c.telemetry() as { cue: string }).cue };
@@ -33,6 +34,7 @@ import sortiePolicy from '../../../../../tools/playtest/policies/fly-sortie.mjs'
     ok(`${id}: flying at the mark from 1.5 km to its east or its west she is told she is not lined up, and what to do; from the sea she is not told that`, east.c.cue.wide && west.c.cue.wide && /Not lined up to alight: lean to turn out to sea/.test(east.hint) && /Not lined up to alight: turn out to sea/.test(east.keys) && east.cue === 'wide' && !south.c.cue.wide && !/Not lined up/.test(south.hint), { east: east.hint, south: south.hint || '(nothing)', cue: [east.cue, south.cue] });
   }
   ok('from 6 km to the east nothing is said yet: she has room to line up; and nothing while she is racing', !at('m33', 6000, Math.PI / 2).c.cue.wide && !at('mc72', 9000, Math.PI / 2).c.cue.wide && !at('m33', 1500, Math.PI / 2, { racing: true }).c.cue.wide);
+  ok('with the throttle already shut she is gliding in to alight where she is: she is not told to turn out to sea (seen for 0.9 s in a page, one metre up)', !at('m33', 1500, Math.PI / 2, { shut: true }).c.cue.wide && (at('m33', 1500, Math.PI / 2, { shut: true }).c.telemetry() as { cue: string }).cue !== 'wide' && at('m33', 1500, Math.PI / 2).c.cue.wide);
   ok('the line fits a pill: under 90 characters by body and by keys', at('m33', 1500, Math.PI / 2).hint.length < 90 && at('m33', 1500, Math.PI / 2).keys.length < 90, at('m33', 1500, Math.PI / 2).hint.length);
 
   // ---- a newcomer's alighting by the cues alone: where she comes to rest, with the lead as it was and as it is

@@ -359,7 +359,10 @@ export class Sortie {
     // line up the bay. Until 2026-12-25 nothing was said then: a newcomer who steers by the mark alone and arrives from
     // the east or the west (a racer's turn is two or three kilometres wide) was given no cue at all, flew over the mark
     // and on into the island (a whole M.C.72 sortie in Node that day). She is told to go out to sea and come in again
-    C.wide = !C.inbound && !this.racing && bearing < 0.6 && C.toStop > 150 && C.toStop < p.stopM + lead + 500 && Math.cos(s.chi - INBOUND) <= 0.6;
+    // (Only while the lever is open. With the throttle shut she is already coming down to alight where she is, and "turn
+    // out to sea" is no advice for that: in a page on 2026-12-25 the cue came on for 0.9 s one metre over the water, a
+    // newcomer gliding in across the line, nc-T5-m33-moanara-01. The line itself was not shown then; the telemetry was.)
+    C.wide = !C.inbound && !this.racing && this.pilot.lever >= 0.02 && bearing < 0.6 && C.toStop > 150 && C.toStop < p.stopM + lead + 500 && Math.cos(s.chi - INBOUND) <= 0.6;
   }
 
   // A long way from the float, stopped, throttle closed: raising both arms (or Enter) sends the
