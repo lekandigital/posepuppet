@@ -170,6 +170,77 @@ calm day:
 One row is one minute of one sea, and these four differ by less than two rows of the same sea
 might. (Three rows in each sea were queued when this was written: see the end of this section.)
 
+### A result for every ID of the brief (as of 13:00 EST; RESULTS-ADDED-LATER)
+
+**K034 (Partial): keep the scull visible through crests and offer suitable water for a long regatta.**
+*Tested at:* candidate A `65368d37` (before) and A with `game/03-oars` `d1a82f77` (after), both
+worlds. *Route:* a director's outing with the scull's regatta as its peak
+(`?open&length=swim&events=regatta&date=…`), by body; and the lanes rowed by keyboard for the sea.
+- *Reproduced (before):* water over a deck end in 7.1 % of looks in today's sea by body, as in
+  December (6 to 7 %); and, new, the race could not be finished inside an outing at all.
+- *Suitable water (after):* the race is rowed down the director's line, 250 m, and finished (third
+  of four in 72.9 s and 72.7 s by body). It is offered on calm days only. **The 500 m is not
+  offered where there is a director**: Lekan's decision.
+- *Visible through crests:* on the director's line the shell was in sight in 68 of 68 stills from
+  the player's camera (34 in a calm, 34 in today's sea; her stern deck cut by a crest in 2), and the
+  camera was never under its own sea in any measured frame of any run today (least 0.83 m above).
+  The camera was not changed. **Not retested today: the open-sea half of the 500 m bay course**,
+  where December's "one frame in ten" was counted (the run was queued behind the box's play slots
+  when this was written); and nothing at a real frame rate (the box gives 11 to 23).
+- *Wet ends:* not cured, and "Calm" does not cure them: 5.1 to 7.8 % of frames on a calm day, 7.1
+  to 9.5 % on today's (single rows and races). The sea is not altered and no weather is hidden:
+  only the scull's regatta asks for calm.
+- *Next dependency:* Lekan on the long regatta and on the calm condition; a person at a real frame
+  rate for the camera in the open sea.
+
+**K030 (keep): the selected wooden rowboat and single scull, moving oars, sliding seat, dry
+interiors.** *Not changed today* (no file of the boats, their models or their float was touched).
+*Seen today, at A and at A with this branch:* both boats boarded by both arms from the water with
+the whole fleet at the float and rowed by a synthetic body in both worlds (the three regatta runs);
+`dryInside: true` on every measured frame of both keyboard rows (the hull mask on); in the sheets
+and frames looked at, the scull's deck white from stem to stern with her rower and both sculls
+working, and the rowboat with her planks, thwarts and oars. *Not seen today:* the staged close
+stills (the hull in a trough, on a crest, beam-on; into the cockpit): queued. The December proof
+(five rounds of stills at `ec0ec280`) stands for what was not looked at again.
+
+**K031 (keep): hands coupled to blades; length, hinge, steadiness and an earned power ten
+rewarded.** *Not changed today.* *Seen today:* by body, strokes made by the body 94 and counted 95
+in the scull's outing; 31 strokes over 250 m at 3.43 m/s; the boat's stroke count and the
+tracker's agree. *Not seen today:* the tiers and the power ten by body in the game that has a
+director (the power ten inside an outing was queued), and the one-sided strokes and hold water as
+stills. The December proof (the closed loop and twelve policies at `ec0ec280`) stands for the
+grammar itself; the checks that hold it (275 of rowing's) pass at the tip.
+
+**K033 (keep): the crossing, the power ten and the regatta available on both boats with meaningful
+scoring.** *It was not intact in candidate A, and that is the finding of the day:* the regatta
+could not be finished inside an outing in either boat. *Now:* both regattas finished and marked by
+body (above). *The crossing and the power ten inside an outing:* by 02's own composer in Node they
+are given 60 to 70 s and 50 to 70 s, and their own courses scale with the time given
+(`course(seconds)`); **not yet played by body under the director** (queued). *Meaningful to the
+player:* the mark and the place are published and kept as before; in the default interface they
+are not shown while the event runs (07's, asked).
+
+### What failed, was skipped or was not tested
+
+- **The box's two play slots.** Seven to nine sessions were playing there; a slot took 10 to 35
+  minutes to come by each time (the lock is not first come, first served). Everything marked
+  "queued" above waited on that, and nothing was run on the Mac instead.
+- My first captured run showed the interface over a black window (found by looking; mended).
+- My first write of the way-home figures in `DECISIONS.md` was from memory of the contact sheets
+  and wrong; corrected there from the runs' phase records.
+- `check.sh` on the box cannot see four test files of other lanes (the box's layout); the whole
+  suite was run there with linked paths kept instead.
+- The private real tapes are on the Mac only: 14 of rowing's stroke checks and five golden streams
+  were run there (`check.sh` on the branch), not on the box.
+- Not looked at, as in December: `?noArcade` beside the pristine build; Safari; anything by a person.
+- The scull's licence is still unknown.
+
+### For First Light
+
+`HANDOFF-10.md` in the run folder (`~/Downloads/Context Dumps/2026-12-25/Tidewater 03 Oars - stage
+B of the 24 December pack (2026-12-25)/`): which commits, with whose, what changes for a player,
+what is another lane's, and the three commands that show it.
+
 ## The record of 2026-12-06 to 12-09, as written
 
 Prompt 03 of the Tidewater game package (v2; continued under v3's note of 2026-12-09). Claude
