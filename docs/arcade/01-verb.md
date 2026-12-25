@@ -108,7 +108,8 @@ D pressed behind it, Escape). Synthetic: a script.
 | `verb-edf212be-hold-before-moanara-01`: the same trial, the hold NOT armed (the build as it is) | **19.5 m** travelled, turned 2.07 rad, in 8.4 s | 6.34 → 1.36 m/s | ran 8.3 s | **19.9 m credited** at the close | 4.2 m travelled |
 | `verb-edf212be-hold-moanara-01`: `?menuHold`, the Moanara Isles | **0 m**, 0 rad, in 8.3 s | 6.532 → 6.532; 6.37 at the first look after the close (0.2 s on) | stood still (9.208 → 9.208) | nothing for the time held (1.08 m at that first look: what it had moved since) | 0 m; speed and clock unchanged |
 | `verb-edf212be-hold-legacy-01`: `?menuHold`, the original island | **0 m**, 0 rad, in 8.2 s | 6.525 → 6.525; 6.37 after | stood still | 1.02 m at the first look after, as moved since | 0 m |
-| The same on the final code (`7818205f`), both worlds | *(queued on the box when this was written, 2026-12-25 13:05 EST: see `COORDINATION/STATUS/01-verb.md` for whether it has been played since)* | | | | |
+| `verb-7818205f-keys-hold-01` / `hold-moanara`: the FINAL code (`7818205f` = candidate A + 01 `bc865e0a`), `?menuHold`, the Moanara Isles. **PASS 14 of 14** | **0 m**, 0 rad, in 8.36 s | 6.533 → 6.533; 6.356 at the first look after the close (0.23 s on), 5.85 half a second later having moved 3.14 m | stood still (9.125 → 9.125) | 47.482 m at the opening and at the last look under the menu; 48.663 m at the first look after, by when it had moved 1.18 m (credited 1.18 m) | 0 m; speed 1.934 and clock 0.2 unchanged |
+| `verb-7818205f-keys-hold-01` / `hold-legacy`: the same, the original island. **PASS 14 of 14** | **0 m**, 0 rad, in 8.12 s | 6.511 → 6.511; 6.358 after (0.2 s on) | stood still (9.333 → 9.333) | 48.698 m → 48.698 m; 49.716 m at the first look after, having moved 1.02 m (credited 1.02 m) | 0 m; speed 1.937 unchanged |
 
 Behind the menu the verb counted no kick (14 → 14), the surge was as it was (1.55 → 1.55), no
 dive, burst or leap was published, and none followed the close. The session's play clock stood
@@ -208,7 +209,7 @@ finished frame, read back by the lab's mirror on the box.
 |---|---|---|---|
 | `verb-71eb5bfd-views-moanara-01` | A + 02 `ad7a6fc1` + 07 `59b3ad1b` + 01 `3407addc` (the beat before the under-water rule; a degree below level) | Moanara | PASS 9 of 9 at all twelve places: before, the eye 0.5 to 1.6 m under the water at every one; lifted, 1.75 to 2.1 m over it; back down to the chase camera exactly. **Looking at these 37 stills is what found the under-water views** |
 | `verb-b56b6afa-views-moanara-01` | A + 02 + 07 + 08 `e404e0df` + 19 `5f94fa8d` + 01 `bc865e0a` (final) | Moanara | **PASS 11 of 11.** Eight views above the water, four under it. 08's five say so themselves (`finish.look`); `wall` and `colonnade` by the stand-in; five by default. Before: 0.62 to 1.59 m under at all twelve. Above: lifted 1.58 to 2.77 m over the water at the camera, never nearer than 1.56 m while held; on the place's heading within 0.3 degrees; tilted as asked (moorings 0, buoy 2, the stack 20 degrees up; 1.9 where a place does not say); `ending:ready` 4.2 s after the ending; back down to the chase camera exactly, under the water again. Under: the chase camera throughout, `ending:ready` after 2.4 s. A player who asks for less motion: no turn (25 degrees off the view stays 25), a slower rise, still above |
-| `verb-b56b6afa-views-legacy-01` | the same final build | original island | *(queued on the box when this was written, 2026-12-25 13:05 EST: see `COORDINATION/STATUS/01-verb.md` for whether it has been played since)* |
+| `verb-b56b6afa-views-legacy-01` | the same final build | original island | **PASS 11 of 11.** The same twelve places exist in this world (08's five say from where they are seen; `wall` and `colonnade` by the stand-in; five by default). Before: 0.59 to 1.18 m under at all twelve. Above (eight): lifted 1.85 to 2.73 m over the water at the camera, never nearer than 1.48 m while held; on the place's heading within 0.1 degree; tilted as asked (moorings 0, buoy 2, the stack 20 degrees up; 1.9 where a place does not say); `ending:ready` 4.2 s after the ending; back down to the chase camera exactly, under the water again. Under (four): the chase camera throughout, the eye never nearer than 0.42 m to the surface, `ending:ready` after 2.4 s. Less motion: no turn (25 degrees off stays 25), a slower rise (0.55 of the way at 1.4 s against 0.93), still 2.28 m above. Nothing thrown in the page; the served build checked against the trial, 1,107 of 1,107 files |
 
 **Looked at** (the final Moanara set): the stack whole in the picture against the sky with the
 lighthouse behind it; the far buoy with the island and the light beyond; the moorings with the pier
@@ -220,6 +221,20 @@ bowl and of the colonnade. Drops run on the lens as it comes up (Tidewater's own
 wrong or thin:** from above, the dolphin is usually not seen (it is a metre down and the sea
 reflects the sky); the bowl and the colonnade under water are plain blue with the place itself
 below the picture (08's tip of the lens down would help there and is not built).
+
+**Looked at, the original island** (the 37 stills of `verb-b56b6afa-views-legacy-01`, as four sheets
+cut from them: `sheets/views-legacy-*.jpg` in the run folder of 2026-12-25): the moorings with the
+pier, the village and three mooring buoys; the far buoy, red, with the island and Luma's light
+beyond; the sea stack whole against the sky with the lighthouse behind it; home, with the three
+seaplanes at the float, the beach and the mountain; the village beach; the mouth of the bay with the
+island across it; the western water into a low sun; the point by night under the stars with the
+lighthouse lit. Before the beat every one of those eight is the chase camera under the water behind
+the dolphin (the far buoy's is its green hull and chain from below). Under the water: the meadow
+with the seagrass and a manatee either side of the dolphin; kelp at the edge of the wall's picture
+and a second dolphin; plain blue at the bowl and at the colonnade. The four "if the eye rose here
+instead" pictures show what those places would get: the pier and village, open sea, the island, open
+sea. The same thin places as in the Moanara Isles: from above the dolphin is seldom seen, and the
+bowl and the colonnade under water are blue with the place itself below the picture.
 
 **Played, a whole outing** (`verb-frame.mjs outing`: the default interface, launched by Today's own
 button, swum along the light by the keyboard to its end, recorded at the run's own speed).
@@ -246,7 +261,7 @@ own speed, and it is not a frame rate.
   trial's: that happens only at its last step), `trial:cancel { step }` is published, and a trial the
   player has called off is not sprung on them again in the same visit; `recalibrate()` starts one
   when they ask, and a framing that has still never been measured is offered its trial again on the
-  next visit. Played in the page in both worlds (`verb-edf212be-hold-*`): `recalibrate()` → a trial at `lean-a`; `cancelTrial()` → true, no trial, one `trial:cancel`, the calibration the same; with none running, false. Those runs were of the commit before "not sprung again"; the final code is queued with the hold's replay.
+  next visit. Played in the page in both worlds (`verb-edf212be-hold-*`): `recalibrate()` → a trial at `lean-a`; `cancelTrial()` → true, no trial, one `trial:cancel`, the calibration the same; with none running, false. Those runs were of the commit before "not sprung again". On the final code (`verb-7818205f-keys-hold-01`, both worlds): the same, and after the call `trialDue` is false and stays false (the trial is not sprung again in the visit).
 - **19, the trial's last step boards a craft** (2026-12-20 07:47). With a craft on offer the trial
   does not ask for both arms up: it ends there with what it has measured (`SeaTrial.finish()`, which
   was there for this). Held by two checks in `calibration.ts`. **Not played in a page.** What is not
@@ -263,11 +278,53 @@ own speed, and it is not a frame rate.
 
 ### 0.6 K010: the spin, the swell bonus, the keyboard's breach, the waterline shot
 
-*(queued on the box when this was written, 2026-12-25 13:05 EST: see `COORDINATION/STATUS/01-verb.md` for whether it has been played since)*
+None of the four had ever been played by a policy of its own (section 6 of 2026-12-09 had them in
+Node and the shot in stills). Three were written: `verb-frame.mjs keys` (the keyboard, with real
+keys, in the default interface, recorded), `verb-air` (a reference body: six top-tier leaps, the
+second and the fourth spun by a hard lean on the way up; for each leap the speed it left the water
+with against the speed the burst asked for, which is the swell bonus; the turns; the entry; the cut,
+the picture while in the air, the view coming back) and `verb-keys` (the keyboard through the lab's
+persona; not needed once `keys` existed, and not run).
 
-Two policies were written for it, because none had ever played these four: `verb-air` (six top-tier leaps by a reference body, the second and fourth spun by a hard lean on the way up; for each leap the speed it left the water with against the speed the burst asked for, which is the swell bonus; the turns; the entry; whether the cut to the waterline was made, whether the dolphin was on the screen and the lens above the water while it was in the air, and how long after the entry the view was the chase view again) and `verb-keys` (three leaps at a keyboard: Space tapped to the second tier, C held, let go).
+**The keyboard's breach and the waterline shot, played** (`verb-7818205f-keys-hold-01` /
+`keys-moanara`: the final code, candidate A + 01 `bc865e0a`; the Moanara Isles; Astra's interface,
+launched by Today's own button; Space tapped to the second tier, C held to dive and wind the coil,
+let go to burst; three leaps; recorded). Synthetic: a script pressing real keys. **PASS 9 of 9.**
 
-What is known without them: the three are held in Node as they were on 2026-12-09 (`test/arcade/verb/sim.ts`: a spin that finishes its turn; `core.ts`: the swell bonus and the keyboard's path; `loop.ts`: every airborne frame of every breach shot in frame, the lens above the water, the horizon level), and those files pass in the trial of candidate A in both worlds. At a keyboard, in the page, a dive and a burst were made inside the recorded outing (the deep hold: C held 9 s, "Release to burst" on Astra's hint, a leap on letting go).
+| Leap | Dive and burst | Height, entry | The cut to the waterline | While in the air | The view back |
+|---|---|---|---|---|---|
+| 1 | "dive:start" while C was held; burst at tier 2, coil 1; out of the water 0.91 s after C was let go | 3.53 m, clean | made | the lens above the water at 19 of 19 looks; by the game's own count 39 airborne frames, all with the dolphin on the screen, none with the lens under | the chase camera 0.78 s after the entry; exactly the chase rig's pose 2.5 s after it |
+| 2 | the same; 0.91 s | 3.85 m, clean | made | 23 of 23 looks; 46 frames, all on the screen | 0.73 s; exact |
+| 3 | the same; 0.89 s | 3.53 m, clean (the screen says "chain 2") | made | 26 of 26 looks; 51 frames, all on the screen | 0.78 s; exact |
+
+**Looked at** (`keys-moanara/sheet-leap-1.jpg`, `-2`, `-3`: sixteen frames of each leap from the
+recording, and `clip-leap-2.mp4`): the chase view under water with Astra's hint "Release to burst"
+and its button reading "Burst"; the cut to a lens at the waterline with water running off it; the
+dolphin coming out in a burst of white water and then whole in the air against the coast and the
+sky; the game's own label ("3.5 m · clean", "3.9 m · clean", "3.5 m · chain 2"); a white splash where
+it went back in; the chase view under water again. The third leap is into the sun and the dolphin is
+a dark shape against the glare. **The splash on re-entry is there and is small in the picture:**
+whether it reads is for a person (`HUMAN_TEST_ADDITIONS.md`). The recording is 45.9 s at about ten
+pictures a second (the box's card is shared): the run's own speed, not a frame rate.
+
+**Seen in those frames, and not the verb's:** Astra's own leap trace (07's `ui/approved/leap.ts`)
+is labelled with a height it measures for itself and the kick tier left at the landing: "Ripple ·
+3.19 m" beside the game's "3.5 m · clean", "3.93 m" beside "3.9 m", "3.90 m" beside "3.5 m · chain
+2". Two heights for one leap on one screen. Written to 07 (`REQUESTS.md`, 2026-12-25).
+
+**Low motion.** The waterline shot has no second form for a player who asks for less motion, and
+nothing in it reads the system's setting: it is a cut to a lens that does not pan, zoom or roll and
+moves only with the water under it, and a cut back; that was so on 2026-12-09 and is unchanged
+(`test/arcade/verb/loop.ts`: the horizon level in every airborne frame). The ending beat does read
+the setting (0.4). Whether a cut is welcome to someone sensitive to motion is for a person.
+
+**The spin and the swell bonus, by a body** (`verb-7818205f-air-moanara-01`, `verb-air`, captured):
+*(waiting for a play slot on the box when this was written, 2026-12-25 15:32 EST; its record, when it exists, is `01-verb/.local/box/verb-7818205f-air-moanara-01/` and `COORDINATION/STATUS/01-verb.md` says what it showed)*
+
+**Held in Node, as on 2026-12-09, and passing in the trial of candidate A in both worlds:**
+`test/arcade/verb/sim.ts` (a spin that finishes its turn), `core.ts` (the swell bonus and the
+keyboard's path), `loop.ts` (every airborne frame of every breach shot in frame, the lens above the
+water, the horizon level).
 
 ### 0.7 K014: the timed porpoise passage and the distance sprint
 
