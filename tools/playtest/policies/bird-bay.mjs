@@ -263,9 +263,12 @@ try {
     const onRail = world.rail.map((p) => ({ p, d: Math.hypot(p.x - st.bird.x, p.y + world.footY - st.bird.y, p.z - st.bird.z) })).sort((a, b) => a.d - b.d)[0];
     ok('  with its feet on the rail\'s top', onRail.d < 0.05, { side: onRail.p.k, off: r2(onRail.d) });
     ok('only ordinary controls were used: A D W S Space Q' + (byMouse ? ' and the mouse' : '') + ' (no R, nothing else)', [...pressed].every((k) => ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'KeyQ'].includes(k)), [...pressed].map((k) => k.replace(/^Key/, '')).join(' '));
-    // what the fleet's line said along the way: from lift-off to settling, nothing (a flight asks nothing of its player)
-    const inAir = said.filter((q) => (q.mode === 'air' || q.mode === 'takeoff') && q.text);
-    ok('from lift-off to settling the fleet\'s line says nothing that was not asked for', inAir.length === 0, inAir.slice(0, 4));
+    // what was on the fleet's line along the way, from lift-off to settling: only the animal's own line (how to settle
+    // on what is within its aim, the wind, the slack air: butterfly/guide.ts, from 2026-12-25); nothing of the fleet's
+    // and nothing asked. (Until that day the animal said nothing in flight, and this check held that the line was empty)
+    const OWN = /^(?:\S+ to settle on |Arms down to settle on |Wind from |Headwind|Slack air here: )/;
+    const inAir = said.filter((q) => (q.mode === 'air' || q.mode === 'takeoff') && q.text), notOwn = inAir.filter((q) => !OWN.test(q.text));
+    ok('from lift-off to settling the only line on the screen is the animal\'s own (how to settle, the wind, slack air): the fleet says nothing that was not asked for', notOwn.length === 0, { notItsOwn: notOwn.slice(0, 4), itsOwn: [...new Set(inAir.filter((q) => OWN.test(q.text)).map((q) => q.text))] });
     notes.said = said;
 
     // ---- what the looks say: where it went, what it flew in

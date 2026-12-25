@@ -763,7 +763,8 @@ async function runPlan() {
       }
       await upAll(page);
       await page.waitForTimeout(1200); await shot(page, `event-${id}-ended`);
-      const begun = events.find((e) => e.type === 'event:accept');
+      // (a staged start begins the event before this driver is listening: then that it ticked and ended is what says it began)
+      const begun = events.find((e) => e.type === 'event:accept') || (numbers.length && ended ? { note: 'begun before the driver was listening: it ticked and ended', firstNumberAtS: numbers[0][0] } : null);
       s = await read(page);
       await page.waitForTimeout(6500);
       const quiet = await read(page);
