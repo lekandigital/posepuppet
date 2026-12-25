@@ -71,7 +71,25 @@ const _pose: GhostPose = { x: 0, y: 0, z: 0, yaw: 0, bank: 0, pitch: 0, speed: 0
 //
 // Each is the kernel's EventCard, plus the optional extras 02's director reads (better, done, cue,
 // format, demo, peak). All three are the rest and the view: easy, no legs.
-type Card = EventCard & { better?: 'higher' | 'lower'; done?(): boolean; cue?(): string; format?(n: number): string; demo?: string; peak?: boolean; abandon?(): void };
+type Card = EventCard & { better?: 'higher' | 'lower'; done?(): boolean; cue?(): string; format?(n: number): string; demo?: string; peak?: boolean; abandon?(): void; accept?: 'gate' | 'near'; target?(): { x: number; z: number } | null };
+
+// How 02's director takes one of these on (2026-12-25, F005). For an event of another body it lays a gate out along a
+// stretch of water, and once the event is running it counts the player as having LEFT it when she is 140 m from that
+// stretch's end for eight seconds (director/Outing.ts). Those are a swimmer's rules: an aircraft is two kilometres
+// from anywhere in half a minute, so a flying event begun through a gate would be put down, unscored, eight seconds
+// after she left the water. The director has one other way to take an event on, made for the humpback: by coming
+// near something (`accept: 'near'`, `target()`), and such an event is never "left" by distance. Here the something is
+// the aircraft herself: aboard her IS the yes, nothing is threaded, and where she flies is her own business. Before
+// she is boarded it is her berth (the director asks at composing time whether the thing is about at all).
+const nearHer = (body: string): { accept: 'near'; target(): { x: number; z: number } | null } => ({
+  accept: 'near',
+  target() {
+    const c = plane();
+    if (c && c.id === body) return { x: c.s.x, z: c.s.z };
+    const b = (H.arcade?.fleet.crafts as unknown as { id: string; berth?: { x: number; z: number } }[] | undefined)?.find((x) => x.id === body)?.berth;
+    return b ? { x: b.x, z: b.z } : null;
+  },
+});
 
 const begin = (id: string, kind: 'lap' | 'touch' | 'return', body: string): void => { H.event = { id, kind, body, t: 0, number: null, done: false, touched: false, flewOn: false, flew: false }; };
 const finish = (id: string, number: number, unit: string, mark: 0 | 1 | 2 | 3): 0 | 1 | 2 | 3 => {
@@ -89,7 +107,7 @@ const lapCard = (body: string): Card => {
     // (read when asked, not when the card is made: the card is registered before the world is known)
     get seconds(): [number, number] { return course.cardSeconds; },
     get needs() { return { room: course.lengthM, chapter: body === 'm33' ? 4 : 6 }; },
-    better: 'lower', demo: 'none', peak: false,
+    better: 'lower', demo: 'none', peak: false, ...nearHer(body),
     begin() { begin(id, 'lap', body); },
     update(dt) { if (H.event) H.event.t += dt; },
     number() { return H.event?.number ?? (H.run.state.running ? H.run.state.t : 0); },
@@ -107,7 +125,7 @@ const lapCard = (body: string): Card => {
 
 const touchCard: Card = {
   id: 'touch-and-go', body: 'm33', name: 'Touch and go', effort: 'easy', seconds: [60, 150], usesLegs: false, unit: 'm',
-  needs: { room: 2500, chapter: 4 }, better: 'lower', demo: 'none', peak: false,
+  needs: { room: 2500, chapter: 4 }, better: 'lower', demo: 'none', peak: false, ...nearHer('m33'),
   begin() { begin('touch-and-go', 'touch', 'm33'); },
   update(dt) { if (H.event) H.event.t += dt; },
   number() { return H.event?.number ?? 0; },
@@ -123,7 +141,7 @@ const touchCard: Card = {
 
 const returnCard: Card = {
   id: 'scenic-return', body: 'm33', name: 'The scenic return', effort: 'easy', seconds: [70, 200], usesLegs: false, unit: 'm',
-  needs: { room: 2500, chapter: 4 }, better: 'lower', demo: 'none', peak: false,
+  needs: { room: 2500, chapter: 4 }, better: 'lower', demo: 'none', peak: false, ...nearHer('m33'),
   begin() { begin('scenic-return', 'return', 'm33'); },
   update(dt) { if (H.event) H.event.t += dt; },
   number() { return H.event?.number ?? 0; },
