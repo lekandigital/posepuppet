@@ -1,16 +1,30 @@
 #!/usr/bin/env node
 // From a combined checkout, with 09's lab, 02 and 07. Each case runs in a clean page.
 // node apps/tidewater-dolphin/src/arcade/audio/make/harness/narration-startup.mjs --url=http://127.0.0.1:5206 --out=<new folder>
+//      [--flags=world=legacy]  added to every address (the original island; without it the build's default world)
+//      [--cases=default,normal,fresh,boarding,manifest,decode,failures,cancel]
 // The first cases use the actual Today controls. The fault cases explicitly inject bus events.
-import { resolve, join } from 'node:path';
+//
+// 2026-12-25: re-pointed at the DEFAULT interface. Since 2026-12-23 that is Astra's own package in its frame
+// (`.ba-astra iframe`), not the hand port's `.ba-shell .apv` this file used to wait for (07's answer in REQUESTS.md,
+// 2026-12-23 21:25). The page says which interface it has and the check drives that one: Astra's frame by its own
+// buttons, or the hand port (`--flags=ui=port`) as before. Two things are new:
+//   default   the TRUE default address (no flag but --flags), a first-ever saving profile, nothing chosen: Today
+//             offers the short introductory Dip, the one launch button is the first press of the visit, the outing
+//             that starts is that Dip, and nothing is said (the intentional Dip silence)
+//   normal    a saving profile of its own: Voyage, then Swim, chosen on Today as a player does; the opening is read once
+// Each of those two has a browser profile of its own, so neither is a returning player of the other.
+import { resolve, join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
-const arg = (name) => process.argv.find((s) => s.startsWith('--' + name + '='))?.split('=')[1];
-const out = arg('out'), url = arg('url');
+const arg = (name) => { const a = process.argv.find((s) => s.startsWith('--' + name + '=')); return a ? a.slice(name.length + 3) : undefined; };
+const out = arg('out'), url = arg('url'), extra = arg('flags') ?? '';
 if (!out || !url) throw new Error('Give --url and --out');
 mkdirSync(out);
 const { launch } = await import(resolve('tools/playtest/lib/browser.mjs'));
+const A = await import(resolve(dirname(fileURLToPath(import.meta.url)), 'astra.mjs'));
 const { browser, context } = await launch({ label: '06 David cold start, delays, cancellation and failures', slot: 'play' });
 const checks = [];
 const check = (label, pass, detail) => {
@@ -18,15 +32,30 @@ const check = (label, pass, detail) => {
   console.log(pass ? 'ok' : 'FAIL', label);
 };
 const start = 'voice.voxcpm2.start';
-const cases = arg('cases')?.split(',') ?? ['normal', 'fresh', 'boarding', 'manifest', 'decode', 'failures', 'cancel'];
+const cases = arg('cases')?.split(',') ?? ['default', 'normal', 'fresh', 'boarding', 'manifest', 'decode', 'failures', 'cancel'];
 const blobs = {
   start: '71a29ca88cf821651c377a8dedbadcb2f7d61d55', offer: 'c95b688285e563079db3c91c89f98c8614215ba3',
   peak: '9200eea05427bf9fd6d918eac9dcbe160786b60b', swell: '239ccf59114f200a5cd2c1f72edf00050e9c1f22',
   flat: '6ae6a57dcbbe1267fb40dbe67c71c2a4b8786b69', glide: '2c96a5c307efb39621e5ba3158c244706ec7f40c',
 };
+/** the address of a case: the true default for `default` and `normal` (saving on), the isolated routes for the rest */
+const addressOf = (scenario) => {
+  const q = scenario === 'default' ? '' : scenario === 'normal' ? 'noCamera&today=1' : scenario === 'fresh' ? 'noSave&noCamera&length=swim&today=1' : 'noSave&noCamera&today=1';
+  const all = [q, extra].filter(Boolean).join('&');
+  return url + '/' + (all ? '?' + all : '');
+};
+/** a browser profile of its own (no saved game, no camera), for a case that saves */
+const ownProfile = async () => {
+  const c = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  await c.addInitScript(() => { if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('No camera in playtest runs', 'NotAllowedError'); }; });
+  return c;
+};
+const report = { url, flags: extra, addresses: {}, interface: {}, world: {}, checks };
 try {
   for (const scenario of cases) {
-    const page = await context.newPage();
+    const saving = scenario === 'default' || scenario === 'normal';
+    const ctx = saving ? await ownProfile() : context;
+    const page = await ctx.newPage();
     const warnings = [], errors = [], requests = [], voices = {};
     let release;
     const gate = new Promise((yes) => { release = yes; });
@@ -39,10 +68,18 @@ try {
     });
     const emit = (type, data = {}) => page.evaluate(([t, v]) => window.__ARCADE.kernel.bus.emit(t, v), [type, data]);
     const wait = (f, timeout = 12000) => page.waitForFunction(f, null, { timeout });
+    let ui = null;
+    /** the plan Today shows, in the interface's own words */
+    const planLength = async () => (ui === 'astra' ? ['dip', 'swim', 'voyage'][(await A.astraPrefs(page)).duration] : page.evaluate(() => window.__GLASS.approved.plan.length));
     const launchSwim = async () => {
-      const shell = page.locator('.ba-shell .apv');
       // The director makes the first implicit outing a Dip. Choose the duration explicitly
-      // to recompose it via Glass, just as a player does. The fresh noSave case takes one click.
+      // to recompose it via the interface, just as a player does. The fresh noSave case takes one click.
+      if (ui === 'astra') {
+        if (scenario === 'normal') await A.chooseLength(page, 'Voyage');
+        if ((await planLength()) !== 'swim') await A.chooseLength(page, 'Swim');
+        return A.launchOuting(page);
+      }
+      const shell = page.locator('.ba-shell .apv');
       if (scenario === 'normal') {
         await shell.locator('[role=radio]', { hasText: /^Voyage/ }).first().click();
         await wait(() => window.__GLASS.approved.plan.length === 'voyage');
@@ -52,7 +89,12 @@ try {
       }
       await wait(() => window.__GLASS.approved.plan.length === 'swim');
       await shell.locator('[data-primary]').first().click();
+      return 'the primary button';
     };
+    /** is a menu holding the bay (Paused under Astra, the shell open in the hand port) */
+    const menuOpen = (yes) => (ui === 'astra'
+      ? page.waitForFunction((y) => { const u = window.__ARCADE.state(['ui']).ui; return (u.astra.page !== 'Play') === y; }, yes, { timeout: 12000 })
+      : page.waitForFunction((y) => window.__GLASS.approved.isOpen === y, yes, { timeout: 12000 }));
     try {
       page.on('pageerror', (e) => errors.push(String(e)));
       page.on('console', (m) => { if (/arcade audio/.test(m.text())) warnings.push(m.text()); });
@@ -101,16 +143,33 @@ try {
         await page.route('**/voxcpm2/start.ogg', (r) => r.fulfill({ status: 404, body: '' }));
         await page.route('**/voxcpm2/offer.ogg', (r) => r.fulfill({ status: 200, contentType: 'audio/ogg', body: 'not an audio recording' }));
       }
-      await page.goto(scenario === 'normal' ? url : scenario === 'fresh' ? url + '/?noSave&length=swim&today=1' : url + '/?noSave&noCamera&today=1', { waitUntil: 'domcontentloaded' });
-      await wait(() => window.__ARCADE?.audio && document.querySelector('.tw-start.is-on'), 150000);
+      report.addresses[scenario] = addressOf(scenario);
+      await page.goto(addressOf(scenario), { waitUntil: 'domcontentloaded' });
+      await wait(() => window.__ARCADE?.audio && document.querySelector('.tw-start.is-on'), 15 * 60 * 1000);
       const before = await state();
       check(scenario + ' discovered, default on, waiting for click', before.attached && before.on && before.phase === 'waiting', before);
-      await wait(() => window.__GLASS?.approved?.isOpen, 30000);
-      if (scenario === 'normal') await page.screenshot({ path: join(out, 'today.jpg') });
-      // Glass hides the vendor overlay. Real pointerdown anywhere wakes the host.
-      // For a fresh normal player the launch button itself can be that first press.
-      if (!['normal', 'fresh'].includes(scenario)) await page.mouse.click(10, 10);
-      if (scenario === 'cancel') {
+      ui = await A.interfaceUp(page, 120000);
+      report.interface[scenario] = ui;
+      report.world[scenario] = await A.worldOf(page).catch(() => null);
+      if (ui === 'astra') await A.waitAstraPage(page, 'Today', 60000);
+      if (scenario === 'default' || scenario === 'normal') await page.screenshot({ path: join(out, scenario + '-today.jpg') });
+      // The interface hides the vendor overlay. A real press anywhere wakes the host.
+      // For a fresh player the launch button itself can be that first press.
+      if (!['default', 'normal', 'fresh'].includes(scenario)) await page.mouse.click(10, 10);
+      if (scenario === 'default') {
+        // The true default address, a first-ever profile, nothing chosen: what Today offers is what starts.
+        const offered = await planLength();
+        const untouched = await page.evaluate(() => ({ context: window.__app.audio && window.__app.audio.ctx ? window.__app.audio.ctx.state : null, driver: !!window.__ARCADE.audio.driver }));
+        const pressed = ui === 'astra' ? await A.launchOuting(page) : await page.locator('.ba-shell .apv [data-primary]').first().click().then(() => 'the primary button');
+        await wait(() => window.__ARCADE.kernel.bus.recent(256).some((e) => e.type === 'outing:start'), 30000);
+        await wait(() => window.__ARCADE.audio.driver && window.__ARCADE.audio.driver.parts.voice.state().files === 6, 60000);
+        await page.waitForTimeout(6000);
+        const dip = await state();
+        const shots = await page.evaluate(() => window.spoken);
+        check('default address, first-ever profile: nothing pressed, no audio context and no driver yet', untouched.context === null && untouched.driver === false, untouched);
+        check('default address: Today offers the introductory Dip and the one launch button starts exactly that', offered === 'dip' && dip.events.length === 1 && dip.events[0].data.length === 'dip', { offered, pressed, started: dip.events.map((e) => e.data) });
+        check('default address: the launch press woke the sound on the game\'s own context, one driver, all six lines decoded, and NOTHING IS SAID on the Dip', dip.host && !dip.own && dip.running === 'running' && dip.voice.files === 6 && dip.voice.said === 0 && !dip.voice.missed && dip.voice.on && shots.length === 0, { dip, shots });
+      } else if (scenario === 'cancel') {
         await emit('outing:start', { length: 'swim' });
         await emit('outing:end');
         release();
@@ -135,7 +194,7 @@ try {
         check('master mute during speech, restored without duplicate', muted.voice.speaking && muted.master < 0.01 && restored.master > 0.1 && restored.voice.said === 1, { muted, restored });
       } else {
         if (scenario === 'decode') await wait(() => window.heldStart && window.__ARCADE.audio.driver?.parts.voice.state().files === 5);
-        await launchSwim();
+        const pressed = await launchSwim();
         if (scenario === 'manifest' || scenario === 'decode') {
           await page.waitForTimeout(700);
           const delayed = await state();
@@ -185,7 +244,7 @@ try {
         }
         const snapshot = await state();
         const shots = await page.evaluate(() => window.spoken);
-        check(scenario + ' one opening on the normal host, all six decoded', snapshot.host && !snapshot.own && snapshot.running === 'running' && snapshot.voice.files === 6 && !snapshot.voice.missed && shots.filter((r) => r.id === start).length === 1 && shots[0].end && shots[0].drivers === 1 && snapshot.played[0]?.by === 'outing:start', { snapshot, shots });
+        check(scenario + ' one opening on the normal host, all six decoded', snapshot.host && !snapshot.own && snapshot.running === 'running' && snapshot.voice.files === 6 && !snapshot.voice.missed && shots.filter((r) => r.id === start).length === 1 && shots[0].end && shots[0].drivers === 1 && snapshot.played[0]?.by === 'outing:start', { pressed, snapshot, shots });
         if (scenario === 'fresh') {
           await page.evaluate(() => { window.firstDriver = window.__ARCADE.audio.driver; });
           for (const id of ['pteranodon', 'rowboat', 'm33', 'dolphin']) {
@@ -206,11 +265,12 @@ try {
         }
         if (scenario === 'normal') {
           await page.keyboard.press('Escape');
-          await wait(() => window.__GLASS.approved.isOpen);
+          await menuOpen(true);
           await page.waitForTimeout(800);
           const hold = await page.evaluate(() => window.__ARCADE.audio.driver.core.bus.world.gain.value);
+          await page.screenshot({ path: join(out, 'normal-paused.jpg') });
           await page.keyboard.press('Escape');
-          await wait(() => !window.__GLASS.approved.isOpen);
+          await menuOpen(false);
           await page.waitForTimeout(1800);
           const resumed = await page.evaluate(() => window.__ARCADE.audio.driver.core.bus.world.gain.value);
           check('ordinary Escape pause and resume preserve the driver without a new opening', hold < 0.05 && resumed > 0.5 && (await state()).voice.said === 1, { hold, resumed });
@@ -226,7 +286,9 @@ try {
     } finally {
       release();
       await page.close();
+      if (saving) await ctx.close().catch(() => {});
       writeFileSync(join(out, 'result.json'), JSON.stringify(checks, null, 2));
+      writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 2));
     }
   }
 } finally { await browser.close(); }

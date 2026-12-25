@@ -33,6 +33,12 @@
 //                            again 3 s later), `1:level=0.4` (the narration level written 0.4 s into the first).
 //                            What was done and what the sound's gains read just after is kept in
 //                            window.__TW_HOOK.marks and sent to the run's tape receiver (<run>.marks.ndjson).
+//   SOUND_TODAY=<length>     (2026-12-25) the outing is begun as a PLAYER begins it in the default interface: the page
+//                            opens on Astra's Today (`today=1` is added to the lab's address), the length named
+//                            (dip, swim or voyage) is chosen by a press on its radio, and the one launch button is
+//                            pressed, all in Astra's own frame; only then does the policy's body play. Without it a
+//                            run goes straight to the water, as every lab run does. What was pressed is kept in
+//                            window.__TW_TODAY and in the run's record (`final.soundToday`).
 import base from './tidewater.mjs';
 
 // (exported: sound-capture-preload.mjs puts the same meter and recorder into a page another owner's script opens)
@@ -193,20 +199,44 @@ const recordTo = Number(process.env.SOUND_RECORD_TO || 0) || 0;
 const set = process.env.SOUND_SET ? JSON.parse(process.env.SOUND_SET) : null;
 const during = (process.env.SOUND_DURING || '').split(',').map((x) => x.trim()).filter(Boolean);
 const block = process.env.SOUND_BLOCK || '';
+const today = (process.env.SOUND_TODAY || '').toLowerCase();
+const LENGTHS = { dip: 'Dip', swim: 'Swim', voyage: 'Voyage' };
+if (today && !LENGTHS[today]) throw new Error(`SOUND_TODAY=${today}: dip, swim or voyage`);
 
 export default {
   ...base,
   id: 'tidewater',
   label: 'Tidewater Dolphin (sound on, metered)',
   // (the lab's adapter takes { save, audio } since 2026-12-21; an older one has ?noAudio in every URL)
-  url(b, flags = '', o = {}) { return base.url(b, flags, { ...o, audio: true }).replace('?noAudio&', '?'); },
+  url(b, flags = '', o = {}) { return base.url(b, [today ? 'today=1' : '', flags].filter(Boolean).join('&'), { ...o, audio: true }).replace('?noAudio&', '?'); },
   async begin(page) {
     if (block) await page.route(block, (r) => r.abort());
     await page.evaluate(METER, recordTo);
     if (set || during.length) await page.evaluate(HOOK, { set, during });
-    await base.begin.call(this, page);
+    if (!today) { await base.begin.call(this, page); return; }
+    // a player's start: Astra's Today, the length chosen, the launch button pressed (real presses in Astra's frame;
+    // the first of them is the first press of the visit and wakes the sound, as it does for a person)
+    const T = { asked: today, interface: null, offered: null, pressed: null, at: null };
+    await page.waitForFunction(() => { const G = window.__GLASS; return !!(G && G.mode === 'astra' && G.astra && G.astra.isShown); }, null, { timeout: 120000, polling: 250 });
+    await page.waitForFunction(() => { const u = window.__ARCADE.state(['ui']).ui; return !!(u && u.astra && u.astra.page === 'Today'); }, null, { timeout: 60000, polling: 250 });
+    T.interface = 'astra';
+    const F = page.frameLocator('.ba-astra iframe');
+    const duration = () => page.evaluate(() => window.__GLASS.astra.api.read().preferences.duration);
+    T.offered = ['dip', 'swim', 'voyage'][await duration()];
+    const want = ['dip', 'swim', 'voyage'].indexOf(today);
+    if ((await duration()) !== want) {
+      await F.getByRole('radio', { name: new RegExp('^' + LENGTHS[today]) }).first().click();
+      await page.waitForFunction((n) => window.__GLASS.astra.api.read().preferences.duration === n, want, { timeout: 15000, polling: 150 });
+    }
+    const b = F.getByRole('button', { name: /^(Dip|Swim|Voyage) as / }).first();
+    T.pressed = (await b.innerText()).replace(/\s+/g, ' ').trim();
+    await b.click();
+    await page.waitForFunction(() => { const u = window.__ARCADE.state(['ui']).ui; return !!(u && u.astra && u.astra.page === 'Play'); }, null, { timeout: 30000, polling: 200 });
+    T.at = await page.evaluate(() => Math.round(performance.now()) / 1000);
+    await page.evaluate((t) => { window.__TW_TODAY = t; }, T);
+    await page.waitForTimeout(300);
   },
   // the hook's marks and the recorder's count go into the run's record with what the lab's adapter reads at the end
   // (play.mjs keeps it as `final`)
-  finalSrc: `() => { const f = (${base.finalSrc})() || {}; f.soundHook = window.__TW_HOOK ? { set: window.__TW_HOOK.set, failed: window.__TW_HOOK.failed, marks: window.__TW_HOOK.marks } : null; f.soundRecorder = window.__TW_SUM ? { pieces: window.__TW_SUM.recorded, failed: window.__TW_SUM.recordFailed } : null; return f; }`,
+  finalSrc: `() => { const f = (${base.finalSrc})() || {}; f.soundHook = window.__TW_HOOK ? { set: window.__TW_HOOK.set, failed: window.__TW_HOOK.failed, marks: window.__TW_HOOK.marks } : null; f.soundRecorder = window.__TW_SUM ? { pieces: window.__TW_SUM.recorded, failed: window.__TW_SUM.recordFailed } : null; f.soundToday = window.__TW_TODAY ?? null; return f; }`,
 };

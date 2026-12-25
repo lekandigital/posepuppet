@@ -20,22 +20,29 @@
 // No outing is played, so no line is spoken. It takes a play slot through the lab's own lock, in a browser profile
 // of its own that the browser throws away.
 //
+// 2026-12-25: the page is opened as a player's is, on Today (`today=1` beside the lab's `noCamera`), in whichever
+// interface the build shows by default (Astra's own package in its frame since 2026-12-23), and the result says which
+// interface and which world it was. `--flags=world=legacy` is the original island; `--flags=ui=port` the hand port.
+// The settings are written through the progress document here; a hand on the Narration switch is narration-sheet.mjs.
+//
 //   cd <trial tree> && node apps/tidewater-dolphin/src/arcade/audio/make/harness/narration-returning.mjs --url=http://127.0.0.1:<port> --out=<new result.json>
 //
 // Needs tools/playtest/games/tidewater-sound.mjs in the tree (a copy of the file beside this one).
 import { existsSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const arg = (k, d = '') => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
-const url = arg('url'), out = arg('out');
-if (!url || !out) { console.error('usage: narration-returning.mjs --url=http://127.0.0.1:<port> --out=<result.json>'); process.exit(2); }
+const url = arg('url'), out = arg('out'), extra = arg('flags');
+if (!url || !out) { console.error('usage: narration-returning.mjs --url=http://127.0.0.1:<port> --out=<result.json> [--flags=world=legacy]'); process.exit(2); }
 if (existsSync(out)) { console.error(`REFUSED: ${out} exists (nothing is overwritten)`); process.exit(1); }
 const { launch } = await import(resolve(process.cwd(), 'tools/playtest/lib/browser.mjs'));
 const adapter = (await import(resolve(process.cwd(), 'tools/playtest/games/tidewater-sound.mjs'))).default;
+const A = await import(resolve(dirname(fileURLToPath(import.meta.url)), 'astra.mjs'));
 
 const NARRATOR = 'voxcpm2', CUES = ['start', 'offer', 'peak', 'swell', 'flat', 'glide'];
-const address = adapter.url(url, '', { save: true }).replace('&noSave', '');
-const result = { when: new Date().toISOString(), url: address, steps: [], checks: [], errors: [], console: [], audioRequests: {} };
+const address = adapter.url(url, ['today=1', extra].filter(Boolean).join('&'), { save: true }).replace('&noSave', '');
+const result = { when: new Date().toISOString(), url: address, interface: null, world: null, steps: [], checks: [], errors: [], console: [], audioRequests: {} };
 const { browser, context } = await launch({ slot: 'play', label: 'new and returning players, sound on, one narrator (06)' });
 let code = 1;
 try {
@@ -74,6 +81,9 @@ try {
   await open(false);
   const b0 = await note(before, 'loaded, nothing pressed');
   await click();
+  result.interface = await A.interfaceUp(page, 120000).catch(() => null);
+  result.world = await A.worldOf(page).catch(() => null);
+  result.astraPage = result.interface === 'astra' ? await A.astraPage(page).catch(() => null) : null;
   const fresh = await note(after, 'a new player, after the first click', 2);
   await write({ voiceOn: false });
   const disabled = await note(after, 'narration off without a reload', 1);
@@ -107,6 +117,7 @@ try {
   const want = CUES.map((c) => `voice/${NARRATOR}/${c}.ogg`).sort();
   const check = (name, ok, detail) => { result.checks.push({ name, ok: !!ok, detail }); console.error(`${ok ? 'ok  ' : 'FAIL'} ${name} — ${JSON.stringify(detail)}`); };
   const one = (list) => Array.isArray(list) && list.length === 1 && list[0] === NARRATOR;
+  check(`the interface is the one this run names (${result.interface}), on Today, with the bay held`, (extra && /(^|&)ui=port/.test(extra) ? result.interface === 'port' : result.interface === 'astra' && result.astraPage === 'Today'), { interface: result.interface, page: result.astraPage, world: result.world, address });
   check('before the first click there is no audio context and no driver, and the sound\'s state block already says this build speaks with one narrator (the same from arcade.audio.narrators()) and that narration is on', b0.hostContext === null && b0.driver === false && !!b0.block && one(b0.block.narrators) && one(b0.api) && !!b0.block.narration && one(b0.block.narration.narrators) && b0.block.narration.chosen === NARRATOR && b0.block.narration.on === true, b0);
   check('a new player, after the click: the arcade\'s sound runs in Tidewater\'s one context, narration is on, nothing has been said, and the six lines are loaded', fresh.own === false && fresh.oneContext === true && fresh.on === true && fresh.said === 0 && fresh.gains.voice === 1 && fresh.contexts === 1 && fresh.narrator === NARRATOR && fresh.loaded === 6, { own: fresh.own, oneContext: fresh.oneContext, contexts: fresh.contexts, on: fresh.on, said: fresh.said, voiceGain: fresh.gains.voice, narrator: fresh.narrator, loaded: fresh.loaded });
   check('the sound\'s own account of narration has one narrator in it and no other (no key for any other set)', JSON.stringify(fresh.voiceKeys) === JSON.stringify(['files', 'last', 'missed', 'narrator', 'on', 'said', 'speaking']), fresh.voiceKeys);

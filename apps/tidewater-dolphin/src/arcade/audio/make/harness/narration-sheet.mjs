@@ -6,8 +6,14 @@
 // restore the default narration level of 1. Preserve existing nonzero levels. Never rewrite saves simply because
 // Settings was opened. Respect master volume and mute."
 //
-// In the real game in a real browser, the sound on, saving on, a profile of its own (07's own way into the sheet:
-// ?noCamera&today=1&glass=reference, the start clicked, the approved shell open):
+// In the real game in a real browser, the sound on, saving on, a profile of its own.
+//
+// 2026-12-25: re-pointed at the DEFAULT interface, which since 2026-12-23 is Astra's own package in its frame
+// (`.ba-astra iframe`; 07's answer in REQUESTS.md, 2026-12-23 21:25: this file waited for `.ba-shell .apv`, which the
+// default no longer has). The page says which interface it has. Under Astra the way in is a player's: Today, a real
+// press on Settings (the first press of the visit, which wakes the sound), a press on its Sound tab, and the Narration
+// switch pressed. With `--flags=ui=port` it is the hand port as before (?noCamera&today=1, the start clicked, the
+// shell's own way to its Sound tab). `--flags=world=legacy` is the original island.
 //
 //   what is shown            the rows the sheet shows that are about narration, with narration off and with it on
 //   the switch alone         the Narration switch turns narration on: saved, and heard by the sound with no reload
@@ -25,17 +31,19 @@
 //
 //   cd <trial tree> && node <this file> --url=http://127.0.0.1:<port> --out=<new folder>
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const arg = (k, d = '') => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
-const url = arg('url'), out = arg('out');
-if (!url || !out) { console.error('usage: narration-sheet.mjs --url=http://127.0.0.1:<port> --out=<new folder>'); process.exit(2); }
+const url = arg('url'), out = arg('out'), extra = arg('flags');
+if (!url || !out) { console.error('usage: narration-sheet.mjs --url=http://127.0.0.1:<port> --out=<new folder> [--flags=world=legacy]'); process.exit(2); }
 if (existsSync(out)) { console.error(`REFUSED: ${out} exists (nothing is overwritten)`); process.exit(1); }
 mkdirSync(out, { recursive: true });
 const { launch } = await import(resolve(process.cwd(), 'tools/playtest/lib/browser.mjs'));
+const A = await import(resolve(dirname(fileURLToPath(import.meta.url)), 'astra.mjs'));
 
 const S = '.ba-shell .apv';
-const result = { when: new Date().toISOString(), url: `${url}/?noCamera&today=1&glass=reference`, steps: [], checks: [], errors: [], audioRequests: {} };
+const result = { when: new Date().toISOString(), url: `${url}/?noCamera&today=1${extra ? '&' + extra : ''}`, interface: null, world: null, steps: [], checks: [], errors: [], audioRequests: {} };
 const { browser, context } = await launch({ viewport: { width: 1440, height: 900 }, slot: 'play', label: 'narration in the approved settings sheet (06, trial)' });
 let code = 1;
 try {
@@ -51,28 +59,50 @@ try {
   // the saved document as the browser holds it, read without the game's help
   const stored = () => page.evaluate(() => { for (const k of Object.keys(localStorage)) { try { const j = JSON.parse(localStorage.getItem(k)); if (j && j.sections) return { key: k, sound: j.sections.sound ?? null }; } catch { /* not the document */ } } return null; });
   const seed = (sound) => page.evaluate((v) => { for (const k of Object.keys(localStorage)) { try { const j = JSON.parse(localStorage.getItem(k)); if (j && j.sections) { j.sections.sound = v; localStorage.setItem(k, JSON.stringify(j)); return true; } } catch { /* not the document */ } } return false; }, sound);
+  let ui = null;
+  const running = () => page.waitForFunction(() => { const a = window.__ARCADE.state(['audio']).audio; return !!(a && a.phase === 'running' && a.voice); }, null, { timeout: 120000 });
   const start = async () => {
+    ui = await A.interfaceUp(page, 120000).catch(() => null);
+    if (ui === 'astra') {
+      // a player's way: Today, a press on Settings (the first press of the visit: it wakes the sound), then Sound
+      await A.waitAstraPage(page, 'Today', 60000);
+      await A.openSound(page);
+      await running();
+      await page.waitForTimeout(1200);
+      return;
+    }
     await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
     await page.waitForFunction('!!window.__GLASS && window.__GLASS.approved && window.__GLASS.approved.isOpen', null, { timeout: 60000 });
-    await page.waitForFunction(() => { const a = window.__ARCADE.state(['audio']).audio; return !!(a && a.phase === 'running' && a.voice); }, null, { timeout: 120000 });
+    await running();
     // the shell opens on Today in a build with an outing; Sound is the third tab of its Settings. Reached by the shell's
     // own way there (what its gear and its Sound tab call), not by a press on either
     await page.evaluate(() => window.__GLASS.approved.go('Settings', { tab: 2 }));
     await page.waitForFunction(() => Array.from(document.querySelectorAll('.ba-shell .apv strong')).some((e) => e.textContent.trim() === 'Narration'), null, { timeout: 20000 }).catch(() => {});
     await page.waitForTimeout(1200);
   };
-  const look = (label) => page.evaluate((lab) => {
-    const rows = [...new Set(Array.from(document.querySelectorAll('.ba-shell .apv strong, .ba-shell .apv h3, .ba-shell .apv label')).map((e) => e.textContent.trim()).filter(Boolean))];
-    const groups = Array.from(document.querySelectorAll('.ba-shell .apv [role="radiogroup"]')).map((g) => g.getAttribute('aria-label'));
-    const a = window.__ARCADE.state(['audio']).audio, d = window.__ARCADE.audio.driver;
-    return { step: lab, rows, aboutNarration: rows.filter((r) => /narrat/i.test(r)), radioGroups: groups, sound: { on: a.voice.on, narrator: a.voice.narrator, files: a.voice.files, said: a.voice.said, missed: a.voice.missed, faults: a.faults, narration: a.narration, levelsRestored: a.levelsRestored, muted: a.muted, unknown: Object.fromEntries(d.unknown), voiceBus: Math.round(d.core.bus.voice.gain.value * 1000) / 1000, master: Math.round(d.core.master.gain.value * 10000) / 10000 } };
-  }, label);
+  const shown = async () => {
+    if (ui === 'astra') { const r = await A.soundRows(page); return { rows: r.rows, groups: r.radioGroups, sliders: r.sliders, pressed: await A.narrationSwitch(page).getAttribute('aria-pressed') }; }
+    return page.evaluate(() => ({ rows: [...new Set(Array.from(document.querySelectorAll('.ba-shell .apv strong, .ba-shell .apv h3, .ba-shell .apv label')).map((e) => e.textContent.trim()).filter(Boolean))], groups: Array.from(document.querySelectorAll('.ba-shell .apv [role="radiogroup"]')).map((g) => g.getAttribute('aria-label')), sliders: null, pressed: null }));
+  };
+  const look = async (label) => {
+    const sh = await shown();
+    const sound = await page.evaluate(() => {
+      const a = window.__ARCADE.state(['audio']).audio, d = window.__ARCADE.audio.driver;
+      return { on: a.voice.on, narrator: a.voice.narrator, files: a.voice.files, said: a.voice.said, missed: a.voice.missed, faults: a.faults, narration: a.narration, levelsRestored: a.levelsRestored, muted: a.muted, unknown: Object.fromEntries(d.unknown), voiceBus: Math.round(d.core.bus.voice.gain.value * 1000) / 1000, master: Math.round(d.core.master.gain.value * 10000) / 10000 };
+    });
+    return { step: label, rows: sh.rows, aboutNarration: sh.rows.filter((r) => /narrat/i.test(r)), radioGroups: sh.groups, sliders: sh.sliders, switchPressed: sh.pressed, sound };
+  };
   const note = async (label, wait = 1.2) => { await page.waitForTimeout(wait * 1000); const r = await look(label); r.stored = await stored(); result.steps.push(r); console.error(JSON.stringify(r)); return r; };
-  const flick = async () => { await page.locator(`${S} .row`, { has: page.locator('strong', { hasText: /^Narration$/ }) }).locator('button, [role="switch"]').first().click({ timeout: 15000 }); };
+  const flick = async () => {
+    if (ui === 'astra') { await A.narrationSwitch(page).click({ timeout: 15000 }); return; }
+    await page.locator(`${S} .row`, { has: page.locator('strong', { hasText: /^Narration$/ }) }).locator('button, [role="switch"]').first().click({ timeout: 15000 });
+  };
 
   // ---- a new player
   await open(false);
   await start();
+  result.interface = ui;
+  result.world = await A.worldOf(page).catch(() => null);
   const fresh = await note('a new player: the sheet open, nothing touched');
   await page.screenshot({ path: join(out, '01-fresh-on.png') });
   await flick();
@@ -126,9 +156,11 @@ try {
 
   for (const [k, v] of [...asked].sort()) result.audioRequests[k] = v;
   const paths = [...asked.keys()], voicePaths = paths.filter((p) => /\/audio\/arcade\/voice\//.test(p)).sort();
-  const check = (name, ok, detail) => { result.checks.push({ name, ok: !!ok, detail }); console.error(`${ok ? 'ok  ' : 'FAIL'} ${name} — ${JSON.stringify(detail)}`); };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  check('07\'s approved sheet is open and has a Narration row; narration is on for a new player and nothing has been said', fresh.rows.includes('Narration') && fresh.sound.on === true && fresh.sound.said === 0 && fresh.sound.voiceBus === 1 && fresh.sound.narrator === 'voxcpm2' && fresh.sound.files === 6 && fresh.sound.narration.names.voxcpm2 === 'David', { rows: fresh.rows, sound: fresh.sound });
+  const check = (name, ok, detail) => { result.checks.push({ name, ok: !!ok, detail }); console.error(`${ok ? 'ok  ' : 'FAIL'} ${name} — ${JSON.stringify(detail)}`); };
+  check(`the interface is the one this run names (${ui}: ${ui === 'astra' ? 'Astra\'s own package in its frame, the default' : 'not the default'}), in the world this run names`, extra && /(^|&)ui=port/.test(extra) ? ui === 'port' : ui === 'astra', { interface: ui, world: result.world, address: result.url });
+  if (ui === 'astra') check('ASTRA\'S SOUND PAGE is exactly Sound · M, Narration, Everything, Music: one switch for narration, two levels (everything, music), no narration level, no narrator choice; and the switch shows what the sound has (pressed when on, not when off)', same(fresh.rows, ['Sound · M', 'Narration', 'Everything', 'Music']) && fresh.switchPressed === 'true' && off.switchPressed === 'false' && on.switchPressed === 'true' && !fresh.sliders.some((x) => /narrat|voice/i.test(x)), { rows: fresh.rows, sliders: fresh.sliders, pressed: [fresh.switchPressed, off.switchPressed, on.switchPressed] });
+  check('07\'s sheet is open and has a Narration row; narration is on for a new player and nothing has been said', fresh.rows.includes('Narration') && fresh.sound.on === true && fresh.sound.said === 0 && fresh.sound.voiceBus === 1 && fresh.sound.narrator === 'voxcpm2' && fresh.sound.files === 6 && fresh.sound.narration.names.voxcpm2 === 'David', { rows: fresh.rows, sound: fresh.sound });
   check('WHAT IS SHOWN FOR NARRATION, narration off: the switch and no other row', off.sound.on === false && off.stored.sound.voiceOn === false && off.sound.voiceBus === 0 && [fresh, off].every((r) => same(r.aboutNarration, ['Narration']) && !r.radioGroups.includes('Narrator')), { aboutNarration: off.aboutNarration, radioGroups: off.radioGroups });
   check('THE SWITCH ALONE turns narration on: saved, and the sound has it with no reload (the voice bus opens)', on.sound.on === true && on.sound.voiceBus > 0.5 && !!on.stored && on.stored.sound && on.stored.sound.voiceOn === true && !('narrator' in on.stored.sound), { sound: on.sound, stored: on.stored && on.stored.sound });
   check('WHAT IS SHOWN FOR NARRATION, narration on: still the switch and no other row (Lekan, 2026-12-23: "Only Narration On/Off may be visible"). If this fails the row named is 07\'s to take out', same(on.aboutNarration, ['Narration']) && !on.radioGroups.includes('Narrator'), { aboutNarration: on.aboutNarration, radioGroups: on.radioGroups });
@@ -149,7 +181,7 @@ try {
   check('the interface\'s `settings:change` is known to the sound (it is not counted among events nobody had told it of)', [on, zero, onZeroOn, mutedOn].every((r) => !('settings:change' in r.sound.unknown)), { unknown: [on, zero, onZeroOn, mutedOn].map((r) => r.sound.unknown) });
   result.ok = result.checks.every((c) => c.ok);
   code = result.ok ? 0 : 1;
-} catch (e) { result.errors.push(String(e).slice(0, 600)); result.ok = false; try { const p2 = context.pages()[0]; result.sheetAsItWas = await p2.evaluate(() => { const a = document.querySelector('.ba-shell .apv'); return a ? a.innerHTML.replace(/<svg[\s\S]*?<\/svg>/g, '').slice(0, 5000) : null; }); await p2.screenshot({ path: join(out, '99-where-it-stopped.png') }); } catch { /* the page is gone */ } }
+} catch (e) { result.errors.push(String(e).slice(0, 600)); result.ok = false; try { const p2 = context.pages()[0]; result.sheetAsItWas = await p2.evaluate(() => { const f = document.querySelector('.ba-astra iframe'); const a = document.querySelector('.ba-shell .apv') ?? (f && f.contentDocument ? f.contentDocument.querySelector('main, section') : null); return a ? a.innerHTML.replace(/<svg[\s\S]*?<\/svg>/g, '').slice(0, 5000) : null; }); await p2.screenshot({ path: join(out, '99-where-it-stopped.png') }); } catch { /* the page is gone */ } }
 await browser.close().catch(() => {});
 writeFileSync(join(out, 'result.json'), JSON.stringify(result, null, 1), { flag: 'wx' });
 console.log(JSON.stringify({ ok: result.ok, checks: result.checks.map((c) => `${c.ok ? 'ok' : 'FAIL'} ${c.name}`), errors: result.errors }, null, 1));
