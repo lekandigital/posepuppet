@@ -75,12 +75,12 @@ export default defineModule({
     const placeOf = (id: string | undefined): EndingTarget | null => {
       if (!id) return null;
       let p: PlaceLike | undefined;
-      try { p = k.registry.places.byId(id) as unknown as PlaceLike | undefined; } catch { p = undefined; }
-      if (!p) {
-        // (a finishing place of the director's own: home, the beach, the point …)
-        const dir = (arcade as unknown as { director?: { bay?: { byId?(id: string): PlaceLike | undefined } } }).director;
-        try { p = dir && dir.bay && dir.bay.byId ? dir.bay.byId(id) : undefined; } catch { p = undefined; }
-      }
+      // the director's own account of where its way home ends comes first: it has moved a place
+      // that stood in stone, and turned the point's view to the lighthouse of the world in play
+      const dir = (arcade as unknown as { director?: { bay?: { byId?(id: string): PlaceLike | undefined } } }).director;
+      try { p = dir && dir.bay && dir.bay.byId ? dir.bay.byId(id) : undefined; } catch { p = undefined; }
+      // else the kernel's place registry (08's places; the director names them `place:<id>`)
+      if (!p) { try { p = (k.registry.places.byId(id) ?? k.registry.places.byId(id.replace(/^place:/, ''))) as unknown as PlaceLike | undefined; } catch { p = undefined; } }
       if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return null;
       const face = p.finish && typeof p.finish.face === 'number' && Number.isFinite(p.finish.face) ? p.finish.face : null;
       return { id, x: p.x, z: p.z, face };
