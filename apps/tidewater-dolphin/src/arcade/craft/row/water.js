@@ -42,6 +42,22 @@ export class RowWater {
 	// true while the points exist (or have not been asked for yet): a job may then hope for answers
 	available() { return this.slot !== - 1; }
 
+	// Ask for the two points NOW (craft/row/module.ts calls this when rowing installs, 2026-12-25). Until
+	// then they were asked for on the first frame a boat wanted them, which is after every other owner
+	// has installed: in a build with everyone the flight's skim (order 45) left four points "for whoever
+	// comes later", the director (order 80) took them, and rowing was refused on its first frame, silently
+	// (found by measuring the holders by name in First Light's candidate A and reading 02's change of
+	// 2026-12-25). Asked for at rowing's own place in the order (30), the skim's own rule then leaves two
+	// fewer for itself and the director still finds four. It asks once; a second call does nothing.
+	reserve( q ) {
+
+		if ( this.slot !== undefined || ! q || ! q.allocate ) return this.slot;
+		try { this.slot = q.allocate( 'arcade:row', 2 ); } catch ( e ) { this.slot = - 1; return this.slot; }
+		this.version = q.version;
+		return this.slot;
+
+	}
+
 	// Every frame, by every rowing craft (it does nothing twice): take an answer if there is a new one,
 	// and put the points where the job whose turn it is wants them.
 	step( q ) {
@@ -50,9 +66,9 @@ export class RowWater {
 		if ( ! this.jobs.some( ( j ) => j.want ) ) return;
 		if ( this.slot === undefined ) {
 
-			// asked for on the first frame a job wants them; if the query is full, nobody gets any
-			try { this.slot = q.allocate( 'arcade:row', 2 ); } catch ( e ) { this.slot = - 1; return; }
-			this.version = q.version;
+			// (not reserved at install: a boat built with no module, as the tests build one.) Asked for on
+			// the first frame a job wants them; if the query is full, nobody gets any
+			if ( this.reserve( q ) === - 1 ) return;
 
 		}
 

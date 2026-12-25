@@ -37,6 +37,8 @@ interface RowCraftLike {
   calibratedReach?: number;
   onStroke?: (last: { amp: number; rate: number }) => void;
   telemetry(): Record<string, unknown>; grips(): unknown;
+  /** rowing's two points of the water query, shared by every rowing boat (./water.js) */
+  water?: { reserve(q: unknown): number | undefined; slot: number | undefined };
 }
 
 export default defineModule({
@@ -66,6 +68,14 @@ export default defineModule({
     };
     const app = arcade.app;
     const rowCraft = (): RowCraftLike[] => (arcade.fleet.crafts as unknown as RowCraftLike[]).filter((c) => c.kind === 'row');
+
+    // ---- rowing's two water-query points, asked for here: at rowing's own place in the order of
+    // installation (30: before the flight's skim at 45 and the director at 80), not on a boat's first
+    // frame. With no rowing boat in the fleet (?crafts=) nothing is asked for. (./water.js, reserve)
+    {
+      const first = rowCraft()[0], q = (app as unknown as { query?: unknown }).query;
+      if (first && first.water && q) first.water.reserve(q);
+    }
     const aboard = (): RowCraftLike | null => {
       const c = arcade.fleet.active as unknown as RowCraftLike | null;
       return app.playerMode === 'arcade' && c && c.kind === 'row' ? c : null;
