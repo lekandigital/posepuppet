@@ -54,6 +54,8 @@ const H = {
   /** where the ghost aircraft is this frame (null when none is drawn): published in the state block for the sound */
   ghostNow: null as { label: string; x: number; y: number; z: number; kmh: number; yaw: number } | null,
   rivals: [] as { craft: string; name: string; run: GhostRun }[],
+  /** another owner's ghost of a seaplane, to be drawn as the aircraft (flyCourse.ghost): the craft and where, or null */
+  guest: null as { craft: string; pose: GhostPose } | null,
   last: null as { craft: string; seconds: number; clean: boolean; best: boolean; mark: number } | null,
   delta: '' as string,
   /** the event card in play, if any */
@@ -193,6 +195,18 @@ export default defineModule({
       course, marks: course.marks, unlocks: FLY_UNLOCKS,
       /** a rival's lap in the shared ghost format: on = 'fly:<course id>:<craft>' (a lap of another world's course is not taken) */
       addRival(name: string, run: GhostRun): void { const [, on, craft = 'm33'] = run.on.split(':'); if (on && on !== course.id) return; H.rivals.push({ craft, name, run }); H.rivals.sort((p, q) => q.run.seconds - p.run.seconds); },
+      /** (02's request of 2026-12-25 01:26) Another owner's ghost of a seaplane, drawn as the aircraft itself: the
+       *  translucent copy of `craft` put at a pose of the shared ghost format ({ x, y, z, yaw } and, if there are any,
+       *  pitch and bank, radians), or hidden with null. Call it every frame the ghost should show: it is drawn from the
+       *  next frame and stays until null is given. True if this build has a ghost of that craft to draw; false if it
+       *  has none (keep your own mark then). While a pylon lap is showing its own ghost, the lap's is the one drawn. */
+      ghost(craft: string, pose: { x: number; y: number; z: number; yaw: number; pitch?: number; bank?: number; speed?: number } | null): boolean {
+        if (!pose) { if (!craft || (H.guest && H.guest.craft === craft)) { H.guest = null; if (!H.run.state.running) H.ghosts?.show('', null); } return true; }
+        if (!H.ghosts || !(H.ghosts.by as Record<string, unknown>)[craft]) return false;
+        H.guest = { craft, pose: { x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw, pitch: pose.pitch ?? 0, bank: pose.bank ?? 0, speed: pose.speed ?? 0 } };
+        if (!H.run.state.running) H.ghosts.show(craft, H.guest.pose);
+        return true;
+      },
       best: (craft: string) => fly.data.laps[key(craft)] ?? null,
       unlocked: (craft: string, chapter: number) => flyUnlocked(craft, { chapter, open: open() }, fly.data, course),
     };
@@ -223,7 +237,7 @@ export default defineModule({
       update(f) {
         const c = plane();
         if (!c) {
-          if (H.shownFor) { H.shownFor = ''; k.markers.clearAll('fly:'); k.hud.number.set('fly:lap', null); H.ghosts?.show('', null); H.run.reset(); }
+          if (H.shownFor) { H.shownFor = ''; k.markers.clearAll('fly:'); k.hud.number.set('fly:lap', null); H.ghosts?.show(H.guest ? H.guest.craft : '', H.guest ? H.guest.pose : null); H.run.reset(); }
           return;
         }
         // ---- the course is laid whenever a seaplane is in hand
@@ -261,7 +275,8 @@ export default defineModule({
           if (g) k.markers.set({ id: 'fly:ghost', kind: 'ghost', x: g.x, y: g.y, z: g.z, label: H.against!.label });
           else k.markers.clear('fly:ghost');
         } else {
-          H.ghosts?.show(c.id, null);
+          // (no lap's ghost: another owner's, if one has been given, or none)
+          H.ghosts?.show(H.guest ? H.guest.craft : c.id, H.guest ? H.guest.pose : null);
           H.ghostNow = null;
           k.markers.clear('fly:ghost');
           // not on a lap: the last result stays up for a moment; in the air, the line is pointed out
