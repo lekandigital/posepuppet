@@ -18,8 +18,12 @@ import type { Place, Pose3 } from '../kernel/places';
 
 export type { Place, Pose3 };
 
-/** a place to end an outing at (02 The Current's AnchorDef.finish) */
-export interface Finish { hours: [number, number][]; face: number; line: string }
+/** a place to end an outing at (02 The Current's AnchorDef.finish).
+ *  `look` (2026-12-25, for whoever holds the camera at an ending: Lekan's decision 7 of that day gives 01 a rise of the
+ *  eye for the ending beat): whether what the line names is seen from ABOVE the water or UNDER it, how high over the
+ *  local water the eye has to be to clear the sea there, and how far above level it has to look to hold the subject.
+ *  Two of the five views are of things under the water: an eye lifted out of it at those loses what the line says. */
+export interface Finish { hours: [number, number][]; face: number; line: string; look?: { from: 'above' | 'under'; eyeM: number; upDeg: number; why: string } }
 /** a place as 08 registers it: the kernel's Place, with what is 08's to say about it */
 export interface BayPlace extends Place {
   finish?: Finish;
@@ -41,7 +45,8 @@ export interface BaySites {
   meadow?: { x: number; y: number; z: number; bed?: number } | null;
   bowl?: { x: number; z: number; depth: number } | null;
   moorings?: { x: number; z: number } | null;
-  buoy?: { x: number; z: number } | null;
+  /** `toLamp`: the heading from the buoy to the lighthouse's lantern, where it is in sight */
+  buoy?: { x: number; z: number; lamp?: boolean; toLamp?: number } | null;
   /** the shoal off the stack that the terns work (not a place: a site the bay's animals read) */
   shoal?: { x: number; z: number; depth: number } | null;
 }
@@ -111,7 +116,7 @@ export function tidewaterPlaces(app: {
     text: `Seagrass in ${metresInWords(S.meadow.bed ?? S.meadow.y - 0.6)} metres of clear water off the end of the pier. Two manatees graze it all day.`,
     x: S.meadow.x, y: S.meadow.y, z: S.meadow.z, radius: 13,
     silhouette: 'Pale sand and green blades under bright water, two slow grey shapes over them.', reason: 'The gentlest water in the bay; they do not mind company.',
-    finish: { hours: [[8, 16.5]], face: Math.PI, line: 'Over the seagrass, with the manatees grazing.' },
+    finish: { hours: [[8, 16.5]], face: Math.PI, line: 'Over the seagrass, with the manatees grazing.', look: { from: 'under', eyeM: -1.2, upDeg: -12, why: 'the seagrass and the manatees are under the water: from over it they are a patch of colour' } },
   });
   if (S.garden) add({
     id: 'garden', name: 'The wreck garden', chapter: 1,
@@ -124,7 +129,7 @@ export function tidewaterPlaces(app: {
     text: 'Buoys for visiting boats in the shelter of the pier. A lantern on each, once the harbour is lit.',
     x: S.moorings.x, y: 0, z: S.moorings.z, radius: 16,
     silhouette: 'A scatter of white buoys east of the pier.', reason: 'Slalom water; and at night, in a week that has earned it, a field of lights.',
-    finish: { hours: [[17, 24], [0, 6]], face: Math.PI, line: 'Among the moorings, with the harbour lit.' },
+    finish: { hours: [[17, 24], [0, 6]], face: Math.PI, line: 'Among the moorings, with the harbour lit.', look: { from: 'above', eyeM: 2, upDeg: 0, why: 'the buoys\' lanterns and the pier\'s are over the water' } },
   });
   if (S.buoy) add({
     id: 'buoy', name: 'The far buoy', chapter: 2,
@@ -134,7 +139,9 @@ export function tidewaterPlaces(app: {
     text: 'The last mark before the open sea. From here the whole bay fits in one look.',
     x: S.buoy.x, y: 0, z: S.buoy.z, radius: 18,
     silhouette: 'A tall cage buoy with a light, far out to seaward, a little east of the bay.', reason: 'The longest swim there is; the lighthouse is still in sight.',
-    finish: { hours: [[17, 24]], face: Math.PI, line: 'At the far buoy, looking home at the light.' },
+    // (the way to face is at the lighthouse's lantern where the buoy has it in sight: due north missed it by 12 degrees on
+    // the original island and by 25 in the Moanara Isles, where the lighthouse stands on the head east of the cove)
+    finish: { hours: [[17, 24]], face: S.buoy.toLamp ?? Math.PI, line: 'At the far buoy, looking home at the light.', look: { from: 'above', eyeM: 2.5, upDeg: 2, why: 'the light is half a kilometre off across the sea: the swell out here is over an eye at the surface' } },
   });
   if (S.stack) add({
     id: 'stack', name: 'The sea stack', chapter: 3,
@@ -143,7 +150,7 @@ export function tidewaterPlaces(app: {
     x: S.stack.x - 15, y: -2, z: S.stack.z + 6, radius: 17,
     silhouette: 'A tall leaning tower with a lower shoulder, standing clear of the eastern shore.', reason: 'The one landmark that stands in the dolphin\'s own water.',
     // (the place is west of the rock: facing east the stack fills the view, dark against the morning and gold in the evening)
-    finish: { hours: [[6, 10.5], [16.4, 20]], face: Math.PI / 2, line: 'Under the sea stack, in the low light.' },
+    finish: { hours: [[6, 10.5], [16.4, 20]], face: Math.PI / 2, line: 'Under the sea stack, in the low light.', look: { from: 'above', eyeM: 2, upDeg: 20, why: 'the rock stands 17 m over the water 16 m away: level, the game's lens of 55 degrees cuts its top off' } },
   });
   if (S.bridge) add({
     id: 'bridge', name: 'The drowned bridge', chapter: 3,
@@ -156,7 +163,7 @@ export function tidewaterPlaces(app: {
     text: 'The deepest clear water inside the bay. Go down, turn, and come up with everything you have.',
     x: S.bowl.x, y: -S.bowl.depth * 0.45, z: S.bowl.z, radius: 18,
     silhouette: 'Nothing: darker blue, and no floor in sight.', reason: 'Depth enough for the highest leaps.',
-    finish: { hours: [[10.5, 15.3]], face: 0, line: 'Over the deep bowl, with the light going down into it.' },
+    finish: { hours: [[10.5, 15.3]], face: 0, line: 'Over the deep bowl, with the light going down into it.', look: { from: 'under', eyeM: -1.5, upDeg: -25, why: 'the shafts of light and the dark under them are in the water: over it there is only open sea' } },
   });
   if (S.roof) add({
     id: 'roof', name: 'The fallen roof', chapter: 5,

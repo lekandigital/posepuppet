@@ -84,4 +84,21 @@ if (P.buoy) {
 if (P.stack && S.stack) {
   ok('the sea stack\'s place is the water at its foot on the bay\'s side, and the line that ends an outing there faces the rock', Math.hypot(P.stack.x - S.stack.x, P.stack.z - S.stack.z) > 10 && Math.hypot(P.stack.x - S.stack.x, P.stack.z - S.stack.z) < 22 && Math.abs(Math.atan2(S.stack.x - P.stack.x, S.stack.z - P.stack.z) - P.stack.finish!.face) < 0.6, { offM: r1(Math.hypot(P.stack.x - S.stack.x, P.stack.z - S.stack.z)), faceRad: r1(P.stack.finish!.face), toTheRockRad: r1(Math.atan2(S.stack.x - P.stack.x, S.stack.z - P.stack.z)) });
 }
+
+// ---- the five ending views: what has to be in the picture, and from where (for the camera's rise at an ending)
+{
+  const fins = places.filter((p) => p.finish);
+  ok('each of the five ending views says whether its subject is over the water or under it, how high the eye must be and how far up it must look', fins.length === 5 && fins.every((p) => !!p.finish!.look && (p.finish!.look!.from === 'above' ? p.finish!.look!.eyeM >= 1.5 : p.finish!.look!.eyeM < 0) && p.finish!.look!.why.length > 20), fins.map((p) => [p.id, p.finish!.look ? `${p.finish!.look.from} ${p.finish!.look.eyeM} m, ${p.finish!.look.upDeg} deg` : 'NONE']));
+  ok('the two views of things under the water (the seagrass and the manatees; the light going down into the bowl) are looked at from under it', P.meadow?.finish?.look?.from === 'under' && P.bowl?.finish?.look?.from === 'under' && P.stack?.finish?.look?.from === 'above' && P.buoy?.finish?.look?.from === 'above' && P.moorings?.finish?.look?.from === 'above');
+  if (P.stack && S.stack) {
+    const L = P.stack.finish!.look!, dist = Math.hypot(P.stack.x - S.stack.x, P.stack.z - S.stack.z);
+    const topDeg = Math.atan2(S.stack.top - L.eyeM, dist) * 180 / Math.PI;
+    // (the game's lens is 55 degrees top to bottom, read in the page 2026-12-25: 27.5 above the way it looks)
+    ok('at the sea stack the eye looks up far enough to hold the top of the rock in the game\'s 55-degree lens, and the water at its foot too', topDeg <= L.upDeg + 27.5 && L.upDeg - 27.5 < -3, { topOfTheRockDeg: r1(topDeg), looksUpDeg: L.upDeg, topEdgeOfTheLensDeg: L.upDeg + 27.5 });
+  }
+  if (P.buoy && lamp) {
+    const want = Math.atan2(lamp.x - P.buoy.x, lamp.z - P.buoy.z), off = Math.abs(Math.atan2(Math.sin(P.buoy.finish!.face - want), Math.cos(P.buoy.finish!.face - want))) * 180 / Math.PI;
+    ok('"At the far buoy, looking home at the light": the way to face is at the lighthouse\'s lantern', off < 2, { offDeg: r1(off), eastOfNorthDeg: r1(Math.atan2(lamp.x - P.buoy.x, -(lamp.z - P.buoy.z)) * 180 / Math.PI) });
+  } else if (P.buoy) ok('with no lighthouse in this world the far buoy\'s view faces up the bay (north), as it did', Math.abs(P.buoy.finish!.face - Math.PI) < 1e-9);
+}
 done();

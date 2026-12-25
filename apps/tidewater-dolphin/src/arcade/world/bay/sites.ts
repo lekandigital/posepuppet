@@ -74,9 +74,9 @@ export function seesLamp(T: TerrainLike, x: number, z: number, lamp: Lamp, eyeY 
  * sight, clear of the rowing lane and of the seaplanes' water. Looked for on rings round the bay's
  * mouth, farthest first; null when this world has no such water (then there is no far buoy).
  */
-export function findFarBuoy(T: TerrainLike, lamp: Lamp | null, mouth = { x: 20, z: 300 }): { x: number; z: number; depth: number; lamp: boolean } | null {
+export function findFarBuoy(T: TerrainLike, lamp: Lamp | null, mouth = { x: 20, z: 300 }): { x: number; z: number; depth: number; lamp: boolean; toLamp?: number } | null {
   const half = (T.size ?? 2048) / 2 - 60;
-  let fallback: { x: number; z: number; depth: number; lamp: boolean } | null = null;
+  let fallback: { x: number; z: number; depth: number; lamp: boolean; toLamp?: number } | null = null;
   for (const r of [260, 230, 200, 170, 140, 110]) {
     // bearings from the mouth, east of south first (the lighthouse's side), then round to the west
     for (const deg of [28, 36, 20, 44, 12, 52, 60, -12, -20, -28, -36, -44]) {
@@ -87,7 +87,8 @@ export function findFarBuoy(T: TerrainLike, lamp: Lamp | null, mouth = { x: 20, 
       for (const [ox, oz] of [[0, 0], [14, 0], [-14, 0], [0, 14], [0, -14]] as const) min = Math.min(min, -T.heightAt(x + ox, z + oz));
       if (min < 6 || inRowingLane(x, z) || inSeaplaneWater(x, z)) continue;
       const sees = !!lamp && seesLamp(T, x, z, lamp);
-      if (sees) return { x, z, depth: -T.heightAt(x, z), lamp: true };
+      // (`toLamp`: the heading from the buoy to the lighthouse's lantern, for the line that ends an outing "looking home at the light")
+      if (sees) return { x, z, depth: -T.heightAt(x, z), lamp: true, toLamp: Math.atan2(lamp!.x - x, lamp!.z - z) };
       if (!fallback) fallback = { x, z, depth: -T.heightAt(x, z), lamp: false };
     }
   }

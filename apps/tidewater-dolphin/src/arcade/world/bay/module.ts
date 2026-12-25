@@ -238,7 +238,7 @@ export default defineModule({
       places: k.registry.places.list.map((p) => { const q = k.registry.places.pos(p); return { id: p.id, name: p.name, chapter: p.chapter ?? null, r: p.radius, x: q ? r1(q.x) : null, y: q ? r1(q.y) : null, z: q ? r1(q.z) : null, moves: !!p.follow }; }),
       sites, lamp, route, starts,
       // the places an outing can end at (those of 08's places that say so), for 02 and for the finishing-place policies
-      finishes: (k.registry.places.list as BayPlace[]).filter((p) => p.finish).map((p) => ({ id: p.id, name: p.name, x: r1(p.x), z: r1(p.z), face: p.finish!.face, hours: p.finish!.hours, line: p.finish!.line })),
+      finishes: (k.registry.places.list as BayPlace[]).filter((p) => p.finish).map((p) => ({ id: p.id, name: p.name, x: r1(p.x), z: r1(p.z), face: p.finish!.face, hours: p.finish!.hours, line: p.finish!.line, look: p.finish!.look ?? null })),
     }));
 
     // ---- ?bayStart: put the dolphin somewhere else in the bay at the start (a site by name, or a point)
