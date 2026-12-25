@@ -12,6 +12,55 @@ week of play earns, animals that notice the swimmer, and one look for every mark
 **Nobody has played any of this.** What a machine could check is under "Evidence"; what only a
 person can say is in `COORDINATION/HUMAN_TEST_ADDITIONS.md` under 08.
 
+## Stage B of the 24 December pack (2026-12-25): "restore older underwater art and placement goals"
+
+The newest section; everything below it is the record of 2026-12-21, unchanged. Lekan's brief of 2026-12-24 for 08
+(K046, W01 to W04, W06, D20 to do; K037, K038, K040, K042, K043, K045, W05, W07 to keep intact), run by Claude Fable 5.2
+in one session, no helpers, from 10:14 EST. **A result for every one of those IDs, with its evidence and its kind, is
+in [`08-bay/stage-B-20261225.md`](08-bay/stage-B-20261225.md).** Still nobody has played any of 08.
+
+**What changed in the game** (`a5b6b7fa`, the tip in candidate A, to this section's commit):
+
+1. **The places' lines are true in the world in play** (D20). The cove lies on different floors in the two worlds and
+   the lines were written for the original island: in the Moanara Isles, the default, four depths were wrong by one
+   to four metres. A depth in a line is now the world's own, in words (`play/Places.ts`, `metresInWords`): the wreck
+   twelve metres on the island and fourteen in Moanara, the temple twenty and twenty-four, the fallen roof
+   seventeen and twenty, the wreck garden nine and ten. Wrong in both worlds and reworded: the manatee meadow is
+   "off the end of the pier" (it said "east of the float"); the far buoy says "the whole bay fits in one look" (it
+   said "the whole island") and is "far out to seaward, a little east of the bay" (it said "to the south-east").
+   `test/arcade/bay/words.ts` reads every depth and bearing a line names back against the world.
+2. **The far buoy's ending faces the lighthouse's lantern** ("looking home at the light" faced due north: 12 degrees
+   off on the island, 25 in Moanara).
+3. **Each ending view says from where it is seen** (`finish.look`: over the water or under it, the eye's height, how
+   far up it looks), for 01's rise of the camera at an ending. Two of the five are under-water views.
+4. **The mooring buoys stand 1.75 m out of the water.** At 0.64 m they were wholly inside the 0.9 m of the waterline
+   that Tidewater shades as wet and dark: "white buoys" were black in every picture, in both worlds.
+
+Nothing else of the game: no place moved, no scenery moved, no flag added, the ocean and `vendor/tidewater` untouched.
+
+**The Moanara sea stack** (the one failing check of candidate A in the default world). Diagnosed apart by 08 and 19
+and agreed in `COORDINATION/REQUESTS.md` (2026-12-25 10:23 to 10:31): a leap through the stack, in BOTH worlds (the
+original island's check passed by a tenth of a second of its own clock); the flight of a leap asked nothing of stone.
+**19 fixed it (`b23628e2` on `game/19-underwater`); 08 tested it** and changed nothing in the stack. 08's tests now
+follow every press at stone for five seconds after the keys are up, measure the body against the stone itself at
+every frame in the water and in the air, and leap at the stack on purpose: they fail on candidate A's simulation in
+both worlds and pass with 19's commit.
+
+**Verified, nothing to mend** (pictures from fixed positions laid from the page's own map, both worlds:
+`tools/playtest/policies/bay-views.mjs`): the floor is not uniformly blue (W01); brightness falls smoothly with depth
+and habitats differ at one depth, with no separate green band in mid-water (W02); terrain shores have their wash and
+foam (W04); no fish or animal is in stone or under the sand at the temple, the wreck or the kelp wall, on a first
+visit, a return or a walk in (W06).
+
+**Found and not mended, each asked of its owner:** the placed sea stack has no wash at its waterline (Lekan); a body
+that begins inside a place never "arrives" there, so the monarch does not find the lighthouse it lives on (the
+kernel, 10); the village beach cannot be found from the water (Lekan).
+
+**For First Light:** take this branch's tip with 19's `b23628e2`. On candidate A + `b23628e2` + this branch the whole
+arcade suite is 3,962 of 3,962 in Moanara and 3,998 of 3,998 on the original island (Mac, 2026-12-25); no merge
+conflict. `25bd566c` alone does not compile (`369a967f` mends it). The local handoff is
+`~/Downloads/Context Dumps/2026-12-25/Tidewater 08 The Bay - stage B of the 24 December pack (2026-12-25)/HANDOFF-10.md`.
+
 ## Run it
 
 ```sh
