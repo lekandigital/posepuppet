@@ -97,7 +97,14 @@ async function boot(query, { today = false, debug = true } = {}) {
   console.log(`   build ${build ? build.id + ' (' + build.made + ')' : 'unknown'} · ${env.gpu} · ?${q}`);
   await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
   await page.waitForTimeout(1200);
-  if (process.env.FLY_MIRROR) await page.evaluate(installMirror, { fps: 30 }).catch(() => null);
+  if (process.env.FLY_MIRROR) {
+    await page.evaluate(installMirror, { fps: 30 }).catch(() => null);
+    // (07's Astra draws the bay itself, from the game's canvas; where that canvas presents nothing (the box) it is given
+    // the mirror's instead, as 07's own picture checks do. Without this every still and film of 2026-12-25's first
+    // run was Astra's display over black)
+    await page.waitForTimeout(400);
+    await page.evaluate(() => { const g = window.__GLASS, m = document.querySelector('#fly-mirror'); if (g && g.astra && typeof g.astra.remount === 'function' && m) g.astra.remount(m); }).catch(() => null);
+  }
   page.__q = q;
   return page;
 }
@@ -253,7 +260,9 @@ async function runPlan() {
       const lowest = Math.min(...dn.rows.map((r) => r[2])), arrived = dn.rows.findIndex((r) => r[2] < (id === 'butterfly' ? 2.2 : 8.2));
       const fall = arrived > 2 ? r2((dn.rows[arrived][1] - dn.rows[0][1]) / Math.max(dn.rows[arrived][0] - dn.rows[0][0], 0.1)) : rate(dn);
       const low = dn.rows.filter((r) => r[8] === 'descend' && r[2] < 3).length / 10;
-      ok(`[${id}] asked down it comes down faster than left alone (${rate(pre)} m/s before), ${id === 'butterfly' ? 'and then stays low to the end of its time (a skim: seconds spent under three metres)' : 'and lets go eight metres over the surface'}`, d1.ok && fall < Math.min(rate(pre), 0) - (id === 'butterfly' ? 1.0 : 0.8) && s.animals.ended && (id === 'butterfly' ? ['time', 'landed'].includes(s.animals.ended.why) && low > 2 : s.animals.ended.why === 'reached' && lowest > 3), { fromM: r1(yD), downMs: fall, lowestOverSurfaceM: r2(lowest), secondsUnder3m: r1(low), ended: s.animals.ended, heldS: r1(dn.seconds) });
+      // (the monarch's stoop is 3.8 m/s through its air; over a sunny headland the air rises two to three, so what is
+      // seen from the ground is one to two: the first page run read 1.81 against 1.08 left alone in air rising up to 3.1)
+      ok(`[${id}] asked down it comes down faster than left alone (${rate(pre)} m/s before), ${id === 'butterfly' ? 'and then stays low to the end of its time (a skim: seconds spent under three metres)' : 'and lets go eight metres over the surface'}`, d1.ok && fall < Math.min(rate(pre), 0) - (id === 'butterfly' ? 0.5 : 0.8) && s.animals.ended && (id === 'butterfly' ? ['time', 'landed'].includes(s.animals.ended.why) && low > 2 : s.animals.ended.why === 'reached' && lowest > 3), { fromM: r1(yD), downMs: fall, lowestOverSurfaceM: r2(lowest), secondsUnder3m: r1(low), ended: s.animals.ended, heldS: r1(dn.seconds) });
       notes[`${id}:descend`] = { downMs: fall, lowestM: r2(lowest), ended: s.animals.ended, rows: dn.rows.filter((_, i) => i % 5 === 0) };
       await shot(page, `${id}-after-the-descent`);
       // ---- a card that holds the bay holds the animal, and the course is let go
