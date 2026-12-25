@@ -1,0 +1,12 @@
+--- a/apps/tidewater-dolphin/src/arcade/ui/module.ts	2026-12-25 06:21:30
++++ b/apps/tidewater-dolphin/src/arcade/ui/module.ts	2026-12-25 06:21:30
+@@ -481,7 +481,8 @@
+           // the game's own ending card is answered as its own button would: "done", with the two answers if both were given
+           const acts = c.actions ?? [];
+           const id = (acts.find((x) => x.primary) ?? acts[acts.length - 1])?.id;
+-          if (id) k.hud.card.act(id, feeling >= 0 && effort >= 0 ? { felt: feeling, effort } : {});
++          // (Astra's answers are the option's place in its list, 0 to 4; the game's two taps are 1 to 5, as its own card and the approved app give them: Bad 1 .. Great 5, Easy 1 .. Max 5)
++          if (id) k.hud.card.act(id, feeling >= 0 && effort >= 0 ? { felt: feeling + 1, effort: effort + 1 } : {});
+           else k.hud.card.close(true);
+         },
+         lastLeap: () => recorder.last,

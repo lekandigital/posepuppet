@@ -58,6 +58,39 @@ const run = (p: Pod, sec: number, each?: (t: number) => void): ReturnType<Pod['u
 }
 
 {
+  // ---- each leaves to the side it is ON, whichever companion was put there and whatever the heading.
+  // (Found in the first daylight picture of them leaving, 2026-12-25: the side went by number, 08's bay stations them the
+  // other way about, and the two turned across each other and across the player's bow.)
+  const lateral = (q: { x: number; z: number }, mid: { x: number; z: number }, yaw: number): number => (q.x - mid.x) * Math.cos(yaw) - (q.z - mid.z) * Math.sin(yaw);
+  for (const [label, yaw, swap] of [['as the bay stations them (the first on the side the number rule sent the second to)', 0, true], ['on another heading, the first on that side', 2.1, true], ['on another heading, the first on the other', -1.3, false]] as const) {
+    const p = new Pod(2);
+    const pl = { x: 40, z: -20 }, v = 5;
+    const stationAll = (): void => { p.forBay.forEach((c, i) => { const side = (i === 0) === swap ? 3.4 : -3.4; c.station(pl.x + Math.cos(yaw) * side, pl.z - Math.sin(yaw) * side, yaw, v, 1.4); }); };
+    run(p, 8, () => { pl.x += (Math.sin(yaw) * v) / 30; pl.z += (Math.cos(yaw) * v) / 30; stationAll(); });
+    const at = p.forBay.map((c) => c.pose());
+    const mid = { x: (at[0].x + at[1].x) / 2, z: (at[0].z + at[1].z) / 2 };
+    const side0 = at.map((q) => lateral(q, mid, yaw));
+    p.forBay.forEach((c) => c.release());
+    let crossed = false, least = Infinity;
+    run(p, LEAVE_S - 0.2, () => {
+      const now = p.forBay.map((c) => c.pose());
+      // the middle goes on along the heading at the pace they had; a companion that changes side of it has crossed the bow
+      mid.x += (Math.sin(yaw) * v) / 30; mid.z += (Math.cos(yaw) * v) / 30;
+      now.forEach((q, i) => { if (Math.sign(lateral(q, mid, yaw)) !== Math.sign(side0[i])) crossed = true; });
+      least = Math.min(least, Math.hypot(now[0].x - now[1].x, now[0].z - now[1].z));
+    });
+    const end = p.forBay.map((c) => lateral(c.pose(), mid, yaw));
+    ok(`let go ${label}: each turns away to its own side, further from the middle than it was, and neither crosses the other or the bow`,
+      !crossed && end.every((l, i) => Math.sign(l) === Math.sign(side0[i]) && Math.abs(l) > Math.abs(side0[i]) + 8) && least >= Math.abs(side0[0] - side0[1]) - 0.5,
+      { yaw, at: side0.map((x) => +x.toFixed(1)), after: end.map((x) => +x.toFixed(1)), leastApart: +least.toFixed(1) });
+  }
+  // a companion alone has no middle to turn from: it goes by its number, as before
+  const one = new Pod(2);
+  one.forEvents[0].station(0, 0, 0, 4); run(one, 3); const was = one.forEvents[0].pose(); one.forEvents[0].release(); run(one, 3);
+  ok('a companion let go alone still turns away and goes', Math.hypot(one.forEvents[0].pose().x - was.x, one.forEvents[0].pose().z - was.z) > 10 && Math.abs(one.forEvents[0].pose().x - was.x) > 4);
+}
+
+{
   // ---- called back while leaving: it turns round from where it is
   const p = new Pod(2);
   p.forBay.forEach((c, i) => c.station(i ? 3 : -3, 0, 0, 4, 1.4));

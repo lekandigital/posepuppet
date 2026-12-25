@@ -456,3 +456,227 @@ is led home instead of to it: 6 of 54 followed outings at 3.3 to 5.2 m/s, mostly
 cause is that the easy stretches the bay can give run a little longer than asked and a rest is
 never cut under what is owed, so time lost is made up only on the way home.
 
+
+## What was played in the default game
+
+**The route, every time:** the page a player gets. First Light's candidate A (`65368d37`, every
+lane) merged with this branch in a detached trial on no branch, copied to the box and checked
+byte for byte against its source before each run, served on `127.0.0.1`, opened at
+`/?noAudio&noCamera&today=1` (and `&world=legacy` for the original island; the default world is
+the Moanara Isles). The interface is the default one, Astra's package in its frame, driven from
+outside the page by real pointer presses and real keys; everything judged is read from the game
+(`window.__ARCADE.state()`, the director, the bus, the saved document). `plan`, `welcome`, `pod`
+and `reflect` use a saving profile of their own; `clock` and `adrift` use `noSave`. The two picture
+parts (`view`, `pod --pictures`) are not the default interface and say so.
+
+The three trials (each: types clean; the whole arcade suite on the original island all passing;
+on Moanara candidate A's own one failure, `bay/swim.ts`, the sea stack at burst pace, 08's and 19's):
+
+| Trial | Is | Suite, original island | Suite, Moanara |
+|---|---|---|---|
+| `863bad41` | A + 02 `4a39ea0f` | 4,231 of 4,231 | 4,195 pass, 1 fails |
+| `5d6999f4` | A + 02 `b162f7a6`, `FLAGS.md` regenerated | 4,241 of 4,241 | 4,205 pass, 1 fails |
+| `f2536ebd` | A + 02 `8d48ce93`, `FLAGS.md` regenerated | 4,248 of 4,248 | 4,212 pass, 1 fails |
+
+Every run, in the order played (results and stills: `02-current/.local/box/<name>/`, copied to the
+run folder's `evidence/`). "Script" in the last column means the fault was this branch's check
+script, not the game, and says what was done about it.
+
+| Run | Trial, world | Verdict | What it shows |
+|---|---|---|---|
+| 09's `lab-frame` `today`, `expire`, `returning` (`cur-trialA-863bad41-frame-legacy-01`) | `863bad41`, original | PASS 12 of 12, 8 of 8, 9 of 9 | 09's own acceptance of the default interface. `expire`: a keyboard player who only kicks; the game ended the outing itself 258 s after the launch and the countdown was never seen at nought. **On candidate A itself 09's `expire` fails** (`accept-A-20261224-moanara-01`, 09's run, read on the box: "the countdown the player is shown reached zero 241 s after the launch, and 151 s later the outing was still under way with nothing said"): that is the before |
+| `plan` | `863bad41`, original | PASS 16 of 16 | A fresh saving profile. Today shows "Dip 4 min"; the book and the director plan the introductory Dip (305 s, first). How long pressed to Swim, Voyage, Dip, Swim: the current on offer is composed again each time (620, 1,040, 305, 620 s, each said to be chosen, still the first, still on offer). Today's own button launches what is shown. Astra's countdown is the director's clock to the second. Pause holds it (608.6 s before and after three seconds). `again()` is refused while the Swim runs and a Voyage planned meanwhile changes nothing of it. Finish ends it once; the ending carries the four beats. Done: Today offers the Voyage, and the next launch is that Voyage, the day's second |
+| `clock` | `863bad41`, original | PASS 13 of 13 | A Dip steered along the light by the keyboard. The game ended it itself, once, by arriving, after 236.2 s of a planned 245 (6.1 s left), both events taken. 237 looks a second apart: the countdown never rose, was never nought while the outing went on, and Astra's was within 1.0 s of the director's. Ended at `home`, the player 5 degrees and the camera 1 degree off the place's view. No `deep:touch` after `outing:glide`. The current held 4 water-query points |
+| `pod` | `863bad41`, original | PASS 7 of 7 | Kicks by the keyboard until 01's verb said the second tier (11 s): both companions called by 08's bay at once, `world:appearance pod` once; let go when the surge fell, swimming away for about 5 s, `pod-leaves` once |
+| `welcome` | `863bad41`, original | PASS 6 of 6 | A version 2 save last swum six days before, a lively Voyage its saved setting. The book and the director plan a calm Dip, a welcome back. **Today shows the saved "Voyage 18 min" and that is what is launched** (07's Today takes the saved setting before the book's plan; see K016). The save in storage is byte for byte what it was after opening the game and looking at Today |
+| `view` | `5d6999f4`, original | FAIL (script) | The script's swimmer did not move with the interface off; the dolphin stayed 23 m short. Rewritten: the dolphin is put where an ending leaves it |
+| `podlook` | `5d6999f4`, original | INCONCLUSIVE (script) | The same: no tier was earned with the interface off. Replaced by `pod --pictures` |
+| `escort`, inshore weekend (`bayWhale=inshore`) | `5d6999f4`, original | FAIL 3 of 4 | Within 19 m of her for 60 of 60 s, **and turned 74.8 rad doing it, about twelve full circles** (her pace 1.5 to 2.2 m/s, the swimmer's 5): the script never stopped kicking and steered for a place beside her, as the swimmer of 2026-12-09 did. This is the fault K021 names, reproduced; the script's swimmer was then given the way the escort's lane asks (below) |
+| `clock`, `finish=place:meadow&bayMood=noon` | `5d6999f4`, original | PASS 13 of 13 | One of 08's five as a real ending: arrived at the seagrass meadow, 2.9 m from the place, the player and the camera 6 degrees off its view, 238.5 s of 245 |
+| `plan` | `5d6999f4`, Moanara | PASS 16 of 16 | As on the original island |
+| `clock` | `5d6999f4`, Moanara | PASS 13 of 13 | Ended at `point` after 244.4 s of 245. All five of 08's places are in the director's bay in this world too, none refused; the stack's keep-out is at (176, 178). **Found: the point's view as written (-0.5 rad) faces 178 degrees away from the lighthouse it is "under" in this world (163 on the original island), and the player arrived 31 degrees off even that, the camera 30** (the fix is `8d48ce93`) |
+| `pod` | `5d6999f4`, Moanara | PASS 7 of 7 | As on the original island |
+| `view` | `5d6999f4`, Moanara | FAIL (script) | As above |
+| `escort`, offshore | `5d6999f4`, original | FAIL 3 of 4 | Within 19 m for 60 of 60 s, turned 68.2 rad, about eleven circles (her pace 1.5 to 2.8 m/s; as above) |
+| `adrift` | `5d6999f4`, original | PASS 9 of 9 | A Dip by a player who only kicks and never steers: both events put down without a word, the outing ended by the game at exactly its planned 245 s, once, results shown ("Time's up") |
+| `clock`, `finish=point` | `f2536ebd`, Moanara | FAIL 12 of 13 (script) | After the fix: arrived at the lighthouse point 3 m from the place, the player 4 degrees and the camera 7 off its view, which is now the lighthouse (face 2.6 rad; it was -0.5). 234.6 s of 245. The one failure is the script's: it asked that the hour suit the place, and a place named in the address is taken whatever the hour (the record truthfully says `suitsHour: false` at 16.4 h). The check now asks for the truth; played again at a suiting hour below |
+| `view` | `f2536ebd`, original | PASS 3 of 3 | Each of 08's five and the point: the dolphin put three metres short of the place on its heading (where an ending leaves it), at an hour the place suits; the game's chase camera 0 degrees off the place's view at all six. Twelve stills, two of each (see K039: what they show) |
+
+## A result for every item of the brief
+
+**Common to all of them.** *Tested revision:* `game/02-current` at the tip named at the end of
+this section; in the page, the three trials above (the trial each line names). *Dirty state:*
+none: every run was of a committed tree (the worktree and each trial were clean when copied, and
+the box's copy was checked byte for byte). *Route:* as said at the top of the last section.
+*Kinds of evidence:* **source** (read in the code at `64e189a6` and candidate A), **Node** (a rule
+tested without a browser), **lab** (09's harness), **page** (this branch's `cur-frame.mjs`),
+**body layer** (synthetic poses through the real input chain). All of it is synthetic. **Real
+player: none. Nothing was played by a person**, so no line below says that anything feels right.
+
+### K016 · the same length and mood in Today, in play, in the results and in the director: done on 02's side; one seam waits for 07's commit
+
+- **Before (source; 07's record):** `compose()` made the first current and the welcome back a Dip
+  whatever was asked; Today showed the saved or default Swim; 07's launch called `again()`, which
+  made the first outing the day's second. A `noSave` trial never met first use.
+- **After (Node):** `plan.ts` 26: one rule, `book.planNow()`; the Dip is the default only; a chosen
+  length or mood wins; a current on offer is recomposed, one begun keeps its plan.
+- **After (page, a fresh saving profile, both worlds):** `plan` 16 of 16 twice. Untouched default:
+  Today "Dip 4 min", the book and the director the introductory Dip. Explicit Dip, Swim and Voyage:
+  each recomposed and launched as shown. A plan for the next outing made while one runs: kept for
+  the next, the running one untouched. The clock in play is the director's. The results say the
+  Swim's own length and how it ended.
+- **After (page, six days away, a Voyage saved):** `welcome` 6 of 6: the book and the director plan
+  the easy Dip; **Today shows the saved Voyage and launches it.** What is shown is what is begun
+  (never one length shown and another played), but the welcome back's Dip is not what a returning
+  player with a saved length sees. That is two lines of 07's `ui/logic/models.ts`
+  (`docs/arcade/02-current/07-today-plan.patch`); 07 applied it in its working tree on 2026-12-25
+  (its answer in `REQUESTS.md`, 06:10), uncommitted.
+- **Not right, not 02's:** the control's names are round ("Dip 4 min" for a first Dip of 5:05; "10
+  min" for a swim with a row in it of about 11:30). 07 keeps them as the lengths' names (its
+  answer); the clock on the water is the true one.
+- **The genuine Dip stays gentle:** with nothing chosen, the first current is a Dip of about five
+  minutes with the breach as its skill and nothing all-out; the welcome back is a calm Dip, eased;
+  no Dip ever holds another body's event. A length chosen on a first day or a day back keeps
+  "nothing all-out" (Node, `plan.ts`, `director.ts`). The first Dips played held pod run and
+  against the tide, the second of them a hard event played at a steady effort, as that rule has it.
+- **Next dependency:** 07 commits its working tree; 10 takes it and this branch into candidate B;
+  then `cur-frame welcome` (it judges "Today shows the same Dip" by itself when that is so).
+
+### K017 · remaining time and automatic completion: done; the rule is Lekan's to confirm
+
+- **Before:** 02's record of 2026-12-09: first outings ran 83 to 90 % of their plan, a hand-over
+  11:55 of 10:40. 07's: the countdown stood at 0:00 while a route finished. **Lab, on candidate A
+  itself (09's run):** `expire` fails, the countdown at zero 241 s after the launch and the outing
+  still under way 151 s later.
+- **After (Node):** `clock.ts` 48: exact nought (the ending comes in the frame the clock reaches
+  it, once); paused time (a card holds it; a body that asks nothing sets it aside); the final
+  stretch (laid to arrive five seconds early; a player within ten seconds of home is waited for,
+  ten seconds at most); finishing once by arriving, by time and by Finish; a hand-over to the
+  rowboat and one to a seaplane, way out and home inside the plan.
+- **After (lab):** 09's `expire` passes on the trial: ended by the game 258 s after the launch.
+- **After (page):** three Dips swum along the light ended by arriving at 236.2, 238.5 and 244.4 s
+  of 245 (and 234.6 after the last fix); one never steered ended by time at exactly 245.0 s;
+  Astra's countdown within a second of the director's at every look; Pause holds it; Finish ends
+  it once.
+- **The rule agreed with 07:** `DECISIONS.md` 2026-12-25 (the timeout rule, `director.clock()`,
+  `summary.outing.by`); 07 reads `by` for its results' word (its answer, 06:10: `finish` is
+  "Finished early", `arrived` and `time` are "Time's up").
+- **Cost, measured (Node):** 6 of 54 followed outings at 3.3 to 5.2 m/s are led home instead of to
+  their last, easy event.
+- **Skipped:** a hand-over by an aircraft in a browser (Node only).
+- **Next dependency:** Lekan's word on the rule (`LEKAN.md`); 07's commit (the results' word).
+
+### K021 · the whale escort at an ordinary pace: the fault confirmed, 02's part changed; her pace is not 02's
+
+- **Reproduced (measured in Node with 01's verb as merged):** the dolphin has no steady pace
+  between 0.44 m/s (0.4 kicks a second) and 4.83 m/s (0.6 a second); the humpback makes 1.5 to
+  2.8 m/s (the engine's own, vendored). Nobody can match her pace. **Page:** a swimmer who keeps
+  kicking and steers for a place beside her stays within 19 m for 60 of 60 s and turns eleven to
+  twelve full circles doing it, on an inshore weekend and offshore alike.
+- **Fixed on 02's side (`4fe368d5`):** the escort's water is a lane along her course (19 m to
+  either side and astern, 60 m ahead, 11 m deep), so a swimmer who goes on ahead and glides is with
+  her and need never turn back; the cues say so ("Ahead of her. Glide, and she comes alongside.").
+  Node: `events.ts` 144.
+- **Not 02's:** her pace. Only 08's layer over the engine's whale could slow or quicken her while
+  she is escorted (asked, `REQUESTS.md` 2026-12-25 01:26; unanswered).
+
+### K024 · each weekday's own activity beside the week's total: done on 02's side; shown by 07's working tree
+
+- **Before (source):** the document kept a week's total and which days were active; 07 kept its own
+  per-day seconds and shared the unknown remainder evenly among active days.
+- **After (Node):** `days.ts` 20. From now on each day's measured seconds are kept
+  (`WeekRecord.byDay`; `progress.weekDays()`, `today().week`). A day from before is never given a
+  figure: it is said to be unknown, with a floor of what is certain (the outings finished on it)
+  and the seconds that cannot be assigned said as one number. Looking at an old save writes
+  nothing, not a byte; a swim after it adds only the new day, and the old total grows by exactly
+  what was swum. A swim across midnight, the missing hour and the hour that comes twice: each day
+  its own seconds.
+- **After (page):** an older save opened and Today looked at: the document in storage byte for
+  byte what it was (`welcome`); 09's `returning` 9 of 9.
+- **What a player sees is 07's:** from its answer of 2026-12-25 06:10, its working tree reads
+  `weekDays()`: a known day is measured; unassigned seconds are carried on the unknown days as an
+  even share above each floor and **said to be estimated** (a dashed outline, "Dashed: estimated",
+  "about N (estimated)" to a screen reader), because Astra works the week's total out of the seven
+  figures. Nothing of it is written to the save. Not played by me in a page (it is not in any commit).
+- **Next dependency:** 07's commit; then a returning save of the old kind looked at in Astra's log.
+
+### K026 · a best run's ghost as the body that made it: the record and the rule are done; the drawing is other owners'
+
+- **Checked first, as asked:** the aircraft owner's ghost. 04 already plays a kept lap back as a
+  ghost aircraft, in 02's ghost format, inside its own events (`events/seaplane/ghost.ts`: the
+  bank and pitch read back from the path), and 03 rows ghost crews in its regatta and takes rivals
+  by `addRival` (`events/row/`). Those are their own courses. What does not exist is a seam through
+  which 02's *passages* (the timed runs between two places) could ask a craft's module to draw a
+  kept passage run as that craft.
+- **Before (source):** a passage record was `<kind>:<passage>`: the scull and the rowboat shared
+  one, the three seaplanes another; nothing said which world or which ends; the ghost of a run not
+  swum was an unnamed point of light.
+- **After (Node):** `course.ts` 37, `passages.ts`, `ghosts.ts`: a record, a par, a mark and a ghost
+  carry their course (body, world, route to the metre, rules) and their body. A craft's run is
+  kept per craft (`row:<passage>:scull`); the old shared records stay as they are and are compared
+  with nothing. A ghost is shown only over the course it was made on, and only to the body that
+  made it; one kept before there were keys is shown only if its own path runs this course. A
+  swimmer's ghost is the dolphin, as before. A run by boat or air is still a point of light, now
+  labelled with its body's name.
+- **Not done, and why:** drawing that ghost as the craft. It needs the owners' models and a seam
+  (asked of 04, 18 and 03, `REQUESTS.md` 2026-12-25 01:26; unanswered). "Stable courses only": the
+  daily current's own courses change with the day and keep no ghost, as before.
+- **Next dependency:** 03's and 04's answer; the RIVAL pass for how a rival is drawn.
+
+### K044 · the two companions alongside at an earned second tier: done
+
+- **Before:** 08's bay asked `arcade.current.pod`, which did not exist; 08's `02-pod.patch` was
+  tried with a tier emitted by hand.
+- **Reconciled, not applied:** `director/pod.ts` (`7cafd4d1`). As written, the patch let the bay's
+  release let go of a companion an event of the current had since taken. Now an event has first
+  call and the bay is refused (`station()` answers false) while one holds them. **Do not apply
+  `02-pod.patch` in a build that has this branch.**
+- **After (Node):** `pod.ts` 23, among them: the bay never takes a companion from a running pod
+  event, and gets them back when it ends.
+- **After (page, both worlds, a real tier):** the second tier was earned by the keyboard through
+  01's verb (11 s of kicks; nothing emitted by hand), exactly two companions were called alongside
+  at once (`world:appearance pod` once), and when the surge fell they were let go and swam away
+  over about five seconds (`pod-leaves` once). `pod` 7 of 7 on the original island and on Moanara.
+- **Skipped:** a tier earned *during* a pod-run event in a page (Node only).
+- **Next dependency:** none for 02. 08 may drop its patch.
+
+### P01 · the calendar and returning, across gaps and date boundaries: verified, no fault found
+
+- **Reproduced first (Node, on the real progress document with the game's own clock):** `gaps.ts`
+  44. A five-day return (four is not one): a welcome, an easy Dip, nothing earned lost, no line
+  about absence. One missed week: the tide holds. Two: it rests, never "broken", the best run
+  remembered. A year away. The whale's weekend in months that begin on a Saturday and a Sunday.
+  The full moon's five nights, and after midnight. A new month and a new year for the monthly run.
+  Both clock changes of 2027 (a swim across the missing hour and through the hour that comes
+  twice; days away counted in whole days). A swim across midnight on a Sunday. The clock put back
+  three weeks and forward again: nothing lost, no welcome invented.
+- **Page:** the six-day return above (`welcome`) and 09's `returning`.
+- **Nothing was changed for this item.** Next dependency: none.
+
+### P02 · the six chapters and Open bay, end to end: verified, no fault found
+
+- **Reproduced first (Node, a saved replay of seven weeks, exported and imported):** `chapters.ts`
+  25. A chapter is found waiting each kept week for six weeks and announced once; the seventh
+  announces nothing. What was done early is kept at once with the day it was done and entered when
+  its chapter opens (a butterfly flown and the sea stack found in week one, entered with the
+  third; a seaplane boarded early, with the fourth; the racer, with the sixth). The free birds are
+  open from the first minute and what there is to do in them waits for the third chapter. Bodies
+  open by chapter: the scull the second, the first seaplane the fourth, the racers the fifth and
+  sixth. Open bay (the setting, `?open`, and a run that saves nothing) opens every body and event
+  and **never moves the log**: after every body was tried and a later chapter's event finished
+  there, the log was still on its first page, with it all kept for when its chapter opens.
+- **Not covered here:** 04's own cup results (which seaplane a cup gives) are 04's tests; 02's
+  part is that a body is open when its chapter is.
+- **Nothing was changed for this item.** Next dependency: none.
+
+### P03 · marks that mean something, and only like compared with like: done (Node); see K026
+
+- **Before (source):** the director's own note said why a daily course cannot reuse a ghost;
+  nothing enforced it for passages or the fixed monthly course.
+- **After (Node):** `course.ts` 37 and `marks.ts`: a stable course key of body, world, route and
+  rules (`COURSE_RULES`, raised when a result is timed or judged differently). A run over a course
+  whose ends moved (the Moanara lighthouse, a re-sited place) gets a record of its own beside the
+  old one; nothing kept is renamed or deleted. Par adapts within a course only. A ghost made on
+  another course, in another body, or by another kind is refused with its reason and is never the
+  player's own marker.
+- **Next dependency:** the RIVAL pass and 09 take rivals by the same key (answered in 09's entry).

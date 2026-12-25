@@ -72,11 +72,26 @@ export class Pod {
       release: () => {
         if (m.holder !== who) return;
         m.holder = null; m.at = null;
-        // away to its own side of the way it was going (the first to port, the second to starboard)
-        m.leaveT = 0; m.leaveYaw = m.body.yaw + (i % 2 === 0 ? -1 : 1) * 0.95;
+        // away to its OWN side of the way it was going: the side of the pod's middle it is on, whoever put it there.
+        // (As first written the side went by number, "the first to port, the second to starboard". 08's bay stations them
+        // the other way about, so each turned across the other and across the player's bow: seen in the first daylight
+        // picture of them leaving, 2026-12-25. Only a companion alone, or in line astern, still goes by its number.)
+        m.leaveT = 0; m.leaveYaw = m.body.yaw + this.ownSide(i) * 0.95;
       },
       pose: () => m.body.pose(),
     };
+  }
+
+  /** which way companion `i` turns to leave: +1 (its heading increasing) or -1, away from the middle of those in the picture */
+  private ownSide(i: number): 1 | -1 {
+    const m = this.members[i], seen = this.members.filter((x) => x.seen);
+    if (seen.length > 1) {
+      const cx = seen.reduce((t, x) => t + x.body.x, 0) / seen.length, cz = seen.reduce((t, x) => t + x.body.z, 0) / seen.length;
+      // how far it lies to the side its heading turns toward when it increases (forward is (sin yaw, cos yaw))
+      const lat = (m.body.x - cx) * Math.cos(m.body.yaw) - (m.body.z - cz) * Math.sin(m.body.yaw);
+      if (Math.abs(lat) > 0.4) return lat > 0 ? 1 : -1;
+    }
+    return i % 2 === 0 ? -1 : 1;
   }
 
   /** true while no event of the current has a companion out (the bay's own calling does not count) */

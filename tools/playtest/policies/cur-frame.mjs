@@ -28,16 +28,23 @@
 //            pod's companions called alongside by 08's bay and let go when the tier falls
 //   escort   the humpback's escort asked for by name: how near a keyboard swimmer stays to her
 //            at an ordinary pace, and whether they had to circle to do it
+//   reflect  a FRESH SAVING profile, two short outings ended by Finish: Astra's results carry the
+//            ending's four beats and its two optional questions, unanswered each time; an answer
+//            pressed in Astra's own results is what the saved document then holds, on 02's scale
+//            of one to five (Bad 1 .. Great 5; Easy 1 .. Max 5), on that outing and no other; and
+//            the next current is eased by it as the composer's rule says (the middle answers ease
+//            nothing; "Hard" eases a little)
 //
 // And two parts that are PICTURES, for a person to look at. They are not the default interface: the
 // interface is switched off by address (?uiOff) and the hour is set by 08's ?bayMood, so that the
 // bay can be seen; on the box the picture is the engine's finished frame, read back by the lab's
 // mirror. They judge only what is read from the game:
 //
-//   view     each finishing place another owner authored, in this world: the dolphin put on the last
-//            straight of the way to it (08's ?bayStart, thirty-four metres back along the place's
-//            own heading) at an hour the place suits, swum in by the keyboard; where the game's own
-//            chase camera then looks against the place's view; two stills of each
+//   view     each finishing place another owner authored, and the point, in this world: the
+//            dolphin put where an ending leaves it (08's ?bayStart: three metres short of the place,
+//            on the place's own heading) at an hour the place suits; where the game's own chase
+//            camera then looks against the place's view, and how far under the surface it is; a
+//            still from the chase camera and one from above the water (the engine's free camera)
 //   podlook  the pod called alongside by a real second tier and let go, in daylight: stills
 //
 // The result is `<folder>/result.json` (never written over): `ok` and a `verdict` only when every
@@ -53,7 +60,7 @@ import { launch } from '../lib/browser.mjs';
 import { mirrorWanted, installMirror, mirrorFresh } from '../lib/mirror.mjs';
 import { verifyServed, servedLine } from '../lib/served.mjs';
 
-const PARTS = ['plan', 'welcome', 'clock', 'adrift', 'pod', 'escort', 'view', 'podlook'];
+const PARTS = ['plan', 'welcome', 'clock', 'adrift', 'pod', 'escort', 'reflect', 'view', 'podlook'];
 const pos = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const opt = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
 const [part, dir, url] = pos;
@@ -65,7 +72,7 @@ const where = process.env.PLAYTEST_WHERE || (process.platform === 'darwin' ? 'ma
 const MIRROR = mirrorWanted();
 /** a picture part: the interface is off by address, and the bay alone is read */
 const PLAIN = part === 'view' || part === 'podlook';
-const MIN = { plan: 12, welcome: 5, clock: 8, adrift: 3, pod: 3, escort: 3, view: 3, podlook: 2 };
+const MIN = { plan: 12, welcome: 5, clock: 8, adrift: 3, pod: 4, escort: 3, reflect: 8, view: 3, podlook: 2 };
 
 // ---------------------------------------------------------------- the record
 const checks = [], pageErrors = [], consoleLines = [];
@@ -122,7 +129,9 @@ const st = (page) => page.evaluate(() => {
   let pauses = null; try { pauses = !!A.kernel.hud.card.pauses; } catch (e) { /* no card */ }
   let saved = null; try { const v = localStorage.getItem('bodyarcade.tidewater.progress.v2'); saved = v ? { bytes: v.length, hash: (() => { let h = 0x811c9dc5; for (let i = 0; i < v.length; i++) { h ^= v.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16); })() } : null; } catch (e) { saved = null; }
   const ui = S.ui || {}, a = ui.astra || null, cur = S.current || {}, out = S.outing || {};
-  const cam = (() => { try { const c = window.__app.camera, e = c.matrixWorldInverse.elements; return { x: +c.position.x.toFixed(1), y: +c.position.y.toFixed(1), z: +c.position.z.toFixed(1), yaw: +Math.atan2(-e[2], -e[10]).toFixed(2) }; } catch (e) { return null; } })();
+  const cam = (() => { try { const c = window.__app.camera, e = c.matrixWorldInverse.elements; return { x: +c.position.x.toFixed(1), y: +c.position.y.toFixed(2), z: +c.position.z.toFixed(1), yaw: +Math.atan2(-e[2], -e[10]).toFixed(2) }; } catch (e) { return null; } })();
+  // (the water at the camera as the engine's own water query has it, and whether that reading is live)
+  const water = (() => { try { const a = window.__app; return { atCamera: typeof a.cameraWaterHeight === 'number' ? +a.cameraWaterHeight.toFixed(2) : null, queryLive: !!(a.query && a.query.cpuValid) }; } catch (e) { return null; } })();
   return {
     mode: G ? G.mode ?? null : null, card: ui.card ?? null, pauses, page: a ? a.page : null, active: a ? a.active ?? null : null, completed: a ? a.completed ?? null : null, errors: a ? a.errors ?? [] : [],
     prefs: snap ? snap.preferences : null, remaining: snap ? snap.remaining ?? null : null, elapsed: snap && snap.session ? snap.session.elapsed ?? null : null,
@@ -134,7 +143,7 @@ const st = (page) => page.evaluate(() => {
     ending: S.ending ? { title: S.ending.title, outing: S.ending.outing, moment: S.ending.moment, tide: S.ending.tide, log: S.ending.log, next: S.ending.next, events: S.ending.events, activeSec: S.ending.activeSec, playSec: S.ending.playSec } : null,
     verb: S.verb ? { tier: S.verb.tier ?? null, surge: S.verb.surge ?? null, kicks: S.verb.kicks ?? null } : null, bayLife: S.bayLife ? { pod: S.bayLife.pod ?? null, tier: S.bayLife.tier ?? null, whale: S.bayLife.whale ?? null } : null,
     playSec: S.session && typeof S.session.playSec === 'number' ? +S.session.playSec.toFixed(2) : null,
-    x: +d.x.toFixed(1), z: +d.z.toFixed(1), y: +d.y.toFixed(2), yaw: +d.yaw.toFixed(3), speed: +(d.speed ?? 0).toFixed(2), kicks: d.kickCount, cam, saved, playerMode: S.mode ?? null,
+    x: +d.x.toFixed(1), z: +d.z.toFixed(1), y: +d.y.toFixed(2), yaw: +d.yaw.toFixed(3), speed: +(d.speed ?? 0).toFixed(2), kicks: d.kickCount, cam, water, saved, playerMode: S.mode ?? null, hudCue: (() => { try { const c = A.kernel.hud.cue.get(); return c ? c.text ?? null : null; } catch (e) { return null; } })(),
   };
 });
 const F = (page) => page.frameLocator('.ba-astra iframe');
@@ -369,9 +378,14 @@ async function partClock(context, { steer = true } = {}) {
   await still(page, steer ? 'the-ending' : 'the-ending-adrift');
   if (steer) {
     const v = s.last ? s.last.view : null;
-    judge('the ending records the place chosen, that it suits the hour the world was showing, and the game\'s actual camera', !!v && !!v.place && v.suitsHour === true && !!v.camera && typeof v.cameraOffDeg === 'number', brief(v));
+    // (a place named in the address, ?finish=, is taken whatever the hour: then the record must say truthfully whether the hour suits it, not that it does)
+    const named = /(^|&)finish=/.test(FLAGS);
+    const inHours = v && Array.isArray(v.hours) ? v.hours.some(([lo, hi]) => v.hour >= lo && v.hour <= hi) : null;
+    if (named) judge('the ending records the place named in the address, says truthfully whether the hour the world was showing suits it, and the game\'s actual camera', !!v && v.place === decodeURIComponent((FLAGS.match(/(?:^|&)finish=([^&]*)/) || [])[1] || '') && typeof v.suitsHour === 'boolean' && v.suitsHour === inHours && !!v.camera && typeof v.cameraOffDeg === 'number', brief(v));
+    else judge('the ending records the place chosen, that it suits the hour the world was showing, and the game\'s actual camera', !!v && !!v.place && v.suitsHour === true && !!v.camera && typeof v.cameraOffDeg === 'number', brief(v));
     if (v && v.arrived) judge('arrived at the finishing place, the player and the camera were facing its view (within 35 degrees)', v.headingOffDeg <= 35 && v.cameraOffDeg <= 35, `place ${v.place} (${v.authoredBy}), face ${v.face}; the player's heading ${v.headingOffDeg} degrees off it, the camera's ${v.cameraOffDeg}; ${v.fromPlaceM} m from the place`);
     else note('the view at the ending', `the outing ended by "${s.last && s.last.by}" ${v ? v.fromPlaceM : '?'} m from ${v ? v.place : '?'}: not an arrival, so the facing is not judged (${brief(v)})`);
+    note('where the camera\'s eye was at the ending, measured in the page a second after it', `camera y ${s.cam ? s.cam.y : '?'}; the water at the camera as the engine's water query has it ${s.water ? s.water.atCamera : '?'} (live: ${s.water ? s.water.queryLive : '?'}); so ${s.cam && s.water && typeof s.water.atCamera === 'number' ? (s.water.atCamera - s.cam.y).toFixed(2) : '?'} m under the surface; the dolphin's y ${s.y}; the director's own record said ${v ? v.cameraUnderM : '?'} m`);
     // stone on the way home (06's report of 2026-12-22: the dolphin met the sea stack at 6.4 m/s, 2.7 s after outing:glide, in every outing)
     const glide = await bus(page, /^outing:glide$/), touches = await bus(page, /^deep:touch$/);
     const g0 = glide.length ? glide[glide.length - 1].ms : null;
@@ -423,18 +437,29 @@ async function partPod(context) {
   judge('exactly two companions were called alongside by the bay, within eight seconds of the tier', joined !== null && joined - reached <= 8, `joined ${joined === null ? 'never' : `${(joined - reached).toFixed(1)} s after the tier`}; ${brief(s.cur.pod)}; the bay ${brief(s.bayLife)}`);
   if (joined === null) return;
   await still(page, 'pod-alongside');
+  // where each companion is, to the side of the player's own line (forward is (sin yaw, cos yaw); positive: the side the heading turns toward as it increases)
+  const sides = () => page.evaluate(() => { try { const d = window.__TIDEWATER_DOLPHIN.state(), pod = (window.__ARCADE.director || window.__ARCADE.current).pod; return pod.map((c) => { const q = c.pose(); return { lat: +((q.x - d.x) * Math.cos(d.yaw) - (q.z - d.z) * Math.sin(d.yaw)).toFixed(1), ahead: +((q.x - d.x) * Math.sin(d.yaw) + (q.z - d.z) * Math.cos(d.yaw)).toFixed(1), y: +(q.y ?? 0).toFixed(1) }; }); } catch (e) { return null; } });
+  await page.keyboard.press('Space'); await page.waitForTimeout(900);
+  const beside = await sides();
   const app = await bus(page, /^world:appearance$/);
   judge('the bay said so once (world:appearance pod)', app.filter((e) => e.d.what === 'pod').length === 1, brief(app.map((e) => e.d.what)));
   // let the surge fall: stop, and watch them leave
-  const t1 = Date.now(); let leaving = null, gone = null; const after = [];
+  const t1 = Date.now(); let leaving = null, gone = null, shots = 0; const after = [], went = [];
   while ((Date.now() - t1) / 1000 < 40) {
-    await page.waitForTimeout(500); s = await st(page);
+    await page.waitForTimeout(leaving === null ? 500 : 250); s = await st(page);
     const t = (Date.now() - t1) / 1000;
     after.push({ t: +t.toFixed(1), tier: s.verb && s.verb.tier, out: s.cur.pod && s.cur.pod.out, leaving: s.cur.pod && s.cur.pod.leaving, holders: s.cur.pod && s.cur.pod.holders });
     if (leaving === null && s.cur.pod && s.cur.pod.leaving > 0) { leaving = t; await still(page, 'pod-leaving'); }
+    if (leaving !== null && s.cur.pod && s.cur.pod.out === 2) { const q = await sides(); if (q) went.push({ t: +(t - leaving).toFixed(1), lat: q.map((c) => c.lat), y: q.map((c) => c.y) }); }
+    if (leaving !== null && shots < 2 && t - leaving > 1.2 + shots * 1.3) { shots++; await still(page, `pod-leaving-${shots + 1}`); }
     if (leaving !== null && s.cur.pod && s.cur.pod.out === 0) { gone = t; break; }
   }
   judge('when the surge fell they were let go, swam away (seen leaving for some seconds, not vanishing), and were gone', leaving !== null && gone !== null && gone - leaving >= 2.5 && gone - leaving <= 7, `leaving from ${leaving} s after the kicks stopped, gone at ${gone} s; ${brief(after.filter((_, i) => i % 3 === 0))}`);
+  // each to its own side: found crossing each other and the player's bow in the first daylight picture (2026-12-25, fixed in director/pod.ts)
+  const lastW = went.length ? went[went.length - 1] : null;
+  judge('each companion left to the side it was on: further out on that side at the last look than alongside, and at no look on the other side of the player\'s line',
+    !!beside && beside.length === 2 && !!lastW && beside[0].lat * beside[1].lat < 0 && [0, 1].every((i) => Math.sign(lastW.lat[i]) === Math.sign(beside[i].lat) && Math.abs(lastW.lat[i]) > Math.abs(beside[i].lat) + 3 && went.every((w) => Math.sign(w.lat[i]) === Math.sign(beside[i].lat) || Math.abs(w.lat[i]) < 0.6)),
+    `alongside, to the side of the player's line by ${brief(beside && beside.map((c) => c.lat))} m; while leaving ${brief(went.map((w) => w.lat))}; depth ${brief(lastW && lastW.y)}`);
   const app2 = await bus(page, /^world:appearance$/);
   judge('the bay said they left, once', app2.filter((e) => e.d.what === 'pod-leaves').length === 1, brief(app2.map((e) => e.d.what)));
 }
@@ -473,7 +498,7 @@ async function partEscort(context) {
       if (during(x)) {
         if (began === null) { began = t; turnAtStart = turned; await still(page, 'beside-her'); }
         const f = inHerFrame(x, w);
-        rows.push({ t: Math.round(t - began), ahead: +f.ahead.toFixed(0), side: +f.side.toFixed(0), d: +Math.hypot(x.x - w.x, x.z - w.z).toFixed(1), sp: x.speed, her: w.speed, n: x.cur.run ? x.cur.run.number : null, turned: +(turned - turnAtStart).toFixed(1), cue: x.cur.cue });
+        rows.push({ t: Math.round(t - began), ahead: +f.ahead.toFixed(0), side: +f.side.toFixed(0), d: +Math.hypot(x.x - w.x, x.z - w.z).toFixed(1), sp: x.speed, her: w.speed, n: x.cur.run ? x.cur.run.number : null, turned: +(turned - turnAtStart).toFixed(1), cue: x.hudCue ?? x.cur.cue ?? '' });
       } else if (began !== null && endedEv === null) endedEv = t;
     },
   });
@@ -483,8 +508,14 @@ async function partEscort(context) {
   const slow = rows.filter((r) => r.sp < 2.5).length, inLane = rows.filter((r) => Math.abs(r.side) <= 19 && r.ahead >= -19 && r.ahead <= 60).length;
   judge('the escort was taken by coming up beside the humpback where she really is', total >= 10, `${total} s of the event looked at; her speed ${Math.min(...rows.map((r) => r.her))} to ${Math.max(...rows.map((r) => r.her))} m/s; the swimmer's ${Math.min(...rows.map((r) => r.sp))} to ${Math.max(...rows.map((r) => r.sp))} m/s (under 2.5 m/s, gliding, for ${slow} of them)`);
   judge('the swimmer was with her, beside her or on ahead on her course, for at least two-thirds of it, and the event counted it', inLane >= total * 0.66 && counted >= total * 0.6, `${inLane} of ${total} s in her lane by position; the event's own count ${counted} s; ahead of her by ${brief(rows.filter((_, i) => i % 5 === 0).map((r) => r.ahead))} m, to one side by ${brief(rows.filter((_, i) => i % 5 === 0).map((r) => r.side))} m`);
-  if (STYLE === 'circle') note('circling (the old way): how far the swimmer turned', `${turned.toFixed(1)} rad over ${total} s (a full circle is 6.3): ${(turned / 6.283).toFixed(1)} circles`);
-  else judge('without circling her: less than a full turn and a half in all', turned < 9.4, `turned ${turned.toFixed(1)} rad (a full circle is 6.3) over ${total} s; lines said: ${brief([...new Set(rows.map((r) => r.cue).filter(Boolean))])}`);
+  // Circling HER is going round her: how far the bearing from her to the swimmer, in her own frame, wound in all. (As first
+  // written this check added up every change of the swimmer's heading, which also counts a keyboard swimmer swinging its
+  // head while it lies almost still in a glide: 19.5 rad in a run that never went round her. That figure is kept as a note.)
+  let wound = 0; for (let i = 1; i < rows.length; i++) wound += wrap(Math.atan2(rows[i].side, rows[i].ahead) - Math.atan2(rows[i - 1].side, rows[i - 1].ahead));
+  const circles = Math.abs(wound) / 6.283;
+  if (STYLE === 'circle') note('circling (the old way)', `went round her ${circles.toFixed(1)} times; the swimmer's heading changed by ${turned.toFixed(1)} rad in all over ${total} s (a full circle is 6.3)`);
+  else judge('without circling her: the swimmer never goes round her (less than one circle about her in all)', circles < 1, `went round her ${circles.toFixed(2)} of a circle over ${total} s; lines shown: ${brief([...new Set(rows.map((r) => r.cue).filter(Boolean))])}`);
+  note('how far the swimmer\'s own heading changed in all', `${turned.toFixed(1)} rad over ${total} s (a full circle is 6.3). A keyboard steers by holding a key, and holds it while lying almost still in a glide: this is the script's hand, not a measure of the escort`);
   const evEnd = await bus(page, /^event:end$/);
   note('the event\'s own number', brief(evEnd.filter((e) => e.d.event === 'escort').map((e) => e.d)));
 }
@@ -513,9 +544,11 @@ async function bootPlain(context, query) {
 const look = (page) => page.evaluate(() => {
   const A = window.__ARCADE, S = A.state(['current', 'outing', 'bay', 'bayLife', 'verb', 'mode']);
   const d = window.__TIDEWATER_DOLPHIN.state();
-  const cam = (() => { try { const c = window.__app.camera, e = c.matrixWorldInverse.elements; return { x: +c.position.x.toFixed(1), y: +c.position.y.toFixed(1), z: +c.position.z.toFixed(1), yaw: +Math.atan2(-e[2], -e[10]).toFixed(3) }; } catch (e) { return null; } })();
+  const cam = (() => { try { const c = window.__app.camera, e = c.matrixWorldInverse.elements; return { x: +c.position.x.toFixed(1), y: +c.position.y.toFixed(2), z: +c.position.z.toFixed(1), yaw: +Math.atan2(-e[2], -e[10]).toFixed(3) }; } catch (e) { return null; } })();
+  // (the water at the camera as the ENGINE has it, measured: its own water query's first slot; whether that reading is live; the free camera)
+  const water = (() => { try { const a = window.__app; return { atCamera: typeof a.cameraWaterHeight === 'number' ? +a.cameraWaterHeight.toFixed(2) : null, queryLive: !!(a.query && a.query.cpuValid), freeCam: !!a.freeCam, underwaterFlag: a.sceneRenderer && a.sceneRenderer.G && a.sceneRenderer.G.cameraUnderwater ? a.sceneRenderer.G.cameraUnderwater.value : null }; } catch (e) { return { error: String(e && e.message) }; } })();
   const out = S.outing || {}, cur = S.current || {};
-  return { x: +d.x.toFixed(1), z: +d.z.toFixed(1), y: +d.y.toFixed(2), yaw: +d.yaw.toFixed(3), speed: +(d.speed ?? 0).toFixed(2), cam, hour: out.hour ?? null, mood: S.bay ? S.bay.mood ?? null : null, night: S.bay ? S.bay.night ?? null : null,
+  return { x: +d.x.toFixed(1), z: +d.z.toFixed(1), y: +d.y.toFixed(2), yaw: +d.yaw.toFixed(3), speed: +(d.speed ?? 0).toFixed(2), cam, water, hour: out.hour ?? null, mood: S.bay ? S.bay.mood ?? null : null, night: S.bay ? S.bay.night ?? null : null,
     finishes: out.finishes ?? null, rejected: out.rejected ?? null, moved: out.moved ?? null, world: out.world ?? null,
     pod: cur.pod ?? null, verb: S.verb ? { tier: S.verb.tier ?? null } : null, bayPod: S.bayLife ? S.bayLife.pod ?? null : null, luma: cur.luma ?? null,
     // (for steering by the same loop as the default-interface parts)
@@ -541,7 +574,7 @@ async function partView(context) {
     await page.waitForTimeout(2500);
     s = await look(page);
     const tag = f.id.replace(/[^a-z0-9]+/gi, '-');
-    const row = { id: f.id, authored: !!f.authored, at: [f.x, f.z], face: f.face, hours: f.hours, mood, hour: s.hour, fromPlaceM: +Math.hypot(s.x - f.x, s.z - f.z).toFixed(1), yawOffDeg: Math.round(Math.abs(wrap(s.yaw - f.face)) * 57.3), camOffDeg: s.cam ? Math.round(Math.abs(wrap(s.cam.yaw - f.face)) * 57.3) : null, cam: s.cam, dolphinY: s.y };
+    const row = { id: f.id, authored: !!f.authored, at: [f.x, f.z], face: f.face, hours: f.hours, mood, hour: s.hour, fromPlaceM: +Math.hypot(s.x - f.x, s.z - f.z).toFixed(1), yawOffDeg: Math.round(Math.abs(wrap(s.yaw - f.face)) * 57.3), camOffDeg: s.cam ? Math.round(Math.abs(wrap(s.cam.yaw - f.face)) * 57.3) : null, cam: s.cam, dolphinY: s.y, water: s.water, camUnderM: s.cam && s.water && typeof s.water.atCamera === 'number' ? +(s.water.atCamera - s.cam.y).toFixed(2) : null };
     rows.push(row);
     await still(page, `view-${tag}-as-the-game-shows-it`);
     // and the same place and heading from two metres above the water (the free camera), for a person to compare: is the view the place's author meant above the surface?
@@ -553,8 +586,8 @@ async function partView(context) {
   }
   result.samples = rows;
   judge('put where an outing that ends there leaves the dolphin (three metres short, on the place\'s heading), the game\'s own chase camera looks along the place\'s view (within 12 degrees), at an hour the place suits', rows.every((r) => r.fromPlaceM <= 8 && r.camOffDeg !== null && r.camOffDeg <= 12 && r.hours.some(([lo, hi]) => r.hour >= lo && r.hour <= hi)), brief(rows.map((r) => ({ id: r.id, mood: r.mood, hour: r.hour, fromPlaceM: r.fromPlaceM, camOffDeg: r.camOffDeg }))));
-  const under = rows.filter((r) => r.cam && r.cam.y < 0);
-  note('WHERE THE CAMERA IS at each of them', `under the surface at ${under.length} of ${rows.length} (the chase camera follows the dolphin, which cruises about a metre down): ${brief(rows.map((r) => ({ id: r.id, camY: r.cam ? r.cam.y : null })))}. A view of something above the water (the stack against the sky, the harbour's lamps, the lighthouse) is not seen from there: the second picture of each is the same heading from above the water`);
+  const under = rows.filter((r) => typeof r.camUnderM === 'number' && r.camUnderM > 0.15);
+  note('WHERE THE CAMERA IS at each of them, measured', `the camera's eye against the water at the camera as the engine's own water query has it: more than 0.15 m under at ${under.length} of ${rows.length}: ${brief(rows.map((r) => ({ id: r.id, camY: r.cam ? r.cam.y : null, waterAtCamera: r.water ? r.water.atCamera : null, underM: r.camUnderM, queryLive: r.water ? r.water.queryLive : null, dolphinY: r.dolphinY })))}. The first picture of each is what the game shows; the second is the same heading from above the water (the free camera), for a person to compare`);
   judge('two pictures of each were taken (for a person: whether the view is worth arriving at, and whether it is the one the place\'s author meant, is theirs)', result.stills.length >= rows.length, `${result.stills.length} stills`);
   note('what this part is not', 'the director choosing these places at their hours and leading to them is tested in Node (finishes.ts) and played in the default game by the clock part; here the dolphin is PUT at the end of the way (08\'s ?bayStart), with the interface off (?uiOff) and the hour set (?bayMood)');
 }
@@ -590,6 +623,81 @@ async function partPodLook(context) {
   judge('pictures were taken of them alongside and leaving (for a person)', result.stills.length >= 3, result.stills.join(', '));
 }
 
+// ---------------------------------------------------------------- reflect (the ending's two questions, and what they do)
+const FEEL = ['Bad', 'Meh', 'Fine', 'Good', 'Great'], HARD = ['Easy', 'Light', 'Some', 'Hard', 'Max'];
+/** the saved document's outings and feelings, as storage holds them (not the page's memory) */
+const savedDoc = (page) => page.evaluate(() => { try { const v = localStorage.getItem('bodyarcade.tidewater.progress.v2'); if (!v) return { none: true }; const d = JSON.parse(v); const o = Array.isArray(d.outings) ? d.outings : []; return { outings: o.map((x) => ({ date: x.date, length: x.length, finished: x.finished, felt: x.felt ?? null, effort: x.effort ?? null })), feelings: Array.isArray(d.feelings) ? d.feelings.slice(-4) : [] }; } catch (e) { return { error: String(e && e.message) }; } });
+/** Astra's two questions as its results show them: answered or not, and which option is checked */
+const questions = (page) => page.evaluate(() => { try { const d = document.querySelector('.ba-astra iframe').contentDocument; return [...d.querySelectorAll('.question')].map((q) => { const h = q.querySelector('h3'); const b = [...q.querySelectorAll('button')].map((x) => (x.textContent || '').trim()); const r = [...q.querySelectorAll('[role=radio]')]; const c = r.find((x) => x.getAttribute('aria-checked') === 'true'); return { label: h ? (h.textContent || '').trim() : null, open: r.length > 0, asks: b.includes('Answer'), checked: c ? (c.getAttribute('aria-label') || c.textContent || '').trim() : null }; }); } catch (e) { return [{ error: String(e && e.message) }]; } });
+async function answer(page, label, option) {
+  const q = F(page).locator('.question', { hasText: label }).first();
+  await q.locator('button', { hasText: /^\s*Answer\s*$/ }).first().click({ timeout: 8000 }); await page.waitForTimeout(500);
+  await q.getByRole('radio', { name: new RegExp(`^${option}`) }).first().click({ timeout: 8000 }); await page.waitForTimeout(500);
+}
+/** a short outing: launched by Today's own button, swum for `sec` seconds, ended by the player's Finish */
+async function shortOuting(page, sec) {
+  const L = await launchOuting(page);
+  await page.waitForTimeout(800);
+  const begun = await st(page);
+  await page.keyboard.down('Space'); await page.waitForTimeout(sec * 1000); await page.keyboard.up('Space');
+  await page.keyboard.press('Escape'); await until(page, (x) => x.page === 'Paused', 6000);
+  await F(page).getByRole('button', { name: /Finish session/ }).first().click({ timeout: 8000 }); await page.waitForTimeout(700);
+  await press(page, 'Finish', { wait: 1800 });
+  const Z = await until(page, (x) => !!x.completed && !x.active, 10000);
+  return { L, begun, Z, s: Z.s };
+}
+const planSaid = (page) => page.evaluate(() => { try { const p = window.__ARCADE.state(['outing']).outing.plan; return p ? { nth: p.nth, length: p.length, mood: p.mood, totalSec: p.totalSec, eased: p.eased, first: p.first, notes: p.notes } : null; } catch (e) { return { error: String(e && e.message) }; } });
+const beatsOk = (e) => !!e && !!e.outing && typeof e.activeSec === 'number' && !!e.tide && typeof e.tide.words === 'string' && e.tide.words.length > 0 && !!e.log && typeof e.log.nextLine === 'string' && e.log.nextLine.length > 0 && typeof e.next === 'string' && e.next.length > 0 && ('moment' in e);
+async function partReflect(context) {
+  const b = await boot(context); const { page } = b;
+  if (!judge('the default interface came up by itself (Astra\'s frame)', b.cameUp && b.iface.frame, brief(b.iface))) return;
+  // ---- the first outing of a fresh profile, ended by Finish
+  const A = await shortOuting(page, 12);
+  const p1 = A.begun.plan;
+  judge('the first outing ended once by Finish and its ending carries the four beats', A.Z.held && beatsOk(A.s.ending) && A.s.ending.outing.by === 'finish', brief(A.s.ending));
+  let q = await questions(page);
+  judge('Astra\'s results ask the two optional questions, and neither is answered', q.length === 2 && q[0].label === 'How did that feel?' && q[1].label === 'How hard was it?' && q.every((x) => x.asks && !x.open && x.checked === null), brief(q));
+  let d0 = await savedDoc(page);
+  judge('before anything is answered the outing is in the saved document with no rating', !!d0.outings && d0.outings.length === 1 && d0.outings[0].felt === null && d0.outings[0].effort === null && d0.feelings.length === 0, brief(d0));
+  // the middle answer of each: 3 and 3 on 02's scale, which eases nothing
+  await answer(page, 'How did that feel?', 'Fine'); await answer(page, 'How hard was it?', 'Some');
+  q = await questions(page);
+  judge('"Fine" and "Some" pressed in Astra\'s results are shown as chosen', q.length === 2 && /^Fine/.test(q[0].checked ?? '') && /^Some/.test(q[1].checked ?? ''), brief(q));
+  await still(page, 'results-fine-some');
+  await press(page, 'Done', { wait: 1500 });
+  await until(page, (x) => x.page === 'Today' && x.card === 'menu', 8000);
+  const d1 = await savedDoc(page);
+  const want1 = { felt: FEEL.indexOf('Fine') + 1, effort: HARD.indexOf('Some') + 1 };
+  judge(`with Done the answers are in the saved document, on that outing, as 02's scale of one to five has them: "Fine" is ${want1.felt} and "Some" is ${want1.effort}`,
+    !!d1.outings && d1.outings.length === 1 && d1.outings[0].felt === want1.felt && d1.outings[0].effort === want1.effort && d1.feelings.length === 1 && d1.feelings[0].felt === want1.felt && d1.feelings[0].effort === want1.effort,
+    `saved: ${brief(d1)}; wanted felt ${want1.felt}, effort ${want1.effort}`);
+  // ---- the second outing: what the middle answers did to it; new questions; "Good" and "Hard"
+  const B = await shortOuting(page, 12);
+  const p2 = await planSaid(page);
+  judge('the next current is not eased by the middle answers ("Fine", "Some"): the composer\'s rule eases for Bad or Meh, Hard or Max', !!p2 && p2.nth === 1 && p2.eased === 0 && !(p2.notes || []).some((n) => /rated/.test(n)), `the first plan ${brief(p1)}; the second ${brief(p2)}`);
+  q = await questions(page);
+  judge('the second ending asks both questions anew: neither carries the first outing\'s answers', B.Z.held && beatsOk(B.s.ending) && q.length === 2 && q.every((x) => x.asks && !x.open && x.checked === null), brief(q));
+  await answer(page, 'How did that feel?', 'Good'); await answer(page, 'How hard was it?', 'Hard');
+  await still(page, 'results-good-hard');
+  await press(page, 'Done', { wait: 1500 });
+  await until(page, (x) => x.page === 'Today' && x.card === 'menu', 8000);
+  const d2 = await savedDoc(page);
+  const want2 = { felt: FEEL.indexOf('Good') + 1, effort: HARD.indexOf('Hard') + 1 };
+  judge(`"Good" and "Hard" are saved on the second outing as ${want2.felt} and ${want2.effort}, and the first outing's answers are as they were`,
+    !!d2.outings && d2.outings.length === 2 && d2.outings[1].felt === want2.felt && d2.outings[1].effort === want2.effort && d2.outings[0].felt === d1.outings[0].felt && d2.outings[0].effort === d1.outings[0].effort && d2.feelings.length === 2,
+    `saved: ${brief(d2)}; wanted felt ${want2.felt}, effort ${want2.effort}`);
+  // ---- the third: eased a little by "Hard"; and an ending left unanswered saves no rating
+  const C = await shortOuting(page, 8);
+  const p3 = await planSaid(page);
+  judge('the current after "Hard" is eased a little, and says why', !!p3 && p3.nth === 2 && p3.eased === 1 && (p3.notes || []).some((n) => /a little hard/.test(n)), brief(p3));
+  await press(page, 'Done', { wait: 1500 });
+  await until(page, (x) => x.page === 'Today' && x.card === 'menu', 8000);
+  const d3 = await savedDoc(page);
+  judge('an ending left unanswered saves no rating and changes none', C.Z.held && !!d3.outings && d3.outings.length === 3 && d3.outings[2].felt === null && d3.outings[2].effort === null && d3.feelings.length === 2 && d3.outings[1].felt === d2.outings[1].felt, brief(d3));
+  const s = await st(page);
+  judge('nothing was thrown, in the page or in Astra\'s frame', s.errors.length === 0 && pageErrors.length === 0, `frame: ${s.errors.join(' | ').slice(0, 200) || 'none'}; page: ${pageErrors.join(' | ').slice(0, 300) || 'none'}`);
+}
+
 // ---------------------------------------------------------------- run
 let code = 6;
 try {
@@ -602,7 +710,7 @@ try {
   const { browser, context } = await launch({ viewport: { width: 1440, height: 900 }, headless: true, label: `cur-frame ${part}` });
   try {
     try {
-      const run = { plan: partPlan, welcome: partWelcome, clock: (c) => partClock(c, { steer: true }), adrift: (c) => partClock(c, { steer: false }), pod: partPod, escort: partEscort, view: partView, podlook: partPodLook }[part];
+      const run = { plan: partPlan, welcome: partWelcome, clock: (c) => partClock(c, { steer: true }), adrift: (c) => partClock(c, { steer: false }), pod: partPod, escort: partEscort, reflect: partReflect, view: partView, podlook: partPodLook }[part];
       await run(context);
     } catch (e) {
       for (const p of context.pages()) { if (await p.locator('.ba-astra iframe').count().catch(() => 0)) { result.controlsWhenStopped = await controls(p); await still(p, 'stopped'); break; } }

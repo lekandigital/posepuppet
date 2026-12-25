@@ -30,9 +30,11 @@ export default {
     if (mem.stage === 'run' && !A.passage && mem.started) {
       // the passage ended: take the run the game kept
       const rec = window.__ARCADE.progress.data.records.passages['swim:' + goal.passage];
-      mem.result = rec ? { seconds: rec.bestS, path: rec.ghost, persona: mem.persona, date: ((window.__ARCADE.state(['clock']).clock) || {}).date || '' } : null;
+      // (from 2026-12-24 a record says which course and which body it was made over and in: progress/course.ts)
+      const keys = Object.keys(window.__ARCADE.progress.data.records.passages);
+      mem.result = rec ? { seconds: rec.bestS, path: rec.ghost, persona: mem.persona, date: ((window.__ARCADE.state(['clock']).clock) || {}).date || '', course: rec.course || null, body: rec.body || null, records: keys } : null;
       mem.stage = 'done';
-      return { tag: 'done', done: true, note: rec ? `the colonnade run in ${rec.bestS} s as ${mem.persona} (${rec.ghost ? rec.ghost.length / 4 : 0} samples kept)` : 'the passage did not record a run' };
+      return { tag: 'done', done: true, note: rec ? `the colonnade run in ${rec.bestS} s as ${mem.persona} (${rec.ghost ? rec.ghost.length / 4 : 0} samples kept); the record says its course is "${rec.course || 'NOT SAID'}" and its body "${rec.body || 'NOT SAID'}"; records kept: ${keys.join(', ')}` : `the passage did not record a run under swim:${goal.passage} (records kept: ${keys.join(', ') || 'none'})` };
     }
     if (mem.stage === 'run' && A.passage) mem.started = true;
     if (mem.stage === 'done') return { tag: 'done', done: true };
