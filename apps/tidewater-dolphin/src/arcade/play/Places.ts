@@ -150,7 +150,7 @@ export function tidewaterPlaces(app: {
     x: S.stack.x - 15, y: -2, z: S.stack.z + 6, radius: 17,
     silhouette: 'A tall leaning tower with a lower shoulder, standing clear of the eastern shore.', reason: 'The one landmark that stands in the dolphin\'s own water.',
     // (the place is west of the rock: facing east the stack fills the view, dark against the morning and gold in the evening)
-    finish: { hours: [[6, 10.5], [16.4, 20]], face: Math.PI / 2, line: 'Under the sea stack, in the low light.', look: { from: 'above', eyeM: 2, upDeg: 20, why: 'the rock stands 17 m over the water 16 m away: level, the game's lens of 55 degrees cuts its top off' } },
+    finish: { hours: [[6, 10.5], [16.4, 20]], face: Math.PI / 2, line: 'Under the sea stack, in the low light.', look: { from: 'above', eyeM: 2, upDeg: 20, why: 'the rock stands 17 m over the water 16 m away: level, a lens of 55 degrees (the game has that) cuts its top off' } },
   });
   if (S.bridge) add({
     id: 'bridge', name: 'The drowned bridge', chapter: 3,
