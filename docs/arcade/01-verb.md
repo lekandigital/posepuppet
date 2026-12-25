@@ -2,6 +2,8 @@
 
 Prompt 01 of the Tidewater game package, run by Claude Fable 5.2 on 2026-12-06, 12-08 and 12-09.
 Branch `game/01-verb`, from tag `game-keel-v1`. No helpers were used.
+**The newest work (2026-12-25) is section 0, which stands first. Sections 1 to 7 are the record of
+2026-12-06 to 12-09, as written then.**
 
 The verb: kick in rhythm and a surge builds in three tiers; squat and the dolphin dives and a coil
 winds; stand up fast and it bursts out of the sea. How high, how cleanly it re-enters and how many
@@ -10,6 +12,338 @@ of evidence shows, and what only a person can judge.
 
 **Nothing here says the verb is fun or feels good.** No person has played it. Every result is from
 unit tests, from synthetic players through the real input chain, or from frames I looked at.
+
+## 0. Stage B of the 24 December pack (2026-12-25): a menu holds the dolphin, the ending beat, K010, K014
+
+Prompt `B1-Prompt-01-Dolphin.txt` of Lekan's 24 December pack, run by Claude Fable 5.2 on 2026-12-25
+inside one orchestrating session, with no helpers. This section is the newest and stands first; the
+sections after it are the record of 2026-12-06 to 12-09 and are as they were written.
+
+**Nothing here says any of it is right to a person.** Every "player" below is a script. What a
+person has to judge is in `COORDINATION/HUMAN_TEST_ADDITIONS.md` (2026-12-25, 01-verb).
+
+### 0.1 What was asked, and what was done about each
+
+| Asked | Done |
+|---|---|
+| Lekan, 2026-12-25, decision 4: **a menu holds the dolphin** (under any menu, and on Today before the first start, the player's simulation is not stepped and no distance is credited; on closing it carries on with the speed it had). 01 says how, without changing the replay digest; the kernel change is 10's | Answered and built as an opt-in seam (0.3). Played in the default game in both worlds |
+| Lekan, decision 7: **an ending lifts the camera above the water, for the ending beat only**, with a short hold before 07's results; the three play framings, the follow motion and the waterline shot stay exactly as they are | Built (0.4). Stills before and after at every finishing place; whole outings recorded. Four of the twelve views are UNDER the water and are held as they are (found by looking; 08 wrote the same down the same hour). The six lines 07 needs are written and were tried in a trial of my own |
+| 07, 2026-12-25: a sea trial cannot be called off | `arcade.verb.cancelTrial()` (0.5) |
+| 19, 2026-12-20: the sea trial's "both arms up" boards a craft beside the float in Moanara; a leap that lands in water too shallow to swim in | The first: a guard in the verb's module, built and not played (0.5). The second: answered, nothing changed (0.5) |
+| 08, 2026-12-25 11:42: each of its five ending views says from where it is seen (`finish.look`) | Read by the beat: above or under, the eye's height, the tilt (0.4) |
+| K010 (verify): the aerial spin, the timed swell bonus, the keyboard breach and the waterline shot in active play; view recovery, low motion, a readable splash | Recorded in the current build by two new policies (0.6) |
+| K014 (partial): the timed porpoise passage against the implemented distance sprint | Reconciled in words, nothing changed, one decision for Lekan (0.7) |
+| K006, K007, K008, K011, K013: keep intact | A result for each (0.8) |
+| The first and last thirty seconds of an actual outing | Recorded (0.4, the outing) |
+| Protect the golden input tapes; uncertain thresholds to 11 | 0.9 and 0.10 |
+
+### 0.2 What was built, and where
+
+All on `game/01-verb`, from `cd3e34e7`. Nothing of the kernel, the host or another owner's file is
+changed; `src/dolphin/sim.ts` and `src/input/swimControls.ts` are not touched.
+
+| Part | Where | In one line |
+|---|---|---|
+| The ending lift | `src/dolphin/cameraRig.ts`: `ENDING_CAM`, `beginEndingLift`, `endEndingLift`, `cancelEndingLift`, `stepEndingLift`, `endingLift`, `endingSettleS` | Opt-in. Laid OVER the chase pose each frame; the chase rig underneath is not written. With no lift begun not one line of it runs. A view may give it its own eye height and tilt |
+| The ending beat | `src/arcade/verb/ending.ts` (pure): `ENDING`, `EndingBeat`, `lookOf` | When the eye goes up, how long the view is held before the results may come, when it comes down; from where a place's view is seen |
+| Its wiring | `src/arcade/verb/ending.module.ts` (module `verb/ending`, system order 46) | Reads `outing:glide`, `outing:end`, a place's `finish.face` and `finish.look`, the ending card. Publishes `ending:view`, `ending:ready`. `arcade.endingBeat`. `?endCam=off` leaves all of it out |
+| The hold | `src/arcade/verb/module.ts`: `arcade.verb.setHold(fn)`, `held()`; `?menuHold` | Opt-in, off by default. While `fn()` is true the host's own paused update is asked for and the verb takes no signal |
+| Calling a sea trial off | `src/arcade/verb/module.ts`: `arcade.verb.cancelTrial()`; event `trial:cancel` | For 07's Sea trial page |
+| The trial beside a craft | `src/arcade/verb/module.ts` (`onSignal`) | With a craft on offer the trial does not ask for both arms up |
+| Breach's round under the hold | `src/arcade/play/breach.module.ts` | A round's clock does not run while the verb is held |
+| Flags | `src/arcade/verb/verb.flags.ts`: `endCam` (off), `menuHold` (switch); `docs/arcade/FLAGS.md` regenerated (26 on the branch) | |
+| Tests | `test/arcade/verb/ending.ts` (63), `hold.ts` (9), `_camref.ts`, two more in `calibration.ts` | 74 new checks; the verb's are 355 in nine files, the branch's 548 in twenty |
+| Policies | `tools/playtest/policies/verb-frame.mjs` (from outside the page: `digest`, `hold`, `views`, `outing`), `verb-air.mjs`, `verb-keys.mjs` | |
+
+### 0.3 A menu holds the dolphin
+
+**The answer to First Light's question** (`REQUESTS.md`, 2026-12-25 00:19: "say if an opt-in freeze
+is acceptable to you or if you would rather the host simply skipped `dolphin.update`"): **neither,
+quite. The host calls the dolphin's update as it does for the free camera: `update(dt, { paused:
+true })`.** That path has been in `src/dolphin/dolphinPlayer.ts` since Checkpoint 10: no simulation
+step is made, the accumulator is emptied, the camera is left where it is, the input is still read
+(so nothing is stored up for the first frame back) and the animation goes on.
+
+- Not a freeze inside the simulation: a flag on the stepped path would have to be honoured by the
+  step, the post-step obstacle correction, the splash counter (which re-reads `state.splashed`
+  every sub-step) and 19's whole deep layer, and would change what `state.time` means. Not stepping
+  has none of that, and it cannot change the replay digest, because `SwimSim.step` is not called.
+- Not skipping `dolphin.update` altogether: the input would not be read, so whatever the controls
+  counted meanwhile would arrive in the first step afterwards; the swell ride and the animation
+  would stop dead.
+
+**The host's line** (10's, `src/DolphinApp.js`, where it now reads `this.dolphin.update( dt, {
+paused: this.freeCam } )`): `paused: this.freeCam || ( !! this.arcade && this.arcade.kernel.hud.card.pauses )`.
+Today before the first start is the same card (07's answer of 01:30), so it is the same line.
+
+**What is mine in it, and was not held by anything.** The verb does not take its signals through
+the controls' body gate that 07 closes under a card: it listens to the body layer itself. In
+candidate A a squat and a fast stand behind "Paused" launches the dolphin, kicks behind it build the
+surge, and a sea trial's steps run on. So:
+
+`arcade.verb.setHold(fn)` (opt-in; nothing is held until it is given a function; `setHold(null)`
+takes it away). While `fn()` is true: every body signal is dropped before the verb's core and the
+sea trial see it; the keyboard's C is forgotten (a key that was down when the menu opened is not
+still down when it closes); no frame of the verb's core runs, so the surge does not drain; a Breach
+round's clock stands; and when it ends the running counts are started again, so nothing the body
+did meanwhile is credited. And, until the host has its line, the same call asks the host's dolphin
+for a paused update from here (a wrapper round `dolphin.update`, put on the first time a hold is
+set, and the same answer given twice once the host's line is in).
+
+**For the kernel, the whole of it for the dolphin:** `arcade.verb.setHold(() => k.hud.card.pauses)`
+after the modules have installed, and the host's line above. `?menuHold` does the first from the
+address, for looking at it before then. The session needs nothing more: it credits displacement,
+and a dolphin that is not stepped has none.
+
+**Not changed:** `sim.ts`; the default behaviour (the hold is off); the 23 golden signals; the
+replay digest.
+
+**Played in the default game** (the box; a trial of candidate A `65368d37` with this branch laid
+over, on no branch; `verb-frame.mjs hold`: Astra's interface, real keys; First Light's own probe's
+hand: fourteen kicks, Escape, about eight seconds under the menu with Space, C held and let go and
+D pressed behind it, Escape). Synthetic: a script.
+
+| Run | Under the menu | Speed | The simulation's clock | Distance | Today, four seconds before the first start |
+|---|---|---|---|---|---|
+| `verb-edf212be-hold-before-moanara-01`: the same trial, the hold NOT armed (the build as it is) | **19.5 m** travelled, turned 2.07 rad, in 8.4 s | 6.34 → 1.36 m/s | ran 8.3 s | **19.9 m credited** at the close | 4.2 m travelled |
+| `verb-edf212be-hold-moanara-01`: `?menuHold`, the Moanara Isles | **0 m**, 0 rad, in 8.3 s | 6.532 → 6.532; 6.37 at the first look after the close (0.2 s on) | stood still (9.208 → 9.208) | nothing for the time held (1.08 m at that first look: what it had moved since) | 0 m; speed and clock unchanged |
+| `verb-edf212be-hold-legacy-01`: `?menuHold`, the original island | **0 m**, 0 rad, in 8.2 s | 6.525 → 6.525; 6.37 after | stood still | 1.02 m at the first look after, as moved since | 0 m |
+| The same on the final code (`7818205f`), both worlds | *(queued on the box when this was written, 2026-12-25 13:05 EST: see `COORDINATION/STATUS/01-verb.md` for whether it has been played since)* | | | | |
+
+Behind the menu the verb counted no kick (14 → 14), the surge was as it was (1.55 → 1.55), no
+dive, burst or leap was published, and none followed the close. The session's play clock stood
+still, as it already did. One check of the script's own failed in the two armed runs of
+`edf212be`: it compared the session's metres at the first look AFTER the close with the opening's,
+by when the dolphin was moving again; the check was corrected and the figures above are the runs'
+own. First Light measured candidate A itself at 17.6 m (Moanara) and 15.5 m (original island).
+
+**Held in Node:** `test/arcade/verb/hold.ts` (9): a run that was held and one that never was go on
+to the same state to the last digit, on the default path and on the verb's; kicks, a squat, a fast
+stand and hops made behind a hold are not counted when it ends. `tools/arcade/check.sh`: all pass.
+
+### 0.4 The ending beat
+
+**What a player sees.** On the way home, about four seconds out from the finishing place and heading
+for it, the eye begins to rise out of the water behind the dolphin, still following it (the player
+is still steering). When the outing ends it turns to the place's view and holds it, level, the
+dolphin low in the picture; then the results come. When the results are put away the eye goes back
+down to exactly the chase camera it left. An outing that ends anywhere else (its clock ran out,
+Finish) lifts the eye where it is, with no turn. Nothing is lifted from a dolphin more than 3.2 m
+down, from one in the air, or while the waterline shot has the lens; and a leap begun during the
+approach takes the lens back.
+
+**Not every view is above the water.** Looking at the first stills, the "before" picture of the
+seagrass meadow already showed what its line promises: the seagrass and three manatees grazing,
+under the water. Four of the twelve finishing places are described by what is under the surface
+(the meadow, "the deep bowl, with the light going down into it", "the kelp wall, with the light
+coming down through it", "above the drowned temple"), and a lift there takes the place's own view
+away and shows open sea. At those four nothing is lifted: the chase camera's view is held as it is
+for 2.4 s, then the results come. 08 reached the same conclusion the same hour and put it in the
+data: **`finish.look = { from: 'above' | 'under', eyeM, upDeg }`** on its five places
+(`REQUESTS.md`, 08, 2026-12-25 11:42). The beat reads it: `from` decides lift or hold, and the
+lifted eye takes the place's own height and tilt (the sea stack stands 17 m over the water 16 m
+from its place and asks for 20 degrees up; the far buoy 2.5 m and 2 degrees; the moorings level). A
+place that does not say (02's seven; 08's in a build from before its commit) is looked up in a
+stand-in list in `verb/ending.ts` (`UNDER_VIEWS`: `wall`, `colonnade`, `meadow`, `bowl`), and is
+otherwise above, at 2 m and 1.9 degrees up. 08 also offered a tip of the lens DOWN for the two
+under-water views; that is not built. Whether the eye should rise at the four all the same is put
+to Lekan.
+
+**How it is made.** The lift is a pose laid over the chase pose after the chase rig has run: the eye
+is carried round the dolphin from where the chase eye is to straight behind it along the view, out
+to 6.8 m, and up to 2.0 m above the water measured at the camera (followed slowly, so it rides the
+swell like a deck and never comes nearer the water than 0.9 m); the aim goes from the chase aim to a
+point 36 m beyond the dolphin, 1.9 degrees above level (or the place's own height and tilt); the
+roll goes to nothing. Both are eased with
+zero slope at each end (1.8 s up, 1.3 s down). The chase rig's own state is never written, which is
+why the three styles, the follow motion and the waterline shot cannot have changed, and why the way
+down ends on the chase pose to the last digit. While a card holds the bay the host does not update
+the rig at all, so the module steps the lift itself (`stepEndingLift`) and it rises and holds over
+the held scene.
+
+**Less motion.** A player whose system asks for reduced motion (`prefers-reduced-motion`) gets the
+rise with no turn, half as slow again. The game has no setting of its own for it. The waterline
+shot is already a still lens (its eye does not move but with the water under it, its horizon is
+level, its lens is fixed) and is unchanged.
+
+**The numbers** (`ENDING_CAM` in `cameraRig.ts`, `ENDING` in `verb/ending.ts`):
+
+| | | |
+|---|---|---|
+| `EYE_ABOVE` 2.0 m, `MIN_CLEAR` 0.9 m, `EYE_TAU` 1.6 s | the eye over the water | 02's reference pictures of the views were taken from 2.2 m |
+| `DIST` 6.8 m, `AIM_AHEAD` 36 m, `UP_DEG` 1.9 (a place may ask -8 to 28), `EYE_MIN` 1.2, `EYE_MAX` 4 | behind the dolphin; a look a little above level | at a degree BELOW level (first try) half the picture was water and the sea stack's top was at its edge. The dolphin is under the surface and is often not seen at all in the lifted picture |
+| `RISE_S` 1.8, `FALL_S` 1.3 | | |
+| `MAX_TURN` 1.3 rad | a view further round than this is not turned to | 02 measured arrivals 4 to 31 degrees off |
+| `MAX_DEPTH` 3.2 m | deeper, no lift | |
+| `APPROACH_M` 24, `APPROACH_AHEAD` 0.9 rad, `APPROACH_MAX_S` 12 | when the eye begins to rise on the way in | about four seconds out at a swimmer's pace |
+| `HOLD_S` 2.4, `HOLD_MAX_S` 4.4 | the view held before the results; the most the results ever wait | a turn of under 3 degrees, a tilt of under 3 and a third of a metre of height are not waited for |
+| `UNDER_VIEWS` | the stand-in list of places whose view is under the water | until every place says it with `finish.look` |
+
+**What the interface has to do** (07's file; 07 is not running, and the lines are in the handoff).
+02 puts the ending's card up in the same call that publishes `outing:end`, and 07 goes to Astra's
+results at once. For the view to be seen 07 waits `arcade.endingBeat.holdMs()` milliseconds first
+(0 when there is no beat; never more than 4.4 s from the ending on the wall clock). Six lines of
+`ui/module.ts`, in `onCard`. Without them the beat still runs: the eye is up for the last seconds of
+the way in and behind the results, and the results cover it at once.
+
+**Switching it off:** `?endCam=off` (none of it is constructed), or `arcade.endingBeat.enable(false)`.
+
+**Held in Node:** `test/arcade/verb/ending.ts` (63 checks). With no lift begun, the camera of all
+three styles through a dive, a skim and the waterline shot is frame for frame what it was on
+`cd3e34e7` (a digest of 6,480 frames, `b509b112`, made on that commit BEFORE the rig was edited:
+`test/arcade/verb/_camref.ts`). During a lift the chase rig underneath is the same as a rig that
+never lifted, every frame; when the lift has come down the camera is the chase camera to the last
+digit. Lifted, the eye is above the water through a swell, behind the dolphin along the view,
+level, at the place's own height and tilt where it has them; it rises and holds when the rig itself
+is not being updated; a waterline shot begun during a lift has the lens. The beat: when it begins,
+how long the results wait (never past its cap), the views under the water, what it will not do.
+
+**Played, the views** (`verb-frame.mjs views`: the dolphin put where an ending at each place leaves
+it, three metres short on the place's heading, by 08's `?bayStart`, at an hour the place suits; the
+interface off by address so that the bay can be seen; the beat begun by its own
+`rehearse(place)`, which is what `outing:end` calls). Synthetic. The stills are the engine's
+finished frame, read back by the lab's mirror on the box.
+
+| Run | Build | World | Result |
+|---|---|---|---|
+| `verb-71eb5bfd-views-moanara-01` | A + 02 `ad7a6fc1` + 07 `59b3ad1b` + 01 `3407addc` (the beat before the under-water rule; a degree below level) | Moanara | PASS 9 of 9 at all twelve places: before, the eye 0.5 to 1.6 m under the water at every one; lifted, 1.75 to 2.1 m over it; back down to the chase camera exactly. **Looking at these 37 stills is what found the under-water views** |
+| `verb-b56b6afa-views-moanara-01` | A + 02 + 07 + 08 `e404e0df` + 19 `5f94fa8d` + 01 `bc865e0a` (final) | Moanara | **PASS 11 of 11.** Eight views above the water, four under it. 08's five say so themselves (`finish.look`); `wall` and `colonnade` by the stand-in; five by default. Before: 0.62 to 1.59 m under at all twelve. Above: lifted 1.58 to 2.77 m over the water at the camera, never nearer than 1.56 m while held; on the place's heading within 0.3 degrees; tilted as asked (moorings 0, buoy 2, the stack 20 degrees up; 1.9 where a place does not say); `ending:ready` 4.2 s after the ending; back down to the chase camera exactly, under the water again. Under: the chase camera throughout, `ending:ready` after 2.4 s. A player who asks for less motion: no turn (25 degrees off the view stays 25), a slower rise, still above |
+| `verb-b56b6afa-views-legacy-01` | the same final build | original island | *(queued on the box when this was written, 2026-12-25 13:05 EST: see `COORDINATION/STATUS/01-verb.md` for whether it has been played since)* |
+
+**Looked at** (the final Moanara set): the stack whole in the picture against the sky with the
+lighthouse behind it; the far buoy with the island and the light beyond; the moorings with the pier
+and the village; home, the float with the three seaplanes at their moorings, the beach and the
+mountain (the dolphin a pale shape in the shallow water there); the village beach; the mouth of the
+bay; the western water into the low sun; the point by moonlight under the lighthouse. Under the
+water: the meadow with three manatees and the seagrass, the kelp wall's fronds, the blue of the
+bowl and of the colonnade. Drops run on the lens as it comes up (Tidewater's own). **What looks
+wrong or thin:** from above, the dolphin is usually not seen (it is a metre down and the sea
+reflects the sky); the bowl and the colonnade under water are plain blue with the place itself
+below the picture (08's tip of the lens down would help there and is not built).
+
+**Played, a whole outing** (`verb-frame.mjs outing`: the default interface, launched by Today's own
+button, swum along the light by the keyboard to its end, recorded at the run's own speed).
+
+| Run | Build | Result |
+|---|---|---|
+| `verb-71eb5bfd-outing-stack-moanara-01` (`?menuHold&finish=place:stack&events=porpoise-sprint,deep-hold`) | A + 02 + 07 + 01 `3407addc` and 07's six trial-only lines | **PASS 8 of 8.** 473 s of a planned 490; ended by the game, once, by arriving at the sea stack 2 degrees off its view. The eye began to rise 4.2 s and 23 m before the end, was up in 2 s; at the ending it turned to the view and was held 2.0 to 2.3 m over the water with the dolphin held in place by the menu's hold; Astra's results came 4.25 s after the ending; 02's own record of that ending reads the camera 2.2 m above the water. `deep-hold` (8.6 s) and `porpoise-sprint` (175 m, 200 m) were offered and run by the real director |
+| An ending at the seagrass meadow (a view under the water) on the final build; an outing on the original island | | *(queued on the box when this was written, 2026-12-25 13:05 EST: see `COORDINATION/STATUS/01-verb.md` for whether it has been played since)* |
+
+**The first and the last thirty seconds of that outing** (looked at: `sheet-first-30s.jpg`,
+`sheet-last-30s.jpg`, `sheet-ending-beat.jpg`, twelve frames each, and the three clips cut from
+the recording). First: Today's button, the dolphin under way at 18 km/h on the dial, the chase
+camera behind it under the water as it has always been, Luma's light leading, "Easy water first.
+Follow Luma out.", then 07's "The float · 60 m is behind you". Last: the way home under water
+toward the label "the sea stack", the countdown ring at ten seconds, the eye out of the water with
+the stack ahead, "0:00", the arrival's card, the view held, then "Today's swim" over the same view.
+The recording is 486 s at about ten pictures a second (the box's card is shared): it is the run's
+own speed, and it is not a frame rate.
+
+### 0.5 Requests answered
+
+- **07, a sea trial that can be called off.** `arcade.verb.cancelTrial()`: true if one was running.
+  The trial is dropped with nothing learned (the calibration in use was never replaced by the
+  trial's: that happens only at its last step), `trial:cancel { step }` is published, and a trial the
+  player has called off is not sprung on them again in the same visit; `recalibrate()` starts one
+  when they ask, and a framing that has still never been measured is offered its trial again on the
+  next visit. Played in the page in both worlds (`verb-edf212be-hold-*`): `recalibrate()` → a trial at `lean-a`; `cancelTrial()` → true, no trial, one `trial:cancel`, the calibration the same; with none running, false. Those runs were of the commit before "not sprung again"; the final code is queued with the hold's replay.
+- **19, the trial's last step boards a craft** (2026-12-20 07:47). With a craft on offer the trial
+  does not ask for both arms up: it ends there with what it has measured (`SeaTrial.finish()`, which
+  was there for this). Held by two checks in `calibration.ts`. **Not played in a page.** What is not
+  mine and is still open: the fleet boards during a trial; and the trial's swim, which the player
+  steers, still runs toward the float in the Moanara world.
+- **19, a leap that lands in water too shallow to swim in** (2026-12-20 04:07). Not changed. In the
+  build a player gets, 19's own path is the one that runs (`landInWater()` on the deep layer, on by
+  default) and brings the landing back to water. The parent's landing is reached only with
+  `?deep=off`, which is there to compare with; changing it there would change what it compares
+  with. If the deep layer is ever left out of a build, this comes back and should then be fixed in
+  the verb's path.
+- **07, nothing of the game done behind a card that holds the bay** (2026-12-20 08:08). For the
+  dolphin that is the hold of 0.3.
+
+### 0.6 K010: the spin, the swell bonus, the keyboard's breach, the waterline shot
+
+*(queued on the box when this was written, 2026-12-25 13:05 EST: see `COORDINATION/STATUS/01-verb.md` for whether it has been played since)*
+
+Two policies were written for it, because none had ever played these four: `verb-air` (six top-tier leaps by a reference body, the second and fourth spun by a hard lean on the way up; for each leap the speed it left the water with against the speed the burst asked for, which is the swell bonus; the turns; the entry; whether the cut to the waterline was made, whether the dolphin was on the screen and the lens above the water while it was in the air, and how long after the entry the view was the chase view again) and `verb-keys` (three leaps at a keyboard: Space tapped to the second tier, C held, let go).
+
+What is known without them: the three are held in Node as they were on 2026-12-09 (`test/arcade/verb/sim.ts`: a spin that finishes its turn; `core.ts`: the swell bonus and the keyboard's path; `loop.ts`: every airborne frame of every breach shot in frame, the lens above the water, the horizon level), and those files pass in the trial of candidate A in both worlds. At a keyboard, in the page, a dive and a burst were made inside the recorded outing (the deep hold: C held 9 s, "Release to burst" on Astra's hint, a leap on letting go).
+
+### 0.7 K014: the timed porpoise passage and the distance sprint
+
+**What the first design said.** `design/GAME_DESIGN.md`, the table of events: "Porpoise sprint ·
+Dolphin · Porpoises a named passage against the clock · Seconds, against a ghost."
+
+**What was built** (`src/arcade/events/verb/cards.ts`, 2026-12-06, commit `deb3b76b`): metres
+covered in the event's own time (25 to 40 s), more is better; the mark is against the player's own
+par through the director's `markFor`, or against metres a second without it.
+
+**Was it a deliberate substitution? No decision was written down.** The prompt for 01 asked for
+"three events … each has one plain number" and named no unit. The commit, the record's section 3
+(where every departure from the specification is listed) and `DECISIONS.md` say nothing of the
+unit. What can be said from the code is how it came about: an event card is given a length of time
+and no course (`EventCard.seconds`, `needs.room`), there was no director and no named passage to
+porpoise when the card was written, and 02's own stand-in for the same id did build the timed form
+(a 150 m straight to a gate, seconds, fewer is better) and stands down when 01's card is
+registered. So the game has shipped the distance form since 2026-12-09, by default and not by
+decision.
+
+**What the game has now, and why nothing was changed.**
+
+- The event: `porpoise-sprint`, **metres in a fixed time**, more is better. Kept exactly as shipped.
+- The timed, named, ghosted thing the design described exists as 02's **passages**
+  (`play/Passages.ts`, `passages.module.ts`): a named stretch between two places, **seconds**, fewer
+  is better, with the player's best run and an authored rival swimming it as ghosts, and a record of
+  its own per course and body. Porpoising is how a passage time is beaten.
+- The two units are separate things on separate records (`event:porpoise-sprint` in metres;
+  `swim:<passage>` in seconds). Nothing shows one as the other.
+- The brief for this sitting says to "check the latest brief before adding an optional fixed-course
+  time comparison" and to resolve the rule and the scoring together "only if authorized by the
+  brief". Nothing in it, or in Lekan's answers of 2026-12-25, authorizes a second form of the event.
+  None was added.
+
+**For Lekan** (`LEKAN.md`): whether the distance sprint stands as the event (recommended: yes, with
+the passages as the timed form), or the event should become the design's timed course.
+
+### 0.8 A result for every listed ID
+
+| ID | Result | Revision | Route | Evidence |
+|---|---|---|---|---|
+| K010 | *(queued on the box when this was written, 2026-12-25 13:05 EST: see `COORDINATION/STATUS/01-verb.md` for whether it has been played since)* | | | |
+| K014 | Reconciled in words (0.7); the shipped event kept; nothing added; one decision with Lekan | `bc865e0a` | source | source; the sprint run by the real director in the recorded outing (175 m, 200 m) |
+| K006, K007, K008, K011, K013 | Held in Node in the trial of candidate A in both worlds (the verb's 355 checks, among them the offline play of every persona); in the page: *(queued on the box when this was written, 2026-12-25 13:05 EST: see `COORDINATION/STATUS/01-verb.md` for whether it has been played since)* | `7818205f` | | |
+
+### 0.9 The golden tapes and the digests
+
+- The landmark tapes (`/Users/lekan/Dev/posepuppet-playtest/.local/playtest/tapes`) were read by
+  the golden-signal check and by nothing else of mine; no file there is newer than this sitting,
+  and a fingerprint of their names, sizes and times taken before and after is the same
+  (`0cc38829792d93f6`).
+- `tools/playtest/tests/golden-signals.json` is byte for byte Keel's and candidate A's.
+- Golden signals 23 of 23 on the branch and in the trial. The default simulation's replay digest
+  (held in `test/arcade/verb/sim.ts`) is the Keel tag's. The chase camera's digest (0.2) is the one
+  made on `cd3e34e7`.
+- The replay digest as the PAGE computes it (the host's own `runScript`: a fresh simulation over the world's real sea bed) is the same before and after a hold, a called-off trial and an outing's start in each world: `73500578` in the Moanara Isles, `a30492c1` on the original island (trial of candidate A with this branch). The same script on candidate A's own page, for comparison: *(queued on the box when this was written, 2026-12-25 13:05 EST: see `COORDINATION/STATUS/01-verb.md` for whether it has been played since)*
+
+### 0.10 Thresholds that are uncertain, for prompt 11
+
+Every one of these is a number nobody has judged with a body in front of a camera.
+
+| Number | Where | Why it is uncertain |
+|---|---|---|
+| `ENDING.HOLD_S` 2.4 s (and `HOLD_MAX_S` 4.4) | `verb/ending.ts` | How long a view is worth before the results. Chosen, not measured. Lekan judges it in First Light |
+| `ENDING.APPROACH_M` 24 m | `verb/ending.ts` | Whether the eye leaving the water while the player still steers is welcome or a surprise. A value of 0 would leave the whole beat to the ending |
+| `ENDING_CAM.EYE_ABOVE` 2.0, `DIST` 6.8, `AIM_ABOVE` 1.2 | `cameraRig.ts` | The framing: looked at in stills at twelve places a world, by me only |
+| `ENDING_CAM.MAX_TURN` 1.3 rad | `cameraRig.ts` | Past it the view is not faced at all. Between about 0.6 and 1.3 the turn is a long sweep |
+| `ENDING_CAM.RISE_S` 1.8 (2.7 with less motion) | `cameraRig.ts` | Comfort. Nobody with a sensitivity to camera motion has seen it |
+| `VERB.SWELL_BONUS` 0.05, `SWELL_RISE_MPS` 0.45 | `verb/tuning.ts` | Whether anyone can tell a twentieth of the speed. *(queued on the box when this was written, 2026-12-25 13:05 EST: see `COORDINATION/STATUS/01-verb.md` for whether it has been played since)* |
+| `VERB.SPIN_LEAN` 0.6 | `verb/tuning.ts` | A synthetic body's lean of 22 degrees turns the dolphin; whether a person's lean in the air reaches 0.6 of their own range, and whether they mean it when it does, is not known |
+| `VERB_SIM.LAUNCH_RISE_S` 0.85, the cue and coil times, every detector threshold in `defaultLegs()` | as section 5 | As section 6 said on 2026-12-09: tuned on a synthetic body. Nothing new is known |
+| `EVENTS.SPRINT_MARKS`, `SPRINT_BAND` | `events/verb/cards.ts` | The sprint's marks are metres a second for a body that can skip; a keyboard cannot skip at all (K014, 0.7) |
+
+### 0.11 What failed, was skipped or could not be made
+
+- *(queued on the box when this was written, 2026-12-25 13:05 EST: see `COORDINATION/STATUS/01-verb.md` for whether it has been played since)*
 
 ## 1. What was built, and where
 
