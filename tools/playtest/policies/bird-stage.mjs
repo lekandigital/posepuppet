@@ -53,7 +53,7 @@ const args = process.argv.slice(2), opt = (n, d = null) => { const a = args.find
 const pos = args.filter((a) => !a.startsWith('--'));
 const first = pos[0] ?? 'course', out = pos[1] ?? `.local/bird-stage-${first}`, base0 = pos[2] ?? process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5405';
 const film = args.includes('--film');
-const PLANS = ['course', 'wall', 'settle', 'landing', 'posture', 'guide', 'menu', 'astra', 'edge', 'events', 'swim'];
+const PLANS = ['course', 'wall', 'settle', 'landing', 'posture', 'guide', 'menu', 'astra', 'edge', 'events', 'swim', 'round'];
 /** the plans to run, in order: one (the old way), or `many` with --plans= */
 const URLS = Object.fromEntries((opt('urls', '') || '').split(',').filter(Boolean).map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; }));
 const SPECS = first === 'many'
@@ -380,9 +380,13 @@ async function runPlan() {
   }
 
   // ============================================================================================ settle (F032)
-  if (plan === 'settle' || plan === 'guide') {
+  // (`round`, F038: the butterfly's event "Flower to flower" begun by ?birdEvent=flower-round and flown by the same
+  // pilot as `settle`: rail, a flower, rail, again and again until the event ends; the second time to a flower of
+  // another plant, the third time back to the first one (a flower sat on twice is counted once), then another)
+  if (plan === 'settle' || plan === 'guide' || plan === 'round') {
     const knows = plan === 'guide' ? 'guide' : 'route';
-    const page = await boot('animal=butterfly');
+    const page = await boot(plan === 'round' ? 'animal=butterfly&birdEvent=flower-round' : 'animal=butterfly');
+    const evStart = events.length, visited = new Set(), sat = new Set(), numbers = []; let sittings = 0, wasOnFlower = false, lastNum = null;
     await startFilm(page, plan);
     const world = await page.evaluate(() => {
       const B = window.__BIRD, A = window.__ARCADE, c = B.animals.find((a) => a.id === 'butterfly'), L = B.lighthouse ? B.lighthouse() : null;
@@ -405,9 +409,13 @@ async function runPlan() {
     };
     await traceStart(page);
     const lines = new Map(), marksSeen = new Map(), cycles = [];
-    const rounds = plan === 'guide' ? 1 : 2;
+    const rounds = plan === 'guide' ? 1 : plan === 'round' ? 5 : 2;
     for (let c = 0; c < rounds; c++) {
-      const player = bayPlayer({ home: world.home, rail: world.rail, axis: AX, flowers: world.perches, wind: world.wind, ground, house: world.house }, { mouse: false, flower: 'nearest', knows });
+      if (plan === 'round' && events.slice(evStart).some((e) => e.type === 'event:end')) break;
+      // (the flower round: a flower of a plant not yet sat on, but the third time any flower, which is the first one again)
+      const flowersNow = plan === 'round' && c !== 2 ? world.perches.filter((p) => !visited.has(p.plantIndex)) : world.perches;
+      const player = bayPlayer({ home: world.home, rail: world.rail, axis: AX, flowers: flowersNow, wind: world.wind, ground, house: world.house }, { mouse: false, flower: 'nearest', knows });
+      let shotOnFlower = false;
       const tC = Date.now(); let st = await read(page), turnOff = 0, noseOff = 0, turnKey = null, noseKey = null, abortTried = null, landings = [], takeoffs = [], lookN = 0;
       const ev0 = events.length;
       for (;;) {
@@ -415,6 +423,13 @@ async function runPlan() {
         if (!st.bird) break;
         if (st.prompt && st.prompt.text && st.bird.mode === 'air') lines.set(st.prompt.text.replace(/[\d.]+ m\b/g, 'N m'), (lines.get(st.prompt.text.replace(/[\d.]+ m\b/g, 'N m')) || 0) + 1);
         if (st.mark) marksSeen.set(st.mark.label, (marksSeen.get(st.mark.label) || 0) + 1);
+        if (plan === 'round') {
+          const onFlower = st.bird.mode === 'perched' && st.bird.on === 'flower', E = st.birdEvent;
+          if (onFlower && !wasOnFlower) { sittings++; sat.add(`${Math.round(st.bird.x * 5)}:${Math.round(st.bird.z * 5)}`); }
+          wasOnFlower = onFlower;
+          if (E && E.number !== lastNum) { lastNum = E.number; numbers.push([r1(t), c + 1, E.number]); }
+          if (onFlower && !shotOnFlower) { shotOnFlower = true; await shot(page, `round-${c + 1}-on-the-flower`); }
+        }
         // ---- (second round only) a settling on the flower is taken back once by a new beat
         if (plan === 'settle' && c === 1 && !abortTried && st.bird.mode === 'landing' && !landings.some((e) => e.on === 'flower')) {
           await upAll(page); await page.waitForTimeout(60); await tap(page, 'Space', 90); await page.waitForTimeout(350);
@@ -439,6 +454,7 @@ async function runPlan() {
       const evs = events.slice(ev0);
       cycles.at(-1).landings = evs.filter((e) => e.type === 'bird:land').map((e) => `${e.on}${e.plant ? ' (' + e.plant + ')' : ''}`);
       cycles.at(-1).takeoffs = evs.filter((e) => e.type === 'bird:takeoff').map((e) => e.from);
+      if (plan === 'round' && player.F && player.F.plantIndex !== undefined) visited.add(player.F.plantIndex);
       await shot(page, `round-${c + 1}-home`);
       await page.waitForTimeout(1500);
     }
@@ -450,6 +466,18 @@ async function runPlan() {
       ok('twice running, by keys: off the rail, onto a flower, off it, home onto the rail (two landings and two relaunches in each round)', cycles.length === 2 && cycles.every((c) => c.ok && c.landings.some((l) => /^flower/.test(l)) && c.landings.some((l) => /^lighthouse/.test(l)) && c.takeoffs.includes('lighthouse') && c.takeoffs.includes('flower')), notes.cycles.map((c) => ({ round: c.round, ok: c.ok, fail: c.fail, toFlowerS: c.toFlowerS, homeS: c.homeS, landings: c.landings, takeoffs: c.takeoffs })));
       const ab = cycles[1] && cycles[1].abort;
       ok('in the second round a settling on the flower, begun, is taken back by a new beat: it is flying again a third of a second later, no landing was published, and it settles on a flower afterwards all the same', !!ab && ab.then === 'air' && ab.landEvents === 0 && cycles[1].landings.some((l) => /^flower/.test(l)), ab);
+    } else if (plan === 'round') {
+      // the event ends by itself (80 s): wait for it if the last round was over first
+      for (let i = 0; i < 240 && !events.slice(evStart).some((e) => e.type === 'event:end'); i++) { await page.waitForTimeout(500); await read(page); }
+      const evs = events.slice(evStart), begun = evs.find((e) => e.type === 'event:accept') || null, ended = evs.find((e) => e.type === 'event:end') || null;
+      await page.waitForTimeout(1200); await shot(page, 'event-flower-round-ended');
+      await page.waitForTimeout(6500);
+      const quiet = await read(page);
+      notes.round = { begun, ended, numbers, sittings, differentFlowers: sat.size, plantsFlownAt: [...visited], ticks: evs.filter((e) => e.type === 'event:tick').length, landings: evs.filter((e) => e.type === 'bird:land').map((e) => `${e.on}${e.plant ? ' (' + e.plant + ')' : ''}`), rounds: notes.cycles.map((c) => ({ round: c.round, ok: c.ok, fail: c.fail, toFlowerS: c.toFlowerS, homeS: c.homeS })), after: { number: quiet.number, birdEvent: quiet.birdEvent, mode: quiet.bird && quiet.bird.mode } };
+      ok('(05\'s own runner, ?birdEvent=flower-round) the flower round begins once the monarch is flying among the flowers', !!begun, begun);
+      ok('flown rail, flower, rail by keys while it runs, it settles on flowers: at least two different ones', sat.size >= 2 && sittings >= 2, { sittings, differentFlowers: sat.size, rounds: notes.round.rounds });
+      ok('its one number is the count of DIFFERENT flowers settled on, each once (a flower sat on twice is counted once), ticked on the bus', !!ended && ended.number === sat.size && numbers.length >= 2 && notes.round.ticks > 3, { counted: ended && ended.number, differentFlowers: sat.size, sittings, numbers });
+      ok('it ends by itself with a mark, and six seconds later nothing of it is on the screen: free flight or rest, nothing asked', !!ended && typeof ended.mark === 'number' && !(quiet.number && Object.keys(quiet.number).length) && quiet.bird && quiet.mode === 'arcade', { ended, after: notes.round.after });
     } else {
       const c = cycles[0], breezy = notes.wind10m > 4.6;
       ok(`a pilot with only the keys, the picture, the line the page shows (hud.prompt) and the mark it shows (the kernel's fleet:home label) reaches a flower and settles, and is home on the rail${breezy ? ' on this breezy day' : ''}`, !!c && c.ok && c.landings.some((l) => /^flower/.test(l)) && c.landings.some((l) => /^lighthouse/.test(l)), notes.cycles[0]);
