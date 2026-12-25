@@ -2111,7 +2111,35 @@ refused in any. 7 of 7 in each world.
 
 ### 12.6 In the browser
 <!-- BROWSER 12 -->
-(to be filled in from the plays: see the run folder's `REPORT.md` and `EVIDENCE.md`)
+The box, Chrome, WebGPU on the AMD card, no camera, no save; the game copy `e61be356f64c12e1` (candidate A +
+`a3ab5e8f`: this section's game code), verified file for file by the harness before each play (1,091 served files).
+
+**The box gave this lane one play in the sitting.** Its two play slots were held back-to-back by other owners' batches
+(a batch whose next play starts the instant its last ends takes the slot from a waiter that polls once a second): my
+first play waited from 10:59 to 11:41, the second from 11:43 and was still waiting at 12:23. Twenty plays are queued
+(`runs/d19b-queue3-113237` in the lab's area) and finish by themselves; the run folder's `REPORT.md` and
+`STATUS/19-underwater.md` say which are in. **Until they are, sections 12.1 to 12.5 are proven offline only, but for
+the two tables below.**
+
+| Play (19's) | World | Result |
+|---|---|---|
+| `d19b-M-cold-arch-start-01` (recorded) | Moanara | **PASS**: from 08's start 30 m off the bridge, at once on the burst: the middle arch threaded 6.73 s after the start at 8.99 m/s. Cold: 2 of 70 volumes built at the first look; 13 of 70 when it was 10 m off (5.9 s), the bridge among them, the nearest structure still unbuilt 23.2 m away; never at a block; least water to stone 0.07 m. The page drew 15 frames a second on average (2 at the least) while it raced, captured on a shared box: this is the low frame rate case too |
+
+Its recording does not show the bay: the contact sheet has the interface drawn (the dial, "The drowned bridge" card at
+6.9 s) over a black picture in every frame. The figures are the page's own state, not a picture a person could judge.
+
+**08's re-test of `b23628e2` in the page** (08's plays, not mine: `REQUESTS.md` 2026-12-25 12:09; a trial of candidate A
+with `b23628e2` and `game/08-bay`; the keyboard persona; each waited for the stone to be whole):
+
+| Play (08's) | World, pace | Result |
+|---|---|---|
+| `bay08b-A19-block-stack-moanara-01` | default, ordinary | PASS: held 12.6 s; least water to stone 0.05 m; no leap |
+| `bay08b-A19-block-stack-fast-moanara-01` | default, the burst | PASS by the simulation's figure (0.05 m); one leap, asked for by the swimmer's own climb after the stone sent it down the flank; that flight was not measured from outside (08 is playing it again with the measure) |
+| `bay08b-A19-block-stack-legacy-01` | original island, ordinary | PASS: 0.05 m; no leap |
+| `bay08b-A19-block-stack-fast-legacy-01` | original island, the burst | PASS: 0.05 m, measured against the volumes at every look (565); no leap asked, none refused |
+
+08 also ran its own checks on that trial offline: `bay/swim.ts` 61 of 61 in each world; its frame probes and 24 leaps made
+on purpose: no frame in stone; and its checks as extended today FAIL in both worlds with candidate A's `sim.ts` put back.
 <!-- /BROWSER 12 -->
 
 ### 12.7 What this does not settle
