@@ -60,12 +60,21 @@ export interface CamSpec {
    *  it they ease exponentially over `posLag` (fastest at the first instant: on the monarch's lift-off the picture
    *  tilted 22 degrees up at 75 degrees a second at once, and the engine's motion blur smeared it) */
   poseEase?: number;
+  /** seconds: the animal's own wingbeat period. Its height is averaged over exactly one beat before the camera is held
+   *  to it (the leashes and the slow draw to its place): a wingbeat's rise and fall cancels over its own period, so it
+   *  stays on the animal even while the camera is being drawn after a climb or a descent. Until 2026-12-25 it did not:
+   *  level, the bob stayed inside the leash and off the camera, but on any real climb or dip the animal rode the leash
+   *  and everything quick rode through it (in three traced page flights, 74 to 95 % of the monarch's quickest
+   *  up-and-down was in the camera's own height). The average is carried forward by its own age at the averaged
+   *  speed, so a steady climb or fall is followed with no lag. Only while the wings are beating (CamTarget.beating).
+   *  Absent: the height as it is (the Pteranodon) */
+  beatS?: number;
   /** least height above the ground and above the sea, m */
   clear: number; clearSea: number;
   fov: number; near: number;
 }
 
-export interface CamTarget { x: number; y: number; z: number; psi: number; vx: number; vy: number; vz: number }
+export interface CamTarget { x: number; y: number; z: number; psi: number; vx: number; vy: number; vz: number; /** its wings are beating now (CamSpec.beatS: only then is there a beat to average out) */ beating?: boolean }
 
 /** where the view looks, when it is not simply along the animal's heading */
 export interface CamView {
@@ -91,12 +100,32 @@ export class ChaseCam {
   vx = 0; vy = 0; vz = 0;
   ready = false;
 
-  reset(): void { this.ready = false; }
+  reset(): void { this.ready = false; this.beat.length = 0; }
+  /** the last wingbeat's worth of the animal's height and climb: [dt, y, vy] a frame, newest last (CamSpec.beatS) */
+  private readonly beat: number[][] = [];
+  /** the animal's height with its own wingbeat averaged out of it (see CamSpec.beatS) */
+  private beatless(dt: number, y: number, vy: number, period: number): number {
+    const B = this.beat;
+    B.push([dt, y, vy]);
+    let total = 0; for (const b of B) total += b[0];
+    while (B.length > 1 && total - B[0][0] >= period) { total -= B[0][0]; B.shift(); }
+    // exactly one period: the oldest frame counts for as much of itself as is inside it
+    let w = 0, sy = 0, sv = 0, sa = 0, age = 0;
+    for (let i = B.length - 1; i >= 0; i--) {
+      const d = Math.min(B[i][0], Math.max(period - w, 0));
+      if (d <= 0) break;
+      // (`age`: how long ago this frame's figures were taken; the newest are now)
+      sy += B[i][1] * d; sv += B[i][2] * d; sa += age * d; w += d; age += B[i][0];
+    }
+    if (w <= 0) return y;
+    return sy / w + (sv / w) * (sa / w);
+  }
 
   update(dt: number, t: CamTarget, s: CamSpec, ground: (x: number, z: number) => number, seaH: number, view: CamView = NO_VIEW): void {
     if (!this.ready) {
       this.ready = true; this.yaw = view.yaw ?? t.psi; this.pitch = view.yaw !== null ? view.pitch : 0;
       this.fx = t.x; this.fy = t.y; this.fz = t.z; this.vx = t.vx; this.vy = t.vy; this.vz = t.vz;
+      this.beat.length = 0;
       this.dist = s.dist; this.height = s.height; this.ahead = s.lookAhead; this.up = s.lookUp;
       this.pose[0] = this.pose[1] = this.pose[2] = this.pose[3] = 0;
     }
@@ -106,19 +135,23 @@ export class ChaseCam {
     // ahead of it); this way steady flight has no lag at all, and what changes faster than `bobLag`
     // (the bob of a beat, the lift of a burst, the throw of a gust or a wander) stays on the animal:
     // it moves in the picture, the picture does not move.
+    // (its height as the camera is held to it: the wingbeat averaged out where the animal has one that carries it)
+    // (only while they beat: a stoop or a glide has no beat in it, and is followed as it is, to the frame)
+    let ty = t.y;
+    if (s.beatS && s.beatS > 0 && t.beating) ty = this.beatless(dt, t.y, t.vy, s.beatS); else this.beat.length = 0;
     if (s.bobLag > 0) {
       const side = s.sideLag ?? s.bobLag, pathLag = s.pathLag ?? 2.5 * s.bobLag, sidePath = s.sidePathLag ?? (s.sideLag !== undefined ? 2.5 * s.sideLag : pathLag);
       const kv = 1 - Math.exp(-dt / s.bobLag), kh = 1 - Math.exp(-dt / Math.max(side, 1e-3));
       this.vx += (t.vx - this.vx) * kh; this.vy += (t.vy - this.vy) * kv; this.vz += (t.vz - this.vz) * kh;
       this.fx += this.vx * dt; this.fy += this.vy * dt; this.fz += this.vz * dt;
       const kp = 1 - Math.exp(-dt / pathLag), kq = 1 - Math.exp(-dt / Math.max(sidePath, 1e-3));
-      this.fx += (t.x - this.fx) * kq; this.fy += (t.y - this.fy) * kp; this.fz += (t.z - this.fz) * kq;
+      this.fx += (t.x - this.fx) * kq; this.fy += (ty - this.fy) * kp; this.fz += (t.z - this.fz) * kq;
       // never let the smoothing lose the animal. Inside the leash nothing more is done; past it the camera is pulled
       // after it, harder the further past (a hard stop at the leash made the camera follow every lump: the first
       // traced flight, 2026-12-20, had 89 % of the animal's quick movement in the camera), and a teleport or a
       // sudden stop on a perch is simply caught up with
       // its height first: it stays in the picture (leashUp, leashDown)
-      const dy = t.y - this.fy, lim = (dy > 0 ? s.leashUp : s.leashDown);
+      const dy = ty - this.fy, lim = (dy > 0 ? s.leashUp : s.leashDown);
       if (lim !== undefined && Math.abs(dy) > lim * s.dist) {
         // (drawn after it over a tenth of a second at the limit, and quicker the further past: nothing is ever
         // snapped, and a dive of 2.5 m/s is held within about a third of the limit again)
@@ -140,11 +173,11 @@ export class ChaseCam {
           this.fx -= ax * go; this.fz -= az * go;
         }
       }
-      const lag = Math.hypot(t.x - this.fx, t.y - this.fy, t.z - this.fz), leash = (s.leash ?? 0.35) * s.dist;
+      const lag = Math.hypot(t.x - this.fx, ty - this.fy, t.z - this.fz), leash = (s.leash ?? 0.35) * s.dist;
       if (lag > leash) {
         const over = lag - leash, hard = 3 * leash;
         const pull = lag > hard ? (lag - leash * 1.5) / lag : (1 - Math.exp(-dt / 0.18)) * (over / lag);
-        this.fx += (t.x - this.fx) * pull; this.fy += (t.y - this.fy) * pull; this.fz += (t.z - this.fz) * pull;
+        this.fx += (t.x - this.fx) * pull; this.fy += (ty - this.fy) * pull; this.fz += (t.z - this.fz) * pull;
       }
     } else { this.fx = t.x; this.fy = t.y; this.fz = t.z; this.vx = t.vx; this.vy = t.vy; this.vz = t.vz; }
     // the view's heading: the aim's when there is one (taken up at once, a little eased), else the animal's own, slowly

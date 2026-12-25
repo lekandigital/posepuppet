@@ -527,7 +527,7 @@ export class ButterflyCraft extends FlyingAnimal {
       // view's heading follows a real turn and not the wander of the heading (yawLag, yawQuick). Figures from replaying
       // the traced flight of 2026-12-20 through this camera (docs/arcade/05-bird.md, "The camera").
       const dist = far ? 0.7 : 0.36;
-      return { dist, height: 0.3 * dist, lookAhead: 1.6 * dist, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, poseEase: POSE_EASE_S, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, leashUp: FRAME_UP, leashDown: FRAME_DOWN, leashSide: FRAME_SIDE, leashBack: FRAME_BACK, diveLook: FRAME_DIVE, diveFrom: FRAME_DIVE_FROM, diveFull: FRAME_DIVE_FULL, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
+      return { dist, height: 0.3 * dist, lookAhead: 1.6 * dist, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, poseEase: POSE_EASE_S, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, leashUp: FRAME_UP, leashDown: FRAME_DOWN, leashSide: FRAME_SIDE, leashBack: FRAME_BACK, diveLook: FRAME_DIVE, diveFrom: FRAME_DIVE_FROM, diveFull: FRAME_DIVE_FULL, beatS: 1 / this.species.beat.hz, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
     }
     // at rest: a little above it, looking at it (on the lighthouse's rail higher still: from the walkway behind it the
     // rail's own inner edge hid its feet). (diveLook: it is not sinking, so the view is level; given so that a view

@@ -408,7 +408,7 @@ export abstract class FlyingAnimal implements Craft {
     V.yaw = this.aim.on ? this.aim.yaw : null; V.pitch = this.aim.on ? this.aim.pitch * AIM_VIEW_PITCH : 0;
     V.lookYaw = this.freeLook.yaw; V.lookPitch = this.freeLook.pitch;
     // (held behind a card: the animal hangs, and so does its picture)
-    if (!this.heldNow) this.cam.update(dt, { ...p, vx: air ? s.vx : 0, vy: air ? s.vy : 0, vz: air ? s.vz : 0 }, spec, (x, z) => this.ground(x, z), this.seaH, V);
+    if (!this.heldNow) this.cam.update(dt, { ...p, vx: air ? s.vx : 0, vy: air ? s.vy : 0, vz: air ? s.vz : 0, beating: air && s.beatsLeft > 0 }, spec, (x, z) => this.ground(x, z), this.seaH, V);
     this.clearCamera();
     this.cam.apply(this.host.camera, spec);
     if (this.trace && this.trace.on) this.trace.push(this.traceRow(dt, spec));

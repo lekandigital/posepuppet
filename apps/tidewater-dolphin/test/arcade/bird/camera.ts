@@ -10,7 +10,7 @@ import { r2, r3 } from './_fly';
 import { POSE_EASE_S, FRAME_UP, FRAME_DOWN, FRAME_SIDE, FRAME_BACK, FRAME_DIVE, FRAME_DIVE_FROM, FRAME_DIVE_FULL } from '../../../src/arcade/craft/bird/butterfly/Butterfly';
 
 // the specs the two animals fly with (butterfly/Butterfly.ts and pteranodon/Pteranodon.ts camSpec(), near view, in the air)
-const MONARCH_AIR: CamSpec = { dist: 0.36, height: 0.108, lookAhead: 0.576, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, leashUp: 0.3, leashDown: 0.12, leashSide: 0.45, leashBack: 0.2, diveLook: 0.32, diveFrom: 0.9, diveFull: 2.6, poseEase: 0.4, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
+const MONARCH_AIR: CamSpec = { dist: 0.36, height: 0.108, lookAhead: 0.576, lookUp: 0.01, yawLag: 0.6, yawQuick: 1, posLag: 0.3, bobLag: 0.8, pathLag: 1.8, sideLag: 0.12, sidePathLag: 0.3, leash: 0.9, leashUp: 0.3, leashDown: 0.12, leashSide: 0.45, leashBack: 0.2, diveLook: 0.32, diveFrom: 0.9, diveFull: 2.6, poseEase: 0.4, beatS: 1 / 9.8, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
 const MONARCH_REST: CamSpec = { dist: 0.32, height: 0.1344, lookAhead: 0.05, lookUp: 0.01, yawLag: 0.6, posLag: 0.3, bobLag: 0.2, diveLook: 0.32, diveFrom: 0.9, diveFull: 2.6, clear: 0.035, clearSea: 0.05, fov: 58, near: 0.012 };
 const PTERANODON_AIR: CamSpec = { dist: 9, height: 2.34, lookAhead: 7.2, lookUp: 0.4, yawLag: 0.9, posLag: 0.22, bobLag: 0.06, clear: 0.9, clearSea: 0.6, fov: 60, near: 0.1 };
 const NONE = () => -1e9;
@@ -39,6 +39,44 @@ const inPicture = (r: { ax: number; ay: number; az: number; cx: number; cy: numb
   return depth > 1e-4 ? up / (depth * Math.tan(fov * Math.PI / 360)) : 9;
 };
 const straight = (v: number, bob: (t: number) => number = () => 0, side: (t: number) => number = () => 0): Path => (t) => ({ x: side(t), y: 10 + bob(t), z: v * t, psi: 0 });
+
+// ---- F033 (2026-12-25): the wingbeat stays on the animal while the camera is being DRAWN AFTER it too
+{
+  // Level, or on a steady climb, the bob (5 mm, 9.8 a second) was always inside the leash and off the camera. But when
+  // the animal's path CHANGES (a dip begun, a climb begun: all the time, by a hand) it rides the leash, and whatever is
+  // quick rode through it with it: in three traced page flights of 2026-12-22 a sixth to a quarter of the wingbeat
+  // was in the camera's own height. Here: the bob riding a descent that steepens for two seconds.
+  const NO_BEAT: CamSpec = { ...MONARCH_AIR, beatS: undefined };
+  const W = 2 * Math.PI * 9.8;
+  /** the part of the camera's height that is in step with the wingbeat, mm, while the descent steepens */
+  const riding = (spec: CamSpec, accel: number, hz = 60) => {
+    const cam = new ChaseCam(), dt = 1 / hz, at: [number, number][] = [];
+    let lowest = 9;
+    for (let i = 0; i < Math.round(6 * hz); i++) {
+      const t = i * dt, u = Math.min(Math.max(t - 2, 0), 2), tail = Math.max(t - 4, 0);
+      const smooth = 50 + accel * (0.5 * u * u + 2 * tail), vy = accel * u;
+      const tg: CamTarget = { x: 0, y: smooth + 0.005 * Math.sin(W * t), z: 4 * t, psi: 0, vx: 0, vy: vy + 0.005 * W * Math.cos(W * t), vz: 4, beating: true };
+      cam.update(dt, tg, spec, NONE, -1e9);
+      const a = cam.target(spec);
+      if (t > 2.2 && t < 3.9) at.push([t, cam.y - smooth]);
+      if (t > 2) lowest = Math.min(lowest, inPicture({ ax: tg.x, ay: tg.y, az: tg.z, cx: cam.x, cy: cam.y, cz: cam.z, lx: a.x, ly: a.y, lz: a.z }));
+    }
+    // (what is in step with the beat, once the slow drift under it is taken off: a centred average over three beats)
+    const k = Math.round((1.5 / 9.8) * hz); let re = 0, im = 0, n = 0;
+    for (let i = k; i < at.length - k; i++) { let m = 0; for (let j = i - k; j <= i + k; j++) m += at[j][1]; const d = at[i][1] - m / (2 * k + 1); re += d * Math.cos(W * at[i][0]); im += d * Math.sin(W * at[i][0]); n++; }
+    return { beatMm: 2000 * Math.hypot(re, im) / n, lowest };
+  };
+  for (const [name, a] of [['a descent steepening by 1.5 m/s every second (a dip held)', -1.5], ['a climb steepening by 0.7 m/s every second (W held)', 0.7]] as [string, number][]) {
+    const now = riding(MONARCH_AIR, a), was = riding(NO_BEAT, a);
+    ok(`on ${name} its 5 mm wingbeat no longer reaches the camera: under a fifth of a millimetre, where over half a millimetre did`, now.beatMm < 0.2 && was.beatMm > 0.5, { nowMm: r3(now.beatMm), wasMm: r3(was.beatMm) });
+    ok('  and the monarch is where it was in its picture (the path itself is followed as before, no later): within a fiftieth of the picture', Math.abs(now.lowest - was.lowest) < 0.04, { lowestNow: r3(now.lowest), lowestWas: r3(was.lowest) });
+  }
+  const fast = riding(MONARCH_AIR, -1.5, 144), slow = riding(MONARCH_AIR, -1.5, 30), slowWas = riding(NO_BEAT, -1.5, 30);
+  ok('  the same at 144 frames a second; at 30 (three frames to a wingbeat) it is no worse than it was', fast.beatMm < 0.2 && slow.beatMm <= slowWas.beatMm + 0.05, { at144: r3(fast.beatMm), at30: r3(slow.beatMm), at30was: r3(slowWas.beatMm) });
+  // with the wings NOT beating (a stoop, a glide) nothing is averaged: the camera is frame for frame what it was
+  const still = (spec: CamSpec) => { const cam = new ChaseCam(); let y = 0; for (let i = 0; i < 300; i++) { const t = i / 60, u = Math.max(t - 2, 0); cam.update(1 / 60, { x: 0, y: 50 - 1.9 * u * u, z: 4 * t, psi: 0, vx: 0, vy: -3.8 * u, vz: 4, beating: false }, spec, NONE, -1e9); y = cam.y; } return y; };
+  ok('  with the wings not beating (a stoop, a glide) nothing is averaged: the camera is exactly where it was', still(MONARCH_AIR) === still(NO_BEAT), { y: still(MONARCH_AIR) });
+}
 
 // ---- steady flight: no lag
 {
