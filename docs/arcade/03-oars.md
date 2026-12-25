@@ -245,7 +245,9 @@ are given 60 to 70 s and 50 to 70 s, and their own courses scale with the time g
 (`course(seconds)`). **The scull's crossing was played by body under the director, in the build
 with the final 02, 07 and 04 (B), the Moanara Isles, today's sea: rowed to its end in 53.9 s of the
 60 s given, 7.81 m a stroke, two marks** (`row03-B-director-crossing-moanara-breezy-01`).
-POWER-TEN-AND-ROWBOAT-PENDING *Meaningful to the
+The power ten, and the rowboat's crossing and power ten, inside an outing by body: queued on
+the box at 15:41 EST (`.local/logs/queue-5.log`); this paragraph says what they showed once they
+are read. *Meaningful to the
 player:* the mark and the place are published and kept as before; in the default interface they
 are not shown while the event runs (07's, asked).
 
