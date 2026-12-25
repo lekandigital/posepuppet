@@ -124,6 +124,10 @@ the box under `~/tidewater-store/work/09-lab-r2/runs/<run>/`.
 | `row03-FX-director-regatta-legacy-calm-01` | FX, original, 12-19 | **by body**, recorded, sheet looked at | **PASS: third of four in 72.9 s over 250 m, one mark, in the 110 s given.** Gate (2, 78); 31 strokes, 3.43 m/s; 3.2 m off her lane at most; deck end wet 7.8 % of looks (most 0.19 m); camera never under |
 | `row03-FX-director-regatta-boat-moanara-breezy-01` | FX, Moanara, 12-25 | **by body**, recorded, sheet looked at | **PASS: third of four in 113.6 s over 250 m, one mark, in the 140 s given.** 49 strokes, 2.20 m/s; sea -1.20 to 1.38 m amidships; camera never under |
 | `row03-B-director-regatta-moanara-calm-01` | B, Moanara, 12-19 | **by body**, recorded, four frames looked at | **PASS: third of four in 72.7 s over 250 m, one mark, in the 110 s given**, with 02's timeout rule, 07's follow-up and 04's side in the build. 2.3 m from the line of the director's leg at most; deck end wet 6.5 % of looks (most 0.28 m); camera never under; the water query 63 of 64 through the race, the current holding its nine. The frame says "Single scull", counts strokes and offers Row; the director's line is shown before the gate ("The regatta. Through the gate to take it; go by to leave it.") and after the race ("Bring her home to the float, and raise both arms to step off."); nothing of the race is shown while it runs. Off the boat 124.8 s after the race; the outing ended by itself at 379 s of a planned 410 |
+| `row03-FX-course3-scull-director-moanara-calm-01`, `…-breezy-01` | FX, Moanara, 12-19 and 12-25 | keyboard, staged, three rows each (101 and 102 stills) | the director's line: Calm 5.8, 3.7 and 2.2 % of frames with water over a deck end (3.8 % over the three; most 0.18 m); Breezy 8.4, 11.1 and 8.2 % (9.2 %; most 0.19 m). Camera never under in either |
+| `row03-FX-look-moanara-breezy-01` | FX, Moanara, 12-25 | keyboard, staged; 19 stills and a 51 s film (on the box); 15 stills looked at | the loaded hull in a trough (sea -1.03 m), on a crest (+1.18 m) and beam-on to the sea; the catch (both blades buried, 180 N each); the extraction; W with A (port blade 2 cm, starboard 1 m: 7 N against 42 N: she turns to port) and W with D (the reverse: 64 N against 10 N); holding water (both blades square, 0.37 m/s). `dry: true` in all 19. Beam-on to the sea for 8 s: water over a deck end in 33 % of frames (most 0.29 m), as in December (29 %). **Four of the stills are useless and are my staging's, not the game's:** the free camera I placed "above" and "abeam" was under the water or in the dark in `02`, `10`, `12` and `14` |
+| `row03-FX-cards-moanara-breezy-01`, `…-calm-01`, `…-breezy-rowboat-01` | FX, Moanara | read | **how the director sees the cards now:** today (Breezy, `world:weather` swell 0.49) with only the scull's regatta allowed: nothing composed, "no event could be offered: an easy swim"; the calm day (0.23): the regatta, 110 s; today with only the rowboat's allowed: the rowboat's regatta, 140 s, the outing 460 s |
+| `row03-FX-course-scull-bay500-moanara-breezy-01`, `…-calm-01` | FX, Moanara, 12-25 and 12-19 | keyboard, staged, one row each (67 stills each; the 43 of the outer 320 m of the Breezy row looked at) | **the 500 m bay course, retested.** Breezy: 145.8 s; deck end wet 10.3 % (4 to 21 % by 50 m stretch; most 0.22 m); sea up to 2.4 m low to high in a stretch; camera never under (least 0.91 m above); **the scull in sight in 43 of 43 stills from 180 m to the line, her hull mostly behind a crest in 2**. Calm: 4.8 % (most 0.13 m); sea up to 1.65 m; never under |
 | `row03-B-budget-moanara-01` | B, Moanara, 12-25 | read | **63 of 64** in every state: `arcade:row` 2 at points 52 and 53, `current` 9 at 54 to 62, no `flight-skim`; `state().current.sea.slots` 9; no refusal on the console |
 
 ### The water query (settled with 04; `COORDINATION/DECISIONS.md`, 2026-12-25 10:58)
@@ -167,10 +171,23 @@ calm day:
 | Calm, 12-19, original island, the director's line | by body, the race | 7.8 % | 0.19 m | 1.47 m over the race |
 | Breezy, 12-25, original island, the director's own course in A | by body, 110 s | 7.1 % | 0.22 m | 1.82 m |
 
-One row is one minute of one sea, and these four differ by less than two rows of the same sea
-might. (Three rows in each sea were queued when this was written: see the end of this section.)
+One row is one minute of one sea, so the lane was then rowed three times in each (the same boat,
+keyboard, 3.45 m/s, the Moanara Isles, the director's line):
 
-### A result for every ID of the brief (as of 13:00 EST; RESULTS-ADDED-LATER)
+| Sea | Row 1 | Row 2 | Row 3 | The three | Most | With the first single row |
+|---|---|---|---|---|---|---|
+| Calm (12-19) | 5.8 % | 3.7 % | 2.2 % | 3.8 % | 0.18 m | four rows 2.2 to 5.8 % |
+| Breezy (12-25) | 8.4 % | 11.1 % | 8.2 % | 9.2 % | 0.19 m | four rows 8.2 to 11.1 % |
+
+Every calm row is below every breezy row: **on a calm day water comes over her deck ends about
+half as often (about 4 % of frames against 9 %), not never**, and no deeper or shallower to speak
+of. On the 500 m bay course, one row each: 4.8 % against 10.3 %. By body the share is higher than
+by keyboard in the same sea (6.5 and 7.8 % on the calm day). The long swell (48 days a year) was
+not rowed today. So the condition halves the fault it was asked to answer and removes none of it;
+whether that is worth offering the scull's race on 129 days of the year instead of 317 is put to
+Lekan (`LEKAN.md`). It stays in, as the brief asked.
+
+### A result for every ID of the brief
 
 **K034 (Partial): keep the scull visible through crests and offer suitable water for a long regatta.**
 *Tested at:* candidate A `65368d37` (before) and A with `game/03-oars` `d1a82f77` (after), both
@@ -184,12 +201,17 @@ worlds. *Route:* a director's outing with the scull's regatta as its peak
 - *Visible through crests:* on the director's line the shell was in sight in 68 of 68 stills from
   the player's camera (34 in a calm, 34 in today's sea; her stern deck cut by a crest in 2), and the
   camera was never under its own sea in any measured frame of any run today (least 0.83 m above).
-  The camera was not changed. **Not retested today: the open-sea half of the 500 m bay course**,
-  where December's "one frame in ten" was counted (the run was queued behind the box's play slots
-  when this was written); and nothing at a real frame rate (the box gives 11 to 23).
-- *Wet ends:* not cured, and "Calm" does not cure them: 5.1 to 7.8 % of frames on a calm day, 7.1
-  to 9.5 % on today's (single rows and races). The sea is not altered and no weather is hidden:
-  only the scull's regatta asks for calm.
+  The camera was not changed. **December's "one frame in ten without the boat" on the open-sea leg
+  of the 500 m bay course was NOT reproduced:** rowed again today in today's sea (the Moanara
+  Isles, keyboard), she was in sight in 43 of 43 stills from 180 m to the line, her hull mostly
+  behind a crest in 2 of them (and once more in a staged still at the same place). That is not
+  the same as cured: it is another world, a keyboard, 43 stills against December's 48, and the
+  box's 11 to 23 frames a second. Nothing at a real frame rate has been seen by anybody.
+- *Wet ends:* halved on a calm day, not cured (about 4 % of frames against 9 % by keyboard on the
+  director's line, three rows each; 6.5 to 7.8 % by body on the calm day). The sea is not altered
+  and no weather is hidden: only the scull's regatta asks for calm, and by the director's own
+  rule, read in the page, it is composed on the calm day and not on today's, while the rowboat's
+  is composed today.
 - *Next dependency:* Lekan on the long regatta and on the calm condition; a person at a real frame
   rate for the camera in the open sea.
 
@@ -199,16 +221,19 @@ interiors.** *Not changed today* (no file of the boats, their models or their fl
 the whole fleet at the float and rowed by a synthetic body in both worlds (the three regatta runs);
 `dryInside: true` on every measured frame of both keyboard rows (the hull mask on); in the sheets
 and frames looked at, the scull's deck white from stem to stern with her rower and both sculls
-working, and the rowboat with her planks, thwarts and oars. *Not seen today:* the staged close
-stills (the hull in a trough, on a crest, beam-on; into the cockpit): queued. The December proof
-(five rounds of stills at `ec0ec280`) stands for what was not looked at again.
+working, and the rowboat with her planks, thwarts and oars; and the staged stills of the loaded
+scull in a trough, on a crest and beam-on to today's sea (`row03-FX-look-moanara-breezy-01`,
+`dry: true` in all 19). *Not seen today:* into the cockpit from above (my two stills from above
+were dark), the sliding seat close up, the rowboat staged. The December proof (five rounds of
+stills at `ec0ec280`) stands for what was not looked at again.
 
 **K031 (keep): hands coupled to blades; length, hinge, steadiness and an earned power ten
 rewarded.** *Not changed today.* *Seen today:* by body, strokes made by the body 94 and counted 95
 in the scull's outing; 31 strokes over 250 m at 3.43 m/s; the boat's stroke count and the
-tracker's agree. *Not seen today:* the tiers and the power ten by body in the game that has a
-director (the power ten inside an outing was queued), and the one-sided strokes and hold water as
-stills. The December proof (the closed loop and twelve policies at `ec0ec280`) stands for the
+tracker's agree; by keyboard, staged, the catch, the extraction, a starboard-only and a port-only
+pull and hold water, as stills from the player's camera with the blades' depths and forces beside
+each. *Not seen today:* the tiers and the power ten by body in the game that has a director (the
+power ten inside an outing was queued behind the box's play slots). The December proof (the closed loop and twelve policies at `ec0ec280`) stands for the
 grammar itself; the checks that hold it (275 of rowing's) pass at the tip.
 
 **K033 (keep): the crossing, the power ten and the regatta available on both boats with meaningful
