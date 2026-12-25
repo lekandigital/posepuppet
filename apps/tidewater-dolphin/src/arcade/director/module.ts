@@ -19,7 +19,7 @@ import { GhostRecorder, sampleGhost } from '../progress/ghost';
 import { courseKey, ghostFits } from '../progress/course';
 import { stage } from './stage';
 import { LAST_READABLE_HOUR, monthKey, lastMonthKey } from '../progress/calendar';
-import { Bay, RouteLayer, anchorsFor, dist, pointAlong, stoneKeepOuts, worldOf, type AnchorDef, type Pt, type Water } from './bay';
+import { Bay, RouteLayer, anchorsFor, dist, facingTheLighthouse, pointAlong, stoneKeepOuts, worldOf, type AnchorDef, type Pt, type Water } from './bay';
 import { compose, timeline, type EventChoice, type Length, type OutingPlan } from './compose';
 import { Outing, type EndedBy } from './Outing';
 import { Luma } from './Luma';
@@ -118,7 +118,9 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   const authored: AnchorDef[] = (k.registry.places.list as unknown as { id: string; name: string; x: number; z: number; follow?: unknown; finish?: AnchorDef['finish'] }[])
     .filter((pl) => pl.finish && !pl.follow && Array.isArray(pl.finish.hours) && Number.isFinite(pl.finish.face))
     .map((pl) => ({ id: `place:${pl.id}`, name: pl.name.charAt(0).toLowerCase() + pl.name.slice(1), x: pl.x, z: pl.z, finish: pl.finish, leaf: true }));
-  const bay = new Bay(water, authored, anchorsFor(world), { keepOut });
+  // (the point's view is the lighthouse, where this world has it: the place registry says)
+  const lighthouse = (() => { const pl = k.registry.places.byId('lighthouse'); const at = pl ? k.registry.places.pos(pl) : null; return at ? { x: at.x, z: at.z } : null; })();
+  const bay = new Bay(water, authored, facingTheLighthouse(anchorsFor(world), lighthouse), { keepOut });
   if (bay.rejected.length) console.info('[arcade director] finishing places not taken in this world:', bay.rejected.map((r) => `${r.id} (${r.why})`).join(', '));
   const mine = arcade.progress.section('current', { pace: 4.2, finishes: [] as string[], day: '', nth: 0 });
   const lights = built.lights, swimmers = built.swimmers;
@@ -426,6 +428,8 @@ function startDirector(k: Kernel, arcade: Arcade): void {
         arrived: finished && !!finish && dist({ x: q.x, z: q.z }, finish) < 14, fromPlaceM: finish ? r1(dist({ x: q.x, z: q.z }, finish)) : null,
         player: { x: r1(q.x), z: r1(q.z), yaw: r2(q.yaw), kind: q.kind }, headingOffDeg: off(q.yaw),
         camera: cam, cameraOffDeg: cam ? off(cam.yaw) : null,
+        // (how far under the surface the camera's eye was: a view of something above the water is not seen from there)
+        cameraUnderM: cam ? r1(sea() - cam.y) : null,
       };
     }
     if (finished) {

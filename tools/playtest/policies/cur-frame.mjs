@@ -170,15 +170,21 @@ const brief = (o) => JSON.stringify(o).slice(0, 420);
 
 /** Swim by the keyboard: Space held to swim, A or D held to turn toward `aimOf(s)`. Looks ten times a
  *  second; calls each(s, t) once a second. Ends when `done(s)` or after `maxS`. Real keys throughout. */
-async function swim(page, { maxS, done, each, aimOf, steer = true }) {
+async function swim(page, { maxS, done, each, aimOf, steer = true, throttle = null }) {
   // (the picture parts have no interface to read: they read the bay alone)
   const read = PLAIN ? look : st;
   const t0 = Date.now(); let s = await read(page), lastEach = -1, down = null, sign = 0, probe = null, turned = 0, lastYaw = s.yaw;
   await page.keyboard.down('Space');
+  let swimming = true, glidedS = 0, lastT = 0;
   try {
     while ((Date.now() - t0) / 1000 < maxS) {
       s = await read(page);
       const t = (Date.now() - t0) / 1000;
+      // (a glide: Space let go while `throttle` says so)
+      const wantSwim = throttle ? !!throttle(s) : true;
+      if (wantSwim !== swimming) { if (wantSwim) await page.keyboard.down('Space'); else await page.keyboard.up('Space'); swimming = wantSwim; }
+      if (!swimming) glidedS += t - lastT;
+      lastT = t;
       turned += Math.abs(wrap(s.yaw - lastYaw)); lastYaw = s.yaw;
       if (Math.floor(t) !== lastEach) { lastEach = Math.floor(t); if (each) await each(s, t, turned); }
       if (done && done(s)) break;
@@ -198,7 +204,7 @@ async function swim(page, { maxS, done, each, aimOf, steer = true }) {
       await page.waitForTimeout(90);
     }
   } finally { if (down) await page.keyboard.up(down).catch(() => {}); await page.keyboard.up('Space').catch(() => {}); }
-  return { s, seconds: (Date.now() - t0) / 1000, turned, sign };
+  return { s, seconds: (Date.now() - t0) / 1000, turned, sign, glidedS };
 }
 
 // ---------------------------------------------------------------- plan
@@ -390,6 +396,15 @@ async function partPod(context) {
   let s = await st(page);
   judge('the director offers the pod to the bay in this build: two companions, free', s.hasPod && s.podN === 2 && s.cur.pod && s.cur.pod.out === 0, `pod ${s.hasPod} (${s.podN}); ${brief(s.cur.pod)}; the bay's life ${brief(s.bayLife)}; the verb ${brief(s.verb)}`);
   await launchOuting(page);
+  // (--pictures: on the box the bay behind Astra's frame is never presented; the lab's mirror reads the engine's finished frame back, and
+  // Astra is given that picture as its scene through 07's own remount, as lab-frame's glass part does. Only for the stills.)
+  if (process.argv.includes('--pictures') && MIRROR) {
+    result.mirror = await page.evaluate(installMirror, { fps: 10 }).catch((e) => ({ error: String(e.message || e) })); mirrored = true;
+    result.remount = await page.evaluate(async () => { try { await window.__GLASS.astra.remount(document.querySelector('#fly-mirror') ?? undefined); return 'remounted on the mirror'; } catch (e) { return String(e && e.message); } }).catch((e) => String(e));
+    await page.waitForTimeout(2500);
+    const back = await until(page, (x) => x.page === 'Play', 8000);
+    note('pictures: Astra given the mirror\'s picture as its scene', `${result.remount}; the page is "${back.s.page}"`);
+  }
   // a real surge: tail strokes at a steady rhythm (Space tapped), for up to ninety seconds, until 01's verb says the second tier
   const t0 = Date.now(); const rows = []; let reached = null, joined = null;
   while ((Date.now() - t0) / 1000 < 90) {
@@ -425,32 +440,51 @@ async function partPod(context) {
 }
 
 // ---------------------------------------------------------------- escort
+/** where a swimmer is in the humpback's frame (as events/current/pace.ts besideWhale) */
+const inHerFrame = (x, w) => { const fx = Math.sin(w.yaw), fz = Math.cos(w.yaw), dx = x.x - w.x, dz = x.z - w.z; return { ahead: dx * fx + dz * fz, side: dx * fz - dz * fx }; };
 async function partEscort(context) {
+  // `--style=circle`: as the synthetic swimmer of 2026-12-09 did it (never stops kicking, steers for a place beside her).
+  // default: as her lane asks (run on ahead along her course, glide while she comes up, never turn back).
+  const STYLE = opt('style', 'glide');
   const b = await boot(context, { save: false, query: 'events=escort,narrows' }); const { page } = b;
   if (!judge('the default interface came up by itself (Astra\'s frame)', b.cameUp && b.iface.frame, brief(b.iface))) return;
   let s = await st(page);
-  note('the humpback, as the bay has her now', `${brief(s.bayLife)}; the plan ${brief(s.plan)}`);
+  note('the humpback, as the bay has her now', `${brief(s.bayLife)}; the plan ${brief(s.plan && s.plan.events)}; the swimmer's style: ${STYLE}`);
   if (!s.plan || !(s.plan.events || []).includes('escort')) { cannot('the escort is in today\'s current', `the plan composed with events=escort,narrows has ${brief(s.plan && s.plan.events)}: she is not about in this build or this day`); return; }
   await launchOuting(page);
-  const rows = []; let began = null, endedEv = null, turnAtStart = 0;
+  const rows = []; let began = null, endedEv = null, turnAtStart = 0, glideAtStart = 0;
+  const during = (x) => x.cur.phase === 'event' && x.cur.event === 'escort' && !!x.cur.target;
   const R = await swim(page, {
     maxS: 8 * 60,
-    // beside her, not at her: a place eight metres abeam of where she is, on the side the swimmer is already on
-    aimOf: (x) => { if ((x.cur.phase === 'gate' || x.cur.phase === 'event') && x.cur.target) { const w = x.cur.target, ax = Math.cos(w.yaw), az = -Math.sin(w.yaw), side = (x.x - w.x) * ax + (x.z - w.z) * az >= 0 ? 1 : -1; return { x: w.x + ax * 8 * side + Math.sin(w.yaw) * 6, z: w.z + az * 8 * side + Math.cos(w.yaw) * 6 }; } return x.cur.aim; },
+    aimOf: (x) => {
+      const w = x.cur.target;
+      if (!(x.cur.phase === 'gate' || x.cur.phase === 'event') || !w) return x.cur.aim;
+      const f = inHerFrame(x, w), ax = Math.cos(w.yaw), az = -Math.sin(w.yaw), side = f.side >= 0 ? 1 : -1;
+      // circle: a place eight metres abeam of where she is now. glide: a place on a line eight metres off hers, forty metres ahead of the swimmer along her course
+      if (STYLE === 'circle' || x.cur.phase === 'gate') return { x: w.x + ax * 8 * side + Math.sin(w.yaw) * 6, z: w.z + az * 8 * side + Math.cos(w.yaw) * 6 };
+      const along = Math.max(f.ahead, 0) + 40;
+      return { x: w.x + Math.sin(w.yaw) * along + ax * 8 * side, z: w.z + Math.cos(w.yaw) * along + az * 8 * side };
+    },
+    // glide: Space is let go while the swimmer is more than twenty metres ahead of her on her course
+    throttle: STYLE === 'circle' ? null : (x) => !during(x) || inHerFrame(x, x.cur.target).ahead < 20,
     done: (x) => endedEv !== null || x.card === 'ending' || (x.clock && x.clock.state === 'ended'),
     each: async (x, t, turned) => {
       const w = x.cur.target;
-      if (x.cur.phase === 'event' && x.cur.event === 'escort') { if (began === null) { began = t; turnAtStart = turned; await still(page, 'beside-her'); } rows.push({ t: Math.round(t - began), d: w ? +Math.hypot(x.x - w.x, x.z - w.z).toFixed(1) : null, sp: x.speed, her: w ? w.speed : null, n: x.cur.run ? x.cur.run.number : null, turned: +(turned - turnAtStart).toFixed(1) }); }
-      else if (began !== null && endedEv === null) endedEv = t;
+      if (during(x)) {
+        if (began === null) { began = t; turnAtStart = turned; await still(page, 'beside-her'); }
+        const f = inHerFrame(x, w);
+        rows.push({ t: Math.round(t - began), ahead: +f.ahead.toFixed(0), side: +f.side.toFixed(0), d: +Math.hypot(x.x - w.x, x.z - w.z).toFixed(1), sp: x.speed, her: w.speed, n: x.cur.run ? x.cur.run.number : null, turned: +(turned - turnAtStart).toFixed(1), cue: x.cur.cue });
+      } else if (began !== null && endedEv === null) endedEv = t;
     },
   });
   s = R.s; result.samples = rows;
   if (began === null) { cannot('the escort was taken (the swimmer came up beside her)', `in ${Math.round(R.seconds)} s the event did not begin: phase ${s.cur.phase}, event ${s.cur.event}, target ${brief(s.cur.target)}`); return; }
-  const near = rows.filter((r) => r.d !== null && r.d <= 19).length, total = rows.length;
-  const turned = rows.length ? rows[rows.length - 1].turned : 0;
-  judge('the escort was taken by coming up beside the humpback where she really is', rows.length >= 10, `${rows.length} s of the event sampled; her speed ${brief([...new Set(rows.map((r) => r.her))])} m/s; the swimmer's ${Math.min(...rows.map((r) => r.sp))} to ${Math.max(...rows.map((r) => r.sp))} m/s`);
-  judge('a keyboard swimmer at an ordinary pace stays beside her: within nineteen metres for at least two-thirds of it', near >= total * 0.66, `${near} of ${total} s within 19 m; distances ${brief(rows.filter((_, i) => i % 4 === 0).map((r) => r.d))}`);
-  judge('without circling her: less than a full turn and a half in all while beside her', turned < 9.4, `turned ${turned.toFixed(1)} rad (a full circle is 6.3) over ${total} s`);
+  const total = rows.length, counted = rows.length ? rows[rows.length - 1].n : 0, turned = rows.length ? rows[rows.length - 1].turned : 0;
+  const slow = rows.filter((r) => r.sp < 2.5).length, inLane = rows.filter((r) => Math.abs(r.side) <= 19 && r.ahead >= -19 && r.ahead <= 60).length;
+  judge('the escort was taken by coming up beside the humpback where she really is', total >= 10, `${total} s of the event looked at; her speed ${Math.min(...rows.map((r) => r.her))} to ${Math.max(...rows.map((r) => r.her))} m/s; the swimmer's ${Math.min(...rows.map((r) => r.sp))} to ${Math.max(...rows.map((r) => r.sp))} m/s (under 2.5 m/s, gliding, for ${slow} of them)`);
+  judge('the swimmer was with her, beside her or on ahead on her course, for at least two-thirds of it, and the event counted it', inLane >= total * 0.66 && counted >= total * 0.6, `${inLane} of ${total} s in her lane by position; the event's own count ${counted} s; ahead of her by ${brief(rows.filter((_, i) => i % 5 === 0).map((r) => r.ahead))} m, to one side by ${brief(rows.filter((_, i) => i % 5 === 0).map((r) => r.side))} m`);
+  if (STYLE === 'circle') note('circling (the old way): how far the swimmer turned', `${turned.toFixed(1)} rad over ${total} s (a full circle is 6.3): ${(turned / 6.283).toFixed(1)} circles`);
+  else judge('without circling her: less than a full turn and a half in all', turned < 9.4, `turned ${turned.toFixed(1)} rad (a full circle is 6.3) over ${total} s; lines said: ${brief([...new Set(rows.map((r) => r.cue).filter(Boolean))])}`);
   const evEnd = await bus(page, /^event:end$/);
   note('the event\'s own number', brief(evEnd.filter((e) => e.d.event === 'escort').map((e) => e.d)));
 }
@@ -493,35 +527,36 @@ const moodFor = (hours) => { const fits = (h) => hours.some(([lo, hi]) => h >= l
 async function partView(context) {
   const first = await bootPlain(context, '');
   let s = await look(first);
-  const authored = (s.finishes || []).filter((f) => f.authored);
-  judge('this world has finishing places authored on other owners\' places, validated by the director', authored.length >= 1, `world ${s.world}; in the bay: ${(s.finishes || []).map((f) => `${f.id}${f.authored ? '*' : ''}`).join(', ')}; refused: ${brief(s.rejected)}; moved: ${brief(s.moved)}`);
+  const all = (s.finishes || []);
+  const authored = all.filter((f) => f.authored);
+  judge('this world has finishing places authored on other owners\' places, validated by the director', authored.length >= 1, `world ${s.world}; in the bay: ${all.map((f) => `${f.id}${f.authored ? '*' : ''}`).join(', ')}; refused: ${brief(s.rejected)}; moved: ${brief(s.moved)}`);
   await first.close().catch(() => {});
   const rows = [];
-  for (const f of authored) {
+  // every authored one, and the director's own point (its view was turned to the lighthouse on 2026-12-25)
+  for (const f of [...authored, ...all.filter((x) => x.id === 'point')]) {
     const mood = moodFor(f.hours), deg = +((f.face * 180) / Math.PI).toFixed(1);
-    const bx = +(f.x - Math.sin(f.face) * 34).toFixed(1), bz = +(f.z - Math.cos(f.face) * 34).toFixed(1);
+    // where an outing that ends there leaves the dolphin: three metres short of the place, on its heading (Outing.ts HOME_REACHED_M)
+    const bx = +(f.x - Math.sin(f.face) * 3).toFixed(1), bz = +(f.z - Math.cos(f.face) * 3).toFixed(1);
     const page = await bootPlain(context, `bayMood=${mood}&bayStart=${bx},${bz},${deg}`);
+    await page.waitForTimeout(2500);
     s = await look(page);
-    const startOff = Math.round(Math.abs(wrap(s.yaw - f.face)) * 57.3), startAt = +Math.hypot(s.x - bx, s.z - bz).toFixed(1);
-    let near = null, nearest = Infinity;
-    const R = await swim(page, {
-      maxS: 30, aimOf: () => ({ x: f.x, z: f.z }),
-      done: (x) => Math.hypot(x.x - f.x, x.z - f.z) < 3.5,
-      each: async (x) => { const d = Math.hypot(x.x - f.x, x.z - f.z); if (d < nearest) nearest = d; if (near === null && d < 20) { near = { d: +d.toFixed(1), yawOff: Math.round(Math.abs(wrap(x.yaw - f.face)) * 57.3), camOff: x.cam ? Math.round(Math.abs(wrap(x.cam.yaw - f.face)) * 57.3) : null }; await still(page, `view-${f.id.replace(/[^a-z0-9]+/gi, '-')}-approach`); } },
-    });
-    // (the read functions differ: swim() uses st(); here the page has no interface, so it is given look() through a shim)
-    s = await look(page);
-    const d = +Math.hypot(s.x - f.x, s.z - f.z).toFixed(1);
-    const row = { id: f.id, at: [f.x, f.z], face: f.face, hours: f.hours, mood, hour: s.hour, startedFromM: startAt, startOffDeg: startOff, arrivedWithinM: d, nearestM: +Math.min(nearest, d).toFixed(1), yawOffDeg: Math.round(Math.abs(wrap(s.yaw - f.face)) * 57.3), camOffDeg: s.cam ? Math.round(Math.abs(wrap(s.cam.yaw - f.face)) * 57.3) : null, cam: s.cam, near, seconds: +R.seconds.toFixed(1) };
+    const tag = f.id.replace(/[^a-z0-9]+/gi, '-');
+    const row = { id: f.id, authored: !!f.authored, at: [f.x, f.z], face: f.face, hours: f.hours, mood, hour: s.hour, fromPlaceM: +Math.hypot(s.x - f.x, s.z - f.z).toFixed(1), yawOffDeg: Math.round(Math.abs(wrap(s.yaw - f.face)) * 57.3), camOffDeg: s.cam ? Math.round(Math.abs(wrap(s.cam.yaw - f.face)) * 57.3) : null, cam: s.cam, dolphinY: s.y };
     rows.push(row);
-    await still(page, `view-${f.id.replace(/[^a-z0-9]+/gi, '-')}-arrived`);
+    await still(page, `view-${tag}-as-the-game-shows-it`);
+    // and the same place and heading from two metres above the water (the free camera), for a person to compare: is the view the place's author meant above the surface?
+    const above = await page.evaluate(([x, z, face]) => { try { const a = window.__app; a.setFreeCam(true); a.fly.setPose(a.camera.position.clone().set(x - Math.sin(face) * 9, 2.2, z - Math.cos(face) * 9), Math.atan2(-Math.sin(face), -Math.cos(face)), -0.02); return true; } catch (e) { return String(e && e.message); } }, [f.x, f.z, f.face]);
+    await page.waitForTimeout(1500);
+    row.freeCamera = above;
+    if (above === true) await still(page, `view-${tag}-from-above-the-water`);
     await page.close().catch(() => {});
   }
   result.samples = rows;
-  judge('each of them can be come to along its own heading: the dolphin, put thirty-four metres back on that heading, swims in to within eight metres of the place', rows.every((r) => r.arrivedWithinM <= 8 || r.nearestM <= 8), brief(rows.map((r) => ({ id: r.id, started: r.startedFromM, arrived: r.arrivedWithinM, nearest: r.nearestM }))));
-  judge('arriving so, the game\'s own chase camera looks along the place\'s view (within 25 degrees) at an hour the place suits', rows.every((r) => r.camOffDeg !== null && r.camOffDeg <= 25 && r.hours.some(([lo, hi]) => r.hour >= lo && r.hour <= hi)), brief(rows.map((r) => ({ id: r.id, mood: r.mood, hour: r.hour, camOffDeg: r.camOffDeg, yawOffDeg: r.yawOffDeg }))));
-  judge('a picture of each was taken on the approach and on arriving (for a person: whether the view is worth arriving at is theirs)', result.stills.length >= rows.length * 1, `${result.stills.length} stills: ${result.stills.join(', ')}`);
-  note('what this part is not', 'the director choosing these places at their hours and leading to them is tested in Node (finishes.ts) and read in the default game by the clock part; here the dolphin is PUT on the last straight (08\'s ?bayStart), with the interface off (?uiOff) and the hour set (?bayMood)');
+  judge('put where an outing that ends there leaves the dolphin (three metres short, on the place\'s heading), the game\'s own chase camera looks along the place\'s view (within 12 degrees), at an hour the place suits', rows.every((r) => r.fromPlaceM <= 8 && r.camOffDeg !== null && r.camOffDeg <= 12 && r.hours.some(([lo, hi]) => r.hour >= lo && r.hour <= hi)), brief(rows.map((r) => ({ id: r.id, mood: r.mood, hour: r.hour, fromPlaceM: r.fromPlaceM, camOffDeg: r.camOffDeg }))));
+  const under = rows.filter((r) => r.cam && r.cam.y < 0);
+  note('WHERE THE CAMERA IS at each of them', `under the surface at ${under.length} of ${rows.length} (the chase camera follows the dolphin, which cruises about a metre down): ${brief(rows.map((r) => ({ id: r.id, camY: r.cam ? r.cam.y : null })))}. A view of something above the water (the stack against the sky, the harbour's lamps, the lighthouse) is not seen from there: the second picture of each is the same heading from above the water`);
+  judge('two pictures of each were taken (for a person: whether the view is worth arriving at, and whether it is the one the place\'s author meant, is theirs)', result.stills.length >= rows.length, `${result.stills.length} stills`);
+  note('what this part is not', 'the director choosing these places at their hours and leading to them is tested in Node (finishes.ts) and played in the default game by the clock part; here the dolphin is PUT at the end of the way (08\'s ?bayStart), with the interface off (?uiOff) and the hour set (?bayMood)');
 }
 
 async function partPodLook(context) {

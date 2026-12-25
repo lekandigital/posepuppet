@@ -100,6 +100,16 @@ export function anchorsFor(world: WorldName): AnchorDef[] {
   return world === 'moanara' ? MOANARA_ANCHORS : ANCHORS;
 }
 
+/** The point's ending is "Off the point, under the lighthouse": its view is the lighthouse, wherever
+ *  this world has put it. As written on 2026-12-06 the point faced −0.5 rad, out to sea and away from
+ *  the light, in both worlds; in the Moanara Isles a Dip that ended there was played in the page on
+ *  2026-12-25 with the camera looking seaward, 30 degrees off even that. The anchors of a world, with
+ *  the point turned to face the lighthouse where the game says it stands. */
+export function facingTheLighthouse(defs: AnchorDef[], lighthouse: Pt | null | undefined): AnchorDef[] {
+  if (!lighthouse || !Number.isFinite(lighthouse.x) || !Number.isFinite(lighthouse.z)) return defs;
+  return defs.map((a) => (a.id === 'point' && a.finish ? { ...a, finish: { ...a.finish, face: heading(a, lighthouse) } } : a));
+}
+
 
 export interface Anchor extends AnchorDef { depth: number }
 

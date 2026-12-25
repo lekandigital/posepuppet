@@ -10,7 +10,7 @@
 // the record is taken as open water HERE ONLY (a stand-in, said so). Where 08 really puts each place
 // in each world, and what the camera shows there, is for the page (the merged game).
 import { ok, done } from '../_t';
-import { ANCHORS, APPROACH_M, Bay, STACK_KEEP_M, dist, finishesFor, heading, layRoute, lineLength, pointAlong, segDist, stoneKeepOuts, type AnchorDef, type Pt, type Water } from '../../../src/arcade/director/bay';
+import { ANCHORS, APPROACH_M, Bay, MOANARA_ANCHORS, STACK_KEEP_M, dist, facingTheLighthouse, finishesFor, heading, layRoute, lineLength, pointAlong, segDist, stoneKeepOuts, type AnchorDef, type Pt, type Water } from '../../../src/arcade/director/bay';
 import { compose, type Length } from '../../../src/arcade/director/compose';
 import { mulberry32 } from '../../../src/arcade/kernel/clock';
 import { DOLPHIN_EVENTS, bayWater, moanaraWater, datesOf, needsOf } from './fixtures/_h';
@@ -160,5 +160,29 @@ const bay = new Bay(water, FIVE, ANCHORS, { keepOut });
   // without 08 the bay is as it was
   ok('with no extra places and no stone the bay is exactly the bay of before', new Bay(recorded).anchors.length === 20 && new Bay(recorded).moved.length === 0 && new Bay(recorded).rejected.length === 0);
   void lineLength;
+}
+
+// ------------------------------------------------------------------ the point's view is the lighthouse, wherever this world has it
+{
+  // (where the lighthouse stands: on the original island at (226, 136), 08's table of places; in the Moanara Isles on the head at (378, 30))
+  const LH = { original: { x: 226, z: 136 }, moanara: { x: 378, z: 30 } };
+  const was = ANCHORS.find((a) => a.id === 'point')!.finish!.face;
+  const orig = facingTheLighthouse(ANCHORS, LH.original).find((a) => a.id === 'point')!, moa = facingTheLighthouse(MOANARA_ANCHORS, LH.moanara).find((a) => a.id === 'point')!;
+  const toward = (a: { x: number; z: number; finish?: { face: number } }, l: Pt): number => Math.abs(wrap(a.finish!.face - heading(a, l))) * 57.3;
+  ok('as written the point faced out to sea, more than a quarter turn from the lighthouse it is "under", in both worlds', toward(ANCHORS.find((a) => a.id === 'point')!, LH.original) > 90 && toward(MOANARA_ANCHORS.find((a) => a.id === 'point')!, LH.moanara) > 90 && was === -0.5, { original: Math.round(toward(ANCHORS.find((a) => a.id === 'point')!, LH.original)), moanara: Math.round(toward(MOANARA_ANCHORS.find((a) => a.id === 'point')!, LH.moanara)) });
+  ok('told where the lighthouse stands, the point faces it, in each world; nothing else of any anchor is changed', toward(orig, LH.original) < 0.01 && toward(moa, LH.moanara) < 0.01 && facingTheLighthouse(ANCHORS, LH.original).every((a, i) => a.id === 'point' || a === ANCHORS[i]) && orig.x === 186 && moa.x === 240 && JSON.stringify(orig.finish!.hours) === JSON.stringify(ANCHORS.find((a) => a.id === 'point')!.finish!.hours), { original: +orig.finish!.face.toFixed(2), moanara: +moa.finish!.face.toFixed(2) });
+  ok('with no lighthouse in the build the anchors are as written', facingTheLighthouse(ANCHORS, null) === ANCHORS && facingTheLighthouse(ANCHORS, { x: Number.NaN, z: 0 }) === ANCHORS);
+  // and a way home to it arrives facing the light, in clear water, in both worlds' depths
+  for (const [name, w, defs, lh] of [['the original island', recorded, ANCHORS, LH.original], ['the Moanara Isles', moanaraWater(), MOANARA_ANCHORS, LH.moanara]] as [string, Water, AnchorDef[], Pt][]) {
+    const b = new Bay(w, [], facingTheLighthouse(defs, lh));
+    const plan = compose({ date: '2027-03-14', length: 'voyage', mood: 'steady', events: DOLPHIN_EVENTS });
+    const r = layRoute(b, { plan, start: { x: 30, z: 26 }, hour: 21.6, rnd: mulberry32((plan.seed ^ 0x5bd1e995) >>> 0), needs: needsOf, finishAt: 'point' });
+    const last = r.legs[r.legs.length - 1], L = last.length, pt = b.byId('point')!;
+    const a = pointAlong(last.pts, L - 7), e = pointAlong(last.pts, L - 0.5);
+    const off = Math.abs(wrap(heading(a, e) - heading(pt, lh))) * 57.3;
+    ok(`${name}: a way home to the point (asked for by name) arrives looking at the lighthouse, to within four degrees, with nothing to note`, r.finish.id === 'point' && off < 4 && r.notes.length === 0, { finish: r.finish.id, offDeg: +off.toFixed(1), notes: r.notes });
+  }
+  ok('?finish= with a place that is not a finishing place here is ignored, and says so', (() => { const plan = compose({ date: '2027-03-14', length: 'dip', mood: 'steady', events: DOLPHIN_EVENTS }); const r = layRoute(bay, { plan, start: { x: 30, z: 26 }, hour: 13, rnd: mulberry32(7), needs: needsOf, finishAt: 'nowhere' }); return !!r.finish.finish && r.notes.some((n) => /not a finishing place/.test(n)); })());
+  ok('?finish=place:meadow ends there whatever the hour (for looking)', (() => { const plan = compose({ date: '2027-03-14', length: 'dip', mood: 'steady', events: DOLPHIN_EVENTS }); return layRoute(bay, { plan, start: { x: 30, z: 26 }, hour: 21.6, rnd: mulberry32(7), needs: needsOf, finishAt: 'place:meadow' }).finish.id === 'place:meadow'; })());
 }
 done();
