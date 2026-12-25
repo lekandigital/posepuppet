@@ -9,7 +9,13 @@ What every other prompt needs from this one is in `COORDINATION/DECISIONS.md` (e
 `02-current` dated 2026-12-06, 2026-12-08 and 2026-12-09) and `REQUESTS.md`. This file is the
 record: what was built, what each level of evidence shows, what is left.
 
-**Read this first.** The code is complete and its rules are tests (1,091 checks, also run on the
+**2026-12-25: read "Restoring the missing connections" at the end of this file first.** It is the
+record of the follow-up of 2026-12-24 and 25, and it changes four things said below: an outing now
+lasts its plan's time (the timeout rule); the first current and the welcome back are a Dip only when
+nothing was chosen; a craft's way out and home are part of the plan; and 08's finishing places, the
+pod and the sea stack are connected. Where the two disagree, that section is the current one.
+
+**Read this first (as written on 2026-12-09).** The code is complete and its rules are tests (1,091 checks, also run on the
 box). Every outing the prompt asks for has been played by a synthetic body from the standing start
 to the ending, in the original bay and in the Moanara Isles, and looked at four times in stills.
 The Mac ran out of memory or disk on each of the three days of work (2026-12-06, 12-08, 12-09) with
@@ -374,3 +380,79 @@ cue line lies under Tidewater's pill and is readable only because it is mirrored
 is taken away while another owner's prompt is there (07 places it properly); the world cannot show
 an evening or a night under water, and does not yet say what its sea is doing (08); the harness
 keeps a state sample for every frame unless a policy asks otherwise (09).
+
+---
+
+# Restoring the missing connections (2026-12-24 and 25)
+
+Lekan's follow-up brief of 2026-12-23 for 02 ("Current · restore missing connections", in
+`~/Downloads/Tidewater-Fable-Prompts/1-Start-here/Prompt-02-Current.txt`), run by Claude Fable 5.2
+on the MacBook, with no helpers, on `game/02-current` from `64e189a`. Everything is a local commit;
+nothing is pushed, merged into any branch, or deployed. The run record is
+`~/Downloads/Context Dumps/2026-12-24/Tidewater 02 Current - restore missing connections (2026-12-24)/`.
+
+**What kind of evidence each line below is.** *Node*: a rule tested without a browser, most of them
+with a synthetic swimmer on the bay's recorded depths. *Lab*: 09's own harness judging the default
+interface from outside the page, on the box. *Page*: this branch's `cur-frame.mjs`, the same way.
+Every "player" is a script. **No person has played any of it**, and nothing here says the clock
+feels fair, the Dip feels like a welcome, or the view at the ending is worth arriving at.
+
+## What was found disconnected, and what was done
+
+| | As it was at `64e189a` | Now |
+|---|---|---|
+| The pod at the surge's second tier (K044) | 08's bay asks `arcade.current.pod`; the director had no such member, so no pod ever joined a surge. 08 wrote `02-pod.patch` and tried it with a tier said by hand | `director/pod.ts`. The patch is reconciled, not applied: as written, an event of the current that stationed a companion the bay already had left the bay's claim standing, and the bay's later release let go of the event's pod. An event now has first call; the bay is refused meanwhile. A companion that is let go swims away and fades over 4.5 s instead of vanishing, and one the bay calls can catch a swimmer in a surge (the shared 7.5 m/s never did) |
+| 08's five ending views (K039) | The director built its bay with an empty list of extra places and chose finishes from its own seven. `finish.face` was written on every finishing place and read by nothing | The finishing places on the place registry (08's meadow, mooring field, far buoy, sea stack and deep bowl) are put to the bay's own tests in the world in play and are places an outing may END and nothing else. The way home turns in to arrive facing the place's view, and ends at the place (it ended ten metres short). The ending records the place, the hour, the player's heading and the game's actual camera |
+| The sea stack | The director's anchor for the east head stood 19 m from the middle of the stack 08 added later; the ways knew only the sea bed. 06 recorded the dolphin meeting stone 2.7 s after `outing:glide` in every merged outing | The ways keep 22 m clear of the stack's middle; the anchor is moved out of its reach; Luma and the pod do not swim into it |
+| The length Today shows (K016) | `compose()` made the first current and the welcome back a Dip "whatever was asked for". Today showed the saved or default Swim. 07's launch then called `again()`, which made it the day's second current | One rule, `core/book.ts planNow()`, read by Today (`today().plan`, `.suggested`) and by the director. The Dip is the default only; a length or mood the player chooses wins, and the first current then still teaches the breach with nothing all-out. A current still on offer is composed again when the plan changes; one that has begun keeps its plan. The welcome back lasts until the first outing of the day back has ended (it was lost on a reload) |
+| The clock (K017) | Nothing ended an outing but arriving home; a player on the way home who did not arrive was brought the ending after the glide's time and two-thirds again and 25 s. The interface's countdown (the plan's time less the time run) stood at 0:00 for up to 109 s, and for ever for a player who did not follow the light. A first outing played 83 to 90 % of its plan; a hand-over 112 % | THE TIMEOUT RULE, below. The route is fitted to the time; a craft's way out and home are part of the plan |
+| Each day's minutes (K024) | The document kept a week's total and which days were active. 07 kept its own per-day seconds and shared the unknown remainder evenly | The document keeps each day's measured seconds from now on; `progress.weekDays()` gives exact days, and for a week or a day from before, no figure: a floor of what is certain and the seconds that are unassigned. Opening the game no longer writes to the save |
+| Ghosts and records (K026, P03) | A passage record was `<kind>:<passage>`: the scull and the rowboat shared one, the three seaplanes another; nothing said which world or which ends. A ghost was shown wherever its key matched | `progress/course.ts`: a record, a par, a mark and a ghost belong to their course (body, world, route, rules) and their body. Another course's run gets a record of its own beside the old one; nothing kept is renamed or deleted. A ghost or a rival is shown only over the course it was made on |
+| The water query | In a build with every lane the director's nine points were refused on every load (10's finding on candidate A): the light and Luma rode at mean sea level | It takes what there is, down to one, and shares them in time (`director/soundings.ts`) |
+| Flying animals | The current could have composed a flying animal's event into a swim, led the player to the float for it, and misread a soaring animal as having left | A body that asks nothing is never asked for by the current. `begin()` does not begin in one |
+
+## THE TIMEOUT RULE (a decision of this session, for Lekan to confirm)
+
+**An outing lasts the time its plan says. Its clock runs whenever the bay is not held by a card and
+the outing is not set aside for a body that asks nothing. When the clock reaches nought the outing
+is over: the ending comes at once, and once, wherever the player is.**
+
+What stays of "it leads and never pushes": the WAY waits where it was for a player who leaves it,
+nothing is ever "declined" by the clock (an event that no longer fits is put down without a word),
+and the ending by the clock is a finished outing, with "Keep swimming" on its card.
+
+What changes: a player who stops, or swims off somewhere else, is no longer waited for
+indefinitely. The original design said "leave it and it waits at the last point; swim back and it
+resumes", and until 2026-12-24 that included the time. I changed it for three reasons, in this
+order: the approved interface shows a session of so many minutes and a countdown, and a countdown
+that stops because the player has stopped is the stalled clock 07 reported; 09's acceptance set
+asks that the game end an outing itself when its time has run, by a keyboard player who only kicks
+(`lab-frame expire`); and the brief asks for "automatic completion" to be truthful. A first version
+(commit `f1872f0b`) let the clock wait and run out only on the way home; under it such a player
+was never brought an ending, so it was replaced (`4a39ea0f`).
+
+**To go back** to an outing that waits for ever: in `director/Outing.ts`, the clock step in
+`update()` (`this.t = Math.min(this.t + dt, …)`) and the two lines after it are the whole rule.
+The route-fitting (`schedule`, `fits`, `turnHome`) can stay either way.
+
+The parts of it, each a test in `test/arcade/current/clock.ts`:
+
+- What is left is `plan.totalSec - outing.t`: it never rises, and is nought only when the outing is over.
+- An easy stretch is laid longer when the outing is ahead of its plan (up to 1.8 times) and
+  shorter when it is behind (down to half, and never under the rest that is owed).
+- An event is offered only while it, its way out and home if it is another body's, and a quarter
+  of the way home's time still fit. When what is ahead no longer fits, the current turns for home
+  (`outing:homeward`).
+- An event passed by, left or over early takes nothing off the clock: the stretch after it is laid
+  the longer. The countdown does not jump, except once: when the way home is laid and the bay has
+  no way long enough for the time left, the clock is set to what the way will take.
+- The way home is laid to arrive five seconds before nought. A player who is making way and is
+  within ten seconds of home when the time runs out is waited for, for ten seconds at most.
+- A craft's way out (60 s) and home (90 s) are part of the plan (`Segment.detour`), and such an
+  event takes the place of two: a swim with a row in it is planned at about 11:30.
+
+**What it costs, measured.** A swimmer who is behind when the last, easy event of an outing comes
+is led home instead of to it: 6 of 54 followed outings at 3.3 to 5.2 m/s, mostly the slowest. The
+cause is that the easy stretches the bay can give run a little longer than asked and a rest is
+never cut under what is owed, so time lost is made up only on the way home.
+
