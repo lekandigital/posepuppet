@@ -253,7 +253,9 @@ do_fetch() { # <name>: reports, sheets, clips and stills come back; never over a
   "${SSH[@]}" "test -d $AREA/runs/$1" || { echo "(no run folder $1 on the box: nothing to bring back)"; return 0; }
   local to="${TW_LAB_FETCH:-$ROOT/.local/box}"            # (TW_LAB_FETCH: bring results to another worktree's .local/box, for a frozen copy of the harness)
   mkdir -p "$to/$1"
-  local ex=(--exclude sheet-frames --exclude 'resheet-*' --exclude pieces)
+  # (build-tree: production.mjs's copy of the source and its dist, about 340 MB a run. It stays on the box; its record,
+  # build log and dist fingerprints come back. Until 2026-12-25 three of them were fetched to a Mac short of disk.)
+  local ex=(--exclude sheet-frames --exclude 'resheet-*' --exclude pieces --exclude build-tree)
   [ "$RAW" = 1 ] || ex+=(--exclude samples.json --exclude player.json --exclude events.json)
   [ "$VIDEO" = 1 ] || ex+=(--exclude 'video.mp4' --exclude 'video-*.mp4' --exclude '*.webm')
   rsync -a --ignore-existing "${ex[@]}" "$BOX:$AREA/runs/$1/" "$to/$1/"
