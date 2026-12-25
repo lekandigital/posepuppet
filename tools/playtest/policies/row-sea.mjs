@@ -42,14 +42,21 @@ import { hostname } from 'node:os';
 import { launch } from '../lib/browser.mjs';
 
 const PARTS = ['budget', 'cards', 'look', 'course'];
-const pos = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-const opt = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
-const has = (k) => process.argv.includes(`--${k}`);
-const [part, dir, url] = pos;
-if (!PARTS.includes(part) || !dir || !url) { console.error(`usage: row-sea.mjs <${PARTS.join('|')}> <new folder> <url> [--flags=<query>] [--boat=scull] [--at=x,z] [--film]`); process.exit(2); }
-if (existsSync(resolve(dir, 'result.json')) || (existsSync(dir) && readdirSync(dir).length)) { console.error(`row-sea: ${dir} is not empty. A record is never written over: name a new folder.`); process.exit(2); }
-mkdirSync(resolve(dir, 'stills'), { recursive: true });
-const FLAGS = opt('flags', '');
+// (the arguments in force: the command line's, or, in a batch, the job's own)
+let ARGV = process.argv.slice(2);
+const pos = ARGV.filter((a) => !a.startsWith('--'));
+const opt = (k, d) => { const a = ARGV.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
+const has = (k) => ARGV.includes(`--${k}`);
+let [part, dir] = pos;
+const url = pos[2];
+const BATCH = part === 'batch';
+if ((!BATCH && !PARTS.includes(part)) || !dir || !url) { console.error(`usage: row-sea.mjs <${PARTS.join('|')}> <new folder> <url> [--flags=<query>] [--boat=scull] [--at=x,z] [--film]\n       row-sea.mjs batch <the runs folder> <url> --jobs=<a JSON file: [{ "name", "part", "args": [...] }, …]>   (several parts, one after another, in ONE browser and one play slot; each writes <runs folder>/<name>/)`); process.exit(2); }
+const fresh = (d) => !(existsSync(resolve(d, 'result.json')) || (existsSync(d) && readdirSync(d).length));
+if (!BATCH) {
+  if (!fresh(dir)) { console.error(`row-sea: ${dir} is not empty. A record is never written over: name a new folder.`); process.exit(2); }
+  mkdirSync(resolve(dir, 'stills'), { recursive: true });
+}
+let FLAGS = opt('flags', '');
 const where = process.env.PLAYTEST_WHERE || (process.platform === 'darwin' ? 'mac' : hostname());
 
 // the lab's harness has these; a tree that has not (this branch alone) runs without a picture
@@ -60,8 +67,9 @@ try { capture = await import('../lib/capture.mjs'); } catch { /* no capture in t
 import { seeTheBay } from './row-picture.mjs';
 const MIRROR = !!(mirror && mirror.mirrorWanted && mirror.mirrorWanted());
 
-const pageErrors = [], consoleLines = [];
-const result = { script: 'row-sea', part, url, flags: FLAGS || null, at: new Date().toISOString(), where, evidence: part === 'look' ? 'staged: a boat put on the course by the page\'s handles and rowed by the keyboard; for looking' : 'synthetic: this script reading the game\'s own state in a headless browser; no person', served: null, world: null, stills: [] };
+let pageErrors = [], consoleLines = [];
+const record = () => ({ script: 'row-sea', part, url, flags: FLAGS || null, at: new Date().toISOString(), where, evidence: part === 'look' || part === 'course' ? 'staged: a boat put on the course by the page\'s handles and rowed by the keyboard; for looking and measuring' : 'synthetic: this script reading the game\'s own state in a headless browser; no person', served: null, world: null, stills: [] });
+let result = record();
 function finish(extra = {}) {
   Object.assign(result, extra);
   result.pageErrors = pageErrors.slice(0, 12); result.console = consoleLines.slice(0, 60);
@@ -358,22 +366,49 @@ async function partCourse(context) {
 }
 
 // ------------------------------------------------------------------ run
+const RUN = { budget: partBudget, cards: partCards, look: partLook, course: partCourse };
 let code = 6;
+let servedNote = null;
 try {
   if (served && process.env.PLAYTEST_SOURCE_MANIFEST && !has('allow-unverified')) {
     const manifest = JSON.parse(readFileSync(process.env.PLAYTEST_SOURCE_MANIFEST, 'utf8'));
     const sv = await served.verifyServed({ url, manifest }).catch((e) => ({ url, verified: false, unreadable: [String(e.message || e)] }));
-    result.served = { verified: !!sv.verified, checked: sv.checked ?? null, asked: sv.asked ?? null, differentCount: sv.differentCount ?? null, source: process.env.PLAYTEST_SOURCE_LABEL ?? null, tree: process.env.PLAYTEST_SOURCE_TREE ?? null };
-    if (!sv.verified) process.exit(finish({ class: 'environment', outcome: `not played: the served build is not the meant build (${served.servedLine ? served.servedLine(sv) : 'unverified'})` }));
+    servedNote = { verified: !!sv.verified, checked: sv.checked ?? null, asked: sv.asked ?? null, differentCount: sv.differentCount ?? null, source: process.env.PLAYTEST_SOURCE_LABEL ?? null, tree: process.env.PLAYTEST_SOURCE_TREE ?? null };
+    result.served = servedNote;
+    if (!sv.verified) { if (BATCH) { console.error(`row-sea batch: not played: the served build is not the meant build (${served.servedLine ? served.servedLine(sv) : 'unverified'})`); process.exit(5); } process.exit(finish({ class: 'environment', outcome: `not played: the served build is not the meant build (${served.servedLine ? served.servedLine(sv) : 'unverified'})` })); }
+  }
+  if (BATCH) {
+    // several parts in one browser, under one play slot: each job is a new page (its own flags), its own folder and its own record
+    const jobs = JSON.parse(readFileSync(resolve(opt('jobs', '')), 'utf8'));
+    const root = resolve(dir);
+    const { browser, context } = await launch({ viewport: { width: 1280, height: 720 }, headless: true, label: `row-sea batch of ${jobs.length} (03 Oars)` });
+    let ran = 0, broke = 0, skipped = 0;
+    try {
+      for (const job of jobs) {
+        const d = resolve(root, job.name);
+        if (!PARTS.includes(job.part) || !fresh(d)) { console.log(`=== ${job.name}: ${PARTS.includes(job.part) ? 'its folder is not empty: not played again' : `no such part "${job.part}"`}`); skipped++; continue; }
+        console.log(`=== ${job.name} (${job.part} ${(job.args || []).join(' ')}) at ${new Date().toISOString().slice(11, 19)} UTC`);
+        ARGV = [job.part, d, url, ...(job.args || [])];
+        part = job.part; dir = d; FLAGS = opt('flags', '');
+        mkdirSync(resolve(dir, 'stills'), { recursive: true });
+        pageErrors = []; consoleLines = [];
+        result = record(); result.served = servedNote; result.batch = { of: jobs.length, name: job.name };
+        try { await RUN[part](context); finish(); ran++; }
+        catch (e) { const msg = String(e && e.stack ? e.stack : e).slice(0, 900); console.error(`row-sea: ${job.name}: ${msg}`); if (!existsSync(resolve(dir, 'result.json'))) finish({ class: 'harness', outcome: `the script broke: ${msg.split('\n')[0]}`, stopped: msg }); broke++; }
+        for (const p of context.pages()) await p.close().catch(() => {});
+      }
+    } finally { await browser.close().catch(() => {}); }
+    console.log(`[row-sea batch] ${ran} ran to their end, ${broke} broke, ${skipped} not played`);
+    process.exit(broke ? 6 : 0);
   }
   const { browser, context } = await launch({ viewport: { width: 1280, height: 720 }, headless: true, label: `row-sea ${part}` });
   try {
-    await ({ budget: partBudget, cards: partCards, look: partLook, course: partCourse }[part])(context);
+    await RUN[part](context);
     code = finish();
   } finally { await browser.close().catch(() => {}); }
 } catch (e) {
   const msg = String(e && e.stack ? e.stack : e).slice(0, 900);
   console.error(`row-sea: ${msg}`);
-  if (!existsSync(resolve(dir, 'result.json'))) code = finish({ class: 'harness', outcome: `the script broke: ${msg.split('\n')[0]}`, stopped: msg });
+  if (!BATCH && !existsSync(resolve(dir, 'result.json'))) code = finish({ class: 'harness', outcome: `the script broke: ${msg.split('\n')[0]}`, stopped: msg });
 }
 process.exit(code);
