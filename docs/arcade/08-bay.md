@@ -17,7 +17,8 @@ person can say is in `COORDINATION/HUMAN_TEST_ADDITIONS.md` under 08.
 The newest section; everything below it is the record of 2026-12-21, unchanged. Lekan's brief of 2026-12-24 for 08
 (K046, W01 to W04, W06, D20 to do; K037, K038, K040, K042, K043, K045, W05, W07 to keep intact), run by Claude Fable 5.2
 in one session, no helpers, from 10:14 EST. **A result for every one of those IDs, with its evidence and its kind, is
-in [`08-bay/stage-B-20261225.md`](08-bay/stage-B-20261225.md).** Still nobody has played any of 08.
+in [`08-bay/stage-B-20261225.md`](08-bay/stage-B-20261225.md)** (where a page run was still waiting for a play slot
+on the box it says "queued": eight runs of six owners shared two slots all day). Still nobody has played any of 08.
 
 **What changed in the game** (`a5b6b7fa`, the tip in candidate A, to this section's commit):
 
@@ -33,8 +34,11 @@ in [`08-bay/stage-B-20261225.md`](08-bay/stage-B-20261225.md).** Still nobody ha
    off on the island, 25 in Moanara).
 3. **Each ending view says from where it is seen** (`finish.look`: over the water or under it, the eye's height, how
    far up it looks), for 01's rise of the camera at an ending. Two of the five are under-water views.
-4. **The mooring buoys stand 1.75 m out of the water.** At 0.64 m they were wholly inside the 0.9 m of the waterline
-   that Tidewater shades as wet and dark: "white buoys" were black in every picture, in both worlds.
+4. **The mooring buoys, NOT YET COMMITTED.** At 0.64 m they are wholly inside the 0.9 m of the waterline that
+   Tidewater shades as wet and dark: the "white buoys" are black in every picture, in both worlds. A change that
+   stands them 1.75 m out of the water is in the worktree (`world/bay/BayWorld.js`) and as a patch in the run folder
+   (`mooring-buoys-uncommitted.patch`); it is committed only when a picture shows them white (that picture was
+   waiting for a play slot when this was written) and Lekan has it as a question.
 
 Nothing else of the game: no place moved, no scenery moved, no flag added, the ocean and `vendor/tidewater` untouched.
 
