@@ -18,6 +18,9 @@ import { KEY_NOSE_UP, touchGround } from '../../../src/arcade/craft/bird/butterf
 import { r2 } from './_fly';
 
 const sp = MONARCH, HZ = 60, DT = 1 / HZ, DEG = Math.PI / 180;
+/** the same figure as the flight core of eaa3b786 gave (on the Mac, where the two were compared bit for bit and were
+ *  identical): held here to a billionth of a metre, because another machine's sine differs in the last digit */
+const same = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
 const beatsAt = (t: number, last: { t: number }): number => (t - last.t >= 1 / 2.2 ? ((last.t = t), 1) : 0);
 
 /** Under Mouse Aim, its beat button held, flown at a wall `wallH` metres high two metres ahead with the aim laid
@@ -76,9 +79,9 @@ function fromHanging(nose: number, hangS = 3, seconds = 6) {
 {
   const h = newFlight(0, 20, 0, 0); h.vz = 0.1;
   { const hr = seeded(7), hl = { t: -1 }; for (let i = 0; i < 3 * HZ; i++) { const t = i / 60; flightStep(sp, h, { ...noIntent(), hold: 1, beats: t - hl.t >= 1 / 2.2 ? ((hl.t = t), 1) : 0, strength: 1, pitch: 1 }, stillAir(), 1 / 60, hr); } }
-  // (the figures are this same hang on the flight core of eaa3b786, the tip before the mend, to the last digit: a nose
+  // (the figures are this same hang on the flight core of eaa3b786, the tip before the mend: a nose
   // asked all the way up is left exactly as it was)
-  ok('leaning right back on its wingbeats it still stops making way, hangs and climbs, exactly as it did (the slow flight of a butterfly is still there: a body\'s full lean back)', h.vz === -2.232224528902648 && h.vy === 1.54795809808775 && h.theta === 0.5291727297381552, { aheadMs: r2(h.vz), upMs: r2(h.vy), noseDeg: Math.round(h.theta / DEG) });
+  ok('leaning right back on its wingbeats it still stops making way, hangs and climbs, exactly as it did (the slow flight of a butterfly is still there: a body\'s full lean back)', same(h.vz, -2.232224528902648) && same(h.vy, 1.54795809808775) && same(h.theta, 0.5291727297381552), { aheadMs: r2(h.vz), upMs: r2(h.vy), noseDeg: Math.round(h.theta / DEG) });
   const runs = [KEY_NOSE_UP, 0, -0.3, -0.5].map((n) => fromHanging(n));
   ok('  and from there, backing away at two metres a second, easing the lean flies it on: ahead at three metres a second within two and a half seconds whatever nose it is eased to (a second, eased to level) (until 2026-12-25 nothing short of the eased stroke did: it hung, rose and backed away whatever was asked)', runs.every((r) => r.aheadAfterS !== null && r.aheadAfterS < 2.5) && (runs[1].aheadAfterS as number) < 1.2, runs.map((r) => `nose ${r.nose}: ${r.aheadAfterS} s`));
   const level = runs[2];
@@ -87,20 +90,20 @@ function fromHanging(nose: number, hangS = 3, seconds = 6) {
 
 // ---- what is not changed
 {
-  // (each figure below is the same flight on the flight core of eaa3b786, the tip before the mend, to the last digit)
+  // (each figure below is the same flight on the flight core of eaa3b786, the tip before the mend)
   // a wing that is NOT beating is the glider and the parachute it always was: nose asked right up at no speed, stalled for 156 frames of 240
   const s = newFlight(0, 30, 0, 0); s.vy = -1; const rand = seeded(3), air = stillAir();
   for (let i = 0; i < 4 * HZ; i++) flightStep(sp, s, { ...noIntent(), pitch: 1 }, air, DT, rand);
-  ok('with its wings held and not beating it is the glider it was, stalled or not, to the last digit', s.y === 28.190531394636004 && s.z === 6.316501871673231 && s.theta === 0.19862123844144575, { y: s.y, z: s.z });
+  ok('with its wings held and not beating it is the glider it was, stalled or not, to a billionth of a metre', same(s.y, 28.190531394636004) && same(s.z, 6.316501871673231) && same(s.theta, 0.19862123844144575), { y: s.y, z: s.z });
   // beating, at its cruise, turning and climbing for ten seconds (never under 2.9 m/s)
   const c = newFlight(0, 30, 0, 0); c.vz = 4.5; const cr = seeded(9), last = { t: -1 };
   for (let i = 0; i < 10 * HZ; i++) { const t = i / 60; flightStep(sp, c, { ...noIntent(), hold: 1, beats: t - last.t >= 1 / 2.2 ? ((last.t = t), 1) : 0, strength: 1, pitch: 0.55 * Math.sin(t), turn: 0.6 * Math.sin(0.7 * t) }, stillAir(), 1 / 60, cr); }
-  ok('beating at its cruise, turning and climbing, it is where it was to the last digit', c.x === 5.0105562414645 && c.y === 36.39991159815851 && c.z === 10.218905802522373 && c.psi === -0.6644915175443282, { x: c.x, y: c.y, z: c.z });
+  ok('beating at its cruise, turning and climbing, it is where it was to a billionth of a metre', same(c.x, 5.0105562414645) && same(c.y, 36.39991159815851) && same(c.z, 10.218905802522373) && same(c.psi, -0.6644915175443282), { x: c.x, y: c.y, z: c.z });
   // the Pteranodon has no beat that carries it (liftG 0): the term is exactly 1 for it. Its stalled, beating flight to the last digit:
   const p = newFlight(0, 100, 0, 0); p.vz = 6; p.theta = 0.5; const pr = seeded(5);
   for (let i = 0; i < 6 * HZ; i++) flightStep(PTERANODON, p, { ...noIntent(), pitch: 1, hold: 1, beats: i % 40 === 0 ? 1 : 0, strength: 1 }, stillAir(), DT, pr);
   // (the figures are this same flight on the flight core of eaa3b786, the tip before the mend: stalled in 115 of its 360 frames)
-  ok('the Pteranodon is not touched: slow, stalled and beating, it is where it was at the tip before the mend, to the last digit', p.y === 107.64535514514293 && p.z === 73.75331038607754 && PTERANODON.beat.liftG === 0, { y: p.y, z: p.z });
+  ok('the Pteranodon is not touched: slow, stalled and beating, it is where it was at the tip before the mend, to a billionth of a metre', same(p.y, 107.64535514514293) && same(p.z, 73.75331038607754) && PTERANODON.beat.liftG === 0, { y: p.y, z: p.z });
   const tr = trimOf(sp, wingOf(sp, 1, 0));
   ok('and from three quarters of its glide speed (2.0 m/s) the monarch\'s wing is the wing it was', Math.abs(0.75 * tr.v - 2.01) < 0.05, r2(0.75 * tr.v));
 }
