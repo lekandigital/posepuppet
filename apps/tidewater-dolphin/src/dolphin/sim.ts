@@ -304,6 +304,15 @@ export const DEEP_SIM = {
   NOSE_FLARE_M: 0.7,         // the nose within this of stone below or above it: the flare (the solid volumes know distances this far)
   YAW_ASSIST: 0.9,           // rad/s Full Assist turns the nose along a wall it is pressed against (no turn input held)
   ROOF_REACH_M: 30,          // a leap is refused under stone this close above
+  // (2026-12-25) a flight (a breach, the verb's leap, a hop) is not begun where its arc would pass through stone
+  ARC_CLEAR_M: 0.3,          // the air a flight needs round every part of the body (the dorsal fin swings 0.24 m wider in a spin)…
+  ARC_GROW_S: 0.3,           // …asked for from none where it leaves the water (it may be touching stone there) to all of it this long after
+  ARC_STEP_S: 1 / 30,        // the arc is walked this often (0.3 m at the burst's pace: no stone is thinner than what is asked round the body)
+  ARC_MAX_S: 6,              // no flight is longer (the highest leap there is, with its breath at the top, is under four seconds)
+  // (2026-12-25) stone that slopes up out of the water (the sea stack's flank), met at the surface
+  SURFACE_WALL_M: 0.5,       // within this of its resting ceiling the body has no water above to rise into: the nose is not eased UP
+                             // along stone under it there (it is a wall: Full Assist turns the nose along it instead)
+  UNASKED_S: 0.5,            // a surface breach within this long of touching stone is the player's to ask for (the climb ordered)
 } as const;
 
 /** What the opt-in path keeps (sim.deep; null until setDeep). */
@@ -344,6 +353,9 @@ export interface DeepState {
   solidClearM: number; groundClearM: number;
   /** leaps refused under a roof */
   roofRefused: number;
+  /** flights not begun because their arc would have passed through stone (a breach, the verb's leap, a hop); a breach
+   *  that goes on being asked for and refused step after step is one. When the last was refused (the simulation's time) */
+  arcRefused: number; arcRefusedAt: number;
 }
 
 export interface VerbLaunch {
@@ -527,7 +539,7 @@ export class SwimSim {
       touches: 0, pushes: 0, bedPushes: 0, worstPenM: 0, backOuts: 0, holds: 0, easedOut: 0, landedBack: 0,
       backOffs: 0, wedgeBacks: 0, backing: false, freed: false, freedBacks: 0, backedM: 0, needM: 0, lastBackedM: 0, path: new Float64Array(DEEP_SIM.PATH_POSES * 6), pathN: 0,
       last: { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, sphere: -1, t: -1 },
-      solidClearM: Infinity, groundClearM: Infinity, roofRefused: 0,
+      solidClearM: Infinity, groundClearM: Infinity, roofRefused: 0, arcRefused: 0, arcRefusedAt: -Infinity,
     };
   }
 
@@ -621,7 +633,11 @@ export class SwimSim {
       const cp = Math.cos(s.pitch);
       const fDotN = Math.sin(s.yaw) * cp * fnx - Math.sin(s.pitch) * fny + Math.cos(s.yaw) * cp * fnz;
       if (fDotN < 0) {
-        if (Math.abs(fny) > 0.5) {
+        // (2026-12-25: at the surface there is no water above to rise into. Stone that slopes up out of the water is a
+        // wall there, not a floor: eased up along the sea stack's flank at the burst's pace the nose made the surface
+        // breach rule true, and the dolphin leapt at the stack with nobody asking)
+        const noRise = fny > 0.5 && SIM.SURFACE_Y - s.y < D.SURFACE_WALL_M;
+        if (Math.abs(fny) > 0.5 && !noRise) {
           const at = (p: number): number => Math.sin(s.yaw) * Math.cos(p) * fnx - Math.sin(p) * fny + Math.cos(s.yaw) * Math.cos(p) * fnz;
           const dir = at(s.pitch + 1e-3) - at(s.pitch - 1e-3) > 0 ? 1 : -1;
           // (faster than the player's own order turns it in, so a dive held onto a roof ends level along
@@ -975,12 +991,50 @@ export class SwimSim {
       for (let i = 0; i < B.length; i++) { const g = P[i * 3 + 1]! - deep.world.groundAt(P[i * 3]!, P[i * 3 + 2]!) - B[i]![2]; if (g < g0) g0 = g; }
       groundLeast = g0;
     }
+    if ((stone || bed) && s.y > SIM.SURFACE_Y) {
+      s.y = SIM.SURFACE_Y;
+      // (2026-12-25) lifted out of stone that slopes up out of the water and held down again by the surface, the body
+      // was left in the slope (0.14 m of its nose inside the sea stack's flank for half a second at the burst's
+      // pace, while the figure published said 0.05 m of water). The way out there is sideways.
+      if (stone) solidLeast = this.pushOutLevel();
+    }
     deep.solidClearM = solidLeast;
     deep.groundClearM = groundLeast;
     if (solidLeast >= D.BACK_CLEAR_M) { deep.freed = false; deep.lastBackedM = 0; }
     if (stone) { deep.pushes++; if (worst > deep.worstPenM) deep.worstPenM = worst; }
     if (bed) deep.bedPushes++;
-    if ((stone || bed) && s.y > SIM.SURFACE_Y) s.y = SIM.SURFACE_Y;
+  }
+
+  /**
+   * Held at the surface over stone that slopes up out of the water: the body is moved out of it SIDEWAYS (along the
+   * level part of the way out of whichever sphere is deepest), PUSH_MAX_M a step at the most. Returns the least water
+   * between the body and stone as it then stands. Stone that is level at the surface itself has no sideways way out
+   * and is left to the next step.
+   */
+  private pushOutLevel(): number {
+    const deep = this.deep!, s = this.state, D = DEEP_SIM, B = D.BODY, n = this.tmpN;
+    let least = Infinity, left: number = D.PUSH_MAX_M;
+    for (let it = 0; it <= D.PUSH_ITERS; it++) {
+      const P = this.placeBody();
+      let pen = 0, nx = 0, nz = 0;
+      least = Infinity;
+      for (let i = 0; i < B.length; i++) {
+        const r = B[i]![2];
+        const d = deep.world.solid(P[i * 3]!, P[i * 3 + 1]!, P[i * 3 + 2]!, n);
+        if (d - r < least) least = d - r;
+        const p = r + D.SKIN - d;
+        if (p > pen) { pen = p; nx = n.x; nz = n.z; }
+      }
+      if (pen <= 1e-4 || it === D.PUSH_ITERS || left <= 1e-6) break;
+      const hn = Math.hypot(nx, nz);
+      if (hn < 0.15) break;
+      const go = Math.min(pen / hn, left);
+      s.x += (nx / hn) * go; s.z += (nz / hn) * go;
+      left -= go;
+      const vDotN = s.wvx * (nx / hn) + s.wvz * (nz / hn);
+      if (vDotN < 0) { s.wvx -= (nx / hn) * vDotN; s.wvz -= (nz / hn) * vDotN; }
+    }
+    return least;
   }
 
   /** stone straight above the body within `reach` m (a roof): a leap from here would meet it */
@@ -989,6 +1043,55 @@ export class SwimSim {
     const top = Math.min(SIM.SURFACE_Y, s.y + reach);
     for (let y = s.y + 0.5; y < top; y += 0.4) if (deep.world.solid(s.x, y, s.z, n) < 0.4) return true;
     return false;
+  }
+
+  /**
+   * Tidewater 19 (opt-in path, 2026-12-25): would a flight that leaves the water at (x, y, z) with this velocity carry
+   * any part of the body into stone before it is back in the water?
+   *
+   * A flight is ballistic and asked nothing of stone: until 08's sea stack there was no stone that stood out of the
+   * water in the dolphin's own depth. At the stack's sloping flank at the burst's pace the stone's own push and
+   * nose-ease satisfied the surface breach rule, the dolphin leapt, and flew through the stack's main rock for 1.3 s, a
+   * metre above the water (candidate A, bay/swim.ts, 2026-12-25; the same leap made on purpose did it on the original
+   * island too). So the arc is walked once, before the flight begins, with the body's own spheres set along it: the
+   * nose on the arc going up; coming down both on the arc and laid flat (the player's form decides which, and it is
+   * not known yet). The hang at the top of a high leap slows the clock, not the path, so the plain arc is the path.
+   * The air asked for round the body grows from none where it leaves the water (it may be sliding along stone there,
+   * and a leap AWAY from stone is still a leap) to ARC_CLEAR_M.
+   */
+  private arcMeetsStone(x: number, y: number, z: number, vx: number, vy: number, vz: number, gravity: number): boolean {
+    const deep = this.deep!, D = DEEP_SIM, B = D.BODY, n = this.tmpN;
+    const h = Math.hypot(vx, vz);
+    if (h < 1e-6 && vy <= 0) return false;
+    // (the body flies pointing the way it HEADS, which beside stone is not the way it is carried: a dolphin sliding
+    // along a face with its nose toward it leaps almost straight up, and at the top its nose comes down INTO the face)
+    const yaw = this.state.yaw, sy = Math.sin(yaw), cy = Math.cos(yaw), dt = D.ARC_STEP_S;
+    let px = x, py = y, pz = z, v = vy;
+    for (let t = 0; t <= D.ARC_MAX_S; t += dt) {
+      const clear = D.ARC_CLEAR_M * Math.min(1, t / D.ARC_GROW_S);
+      const tangent = clamp(-Math.atan2(v, h || 1e-6), -SIM.PITCH_MAX, SIM.PITCH_MAX);
+      for (let k = 0; k < (v < 0 ? 2 : 1); k++) {
+        const pitch = k === 0 ? tangent : VERB_SIM.FLAT_PITCH;
+        const sp = Math.sin(pitch), cp = Math.cos(pitch);
+        const fx = sy * cp, fy = -sp, fz = cy * cp, ux = sy * sp, uy = cp, uz = cy * sp;
+        for (let i = 0; i < B.length; i++) {
+          const b = B[i]!;
+          if (deep.world.solid(px + fx * b[0] + ux * b[1], py + fy * b[0] + uy * b[1], pz + fz * b[0] + uz * b[1], n) < b[2] + clear) return true;
+        }
+      }
+      if (py <= SIM.SURFACE_Y && v < 0) return false; // back in the water: from here the swim meets stone as it always does
+      v -= gravity * dt; px += vx * dt; py += v * dt; pz += vz * dt;
+    }
+    return false;
+  }
+
+  /** a flight about to begin: refused (and counted) where its arc would pass through stone */
+  private flightRefused(x: number, y: number, z: number, vx: number, vy: number, vz: number, gravity: number): boolean {
+    if (!this.arcMeetsStone(x, y, z, vx, vy, vz, gravity)) return false;
+    const deep = this.deep!, t = this.state.time;
+    if (t - deep.arcRefusedAt > 0.25) deep.arcRefused++;
+    deep.arcRefusedAt = t;
+    return true;
   }
 
   // ------------------------------------------------------------------ the verb (opt-in)
@@ -1046,7 +1149,10 @@ export class SwimSim {
     if (!v || s.phase !== 'swim' || v.launch || v.hopping) return false;
     if (SIM.SURFACE_Y - s.y > VERB_SIM.HOP_MAX_DEPTH) return false;
     if (this.ceilAt && this.ceilAt(s.x, s.z) < 1e6) return false;
-    s.speed = Math.min(s.speed + boost, Math.max(s.speed, Math.min(v.cruise + VERB_SIM.HOP_OVER, VERB_SIM.HOP_MAX_SPEED)));
+    const hopSpeed = Math.min(s.speed + boost, Math.max(s.speed, Math.min(v.cruise + VERB_SIM.HOP_OVER, VERB_SIM.HOP_MAX_SPEED)));
+    // (deep: not where the skip's arc would pass through stone)
+    if (this.deep && this.flightRefused(s.x, Math.max(s.y, SIM.SURFACE_Y), s.z, Math.sin(s.yaw) * hopSpeed, VERB_SIM.HOP_VY, Math.cos(s.yaw) * hopSpeed, VERB_SIM.HOP_GRAVITY)) return false;
+    s.speed = hopSpeed;
     v.hopping = true;
     s.vx = Math.sin(s.yaw) * s.speed;
     s.vz = Math.cos(s.yaw) * s.speed;
@@ -1123,8 +1229,9 @@ export class SwimSim {
       const outVy = L.vy * (V.LAUNCH_TURN_FLOOR + (1 - V.LAUNCH_TURN_FLOOR) * turn);
       v.launch = null;
       s.x = nx; s.z = nz;
-      if (outVy >= V.LAUNCH_MIN_AIR_VY) {
-        const h = outVy / Math.tan(L.angle);
+      const h = outVy / Math.tan(L.angle);
+      // (deep: a leap whose arc would pass through stone is not made: the dolphin has simply come up, beside the stone)
+      if (outVy >= V.LAUNCH_MIN_AIR_VY && !(this.deep && this.flightRefused(nx, ny, nz, Math.sin(s.yaw) * h, outVy, Math.cos(s.yaw) * h, SIM.BREACH_GRAVITY))) {
         s.phase = 'air';
         s.vx = Math.sin(s.yaw) * h;
         s.vz = Math.cos(s.yaw) * h;
@@ -1608,7 +1715,11 @@ export class SwimSim {
       s.pitch < -0.35 && // pitch− = nose up
       s.speed >= SIM.BREACH_MIN_SPEED &&
       vy >= SIM.BREACH_MIN_VY &&
-      s.breachCooldown === 0
+      s.breachCooldown === 0 &&
+      // (deep: against stone a breach is the player's to ask for: the stone's own push and nose-ease do not make one)
+      !(deep && intent.pitch > -DEEP_SIM.STEER_MIN && (deep.touching || (deep.last.sphere >= 0 && s.time - deep.last.t < DEEP_SIM.UNASKED_S))) &&
+      // (deep: and not where the flight would pass through stone: the body stays in the water, against it)
+      !(deep && this.flightRefused(s.x + vx * dt, nextY, s.z + vz * dt, vx, vy, vz, SIM.BREACH_GRAVITY))
     ) {
       s.phase = 'air';
       s.vx = vx;

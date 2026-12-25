@@ -179,6 +179,8 @@ export default defineModule({
         on: !!d && d.on, relax: d ? r2(d.relax) : 0, depth: r2(-s.y), bed: r2(s.y - world.groundAt(s.x, s.z)),
         bodyBed: d ? r2(d.groundClearM) : 99, stone: d ? r2(d.solidClearM) : 99, touching: !!d && d.touching,
         touches: d ? d.touches : 0, pushes: d ? d.pushes : 0, bedPushes: d ? d.bedPushes : 0, worstPen: d ? r2(d.worstPenM) : 0, roofRefused: d ? d.roofRefused : 0,
+        // flights not begun because their arc would have passed through stone (a breach, the verb's leap, a hop: 2026-12-25)
+        arcRefused: d ? d.arcRefused : 0,
         // a pinch (stone on two sides, or stone and the bed): steps the step was not made, eased, backed off along the
         // body's own length because the player was steering, set back (a body put in stone); times the way back along
         // the path was taken (the last resort), and whether it is being taken now
