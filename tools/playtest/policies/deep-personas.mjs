@@ -83,9 +83,31 @@ const DIVER = function (s, t, mem, P, G) {
       }
       if (st === 'squat-1' || st === 'squat-2') return { tag: 'trial squat', pose: squat };
       if (st === 'up-2') return { tag: 'trial up', pose: fold ? { armsUp: 1 } : {} };
-      if (st === 'arms') return { tag: 'trial arms', pose: V.trial.t < 1.3 ? { armsUp: 1 } : {} };
+      // (2026-12-25) Under Astra's frame, the default interface of the combined game, BOTH ARMS RAISED AND HELD for 1.1 s
+      // is the interface's pause (src/arcade/ui/astra-ui/game.ts, `hold`), and the trial's last two steps ask for the
+      // arms ("Now up, arms high", "Both arms up, then down"). The diver held them 1.3 s here: three tours of this day
+      // (d19b-L-tour-lean-01, d19b-L-tour-point-01, d19b-M-tour-point-chair-01) were paused 1.1 s after the arms went
+      // up and stayed under that menu to their time limit, the body's gate shut: nothing swum. The arms are now up for
+      // 0.7 s (the step itself lasts 0.8 s at the least); a seated or waist-up body, whose arms are up from the step
+      // before, only lowers them.
+      if (st === 'arms') return { tag: 'trial arms', pose: !fold && V.trial.t < 0.7 ? { armsUp: 1 } : {} };
       return { tag: 'trial' };
     }
+    // ---- a menu over the bay when the body would swim (it can still happen: a slow frame makes the arms' second
+    // longer): closed the way a body can close it, both arms up and held (0.9 s to resume), after they have been down
+    // for half a second (the interface counts a fresh raise). Said in the result; given up after twelve seconds.
+    if (A.card === 'menu' && !mem.pauseGaveUp) {
+      if (mem.pauseAt === undefined || mem.pauseAt === null) { mem.pauseAt = t; mem.pauses = (mem.pauses || 0) + 1; }
+      const h = t - mem.pauseAt;
+      if (h > 12) { mem.pauseGaveUp = true; mem.pausedS = (mem.pausedS || 0) + h; }
+      else {
+        mem.legAt = t;
+        return { tag: 'paused by the interface: both arms up to resume', pose: h < 0.5 ? {} : { armsUp: 1 }, note: mem.said.pause ? undefined : (mem.said.pause = `the interface PAUSED the bay at ${t.toFixed(1)} s (its menu card is open; the body's play is not taken behind it): both arms raised and held is its pause, and the sea trial had just asked for the arms. Resuming by the same gesture`) };
+      }
+    } else if (mem.pauseAt !== undefined && mem.pauseAt !== null && A.card !== 'menu') {
+      mem.pausedS = (mem.pausedS || 0) + (t - mem.pauseAt); mem.resumedAt = t; mem.pauseAt = null; mem.resumes = (mem.resumes || 0) + 1;
+    }
+    if (mem.resumedAt !== undefined && t - mem.resumedAt < 0.8) { mem.legAt = t; return { tag: 'arms down after the resume', pose: {} }; }
   }
   if (mem.startT === null) { mem.startT = t; mem.legAt = t; mem.wantFast = !!G.fast || G.pace === 'fast'; }
 
@@ -681,6 +703,7 @@ export function summary(mem) {
     'in a pinch: steps not made / of them backing off because the player steered / times it began to back off / steps set back (a body put in stone)': mem.pinch ? `${mem.pinch.holds} / ${mem.pinch.backOffs} / ${mem.pinch.wedgeBacks} / ${mem.pinch.backOuts}` : '(this copy of the game does not say)',
     'legs given up (blocked)': (mem.blocked ?? []).length ? mem.blocked : 0,
     'times held up and turned away': mem.turnedAway ?? 0,
+    'paused by the interface under the body (both arms up is its pause): times / resumed by the same gesture / seconds under its menu': `${mem.pauses ?? 0} / ${mem.resumes ?? 0} / ${Number(mem.pausedS ?? 0).toFixed(1)}${mem.pauseGaveUp ? ' (the gesture did not resume it in twelve seconds: given up)' : ''}`,
     'seconds without moving (outside a pause)': f(mem.stuckS, 1),
     'leaps': mem.leapt ?? 0,
     'bursts': mem.bursts ?? 0,
@@ -737,6 +760,8 @@ export function verdict(mem, route, body) {
 }
 function verdictOf(mem, route, body) {
   const c = mem.cum || {}, blocked = (mem.blocked ?? []).length;
+  // (2026-12-25) a route that was under the interface's menu when it ended was not swum: said, not failed as a collision
+  if (mem.pauseGaveUp || (mem.pauseAt !== undefined && mem.pauseAt !== null)) return `SKIP: the interface paused the bay under the body (both arms raised and held is its pause; the sea trial asks for the arms) and ${mem.pauseGaveUp ? 'the same gesture did not resume it in twelve seconds' : 'it was still paused at the end'}: the route was not swum, so this is not an underwater result; play it again`;
   const stone = typeof c.stone === 'number' ? c.stone : mem.minStone, bodyBed = typeof c.bodyBed === 'number' ? c.bodyBed : mem.minBodyBed;
   const fail = [];
   if (mem.layerOff) fail.push('the underwater layer is off (deep=off): this is the parent build\'s behaviour');
