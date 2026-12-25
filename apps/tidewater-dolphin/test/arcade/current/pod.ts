@@ -91,6 +91,34 @@ const run = (p: Pod, sec: number, each?: (t: number) => void): ReturnType<Pod['u
 }
 
 {
+  // ---- water a companion may not swim in, astern of where it is wanted (the float, the shallows by the beach).
+  // (Played 2026-12-25: called alongside a player who had just left the float, the second companion was put twelve metres
+  // astern in such water. A body there can only turn on the spot. It stayed 21 m astern and faded out without having moved.)
+  const allowed = (x: number, z: number): boolean => z > -5;       // nothing may swim south of z = -5
+  const p = new Pod(2);
+  p.update(1 / 30, 0, allowed);                                    // the director has said what water there is
+  const pl = { z: 0 }, v = 5;
+  const call = (): void => { p.forBay.forEach((c, i) => c.station(i ? 3.4 : -3.4, pl.z - 1, 0, v, 1.4)); };
+  call();
+  const first = p.forBay.map((c) => c.pose());
+  ok('called alongside with forbidden water astern, each is first seen in water it may swim in, astern of its station', first.every((q) => allowed(q.x, q.z) && q.z <= pl.z - 1), first.map((q) => +q.z.toFixed(1)));
+  let last = p.update(0, 0, allowed);
+  for (let t = 0; t < 6; t += 1 / 30) { pl.z += v / 30; call(); last = p.update(1 / 30, 0, allowed); }
+  ok('and both come up alongside (within three metres of their stations in six seconds)', last.every((m, i) => Math.hypot(m.pose.x - (i ? 3.4 : -3.4), m.pose.z - (pl.z - 1)) < 3), last.map((m) => +(m.pose.z - pl.z).toFixed(1)));
+  // one that is already IN forbidden water (put there before the director had said what water there is) is not held there
+  const q = new Pod(2);
+  q.forBay.forEach((c, i) => c.station(i ? 3.4 : -3.4, -1, 0, v, 1.4));   // no update yet: placed twelve metres astern, at z = -13
+  const stuckAt = q.forBay.map((c) => c.pose().z);
+  let ql = q.update(0, 0, allowed); const pz = { z: 0 };
+  for (let t = 0; t < 6; t += 1 / 30) { pz.z += v / 30; q.forBay.forEach((c, i) => c.station(i ? 3.4 : -3.4, pz.z - 1, 0, v, 1.4)); ql = q.update(1 / 30, 0, allowed); }
+  ok('a companion that finds itself in forbidden water swims out of it to its station (it used to turn on the spot for ever)', stuckAt.every((z) => z < -5) && ql.every((m, i) => allowed(m.pose.x, m.pose.z) && Math.hypot(m.pose.x - (i ? 3.4 : -3.4), m.pose.z - (pz.z - 1)) < 3), { placedAt: stuckAt, now: ql.map((m) => +(m.pose.z - pz.z).toFixed(1)) });
+  q.forBay.forEach((c) => c.release());
+  const lz = q.forBay.map((c) => c.pose());
+  for (let t = 0; t < 3; t += 1 / 30) ql = q.update(1 / 30, 0, allowed);
+  ok('and, let go, both swim away (neither is left where it was)', q.forBay.every((c, i) => Math.hypot(c.pose().x - lz[i].x, c.pose().z - lz[i].z) > 8));
+}
+
+{
   // ---- called back while leaving: it turns round from where it is
   const p = new Pod(2);
   p.forBay.forEach((c, i) => c.station(i ? 3 : -3, 0, 0, 4, 1.4));

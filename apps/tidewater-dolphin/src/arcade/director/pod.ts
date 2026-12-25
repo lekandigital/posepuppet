@@ -42,8 +42,12 @@ export interface PodHandle {
 
 interface Member { body: SwimBody; at: PodStation | null; holder: PodHolder; leaveT: number; leaveYaw: number; seen: boolean }
 
+const ANYWHERE = (): boolean => true;
+
 export class Pod {
   private members: Member[];
+  /** what water a companion may swim in, as the director last said it (update): used when one is first put in the picture */
+  private go: (x: number, z: number) => boolean = ANYWHERE;
   /** what the event framework hands a card (ctx.pod) */
   readonly forEvents: PodHandle[];
   /** what the bay is offered (arcade.current.pod) */
@@ -65,7 +69,14 @@ export class Pod {
         if (who === 'bay' && m.holder === 'event') return false;
         // first seen coming up from astern of where it is wanted; one that is leaving turns back from where it is
         // (it arrives swimming, at the pace it is wanted at, not from rest)
-        if (!m.seen) { m.body.place(x - Math.sin(yaw) * ARRIVE_FROM_M[who], z - Math.cos(yaw) * ARRIVE_FROM_M[who], yaw, depth); m.body.speed = Math.min(speed, m.body.maxSpeed); }
+        // (and from water it may swim in: the furthest point astern, up to that distance, that is. Called alongside a player
+        // who had just left the float, the second companion was put twelve metres astern in water it was not allowed, where a
+        // body can only turn on the spot: it stayed there, 21 m astern, and faded out without moving. Played 2026-12-25.)
+        if (!m.seen) {
+          let back: number = ARRIVE_FROM_M[who];
+          while (back > 0 && !this.go(x - Math.sin(yaw) * back, z - Math.cos(yaw) * back)) back = Math.max(0, back - 3);
+          m.body.place(x - Math.sin(yaw) * back, z - Math.cos(yaw) * back, yaw, depth); m.body.speed = Math.min(speed, m.body.maxSpeed);
+        }
         m.holder = who; m.at = { x, z, yaw, speed, depth }; m.leaveT = -1; m.seen = true;
         return true;
       },
@@ -105,21 +116,25 @@ export class Pod {
   /** Once a frame. Returns, for each companion, whether it is to be drawn, its pose and how solid it
    *  is (1, falling to 0 as it leaves). */
   update(dt: number, waterH: number, canGo: (x: number, z: number) => boolean): { visible: boolean; pose: SwimPose; solid: number }[] {
+    this.go = canGo;
     return this.members.map((m) => {
       const b = m.body;
+      // a companion that finds itself in water it may not swim in (the water changed under it, or it was put there before
+      // anyone had said what water there is) is never held there: it may go anywhere until it is back in allowed water
+      const go = canGo(b.x, b.z) ? canGo : ANYWHERE;
       if (m.at) {
         const t = m.at, d = Math.hypot(t.x - b.x, t.z - b.z);
         // (as the director has always driven them: quick to come up, then holding station a little ahead of the mark)
         // (called by the bay it closes four metres a second faster than the swimmer it is joining, whatever their pace)
         const far = m.holder === 'bay' ? Math.max(t.speed + 4, 5.5) : Math.max(t.speed * 1.6, 5.5);
-        b.chase(dt, t.x + Math.sin(t.yaw) * 2, t.z + Math.cos(t.yaw) * 2, d > 6 ? far : t.speed + 0.4 + d * 0.27, t.depth, waterH, canGo);
+        b.chase(dt, t.x + Math.sin(t.yaw) * 2, t.z + Math.cos(t.yaw) * 2, d > 6 ? far : t.speed + 0.4 + d * 0.27, t.depth, waterH, go);
         return { visible: true, pose: b.pose(), solid: 1 };
       }
       if (m.leaveT >= 0) {
         m.leaveT += dt;
         if (m.leaveT >= LEAVE_S) { m.leaveT = -1; m.seen = false; return { visible: false, pose: b.pose(), solid: 0 }; }
         // away and down
-        b.chase(dt, b.x + Math.sin(m.leaveYaw) * 40, b.z + Math.cos(m.leaveYaw) * 40, 6.5, 1.6 + m.leaveT * 1.3, waterH, canGo);
+        b.chase(dt, b.x + Math.sin(m.leaveYaw) * 40, b.z + Math.cos(m.leaveYaw) * 40, 6.5, 1.6 + m.leaveT * 1.3, waterH, go);
         return { visible: true, pose: b.pose(), solid: Math.min(1, Math.max(0, (LEAVE_S - m.leaveT) / LEAVE_FADE_S)) };
       }
       return { visible: false, pose: b.pose(), solid: 0 };
