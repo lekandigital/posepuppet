@@ -293,7 +293,8 @@ async function partViews(context) {
     await page.waitForTimeout(2500);
     const tag = f.id.replace(/[^a-z0-9]+/gi, '-');
     const a = await look(page);
-    const view = await page.evaluate((id) => { try { return window.__ARCADE.endingBeat.viewFor(id); } catch (e) { return null; } }, f.id);
+    // (a build from before `viewFor` has `eyeFor`, which says above or under and nothing of height or tilt)
+    const view = await page.evaluate((id) => { try { const B = window.__ARCADE.endingBeat; return B.viewFor ? B.viewFor(id) : { from: B.eyeFor(id), eyeM: null, upDeg: null, said: 'a build from before finish.look was read' }; } catch (e) { return null; } }, f.id);
     const eye = view ? view.from : null;
     const row = { id: f.id, eye, view, at: [f.x, f.z], face: f.face, mood, hour: a.hour, before: { cam: a.cam, waterAtCamera: a.water ? a.water.atCamera : null, underM: a.cam && a.water ? r2(a.water.atCamera - a.cam.y) : null, offViewDeg: a.cam ? Math.round(Math.abs(wrap(a.cam.yaw - f.face)) * 57.3) : null, dolphin: { x: a.x, y: a.y, z: a.z, yaw: a.yaw } } };
     row.before.still = await still(page, `${tag}-before-as-the-game-shows-it-now`);
