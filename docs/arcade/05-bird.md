@@ -1552,6 +1552,196 @@ covers more for the height spent (6.3 m against 5.1 for each metre lost), agains
 the swept wing does (3.6 against 3.5). In every case the lift is its weight and no more (259 N):
 no speed is given for a posture, and nothing asks for a crouch. No defect; nothing changed.
 
+### In a page on 2026-12-25 (the box, the AMD card; candidate A with this branch)
+
+Every run is a script's, in a page at 15 to 30 frames a second on a machine eight sessions shared; nobody flew
+any of it by hand. The builds: **A** is unchanged candidate A `65368d37` (this branch at `eaa3b786`); **T7** and
+**X7** are candidate A with this branch at `7134795b` (trial commit `8d1b698b`) and the same with `game/07-glass`
+`59b3ad1b` and the lines proposed for 07 (`2d03e31a`); **T** and **X** are the same two at `99185ece` (`c092b6b6`,
+`d820207a`), whose game code is `67cf4e8b`: the commits after it up to `a84b3eb5` are tools and tests. Runs are
+under `~/tidewater-store/work/05-bird-r20/out/` on the box; the results, logs and stills of the `t25*` runs named
+here are in the day's Context Dumps folder under `runs/` (films stay on the box).
+
+| Run | Build | What | Result |
+|---|---|---|---|
+| `b25a-choose-*` (four) | A | each animal chosen by a synthetic body, both worlds | pass: the Pteranodon offered after 12.4 s, the butterfly after 10.6 s; the S.6B never offered there |
+| `b25a-chosen-haze-keys-legacy`, `-keys-moanara` | A | the monarch chosen through the game by keys; rail, flower, rail | 24 of 24 (flower 12.7 s, home 18.8 s); 23 of 23 (8.2 s, 23.6 s) |
+| `b25a-glide-legacy`, `-moanara` | A | the Pteranodon's glide | 6 of 6 twice: 11.94 m/s sinking 1.14; 11.95 sinking 0.65 |
+| `t25-m1-course-guide-wall-settle` | T7 | the course for both animals (Moanara); the breezy flight by the line and the mark; the wall; the settling (original island) | 39 of 40; the one was the driver's threshold for a descent in rising air |
+| `t25-n2-astra-guide-menu-swim` | T7, X7 | Astra's buttons, the guide under 07's follow-up, the roster, the swim | Astra's and the guide's as below; the swim on T7 is not a result (the driver had handed Astra the frame mirror, which stops its keys) |
+| `t25f-p1-landing-posture-astra-swim` | T, X | the landing four ways with pictures; posture; Astra's buttons in its own order; each animal by keys at its place | 32 pass, 6 fail, all six the driver's (below) |
+| `t25g-q1-events-swim-astra-posture` | T, X | the two events; each animal by keys with pictures; Astra's buttons and pause; posture with pictures | 30 pass, 7 fail: the events' two are told under F038; the swim with pictures lost its keys again (four); the monarch's "Climb" was not on offer at 25 m (two, the driver's) |
+| `t25g-q2-wallBEFORE-settle-wall-guide` (three films) | A, X | the wall on unchanged A; the settling, the wall and the breezy flight by the line and the mark on X | 15 pass, 2 fail: A's nose swings (the "before", as expected), and one page error of 07's key handler on X |
+| `t25g-choose-pteranodon-moanara`, `-butterfly-moanara` | T | each animal chosen by a synthetic body | PASS twice (below) |
+| `t25g-look-wing` | T | the Pteranodon's six poses, as played and from 2 m and 1 m, no interface drawn | 18 stills |
+| `t25g-pteranodon-body` | T, original island | a synthetic standing body: vault, climb, rising air, glide, turns, crossing, flare, landing | PASS: landed on its feet, left by both arms |
+| `t25g-body-standing-legacy` | T, original island | the monarch's body route of 12-20 (rail, flower, rail) on the calendar's breezy afternoon | FAIL: the flowers never reached in 260 s, home never (the same pilot fails the same way on unchanged A: the lab's run) |
+| `t25g-chosen-haze-keys-legacy` | T | the monarch chosen through the game by keys; rail, flower, rail; sunny 7 m/s | 23 of 24: flower 13.4 s, home 23.2 s; the one is the route's old check that nothing is said in flight (the animal's own line is said now) |
+| `t25g-haze-mouse-legacy` | T | the same day by Mouse Aim | 21 of 22 by its own checks (the same one), **but home took 70.5 s: 45 s of it stopped against the keeper's house** (below) |
+| `t25g-glide-moanara` | T | the Pteranodon's glide | 6 of 6: 11.93 m/s sinking 0.65 (A: 11.95, 0.65) |
+| `t25g-pteranodon-mouse-legacy` | T | the Pteranodon by Mouse Aim | 14 of 14, the checks of 12-20 |
+| `t25g-q6-edge-legacy-course-menu-swim` | X, T | the terrain's limit under Astra (07's request); the course, the roster and the swim on the original island | 48 pass, 2 fail (the monarch's course on a breezy day, below) |
+
+**F027, choosing an animal from the water.** By keys, nothing injected, T, Moanara (`t25f-p1`): the game opens as
+the dolphin 60 m from the Pteranodon's place. Swum there, the Pteranodon is offered after 11.4 s ("Fly as the
+Pteranodon · Enter, or raise both arms · N for the next craft") with the swimmer 5.5 m from its spot (the reach
+is 5.5 m) and the next craft 19.1 m away (the S.6B; the scull 26.9 m, the M.C.72 30 m). Enter: the player is the
+Pteranodon, standing on its rock. The butterfly: offered after 8.9 s at 5.4 m, the next craft 26.4 m away; Enter:
+the monarch, perched on the lighthouse. On the original island under 07's follow-up (X, `t25g-q6`): 11.4 s, 5.4 m,
+the S.6B 19.8 m; 9.1 s, 5.3 m, the S.6B 26.4 m; and Astra's bar is then the animal's, offering "Lift off". By a
+synthetic body on T, Moanara (`t25g-choose-*`): the Pteranodon after 12.4 s at 5.4 m (the S.6B 18 m off), taken by
+both arms in 1.4 s; the butterfly after 10.6 s at 5.4 m (the S.6B 25.6 m), in 1.5 s. The same two on unchanged A
+in both worlds this morning. The S.6B was never offered at either place in any of these. The failure the lab met
+on 2026-12-21 (the Pteranodon not offered on 06's old trial tree) was mended on 12-20 after that tree was made,
+and has not come back. From Astra's roster (T7 in Moanara, T on the original island): Dolphin, Pteranodon,
+Butterfly; each animal launched from Today is at rest where it lives, with no clock, number, event or passage in
+ten seconds. **Twice the swim with pictures failed** (`t25-n2` on T7, `t25g-q1` on X): the driver had handed
+Astra the frame mirror for its stills, and after that the keys Astra passes on to the dolphin stop arriving (the
+page throws "W.KeyboardEvent is not a constructor", 07's handler; the monarch was reached after 114 s, the
+Pteranodon never). It is the driver's doing, on 07's `59b3ad1b` as much as on `24986a9d`; no picture of the
+swimmer at the Pteranodon's place exists from today.
+
+**F029 under Astra (X: 07's follow-up plus the proposed lines).** Launched from Astra's own roster and Today
+(`t25f-p1`, and again `t25g-q1`). "Lift off" at rest: the Pteranodon leaves its rock and gains 26.59 m (26.47)
+until the climb ends by itself ("time"); the monarch 6.32 m (5.63). "Skim" from up high: the Pteranodon comes down
+at 2.95 m/s (1.11 before) to 7.81 m over the surface and lets go ("reached"); the monarch at 2.22 m/s (1.72
+before). While either lasts Astra shows "Descending" and offers "Level out". "Climb" from down low: 3.66 m/s up
+(0.21 down before); the monarch 5.08 (1.77 before). "Level out": the course is let go ("released"). A pause from
+Astra's own Escape with a descent in hand (`t25g-q1`, both animals): moved 0.00 m, the course let go ("paused"),
+and resumed it flies on (the Pteranodon 11.42 m/s before, 12.32 after). In `t25g-q1` the monarch's Skim ran out
+of its time 25 m up, where Astra offers only "Skim": "Climb" and "Level out" were not pressed for it in that run
+(they were in `t25f-p1`). Without Astra (`t25-m1` in Moanara, `t25g-q6` on the original island): a climb of 25.65
+m in 10.1 s leaving 0.72 of its strength; a turn of 46 degrees while climbing; the nose key takes it back
+("player"); a card that pauses holds it and refuses a course ("The bay is held"); tired, a climb is refused;
+Backspace ends it ("left"). On the original island's breezy afternoon two of the monarch's checks failed the
+driver's thresholds and were not looked into further: A held for 2.5 s through a climb turned it 36 degrees (100
+in Moanara; the threshold is 57), and a descent asked for at 77 m over the sea ended with its time 35 m up (it
+comes down 3.2 m/s for fourteen seconds and lets go: from that high one press does not reach the ground).
+**At the terrain's limit (07's request of 07:32; `t25g-q6`, X):** set down 260 m inside the limit and heading out,
+each animal is told "Edge of the bay" by Astra (the Pteranodon 167 m from the limit, the butterfly 131 m) and
+offered "Turn back"; pressed, it is brought round to within 4 and 8 degrees of home eighteen seconds on, and the
+nearest it came to the limit was 73 m and 116 m.
+
+**F035 in a page (X, staged 25 m over open sea at 12 m/s; `t25f-p1`, four films).**
+
+| Case | Lines shown, and from what height | Over the surface near 1 m | Outcome |
+|---|---|---|---|
+| flare from 10 m, nose raised from 3 m | "Hold Shift to flare for landing" (12.9 m); "Too fast to land on its feet: hold W, or Space to go round again" (9.9 m); "Flaring: hold W to slow it" (1.9 m); "Flaring: it will land on its feet" (0.9 m) | 10.4 m/s (through the air 9.3) | on its feet at 10.2 m/s |
+| flare alone | the first two, down to the surface | 12.5 m/s (through the air 11.6) | not on its feet (11.46 is the most a landing on its feet allows); then "A push will lift it off the water" |
+| nothing asked | the first | 12.9 m/s | a tumble at its gliding speed; nothing lost |
+| flare, then a beat from 3 m | the first two | lowest 2.27 m | round again: 20.45 m up, 0.82 of its strength left |
+
+About 1 m/s of wind was behind it. In still air offline the first two are 8.89 and 11.32 m/s (the table above):
+through the air the page and the test agree to 0.3 to 0.4 m/s; over the surface the wind is the difference. So a
+flare alone lands it on its feet in still air or into the wind and not with the wind behind it, and the line then
+says so and what to do. In the still at four metres the wings are spread and raised and the legs are down. The
+second and third cases have no landing event in the result (the driver read it before it was published; mended);
+their figures are the run's own rows. **Tracked (a synthetic standing body, T, the original island;
+`t25g-pteranodon-body`):** vaulted by its legs, climbed 31 m on its beats, gained 60 m circling in rising air,
+crossed 114 m, was told "Arms wide and high to flare for landing" and then "Flaring: it will land on its feet",
+and landed on its feet on the ground; left by both arms. One approach, one landing: an ordinary miss and a
+go-around by body were not flown.
+
+**H16 in a page (T, staged 160 m over the sea; `t25f-p1`; again on X with pictures, `t25g-q1`).** Q held: the wing
+sweeps right back and spreads again when it is let go. Spread 11.98 m/s sinking 1.03; swept 14.59 sinking 1.75;
+spread again 12.13 sinking 0.99 (the second run: 11.99 and 1.03; 14.60 and 1.74; 12.11 and 0.99). Drag 22.25 N
+spread and 29.89 N swept; lift 257.6 and 258.8 N against a weight of 259.0 N. Nothing is added to its speed for a
+posture, and no posture is asked for. In the still of the swept wing (`t25g-q1`, `22-swept.jpg`) the animal is
+seen from behind with both wings drawn back, over the sea.
+
+**F032 in a page.** At the keeper's wall under Mouse Aim, the aim five degrees up, calm noon, the original island
+(`t25g-q2`): on unchanged A the nose swung four times between 47 degrees down and 45 up before it was over the
+wall after 6.6 s; on X no swing, the nose between 31 and 5 degrees down, over after 6.1 s (on T7, `t25-m1`: 10.3 s
+against it, 38 down to 11 up, no swing, over in 13.1 s). Two rounds rail, flower, rail by keys at noon on X: the
+flower in 7.9 and 11.8 s, home in 5.8 s twice; in the second a settling was taken back by a new beat (flying
+again a third of a second later, no landing published) and then made (the same on T7).
+**What is NOT mended (`t25g-haze-mouse-legacy`, T, sunny 7 m/s, the route's own Mouse Aim pilot):** leaving the
+flower for home it flew to the east corner of the keeper's house and stayed there from 29 s to 74 s, within half
+a metre of one place (233.5, 26.5, 134.0), a metre over the ground, beating, making 1 to 2.7 m/s through the air
+and none over the ground, its nose between 41 and 6 degrees down (no swing of the old kind: never up). Its
+pilot's aim lay across the corner at 25 degrees west of north and a few degrees down; its heading stayed 55 to 60
+degrees to the left of the aim, at the wall. That is the aim's own law: to hold its track across a wind it heads
+off the aim by asin(the wind across / its speed through the air), its speed taken as at least 1.5 m/s
+(`core/aim.ts` `crabFor`). Stopped by a wall, its speed through the air is only the wind's, so any wind across
+the aim over 1.3 m/s (there, 1.2 to 2 m/s in the house's lee) asks for the full sixty degrees into the wind,
+which on the lee side of a building is into the building; and the nose it has learned for a slope it cannot
+fly (down, at the wall's foot) runs to its limit. It left when the pilot's own rule gave up and went round again
+(home 70.5 s after the flower; 13 to 18 s in four of five such flights on 12-22, 65 s in the fifth: the "dither at
+the tower's foot" was this place). The pilot laid its aim through the corner because it was already inside the
+margin it keeps from the house; a person would see the wall and move the mouse. But the law pins the animal
+harder the longer it is held, and that is the animal's. Mended on this branch after this run was read: see "The
+monarch held against a wall" below, if that section exists; if it does not, it is the first thing left.
+
+**F033 and F031 in a page.** The breezy afternoon by the line and the mark alone (keys; T7 `t25-m1`, X7
+`t25-n2`, X `t25g-q2`): flower in 13.1, 12.8 and 12.7 s, home in 14.2, 11.8 and 13.9 s. The page said "Wind from
+the left, stronger than you: fly low", "Headwind, …", "Q to settle on the heliconia", "Slack air here: climb to
+the rail", "Q to settle on the rail", and marked "Sheltered side" and then "Rail". In the contact sheet cut from
+the film of the X flight (`runs/t25g-q2-…/sheet-guide-haze-legacy-1fps.jpg`, 34 frames, looked at): the monarch
+is in every frame but the two taken inside a tree's crown; the label "Sheltered side" and then "Rail" is drawn
+with its dot; Astra's pill carries the line ("Slack air here: climb to the rail") and, when the mark is out of the
+picture, "Sheltered side is behind you" / "Rail is behind you"; for a second coming round the keeper's house a
+wall fills the picture, and for two frames in the crown of a tree the picture is leaves and dark (faults 5 and 6
+of the list below, still there). Astra's bar says "Dolphin" with "Kick" and "Dive" in this film because the
+flight was begun by `?animal=`. From the traces of five flights on the final code (`tools/camera_measures.py`):
+the monarch is in its picture in every frame; in the second and a half before a settling the flower is in the
+picture for 100, 100, 100 and 46 % of the time and the rail for 76, 14, 8, 8 and 3 %. **The rail is seldom in the
+picture as it comes up to it from below; not mended.** The box drew these at 15 to 25 frames a second, two frames
+to a wingbeat, so how much of the wingbeat is in the camera cannot be read from them: that rests on the five
+flights of 12-22 replayed offline ("F033" above).
+
+**F037.** Nothing of the model or its rig was changed. `t25g-look-wing` (T, no interface drawn) took each of six
+poses as played and from two metres and one. Looked at: standing as played (the animal whole and small on its
+rock, wings folded); gliding from two metres (the open wing clean, the crest and beak as they were); standing
+from one metre (the folded membrane fills the picture as one creased sheet with a dark seam at the body: the
+known fault, "The folded membrane"). In the stills of the flare at four metres, a descent seen from behind and at
+rest on the water no fault of the model shows from the game's own camera. No camera of the game goes near enough
+to show the fold, and both repairs that keep the model failed on 12-09. Not looked at: the other fourteen stills.
+
+**F038.** The two cards are registered for 02's director (`warm-air` for the Pteranodon, `flower-round` for the
+butterfly; easy, optional), and 05's runner begins, scores and ends them. There is no offline test of the two
+events (the page policies `bird-event-warm-air` and `bird-event-flowers` of 12-20 are their checks). Today
+(`t25g-q1`, T):
+- **Through 02's director, by name** (`?events=warm-air` in Moanara, `?events=flower-round` on the original
+  island, as the dolphin the game opens as): the director composed a Swim of 400 s (380 s) with the event as its
+  one event, 180 s in, after a warm-up and a skill stretch, "easy". Nothing was offered in the 45 s the driver
+  watched; the outing was not played to its third minute. Read in candidate A's source, not played: at that
+  segment an outing whose player is not the event's body waits for them at the float ("The pteranodon lies at the
+  float. Come alongside and raise both arms."), and lays the event's gate from where the animal then is
+  (`director/Outing.ts`, `enterGate`). 02's later tip `ad7a6fc1` composes an animal's event only when the address
+  names it and begins no outing for a free body: in the default game nothing offers either event.
+- **05's own runner, The warm air** (`?birdEvent=warm-air`, the Pteranodon staged in the nearest plume 60 m up):
+  one number, metres gained, 0 to 92 in 100 s; it ended by itself with mark 3; six seconds later nothing of it was
+  on the screen and the animal was in free flight. The check that it "begins" failed only because the event had
+  begun before the driver was listening.
+- **Flower to flower** (`?birdEvent=flower-round`, the monarch on its rail, the calendar's breezy afternoon): it
+  began two seconds after lift-off, showed its number, ran its 80 s and ended by itself with **0 flowers, mark
+  0**: the driver's simple hand reached no flower in that wind. So the count of different flowers was NOT shown in
+  a page today. Nothing of either event is in a picture: both stills are Astra's display over black (T has
+  candidate A's 07, which draws the bay itself).
+
+**F036.** A synthetic standing body flew the Pteranodon on the final code (above: PASS, landed on its feet). The
+monarch's body route of 12-20 FAILS on the calendar's breezy afternoon in the bay, on this code as on unchanged
+A (flowers never reached; told "Headwind, stronger than you: get behind the lighthouse" and "… fly low"): that
+pilot reads no wind, and no body pilot yet flies by the line and the mark. The seated runs are in
+`STATUS/05-bird.md`. Offline nothing of the body's path changed except that a settling can be taken back by
+lifting the arms, and that a course asked for the player is not counted as the player's beats.
+
+**What must not have changed (F026, F028, F030, F034), on T.** The roster and a launch from Today with nothing
+asked, in both worlds; the Pteranodon by Mouse Aim 14 of 14; the monarch chosen through the game and flown rail,
+flower, rail by keys on the breezy afternoon; the glide 11.93 m/s sinking 0.65 in Moanara against 11.95 and 0.65
+on unchanged A.
+
+### Three things about the driver's own hand
+
+`bird-stage.mjs` hands Astra the frame mirror only where a plan asks for pictures (`:pic=1`). Where it does, the
+keys Astra passes on to the dolphin stop arriving ("W.KeyboardEvent is not a constructor"), on 07's `59b3ad1b`
+as on `24986a9d`: an animal already in hand still takes its keys, a swimmer does not. A start through `?animal=`
+or `?birdAt=` is a test's way in: in the stills of those runs Astra's bar says "Dolphin" with "Kick" and "Dive"
+and counts wingbeats as kicks, while the animal's own line is in the pill (launched from Astra's roster, or
+chosen from the water, it says "Pteranodon" or "Butterfly" and offers "Lift off"). And `bird-bay.mjs` still held
+that nothing is said from lift-off to settling: the animal's own line is said now, so that check failed in both
+route flights of today and is mended to tell the animal's lines from anything else.
+
 ## Remaining visible faults
 
 What a player can see that is not right, or that I could not make right. In rough order of how
