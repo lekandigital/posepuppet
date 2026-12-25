@@ -469,7 +469,7 @@ outside the page by real pointer presses and real keys; everything judged is rea
 and `reflect` use a saving profile of their own; `clock` and `adrift` use `noSave`. The two picture
 parts (`view`, `pod --pictures`) are not the default interface and say so.
 
-The three trials (each: types clean; the whole arcade suite on the original island all passing;
+The trials (each: types clean; the whole arcade suite on the original island all passing;
 on Moanara candidate A's own one failure, `bay/swim.ts`, the sea stack at burst pace, 08's and 19's):
 
 | Trial | Is | Suite, original island | Suite, Moanara |
@@ -477,6 +477,9 @@ on Moanara candidate A's own one failure, `bay/swim.ts`, the sea stack at burst 
 | `863bad41` | A + 02 `4a39ea0f` | 4,231 of 4,231 | 4,195 pass, 1 fails |
 | `5d6999f4` | A + 02 `b162f7a6`, `FLAGS.md` regenerated | 4,241 of 4,241 | 4,205 pass, 1 fails |
 | `f2536ebd` | A + 02 `8d48ce93`, `FLAGS.md` regenerated | 4,248 of 4,248 | 4,212 pass, 1 fails |
+| `c2bbca98` | A + 02 `f7ce482c` (the same flag list) | 4,252 of 4,252 | 4,216 pass, 1 fails |
+| `2f338e4a` | A + 02 `85cda084` (the same flag list) | 4,256 of 4,256 | 4,220 pass, 1 fails |
+| `73bea632` | `c2bbca98` and 07's two seams as 02 asked for them (`07-today-plan.patch`, `07-reflect-scale.patch`): for two runs only, never to be taken from | not run | not run |
 
 Every run, in the order played (results and stills: `02-current/.local/box/<name>/`, copied to the
 run folder's `evidence/`). "Script" in the last column means the fault was this branch's check
@@ -504,8 +507,10 @@ script, not the game, and says what was done about it.
 
 ## A result for every item of the brief
 
-**Common to all of them.** *Tested revision:* `game/02-current` at the tip named at the end of
-this section; in the page, the three trials above (the trial each line names). *Dirty state:*
+**Common to all of them.** *Tested revision:* `game/02-current` with its game code as it is at
+`85cda084` (Node: 1,226 checks of 02's in 28 files; `tools/arcade/check.sh` all passing, arcade
+1,397 in 37 files, golden signals 23 of 23, 30 flags); in the page, the trials above (each line
+names its trial, and so which commit of the branch it had). *Dirty state:*
 of the game, none: every run was of a committed, clean trial tree, and the box's copy was checked
 byte for byte against it. Of the check script, this: between the third and fourth batches
 `cur-frame.mjs` was changed and used from the worktree before it was committed (each run's log
@@ -566,8 +571,20 @@ player: none. Nothing was played by a person**, so no line below says that anyth
   "Finished early", `arrived` and `time` are "Time's up").
 - **Cost, measured (Node):** 6 of 54 followed outings at 3.3 to 5.2 m/s are led home instead of to
   their last, easy event.
-- **Skipped:** a hand-over by an aircraft in a browser (Node only).
-- **Next dependency:** Lekan's word on the rule (`LEKAN.md`); 07's commit (the results' word).
+- **After (body layer, the combined build, a hand-over to the rowboat, twice):** boarded by both
+  arms, the crossing rowed, stepped off, the event after it taken, the ending by itself. 10:04 and
+  10:51 of a planned 11:50, never over (it was 11:55 of 10:40). With the director's clock read
+  every second in the second: it began at 709 s, never rose, read 3.8 s when the outing arrived,
+  and dropped once by 55 s at the turn for home.
+- **Not as good as Node's model says:** that drop. The plan allows 150 s for the way to the boat
+  and for bringing her home; this player needed about 95. A countdown that loses 55 s in one
+  look is truthful afterwards and a surprise at that moment. The allowance (`HANDOVER_OUT_S`,
+  `HANDOVER_HOME_S` in `compose.ts`) is a guess until a person has done it; I have not tuned it to
+  one synthetic player.
+- **Skipped:** a hand-over by an aircraft in a browser (Node only: no synthetic player can fly an
+  event inside an outing).
+- **Next dependency:** Lekan's word on the rule (`LEKAN.md`); 07's commit (the results' word); a
+  person's hand-over, to set the allowance.
 
 ### K021 · the whale escort at an ordinary pace: the fault confirmed, 02's part changed; her pace is not 02's
 
@@ -587,8 +604,8 @@ player: none. Nothing was played by a person**, so no line below says that anyth
   twelve. Offshore: 56 of 60, 55 counted, gliding 42, a quarter of a circle against eleven.
   **Both runs are recorded as FAIL**, by the check as it was then written: it added up every
   change of the swimmer's heading (19.5 and 28.5 rad), which counts a keyboard swimmer swinging
-  its head while it lies almost still. The check now measures going round her; played again with
-  it at the end of this section.
+  its head while it lies almost still. The check now measures going round her, and both were played again with
+  it (the last runs, below): 57 and 55 of 60 s, 0.27 and 0.21 of a circle.
 - **Not shown to a player in candidate A:** the escort's own lines ("Beside her. A few beats, then
   glide: she sets the pace."). Astra shows the game's cue from 07's working tree of 2026-12-24 on.
 - **Not 02's:** her pace. Only 08's layer over the engine's whale could slow or quicken her while
@@ -666,7 +683,7 @@ player: none. Nothing was played by a person**, so no line below says that anyth
      its station without asking whether it may swim there, and a body in forbidden water can only
      turn on the spot. It is now put in allowed water, and one that finds itself in forbidden
      water is never held there. The page runs after this fix are in the last runs, below.
-  The first passing page runs (7 of 7, twice) did not see either: they counted who held the
+  The first passing page runs (7 of 7, three times) did not see either: they counted who held the
   companions and when, not where they were. The check now measures where.
 - **Skipped:** a tier earned *during* a pod-run event in a page (Node only).
 - **Next dependency:** none for 02. 08 may drop its patch.
@@ -802,16 +819,20 @@ again in the default game where a run above touches it.
 
 ## For the integration owner (10 First Light): the handoff
 
-**Take** `game/02-current` at **TIP_FINAL** (local; from `64e189a6`, the tip in candidate A; 35
-files of 02's own and the generated `docs/arcade/FLAGS.md`). Nothing is pushed. A hand-made
+**Take** `game/02-current` at its tip, which `COORDINATION/STATUS/02-current.md` names (local;
+from `64e189a6`, the tip in candidate A). **The game's code is final at `85cda084`**; the commits
+after it change only this record and 02's own play policies. 38 files in all: 02's own (the
+director, the book and progress, passages, the current's events, their tests, 02's policies and
+this record), and one that is not, the generated `docs/arcade/FLAGS.md`. Nothing is pushed. A hand-made
 bundle of the branch is in `~/.local/state/posepuppet/bundles/` (named in `STATUS/02-current.md`).
 
 **How it goes in.** `git merge-tree` of candidate A with this branch has one conflict,
 `docs/arcade/FLAGS.md`, a generated file: regenerate it with `tools/arcade/gen-flags.mjs` (79
-flags in the trial). Nothing else touches another owner's file. Done four times as a rehearsal
-(trials `863bad41`, `5d6999f4`, `f2536ebd`, `c2bbca98`, each on no branch): types clean, the whole
-arcade suite passing on the original island (4,252 of 4,252 in the last) and with candidate A's
-own one failure on Moanara (4,216 and 1: `bay/swim.ts`, the sea stack at burst pace, 08's and 19's).
+flags in the trial). Nothing else touches another owner's file. Done five times as a rehearsal
+(trials `863bad41`, `5d6999f4`, `f2536ebd`, `c2bbca98`, `2f338e4a`, each on no branch): types
+clean, the whole arcade suite passing on the original island (4,256 of 4,256 in the last) and
+with candidate A's own one failure on Moanara (4,220 and 1: `bay/swim.ts`, the sea stack at burst
+pace, 08's and 19's).
 
 **Do not apply** `docs/arcade/08-bay/02-pod.patch` with this branch: the pod is in
 (`director/pod.ts`), reconciled.
@@ -820,7 +841,7 @@ own one failure on Moanara (4,216 and 1: `bay/swim.ts`, the sea stack at burst p
 `summary.outing.by`; `07-today-plan.patch` (Today takes the book's plan before the saved setting);
 `progress.weekDays()` in the week; and, when 07 answers, the one line of
 `07-reflect-scale.patch`. Both patches were tried together in a trial of mine (`73bea632`, on no
-branch, never to be taken from there): the results are at the end of this section.
+branch, never to be taken from there): `welcome` 7 of 7 and `reflect` 12 of 12 (the last runs, below).
 
 **What the combined game gains, and what to play to see it** (each a part of
 `tools/playtest/policies/cur-frame.mjs`, written for 09's `box.sh run '<command>' --serve`, about
@@ -859,7 +880,7 @@ wants the old rule, it is the three lines named above and 09's `expire` will fai
 
 **What I left that is not in the branch:** the trial worktrees
 `/Users/lekan/Dev/tidewater-game/02-current-trial-A-20261225` (at `863bad41`) and `…-20261225b`
-(at `c2bbca98`), clones of 2 MB; results and logs in `02-current/.local/`; on the box, in the
+(at `2f338e4a`), clones of 2 MB; results and logs in `02-current/.local/`; on the box, in the
 lab's area, the game copies of the trials and runs named `cur-…`. Removing any of it is Lekan's
 to say.
 
@@ -898,3 +919,26 @@ to say.
   course key are read from one run; the comparison rules are Node's.
 - Whether a chosen reflection survives export and import through Astra's own backup control
   (07's); the document keeps it (`progress.ts`).
+
+## The last runs (after the fixes and corrections above)
+
+| Run | Trial, world | Verdict | What it shows |
+|---|---|---|---|
+| `view` | `f2536ebd`, Moanara | PASS 3 of 3 | As on the original island: the camera 0 degrees off the view at all six; the eye 0.72 to 1.06 m under the water at the camera (the engine's live water query); twelve stills |
+| `escort`, inshore weekend; offshore | `f2536ebd`, original | FAIL 3 of 4, twice | The gliding swimmer: in her lane 58 and 56 of 60 s. Failed by the check as then written (K021) |
+| `pod --pictures` | `f2536ebd`, original | PASS 7 of 7 | The first daylight pictures of the pod with the bay drawn behind the default interface. **Looked at: the two crossed as they left** (fixed, `f7ce482c`) |
+| `reflect` | `f2536ebd`, original | FAIL 8 of 12 | Astra's answers saved one place low (K028; 07's) |
+| `clock`, `finish=point&bayMood=moonlit` | `f2536ebd`, Moanara | PASS 13 of 13 | The point at an hour it suits: 243.6 s of 245; the player 31 and the camera 25 degrees off the lighthouse; the eye 0.69 m under |
+| 09's `handover`, step `outing-with-a-row` | `f2536ebd`, original | the step PASS; the scenario's own check NO | 9:16 of a planned 10:20 by body, four events taken, **no boat**: that day and pool compose none, in candidate A as here (see the handoff, 7) |
+| `pod --pictures` | `c2bbca98`, original | FAIL 7 of 8 (script) | After the first fix: each companion 4.7 m out on its own side when let go, 24.5 m out 2.5 s later. The check read "alongside" too early |
+| `escort`, inshore weekend | `c2bbca98`, original | PASS 4 of 4 | In her lane 57 of 60 s (54 counted, High water), gliding for 38; 0.27 of a circle about her |
+| `escort`, offshore | `c2bbca98`, original | PASS 4 of 4 | 55 of 60 s (54 counted), gliding for 42; 0.21 of a circle |
+| `cur-rival` (a timed passage by body) | `c2bbca98`, original | PASS | The colonnade run kept in 4.8 s; the record names its course, `passage:wreck-temple|dolphin|original|56,114>5,156|r1`, and its body; kept under the name it has always had, `swim:wreck-temple` (K026, P03) |
+| `welcome` | `73bea632` (07's two seams), original | PASS 7 of 7 | Six days away with a Voyage saved: **Today shows "Dip 4 min"** and that calm Dip is launched; the save untouched by looking (K016) |
+| `reflect` | `73bea632` (07's two seams), original | PASS 12 of 12 | "Fine / Some" saved as 3 and 3, the next current not eased; "Good / Hard" as 4 and 4, the one after eased a little, saying why (K028) |
+| `pod --pictures` | `c2bbca98`, original | FAIL 7 of 8 | **One companion never came:** 21 m astern when let go, not moving as it "left" (fixed, `85cda084`) |
+| `clock` | `c2bbca98`, Moanara | PASS 14 of 14 | A last whole Dip in the default world: ended by arriving after 234.9 s of 245; the four beats on an ending the game made itself; a best moment ("High water on pod run", 40 s) with its picture taken; ended at the float, the player and camera 14 degrees off; the eye 1.18 m under |
+| `cur-outing`, `events=crossing:rowboat,narrows` (a hand-over by body) | `c2bbca98`, original | PASS | **The rowboat boarded (both arms, 1.2 s), the crossing rowed (4.8 m a stroke, High water), stepped off, the narrows after it taken, and the ending by itself after 10:04.** Planned 11:50 with the way out and home. Never over its time (2026-12-09: 11:55 of 10:40). 85 % of its plan: this player boarded and came home quicker than the plan allows for |
+| `pod --pictures` | `2f338e4a`, original | PASS 8 of 8 | After both fixes: both alongside 3 m to either side, 2.4 and 3.6 m ahead of the player; let go, 5 m out growing to 22.8 and 22.5 m, each on its own side |
+| `pod` | `2f338e4a`, Moanara | PASS 8 of 8 | The same in the default world |
+| `cur-outing`, the same hand-over, with the director's clock read once a second | `2f338e4a`, original | PASS | Rowboat boarded, three events taken, none declined. **Ended by arriving after 650.8 s of a planned 710 (92 %), 3.8 s left on the clock.** The countdown over 640 looks: began at 709.3, never rose, never stood at nought, and fell beyond the time that passed once, by 55.4 s, 565 s in, when the way home was laid (the one jump the rule allows: the plan's way out and home were 55 s more than this player needed) |
