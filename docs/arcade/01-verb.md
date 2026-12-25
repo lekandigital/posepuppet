@@ -381,7 +381,24 @@ third to the whole turn (the nearest), not on to the next.
 `play.mjs --capture` on the box does not give Astra's surface the lab's frame mirror (04,
 `DECISIONS.md` 2026-12-25 11:31, item 10). No picture is cited from it. The script is corrected
 (`800e83b5`: the turns at the entry, the mirror given to Astra's surface, a note at the top of each
-leap) and is played again, captured, as the first of `verb-7818205f-pack-01`: *(waiting for a play slot when this was written, 2026-12-25 15:47 EST: its record, when it exists, is `01-verb/.local/box/verb-7818205f-pack-01/verb-air/`, and `COORDINATION/STATUS/01-verb.md` says what it showed)*
+leap) and is played again, captured, as the first of `verb-7818205f-pack-01`: **PASS.** Six top-tier leaps (4.29 to 5.10 m), all clean; the two leaned ones **1 turn each at the
+entry (0 at the top)**, scored 5.18 and 5.21 for 4.71 and 4.73 m, the four others no turn; swell
+bonus 0, 0, 3.04, 0, 0, 0 %; the cut made for six of six; 57 to 62 airborne frames each, all with
+the dolphin on the screen and the lens above the water; the view back 0.73 to 0.80 s after each
+entry. The lab's own timings in that run: a squat to the dive's cue 87 ms (median of six), a stand
+to the burst's cue 126 ms, a stand to the dolphin in the air 0.98 s; and one warning sign of the
+lab's: a squat to the dolphin 0.25 m deeper, 641 ms at the median against its limit of 600 (a
+captured run, at eleven pictures a second).
+
+**Looked at** (`verb-7818205f-pack-01/verb-air/contact.jpg`, and two sheets of sixteen frames cut on
+the box from its film, `sheet-01-leap-2-spun.jpg` and `sheet-01-leap-4-spun.jpg`): with the mirror
+given to Astra's surface the bay is in the picture. Each leap is seen from the waterline, into a
+low sun: the burst of white water, the dolphin whole in the air against the headland, level at the
+top, nose down, "4.7 m · clean", a white splash where it goes in. In the spun leaps its outline
+changes from frame to frame on the way up (edge on, then a broad dark shape, then level): it is
+rolling; **the turn is not easy to read in frames this small and against the sun, and a person
+should watch the film** (it stays on the box: `~/tidewater-store/work/09-lab-r2/runs/verb-7818205f-pack-01/verb-air/video.mp4`).
+Astra's own arc is labelled "Swell · 5.00 m" beside the game's "4.7 m" (07's, as above).
 
 **Held in Node, as on 2026-12-09, and passing in the trial of candidate A in both worlds:**
 `test/arcade/verb/sim.ts` (a spin that finishes its turn), `core.ts` (the swell bonus and the
