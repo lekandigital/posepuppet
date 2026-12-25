@@ -29,6 +29,17 @@
 //   escort   the humpback's escort asked for by name: how near a keyboard swimmer stays to her
 //            at an ordinary pace, and whether they had to circle to do it
 //
+// And two parts that are PICTURES, for a person to look at. They are not the default interface: the
+// interface is switched off by address (?uiOff) and the hour is set by 08's ?bayMood, so that the
+// bay can be seen; on the box the picture is the engine's finished frame, read back by the lab's
+// mirror. They judge only what is read from the game:
+//
+//   view     each finishing place another owner authored, in this world: the dolphin put on the last
+//            straight of the way to it (08's ?bayStart, thirty-four metres back along the place's
+//            own heading) at an hour the place suits, swum in by the keyboard; where the game's own
+//            chase camera then looks against the place's view; two stills of each
+//   podlook  the pod called alongside by a real second tier and let go, in daylight: stills
+//
 // The result is `<folder>/result.json` (never written over): `ok` and a `verdict` only when every
 // check could be judged; a check that could not be made leaves it `inconclusive`, never a pass.
 // Exit: 0 pass · 1 fail · 4 inconclusive · 5 not the meant build · 6 the script broke.
@@ -42,7 +53,7 @@ import { launch } from '../lib/browser.mjs';
 import { mirrorWanted, installMirror, mirrorFresh } from '../lib/mirror.mjs';
 import { verifyServed, servedLine } from '../lib/served.mjs';
 
-const PARTS = ['plan', 'welcome', 'clock', 'adrift', 'pod', 'escort'];
+const PARTS = ['plan', 'welcome', 'clock', 'adrift', 'pod', 'escort', 'view', 'podlook'];
 const pos = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const opt = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
 const [part, dir, url] = pos;
@@ -52,7 +63,9 @@ mkdirSync(resolve(dir, 'stills'), { recursive: true });
 const FLAGS = opt('flags', '');
 const where = process.env.PLAYTEST_WHERE || (process.platform === 'darwin' ? 'mac' : hostname());
 const MIRROR = mirrorWanted();
-const MIN = { plan: 12, welcome: 5, clock: 8, adrift: 3, pod: 3, escort: 3 };
+/** a picture part: the interface is off by address, and the bay alone is read */
+const PLAIN = part === 'view' || part === 'podlook';
+const MIN = { plan: 12, welcome: 5, clock: 8, adrift: 3, pod: 3, escort: 3, view: 3, podlook: 2 };
 
 // ---------------------------------------------------------------- the record
 const checks = [], pageErrors = [], consoleLines = [];
@@ -158,11 +171,13 @@ const brief = (o) => JSON.stringify(o).slice(0, 420);
 /** Swim by the keyboard: Space held to swim, A or D held to turn toward `aimOf(s)`. Looks ten times a
  *  second; calls each(s, t) once a second. Ends when `done(s)` or after `maxS`. Real keys throughout. */
 async function swim(page, { maxS, done, each, aimOf, steer = true }) {
-  const t0 = Date.now(); let s = await st(page), lastEach = -1, down = null, sign = 0, probe = null, turned = 0, lastYaw = s.yaw;
+  // (the picture parts have no interface to read: they read the bay alone)
+  const read = PLAIN ? look : st;
+  const t0 = Date.now(); let s = await read(page), lastEach = -1, down = null, sign = 0, probe = null, turned = 0, lastYaw = s.yaw;
   await page.keyboard.down('Space');
   try {
     while ((Date.now() - t0) / 1000 < maxS) {
-      s = await st(page);
+      s = await read(page);
       const t = (Date.now() - t0) / 1000;
       turned += Math.abs(wrap(s.yaw - lastYaw)); lastYaw = s.yaw;
       if (Math.floor(t) !== lastEach) { lastEach = Math.floor(t); if (each) await each(s, t, turned); }
@@ -440,6 +455,106 @@ async function partEscort(context) {
   note('the event\'s own number', brief(evEnd.filter((e) => e.d.event === 'escort').map((e) => e.d)));
 }
 
+// ---------------------------------------------------------------- pictures: the bay with the interface off
+async function bootPlain(context, query) {
+  const page = await context.newPage();
+  page.on('pageerror', (e) => pageErrors.push(String(e).slice(0, 300)));
+  page.on('console', (m) => { const t = m.text(); if (/arcade director|water-query|finishing places/.test(t)) consoleLines.push(`${m.type()}: ${t.slice(0, 260)}`); });
+  const q = ['noAudio', 'noCamera', 'noSave', 'uiOff', query, FLAGS].filter(Boolean).join('&');
+  const address = `${url.replace(/\/$/, '')}/?${q}`;
+  await page.goto(address, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.waitForFunction('!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui && window.__ARCADE)', null, { timeout: 15 * 60 * 1000, polling: 500 });
+  // the engine's own start screen, when it is really on the screen
+  await page.waitForFunction(() => { const x = document.querySelector('.tw-start'); return !!x && !x.hidden && x.classList.contains('is-on'); }, null, { timeout: 20000 }).catch(() => {});
+  if (await page.locator('.tw-start').first().isVisible().catch(() => false)) await page.locator('.tw-start').click({ timeout: 8000 }).catch(() => {});
+  else await page.evaluate(() => { const x = document.querySelector('.tw-start'); if (x) x.click(); }).catch(() => {});
+  await page.waitForTimeout(2500);
+  if (MIRROR && !mirrored) { /* (installed per page below) */ }
+  if (MIRROR) { result.mirror = await page.evaluate(installMirror, { fps: 8 }).catch((e) => ({ error: String(e.message || e) })); mirrored = true; await page.waitForTimeout(1200); }
+  await page.evaluate(() => { window.__CUR_BUS = []; try { window.__ARCADE.kernel.bus.onAny((e) => { if (window.__CUR_BUS.length < 4000 && /^(surge:|world:appearance|outing:|deep:touch)/.test(e.type)) window.__CUR_BUS.push({ type: e.type, ms: Math.round(e.ms), d: e.data }); }); } catch (e) { /* no bus */ } }).catch(() => {});
+  result.address = result.address ?? address;
+  return page;
+}
+/** what a picture part reads: where the dolphin and the camera are, the hour, the finishes, the pod */
+const look = (page) => page.evaluate(() => {
+  const A = window.__ARCADE, S = A.state(['current', 'outing', 'bay', 'bayLife', 'verb', 'mode']);
+  const d = window.__TIDEWATER_DOLPHIN.state();
+  const cam = (() => { try { const c = window.__app.camera, e = c.matrixWorldInverse.elements; return { x: +c.position.x.toFixed(1), y: +c.position.y.toFixed(1), z: +c.position.z.toFixed(1), yaw: +Math.atan2(-e[2], -e[10]).toFixed(3) }; } catch (e) { return null; } })();
+  const out = S.outing || {}, cur = S.current || {};
+  return { x: +d.x.toFixed(1), z: +d.z.toFixed(1), y: +d.y.toFixed(2), yaw: +d.yaw.toFixed(3), speed: +(d.speed ?? 0).toFixed(2), cam, hour: out.hour ?? null, mood: S.bay ? S.bay.mood ?? null : null, night: S.bay ? S.bay.night ?? null : null,
+    finishes: out.finishes ?? null, rejected: out.rejected ?? null, moved: out.moved ?? null, world: out.world ?? null,
+    pod: cur.pod ?? null, verb: S.verb ? { tier: S.verb.tier ?? null } : null, bayPod: S.bayLife ? S.bayLife.pod ?? null : null, luma: cur.luma ?? null,
+    // (for steering by the same loop as the default-interface parts)
+    page: 'Play', card: 'none', cur: { aim: cur.aim ?? null } };
+});
+/** the mood of 08's whose hour a finishing place suits */
+const moodFor = (hours) => { const fits = (h) => hours.some(([lo, hi]) => h >= lo && h <= hi); return fits(12.6) ? 'noon' : fits(17.4) ? 'evening' : fits(21.6) ? 'moonlit' : fits(12.2) ? 'overcast' : 'noon'; };
+
+async function partView(context) {
+  const first = await bootPlain(context, '');
+  let s = await look(first);
+  const authored = (s.finishes || []).filter((f) => f.authored);
+  judge('this world has finishing places authored on other owners\' places, validated by the director', authored.length >= 1, `world ${s.world}; in the bay: ${(s.finishes || []).map((f) => `${f.id}${f.authored ? '*' : ''}`).join(', ')}; refused: ${brief(s.rejected)}; moved: ${brief(s.moved)}`);
+  await first.close().catch(() => {});
+  const rows = [];
+  for (const f of authored) {
+    const mood = moodFor(f.hours), deg = +((f.face * 180) / Math.PI).toFixed(1);
+    const bx = +(f.x - Math.sin(f.face) * 34).toFixed(1), bz = +(f.z - Math.cos(f.face) * 34).toFixed(1);
+    const page = await bootPlain(context, `bayMood=${mood}&bayStart=${bx},${bz},${deg}`);
+    s = await look(page);
+    const startOff = Math.round(Math.abs(wrap(s.yaw - f.face)) * 57.3), startAt = +Math.hypot(s.x - bx, s.z - bz).toFixed(1);
+    let near = null, nearest = Infinity;
+    const R = await swim(page, {
+      maxS: 30, aimOf: () => ({ x: f.x, z: f.z }),
+      done: (x) => Math.hypot(x.x - f.x, x.z - f.z) < 3.5,
+      each: async (x) => { const d = Math.hypot(x.x - f.x, x.z - f.z); if (d < nearest) nearest = d; if (near === null && d < 20) { near = { d: +d.toFixed(1), yawOff: Math.round(Math.abs(wrap(x.yaw - f.face)) * 57.3), camOff: x.cam ? Math.round(Math.abs(wrap(x.cam.yaw - f.face)) * 57.3) : null }; await still(page, `view-${f.id.replace(/[^a-z0-9]+/gi, '-')}-approach`); } },
+    });
+    // (the read functions differ: swim() uses st(); here the page has no interface, so it is given look() through a shim)
+    s = await look(page);
+    const d = +Math.hypot(s.x - f.x, s.z - f.z).toFixed(1);
+    const row = { id: f.id, at: [f.x, f.z], face: f.face, hours: f.hours, mood, hour: s.hour, startedFromM: startAt, startOffDeg: startOff, arrivedWithinM: d, nearestM: +Math.min(nearest, d).toFixed(1), yawOffDeg: Math.round(Math.abs(wrap(s.yaw - f.face)) * 57.3), camOffDeg: s.cam ? Math.round(Math.abs(wrap(s.cam.yaw - f.face)) * 57.3) : null, cam: s.cam, near, seconds: +R.seconds.toFixed(1) };
+    rows.push(row);
+    await still(page, `view-${f.id.replace(/[^a-z0-9]+/gi, '-')}-arrived`);
+    await page.close().catch(() => {});
+  }
+  result.samples = rows;
+  judge('each of them can be come to along its own heading: the dolphin, put thirty-four metres back on that heading, swims in to within eight metres of the place', rows.every((r) => r.arrivedWithinM <= 8 || r.nearestM <= 8), brief(rows.map((r) => ({ id: r.id, started: r.startedFromM, arrived: r.arrivedWithinM, nearest: r.nearestM }))));
+  judge('arriving so, the game\'s own chase camera looks along the place\'s view (within 25 degrees) at an hour the place suits', rows.every((r) => r.camOffDeg !== null && r.camOffDeg <= 25 && r.hours.some(([lo, hi]) => r.hour >= lo && r.hour <= hi)), brief(rows.map((r) => ({ id: r.id, mood: r.mood, hour: r.hour, camOffDeg: r.camOffDeg, yawOffDeg: r.yawOffDeg }))));
+  judge('a picture of each was taken on the approach and on arriving (for a person: whether the view is worth arriving at is theirs)', result.stills.length >= rows.length * 1, `${result.stills.length} stills: ${result.stills.join(', ')}`);
+  note('what this part is not', 'the director choosing these places at their hours and leading to them is tested in Node (finishes.ts) and read in the default game by the clock part; here the dolphin is PUT on the last straight (08\'s ?bayStart), with the interface off (?uiOff) and the hour set (?bayMood)');
+}
+
+async function partPodLook(context) {
+  const page = await bootPlain(context, 'bayMood=noon');
+  let s = await look(page);
+  judge('the pod is offered to the bay and is not out', !!s.pod && s.pod.out === 0, `${brief(s.pod)}; verb ${brief(s.verb)}; hour ${s.hour}`);
+  const t0 = Date.now(); let reached = null, joined = null;
+  while ((Date.now() - t0) / 1000 < 90) {
+    await page.keyboard.press('Space'); await page.waitForTimeout(430);
+    s = await look(page);
+    const t = (Date.now() - t0) / 1000;
+    if (reached === null && s.verb && s.verb.tier >= 2) reached = t;
+    if (reached !== null && s.pod && s.pod.out === 2 && joined === null) { joined = t; }
+    if (joined !== null && t - joined > 3.5) break;     // (a few seconds for them to come up into the picture)
+    if (reached !== null && joined === null && t - reached > 12) break;
+  }
+  if (reached === null) { cannot('a real second tier was earned', `the verb says ${brief(s.verb)} after ninety seconds of strokes`); return; }
+  judge('a real second tier was earned and both companions were called alongside', joined !== null, `tier two after ${reached.toFixed(0)} s; joined ${joined === null ? 'never' : `${(joined - reached).toFixed(1)} s later`}; ${brief(s.pod)}`);
+  if (joined === null) return;
+  await still(page, 'pod-alongside-daylight');
+  await page.keyboard.press('Space'); await page.waitForTimeout(430); await page.keyboard.press('Space'); await page.waitForTimeout(430);
+  await still(page, 'pod-alongside-daylight-2');
+  const t1 = Date.now(); let leaving = null, n = 0;
+  while ((Date.now() - t1) / 1000 < 30) {
+    await page.waitForTimeout(450); s = await look(page);
+    if (leaving === null && s.pod && s.pod.leaving > 0) leaving = (Date.now() - t1) / 1000;
+    if (leaving !== null && n < 3) { n++; await still(page, `pod-leaving-${n}`); await page.waitForTimeout(900); }
+    if (leaving !== null && s.pod && s.pod.out === 0) break;
+  }
+  judge('when the surge fell they were let go and swam away', leaving !== null && s.pod && s.pod.out === 0, `leaving from ${leaving} s after the strokes stopped; ${brief(s.pod)}`);
+  judge('pictures were taken of them alongside and leaving (for a person)', result.stills.length >= 3, result.stills.join(', '));
+}
+
 // ---------------------------------------------------------------- run
 let code = 6;
 try {
@@ -452,7 +567,7 @@ try {
   const { browser, context } = await launch({ viewport: { width: 1440, height: 900 }, headless: true, label: `cur-frame ${part}` });
   try {
     try {
-      const run = { plan: partPlan, welcome: partWelcome, clock: (c) => partClock(c, { steer: true }), adrift: (c) => partClock(c, { steer: false }), pod: partPod, escort: partEscort }[part];
+      const run = { plan: partPlan, welcome: partWelcome, clock: (c) => partClock(c, { steer: true }), adrift: (c) => partClock(c, { steer: false }), pod: partPod, escort: partEscort, view: partView, podlook: partPodLook }[part];
       await run(context);
     } catch (e) {
       for (const p of context.pages()) { if (await p.locator('.ba-astra iframe').count().catch(() => 0)) { result.controlsWhenStopped = await controls(p); await still(p, 'stopped'); break; } }
