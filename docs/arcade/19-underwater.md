@@ -2074,8 +2074,11 @@ front sphere's tip is where the model's beak is (1.20 m): the beak stops 0.05 m 
 sphere is 0.40 m wide where the melon is 0.28: the head keeps 0.17 m of water. On the slant the beak's tip is
 0.45 - 0.40 cos θ from the face when the shoulder stops it: 0.10 m at 30 degrees off the face's normal, 0.17 at 45,
 0.25 at 60, 0.35 at 75. That is what cured the carved head (the nose no longer goes where the chest cannot); nothing
-is refined. **Not inspected in a picture today**: the profile stills (a free camera abeam of a dolphin set against the
-wall) need play slots the box did not give (12.6).
+is refined. **Not inspected in a picture yet.** The free camera HOLDS the dolphin (`DolphinApp`: with it out the
+dolphin only animates), so a moving dolphin cannot simply be watched from the side. `tools/playtest/policies/
+deep-profile.mjs` (new, `aaf8fc3d`) steps `?bench` frames, swims the survey's worst lines and the ruined wall by real
+keys, and puts the free camera out for each still only; it measures the beak's tip and the front sphere against the
+volumes at every frame. It is queued on the box behind the plays of 12.6 and had not run when this was written.
 
 ### 12.4 K056: the camera kept; the swing off
 
@@ -2200,7 +2203,11 @@ on purpose: no frame in stone; and its checks as extended today FAIL in both wor
 
 ### 12.7 What this does not settle
 
-- **Nothing of today's change has been seen by a person**, and until the plays of 12.6 are in, not in a page.
+- **Nothing of today's change has been seen by a person.** In the page: 12.6, a script's play.
+- **A body's tour in the page on this candidate is not shown** until queue 4's plays are in: the three of queue 3
+  were under the interface's pause (12.6). The offline suite passes for the standing and the waist-up body.
+- **No film of the day shows the bay** (12.6): nothing of 12.6 is a picture anybody could judge.
+- **The sea trial's arms and the interface's pause** (12.6) are not 19's and are as they were.
 - **A cold start's stack:** until its volume is built nothing of the stack is solid above 2.5 m under (08's choice,
   9.8), so a leap in the first seconds of a page that began beside it would not be refused. It is built first when
   the swimmer is near (whole before the dolphin was within 10 m in every race).
@@ -2221,3 +2228,4 @@ on purpose: no frame in stone; and its checks as extended today FAIL in both wor
     npx tsx test/arcade/underwater/_stackleap.ts 14 270 S              # the leap made on purpose: <metres> <bearing> <S|none>
     npx tsx test/arcade/underwater/_lowpass.ts full --profile          # the bed's lifts in low passes
     node tools/playtest/play.mjs tidewater --policy=deep-cold-arch-start --inject --persona=keyboard    # in the page; also -slab-start, -stack-start, -arch, -slab, -stack, …-start-slow
+    node tools/playtest/policies/deep-profile.mjs --out=<new folder>   # the profile pictures (one browser, one play slot; on the box through COORDINATION/box-trial.sh play)
