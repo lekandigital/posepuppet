@@ -208,7 +208,16 @@ async function runPlan() {
       await page.waitForTimeout(800); s = await read(page);
       await shot(page, `${id}-taken`);
       ok(`[${id}] Enter: the player is the ${id}, at rest where it lives`, s.mode === 'arcade' && s.bird && s.bird.species === id && ['stand', 'perched'].includes(s.bird.mode), { craft: s.craft && s.craft.id, mode: s.bird && s.bird.mode, on: s.bird && s.bird.on });
-      notes[`swim:${id}`] = { offersSeen: offers, won: offered, became: s.craft && s.craft.id, steerSign: d.steer, way: { columns: ['t', 'x', 'z', 'depth', 'metresOff', 'headingError', 'speed', 'offered'], rows: way } };
+      // what the default interface then shows a player who came to the animal by swimming (Astra, where it is up): whose
+      // bar it is, and which actions it offers. Written down and, under 07's follow-up (^X), held: the animal, "Lift off".
+      const glass = await page.evaluate(() => { const G = window.__GLASS; if (!G || !G.astra || !G.providers) return null; try { return { who: G.providers.who().id }; } catch (e) { return { who: null, error: String(e) }; } });
+      if (glass) {
+        const fr = page.frameLocator('.ba-astra iframe');
+        glass.buttons = (await fr.getByRole('button').allInnerTexts().catch(() => [])).map((x) => x.trim().split('\n')[0]).filter(Boolean);
+        glass.line = s.prompt && s.prompt.text ? s.prompt.text : null;
+        ok(`[${id}] and the default interface is then the ${id}'s: it is who Astra says the player is, and Astra offers "Lift off" (not the dolphin's "Kick" and "Dive")`, glass.who === id && glass.buttons.some((n) => /^Lift off$/.test(n)) && !glass.buttons.some((n) => /^(Kick|Dive)$/.test(n)), glass);
+      }
+      notes[`swim:${id}`] = { underAstra: glass, offersSeen: offers, won: offered, became: s.craft && s.craft.id, steerSign: d.steer, way: { columns: ['t', 'x', 'z', 'depth', 'metresOff', 'headingError', 'speed', 'offered'], rows: way } };
       events.length = 0;
       await page.close();
     }
