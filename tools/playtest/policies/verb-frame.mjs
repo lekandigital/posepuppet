@@ -400,7 +400,7 @@ async function partOuting(context) {
   }
   const t0Epoch = Date.now();
   let cap = null;
-  try { cap = await startCapture({ context, page, outDir: resolve(dir), width: 1440, height: 900, t0Epoch, maxSeconds: 600 }); } catch (e) { note('the recording', `could not be started: ${String(e.message || e).slice(0, 200)}`); }
+  try { cap = await startCapture({ context, page, outDir: resolve(dir), width: 1440, height: 900, t0Epoch, maxSeconds: 840 }); } catch (e) { note('the recording', `could not be started: ${String(e.message || e).slice(0, 200)}`); }
   await page.waitForTimeout(1500);
   const L = await launchOuting(page);
   const launchedAt = (Date.now() - t0Epoch) / 1000;
