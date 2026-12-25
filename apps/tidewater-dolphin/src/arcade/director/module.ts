@@ -20,7 +20,7 @@ import { stage } from './stage';
 import { LAST_READABLE_HOUR, monthKey, lastMonthKey } from '../progress/calendar';
 import { Bay, RouteLayer, anchorsFor, dist, pointAlong, stoneKeepOuts, worldOf, type AnchorDef, type Pt, type Water } from './bay';
 import { compose, timeline, type EventChoice, type Length, type OutingPlan } from './compose';
-import { Outing } from './Outing';
+import { Outing, type EndedBy } from './Outing';
 import { Luma } from './Luma';
 import { Pod } from './pod';
 import { whaleAheadOf, whalePose, type WhaleLike, type WhalePose } from './whale';
@@ -184,7 +184,7 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   let outing: Outing | null = null;
   let plan: OutingPlan | null = null;
   let nth = Math.max(0, Math.floor(k.flags.number('nth', mine.data.day === k.clock.dayKey() ? mine.data.nth : 0)));
-  let pendingEnd: boolean | null = null;
+  let pendingEnd: { finished: boolean; by: EndedBy } | null = null;
   let resultUntil = -1;
   let recorder: GhostRecorder | null = null;
   let cueText = '', cueUntil = -1;
@@ -195,8 +195,10 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   /** the sea as the world last said it was (08 publishes world:weather); null until it does */
   let worldSwell: number | null = null;
   k.bus.on('world:weather', (d) => { worldSwell = Number.isFinite(d.swell) ? d.swell : null; });
-  /** outings composed on this visit (the welcome back is the first of them only) */
-  let composed = 0;
+  /** outings that have ended on this visit (?welcome, for looking, is the first of them only) */
+  let endedN = 0;
+  /** the day and number of the outing `current:day` was last said for (it is said once per outing, not again when one is composed anew for another length) */
+  let daySaid = '';
 
   const eventPar = (ev: OutingEvent, seconds: number, pace: number): number | null => {
     const rec = arcade.progress.data.par[`event:${ev.id}`];
@@ -206,18 +208,20 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   /** the par shown is the player's own (three results or more), not the figure an event starts from */
   const ownPar = (ev: OutingEvent): boolean => isOwnPar(arcade.progress.data.par[`event:${ev.id}`]);
 
-  /** the very first current (a run that saves nothing is never "first" unless ?first asks: whole outings have to be testable) */
-  const isFirst = (): boolean => nth === 0 && (k.flags.has('first') || (book.first && !k.flags.has('noSave')));
-
-  /** five or more days away: the first current of this visit is the welcome back */
-  const isWelcome = (): boolean => composed === 0 && (book.welcomeBack || k.flags.has('welcome'));
+  // The plan Start would begin (the length, the mood, whether it is the first current or a welcome
+  // back, and whether the player chose it) is the book's ONE rule: core/book.ts planNow(). Today
+  // reads the same rule, so what is shown and what is composed cannot differ.
+  book.outingNo = () => ({ nth, composed: endedN });
+  book.runningNow = () => (outing && plan && outing.started && !outing.over ? { length: plan.length, mood: plan.mood, totalSec: plan.totalSec, elapsedSec: Math.round(outing.t), remainingSec: Math.round(outing.remaining), state: api.clock().state } : null);
+  book.offeredNow = () => (outing && plan && outing.phase === 'offered' ? { length: plan.length, mood: plan.mood, totalSec: plan.totalSec } : null);
 
   /** the events that could be offered now: registered, their body at the float, their chapter open */
   const usable = (length: Length, rnd: () => number): EventChoice[] => {
     const only = (k.flags.get('events') ?? '').split(',').filter(Boolean);
     const fleet = new Set(arcade.fleet.crafts.map((c) => c.id));
     // another body in an outing now and then, never in a dip
-    const gentle = isFirst() || isWelcome();
+    const pn = book.planNow();
+    const gentle = pn.first || pn.welcomeBack;
     // (a card may ask for a calm sea: offered only while the world says it is, and on such a day a boat comes in more often)
     const cards = k.registry.events.list() as OutingEvent[];
     const calmDay = worldSwell !== null && worldSwell <= CALM_SWELL && cards.some((c) => c.conditions === 'calm' && fleet.has(c.body));
@@ -238,18 +242,21 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     return out;
   };
 
-  const newOuting = (): void => {
-    const today = book.today();
-    const length = today.suggested.length, mood = today.suggested.mood;
+  /** Compose the current that is on offer. `anew`: the one already on offer is composed again for a
+   *  plan that has changed (another length or mood chosen before setting off): the same outing of the
+   *  day, so the day is not said again. */
+  const newOuting = (anew = false): void => {
+    const pn = book.planNow();
+    const length = pn.length, mood = pn.mood;
     const rnd = mulberry32((k.clock.seed() ^ (nth * 0x9e3779b1)) >>> 0);
     const events = usable(length, rnd);
-    const gentle = isFirst() || isWelcome();
+    const gentle = pn.first || pn.welcomeBack;
     const monthlyOk = !gentle && book.monthlyDue() && length !== 'dip' && events.some((e) => e.id === 'lighthouse-run');
     const recent = arcade.progress.data.outings.slice(-2).flatMap((o) => o.events.map((e) => e.id));
     plan = compose({
       date: k.clock.dayKey(), nth, length, mood, events, ratings: book.ratings(), recent,
       newPlayer: book.newPlayer(), allOut: k.flags.has('allout') || !!arcade.progress.data.settings.allOut,
-      welcomeBack: isWelcome(), first: isFirst(),
+      welcomeBack: pn.welcomeBack, first: pn.first, explicit: pn.explicit,
       monthly: monthlyOk ? 'lighthouse-run' : null, features: book.sources().features,
     });
     const p = now();
@@ -322,19 +329,26 @@ function startDirector(k: Kernel, arcade: Arcade): void {
         return m;
       },
       emit,
-      ended(finished) { pendingEnd = finished; },
+      ended(finished, by) { pendingEnd = { finished, by: by ?? 'arrived' }; },
       cardSaid(type, id) { const key = `${type}|${id}`; const had = said.has(key); said.delete(key); return had; },
     }, pace);
     outing.facing = p.yaw;
     outing.offer(p);
-    composed++;
-    postcard.reset();
+    if (!anew) postcard.reset();
     mine.data.day = k.clock.dayKey();
     mine.data.nth = nth;
     const c = book.conditions();
-    emit('current:day', { date: c.date, hour: c.hour, sky: c.sky, swell: c.swell, moonlit: c.moonlit, whale: c.whale, words: c.words });
+    if (daySaid !== `${c.date}#${nth}`) { daySaid = `${c.date}#${nth}`; emit('current:day', { date: c.date, hour: c.hour, sky: c.sky, swell: c.swell, moonlit: c.moonlit, whale: c.whale, words: c.words }); }
     say(plan.welcomeBack ? CUES.welcome : CUES.offered, 12);
-    arcade.log('outing', `${plan.length} ${plan.mood} ${plan.segments.filter((s) => s.kind === 'event').map((s) => s.event!.id).join(',')}`);
+    arcade.log('outing', `${anew ? 'composed anew: ' : ''}${plan.length} ${plan.mood}${pn.explicit.length ? ' (chosen)' : pn.first ? ' (first)' : pn.welcomeBack ? ' (welcome back)' : ''} ${plan.segments.filter((s) => s.kind === 'event').map((s) => s.event!.id).join(',')}`);
+  };
+  // The plan changed (a length or a mood was chosen): a current that is still only on offer is
+  // composed again for it, at once. One that has begun keeps the plan it began with: the choice is
+  // for the NEXT outing (book.today().running says what is in hand, .plan what comes next).
+  book.onPlan = () => {
+    if (!outing || !plan || outing.phase !== 'offered' || !standInsDone) return;
+    const pn = book.planNow();
+    if (pn.length !== plan.length || pn.mood !== plan.mood || pn.explicit.length !== plan.explicit.length || pn.explicit.mood !== plan.explicit.mood) newOuting(true);
   };
 
   const say = (text: string, hold = 7): void => {
@@ -374,9 +388,10 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     return { x: r1(c.position.x), y: r1(c.position.y), z: r1(c.position.z), yaw: r2(Math.atan2(fx, fz)), pitch: r2(Math.asin(Math.max(-1, Math.min(1, fy)))) };
   };
 
-  const endOuting = (finished: boolean): void => {
+  const endOuting = (finished: boolean, by: EndedBy = 'arrived'): void => {
     const o = outing, pl = plan;
     if (!o || !pl) return;
+    endedN++;
     const finish = o.legs[o.legs.length - 1] ? bay.byId(o.legs[o.legs.length - 1]!.to) : null;
     // ---- the ending as it actually was: the place chosen, how the player came to it, and what the camera showed
     {
@@ -409,7 +424,8 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     if (moment) emit('postcard:taken', { what: moment.what, number: moment.number, unit: moment.unit });
     outing = null;
     showEnding(k, arcade, book, {
-      outing: { length: pl.length, mood: pl.mood, finished, declined: o.declined, finishPlace: finish ? finish.id : undefined },
+      // (what the outing was: the length and mood it was composed with, how it ended, its planned time and the time it really ran)
+      outing: { length: pl.length, mood: pl.mood, finished, declined: o.declined, finishPlace: finish ? finish.id : undefined, by, plannedSec: pl.totalSec, ranSec: Math.round(o.ran), chosen: pl.explicit.length, first: pl.first, welcomeBack: pl.welcomeBack },
       moment, plan: timeline(pl), actual: o.actual,
       onChoice(id) {
         arcade.progress.save();
@@ -418,7 +434,9 @@ function startDirector(k: Kernel, arcade: Arcade): void {
       },
     });
     // the plan and what happened stay readable after the ending (the harness reads them)
-    lastOuting = { plan: timeline(pl), actual: o.actual, results: o.results, finished, declined: o.declined, waitMax: o.waitMax, waitAll: o.waitAll, finish: finish ? finish.id : null, view: endView, notes: [...pl.notes, ...o.layer.notes], length: pl.length, mood: pl.mood, date: pl.date, nth: pl.nth };
+    lastOuting = { plan: timeline(pl), actual: o.actual, results: o.results, finished, declined: o.declined,
+      // the clock: how it ended, what was left on it then, the plan's time against the time it really ran, and how the stretches were laid to keep it
+      by, clockLeft: o.endedWith, plannedSec: pl.totalSec, ranSec: Math.round(o.ran * 10) / 10, stretched: o.stretched, borrowed: Math.round(o.borrowed), overran: Math.round(o.overran), homeTrim: o.homeTrim, explicit: pl.explicit, first: pl.first, welcomeBack: pl.welcomeBack, waitMax: o.waitMax, waitAll: o.waitAll, finish: finish ? finish.id : null, view: endView, notes: [...pl.notes, ...o.layer.notes], length: pl.length, mood: pl.mood, date: pl.date, nth: pl.nth };
   };
   let lastOuting: Record<string, unknown> | null = null;
   /** the last ending's place and view: what was chosen, and what the camera actually showed (for the record and the harness) */
@@ -553,7 +571,7 @@ function startDirector(k: Kernel, arcade: Arcade): void {
       // End, on the keyboard, is Finish (the button on the bar is the same thing)
       if (app.input && app.input.hit('End')) arcade.finish();
       // ---- the ending (after this frame is drawn, so that the arrival is the still when nothing beat it)
-      if (pendingEnd !== null) { const fin = pendingEnd; pendingEnd = null; endOuting(fin); }
+      if (pendingEnd !== null) { const fin = pendingEnd; pendingEnd = null; endOuting(fin.finished, fin.by); }
       // ---- both arms up closes the ending
       if (k.hud.card.open === 'ending') {
         if (cardSince < 0) { cardSince = performance.now(); armsT = 0; armsWereDown = false; }
@@ -668,8 +686,10 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     };
   });
   k.registry.state.add('outing', () => ({
-    plan: plan ? { date: plan.date, nth: plan.nth, length: plan.length, mood: plan.mood, totalSec: plan.totalSec, eased: plan.eased, welcomeBack: plan.welcomeBack, first: plan.first, offer: plan.offer, skill: plan.skill ? plan.skill.id : null, events: plan.segments.filter((s) => s.kind === 'event').map((s) => s.event!.id), notes: plan.notes, timeline: timeline(plan) } : null,
+    plan: plan ? { date: plan.date, nth: plan.nth, length: plan.length, mood: plan.mood, totalSec: plan.totalSec, eased: plan.eased, welcomeBack: plan.welcomeBack, first: plan.first, explicit: plan.explicit, offer: plan.offer, skill: plan.skill ? plan.skill.id : null, events: plan.segments.filter((s) => s.kind === 'event').map((s) => s.event!.id), notes: plan.notes, timeline: timeline(plan) } : null,
     actual: outing ? outing.actual : null,
+    // the rule Today and the director share (what Start would begin now, and why), and the clock
+    planNow: book.planNow(), clock: api.clock(),
     hour: app.settings ? app.settings.timeOfDay : null,
     conditions: book.conditions(),
     moment: postcard.best ? { what: postcard.best.what, number: postcard.best.number, unit: postcard.best.unit, kind: postcard.best.kind, image: !!postcard.best.image } : null,
@@ -685,10 +705,41 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     /** the still as a data URL (the ending card is given it too) */
     still: () => (postcard.best ? postcard.best.image : null),
     /** the next day's (or a later day's) current, as if the page had been opened then */
-    nextDay(days = 1) { k.clock.advance(days); book.arrive(); nth = 0; composed = 0; timeSet = false; newOuting(); return k.clock.dayKey(); },
-    again() { nth++; newOuting(); },
-    /** start today's current now, whatever body the player is in (07's Start; in a body that asks nothing it is then set aside until they are in the water). True if it began. */
-    begin(): boolean { if (!outing || outing.phase !== 'offered') return false; const q = now(); outing.begin({ x: q.x, z: q.z }); return true; },
+    nextDay(days = 1) { k.clock.advance(days); book.arrive(); nth = 0; endedN = 0; timeSet = false; newOuting(); return k.clock.dayKey(); },
+    /** Another current. With one RUNNING it does nothing and answers false: a plan changed while an
+     *  outing is in hand is for the next one, and an outing is never dropped without its ending. With
+     *  one still only on offer it is that same current, composed again for the plan the interface is
+     *  showing (07 calls this when the length or mood on Today differs from the one composed): what
+     *  the player was shown is what they get. Otherwise it is the day's next current. */
+    again(): boolean {
+      if (outing && outing.started && !outing.over) return false;
+      if (outing && outing.phase === 'offered') {
+        const st = arcade.progress.data.settings;
+        // (the interface shows the saved length and mood where there are any: those are what the player is looking at)
+        book.choose({ length: k.flags.get('length') ?? st.length, mood: k.flags.get('mood') ?? st.mood }, false);
+        book.onPlan?.();
+        return true;
+      }
+      nth++; newOuting();
+      return true;
+    },
+    /** Compose the current on offer for a length and a mood the player has chosen (07's Today). It is
+     *  kept as their setting, and it wins over the first current's and the welcome back's Dip. With
+     *  an outing running it is for the next one. Answers the plan Start would now begin. */
+    compose(c: { length?: string; mood?: string }) { book.choose(c); return book.planNow(); },
+    /** Start today's current now (07's Start). True if it began. In a body that asks nothing (a flying
+     *  animal) it does not begin: it stays on the water, on offer, until the player is in it, so a
+     *  player who only flies has no outing to their name (09's question of 2026-12-21). */
+    begin(): boolean { if (!outing || outing.phase !== 'offered') return false; const q = now(); if (q.free) return false; outing.begin({ x: q.x, z: q.z }); return true; },
+    /** THE CLOCK, for whoever shows it (07's countdown). `remainingSec` is the truth: the plan's time
+     *  less what has gone by; it never rises and is nought only when the outing is over.
+     *  state: none · offered (not begun) · running · waiting (it is standing still for the player) ·
+     *  held (a card holds the bay) · aside (a body that asks nothing) · ended. */
+    clock(): { state: 'none' | 'offered' | 'running' | 'waiting' | 'held' | 'aside' | 'ended'; totalSec: number; elapsedSec: number; remainingSec: number; ranSec: number; homeward: boolean; endedBy: EndedBy | null; length: string | null; mood: string | null } {
+      if (!outing || !plan) return { state: lastOuting ? 'ended' : 'none', totalSec: 0, elapsedSec: 0, remainingSec: 0, ranSec: 0, homeward: false, endedBy: (lastOuting?.by as EndedBy | undefined) ?? null, length: (lastOuting?.length as string | undefined) ?? null, mood: (lastOuting?.mood as string | undefined) ?? null };
+      const c = outing.clock();
+      return { ...c, state: c.state !== 'offered' && c.state !== 'ended' && k.hud.card.pauses ? 'held' : c.state, length: plan.length, mood: plan.mood };
+    },
     /** The pod, for 08's bay (world/bay/BayLife.js): two companions to station and release. An event
      *  of the current has first call on them: `station` answers false while one has that companion,
      *  and a `release` of one the bay no longer has does nothing (pod.ts). */

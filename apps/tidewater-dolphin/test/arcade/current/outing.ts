@@ -160,7 +160,7 @@ function handPlan(events: OutingEvent[], seconds = 20, peak = 0): OutingPlan {
     segments.push({ kind: i === events.length - 1 ? 'glide' : 'rest', seconds: 25, effort: 'easy' });
   });
   if (!events.length) segments.push({ kind: 'glide', seconds: 25, effort: 'easy' });
-  return { date: '2027-05-05', nth: 0, seed: 12345, length: 'dip', mood: 'steady', segments, peakIndex, totalSec: segments.reduce((s, x) => s + x.seconds, 0), eased: 0, welcomeBack: false, first: false, offer: null, skill: null, notes: [] };
+  return { date: '2027-05-05', nth: 0, seed: 12345, length: 'dip', mood: 'steady', segments, peakIndex, totalSec: segments.reduce((s, x) => s + x.seconds, 0), eased: 0, welcomeBack: false, first: false, explicit: { length: false, mood: false }, offer: null, skill: null, notes: [] };
 }
 const cardsOf = (list: OutingEvent[]): Record<string, OutingEvent> => Object.fromEntries(list.map((c) => [c.id, c]));
 
@@ -210,7 +210,7 @@ const cardsOf = (list: OutingEvent[]): Record<string, OutingEvent> => Object.fro
   ok('the end of an event carries its number and a mark of at least low water', ends.every((e) => typeof e.data.number === 'number' && (e.data.mark as number) >= 1 && typeof e.data.unit === 'string'), ends.map((e) => e.data));
   const again = run(simOf('2027-03-21', 'swim'), 4.2);
   ok('the same day played the same way is the same outing, to the tenth of a second', JSON.stringify(again.outing.actual) === JSON.stringify(sim.outing.actual));
-  ok('what happened is kept as rows that follow one another in time', sim.outing.actual.every((r, i, a) => i === 0 || r.at >= a[i - 1].at) && Math.abs(sim.outing.actual.reduce((s, r) => s + r.seconds, 0) - sim.outing.t) < 1.5, { rows: sim.outing.actual.length, sum: Math.round(sim.outing.actual.reduce((s, r) => s + r.seconds, 0)), t: Math.round(sim.outing.t) });
+  ok('what happened is kept as rows that follow one another in time', sim.outing.actual.every((r, i, a) => i === 0 || r.at >= a[i - 1].at) && Math.abs(sim.outing.actual.reduce((s, r) => s + r.seconds, 0) - sim.outing.ran) < 1.5, { rows: sim.outing.actual.length, sum: Math.round(sim.outing.actual.reduce((s, r) => s + r.seconds, 0)), ran: Math.round(sim.outing.ran), clock: Math.round(sim.outing.t) });
   ok('while there is a current there is something to follow: in easy water, at a gate, and on a course', ['easy', 'gate', 'event'].every((p) => sim.phases.has(p as OutingPhase)) && !sim.linesNull.has('easy') && !sim.linesNull.has('gate') && !sim.linesNull.has('event:pod-run') && !sim.linesNull.has('event:against-the-tide') && !sim.linesNull.has('event:narrows'), [...sim.linesNull]);
   ok('and nothing once it is over', sim.outing.line({ x: sim.P.x, z: sim.P.z }) === null && sim.outing.over);
 }
@@ -231,7 +231,9 @@ const cardsOf = (list: OutingEvent[]): Record<string, OutingEvent> => Object.fro
     const slow = run(simOf(date, length), 1.5, { maxT: 9000 });
     if (slow.ended.join() !== 'true' || !restsHeld(slow)) slowBad.push(`${date} ${length}: ended ${slow.ended.join()} after ${Math.round(slow.t)} s in ${slow.outing.phase}`);
   }
-  ok('a fast swimmer (8 m/s) reaches gates before they open, waits, and never begins an event before its rest is up', fastBad.length === 0 && waited > 0, { fastBad: fastBad.slice(0, 3), secondsWaitedInAll: Math.round(waited), eagerOutingsEnded: early });
+  // (until 2026-12-24 such a swimmer waited at closed gates: every stretch was laid for its written time, and they
+  // had swum it in half. A stretch is now laid longer by what the outing is ahead of its plan: see clock.ts)
+  ok('a fast swimmer (8 m/s) never begins an event before its rest is up, and hardly waits at a gate (under 30 s in nine outings)', fastBad.length === 0 && waited < 30, { fastBad: fastBad.slice(0, 3), secondsWaitedInAll: Math.round(waited), eagerOutingsEnded: early });
   ok('one who swims through a gate before it opens, and stays just beyond it, is taken to have said yes when it does', eagerBad.length === 0, eagerBad);
   ok('a slow swimmer (1.5 m/s) still reaches every ending', slowBad.length === 0, slowBad.slice(0, 3));
   const quick = run(simOf('2027-06-02', 'swim'), 6.5), gentle = run(simOf('2027-06-02', 'swim'), 2.5);
@@ -302,7 +304,8 @@ const cardsOf = (list: OutingEvent[]): Record<string, OutingEvent> => Object.fro
   const glide = sim.outing.seg.seconds;
   run(sim, 4.2, { steer: () => null, maxT: 2000 });
   const lastRow = sim.outing.actual[sim.outing.actual.length - 1];
-  ok('a player who stops in the glide home is brought the ending where they are, after the glide\'s time and two-thirds again and 25 s', sim.ended.join() === 'true' && lastRow.kind === 'glide' && lastRow.seconds >= glide * 1.7 + 25 - 0.2 && lastRow.seconds <= glide * 1.7 + 25 + 0.5, { glide, waited: lastRow.seconds, ended: sim.ended });
+  // (the timeout rule of 2026-12-24: when the outing's clock runs out. It was the glide's time and two-thirds again and 25 s.)
+  ok('a player who stops in the glide home is brought the ending where they are when the outing\'s clock runs out (within the glide\'s own time, and three seconds)', sim.ended.join() === 'true' && lastRow.kind === 'glide' && lastRow.seconds <= glide + 3.5 && sim.outing.endedBy === 'time' && sim.outing.remaining === 0, { glide, waited: lastRow.seconds, ended: sim.ended, by: sim.outing.endedBy });
   // Finish in the middle of an event
   const c2 = fake('one');
   const s2 = makeSim(handPlan([c2]), cardsOf([c2]));

@@ -1,7 +1,7 @@
 // Composing an outing (src/arcade/director/compose.ts): the rules, over a year of dates.
 //   npx tsx test/arcade/current/director.ts
 import { ok, done } from '../_t';
-import { compose, checkPlan, timeline, easeFor, offerFor, composeSeed, type ComposeInput, type Effort, type EventChoice, type Length, type Mood, type OutingPlan, type Segment } from '../../../src/arcade/director/compose';
+import { compose, checkPlan, timeline, segmentSeconds, easeFor, offerFor, composeSeed, type ComposeInput, type Effort, type EventChoice, type Length, type Mood, type OutingPlan, type Segment } from '../../../src/arcade/director/compose';
 import { ALL_EVENTS, DOLPHIN_EVENTS, LIGHTHOUSE, datesOf, deepEqual } from './fixtures/_h';
 
 const LENGTHS: Length[] = ['dip', 'swim', 'voyage'];
@@ -19,9 +19,14 @@ const plan = (o: Partial<ComposeInput> & { date: string }): OutingPlan => compos
   const mine: Record<string, string[]> = { rest: [], hardRow: [], peak: [], shape: [], range: [], belowMin: [] };
   const peakAt: Record<string, number[]> = { dip: [], swim: [], voyage: [] };
   const total: Record<string, number[]> = {};
+  const crafted: Record<string, number> = { dip: 0, swim: 0, voyage: 0 };
+  /** events in an outing of each length and mood with no other body in it (one in another body takes the place of two) */
+  const plainCount = (length: Length, mood: Mood): number => (length === 'dip' ? 2 : length === 'swim' ? 4 : 5) + (length !== 'dip' && mood === 'calm' ? -1 : 0) + (length === 'voyage' && mood === 'lively' ? 1 : 0);
+  const plainEvents: Record<string, number> = { dip: 0, swim: 0, voyage: 0 };
   let plans = 0;
   for (const date of DATES) for (const length of LENGTHS) for (const mood of MOODS) {
     const p = plan({ date, length, mood });
+    plainEvents[length] = plainCount(length, mood);
     plans++;
     const tag = `${date} ${length} ${mood}`;
     const c = checkPlan(p);
@@ -58,9 +63,13 @@ const plan = (o: Partial<ComposeInput> & { date: string }): OutingPlan => compos
     }
     // (f) where the peak falls
     let t = 0, mid = 0;
-    s.forEach((seg, i) => { if (i === p.peakIndex) mid = t + seg.seconds / 2; t += seg.seconds; });
+    // (an event in another body has its way out before it and its way home after it: both are part of the outing's time)
+    s.forEach((seg, i) => { const out = seg.detour ? seg.detour.out : 0; if (i === p.peakIndex) mid = t + out + seg.seconds / 2; t += segmentSeconds(seg); });
     peakAt[length].push(mid / t);
-    (total[`${length} ${mood}`] ??= []).push(p.totalSec);
+    const withCraft = s.some((x) => x.detour);
+    (total[`${length} ${mood}${withCraft ? ' with another body' : ''}`] ??= []).push(p.totalSec);
+    if (withCraft) { crafted[length]++; if (s.filter((x) => x.kind === 'event').length > plainEvents[length] - 1) mine.shape.push(`${tag}: a hand-over that took no other event's place`); }
+    if (length === 'dip' && withCraft) mine.shape.push(`${tag}: a dip with another body in it`);
     if (Math.abs(t - p.totalSec) > 1e-6) mine.shape.push(`${tag}: totalSec ${p.totalSec} is not the sum ${t}`);
   }
   const range = (xs: number[]): [number, number] => [Math.round(Math.min(...xs) * 1000) / 1000, Math.round(Math.max(...xs) * 1000) / 1000];
@@ -77,6 +86,9 @@ const plan = (o: Partial<ComposeInput> & { date: string }): OutingPlan => compos
   const want: Record<Length, number> = { dip: 240, swim: 600, voyage: 1080 };
   const off = LENGTHS.map((l) => { const [lo, hi] = range(total[`${l} steady`]); return { l, lo, hi, ok: lo >= want[l] * 0.85 && hi <= want[l] * 1.15 }; });
   ok('(g) a steady outing with nothing eased lasts within 15 % of 4, 10 and 18 minutes', off.every((x) => x.ok), Object.fromEntries(Object.entries(total).map(([k, v]) => [k, range(v)])));
+  // (h) an event in another body: its way out and home are planned, it takes another event's place, and the outing is a little longer
+  const sc = range(total['swim steady with another body'] ?? [0]), vc = range(total['voyage steady with another body'] ?? [0]);
+  ok('(h) a swim with another body in it is planned at 10:30 to 12:00, a voyage at 15:30 to 19:00; a dip never has one', crafted.swim > 20 && crafted.voyage > 20 && crafted.dip === 0 && sc[0] >= 630 && sc[1] <= 720 && vc[0] >= 930 && vc[1] <= 1140, { swim: sc, voyage: vc, plans: crafted });
 }
 
 // ------------------------------------------------------------------ the same day is the same outing
@@ -183,8 +195,15 @@ const plan = (o: Partial<ComposeInput> & { date: string }): OutingPlan => compos
   const p = plan({ date: '2027-04-04', length: 'voyage' });
   const rows = timeline(p);
   let t = 0, good = rows.length === p.segments.length;
-  rows.forEach((r, i) => { if (r.at !== t || r.seconds !== p.segments[i].seconds || r.kind !== p.segments[i].kind) good = false; t += r.seconds; });
-  ok('the timeline has a row for every segment, and their start times add up', good && t === p.totalSec && rows.filter((r) => r.peak).length === 1, rows.slice(0, 3));
+  // (an event in another body begins after its way out, and the segment after it after its way home)
+  rows.forEach((r, i) => { const d = p.segments[i].detour; if (r.at !== t + (d ? d.out : 0) || r.seconds !== p.segments[i].seconds || r.kind !== p.segments[i].kind || (r.out ?? 0) !== (d ? d.out : 0) || (r.home ?? 0) !== (d ? d.home : 0)) good = false; t += segmentSeconds(p.segments[i]); });
+  ok('the timeline has a row for every segment, and their start times add up (with a craft\'s way out and home)', good && t === p.totalSec && rows.filter((r) => r.peak).length === 1, rows.slice(0, 3));
+  {
+    // one with a row in it, for certain: only the crossing and two swimmer's events on offer
+    const withRow = DATES.map((d) => plan({ date: d, events: [ALL_EVENTS[ALL_EVENTS.length - 1], DOLPHIN_EVENTS[0], DOLPHIN_EVENTS[3]] })).find((q) => q.segments.some((x) => x.detour))!;
+    const ev = withRow.segments.find((x) => x.detour)!;
+    ok('an event in another body carries a way out of a minute and a way home of a minute and a half, both in the outing\'s time', !!ev && ev.detour!.out === 60 && ev.detour!.home === 90 && withRow.totalSec === withRow.segments.reduce((a, x) => a + segmentSeconds(x), 0) && checkPlan(withRow).ok && withRow.notes.some((n) => /another body/.test(n)), { total: withRow.totalSec, events: events(withRow).map((x) => x.event!.id), broken: checkPlan(withRow).broken });
+  }
   ok('a voyage has its steady middle, a dip and a swim have none', p.segments.filter((s) => s.kind === 'steady').length === 1 && !plan({ date: '2027-04-04', length: 'swim' }).segments.some((s) => s.kind === 'steady'));
   const calm = DATES.slice(0, 100).map((d) => events(plan({ date: d, mood: 'calm', events: DOLPHIN_EVENTS })).length), lively = DATES.slice(0, 100).map((d) => events(plan({ date: d, length: 'voyage', mood: 'lively', events: DOLPHIN_EVENTS })).length), steadyV = DATES.slice(0, 100).map((d) => events(plan({ date: d, length: 'voyage', events: DOLPHIN_EVENTS })).length);
   ok('mood changes how many events there are: a calm swim has one fewer, a lively voyage one more', calm.every((n) => n === 3) && steadyV.every((n) => n === 5) && lively.every((n) => n === 6), { calm: [Math.min(...calm), Math.max(...calm)], steadyVoyage: [Math.min(...steadyV), Math.max(...steadyV)], livelyVoyage: [Math.min(...lively), Math.max(...lively)] });

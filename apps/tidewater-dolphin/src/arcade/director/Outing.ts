@@ -4,7 +4,19 @@
 // tests, not hopes:
 //
 //   it leads and never pushes   leave the current and it waits where it was; come back and it
-//                               resumes. Nothing times out against the player.
+//                               resumes. Nothing times out against the player but the way home.
+//   the clock is the plan's     `t` is how much of the plan has gone by, and what is left is
+//                               plan.totalSec - t: it never rises and is never left standing at
+//                               nought. It runs with the player and WAITS with them: it does not
+//                               run past the end of the stretch in hand, nor at a gate a swimmer has
+//                               still to take. A stretch reached early gives its time to the next
+//                               easy one, which is laid that much longer; time spent where the plan
+//                               has none (to the float, aboard, out to a craft's gate, bringing her
+//                               home) is taken from the easy stretches still to come, down to half
+//                               of each. An event that is left or passed by takes its time off at
+//                               once. On the way home the clock runs out: while the player is making
+//                               way it never reads less than the way still needs, and when it does
+//                               run out the ending comes to them where they are.
 //   a gate, accepted or passed  an event begins by swimming THROUGH its gate and is declined by
 //                               swimming PAST it. A declined event costs nothing.
 //   a rest as long as its event the next gate does not open until the easy time since the last
@@ -19,11 +31,30 @@
 //                               set aside, with its clock stopped, and resumes when they are back.
 
 import { dist, lineLength, pointAlong, project, projectNear, PACE, type Leg, type Pt, type RouteLayer } from './bay';
-import type { OutingPlan, Segment, SegmentKind, Effort } from './compose';
+import { segmentSeconds, type OutingPlan, type Segment, type SegmentKind, type Effort } from './compose';
 import { crossing, gateFrame, type Gate, type OutingContext, type OutingEvent, type PlayerNow } from './events';
 import type { Mark } from '../progress/marks';
 
 export type OutingPhase = 'offered' | 'easy' | 'board' | 'gate' | 'event' | 'ashore' | 'ended';
+export type EndedBy = 'arrived' | 'time' | 'finish';
+
+/** THE TIMEOUT RULE (one rule, for 07 Glass's countdown and for everyone: COORDINATION/DECISIONS.md,
+ *  2026-12-24). What is left is `plan.totalSec - t`. It can only run out on the way home, and when it
+ *  does the outing is over: the ending comes to the player where they are, at once, and once. Until
+ *  2026-12-24 a player who did not arrive was brought the ending after the glide's time and two-thirds
+ *  again and 25 s: with a swim's two-minute glide the countdown stood at 0:00 for up to 109 s.
+ *
+ *  The way home is laid to bring a player who follows it in this many seconds before the clock runs
+ *  out; and while they are making way along it the clock never reads less than the way still needs
+ *  at their own pace, so for them it is arriving, not the clock, that ends the outing. */
+export const ARRIVE_EARLY_S = 4;
+/** on the way home, a player who has made no way along it for this long is not coming: the clock runs out */
+export const HOME_STILL_S = 3;
+/** An easy stretch is never laid for more than this many times its written time, however far ahead
+ *  the outing has run; nor for less than this share of it, however much time went where the plan had
+ *  none (a rest is still a rest; the rule that a rest is as long as its event is kept separately, by
+ *  the gate). The way home keeps a little less: it is the one stretch that must be reached. */
+const STRETCH_MOST = 1.8, STRETCH_LEAST = 0.5, HOME_LEAST = 0.45;
 
 export interface ActualRow {
   kind: SegmentKind | 'board' | 'ashore';
@@ -56,8 +87,9 @@ export interface OutingHooks {
   /** record a finished (or abandoned) event; returns the mark of record */
   result(ev: OutingEvent, seg: Segment, number: number, mark: Mark, seconds: number, finished: boolean): Mark;
   emit(type: string, data: Record<string, unknown>): void;
-  /** the outing is over (the module shows the ending) */
-  ended(finished: boolean): void;
+  /** the outing is over (the module shows the ending). `by`: the player arrived home, the clock ran
+   *  out on the way home, or the player pressed Finish */
+  ended(finished: boolean, by?: EndedBy): void;
   /** the events the card itself published since it was last asked (so the director does not say them twice) */
   cardSaid(type: 'event:tick' | 'event:end', id: string): boolean;
 }
@@ -84,8 +116,12 @@ export class Outing {
   phase: OutingPhase = 'offered';
   /** index of the segment in hand */
   i = 0;
-  /** seconds on the outing's clock (runs from the start, not while a card holds the game) */
+  /** THE OUTING'S CLOCK: seconds of the plan that have gone by (see the header). What is left of the
+   *  outing is `plan.totalSec - t`, and that is what a countdown shows. */
   t = 0;
+  /** seconds the outing has really been running (not while a card holds the game, nor while it is set
+   *  aside): never less than `t`. What happened (`actual`) is written in these. */
+  ran = 0;
   segT = 0;
   /** metres made along the leg in hand, and how far off it the player is */
   along = 0;
@@ -144,10 +180,113 @@ export class Outing {
   aside = false;
   /** seconds set aside in all (for the record; never judged) */
   asideT = 0;
+  /** how the outing ended (null until it has), and what the clock had left then */
+  endedBy: EndedBy | null = null;
+  endedWith = 0;
+  /** how each easy stretch was laid against its written time (1 = as written), and how far ahead of the plan (behind it, when negative) the clock was then: for the record */
+  readonly stretched: { i: number; k: number; ahead: number }[] = [];
+
+  /** the plan's time, and what is left of it */
+  get total(): number { return this.plan.totalSec; }
+  get remaining(): number { return Math.max(0, this.total - this.t); }
+  /** only the way home is left */
+  get homeward(): boolean { return this.started && !this.over && this.i >= this.plan.segments.length - 1 && this.phase === 'easy'; }
+
+  /** when segment `i` begins by the plan, seconds (for an event in another body: when its way out begins) */
+  private planAt(i: number): number {
+    let at = 0;
+    for (let q = 0; q < i && q < this.plan.segments.length; q++) at += segmentSeconds(this.plan.segments[q]);
+    return at;
+  }
+
+  /** the event in hand: the clock's reading when its planned time is up */
+  private evEnd = 0;
+  /** seconds the clock has run where the plan had no time, or no more: aboard and bringing a craft home beyond what was planned for it (`borrowed`), and making way along an easy stretch after its time was up (`overran`). Both are taken from the easy stretches still to come. For the record */
+  borrowed = 0;
+  overran = 0;
+  /** the way home was shorter than the time left for it: what was taken off the clock when it was laid (seconds; for the record) */
+  homeTrim = 0;
+  /** the clock stood still on the last frame (it was waiting for the player) */
+  stood = false;
+  private wayAlong = 0;
+  private wayStill = 0;
+  /** the player is making way along the easy stretch in hand */
+  private get makingWay(): boolean { return this.wayStill < HOME_STILL_S; }
+
+  /** The least of the plan that must still be left when the clock runs where the plan has no time:
+   *  every event not yet run in full (and a craft's way home), half of each easy stretch still to
+   *  come, and a way home. */
+  private reserve(): number {
+    const segs = this.plan.segments, n = segs.length;
+    // (the event in hand is still to run at a gate, at the float before it, or when a craft is brought home for a swimmer's gate)
+    const pending = this.phase === 'gate' || this.phase === 'board' || (this.phase === 'ashore' && this.ashoreThen === 'same');
+    let r = 0;
+    for (let j = pending ? this.i : this.i + 1; j < n; j++) {
+      const sg = segs[j];
+      if (sg.kind === 'event') r += sg.seconds + (sg.detour ? sg.detour.home + (j > this.i ? sg.detour.out : 0) : 0);
+      else r += j === n - 1 ? sg.seconds * HOME_LEAST + ARRIVE_EARLY_S : sg.seconds * STRETCH_LEAST;
+    }
+    return r;
+  }
+
+  /** How far the clock may run in the phase in hand (the header says the rule). */
+  private limit(): number {
+    const n = this.plan.segments.length;
+    if (!n) return 0;
+    const i = Math.min(this.i, n - 1), seg = this.plan.segments[i];
+    if (this.phase === 'event') return this.evEnd;
+    if (this.phase === 'easy') {
+      if (i < n - 1) {
+        // to the end of the stretch's own time; and on past it while the player is still making way
+        // along it (the way was long, or they are slow: that time comes out of the easy stretches ahead)
+        const end = this.planAt(i) + seg.seconds;
+        return this.makingWay ? Math.max(end, this.total - this.reserve()) : end;
+      }
+      // the way home: it runs out, but not on a player who is still coming
+      const leg = this.leg;
+      const eta = leg && this.makingWay ? Math.max(0, leg.length - this.along - HOME_REACHED_M) / Math.max(this.pace, 1.5) : 0;
+      return this.total - eta;
+    }
+    const out = seg.detour ? seg.detour.out : 0;
+    // At a gate a swimmer has still to take, the clock runs no further than the event's planned start:
+    // it is waiting for them. While the gate is still gathering it is the game that makes them wait, and
+    // that time is the outing's (from the easy stretches still to come).
+    // (And an event that is taken by coming up beside something that moves, the humpback, has a swim to
+    // her that no gate has: the clock runs through it too.)
+    if (this.phase === 'gate' && this.hooks.body() === 'dolphin') {
+      const near = seg.event ? this.hooks.card(seg.event.id)?.accept === 'near' : false;
+      return this.gateOpen && !near ? this.planAt(i) : Math.max(this.planAt(i), this.total - this.reserve());
+    }
+    // to the float, aboard, out to her gate: the time planned for it, then from the easy time still to come
+    if (this.phase === 'gate' || this.phase === 'board') return Math.max(this.planAt(i) + out, this.total - this.reserve());
+    // bringing her home: the same
+    return Math.max(this.ashoreThen === 'next' ? this.planAt(i) + segmentSeconds(seg) : 0, this.total - this.reserve());
+  }
+
+  /** How long the easy stretch that begins at segment `i` is laid, against its written time. An
+   *  outing that has run AHEAD of its plan (a first outing is laid for a pace the player then beats:
+   *  it played 83 to 90 % of its time on 2026-12-09; an event that was over early) is given the
+   *  difference here. One whose clock has run where the plan had no time (a hand-over at the float:
+   *  11:55 of 10:40 on 2026-12-09) gives it back here, down to half the stretch. The way home is laid
+   *  for all that is left, less a few seconds. */
+  private schedule(i: number): number {
+    const segs = this.plan.segments;
+    if (!this.started) return 1;
+    let R = 0, j = i;
+    for (; j < segs.length && segs[j].kind !== 'event'; j++) R += segs[j].seconds;
+    if (R <= 0) return 1;
+    const home = j >= segs.length;
+    const ahead = this.planAt(i) - this.t;
+    const want = home ? this.remaining - ARRIVE_EARLY_S : R + ahead;
+    // (never shorter than the rest still owed: a stretch cut below it only brings the player to a gate that is not open yet)
+    const k = Math.min(STRETCH_MOST, Math.max(home ? HOME_LEAST : STRETCH_LEAST, home ? 0 : (this.restNeed - this.restT) / R, want / R));
+    this.stretched.push({ i, k: Math.round(k * 100) / 100, ahead: Math.round(ahead * 10) / 10 });
+    return k;
+  }
 
   private lay(i: number, from: Pt): void {
     if (this.legs[i]) return;
-    const part = this.layer.layStretch(i, from, this.paceFactor, this.facing);
+    const part = this.layer.layStretch(i, from, this.paceFactor * this.schedule(i), this.facing);
     part.forEach((l, k) => { this.legs[i + k] = l; });
   }
 
@@ -163,19 +302,20 @@ export class Outing {
     if (!this.legs[0]) this.offer(at);
     this.phase = 'easy';
     this.t = 0;
+    this.ran = 0;
     this.hooks.emit('outing:start', { length: this.plan.length, mood: this.plan.mood, seed: this.plan.seed, date: this.plan.date });
     this.enterSegment(0, at);
   }
 
   private openRow(kind: ActualRow['kind'], seg: Segment | null): void {
     this.closeRow('');
-    this.row = { kind, event: seg && seg.event ? seg.event.id : seg && seg.skill ? `skill:${seg.skill}` : null, peak: !!(seg && seg.peak), effort: seg ? seg.effort : 'easy', at: Math.round(this.t * 10) / 10, seconds: 0, planned: seg ? seg.seconds : 0, outcome: '' };
+    this.row = { kind, event: seg && seg.event ? seg.event.id : seg && seg.skill ? `skill:${seg.skill}` : null, peak: !!(seg && seg.peak), effort: seg ? seg.effort : 'easy', at: Math.round(this.ran * 10) / 10, seconds: 0, planned: seg ? seg.seconds : 0, outcome: '' };
     this.actual.push(this.row);
   }
 
   private closeRow(outcome: ActualRow['outcome']): void {
     if (!this.row) return;
-    this.row.seconds = Math.round((this.t - this.row.at) * 10) / 10;
+    this.row.seconds = Math.round((this.ran - this.row.at) * 10) / 10;
     if (outcome) this.row.outcome = outcome;
     else if (!this.row.outcome) this.row.outcome = 'done';
     this.row = null;
@@ -187,6 +327,7 @@ export class Outing {
     this.i = j;
     this.segT = 0;
     this.along = 0;
+    this.wayAlong = 0; this.wayStill = 0;
     this.gate = null; this.gateOpen = false; this.offeredAt = -1; this.early = false; this.waitT = 0;
     const seg = segs[j];
     this.lay(j, from);
@@ -194,6 +335,12 @@ export class Outing {
     this.phase = 'easy';
     this.openRow(seg.kind, seg);
     this.hooks.emit('outing:segment', { name: seg.kind, index: j });
+    // The way home is laid: if it is shorter than the time that was left for it (the bay had no longer
+    // way; a quick swimmer), the outing will be over sooner, and the clock says so now.
+    if (j === segs.length - 1 && this.leg) {
+      const eta = this.leg.length / Math.max(this.pace, 1.5) + ARRIVE_EARLY_S;
+      if (this.remaining > eta + 1) { this.homeTrim = Math.round((this.remaining - eta) * 10) / 10; this.t = this.total - eta; }
+    }
     if (seg.kind === 'glide') this.hooks.emit('outing:glide', { place: this.leg ? this.leg.to : undefined });
   }
 
@@ -221,7 +368,11 @@ export class Outing {
   private skip(from: Pt, outcome: ActualRow['outcome']): void {
     const seg = this.seg;
     this.closeRow('');
-    this.actual.push({ kind: 'event', event: seg.event ? seg.event.id : null, peak: !!seg.peak, effort: seg.effort, at: Math.round(this.t * 10) / 10, seconds: 0, planned: seg.seconds, outcome });
+    this.actual.push({ kind: 'event', event: seg.event ? seg.event.id : null, peak: !!seg.peak, effort: seg.effort, at: Math.round(this.ran * 10) / 10, seconds: 0, planned: seg.seconds, outcome });
+    // (an event that is not taken is not coming: its time is off the clock at once; and so are its way
+    // out and home, if the player never took the craft)
+    this.t = Math.max(this.t, this.planAt(this.i) + (seg.detour ? seg.detour.out : 0)) + seg.seconds;
+    if (seg.detour && this.hooks.body() === 'dolphin') this.t += seg.detour.home;
     this.carryOn(from);
   }
 
@@ -256,6 +407,7 @@ export class Outing {
     this.row!.restBefore = Math.round(this.restT * 10) / 10;
     this.row!.restNeeded = Math.round(this.restNeed * 10) / 10;
     this.run = { ev, ctx, seg, t: 0, seconds: seg.seconds, tickT: 0, offT: 0, restBefore: this.restT, restNeeded: this.restNeed };
+    this.evEnd = this.t + seg.seconds;
     this.phase = 'event';
     this.gate = null;
     if (seg.peak) this.hooks.emit('outing:peak', { event: ev.id });
@@ -287,6 +439,10 @@ export class Outing {
     // a rest at least as long as the event actually ran
     this.restNeed = r.t;
     this.restT = 0;
+    // An event that was LEFT is not coming back: what was left of its time is off the clock at once.
+    // One that was over early (the narrows threaded inside its forty seconds) keeps its time: the
+    // outing is that much ahead of its plan, and the next easy stretch is laid that much longer.
+    if (!finished) this.t = Math.max(this.t, this.evEnd);
     // a craft goes home before the current carries on, unless the next event is hers too
     this.carryOn(p);
   }
@@ -295,15 +451,19 @@ export class Outing {
   finishNow(): void {
     if (this.phase === 'ended' || this.phase === 'offered') { this.phase = 'ended'; return; }
     if (this.run) { const r = this.run; this.run = null; if (r.ev.abandon) r.ev.abandon(); else r.ev.end(); this.closeRow('cut'); }
-    this.end(this.seg.kind === 'glide');
+    this.end(this.seg.kind === 'glide', 'finish');
   }
 
-  private end(finished: boolean): void {
+  /** the outing ends, ONCE: however many things ask for it in a frame (an arrival, the clock, Finish) */
+  private end(finished: boolean, by: EndedBy = 'arrived'): void {
     if (this.phase === 'ended') return;
     this.closeRow(finished ? 'done' : 'cut');
+    if (by === 'time') this.t = this.total;
+    this.endedBy = by;
+    this.endedWith = Math.round(this.remaining * 10) / 10;
     this.phase = 'ended';
     this.gate = null;
-    this.hooks.ended(finished);
+    this.hooks.ended(finished, by);
   }
 
   /** once a frame while the game is not held by a card */
@@ -321,8 +481,21 @@ export class Outing {
     const aside = !!p.free && !this.withCurrent();
     if (aside !== this.aside) { this.aside = aside; this.hooks.emit(aside ? 'outing:aside' : 'outing:resume', { index: this.i }); }
     if (aside) { this.asideT += dt; this.prev = null; return; }
-    this.t += dt;
+    this.ran += dt;
     this.segT += dt;
+    // the clock runs with the player, and waits with them (limit())
+    {
+      const was = this.t, lim = this.limit();
+      this.t = Math.min(this.t + dt, Math.max(this.t, lim));
+      const went = this.t - was;
+      this.stood = went < dt * 0.5;
+      if (went > 0) {
+        const sg = this.seg, at = this.planAt(this.i);
+        if (this.phase === 'easy' && this.i < this.plan.segments.length - 1 && this.t > at + sg.seconds) this.overran += went;
+        else if ((this.phase === 'board' || this.phase === 'gate') && this.t > at + (sg.detour ? sg.detour.out : 0)) this.borrowed += went;
+        else if (this.phase === 'ashore' && this.t > (this.ashoreThen === 'next' ? at + segmentSeconds(sg) : at)) this.borrowed += went;
+      }
+    }
     const seg = this.seg, leg = this.leg;
     // (the pace is a swimmer's: a boat, or anything that flies, is not a quick or a slow swimmer)
     if (p.kind === 'swim' && !p.airborne && p.speed > 1.5 && (this.phase === 'easy')) this.pace += (Math.min(p.speed, 8) - this.pace) * Math.min(1, dt / 20);
@@ -339,6 +512,8 @@ export class Outing {
       this.strayT = pr.off > 40 ? this.strayT + dt : this.strayT;
       const end = leg.pts[leg.pts.length - 1];
       const last = this.i + 1 >= this.plan.segments.length;
+      // (is the player still making way along it)
+      if (this.along > this.wayAlong + 0.3) { this.wayAlong = this.along; this.wayStill = 0; } else this.wayStill += dt;
       const reached = last ? this.along >= leg.length - HOME_REACHED_M : this.along >= leg.length - REACHED_M || (dist(here, end) < 10 && this.along >= leg.length - 40);
       // A gate in sight is come to by any way: cutting the corner to it, or swimming wide of it, is
       // arriving at it. (Otherwise a player who saw it and swam by, off the way, had not "reached"
@@ -348,15 +523,16 @@ export class Outing {
       // both worlds on the same date, in the third round. And only close by: see crossing().)
       const sg = reached || pr.off <= OFF_THE_WAY_M ? null : this.sight;
       const came = sg && this.prev ? crossing(sg.gate, this.prev, here) : 'none';
-      if (reached) { if (last) this.end(true); else this.enterSegment(this.i + 1, here); }
+      if (reached) { if (last) this.end(true, 'arrived'); else this.enterSegment(this.i + 1, here); }
       else if (came !== 'none') {
         const was = this.prev;
         this.enterSegment(this.i + 1, here);
         // (the crossing that brought them is the crossing that counts)
         if ((this.phase as OutingPhase) === 'gate' && this.gate) { this.prev = was; if (this.atGate(0, p, here)) return; }
       }
-      // the finish always succeeds: if the player never arrives, the ending comes to them
-      else if (seg.kind === 'glide' && this.segT > seg.seconds * 1.7 + 25) this.end(true);
+      // THE TIMEOUT RULE: the finish always succeeds. On the way home the clock runs out, and when it
+      // does the ending comes to the player where they are (nothing is left standing at 0:00).
+      else if (last && this.t >= this.total - 1e-6) this.end(true, 'time');
     } else if (this.phase === 'board') {
       this.restT += dt;
       this.boardT += dt;
@@ -422,13 +598,13 @@ export class Outing {
     const d = dist(here, this.gate);
     if (!this.gateOpen && d < 30) { this.waitT += dt; this.waitAll += dt; this.waitMax = Math.max(this.waitMax, this.waitT); }
     if (this.gateOpen && !wasOpen) {
-      this.offeredAt = this.t;
+      this.offeredAt = this.ran;
       this.hooks.emit('event:offer', { event: ev.id, body: ev.body, place: leg ? leg.to : undefined });
     }
     if (near) {
       if (this.gateOpen && d < 21) this.accept(p);
       // she has gone on her way and the player theirs: the current moves on without a word
-      else if (this.gateOpen && this.t - this.offeredAt > 80 && d > 70) this.decline(p);
+      else if (this.gateOpen && this.ran - this.offeredAt > 80 && d > 70) this.decline(p);
     } else {
       const x = this.prev ? crossing(this.gate, this.prev, here) : 'none';
       const f = gateFrame(this.gate, here);
@@ -473,6 +649,14 @@ export class Outing {
     return false;
   }
 
+  /** The outing's clock, for whoever shows it (director.clock() adds 'none' and 'held'). `waiting`:
+   *  it stood still on the last frame, for the player (the end of a stretch not yet reached, a gate to
+   *  take, and on the way home a player who is still coming). */
+  clock(): { state: 'offered' | 'running' | 'waiting' | 'aside' | 'ended'; totalSec: number; elapsedSec: number; remainingSec: number; ranSec: number; homeward: boolean; endedBy: EndedBy | null } {
+    const state = this.phase === 'offered' ? 'offered' : this.phase === 'ended' ? 'ended' : this.aside ? 'aside' : this.stood ? 'waiting' : 'running';
+    return { state, totalSec: this.total, elapsedSec: Math.round(this.t * 10) / 10, remainingSec: this.phase === 'ended' ? 0 : Math.round(this.remaining * 10) / 10, ranSec: Math.round(this.ran * 10) / 10, homeward: this.homeward, endedBy: this.endedBy };
+  }
+
   /** The current as a line on the water, from the player onward (null: there is nothing to follow
    *  just now: a spot event, or the outing is over). What the ribbon draws and Luma leads along. */
   line(p: Pt): Pt[] | null {
@@ -511,7 +695,9 @@ export class Outing {
     const seg = this.seg, r = this.run;
     return {
       phase: this.phase, i: this.i, kind: seg ? seg.kind : null, event: seg && seg.event ? seg.event.id : null, peak: !!(seg && seg.peak),
-      t: Math.round(this.t * 10) / 10, segT: Math.round(this.segT * 10) / 10, planned: seg ? seg.seconds : 0,
+      // (`t` here is as it has always been for the harness: seconds the outing has really run. The clock is `clock` and `remaining`.)
+      t: Math.round(this.ran * 10) / 10, segT: Math.round(this.segT * 10) / 10, planned: seg ? seg.seconds : 0,
+      clock: Math.round(this.t * 10) / 10, total: this.total, remaining: Math.round(this.remaining * 10) / 10, homeward: this.homeward, stood: this.stood, borrowed: Math.round(this.borrowed), overran: Math.round(this.overran),
       along: Math.round(this.along), legLength: this.leg ? Math.round(this.leg.length) : 0, off: Math.round(this.off),
       gate: this.gate ? { x: Math.round(this.gate.x * 10) / 10, z: Math.round(this.gate.z * 10) / 10, psi: Math.round(this.gate.psi * 100) / 100, width: this.gate.width, open: this.gateOpen } : null,
       restT: Math.round(this.restT * 10) / 10, restNeed: Math.round(this.restNeed * 10) / 10,

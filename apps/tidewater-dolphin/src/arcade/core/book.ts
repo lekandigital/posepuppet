@@ -7,7 +7,7 @@
 import type { Arcade } from '../index';
 import type { Kernel } from '../kernel';
 import type { SessionSummary } from './Progress';
-import { tideWords, type TideCrossing, type TideView } from '../progress/tide';
+import { tideWords, type TideCrossing, type TideView, type WeekDays } from '../progress/tide';
 import { CHAPTERS, LAST_CHAPTER, allEntries, enter, entryOpen, eventChapterOf, logView, openChapters, type EntryDef, type LogSources, type LogView } from '../progress/log';
 import { coming, dayConditions, isLongSwell, monthlyRunDue, nextDifferent, type Coming, type DayConditions } from '../progress/calendar';
 import { MARK_NAMES, marksTally, type Mark } from '../progress/marks';
@@ -28,6 +28,7 @@ declare module '../kernel/events' {
     'outing:aside': { index: number };
     /** ... and taken up again where it was, because they are back in the water */
     'outing:resume': { index: number };
+
   }
 }
 
@@ -36,16 +37,50 @@ export const WELCOME_BACK_DAYS = 5;
 /** a new player: the first two weeks */
 export const NEW_PLAYER_DAYS = 14;
 
+/** The current that Start would begin now, and why it is that one. ONE rule, read by Today, by the
+ *  director when it composes, and by anyone who shows a length: so they cannot disagree.
+ *
+ *    chosen    the player chose the length on this visit (in Today, or ?length): it wins
+ *    first     nobody has finished a current here and nothing was chosen: the introductory Dip
+ *    welcome   back after five days or more and nothing was chosen today: an easy Dip, calm
+ *    usual     the saved setting, or a Swim at a steady mood
+ */
+export interface PlanNow {
+  length: Length;
+  mood: Mood;
+  why: 'chosen' | 'first' | 'welcome' | 'usual';
+  /** this would be the first current of all / the welcome back (whatever its length) */
+  first: boolean;
+  welcomeBack: boolean;
+  /** which of the two the player chose themselves for this outing */
+  explicit: { length: boolean; mood: boolean };
+  /** the length's nominal minutes (4, 10, 18): what Today says; the composed plan has its own exact seconds */
+  minutes: number;
+}
+
+/** an outing in hand, as the director reports it to the book (for Today while one is running) */
+export interface RunningNow { length: Length; mood: Mood; totalSec: number; elapsedSec: number; remainingSec: number; state: string }
+
 export interface TodayData {
   date: string;
   tide: TideView;
+  /** this week day by day: measured seconds for the days that are known, and which are not (never an inferred figure) */
+  week: WeekDays;
   tideWords: string;
   conditions: DayConditions;
   log: { chapter: number; chapterName: string; found: number; total: number; next: LogView['next']; nextLine: string };
   lengths: { id: Length; minutes: number }[];
   moods: Mood[];
-  /** what Start does when nothing is chosen */
+  /** What Start does now: the plan the director will compose (PlanNow). It already counts ?length and
+   *  ?mood, a choice made on this visit, the saved setting, and the first and welcome-back defaults:
+   *  show THIS, not the saved setting, and Today cannot disagree with the outing. */
   suggested: { length: Length; mood: Mood };
+  /** the same, with why it is that one and whether the player chose it */
+  plan: PlanNow;
+  /** the outing in hand, when one has begun (its own length and clock: a plan changed while it runs is for the NEXT one) */
+  running: RunningNow | null;
+  /** the current on offer as composed, before it has begun: its planned seconds (an outing with a row in it is longer than its length's round minutes) */
+  offered: { length: Length; mood: Mood; totalSec: number } | null;
   /** a livelier mood is on offer (never imposed) */
   offer: Mood | null;
   coming: Coming[];
@@ -72,10 +107,18 @@ export class Book {
   private ready = false;
   private srcCache: LogSources | null = null;
   private srcAt = -1;
-  /** five or more days away (set on arriving: a page load, or the clock moved on to another day) */
-  welcomeBack = false;
+  /** days since the last active day before today (read on arriving: a page load, or the clock moved on to another day) */
   daysAway: number | null = null;
-  first = false;
+  /** what the player chose on this visit (book.choose, a settings:change from the interface): it wins over the first and welcome-back defaults for the day it was made on */
+  private chosen: { day: string; length?: Length; mood?: Mood } = { day: '' };
+  /** told when the plan Start would begin has changed (the director recomposes a current that is still only offered) */
+  onPlan: (() => void) | null = null;
+  /** which outing of the day comes next, and how many were composed on this visit (the director's; a build without it: the first) */
+  outingNo: () => { nth: number; composed: number } = () => ({ nth: 0, composed: 0 });
+  /** the outing in hand, when one has begun (the director's) */
+  runningNow: () => RunningNow | null = () => null;
+  /** the current on offer as it was actually composed, before it has begun (the director's): its real planned time */
+  offeredNow: () => { length: Length; mood: Mood; totalSec: number } | null = () => null;
   /** passages as the log lists them (set by the passages module) */
   passageDefs: { id: string; name: string; chapter?: number }[] = [];
   private lastLevel: number;
@@ -99,6 +142,72 @@ export class Book {
     bus.on('rival:beaten', () => this.note('rival:first'));
     // (once 08 The Bay publishes the world's own time, the bay shows the day the calendar names)
     bus.on('world:time', () => { this.worldShowsTheDay = true; });
+    // The interface says when the player changes How long or How lively (07: ui/sources.ts `changed`,
+    // `settings:change { area: 'current', key: 'length' | 'mood', value }`). That is a choice, made now.
+    // (Heard through onAny, as 06 hears it: the event is 07's to declare.)
+    bus.onAny((e) => {
+      if ((e.type as string) !== 'settings:change') return;
+      const d = e.data as { area?: string; key?: string; value?: unknown };
+      if (d.area !== 'current' || (d.key !== 'length' && d.key !== 'mood')) return;
+      this.choose({ [d.key]: d.value } as { length?: string; mood?: string }, false);
+    });
+  }
+
+  // ------------------------------------------------------------------ the plan Start would begin
+
+  /** nobody has finished or ended anything here yet (live: it stops being true the moment an outing is recorded) */
+  get first(): boolean {
+    const t = this.arcade.progress.data.totals;
+    return t.outings === 0 && t.sessions === 0;
+  }
+
+  /** Five or more days away, and no outing has been recorded today: the WHOLE of the first day back,
+   *  until its first outing ends. (As first written it was true until the page was next loaded: a
+   *  player who was welcomed, shown an easy Dip and then reloaded the page found a Swim.) The small
+   *  gift toward sea legs is still given once per return: `welcomed`. */
+  get welcomeBack(): boolean {
+    if (this.daysAway === null || this.daysAway < WELCOME_BACK_DAYS) return false;
+    const today = this.k.clock.dayKey();
+    return !this.arcade.progress.data.outings.slice(-8).some((o) => o.date === today);
+  }
+
+  /** The player chooses the length or the mood of the next current. It is kept as their setting (as
+   *  the interface's own control keeps it) and, for today, it wins over the first and welcome-back
+   *  defaults. `write`: also store it as the saved setting (false when the interface has done so). */
+  choose(c: { length?: string; mood?: string }, write = true): void {
+    const day = this.k.clock.dayKey();
+    if (this.chosen.day !== day) this.chosen = { day };
+    const st = this.arcade.progress.data.settings;
+    let any = false;
+    if (typeof c.length === 'string' && (LENGTHS as string[]).includes(c.length)) { this.chosen.length = c.length as Length; if (write && st.length !== c.length) { st.length = c.length; } any = true; }
+    if (typeof c.mood === 'string' && (MOODS as string[]).includes(c.mood)) { this.chosen.mood = c.mood as Mood; if (write && st.mood !== c.mood) { st.mood = c.mood; } any = true; }
+    if (!any) return;
+    if (write) this.arcade.progress.save();
+    this.onPlan?.();
+  }
+
+  /** the current Start would begin now (PlanNow, above) */
+  planNow(): PlanNow {
+    const f = this.k.flags, st = this.arcade.progress.data.settings;
+    const { nth, composed } = this.outingNo();
+    const day = this.k.clock.dayKey();
+    const pickL = (v: unknown): Length | undefined => ((LENGTHS as string[]).includes(String(v ?? '')) ? (v as Length) : undefined);
+    const pickM = (v: unknown): Mood | undefined => ((MOODS as string[]).includes(String(v ?? '')) ? (v as Mood) : undefined);
+    // (a run that saves nothing is never "first" unless ?first asks: whole outings have to be testable)
+    const first = nth === 0 && (f.has('first') || (this.first && !f.has('noSave')));
+    const welcomeBack = (nth === 0 && this.welcomeBack) || (composed === 0 && f.has('welcome'));
+    const mine = this.chosen.day === day ? this.chosen : { day };
+    // chosen: by the URL, or on this visit; and for someone who has never swum a current, a length they
+    // set before their first one is their choice too (there is no older habit it could be left over from)
+    const chosenL = pickL(f.get('length')) ?? mine.length ?? (first && !welcomeBack ? pickL(st.length) : undefined);
+    const chosenM = pickM(f.get('mood')) ?? mine.mood ?? (first && !welcomeBack ? pickM(st.mood) : undefined);
+    const length: Length = chosenL ?? (first || welcomeBack ? 'dip' : pickL(st.length) ?? 'swim');
+    const mood: Mood = chosenM ?? (welcomeBack ? 'calm' : pickM(st.mood) ?? 'steady');
+    return {
+      length, mood, first, welcomeBack, explicit: { length: !!chosenL, mood: !!chosenM },
+      why: chosenL ? 'chosen' : first ? 'first' : welcomeBack ? 'welcome' : 'usual',
+      minutes: LENGTH_MIN[length],
+    };
   }
 
   // ------------------------------------------------------------------ what is open
@@ -166,12 +275,9 @@ export class Book {
     this.k.bus.emit('log:entry', { entry: def.id, chapter: def.chapter });
   }
 
-  /** who is arriving: how long they have been away, whether this is a first visit */
+  /** who is arriving: how long they have been away */
   private read(): void {
-    const p = this.arcade.progress;
-    this.daysAway = p.daysAway();
-    this.first = p.data.totals.outings === 0 && p.data.totals.sessions === 0;
-    this.welcomeBack = this.daysAway !== null && this.daysAway >= WELCOME_BACK_DAYS && p.data.welcomed !== this.k.clock.dayKey();
+    this.daysAway = this.arcade.progress.daysAway();
   }
 
   /** once, when every module has installed: open the chapters the kept weeks have earned */
@@ -194,12 +300,16 @@ export class Book {
       if (c.n > 1 && before > 0) { this.opened = c.n; k.bus.emit('chapter:open', { chapter: c.n }); k.hud.toast.show({ text: `The log has a new chapter: ${c.name}`, ms: 5200 }); }
       for (const e of c.already) this.announce(e);
     }
-    if (opened.length) p.save();
+    // (Arriving writes nothing by itself: a save is not changed by being looked at. What arriving
+    // found, a chapter opened, the gift below, is in the document in hand and is saved with the first
+    // thing that is really done, five active seconds or a setting. Until 2026-12-24 opening the page
+    // on an older save rewrote it at once.)
     if (this.welcomeBack) {
       // a small gift of time toward sea legs, once per return, and no word about having been away
-      p.data.sealegs.bonusSec += WELCOME_BACK_BONUS_SEC;
-      p.data.welcomed = k.clock.dayKey();
-      p.save();
+      if (p.data.welcomed !== k.clock.dayKey()) {
+        p.data.sealegs.bonusSec += WELCOME_BACK_BONUS_SEC;
+        p.data.welcomed = k.clock.dayKey();
+      }
       k.bus.emit('welcome:back', { days: this.daysAway ?? 0 });
     }
     // what the week has already lit stays lit for whoever arrives later (08 lights the world from these)
@@ -276,15 +386,14 @@ export class Book {
     const p = this.arcade.progress, k = this.k;
     const tide = p.tide();
     const v = this.view();
-    const s = p.data.settings;
-    const length = (LENGTHS as string[]).includes(k.flags.get('length') ?? '') ? (k.flags.get('length') as Length) : (LENGTHS as string[]).includes(s.length ?? '') ? (s.length as Length) : 'swim';
-    const mood = (MOODS as string[]).includes(k.flags.get('mood') ?? '') ? (k.flags.get('mood') as Mood) : (MOODS as string[]).includes(s.mood ?? '') ? (s.mood as Mood) : 'steady';
+    const plan = this.planNow();
+    const { length, mood } = plan;
     const tally = marksTally(p.data.marks);
     return {
-      date: k.clock.dayKey(), tide, tideWords: tideWords(tide), conditions: this.conditions(),
+      date: k.clock.dayKey(), tide, week: p.weekDays(), tideWords: tideWords(tide), conditions: this.conditions(),
       log: { chapter: v.chapter, chapterName: CHAPTERS[v.chapter - 1].name, found: v.found, total: v.total, next: v.next, nextLine: v.nextLine },
       lengths: LENGTHS.map((id) => ({ id, minutes: LENGTH_MIN[id] })), moods: MOODS,
-      suggested: { length, mood }, offer: offerFor(this.ratings(), mood),
+      suggested: { length, mood }, plan, running: this.runningNow(), offered: this.offeredNow(), offer: offerFor(this.ratings(), mood),
       coming: coming(k.clock.now(), p.data.monthly), welcomeBack: this.welcomeBack, first: this.first, monthlyDue: this.monthlyDue(),
       sealegs: p.seaLegs(), marks: { low: tally.low, high: tally.high, spring: tally.spring },
     };
@@ -292,7 +401,7 @@ export class Book {
 
   /** The ending's four beats, from a finished session. Draining: what was found and earned since
    *  the last ending is reported once. */
-  ending(s: SessionSummary, moment: EndingBeats['moment']): { beats: EndingBeats; next: string; sealegs: SeaLegsView & { choice: CosmeticChoice | null }; welcomeBack: boolean; conditions: DayConditions; lines: string[] } {
+  ending(s: SessionSummary, moment: EndingBeats['moment'], wasWelcomeBack = this.welcomeBack): { beats: EndingBeats; next: string; sealegs: SeaLegsView & { choice: CosmeticChoice | null }; welcomeBack: boolean; conditions: DayConditions; lines: string[] } {
     const p = this.arcade.progress, k = this.k;
     const names: Record<string, string> = {};
     for (const pl of k.registry.places.list) names[pl.id] = pl.name;
@@ -333,7 +442,7 @@ export class Book {
     return {
       beats, next: nextDifferent(k.clock.now(), p.data.monthly, this.worldShowsTheDay),
       sealegs: { ...legs, choice: pending ? choiceAt(pending) : null },
-      welcomeBack: this.welcomeBack, conditions: this.conditions(), lines,
+      welcomeBack: wasWelcomeBack, conditions: this.conditions(), lines,
     };
   }
 

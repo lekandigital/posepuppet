@@ -37,6 +37,8 @@ export function showEnding(k: Kernel, arcade: Arcade, book: Book, extra: EndingE
   const p = arcade.progress;
   arcade.session.outing = extra.outing;
   book.noteDay();
+  // (read before this outing is recorded: the welcome back lasts until the first outing of the day back has ended)
+  const wasWelcomeBack = book.welcomeBack;
   const s = arcade.session.finish();
   const rec: OutingRecord = {
     date: s.date, length: extra.outing.length, mood: extra.outing.mood, finished: extra.outing.finished, playSec: Math.round(s.playSec), activeSec: Math.round(s.activeSec),
@@ -48,7 +50,7 @@ export function showEnding(k: Kernel, arcade: Arcade, book: Book, extra: EndingE
   k.bus.emit('outing:end', { activeSec: s.activeSec, playSec: s.playSec, length: extra.outing.length });
   // (the Keel-era name, until sound and interface have moved to outing:end)
   k.bus.emit('session:finish', { activeSec: s.activeSec, playSec: s.playSec });
-  const e = book.ending(s, extra.moment);
+  const e = book.ending(s, extra.moment, wasWelcomeBack);
   const week = p.thisWeek();
   const placeNames: Record<string, string> = {};
   for (const pl of k.registry.places.list) placeNames[pl.id] = pl.name;

@@ -542,23 +542,26 @@ export class RouteLayer {
     return lineLength(this.way(from, to));
   }
 
-  /** a way from a point to an anchor that is about `want` metres long: the shortest way, taken round by another anchor when it is much too short */
-  private wayOf(from: Pt, to: Anchor, want: number): Pt[] {
+  /** a way from a point to an anchor that is about `want` metres long: the shortest way, taken round by another anchor when it is much too short.
+   *  `exact`: the way home. Its length is the time the outing has left, so the nearest length there
+   *  is is taken (no chance in it: the finishing place was already chosen by chance). */
+  private wayOf(from: Pt, to: Anchor, want: number, exact = false): Pt[] {
     const direct = this.way(from, to);
     const dl = lineLength(direct);
-    if (dl >= want * 0.8) return direct;
+    if (dl >= want * (exact ? 0.95 : 0.8)) return direct;
+    const noise = exact ? 0 : 30;
     let best: Pt[] = direct, bs = Math.abs(dl - want), bl = dl;
     const vias = this.bay.anchors.filter((v) => !v.leaf && v.id !== to.id && v.z <= REACH[this.inp.plan.length] && v.id !== 'point');
     const firsts = vias.map((v) => ({ v, a: this.way(from, v) }));
     for (const { v, a } of firsts) {
       const b = this.way(v, to);
       const len = lineLength(a) + lineLength(b);
-      const s = Math.abs(len - want) + (this.used.has(v.id) ? 25 : 0) + this.inp.rnd() * 30;
-      if (len <= want * 1.25 && s < bs) { bs = s; best = [...a, ...b.slice(1)]; bl = len; }
+      const s = Math.abs(len - want) + (this.used.has(v.id) && !exact ? 25 : 0) + this.inp.rnd() * noise;
+      if (len <= want * (exact ? 1.06 : 1.25) && s < bs) { bs = s; best = [...a, ...b.slice(1)]; bl = len; }
     }
     // (by way of one place the longest way home in this bay is some 450 m: a glide of two minutes and a
     // half at a quick swimmer's pace asks for 800. By way of two, when one leaves it a quarter short.)
-    if (bl < want * 0.75) {
+    if (bl < want * (exact ? 0.95 : 0.75)) {
       for (const { v, a } of firsts) {
         const la = lineLength(a);
         if (la > want) continue;
@@ -566,8 +569,8 @@ export class RouteLayer {
           if (w.id === v.id) continue;
           const m = this.way(v, w), b = this.way(w, to);
           const len = la + lineLength(m) + lineLength(b);
-          if (len > want * 1.2) continue;
-          const s = Math.abs(len - want) + (this.used.has(v.id) ? 25 : 0) + (this.used.has(w.id) ? 25 : 0) + this.inp.rnd() * 30;
+          if (len > want * (exact ? 1.06 : 1.2)) continue;
+          const s = Math.abs(len - want) + (exact ? 0 : (this.used.has(v.id) ? 25 : 0) + (this.used.has(w.id) ? 25 : 0)) + this.inp.rnd() * noise;
           if (s < bs) { bs = s; best = [...a, ...m.slice(1), ...b.slice(1)]; bl = len; }
         }
       }
@@ -610,8 +613,11 @@ export class RouteLayer {
     for (const a of cands) {
       const d = this.wayLen(from, a);
       if (!Number.isFinite(d)) continue;
-      // a place that suits the hour and can be reached in about the time of the glide
-      const s = Math.max(0, d - want * 1.15) / Math.max(want, 60) * 3 + Math.max(0, want * 0.35 - d) / Math.max(want, 60) + this.inp.rnd() * 0.5;
+      // a place that suits the hour and can be reached in about the time of the glide (a way can be made
+      // longer by going round, never shorter: a place further off than the time allows counts against it)
+      // (and one much nearer than the time allows has to be come to by a long way round, which the bay
+      // cannot always give: a voyage's way home was up to fifty seconds short. So nearer the right distance is better.)
+      const s = Math.max(0, d - want * 1.03) / Math.max(want, 60) * 3 + Math.max(0, want * 0.8 - d) / Math.max(want, 60) * 1.2 + this.inp.rnd() * 0.5;
       if (s < bs) { bs = s; best = a; }
     }
     return best;
@@ -704,7 +710,7 @@ export class RouteLayer {
         target = fixed ?? (ev ? this.siteFor(ev, from, want) : this.finishFor(from, want));
         // (the turn in to a finishing place adds to the way: that much less is asked of the way to it)
         const turnIn = !ev && target.finish ? APPROACH_M[0] : 0;
-        pts = this.wayOf(from, target, Math.max(want * ROUNDING - turnIn, want * 0.5));
+        pts = this.wayOf(from, target, Math.max(want * ROUNDING - turnIn, want * 0.5), !ev);
         // the way home arrives facing the finishing place's view
         if (!ev) pts = this.approach(pts, target).pts;
       }

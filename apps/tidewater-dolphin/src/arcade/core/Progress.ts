@@ -16,7 +16,7 @@
 // Other owners keep their own data through section(): they never edit this schema.
 
 import { dayKey, weekKey } from '../kernel/clock';
-import { TIDE_KEEP_SEC, WEEK_MARKS_MIN, daysAway, firstDay, tideCrossings, tideView, type TideCrossing, type TideView, type WeekRecord } from '../progress/tide';
+import { TIDE_KEEP_SEC, WEEK_MARKS_MIN, daysAway, firstDay, tideCrossings, tideView, weekDaysView, type TideCrossing, type TideView, type WeekDays, type WeekRecord } from '../progress/tide';
 import { recordResult, type BayRecord, type Better, type Mark, type MarkRecord, type ParRecord, type ResultOutcome } from '../progress/marks';
 import { chapterFor, type LogData } from '../progress/log';
 import { fromLegacyPath, validGhost, type GhostRun } from '../progress/ghost';
@@ -54,7 +54,9 @@ export interface SessionSummary {
   felt?: number;
   effort?: number;
   /** new in version 2: what the outing was, and what was done in it */
-  outing?: { length: string; mood: string; finished: boolean; declined: number; finishPlace?: string };
+  outing?: { length: string; mood: string; finished: boolean; declined: number; finishPlace?: string;
+    /** how it ended (the player arrived home, the outing's clock ran out, Finish was pressed), its planned time and the time it really ran, and whether its length was the player's own choice */
+    by?: 'arrived' | 'time' | 'finish'; plannedSec?: number; ranSec?: number; chosen?: boolean; first?: boolean; welcomeBack?: boolean };
   events?: EventResult[];
 }
 
@@ -302,6 +304,12 @@ export class Progress {
     return this.data.weeks[weekKey(this.now())] ?? { activeSec: 0, days: [], sessions: 0 };
   }
 
+  /** This week day by day: each day's measured seconds, and plainly which days are not known (a week
+   *  or a day from before the days were kept). It only reads: a save is never changed by looking. */
+  weekDays(): WeekDays {
+    return weekDaysView(this.data.weeks, this.now(), this.data.outings);
+  }
+
   /** the tide: the run of kept weeks, its state, and this week's bar */
   tide(): TideView {
     const t = tideView(this.data.weeks, this.now(), this.data.tide.best);
@@ -341,8 +349,13 @@ export class Progress {
     const k = weekKey(d);
     const w = this.data.weeks[k] ?? (this.data.weeks[k] = { activeSec: 0, days: [], sessions: 0 });
     const before = w.activeSec;
-    w.activeSec += sec;
     const day = dayKey(d);
+    // Each day's own seconds are kept from here on (they were not, before 2026-12-24: only the week's
+    // total and which days were active). A week already under way says so once: what it had, and on
+    // which days, stays as it was and is never shared out.
+    if (!w.byDay) { w.byDay = {}; if (before > 0) { w.legacySec = before; w.legacyDays = [...w.days]; } }
+    w.byDay[day] = (w.byDay[day] ?? 0) + sec;
+    w.activeSec += sec;
     if (!w.days.includes(day)) w.days.push(day);
     this.data.totals.activeSec += sec;
     const crossed = tideCrossings(before, w.activeSec);

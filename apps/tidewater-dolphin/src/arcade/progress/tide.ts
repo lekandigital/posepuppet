@@ -22,7 +22,80 @@ export const WEEK_MARKS_MIN = [75, 150] as const;
 export const LIGHTHOUSE_SEC = WEEK_MARKS_MIN[0] * 60;
 export const HARBOUR_SEC = WEEK_MARKS_MIN[1] * 60;
 
-export interface WeekRecord { activeSec: number; days: string[]; sessions: number }
+export interface WeekRecord {
+  activeSec: number;
+  days: string[];
+  sessions: number;
+  /** Each day's own active seconds, MEASURED as they were swum (kept from 2026-12-24 on). A day is
+   *  here only for seconds that were counted on it; nothing is ever shared out into it afterwards. */
+  byDay?: Record<string, number>;
+  /** A week that was already under way when the days began to be kept: the seconds it had by then
+   *  (which of its days they were swum on is not known), and the days that were active by then. */
+  legacySec?: number;
+  legacyDays?: string[];
+}
+
+/** One day of a week, as far as it is known. */
+export interface DayActive {
+  day: string;
+  /** something was swum on it */
+  active: boolean;
+  /** its active seconds, when they were measured in full (0 for a day with none); null when they are not known */
+  sec: number | null;
+  /** seconds that are certainly this day's (measured, or in the record of an outing finished on it): for a day whose whole is not known, a floor */
+  atLeastSec: number;
+  /** `sec` is the day's whole measured figure */
+  exact: boolean;
+}
+
+export interface WeekDays {
+  week: string;
+  /** the week's own total: always exact */
+  totalSec: number;
+  /** Monday first */
+  days: DayActive[];
+  /** seconds that belong to this week and to no known day (0 when every day is known) */
+  unassignedSec: number;
+  /** the days those seconds were swum on, in some unknown share */
+  unassignedDays: string[];
+  /** every day of the week is known in full */
+  exact: boolean;
+}
+
+/** the seven local days of the week `now` is in, Monday first */
+export function weekDayKeys(now: Date): string[] {
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7), 12);
+  return Array.from({ length: 7 }, (_, i) => dayKey(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i, 12)));
+}
+
+/** A week, day by day, saying what is measured and what is not. Reads only: nothing is written, and
+ *  nothing is inferred. `outings`: the record of finished outings (each carries its day and the
+ *  active seconds of its session), which gives a floor for a day whose whole is not known. */
+export function weekDaysView(weeks: Record<string, WeekRecord>, now: Date, outings: { date?: string; activeSec?: number }[] = []): WeekDays {
+  const key = weekKey(now), w = weeks[key];
+  const keys = weekDayKeys(now);
+  const total = w ? w.activeSec : 0;
+  const byDay = (w && w.byDay) || {};
+  // a week with no day kept at all is wholly from before the days were kept: every active day is unknown
+  const kept = !!(w && w.byDay);
+  const legacyDays = new Set<string>(!w ? [] : kept ? w.legacyDays ?? [] : w.days);
+  const fromOutings = (day: string): number => outings.reduce((a, o) => a + (o.date === day && Number.isFinite(o.activeSec) ? Math.max(0, o.activeSec as number) : 0), 0);
+  let known = 0;
+  const days: DayActive[] = keys.map((day) => {
+    const active = !!w && w.days.includes(day);
+    const measured = Number.isFinite(byDay[day]) ? Math.max(0, byDay[day]) : 0;
+    if (!legacyDays.has(day)) { known += measured; return { day, active: active || measured > 0, sec: measured, atLeastSec: measured, exact: true }; }
+    // some of this day was swum before the days were kept: what is certain is the more of what was measured since and what finished outings say
+    return { day, active: true, sec: null, atLeastSec: Math.max(measured, fromOutings(day)), exact: false };
+  });
+  // (the floors of the unknown days can never add up to more than the week has left)
+  const unknown = days.filter((d) => !d.exact);
+  let left = Math.max(0, total - known);
+  const floors = unknown.reduce((a, d) => a + d.atLeastSec, 0);
+  if (floors > left && floors > 0) for (const d of unknown) d.atLeastSec = Math.floor((d.atLeastSec * left) / floors);
+  left = Math.max(0, left - unknown.reduce((a, d) => a + d.atLeastSec, 0));
+  return { week: key, totalSec: total, days, unassignedSec: unknown.length ? left : 0, unassignedDays: unknown.map((d) => d.day), exact: unknown.length === 0 };
+}
 
 /** in: this week is kept · holding: the run is alive and this week is not kept yet ·
  *  resting: two or more quiet weeks lie behind · new: no week has ever been kept */

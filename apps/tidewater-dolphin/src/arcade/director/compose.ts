@@ -21,7 +21,10 @@
 //   5. after an outing rated bad or very hard, events shorten and rests lengthen; after three easy
 //      good ones a livelier mood is OFFERED, never imposed;
 //   6. a new player (the first two weeks) gets no all-out event unless they ask;
-//   7. the same date, length, mood and history always give the same outing.
+//   7. the same date, length, mood and history always give the same outing;
+//   8. an event for another body has its way out and its way home planned (Segment.detour), and
+//      takes the place of two of the events that would have led to the peak: an outing with a row
+//      in it is a little longer than one without (a swim 11:30 for 10:20), and says so.
 //
 // What happens at run time (the route through the bay, gates, Luma) is director/Outing.ts; this
 // file only decides what the outing is made of and how long each part is meant to last.
@@ -64,7 +67,18 @@ export interface Segment {
   peak?: boolean;
   /** the day's skill (a skill segment), by id */
   skill?: string;
+  /** An event for another body (a boat, an aircraft): the time planned for getting to her and out to
+   *  her gate (`out`), and for bringing her home and stepping off (`home`). Part of the outing's time
+   *  (totalSec), so the clock tells the truth through a hand-over. */
+  detour?: { out: number; home: number };
 }
+
+/** Seconds planned round an event for another body: to the float, aboard and out to her gate; and
+ *  home again to step off. (Until 2026-12-24 the plan had no time for either: the hand-over outing
+ *  played by body on 2026-12-09 ran 11:55 of a planned 10:40, two minutes of it rowing home.) */
+export const HANDOVER_OUT_S = 60, HANDOVER_HOME_S = 90;
+/** an event for another body: not the dolphin's, and not one for whoever the player is */
+export const forCraft = (e: { body: string } | undefined | null): boolean => !!e && e.body !== 'dolphin' && e.body !== 'any';
 
 export interface Skill {
   id: string;
@@ -109,6 +123,11 @@ export interface ComposeInput {
   welcomeBack?: boolean;
   /** nobody has finished a current in this browser before */
   first?: boolean;
+  /** The length or the mood was CHOSEN by the player for this outing (in Today, or by ?length /
+   *  ?mood), not merely left as it stood. A choice wins: the first current and a welcome back are a
+   *  Dip (and a welcome back calm) only when nothing was chosen. What stays, whatever was chosen: a
+   *  first current teaches the breach and has nothing all-out; a welcome back is eased. */
+  explicit?: { length?: boolean; mood?: boolean };
   /** the monthly lighthouse run is due, and its event is registered: its id */
   monthly?: string | null;
   /** parts of the game in this build (which skills can be taught) */
@@ -129,6 +148,8 @@ export interface OutingPlan {
   eased: 0 | 1 | 2;
   welcomeBack: boolean;
   first: boolean;
+  /** the length and the mood were the player's own choice for this outing (ComposeInput.explicit) */
+  explicit: { length: boolean; mood: boolean };
   /** a livelier mood is on offer (three easy, good outings in a row) */
   offer: Mood | null;
   skill: Skill | null;
@@ -182,10 +203,21 @@ export function compose(inp: ComposeInput): OutingPlan {
   const offer = offerFor(inp.ratings, inp.mood);
   let length = inp.length;
   let mood = inp.mood;
-  // welcome back, and the very first current: short and easy, whatever was asked for
-  if (inp.welcomeBack) { length = 'dip'; mood = 'calm'; eased = Math.max(eased, 1) as 0 | 1 | 2; notes.push('welcome back: a short easy current'); }
+  const ex = { length: !!inp.explicit?.length, mood: !!inp.explicit?.mood };
+  // Welcome back, and the very first current: short and easy BY DEFAULT. (As first written they were a
+  // Dip "whatever was asked for": a player who chose Swim in Today was shown ten minutes and given
+  // four. A choice wins now; only the unchosen default is the Dip.)
+  if (inp.welcomeBack) {
+    if (!ex.length) length = 'dip';
+    if (!ex.mood) mood = 'calm';
+    eased = Math.max(eased, 1) as 0 | 1 | 2;
+    notes.push(ex.length ? `welcome back: an easy current, of the length chosen (${length})` : 'welcome back: a short easy current');
+  }
   // the first current of all: about five minutes, the breach as its skill, one easy event and a small peak
-  if (inp.first) { length = 'dip'; notes.push('first current: about five minutes, nothing all-out, the breach is the skill'); }
+  if (inp.first) {
+    if (!ex.length) length = 'dip';
+    notes.push(ex.length ? `first current: the length chosen (${length}), nothing all-out, the breach is the skill` : 'first current: about five minutes, nothing all-out, the breach is the skill');
+  }
   if (eased) notes.push(eased === 2 ? 'the last outing was rated bad or very hard: shorter events, longer rests, nothing all-out' : 'the last outing was rated a little hard: events a little shorter');
   const S = SHAPES[length];
 
@@ -197,10 +229,11 @@ export function compose(inp: ComposeInput): OutingPlan {
   let before = S.before;
   if (length !== 'dip' && mood === 'calm') before -= 1;
   if (length === 'voyage' && mood === 'lively') before += 1;
-  if (inp.welcomeBack) before = Math.min(before, 1);
+  if (inp.welcomeBack && !ex.length) before = Math.min(before, 1);
 
   // ---- which events: the peak first, then the others around it
-  const usable = inp.events.filter((e) => !e.special || e.id === inp.monthly);
+  // (a dip has no time for another body: four minutes would be mostly the way out and home)
+  const usable = inp.events.filter((e) => (!e.special || e.id === inp.monthly) && !(length === 'dip' && forCraft(e)));
   const cap = (e: EventChoice): Effort => (noHard && e.effort === 'hard' ? 'steady' : e.effort);
   const recent = new Set(inp.recent ?? []);
   const used = new Set<string>();
@@ -229,6 +262,9 @@ export function compose(inp: ComposeInput): OutingPlan {
   const peakSec = peakEv ? round5(clamp(S.peak * evK, peakEv.seconds[0], Math.max(peakEv.seconds[0], peakEv.seconds[1]))) : 0;
   const peakEffort: Effort = peakEv ? cap(peakEv) : 'easy';
   if (peakEv) take(peakEv);
+  // (a peak in another body brings its own way out and home: one event fewer leads to it)
+  if (forCraft(peakEv)) before = Math.max(0, before - 1);
+  // (the easy event after the peak is a swimmer's: a craft's would add a second way out and home before the glide)
 
   // the others: none harder than the peak, none longer, no two hard leg events in a row
   const evSec = (e: EventChoice): number => round5(clamp(S.event * evK, e.seconds[0], Math.min(e.seconds[1], Math.max(e.seconds[0], peakSec - 5))));
@@ -245,14 +281,19 @@ export function compose(inp: ComposeInput): OutingPlan {
       if (hardLegs && isLast && peakEv && peakEffort === 'hard' && peakEv.usesLegs) return false;
       // the first event of an outing is never the hardest kind
       if (i === 0 && cap(e) === 'hard') return false;
+      // an event in another body takes the place of two (itself and the next), so it is never the last of several before the peak
+      if (forCraft(e) && isLast && before > 1) return false;
       return true;
     });
     const e = pick(cands);
     if (!e) break;
     chosen.push(e);
     take(e);
+    // (an event in another body, with its way out and home, takes the place of two: itself and the next
+    // event that would have led to the peak)
+    if (forCraft(e)) i++;
   }
-  const afterEv = S.after && peakEv && !inp.welcomeBack ? pick(others.filter((e) => cap(e) === 'easy' && fits(e, S.event * evK * 0.9))) : null;
+  const afterEv = S.after && peakEv && !(inp.welcomeBack && !ex.length) ? pick(others.filter((e) => cap(e) === 'easy' && !forCraft(e) && fits(e, S.event * evK * 0.9))) : null;
   if (afterEv) take(afterEv);
 
   // ---- the day's skill
@@ -275,7 +316,8 @@ export function compose(inp: ComposeInput): OutingPlan {
   chosen.forEach((e, i) => {
     rest(addEvent(e, evSec(e)));
     // the voyage's steady middle: two or three minutes at a pace that could be held all day
-    if (S.steady && i === half - 1) segs.push({ kind: 'steady', seconds: mood === 'lively' ? S.steady - 30 : S.steady, effort: 'steady' });
+    // (with another body's way out and home before the peak, the steady middle gives up the difference: the peak stays where it belongs)
+    if (S.steady && i === half - 1) segs.push({ kind: 'steady', seconds: (mood === 'lively' ? S.steady - 30 : S.steady) - (chosen.some(forCraft) ? 35 : 0), effort: 'steady' });
   });
   let peakIndex = -1;
   if (peakEv) {
@@ -295,8 +337,22 @@ export function compose(inp: ComposeInput): OutingPlan {
     notes.push('no event could be offered: an easy swim');
   }
 
-  const totalSec = segs.reduce((s, x) => s + x.seconds, 0);
-  return { date: inp.date, nth, seed, length, mood, segments: segs, peakIndex, totalSec, eased, welcomeBack: !!inp.welcomeBack, first: !!inp.first, offer, skill, notes };
+  // ---- the way out and the way home of each event for another body (one way out for a run of events in the same body, one way home after the last of them)
+  const evs = segs.filter((x) => x.kind === 'event');
+  evs.forEach((x, q) => {
+    if (!forCraft(x.event)) return;
+    const prev = evs[q - 1], next = evs[q + 1];
+    const out = prev && prev.event!.body === x.event!.body ? 0 : HANDOVER_OUT_S, home = next && next.event!.body === x.event!.body ? 0 : HANDOVER_HOME_S;
+    if (out || home) x.detour = { out, home };
+  });
+  if (evs.some((x) => x.detour)) notes.push('an event in another body: its way out and home are part of the outing\'s time');
+  const totalSec = segs.reduce((s, x) => s + segmentSeconds(x), 0);
+  return { date: inp.date, nth, seed, length, mood, segments: segs, peakIndex, totalSec, eased, welcomeBack: !!inp.welcomeBack, first: !!inp.first, explicit: ex, offer, skill, notes };
+}
+
+/** all the time a segment is planned to take: its own, and for an event in another body its way out and home */
+export function segmentSeconds(s: Segment): number {
+  return s.seconds + (s.detour ? s.detour.out + s.detour.home : 0);
 }
 
 // ------------------------------------------------------------------ checking a plan against the rules
@@ -309,12 +365,13 @@ export function checkPlan(p: OutingPlan): PlanCheck {
   const s = p.segments;
   let t = 0, peakStart = 0, peakEnd = 0;
   const events: { i: number; seg: Segment; start: number }[] = [];
-  s.forEach((seg, i) => { if (seg.kind === 'event') events.push({ i, seg, start: t }); if (i === p.peakIndex) { peakStart = t; peakEnd = t + seg.seconds; } t += seg.seconds; });
+  s.forEach((seg, i) => { const out = seg.detour ? seg.detour.out : 0; if (seg.kind === 'event') events.push({ i, seg, start: t + out }); if (i === p.peakIndex) { peakStart = t + out; peakEnd = t + out + seg.seconds; } t += segmentSeconds(seg); });
+  if (Math.abs(t - p.totalSec) > 1e-6) broken.push(`totalSec ${p.totalSec} is not the sum of its segments (${t})`);
   if (!s.length || s[0].kind !== 'warm') broken.push('starts with a warm-up');
   if (!s.length || s[s.length - 1].kind !== 'glide' || s[s.length - 1].effort !== 'easy') broken.push('ends with an easy glide home');
   for (const e of events) {
-    // the easy time straight after the event (rest, steady middle excluded, glide)
-    let after = 0;
+    // the easy time straight after the event (rest, steady middle excluded, glide; bringing a craft home is easy time too)
+    let after = e.seg.detour ? e.seg.detour.home : 0;
     for (let j = e.i + 1; j < s.length && s[j].kind !== 'event' && s[j].kind !== 'steady'; j++) after += s[j].seconds;
     if (after + 1e-6 < e.seg.seconds) broken.push(`rest after ${e.seg.event!.id} (${after} s) is shorter than the event (${e.seg.seconds} s)`);
     const [lo, hi] = e.seg.event!.seconds;
@@ -344,7 +401,8 @@ export function checkPlan(p: OutingPlan): PlanCheck {
 }
 
 /** the plan as a timeline: one row per segment (for the record, and the harness's comparison with the template) */
-export function timeline(p: OutingPlan): { at: number; kind: SegmentKind; seconds: number; effort: Effort; event: string | null; peak: boolean }[] {
+export function timeline(p: OutingPlan): { at: number; kind: SegmentKind; seconds: number; effort: Effort; event: string | null; peak: boolean; out?: number; home?: number }[] {
   let t = 0;
-  return p.segments.map((s) => { const row = { at: t, kind: s.kind, seconds: s.seconds, effort: s.effort, event: s.event ? s.event.id : s.skill ? `skill:${s.skill}` : null, peak: !!s.peak }; t += s.seconds; return row; });
+  // (`at` is when the segment itself begins: for an event in another body, after its way out)
+  return p.segments.map((s) => { const out = s.detour ? s.detour.out : 0; const row = { at: t + out, kind: s.kind, seconds: s.seconds, effort: s.effort, event: s.event ? s.event.id : s.skill ? `skill:${s.skill}` : null, peak: !!s.peak, ...(s.detour ? { out: s.detour.out, home: s.detour.home } : {}) }; t += segmentSeconds(s); return row; });
 }

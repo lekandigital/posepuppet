@@ -76,7 +76,7 @@ export default defineModule({
     st.add('log', () => { const v = book.view(); return { chapter: v.chapter, openBay: book.openBay(), found: v.found, total: v.total, next: v.next, nextLine: v.nextLine, opened: Object.keys(arcade.progress.data.log.opened).length, entries: Object.keys(arcade.progress.data.log.entries).length }; });
     st.add('marks', () => ({ ...marksTally(arcade.progress.data.marks), byKey: Object.fromEntries(Object.entries(arcade.progress.data.marks).map(([key, m]) => [key, m.mark])), records: Object.fromEntries(Object.entries(arcade.progress.data.records.events).map(([key, r]) => [key, r.best])) }));
     st.add('sealegs', () => { const s = arcade.progress.seaLegs(); return { level: s.level, frac: Math.round(s.frac * 100) / 100, pending: s.pending, bonusSec: arcade.progress.data.sealegs.bonusSec }; });
-    st.add('today', () => { const t = book.today(); return { date: t.date, conditions: t.conditions, suggested: t.suggested, offer: t.offer, welcomeBack: t.welcomeBack, first: t.first, monthlyDue: t.monthlyDue, tideWords: t.tideWords, nextLine: t.log.nextLine, coming: t.coming.slice(0, 3) }; });
+    st.add('today', () => { const t = book.today(); return { date: t.date, conditions: t.conditions, suggested: t.suggested, plan: t.plan, running: t.running, offer: t.offer, welcomeBack: t.welcomeBack, first: t.first, monthlyDue: t.monthlyDue, tideWords: t.tideWords, nextLine: t.log.nextLine, coming: t.coming.slice(0, 3) }; });
     st.add('ending', () => lastEnding);
     st.add('progress', () => ({ v: arcade.progress.data.v, origin: arcade.progress.origin, outings: arcade.progress.data.totals.outings, sessions: arcade.progress.data.totals.sessions, daysAway: book.daysAway }));
   },
