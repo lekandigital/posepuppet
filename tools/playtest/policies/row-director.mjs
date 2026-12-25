@@ -45,7 +45,7 @@ const WATCH = `
         if (boat.sea.h < L.seaLow) L.seaLow = boat.sea.h; if (boat.sea.h > L.seaHigh) L.seaHigh = boat.sea.h;
         L.rough += boat.rough; L.speed += boat.speed; L.strokes = boat.strokes - L.strokes0;
         if (card.lane) { const c = card.lane, fx = Math.sin(c.psi), fz = Math.cos(c.psi), dx = boat.s.x - c.start.x, dz = boat.s.z - c.start.z; const d = dx * fx + dz * fz, off = Math.abs(-dx * fz + dz * fx); if (d > L.dMost) L.dMost = d; if (off > R.offMost) R.offMost = off; }
-        if (out && out.leg && out.leg.pts && out.leg.pts.length) { let best = 1e9; const P = out.leg.pts; for (let i = 0; i < P.length; i++) { const dd = Math.hypot(P[i].x - boat.s.x, P[i].z - boat.s.z); if (dd < best) best = dd; } if (best > R.legOffMost) R.legOffMost = best; }
+        if (out && out.leg && out.leg.pts && out.leg.pts.length > 1) { let best = 1e9; const P = out.leg.pts; for (let i = 0; i + 1 < P.length; i++) { const ax = P[i].x, az = P[i].z, bx = P[i + 1].x - ax, bz = P[i + 1].z - az, L2 = bx * bx + bz * bz || 1; const u = Math.min(1, Math.max(0, ((boat.s.x - ax) * bx + (boat.s.z - az) * bz) / L2)); const dd = Math.hypot(boat.s.x - ax - bx * u, boat.s.z - az - bz * u); if (dd < best) best = dd; } if (best > R.legOffMost) R.legOffMost = best; }
         L.last = { t: +t.toFixed(1), x: +boat.s.x.toFixed(1), z: +boat.s.z.toFixed(1), runT: run ? +run.t.toFixed(1) : null, clock: card.clock !== undefined ? +card.clock.toFixed(1) : null, place: card.place !== undefined ? card.place : null, phase: ph, number: +(+card.number()).toFixed(2), toTheLine: card.lane && card.clock !== undefined ? Math.round(card.lane.lengthM - L.dMost) : null };
       }
       if (R.live && !R.end && card.finished) {
@@ -84,7 +84,7 @@ export default {
     out['the card\'s lane'] = R.lane ? `${R.lane.lengthM} m from ${JSON.stringify(R.lane.start)} to ${JSON.stringify(R.lane.finish)}, heading ${R.lane.psiDeg} degrees` : 'none (not a race in lanes)';
     out['the card\'s phases'] = (R.phases || []).map((p) => `${p.phase}@${p.t}${p.refused ? ` (${p.refused})` : ''}`).join(' → ');
     if (L) {
-      out['while it ran'] = `${L.frames} looks; ${L.strokes} strokes; mean ${(L.speed / Math.max(L.frames, 1)).toFixed(2)} m/s; furthest ${Math.round(L.dMost)} m down the lane; most off its own lane ${R.offMost.toFixed(1)} m; most from the director's leg ${R.legOffMost.toFixed(0)} m`;
+      out['while it ran'] = `${L.frames} looks; ${L.strokes} strokes; mean ${(L.speed / Math.max(L.frames, 1)).toFixed(2)} m/s; furthest ${Math.round(L.dMost)} m down the lane; most off its own lane ${R.offMost.toFixed(1)} m; most from the line of the director's leg ${R.legOffMost.toFixed(1)} m`;
       out['the sea under her'] = `${L.seaLow.toFixed(2)} to ${L.seaHigh.toFixed(2)} m amidships; roughness ${(L.rough / Math.max(L.frames, 1)).toFixed(3)}; water over a deck end in ${(100 * L.deckWet / Math.max(L.frames, 1)).toFixed(1)} % of looks (most ${L.deckMost.toFixed(2)} m); the camera under its own sea in ${(100 * L.camUnder / Math.max(L.frames, 1)).toFixed(1)} % (least ${L.camLeast.toFixed(2)} m above)`;
       out['the last look while it ran'] = JSON.stringify(L.last);
     }

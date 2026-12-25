@@ -28,6 +28,7 @@
 //            above its own sea; a still from the player's camera every two seconds, as contact sheets
 //            (count the frames the boat cannot be seen in). --boat=scull|rowboat
 //            --lane=director (the 250 m of 02's own line) | bay (the bay course: 500 m scull, 250 m rowboat)
+//            --passes=3 (the lane rowed that many times in one visit: one row is a minute of one sea)
 //
 // `look` and `course` show how she LOOKS and what the sea does to her; nothing in them is evidence that a body can row her (the row-*.mjs
 // policies and 02's cur-outing.mjs are for that). `budget` boards through the fleet's own board(),
@@ -289,8 +290,13 @@ async function partCourse(context) {
   await page.evaluate((id) => { const A = window.__ARCADE; if (A.fleet.active) A.fleet.leave(true); A.fleet.board(id); A.fleet.active.pushOff = 0; }, id);
   await sleep(page, 2500);
   const fast = id === 'scull' ? 3.4 : 2.1;
-  await page.evaluate(([id, x, z, psi, u]) => { const c = window.__ARCADE.fleet.crafts.find((k) => k.id === id); c.pushOff = 0; c.s.x = x; c.s.z = z; c.s.psi = psi; c.s.u = u; c.s.v = 0; c.s.w = 0; }, [id, L.sx - ux * 25, L.sz - uz * 25, psi, fast]);
+  const passes = Math.max(1, Math.min(6, Number(opt('passes', '1')) || 1));
+  const every = [];
+  let n = 0; const shots = [];
   await page.evaluate(() => window.__app.setFreeCam(false));
+  for (let pass = 1; pass <= passes; pass++) {
+  await keys(page, [], ['KeyW']);
+  await page.evaluate(([id, x, z, psi, u]) => { const c = window.__ARCADE.fleet.crafts.find((k) => k.id === id); c.pushOff = 0; c.s.x = x; c.s.z = z; c.s.psi = psi; c.s.u = u; c.s.v = 0; c.s.w = 0; }, [id, L.sx - ux * 25, L.sz - uz * 25, psi, fast]);
   await keys(page, ['KeyW']);
   // the watch: every frame until she is past the line; the cox keeps her on the lane
   await page.evaluate(([id, L, ux, uz, psi, len]) => {
@@ -318,7 +324,6 @@ async function partCourse(context) {
     };
     requestAnimationFrame(tick);
   }, [id, L, ux, uz, psi, len]);
-  let n = 0; const shots = [];
   for (;;) {
     const st = await page.evaluate(() => ({ done: window.__ROW_COURSE.done, d: window.__ROW_COURSE.d }));
     if (st.done) break;
@@ -327,18 +332,23 @@ async function partCourse(context) {
       let lag = -1; if (MIRROR) lag = await page.evaluate(mirror.mirrorFresh).catch(() => -1);
       const f = await page.evaluate((id) => { const c = window.__ARCADE.fleet.crafts.find((k) => k.id === id), a = window.__app; return { d: Math.round(window.__ROW_COURSE.d), up: +(a.camera.position.y - c.seaAtCam).toFixed(2), deck: c.deckSea === null ? null : +c.deckSea.toFixed(2), rise: +c.camRise.toFixed(2) }; }, id);
       await page.screenshot({ path: resolve(dir, 'sheet-frames', file), type: 'jpeg', quality: 70 });
-      shots.push({ file, lagMs: lag, ...f });
+      shots.push({ file, pass, lagMs: lag, ...f });
     }
     await sleep(page, 1700);
   }
+  every.push(await page.evaluate(() => { const w = window.__ROW_COURSE; return { frames: w.frames, seconds: w.startT !== null && w.endT !== null ? (w.endT - w.startT) / 1000 : null, strokes: w.strokes, dry: w.dry, bins: w.bins }; }));
+  { const w = every[every.length - 1]; const fr = w.bins.reduce((a, b) => a + b.frames, 0), wet = w.bins.reduce((a, b) => a + b.deckWet, 0), most = Math.max(...w.bins.map((b) => b.deckMost)), lo = Math.min(...w.bins.map((b) => b.seaLow)), hi = Math.max(...w.bins.map((b) => b.seaHigh)); console.log(`  pass ${pass} of ${passes}: ${w.seconds === null ? '?' : w.seconds.toFixed(1)} s, deck wet ${fr ? ((100 * wet) / fr).toFixed(1) : '?'} % (most ${most < -8 ? 'n/a' : most.toFixed(2)}), sea ${lo.toFixed(2)} to ${hi.toFixed(2)}`); }
+  }
   await keys(page, [], ['KeyW']);
-  const W = await page.evaluate(() => { const w = window.__ROW_COURSE; return { frames: w.frames, seconds: w.startT !== null && w.endT !== null ? (w.endT - w.startT) / 1000 : null, strokes: w.strokes, dry: w.dry, bins: w.bins }; });
+  // every pass added together, stretch by stretch
+  const W = every.reduce((a, w) => { if (!a) return JSON.parse(JSON.stringify(w)); a.frames += w.frames; a.seconds = a.seconds !== null && w.seconds !== null ? a.seconds + w.seconds : null; a.strokes += w.strokes; a.dry = a.dry && w.dry; w.bins.forEach((b, i) => { const t = a.bins[i]; const dur = (t.t1 - t.t0) + (b.t1 - b.t0); t.frames += b.frames; t.deckWet += b.deckWet; t.deckMost = Math.max(t.deckMost, b.deckMost); t.camUnder += b.camUnder; t.camLow += b.camLow; t.camLeast = Math.min(t.camLeast, b.camLeast); t.seaLow = Math.min(t.seaLow, b.seaLow); t.seaHigh = Math.max(t.seaHigh, b.seaHigh); t.rough += b.rough; t.speed += b.speed; t.rollMost = Math.max(t.rollMost, b.rollMost); t.pitchMost = Math.max(t.pitchMost, b.pitchMost); t.t0 = 0; t.t1 = dur; }); return a; }, null);
   const r = (v, k = 100) => Math.round(v * k) / k;
+  const perPass = every.map((w, i) => { const fr = w.bins.reduce((a, b) => a + b.frames, 0), wet = w.bins.reduce((a, b) => a + b.deckWet, 0); return { pass: i + 1, seconds: w.seconds === null ? null : r(w.seconds, 10), strokes: w.strokes, deckWetPct: fr ? r((100 * wet) / fr, 10) : null, deckMost: (() => { const m = Math.max(...w.bins.map((b) => b.deckMost)); return m < -8 ? null : r(m); })(), seaLow: r(Math.min(...w.bins.map((b) => b.seaLow))), seaHigh: r(Math.max(...w.bins.map((b) => b.seaHigh))), cameraUnderPct: fr ? r((100 * w.bins.reduce((a, b) => a + b.camUnder, 0)) / fr, 10) : null }; });
   const rows = W.bins.filter((b) => b.frames).map((b) => ({ from: b.from, to: b.from + 50, frames: b.frames, seconds: r((b.t1 - b.t0) / 1000, 10), speed: r(b.speed / b.frames), seaLow: r(b.seaLow), seaHigh: r(b.seaHigh), range: r(b.seaHigh - b.seaLow), rough: r(b.rough / b.frames, 1000), deckWetPct: r((100 * b.deckWet) / b.frames, 10), deckMost: b.deckMost < -8 ? null : r(b.deckMost), cameraUnderPct: r((100 * b.camUnder) / b.frames, 10), cameraWithin25cmPct: r((100 * b.camLow) / b.frames, 10), cameraLeast: r(b.camLeast), rollMostDeg: r(b.rollMost * 57.2958, 10), pitchMostDeg: r(b.pitchMost * 57.2958, 10) }));
   const tot = rows.reduce((a, b) => ({ frames: a.frames + b.frames, wet: a.wet + (b.deckWetPct * b.frames) / 100, under: a.under + (b.cameraUnderPct * b.frames) / 100 }), { frames: 0, wet: 0, under: 0 });
-  result.course = { boat: id, lane: which, from: [L.sx, L.sz], to: [r(L.fx, 10), r(L.fz, 10)], lengthM: Math.round(len), seconds: W.seconds === null ? null : r(W.seconds, 10), strokes: W.strokes, dryInside: W.dry, deckWetPctOverall: tot.frames ? r((100 * tot.wet) / tot.frames, 10) : null, cameraUnderPctOverall: tot.frames ? r((100 * tot.under) / tot.frames, 10) : null, per50m: rows, stills: shots };
+  result.course = { boat: id, lane: which, from: [L.sx, L.sz], to: [r(L.fx, 10), r(L.fz, 10)], lengthM: Math.round(len), passes, perPass, seconds: W.seconds === null ? null : r(W.seconds, 10), strokes: W.strokes, dryInside: W.dry, deckWetPctOverall: tot.frames ? r((100 * tot.wet) / tot.frames, 10) : null, cameraUnderPctOverall: tot.frames ? r((100 * tot.under) / tot.frames, 10) : null, per50m: rows, stills: shots };
   for (const b of rows) console.log(`  ${String(b.from).padStart(3)}-${String(b.to).padEnd(3)} m: sea ${b.seaLow} to ${b.seaHigh} (range ${b.range}), rough ${b.rough}, deck wet ${b.deckWetPct} % (most ${b.deckMost}), camera under ${b.cameraUnderPct} % (least ${b.cameraLeast} above), roll ${b.rollMostDeg}, pitch ${b.pitchMostDeg}, ${b.speed} m/s`);
-  console.log(`  overall: ${result.course.seconds} s, ${W.strokes} strokes, deck wet ${result.course.deckWetPctOverall} %, camera under ${result.course.cameraUnderPctOverall} %, dry inside ${W.dry}; ${shots.length} stills`);
+  console.log(`  overall (${passes} pass${passes > 1 ? 'es' : ''}): ${result.course.seconds} s, ${W.strokes} strokes, deck wet ${result.course.deckWetPctOverall} %, camera under ${result.course.cameraUnderPctOverall} %, dry inside ${W.dry}; ${shots.length} stills`);
   // the stills as contact sheets, 24 to a sheet (the frames themselves stay on the box)
   for (let i = 0, k = 1; i < shots.length; i += 24, k++) {
     const ff = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-n', '-start_number', String(i + 1), '-i', resolve(dir, 'sheet-frames', '%03d.jpg'), '-frames:v', '1', '-vf', `select='lte(n\\,23)',scale=480:-2,tile=6x4:padding=4:color=white`, '-q:v', '4', resolve(dir, `sheet-${String(k).padStart(2, '0')}.jpg`)], { encoding: 'utf8' });
