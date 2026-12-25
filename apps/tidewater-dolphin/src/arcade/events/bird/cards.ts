@@ -60,6 +60,9 @@ export function warmAir(get: () => FlyingAnimal | null): BirdCard {
 /** the butterfly's: flowers settled on, each once */
 export function flowerRound(get: () => FlyingAnimal | null): BirdCard & { landed(x: number, z: number, plant: string): void } {
   const seen = new Set<string>();
+  // (counting only from begin() to end(): until 2026-12-25 a landing after the round had ended was still added, so
+  // the round's own figure went on growing after it had been published. In a page: ended with 0, read 1 six seconds on)
+  let open = false;
   const marks: [number, number, number] = [2, 4, 6];
   return {
     id: 'flower-round', body: 'butterfly', name: 'Flower to flower', effort: 'easy', seconds: [80, 130], usesLegs: false, unit: 'flowers',
@@ -70,11 +73,11 @@ export function flowerRound(get: () => FlyingAnimal | null): BirdCard & { landed
     // (the monarch lives on the lighthouse now, and the nearest flowers are a minute's flight from it: the round
     // is of flowers, so it begins among them)
     ready() { const a = get() as (FlyingAnimal & { perches?: { nearest(x: number, y: number, z: number, reach: number): unknown } }) | null; return !!a && !!a.perches && a.perches.nearest(a.s.x, a.s.y, a.s.z, 30) !== null; },
-    begin() { seen.clear(); },
+    begin() { seen.clear(); open = true; },
     update() { /* it counts when a landing is published: see landed() */ },
     number: () => seen.size,
-    end: () => markOf(seen.size, marks),
-    /** told of each landing on a flower while the card runs */
-    landed(x, z, plant) { seen.add(`${plant}:${Math.round(x * 5)}:${Math.round(z * 5)}`); },
+    end: () => { open = false; return markOf(seen.size, marks); },
+    /** told of each landing on a flower: counted while the card runs (a flower is a place a fifth of a metre across: sat on again, it is the same flower) */
+    landed(x, z, plant) { if (open) seen.add(`${plant}:${Math.round(x * 5)}:${Math.round(z * 5)}`); },
   };
 }
