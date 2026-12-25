@@ -246,16 +246,25 @@ the whole fleet at the float and rowed by a synthetic body in both worlds (the t
 and frames looked at, the scull's deck white from stem to stern with her rower and both sculls
 working, and the rowboat with her planks, thwarts and oars; and the staged stills of the loaded
 scull in a trough, on a crest and beam-on to today's sea (`row03-FX-look-moanara-breezy-01`,
-`dry: true` in all 19). *Not seen today:* into the cockpit from above (my two stills from above
-were dark), the sliding seat close up, the rowboat staged. The December proof (five rounds of
-stills at `ec0ec280`) stands for what was not looked at again.
+`dry: true` in all 19); **and the same of the loaded rowboat in the original island**
+(`row03-FX-look-legacy-breezy-rowboat-film-01`: `dry: true` in all 19; her planks, thwarts and
+stretcher dry in every picture that looks into her from behind and above, in a sea of -1.2 to
+1.1 m), with a film of each boat at the speed it happens. On every measured frame of all eleven
+keyboard rows (a calm, today's sea, the long swell; both worlds) `dryInside` was true. *Not seen
+when this was written:* straight down into either boat from above, and the scull's sliding seat
+close up (the first stills from above were of the sea: the free camera had flown on; a second
+set is queued, `row03-FX-above-…`). The December proof (five rounds of stills at `ec0ec280`)
+stands for what was not looked at again.
 
 **K031 (keep): hands coupled to blades; length, hinge, steadiness and an earned power ten
 rewarded.** *Not changed today.* *Seen today:* by body, strokes made by the body 94 and counted 95
 in the scull's outing; 31 strokes over 250 m at 3.43 m/s; the boat's stroke count and the
-tracker's agree; by keyboard, staged, the catch, the extraction, a starboard-only and a port-only
-pull and hold water, as stills from the player's camera with the blades' depths and forces beside
-each. *Not seen today:* the tiers and the power ten by body in the game that has a director (the
+tracker's agree; by keyboard, staged, in BOTH boats, the catch, the extraction, a starboard-only
+and a port-only pull and hold water, as stills from the player's camera with the blades' depths
+and forces beside each, and as a film of each boat at the speed it happens (looked at as a sheet
+of 16 frames cut from each on the box): on one side only the outside blade pulls (the scull 42 N
+against 7, the rowboat 59 N against 5) and she turns toward the light blade; holding water takes
+the scull from 9.6 to 0.9 km/h and the rowboat from 5.7 to 1.9 km/h in about two seconds. *Not seen today:* the tiers and the power ten by body in the game that has a director (the
 power ten inside an outing was queued behind the box's play slots). The December proof (the closed loop and twelve policies at `ec0ec280`) stands for the
 grammar itself; the checks that hold it (275 of rowing's) pass at the tip.
 
