@@ -19,6 +19,135 @@ touchdown judgement, spray, wake and everything vendored are as they were.
 The rules everyone works to are in `CONTRACT.md`. This file is the record: what was built, what
 each level of evidence shows, what is left for a person, and what the other prompts need from it.
 
+## Stage B of the 24 December pack (2026-12-25): the red M.33 by default, a body onto open water, the cue, the points
+
+Run by Claude Fable 5.2 on 2026-12-25 as prompt 04 of Lekan's 24 December pack ("Seaplanes · red aircraft and
+body-controlled skims"), one session, no helpers; 04 was the only flight writer of the stage, and 18 runs after it.
+**Where:** this branch, `game/04-seaplanes`, brought forward first: fast-forwarded to `game/18-flight-polish`
+`27abede6` (it was an ancestor: nothing of 18's changed), then `asset/m33-porco-rosso` `34833f8a` merged (`b9096113`).
+So this branch now carries all of 18's flight layer and the red aircraft's file, and the commits below sit on top.
+Tested on trials of First Light's candidate A `65368d37` with this branch laid over (on no branch; the folder
+`04-seaplanes-trial-A-20261225` and copies on the box, each verified byte for byte), in both worlds, and on a rehearsal
+of candidate B's flight inputs (the trial with 02 `ad7a6fc1`, 03 `d90b0116` and 07 `59b3ad1b`).
+The run's folder, with every figure, picture and trace:
+`~/Downloads/Context Dumps/2026-12-25/Tidewater 04 Seaplanes - stage B of the 24 December pack (2026-12-25)/`
+(`EVIDENCE.md` is the index; `HANDOFF-10.md`, `HANDOFF-18.md`).
+
+### What changed (commits, oldest first)
+
+| Commit | What |
+|---|---|
+| `33aa5e9e` | **F008.** The M.33 is the red Porco Rosso one by default (`craft/seaplane/livery.ts`); `?m33Livery=blue` is the blue; the flag is defined; the manifest records the default |
+| `6e2b38a9` | **The water-query budget, 04's side.** The skim takes no point at load and asks through the last eight of `current` while it is live (`flight/seaPoints.ts`) |
+| `0805006e` | **F006.** `assist()` lets a body and the old keys down onto open water when the player leans for it; the cue and the home mark are truthful while she is let down |
+| `94c263b0` | **F006.** Her bank is kept small near open water; a racer's let-down has her own seconds; `fly-sortie.mjs` `FLY_SKIM`; whole body sorties with a skim in them |
+| `dea8486a` | **F003.** The cue to close the throttle leads by 1.5 s (was 3); a new cue for coming at the mark from the side |
+| `e4b3d90e` | `arcade.flyCourse.ghost(craft, pose)` for another owner's ghost drawn as the aircraft (02's request) |
+| `9d13e47f`, `52147c54`, `844f749a` | **F005.** A touch at speed counts for the touch-and-go; the three cards are taken on by 02's director by being aboard and flying (`accept: 'near'`); `fly-outing.mjs`; the frame mirror is shown to 07's Astra surface |
+
+### F008: the red M.33 in the normal game
+
+`craft/seaplane/livery.ts` is the one place that says which file an aircraft is loaded from. With nothing in the
+address the M.33 loads `m33-porco-rosso.glb`; `?m33Livery=blue` loads `m33.glb`; `?m33Livery=porco-rosso` (every address
+written before today) still loads the red one; a name that is not a finish of hers gives the default and a console line.
+The two files are the same aircraft under the paint: 92 nodes in the same places, the seven needles and their dials,
+the seven pivots, both clips (`spin`, `control_surfaces`), 72 meshes with the same primitives; two airframe materials
+differ, and the spinner's colour (`test/arcade/seaplane/livery.ts`, 20 checks, which also holds the manifest's bytes and
+SHA-256 against both files). In the page, the default address, both worlds: the page asks for
+`/models/arcade/m33-porco-rosso.glb` and never for `m33.glb`; her telemetry says `livery: porco-rosso`, `hands: 7`,
+`dryHull: true`.
+
+### F006: a body and the old keys onto open water
+
+**As it was, reproduced** (`test/arcade/flight/letdown.ts`, `bodyskim.ts`): the M.33 at 200 km/h with the power on and a
+lean of 0.2 to 1.0 held for 45 s is held 4.4 to 5.1 m over the water in the rigid aircraft (13.6 m at the fullest
+level), and 5.5 to 7 m in 04's point mass; in a whole body sortie a lean of 0.4 held for 75 s never touches.
+
+**What it is now.** `assist(a, s, stick, height, out, level, openWater = 0)`: the rigid aircraft passes the flight
+layer's share of open water under and ahead of her (`flyer.clear`, the Instructor's own figure); 04's point mass passes
+nothing.
+
+| Level | Over open water, too fast to alight |
+|---|---|
+| standard | a lean forward past 0.05 of the stick: a let-down to a SINK of 0.4 m/s at the water, the sink allowed growing with her height (a quarter of a metre a second a metre for the M.33; a racer has up to twice the seconds). The climb-out acts only while the lean is under 0.05 |
+| full (a newcomer's) | unchanged for a lean up to 0.35 (its 12 m floor, its climb-out); from 0.35 to 0.65 the lean brings the floor down; past 0.65 it is the water, the same way |
+| expert | no aid near the water, as before |
+| any, no lean; water that is not open; slow enough to alight | the same answer as before, to the bit (16,000 random states) |
+
+Her bank is kept to 8 degrees at the water and 9 more for each metre up (60 again from six metres) over open water at
+the two aided levels: the M.33's tip floats are wet at 8.6 degrees, and a touch banked past 35 is a caught wing.
+No speed limit and no instruction to slow down is in any of it; the line "Too fast to alight: holding off until…" is
+said only while she IS held off.
+
+**Compared before the policy was fixed** (the prompt asked for it):
+- *the fullest level.* Its floor kept whole (a newcomer is never let down: Lekan with a fresh save, who is at this level
+  until three clean sorties, would still be held 12 m up); let down at any lean (18's lines as flown on 2026-12-22: a
+  slouch of a twentieth with the power on comes down); and the one built, where the lean brings the floor down. A lean
+  of 0.2 or 0.3, steady or wandering by 0.15, changes nothing for a newcomer (held 12 to 15 m, to the centimetre the
+  flight she flies with nothing said of the water); 0.5 holds her about 8 m up; 0.7 and 1.0 touch at 0.40 to 0.52 m/s.
+- *a hard lean.* 18's "a lean past 0.6 is meant" (the rest of the lean given as a dive) was flown again today with 18's
+  own probe: a lean of 0.7 meets the water at 3.3 to 5.1 m/s (0.02 to 0.34 of her airframe) and 0.8 or more is a wreck,
+  in all three aircraft. It is NOT built: with a body's lean coming from a tracker, and "meant" beginning at 0.65 at the
+  fullest level, a wreck would be 0.15 of the stick (a degree and a quarter of lean) beyond a touch. That is the one
+  genuine accessibility conflict found: the same signal cannot be both "let me down gently" and "let me hit it". The
+  lean alone never puts her in harder than the sink; the sea itself can still be rough, which is 18's.
+
+**In Node** (the game's own Sortie, Flyer, rigid aircraft, contact and damage):
+- the 54 flights from 30 m (three aircraft, Arcade and Realistic, 1.6, 1.8 and 2.5 times the stall, leans of 0.2, 0.5 and
+  1.0): every one touches at 0.20 to 0.42 m/s, pushed 0.11 to 0.39 of her weight, no damage;
+- from 120 m at full lean and from 6 m at 0.3; an unsteady lean on flat water and on a moving chop; the lean let go
+  (off the water in 0.7 to 0.8 s) and leaned back; the lever shut while fast; the lean held full to one side while she
+  skims (no wing caught);
+- twelve WHOLE sorties by body with a lean in them (04's policy, synthetic body, tracker chain): the three aircraft,
+  both presets, a lean of 0.4 at the standard level and 0.8 at the fullest: met at 0.23 to 0.57 m/s, no damage, and every
+  sortie comes home with no mishap. Two things were found only this way and mended: a turn begun on the water caught a
+  wing (hence the bank), and a racer let down in the M.33's seconds from 170 m arrived at 1.2 to 1.95 m/s.
+
+### F003: the cue to close the throttle
+
+Reproduced first. A newcomer who does only what the prompt says shuts the lever 1.9 s after the cue first shows. With
+the lead at 3 s she comes to rest short of the mark (which is itself 250 m of taxi from the float) by:
+
+| Lead | Point mass: M.33, S.6B, M.C.72 (taxi) | Rigid, Arcade (taxi) | Rigid, a newcomer 2 s slower |
+|---|---|---|---|
+| 3 s (as it was) | 192, 199, 216 m (76, 81, 81 s) | 250, 354, 468 m (88, 117, 135 s) | 142, 163, 269 m |
+| 2 s | | 195, 256, 367 m (77, 94, 112 s) | 84, 60, 163 m |
+| **1.5 s (now)** | 114, 57, 68 m (61, 52, 53 s) | 169, 205, 317 m (72, 84, 102 s) | 54, 9, 111 m |
+| 1 s | | 138, 157, 262 m (65, 74, 91 s) | 25 m; 42 m PAST; 51 m |
+
+Nobody overran at 1.5 s. What is left for the racers is the prediction's: the cue asks 04's point mass where she would
+stop, and the rigid aircraft a body flies now stops 55 to 250 m shorter (passed to 18).
+**Also found:** a newcomer who steers by the mark and arrives from the east or west was given no cue at all, flew over
+the mark and on into the island (a whole M.C.72 sortie in Node). `cue.wide` and the line "Not lined up to alight: lean
+to turn out to sea, then come back in toward the float" (`test/arcade/seaplane/cues.ts`, 9 checks).
+
+### F005: the three events through 02's outing
+
+Read from 02's director at `ad7a6fc1` and then tried. Three things stood between an outing and a flying event:
+1. *the gate and the leash.* For an event of another body the director lays a gate along a stretch of water and counts
+   the player as having left the event when she is 140 m from that stretch's end for eight seconds. The cards now say
+   `accept: 'near'` (the humpback's way), the thing to be near being the aircraft herself once she flies.
+2. *what a touch is.* The touch-and-go knew only 04's alighting. A touch at speed (the skim) is now a touch.
+3. *the seconds.* **Not 04's to settle, and open:** the composer gives an event about its card's LEAST seconds (60 for
+   the touch-and-go, 70 for the scenic return, 90 or 150 for a lap). From lift-off a touch-and-go fits; a scenic return
+   (out, round, alight, at rest: about three minutes) and a lap do not, and a card that said its true length would not
+   be composed at all (nothing longer than the outing's peak is). Asked of 02 and 10 in `REQUESTS.md`.
+
+### The water-query points
+
+Settled with 03 (`COORDINATION/DECISIONS.md`, 2026-12-25): the skim takes nothing at load, 02's director has its nine,
+and the skim asks through the last eight of them only while an aircraft in hand is in the air under 30 m. In the page,
+both worlds: 63 of 64 held, `current` 9, no refusal in the console; in the air `state().flight.sea` is
+`{ points: 8, own: 0, lent: 8, from: 'current' }` and eight of the current's nine answers are within 60 m of her.
+
+### Evidence, by its level (filled in as each run ended; the index is the run folder's `EVIDENCE.md`)
+
+See the run folder. In short, at this writing: **source and Node:** everything above; `npx tsc --noEmit` clean;
+flight and seaplane areas 1,028 checks in 28 files. **In a page (the box's AMD card, a synthetic body through the real
+body-input chain or keys pressed in the page):** the budget and the red file in both worlds; a whole M.33 sortie by body
+with a skim in it in the default world (285 s, touched at 261 km/h met at 0.46 m/s, no damage, no mishap, the eight lent
+points in use). **Not by a person:** anything.
+
 ## What was built
 
 | | Where |
