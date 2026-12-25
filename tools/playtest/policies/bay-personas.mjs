@@ -126,8 +126,11 @@ const SWIMMER = function (s, t, mem, P, G) {
       const sh = Rt.legs.find((w) => /clear shallows/.test(w.name)) || Rt.start;
       const px = St.x - 15, pz = St.z + 6; // the stack's own place: open water at its foot, clear of the rock
       routes.waterline = [
-        { tag: 'along the surface over the bright shallows', x: sh.x, z: sh.z, y: -0.5, r: 5, slow: true },
-        { tag: 'on along the surface toward the stack', x: (sh.x + px) / 2, z: (sh.z + pz) / 2, y: -0.5, r: 5 },
+        // (r was 5 until 2026-12-25: in the page the default assist holds the dolphin 1.2 m down, 0.7 m under these
+        // marks, and the swimmer passed the first one 5.03 m to the side: 5.10 m off, given up after 60 s with the
+        // leap still filmed (bay08b-A19b-waterline-moanara-01). A mark for a film needs no such precision.)
+        { tag: 'along the surface over the bright shallows', x: sh.x, z: sh.z, y: -0.5, r: 9, slow: true },
+        { tag: 'on along the surface toward the stack', x: (sh.x + px) / 2, z: (sh.z + pz) / 2, y: -0.5, r: 9 },
         { tag: 'down to five metres', x: px - 22, z: pz + 10, y: -5.5, r: 6 },
         { tag: 'the climb at the burst, and the leap', hold: 3.2, climb: true, fast: true },
         { tag: 'the water again, and watched', watch: 6 },
