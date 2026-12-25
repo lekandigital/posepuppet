@@ -7,6 +7,10 @@
 // played), and the bay is open (?open) so that her chapter is not the question: chapters are tools/…/outing-probe's.
 //
 //   FLY_OUTING_EVENT=touch-and-go|scenic-return|pylon-lap  [FLY_ASSIST=standard|full] [FLY_OUTING_LENGTH=swim|voyage]
+//   [FLY_OUTING_NAMED=0]  ask for nothing by name: no ?events= at all. The day must then be one on which the director
+//                         composes the event by itself (read in the page on 2026-12-25 with outing-probe.mjs: in an open
+//                         bay a VOYAGE of 2026-12-26, -28, -29 and 2027-01-01 has the touch-and-go; no swim in 24 days has
+//                         a flying event, and no day has the scenic return or a lap)
 //   TIDEWATER_URL=… node tools/playtest/play.mjs tidewater --policy=fly-outing --inject [--date=2026-12-26]
 //
 // It needs 02's policy beside it (tools/playtest/policies/cur-outing.mjs): it runs in a build that has 02's branch
@@ -19,7 +23,8 @@ const EVENT = process.env.FLY_OUTING_EVENT ?? 'touch-and-go';
 if (EVENT === 'touch-and-go') process.env.FLY_TOUCH = process.env.FLY_TOUCH ?? '1';
 if (EVENT.startsWith('pylon-lap')) process.env.FLY_LAPS = process.env.FLY_LAPS ?? '1';
 const fly = (await import('./fly-sortie.mjs')).default;
-const LENGTH = process.env.FLY_OUTING_LENGTH ?? 'swim';
+const NAMED = process.env.FLY_OUTING_NAMED !== '0';
+const LENGTH = process.env.FLY_OUTING_LENGTH ?? (NAMED ? 'swim' : 'voyage');
 const ASSIST = process.env.FLY_ASSIST ?? 'standard';
 
 const both = function (s, t, mem, goal) {
@@ -55,10 +60,10 @@ const both = function (s, t, mem, goal) {
 both.toString = () => `(() => { const CUR = (${cur.policy.toString()}); const FLY = (${fly.policy.toString()}); return (${Function.prototype.toString.call(both)}); })()`;
 
 export default {
-  name: `fly-outing-${EVENT.replace(/[^a-z0-9]+/gi, '-')}`,
+  name: `fly-outing-${EVENT.replace(/[^a-z0-9]+/gi, '-')}${NAMED ? '' : '-unnamed'}`,
   describe: `An outing by body with the seaplanes' "${EVENT}" in it, offered by the director and nothing forced: followed as a dolphin, flown from the float, and on to the ending.`,
-  seconds: 1500,
-  flags: `persona=regular&assist=${ASSIST}&open&length=${LENGTH}&events=${EVENT}`,
+  seconds: NAMED ? 1500 : 1800,
+  flags: `persona=regular&assist=${ASSIST}&open&length=${LENGTH}${NAMED ? '&events=' + EVENT : ''}`,
   state: [...new Set([...(cur.state ?? []), ...(fly.state ?? []), 'bus'])],
   goal: { ...(cur.goal ?? {}), event: EVENT, fly: { ...fly.goal, persona: 'regular', assist: ASSIST } },
   policy: both,
