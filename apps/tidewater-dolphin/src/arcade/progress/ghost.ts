@@ -10,6 +10,8 @@
 //     seconds: 41.3                                                                  how long it took
 //     number:  41.3, unit: 's'                                                       its one number (an event's own; a passage's is its time)
 //     date:    '2026-12-06'        by: 'you' | a rival's id                          optional
+//     body:    'dolphin' | 'scull' | 'm33' …      course: body|world|route|rules     optional (from 2026-12-24): the body it was made in, and the
+//                                                                                    course it was made over. A ghost is shown only on that course
 //     hz:      4                                                                     samples a second
 //     samples: [t, x, y, z, yaw,  t, x, y, z, yaw, …]                                flat, five to a sample
 //   }
@@ -33,6 +35,10 @@ export interface GhostRun {
   unit?: string;
   date?: string;
   by?: string;
+  /** the body it was made in: 'dolphin', or the craft's id (kept from 2026-12-24; `kind` is only the kind of travel) */
+  body?: string;
+  /** the course it was made over: body, world, route and rules (progress/course.ts courseKey). A ghost is shown only on that course */
+  course?: string;
   hz: number;
   samples: number[];
 }
@@ -54,7 +60,7 @@ export class GhostRecorder {
   }
 
   /** the finished run (null when it is too short to be worth replaying) */
-  finish(o: { on: string; kind: string; seconds: number; number?: number; unit?: string; date?: string; by?: string }): GhostRun | null {
+  finish(o: { on: string; kind: string; seconds: number; number?: number; unit?: string; date?: string; by?: string; body?: string; course?: string }): GhostRun | null {
     if (this.samples.length < GHOST_STRIDE * 4) return null;
     return { v: 1, hz: GHOST_HZ, samples: this.samples.slice(), ...o, seconds: r2(o.seconds) };
   }

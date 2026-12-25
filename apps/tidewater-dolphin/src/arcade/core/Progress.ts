@@ -33,7 +33,9 @@ export const EXPORT_APP = 'bodyarcade.tidewater.progress';
 /** outings remembered one by one (the totals remember all of them) */
 const OUTINGS_KEPT = 120;
 
-export interface PassageRecord { bestS: number; date: string; runs: number; ghost?: number[] }
+export interface PassageRecord { bestS: number; date: string; runs: number; ghost?: number[];
+  /** the course the record was made over (progress/course.ts courseKey) and the body it was made in: kept from 2026-12-24 */
+  course?: string; body?: string }
 export interface EventResult { id: string; name: string; number: number; unit: string; mark: Mark; seconds: number; record?: boolean; newMark?: boolean }
 export interface SessionSummary {
   date: string;
@@ -382,14 +384,17 @@ export class Progress {
     return true;
   }
 
-  /** returns true when this run is a new best */
-  passage(id: string, seconds: number, ghost?: number[]): boolean {
+  /** returns true when this run is a new best. `on`: the course it was run over and the body it was
+   *  run in, kept with the record (the caller has already chosen the record that is this course's). */
+  passage(id: string, seconds: number, ghost?: number[], on?: { course: string; body: string }): boolean {
     const r = this.data.records.passages[id];
     if (!r) {
-      this.data.records.passages[id] = { bestS: seconds, date: dayKey(this.now()), runs: 1, ghost };
+      this.data.records.passages[id] = { bestS: seconds, date: dayKey(this.now()), runs: 1, ghost, ...(on ? { course: on.course, body: on.body } : {}) };
       return true;
     }
     r.runs++;
+    // (a record from before courses were kept is this course's, or the caller would not have chosen it: it says so from now on)
+    if (on && !r.course) { r.course = on.course; r.body = on.body; }
     if (seconds < r.bestS) {
       r.bestS = seconds;
       r.date = dayKey(this.now());
@@ -403,8 +408,10 @@ export class Progress {
   passageGhost(key: string): GhostRun | null {
     const r = this.data.records.passages[key];
     if (!r || !r.ghost) return null;
-    const [kind, ...rest] = key.split(':');
-    return fromLegacyPath(r.ghost, { on: `passage:${rest.join(':')}`, kind, seconds: r.bestS, date: r.date });
+    const [kind, passage] = key.split(':');
+    const g = fromLegacyPath(r.ghost, { on: `passage:${(passage ?? '').split('~')[0]}`, kind, seconds: r.bestS, date: r.date });
+    if (g) { if (r.course) g.course = r.course; if (r.body) g.body = r.body; else if (kind === 'swim') g.body = 'dolphin'; }
+    return g;
   }
 
   /** One result on an event or a passage, judged against the player's own par. `key` is

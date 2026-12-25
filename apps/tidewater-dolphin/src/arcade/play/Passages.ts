@@ -46,8 +46,13 @@ export class Passages {
     private record: (key: string) => { bestS: number; ghost?: number[] } | undefined,
   ) {}
 
+  /** The name of the record a run of this passage belongs to. By default `<kind>:<passage>`, as it
+   *  has always been; the module sets `keyFor` so that a record is the body's and the course's own
+   *  (progress/course.ts). */
+  keyFor: ((def: PassageDef, kind: string) => string) | null = null;
+
   key(def: PassageDef, kind: string): string {
-    return `${kind}:${def.id}`;
+    return this.keyFor ? this.keyFor(def, kind) : `${kind}:${def.id}`;
   }
 
   /** call with the Places events of this frame */

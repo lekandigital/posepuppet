@@ -16,6 +16,7 @@ import { getBook } from '../core/book';
 import { showEnding } from '../core/ending';
 import { parOf, thresholds, markFor, MARK_NAMES, ownPar as isOwnPar } from '../progress/marks';
 import { GhostRecorder, sampleGhost } from '../progress/ghost';
+import { courseKey, ghostFits } from '../progress/course';
 import { stage } from './stage';
 import { LAST_READABLE_HOUR, monthKey, lastMonthKey } from '../progress/calendar';
 import { Bay, RouteLayer, anchorsFor, dist, pointAlong, stoneKeepOuts, worldOf, type AnchorDef, type Pt, type Water } from './bay';
@@ -187,6 +188,8 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   let pendingEnd: { finished: boolean; by: EndedBy } | null = null;
   let resultUntil = -1;
   let recorder: GhostRecorder | null = null;
+  /** the course of the fixed event being recorded (progress/course.ts) */
+  let fixedCourse: import('../progress/course').CourseNow | null = null;
   let cueText = '', cueUntil = -1;
   let standInsDone = false;
   let timeSet = false, worldOwnsTime = false;
@@ -311,7 +314,8 @@ function startDirector(k: Kernel, arcade: Arcade): void {
           postcard.offer(3 + m, `${MARK_NAMES[m]} on ${ev.name.toLowerCase()}`, number, ev.unit, 'event');
           if (ev.id === 'lighthouse-run') arcade.progress.data.monthly[monthKey(k.clock.now())] = { seconds: number, date: k.clock.dayKey() };
           // a run over a course that is the same every time is kept to swim beside (the monthly run: last month's)
-          if (ev.ghost && recorder) arcade.progress.keepGhost(`event:${ev.id}:${ev.id === 'lighthouse-run' ? monthKey(k.clock.now()) : 'best'}`, recorder.finish({ on: `event:${ev.id}`, kind: 'swim', seconds, number, unit: ev.unit, date: k.clock.dayKey(), by: 'you' }));
+          // (kept with the body it was swum in and the course it was swum over: it is shown again only over that course)
+          if (ev.ghost && recorder) arcade.progress.keepGhost(`event:${ev.id}:${ev.id === 'lighthouse-run' ? monthKey(k.clock.now()) : 'best'}`, recorder.finish({ on: `event:${ev.id}`, kind: 'swim', seconds, number, unit: ev.unit, date: k.clock.dayKey(), by: 'you', body: 'dolphin', course: fixedCourse ? fixedCourse.key : undefined }));
           arcade.log('event', `${ev.id} ${number} ${ev.unit} mark ${m}`);
         } else arcade.log('event', `${ev.id} left`);
         if (recorder) { recorder = null; stage.own = null; }
@@ -495,7 +499,13 @@ function startDirector(k: Kernel, arcade: Arcade): void {
           recorder = new GhostRecorder();
           const key = run.ev.id === 'lighthouse-run' ? `event:lighthouse-run:${lastMonthKey(k.clock.now())}` : `event:${run.ev.id}:best`;
           const g = arcade.progress.data.ghosts[key];
-          stage.own = g ? { run: g, t: 0, label: run.ev.id === 'lighthouse-run' ? 'last month' : 'your best' } : null;
+          // The course as it is laid today, in this world: its every point. A run kept over another (the
+          // other world's point; an anchor since moved clear of stone) is not sent down this one.
+          const pts = run.ctx.course, a = pts[0], b = pts[pts.length - 1];
+          fixedCourse = { key: courseKey({ on: `event:${run.ev.id}`, body: 'dolphin', world, route: pts }), body: 'dolphin', kind: 'swim', world, from: { x: a.x, z: a.z, radius: 12 }, to: { x: b.x, z: b.z, radius: 40 } };
+          const fit = ghostFits(g, fixedCourse);
+          if (g && !fit.ok) arcade.log('ghost', `${run.ev.id}: the kept run is not shown (${fit.why})`);
+          stage.own = g && fit.ok ? { run: g, t: 0, label: run.ev.id === 'lighthouse-run' ? 'last month' : 'your best' } : null;
         }
         recorder.add(run.t, p.x, p.y, p.z, p.yaw);
         if (stage.own) stage.own.t = run.t;

@@ -121,8 +121,8 @@ export class Session {
     return first;
   }
 
-  passage(id: string, seconds: number, ghost?: number[], name?: string, mark?: Mark): boolean {
-    const best = this.progress.passage(id, seconds, ghost);
+  passage(id: string, seconds: number, ghost?: number[], name?: string, mark?: Mark, on?: { course: string; body: string }): boolean {
+    const best = this.progress.passage(id, seconds, ghost, on);
     this.passages.push({ id, seconds, best, name, mark });
     return best;
   }
