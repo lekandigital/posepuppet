@@ -170,9 +170,15 @@ aircraft put in place by the flight layer's harness hook; never a person). The d
 | The red M.33 with no flag | trial, both worlds | the page asks for `m33-porco-rosso.glb` and never `m33.glb`; 7 needles bound, and they move |
 | **A body onto the water, in a whole sortie** (M.33, standard level, a lean of 0.4 from 110 m) | trial, default | touched at 261 km/h met at 0.46 m/s, one contact of 2.54 of her weight, no damage; stood up, turned back, alighted, taxied 48 s, stepped off: PASS, 285 s, no mishap |
 | **The old keys onto the water** (M.33, standard level, S held from 85 m at 182 km/h) | candidate A / trial, default | A: never touched in 60 s, held 6 m up. Trial: touched after 16 s at 249 km/h met at 0.64 m/s, three contacts, 4.02 of her weight at most, no damage; W: away |
+| The old keys at the fullest level (S held is a full lean) | trial, default | touched at 251 km/h met at 0.65 m/s; a quarter of a second later a wave pushed 7.37 of her weight on her: 0.08 of her airframe, she flew on |
+| **The S.6B by the old keys, far over her cruise** (lever 0.41) | trial, the original island | touched at 442 km/h met at 0.52 m/s; 0.14 s later the first wave had her 64 cm under at the 12-weight ceiling: **broken up**. The sea's judgement, as 18 found by Mouse Aim on 2026-12-23; the aid does not refuse the water by speed |
 | What she is told far out, low and fast, and from the side; another owner's ghost | the rehearsal (07's `59b3ad1b` in), default | Astra's "Edge of the bay · Turn back" from `cue: 'back'`; no "alight here" label and no foam under her at 5 m and 220 km/h; `cue: 'wide'`; a translucent M.33 drawn by `flyCourse.ghost` |
 | What 02's director plans | the rehearsal, default, nothing played | open bay, nothing asked for by name, 24 days: a voyage has the touch-and-go on 4; a swim has no flying event; the scenic return and the laps on no day |
 | 87 stills of the three at the float, their hulls, cockpits, panels, the course, three hours and three seas | trial, default | looked at: see "What the pictures show" below |
+| 83 stills of the same | trial, the original island | the same: the red M.33 by default, the three along the float, afloat, each with her buoy, her cockpit dry |
+| The blue M.33 by `?m33Livery=blue` | trial, default | she is the duck-egg blue aircraft, number 7; her seven needles move |
+| The interface aboard an aircraft with 07's `59b3ad1b` in | the rehearsal, default | "Macchi M.33" in the bar, the aircraft's own lines in the pill, a Lift off button (candidate A's interface names the Dolphin there) |
+| Chapters | the rehearsal, a saving run, `?chapter=3` | 04's unlock rule says all three are closed, each with its line; the plan showed nothing either way (a first current has no events), and a run that does not save is an open bay |
 
 **What the pictures show** (five sheets in the run folder's `evidence/stills/`). All three lie along the float's seaward
 edge, bows west, afloat, each with her buoy; no line is drawn from an aircraft to a cleat or a buoy. The M.33 is red
@@ -182,6 +188,12 @@ pale sweep. The racers' windscreens are seen through. The M.33's cockpit is dry 
 and storm presets; in the storm a ragged tan band shows at her waterline, read as her varnished bottom in a trough.
 The label "alight here · … is behind you" lies across the aircraft in the chase view whenever the mark is behind her
 (07's drawing of a clamped mark; 04 hides the mark only while she is low and fast).
+
+**One thing the page showed that Node had not.** Everything that touched the water at about 250 km/h in the M.33 came
+through (twice with no damage, once with 0.08 of her airframe from a wave's face). A racer at 440 km/h did not: the
+let-down put her on the water as gently as the M.33, and the default sea's first wave broke her up. That is what the
+same sea does to an aircraft flown by Mouse Aim, and by Lekan's word nothing refuses the water by speed; it is his
+question on the default sea (`LEKAN.md`), and 18's to build.
 
 **Not flown, or not known** (the box's two play slots were shared by seven owners; the list as it stood at the end is in
 `COORDINATION/STATUS/04-seaplanes.md`). Nothing has been played by a person.
