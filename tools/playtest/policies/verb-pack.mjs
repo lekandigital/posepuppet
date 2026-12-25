@@ -6,6 +6,7 @@
 //
 //   node tools/playtest/policies/verb-pack.mjs <new folder> --policies=verb-probe,verb-chaser,… [-- <play.mjs options for every one>]
 //   A policy may carry options of its own after a plus sign:  --policies=verb-air+capture,verb-probe   (verb-air is played with --capture)
+//   and an option may carry a value:  --policies='verb-chaser+flags=ui=legacy'   (play.mjs adds --flags to the policy's own)
 //
 // How the slot is held. This process takes one play slot from the shared locks (the same call
 // play.mjs makes: it waits its turn, and waits for a measurement) and keeps it until the last
@@ -39,7 +40,7 @@ for (const p of list) {
   if (!existsSync(join(HERE, `${p}.mjs`))) { console.error(`verb-pack: no policy ${p}.mjs beside this script`); process.exit(2); }
 }
 if (new Set(list).size !== list.length) { console.error('verb-pack: a policy is named twice (each has one folder)'); process.exit(2); }
-if ([...forEach, ...items.flatMap((it) => it.own)].some((a) => a.startsWith('--out=') || a.startsWith('--policy=') || a === '--measure' || !/^--[a-z][a-z0-9-]*(=[A-Za-z0-9._:,-]*)?$/.test(a))) { console.error('verb-pack: --out, --policy and --measure are not options of a pack, and an option is --name or --name=value'); process.exit(2); }
+if ([...forEach, ...items.flatMap((it) => it.own)].some((a) => a.startsWith('--out=') || a.startsWith('--policy=') || a === '--measure' || !/^--[a-z][a-z0-9-]*(=[A-Za-z0-9._:,=&-]*)?$/.test(a))) { console.error('verb-pack: --out, --policy and --measure are not options of a pack, and an option is --name or --name=value'); process.exit(2); }
 const out = resolve(dir);
 if (existsSync(out) && readdirSync(out).length) { console.error(`verb-pack: ${out} is not empty. A record is never written over: name a new folder.`); process.exit(3); }
 if (has('dry')) { console.log(JSON.stringify({ out, items, forEach }, null, 1)); process.exit(0); }
