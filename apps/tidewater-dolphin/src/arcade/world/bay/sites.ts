@@ -133,7 +133,8 @@ export function additionSites(A: AdditionsLike | null | undefined, bedAt?: (x: n
   const loop = swimmers?.find((s) => s.model === 'manatee')?.path;
   if (loop && loop.length && has('wildlife')) {
     const n = loop.length;
-    out.meadow = { x: loop.reduce((s, p) => s + p[0]!, 0) / n, y: loop.reduce((s, p) => s + p[1]!, 0) / n, z: loop.reduce((s, p) => s + p[2]!, 0) / n };
+    const mx = loop.reduce((s, p) => s + p[0]!, 0) / n, mz = loop.reduce((s, p) => s + p[2]!, 0) / n;
+    out.meadow = { x: mx, y: loop.reduce((s, p) => s + p[1]!, 0) / n, z: mz, ...(bedAt ? { bed: bedAt(mx, mz) } : {}) };
   }
   return out;
 }

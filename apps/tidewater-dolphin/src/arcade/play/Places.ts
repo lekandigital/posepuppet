@@ -36,13 +36,25 @@ export interface BaySites {
   roof?: { x: number; z: number; bed: number; under: number } | null;
   /** the drowned temple as the scenery placed it (for the route through it) */
   temple?: { x: number; z: number; yaw: number; floor: number } | null;
-  garden?: { x: number; y: number; z: number } | null;
-  meadow?: { x: number; y: number; z: number } | null;
+  /** `bed`: the sea floor there (a height, negative), where the survey read it */
+  garden?: { x: number; y: number; z: number; bed?: number } | null;
+  meadow?: { x: number; y: number; z: number; bed?: number } | null;
   bowl?: { x: number; z: number; depth: number } | null;
   moorings?: { x: number; z: number } | null;
   buoy?: { x: number; z: number } | null;
   /** the shoal off the stack that the terns work (not a place: a site the bay's animals read) */
   shoal?: { x: number; z: number; depth: number } | null;
+}
+
+/** whole metres in words, for a line read beside the water ("twelve metres down"). The depths in the places' lines are
+ *  the depths of the world in play: the original island and the Moanara Isles have the same cove on different floors
+ *  (the wreck lies at twelve metres on the one and fourteen on the other), and a line written for one was wrong by
+ *  two to four metres in the other, which is the default (found 2026-12-25). */
+const NUMBER = ['nought', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty',
+  'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six', 'twenty-seven', 'twenty-eight', 'twenty-nine', 'thirty'];
+export function metresInWords(m: number): string {
+  const n = Math.round(Math.abs(m));
+  return n < NUMBER.length ? NUMBER[n]! : String(n);
 }
 
 interface WhaleLike { group?: { position: Pose3 }; position?: Pose3; brain?: { position?: Pose3 } }
@@ -72,9 +84,11 @@ export function tidewaterPlaces(app: {
   // ---- the eight places of the Keel tag (ids, names, lines and radii unchanged)
   add({ id: 'pier', name: 'The pier', text: 'Where the boats tie up. Everything that floats or flies leaves from here.', x: dock.x, y: 0, z: dock.z, radius: 12, silhouette: 'A long deck on piles running out from the beach, the float beside it.', reason: 'Every boat and aircraft is boarded here.' });
   add({ id: 'village', name: 'The village beach', text: 'Lanterns, a fish stand and a chandlery above the sand.', x: app.world.start.x, y: 1, z: app.world.start.z, radius: 14, silhouette: 'Roofs and palms above the sand at the head of the bay.', reason: 'The way ashore.' });
-  if (first.wreck_boat) add({ id: 'wreck', name: 'The wreck', text: 'A fishing boat on her side at the foot of the kelp wall, twelve metres down.', x: first.wreck_boat.x, y: first.wreck_boat.y + 2, z: first.wreck_boat.z, radius: 15, silhouette: 'A mast leaning out of the kelp.', reason: 'The first deep dive: twelve metres, with fish in the hull.' });
+  // (depths in words are of this world: the hull's middle is 1.2 m over its record; the temple's floor 1.5 m over its own)
+  const wreckM = first.wreck_boat ? metresInWords(first.wreck_boat.y + 1.2) : '';
+  if (first.wreck_boat) add({ id: 'wreck', name: 'The wreck', text: `A fishing boat on her side at the foot of the kelp wall, ${wreckM} metres down.`, x: first.wreck_boat.x, y: first.wreck_boat.y + 2, z: first.wreck_boat.z, radius: 15, silhouette: 'A mast leaning out of the kelp.', reason: `The first deep dive: ${wreckM} metres, with fish in the hull.` });
   if (first.kelp_tall) add({ id: 'kelp', name: 'The kelp wall', text: 'A curtain of kelp where the bay floor drops away.', x: 53, y: -7, z: 127, radius: 12, silhouette: 'Tall stalks with the light coming down between them.', reason: 'To swim along a wall of it, and through.' });
-  if (first.temple) add({ id: 'temple', name: 'The drowned temple', text: 'At the end of a colonnade on the basin floor. Nobody remembers who built it.', x: first.temple.x, y: first.temple.y + 5, z: first.temple.z, radius: 17, silhouette: 'Eight pillars under a round roof, twenty metres down.', reason: 'The bottom of the bay, and a roof to pass under.' });
+  if (first.temple) add({ id: 'temple', name: 'The drowned temple', text: 'At the end of a colonnade on the basin floor. Nobody remembers who built it.', x: first.temple.x, y: first.temple.y + 5, z: first.temple.z, radius: 17, silhouette: `Eight pillars under a round roof, ${metresInWords(first.temple.y + 1.5)} metres down.`, reason: 'The bottom of the bay, and a roof to pass under.' });
   if (first.statue_head) add({ id: 'head', name: 'The stone head', text: 'A carved face in the silt, looking up.', x: first.statue_head.x, y: first.statue_head.y + 1, z: first.statue_head.z, radius: 8, silhouette: 'A face as tall as a door, west of the colonnade.', reason: 'To be looked at by it.' });
   if (first.lighthouse) add({ id: 'lighthouse', name: 'The lighthouse', text: 'On the far point. Too far to swim in one breath; easy from the air.', x: first.lighthouse.x, y: first.lighthouse.y, z: first.lighthouse.z, radius: 30, silhouette: 'A white tower on the eastern headland; lit, in a week that has earned it.', reason: 'The landmark of the east side, and where the butterfly lives.' });
   if (app.whale) {
@@ -92,7 +106,9 @@ export function tidewaterPlaces(app: {
   const S = app.sites ?? {};
   if (S.meadow) add({
     id: 'meadow', name: 'The manatee meadow', chapter: 1,
-    text: 'Seagrass in six metres of clear water east of the float. Two manatees graze it all day.',
+    // (it is off the end of the pier, forty metres south-west of the pier head: "east of the float" was never true.
+    // The float lies along the beach side of the pier, eighty metres to landward: 2026-12-25)
+    text: `Seagrass in ${metresInWords(S.meadow.bed ?? S.meadow.y - 0.6)} metres of clear water off the end of the pier. Two manatees graze it all day.`,
     x: S.meadow.x, y: S.meadow.y, z: S.meadow.z, radius: 13,
     silhouette: 'Pale sand and green blades under bright water, two slow grey shapes over them.', reason: 'The gentlest water in the bay; they do not mind company.',
     finish: { hours: [[8, 16.5]], face: Math.PI, line: 'Over the seagrass, with the manatees grazing.' },
@@ -101,7 +117,7 @@ export function tidewaterPlaces(app: {
     id: 'garden', name: 'The wreck garden', chapter: 1,
     text: 'A skiff in the seagrass with what she carried: a marble soldier on his back and two drums of a column.',
     x: S.garden.x, y: S.garden.y + 2, z: S.garden.z, radius: 11,
-    silhouette: 'A white figure lying in the weed beside a small hull, nine metres down.', reason: 'To work out what happened here.',
+    silhouette: `A white figure lying in the weed beside a small hull, ${metresInWords(S.garden.bed ?? S.garden.y + 0.8)} metres down.`, reason: 'To work out what happened here.',
   });
   if (S.moorings) add({
     id: 'moorings', name: 'The mooring field', chapter: 2,
@@ -112,9 +128,12 @@ export function tidewaterPlaces(app: {
   });
   if (S.buoy) add({
     id: 'buoy', name: 'The far buoy', chapter: 2,
-    text: 'The last mark before the open sea. From here the whole island fits in one look.',
+    // ("the whole island fits in one look" was true of the original island only, and barely: from here Moanara Nui runs
+    // off both edges of the picture. The bay does fit, in both worlds. And the buoy is ten degrees east of due south of
+    // the pier, not south-east. 2026-12-25)
+    text: 'The last mark before the open sea. From here the whole bay fits in one look.',
     x: S.buoy.x, y: 0, z: S.buoy.z, radius: 18,
-    silhouette: 'A tall cage buoy with a light, far out to the south-east.', reason: 'The longest swim there is; the lighthouse is still in sight.',
+    silhouette: 'A tall cage buoy with a light, far out to seaward, a little east of the bay.', reason: 'The longest swim there is; the lighthouse is still in sight.',
     finish: { hours: [[17, 24]], face: Math.PI, line: 'At the far buoy, looking home at the light.' },
   });
   if (S.stack) add({
@@ -143,7 +162,7 @@ export function tidewaterPlaces(app: {
     id: 'roof', name: 'The fallen roof', chapter: 5,
     text: 'The last stone of the colonnade\'s roof, still up on four columns. The way to the temple goes under it.',
     x: S.roof.x, y: (S.roof.bed + S.roof.under) / 2, z: S.roof.z, radius: 7,
-    silhouette: 'A slab as long as a boat, held over the aisle between the colonnade and the temple.', reason: 'To pass under stone, seventeen metres down.',
+    silhouette: 'A slab as long as a boat, held over the aisle between the colonnade and the temple.', reason: `To pass under stone, ${metresInWords((S.roof.bed + S.roof.under) / 2)} metres down.`,
   });
   return out;
 }
