@@ -14,7 +14,10 @@ export default {
     { id: 's6b', want: 's6b', policy: 'tw-fly-s6b', persona: 'regular', seconds: 420 },
     { id: 'mc72', want: 'mc72', policy: 'tw-fly-mc72', persona: 'regular', seconds: 420 },
     // 02's hand-over inside an outing: to the float, both arms, the crossing, home, both arms, swimming again
-    { id: 'outing-with-a-row', want: 'rowboat', policy: 'cur-outing', persona: 'regular', seconds: 1100, flags: 'length=swim&events=crossing,narrows,pod-run', date: '2026-12-22' },
+    // (the events named were `crossing,narrows,pod-run` until 2026-12-25: since 2026-12-09 `crossing` is the scull's event
+    // and the rowboat's is `crossing:rowboat`, and neither fitted that day's plan, so the step composed no boat at all. 02
+    // found it and said what composes a hand-over for certain: REQUESTS.md, 02's entry of 2026-12-25 08:52.)
+    { id: 'outing-with-a-row', want: 'rowboat', policy: 'cur-outing', persona: 'regular', seconds: 1100, flags: 'length=swim&events=crossing:rowboat,narrows', date: '2026-12-22' },
     // 03's whole rowing outing and 04's whole sortie, as their owners play them
     { id: 'row-outing', want: 'scull', policy: 'row-outing', seconds: 330, says: '03\'s regular' },
   ],

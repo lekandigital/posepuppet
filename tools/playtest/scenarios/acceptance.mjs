@@ -29,20 +29,21 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { score } from './_lib.mjs';
 const TRACE = existsSync(fileURLToPath(new URL('../policies/wt-trace.mjs', import.meta.url)));
+const BAY = existsSync(fileURLToPath(new URL('../policies/bird-bay.mjs', import.meta.url)));
 const safe = ['no-penetration', 'camera-clear', 'above-bed'];
 // every owner's state block a complete build has: 01 verb · 02 current, outing · 03 row · 04 fly · 05 bird · 06 audio ·
 // 07 ui · 08 bay · 18 flight · 19 deep, ruins · Keel's own. One that is not there is a provider that is not there.
 const NEED = 'body,session,craft,fleet,ui,verb,current,outing,flight,fly,row,bird,bay,deep,ruins,passage,breach,audio';
 const frame = (part, { flags, world, more = [] } = {}, extra = {}) => ({ id: `frame-${part}`, script: 'policies/lab-frame.mjs', says: 'real presses and keys in the frame',
   args: ({ dir, url }) => [part, dir, url, ...(flags ? [`--flags=${flags}`] : []), ...(world ? [`--expect-world=${world}`] : []), ...more], ...extra });
-const water = (which, extra = {}, more = []) => ({ id: `water-${which}`, script: 'policies/lab-water.mjs', says: '18\'s own script, read by the lab', args: ({ dir, url }) => [which, dir, url, ...more],
+const water = (which, { flags, world } = {}, extra = {}, more = []) => ({ id: `water-${which}`, script: 'policies/lab-water.mjs', says: '18\'s own script, read by the lab', args: ({ dir, url }) => [which, dir, url, ...(flags ? [`--flags=${flags}`] : []), ...(world ? [`--expect-world=${world}`] : []), ...more],
   ...(TRACE ? {} : { skip: "18 Flight's script (tools/playtest/policies/wt-trace.mjs) is not in this tree" }), ...extra });
 export default {
-  name: 'acceptance', title: 'Acceptance set for an integration build (second version, 2026-12-24)',
+  name: 'acceptance', title: 'Acceptance set for an integration build (third version, 2026-12-25)',
   asks: 'Does the integrated game open on its default interface by itself and is it used through that interface\'s own controls; is it alive by a standing body, a seated body and the keyboard; do the four glass styles really draw and the chosen one come back; do the sound controls do to the real mixer what they say; is narration that was switched off silent, and is the game silent when a recording is missing; does a session that runs out end itself, and one that is interrupted come back whole; a whole flight with a soft arrival; the water touched at speed; the dive to the ruins and back with stone holding; a flying animal chosen freely with nothing asked; and is every system the build is meant to have really in it?',
   steps: ({ flags, world, where }) => { const o = { flags, world }; return [
     // ---- the default interface, through its real frame
-    frame('providers', { ...o, more: [`--need=${NEED}`] }), frame('today', o), frame('keys', o), frame('glass', o), frame('sound', o), frame('roster', o), frame('release', o),
+    frame('providers', { ...o, more: [`--need=${NEED}`] }), frame('today', o), frame('keys', o), frame('glass', o), frame('sound', o), frame('roster', o), frame('aloft', o), frame('release', o),
     // (the browser's own pointer lock: a headless browser grants none. Off the Mac it is played in a browser with a window
     // on a virtual display; on the Mac it stays headless and says "could not be judged", until a person or --headed)
     frame('lock', { ...o, more: where === 'mac' ? [] : ['--headed'] }),
@@ -68,8 +69,8 @@ export default {
     { id: 'flight', policy: 'lab-flight' },
     // (the M.33 a player is given by default is the blue one: the red colourway needs ?m33Livery=porco-rosso in a build of
     // 2026-12-24, which is 04's, 18's and Lekan's to settle. So the first is flown as the default aircraft, the second red.)
-    water('graze', {}, ['--blue']), water('steps'),
-    water('without', { id: 'control-water', control: { expect: 'pass', says: 'the open-water layer switched off (?flyWithout=skim): no contact, and 18\'s own piece fails' } }),
+    water('graze', o, {}, ['--blue']), water('steps', o),
+    water('without', o, { id: 'control-water', control: { expect: 'pass', says: 'the open-water layer switched off (?flyWithout=skim): no contact, and 18\'s own piece fails' } }),
     // ---- under water: the tour, stone at speed, and the same tour with the layer off
     { id: 'swim-tour', policy: 'deep-tour-keys', requires: ['deep-reached:12', ...safe, 'surfaced'] },
     { id: 'swim-wall', policy: 'deep-block-wall-fast', requires: ['touched-stone', 'fast-impact:7', ...safe] },
@@ -77,7 +78,15 @@ export default {
     // ---- the flying animals: chosen in the bay, flown freely, and the monarch's route by body
     { id: 'animal-choose', policy: 'bird-choose', requires: ['no-outing-aloft', 'no-passage-clock'] },
     { id: 'animal-free', policy: 'bird-free-pteranodon', requires: ['bird-took-off', 'no-outing-aloft', 'no-passage-clock'] },
-    { id: 'animal-route', policy: 'bird-route-body', requires: ['bird-took-off:lighthouse', 'bird-landed:flower', 'bird-relaunched', 'bird-flown-by:body', 'no-outing-aloft', 'no-passage-clock'] },
+    // (the monarch's route in the finished bay, as 05's handoff of 2026-12-22 says a build with the bay in it is to be
+    // checked: 05's own script, by real keys, the monarch taken through the game itself: the dolphin swims to its place and
+    // takes it with Enter. Its informed pilot knows the wind; the hazy afternoon is the day 05 tabulated.)
+    { id: 'animal-route', script: 'policies/bird-bay.mjs', says: '05\'s own script: real keys, chosen through the game', args: ({ dir, url }) => ['route', dir, url, '--choose', '--mood=haze', ...(flags ? [`--flags=${flags}`] : [])],
+      ...(BAY ? {} : { skip: "05 Bird's script (tools/playtest/policies/bird-bay.mjs) is not in this tree" }) },
+    // (the same route by a synthetic body: 05's pilot of 2026-12-20, which reads no wind. 05 says of its keyboard twin that
+    // in a breezy bay it does not reach the flowers "and that is the pilot, not a fault"; for this one 05 has said nothing
+    // about a build with the bay's wind in it. It is played and its result is 05's to read: see section 11 of the record.)
+    { id: 'animal-route-body', policy: 'bird-route-body', requires: ['bird-took-off:lighthouse', 'bird-landed:flower', 'bird-relaunched', 'bird-flown-by:body', 'no-outing-aloft', 'no-passage-clock'] },
   ]; },
   columns: [
     { title: 'World built', value: (run) => (run && run.world ? `${run.world.id ?? 'could not be told'}${run.world.terrainSize ? ` (${run.world.terrainSize} m)` : ''}` : null) },

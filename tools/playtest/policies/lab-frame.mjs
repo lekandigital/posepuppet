@@ -34,6 +34,12 @@
 //              it everywhere: the part is then inconclusive, never a pass); where it is granted: a press on the open
 //              water locks the pointer to the game's canvas, 18's own state says so, Escape gives it back without
 //              pausing. Give --headed where there is a display (on Linux without one it runs itself under xvfb-run)
+//   aloft      the Pteranodon chosen in Astra's roster, launched by Today's own button, taken into the air by a real
+//              Space and flown by keys for ninety seconds: it stays up, and from two seconds after the boarding the
+//              director asks nothing of it (no outing moves on, no event, no passage, no card, no number)
+//   look       PICTURES FOR A PERSON: the interface over the bay on Today, the water, Paused and Settings, light and
+//              dark, and the Pteranodon in the air (the frame mirror put up where the browser presents no canvas).
+//              Judged only: that each screen was reached and pictured
 //   roster     the Pteranodon and the butterfly offered by name in Astra's roster; the Pteranodon chosen and launched:
 //              who the player then is, which model files the page was given, and that no passage clock is put on it
 //   providers  which owners' systems are really in this build, on the route a player gets (sound on, saving on):
@@ -74,7 +80,7 @@ import { mirrorWanted, installMirror, mirrorFresh } from '../lib/mirror.mjs';
 import { verifyServed, servedLine } from '../lib/served.mjs';
 import { worldSrc, worldOf, worldLine } from '../lib/world.mjs';
 
-const PARTS = ['today', 'keys', 'glass', 'sound', 'release', 'lock', 'roster', 'providers', 'expire', 'interrupt', 'denied', 'returning', 'slow'];
+const PARTS = ['today', 'keys', 'glass', 'sound', 'release', 'lock', 'roster', 'aloft', 'look', 'providers', 'expire', 'interrupt', 'denied', 'returning', 'slow'];
 const pos = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const opt = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
 const [part, dir, url] = pos;
@@ -94,7 +100,7 @@ const EXPECT_WORLD = opt('expect-world', '');
 const where = process.env.PLAYTEST_WHERE || (process.platform === 'darwin' ? 'mac' : hostname());
 const MIRROR = mirrorWanted();
 /** the fewest judged checks a part can honestly end with */
-const MIN = { today: 9, keys: 7, glass: 14, sound: 9, release: 5, lock: 4, roster: 4, providers: 2, expire: 5, interrupt: 6, denied: 4, returning: 6, slow: 5 };
+const MIN = { today: 9, keys: 7, glass: 14, sound: 9, release: 5, lock: 4, roster: 4, aloft: 6, look: 3, providers: 2, expire: 5, interrupt: 6, denied: 4, returning: 6, slow: 5 };
 
 // ---------------------------------------------------------------- the record
 const checks = [], pageErrors = [], consoleErrors = [], requests = { audio: [], models: [], modules: [], world: [], failed: [] };
@@ -221,7 +227,24 @@ const controls = (page) => page.evaluate(() => { try { const d = document.queryS
 /** the words the frame is showing now */
 const words = (page) => page.evaluate(() => { try { return (document.querySelector('.ba-astra iframe').contentDocument.body.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 1200); } catch (e) { return ''; } }).catch(() => '');
 /** the words the page itself is showing outside the frame (another owner's notice or prompt) */
-const wordsOutside = (page) => page.evaluate(() => { try { return [...document.querySelectorAll('.ba-layer, .ba-body, .ba-prompt, [class*="ba-"]')].filter((e) => !e.closest('.ba-astra') && e.offsetParent !== null).map((e) => (e.innerText || '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' / ').slice(0, 600); } catch (e) { return ''; } }).catch(() => '');
+// (2026-12-25, the lab's own mistake: this asked `offsetParent`, which is null for anything laid out `fixed`, so a chip
+// fixed to a corner of the page read as "nothing". On candidate A the body layer's chip "BODY · CAMERA DENIED" was on the
+// screen and this said the page showed nothing. It now reads every element that has words of its own, has a box, and is
+// neither hidden nor transparent, wherever it is laid out.)
+const wordsOutside = (page) => page.evaluate(() => {
+  try {
+    const out = [];
+    for (const e of document.body.querySelectorAll('*')) {
+      if (e.closest('.ba-astra') || /^(SCRIPT|STYLE|NOSCRIPT|CANVAS|IFRAME|TEMPLATE)$/.test(e.tagName)) continue;
+      const own = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
+      if (!own) continue;
+      const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) continue;
+      let seen = true; for (let n = e; n && n.nodeType === 1; n = n.parentElement) { const c = getComputedStyle(n); if (c.display === 'none' || c.visibility === 'hidden' || Number(c.opacity) < 0.05) { seen = false; break; } }
+      if (seen) out.push(own);
+    }
+    return out.join(' / ').slice(0, 600);
+  } catch (e) { return ''; }
+}).catch(() => '');
 /** one of Settings' pages (Look, Bay, Sound, Data), by its own tab */
 async function tab(page, name) {
   const t = F(page).getByRole('tab', { name, exact: true });
@@ -667,6 +690,151 @@ async function partRoster(context) {
   thrown(last);
 }
 
+/** the free flight a player has from normal play: Astra's roster, Today's own launch button, then real keys only.
+ *  (2026-12-25. Until now a flying animal was put aboard by address or by a call, and the roster part stopped at the
+ *  launch: nothing took the route a person takes and then flew. The keys are 05's own grammar for the Pteranodon:
+ *  Space held gathers it, let go it vaults; Space held beats the wings; A and D turn it.)
+ *  What it cannot say: whether the flight is good to fly, or anything a body does (05's own policies fly by body). */
+async function partAloft(context) {
+  const b = await boot(context); const { page } = b;
+  if (!requireFrame(b)) return;
+  const C = await choose(page, /Pteranodon/i);
+  judge('the Pteranodon is offered by name in Astra\'s roster', !!C.want, `offered: ${C.options.join(' | ')}`);
+  if (!C.want) return;
+  const L = await launchOuting(page);
+  judge('launched as the Pteranodon by Today\'s own button', L.held && /ptera/i.test(String(L.s.who)), `"${L.label}": page "${L.s.astra.page}"; the player is "${L.s.who}", the craft ${JSON.stringify(L.s.craft)}`);
+  if (!L.held || !/ptera/i.test(String(L.s.who))) return;
+  const bird = () => page.evaluate(() => {
+    const s = window.__ARCADE.state(['bird', 'craft', 'hud', 'prompt', 'ui', 'passage']), v = s.bird || null, h = s.hud || {};
+    const card = h.card ? (typeof h.card === 'string' ? h.card : h.card.id ?? h.card.kind ?? 'a card') : null;
+    return { mode: v ? v.mode : null, agl: v && typeof v.agl === 'number' ? v.agl : null, reserve: v && typeof v.reserve === 'number' ? v.reserve : null, x: v ? v.x : null, z: v ? v.z : null,
+      crouch: s.craft && typeof s.craft.crouch === 'number' ? s.craft.crouch : null, prompt: s.prompt && s.prompt.text ? String(s.prompt.text).slice(0, 90) : null, cue: h.cue && h.cue.text ? String(h.cue.text).slice(0, 90) : null,
+      numbers: h.number ? Object.keys(h.number).length : 0, card: card === 'none' ? null : card, uiCard: s.ui ? s.ui.card ?? null : null, astraPage: s.ui && s.ui.astra ? s.ui.astra.page : null, passage: !!s.passage };
+  });
+  let v = await bird();
+  note('as it stands before any key', `mode "${v.mode}"; the line it is given: ${v.prompt ? `"${v.prompt}"` : 'none'}`);
+  await still(page, 'standing');
+  // ---- the vault: Space held, then let go
+  await page.keyboard.down('Space'); await page.waitForTimeout(700);
+  const gathered = await bird();
+  await page.keyboard.up('Space');
+  const tv = Date.now();
+  while (Date.now() - tv < 6000) { await page.waitForTimeout(150); v = await bird(); if (v.mode === 'air') break; }
+  const off = await bus(page, /^bird:(vault|takeoff)$/);
+  if (!judge('a real Space, held and let go, takes it into the air', v.mode === 'air' && off.some((e) => e.type === 'bird:takeoff'), `held 0.7 s (gathered ${gathered.crouch ?? '?'}), let go: mode "${v.mode}" ${((Date.now() - tv) / 1000).toFixed(1)} s later; on the bus: ${off.map((e) => e.type).join(', ') || 'no take-off'}`)) { thrown(await st(page)); return; }
+  await still(page, 'airborne');
+  // ---- ninety seconds of flight by keys: beats in bursts while there is strength, a turn now and then to stay near
+  const SECONDS = 90, t0 = Date.now(); let looks = 0, air = 0, lowest = Infinity, highest = -Infinity, down = new Set(), passageLooks = 0, pages = new Set(), spaceS = 0, lastT = 0;
+  const seen = { cues: new Set(), prompts: new Set(), cards: new Set(), numbers: 0, modes: new Set() };
+  const hold = async (want) => { for (const k of [...down]) if (!want.has(k)) { await page.keyboard.up(k); down.delete(k); } for (const k of want) if (!down.has(k)) { await page.keyboard.down(k); down.add(k); } };
+  for (;;) {
+    const t = (Date.now() - t0) / 1000; if (t >= SECONDS) break;
+    v = await bird(); looks++;
+    if (v.mode) seen.modes.add(v.mode);
+    if (v.mode === 'air') { air += t - lastT; if (v.agl !== null) { lowest = Math.min(lowest, v.agl); highest = Math.max(highest, v.agl); } }
+    lastT = t;
+    if (v.cue) seen.cues.add(v.cue); if (v.prompt) seen.prompts.add(v.prompt); if (v.card) seen.cards.add(v.card); seen.numbers = Math.max(seen.numbers, v.numbers);
+    if (v.passage) passageLooks++; if (v.astraPage) pages.add(v.astraPage);
+    const want = new Set();
+    if (v.mode === 'air') {
+      const strong = v.reserve === null || v.reserve > 0.3;
+      if (strong && ((v.agl !== null && v.agl < 30) || t % 9 < 3)) want.add('Space');
+      if (t % 14 > 11) want.add('KeyA');
+    } else if (v.mode === 'stand' && t % 4 < 0.8) want.add('Space'); // (down again: gather and vault once more)
+    if (want.has('Space')) spaceS += 0.25;
+    await hold(want);
+    await page.waitForTimeout(250);
+  }
+  await hold(new Set());
+  await still(page, 'after-the-flight');
+  const last = await st(page);
+  judge('it stays in the air by keys for most of ninety seconds', air >= 60, `${air.toFixed(0)} s of ${SECONDS} in the air (modes seen: ${[...seen.modes].join(', ')}); between ${Number.isFinite(lowest) ? lowest.toFixed(0) : '?'} and ${Number.isFinite(highest) ? highest.toFixed(0) : '?'} m over the ground; Space held for about ${spaceS.toFixed(0)} s; it ended "${v.mode}"`);
+  // ---- what the director did from the boarding on (the bus, with its own times)
+  const all = await page.evaluate(() => ({ list: (window.__LAB_BUS || []).filter((e) => /^(outing|event|passage|craft):/.test(e.type)).map((e) => ({ type: e.type, ms: e.ms, kind: e.d && e.d.kind })), kept: (window.__LAB_BUS || []).length, error: window.__LAB_BUS_ERROR || null }));
+  // (the boarding of the animal: the message that says kind "bird"; failing that the first boarding of anything, and it is said)
+  const boards = all.list.filter((e) => e.type === 'craft:board'), board = boards.find((e) => e.kind === 'bird') ?? boards[0] ?? null, tb = board ? board.ms : null;
+  const ASKS = ['outing:start', 'outing:segment', 'outing:resume', 'outing:peak', 'outing:glide', 'outing:end', 'event:offer', 'event:accept', 'passage:start'];
+  const at = (e) => (tb === null ? '?' : `${((e.ms - tb) / 1000).toFixed(1)} s`);
+  if (all.kept >= 6000 || all.error || tb === null) cannot('from two seconds after the boarding the director asks nothing of a flying animal', all.error ? `the bus could not be listened to: ${all.error}` : tb === null ? 'no boarding was seen on the bus (craft:board)' : 'the lab\'s own list of bus messages was full (6000): later ones were not kept');
+  else {
+    const started = all.list.filter((e) => e.type === 'outing:start').length, aside = all.list.find((e) => e.type === 'outing:aside');
+    const late = all.list.filter((e) => ASKS.includes(e.type) && e.ms > tb + 2000);
+    if (board.kind !== 'bird') note('the boarding read', `no craft:board said kind "bird"; the first boarding on the bus was used (kind ${JSON.stringify(board.kind ?? null)})`);
+    note('at the launch, in order (reported: times from the boarding)', all.list.filter((e) => /^(outing|event|passage):/.test(e.type) && e.ms <= tb + 2000).map((e) => `${e.type} at ${at(e)}`).join(', ') || 'no outing, event or passage message');
+    if (started) judge('an outing begun by the launch is set aside for the flight', !!aside && aside.ms <= tb + 2000, aside ? `outing:aside ${at(aside)} from the boarding` : 'an outing was started and never set aside');
+    judge('from two seconds after the boarding the director asks nothing of a flying animal', late.length === 0, late.length ? late.slice(0, 8).map((e) => `${e.type} at ${at(e)}`).join(', ') : `no outing moved on, no event was offered or accepted and no passage began in ${((Date.now() - t0) / 1000).toFixed(0)} s of flight`);
+  }
+  judge('no passage clock is put on it', passageLooks === 0, `a passage was running at ${passageLooks} of ${looks} looks`);
+  judge('no card and no number is put up in flight, and the interface stays on Play', seen.cards.size === 0 && seen.numbers === 0 && pages.size === 1 && pages.has('Play'), `cards: ${[...seen.cards].join(', ') || 'none'}; numbers: ${seen.numbers}; Astra's page(s): ${[...pages].join(', ') || 'none read'}`);
+  note('the lines it was given in flight (reported: 05\'s own hints are shown in Astra\'s pill)', `cues: ${[...seen.cues].map((x) => `"${x}"`).join(' · ') || 'none'}; prompts: ${[...seen.prompts].map((x) => `"${x}"`).join(' · ') || 'none'}`);
+  thrown(last);
+}
+
+/** PICTURES FOR A PERSON, and nothing else: the default interface over the bay on each of its screens, light and dark,
+ *  and a flying animal in the air. (2026-12-25. On the box the browser presents no WebGPU canvas, so every still of
+ *  the other parts but the glass one shows the interface over black: nobody could judge the look from them. Here the
+ *  frame mirror is put up first and Astra's surface is given it to draw through, as the glass part does. On a machine
+ *  that presents its canvas, the Mac, nothing is put up.) What is judged is only that each screen was reached and
+ *  pictured. How any of it looks is a person's to say. */
+async function partLook(context) {
+  const shots = [];
+  const mirror = async (page) => { if (!MIRROR) return null; const m = await page.evaluate(installMirror, { fps: 12 }).catch((e) => ({ error: String(e.message || e) })); await page.evaluate(() => window.__GLASS.astra.remount(document.querySelector('#fly-mirror'))).catch(() => {}); await page.waitForTimeout(1500); return m; };
+  const shot = async (page, name, want) => { await page.waitForTimeout(900); const s = await st(page); await still(page, name); shots.push({ name, page: s.astra.page, who: s.who, ok: want ? want(s) : true }); return s; };
+  // ---- the dolphin: Today, the water at the surface and under it, Paused, Settings, and the same in the dark
+  let b = await boot(context); let { page } = b;
+  if (!requireFrame(b)) return;
+  result.mirror = await mirror(page);
+  note('how the bay gets into these pictures', MIRROR ? `this browser presents no game canvas: the frame mirror was put up (${JSON.stringify(result.mirror).slice(0, 140)}) and Astra's surface draws through it. The bay in a picture can trail the interface by up to a second` : 'this browser presents the game\'s canvas: nothing was put up');
+  await shot(page, 'today', (s) => s.astra.page === 'Today');
+  const L = await launchOuting(page);
+  if (!judge('the outing is launched by Today\'s own button', L.held, `"${L.label}": page "${L.s.astra.page}"`)) return;
+  await page.waitForTimeout(2500);
+  await shot(page, 'play-dolphin-at-the-surface', (s) => s.astra.page === 'Play');
+  await page.keyboard.down('KeyC'); await page.waitForTimeout(2600);
+  await shot(page, 'play-dolphin-under-water', (s) => s.astra.page === 'Play');
+  await page.keyboard.up('KeyC');
+  await page.keyboard.press('Escape'); await until(page, (x) => x.astra.page === 'Paused', 5000);
+  await shot(page, 'paused', (s) => s.astra.page === 'Paused');
+  await F(page).getByRole('button', { name: 'Settings' }).first().click({ timeout: 8000 }); await page.waitForTimeout(700); await tab(page, 'Look');
+  await shot(page, 'settings-look', (s) => s.astra.page === 'Settings');
+  // (dark glass: Settings · Look, "Light or dark", its own radio)
+  const dark = F(page).getByRole('radiogroup', { name: /Light or dark/i }).getByRole('radio', { name: 'Dark', exact: true });
+  if (await dark.count().catch(() => 0)) {
+    await dark.first().click({ timeout: 8000 }); await page.waitForTimeout(1500);
+    const on = await dark.first().getAttribute('aria-checked').catch(() => null);
+    judge('Dark is chosen by its own radio', on === 'true', `aria-checked ${on}`);
+    await shot(page, 'settings-look-dark', (s) => s.astra.page === 'Settings');
+    await F(page).getByRole('button', { name: /^Back$/ }).first().click({ timeout: 8000 }).catch(() => {}); await until(page, (x) => x.astra.page === 'Paused', 4000);
+    await shot(page, 'paused-dark', (s) => s.astra.page === 'Paused');
+    await resume(page); await until(page, (x) => x.astra.page === 'Play' && x.card === 'none', 5000); await page.waitForTimeout(1500);
+    await shot(page, 'play-dark', (s) => s.astra.page === 'Play');
+  } else cannot('Dark is chosen by its own radio', 'no radio named "Dark" in a group named "Light or dark" was found in Settings · Look: the dark pictures were not taken');
+  const first = await st(page);
+  await page.close().catch(() => {});
+  // ---- the Pteranodon: standing where it lives, just off, and flying
+  b = await boot(context); page = b.page;
+  await mirror(page);
+  const C = await choose(page, /Pteranodon/i);
+  if (C.want) {
+    const L2 = await launchOuting(page);
+    if (L2.held) {
+      await shot(page, 'pteranodon-standing', (s) => /ptera/i.test(String(s.who)));
+      await page.keyboard.down('Space'); await page.waitForTimeout(700); await page.keyboard.up('Space'); await page.waitForTimeout(3000);
+      await shot(page, 'pteranodon-just-off', (s) => /ptera/i.test(String(s.who)));
+      await page.keyboard.down('Space'); await page.waitForTimeout(9000);
+      await shot(page, 'pteranodon-flying', (s) => /ptera/i.test(String(s.who)));
+      await page.keyboard.up('Space');
+    }
+  }
+  const birdAir = await page.evaluate(() => { const v = window.__ARCADE.state(['bird']).bird; return v ? v.mode : null; }).catch(() => null);
+  judge('the Pteranodon was pictured in the air', shots.some((x) => x.name === 'pteranodon-flying' && x.ok) && birdAir === 'air', `its mode at the last picture: "${birdAir}"`);
+  const missed = shots.filter((x) => !x.ok);
+  judge('every screen that was pictured was the screen meant', missed.length === 0 && shots.length >= 5, `${shots.length} pictures: ${shots.map((x) => `${x.name} (${x.page}${x.ok ? '' : ': NOT the screen meant'})`).join(', ')}`);
+  note('for a person', `the pictures are in stills/: ${result.stills.join(', ')}. Nothing here says how any of it looks.`);
+  const last = await st(page);
+  judge('nothing was thrown, in the page or in Astra\'s frame', first.astra.errors.length === 0 && last.astra.errors.length === 0 && pageErrors.length === 0, `Astra's frame: ${[...first.astra.errors, ...last.astra.errors].join(' | ').slice(0, 300) || 'none'}; the page: ${pageErrors.join(' | ').slice(0, 300) || 'none'}`);
+}
+
 async function partProviders(context) {
   // the route a player gets: the sound on (a build asked for with ?noAudio has its sound seam closed, and Astra then
   // rightly says the sound is not there) and saving on, into this run's own profile
@@ -813,9 +981,10 @@ async function partDenied(context) {
     // (the body layer says source "camera", phase "denied" of a camera that was asked for and refused: that IS the game
     // knowing it was refused. The lab's first version asked for source "none" and failed a correct build for it.)
     else judge('the body is asked for, the camera refused, and the game knows it', !!s.body && (s.body.phase === 'denied' || s.body.source === 'none') && !['ready', 'live', 'calibrating', 'standing'].includes(String(s.body.phase)), `the browser was asked for the camera ${s.camAsked} time(s) and refused each; the body layer says source "${s.body ? s.body.source : '?'}", phase "${s.body ? s.body.phase : '?'}"`);
-    const told = (said.match(/[^.!?]*\b(camera|permission|allow|blocked|denied|keyboard)\b[^.!?]*[.!?]?/gi) || []).map((x) => x.trim()).slice(0, 4);
-    note('what the player is told after the refusal (reported: whether it is enough is a person\'s to say)', told.length ? told.join(' / ').slice(0, 500) : `no sentence about the camera or the keyboard is on the page; the page reads: ${said.slice(0, 260)}`);
     const outside = await wordsOutside(page);
+    const about = (text) => (text.match(/[^.!?/]*\b(camera|permission|allow|blocked|denied|keyboard)\b[^.!?/]*[.!?]?/gi) || []).map((x) => x.trim()).slice(0, 4);
+    const told = about(said), toldOutside = about(outside);
+    note('what the player is told after the refusal (reported: whether it is enough is a person\'s to say)', `in Astra's frame: ${told.length ? told.join(' / ').slice(0, 300) : `no sentence about the camera or the keyboard (it reads: ${said.slice(0, 200)})`} · outside the frame: ${toldOutside.length ? toldOutside.join(' / ').slice(0, 200) : 'nothing about the camera'}`);
     note('what the page shows outside the frame after the refusal (reported)', outside || 'nothing');
     note('Astra\'s way of playing after the refusal (reported: 0 full body, 1 seated, 2 keyboard)', `${s.prefs ? s.prefs.input : '?'}${s.prefs && s.prefs.input !== 2 ? ': the interface shows a way of playing that needs the camera it was refused' : ''}`);
   }
@@ -921,7 +1090,7 @@ try {
   }
   const { browser, context } = await launch({ viewport: { width: 1440, height: 900 }, headless: !HEADED, label: `lab-frame ${part}${HEADED ? ' (a browser with a window)' : ''}` });
   try {
-    try { await ({ today: partToday, keys: partKeys, glass: partGlass, sound: partSound, release: partRelease, lock: partLock, roster: partRoster, providers: partProviders, expire: partExpire, interrupt: partInterrupt, denied: partDenied, returning: partReturning, slow: partSlow })[part](context); }
+    try { await ({ today: partToday, keys: partKeys, glass: partGlass, sound: partSound, release: partRelease, lock: partLock, roster: partRoster, aloft: partAloft, look: partLook, providers: partProviders, expire: partExpire, interrupt: partInterrupt, denied: partDenied, returning: partReturning, slow: partSlow })[part](context); }
     catch (e) {
       // what the frame was showing when the part stopped, and a picture of it
       for (const p of context.pages()) { if (await p.locator('.ba-astra iframe').count().catch(() => 0)) { result.controlsWhenStopped = await controls(p); await still(p, 'stopped'); break; } }

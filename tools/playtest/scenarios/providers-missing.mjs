@@ -16,6 +16,11 @@ export default {
   steps: ({ flags, world }) => [
     { id: 'control-missing', script: 'policies/lab-frame.mjs', says: 'real presses and keys in the frame', args: ({ dir, url }) => ['providers', dir, url, '--need=body,session,craft,fleet,ui,verb,current,outing,flight,fly,row,bird,bay,deep,ruins,passage,breach,audio', ...(flags ? [`--flags=${flags}`] : []), ...(world ? [`--expect-world=${world}`] : [])],
       control: { expect: 'fail', says: 'a copy of the game with one required provider\'s module left out' } },
+    // (the same copy BUILT as it would be shipped and served as plain files: P08 asks for the failure on a
+    // production-shaped build. Either the build refuses, or the built game is played and says what it lacks: the record
+    // says which. Added 2026-12-25: the first table of this scenario was of the dev server only.)
+    { id: 'control-missing-built', script: 'production.mjs', says: 'built and served as plain files', args: ({ dir }) => [dir, 'providers', '--need=body,session,craft,fleet,ui,verb,current,outing,flight,fly,row,bird,bay,deep,ruins,passage,breach,audio', ...(flags ? [`--flags=${flags}`] : []), ...(world ? [`--expect-world=${world}`] : [])],
+      control: { expect: 'fail', says: 'the same copy built and served as plain files' } },
   ],
   columns: [{ title: 'What it said', value: (run) => (run ? String(run.verdict ?? run.outcome ?? '').slice(0, 160) : null) },
     { title: 'What was missing', value: (run) => (run && Array.isArray(run.checks) ? run.checks.filter((c) => c.judged && c.ok === false).map((c) => c.text).join(' · ').slice(0, 260) : null) }],

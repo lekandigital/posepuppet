@@ -31,9 +31,11 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+import { worldSrc, worldOf, worldLine } from '../lib/world.mjs';
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const has = (name) => process.argv.includes('--' + name);
+const val = (name) => { const a = process.argv.find((x) => x.startsWith('--' + name + '=')); return a ? a.slice(name.length + 3) : null; };
 const [which, dir, url] = args;
 const PLANS = {
   graze: { extra: ['--variant=graze'], flags: [] },
@@ -41,7 +43,11 @@ const PLANS = {
   destroy: { extra: ['--variant=destroy'], flags: [] },
   without: { extra: ['--variant=graze'], flags: ['flyWithout=skim'] },
 };
-if (!which || !PLANS[which] || !dir || !url) { console.error(`usage: lab-water.mjs <${Object.keys(PLANS).join('|')}> <new or empty dir> <url> [--blue] [--film]`); process.exit(2); }
+if (!which || !PLANS[which] || !dir || !url) { console.error(`usage: lab-water.mjs <${Object.keys(PLANS).join('|')}> <new or empty dir> <url> [--blue] [--film] [--flags=<query for the page>] [--expect-world=archipelago|legacy]`); process.exit(2); }
+// (2026-12-25, the lab's own mistake, found on candidate A: a table of the original island gave this step no flags, so
+// 18's script opened the default world and the row said nothing of which. The table's flags are now handed on, and the
+// world is read from the page by 18's own --eval and judged against the one the table names.)
+const given = val('flags'), wantWorld = val('expect-world');
 const plan = PLANS[which], red = !has('blue');
 const TRACE = fileURLToPath(new URL('./wt-trace.mjs', import.meta.url));
 const flight = resolve(dir, 'flight');
@@ -59,11 +65,12 @@ if (!existsSync(TRACE)) write({ ...base, class: 'unavailable', outcome: 'not in 
 if (!/cfg\.piece === 'water'/.test(readFileSync(TRACE, 'utf8'))) write({ ...base, class: 'unavailable', outcome: "not in this build: this tree's wt-trace.mjs has no water piece (18 Flight's open water is from d0f82e80 on)" });
 if (existsSync(flight)) { console.error(`lab-water: ${flight} exists. A flight is never written over: name a new folder.`); process.exit(2); }
 
-const flags = [...plan.flags, ...(red ? ['m33Livery=porco-rosso'] : [])];
-const cmd = [TRACE, flight, url, 'm33', 'arcade', 'water', '--cadence=60', '--kmh=200', '--sea=calm', '--stills', ...plan.extra, ...(red ? ['--expectModel=m33-porco-rosso.glb'] : ['--expectModel=m33.glb']), ...(has('film') ? ['--film=chase,side'] : []), ...(flags.length ? [`--flags=${flags.join('&')}`] : [])];
-const again = `node tools/playtest/policies/lab-water.mjs ${which} <new dir> <url>${red ? '' : ' --blue'}${has('film') ? ' --film' : ''}`;
+const flags = [...plan.flags, ...(red ? ['m33Livery=porco-rosso'] : []), ...(given ? [given] : [])];
+const WORLD_EVAL = `(${worldSrc.replace(/\s*\n\s*/g, ' ')})()`;
+const cmd = [TRACE, flight, url, 'm33', 'arcade', 'water', '--cadence=60', '--kmh=200', '--sea=calm', '--stills', ...plan.extra, ...(red ? ['--expectModel=m33-porco-rosso.glb'] : ['--expectModel=m33.glb']), ...(has('film') ? ['--film=chase,side'] : []), ...(flags.length ? [`--flags=${flags.join('&')}`] : []), `--eval=${WORLD_EVAL}`];
+const again = `node tools/playtest/policies/lab-water.mjs ${which} <new dir> <url>${red ? '' : ' --blue'}${has('film') ? ' --film' : ''}${given ? ` --flags=${given}` : ''}${wantWorld ? ` --expect-world=${wantWorld}` : ''}`;
 const t0 = Date.now();
-console.log(`[lab-water] node ${cmd.map((c) => (c === TRACE ? 'tools/playtest/policies/wt-trace.mjs' : c)).join(' ')}`);
+console.log(`[lab-water] node ${cmd.map((c) => (c === TRACE ? 'tools/playtest/policies/wt-trace.mjs' : c.startsWith('--eval=') ? '--eval=<which world the page built>' : c)).join(' ')}`);
 const ran = spawnSync(process.execPath, cmd, { stdio: 'inherit', env: process.env });
 const seconds = Math.round((Date.now() - t0) / 1000);
 let R = null;
@@ -77,6 +84,15 @@ const judge = (name, ok, text) => checks.push({ name, ok: !!ok, text, judged: tr
 const note = (name, text) => checks.push({ name, ok: true, text, judged: false });
 const asserts = W.asserts ?? [], bad = asserts.filter((a) => !a.ok), contacts = W.contacts ?? [], crashes = W.crashes ?? [], unmeant = crashes.filter((c) => !c.meant && c.expect !== 'either');
 const S = W.setup ?? {};
+// which world 18's script really flew in: read in the page by its own --eval (its note says "eval: <asked> -> <answer>")
+let world = null;
+{
+  const n = (R.notes ?? []).map((x) => String(x && x.note)).find((t) => t.startsWith('eval: ') && t.includes(' -> '));
+  let read = null; try { read = n ? JSON.parse(n.slice(n.lastIndexOf(' -> ') + 4)) : null; } catch { read = null; }
+  world = worldOf(read, []);
+  if (wantWorld) judge(`the world flown in is the one named (${wantWorld})`, world.id === wantWorld, `${worldLine(world)}; the address 18's script opened: ${R.url ?? '?'}`);
+  else note('the world flown in', `${worldLine(world)}; the address 18's script opened: ${R.url ?? '?'}`);
+}
 // (18's script counts every error the page threw during the flight as its own failure. They are sorted here by what
 // they say, so that a table tells a fault of the flight from another owner's line throwing under it.)
 {
@@ -105,4 +121,5 @@ if (which === 'without') {
 }
 const failed = checks.filter((c) => c.judged && !c.ok);
 write({ ...base, at: new Date().toISOString(), ok: failed.length === 0, verdict: failed.length ? `FAIL: ${failed.map((c) => c.name).join('; ')}`.slice(0, 500) : which === 'without' ? 'PASS (as a control): with the layer off there is no contact and 18\'s piece fails' : `PASS: ${checks.filter((c) => c.judged).length} checks; ${contacts.length} contact(s) with the water, ${asserts.length} of 18's assertions held`,
+  world, route: `18's flight harness, not a player's opening: ${R.url ?? '?'}`,
   checks, contacts: contacts.length, crashes, asserts: asserts.map((a) => ({ name: a.name, ok: a.ok })), setup: S, script: { exit: ran.status, seconds, ok: R.ok ?? null, failed: R.failed ?? [] }, repro: again });
