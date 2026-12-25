@@ -140,13 +140,51 @@ and the skim asks through the last eight of them only while an aircraft in hand 
 both worlds: 63 of 64 held, `current` 9, no refusal in the console; in the air `state().flight.sea` is
 `{ points: 8, own: 0, lent: 8, from: 'current' }` and eight of the current's nine answers are within 60 m of her.
 
-### Evidence, by its level (filled in as each run ended; the index is the run folder's `EVIDENCE.md`)
+### Also changed, from what the pictures and the runs showed
 
-See the run folder. In short, at this writing: **source and Node:** everything above; `npx tsc --noEmit` clean;
-flight and seaplane areas 1,028 checks in 28 files. **In a page (the box's AMD card, a synthetic body through the real
-body-input chain or keys pressed in the page):** the budget and the red file in both worlds; a whole M.33 sortie by body
-with a skim in it in the default world (285 s, touched at 261 km/h met at 0.46 m/s, no damage, no mishap, the eight lent
-points in use). **Not by a person:** anything.
+- **A touch at speed counts for the touch-and-go**, and its cue no longer tells her to close the throttle (`9d13e47f`).
+- **The alighting mark stands aside when the line's label would be drawn on top of it** (`b52071e7`): seen in a still,
+  coming at the bay from the east in the Moanara Isles.
+- **Stills and film on the box under 07's Astra interface.** Astra's surface draws the bay itself from the game's canvas,
+  which the box never presents: the first 86 stills of candidate A were the interface over black. `fly-mirror.mjs`
+  `mirrorToAstra()` tells the surface to take its picture from the mirror, as 07's own checks do (`9d13e47f`).
+- **`fly-look.mjs` is partly out of date.** Its stills of each aircraft at her berth, her hull, her cockpit and panel, the
+  course, the hours and the seas are good. Its `__PIN` (an aircraft held in one place with her engine at full power, for
+  her shadow, her propeller from ahead and her spray on the step) does not hold her under 18's flight layer: those
+  pictures are of empty sea. Not mended here.
+
+### Evidence, by its level (the per-run index is the run folder's `EVIDENCE.md`)
+
+**Source and Node.** Everything above. `npx tsc --noEmit` clean on the Mac and on the box. Flight and seaplane areas on
+the Mac: 1,028 checks in 28 files (new: `seaplane/livery` 20, `seaplane/cues` 9, `flight/points` 22, `flight/letdown`
+27, `flight/bodyskim` 15). The whole arcade suite on the box, on a trial of candidate A with this branch: the original
+island 4,028 of 4,028 in 115 files; the Moanara Isles 3,992 and candidate A's own one failure (`bay/swim.ts`, the sea
+stack: 08's and 19's).
+
+**In a page** (the box's AMD card; a generated body through the real body-input chain, keys pressed by a script, or an
+aircraft put in place by the flight layer's harness hook; never a person). The default world is the Moanara Isles.
+
+| What | Build, world | Result |
+|---|---|---|
+| The water-query budget | trial, both worlds | 63 of 64; `current` 9; no refusal; the loan of 8 while an aircraft is in the air under 30 m, given back after |
+| The red M.33 with no flag | trial, both worlds | the page asks for `m33-porco-rosso.glb` and never `m33.glb`; 7 needles bound, and they move |
+| **A body onto the water, in a whole sortie** (M.33, standard level, a lean of 0.4 from 110 m) | trial, default | touched at 261 km/h met at 0.46 m/s, one contact of 2.54 of her weight, no damage; stood up, turned back, alighted, taxied 48 s, stepped off: PASS, 285 s, no mishap |
+| **The old keys onto the water** (M.33, standard level, S held from 85 m at 182 km/h) | candidate A / trial, default | A: never touched in 60 s, held 6 m up. Trial: touched after 16 s at 249 km/h met at 0.64 m/s, three contacts, 4.02 of her weight at most, no damage; W: away |
+| What she is told far out, low and fast, and from the side; another owner's ghost | the rehearsal (07's `59b3ad1b` in), default | Astra's "Edge of the bay · Turn back" from `cue: 'back'`; no "alight here" label and no foam under her at 5 m and 220 km/h; `cue: 'wide'`; a translucent M.33 drawn by `flyCourse.ghost` |
+| What 02's director plans | the rehearsal, default, nothing played | open bay, nothing asked for by name, 24 days: a voyage has the touch-and-go on 4; a swim has no flying event; the scenic return and the laps on no day |
+| 87 stills of the three at the float, their hulls, cockpits, panels, the course, three hours and three seas | trial, default | looked at: see "What the pictures show" below |
+
+**What the pictures show** (five sheets in the run folder's `evidence/stills/`). All three lie along the float's seaward
+edge, bows west, afloat, each with her buoy; no line is drawn from an aircraft to a cleat or a buoy. The M.33 is red
+by default with varnished timber under her bows and floats, as the Model Tester sheet has her; the S.6B blue and
+silver; the M.C.72 red with brass radiators. Stopped propellers can be counted; from the cockpits in the air there is a
+pale sweep. The racers' windscreens are seen through. The M.33's cockpit is dry from every side and in the calm, choppy
+and storm presets; in the storm a ragged tan band shows at her waterline, read as her varnished bottom in a trough.
+The label "alight here · … is behind you" lies across the aircraft in the chase view whenever the mark is behind her
+(07's drawing of a clamped mark; 04 hides the mark only while she is low and fast).
+
+**Not flown, or not known** (the box's two play slots were shared by seven owners; the list as it stood at the end is in
+`COORDINATION/STATUS/04-seaplanes.md`). Nothing has been played by a person.
 
 ## What was built
 
