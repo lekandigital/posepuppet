@@ -442,12 +442,23 @@ async function partOuting(context) {
     await page.waitForTimeout(100);
   }
   await still(page, 'nine-seconds-after-the-ending');
+  // ---- the results put away: the eye comes back down, for the ending beat only (Today then holds the bay again)
+  let after = null;
+  if (lastLook && lastLook.page !== 'Play' && lastLook.card === 'ending') {
+    try {
+      await F(page).getByRole('button', { name: 'Done', exact: true }).first().click({ timeout: 8000 });
+      const put = Date.now(); const down = [];
+      while ((Date.now() - put) / 1000 < 4.5) { const x = await look(page); down.push({ t: r2((Date.now() - put) / 1000), page: x.page, card: x.card, pauses: x.pauses, phase: x.beat ? x.beat.phase : null, lift: x.beat && x.beat.lift ? x.beat.lift.active : null, w: x.beat && x.beat.lift ? x.beat.lift.w : null, above: x.cam && x.water ? r2(x.cam.y - x.water.atCamera) : null, sameAsChase: x.cam && x.rigCam ? Math.hypot(x.cam.x - x.rigCam.x, x.cam.y - x.rigCam.y, x.cam.z - x.rigCam.z) < 0.02 : null, x: x.x, z: x.z }); await page.waitForTimeout(150); }
+      after = { down, last: down[down.length - 1] };
+      await still(page, 'after-the-results-were-put-away');
+    } catch (e) { after = { error: String(e && e.message).slice(0, 200) }; }
+  }
   let video = null;
   if (cap) { try { await cap.stop(); video = await cap.finish(); result.capture = { ...cap.stats(), firstT: video.firstT, errors: video.errors }; } catch (e) { note('the recording', `could not be closed: ${String(e.message || e).slice(0, 200)}`); } }
   s = await look(page);
   const ends = await bus(page, /^outing:end$/), views = await bus(page, /^ending:(view|ready)$/), glide = await bus(page, /^outing:glide$/);
   const evEnds = await bus(page, /^event:(offer|accept|decline|end)$/);
-  const O = result.samples = { events: evSeen, eventBus: evEnds.map((e) => ({ type: e.type, d: e.d })), launchedAt: r2(launchedAt), endedAfterS: endedAt === null ? null : r2(endedAt), turnKey: sign, firstLift, cardAtS: cardAt, resultsAfterEndS: resultsAt, last: s.last, ending: s.ending, glide: glide.map((e) => e.d), endingEvents: views.map((e) => ({ type: e.type, d: e.d })), looks, beat };
+  const O = result.samples = { afterResults: after, events: evSeen, eventBus: evEnds.map((e) => ({ type: e.type, d: e.d })), launchedAt: r2(launchedAt), endedAfterS: endedAt === null ? null : r2(endedAt), turnKey: sign, firstLift, cardAtS: cardAt, resultsAfterEndS: resultsAt, last: s.last, ending: s.ending, glide: glide.map((e) => e.d), endingEvents: views.map((e) => ({ type: e.type, d: e.d })), looks, beat };
   if (endedAt === null) { judge('the game ends the outing itself', false, `after ${Math.round((Date.now() - t0) / 1000)} s it had not ended: ${brief(looks.slice(-3))}`); return; }
   judge('the game ended the outing itself, once, with nobody pressing Finish', ends.length === 1 && s.last && (s.last.by === 'arrived' || s.last.by === 'time'), `ended ${Math.round(endedAt)} s after the launch, by "${s.last && s.last.by}" at ${s.last && s.last.finish}; planned ${s.last && s.last.plannedSec} s, ran ${s.last && s.last.ranSec} s`);
   // ---- K013: the verb's events through the real director
@@ -462,6 +473,8 @@ async function partOuting(context) {
     judge('at the ending the ending beat ran: `ending:view` was said, and the eye came up above the water at the camera (a metre or more)', views.some((e) => e.type === 'ending:view') && peak !== null && peak >= 1.0, `events ${brief(views.map((e) => `${e.type} ${brief(e.d, 90)}`), 300)}; the eye's greatest height over the water in the nine seconds after: ${peak} m; first lift ${brief(firstLift)}`);
     const heldFor = beat.filter((p) => p.phase === 'hold').length / 10;
     note('the hold and the results', `the beat held for about ${heldFor} s after the ending; the interface left Play ${resultsAt === null ? 'not at all in nine seconds' : `${resultsAt} s after the ending`} (07's results come at once unless 07 waits for arcade.endingBeat.holdMs(): see the handoff); the card pauses the bay: ${beat.length ? beat[Math.min(5, beat.length - 1)].pauses : '?'}`);
+    if (after && after.last) judge('when the results are put away the eye comes back down to the chase camera exactly (the lift gone within three seconds), while Today holds the bay again and the dolphin stays where it was', after.last.lift === false && after.last.sameAsChase === true && after.last.phase === 'idle' && after.down.some((p) => p.t <= 3.2 && p.lift === false), brief({ last: after.last, liftGoneAtS: (after.down.find((p) => p.lift === false) || {}).t ?? null, movedM: beat.length ? r2(Math.hypot(after.last.x - beat[beat.length - 1].x, after.last.z - beat[beat.length - 1].z)) : null }, 500));
+    else note('the results put away', `not played: ${after && after.error ? after.error : 'the results were not on the screen nine seconds after the ending'}`);
     if (v && v.arrived && typeof v.face === 'number') {
       const facing = up.filter((p) => p.w !== null && p.w >= 0.99 && typeof p.camYaw === 'number').map((p) => Math.abs(wrap(p.camYaw - v.face)) * 57.3);
       judge('arrived at the finishing place, the lifted camera faces its view (within 6 degrees once it has settled)', facing.length > 0 && Math.min(...facing) <= 6, `place ${v.place}, face ${v.face}; least ${facing.length ? Math.min(...facing).toFixed(1) : '?'} degrees off it; the player arrived ${v.headingOffDeg} degrees off`);

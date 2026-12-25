@@ -162,6 +162,18 @@ function atSurface(yaw: number, speed = 5): { st: RefState; rig: CameraRig; cam:
   ok('risen with no view, the camera goes on following the dolphin', Math.abs(wrap(Math.atan2(fa.x, fa.z))) < 0.08);
   v.rig.beginEndingLift({ face: 0.4 });
   ok('given the view, it still has the turn to make', v.rig.endingSettleS() > ENDING_CAM.RISE_S - 0.05);
+  {
+    // a view two degrees round is as good as faced: the results are not kept waiting for that turn
+    const n = atSurface(0);
+    n.step(120);
+    n.rig.beginEndingLift({ face: null });
+    n.step(Math.round((ENDING_CAM.RISE_S + 0.2) / FRAME));
+    n.rig.beginEndingLift({ face: 0.035 });
+    ok('a view two degrees round is not waited for (the camera still eases to it)', n.rig.endingSettleS() === 0);
+    n.step(Math.round((ENDING_CAM.RISE_S + 0.2) / FRAME));
+    const fn = fwdOf(n.cam);
+    ok('… and it does ease to it', Math.abs(wrap(Math.atan2(fn.x, fn.z) - 0.035)) < 0.004);
+  }
   let jump = 0, pyaw = Math.atan2(fa.x, fa.z);
   for (let i = 0; i < Math.round((ENDING_CAM.RISE_S + 0.3) / FRAME); i++) { v.step(1); const ff = fwdOf(v.cam); const yy = Math.atan2(ff.x, ff.z); jump = Math.max(jump, Math.abs(wrap(yy - pyaw))); pyaw = yy; }
   ok('… and turns to it without a jump (never more than 0.6 degrees in a frame)', Math.abs(wrap(pyaw - 0.4)) < 0.05 && jump * 57.2958 < 0.6, { endYaw: +pyaw.toFixed(3), worstFrameDeg: +(jump * 57.2958).toFixed(3) });

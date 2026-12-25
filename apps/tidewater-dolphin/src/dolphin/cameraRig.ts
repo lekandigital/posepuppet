@@ -1057,12 +1057,19 @@ export class CameraRig {
     e.faceU = 0;
   }
 
-  /** seconds until a lift that is up has finished rising and turning (0: it is settled, or there is none) */
+  /** seconds until a lift that is up has finished rising and turning (0: it is settled, or there is none).
+   *  A turn of under three degrees is not waited for: the view is as good as faced already */
   endingSettleS(): number {
     const e = this.ending;
     if (!e || !e.up) return 0;
     const rise = e.gentle ? ENDING_CAM.RISE_S * 1.5 : ENDING_CAM.RISE_S;
-    return Math.max((1 - e.u) * rise, e.useFace ? (1 - e.faceU) * ENDING_CAM.RISE_S : 0);
+    let turnS = 0;
+    if (e.useFace && e.face !== null && e.faceU < 1) {
+      const azC = Math.atan2(this.camPos.x - this.endDolphin.x, this.camPos.z - this.endDolphin.z);
+      const left = Math.abs(angleDelta(azC, e.face + Math.PI)) * (1 - smoother(e.faceU));
+      if (left > 0.05) turnS = (1 - e.faceU) * ENDING_CAM.RISE_S;
+    }
+    return Math.max((1 - e.u) * rise, turnS);
   }
 
   /** the beat is over: back down to the chase pose (which has been kept running), then gone */
