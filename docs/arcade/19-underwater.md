@@ -2143,8 +2143,8 @@ a shared box, the least and the mean while it raced):
 
 Seven raced, seven pass, in both worlds; the game's own meter read 14 to 24 frames a second on average and fell to
 between 2 and 5 at its least in every one, so the low frame rate asked for is what the box gave. In none was the dolphin at or
-within 5 m of a structure whose volume was not yet built. `d19b-M-block-bed-01`, `d19b-L-block-wall-fast-01` and
-`d19b-M-cold-arch-start-slow-01` (the slow page on purpose) were still queued when this was written: see below.
+within 5 m of a structure whose volume was not yet built. The wall at the burst and the cold race on a page slowed
+on purpose were put behind the body tours (queue 6: `d19c-L-block-wall-fast-01`, `d19c-M-cold-arch-start-slow-01`).
 
 **K049 to K053, K056 in the page** (queue 3):
 
@@ -2155,6 +2155,7 @@ within 5 m of a structure whose volume was not yet built. `d19b-M-block-bed-01`,
 | `d19b-M-head-keys-look-01` | Moanara, keys, **the pointer dragging the view** (13.1 turns, 1,971 drags) | **PASS**: the same three times (5.5, 8.2, 5.4 s); no step refused; the eye itself never nearer stone than 0.447 m in 1,593 frames, its near plane 0.31 m; close framing 8.1 s of 66 (it is the pointer's: Lekan's word of 12-23 stands) |
 | `d19b-M-glance-fast-01` | Moanara, keys | **PASS**: the ruined wall's north face met at 7.51 m/s at first contact (8.99 a third of a second before), 43 degrees off its normal; slid 11.9 m along it, 8.66 m/s half a second on; never inside (0.05 m); away in 0.03 s; through its doorway afterwards |
 | `d19b-M-block-roof-01` (filmed) | Moanara, keys, the climb held under the temple's roof | **PASS**: never higher than 2.6 m over the floor (the underside is 4.7 m); 0.03 m of water to stone at the least; 13 touches; 210 steps not made while it pressed up against the underside (two back-offs); the eye 0.45 m; close framing 2.16 s (0.51 s of it under the temple) |
+| `d19b-M-block-bed-01` | Moanara, keys, the dive held to the bed over open sand and held on | **PASS**: down to 15.1 m and stopped by the bed: 0.10 m of water under the body at the least, held 6.1 s, no touch of stone, no leap, never still against it (played after a 52 minute wait for a slot) |
 | `d19b-M-block-roof-swing-01` (filmed) | the same with `?deepCam=swing` (the experiment; **off by default**) | **PASS**: never higher than 3.0 m; 0.05 m; close framing 0.32 s, none under the temple; the eye up to 69 degrees round from behind, 0.92 s over 30 degrees (default: 20 degrees, 0 s) |
 | `d19b-M-corner-expert-01` | Moanara, keys, Expert | **SKIP**: it met the corner's east face square along it (90 degrees off the normal: not an oblique meeting), away in 0.03 s, nothing refused. Not the test asked for; played again as `d19c-M-corner-expert-02` |
 | `d19b-L-tour-lean-01`, `d19b-L-tour-point-01`, `d19b-M-tour-point-chair-01` | a standing body; a waist-up body's one arm; a body seated in a chair | **NOT A RESULT (the route's verdict says FAIL): the interface paused the game under the body before the tour began.** See the next paragraph. Played again as `d19c-…-02` |
