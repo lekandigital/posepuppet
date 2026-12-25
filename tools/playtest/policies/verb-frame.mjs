@@ -312,11 +312,28 @@ async function partViews(context) {
     rows.push(row);
     await page.close().catch(() => {});
   }
+  // ---- a player who has asked their system for less motion: the rise with no turn, and slower (the first place again, arriving 25 degrees off its view)
+  { const f = want[0], mood = moodFor(f.hours), off = 25, deg = +((f.face * 180) / Math.PI + off).toFixed(1);
+    const bx = +(f.x - Math.sin(f.face) * 3).toFixed(1), bz = +(f.z - Math.cos(f.face) * 3).toFixed(1);
+    const turned = async (reduced) => {
+      const page = await bootPlain(context, `bayMood=${mood}&bayStart=${bx},${bz},${deg}`);
+      if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.waitForTimeout(2500);
+      await page.evaluate((face) => { try { return window.__ARCADE.endingBeat.look(face); } catch (e) { return false; } }, f.face);
+      await page.waitForTimeout(1400); const mid = await look(page);
+      await page.waitForTimeout(2600); const x = await look(page);
+      if (reduced) await still(page, `${f.id.replace(/[^a-z0-9]+/gi, '-')}-less-motion-no-turn`);
+      await page.close().catch(() => {});
+      return { gentle: x.beat ? x.beat.gentle : null, turnedDeg: x.beat && x.beat.lift ? x.beat.lift.turnedDeg : null, wAt1p4s: mid.beat && mid.beat.lift ? mid.beat.lift.w : null, aboveM: x.cam && x.water ? r2(x.cam.y - x.water.atCamera) : null, offViewDeg: x.cam ? Math.round(Math.abs(wrap(x.cam.yaw - f.face)) * 57.3) : null };
+    };
+    const plain = await turned(false), less = await turned(true);
+    result.lessMotion = { place: f.id, arrivedOffDeg: off, plain, less };
+    judge('arriving 25 degrees off the view, the beat turns the camera to it; for a player whose system asks for less motion it does not turn, rises more slowly, and still ends above the water', plain.gentle === false && Math.abs(plain.turnedDeg) >= 15 && plain.offViewDeg <= 4 && less.gentle === true && Math.abs(less.turnedDeg) < 1 && less.aboveM >= 1.0 && less.wAt1p4s < plain.wAt1p4s, brief(result.lessMotion, 600)); }
   result.samples = rows;
   judge('before the beat the eye is under the water at every one of them (what 02 measured: the views are faced and not seen)', rows.every((r) => typeof r.before.underM === 'number' && r.before.underM > 0.15), brief(rows.map((r) => ({ id: r.id, underM: r.before.underM })), 700));
   judge('the ending beat lifts the eye above the water at the camera at every one of them (a metre or more), and it is still above some seconds on', rows.every((r) => r.begun === true && r.after.aboveM >= 1.0 && r.held.aboveM >= 0.8), brief(rows.map((r) => ({ id: r.id, begun: r.begun, aboveM: r.after.aboveM, heldAboveM: r.held.aboveM })), 700));
   judge('lifted, the camera looks along the place\'s view (within 4 degrees) and nearly level', rows.every((r) => r.after.offViewDeg !== null && r.after.offViewDeg <= 4 && Math.abs(r.after.pitchDeg) <= 8), brief(rows.map((r) => ({ id: r.id, offViewDeg: r.after.offViewDeg, pitchDeg: r.after.pitchDeg })), 700));
-  judge('the rise is a rise: the eye\'s height never falls on the way up, and nothing jumps (no more than 1.1 m in a quarter of a second)', rows.every((r) => r.after.rise.every((p, i, a) => i === 0 || (p.y >= a[i - 1].y - 0.12 && Math.abs(p.y - a[i - 1].y) <= 1.1))), brief(rows.map((r) => ({ id: r.id, y: r.after.rise.filter((_, i) => i % 2 === 1).map((p) => p.y) })), 900));
+  judge('the rise is a rise: the eye\'s height does not fall back on the way up (a fifth of a metre is the swell under it), and nothing jumps (no more than 1.1 m in a quarter of a second)', rows.every((r) => r.after.rise.every((p, i, a) => i === 0 || (p.y >= a[i - 1].y - 0.2 && Math.abs(p.y - a[i - 1].y) <= 1.1))), brief(rows.map((r) => ({ id: r.id, y: r.after.rise.filter((_, i) => i % 2 === 1).map((p) => p.y) })), 900));
   judge('and it comes back down to the chase camera, exactly (the lift gone, the eye where the chase rig has it, under the water again)', rows.every((r) => r.back.lift && r.back.lift.active === false && r.back.sameAsChase === true && r.back.underM > 0.1), brief(rows.map((r) => ({ id: r.id, lift: r.back.lift && r.back.lift.ended, sameAsChase: r.back.sameAsChase, underM: r.back.underM })), 700));
   judge('three pictures of each were taken (for a person: whether the view is the one the place\'s author meant is theirs to say)', result.stills.length >= rows.length * 3, `${result.stills.length} stills of ${rows.length} places`);
   note('what this part is not', 'the dolphin is PUT where an ending leaves it (08\'s ?bayStart), with the interface off (?uiOff) and the hour set (?bayMood), and the beat is begun by its own `look()`; a whole outing ending by itself is the outing part');
@@ -402,7 +419,7 @@ async function partOuting(context) {
   }
   await still(page, 'nine-seconds-after-the-ending');
   let video = null;
-  if (cap) { try { cap.stop(); video = await cap.finish(); result.capture = { ...cap.stats(), firstT: video.firstT, errors: video.errors }; } catch (e) { note('the recording', `could not be closed: ${String(e.message || e).slice(0, 200)}`); } }
+  if (cap) { try { await cap.stop(); video = await cap.finish(); result.capture = { ...cap.stats(), firstT: video.firstT, errors: video.errors }; } catch (e) { note('the recording', `could not be closed: ${String(e.message || e).slice(0, 200)}`); } }
   s = await look(page);
   const ends = await bus(page, /^outing:end$/), views = await bus(page, /^ending:(view|ready)$/), glide = await bus(page, /^outing:glide$/);
   const evEnds = await bus(page, /^event:(offer|accept|decline|end)$/);
@@ -428,12 +445,13 @@ async function partOuting(context) {
   } else note('the ending beat', 'not in this build, or switched off by address: the ending is as it was');
   // ---- the pieces of the recording a person looks at: the first thirty seconds, the last thirty, the ending
   if (video && video.video && endedAt !== null) {
-    const endOnVideo = launchedAt + endedAt - (video.firstT || 0);
+    const firstS = (video.firstT || 0) / 1000; // (the run-clock time of the video's first frame, kept in milliseconds by the capture)
+    const endOnVideo = launchedAt + endedAt - firstS;
     const cut = (name, from, len) => { const out = resolve(dir, name); const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-n', '-ss', String(Math.max(0, from).toFixed(2)), '-i', video.video, '-t', String(len), '-vf', 'scale=960:-2', '-c:v', 'libx264', '-crf', '30', '-preset', 'veryfast', '-an', out]); return r.status === 0 ? name : `failed: ${String(r.stderr).slice(0, 160)}`; };
     const sheet = (name, from, len, n) => { const out = resolve(dir, name); const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-n', '-ss', String(Math.max(0, from).toFixed(2)), '-i', video.video, '-t', String(len), '-vf', `fps=${(n / len).toFixed(4)},scale=480:-2,tile=4x${Math.ceil(n / 4)}`, '-frames:v', '1', '-q:v', '4', out]); return r.status === 0 ? name : `failed: ${String(r.stderr).slice(0, 160)}`; };
     result.clips = {
-      first30: cut('clip-first-30s.mp4', launchedAt - (video.firstT || 0) - 1, 31), last30: cut('clip-last-30s.mp4', endOnVideo - 24, 33), ending: cut('clip-ending-beat.mp4', endOnVideo - 7, 15),
-      sheetFirst: sheet('sheet-first-30s.jpg', launchedAt - (video.firstT || 0), 30, 12), sheetLast: sheet('sheet-last-30s.jpg', endOnVideo - 26, 30, 12), sheetEnding: sheet('sheet-ending-beat.jpg', endOnVideo - 6, 12, 12),
+      first30: cut('clip-first-30s.mp4', launchedAt - firstS - 1, 31), last30: cut('clip-last-30s.mp4', endOnVideo - 24, 33), ending: cut('clip-ending-beat.mp4', endOnVideo - 7, 15),
+      sheetFirst: sheet('sheet-first-30s.jpg', launchedAt - firstS, 30, 12), sheetLast: sheet('sheet-last-30s.jpg', endOnVideo - 26, 30, 12), sheetEnding: sheet('sheet-ending-beat.jpg', endOnVideo - 6, 12, 12),
       endOnVideoS: r2(endOnVideo),
     };
     judge('the recording was made and cut: the first thirty seconds, the last thirty and the ending beat, at the run\'s own speed', Object.values(result.clips).every((x) => typeof x !== 'string' || !/^failed/.test(x)), brief(result.clips, 500));
