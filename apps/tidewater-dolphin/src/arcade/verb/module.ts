@@ -243,7 +243,12 @@ export default defineModule({
       const f = watch.see(s.seated ? 'seated' : arcade.body.framingSeen(), core.squatting);
       if (f) setFraming(f, first);
       if (trial && !trial.done) {
-        trial.onSample({ leanX: v.leanX, armsRaised: v.armsRaised, depth: v.depth, rate: v.rate, kickCount: v.kickCount, kickAmp: v.kickAmp, kickRate: v.kickRate, burst: v.burst }, dt);
+        // Both arms up is also how a craft is boarded. With one on offer the trial does not ask for it:
+        // it ends there with what it has measured (the reach keeps the value it had). 19 saw the trial's
+        // swim end beside the float in the Moanara world, its last step board a craft, and the trial
+        // left at that step for good (REQUESTS.md, 2026-12-20 07:47).
+        if (trial.step === 'arms' && arcade.fleet.prompt) trial.finish();
+        else trial.onSample({ leanX: v.leanX, armsRaised: v.armsRaised, depth: v.depth, rate: v.rate, kickCount: v.kickCount, kickAmp: v.kickAmp, kickRate: v.kickRate, burst: v.burst }, dt);
         onTrialProgress();
       }
       core.onSignal(v);

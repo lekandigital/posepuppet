@@ -177,4 +177,29 @@ function runTrial(body: { lean: number; kickAmp: number; cadence: number; squat:
   for (let i = 0; i < 400; i++) f.stand(1.2);
   ok('a player who always stands faster: the standing speed grows', cal5.squat.standSpeed > 2.4 * 1.05);
 }
+
+// ---- the trial ended before its arms step (2026-12-25: with a craft on offer the module does not
+// ask for both arms up, which is also the boarding gesture; it calls finish() there)
+{
+  const body = { lean: 0.9, kickAmp: 0.7, cadence: 1.4, squat: 0.62, stand: 2.6, reach: 0.95 };
+  const whole = runTrial(body).trial.current();
+  // the same body, the trial finished the moment it reaches `arms`
+  const trial = new SeaTrial('full', defaultCalibration('full'));
+  const d = defaultCalibration('full');
+  let kicks = 0, depth = 0, lastKickT = -1, n = 0;
+  while (!trial.done && n++ < 30 * 120) {
+    const st = trial.step;
+    if (st === 'arms') { trial.finish(); break; }
+    const s: TrialSample = { ...still, kickCount: kicks };
+    if (st === 'lean-a') s.leanX = body.lean; else if (st === 'lean-b') s.leanX = -body.lean;
+    if (st === 'swim') { s.kickAmp = body.kickAmp; s.kickRate = body.cadence; if (trial.t - lastKickT >= 1 / body.cadence || lastKickT > trial.t) { kicks++; lastKickT = trial.t; s.kickCount = kicks; } }
+    const want = st === 'squat-1' || st === 'squat-2' ? body.squat : 0, prev = depth;
+    depth += Math.max(-body.stand * DT, Math.min(1.6 * DT, want - depth));
+    s.depth = depth; s.rate = (depth - prev) / DT;
+    trial.onSample(s, DT);
+  }
+  const c = trial.current();
+  ok('a trial finished at its arms step is done, counts as a trial, and keeps everything it measured before it', trial.done && c.source === 'trial' && c.trials === 1 && Math.abs(c.squat.depth - whole.squat.depth) < 0.05 && Math.abs(c.lean.left - whole.lean.left) < 0.05 && c.lean.left > 0.8, { squat: c.squat.depth, whole: whole.squat.depth, lean: c.lean });
+  ok('… and the reach it never asked for is the generic one', c.arms.reach === d.arms.reach && c.arms.raiseSpeed === d.arms.raiseSpeed, c.arms);
+}
 done();
