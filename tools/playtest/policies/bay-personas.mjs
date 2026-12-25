@@ -175,6 +175,29 @@ const SWIMMER = function (s, t, mem, P, G) {
   if (D.cam) { mem.minEye = Math.min(mem.minEye, D.cam.eye); mem.minBoom = Math.min(mem.minBoom, D.cam.boom); }
   if (D.on) mem.deepS += 1 / 30;
   if (D.min) mem.cum = D.min; // the page's own minima over every frame (a look thirty times a second can miss a touch)
+  // In the page: the body against the stone ITSELF at this look, in the water and in the air (19's volumes, the body's
+  // own spheres of src/dolphin/sim.ts DEEP_SIM.BODY as they are at b23628e2). `deep.stone` is the simulation's own
+  // figure and is not kept in a flight: on 2026-12-25 a leap flew through the sea stack and only its landing showed.
+  // And, in a captured run on a machine that presents no canvas (the box), Astra's frame is given the mirror's picture
+  // as its scene once, as 04's mirrorToAstra and 02's cur-frame do: without it the film is the interface over black.
+  if (typeof window !== 'undefined' && window.__ARCADE) {
+    const U = window.__ARCADE.underwater;
+    if (U && U.world && typeof U.world.solid === 'function') {
+      const n = { x: 0, y: 0, z: 0 };
+      const sy = Math.sin(s.yaw), cy = Math.cos(s.yaw), sp = Math.sin(s.pitch), cp = Math.cos(s.pitch), cr = Math.cos(s.roll || 0), sr = Math.sin(s.roll || 0);
+      const fx = sy * cp, fy = -sp, fz = cy * cp, ux = sy * sp * cr + cy * sr, uy = cp * cr, uz = cy * sp * cr - sy * sr;
+      let least = 99;
+      for (const b of [[0.80, -0.04, 0.40], [0.28, -0.02, 0.40], [-0.40, 0.10, 0.36], [-0.25, 0.42, 0.22], [-1.25, 0.0, 0.32]]) { const d = U.world.solid(s.x + fx * b[0] + ux * b[1], s.y + fy * b[0] + uy * b[1], s.z + fz * b[0] + uz * b[1], n) - b[2]; if (d < least) least = d; }
+      const O = mem.outside || (mem.outside = { looks: 0, min: 99, inStone: 0, airLooks: 0, airMin: 99, airInStone: 0 });
+      O.looks++; if (least < O.min) O.min = least; if (least < 0) O.inStone++;
+      if (s.phase === 'air') { O.airLooks++; if (least < O.airMin) O.airMin = least; if (least < 0) O.airInStone++; }
+    }
+    if (!mem.sceneAsked && window.__FLY_MIRROR && !window.__FLY_MIRROR.toAstra && window.__GLASS && window.__GLASS.astra && typeof window.__GLASS.astra.remount === 'function') {
+      const m = document.querySelector('#fly-mirror');
+      if (m) { mem.sceneAsked = true; window.__FLY_MIRROR.toAstra = true; try { Promise.resolve(window.__GLASS.astra.remount(m)).catch(() => {}); } catch (e) { /* the film is then the interface over black, as before */ } }
+    }
+  }
+  mem.arcRefused = D.arcRefused || 0;
   mem.layerOff = !!D.off; mem.touches = (D.touches || 0) - mem.touches0; mem.pushes = (D.pushes || 0) - mem.pushes0; mem.worstPen = D.worstPen || 0;
   if (mem.trail.length === 0 || t - mem.trail[mem.trail.length - 1].t >= 1) mem.trail.push({ t: +t.toFixed(1), x: +s.x.toFixed(1), y: +s.y.toFixed(1), z: +s.z.toFixed(1), bed: D.bed, leg: mem.i });
   // a swim-through is threaded when the body has been inside its opening: within its width of the middle of it, and
@@ -281,6 +304,8 @@ export function summary(mem) {
     'camera: shortest boom (share of its length)': f(mem.minBoom),
     'highest over the floor inside the bridge\'s arch / under the roof stone (m)': `${f(mem.top_bridge, 1)} / ${f(mem.top_roof, 1)}`,
     'touches of stone / corrections out of stone / deepest overlap before one (m)': `${mem.touches ?? 0} / ${mem.pushes ?? 0} / ${f(mem.worstPen ?? 0, 3)}`,
+    'the body against the stone itself at every look (measured in the page, outside the simulation)': mem.outside ? `${mem.outside.looks} looks, least ${Number(mem.outside.min).toFixed(2)} m, ${mem.outside.inStone} with a part in stone; in the air ${mem.outside.airLooks} looks, least ${mem.outside.airLooks ? Number(mem.outside.airMin).toFixed(2) + ' m' : 'none'}, ${mem.outside.airInStone} in stone` : '(not measured: no page, or no underwater layer)',
+    'leaps refused because their arc would meet stone': mem.arcRefused ?? 0,
     'the page\'s own minima over every frame': mem.cum ? `stone ${mem.cum.stone} m, bed ${mem.cum.bodyBed} m, eye ${mem.cum.eye} m, boom ${mem.cum.boom}, deepest ${mem.cum.maxDepth} m` : '(none: no underwater layer in this build)',
     'legs given up': (mem.blocked ?? []).length ? mem.blocked : 0,
     'times held up and turned away': mem.turnedAway ?? 0,
@@ -299,6 +324,7 @@ export function verdict(mem, route, body) {
   if (mem.said && mem.said.none) return `SKIP: ${mem.said.none}`;
   if (mem.stoneWait < 0) fail.push('the page never said its stone was whole (three minutes): what was swum against was partly blocks');
   if (stone < 0) fail.push(`a part of the body was ${(-stone).toFixed(2)} m inside stone`);
+  if (mem.outside && mem.outside.inStone > 0) fail.push(`measured against the stone itself, a part of the body was in it at ${mem.outside.inStone} look(s) (${mem.outside.airInStone} of them in the air), ${(-mem.outside.min).toFixed(2)} m at the deepest`);
   if (bodyBed < 0.03) fail.push(`a part of the body came within ${bodyBed.toFixed(2)} m of the bed`);
   const legsS = (mem.legs ?? []).reduce((a, l) => a + l.s, 0).toFixed(0);
   if (route === 'route' || route === 'reverse' || route === 'bottom' || route === 'fast') {
