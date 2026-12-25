@@ -113,10 +113,30 @@ export function againstTheTide(): OutingEvent {
 
 // ------------------------------------------------------------------ the escort
 
-/** Swim beside the humpback, matching her pace. The number is the seconds alongside. */
+/** THE ESCORT'S WATER: beside the humpback, or on ahead of her on her own course. Metres, in her frame.
+ *
+ *  As first written the escort counted a swimmer within 19 m of her, any way round. She travels at
+ *  1.5 m/s at the surface and 2.6 below it (the vendored engine's own figures; nothing of ours sets
+ *  them), and with 01's verb the dolphin has no steady pace between a drift (0.4 m/s) and the
+ *  slowest rhythm the tracker counts (4.8 m/s for a standing body; measured offline on 2026-12-25,
+ *  eight kick rates). So nobody can swim at her pace: the synthetic swimmer of 2026-12-09 stayed
+ *  "beside her" by circling her, and a person would have had to do the same.
+ *
+ *  An escort goes ahead. The water that counts is a lane along HER heading: a body length and a half
+ *  either side of her line, from a length astern of her to sixty metres ahead. A swimmer who takes a
+ *  few beats, runs on ahead and glides while she comes up is escorting her, and never has to turn. */
+export const ESCORT = { side: 19, astern: 19, ahead: 60, deep: 11 } as const;
+
+/** where a swimmer is in the humpback's frame: metres ahead of her along her heading, and to one side of her line */
+export function besideWhale(p: { x: number; z: number }, w: { x: number; z: number; yaw: number }): { ahead: number; side: number } {
+  const fx = Math.sin(w.yaw), fz = Math.cos(w.yaw), dx = p.x - w.x, dz = p.z - w.z;
+  return { ahead: dx * fx + dz * fz, side: dx * fz - dz * fx };
+}
+
+/** Escort the humpback: stay with her, beside her or on ahead on her course. The number is the seconds spent there. */
 export function escort(): OutingEvent {
   let c: OutingContext | null = null;
-  let beside = 0, d = 99;
+  let beside = 0, ahead = 0, side = 99, inLane = false;
   let whaleNow: (() => Pt | null) | null = null;
   const card: OutingEvent & { bind(fn: () => Pt | null): void } = {
     id: 'escort', body: 'dolphin', name: 'The escort', effort: 'easy', seconds: [35, 90], usesLegs: false, unit: 's',
@@ -125,17 +145,22 @@ export function escort(): OutingEvent {
     /** the director tells the card how to find her (the card holds no engine) */
     bind(fn) { whaleNow = fn; },
     target: () => (whaleNow ? whaleNow() : null),
-    begin(ctx) { c = asOuting(ctx); beside = 0; d = 99; c.luma?.release(); },
+    begin(ctx) { c = asOuting(ctx); beside = 0; ahead = 0; side = 99; inLane = false; c.luma?.release(); },
     update(dt) {
       if (!c) return;
       const w = c.whale(), p = c.now();
       if (!w) return;
-      d = Math.hypot(p.x - w.x, p.z - w.z);
-      // alongside: within a body length and a half of her, and not far above or below
-      if (d <= 19 && Math.abs(p.y - w.y) <= 11) beside += dt;
+      const at = besideWhale(p, w);
+      ahead = at.ahead; side = at.side;
+      // with her: in her lane (beside her, or on ahead on her course), and not far above or below
+      inLane = Math.abs(side) <= ESCORT.side && ahead >= -ESCORT.astern && ahead <= ESCORT.ahead && Math.abs(p.y - w.y) <= ESCORT.deep;
+      if (inLane) beside += dt;
     },
     number: () => Math.floor(beside),
-    cue: () => (d > 19 ? 'She is just there. Come up beside her.' : 'Beside her. She sets the pace.'),
+    // (one line, in the world's words: where she is, and that her pace is kept by gliding, not by turning back)
+    cue: () => (inLane ? (ahead > 22 ? 'Ahead of her. Glide, and she comes alongside.' : 'Beside her. A few beats, then glide: she sets the pace.')
+      : ahead > ESCORT.ahead ? 'You have run on ahead. Rest, and let her come up.'
+        : ahead < -ESCORT.astern ? 'She is just ahead. Come up beside her.' : 'She is just there. Come in beside her.'),
     end: () => (c ? c.markFor(Math.floor(beside)) : 1),
   };
   return card;

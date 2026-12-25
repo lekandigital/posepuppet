@@ -5,7 +5,7 @@
 import { ok, done } from '../_t';
 import { CALM_SWELL, better, choiceOf, courseNeeds, crossing, cueCoveredBy, formatNumber, gateFrame, otherBodyChance, suitsTheSea, type Companion, type Gate, type OutingContext, type OutingEvent, type PlayerNow } from '../../../src/arcade/director/events';
 import { lineLength, type Pt } from '../../../src/arcade/director/bay';
-import { LIGHTHOUSE_COURSE, againstTheTide, escort, lighthouseRun, narrows, podRun } from '../../../src/arcade/events/current/pace';
+import { LIGHTHOUSE_COURSE, againstTheTide, besideWhale, escort, lighthouseRun, narrows, podRun } from '../../../src/arcade/events/current/pace';
 import { breachLineStandIn, crossingStandIn, deepHoldStandIn, porpoiseSprintStandIn } from '../../../src/arcade/events/current/standins';
 import { Markers } from '../../../src/arcade/kernel/markers';
 import { EventRegistry } from '../../../src/arcade/kernel/registry';
@@ -257,10 +257,10 @@ const FOLDED: Pt[] = [{ x: 0, z: 0 }, { x: 0, z: 100 }, { x: 5, z: 100 }, { x: 5
   ok('Luma is let go: the humpback sets the pace', w.luma.released === 1);
   w.P.y = -3;
   wait(card, w, 10.05);
-  ok('ten metres from her, at her depth: alongside', card.number() === 10 && card.cue!() === 'Beside her. She sets the pace.', card.number());
+  ok('ten metres from her, at her depth: alongside, and the cue says how her pace is kept', card.number() === 10 && card.cue!() === 'Beside her. A few beats, then glide: she sets the pace.', card.number());
   w.P.x = 25;
   wait(card, w, 10);
-  ok('twenty-five metres off is not alongside, and the cue says to come up', card.number() === 10 && card.cue!() === 'She is just there. Come up beside her.', card.number());
+  ok('twenty-five metres off to one side is not alongside, and the cue says to come in', card.number() === 10 && card.cue!() === 'She is just there. Come in beside her.', card.number());
   w.P.x = 18.9;
   wait(card, w, 3);
   w.P.x = 19.2;
@@ -279,6 +279,52 @@ const FOLDED: Pt[] = [{ x: 0, z: 0 }, { x: 0, z: 100 }, { x: 5, z: 100 }, { x: 5
   ok('it asks six metres of water and no course', JSON.stringify(courseNeeds(card, 40, 4)) === JSON.stringify({ depth: 6 }));
   const fresh = escort();
   ok('a fresh card has no memory of the last one', fresh.number() === 0 && fresh.target!() === null);
+}
+
+// ------------------------------------------------------------------ the escort's water is a lane along her course (2026-12-25)
+// She travels at 1.5 m/s at the surface; with 01's verb the dolphin has no steady pace between a drift (0.4 m/s) and the slowest
+// counted rhythm (4.8 m/s). Nobody can swim at her pace, so "within 19 m of her, any way round" could be kept only by circling her.
+{
+  const frame = besideWhale({ x: 5, z: 30 }, { x: 0, z: 0, yaw: 0 }), turned = besideWhale({ x: 30, z: -5 }, { x: 0, z: 0, yaw: Math.PI / 2 });
+  ok('where a swimmer is in her frame: metres ahead along her heading, and to one side of her line (whichever way she heads)', Math.abs(frame.ahead - 30) < 1e-9 && Math.abs(frame.side - 5) < 1e-9 && Math.abs(turned.ahead - 30) < 1e-9 && Math.abs(Math.abs(turned.side) - 5) < 1e-9, { frame, turned });
+  const mk = () => { const card = escort() as OutingEvent & { bind(fn: () => Pt | null): void }; const w = world(card, { course: [{ x: 0, z: 0 }, { x: 0, z: 1 }], seconds: 45, par: 20, start: { x: 8, z: 0 } }); card.bind(() => (w.whale.at ? { x: w.whale.at.x, z: w.whale.at.z } : null)); w.whale.at = { x: 0, y: -3, z: 0 }; w.P.y = -3; card.begin(w.ctx); return { card, w }; };
+  // (the world's humpback heads up +z: yaw 0)
+  const a = mk();
+  a.w.P.z = 40; wait(a.card, a.w, 5.05);
+  ok('forty metres on ahead of her, on her course: still with her, and the cue says she will come alongside', a.card.number() === 5 && a.card.cue!() === 'Ahead of her. Glide, and she comes alongside.', a.card.number());
+  a.w.P.z = 61; wait(a.card, a.w, 5);
+  ok('more than sixty metres ahead is run on ahead: nothing counted, and the cue says to rest and let her come up', a.card.number() === 5 && a.card.cue!() === 'You have run on ahead. Rest, and let her come up.', [a.card.number(), a.card.cue!()]);
+  a.w.P.z = -20; wait(a.card, a.w, 5);
+  ok('more than a length astern of her is not with her either, and the cue says she is ahead', a.card.number() === 5 && a.card.cue!() === 'She is just ahead. Come up beside her.');
+  a.w.P.z = -18; wait(a.card, a.w, 3.05);
+  ok('(just astern, inside a length, is)', a.card.number() === 8);
+  a.w.P.z = 40; a.w.P.x = 20; wait(a.card, a.w, 4);
+  ok('ahead of her but well off her line (twenty metres to one side) is not escorting her', a.card.number() === 8);
+
+  // an ordinary swimmer, who NEVER TURNS: four seconds of the slowest counted rhythm (4.8 m/s), then six of drifting (0.4 m/s), beside a humpback making 1.5 m/s
+  const play = (swim: (t: number) => number, seconds: number): { inLane: number; cues: Set<string>; aheadMost: number; aheadLeast: number } => {
+    const { card, w } = mk();
+    let n = 0, most = -Infinity, least = Infinity;
+    for (let t = 0; t < seconds; t += DT) {
+      w.whale.at!.z += 1.5 * DT;
+      w.P.z += swim(t) * DT;
+      card.update(DT);
+      const c = card.cue!(); if (c) w.cues.add(c);
+      const f = besideWhale(w.P, { x: w.whale.at!.x, z: w.whale.at!.z, yaw: 0 });
+      most = Math.max(most, f.ahead); least = Math.min(least, f.ahead);
+      n = card.number();
+    }
+    return { inLane: n, cues: w.cues, aheadMost: Math.round(most), aheadLeast: Math.round(least) };
+  };
+  const glide = play((t) => (t % 10 < 4 ? 4.8 : 0.4), 45);
+  ok('a swimmer who takes four seconds of the slowest counted rhythm and then glides for six, and never turns, is with her for all forty-five seconds', glide.inLane >= 44 && glide.aheadMost <= 60 && glide.aheadLeast >= -19, glide);
+  const on = play(() => 4.8, 45);
+  ok('one who never stops kicking runs out of her water ahead after about eighteen seconds, and is told to rest and let her come up (not to turn back)', on.inLane >= 16 && on.inLane <= 20 && on.cues.has('You have run on ahead. Rest, and let her come up.'), { inLane: on.inLane, cues: [...on.cues] });
+  const rested = play((t) => (t < 18 ? 4.8 : 0.4), 90);
+  ok('and when they do rest she comes up to them: they are with her again for the last half-minute, without a turn', rested.inLane >= 18 + 28, rested);
+  // as it was: within nineteen metres of her, any way round. The same swimmer who glides, counted that way:
+  const old = (() => { let n = 0, wz = 0, pz = 0; for (let t = 0; t < 45; t += DT) { wz += 1.5 * DT; pz += (t % 10 < 4 ? 4.8 : 0.4) * DT; if (Math.hypot(8, pz - wz) <= 19) n += DT; } return Math.floor(n); })();
+  ok('(by the rule as it was, that same swimmer was "beside her" for only about a third of it: the rest was to be made up by turning back)', old < 22, { old, now: glide.inLane });
 }
 
 // ------------------------------------------------------------------ the narrows
