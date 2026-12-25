@@ -366,9 +366,14 @@ export default {
       return out({ tag: 'running on', pose: stick(steer(toRight(a.x, a.z), 2, 0.6), 0) });
     }
     if (mem.stage === 'taxi') {
-      const a = dHome > 300 ? laneAim(200) : B;
+      // (mem.short: she has already stopped once within reach of the point off the berth and yet beyond the 34 m of the
+      // berth itself where the game offers the step-off. From then on she is steered at the berth and "there" is 30 m
+      // from it. Without this the two stages handed her to each other thirty times a second until the run's time was
+      // up, while the game said, rightly, "Arms out for taxi power, and lean to steer for the float":
+      // nc-T5-m33-moanara-01 and nc-A-m33-moanara-01, a newcomer stopped 41 m out, 2026-12-25.)
+      const a = mem.short ? home : dHome > 300 ? laneAim(200) : B;
       const e = toRight(a.x, a.z);
-      if (dB < (c.notch >= 2 ? 70 : 34) || (dHome < 32 && c.kmh < 12)) { go('stop'); L.taxiS = +(t - mem.tTaxi).toFixed(1); return out({ tag: 'at the float', note: `taxied in for ${L.taxiS} s; closing the throttle to stop` }); }
+      if (mem.short ? dHome < 30 : (dB < (c.notch >= 2 ? 70 : 34) || (dHome < 32 && c.kmh < 12))) { go('stop'); L.taxiS = +(t - mem.tTaxi).toFixed(1); return out({ tag: 'at the float', note: `taxied in for ${L.taxiS} s; closing the throttle to stop` }); }
       if (since > 420) return stuck(`still ${Math.round(dB)} m from the float after 420 s of taxiing`);
       if (since < wait) return out({ tag: 'reading the prompt' });
       // a long way: cruise power (a fast taxi, off the step); the last 200 m at taxi power
@@ -379,7 +384,7 @@ export default {
       const pw = power(0);
       if (!pw && c.notch === 0 && c.kmh < 8) {
         // stopped short or drifted past: the step-off prompt only appears near the float
-        if (dHome > 33 && c.kmh < 3) { go('taxi'); mem.tTaxi = mem.tTaxi ?? t; return out({ tag: 'short of the float', note: `stopped ${Math.round(dHome)} m from the berth: taxiing closer` }); }
+        if (dHome > 33 && c.kmh < 3) { mem.short = true; go('taxi'); mem.tTaxi = mem.tTaxi ?? t; return out({ tag: 'short of the float', note: `stopped ${Math.round(dHome)} m from the berth: taxiing closer` }); }
         if (dHome <= 33) { go('leave'); return out({ tag: 'stopped at the float' }); }
       }
       if (since > 90) return stuck(`could not stop at the float (${Math.round(dHome)} m away, ${Math.round(c.kmh)} km/h, notch ${c.notch})`);
