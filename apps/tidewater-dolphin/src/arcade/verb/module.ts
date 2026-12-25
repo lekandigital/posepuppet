@@ -52,8 +52,10 @@ export interface VerbApi {
   recalibrate(): void;
   /** Call off a sea trial that is running (07's request of 2026-12-25: its Sea trial page can be left
    *  at any second). Nothing is learned from it: the calibration is what it was before the trial
-   *  began, and a trial is still due if this framing has never been measured. Publishes
-   *  `trial:cancel`. False if none was running */
+   *  began. A trial the player has called off is not sprung on them again in this visit (not at the
+   *  next standing start, not when the director lets a held one go): `recalibrate()` starts one when
+   *  they ask, and a framing that has still never been measured is offered its trial again on the
+   *  next visit. Publishes `trial:cancel`. False if none was running */
   cancelTrial(): boolean;
   /** "A menu holds the dolphin" (Lekan, 2026-12-25). OPT-IN: nothing is held until this is given a
    *  function, and `setHold(null)` takes it away again. While the function answers true:
@@ -289,7 +291,7 @@ export default defineModule({
       else {
         // mid-play (the player sat down, or stood back up): no trial is sprung on them. One is due if
         // this framing has never been measured; the generic or stored values serve until then
-        if (cal.source === 'default' && trialFlag !== 'skip') trialDue = true;
+        if (cal.source === 'default' && trialFlag !== 'skip' && !trialDismissed) trialDue = true;
         publishCalibration();
       }
     }
@@ -297,8 +299,10 @@ export default defineModule({
     // ---- the sea trial
     const trialFlag = k.flags.get('trial');
     let trialHeld = false, trialDue = false;
+    /** the player called a trial off in this visit: none starts by itself again (cancelTrial) */
+    let trialDismissed = false;
     function maybeStartTrial(): void {
-      if (trial || trialFlag === 'skip') { publishCalibration(); return; }
+      if (trial || trialFlag === 'skip' || (trialDismissed && trialFlag !== 'force')) { publishCalibration(); return; }
       if (cal.source !== 'default' && trialFlag !== 'force') { publishCalibration(); return; }
       if (trialHeld) { trialDue = true; publishCalibration(); return; }
       startTrial();
@@ -589,7 +593,8 @@ export default defineModule({
         // (the calibration in use was never replaced by the trial's: it only is at its last step)
         trial = null;
         trialRaw = false;
-        if (cal.source === 'default' && trialFlag !== 'skip') trialDue = true;
+        trialDismissed = true;
+        trialDue = false;
         applyCalibration();
         core.resync();
         k.bus.emit('trial:cancel', { step });

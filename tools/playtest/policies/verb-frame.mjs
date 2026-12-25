@@ -224,7 +224,7 @@ async function partHold(context) {
     before: pick(before), halfSecondOfPlayM: r2(Math.hypot(half.x - before.x, half.z - before.z)), opened: pick(opened), underLast: pick(last), afterKeys: pick(afterKeys), closed: pick(closed), plusHalf: pick(plusHalf), plus3: pick(plus3),
     underS: r2(afterKeys.wall - opened.wall),
     movedUnderM: r2(Math.hypot(afterKeys.x - opened.x, afterKeys.z - opened.z)), turnedUnderRad: r2(Math.abs(wrap(afterKeys.yaw - opened.yaw))), speedOpened: opened.speed, speedAtClose: closed.speed,
-    simRanUnderS: r2(afterKeys.simT - opened.simT), swimCreditedM: r2(closed.swimM - opened.swimM), kicksUnder: afterKeys.kicks - opened.kicks, verbKicksUnder: afterKeys.verb && opened.verb ? afterKeys.verb.kicks - opened.verb.kicks : null,
+    simRanUnderS: r2(afterKeys.simT - opened.simT), swimCreditedM: r2(closed.swimM - opened.swimM), swimHeldM: r2(afterKeys.swimM - opened.swimM), movedSinceCloseM: r2(Math.hypot(closed.x - afterKeys.x, closed.z - afterKeys.z)), kicksUnder: afterKeys.kicks - opened.kicks, verbKicksUnder: afterKeys.verb && opened.verb ? afterKeys.verb.kicks - opened.verb.kicks : null,
     surgeOpened: opened.verb ? opened.verb.surge : null, surgeAtClose: closed.verb ? closed.verb.surge : null,
     movedInHalfSecondAfterM: r2(Math.hypot(plusHalf.x - closed.x, plusHalf.z - closed.z)),
   };
@@ -232,7 +232,8 @@ async function partHold(context) {
   if (armed && !BEFORE) {
     judge('under the menu the dolphin is where it was when the menu opened: it has not moved or turned in six seconds, whatever was pressed', M.movedUnderM < 0.02 && M.turnedUnderRad < 0.002, `${M.underS} s under the menu: moved ${M.movedUnderM} m, turned ${M.turnedUnderRad} rad (half a second of play before it moved ${M.halfSecondOfPlayM} m)`);
     judge('its simulation was not stepped (its own clock stood still) and every figure of it is the same', M.simRanUnderS === 0 && afterKeys.speed === opened.speed && afterKeys.y === opened.y && afterKeys.kicks === opened.kicks, `sim time ${opened.simT} → ${afterKeys.simT}; speed ${opened.speed} → ${afterKeys.speed}; depth ${opened.y} → ${afterKeys.y}; kicks ${opened.kicks} → ${afterKeys.kicks}`);
-    judge('no distance was credited: the session\'s metres at the close are what they were at the opening (to a frame\'s travel)', Math.abs(M.swimCreditedM) < 0.35, `swum ${opened.swimM} m at the opening, ${closed.swimM} m at the close (candidate A: 49.8 → 68.4)`);
+    // (the first look after the close is some tenths of a second after it, and the dolphin is moving again: what may be credited is what it has moved SINCE)
+    judge('no distance was credited for the time under the menu: at the first look after the close the session has gained what the dolphin has moved since the close, and no more', M.swimHeldM === 0 && Math.abs(M.swimCreditedM - M.movedSinceCloseM) < 0.3, `swum ${opened.swimM} m at the opening and ${afterKeys.swimM} m at the last look under the menu; ${closed.swimM} m at the first look after the close, by when it had moved ${M.movedSinceCloseM} m from where it was held (credited ${M.swimCreditedM} m). Candidate A: 49.8 → 68.4, 17.6 m of it travelled under the menu`);
     judge('the verb took nothing behind the menu: no kick counted, the surge as it was, no dive begun and nothing launched by the C that was held and let go', M.verbKicksUnder === 0 && M.surgeOpened === afterKeys.verb.surge && afterKeys.verb.launching === false && afterKeys.phase === 'swim' && afterKeys.verb.hold === 'held', `verb kicks ${opened.verb.kicks} → ${afterKeys.verb.kicks}; surge ${M.surgeOpened} → ${afterKeys.verb.surge}; hold "${afterKeys.verb.hold}"`);
     judge('on closing it carries on with the speed it had: the same speed at the first look, and moving again at once', Math.abs(closed.speed - opened.speed) < 0.6 && M.movedInHalfSecondAfterM > 0.25 * Math.max(0.5, opened.speed) * 0.5 && plusHalf.verb.hold === 'armed', `speed ${opened.speed} m/s at the opening, ${closed.speed} at the first look after the close (${r2(closed.wall - afterKeys.wall)} s after the last look under it), ${plusHalf.speed} half a second on having moved ${M.movedInHalfSecondAfterM} m`);
     const bursts = await bus(page, /^(burst|air:start|dive:start)$/);
@@ -264,7 +265,7 @@ async function partHold(context) {
     });
     P.trial = T;
     judge('a sea trial that is running can be called off: `cancelTrial()` answers true, the trial is gone, `trial:cancel` is said once, the calibration is what it was, and with none running it answers false', T.none === false && T.during.active === true && T.ok === true && T.after.active === false && T.after.trial === null && T.said.length === 1 && T.said[0].type === 'trial:cancel' && T.calSame, brief(T, 700));
-    note('whether a trial is still owed after one is called off', `calibration source "${T.source}"; trialDue before ${T.due0}, after ${T.after.due} (it is owed when this framing has never been measured and the address does not skip it)`);
+    note('after a trial is called off', `calibration source "${T.source}"; trialDue before ${T.due0}, after ${T.after.due} (a trial the player called off is not sprung on them again in this visit; recalibrate() starts one when asked)`);
   } else note('cancelTrial', 'not in this build');
   await still(page, 'after');
   judge('nothing was thrown in the page', pageErrors.length === 0, pageErrors.join(' | ').slice(0, 300) || 'none');
