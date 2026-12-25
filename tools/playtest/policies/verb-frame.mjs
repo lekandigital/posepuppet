@@ -16,8 +16,9 @@
 //            under and after. With `menuHold` in --flags it must hold; with --before it is the
 //            build as it is without the hold, and the figures are recorded and not judged.
 //            Then 07's request: a sea trial begun and called off.
-//   views    The ending beat at each finishing place of this world that has a view (08's five and
-//            the director's point), as 02's `view` part put the dolphin there (three metres short
+//   views    The ending beat at each finishing place of this world that has a view (08's five, then
+//            the director's own: the point, home at the float and the rest; --only=<ids> for some),
+//            as 02's `view` part put the dolphin there (three metres short
 //            of the place, on its heading, at an hour it suits; the interface off by address so the
 //            bay can be seen): a still as the game shows it now, then the ending beat's lift, a still,
 //            where the eye is against the water at the camera, what it faces; then back down.
@@ -277,7 +278,9 @@ async function partViews(context) {
   const first = await bootPlain(context, '');
   let s = await look(first);
   const all = s.finishes || [];
-  const want = [...all.filter((f) => f.authored), ...all.filter((f) => f.id === 'point')];
+  // every place an outing may end at in this world that has a view to face: 08's five first, then the director's own (the point, home at the float, the others)
+  const only = opt('only', '');
+  const want = [...all.filter((f) => f.authored), ...all.filter((f) => !f.authored)].filter((f) => typeof f.face === 'number' && (!only || only.split(',').includes(f.id)));
   judge('this build has the ending beat, and the director has finishing places with a view in this world', s.has.endingBeat === true && want.length >= 1, `world ${s.world}; the ending beat ${brief(s.beat, 200)}; places: ${all.map((f) => `${f.id}${f.authored ? '*' : ''}`).join(', ')}`);
   await first.close().catch(() => {});
   if (!want.length || !s.has.endingBeat) return;
