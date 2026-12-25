@@ -15,6 +15,8 @@
 //   and the negatives, where stone must hold:
 //   pier       straight at a pier of the drowned bridge, held          crown    the climb held under its middle arch
 //   capstone   the climb held under the roof stone                     post     at one of its columns, on the slant
+//   all        the first route, then every other place a dolphin can reach, then the five finishing places: one swim
+//              (one play slot on a shared machine where three were being waited for)
 //   waterline  for a film of the lens at the waterline: along the surface over the bright shallows, down to five
 //              metres in the stack's water, a climb at the burst and a leap, and the water again (W03)
 //   stack      straight at the sea stack at the surface, held; then let go and watched for five seconds (a
@@ -33,7 +35,7 @@
 
 const R = { leanX: 40, leanY: 40, crouch: 2, tall: 2, armsOut: 2.5, armsUp: 2.5, handsFwd: 2.5, yaw: 90, stepX: 0.8 };
 /** where each route begins, by the bay layer's own names (?bayStart) */
-export const STARTS = { route: 'lighthouse', reverse: 'lighthouse', bottom: 'lighthouse', fast: 'lighthouse', pier: 'bridge', crown: 'bridge', capstone: 'colonnade', post: 'colonnade', stack: 'stack', waterline: 'lighthouse' };
+export const STARTS = { route: 'lighthouse', reverse: 'lighthouse', bottom: 'lighthouse', fast: 'lighthouse', pier: 'bridge', crown: 'bridge', capstone: 'colonnade', post: 'colonnade', stack: 'stack', waterline: 'lighthouse', all: 'lighthouse' };
 export const BODIES = {
   keys: { input: 'keys', performer: { seed: 1, rates: R } },
   lean: { input: 'lean', performer: { seed: 1, rates: R }, kick: { hz: 1.2, amp: 0.25 }, squat: 0.6, lean: 9 },
@@ -179,6 +181,9 @@ const SWIMMER = function (s, t, mem, P, G) {
       routes.places = order.map((p) => ({ tag: 'to ' + p.name, x: p.x, z: p.z, y: Math.min(-1.4, Math.max(p.y, -9)), r: Math.max(2.5, p.r * 0.5), place: p.id, arrive: true, limit: 150 }));
       routes.finishes = (M.finishes || []).map((f) => ({ tag: 'finish: ' + f.name, x: f.x, z: f.z, y: -1.4, r: 6, finish: f.id, face: f.face, limit: 150 }));
     }
+    // everything in one swim: the route, then the places it did not pass (a leg whose place has already said it was arrived
+    // at is done the moment it is asked), then the finishing places
+    if (routes.route) routes.all = [...routes.route, ...routes.places, ...routes.finishes];
     mem.route = routes[G.route || 'route'] || [];
     if (!mem.route.length) return { tag: 'nothing to swim', done: true, note: mem.said.none ? undefined : (mem.said.none = `this world has no '${G.route || 'route'}' (its places are not all there)`) };
   }
@@ -369,6 +374,19 @@ export function verdict(mem, route, body) {
     if (top === undefined) fail.push('it never got under it');
     else if (top > under + 0.05) fail.push(`inside its plan it was ${top.toFixed(1)} m over the floor: through or over the stone (underside ${under.toFixed(1)} m)`);
     return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: the climb held under the ${route === 'crown' ? 'bridge\'s middle arch' : 'roof stone'}: never higher than ${top.toFixed(1)} m over the floor inside its plan (underside ${under.toFixed(1)} m), never inside stone (${Number(stone).toFixed(2)} m)`;
+  }
+  if (route === 'all') {
+    if (blocked) fail.push(`${blocked} leg(s) given up: ${mem.blocked.map((b) => b.leg).join(', ')}`);
+    const th = mem.threads || {};
+    for (const name of ['bridge', 'roof', 'temple']) if (S[name] && !th[name]) fail.push(`the ${name === 'bridge' ? 'bridge\'s middle arch' : name === 'roof' ? 'roof stone' : 'temple'} was not swum through`);
+    const want = (M.places || []).filter((p) => !p.moves && p.x !== null && p.id !== 'village' && p.id !== 'lighthouse').map((p) => p.id);
+    const missed = want.filter((id) => (mem.arrived || []).indexOf(id) < 0);
+    if (missed.length) fail.push(`never arrived at: ${missed.join(', ')}`);
+    const fins = (M.finishes || []).map((f) => f.id), got = (mem.finished || []).map((f) => f.id);
+    const noFin = fins.filter((id) => got.indexOf(id) < 0);
+    if (noFin.length) fail.push(`finishing places never reached: ${noFin.join(', ')}`);
+    if ((mem.stuckS ?? 0) > 8) fail.push(`${mem.stuckS.toFixed(1)} s without moving`);
+    return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: the route (under the arch, under the roof stone, through the temple), ${want.length} places arrived at (${(mem.arrived || []).join(', ')}) and ${fins.length} finishing places reached, in ${legsS} s, to ${mem.maxDepth.toFixed(1)} m; least water to stone ${Number(stone).toFixed(2)} m, under the body ${Number(bodyBed).toFixed(2)} m; ${mem.leapt ?? 0} leap(s)`;
   }
   if (route === 'waterline') {
     if (blocked) fail.push(`${blocked} leg(s) given up: ${mem.blocked.map((b) => b.leg).join(', ')}`);
