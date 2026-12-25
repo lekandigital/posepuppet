@@ -50,7 +50,12 @@ export function policy(s, t, mem, goal) {
     if (hud.cue && hud.cue.text) said.push('cue: ' + hud.cue.text);
     if (hud.number && Object.keys(hud.number).length) said.push('number: ' + Object.keys(hud.number).join(','));
     if (hud.card && hud.card.open && hud.card.open !== 'none') said.push('card: ' + hud.card.open);
-    if (hud.prompt && hud.prompt.text && !/Body input live/.test(hud.prompt.text) && !/settle first/.test(hud.prompt.text)) said.push('prompt: ' + hud.prompt.text);
+    // (the animal's OWN line is information, not an ask, and is kept apart: since 2026-12-25 a monarch says how to settle
+    // on what is within its aim and, in a breeze stronger than it is, where the wind is from; a Pteranodon coming down
+    // under fourteen metres says how to flare: butterfly/guide.ts, pteranodon/Pteranodon.ts approachLine)
+    const OWN = /to settle on |stronger than you|^Slack air here|to flare for landing|^Flaring: |^Too fast to land on its feet/;
+    if (hud.prompt && hud.prompt.text && OWN.test(hud.prompt.text)) { const own = hud.prompt.text.replace(/[\d.]+ m\b/g, 'N m'); mem.told = mem.told || []; if (mem.told.indexOf(own) < 0) mem.told.push(own); }
+    else if (hud.prompt && hud.prompt.text && !/Body input live/.test(hud.prompt.text) && !/settle first/.test(hud.prompt.text)) said.push('prompt: ' + hud.prompt.text);
     if (h.bird && h.bird.mode === 'air') for (const m of h.markers || []) if (!/^fleet:/.test(m.id)) said.push('marker: ' + m.id);
     for (const x of said) if (mem.asked.indexOf(x) < 0) mem.asked.push(x);
     F.airSeconds = (F.airSeconds || 0) + 1;
@@ -375,6 +380,7 @@ export function score({ mem }) {
   need((mem.asked || []).length === 0, `asked in free flight: ${(mem.asked || []).join(' | ')}`);
   out.events = Object.fromEntries(Object.entries(ev).map(([k, v]) => [k, v.length]));
   out.asked = mem.asked || [];
+  out.toldByTheAnimal = mem.told || [];
   out.failsList = fails;
   return { out, fails, F, ev, n, has, need };
 }
