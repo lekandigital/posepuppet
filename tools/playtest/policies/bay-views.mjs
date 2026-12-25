@@ -487,6 +487,16 @@ async function runPass(ps) {
       for (const d of [3, 1.5, 0.8, 0.5, 0.3, 0.15]) await still('leaves', `${kind}-a-still-12mm-${d.toFixed(2).replace('.', 'p')}m`, eyeAt(d), T0, { near: 0.012, fov: 58, settle: d === 3 ? settle : 20, note: `still, lens 12 mm, 58 degrees, ${d} m from the plant's middle` });
       // (b) still, the engine's own 100 mm lens at the three nearest
       for (const d of [0.5, 0.3, 0.15]) await still('leaves', `${kind}-b-still-100mm-${d.toFixed(2).replace('.', 'p')}m`, eyeAt(d), T0, { near: 0.1, fov: 58, settle: 20, note: `still, lens 100 mm, ${d} m` });
+      // (b2) still, the monarch's lens, with the wind taken off the leaves (the engine's wind is one number; the leaves'
+      // sway is not in the motion vectors, so the temporal filter cannot follow it: this is the control for that)
+      {
+        const w0 = await page.evaluate(async () => { const { G } = await import('/vendor/tidewater/src/core/Globals.js'); const w = G.windSpeed.value; G.windSpeed.value = 0; window.__BAYV.G = G; return w; });
+        record.counts.leaves.windWas = w0;
+        for (const d of [0.8, 0.5, 0.3, 0.15]) await still('leaves', `${kind}-b2-still-12mm-no-wind-${d.toFixed(2).replace('.', 'p')}m`, eyeAt(d), T0, { near: 0.012, fov: 58, settle: 45, note: `still, lens 12 mm, the wind set to nothing (it was ${w0} m/s), ${d} m` });
+        await page.evaluate((w) => { window.__BAYV.G.windSpeed.value = w; }, w0);
+        // (and the same four again in the wind, after the same number of frames, so that the pair differs by the wind alone)
+        for (const d of [0.8, 0.5, 0.3, 0.15]) await still('leaves', `${kind}-b3-still-12mm-in-the-wind-${d.toFixed(2).replace('.', 'p')}m`, eyeAt(d), T0, { near: 0.012, fov: 58, settle: 45, note: `still, lens 12 mm, the wind back at ${w0} m/s, ${d} m` });
+      }
       // (c) carried at the monarch's cruising speed (4.3 m/s) from 3 m to 0.3 m, shutter open (the engine's 0.5): a picture at 1.5, 0.8, 0.5, 0.3 m
       for (const [tag, sh] of [['c-carried-shutter-open', about.shutter ?? 0.5], ['d-carried-shutter-shut', 0]]) {
         await shut(sh);
