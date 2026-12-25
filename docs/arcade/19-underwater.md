@@ -2111,22 +2111,78 @@ refused in any. 7 of 7 in each world.
 
 ### 12.6 In the browser
 <!-- BROWSER 12 -->
-The box, Chrome, WebGPU on the AMD card, no camera, no save; the game copy `e61be356f64c12e1` (candidate A +
-`a3ab5e8f`: this section's game code), verified file for file by the harness before each play (1,091 served files).
+The box, Chrome, WebGPU on the AMD card, no camera, no save, the default interface (07's Astra frame). Every figure
+below is the page's own state read by a script that plays (synthetic); no person has played any of it.
 
-**The box gave this lane one play in the sitting.** Its two play slots were held back-to-back by other owners' batches
-(a batch whose next play starts the instant its last ends takes the slot from a waiter that polls once a second): my
-first play waited from 10:59 to 11:41, the second from 11:43 and was still waiting at 12:23. Twenty plays are queued
-(`runs/d19b-queue3-113237` in the lab's area) and finish by themselves; the run folder's `REPORT.md` and
-`STATUS/19-underwater.md` say which are in. **Until they are, sections 12.1 to 12.5 are proven offline only, but for
-the two tables below.**
+**Two builds, the same game code** (`b23628e2`'s): queue 3 (`d19b-…`) played the lab-area copy `e61be356f64c12e1`
+(candidate A + `a3ab5e8f`), verified file for file by the harness before each play (1,091 served files); queue 4
+(`d19c-…`) plays a trial made on the box, `trials/19-underwater-trial-A-0385ac35-20261225` (`59b11db8` = candidate A +
+`0385ac35`: the routes mended as below, nothing of the game).
 
-| Play (19's) | World | Result |
+**The slots.** In the morning the box gave this lane one play in two and a half hours (the two slots were held
+back-to-back by other owners' batches; one play of mine gave up after the lock's own sixty minutes). From 13:40 the
+queue was served a play every three to fifteen minutes and finished by itself while nobody was looking.
+
+**K054: a cold start raced in the page** (by keys, at once, Shift held from the first look, never waiting for
+`deep.ready`; "built" is volumes of this world's 70 or 73 at that moment; frames a second are the game's own meter on
+a shared box, the least and the mean while it raced):
+
+| Play | World, from | Result |
 |---|---|---|
-| `d19b-M-cold-arch-start-01` (recorded) | Moanara | **PASS**: from 08's start 30 m off the bridge, at once on the burst: the middle arch threaded 6.73 s after the start at 8.99 m/s. Cold: 2 of 70 volumes built at the first look; 13 of 70 when it was 10 m off (5.9 s), the bridge among them, the nearest structure still unbuilt 23.2 m away; never at a block; least water to stone 0.07 m. The page drew 15 frames a second on average (2 at the least) while it raced, captured on a shared box: this is the low frame rate case too |
+| `d19b-M-cold-arch-start-01` (filmed) | Moanara, 08's start 30 m off the bridge | **PASS**: the middle arch threaded 6.73 s after the start at 8.99 m/s; 2 of 70 built at the first look, 13 of 70 when it was 10 m off, the bridge among them; never at a block (nearest structure with no volume 17.6 m); water to stone 0.07 m; 2 / 15 frames a second |
+| `d19b-L-cold-arch-start-01` (filmed) | original island, the same start | **PASS**: threaded 4.13 s after the start at 8.99 m/s; 1 of 73 built at the first look, 7 of 73 when 10 m off, 12 inside the opening; nearest unbuilt structure 12.4 m; 0.08 m; 3 / 14 |
+| `d19b-M-cold-slab-start-01` (filmed) | Moanara, 08's start at the head of the colonnade | **PASS**: under the roof stone 5.87 s after the start at 8.99 m/s; 1 of 70 at the first look, 23 of 70 when 30 m off; nearest unbuilt 24 m; 0.05 m; 5 / 16 |
+| `d19b-L-cold-slab-start-01` | original island, the same start | **not played**: it waited sixty minutes for a slot and the lock gave up. Played again as `d19c-L-cold-slab-start-02` (below) |
+| `d19b-M-cold-stack-start-01` (filmed) | Moanara, 08's start off the stack | **PASS**: the stack met 5.03 s after the start at 8.99 m/s and held 8.5 s; **no leap, none asked**; 3 of 70 at the first look, 19 of 70 at the touch; 0.05 m; 21 touches, deepest overlap before a correction 0.03 m; 2 / 20 |
+| `d19b-L-cold-stack-start-01` (filmed) | original island, the same start | **PASS**: met 5.07 s after the start at 9 m/s and held; no leap; 2 of 73 at the first look; 0.05 m; 2 / 20 |
+| `d19b-M-cold-slab-01` | Moanara, the spawn (facing away) | **PASS**: under the roof stone 13.27 s after the start at 8.99 m/s; 3 of 70 at the first look, 50 of 70 when 30 m off; every volume whole at 15.9 s; 0.05 m; 2 / 19 |
+| `d19b-L-cold-arch-01` | original island, the spawn | **PASS**: the arch threaded 22.2 s after the start at 8.99 m/s; 4 of 73 at the first look; every volume whole at 14.5 s, before it was 30 m off; 0.35 m; 2 / 24 |
 
-Its recording does not show the bay: the contact sheet has the interface drawn (the dial, "The drowned bridge" card at
-6.9 s) over a black picture in every frame. The figures are the page's own state, not a picture a person could judge.
+Seven raced, seven pass, in both worlds; the game's own meter read 14 to 24 frames a second on average and fell to
+between 2 and 5 at its least in every one, so the low frame rate asked for is what the box gave. In none was the dolphin at or
+within 5 m of a structure whose volume was not yet built. `d19b-M-block-bed-01`, `d19b-L-block-wall-fast-01` and
+`d19b-M-cold-arch-start-slow-01` (the slow page on purpose) were still queued when this was written: see below.
+
+**K049 to K053, K056 in the page** (queue 3):
+
+| Play | World, hand | Result |
+|---|---|---|
+| `d19b-M-tour-keys-01` | Moanara, keys | **PASS**: the whole tour in 65 s, to 23.4 m (the basin floor is 23.9 m), a level pass and a pause on the floor, under the roof, round the temple, past the wall, up; no leg given up; water to stone 0.05 m, under the body 0.10 m; 12 touches; no leap; the eye itself never under 0.45 m from stone in 1,650 frames; never in against the dolphin |
+| `d19b-L-head-keys-01` | original island, keys | **PASS**: put at the carved head three times where the page once held it, each time on to the temple's gate (5.4, 6.5, 5.5 s), under the roof and out; no step refused; 0.05 m, to the bed 0.10 m |
+| `d19b-M-head-keys-look-01` | Moanara, keys, **the pointer dragging the view** (13.1 turns, 1,971 drags) | **PASS**: the same three times (5.5, 8.2, 5.4 s); no step refused; the eye itself never nearer stone than 0.447 m in 1,593 frames, its near plane 0.31 m; close framing 8.1 s of 66 (it is the pointer's: Lekan's word of 12-23 stands) |
+| `d19b-M-glance-fast-01` | Moanara, keys | **PASS**: the ruined wall's north face met at 7.51 m/s at first contact (8.99 a third of a second before), 43 degrees off its normal; slid 11.9 m along it, 8.66 m/s half a second on; never inside (0.05 m); away in 0.03 s; through its doorway afterwards |
+| `d19b-M-block-roof-01` (filmed) | Moanara, keys, the climb held under the temple's roof | **PASS**: never higher than 2.6 m over the floor (the underside is 4.7 m); 0.03 m of water to stone at the least; 13 touches; 210 steps not made while it pressed up against the underside (two back-offs); the eye 0.45 m; close framing 2.16 s (0.51 s of it under the temple) |
+| `d19b-M-block-roof-swing-01` (filmed) | the same with `?deepCam=swing` (the experiment; **off by default**) | **PASS**: never higher than 3.0 m; 0.05 m; close framing 0.32 s, none under the temple; the eye up to 69 degrees round from behind, 0.92 s over 30 degrees (default: 20 degrees, 0 s) |
+| `d19b-M-corner-expert-01` | Moanara, keys, Expert | **SKIP**: it met the corner's east face square along it (90 degrees off the normal: not an oblique meeting), away in 0.03 s, nothing refused. Not the test asked for; played again as `d19c-M-corner-expert-02` |
+| `d19b-L-tour-lean-01`, `d19b-L-tour-point-01`, `d19b-M-tour-point-chair-01` | a standing body; a waist-up body's one arm; a body seated in a chair | **NOT A RESULT (the route's verdict says FAIL): the interface paused the game under the body before the tour began.** See the next paragraph. Played again as `d19c-…-02` |
+
+**What stopped the three body tours: both arms up is the interface's pause, and the sea trial asks for the arms.**
+In each the page's own record has a menu card over the bay from the moment the sea trial ended (27.7, 28.0, 29.0 s) to
+the time limit 200 s later, the dolphin gliding to rest at the surface, the body leaning and kicking into a shut
+gate (14 kicks counted of about 248 made; "autopilot" 89 % of the play; deepest 1.9 to 2.1 m). The cause is in
+candidate A's source: under Astra's frame both arms raised and held for 1.1 s pauses the game
+(`src/arcade/ui/astra-ui/game.ts`, `hold`; `host.ts`: "both arms raised and held … the pause"), the only exception
+being a craft on offer; the sea trial's last two steps are "Now up, arms high, as fast as you can!" (a seated or
+waist-up body) and "Both arms up, then down" (`src/arcade/verb/calibration.ts`); my diver held its arms up 1.3 s
+there, as it has since 12-20, when no interface paused on it. So this was the route, not the water: nothing of 19's
+ran. **But it is a seam a person would meet**: a new player who answers "Both arms up, then down" by holding them up
+a second ends the trial in "Paused", in the air of the trial's own leap, and gets out by holding them up again or by
+a key. It is written to 01, 07 and 10 (`REQUESTS.md`, 2026-12-25) and to Lekan; it is not 19's to change. The diver
+now has its arms up for 0.7 s there (a seated body only lowers them), resumes by the same gesture if it is paused all
+the same, and says so; a route that ends under the menu is a SKIP, not a collision result (`4fa7f37b`).
+
+**The films show no bay.** Every captured play of queue 3 is the interface (the dial, the place card, the kick count)
+over a black picture: looked at, `d19b-M-block-roof-01` and `d19b-L-cold-stack-start-01` (`evidence/page/`). Under
+Astra the bay is the frame's own scene drawn from the game's canvas, which the box never presents (04 and 09 say the
+same: `REQUESTS.md` 11:52, `DECISIONS.md` 11:36). No picture is cited from them. From `0385ac35` my routes give Astra
+the harness's frame mirror in a captured run, as 08's, 04's and 02's do.
+
+<!-- QUEUE4 12 -->
+**Queue 4** (`d19c-…`; the trial on the box; one at a time, thirty seconds between two): the three body tours, the
+Expert corner, the cold race at the roof stone on the original island (filmed), the roof on the original island
+(filmed), the tour there with the view dragged. **Not in when this was written**; the run folder's `REPORT.md` and
+`STATUS/19-underwater.md` carry their results.
+<!-- /QUEUE4 12 -->
 
 **08's re-test of `b23628e2` in the page** (08's plays, not mine: `REQUESTS.md` 2026-12-25 12:09; a trial of candidate A
 with `b23628e2` and `game/08-bay`; the keyboard persona; each waited for the stone to be whole):
@@ -2134,7 +2190,7 @@ with `b23628e2` and `game/08-bay`; the keyboard persona; each waited for the sto
 | Play (08's) | World, pace | Result |
 |---|---|---|
 | `bay08b-A19-block-stack-moanara-01` | default, ordinary | PASS: held 12.6 s; least water to stone 0.05 m; no leap |
-| `bay08b-A19-block-stack-fast-moanara-01` | default, the burst | PASS by the simulation's figure (0.05 m); one leap, asked for by the swimmer's own climb after the stone sent it down the flank; that flight was not measured from outside (08 is playing it again with the measure) |
+| `bay08b-A19-block-stack-fast-moanara-01` | default, the burst | PASS by the simulation's figure (0.05 m); one leap, asked for by the swimmer's own climb after the stone sent it down the flank; that flight was not measured from outside (08 queued it again with the measure) |
 | `bay08b-A19-block-stack-legacy-01` | original island, ordinary | PASS: 0.05 m; no leap |
 | `bay08b-A19-block-stack-fast-legacy-01` | original island, the burst | PASS: 0.05 m, measured against the volumes at every look (565); no leap asked, none refused |
 
