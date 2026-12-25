@@ -3,6 +3,9 @@
 //
 //   node tools/playtest/policies/bay-cost.mjs --out=<file.json> [--url=http://127.0.0.1:5208] [--flags=<url query>]
 //        [--frames=150] [--rounds=4] [--slot=measure|play]
+//        [--views=sites]   the views laid from the page's own map (the wreck, the kelp wall, the temple, the bridge, the
+//                          garden, the meadow: either world), instead of the table below (the original island's)
+//        [--parts=kelpWall,wreck,…]   the scenery categories to switch (default: 08's six)
 //
 // Two builds measured one after the other on a busy machine differ by more than 08 does (the
 // machine's load moves between them). So this measures inside ONE page: the game's own loop is
@@ -39,7 +42,7 @@ const VIEWS = [
   ['under water, the wreck garden', [110, -6, 138], [101, -8.4, 129]],
   ['out to sea, looking home', [140, 3, 520], [223, 36, 138]],
 ];
-const PARTS = ['seaStack', 'drownedBridge', 'fallenRoof', 'wreckGarden', 'shoal', 'headlandFlowers'];
+const PARTS = opt('parts') ? opt('parts').split(',') : ['seaStack', 'drownedBridge', 'fallenRoof', 'wreckGarden', 'shoal', 'headlandFlowers'];
 
 const { browser, context, others } = await launch({ slot, label: `bay-cost ${out.split('/').pop()}` });
 const rec = { url, frames, rounds, slot, where: os.hostname(), load: os.loadavg().map((v) => +v.toFixed(2)), started: new Date().toISOString() };
@@ -54,6 +57,23 @@ try {
   await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
   await page.waitForTimeout(4000);
   rec.others = typeof others === 'function' ? others() : null;
+  // (--views=sites: where the places are in THIS world, each seen from 13 m off on the dock's side, 2.5 m over its own depth)
+  let views = VIEWS;
+  if (opt('views') === 'sites') {
+    views = await page.evaluate(() => {
+      const a = window.__app, A = window.__ARCADE, M = A && A.state ? A.state(['bayMap']).bayMap : null;
+      if (!M) return [];
+      const P = Object.fromEntries(M.places.map((p) => [p.id, p])), dock = P.pier || { x: 64.5, z: 36.5 };
+      const out = [];
+      for (const id of ['wreck', 'kelp', 'temple', 'bridge', 'garden', 'meadow']) {
+        const p = P[id]; if (!p || p.x === null) continue;
+        const l = Math.hypot(dock.x - p.x, dock.z - p.z) || 1, ex = p.x + (dock.x - p.x) / l * 13, ez = p.z + (dock.z - p.z) / l * 13;
+        out.push([`under water, ${p.name.toLowerCase()} from 13 m`, [ex, Math.max(p.y + 2.5, a.terrainData.heightAt(ex, ez) + 1.5), ez], [p.x, p.y, p.z]]);
+      }
+      return out;
+    });
+    rec.viewsFrom = 'the page\'s own map';
+  }
   const r = await page.evaluate(async ([views, parts, frames, rounds]) => {
     const a = window.__app, A = a.additions;
     const ctx = a.engine.canvas.getContext('webgpu');
@@ -91,7 +111,7 @@ try {
       outV.push({ view: name, everythingMs: +med(samples.all).toFixed(2), spreadOfEverythingMs: [+Math.min(...samples.all).toFixed(2), +Math.max(...samples.all).toFixed(2)], costMs: Object.fromEntries(Object.entries(diffs).map(([c, v]) => [c, { median: +med(v).toFixed(2), each: v.map((x) => +x.toFixed(2)) }])) });
     }
     return { views: outV, parts: have, lights: !!bayGroup, canvas: [a.engine.canvas.width, a.engine.canvas.height], hour: a.settings.timeOfDay };
-  }, [VIEWS, PARTS, frames, rounds]);
+  }, [views, PARTS, frames, rounds]);
   Object.assign(rec, r, { errors, loadAfter: os.loadavg().map((v) => +v.toFixed(2)), ended: new Date().toISOString(), measurement: slot === 'measure' ? 'the machine alone (the harness\'s measurement lock)' : 'NOT alone: a play slot was shared' });
   for (const v of r.views) console.log(`[bay-cost] ${v.view}: everything ${v.everythingMs} ms (${v.spreadOfEverythingMs.join(' to ')}) · ` + Object.entries(v.costMs).map(([c, x]) => `${c} ${x.median >= 0 ? '+' : ''}${x.median}`).join(' · '));
 } catch (e) {

@@ -19,12 +19,19 @@ const out = opt('out');
 if (!out) { console.error('usage: bay-dump.mjs --out=<file.json> [--url=…] [--flags=…]'); process.exit(2); }
 if (existsSync(resolve(out))) { console.error(`bay-dump: ${out} exists: a record is never written over`); process.exit(3); }
 const base = opt('url', process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5208');
-const url = `${base}/?noAudio&noCamera&noSave${opt('flags') ? '&' + opt('flags') : ''}`;
 mkdirSync(dirname(resolve(out)), { recursive: true });
+// one account (the options above), and any number more in the same browser and the same play slot:
+//   --more='name|flags|wait|toggle;…'   each written beside --out as <name>.json (a slot on a shared machine is waited for once)
+const jobs = [{ out: resolve(out), flags: opt('flags', ''), wait: opt('wait', '0'), toggle: opt('toggle', '') }];
+for (const m of (opt('more', '') || '').split(';').filter(Boolean)) { const [name, flags, wait, toggle] = m.split('|'); jobs.push({ out: resolve(dirname(resolve(out)), `${name}.json`), flags: flags || '', wait: wait || '0', toggle: toggle || '' }); }
 const { browser, context } = await launch({ label: `bay-dump ${out.split('/').pop()}` });
 let code = 0;
+for (const job of jobs) {
+if (existsSync(job.out)) { console.error(`bay-dump: ${job.out} exists: a record is never written over`); code = Math.max(code, 3); continue; }
+const url = `${base}/?noAudio&noCamera&noSave${job.flags ? '&' + job.flags : ''}`;
+let page = null;
 try {
-  const page = await context.newPage();
+  page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
   // (what the page warned of: scenery that fails to build says so there and the game goes on)
@@ -34,7 +41,7 @@ try {
   await page.waitForFunction('!!(window.__TIDEWATER_DOLPHIN && window.__app && window.__app.ui)', null, { timeout: 20 * 60 * 1000, polling: 500 });
   await page.waitForFunction(() => { const s = document.querySelector('.tw-start'); return !!s && !s.hidden && s.classList.contains('is-on'); }, null, { timeout: 120000 }).catch(() => {});
   await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
-  await page.waitForTimeout(2500 + 1000 * Math.max(0, Number(opt('wait', '0')) || 0));
+  await page.waitForTimeout(2500 + 1000 * Math.max(0, Number(job.wait) || 0));
   const near = (opt('plantsNear', '') || '').split(',').map(Number);
   const data = await page.evaluate((near) => {
     const a = window.__app, A = window.__ARCADE;
@@ -64,7 +71,7 @@ try {
       plantsNear: near.length === 3 && near.every(Number.isFinite) ? Object.fromEntries(Object.entries(rec).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.filter((p) => p && Math.hypot(p.x - near[0], p.z - near[1]) <= near[2]).map((p) => ({ x: r3(p.x), y: r3(p.y), z: r3(p.z), s: typeof p.s === 'number' ? r3(p.s) : p.s, bay: !!p.bay }))])) : null,
     };
   }, near);
-  const toggle = opt('toggle', '');
+  const toggle = job.toggle;
   if (toggle) {
     const read = () => page.evaluate((id) => {
       const a = window.__app;
@@ -90,12 +97,14 @@ try {
   }
   data.errors = errors;
   data.warnings = warnings;
-  writeFileSync(resolve(out), JSON.stringify(data, null, 1));
-  console.log(`[bay-dump] ${resolve(out)} · heliconias ${data.heliconias.length}, strelitzias ${data.strelitzias.length}${data.butterfly ? ' · butterfly at home ' + JSON.stringify(data.butterfly.home) : ''}${errors.length ? ' · page errors: ' + errors.length : ''}`);
+  writeFileSync(job.out, JSON.stringify(data, null, 1));
+  console.log(`[bay-dump] ${job.out} · ${data.state && data.state.bay ? `${data.state.bay.mood ?? 'no mood'} ${data.state.bay.hour} h ${data.state.bay.sky ?? ''} ${data.state.bay.sea ?? ''}, whale ${data.state.bayLife ? data.state.bayLife.whale : '?'}, boat ${data.state.bayLife && data.state.bayLife.boat ? 'out' : 'none'} · ` : ''} heliconias ${data.heliconias.length}, strelitzias ${data.strelitzias.length}${data.butterfly ? ' · butterfly at home ' + JSON.stringify(data.butterfly.home) : ''}${errors.length ? ' · page errors: ' + errors.length : ''}`);
 } catch (e) {
   console.error('[bay-dump] failed:', String(e && e.stack ? e.stack : e).slice(0, 500));
   code = 6;
 } finally {
-  await browser.close().catch(() => {});
+  if (page) await page.close().catch(() => {});
 }
+}
+await browser.close().catch(() => {});
 process.exit(code);
