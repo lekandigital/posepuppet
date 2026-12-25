@@ -53,6 +53,44 @@ export function lane(start: P2, finish: P2, laneM: number): Lane {
   return { start, finish, psi: Math.atan2(dx, dz), lengthM: Math.hypot(dx, dz), laneM };
 }
 
+/**
+ * THE DIRECTOR'S LINE (2026-12-25). Inside an outing a race is rowed in the water 02's director
+ * keeps: it ends an event whose player is more than 75 m from the course it laid for eight seconds
+ * (director/Outing.ts), and its water ends at the offing, 336 m out. So a card asks for a course it
+ * can lay, by name: these five anchors of its bay (director/bay.ts ANCHORS: mid (2, 78), colonnade
+ * (6, 148), bowl (10, 212), mouth (8, 268), offing (12, 336)) lie within 4 m of one straight line,
+ * 258 m long, from the middle of the bay out through its mouth, in both worlds (the Moanara cove was
+ * laid on the original bay and keeps every one of them). The director puts its gate at the first
+ * and hands the line back as the event's course; laneAlong() makes the race's lanes of it.
+ *
+ * The scull's 500 m (REGATTA.scull, out to z = 560) does not fit in that water: until the director
+ * has a longer line, her race inside an outing is the 250 m of this one.
+ */
+export const DIRECTOR_LINE: readonly string[] = ['mid', 'colonnade', 'bowl', 'mouth', 'offing'];
+/** where those anchors are (the director's own figures, kept here only so that the line can be checked against the terrain without the director) */
+export const DIRECTOR_LINE_PTS: readonly P2[] = [{ x: 2, z: 78 }, { x: 6, z: 148 }, { x: 10, z: 212 }, { x: 8, z: 268 }, { x: 12, z: 336 }];
+
+/**
+ * Lanes along a course the director laid: from its gate toward the end of the course, when the
+ * course is straight enough to race down (no point of it more than `bend` m from the straight line
+ * between its ends) and at least `least` m long. The race is as long as the line holds, in whole
+ * `step`s, and never longer than `most`. Null when the course bends or is too short: it is not a
+ * regatta course.
+ */
+export function laneAlong(gate: P2, course: P2[], most: number, laneM: number, opts: { bend?: number; least?: number; step?: number } = {}): Lane | null {
+  const bend = opts.bend ?? 12, least = opts.least ?? 150, step = opts.step ?? 50;
+  if (course.length < 2) return null;
+  const end = course[course.length - 1];
+  const dx = end.x - gate.x, dz = end.z - gate.z, len = Math.hypot(dx, dz);
+  if (len < least) return null;
+  const ux = dx / len, uz = dz / len;
+  for (const p of course) if (Math.abs(-(p.x - gate.x) * uz + (p.z - gate.z) * ux) > bend) return null;
+  const L = Math.min(most, Math.floor((len + 0.5) / step) * step);
+  if (L < least) return null;
+  // (the length is the whole number asked for, not what the square root gives back)
+  return { ...lane({ x: gate.x, z: gate.z }, { x: gate.x + ux * L, z: gate.z + uz * L }, laneM), lengthM: L };
+}
+
 /** where a point is on a course: metres along it from the start line, and metres to the right of its centre line */
 export function along(c: Lane, p: P2): { d: number; off: number } {
   const fx = Math.sin(c.psi), fz = Math.cos(c.psi);

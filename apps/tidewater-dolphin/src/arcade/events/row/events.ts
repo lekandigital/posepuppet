@@ -14,15 +14,26 @@
 // are `crossing`, `power-ten`, `regatta` for the scull and `crossing:rowboat`, `power-ten:rowboat`,
 // `regatta:rowboat` for the rowboat (02's stand-in is `crossing`: this one takes its place). Each
 // card carries the optional extras the director understands (better, done, cue, course, demo, peak,
-// abandon, format, ghost), and when begin() is handed the director's context it rows the
-// director's own course: the crossing to the end of `ctx.course`, the regatta down a lane from
-// `ctx.site` when that line is open water.
+// abandon, format, ghost, conditions), and when begin() is handed the director's context it rows the
+// director's own course: the crossing to the end of `ctx.course`, the regatta down lanes laid
+// along `ctx.course` from `ctx.site`.
+//
+// WHAT THE DIRECTOR DOES WITH A CARD, AND WHAT A RACE THEREFORE ASKS OF IT (read in 02's code and
+// then played, 2026-12-25; docs/arcade/03-oars.md, "Stage B"):
+//   - it ends an event when the time it gave is up, and it gives an outing's peak the card's own
+//     `seconds[0]`. A race over a fixed distance is not over until the line is crossed, so
+//     `seconds[0]` is the time a rower who is rowing takes over that distance, not a wish;
+//   - it gives an event up when the player is more than 75 m from the course it laid for eight
+//     seconds, and its water ends 336 m out. A race is therefore rowed down the director's own
+//     line (course.ts DIRECTOR_LINE, asked for by name), and is as long as that line holds;
+//   - it offers a card that says `conditions: 'calm'` only while the world says the sea is calm
+//     (08 sets Tidewater's own "Calm" on such a day and says so on `world:weather`).
 
 import type { EventCard, EventContext } from '../../kernel/registry';
 import type { Marker } from '../../kernel/markers';
 import type { NumberData } from '../../kernel/hud';
 import type { Run, TenResult } from '../../craft/row/run';
-import { PAR, REGATTA, along, clearWater, farMark, ghostAt, ghostCrews, lane, markFor, markForPlace, placeOf, pointOn, type GhostCrew, type Lane, type P2, type Terrain } from './course';
+import { DIRECTOR_LINE, PAR, REGATTA, along, clearWater, farMark, ghostAt, ghostCrews, lane, laneAlong, markFor, markForPlace, placeOf, pointOn, type GhostCrew, type Lane, type P2, type Terrain } from './course';
 
 export type BoatId = 'scull' | 'rowboat';
 
@@ -58,6 +69,8 @@ export interface DirectorContext extends Partial<EventContext> {
 }
 
 export type Phase = 'idle' | 'approach' | 'ready' | 'live' | 'result';
+/** the race both boats row inside an outing: what the director's line holds, in whole fifties (course.ts DIRECTOR_LINE is 258 m) */
+export const DIRECTOR_RACE_M = 250;
 const mmss = (s: number): string => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 const BOAT_NAME: Record<BoatId, string> = { scull: 'scull', rowboat: 'rowboat' };
 
@@ -86,6 +99,8 @@ export abstract class RowEvent implements EventCard {
 
   // ---- the optional extras 02's director understands (director/events.ts: OutingExtras)
   better: 'higher' | 'lower' = 'higher';
+  /** the sea it suits: 'calm' is offered by the director only on a day the world says is calm; 'any' in any sea */
+  conditions: 'calm' | 'any' = 'any';
   /** Luma does not row: nothing is shown before the gate */
   readonly demo = 'none' as const;
   /** it is over before its time is up (the mark reached, the ten taken, the line crossed) */
@@ -334,27 +349,53 @@ export class Regatta extends RowEvent {
     super(body, env);
     this.id = body === 'scull' ? 'regatta' : `regatta:${body}`;
     this.lane = REGATTA[body];
-    this.name = `The regatta · ${Math.round(this.lane.lengthM)} m`;
-    this.seconds = body === 'scull' ? [110, 330] : [90, 300];
+    // (the length is said where the race is shown: begun by a director it is the length of the line the director holds)
+    this.name = 'The regatta';
+    // THE TIME A RACE TAKES. The director gives an outing's peak `seconds[0]` and ends the event when
+    // it is up (played 2026-12-25: at 110 s the scull's 500 m was ended 100 m short of its line, and
+    // the rowboat's 250 m, given 90 s, 50 m short; nobody had ever finished a regatta inside an
+    // outing). Inside an outing both boats race the director's 250 m line: a regular rower takes
+    // 72 s of it in the scull and 108 to 113 s in the rowboat (the par is 110), so the scull's 110 s
+    // stands and the rowboat's becomes 140 s: a rower a quarter slower than par still crosses the
+    // line. (The scull's 500 m takes 117 to 147 s by body: it needs 180 s the day it is offered.)
+    this.seconds = body === 'scull' ? [110, 330] : [140, 300];
+    // THE SEA SHE SUITS. The shell has 18 cm of freeboard and a race is rowed hard, head to the sea,
+    // out through the mouth of the bay; the rowboat has 40 cm. The scull's regatta asks for a calm
+    // day (08 then sets Tidewater's own "Calm" sea and the director offers it); her crossing and her
+    // power ten, and every card of the rowboat's, are offered in any sea, and free rowing is never
+    // asked anything: no rough water is taken away. What was measured in each sea is in
+    // docs/arcade/03-oars.md, "Stage B".
+    this.conditions = body === 'scull' ? 'calm' : 'any';
   }
 
-  /** what it asks of the water */
-  course(): { room: number; depth: number } { return { room: Math.round(REGATTA[this.body].lengthM), depth: 2 }; }
+  /** What it asks of the water: the director's own straight line out through the mouth of the bay
+   *  (course.ts DIRECTOR_LINE), by name, so that its gate stands on the line and the course it
+   *  hands back IS the race. (Asked only for `room`, it laid a wandering line through its anchors
+   *  that no straight race can follow, and gave the event up when the boat left it.) */
+  course(): { room: number; depth: number; via: string[] } { return { room: Math.min(Math.round(REGATTA[this.body].lengthM), DIRECTOR_RACE_M), depth: 2, via: [...DIRECTOR_LINE] }; }
   format(n: number): string { return ['—', '1st', '2nd', '3rd', '4th'][Math.round(n)] ?? '—'; }
+  /** the record's key: the boat's own course under the card's id, any other length beside it (a 250 m time is never a 500 m best) */
+  bestKey(): string { const L = Math.round(this.lane.lengthM); return L === Math.round(REGATTA[this.body].lengthM) ? this.id : `${this.id}@${L}`; }
 
   protected start(b: RowBoat, ctx: DirectorContext): void {
-    // the bay course; or, begun by the director at its own gate, a lane straight on from that gate
-    // when four lanes of it are open water
-    this.lane = REGATTA[this.body];
+    // The bay course (no director: the stand-in runner's day gate). Begun by the director at its own
+    // gate: lanes along the course it laid, for as much of the race as that line holds; or, handed a
+    // gate and no straight course, a lane straight on from the gate when the whole of it is open water.
+    const full = REGATTA[this.body];
+    this.lane = full;
     let flying = false;
     if (ctx.site) {
-      const L = REGATTA[this.body].lengthM;
-      const own = lane({ x: ctx.site.x, z: ctx.site.z }, { x: ctx.site.x + Math.sin(ctx.site.psi) * L, z: ctx.site.z + Math.cos(ctx.site.psi) * L }, REGATTA[this.body].laneM);
-      if (clearWater(this.env.terrain, pointOn(own, -10), pointOn(own, L + 40), 1.5, own.laneM * 2.5, 8)) { this.lane = own; flying = Math.abs(along(own, b).d) < 14; }
+      const gate = { x: ctx.site.x, z: ctx.site.z };
+      const wide = (c: Lane, over: number): boolean => clearWater(this.env.terrain, pointOn(c, -10), pointOn(c, c.lengthM + over), 1.5, c.laneM * 2.5, 8);
+      const laid = ctx.course && ctx.course.length >= 2 ? laneAlong(gate, ctx.course, full.lengthM, full.laneM) : null;
+      const on = lane(gate, { x: gate.x + Math.sin(ctx.site.psi) * full.lengthM, z: gate.z + Math.cos(ctx.site.psi) * full.lengthM }, full.laneM);
+      const own = laid && wide(laid, 20) ? laid : wide(on, 40) ? on : null;
+      if (own) { this.lane = own; flying = Math.abs(along(own, b).d) < 14; }
     }
     const c = this.lane;
-    const pb = this.env.best(this.id);
-    this.base = pb ?? PAR[this.body].regatta;
+    const pb = this.env.best(this.bestKey());
+    // (the par is for the boat's own course: over another length, the same pace)
+    this.base = pb ?? (PAR[this.body].regatta * c.lengthM) / full.lengthM;
     // rivals when there are any (three at most, gentlest first), else the three stand-in crews
     this.crews = this.rivals.length ? this.rivals.slice(0, 3).map((g, i) => ({ ...g, lane: [-1, 1, 2][i] })) : ghostCrews(this.base, pb !== null);
     this.clock = 0; this.time = 0; this.place = 0; this.completed = false; this.lastTick = -1;
@@ -433,7 +474,7 @@ export class Regatta extends RowEvent {
   protected settle(): void {
     this.mark = this.completed ? markForPlace(this.place) : 0;
     if (!this.completed) this.place = 0;
-    else this.best = this.env.saveBest(this.id, Math.round(this.time * 10) / 10, true);
+    else this.best = this.env.saveBest(this.bestKey(), Math.round(this.time * 10) / 10, true);
   }
 
   /** the nearest crew ahead or behind, and by how far (m; + = it is ahead) */
