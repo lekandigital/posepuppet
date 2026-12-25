@@ -18,19 +18,20 @@
 // SOUND different enough is for a person; the figures are reported for that.
 //
 //   cd <trial tree> && node <this file> --url=http://127.0.0.1:<port> --out=<new result.json> [--moods=noon,evening,haze,overcast,moonlit] [--seconds=24]
+//        [--flags=world=legacy]   added to every address (2026-12-25: the original island; without it the build's default world)
 //
 // Needs tools/playtest/games/tidewater-sound.mjs in the tree (a copy of the file beside this one).
 import { existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const arg = (k, d = '') => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
-const url = arg('url'), out = arg('out'), moods = arg('moods', 'noon,evening,haze,overcast,moonlit').split(',').filter(Boolean), seconds = Number(arg('seconds', '24'));
+const url = arg('url'), out = arg('out'), extra = arg('flags'), moods = arg('moods', 'noon,evening,haze,overcast,moonlit').split(',').filter(Boolean), seconds = Number(arg('seconds', '24'));
 if (!url || !out) { console.error('usage: weather-sound.mjs --url=http://127.0.0.1:<port> --out=<result.json>'); process.exit(2); }
 if (existsSync(out)) { console.error(`REFUSED: ${out} exists (nothing is overwritten)`); process.exit(1); }
 const { launch } = await import(resolve(process.cwd(), 'tools/playtest/lib/browser.mjs'));
 const adapter = (await import(resolve(process.cwd(), 'tools/playtest/games/tidewater-sound.mjs'))).default;
 
-const result = { when: new Date().toISOString(), base: url, seconds, moods: [], checks: [], errors: [] };
+const result = { when: new Date().toISOString(), base: url, flags: extra, world: null, seconds, moods: [], checks: [], errors: [] };
 const { browser, context } = await launch({ slot: 'play', label: 'weather and hour in the sound, by mood (06)' });
 let code = 1;
 const mean = (dbs) => { const v = dbs.filter((d) => d > -150); return v.length ? Math.round(100 * Math.log10(v.reduce((s, d) => s + 10 ** (d / 10), 0) / v.length)) / 10 : -200; };
@@ -39,11 +40,13 @@ try {
     const page = await context.newPage();
     const errs = [];
     page.on('pageerror', (e) => errs.push(String(e).slice(0, 300)));
-    const address = adapter.url(url, `soundProbe&bayMood=${mood}`);
+    const address = adapter.url(url, [`soundProbe&bayMood=${mood}`, extra].filter(Boolean).join('&'));
     await page.goto(address);
     await page.waitForFunction(adapter.readyExpr, null, { timeout: adapter.readyTimeoutMs });
     await adapter.begin(page);
     await page.waitForFunction(() => { const s = window.__TW_SOUND && window.__TW_SOUND.state(); return !!(s && s.phase === 'running' && window.__TW_SUM && window.__TW_SUM.now); }, null, { timeout: 90000 });
+    // (which world the page built, read from the page: the app's own word)
+    if (!result.world) result.world = await page.evaluate(() => (window.__app && typeof window.__app.world === 'string' ? window.__app.world : null)).catch(() => null);
     await page.waitForTimeout(8000); // the mood, the swell and the first gusts settle
     const series = [];
     for (let i = 0; i < seconds; i++) {

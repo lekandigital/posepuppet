@@ -68,6 +68,15 @@ try {
     });
     const emit = (type, data = {}) => page.evaluate(([t, v]) => window.__ARCADE.kernel.bus.emit(t, v), [type, data]);
     const wait = (f, timeout = 12000) => page.waitForFunction(f, null, { timeout });
+    // A wait on the AUDIO clock, which is the clock every gain and every line runs on. On a loaded machine a context
+    // that has just been made runs behind the wall clock for its first seconds (seen on the box, 2026-12-25: a 1.8 s
+    // line still sounding 2.9 s after it began, a master gain not yet moved 0.4 s after a mute). What is asked is what
+    // the sound has done after so much of ITS time; how long that took on the wall is kept beside it.
+    const audioWait = async (sec, maxMs = 15000) => {
+      const t0 = await page.evaluate(() => window.__ARCADE.audio.driver.core.ctx.currentTime), w0 = Date.now();
+      await page.waitForFunction(([a, s]) => window.__ARCADE.audio.driver.core.ctx.currentTime - a >= s, [t0, sec], { timeout: maxMs, polling: 50 }).catch(() => {});
+      return { audioS: sec, wallMs: Date.now() - w0 };
+    };
     let ui = null;
     /** the plan Today shows, in the interface's own words */
     const planLength = async () => (ui === 'astra' ? ['dip', 'swim', 'voyage'][(await A.astraPrefs(page)).duration] : page.evaluate(() => window.__GLASS.approved.plan.length));
@@ -182,16 +191,16 @@ try {
         await emit('outing:start', { length: 'swim' });
         await emit('event:offer', { event: 'narrows' });
         await emit('outing:peak');
-        await page.waitForTimeout(450);
+        const w1 = await audioWait(0.45);
         const failed = await state();
         check('injected 404 and failed decode miss exactly two cues, peak works immediately', failed.voice.missed === 2 && failed.voice.said === 1 && failed.voice.last === 'voice.voxcpm2.peak' && ['start', 'offer'].every((cue) => warnings.some((s) => s.includes('voice.voxcpm2.' + cue) && s.includes('could not be loaded'))), { failed, warnings });
         await page.evaluate(() => window.__app.audio.setMuted(true));
-        await page.waitForTimeout(400);
+        const w2 = await audioWait(0.4);
         const muted = await state();
         await page.evaluate(() => window.__app.audio.setMuted(false));
-        await page.waitForTimeout(500);
+        const w3 = await audioWait(0.5);
         const restored = await state();
-        check('master mute during speech, restored without duplicate', muted.voice.speaking && muted.master < 0.01 && restored.master > 0.1 && restored.voice.said === 1, { muted, restored });
+        check('master mute during speech, restored without duplicate', muted.voice.speaking && muted.master < 0.01 && restored.master > 0.1 && restored.voice.said === 1, { waits: [w1, w2, w3], muted, restored });
       } else {
         if (scenario === 'decode') await wait(() => window.heldStart && window.__ARCADE.audio.driver?.parts.voice.state().files === 5);
         const pressed = await launchSwim();
@@ -240,11 +249,17 @@ try {
           const next = await state();
           check('subsequent injected offer, after real cooldown', next.voice.said === 2 && next.voice.last === 'voice.voxcpm2.offer', next);
         } else {
-          await page.waitForTimeout(2600);
+          // the opening is 1.8 s long ON THE AUDIO CLOCK. A context made by this very press starts its clock late on a
+          // loaded machine, so the wait is for the line's own end (ten seconds at most), then the old 2.6 s is made up
+          const began = Date.now();
+          await wait(() => !!window.spoken[0]?.end, 10000).catch(() => {});
+          await page.waitForTimeout(Math.max(300, 2600 - (Date.now() - began)));
         }
         const snapshot = await state();
         const shots = await page.evaluate(() => window.spoken);
-        check(scenario + ' one opening on the normal host, all six decoded', snapshot.host && !snapshot.own && snapshot.running === 'running' && snapshot.voice.files === 6 && !snapshot.voice.missed && shots.filter((r) => r.id === start).length === 1 && shots[0].end && shots[0].drivers === 1 && snapshot.played[0]?.by === 'outing:start', { pressed, snapshot, shots });
+        // (the line's length as it was played: its end less its start on the audio clock; the clip is 1.82 s)
+        const span = shots[0] && shots[0].end ? shots[0].end - Math.max(shots[0].when, 0) : null;
+        check(scenario + ' one opening on the normal host, all six decoded', snapshot.host && !snapshot.own && snapshot.running === 'running' && snapshot.voice.files === 6 && !snapshot.voice.missed && shots.filter((r) => r.id === start).length === 1 && shots[0].end && shots[0].drivers === 1 && snapshot.played[0]?.by === 'outing:start' && (['boarding', 'decode'].includes(scenario) || (span > 1.5 && span < 2.2)), { pressed, span, snapshot, shots });
         if (scenario === 'fresh') {
           await page.evaluate(() => { window.firstDriver = window.__ARCADE.audio.driver; });
           for (const id of ['pteranodon', 'rowboat', 'm33', 'dolphin']) {
