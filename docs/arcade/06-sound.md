@@ -1359,12 +1359,14 @@ The arcade adds nothing for wildlife or weather. The gulls and terns, the island
 
 ### 19.8 What nobody has heard, and what is Lekan's
 
-1. Whether David is clear at the peak and on the way home in the Moanara Isles (19.4): the two excerpts.
+1. Whether David is clear at the peak and on the way home in the Moanara Isles, and in the first swell line on the original island (19.4): the excerpts. The same two lines on the original island are the control. If any of them is hard to follow, the choice is his: leave it, lower Tidewater's own soundscape while a line sounds, or hold a line while the whale is that close. Nothing was changed.
 2. Whether each aircraft sounds like its own engine (19.6): the sweeps, passes and cruise pairs, and the recorded sorties.
 3. Whether each place sounds like where it is (19.5).
 4. A dawn in the calendar, or not (19.5).
 5. The Pteranodon's guessed call has no switch in the default interface (Astra's Sound page is Sound · M, Narration, Everything, Music): it stays off, as his rule of 2026-12-20 has it, and can be turned on only under `?ui=port` or `?soundPteroVoice`. A row for it would be a new control in his approved design.
-6. As before: the public redistribution rights of the supplied voice (18.5).
+6. The swell line said twice in one outing (once in an event, as its rule has had it since 2026-12-09): heard for the first time today, because the body tired in two events.
+7. The opening line's first tenth of a second, 1.6 to 1.8 dB over its own level when the launch press is the first press of the visit (19.4).
+8. As before: the public redistribution rights of the supplied voice (18.5).
 
 ### 19.9 Every run
 
@@ -1380,6 +1382,13 @@ The arcade adds nothing for wildlife or weather. The gulls and terns, the island
 | 11:20:51 | flat-moanara-a | recorded play | trial `50fb6b02` / `8a5411e2` (06 at `7c7f192c`) | archipelago · astra · served build verified | PASS: 2 flat entries (3.5, 3.4 m)<br>1 context, faults 0, 0 over full scale, peak -7.6 dBFS; said 2, missed 0; confirmations to the body: median 50.4 ms, most 130.7 ms, over 150: 0; lines by identity: start r 0.9436, flat r 0.8732 | `evidence/box/play/flat-moanara-a/`, `evidence/box/measure/*flat-moanara-a*` |
 | 11:35:08 | habitat-moanara-01 | browser check | trial `50fb6b02` / `8a5411e2` (06 at `7c7f192c`) | archipelago · astra | **6 of 7**; failed: UNDER WATER IS TOLD FROM ABOVE: the listener is under at the station put under and at no o (the failure is the finding: a swimmer's camera is under the surface at every station: section 19.5; the check now reports it) | `evidence/box/checks/habitat-moanara-01/` |
 | 12:02:56 | swim-each-moanara-a | recorded play | trial `50fb6b02` / `8a5411e2` (06 at `7c7f192c`) | archipelago · astra | NEVER PLAYED: ended by its id at 12:11 while it was still waiting for a play slot (the order of the queue was changed: the original island first) | `evidence/box/log/play-swim-each-moanara-a.log` |
+| 12:11:56 | startup-legacy-01 | browser check | trial `50fb6b02` / `8a5411e2` (06 at `7c7f192c`) | legacy · astra | **37 of 37** | `evidence/box/checks/startup-legacy-01/` |
+| 12:15:33 | sheet-legacy-01 | browser check | trial `50fb6b02` / `8a5411e2` (06 at `7c7f192c`) | legacy · astra | **20 of 20** | `evidence/box/checks/sheet-legacy-01/` |
+| 12:43:10 | returning-legacy-01 | browser check | trial `50fb6b02` / `8a5411e2` (06 at `7c7f192c`) | legacy · astra | **14 of 14** | `evidence/box/checks/returning-legacy-01.json` |
+| 13:06:42 | swim-each-legacy-a | recorded play | trial `50fb6b02` / `8a5411e2` (06 at `7c7f192c`) | legacy · astra · served build verified | PASS: 1 outing(s) from the standing start to the ending by body, every rest at least as long as its event<br>1 context, faults 0, 0 over full scale, peak -7 dBFS; said 6, missed 0; confirmations to the body: median 45.5 ms, most 110.3 ms, over 150: 0; lines by identity: start r 0.9532, offer r 0.9459, swell r 0.8943, peak r 0.936, swell r 0.9689, glide r 0.9508 | `evidence/box/play/swim-each-legacy-a/`, `evidence/box/measure/*swim-each-legacy-a*` |
+| 13:25:23 | fly-s6b-moanara-a | recorded play | trial `50fb6b02` / `8a5411e2` (06 at `7c7f192c`) | archipelago · astra | NEVER PLAYED: ended by its id at 13:28 while it was still waiting for a play slot (the Mac had fallen under its 3 GiB stop line and the sitting wound down); played later as fly-s6b-moanara-b | `evidence/box/log/play-fly-s6b-moanara-a.log` |
+| 15:23:33 | flight-look-moanara-a | recorded play | trial `50fb6b02` / `8a5411e2` (06 at `7c7f192c`) | archipelago · astra | no lab verdict (a script of its own)<br>1 context, faults 0, 0 over full scale, peak -5.6 dBFS; said 1, missed 0; confirmations to the body: median 60 ms, most 63.8 ms, over 150: 0; taxiing: blade line +53.7 cents; the take-off run: blade line -0.5 cents; full power in the air: blade line -0.1 cents | `evidence/box/play/flight-look-moanara-a/`, `evidence/box/measure/*flight-look-moanara-a*` |
+| 15:39:29 | fly-s6b-moanara-b | recorded play | trial `50fb6b02` / `8a5411e2` (06 at `7c7f192c`) | archipelago · astra | NO RESULT YET when this table was made: waiting for a play slot, or playing | `evidence/box/log/play-fly-s6b-moanara-b.log` |
 
 **Offline renders, round 8** (the trial's code, `make/render.mjs`, CPU only, not a run of the game): 20 sequences, 0 clipped; the figures of 19.6; `evidence/box/measure/round8/`.
 
@@ -1402,4 +1411,4 @@ The arcade adds nothing for wildlife or weather. The gulls and terns, the island
 
 The whole suite was not run again at `f5c8843b`: between the two trial commits 06 changed four entries of one list, one test and tools, and the audio tests and the type check were run on them.
 
-**Not run when this was written** (queued on the box behind the shared play slots; a slot came about every fifteen minutes with seven owners waiting): the three browser checks and a recorded Swim on the original island; a second recorded Swim in the Moanara Isles (for the swell line); recorded sorties in the three aircraft; 18's two flights; the scull; the deep tour; both animals; the habitat check on the original island; the five moods; the controls. **Not run at all today:** anything on the Mac (no game was run there), a real output device, Safari, a person.
+**Not run when this table was last made** (queued on the box behind the shared play slots, one run of 06's at a time; a slot came every 13 to 46 minutes with seven owners waiting; the run folder's `RUNS.md` and `PROGRESS.md` are newer than this page if runs came in after it): the S.6B's and the M.C.72's sorties; the scull; 18's long water flight; the M.33's sortie with the cockpit view held; the five moods; the habitat check on the original island; a second recorded Swim in the Moanara Isles (the swell line there); the moods and the flat line on the original island; the Pteranodon. **Dropped from the morning's list as not needed for any ID's proof today** (each has its proof of 2026-12-23 at the same sound code): the deep tour, the monarch's free flight, a third startup run, a clean-leap outing, the controls check, the M.33 on the original island. **Not run at all today:** anything on the Mac (no game was run there), a real output device, Safari, a person.
