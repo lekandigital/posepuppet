@@ -16,9 +16,10 @@ person can say is in `COORDINATION/HUMAN_TEST_ADDITIONS.md` under 08.
 
 The newest section; everything below it is the record of 2026-12-21, unchanged. Lekan's brief of 2026-12-24 for 08
 (K046, W01 to W04, W06, D20 to do; K037, K038, K040, K042, K043, K045, W05, W07 to keep intact), run by Claude Fable 5.2
-in one session, no helpers, from 10:14 EST. **A result for every one of those IDs, with its evidence and its kind, is
-in [`08-bay/stage-B-20261225.md`](08-bay/stage-B-20261225.md)** (where a page run was still waiting for a play slot
-on the box it says "queued": eight runs of six owners shared two slots all day). Still nobody has played any of 08.
+with no helpers, in two sittings on 2026-12-25 (10:14 to 13:14 EST, stopped for the Mac's disk; from 15:20 EST). **A
+result for every one of those IDs, with its evidence and its kind, is in
+[`08-bay/stage-B-20261225.md`](08-bay/stage-B-20261225.md)** (where a page run had not come back from the box it says
+so: seven owners shared two play slots all day). Still nobody has played any of 08.
 
 **What changed in the game** (`a5b6b7fa`, the tip in candidate A, to this section's commit):
 
@@ -34,11 +35,15 @@ on the box it says "queued": eight runs of six owners shared two slots all day).
    off on the island, 25 in Moanara).
 3. **Each ending view says from where it is seen** (`finish.look`: over the water or under it, the eye's height, how
    far up it looks), for 01's rise of the camera at an ending. Two of the five are under-water views.
-4. **The mooring buoys, NOT YET COMMITTED.** At 0.64 m they are wholly inside the 0.9 m of the waterline that
-   Tidewater shades as wet and dark: the "white buoys" are black in every picture, in both worlds. A change that
-   stands them 1.75 m out of the water is in the worktree (`world/bay/BayWorld.js`) and as a patch in the run folder
-   (`mooring-buoys-uncommitted.patch`); it is committed only when a picture shows them white (that picture was
-   waiting for a play slot when this was written) and Lekan has it as a question.
+4. **The wreck garden's figure is called what he looks like**: "A pale stone figure on his back in the seagrass
+   beside a small hull" (it said "A white figure lying in the weed": in twelve pictures of him, both worlds by day
+   and Moanara by moonlight, he is pale weathered stone the colour of the sand, and from the side the seagrass
+   hides him). `6b39c986`.
+5. **The mooring buoys, NOT COMMITTED: Lekan's to take or leave.** At 0.64 m they are wholly inside the 0.9 m of the
+   waterline that Tidewater shades as wet and dark: the "white buoys" are black in every picture, in both worlds. A
+   change that stands them 1.75 m out of the water is in the worktree (`world/bay/BayWorld.js`) and as a patch in
+   the run folder (`mooring-buoys-uncommitted.patch`). Its pictures are in: white cones with a blue band over a
+   dark wet foot, in both worlds, their lanterns lit by moonlight. The branch's tip has the low buoys.
 
 Nothing else of the game: no place moved, no scenery moved, no flag added, the ocean and `vendor/tidewater` untouched.
 
@@ -56,13 +61,29 @@ and habitats differ at one depth, with no separate green band in mid-water (W02)
 foam (W04); no fish or animal is in stone or under the sand at the temple, the wreck or the kelp wall, on a first
 visit, a return or a walk in (W06).
 
+**Verified in the page in the default game, kept intact:** the day by date (clear noon, gold, haze, overcast; the
+same date twice identical), the lighthouse lamp and the harbour lanterns in the Moanara Isles, the humpback inshore
+on her weekend and offshore on every other day tried, the butterfly's perches and shelter following the lighthouse
+flowers when they are switched off and on (both worlds).
+
+**The waterline (W03), a stationary lens held at the sea's own height while the sea crosses it, both worlds:** dry,
+split and submerged pictures with one clean waterline and the two halves each in its own light.
+
+**Reproduced, with its causes separated, and not 08's to mend (K046):** leaves within half a metre of the monarch's
+lens smear when it is parked in the breeze (the leaves sway and the engine's temporal filter cannot follow them;
+with the wind off the same view is sharp) and on an approach or a turn (the engine's motion blur; with the shutter
+shut the same view is sharp). Not focus, not texture, not clipping. Asked of 05 and the host (10).
+
 **Found and not mended, each asked of its owner:** the placed sea stack has no wash at its waterline (Lekan); a body
 that begins inside a place never "arrives" there, so the monarch does not find the lighthouse it lives on (the
-kernel, 10); the village beach cannot be found from the water (Lekan).
+kernel, 10); the village beach cannot be found from the water (Lekan); the first Space of a visit, held, is one
+kick and a drift (01, 07).
 
-**For First Light:** take this branch's tip with 19's `b23628e2`. On candidate A + `b23628e2` + this branch the whole
-arcade suite is 3,962 of 3,962 in Moanara and 3,998 of 3,998 on the original island (Mac, 2026-12-25); no merge
-conflict. `25bd566c` alone does not compile (`369a967f` mends it). The local handoff is
+**For First Light:** take this branch's tip with 19's `b23628e2`. On candidate A + `b23628e2` + this branch at
+`6b39c986`, on the box (`trials/08-bay-trial-A19tip-20261225`): types clean, the bay's tests 162 of 162 in Moanara and
+163 of 163 on the original island; no merge conflict. The whole arcade suite on A + `b23628e2` + this branch as of
+`c9a13722` (one line of a place's words earlier): 3,962 of 3,962 in Moanara and 3,998 of 3,998 on the original
+island (Mac, 2026-12-25 12:20). `25bd566c` alone does not compile (`369a967f` mends it). The local handoff is
 `~/Downloads/Context Dumps/2026-12-25/Tidewater 08 The Bay - stage B of the 24 December pack (2026-12-25)/HANDOFF-10.md`.
 
 ## Run it
