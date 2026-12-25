@@ -106,6 +106,23 @@ export function mirrorFresh() {
 export function removeMirror() { if (window.__FLY_MIRROR) window.__FLY_MIRROR.stop = true; }
 
 /**
+ * (2026-12-25) Under 07's Astra interface the bay is not seen THROUGH the interface: Astra's surface, in its frame over
+ * the bay, draws the bay's picture itself from the game's canvas. On the box that canvas is never presented, so the
+ * frame drew black and the mirror lay hidden under it: every still of candidate A taken with the mirror alone was the
+ * interface over a black picture. 07's own checks tell the surface to take its picture from the mirror instead
+ * (`__GLASS.astra.remount(canvas)`, ui/astra-ui/checks/game.mjs); this does the same. Runs in the page; does nothing
+ * where there is no Astra surface (?ui=port, a build without 07) or no mirror.
+ */
+export async function mirrorToAstra() {
+  const m = document.querySelector('#fly-mirror'), g = window.__GLASS;
+  if (!m || !g || !g.astra || typeof g.astra.remount !== 'function') return false;
+  if (window.__FLY_MIRROR && window.__FLY_MIRROR.toAstra) return true;
+  await g.astra.remount(m);
+  if (window.__FLY_MIRROR) window.__FLY_MIRROR.toAstra = true;
+  return true;
+}
+
+/**
  * A policy that installs the mirror in the page before its first step, when FLY_MIRROR is set in the
  * environment (the box). The harness sends a policy to the page as its source text, so the wrapped
  * policy's source is an expression that installs the mirror and gives back the policy itself.
@@ -113,7 +130,7 @@ export function removeMirror() { if (window.__FLY_MIRROR) window.__FLY_MIRROR.st
 export function withMirror(policy, { fps = Number(process.env.FLY_MIRROR_FPS ?? 30) } = {}) {
   // only a captured run needs the picture; an uncaptured one keeps its frame time to itself
   if (!process.env.FLY_MIRROR || !process.argv.includes('--capture')) return policy;
-  const src = `(() => { (${installMirror.toString()})({ fps: ${fps} }).catch((e) => console.warn('fly-mirror: ' + e.message)); return (${policy.toString()}); })()`;
+  const src = `(() => { (${installMirror.toString()})({ fps: ${fps} }).then(() => new Promise((r) => setTimeout(r, 1500))).then(() => (${mirrorToAstra.toString()})()).catch((e) => console.warn('fly-mirror: ' + e.message)); return (${policy.toString()}); })()`;
   const wrapped = function (...args) { return policy(...args); };
   wrapped.toString = () => src;
   return wrapped;

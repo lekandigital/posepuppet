@@ -10,7 +10,7 @@
 //        node tools/playtest/policies/fly-look.mjs .local/look-wet http://127.0.0.1:5304 flyWetHull   (the M.33 without her dry hull)
 import { mkdirSync } from 'node:fs';
 import { launch } from '../lib/browser.mjs';
-import { installMirror, mirrorFresh } from './fly-mirror.mjs';
+import { installMirror, mirrorFresh, mirrorToAstra } from './fly-mirror.mjs';
 const out = process.argv[2] ?? '.local/look';
 const base = process.argv[3] ?? 'http://127.0.0.1:5304';
 const flags = process.argv[4] ?? '';
@@ -34,7 +34,13 @@ try {
   await page.evaluate(() => { const s = document.querySelector('.tw-start'); if (s) s.click(); });
   await page.waitForTimeout(1500);
   // where the browser presents nothing (the box), paint the engine's finished frame over the canvas: see fly-mirror.mjs
-  if (process.env.FLY_MIRROR) console.log('mirror:', JSON.stringify(await page.evaluate(installMirror, { fps: 30 })));
+  if (process.env.FLY_MIRROR) {
+    console.log('mirror:', JSON.stringify(await page.evaluate(installMirror, { fps: 30 })));
+    // (under Astra's interface the bay's picture is drawn by Astra's own surface: it is told to take it from the mirror)
+    await page.waitForTimeout(1200);
+    console.log('mirror shown to the Astra surface:', await page.evaluate(mirrorToAstra).catch((e) => String(e)));
+    await page.waitForTimeout(1200);
+  }
   // the free camera at `from`, looking at `to` (the free camera's yaw 0 looks toward −z, and turns toward −x as it grows)
   const look = (from, to) => page.evaluate(([f, t]) => {
     const a = window.__app, dx = t[0] - f[0], dy = t[1] - f[1], dz = t[2] - f[2];

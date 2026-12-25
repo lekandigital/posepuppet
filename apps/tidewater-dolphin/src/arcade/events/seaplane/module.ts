@@ -112,7 +112,9 @@ const touchCard: Card = {
   update(dt) { if (H.event) H.event.t += dt; },
   number() { return H.event?.number ?? 0; },
   done() { return !!H.event?.done; },
-  cue() { const e = H.event; return !e || !e.touched ? 'Close the throttle so that she touches the water by the buoy' : e.flewOn ? 'Away again' : 'Arms out: full power, and fly on'; },
+  // (the first line told her to close the throttle: until 2026-12-25 that was the only way a body could touch the water.
+  // Now a lean forward lets her down onto it at any speed, and either way is a touch)
+  cue() { const e = H.event, c = plane(); return !e || !e.touched ? 'Touch the water by the buoy: lean forward to come down, or close the throttle' : e.flewOn ? 'Away again' : c && c.s.mode === 'air' ? 'Fly on' : 'Arms out: full power, and fly on'; },
   format: (n) => `${Math.round(n)} m`,
   // a touch within 60 m of the buoy, and flown on: spring tide; within 150 m: high water; touched and flown on anywhere: low water
   end() { const e = H.event, n = e?.number ?? null; return finish('touch-and-go', n ?? 0, 'm', touchMark(n, !!e?.flewOn)); },
@@ -228,6 +230,24 @@ export default defineModule({
       if (!e || !c || d.craft !== c.id || e.kind !== 'touch' || !e.touched) return;
       e.flewOn = true; e.done = true;
       k.bus.emit('fly:touch', { craft: c.id, kmh: Math.round(c.s.airspeed * 3.6), clean: true, count: fly.data.touches });
+    });
+    // (2026-12-25) A touch at speed is a touch. Since a body and the old keys can be let down onto open water without
+    // closing the throttle (the flight layer's skim), her hull on the sea by the buoy while she is still flying counts as
+    // the alighting did, and flying on dry of it for a third of a second as the take-off did. Until then the only touch
+    // the card knew was 04's alighting, so a player who did what the card's name says (touched, and went) scored nothing
+    k.bus.on('flight:skim', (d) => {
+      const e = H.event, c = plane();
+      if (!e || !c || d.craft !== c.id || e.kind !== 'touch') return;
+      if (d.on && !e.touched) {
+        e.touched = true;
+        e.number = Math.hypot(c.s.x - TOUCH_AT.x, c.s.z - TOUCH_AT.z);
+        fly.data.touches++; fly.save();
+        k.bus.emit('event:tick', { event: e.id, number: e.number, unit: 'm' });
+        k.hud.toast.show({ text: `Touched ${Math.round(e.number)} m from the buoy at ${d.kmh} km/h. Fly on`, ms: 3200 });
+      } else if (!d.on && e.touched && !e.flewOn && c.s.mode === 'air' && c.wreck <= 0) {
+        e.flewOn = true; e.done = true;
+        k.bus.emit('fly:touch', { craft: c.id, kmh: d.kmh, clean: true, count: fly.data.touches });
+      }
     });
     k.bus.on('craft:mishap', () => { if (H.event && H.event.kind !== 'lap') H.event.done = true; });
     k.bus.on('craft:leave', () => { H.run.reset(); H.against = null; H.last = null; H.ghostNow = null; });
