@@ -20,7 +20,15 @@ export default {
     if (!me || !me.choose) return { tag: 'no such animal', done: true };
     if (mem.stage === 'swim') {
       if (A.near && mem.offers[mem.offers.length - 1] !== A.near) mem.offers.push(A.near);
-      if (A.near === goal.animal) { mem.stage = 'board'; mem.t1 = t; mem.log.swimS = +(t - mem.t0).toFixed(1); return { tag: 'offered it' }; }
+      if (A.near === goal.animal) {
+        mem.stage = 'board'; mem.t1 = t; mem.log.swimS = +(t - mem.t0).toFixed(1);
+        // (F027, 2026-12-25: what won, where the swimmer was, and how far that is from the animal's spot and from every
+        // craft's berth: the nearest other craft, and its own reach for a swimmer, are what could have won instead)
+        const r1 = (v) => Math.round(v * 10) / 10, B = A.berths || {};
+        const others = Object.keys(B).filter((id) => id !== goal.animal && B[id] && Number.isFinite(B[id].x)).map((id) => ({ id, m: r1(Math.hypot(B[id].x - s.x, B[id].z - s.z)) })).sort((a, b) => a.m - b.m);
+        mem.log.won = { id: A.near, at: { x: r1(s.x), z: r1(s.z) }, spot: { x: r1(me.choose.x), z: r1(me.choose.z) }, fromItsSpotM: r1(Math.hypot(me.choose.x - s.x, me.choose.z - s.z)), reachM: 5.5, speed: r1(s.speed), nearestOthers: others.slice(0, 3) };
+        return { tag: 'offered it' };
+      }
       if (t - mem.t0 > 100) return { tag: 'never offered', done: true };
       let e = Math.atan2(me.choose.x - s.x, me.choose.z - s.z) - s.yaw; e = Math.atan2(Math.sin(e), Math.cos(e));
       const d = Math.hypot(me.choose.x - s.x, me.choose.z - s.z), depth = -s.y, wantPitch = clamp((1.2 - depth) * 0.25, -0.35, 0.35);
@@ -36,6 +44,6 @@ export default {
   score({ mem }) {
     const L = mem.log || {};
     const ok = L.became === L.want && L.bird && L.bird.species === L.want;
-    return { ...L, offers: (mem.offers || []).join(' > '), verdict: ok ? `PASS: offered the ${L.want} at its spot off the float's west end after ${L.swimS} s of swimming, and became it by raising both arms (${L.heldS} s); it is ${L.bird.mode} on its ${L.bird.on}` : `FAIL: wanted the ${L.want}, became ${L.became || 'nothing'} (offered: ${(mem.offers || []).join(' > ') || 'nothing'})` };
+    return { ...L, offers: (mem.offers || []).join(' > '), verdict: ok ? `PASS: offered the ${L.want} at its spot off the float's west end after ${L.swimS} s of swimming${L.won ? ` (${L.won.fromItsSpotM} m from the spot, of a reach of ${L.won.reachM}; the nearest other craft, the ${L.won.nearestOthers[0] ? L.won.nearestOthers[0].id + ', ' + L.won.nearestOthers[0].m + ' m off' : 'none'})` : ''}, and became it by raising both arms (${L.heldS} s); it is ${L.bird.mode} on its ${L.bird.on}` : `FAIL: wanted the ${L.want}, became ${L.became || 'nothing'} (offered: ${(mem.offers || []).join(' > ') || 'nothing'})` };
   },
 };
