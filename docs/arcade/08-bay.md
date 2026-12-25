@@ -66,8 +66,11 @@ same date twice identical), the lighthouse lamp and the harbour lanterns in the 
 on her weekend and offshore on every other day tried, the butterfly's perches and shelter following the lighthouse
 flowers when they are switched off and on (both worlds).
 
-**The waterline (W03), a stationary lens held at the sea's own height while the sea crosses it, both worlds:** dry,
-split and submerged pictures with one clean waterline and the two halves each in its own light.
+**The waterline (W03).** A stationary lens held at the sea's own height while the sea crosses it, both worlds: dry,
+split and submerged pictures with one clean waterline and the two halves each in its own light. The game's own
+chase camera at a leap, filmed in the default game: it leaves the water with the dolphin and comes back in after
+it (submerged, split, dry; dry, split, submerged), the dolphin in every frame, one horizon. While swimming along
+the surface the camera stays just under it: the default game crosses the waterline at a leap, not under a swell.
 
 **Reproduced, with its causes separated, and not 08's to mend (K046):** leaves within half a metre of the monarch's
 lens smear when it is parked in the breeze (the leaves sway and the engine's temporal filter cannot follow them;
@@ -81,10 +84,11 @@ kick and a drift (the interface moves that key into its frame and the swim contr
 verb, as 01 showed).
 
 **For First Light:** take this branch's tip with 19's `b23628e2`. On candidate A + `b23628e2` + this branch at
-`6b39c986`, on the box (`trials/08-bay-trial-A19tip-20261225`): types clean, the bay's tests 162 of 162 in Moanara and
-163 of 163 on the original island; no merge conflict. The whole arcade suite on A + `b23628e2` + this branch as of
-`c9a13722` (one line of a place's words earlier): 3,962 of 3,962 in Moanara and 3,998 of 3,998 on the original
-island (Mac, 2026-12-25 12:20). `25bd566c` alone does not compile (`369a967f` mends it). The local handoff is
+`6b39c986`, on the box (`trials/08-bay-trial-A19tip-20261225`): types clean; the bay's tests 162 of 162 in Moanara and
+163 of 163 on the original island; `tools/arcade/check.sh` 13 of 13, with the whole arcade suite 3,948 of 3,948 in
+Moanara; the whole arcade suite on the original island 3,984 of 3,984; no merge conflict. (On the Mac in the
+morning, one line of a place's words earlier: 3,962 and 3,998. The box has 15 checks fewer, which need the private
+tapes kept on the Mac, and one more, the new one.) `25bd566c` alone does not compile (`369a967f` mends it). The local handoff is
 `~/Downloads/Context Dumps/2026-12-25/Tidewater 08 The Bay - stage B of the 24 December pack (2026-12-25)/HANDOFF-10.md`.
 
 ## Run it
