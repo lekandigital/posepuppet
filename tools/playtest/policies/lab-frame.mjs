@@ -40,8 +40,9 @@
 //              Astra's own list of what it could not find, the state blocks, the registries, and the module files the
 //              page was given. A required provider that is missing is a FAILURE, never a note
 //   expire     a session left to run out: a Dip launched and swum by the keyboard (a kick every second or so) with
-//              nobody pressing Finish; the game must end the outing itself, show its results, and after Done a new
-//              outing must launch from zero
+//              nobody pressing Finish. Judged: the countdown the player is shown must not stand at zero while the
+//              outing goes on (whether an outing ends by itself or waits is Lekan's rule, not the lab's); where the
+//              game ends it, its results are its own, and after Done a new outing launches from zero
 //   interrupt  a session interrupted: the window loses the focus for three seconds with a key held (another tab is
 //              brought to the front); then the tab is closed in the middle of the outing and the game opened again in
 //              the same profile: Today, no outing under way, the save readable, and a new outing launches and takes a key
@@ -707,7 +708,12 @@ async function partExpire(context) {
   }
   await still(page, ended === null ? 'not-ended' : 'ended-by-itself');
   const waited = ((Date.now() - t0) / 1000).toFixed(0);
-  const name = 'the game ends the outing itself when its time has run';
+  // WHAT IS JUDGED, AND WHAT IS NOT (2026-12-25). Whether an outing should end by itself when its planned time has run,
+  // or wait for the player ("leave it and it waits", the original design), is Lekan's rule to choose: 02 changed it on
+  // its branch on 2026-12-25 and asked him. The lab does not choose it. What a player must not be shown is a countdown
+  // standing at zero while the outing goes on with nothing said: that is judged, and either rule can satisfy it (the
+  // outing ends; or the countdown stops short of zero, in which case this part says it could not be judged).
+  const name = 'the countdown and the outing agree when the planned time has run';
   if (ended !== null) judge(name, true, `the ending came ${ended.toFixed(0)} s after the launch with nobody pressing Finish (Astra's clock reached zero at ${zeroAt === null ? 'no look' : `${zeroAt.toFixed(0)} s`}); card "${last.card}", page "${last.astra.page}", ${last.kicks - L.s.kicks} kicks swum; the ended outing: ${JSON.stringify(last.astra.completed).slice(0, 140)}${odd ? ` · ${odd}` : ''}`);
   else if (zeroAt !== null) judge(name, false, `the countdown the player is shown reached zero ${zeroAt.toFixed(0)} s after the launch, and ${(Number(waited) - zeroAt).toFixed(0)} s later the outing was still under way with nothing said (a keyboard player who kicks and does not follow the current) (page "${last.astra.page}", card "${last.card}", the current ${JSON.stringify(last.current)})${odd ? ` · ${odd}` : ''}`);
   else cannot(name, `in ${waited} s neither the ending came nor did Astra's clock reach zero (remaining ${last.remaining}, the current ${JSON.stringify(last.current)}): a keyboard player who only kicks may not be what the director's plan runs out on; that is 02's to say${odd ? ` · ${odd}` : ''}`);
