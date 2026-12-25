@@ -294,6 +294,7 @@ export default defineModule({
           for (let i = 0, n = Math.round((course.line.b.z - course.line.a.z) / 400); i <= n; i++) k.markers.set({ id: `fly:line:${i}`, kind: 'pylon', x: course.line.a.x, y: 0, z: course.line.a.z + i * 400, scale: LINE_SCALE });
         }
         const s = c.s, st = H.run.state;
+        let lineOverMark = false;
         // (18-flight: a skim wets her floats without bringing her out of the air, and the course's rule is about the floats)
         if (!f.paused) for (const e of H.run.update(f.dt, s, s.mode === 'air' && !c.core.touching, c.wreck <= 0)) onLapEvent(e, c);
         c.core.racing = st.running;
@@ -329,15 +330,21 @@ export default defineModule({
           // pointed out only when it is ahead of her (within 70° of her heading): the alighting mark is the one a
           // player turning for home needs, and the default interface draws every mark behind the player in one place
           const ahead = dl > 1 && (Math.sin(s.chi) * (course.line.a.x - s.x) + Math.cos(s.chi) * (zl - s.z)) / dl > 0.34;   // her heading is (sin chi, cos chi)
-          if (s.mode === 'air' && (H.event?.kind === 'lap' || (dl < 3000 && ahead))) k.markers.set({ id: 'fly:next', kind: 'label', x: course.line.a.x, y: 6, z: zl, label: `the line: cross it flying east · ${km(dl)}`, clamp: true });
+          const lineUp = s.mode === 'air' && (H.event?.kind === 'lap' || (dl < 3000 && ahead));
+          if (lineUp) k.markers.set({ id: 'fly:next', kind: 'label', x: course.line.a.x, y: 6, z: zl, label: `the line: cross it flying east · ${km(dl)}`, clamp: true });
           else k.markers.clear('fly:next');
+          // (the two labels are drawn where their marks are: when the line and the alighting mark lie within twenty degrees
+          // of each other from where she is, one was drawn on top of the other (a still of 2026-12-25, coming at the bay
+          // from the east). The alighting mark stands aside then: it is the line she is flying at)
+          const bl = Math.atan2(course.line.a.x - s.x, zl - s.z), bm = Math.atan2(ALIGHT_AT.x - s.x, ALIGHT_AT.z - s.z);
+          lineOverMark = lineUp && Math.abs(Math.atan2(Math.sin(bl - bm), Math.cos(bl - bm))) < 0.35;
         }
         // ---- the two gentler events
         const e = H.event;
         if (e && s.mode === 'air') e.flew = true;
         // (02's director runs a card's clock through update(); a card begun by the development flag has only this)
         if (e && H.devEvent) e.t += f.dt;
-        c.core.yieldMark = !!e && ((e.kind === 'touch' && !e.touched) || (e.kind === 'lap' && s.mode === 'air'));
+        c.core.yieldMark = lineOverMark || (!!e && ((e.kind === 'touch' && !e.touched) || (e.kind === 'lap' && s.mode === 'air')));
         if (e && e.kind === 'touch') {
           k.markers.set({ id: 'fly:touch', kind: 'buoy', x: TOUCH_AT.x, y: 0, z: TOUCH_AT.z });
           if (!e.touched) k.markers.set({ id: 'fly:next', kind: 'label', x: TOUCH_AT.x, y: 3, z: TOUCH_AT.z, label: `touch here · ${km(Math.hypot(TOUCH_AT.x - s.x, TOUCH_AT.z - s.z))}`, clamp: true });
