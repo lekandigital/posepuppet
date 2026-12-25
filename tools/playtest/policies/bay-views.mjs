@@ -24,6 +24,10 @@
 //   visits     (always first) the temple, the wreck and the kelp wall from the first frame the camera is there, after
 //              it has been away, and walked up to in steps: fish and animals inside stone are counted
 //              against the solid volumes (a build with 19), levels of detail are read from the scenery
+//   figure     the wreck garden's marble soldier, skiff and drums, close to
+//   buoys      a mooring buoy and the far buoy, close to
+//   lens       the lens held at the sea's own height at two spots while the sea crosses it (thirty pictures a
+//              twentieth of a second apart, with the water's height at the lens for each)
 //   leaves     a plant by the lighthouse at the monarch's distances: still and carried at its cruising
 //              speed, with the lens at 12 mm and at 100 mm, with the shutter open and shut
 //
@@ -408,6 +412,54 @@ async function runPass(ps) {
     const south = about.world === 'moanara' ? await findShore(300, -700, 0, -1, 1500) : await findShore(-420, 60, 1, 0, 600);
     await coast(about.world === 'moanara' ? 'iti-south' : 'island-west', south, about.world === 'moanara' ? 0 : 1, about.world === 'moanara' ? -1 : 0, about.world === 'moanara' ? 'Moanara Iti from the channel (its south side)' : 'the west side of the island');
     save();
+  }
+
+  // ================================================================ figure: the wreck garden's things, close to
+  if (has('figure') && S.garden) {
+    const st = S.garden.statue || S.garden, gx = S.garden.x, gz = S.garden.z;
+    const g = await bedAt(st.x, st.z);
+    await still('figure', 'figure-from-the-side-5m', [st.x + 4, g + 1.6, st.z + 3], [st.x, g + 0.5, st.z], { note: `the marble soldier from 5 m, 1.6 m over the bed (${r2(-g)} m of water)` });
+    await still('figure', 'figure-from-above-4m', [st.x + 0.6, g + 4.2, st.z + 0.6], [st.x, g + 0.3, st.z], { note: 'from 4 m over it, looking down' });
+    await still('figure', 'figure-and-skiff-from-9m', [(st.x + gx) / 2 + 6, g + 2.4, (st.z + gz) / 2 + 7], [(st.x + gx) / 2, g + 0.4, (st.z + gz) / 2], { note: 'the figure, the skiff and the drums of a column from 9 m' });
+    await still('figure', 'garden-from-the-surface-over-it', [st.x - 2, -0.9, st.z + 2], [st.x, g + 0.3, st.z], { note: 'from just under the surface straight over it (what a swimmer passing over sees)' });
+    save();
+  }
+
+  // ================================================================ buoys: the mooring field and the far buoy, close to
+  if (has('buoys')) {
+    const mo = S.moorings;
+    if (mo && mo.buoys && mo.buoys.length) {
+      const b = mo.buoys[0];
+      await still('buoys', 'mooring-buoy-from-6m', [b.x + 4.5, 1.3, b.z + 4], [b.x, 0.8, b.z], { note: 'one mooring buoy from 6 m, an eye 1.3 m over the water' });
+      await still('buoys', 'mooring-field-from-22m', [mo.x + 14, 1.8, mo.z + 17], [mo.x, 0.6, mo.z], { note: 'the five from 22 m to seaward' });
+      await still('buoys', 'mooring-field-from-the-pier-head', [dock.x - 4, 2.6, dock.z + 2], [mo.x, 0.6, mo.z], { note: 'from the pier head' });
+    }
+    if (S.buoy) await still('buoys', 'far-buoy-from-12m', [S.buoy.x - 8, 2, S.buoy.z + 9], [S.buoy.x, 2.4, S.buoy.z], { note: 'the far buoy from 12 m' });
+    save();
+  }
+
+  // ================================================================ lens: held where the sea really is, while it crosses the lens
+  if (has('lens')) {
+    const spots = [];
+    const leg = M.route ? (M.route.legs || []).find((l) => /clear shallows/.test(l.name)) : null;
+    spots.push(['shallows', leg ? leg.x : 20, leg ? leg.z : 62, null]);
+    if (S.stack) spots.push(['off-the-stack', S.stack.x - 22, S.stack.z + 10, [S.stack.x, 3, S.stack.z]]);
+    for (const [name, x, z, at] of spots) {
+      // the water's height at the lens over a second and a half (the engine's own figure for the camera), then the lens held at its middle
+      const sea = await page.evaluate(async ([x, z]) => {
+        const V = window.__BAYV, a = window.__app; V.pose([x, 0.3, z], [x + 14, -0.9, z + 5]);
+        const hs = []; for (let i = 0; i < 90; i++) { await V.step(1); hs.push(typeof a.cameraWaterHeight === 'number' ? a.cameraWaterHeight : 0); }
+        const lo = Math.min(...hs), hi = Math.max(...hs); return { lo, hi, mid: (lo + hi) / 2, has: typeof a.cameraWaterHeight === 'number' };
+      }, [x, z]);
+      record.counts[`lens-${name}`] = { sea, stills: [] };
+      const look = at || [x + 14, sea.mid - 1.0, z + 5];
+      for (let k = 1; k <= 30; k++) {
+        await still('lens', `${name}-${String(k).padStart(2, '0')}`, [x, sea.mid, z], at ? look : [look[0], sea.mid - 1.0, look[2]], { settle: k === 1 ? 12 : 3, note: `the lens held at ${r2(sea.mid)} m (the sea at it ran from ${r2(sea.lo)} to ${r2(sea.hi)} m); a twentieth of a second between pictures` });
+        const wh = await page.evaluate(() => { const a = window.__app; return typeof a.cameraWaterHeight === 'number' ? a.cameraWaterHeight : null; });
+        record.counts[`lens-${name}`].stills.push({ k, seaAtLensM: wh === null ? null : r2(wh), lensUnderM: wh === null ? null : r2(wh - sea.mid) });
+      }
+      save();
+    }
   }
 
   // ================================================================ leaves: the monarch's distances

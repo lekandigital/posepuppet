@@ -15,6 +15,8 @@
 //   and the negatives, where stone must hold:
 //   pier       straight at a pier of the drowned bridge, held          crown    the climb held under its middle arch
 //   capstone   the climb held under the roof stone                     post     at one of its columns, on the slant
+//   waterline  for a film of the lens at the waterline: along the surface over the bright shallows, down to five
+//              metres in the stack's water, a climb at the burst and a leap, and the water again (W03)
 //   stack      straight at the sea stack at the surface, held; then let go and watched for five seconds (a
 //              leap out of the press comes after the keys are up: 2026-12-25, the test's clock hid one)
 //
@@ -31,7 +33,7 @@
 
 const R = { leanX: 40, leanY: 40, crouch: 2, tall: 2, armsOut: 2.5, armsUp: 2.5, handsFwd: 2.5, yaw: 90, stepX: 0.8 };
 /** where each route begins, by the bay layer's own names (?bayStart) */
-export const STARTS = { route: 'lighthouse', reverse: 'lighthouse', bottom: 'lighthouse', fast: 'lighthouse', pier: 'bridge', crown: 'bridge', capstone: 'colonnade', post: 'colonnade', stack: 'stack' };
+export const STARTS = { route: 'lighthouse', reverse: 'lighthouse', bottom: 'lighthouse', fast: 'lighthouse', pier: 'bridge', crown: 'bridge', capstone: 'colonnade', post: 'colonnade', stack: 'stack', waterline: 'lighthouse' };
 export const BODIES = {
   keys: { input: 'keys', performer: { seed: 1, rates: R } },
   lean: { input: 'lean', performer: { seed: 1, rates: R }, kick: { hz: 1.2, amp: 0.25 }, squat: 0.6, lean: 9 },
@@ -116,6 +118,19 @@ const SWIMMER = function (s, t, mem, P, G) {
       routes.fast = [start, ...Rt.legs.map((w) => leg(w, w.thread || w.within < 4 ? { slow: false } : { fast: true }))];
     }
     const B = S.bridge, Rf = S.roof, St = S.stack;
+    if (Rt && St) {
+      // the lens at the waterline, for a film: the chase camera rides just under the surface behind a dolphin half a
+      // metre down, the sea crossing it; then a dive, a climb at the burst, a leap, and the water again
+      const sh = Rt.legs.find((w) => /clear shallows/.test(w.name)) || Rt.start;
+      const px = St.x - 15, pz = St.z + 6; // the stack's own place: open water at its foot, clear of the rock
+      routes.waterline = [
+        { tag: 'along the surface over the bright shallows', x: sh.x, z: sh.z, y: -0.5, r: 5, slow: true },
+        { tag: 'on along the surface toward the stack', x: (sh.x + px) / 2, z: (sh.z + pz) / 2, y: -0.5, r: 5 },
+        { tag: 'down to five metres', x: px - 22, z: pz + 10, y: -5.5, r: 6 },
+        { tag: 'the climb at the burst, and the leap', hold: 3.2, climb: true, fast: true },
+        { tag: 'the water again, and watched', watch: 6 },
+      ];
+    }
     if (B) {
       // the bridge lies across the way under it: its piers stand either side of the middle arch, half the arch's width (and a little) along its own length
       const fx = Math.sin(B.psi), fz = Math.cos(B.psi), lx = fz, lz = -fx;
@@ -231,7 +246,7 @@ const SWIMMER = function (s, t, mem, P, G) {
   if (leg.hold !== undefined) {
     if (el > leg.hold) { next('held'); return { tag: leg.tag }; }
     brake = !leg.climb; swim = 0;
-    if (leg.climb) { pitchWant = -1.2; swim = 1; } else pitchWant = 0;
+    if (leg.climb) { pitchWant = -1.2; swim = 1; if (leg.fast) mem.pace = 99; } else pitchWant = 0;
   } else {
     const dx = leg.x - s.x, dz = leg.z - s.z, dist = Math.hypot(dx, dz);
     turn = wrap(Math.atan2(dx, dz) - s.yaw);
@@ -354,6 +369,11 @@ export function verdict(mem, route, body) {
     if (top === undefined) fail.push('it never got under it');
     else if (top > under + 0.05) fail.push(`inside its plan it was ${top.toFixed(1)} m over the floor: through or over the stone (underside ${under.toFixed(1)} m)`);
     return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: the climb held under the ${route === 'crown' ? 'bridge\'s middle arch' : 'roof stone'}: never higher than ${top.toFixed(1)} m over the floor inside its plan (underside ${under.toFixed(1)} m), never inside stone (${Number(stone).toFixed(2)} m)`;
+  }
+  if (route === 'waterline') {
+    if (blocked) fail.push(`${blocked} leg(s) given up: ${mem.blocked.map((b) => b.leg).join(', ')}`);
+    if (!((mem.leapt ?? 0) >= 1)) fail.push('it never left the water (no leap to film)');
+    return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: along the surface, down to ${mem.maxDepth.toFixed(1)} m, ${mem.leapt} leap(s), and the water again, in ${legsS} s; least water to stone ${Number(stone).toFixed(2)} m`;
   }
   if (route === 'places') {
     const want = (M.places || []).filter((p) => !p.moves && p.x !== null && p.id !== 'village' && p.id !== 'lighthouse').map((p) => p.id);
