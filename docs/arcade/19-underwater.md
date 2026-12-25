@@ -2182,10 +2182,21 @@ same: `REQUESTS.md` 11:52, `DECISIONS.md` 11:36). No picture is cited from them.
 the harness's frame mirror in a captured run, as 08's, 04's and 02's do.
 
 <!-- QUEUE4 12 -->
-**Queue 4** (`d19c-…`; the trial on the box; one at a time, thirty seconds between two): the three body tours, the
-Expert corner, the cold race at the roof stone on the original island (filmed), the roof on the original island
-(filmed), the tour there with the view dragged. **Not in when this was written**; the run folder's `REPORT.md` and
-`STATUS/19-underwater.md` carry their results.
+**Queue 4** (`d19c-…`; the box trial `19-underwater-trial-A-0385ac35-20261225`; one at a time, thirty seconds between
+two; the served bytes are the same as queue 3's, `1c0b2d6f9ac42e11`). The diver's arms are up for 0.7 s in the sea
+trial's last step:
+
+| Play | World, hand | Result |
+|---|---|---|
+| `d19c-L-tour-lean-02` | original island, **a standing body** (leans to dive, climb and turn; kicks to swim) | **PASS**: the standing start, the sea trial, then the whole tour in 72 s, to 20.0 m (the basin floor is 19.9 m), a level pass and a pause on the floor, under the roof, round the temple, past the wall, up; no leg given up; 0.05 m to stone, 0.10 m under the body; 30 touches, no step refused; one leap (the trial's own); the eye itself 0.45 m in 2,671 frames; **not paused** (the body's play taken for 98 % of the run; it was 10 % in `-01`) |
+| `d19c-M-tour-point-chair-02` | Moanara, **a body seated in a chair** (folds to dive, one arm held out to dive deeper) | **PASS**: the tour in 80 s, to 23.7 m (the floor is 23.9 m), under the roof, no leg given up; 0.05 m, 0.10 m; 38 touches, no step refused; the eye 0.45 m in 2,759 frames; not paused |
+<!-- QUEUE4 ROWS -->
+
+So the three "FAIL"s of queue 3 were the pause and nothing else: the same routes, the same served game, the arms
+down sooner, and the tours are swum. Still to play when this was written: the Moanara Expert corner, the waist-up
+body's tour, the cold race at the roof stone on the original island (filmed), then queue 5 (the profile pictures; the
+roof and the dragged tour on the original island) and queue 6 (the wall at the burst; the slow-page cold race). The
+run folder's `REPORT.md` and `STATUS/19-underwater.md` carry what came in later.
 <!-- /QUEUE4 12 -->
 
 **08's re-test of `b23628e2` in the page** (08's plays, not mine: `REQUESTS.md` 2026-12-25 12:09; a trial of candidate A
