@@ -510,7 +510,7 @@ of the game, none: every run was of a committed, clean trial tree, and the box's
 byte for byte against it. Of the check script, this: between the third and fourth batches
 `cur-frame.mjs` was changed and used from the worktree before it was committed (each run's log
 names the fingerprint of the harness copy it used); all of it is in `f7ce482c` and `82bd4356`, and
-every run from `cur-c2bbca98-pod-pictures-legacy-02` on used the committed script. *Route:* as said at the top of the last section.
+every run from `cur-73bea632-welcome-legacy-01` on used the script as committed (`b1d5c99f`). *Route:* as said at the top of the last section.
 *Kinds of evidence:* **source** (read in the code at `64e189a6` and candidate A), **Node** (a rule
 tested without a browser), **lab** (09's harness), **page** (this branch's `cur-frame.mjs`),
 **body layer** (synthetic poses through the real input chain). All of it is synthetic. **Real
@@ -647,12 +647,27 @@ player: none. Nothing was played by a person**, so no line below says that anyth
   release let go of a companion an event of the current had since taken. Now an event has first
   call and the bay is refused (`station()` answers false) while one holds them. **Do not apply
   `02-pod.patch` in a build that has this branch.**
-- **After (Node):** `pod.ts` 23, among them: the bay never takes a companion from a running pod
+- **After (Node):** `pod.ts` 31, among them: the bay never takes a companion from a running pod
   event, and gets them back when it ends.
 - **After (page, both worlds, a real tier):** the second tier was earned by the keyboard through
   01's verb (11 s of kicks; nothing emitted by hand), exactly two companions were called alongside
   at once (`world:appearance pod` once), and when the surge fell they were let go and swam away
   over about five seconds (`pod-leaves` once). `pod` 7 of 7 on the original island and on Moanara.
+- **Two faults of 02's own found by looking and measuring, both fixed:**
+  1. *They crossed as they left* (`f7ce482c`). The first daylight picture of them leaving showed
+     the two turned toward each other, across the player's bow: the side a released companion
+     turned to went by its number, and 08's bay stations them the other way about. It now turns
+     away from the middle of the pod. Played after: each 4.7 m out on its own side when let go and
+     24.5 m out 2.5 s later, neither ever across the player's line; the picture shows them turned
+     outward.
+  2. *One never came* (`85cda084`). In one run of four the tier was earned a few seconds after
+     leaving the float, and the second companion was 21 m astern when they were let go and did not
+     move at all as it "left". A companion was first put in the picture twelve metres astern of
+     its station without asking whether it may swim there, and a body in forbidden water can only
+     turn on the spot. It is now put in allowed water, and one that finds itself in forbidden
+     water is never held there. The page runs after this fix are in the last runs, below.
+  The first passing page runs (7 of 7, twice) did not see either: they counted who held the
+  companions and when, not where they were. The check now measures where.
 - **Skipped:** a tier earned *during* a pod-run event in a page (Node only).
 - **Next dependency:** none for 02. 08 may drop its patch.
 
@@ -704,8 +719,8 @@ player: none. Nothing was played by a person**, so no line below says that anyth
   Finish. Each shows what was done (elapsed, planned, kicks, leaps), the log's entry with Read, the
   two optional questions unanswered, the next line ("Next time, circle the float."), and the week
   beside it. The ending the game hands the interface carries all four beats each time (what was
-  done; the best moment or none; the tide; the log and its next line): judged in `plan` and
-  `reflect`.
+  done; the best moment or none; the tide; the log and its next line): judged after Finish in
+  `plan` and `reflect`, and for an outing the game ended itself in the last `clock` run.
 - **Confirmed defect 1, fixed by 07 in its working tree:** an outing that arrived home said
   "Finished early" (Astra compared the elapsed time with the round minutes). 07 now reads
   `summary.outing.by` (its answer of 2026-12-25 06:10).
@@ -726,9 +741,10 @@ player: none. Nothing was played by a person**, so no line below says that anyth
   (`ui/cards/ending.ts`: the still with its number, or the number alone). Astra's results have no
   place for it (07: Lekan's design; listed for him). So "a real best-moment still" exists in the
   game and is not seen by a player of the default game. **Lekan's decision.** Whether the still
-  itself is a good picture was not looked at in this follow-up: the endings read for it here were
-  of outings cut short after a few seconds, which have no moment (`moment: null`), and on the box
-  the game's canvas is not presented.
+  itself is a good picture was not looked at in this follow-up. An outing cut short after a few
+  seconds has no moment (`moment: null`); the Dip swum to its end in the last run had one, "High
+  water on pod run", 40 s, **and a picture was taken with it** (a JPEG of 2,875 characters). On
+  the box the game's canvas is not presented, so what that picture shows is not known.
 - **The week beside the results read 0 active minutes** in these runs, correctly: the script holds
   one key (one kick), which is not activity. It is not evidence about the week's counting, which
   is Node's (`week.ts`, `days.ts`) and 09's `returning`.
@@ -756,7 +772,7 @@ player: none. Nothing was played by a person**, so no line below says that anyth
   hour and whether it suits, whether the player arrived, the heading, the game's actual camera and
   how far each is off the place's view, and how far under the surface the camera's eye was.
 - **Found, and not 02's to change: the eye is under the water.** The chase camera follows the
-  dolphin about a metre down. Measured against the engine's own water query: 0.4 to 0.7 m under at
+  dolphin about a metre down. Measured against the engine's own water query: 0.4 to 1.3 m under at
   moving arrivals (one instant in a swell trough read 0), 0.7 to 1.1 m under at rest at each of
   the six places. The stills, two of each place in each world, show it: "as the game shows it" is
   the dolphin from behind under water (under the stack: its foot, no sky); "from above the water"
@@ -777,7 +793,7 @@ again in the default game where a run above touches it.
 
 | Item | Guarded by (Node) | Seen in the page | What changed under it |
 |---|---|---|---|
-| K015 seeded outings: warm-up, skill, events, rest, peak, a calm glide home | `director.ts` 39, `outing.ts` 99, `calendar.ts` 54 | every `clock` run: warm-up, events, rests, the glide, an ending | A craft's way out and home are now inside the plan's time, and such an event takes the place of two. The seed and the order of a plan with no craft in it are as they were |
+| K015 seeded outings: warm-up, skill, events, rest, peak, a calm glide home | `director.ts` 39, `outing.ts` 99, `calendar.ts` 54 | every `clock` run: warm-up, events, rests, the glide, an ending | A craft's way out and home are now inside the plan's time, and such an event takes the place of two. A plan with no craft in its pool is as it was: 10,800 of 10,800 plans (120 days, three lengths, three moods, two outings a day, five kinds of history) are identical segment for segment to those of the composer in candidate A, run side by side in Node. With a boat's event in the pool 1,939 of 2,160 are identical and the boat is in 87 plans where it was in 163 |
 | K018 the luminous current, gates, Luma, no forced route | `outing.ts`, `ribbon.ts` 25, `luma.ts` 60, `bay.ts` 69 | `clock` (followed, 10 m off the way at worst), `adrift` (never followed: nothing declined, both events put down without a word) | **One thing is no longer so, by the timeout rule:** a player who leaves the way is not waited for indefinitely. The WAY still waits where it was and resumes; the TIME does not. Eight earlier checks were restated to the new rule in `outing.ts` and `director.ts`, in the same commits as the rule (`f1872f0b`, `4a39ea0f`), among them the four that said a stopped player is waited for: a quarter of an hour in the warm-up and short of an open gate, ten minutes at the float and ashore ("nothing times out") |
 | K020 pod run, against the tide, escort, narrows, the monthly lighthouse course | `events.ts` 144, `whale.ts` 11 | pod run and against the tide in every Dip; the narrows and the escort in the escort runs | The escort counts a lane (K021). The others are untouched |
 | K022 progress version 2, earlier records kept through export, import and migration | `progress.ts` 109 | a version 2 save opened unchanged (`welcome`) | The document gained each day's seconds for a week (`byDay`, and for a week begun before them what it had till then) and a record's and a ghost's `course` and `body`: all optional, all read as absent in an older save, none written into one by opening it. Still version 2 |

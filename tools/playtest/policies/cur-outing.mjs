@@ -61,6 +61,15 @@ export default {
     const fade = spent ? 0.67 : 1;
     const wobble = 1 + P.jitter * Math.sin(t * 0.83) * Math.sin(t * 0.31 + 1);
     const kickAt = (hz) => ({ hz: clamp(hz * fade * wobble, 0.5, 2.4), amp: P.amp * fade });
+    // ---- the outing's own clock, looked at once a second while one runs (2026-12-25: what the countdown did through a hand-over)
+    try {
+      const dir = window.__ARCADE.director || window.__ARCADE.current, c = dir && dir.clock ? dir.clock() : null;
+      if (c && (c.state === 'running' || c.state === 'waiting') && typeof c.remainingSec === 'number' && (mem.clockAt === undefined || t - mem.clockAt >= 1)) {
+        const k = mem.clock || (mem.clock = { looks: 0, first: c.remainingSec, total: c.totalSec, rose: 0, fellMost: 0, fellAt: null, last: null, lastT: null });
+        if (k.last !== null) { const fell = (k.last - c.remainingSec) - (t - k.lastT); if (c.remainingSec > k.last + 0.6) k.rose++; if (fell > k.fellMost) { k.fellMost = +fell.toFixed(1); k.fellAt = +(t - (mem.outStart ?? t)).toFixed(0); } }
+        k.looks++; k.last = c.remainingSec; k.lastT = t; mem.clockAt = t;
+      }
+    } catch (e) { /* a build without the clock */ }
 
     // ---- (cur-freeflight) a body that asks nothing is chosen before anything else, the way a menu
     // will choose it (07 builds the chooser, which calls the fleet's board(id)): before the standing start
@@ -83,7 +92,11 @@ export default {
         const R = window.__ARCADE.state(['ending', 'outing', 'tide', 'log', 'marks', 'today', 'sealegs']);
         const E = R.ending || {}, last = (R.outing && R.outing.last) || {};
         mem.outings.push({ day: (more('clock') || {}).date || '', seconds: +(t - mem.outStart).toFixed(1), ending: E, last, tide: R.tide, log: R.log, marks: R.marks, today: R.today, sealegs: R.sealegs, hour: R.outing ? R.outing.hour : null, conditions: R.outing ? R.outing.conditions : null });
-        return { tag: 'the ending', note: `the ending is up after ${(t - mem.outStart).toFixed(0)} s: ${E.title || '?'}; ${(last.results || []).length} events finished, ${last.declined || 0} declined` };
+        // (the director's own record of it, and what its clock did: from 2026-12-25)
+        const K = mem.clock; mem.clock = undefined; mem.clockAt = undefined;
+        const own = last.plannedSec !== undefined ? `; the director's record: ended by "${last.by}", planned ${last.plannedSec} s, ran ${last.ranSec} s, ${last.clockLeft} s left on its clock, way home trimmed ${last.homeTrim ?? 0} s, put down ${JSON.stringify(last.dropped || [])}` : '';
+        const clk = K ? `; its countdown, ${K.looks} looks a second apart: began at ${K.first} of ${K.total} s, rose ${K.rose} times, last read ${K.last} s, and the most it fell beyond the time that passed between two looks was ${K.fellMost} s (${K.fellAt} s in)` : '';
+        return { tag: 'the ending', note: `the ending is up after ${(t - mem.outStart).toFixed(0)} s: ${E.title || '?'}; ${(last.results || []).length} events finished, ${last.declined || 0} declined${own}${clk}` };
       }
       // arms down for a moment (reading it), then both up
       if (t - mem.endAt < 4.5) return { tag: 'reading the ending' };
