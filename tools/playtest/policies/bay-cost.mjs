@@ -5,7 +5,9 @@
 //        [--frames=150] [--rounds=4] [--slot=measure|play]
 //        [--views=sites]   the views laid from the page's own map (the wreck, the kelp wall, the temple, the bridge, the
 //                          garden, the meadow: either world), instead of the table below (the original island's)
-//        [--parts=kelpWall,wreck,…]   the scenery categories to switch (default: 08's six)
+//        [--parts=kelpWall,wreck,…]   the scenery categories to switch (default: 08's six); with it, only those are switched
+//        [--sites=wreck,kelp,temple]  which places --views=sites looks at (it then steps 60 frames, two rounds, at the most:
+//                                     a play slot on a shared machine is not held for a quarter of an hour)
 //
 // Two builds measured one after the other on a busy machine differ by more than 08 does (the
 // machine's load moves between them). So this measures inside ONE page: the game's own loop is
@@ -60,21 +62,21 @@ try {
   // (--views=sites: where the places are in THIS world, each seen from 13 m off on the dock's side, 2.5 m over its own depth)
   let views = VIEWS;
   if (opt('views') === 'sites') {
-    views = await page.evaluate(() => {
+    views = await page.evaluate((sites) => {
       const a = window.__app, A = window.__ARCADE, M = A && A.state ? A.state(['bayMap']).bayMap : null;
       if (!M) return [];
       const P = Object.fromEntries(M.places.map((p) => [p.id, p])), dock = P.pier || { x: 64.5, z: 36.5 };
       const out = [];
-      for (const id of ['wreck', 'kelp', 'temple', 'bridge', 'garden', 'meadow']) {
+      for (const id of sites) {
         const p = P[id]; if (!p || p.x === null) continue;
         const l = Math.hypot(dock.x - p.x, dock.z - p.z) || 1, ex = p.x + (dock.x - p.x) / l * 13, ez = p.z + (dock.z - p.z) / l * 13;
         out.push([`under water, ${p.name.toLowerCase()} from 13 m`, [ex, Math.max(p.y + 2.5, a.terrainData.heightAt(ex, ez) + 1.5), ez], [p.x, p.y, p.z]]);
       }
       return out;
-    });
+    }, (opt('sites') || 'wreck,kelp,temple').split(','));
     rec.viewsFrom = 'the page\'s own map';
   }
-  const r = await page.evaluate(async ([views, parts, frames, rounds]) => {
+  const r = await page.evaluate(async ([views, parts, frames, rounds, only]) => {
     const a = window.__app, A = a.additions;
     const ctx = a.engine.canvas.getContext('webgpu');
     const device = ctx && ctx.getConfiguration ? ctx.getConfiguration().device : null;
@@ -90,7 +92,7 @@ try {
       for (const id of have) A.setCategory(id, !(cfg === 'no08scenery' || cfg === id));
       if (bayGroup) bayGroup.visible = cfg !== 'lights';
     };
-    const cfgs = ['all', ...have, ...(bayGroup ? ['lights'] : []), 'no08scenery'];
+    const cfgs = only ? ['all', ...have] : ['all', ...have, ...(bayGroup ? ['lights'] : []), 'no08scenery'];
     const outV = [];
     for (const [name, eye, look] of views) {
       const dx = look[0] - eye[0], dy = look[1] - eye[1], dz = look[2] - eye[2];
@@ -111,7 +113,7 @@ try {
       outV.push({ view: name, everythingMs: +med(samples.all).toFixed(2), spreadOfEverythingMs: [+Math.min(...samples.all).toFixed(2), +Math.max(...samples.all).toFixed(2)], costMs: Object.fromEntries(Object.entries(diffs).map(([c, v]) => [c, { median: +med(v).toFixed(2), each: v.map((x) => +x.toFixed(2)) }])) });
     }
     return { views: outV, parts: have, lights: !!bayGroup, canvas: [a.engine.canvas.width, a.engine.canvas.height], hour: a.settings.timeOfDay };
-  }, [views, PARTS, frames, rounds]);
+  }, [views, PARTS, opt('views') === 'sites' ? Math.min(frames, 60) : frames, opt('views') === 'sites' ? Math.min(rounds, 2) : rounds, !!opt('parts')]);
   Object.assign(rec, r, { errors, loadAfter: os.loadavg().map((v) => +v.toFixed(2)), ended: new Date().toISOString(), measurement: slot === 'measure' ? 'the machine alone (the harness\'s measurement lock)' : 'NOT alone: a play slot was shared' });
   for (const v of r.views) console.log(`[bay-cost] ${v.view}: everything ${v.everythingMs} ms (${v.spreadOfEverythingMs.join(' to ')}) · ` + Object.entries(v.costMs).map(([c, x]) => `${c} ${x.median >= 0 ? '+' : ''}${x.median}`).join(' · '));
 } catch (e) {
