@@ -337,7 +337,37 @@ moves only with the water under it, and a cut back; that was so on 2026-12-09 an
 the setting (0.4). Whether a cut is welcome to someone sensitive to motion is for a person.
 
 **The spin and the swell bonus, by a body** (`verb-7818205f-air-moanara-01`, `verb-air`, captured):
-*(waiting for a play slot on the box when this was written, 2026-12-25 15:32 EST; its record, when it exists, is `01-verb/.local/box/verb-7818205f-air-moanara-01/` and `COORDINATION/STATUS/01-verb.md` says what it showed)*
+the final code, candidate A + 01 `bc865e0a`; the Moanara Isles; a reference body through the real
+body-input chain; `trial=skip&assist=standard`. Synthetic. **The script's own verdict is FAIL ("a
+spun leap counted no turn"), and the fault is the script's: it read a leap's turns at the top of
+the leap, where a spin begun on the way up is not yet finished.** What the run's own record shows
+(`run.json`, and the per-frame record kept on the box in `runs/verb-7818205f-air-moanara-01/samples.json`):
+
+| Leap | Burst | Left the water at | Swell bonus | Height | Roll while in the air | Turns the game counted at the entry | Entry | In the air | View back |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | tier 3, coil 1, power 1.006 | 9.051 m/s (asked 9.051) | 0 % | 5.03 m | 0.0 rad | 0 | clean | 57 of 57 frames on the screen, the lens above the water | 0.80 s |
+| 2, **spun** (a lean of 22 degrees held from leaving the water to the top) | tier 3, power 0.994 | 8.950 (8.950) | 0 % | 4.92 m | to 8.98 rad (1.43 turns) while the lean came off, back to **-6.283: one whole turn** before the water | **1** (score 5.41 = 4.92 × 1.1) | clean | 60 of 60 | 0.77 s |
+| 3 | tier 3, power 0.987 | 9.322 (8.879) | **5.0 %** | 5.42 m | 0.0 | 0 | clean | 59 of 59 | 0.80 s |
+| 4, **spun** the other way | tier 3, power 0.966 | 8.696 (8.696) | 0 % | 4.67 m | to 8.63 rad, back to **+6.283** | **1** (score 5.13) | clean | 59 of 59 | 0.77 s |
+| 5 | tier 3, power 0.946 | 8.510 (8.510) | 0 % | 4.42 m | 0.0 | 0 | clean | 57 of 57 | 0.77 s |
+| 6 | tier 3, power 0.947 | 8.589 (8.521) | 0.79 % | 4.49 m | 0.0 | 0 | clean | 55 of 55 | 0.80 s |
+
+So, by a body in the default game: **a lean on the way up spins the dolphin once about its length
+and it goes in clean, and a leap that is not leaned does not turn at all; the swell bonus is there
+(one leap of six left the water on a rising sea and got the whole five per cent: 9.32 m/s and
+5.42 m, where the leap before it left at 8.95 m/s and reached 4.92 m; one got 0.79 %; four none); the cut to the waterline was made for all six; the dolphin
+was on the screen with the lens above the water in every airborne frame; the view was the chase
+view again 0.77 to 0.80 s after each entry.** At the top of each spun leap the roll was about 5.4
+rad, which is why `air:apex { spins }` said 0 there: that event's count is the turns finished by
+the top, and the leap's own count is made at the entry. One thing a person may see and nobody has
+judged: when the lean comes off a third of a turn past a whole one, the dolphin rolls BACK that
+third to the whole turn (the nearest), not on to the next.
+
+**Its recording shows no bay** (looked at: `contact.jpg`): Astra's dial and leap trace over black.
+`play.mjs --capture` on the box does not give Astra's surface the lab's frame mirror (04,
+`DECISIONS.md` 2026-12-25 11:31, item 10). No picture is cited from it. The script is corrected
+(`800e83b5`: the turns at the entry, the mirror given to Astra's surface, a note at the top of each
+leap) and is played again, captured, as the first of `verb-7818205f-pack-01`: *(waiting for a play slot when this was written, 2026-12-25 15:47 EST: its record, when it exists, is `01-verb/.local/box/verb-7818205f-pack-01/verb-air/`, and `COORDINATION/STATUS/01-verb.md` says what it showed)*
 
 **Held in Node, as on 2026-12-09, and passing in the trial of candidate A in both worlds:**
 `test/arcade/verb/sim.ts` (a spin that finishes its turn), `core.ts` (the swell bonus and the
