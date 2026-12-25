@@ -30,6 +30,9 @@ import { fileURLToPath } from 'node:url';
 import { score } from './_lib.mjs';
 const TRACE = existsSync(fileURLToPath(new URL('../policies/wt-trace.mjs', import.meta.url)));
 const safe = ['no-penetration', 'camera-clear', 'above-bed'];
+// every owner's state block a complete build has: 01 verb · 02 current, outing · 03 row · 04 fly · 05 bird · 06 audio ·
+// 07 ui · 08 bay · 18 flight · 19 deep, ruins · Keel's own. One that is not there is a provider that is not there.
+const NEED = 'body,session,craft,fleet,ui,verb,current,outing,flight,fly,row,bird,bay,deep,ruins,passage,breach,audio';
 const frame = (part, { flags, world, more = [] } = {}, extra = {}) => ({ id: `frame-${part}`, script: 'policies/lab-frame.mjs', says: 'real presses and keys in the frame',
   args: ({ dir, url }) => [part, dir, url, ...(flags ? [`--flags=${flags}`] : []), ...(world ? [`--expect-world=${world}`] : []), ...more], ...extra });
 const water = (which, extra = {}) => ({ id: `water-${which}`, script: 'policies/lab-water.mjs', says: '18\'s own script, read by the lab', args: ({ dir, url }) => [which, dir, url],
@@ -39,11 +42,13 @@ export default {
   asks: 'Does the integrated game open on its default interface by itself and is it used through that interface\'s own controls; is it alive by a standing body, a seated body and the keyboard; do the four glass styles really draw and the chosen one come back; do the sound controls do to the real mixer what they say; is narration that was switched off silent, and is the game silent when a recording is missing; does a session that runs out end itself, and one that is interrupted come back whole; a whole flight with a soft arrival; the water touched at speed; the dive to the ruins and back with stone holding; a flying animal chosen freely with nothing asked; and is every system the build is meant to have really in it?',
   steps: ({ flags, world, where }) => { const o = { flags, world }; return [
     // ---- the default interface, through its real frame
-    frame('providers', o), frame('today', o), frame('keys', o), frame('glass', o), frame('sound', o), frame('roster', o), frame('release', o),
+    frame('providers', { ...o, more: [`--need=${NEED}`] }), frame('today', o), frame('keys', o), frame('glass', o), frame('sound', o), frame('roster', o), frame('release', o),
     // (the browser's own pointer lock: a headless browser grants none. Off the Mac it is played in a browser with a window
     // on a virtual display; on the Mac it stays headless and says "could not be judged", until a person or --headed)
     frame('lock', { ...o, more: where === 'mac' ? [] : ['--headed'] }),
     frame('expire', o), frame('interrupt', o), frame('denied', o), frame('returning', o), frame('slow', o),
+    // ---- the same build as it would be shipped: built once, served as plain files (a missing file is a 404 there)
+    { id: 'production', script: 'production.mjs', says: 'built and served as plain files', args: ({ dir }) => [dir, 'providers,today,returning', `--need=${NEED}`, ...(flags ? [`--flags=${flags}`] : []), ...(world ? [`--expect-world=${world}`] : [])] },
     { ...frame('today', { flags: [flags, 'ui=port'].filter(Boolean).join('&'), world }), id: 'control-interface', control: { expect: 'fail', says: 'an earlier interface asked for by address (?ui=port): never the default, so never a pass' } },
     // ---- alive: a standing body, a seated body, the keyboard
     { id: 'alive', policy: 'tw-tour', persona: 'regular', seconds: 300 },

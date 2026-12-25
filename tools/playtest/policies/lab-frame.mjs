@@ -127,8 +127,12 @@ async function boot(context, { audio = false, save = false, today = true, camera
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) consoleErrors.push(m.text().slice(0, 300)); });
   page.on('response', (res) => {
     const u = res.url().replace(/^https?:\/\/[^/]+/, '').split('?')[0], s = res.status();
-    if (/^\/audio\//.test(u)) requests.audio.push(`${s} ${u}`);
-    else if (/^\/models\//.test(u)) requests.models.push(`${s} ${u}`);
+    // (a dev server answers a file that is not there with the page itself and status 200: 10 First Light's finding of
+    // 2026-12-24. So what came back is looked at, not only its status)
+    const page0 = /text\/html/.test(res.headers()['content-type'] || '') ? ' ANSWERED WITH A PAGE, not the file' : '';
+    if (page0 && /^\/(audio|models|world)\//.test(u) && requests.failed.length < 60) requests.failed.push(`${s} ${u}${page0}`);
+    if (/^\/audio\//.test(u)) requests.audio.push(`${s} ${u}${page0}`);
+    else if (/^\/models\//.test(u)) requests.models.push(`${s} ${u}${page0}`);
     else if (/^\/world\//.test(u)) requests.world.push(u);
     else if (/\/src\/arcade\/.*module\.ts$/.test(u)) requests.modules.push(`${s} ${u}`);
     if (s >= 400 && !/favicon/.test(u) && requests.failed.length < 60) requests.failed.push(`${s} ${u}`);
@@ -244,7 +248,11 @@ async function launchOuting(page) {
   const r = await until(page, (s) => s.astra.page === 'Play' && s.card === 'none', 12000);
   return { label, ...r };
 }
-const thrown = (s) => judge('nothing was thrown, in the page or in Astra\'s frame', s.astra.errors.length === 0 && pageErrors.length === 0, `Astra's frame: ${s.astra.errors.join(' | ').slice(0, 300) || 'none'}; the page: ${pageErrors.join(' | ').slice(0, 300) || 'none'}`);
+const thrown = (s) => {
+  const lost = requests.failed.filter((x) => /^\d+ \/(audio|models|world)\//.test(x) );
+  judge('every model, sound and world file the page asked for was given to it', lost.length === 0, lost.length ? `NOT given: ${lost.slice(0, 8).join(' · ')}` : `${requests.models.length} model, ${requests.audio.length} sound and ${requests.world.length} world requests, none refused and none answered with a page`);
+  return judge('nothing was thrown, in the page or in Astra\'s frame', s.astra.errors.length === 0 && pageErrors.length === 0, `Astra's frame: ${s.astra.errors.join(' | ').slice(0, 300) || 'none'}; the page: ${pageErrors.join(' | ').slice(0, 300) || 'none'}`);
+};
 /** how different two pictures are: the mean difference of their colours, 0 to 255 (computed in a blank page) */
 async function differ(context, a, b) {
   const p = await context.newPage();
@@ -650,7 +658,7 @@ async function partRoster(context) {
   await still(page, 'as-the-pteranodon');
   const pb = await bus(page, /^passage:/), ob = await bus(page, /^(outing|event):/);
   const models = requests.models.filter((m) => /ptera/i.test(m)), bad = requests.models.filter((m) => /^[45]/.test(m));
-  judge('its model is the one the page was given', models.some((m) => m.startsWith('200')) && !bad.length, `asked for: ${models.join(', ') || 'no file with its name'}${bad.length ? ` · refused: ${bad.join(', ')}` : ''}`);
+  judge('its model is the one the page was given', models.some((m) => m.startsWith('200') && !/ANSWERED WITH A PAGE/.test(m)) && !bad.length && !models.some((m) => /ANSWERED WITH A PAGE/.test(m)), `asked for: ${models.join(', ') || 'no file with its name'}${bad.length ? ` · refused: ${bad.join(', ')}` : ''}`);
   judge('no passage clock is put on a flying animal', pb.length === 0 && running === 0, `passage messages on the bus in twenty seconds: ${pb.map((e) => e.type).join(', ') || 'none'}; a passage was running at ${running} of ${looks} looks`);
   note('what the director did with a launch as an animal (reported, not judged: what a launch from Today begins is 02\'s and 07\'s to say)', `outing and event messages: ${[...new Set(ob.map((e) => e.type))].join(', ') || 'none'}; the current: ${JSON.stringify(last.current)}; lines of narration begun: ${lines}`);
   thrown(last);
