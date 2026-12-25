@@ -85,7 +85,8 @@ const S = W.setup ?? {};
   // (18's script and the lab's own keys are dispatched on the window) is asked for `.closest`. A person's key always
   // has an element for its target, so no player can cause it; the key still reaches the game.
   const scripted = errs.filter((e) => /closest is not a function/.test(String(e))).length;
-  judge('the page threw nothing during the flight', errs.length === 0, errs.length ? `${errs.length} error(s) of ${kinds.length} kind(s): ${kinds.slice(0, 3).join(' | ')}${scripted ? ` · ${scripted} of them are the interface's key handler asked about a key that came from no element (07's \`astra-ui/host.ts\`, onPageKey: only a scripted key does that, a person's cannot; the key still reached the game)` : ''}` : 'none');
+  // (the control is about one thing, that the gate fails with the layer off: what the page threw is reported there, not judged)
+  (which === 'without' ? (name, ok, text) => note(`${name} (reported: this is a control)`, text) : judge)('the page threw nothing during the flight', errs.length === 0, errs.length ? `${errs.length} error(s) of ${kinds.length} kind(s): ${kinds.slice(0, 3).join(' | ')}${scripted ? ` · ${scripted} of them are the interface's key handler asked about a key that came from no element (07's \`astra-ui/host.ts\`, onPageKey: only a scripted key does that, a person's cannot; the key still reached the game)` : ''}` : 'none');
 }
 note('what was flown', `profile ${S.profile ?? '?'}, preset ${S.preset ?? '?'}, ${S.kmh ?? '?'} km/h, variant ${S.variant ?? '?'}, the assistance ${S.groundAssist ? 'on' : 'off'}, stall ${S.stallKmh ?? '?'} km/h, the sea ${JSON.stringify(S.sea ?? null)}; what 18 promises here: ${JSON.stringify(S.promised ?? null).slice(0, 220)}`);
 if (which === 'without') {
