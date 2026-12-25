@@ -87,6 +87,15 @@
 //    the water instead of following the dolphin's bob through the waterline once a second.
 //  - levelInAir: the chase camera does not roll with a spinning dolphin.
 // Constants in BREACH_CAM.
+//
+// Prompt 01, 2026-12-25 (Lekan's decision of that day: "an ending lifts the camera above the water,
+// for the ending beat only") — one more OPT-IN addition, inert until the arcade layer calls it:
+//  - the ending lift (beginEndingLift / endEndingLift / stepEndingLift): at an outing's ending the eye
+//    rises from the chase pose to a little above the water behind the dolphin and looks level along
+//    the finishing place's view, holds there, and comes back down to the chase pose it left. It is
+//    laid OVER the chase pose each frame (the chase rig keeps running underneath and is not written),
+//    so the three styles, the follow motion and the waterline shot are exactly as they were; with no
+//    lift begun not one line of it runs. A breach shot takes the lens over it. Constants in ENDING_CAM.
 
 import { Vector3, MathUtils } from '../../vendor/tidewater/src/engine/index.js';
 import type { SimState } from './sim';
@@ -233,6 +242,55 @@ export const BREACH_CAM = {
   /** … and at this share of the follow distance (1 = unchanged; 0.8 would bring the dolphin closer: not looked at) */
   SKIM_DIST: 1,
 } as const;
+
+/** The ending lift (opt-in). Metres, seconds, radians. Looked at 2026-12-25 in both worlds; nobody has judged it. */
+export const ENDING_CAM = {
+  /** the eye above the water it is measured to be over (02's reference stills of the views were taken from 2.2 m) */
+  EYE_ABOVE: 2.0,
+  /** the eye follows that water slowly: a deck that rides the swell, not a float that bobs on the chop */
+  EYE_TAU: 1.6,
+  /** the rise, and the way back down to the chase pose */
+  RISE_S: 1.8,
+  FALL_S: 1.3,
+  /** behind the dolphin along the view, at least this far (the chase distance where that is further) */
+  DIST: 6.8,
+  /** the aim: this far beyond the dolphin along the view, this high above the water (a level look, the horizon a little above the middle) */
+  AIM_AHEAD: 36,
+  AIM_ABOVE: 1.2,
+  /** a view further round than this from where the camera already is is not turned to: the eye rises where it is */
+  MAX_TURN: 1.3,
+  /** a dolphin deeper than this is not at the surface: no lift (the eye would leave it behind) */
+  MAX_DEPTH: 3.2,
+  /** the eye is never left nearer the water than this, however the swell runs */
+  MIN_CLEAR: 0.9,
+} as const;
+
+export interface EndingLiftPlan {
+  /** the heading of the view to face (the finishing place's `finish.face`: the heading a swimmer
+   *  arrives on, sim yaw, radians), or null to keep the heading the camera has */
+  face: number | null;
+  /** no turn toward the view and a slower rise (the player asked for less motion) */
+  gentle?: boolean;
+}
+
+export interface EndingLiftState {
+  active: boolean;
+  /** 0 = the chase pose, 1 = fully lifted */
+  w: number;
+  /** rising or held (true), or on the way back down (false) */
+  up: boolean;
+  /** seconds since it began */
+  t: number;
+  /** the eye as the camera was last given it, and its height over the water it is measured over */
+  eye: { x: number; y: number; z: number };
+  aboveWaterM: number;
+  /** the view it faces (null: the camera's own heading), and how far round it turned to face it, degrees */
+  face: number | null;
+  turnedDeg: number;
+  /** why the last one ended or was not begun: 'done' | 'cancel' | 'refused:shot' | 'refused:air' | 'refused:deep' | '' */
+  ended: string;
+  lifts: number;
+}
 
 export interface BreachShotPlan {
   /** where the dolphin is now (the burst), its heading, and how deep it is */
@@ -440,6 +498,21 @@ export class CameraRig {
   private shotCount = 0;
   private shotOffAxis = 0;
 
+  // --- the ending lift (opt-in; null until beginEndingLift) ---
+  private ending: {
+    u: number; up: boolean; t: number; gentle: boolean; waterY: number;
+    /** the view to face, whether it is near enough round to be turned to, and how far the turn has come (0..1) */
+    face: number | null; useFace: boolean; faceU: number;
+    eye: Vector3; aim: Vector3; turned: number;
+  } | null = null;
+  private endingEnded = '';
+  private endingCount = 0;
+  /** the rig itself applied the lift this frame (stepEndingLift then has nothing to do) */
+  private endingFresh = false;
+  /** the dolphin as the rig last saw it (the lift goes on when the rig is not being updated) */
+  private readonly endDolphin = new Vector3();
+  private endAir = false;
+
   // temporaries (no per-frame allocation)
   private readonly tmpDesired = new Vector3();
   private readonly tmpDolphin = new Vector3();
@@ -536,6 +609,8 @@ export class CameraRig {
     const bodyY = view?.bodyY ?? s.y;
     this.lastBodyY = bodyY;
     const d = this.tmpDolphin.set(s.x, s.y, s.z);
+    this.endDolphin.copy(d);
+    this.endAir = s.phase === 'air';
     const air = s.phase === 'air';
     const style = this.style;
 
@@ -812,6 +887,9 @@ export class CameraRig {
       this.stateTime += dt;
     }
 
+    // --- prompt 01 (2026-12-25): the ending lift is laid over the chase pose (which is not written)
+    if (this.ending) { this.applyEndingLift(dt); this.endingFresh = true; }
+
     // --- prompt 01: the breach shot takes the lens while it runs (the chase rig above keeps going)
     if (this.shot) this.updateShot(s, dt);
   }
@@ -938,6 +1016,121 @@ export class CameraRig {
     else if (sh.t > B.MAX_S) this.cancelBreachShot('timeout');
   }
 
+  // ------------------------------------------------------------------ the ending lift (opt-in)
+
+  /**
+   * An outing is ending: raise the eye above the water behind the dolphin and look along the view.
+   * False (and the chase view stays) while a breach shot has the lens, in the air, or with the
+   * dolphin too deep for the surface to be its place.
+   */
+  beginEndingLift(p: EndingLiftPlan): boolean {
+    // (one already up: it stays up, and is given the view to face if it had none. The eye may have
+    // risen on the way in, still following the dolphin; the view is turned to when the outing ends)
+    if (this.ending) {
+      const e = this.ending;
+      e.up = true;
+      if (p.face !== null && e.face === null) this.setEndingFace(p.face);
+      return true;
+    }
+    if (this.shot) { this.endingEnded = 'refused:shot'; return false; }
+    if (this.endAir) { this.endingEnded = 'refused:air'; return false; }
+    if (this.wl - this.lastBodyY > ENDING_CAM.MAX_DEPTH) { this.endingEnded = 'refused:deep'; return false; }
+    this.ending = {
+      u: 0, up: true, t: 0, gentle: !!p.gentle, waterY: this.shotWater ?? this.wl,
+      face: null, useFace: false, faceU: 0,
+      eye: new Vector3().copy(this.camPos), aim: new Vector3().copy(this.aimPos), turned: 0,
+    };
+    if (p.face !== null) this.setEndingFace(p.face);
+    this.endingCount++;
+    this.endingEnded = '';
+    return true;
+  }
+
+  /** the view to face: turned to only if it is no further round than MAX_TURN from where the eye is (decided once) */
+  private setEndingFace(face: number): void {
+    const e = this.ending!;
+    const azC = Math.atan2(this.camPos.x - this.endDolphin.x, this.camPos.z - this.endDolphin.z);
+    e.face = face;
+    e.useFace = !e.gentle && Math.abs(angleDelta(azC, face + Math.PI)) <= ENDING_CAM.MAX_TURN;
+    e.faceU = 0;
+  }
+
+  /** seconds until a lift that is up has finished rising and turning (0: it is settled, or there is none) */
+  endingSettleS(): number {
+    const e = this.ending;
+    if (!e || !e.up) return 0;
+    const rise = e.gentle ? ENDING_CAM.RISE_S * 1.5 : ENDING_CAM.RISE_S;
+    return Math.max((1 - e.u) * rise, e.useFace ? (1 - e.faceU) * ENDING_CAM.RISE_S : 0);
+  }
+
+  /** the beat is over: back down to the chase pose (which has been kept running), then gone */
+  endEndingLift(): void {
+    if (this.ending) this.ending.up = false;
+  }
+
+  /** at once, with no way back down (the dolphin is no longer the player, a leap has begun) */
+  cancelEndingLift(why = 'cancel'): void {
+    if (!this.ending) return;
+    this.ending = null;
+    this.endingEnded = why;
+  }
+
+  endingLift(): EndingLiftState {
+    const e = this.ending;
+    const w = e ? smoother(e.u) : 0;
+    return {
+      active: !!e, w, up: !!e && e.up, t: e ? e.t : 0,
+      eye: e ? { x: e.eye.x, y: e.eye.y, z: e.eye.z } : { x: 0, y: 0, z: 0 },
+      aboveWaterM: e ? e.eye.y - e.waterY : 0,
+      face: e ? e.face : null, turnedDeg: e ? (e.turned * 180) / Math.PI : 0,
+      ended: this.endingEnded, lifts: this.endingCount,
+    };
+  }
+
+  /**
+   * For whoever holds the bay: while a card stops the dolphin the host does not update the rig, and
+   * the lift still has to rise and hold over the held scene. Call once a frame, after the dolphin's
+   * own update; when the rig was updated this frame it has already been applied and this does nothing.
+   */
+  stepEndingLift(dt: number): void {
+    if (this.endingFresh) { this.endingFresh = false; return; }
+    if (this.ending && !this.shot && dt > 0) this.applyEndingLift(dt);
+  }
+
+  private applyEndingLift(dt: number): void {
+    const e = this.ending!, E = ENDING_CAM;
+    e.t += dt;
+    const rise = e.gentle ? E.RISE_S * 1.5 : E.RISE_S;
+    e.u = e.up ? Math.min(1, e.u + dt / rise) : Math.max(0, e.u - dt / E.FALL_S);
+    if (!e.up && e.u <= 0) { this.ending = null; this.endingEnded = 'done'; return; }
+    const w = smoother(e.u);
+    // the water under the eye, followed slowly
+    const wy = this.shotWater ?? this.wl;
+    e.waterY += (wy - e.waterY) * (1 - Math.exp(-dt / E.EYE_TAU));
+    const d = this.endDolphin, c = this.camPos;
+    // round the dolphin from where the chase eye is to straight behind it along the view
+    const azC = Math.atan2(c.x - d.x, c.z - d.z);
+    if (e.useFace && e.up) e.faceU = Math.min(1, e.faceU + dt / E.RISE_S);
+    e.turned = e.useFace && e.face !== null ? angleDelta(azC, e.face + Math.PI) * smoother(e.faceU) * w : 0;
+    const az = azC + e.turned;
+    const rC = Math.hypot(c.x - d.x, c.z - d.z);
+    const r = rC + (Math.max(rC, E.DIST) - rC) * w;
+    const eyeY = Math.max(e.waterY + E.EYE_ABOVE, wy + E.MIN_CLEAR);
+    const eye = this.tmpDesired.set(d.x + Math.sin(az) * r, c.y + (eyeY - c.y) * w, d.z + Math.cos(az) * r);
+    // never through the land, a pier or stone: drawn in toward the dolphin as the chase eye is
+    const from = this.tmpV.set(d.x, Math.max(d.y, e.waterY + 0.3), d.z);
+    const res = this.collision.resolve(from, eye);
+    e.eye.copy(res.pos);
+    // the aim: from the chase aim to a level look beyond the dolphin along the view
+    const a = this.aimPos;
+    const lx = d.x - Math.sin(az) * E.AIM_AHEAD, lz = d.z - Math.cos(az) * E.AIM_AHEAD, ly = e.waterY + E.AIM_ABOVE;
+    e.aim.set(a.x + (lx - a.x) * w, a.y + (ly - a.y) * w, a.z + (lz - a.z) * w);
+    this.camera.position.copy(e.eye);
+    this.camera.up.set(0, 1, 0);
+    this.camera.lookAt(e.aim);
+    this.camera.rotateZ(this.rollRad * (1 - w)); // the horizon comes level as the eye comes up
+  }
+
   evalState(dolphin?: { x: number; y: number; z: number }): CameraEvalState {
     const followDistM = dolphin
       ? this.camPos.distanceTo(this.tmpV.set(dolphin.x, dolphin.y, dolphin.z))
@@ -973,6 +1166,12 @@ export class CameraRig {
         (this.collision as { lastClearanceM?: number }).lastClearanceM ?? Infinity,
     };
   }
+}
+
+/** 0..1 eased at both ends (zero slope and zero curvature at 0 and 1) */
+function smoother(u: number): number {
+  const x = u < 0 ? 0 : u > 1 ? 1 : u;
+  return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
 /** shortest signed angular difference a→b in radians */

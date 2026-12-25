@@ -50,6 +50,23 @@ export interface VerbApi {
   trialActive(): boolean;
   /** run the sea trial again (the gear sheet) */
   recalibrate(): void;
+  /** Call off a sea trial that is running (07's request of 2026-12-25: its Sea trial page can be left
+   *  at any second). Nothing is learned from it: the calibration is what it was before the trial
+   *  began, and a trial is still due if this framing has never been measured. Publishes
+   *  `trial:cancel`. False if none was running */
+  cancelTrial(): boolean;
+  /** "A menu holds the dolphin" (Lekan, 2026-12-25). OPT-IN: nothing is held until this is given a
+   *  function, and `setHold(null)` takes it away again. While the function answers true:
+   *   - the player's simulation is not stepped (the host's own `update(dt, { paused: true })`, the
+   *     path the free camera has always used: no sim step, the camera left where it is, the animation
+   *     kept alive), so the dolphin is where it was and has the speed it had when the hold ends;
+   *   - the verb takes no body signal and no key (no kick is counted, no squat begins, no burst
+   *     launches, the sea trial's steps do not run on), and what the body did meanwhile is not
+   *     credited afterwards.
+   *  For the kernel: `arcade.verb.setHold(() => k.hud.card.pauses)` is the whole of it for the dolphin */
+  setHold(fn: (() => boolean) | null): void;
+  /** the verb is being held now */
+  held(): boolean;
   /** hold the sea trial back (true) until released (false): the director may want it inside its
    *  warm-up, led by Luma, instead of straight after the standing start. A trial that was due starts
    *  when it is released */
@@ -141,6 +158,10 @@ export default defineModule({
     let lastQ = 0;
 
     let coreRef: VerbCore | null = null;
+    // ---- the hold (opt-in: see VerbApi.setHold). Off until a function is given
+    let holdFn: (() => boolean) | null = null;
+    let playerWrapped = false, droppedHeld = false, wasHeld = false;
+    const heldNow = (): boolean => { if (!holdFn) return false; try { return !!holdFn(); } catch { return false; } };
     const leapSubs = new Set<(l: Leap) => void>();
     const hopSubs = new Set<(count: number, speed: number) => void>();
 
@@ -209,6 +230,10 @@ export default defineModule({
       const dt = lastSigTs < 0 ? 1 / 30 : Math.min(0.25, Math.max(0, (s.ts - lastSigTs) / 1000));
       lastSigTs = s.ts;
       if (app.playerMode !== 'dolphin') return;
+      // held (a menu is open): the signal is not the game's. What the body does meanwhile is not
+      // counted when the hold ends either (the running counts are started again)
+      if (heldNow()) { droppedHeld = true; return; }
+      if (droppedHeld) { droppedHeld = false; core.resync(); }
       const v = toVerb(s);
       // framing: what the camera sees of the player, voted over the first second, then followed
       // if it changes for good (a player who sits down, or steps back into view)
@@ -408,7 +433,12 @@ export default defineModule({
           entry: { seq: vb.entry.seq, clean: vb.entry.clean, hop: vb.entry.hop, apexM: vb.entry.apexM, spins: vb.entry.spins, airS: vb.entry.airS, nose: vb.entry.nose, rollOff: vb.entry.rollOff },
           swellRate: swell,
         };
-        if (dolphinMode && !f.paused) {
+        // (opt-in hold: a key that was down when the menu opened is not still down when it closes)
+        const held = heldNow();
+        if (held) { keyC = false; keyBurst = false; }
+        else if (wasHeld) core.resync();
+        wasHeld = held;
+        if (dolphinMode && !f.paused && !held) {
           const ks = keyboardSignal();
           if (ks) core.onSignal(ks);
           core.update(f.dt, view);
@@ -536,6 +566,7 @@ export default defineModule({
         best: r2(core.bestM), clean: core.cleanEntries, flat: core.flatEntries, kicks: core.kicks, q: r2(lastQ),
         leap: l ? { m: r2(l.metres), tier: l.tier, coil: r2(l.coil), power: r2(l.power), reach: l.reach, clean: l.clean, chain: l.chain, spins: l.spins, rise: l.riseS === null ? null : r2(l.riseS), score: r2(l.score) } : null,
         trial: trial ? { step: trial.step, index: trial.index, t: r2(trial.t), cue: trial.cue()?.text ?? '' } : null,
+        trialDue, hold: holdFn ? (heldNow() ? 'held' : 'armed') : 'off',
         cal: calibrationSummary(cal),
         shot: { on: sh.active, side: sh.side, dist: r2(sh.dist), off: r2(sh.offAxisDeg), ended: sh.ended, n: sh.shots },
         cue: cueKey,
@@ -552,6 +583,33 @@ export default defineModule({
       setBandShift(v) { if (v !== bandShift) { bandShift = v; applyCalibration(); } },
       trialActive: () => !!trial,
       recalibrate() { trial = null; startTrial(); },
+      cancelTrial() {
+        if (!trial) return false;
+        const step = trial.step;
+        // (the calibration in use was never replaced by the trial's: it only is at its last step)
+        trial = null;
+        trialRaw = false;
+        if (cal.source === 'default' && trialFlag !== 'skip') trialDue = true;
+        applyCalibration();
+        core.resync();
+        k.bus.emit('trial:cancel', { step });
+        return true;
+      },
+      setHold(fn) {
+        holdFn = typeof fn === 'function' ? fn : null;
+        if (!holdFn) { droppedHeld = false; return; }
+        // The player's own update, asked for a paused frame while held. Until the host passes it
+        // itself (DolphinApp.js: `this.dolphin.update(dt, { paused: this.freeCam || held })`, First
+        // Light's line), this is how it is done from here; with the host's line in, this is the same
+        // answer given twice.
+        const p = dol as unknown as { update?: (dt: number, o?: { paused?: boolean }) => void };
+        if (!playerWrapped && typeof p.update === 'function') {
+          const inner = p.update.bind(dol);
+          p.update = (dt, o) => inner(dt, heldNow() ? { ...(o ?? {}), paused: true } : o);
+          playerWrapped = true;
+        }
+      },
+      held: heldNow,
       holdTrial(on) { trialHeld = on; if (!on && trialDue && !trial) startTrial(); },
       trialDue: () => trialDue,
       onLeap(cb) { leapSubs.add(cb); return () => leapSubs.delete(cb); },
@@ -566,6 +624,9 @@ export default defineModule({
       },
     };
     (arcade as unknown as { verb: VerbApi }).verb = api;
+    // ?menuHold: the hold armed from the address with the kernel's own "a card holds the bay", for
+    // looking at the decision before First Light wires it (off by default)
+    if (k.flags.has('menuHold')) api.setHold(() => k.hud.card.pauses);
     void ASSIST;
   },
 });

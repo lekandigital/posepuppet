@@ -1,0 +1,147 @@
+// The ending beat, wired into the page (prompt 01, 2026-12-25). Lekan's decision of that day: "An
+// ending lifts the camera above the water, for the ending beat only. The three play framings, the
+// follow motion and the waterline shot stay exactly as they are … with a short hold before 07's
+// results."
+//
+//   verb/ending.ts               the beat: when the eye goes up, how long the view is held, when it comes down (pure)
+//   src/dolphin/cameraRig.ts     the lift itself (opt-in: ENDING_CAM, beginEndingLift …), laid over the chase pose
+//   this file                    the wiring: what the director says on the bus, the place's view, the rig told
+//
+// It reads, and changes nothing of, other owners' parts:
+//   02 The Current   `outing:glide { place }` (the way home is laid to that place), `outing:end`
+//                    (the ending, published in the same call that puts up its card)
+//   08 The Bay       a place's `finish.face` (the heading of its view), from the kernel's place
+//                    registry; a finishing place of the director's own from `arcade.director.bay`
+//   the kernel       `hud.card.open === 'ending'` (the results are up or waiting)
+// With none of them in the build it does nothing.
+//
+// WHAT THE INTERFACE NEEDS (07 Glass; the lines are in this lane's handoff): the ending's card is
+// put up by 02 at once, and 07 goes to its results at once. For the view to be seen, 07 waits
+// `arcade.endingBeat.holdMs()` milliseconds before it shows them (0 when there is no beat), or
+// listens for `ending:ready`. Nothing else waits: the outing is already over and recorded.
+//
+// SWITCHING IT OFF: `?endCam=off` (nothing here is constructed; the chase camera at an ending is
+// exactly as it was), or at run time `arcade.endingBeat.enable(false)`.
+import { defineModule } from '../kernel';
+import type { Arcade } from '../index';
+import type { CameraRig } from '../../dolphin/cameraRig';
+import { ENDING_CAM } from '../../dolphin/cameraRig';
+import { ENDING, EndingBeat, type EndingTarget } from './ending';
+import './events';
+
+interface DolphinLike {
+  rig: CameraRig;
+  state(): { phase: 'swim' | 'air'; x: number; y: number; z: number; yaw: number; waterlineM: number };
+}
+interface PlaceLike { id: string; x: number; z: number; finish?: { face?: number } }
+
+/** what the interface and the harness reach through `arcade.endingBeat` */
+export interface EndingBeatApi {
+  /** milliseconds the results should still be kept back so that the view is seen (0: show them) */
+  holdMs(): number;
+  /** the eye is up, or on its way up or down */
+  active(): boolean;
+  /** off: no lift at any ending from now on, and one that is up comes down */
+  enable(on: boolean): void;
+  enabled(): boolean;
+  /** for looking at a view without playing an outing to it: raise the eye here, facing `face` (sim yaw, rad) or the camera's own heading; `end()` brings it down */
+  look(face?: number | null): boolean;
+  end(): void;
+  state(): Record<string, unknown>;
+}
+
+export default defineModule({
+  id: 'verb/ending',
+  order: 81,
+  install(k, a) {
+    const arcade = a as Arcade;
+    const app = arcade.app as unknown as { dolphin: DolphinLike | null; playerMode: string; cameraWaterHeight?: number };
+    const dol = app.dolphin;
+    if (!dol || !dol.rig || typeof dol.rig.beginEndingLift !== 'function' || k.flags.get('endCam') === 'off') return;
+    const rig = dol.rig;
+    let on = true;
+    // a player who has asked their system for less motion gets the rise without the turn, and slower
+    const gentle = (): boolean => { try { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+
+    const beat = new EndingBeat({
+      begin: (face) => rig.beginEndingLift({ face, gentle: gentle() }),
+      settleS: () => rig.endingSettleS(),
+      end: () => rig.endEndingLift(),
+      cancel: () => rig.cancelEndingLift(),
+    });
+
+    // ---- where the way home ends (02 says which place; its view is the place's own)
+    let target: EndingTarget | null = null;
+    const placeOf = (id: string | undefined): EndingTarget | null => {
+      if (!id) return null;
+      let p: PlaceLike | undefined;
+      try { p = k.registry.places.byId(id) as unknown as PlaceLike | undefined; } catch { p = undefined; }
+      if (!p) {
+        // (a finishing place of the director's own: home, the beach, the point …)
+        const dir = (arcade as unknown as { director?: { bay?: { byId?(id: string): PlaceLike | undefined } } }).director;
+        try { p = dir && dir.bay && dir.bay.byId ? dir.bay.byId(id) : undefined; } catch { p = undefined; }
+      }
+      if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return null;
+      const face = p.finish && typeof p.finish.face === 'number' && Number.isFinite(p.finish.face) ? p.finish.face : null;
+      return { id, x: p.x, z: p.z, face };
+    };
+    const here = (): { dolphin: boolean; x: number; z: number; yaw: number } => {
+      const d = dol.state();
+      const surface = d.phase === 'swim' && d.waterlineM - d.y <= ENDING_CAM.MAX_DEPTH;
+      return { dolphin: on && app.playerMode === 'dolphin' && surface, x: d.x, z: d.z, yaw: d.yaw };
+    };
+
+    k.bus.on('outing:glide', (d) => { target = placeOf((d as { place?: string }).place); beat.onGlide(); });
+    k.bus.on('outing:end', () => {
+      const h = here(), g = target;
+      target = null;
+      if (!on) return;
+      // the view is the place's when the outing ended at it; anywhere else the eye rises where it is
+      const at = g && Math.hypot(g.x - h.x, g.z - h.z) <= ENDING.APPROACH_M ? g : null;
+      const was = beat.beats;
+      beat.onEnd(at ? at.face : null, h.dolphin);
+      if (beat.beats !== was) k.bus.emit('ending:view', { place: at ? at.id : null, face: at ? at.face : null, holdS: Math.round(beat.holdLeftS() * 100) / 100 });
+    });
+    // a leap takes the lens (the waterline shot is its own view above the water)
+    k.bus.on('air:start', (d) => { if (!(d as { hop?: boolean }).hop && beat.phase === 'approach') beat.stop(); });
+
+    let wasHold = false;
+    k.registry.systems.add({
+      id: 'verb/ending', order: 46,
+      drive(dt, freeCam) {
+        // (the verb's own system, order 45, has told the rig the water at the camera; with ?verb=off nobody has)
+        rig.setShotWater(app.cameraWaterHeight ?? 0);
+        if (app.playerMode !== 'dolphin') { if (beat.phase !== 'idle' || rig.endingLift().active) { beat.drop(); rig.cancelEndingLift('mode'); } return; }
+        const h = here();
+        beat.update({ dt, dolphin: h.dolphin, x: h.x, z: h.z, yaw: h.yaw, target, cardOpen: k.hud.card.open === 'ending', liftActive: rig.endingLift().active });
+        const hold = beat.phase === 'hold';
+        if (wasHold && !hold && beat.last === 'held') k.bus.emit('ending:ready', {});
+        wasHold = hold;
+        // while a card holds the bay the host does not update the rig: the lift goes on over the held scene
+        if (!freeCam) rig.stepEndingLift(dt);
+      },
+    });
+
+    const r2 = (v: number): number => Math.round(v * 100) / 100;
+    const state = (): Record<string, unknown> => {
+      const l = rig.endingLift();
+      return {
+        on, phase: beat.phase, t: r2(beat.t), holdLeftS: r2(beat.holdLeftS()), place: beat.place, face: beat.face === null ? null : r2(beat.face), last: beat.last, beats: beat.beats,
+        target: target ? { id: target.id, face: target.face === null ? null : r2(target.face) } : null, gentle: gentle(),
+        lift: { active: l.active, up: l.up, w: r2(l.w), eye: { x: r2(l.eye.x), y: r2(l.eye.y), z: r2(l.eye.z) }, aboveWaterM: r2(l.aboveWaterM), turnedDeg: Math.round(l.turnedDeg), ended: l.ended, lifts: l.lifts },
+      };
+    };
+    k.registry.state.add('endingBeat', state);
+
+    const api: EndingBeatApi = {
+      holdMs: () => Math.round(beat.holdLeftS() * 1000),
+      active: () => rig.endingLift().active,
+      enable(v) { on = !!v; if (!on) { beat.stop(); rig.endEndingLift(); } },
+      enabled: () => on,
+      look(face = null) { return rig.beginEndingLift({ face, gentle: gentle() }); },
+      end() { rig.endEndingLift(); },
+      state,
+    };
+    (arcade as unknown as { endingBeat: EndingBeatApi }).endingBeat = api;
+  },
+});

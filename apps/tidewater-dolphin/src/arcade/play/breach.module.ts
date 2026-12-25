@@ -77,7 +77,8 @@ export default defineModule({
               vin = { tier: c.surge.tier, coil: c.coil, diving: c.diving, leaps: c.leaps, last: l && l.clean !== null ? { metres: l.metres, clean: l.clean, burst: l.power > 0 } : null, chainLeft: c.chainLeft(), fold: verb.framing() !== 'full' };
             }
             vinLast = vin;
-            st = breach.update(f.dt, {
+            // (the verb's opt-in hold: a round's clock does not run under a menu)
+            st = breach.update(verb && verb.held() ? 0 : f.dt, {
               phase: d.phase, y: d.y, waterline: verb ? 0 : d.waterlineM, speed: d.speed, depth: d.waterlineM - d.y,
               kickRate: app.dolphin.controls.hudState().kickRate, kicks: verb ? verb.core.kicks : d.kickCount, floor: d.depthHere, verb: vin,
             });

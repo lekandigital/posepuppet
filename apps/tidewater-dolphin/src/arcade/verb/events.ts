@@ -19,6 +19,13 @@
 //   body:calibrated (with `summary`) the calibration changed: the sea trial ended, or it was loaded
 //   trial:step     the sea trial moved on: { step, index, of, cue }                           (new)
 //   trial:done     the sea trial ended: { summary }                                           (new)
+//   trial:cancel   the sea trial was called off with nothing learned: { step }                (2026-12-25)
+//
+// The ending beat (verb/ending.module.ts, 2026-12-25):
+//
+//   ending:view    an outing has ended and the eye is up (or rising) to show where: { place, face, holdS }.
+//                  `holdS` is how long the results are asked to wait. Not published when there is no lift
+//   ending:ready   the view has been held: the results may come
 //
 // Taken over from Keel: `jump` is still published at landing (same payload) so anything written
 // against it keeps working; `air:apex` and `entry` are the events to use.
@@ -31,6 +38,9 @@ declare module '../kernel/events' {
     'chain:end': { length: number };
     'trial:step': { step: string; index: number; of: number; cue: string };
     'trial:done': { summary: unknown };
+    'trial:cancel': { step: string };
+    'ending:view': { place: string | null; face: number | null; holdS: number };
+    'ending:ready': Record<string, never>;
   }
 }
 
