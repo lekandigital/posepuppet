@@ -1759,8 +1759,9 @@ moving 1.34 m/s along the wall and out from it, a metre over level ground, the b
 
 `bay.ts` on the same trial: 46 of 46 (the sixty flights in five moods by keys and by Mouse Aim, and the newcomer's;
 by Mouse Aim home in 5.4 to 17.6 s). `tools/arcade/check.sh` there: 12 of 13, the one being candidate A's own sea
-stack in Moanara (arcade 4,003 pass, 1 fails; types, unit 101, controls 99, golden 18 of 18, 78 flags). The page
-flight that stuck, flown again on this code: `STATUS/05-bird.md`.
+stack in Moanara (arcade 4,003 pass, 1 fails; types, unit 101, controls 99, golden 18 of 18, 78 flags); the suite
+on the original island there, 4,039 of 4,039 in 116 files. The page flight that stuck, flown again on this code:
+`STATUS/05-bird.md`.
 
 ### Three things about the driver's own hand
 
