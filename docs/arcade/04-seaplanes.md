@@ -215,8 +215,12 @@ it by itself. In both the director led the player to the float, she boarded, the
 lift-off, and **the director put it down as "left" 8.0 s later, mark 0**. That was the game, at the seam between 04's
 cards and 02's director, and the morning's reading of it was incomplete: an event taken on by being near something is
 never left by distance ONLY IF ITS LEG HAS NO COURSE, and a card that asks for room is laid one and held to 75 m of
-it. The cards asked for 2,500 m (or the lap's length); they now ask for none (`72f2bd1f`). The proof in a page is the
-queue left on the box on the mended rehearsal (`e52ab4b3`); what it showed is in `COORDINATION/STATUS/04-seaplanes.md`.
+it. The cards asked for 2,500 m (or the lap's length); they now ask for none (`72f2bd1f`). **Shown before and after in
+Node with 02's real `Outing`, `RouteLayer` and `Bay`** (in the rehearsal trial `e52ab4b3` on the box; the scenario is in
+the run folder's `tools/`, since the director is not in this branch): with room, a course is laid and the event ends
+8.1 s after lift-off, not finished, mark 0; with none, it is taken on at lift-off and ends when the card says it is
+done, finished, with its mark. The proof by a generated body in a page is the queue left on the box on that
+rehearsal; what it showed is in `COORDINATION/STATUS/04-seaplanes.md`.
 
 **F004.** Two clean laps of the original island in the M.33 by body, the second beside the ghost of the first: 118.2 s
 then 99.2 s (`lap-T5-m33-legacy-01`).
