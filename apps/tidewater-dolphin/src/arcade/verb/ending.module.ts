@@ -37,7 +37,9 @@ interface PlaceLike { id: string; x: number; z: number; finish?: { face?: number
 
 /** what the interface and the harness reach through `arcade.endingBeat` */
 export interface EndingBeatApi {
-  /** milliseconds the results should still be kept back so that the view is seen (0: show them) */
+  /** Milliseconds the results should still be kept back so that the view is seen (0: show them).
+   *  Bounded on the wall clock: never more than ENDING.HOLD_MAX_S from the ending, whatever the
+   *  page's frames are doing (a tab in the background runs none) */
   holdMs(): number;
   /** the eye is up, or on its way up or down */
   active(): boolean;
@@ -72,6 +74,8 @@ export default defineModule({
 
     // ---- where the way home ends (02 says which place; its view is the place's own)
     let target: EndingTarget | null = null;
+    /** when the last outing ended, on the page's wall clock (the results' wait is bounded against it) */
+    let endedAtMs = -Infinity;
     const placeOf = (id: string | undefined): EndingTarget | null => {
       if (!id) return null;
       let p: PlaceLike | undefined;
@@ -99,6 +103,7 @@ export default defineModule({
       // the view is the place's when the outing ended at it; anywhere else the eye rises where it is
       const at = g && Math.hypot(g.x - h.x, g.z - h.z) <= ENDING.APPROACH_M ? g : null;
       const was = beat.beats;
+      endedAtMs = performance.now();
       beat.onEnd(at ? at.face : null, h.dolphin);
       if (beat.beats !== was) k.bus.emit('ending:view', { place: at ? at.id : null, face: at ? at.face : null, holdS: Math.round(beat.holdLeftS() * 100) / 100 });
     });
@@ -134,7 +139,7 @@ export default defineModule({
     k.registry.state.add('endingBeat', state);
 
     const api: EndingBeatApi = {
-      holdMs: () => Math.round(beat.holdLeftS() * 1000),
+      holdMs: () => Math.max(0, Math.round(Math.min(beat.holdLeftS() * 1000, ENDING.HOLD_MAX_S * 1000 - (performance.now() - endedAtMs)))),
       active: () => rig.endingLift().active,
       enable(v) { on = !!v; if (!on) { beat.stop(); rig.endEndingLift(); } },
       enabled: () => on,
