@@ -1254,7 +1254,9 @@ Lekan's brief of 2026-12-24 for 06 ("Sound · finish the older evidence gaps onl
 |---|---|
 | `2f7d28ea` | The three narration browser checks and the sound-on lab adapter reach the default interface (below, 19.3). Tools only |
 | `ff2cd503` | 07's `ui:glass` and 02's new `outing:homeward` listed as silent by design (`driver.ts` `SILENT`), one test (`test/arcade/audio/driver.ts`, 98 checks). All 91 events the combined trial declares or publishes were laid against the sound's two lists; these two were in neither and would have been counted in `audio.unknown`. No sound is changed |
-| `7c7f192c`, `47550c3b` | Tools: waits on the audio clock in the startup check, `habitat-sound.mjs` (19.5), `weather-sound.mjs --flags`, `sound-outing-tiring-each.mjs` (19.4) |
+| `7c7f192c`, `47550c3b`, `6eb7e721` | Tools: waits on the audio clock in the startup check, `habitat-sound.mjs` (19.5), `weather-sound.mjs --flags`, `sound-outing-tiring-each.mjs` (19.4) |
+| `5a0cebda` | 01's `ending:view`, `ending:ready` and `trial:cancel` and 05's `bird:course` listed as silent by design, one more check in the same test (99). In the afternoon every event each owner's TIP declares or publishes by name was laid against the two lists (01 `9836c465`, 02 `ad7a6fc1`, 03 `d81c6fda`, 04 `ef6ccb97`, 05 `a84b3eb5`, 07 `59b3ad1b`, 08 `c9a13722`, 09 `a7f8dc60`, 19 `4fa7f37b`): these four, all new on 2026-12-25 and none in candidate A, were in neither, and would have been counted in `audio.unknown` in the next combined build. No sound is changed. Not played in a page (they are not in the pinned trial) |
+| `bdb00baa` | Tools: `SOUND_VIEW` in the sound-on lab adapter (the view key pressed for the player in a flight and the view held: a cockpit capture in the game long enough to measure) |
 | Not changed | `mix.ts`, `parts/`, `engine/`, `graph/`, `acoustics.ts`, `adapter.ts`, `module.ts`, every file under `public/audio/arcade/` (195 sounds, the manifest's SHA-256 still `2839041e…`), every test but the one added |
 
 ### 19.2 The trial, and where it ran
@@ -1385,15 +1387,19 @@ The arcade adds nothing for wildlife or weather. The gulls and terns, the island
 
 **Mechanical** (the box; `tools/box/mech3.sh`, a plain copy of box.sh's two verified layers, byte for byte its source before and after):
 
-| | Trial `55936b35` (06 at `2f7d28ea`) | Trial `50fb6b02` (06 at `7c7f192c`) |
-|---|---|---|
-| Types (`npx tsc --noEmit`) | pass | pass |
-| `test/arcade.ts audio`, each world | 327 of 327, 327 of 327 | 328 of 328, 328 of 328 |
-| `test/arcade.ts ui` | 197 of 197 | |
-| The whole arcade suite, the original island | **4,320 of 4,320** in 122 files | |
-| The whole arcade suite, the Moanara Isles | **4,284 pass, 1 fails**: `bay/swim.ts`, the sea stack at burst pace (candidate A's own: 10's entry to 08 and 19 of 2026-12-25 00:19, the same figures) | |
-| Unit, controls | pass, pass | |
-| Golden signals | 18 of 18 byte-identical; 5 named skips (tapes not on the box) | |
-| Local assets, flag list | 855 files; current (79 flags) | |
+| | Trial `55936b35` (06 at `2f7d28ea`) | Trial `50fb6b02` (06 at `7c7f192c`) | **The tip, in the box trial `06-sound-trial-A-tip-20261225`** (`a6d945f2`: A + 07 + 06 `bc69c788` + 02; then `f5c8843b` with 06 `bdb00baa` merged) |
+|---|---|---|---|
+| Types (`npx tsc --noEmit`) | pass | pass | pass at `a6d945f2` and at `f5c8843b` |
+| `test/arcade.ts audio`, each world | 327 of 327, 327 of 327 | 328 of 328, 328 of 328 | 328 and 328 at `a6d945f2`; **329 of 329 and 329 of 329 at `f5c8843b`** (the four events of `5a0cebda`) |
+| `test/arcade.ts ui` | 197 of 197 | | (in the suite) |
+| The whole arcade suite, the original island | **4,320 of 4,320** in 122 files | | **4,321 of 4,321** in 122 files at `a6d945f2` |
+| The whole arcade suite, the Moanara Isles | **4,284 pass, 1 fails**: `bay/swim.ts`, the sea stack at burst pace (candidate A's own: 10's entry to 08 and 19 of 2026-12-25 00:19, the same figures) | | **4,285 pass, 1 fails**: the same one, the same figure (-1.07 m) at `a6d945f2` |
+| `tools/arcade/check.sh` | | | 12 of 13 groups at `a6d945f2`: the one failure is that suite's one failure |
+| Unit, controls | pass, pass | | 101, 99 |
+| Golden signals | 18 of 18 byte-identical; 5 named skips (tapes not on the box) | | 18 of 18; the same skips |
+| Local assets, flag list | 855 files; current (79 flags) | | 857 files; current (79 flags) |
+| Harness files parse (`node --check`) | | | all, at `f5c8843b` |
+
+The whole suite was not run again at `f5c8843b`: between the two trial commits 06 changed four entries of one list, one test and tools, and the audio tests and the type check were run on them.
 
 **Not run when this was written** (queued on the box behind the shared play slots; a slot came about every fifteen minutes with seven owners waiting): the three browser checks and a recorded Swim on the original island; a second recorded Swim in the Moanara Isles (for the swell line); recorded sorties in the three aircraft; 18's two flights; the scull; the deep tour; both animals; the habitat check on the original island; the five moods; the controls. **Not run at all today:** anything on the Mac (no game was run there), a real output device, Safari, a person.
