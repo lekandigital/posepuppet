@@ -1328,7 +1328,19 @@ The arcade adds nothing for wildlife or weather. The gulls and terns, the island
 
 ### 19.7 The kept behaviours, each with today's evidence
 
-Filled in 19.9 as the runs came in: G028 (the six recordings by identity, on disk, over the network and in the output), G029 (the six cues by real outing conditions), G030 (on for a fresh save; Off honoured; no rewrite on open; a zero level put back at the switch), G032 (the opening prepared without holding the game; a failed clip misses its own cue and nobody else reads), G033 (the Dip silent; flight and free exploration quiet; 25 s between lines), G035 (one listener, one driver through four bodies; no pitch bend from the camera), G036 (skim, rowing, clean entry, stone under water, weather), G037 (the butterfly quiet; the Pteranodon's guessed call off by default and with no switch in Astra's Sound page), G041 (the music's layers follow the surge tier).
+"Today" is the trial of 19.2 in the default interface, on the box, by a script (synthetic). Where today has nothing yet, the last proof is named; it was at the same game code (no file of the sound's game code has changed since `e7def9f6` but the two list entries of `ff2cd503`).
+
+| | Kept | Today | Before |
+|---|---|---|---|
+| G028 | Only the six local `voxcpm2` recordings | **On disk:** the six blobs are 18.2's at `abf4ba00`, at 06's tip, in candidate A and in the trial; nothing else under `public/audio/arcade/voice/`; the manifest's SHA-256 is 18.2's. **Over the network:** every page of every check asked for exactly those six paths and was answered with those six blobs (the startup check hashes each response, in all eight cases; the Sound page check over five loads; returning profiles over eleven), and for nothing of another reader or of the archive. **In the output:** each line of each recorded play matched its own shipped clip (r 0.78 to 0.96) and no other of the 24 clips of the four readers above 0.24 | 18.2, 18.4 |
+| G029 | Start, offer, peak, swell, flat and glide by real outing conditions | **Five of the six:** start, offer, peak and glide in a Swim begun on Today and swum to its end by body in the Moanara Isles (lab verdict PASS); flat on the second flat entry of the two-flat outing. **Swell: not said today when this was written.** In that Swim the surge fell 12.6 s into the first event, 13.8 s after the offer's line, and the 25 s rule held the line back; a Swim by a body that tires in every event is queued in both worlds | All six, twice (18.2, 18.4) |
+| G030 | On for a fresh save; Off honoured; old choices and levels kept; no rewrite on open | Astra's Sound page, 20 of 20: on with no key in the save; the switch writes only `voiceOn` and the sound has it with no reload; an old save (level 0.6, an old narrator key, off) is byte for byte as it was after loading and opening; 0.6 kept; a zero level put back to 1 at the switch only; on-at-zero left as it was until off and on; the master and the mute respected. Returning profiles 14 of 14, the six old narrator ids among them | 17.2, 18.5 |
+| G032 | The opening prepared without holding the game; no other reader when a cue fails | Startup check: the manifest held back, and the opening's own decode held back, while the real outing begins (the line is read once when it can be); a 404 and a broken file miss exactly their two cues, the next cue is read at once, nobody else reads; an end before the driver exists cancels the opening. In the recorded Swim the opening was scheduled 295 ms after `outing:start`, as its own clip finished decoding (five of the six were ready) | 18.3 |
+| G033 | The introductory Dip silent; free exploration and flight quiet; lines spaced | The true default address, a first-ever profile: Today offers the Dip, the launch starts that Dip, nothing is said. Boarding the Pteranodon during the opening ends it within half a second and leaves narration on. A real 25 s wait before the next line is allowed. The swell line held back by the spacing in the Swim (above). The habitat visit (no outing, 9 minutes, a body boarded seven times): nothing said | 18.3 |
+| G035 | One listener and one driver; cockpit, chase, cut and pass-by | One audio context and one driver in every page of every run; the same driver through Pteranodon, rowboat, M.33 and dolphin in one visit. The pass-by and the two views: round 8 (19.6). In the game today: queued (18's flight with its three changes of view) | 17.4, 18.4: no pitch shift in 68 samples round three changes of view |
+| G036 | Skimming, rowing, a clean entry, stone under water, weather | In the Swim and the two-flat outing: two clean entries (`water.entry.clean`), two flat (`water.entry.flat`), the tear at each `air:start`, one knock of stone (`under.stone`, 55 ms to its body); every confirmation's body within 131 ms of its event, the middle 45 to 50 ms, none over 150. The wind the soundscape is given follows the day (3.5 and 7 m/s). Rowing, a skim and the five moods: queued | 18.4: the scull, 11 of 11 skims found, five moods, 45 touches |
+| G037 | The butterfly quiet; the Pteranodon's guessed call apart and off | The save's `pteranodonVoice` is false at every step of the Sound page check and nothing in Astra's Sound page can set it (19.8, item 5). Aboard the monarch the arcade's whole output is 7 dB under the swimmer's (-48.3 against -41.4 dB, the same at every hour). The tests of the call's rules (off by default: ten minutes at rest, none; on: never in flight, never within 55 s) are in the 328 | 18.3, 18.4 |
+| G041 | The music follows the body | In the Swim: the bed alone before the first tier; each of the eight times a tier was reached and held four seconds, its layer was at 1 by the next probe (ripple at tier 1, swell at 2, surge at 3); each of the four times the tier fell with a probe either side, the layer above it had come down (to 0.03 to 0.06, once to 0.76 two seconds after the fall) | 17.3 |
 
 ### 19.8 What nobody has heard, and what is Lekan's
 
@@ -1341,5 +1353,34 @@ Filled in 19.9 as the runs came in: G028 (the six recordings by identity, on dis
 
 ### 19.9 Every run
 
-(Written at the end of the run: see the table in `STATUS/06-sound.md` and `REPORT.md` in the run folder until then.)
+**In the browser, on the box** (paths are in the run folder; a result names the interface and the world it read from the page):
 
+| Began (EST) | Run | Kind | Of | World · interface | Result | Record |
+|---|---|---|---|---|---|---|
+| 10:36:21 | startup-moanara-01 | browser check | trial `55936b35` (06 at `2f7d28ea`) | archipelago · astra | **35 of 37**; failed: fresh one opening on the normal host, all six decoded; master mute during speech, restored without duplicate (both were the check's own wall-clock waits on a loaded box: mended, and passed in startup-moanara-02) | `evidence/box/checks/startup-moanara-01/` |
+| 10:44:16 | sheet-moanara-01 | browser check | trial `55936b35` (06 at `2f7d28ea`) | archipelago · astra | **20 of 20** | `evidence/box/checks/sheet-moanara-01/` |
+| 10:50:15 | returning-moanara-01 | browser check | trial `55936b35` (06 at `2f7d28ea`) | archipelago · astra | **14 of 14** | `evidence/box/checks/returning-moanara-01.json` |
+| 10:58:05 | startup-moanara-02 | browser check | trial `55936b35` (06 at `2f7d28ea`) | archipelago · astra | **11 of 11** | `evidence/box/checks/startup-moanara-02/` (the script run from the box area's working copy) |
+| 11:06:29 | swim-today-moanara-a | recorded play | trial `55936b35` (06 at `2f7d28ea`) | archipelago · astra · served build verified | PASS: 1 outing(s) from the standing start to the ending by body, every rest at least as long as its event<br>1 context, faults 0, 0 over full scale, peak -6.8 dBFS; said 4, missed 0; confirmations to the body: median 45.4 ms, most 107.9 ms, over 150: 0; lines by identity: start r 0.9582, offer r 0.9532, peak r 0.911, glide r 0.7778 | `evidence/box/play/swim-today-moanara-a/`, `evidence/box/measure/*swim-today-moanara-a*` |
+| 11:20:51 | flat-moanara-a | recorded play | trial `50fb6b02` / `8a5411e2` (06 at `7c7f192c`) | archipelago · astra · served build verified | PASS: 2 flat entries (3.5, 3.4 m)<br>1 context, faults 0, 0 over full scale, peak -7.6 dBFS; said 2, missed 0; confirmations to the body: median 50.4 ms, most 130.7 ms, over 150: 0; lines by identity: start r 0.9436, flat r 0.8732 | `evidence/box/play/flat-moanara-a/`, `evidence/box/measure/*flat-moanara-a*` |
+| 11:35:08 | habitat-moanara-01 | browser check | trial `50fb6b02` / `8a5411e2` (06 at `7c7f192c`) | archipelago · astra | **6 of 7**; failed: UNDER WATER IS TOLD FROM ABOVE: the listener is under at the station put under and at no o (the failure is the finding: a swimmer's camera is under the surface at every station: section 19.5; the check now reports it) | `evidence/box/checks/habitat-moanara-01/` |
+| 12:02:56 | swim-each-moanara-a | recorded play | trial `50fb6b02` / `8a5411e2` (06 at `7c7f192c`) | archipelago · astra | NEVER PLAYED: ended by its id at 12:11 while it was still waiting for a play slot (the order of the queue was changed: the original island first) | `evidence/box/log/play-swim-each-moanara-a.log` |
+
+**Offline renders, round 8** (the trial's code, `make/render.mjs`, CPU only, not a run of the game): 20 sequences, 0 clipped; the figures of 19.6; `evidence/box/measure/round8/`.
+
+**Earlier recordings measured again with today's tool** (`tools/box/envelope.py`; the craft's sound code has not changed since they were made): the M.33's whole sortie by body of 2026-12-23 (blade line +0.1 cents on the take-off run, +0.6 at full power in the air, +1.4 in cruise, found in 99 to 100 % of frames; at tick-over and with the throttle closed neither line stands out, as designed), 18's two flights, the scull and the Pteranodon of that day; `evidence/box/measure/envelope-dec23-*.json`.
+
+**Mechanical** (the box; `tools/box/mech3.sh`, a plain copy of box.sh's two verified layers, byte for byte its source before and after):
+
+| | Trial `55936b35` (06 at `2f7d28ea`) | Trial `50fb6b02` (06 at `7c7f192c`) |
+|---|---|---|
+| Types (`npx tsc --noEmit`) | pass | pass |
+| `test/arcade.ts audio`, each world | 327 of 327, 327 of 327 | 328 of 328, 328 of 328 |
+| `test/arcade.ts ui` | 197 of 197 | |
+| The whole arcade suite, the original island | **4,320 of 4,320** in 122 files | |
+| The whole arcade suite, the Moanara Isles | **4,284 pass, 1 fails**: `bay/swim.ts`, the sea stack at burst pace (candidate A's own: 10's entry to 08 and 19 of 2026-12-25 00:19, the same figures) | |
+| Unit, controls | pass, pass | |
+| Golden signals | 18 of 18 byte-identical; 5 named skips (tapes not on the box) | |
+| Local assets, flag list | 855 files; current (79 flags) | |
+
+**Not run when this was written** (queued on the box behind the shared play slots; a slot came about every fifteen minutes with seven owners waiting): the three browser checks and a recorded Swim on the original island; a second recorded Swim in the Moanara Isles (for the swell line); recorded sorties in the three aircraft; 18's two flights; the scull; the deep tour; both animals; the habitat check on the original island; the five moods; the controls. **Not run at all today:** anything on the Mac (no game was run there), a real output device, Safari, a person.
