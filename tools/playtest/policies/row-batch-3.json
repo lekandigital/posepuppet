@@ -1,0 +1,11 @@
+[
+  { "name": "row03-FX-course3-scull-director-moanara-longswell-01", "part": "course", "args": ["--flags=date=2026-12-18", "--boat=scull", "--lane=director", "--passes=3"] },
+  { "name": "row03-FX-cards-moanara-longswell-01", "part": "cards", "args": ["--flags=open&length=swim&events=regatta&date=2026-12-18"] },
+  { "name": "row03-FX-course-scull-bay500-legacy-breezy-01", "part": "course", "args": ["--flags=world=legacy&date=2026-12-25", "--boat=scull", "--lane=bay"] },
+  { "name": "row03-FX-look-legacy-breezy-rowboat-film-01", "part": "look", "args": ["--flags=world=legacy&date=2026-12-25", "--boat=rowboat", "--film"] },
+  { "name": "row03-FX-course2-scull-director-legacy-calm-01", "part": "course", "args": ["--flags=world=legacy&date=2026-12-19", "--boat=scull", "--lane=director", "--passes=2"] },
+  { "name": "row03-FX-course2-scull-director-legacy-breezy-01", "part": "course", "args": ["--flags=world=legacy&date=2026-12-25", "--boat=scull", "--lane=director", "--passes=2"] },
+  { "name": "row03-FX-course-rowboat-director-moanara-longswell-01", "part": "course", "args": ["--flags=date=2026-12-18", "--boat=rowboat", "--lane=director"] },
+  { "name": "row03-FX-cards-moanara-longswell-rowboat-01", "part": "cards", "args": ["--flags=open&length=swim&events=regatta:rowboat&date=2026-12-18"] },
+  { "name": "row03-FX-cards-moanara-breezy-nodirector-01", "part": "cards", "args": ["--flags=noCurrent&rowEvent=regatta&date=2026-12-25"] }
+]
