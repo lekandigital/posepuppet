@@ -84,6 +84,23 @@ export function settleAborted(u: number, fold: boolean, newBeat: boolean): boole
 }
 /** how far from the perch it left before that perch is somewhere to settle again, m */
 export const CLEAR_M = 1.6;
+/** for how long after a wall last stopped it a monarch under Mouse Aim corrects for no wind, s */
+export const WALL_HOLD_S = 0.3;
+/** The wind a monarch corrects for under Mouse Aim, a frame on (`d`, changed in place): the air's own movement over
+ *  the last half second (it does not chase every lump). At rest it is carried nowhere and corrects for nothing: off
+ *  a perch it finds its drift as it goes, over its first second in the air, so a lift-off under Mouse Aim does not
+ *  begin with a swing into the wind. And held by a wall it is carried nowhere either (2026-12-25): stopped there its
+ *  speed through the air is only the wind's, so the aim's law (core/aim.ts crabFor) asked for all sixty degrees into
+ *  any wind across the aim over 1.3 m/s, which in the lee of a building is into the building. A monarch whose aim
+ *  lay across the corner of the keeper's house stayed at that corner for 45 s in a page (t25g-haze-mouse-legacy; the
+ *  "dither at the tower's foot" of 2026-12-22 was the same place). Held by a wall it heads where the aim points and
+ *  goes along the wall; free of it, it finds its drift again as it does off a perch. `sinceWallS`: seconds since a
+ *  wall last took speed from it. */
+export function driftStep(d: { x: number; z: number }, air: { x: number; z: number }, dt: number, flying: boolean, sinceWallS: number): void {
+  if (!flying || sinceWallS < WALL_HOLD_S) { d.x = 0; d.z = 0; return; }
+  const k = 1 - Math.exp(-dt / 0.5);
+  d.x += (air.x - d.x) * k; d.z += (air.z - d.z) * k;
+}
 /** the view's change from rest to flight and back (its height over the animal, how far ahead it looks: 22 degrees of
  *  tilt on the lighthouse's rail) is made as a spring of this period: about two seconds, from still to still, never faster than 35 degrees a second */
 export const POSE_EASE_S = 0.4;
@@ -217,14 +234,13 @@ export class ButterflyCraft extends FlyingAnimal {
   protected shapeAir(dt: number): void {
     const s = this.s, a = this.airNow;
     nearGround(a, this.groundAt, s.x, s.y, s.z, this.wind, this.species.slopeScaleM);
-    // (the wind it corrects for is the wind of the last half second: it does not chase every lump. At rest it is
-    // carried nowhere and corrects for nothing: off a perch it finds its drift as it goes, over its first second in
-    // the air, so a lift-off under Mouse Aim does not begin with a swing into the wind)
-    if (this.mode !== 'air' && this.mode !== 'takeoff') { this.driftS.x = 0; this.driftS.z = 0; return; }
-    const k = 1 - Math.exp(-dt / 0.5);
-    this.driftS.x += (a.x - this.driftS.x) * k; this.driftS.z += (a.z - this.driftS.z) * k;
+    // (the wind it corrects for: driftStep, above. None at rest, and none while a wall holds it)
+    this.wallS += dt;
+    driftStep(this.driftS, a, dt, this.mode === 'air' || this.mode === 'takeoff', this.wallS);
   }
   private readonly driftS = { x: 0, z: 0 };
+  /** seconds since a wall of the lighthouse or the keeper's house last took speed from it */
+  private wallS = 9;
   protected drift(): { x: number; z: number } | null { return this.driftS; }
   protected shadeAt(x: number, y: number, z: number): number { return this.plants ? this.plants.shade(x, y, z) : 0; }
 
@@ -420,7 +436,7 @@ export class ButterflyCraft extends FlyingAnimal {
     if (inside <= 0) return;
     s.x += n.x * inside; s.y += n.y * inside; s.z += n.z * inside;
     const vn = s.vx * n.x + s.vy * n.y + s.vz * n.z;
-    if (vn < 0) { s.vx -= vn * n.x; s.vy -= vn * n.y; s.vz -= vn * n.z; }
+    if (vn < 0) { s.vx -= vn * n.x; s.vy -= vn * n.y; s.vz -= vn * n.z; this.wallS = 0; }
   }
   private readonly wayOut = { x: 0, y: 0, z: 0 };
 

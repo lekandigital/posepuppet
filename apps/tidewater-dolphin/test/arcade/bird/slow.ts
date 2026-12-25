@@ -10,11 +10,11 @@
 import { ok, done } from '../_t';
 import { flightStep, trimOf, wingOf } from '../../../src/arcade/craft/bird/core/flight';
 import { aimOfHeading, newAim, seedAim, steerToAim } from '../../../src/arcade/craft/bird/core/aim';
-import { newFlight, noIntent, seeded, stillAir, type Flight, type Intent } from '../../../src/arcade/craft/bird/core/types';
+import { newFlight, noIntent, seeded, stillAir, wrapPi, type Flight, type Intent } from '../../../src/arcade/craft/bird/core/types';
 import { MONARCH } from '../../../src/arcade/craft/bird/butterfly/species';
 import { PTERANODON } from '../../../src/arcade/craft/bird/pteranodon/species';
 import { manner } from '../../../src/arcade/craft/bird/butterfly/manner';
-import { KEY_NOSE_UP, touchGround } from '../../../src/arcade/craft/bird/butterfly/Butterfly';
+import { KEY_NOSE_UP, WALL_HOLD_S, driftStep, touchGround } from '../../../src/arcade/craft/bird/butterfly/Butterfly';
 import { r2 } from './_fly';
 
 const sp = MONARCH, HZ = 60, DT = 1 / HZ, DEG = Math.PI / 180;
@@ -86,6 +86,62 @@ function fromHanging(nose: number, hangS = 3, seconds = 6) {
   ok('  and from there, backing away at two metres a second, easing the lean flies it on: ahead at three metres a second within two and a half seconds whatever nose it is eased to (a second, eased to level) (until 2026-12-25 nothing short of the eased stroke did: it hung, rose and backed away whatever was asked)', runs.every((r) => r.aheadAfterS !== null && r.aheadAfterS < 2.5) && (runs[1].aheadAfterS as number) < 1.2, runs.map((r) => `nose ${r.nose}: ${r.aheadAfterS} s`));
   const level = runs[2];
   ok('  a little nose-down from a hover is level flight, not a dive: within a metre of the height it hung at, six seconds on', Math.abs(level.heightM) < 1 && level.endAhead > 4, { heightM: level.heightM, aheadMs: level.endAhead });
+}
+
+/** Held against a wall in its lee, under Mouse Aim, its beat button held, a metre over level ground: the wall is the
+ *  plane z = 2 again; the aim is laid ACROSS it, thirty degrees to the right of straight at it and five degrees down
+ *  (a place low down beyond a corner); the air moves at 1.34 m/s along the wall and out from it, across the aim. These
+ *  are the figures of the page flight of 2026-12-25 at the east corner of the keeper's house (t25g-haze-mouse-legacy:
+ *  the aim, the wall's face and the air there, turned so that the wall is z = 2). `hold`: a wall that holds it stops
+ *  it correcting for the wind (butterfly/Butterfly.ts driftStep); false is the game until that day. What it does in
+ *  the ten seconds after it first touches: how far it goes ALONG the wall the way the aim points (+x), how far its
+ *  heading lies from the aim, how often its heading swings through the aim. */
+function atLeeWall(hold: boolean, seed: number, wind = { x: 1.18, z: -0.64 }, aimDeg = 30.7) {
+  const s = newFlight(0, 1, 0, 0); s.vz = 2;
+  const a = newAim(); seedAim(a, s, true); a.on = true; a.yaw = aimDeg * DEG; a.pitch = -5 * DEG;
+  const rand = seeded(seed), air = { ...stillAir(), x: wind.x, z: wind.z }, last = { t: -10 }, drift = { x: wind.x, z: wind.z };
+  let sinceWall = 9, touched = -1, x0 = 0, along10: number | null = null, off = 0, n = 0, swings = 0, side = 0, wallS = 0;
+  for (let i = 0; i < 40 * HZ && along10 === null; i++) {
+    const t = i * DT;
+    let it: Intent = { ...noIntent(), hold: 1, beats: beatsAt(t, last), strength: 1 };
+    const st = steerToAim(sp, s, a, DT, drift);
+    it.turn = st.turn; it.pitch = Math.min(st.pitch, KEY_NOSE_UP);
+    sinceWall += DT;
+    driftStep(drift, air, DT, true, hold ? sinceWall : 9);
+    it = manner(it, s, s.y);
+    flightStep(sp, s, it, air, DT, rand);
+    if (s.z > 2) { s.z = 2; if (s.vz > 0) { s.vz = 0; sinceWall = 0; } if (touched < 0) { touched = t; x0 = s.x; } }
+    if (s.y <= 0.012) touchGround(s, () => 0, 0.01);
+    if (touched >= 0) {
+      if (s.z > 1.95) wallS += DT;
+      if (t - touched > 1) {
+        const e = wrapPi(s.psi - a.yaw); off += Math.abs(e); n++;
+        // (a swing: its heading from over twenty degrees one side of the aim to over twenty the other)
+        const sd = e > 20 * DEG ? 1 : e < -20 * DEG ? -1 : 0;
+        if (sd && side && sd !== side) swings++;
+        if (sd) side = sd;
+      }
+      if (t - touched >= 10) along10 = s.x - x0;
+    }
+  }
+  return { hold, touchedS: r2(touched), alongM: along10 === null ? null : r2(along10), headingOffAimDeg: n ? Math.round(off / n / DEG) : null, swings, atTheWallS: r2(wallS) };
+}
+
+// ---- held against a wall in its lee, the aim across it (the corner of the keeper's house)
+{
+  const was = [7, 11, 23].map((seed) => atLeeWall(false, seed)), now = [7, 11, 23].map((seed) => atLeeWall(true, seed));
+  const say = (r: ReturnType<typeof atLeeWall>) => `${r.alongM} m along it, heading ${r.headingOffAimDeg}° off the aim, ${r.swings} swings, ${r.atTheWallS} s at the wall`;
+  ok('held against a wall in its lee with the aim across it, it was turned into the wall and went nowhere the aim pointed: its heading lay over forty degrees off the aim and in ten seconds it had made under two metres along the wall the aim\'s way (the game until 2026-12-25; in a page it stayed 45 s)', was.every((r) => r.alongM !== null && r.alongM < 2 && (r.headingOffAimDeg as number) > 40), was.map(say));
+  ok(`  now a wall that holds it stops it correcting for the wind (for ${WALL_HOLD_S} s after each touch): it heads where the aim points, within twenty-five degrees on average, and goes along the wall that way, over five metres in the ten seconds after it touches`, now.every((r) => r.alongM !== null && r.alongM > 5 && (r.headingOffAimDeg as number) < 25), now.map(say));
+  ok('  and it does not weave there: its heading never swings from twenty degrees one side of the aim to twenty the other more than twice in those ten seconds', now.every((r) => r.swings <= 2), now.map((r) => r.swings));
+  // the other side of a building, the wind pressing it onto the wall: the same rule, and it still goes the aim's way
+  const onto = [7, 11].map((seed) => atLeeWall(true, seed, { x: 0.9, z: 1.6 }));
+  ok('  with the wind pressing it ONTO a wall it goes along the wall the aim\'s way all the same', onto.every((r) => r.alongM !== null && r.alongM > 5), onto.map(say));
+  // free of any wall the wind it corrects for is found exactly as it was: the same filter, to the last digit
+  const d1 = { x: 0, z: 0 }, d2 = { x: 0, z: 0 }; let same2 = true;
+  for (let i = 0; i < 120; i++) { driftStep(d1, { x: 3.2, z: -1.1 }, DT, true, 9); const k = 1 - Math.exp(-DT / 0.5); d2.x += (3.2 - d2.x) * k; d2.z += (-1.1 - d2.z) * k; if (d1.x !== d2.x || d1.z !== d2.z) same2 = false; }
+  driftStep(d1, { x: 3.2, z: -1.1 }, DT, false, 9);
+  ok('  away from a wall the wind it corrects for is found as it always was (half a second\'s average, to the last digit), and at rest it is none', same2 && d1.x === 0 && d1.z === 0, d2);
 }
 
 // ---- what is not changed

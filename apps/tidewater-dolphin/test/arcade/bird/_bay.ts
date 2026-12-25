@@ -22,7 +22,7 @@ import { HOUSE_BOX, axisOf, houseCorners, insideWalls, lighthouseHome, towerShad
 import { bankLee, nearGround } from '../../../src/arcade/craft/bird/butterfly/nearAir';
 import { manner } from '../../../src/arcade/craft/bird/butterfly/manner';
 import { guide } from '../../../src/arcade/craft/bird/butterfly/guide';
-import { CLEAR_M, KEY_NOSE_UP, LIFT_OFF_S, STRONG_BREEZE, steadyNose, touchGround } from '../../../src/arcade/craft/bird/butterfly/Butterfly';
+import { CLEAR_M, KEY_NOSE_UP, LIFT_OFF_S, STRONG_BREEZE, driftStep, steadyNose, touchGround } from '../../../src/arcade/craft/bird/butterfly/Butterfly';
 // @ts-expect-error (a plain module of the playtest tools: no types of its own)
 import { bayPlayer } from '../../../../../tools/playtest/policies/bird-bay-player.mjs';
 
@@ -64,7 +64,7 @@ export const RAIL = HOME.rail as Perch[];
 const FOOT = 0.012; // (how far its body sits over what its feet are on: the model's, a centimetre)
 
 /** what of the new work is in the flight: all of it, unless a part is asked left out (the game as it was) */
-export interface Parts { near?: boolean; tower?: boolean; bank?: boolean; plants?: boolean; manner?: boolean; noseUp?: boolean; crab?: boolean }
+export interface Parts { near?: boolean; tower?: boolean; bank?: boolean; plants?: boolean; manner?: boolean; noseUp?: boolean; crab?: boolean; /** false: a wall that holds it does not stop it correcting for the wind (as until 2026-12-25) */ wallHold?: boolean }
 export const AS_IT_WAS: Parts = { near: false, tower: false, bank: false, manner: false, noseUp: false, crab: false };
 
 /** the air of a mood as the butterfly meets it */
@@ -124,7 +124,7 @@ export function flyBay(mood: string, o: { mouse?: boolean; flower?: string; know
   type Tap = { key: string; for: number } | null;
   let look = { phase: 'rest', keys: [] as string[], turn: null as Tap, nose: null as Tap, mouse: null as [number, number] | null, button: false, done: false, fail: '' };
   let turnOff = 0, noseOff = 0;
-  const wayOut = { x: 0, y: 0, z: 0 }; let walls = 0;
+  const wayOut = { x: 0, y: 0, z: 0 }; let walls = 0, sinceWall = 9;
   let far = 0, top = -1e9, low = 1e9, touches = 0, firstOut = 0, firstDrop = 0, tLift = -1, landed: { on: string; off: number; perch: Perch } | null = null, homeSide: number | null = null;
   const groundPerch = (x: number, z: number): Perch => ({ x, y: Math.max(ground(x, z), 0), z, psi: s.psi, tilt: 0, on: 'ground', plant: 'ground', plantIndex: -1 } as unknown as Perch);
   const sit = (p: Perch) => { s.x = p.x; s.y = p.y + FOOT; s.z = p.z; s.psi = p.psi; s.vx = s.vy = s.vz = 0; s.beatsLeft = 0; };
@@ -175,7 +175,8 @@ export function flyBay(mood: string, o: { mouse?: boolean; flower?: string; know
     }
     pointer.dx = 0; pointer.dy = 0;
     sample(s.x, s.y, s.z, t, a);
-    if (mode !== 'air' && mode !== 'takeoff') { drift.x = 0; drift.z = 0; } else { const k = 1 - Math.exp(-dt / 0.5); drift.x += (a.x - drift.x) * k; drift.z += (a.z - drift.z) * k; }
+    sinceWall += dt;
+    driftStep(drift, a, dt, mode === 'air' || mode === 'takeoff', parts.wallHold === false ? 9 : sinceWall);
     if (wetCool > 0) wetCool -= dt;
     if (mode === 'perched') {
       perchT += dt;
@@ -197,7 +198,7 @@ export function flyBay(mood: string, o: { mouse?: boolean; flower?: string; know
       if (parts.manner !== false) it = manner(it, s, s.y - Math.max(ground(s.x, s.z), 0));
       flightStep(sp, s, it, a, dt, rand);
       const inside = insideWalls(L, s.x, s.y, s.z, wayOut);
-      if (inside > 0) { walls++; s.x += wayOut.x * inside; s.y += wayOut.y * inside; s.z += wayOut.z * inside; const vn = s.vx * wayOut.x + s.vy * wayOut.y + s.vz * wayOut.z; if (vn < 0) { s.vx -= vn * wayOut.x; s.vy -= vn * wayOut.y; s.vz -= vn * wayOut.z; } }
+      if (inside > 0) { walls++; s.x += wayOut.x * inside; s.y += wayOut.y * inside; s.z += wayOut.z * inside; const vn = s.vx * wayOut.x + s.vy * wayOut.y + s.vz * wayOut.z; if (vn < 0) { s.vx -= vn * wayOut.x; s.vy -= vn * wayOut.y; s.vz -= vn * wayOut.z; sinceWall = 0; } }
       const g = ground(s.x, s.z), water = g <= 0, h = s.y - Math.max(g, 0);
       const land = (p: Perch, quick = 0) => { mode = 'landing'; target = p; landT = 0; landDur = quick > 0 ? quick : Math.max(0.45, Math.min(2.2, 0.45 + Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z) / 1.6)); s.beatsLeft = 0; };
       if (it.fold && aloft > LIFT_OFF_S) {
