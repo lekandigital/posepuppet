@@ -577,8 +577,21 @@ player: none. Nothing was played by a person**, so no line below says that anyth
   either side and astern, 60 m ahead, 11 m deep), so a swimmer who goes on ahead and glides is with
   her and need never turn back; the cues say so ("Ahead of her. Glide, and she comes alongside.").
   Node: `events.ts` 144.
+- **After (page, the default game, pursuit against side by side):** the same script swimming as
+  the lane asks (on ahead along her course, the key let go while more than twenty metres ahead of
+  her). On an inshore weekend: in her lane 58 of 60 s by position, 55 by the event's own count
+  (high water), gliding for 36 of them, and a quarter of a circle about her in all, against
+  twelve. Offshore: 56 of 60, 55 counted, gliding 42, a quarter of a circle against eleven.
+  **Both runs are recorded as FAIL**, by the check as it was then written: it added up every
+  change of the swimmer's heading (19.5 and 28.5 rad), which counts a keyboard swimmer swinging
+  its head while it lies almost still. The check now measures going round her; played again with
+  it at the end of this section.
+- **Not shown to a player in candidate A:** the escort's own lines ("Beside her. A few beats, then
+  glide: she sets the pace."). Astra shows the game's cue from 07's working tree of 2026-12-24 on.
 - **Not 02's:** her pace. Only 08's layer over the engine's whale could slow or quicken her while
   she is escorted (asked, `REQUESTS.md` 2026-12-25 01:26; unanswered).
+- **What no script can say:** whether gliding beside a whale that comes up from astern feels like
+  keeping her company. **Next dependency:** 08's answer; a person in the water with her.
 
 ### K024 · each weekday's own activity beside the week's total: done on 02's side; shown by 07's working tree
 
@@ -680,3 +693,90 @@ player: none. Nothing was played by a person**, so no line below says that anyth
   another course, in another body, or by another kind is refused with its reason and is never the
   player's own marker.
 - **Next dependency:** the RIVAL pass and 09 take rivals by the same key (answered in 09's entry).
+
+### K028 · the ending's four beats, a real best moment, and two optional answers that change later plans: verified, with one defect confirmed at 07's seam and one thing for Lekan
+
+- **Inspected first (page, Astra's own results, three kinds of ending; the stills are in the run
+  folder):** an outing that arrived home, one the game ended by its clock, and one cut short by
+  Finish. Each shows what was done (elapsed, planned, kicks, leaps), the log's entry with Read, the
+  two optional questions unanswered, the next line ("Next time, circle the float."), and the week
+  beside it. The ending the game hands the interface carries all four beats each time (what was
+  done; the best moment or none; the tide; the log and its next line): judged in `plan` and
+  `reflect`.
+- **Confirmed defect 1, fixed by 07 in its working tree:** an outing that arrived home said
+  "Finished early" (Astra compared the elapsed time with the round minutes). 07 now reads
+  `summary.outing.by` (its answer of 2026-12-25 06:10).
+- **Confirmed defect 2, 07's file, asked with a patch (`reflect`, 8 of 12):** Astra's two answers
+  are saved one place too low. "Fine" and "Some", the middle of five, are saved as 2 and 2 and the
+  next current is eased ("the last outing was rated a little hard"); "Good" and "Hard" are saved
+  as 3 and 3 and ease nothing. The game's two taps are 1 to 5 (`core/Progress.ts`, the composer's
+  `easeFor` and `offerFor`); the adapter passes the option's place, 0 to 4 (`ui/module.ts:484`).
+  One line: `docs/arcade/02-current/07-reflect-scale.patch` (`REQUESTS.md` 2026-12-25 06:56).
+  02's own rule was not changed: its tests (`director.ts`, `plan.ts`) hold on the 1 to 5 scale.
+- **What is right in the same run:** the questions are asked anew and unanswered at every ending;
+  an answer goes on that outing in the saved document and on no other; an earlier outing's answer
+  is not touched by a later one; an ending left unanswered saves no rating. A chosen answer is
+  kept (it is in the save as soon as Done is pressed) and acts on the next current, never on the
+  one in hand.
+- **The best moment's picture: not shown in the default interface.** The game takes one
+  (`director.still()`, `ending.moment` with `image`), and 07's earlier ending card draws it
+  (`ui/cards/ending.ts`: the still with its number, or the number alone). Astra's results have no
+  place for it (07: Lekan's design; listed for him). So "a real best-moment still" exists in the
+  game and is not seen by a player of the default game. **Lekan's decision.** Whether the still
+  itself is a good picture was not looked at in this follow-up: the endings read for it here were
+  of outings cut short after a few seconds, which have no moment (`moment: null`), and on the box
+  the game's canvas is not presented.
+- **The week beside the results read 0 active minutes** in these runs, correctly: the script holds
+  one key (one kick), which is not activity. It is not evidence about the week's counting, which
+  is Node's (`week.ts`, `days.ts`) and 09's `returning`.
+- **Next dependency:** 07 takes the one line; Lekan says whether the best moment's picture has a
+  place in Astra's results.
+
+### K039 · the glide home choosing 08's five ending views at their hours: connected and faced; the eye is under the water
+
+- **Inspected first:** no later integration had wired them. Candidate A's director is `64e189a6`:
+  `new Bay(water, [], …)`, finishes chosen from 02's own seven places, `finish.face` read by nothing.
+- **After (Node):** `finishes.ts` 42. The finishing places on the place registry (08's meadow,
+  mooring field, far buoy, sea stack and deep bowl) are validated in the world in play (in the
+  water, reachable, clear of stone) or refused with a reason, and are places an outing may END and
+  nothing else. Each is chosen only at its hours, over 123 routes; the way home turns in to arrive
+  along the place's heading and ends at the place. The lighthouse point's view is the lighthouse,
+  wherever each world has it.
+- **After (page, both worlds):** all five are in the director's bay, none refused; the place under
+  the stack is moved clear of it (22 m keep-out) and no outing met stone after `outing:glide`.
+  One of the five as a real ending (the meadow, named in the address at noon): arrived 2.9 m from
+  it, the player and the camera 6 degrees off its view. The point after its fix: 4 and 7 degrees
+  in one arrival, 31 and 25 in another (a keyboard holds the last turn only so well).
+  Put where an ending leaves the dolphin, the camera is 0 degrees off the view at all six, in both
+  worlds.
+- **Recorded at every ending (`state().outing.last.view`):** the place and who authored it, the
+  hour and whether it suits, whether the player arrived, the heading, the game's actual camera and
+  how far each is off the place's view, and how far under the surface the camera's eye was.
+- **Found, and not 02's to change: the eye is under the water.** The chase camera follows the
+  dolphin about a metre down. Measured against the engine's own water query: 0.4 to 0.7 m under at
+  moving arrivals (one instant in a swell trough read 0), 0.7 to 1.1 m under at rest at each of
+  the six places. The stills, two of each place in each world, show it: "as the game shows it" is
+  the dolphin from behind under water (under the stack: its foot, no sky); "from above the water"
+  on the same heading is the stack against the sky with the lighthouse behind it, the moorings
+  before the village, the lighthouse on its point. The camera rig is 01's; whether an ending lifts
+  the eye is Lekan's decision (`REQUESTS.md` 2026-12-25 07:02, with what 02 can hand the rig).
+- **Not seen in a page:** one of 08's five chosen *by the hour itself* in a played outing (the
+  hours played led to the float and the point; the meadow was named in the address). That choice
+  is Node's.
+- **Next dependency:** Lekan's word on lifting the eye; then 01's rig and 07's results (which
+  cover the bay at once).
+
+### Kept intact: K015, K018, K020, K022, K023, K025
+
+All of 02's earlier tests pass at the tip (the counts are of the files that guard each; 1,222 in
+28 files in all; `tools/arcade/check.sh` all passing, golden signals 23 of 23), and each was seen
+again in the default game where a run above touches it.
+
+| Item | Guarded by (Node) | Seen in the page | What changed under it |
+|---|---|---|---|
+| K015 seeded outings: warm-up, skill, events, rest, peak, a calm glide home | `director.ts` 39, `outing.ts` 99, `calendar.ts` 54 | every `clock` run: warm-up, events, rests, the glide, an ending | A craft's way out and home are now inside the plan's time, and such an event takes the place of two. The seed and the order of a plan with no craft in it are as they were |
+| K018 the luminous current, gates, Luma, no forced route | `outing.ts`, `ribbon.ts` 25, `luma.ts` 60, `bay.ts` 69 | `clock` (followed, 10 m off the way at worst), `adrift` (never followed: nothing declined, both events put down without a word) | **One thing is no longer so, by the timeout rule:** a player who leaves the way is not waited for indefinitely. The WAY still waits where it was and resumes; the TIME does not. Eight earlier checks were restated to the new rule in `outing.ts` and `director.ts`, in the same commits as the rule (`f1872f0b`, `4a39ea0f`), among them the four that said a stopped player is waited for: a quarter of an hour in the warm-up and short of an open gate, ten minutes at the float and ashore ("nothing times out") |
+| K020 pod run, against the tide, escort, narrows, the monthly lighthouse course | `events.ts` 144, `whale.ts` 11 | pod run and against the tide in every Dip; the narrows and the escort in the escort runs | The escort counts a lane (K021). The others are untouched |
+| K022 progress version 2, earlier records kept through export, import and migration | `progress.ts` 109 | a version 2 save opened unchanged (`welcome`) | The document gained each day's seconds for a week (`byDay`, and for a week begun before them what it had till then) and a record's and a ghost's `course` and `body`: all optional, all read as absent in an older save, none written into one by opening it. Still version 2 |
+| K023 generous active weeks, 5, 75 and 150 minutes, a forgiving return | `week.ts` 35, `tide.ts` 37, `gaps.ts` 44 | Astra's week panel (the three marks, "Another 5 minutes lights the tide") | Nothing |
+| K025 three marks, rolling par, records, the log by chapters | `marks.ts` 48, `log.ts` 36, `chapters.ts` 25, `course.ts` 37 | the escort's mark in its event's result ("High water", 55 s) | A record now belongs to its course and body (P03). On an unchanged course a kept record, its par and marks are the same record |

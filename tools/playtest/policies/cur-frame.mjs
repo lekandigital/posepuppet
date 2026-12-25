@@ -376,6 +376,11 @@ async function partClock(context, { steer = true } = {}) {
   const both = D.looks.filter((l) => l.astra !== null && l.rem !== null && l.state === 'running');
   judge('Astra\'s countdown was the director\'s clock throughout (within two seconds at every look)', both.length > 20 && both.every((l) => Math.abs(l.astra - l.rem) <= 2.1), `${both.length} looks; worst difference ${both.length ? Math.max(...both.map((l) => Math.abs(l.astra - l.rem))).toFixed(1) : '?'} s`);
   await still(page, steer ? 'the-ending' : 'the-ending-adrift');
+  // the ending's four beats for an outing the game ended itself (K028): what was done, the best moment (and whether a picture was taken), the tide, the log and its next line
+  { const e = s.ending;
+    judge('the ending the game hands the interface carries the four beats: what was done, a best moment or none, the tide, the log and its next line', !!e && !!e.outing && typeof e.activeSec === 'number' && ('moment' in e) && !!e.tide && typeof e.tide.words === 'string' && e.tide.words.length > 0 && !!e.log && typeof e.log.nextLine === 'string' && e.log.nextLine.length > 0 && typeof e.next === 'string' && e.next.length > 0,
+      brief(e && { title: e.title, outing: e.outing, moment: e.moment, tide: e.tide && e.tide.words, next: e.next }));
+    note('the best moment of that outing, as the game has it', e && e.moment ? `${brief(e.moment)} (a picture was ${e.moment.image ? 'taken' : 'NOT taken'}; Astra's results have no place for it)` : 'none'); }
   if (steer) {
     const v = s.last ? s.last.view : null;
     // (a place named in the address, ?finish=, is taken whatever the hour: then the record must say truthfully whether the hour suits it, not that it does)
@@ -439,8 +444,10 @@ async function partPod(context) {
   await still(page, 'pod-alongside');
   // where each companion is, to the side of the player's own line (forward is (sin yaw, cos yaw); positive: the side the heading turns toward as it increases)
   const sides = () => page.evaluate(() => { try { const d = window.__TIDEWATER_DOLPHIN.state(), pod = (window.__ARCADE.director || window.__ARCADE.current).pod; return pod.map((c) => { const q = c.pose(); return { lat: +((q.x - d.x) * Math.cos(d.yaw) - (q.z - d.z) * Math.sin(d.yaw)).toFixed(1), ahead: +((q.x - d.x) * Math.sin(d.yaw) + (q.z - d.z) * Math.cos(d.yaw)).toFixed(1), y: +(q.y ?? 0).toFixed(1) }; }); } catch (e) { return null; } });
-  await page.keyboard.press('Space'); await page.waitForTimeout(900);
-  const beside = await sides();
+  // (read at every look until they are let go: the LAST look before leaving is where each was alongside. As first written it
+  // was read 0.9 s after they were called, while both were still coming up the player's wake, and the check failed a run
+  // in which each left 4.7 m out on its own side and went to 24.5 m on it.)
+  let beside = await sides();
   const app = await bus(page, /^world:appearance$/);
   judge('the bay said so once (world:appearance pod)', app.filter((e) => e.d.what === 'pod').length === 1, brief(app.map((e) => e.d.what)));
   // let the surge fall: stop, and watch them leave
@@ -449,6 +456,7 @@ async function partPod(context) {
     await page.waitForTimeout(leaving === null ? 500 : 250); s = await st(page);
     const t = (Date.now() - t1) / 1000;
     after.push({ t: +t.toFixed(1), tier: s.verb && s.verb.tier, out: s.cur.pod && s.cur.pod.out, leaving: s.cur.pod && s.cur.pod.leaving, holders: s.cur.pod && s.cur.pod.holders });
+    if (leaving === null && s.cur.pod && s.cur.pod.leaving === 0 && s.cur.pod.out === 2) { const q = await sides(); if (q) beside = q; }
     if (leaving === null && s.cur.pod && s.cur.pod.leaving > 0) { leaving = t; await still(page, 'pod-leaving'); }
     if (leaving !== null && s.cur.pod && s.cur.pod.out === 2) { const q = await sides(); if (q) went.push({ t: +(t - leaving).toFixed(1), lat: q.map((c) => c.lat), y: q.map((c) => c.y) }); }
     if (leaving !== null && shots < 2 && t - leaving > 1.2 + shots * 1.3) { shots++; await still(page, `pod-leaving-${shots + 1}`); }
@@ -459,7 +467,7 @@ async function partPod(context) {
   const lastW = went.length ? went[went.length - 1] : null;
   judge('each companion left to the side it was on: further out on that side at the last look than alongside, and at no look on the other side of the player\'s line',
     !!beside && beside.length === 2 && !!lastW && beside[0].lat * beside[1].lat < 0 && [0, 1].every((i) => Math.sign(lastW.lat[i]) === Math.sign(beside[i].lat) && Math.abs(lastW.lat[i]) > Math.abs(beside[i].lat) + 3 && went.every((w) => Math.sign(w.lat[i]) === Math.sign(beside[i].lat) || Math.abs(w.lat[i]) < 0.6)),
-    `alongside, to the side of the player's line by ${brief(beside && beside.map((c) => c.lat))} m; while leaving ${brief(went.map((w) => w.lat))}; depth ${brief(lastW && lastW.y)}`);
+    `at the last look before they were let go, to the side of the player's line by ${brief(beside && beside.map((c) => c.lat))} m (ahead of the player by ${brief(beside && beside.map((c) => c.ahead))}); while leaving ${brief(went.map((w) => w.lat))}; depth ${brief(lastW && lastW.y)}`);
   const app2 = await bus(page, /^world:appearance$/);
   judge('the bay said they left, once', app2.filter((e) => e.d.what === 'pod-leaves').length === 1, brief(app2.map((e) => e.d.what)));
 }
