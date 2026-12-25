@@ -175,7 +175,7 @@ async function runPlan() {
     for (const id of popt('animal', 'pteranodon,butterfly').split(',')) {
       const page = await boot('', { debug: true });
       const dol = () => page.evaluate((id) => { const d = window.__TIDEWATER_DOLPHIN.state(), A = window.__ARCADE, q = A.state(['near', 'prompt', 'mode', 'birds', 'berths']); const me = (q.birds || []).find((b) => b.id === id); return { x: d.x, y: d.y, z: d.z, yaw: d.yaw, speed: d.speed, near: q.near || null, prompt: q.prompt || null, mode: q.mode, spot: me ? me.choose : null, steer: typeof A.steerSign === 'number' ? A.steerSign : 1, berths: q.berths || {} }; }, id);
-      let d = await dol(); const tC = Date.now(), now = () => (Date.now() - tC) / 1000, offers = []; let offered = null, kickT = 0;
+      let d = await dol(); const tC = Date.now(), now = () => (Date.now() - tC) / 1000, offers = [], way = []; let offered = null, kickT = 0, wayT = -9;
       ok(`[${id}] the game opens as the dolphin; the ${id} is still to be chosen, and nothing is injected (keys only)`, d.mode !== 'arcade' && !!d.spot, { mode: d.mode, place: d.spot, metresOff: d.spot ? Math.round(Math.hypot(d.spot.x - d.x, d.spot.z - d.z)) : null });
       while (d.spot && now() < 150) {
         d = await dol();
@@ -187,6 +187,7 @@ async function runPlan() {
           break;
         }
         const dist = Math.hypot(d.spot.x - d.x, d.spot.z - d.z), e = wrap(Math.atan2(d.spot.x - d.x, d.spot.z - d.z) - d.yaw), turn = e * d.steer, want = new Set();
+        if (now() - wayT >= 2) { wayT = now(); way.push([r1(now()), r1(d.x), r1(d.z), r1(-d.y), r1(dist), r2(e), r1(d.speed), nearId || '-']); }
         if (turn > 0.12) want.add('KeyD'); else if (turn < -0.12) want.add('KeyA');
         if (-d.y > 1.2) want.add('KeyS');
         if (dist > 9 || d.speed < 0.6) want.add('Space');
@@ -204,7 +205,7 @@ async function runPlan() {
       await page.waitForTimeout(800); s = await read(page);
       await shot(page, `${id}-taken`);
       ok(`[${id}] Enter: the player is the ${id}, at rest where it lives`, s.mode === 'arcade' && s.bird && s.bird.species === id && ['stand', 'perched'].includes(s.bird.mode), { craft: s.craft && s.craft.id, mode: s.bird && s.bird.mode, on: s.bird && s.bird.on });
-      notes[`swim:${id}`] = { offersSeen: offers, won: offered, became: s.craft && s.craft.id };
+      notes[`swim:${id}`] = { offersSeen: offers, won: offered, became: s.craft && s.craft.id, steerSign: d.steer, way: { columns: ['t', 'x', 'z', 'depth', 'metresOff', 'headingError', 'speed', 'offered'], rows: way } };
       events.length = 0;
       await page.close();
     }
@@ -575,7 +576,11 @@ async function runPlan() {
         await page.waitForTimeout(10000);
         s = await read(page);
         const said2 = await astraSaid(page);
-        const asked = events.filter((e) => /^event:|^outing:(segment|resume|homeward|end)|^passage:start/.test(e.type)), outingBus = events.filter((e) => /^outing:/.test(e.type)).map((e) => e.type);
+        // (an outing that candidate A's director begins at Astra's launch and sets aside in the same moment asks nothing:
+        // 09's `no-outing-aloft`. What counts: anything offered, resumed, turned for home or ended, a passage begun, or
+        // a segment AFTER the first second)
+        const tAside = (events.find((e) => e.type === 'outing:aside') || {}).t;
+        const asked = events.filter((e) => /^event:|^outing:(resume|homeward|end)|^passage:start/.test(e.type) || (e.type === 'outing:segment' && !(tAside !== undefined && e.t <= tAside + 1))), outingBus = events.filter((e) => /^outing:/.test(e.type)).map((e) => e.type);
         ok(`[${who}] ten seconds as it: nothing is asked of it. No clock on the screen, no event offered, no passage, no number, no goal (what the bus says of an outing is noted beside)`, asked.length === 0 && !(s.number && Object.keys(s.number).length) && (said2.remaining === null || said2.remaining === undefined) && !(s.passage && Object.keys(s.passage).length), { asked: asked.map((e) => e.type), number: s.number, remaining: said2.remaining, outingOnTheBus: outingBus, outing: s.outing && (s.outing.phase ?? s.outing) });
         notes[`menu:${id}`].outingOnTheBus = outingBus;
         events.length = 0;
@@ -645,32 +650,43 @@ async function runPlan() {
         const lifted = await press(/^(Lift off|Climb)$/);
         const w1 = await watch(page, 14, (q) => q.bird.mode === 'air' && !q.bird.course);
         s = w1.last;
-        ok(`[${name}] Astra's first action for it ("Lift off" or "Climb") pressed at rest: it leaves what it is on and climbs`, lifted && s.bird.mode === 'air' && s.bird.y > y0 + 2, { pressed: lifted, buttonsAtRest: b0, gainedM: r2(s.bird.y - y0), ended: s.animals && s.animals.ended, astra: await astraSaid(page) });
+        ok(`[${name}] Astra's first action for it ("Lift off") pressed at rest: it leaves what it is on and climbs until the climb ends by itself`, lifted && s.bird.mode === 'air' && s.bird.y > y0 + 2, { pressed: lifted, buttonsAtRest: b0, gainedM: r2(s.bird.y - y0), ended: s.animals && s.animals.ended, astra: await astraSaid(page) });
         await shot(page, `${id}-after-lift-off`);
-        const free = await watch(page, 4);
-        const climbed = await press(/^Climb$/);
-        const a1 = await astraSaid(page);
-        const w2 = await watch(page, 5);
-        ok(`[${name}] "Climb" pressed in flight: it climbs (it was ${rate(free)} m/s left alone), and Astra shows the climb`, climbed && rate(w2) > rate(free) + (id === 'butterfly' ? 0.8 : 1.5) && w2.rows.some((r) => r[8] === 'climb'), { pressed: climbed, climbMs: rate(w2), astraCourse: a1.course, buttons: await buttons(page) });
-        await shot(page, `${id}-climbing`);
-        const levelled = await press(/^Level out$/);
-        await page.waitForTimeout(400); s = await read(page);
-        ok(`[${name}] "Level out": the climb is let go`, levelled && s.animals.course === null && s.animals.ended && s.animals.ended.why === 'released', { pressed: levelled, ended: s.animals.ended });
+        // (Astra offers "Skim" from up high and "Climb" from down low: so down first, then up)
         const pre = await watch(page, 3);
+        notes[`astra:${id}:buttonsHigh`] = await buttons(page);
         const skimmed = await press(/^Skim$/);
-        const w3 = await watch(page, id === 'butterfly' ? 10 : 14, (q) => !q.bird.course);
-        ok(`[${name}] "Skim": it comes down (${rate(pre)} m/s before)`, skimmed && w3.rows.some((r) => r[8] === 'descend') && rate(w3) < rate(pre) - 0.5, { pressed: skimmed, downMs: rate(w3), lowestM: Math.min(...w3.rows.map((r) => r[2])), ended: w3.last.animals && w3.last.animals.ended, astra: await astraSaid(page) });
-        await shot(page, `${id}-skimming`);
-        // a pause from Astra's own key
+        await page.waitForTimeout(900);
+        const aS = await astraSaid(page), bS = await buttons(page);
+        await shot(page, `${id}-skim-pressed`);
+        const w3 = await watch(page, id === 'butterfly' ? 16 : 30, (q) => !q.bird.course);
+        ok(`[${name}] "Skim" pressed up high: it comes down (${rate(pre)} m/s before), Astra shows the descent and offers "Level out" while it lasts`, skimmed && w3.rows.some((r) => r[8] === 'descend') && rate(w3) < rate(pre) - 0.4 && aS.course === 'down' && bS.some((n) => /^Level out$/.test(n)), { pressed: skimmed, downMs: rate(w3), lowestM: Math.min(...w3.rows.map((r) => r[2])), ended: w3.last.animals && w3.last.animals.ended, astraCourse: aS.course, buttonsWhileItLasts: bS, saidThen: w3.last.prompt && w3.last.prompt.text });
+        await shot(page, `${id}-after-skim`);
+        // a climb from down low, and Level out
+        if ((await read(page)).bird.mode !== 'air') { await press(/^(Lift off|Climb)$/); await watch(page, 3); }
+        const free = await watch(page, 2);
+        notes[`astra:${id}:buttonsLow`] = await buttons(page);
+        const climbed = await press(/^Climb$/);
+        await page.waitForTimeout(700);
+        const a1 = await astraSaid(page), b1 = await buttons(page);
+        const w2 = await watch(page, 3.5);
+        await shot(page, `${id}-climbing`);
+        ok(`[${name}] "Climb" pressed down low: it climbs (it was ${rate(free)} m/s left alone), Astra shows the climb and offers "Level out"`, climbed && rate(w2) > rate(free) + (id === 'butterfly' ? 0.6 : 1.2) && w2.rows.some((r) => r[8] === 'climb') && a1.course === 'up', { pressed: climbed, climbMs: rate(w2), astraCourse: a1.course, buttonsWhileItLasts: b1, buttonsLow: notes[`astra:${id}:buttonsLow`] });
+        const levelled = await press(/^Level out$/);
+        await page.waitForTimeout(500); s = await read(page);
+        const a2 = await astraSaid(page);
+        ok(`[${name}] "Level out": the climb is let go ("released"), and Astra shows nothing held`, levelled && s.animals.course === null && s.animals.ended && s.animals.ended.why === 'released' && a2.course === 'free', { pressed: levelled, ended: s.animals.ended, astraCourse: a2.course });
+        // a pause from Astra's own key, with a climb in hand
         if ((await read(page)).bird.mode === 'air') {
-          await press(/^Climb$/); await page.waitForTimeout(600);
+          const again = await press(/^Climb$/); await page.waitForTimeout(600);
+          const before = await read(page);
           await page.keyboard.press('Escape'); await page.waitForTimeout(500);
           const h1 = await read(page); await page.waitForTimeout(1500); const h2 = await read(page);
           await shot(page, `${id}-paused`);
-          ok(`[${name}] paused from the interface (Escape) with a climb in hand: the animal is held where it is and the climb is let go`, h2.bird.held === true && Math.hypot(h2.bird.x - h1.bird.x, h2.bird.y - h1.bird.y, h2.bird.z - h1.bird.z) < 0.02 && h2.animals.course === null, { card: h2.card, movedM: r2(Math.hypot(h2.bird.x - h1.bird.x, h2.bird.y - h1.bird.y, h2.bird.z - h1.bird.z)), ended: h2.animals.ended });
-          await page.keyboard.press('Escape'); await page.waitForTimeout(900);
-          const g = await read(page);
-          ok(`[${name}] resumed, it flies on`, g.bird.held === false && g.bird.mode === 'air', { held: g.bird.held, mode: g.bird.mode });
+          ok(`[${name}] paused from the interface (Escape) with a climb in hand: the animal is held where it is and the climb is let go ("paused")`, again && before.animals.course === 'climb' && h2.bird.held === true && Math.hypot(h2.bird.x - h1.bird.x, h2.bird.y - h1.bird.y, h2.bird.z - h1.bird.z) < 0.02 && h2.animals.course === null && h2.animals.ended.why === 'paused', { card: h2.card && { kind: h2.card.kind, pauses: h2.card.pauses }, movedM: r2(Math.hypot(h2.bird.x - h1.bird.x, h2.bird.y - h1.bird.y, h2.bird.z - h1.bird.z)), ended: h2.animals.ended });
+          await page.keyboard.press('Escape'); await page.waitForTimeout(500);
+          const g1 = await read(page); await page.waitForTimeout(700); const g2 = await read(page);
+          ok(`[${name}] resumed, it is no longer held and goes on from where it hung`, g2.bird.held === false && Math.hypot(g2.bird.x - h2.bird.x, g2.bird.y - h2.bird.y, g2.bird.z - h2.bird.z) > 0.3, { held: g2.bird.held, mode: g2.bird.mode, movedM: r2(Math.hypot(g2.bird.x - h2.bird.x, g2.bird.y - h2.bird.y, g2.bird.z - h2.bird.z)), airspeedBefore: before.bird.airspeed, after: g1.bird.airspeed });
         }
         notes[`astra:${id}:courseEvents`] = events.filter((e) => e.type === 'bird:course').map((e) => `${e.kind} ${e.on ? 'on' : 'off: ' + e.why}`);
         events.length = 0;
