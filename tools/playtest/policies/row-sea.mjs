@@ -21,6 +21,10 @@
 //            sea, each from the player's chase camera and from abeam; the catch, the extraction,
 //            a port-only and a starboard-only stroke, holding water. With every still, what the boat
 //            said of herself at that moment. --boat=scull|rowboat  --at=<x>,<z>  --film
+//            --only=above: only the stills INTO the boat from above (dry inside in this sea, the seat
+//            at the catch and at the finish, one blade and then the other) and abeam from clear of
+//            the crests. A staged view is held on the boat frame by frame until the chase camera
+//            is asked for again.
 //
 //   course   a boat rowed down a whole regatta lane by the KEYBOARD (W held; her heading kept on the
 //            lane by the page's handle, as a cox would), in the sea of the day: every frame, how far
@@ -203,15 +207,25 @@ async function partLook(context) {
     result.stills.push({ file, lagMs: lag, ...f });
     console.log('  ', file, JSON.stringify(f));
   };
+  // A staged view is HELD on the boat, frame by frame, in the page, until the chase camera is asked
+  // for again. (Found by looking at the first stills of 2026-12-25: the free camera is the engine's
+  // fly camera, and while W is held for the oars it flies on along its own line of sight; a view
+  // aimed once from above had flown down into the sea, and one from abeam had been left behind,
+  // by the time the picture was taken.)
   const view = (from, to) => page.evaluate(([id, f, t]) => {
     const a = window.__app, c = window.__ARCADE.fleet.crafts.find((x) => x.id === id);
-    const fx = Math.sin(c.s.psi), fz = Math.cos(c.s.psi), px = Math.cos(c.s.psi), pz = -Math.sin(c.s.psi);
-    const at = (v) => [c.s.x + fx * v[0] + px * v[1], c.float.y + v[2], c.s.z + fz * v[0] + pz * v[1]];
-    const F = at(f), T = at(t), dx = T[0] - F[0], dy = T[1] - F[1], dz = T[2] - F[2];
-    a.setFreeCam(true);
-    a.fly.setPose(a.camera.position.clone().set(F[0], F[1], F[2]), Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)));
+    const aim = () => {
+      const fx = Math.sin(c.s.psi), fz = Math.cos(c.s.psi), px = Math.cos(c.s.psi), pz = -Math.sin(c.s.psi);
+      const at = (v) => [c.s.x + fx * v[0] + px * v[1], c.float.y + v[2], c.s.z + fz * v[0] + pz * v[1]];
+      const F = at(f), T = at(t), dx = T[0] - F[0], dy = T[1] - F[1], dz = T[2] - F[2];
+      a.fly.setPose(a.camera.position.clone().set(F[0], F[1], F[2]), Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)));
+    };
+    a.setFreeCam(true); aim();
+    const mine = (window.__rowAim = (window.__rowAim || 0) + 1);
+    const hold = () => { if (window.__rowAim !== mine) return; try { aim(); } catch (e) { return; } requestAnimationFrame(hold); };
+    requestAnimationFrame(hold);
   }, [id, from, to]);
-  const chase = async () => { await page.evaluate(() => window.__app.setFreeCam(false)); await sleep(page, 900); };
+  const chase = async () => { await page.evaluate(() => { window.__rowAim = (window.__rowAim || 0) + 1; window.__app.setFreeCam(false); }); await sleep(page, 900); };
   const ABEAM = [[0.4, 7.0, 1.0], [0.2, 0, 0.25]], QUARTER = [[-7.5, 3.6, 1.6], [1, 0, 0.3]], ABOVE = [[-0.6, 0, 8.5], [0.2, 0, 0]];
   const place = (x, z, psi, u) => page.evaluate(([id, x, z, psi, u]) => { const c = window.__ARCADE.fleet.crafts.find((k) => k.id === id); c.pushOff = 0; c.s.x = x; c.s.z = z; c.s.psi = psi; c.s.u = u; c.s.v = 0; c.s.w = 0; }, [id, x, z, psi, u]);
   /** wait for a moment of the sea under her: her own sea at the top or bottom fifth of what the last seconds showed, or the most slope across her */
@@ -227,6 +241,49 @@ async function partLook(context) {
   await sleep(page, 2500);
   const fast = id === 'scull' ? 3.4 : 2.1;
   result.look = { boat: id, at, seas: {} };
+
+  // ---- --only=above: into the boat from above (is she dry inside in this sea; the seat; one blade, then the other), and abeam from clear of the crests
+  if (opt('only', '') === 'above') {
+    result.look.only = 'above';
+    const CLOSE = [[-0.4, 0, 3.4], [0.15, 0, 0.2]], SEAT = [[-0.1, 3.4, 1.5], [-0.1, 0, 0.4]], HIGH = [[0.4, 7.0, 2.6], [0.2, 0, 0.2]];
+    const when = async (what, v, name) => { const got = await waitSea(what, v); await shot(`${name}${got ? '' : '-NOT-REACHED'}`); };
+    await place(at[0], at[1], 0, fast); await keys(page, ['KeyW']); await sleep(page, 5000);
+    const head = await seaStats(6); result.look.seas.headOn = head;
+    console.log('  head-on, 6 s:', JSON.stringify(head));
+    await view(ABOVE[0], ABOVE[1]); await sleep(page, 700);
+    await when('low', head.seaLow, 'in-a-trough-from-above');
+    await when('high', head.seaHigh, 'on-a-crest-from-above');
+    await blade(false); await blade(true); await shot('catch-from-above');
+    await blade(false); await shot('extraction-from-above');
+    await view(CLOSE[0], CLOSE[1]); await sleep(page, 700);
+    await blade(false); await blade(true); await shot('inside-at-the-catch-from-above-close');
+    await blade(false); await shot('inside-at-the-finish-from-above-close');
+    await view(SEAT[0], SEAT[1]); await sleep(page, 700);
+    await blade(false); await blade(true); await shot('seat-at-the-catch-abeam-close');
+    await blade(false); await shot('seat-at-the-finish-abeam-close');
+    await view(HIGH[0], HIGH[1]); await sleep(page, 700);
+    await when('low', head.seaLow, 'in-a-trough-abeam-high');
+    await when('high', head.seaHigh, 'on-a-crest-abeam-high');
+    await view(ABOVE[0], ABOVE[1]); await sleep(page, 400);
+    for (const k of ['KeyA', 'KeyD']) {
+      await keys(page, [k]); await sleep(page, 3500); await blade(false); await blade(true); await sleep(page, 150);
+      await shot(`one-side-${k}-from-above`);
+      await keys(page, [], [k]); await sleep(page, 1500);
+    }
+    await keys(page, ['KeyS'], ['KeyW']); await sleep(page, 1300); await shot('holding-water-from-above');
+    await chase(); await keys(page, [], ['KeyS']);
+    await place(at[0], at[1], Math.PI / 2, fast); await keys(page, ['KeyW']); await sleep(page, 5000);
+    const beam = await seaStats(6); result.look.seas.beamOn = beam;
+    console.log('  beam-on, 6 s:', JSON.stringify(beam));
+    const roll = Math.max(0.0, (beam.rollHighDeg / 57.2958) * 0.95);
+    await view(ABOVE[0], ABOVE[1]); await sleep(page, 700);
+    await when('roll', roll, 'side-wave-from-above');
+    await view(HIGH[0], HIGH[1]); await sleep(page, 700);
+    await when('roll', roll, 'side-wave-abeam-high');
+    await chase(); await keys(page, [], ['KeyW']);
+    await page.evaluate(() => { const A = window.__ARCADE; try { if (A.fleet.active) A.fleet.leave(true); } catch (e) { /* stays */ } });
+    return;
+  }
 
   // ---- the film first (the player's own camera, at the speed it happens): rowing out, one side, the other, holding water
   let cap = null;

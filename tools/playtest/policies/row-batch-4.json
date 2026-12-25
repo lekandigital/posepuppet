@@ -1,0 +1,4 @@
+[
+  { "name": "row03-FX-above-scull-moanara-breezy-01", "part": "look", "args": ["--flags=date=2026-12-25", "--boat=scull", "--only=above"] },
+  { "name": "row03-FX-above-rowboat-moanara-breezy-01", "part": "look", "args": ["--flags=date=2026-12-25", "--boat=rowboat", "--only=above"] }
+]
