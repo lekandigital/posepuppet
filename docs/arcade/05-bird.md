@@ -1760,8 +1760,22 @@ moving 1.34 m/s along the wall and out from it, a metre over level ground, the b
 `bay.ts` on the same trial: 46 of 46 (the sixty flights in five moods by keys and by Mouse Aim, and the newcomer's;
 by Mouse Aim home in 5.4 to 17.6 s). `tools/arcade/check.sh` there: 12 of 13, the one being candidate A's own sea
 stack in Moanara (arcade 4,003 pass, 1 fails; types, unit 101, controls 99, golden 18 of 18, 78 flags); the suite
-on the original island there, 4,039 of 4,039 in 116 files. The page flight that stuck, flown again on this code:
-`STATUS/05-bird.md`.
+on the original island there, 4,039 of 4,039 in 116 files.
+
+**In a page on the mended code** (the same box trial served on the box, the same pilot, day and address as the
+flight that stuck; the trial's `.local/runs/`, copied to `runs/`):
+
+| Run | To the flower | Home | At one place in the air (within a metre, at most) | Checks |
+|---|---|---|---|---|
+| `t25g-haze-mouse-legacy` (before: `99185ece`) | 16.5 s | 70.5 s, once round the tower | 45 s, at the keeper's house | 21 of 22 (the old line check) |
+| `t25h-haze-mouse-legacy-a` (`75928d45`) | 15.9 s | 18.6 s, straight up the lee side | 4.2 s (its climb up the tower's wall) | 23 of 23 |
+| `t25h-haze-mouse-legacy-b` (`75928d45`, the same flight again) | queued when this was written: `STATUS/05-bird.md` | | | |
+
+One flight before and one after is not a rate: on 12-22 four flights of five came home in 13 to 18 s on the old
+code too. What the offline case adds is the reason, and that the same held animal goes nowhere before and along
+the wall now. The stills of these runs are Astra's display over black (candidate A's 07 draws the bay itself and
+this driver hands it no mirror); in them the label "Rail" is on the picture's edge, so the mark is drawn by
+candidate A's 07 as well, and only the line in the pill needs `59b3ad1b`.
 
 ### Three things about the driver's own hand
 
