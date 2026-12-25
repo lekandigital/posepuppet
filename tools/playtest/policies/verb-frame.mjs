@@ -293,30 +293,45 @@ async function partViews(context) {
     await page.waitForTimeout(2500);
     const tag = f.id.replace(/[^a-z0-9]+/gi, '-');
     const a = await look(page);
-    const row = { id: f.id, at: [f.x, f.z], face: f.face, mood, hour: a.hour, before: { cam: a.cam, waterAtCamera: a.water ? a.water.atCamera : null, underM: a.cam && a.water ? r2(a.water.atCamera - a.cam.y) : null, offViewDeg: a.cam ? Math.round(Math.abs(wrap(a.cam.yaw - f.face)) * 57.3) : null, dolphin: { x: a.x, y: a.y, z: a.z, yaw: a.yaw } } };
+    const eye = await page.evaluate((id) => { try { return window.__ARCADE.endingBeat.eyeFor(id); } catch (e) { return null; } }, f.id);
+    const row = { id: f.id, eye, at: [f.x, f.z], face: f.face, mood, hour: a.hour, before: { cam: a.cam, waterAtCamera: a.water ? a.water.atCamera : null, underM: a.cam && a.water ? r2(a.water.atCamera - a.cam.y) : null, offViewDeg: a.cam ? Math.round(Math.abs(wrap(a.cam.yaw - f.face)) * 57.3) : null, dolphin: { x: a.x, y: a.y, z: a.z, yaw: a.yaw } } };
     row.before.still = await still(page, `${tag}-before-as-the-game-shows-it-now`);
-    // the ending beat, as the game makes it at an ending here: the eye up, facing the place's view
-    row.begun = await page.evaluate((face) => { try { return window.__ARCADE.endingBeat.look(face); } catch (e) { return String(e && e.message); } }, f.face);
-    const samples = [];
-    for (let i = 0; i < 16; i++) { await page.waitForTimeout(250); const x = await look(page); samples.push({ t: r2((i + 1) * 0.25), y: x.cam ? x.cam.y : null, above: x.cam && x.water ? r2(x.cam.y - x.water.atCamera) : null, w: x.beat && x.beat.lift ? x.beat.lift.w : null }); }
-    const u = await look(page);
-    row.after = { cam: u.cam, waterAtCamera: u.water ? u.water.atCamera : null, aboveM: u.cam && u.water ? r2(u.cam.y - u.water.atCamera) : null, offViewDeg: u.cam ? Math.round(Math.abs(wrap(u.cam.yaw - f.face)) * 57.3 * 10) / 10 : null, pitchDeg: u.cam ? Math.round(u.cam.pitch * 573) / 10 : null, lift: u.beat ? u.beat.lift : null, rise: samples, chase: u.rigCam };
-    row.after.still = await still(page, `${tag}-after-the-ending-beat`);
-    // held: the same view some seconds on (the swell under it)
-    await page.waitForTimeout(2500);
-    const h = await look(page);
-    row.held = { aboveM: h.cam && h.water ? r2(h.cam.y - h.water.atCamera) : null, y: h.cam ? h.cam.y : null };
-    // and back down: for the ending beat only
-    await page.evaluate(() => { try { window.__ARCADE.endingBeat.end(); } catch (e) { /* not there */ } });
-    await page.waitForTimeout(2200);
+    // THE BEAT ITSELF, as an outing that ended here just now makes it (no card is put up, so it ends by itself)
+    const r0 = await page.evaluate((id) => { const t = performance.now(); let ok; try { ok = window.__ARCADE.endingBeat.rehearse(id); } catch (e) { ok = String(e && e.message); } return { ok, t, holdMs: (() => { try { return window.__ARCADE.endingBeat.holdMs(); } catch (e) { return null; } })() }; }, f.id);
+    row.begun = r0.ok; row.holdMsAtStart = r0.holdMs;
+    const samples = []; let u = null, shotAfter = false, gone = null;
+    const t0 = Date.now();
+    while ((Date.now() - t0) / 1000 < 10.5) {
+      const x = await look(page), t = r2((Date.now() - t0) / 1000);
+      samples.push({ t, y: x.cam ? x.cam.y : null, above: x.cam && x.water ? r2(x.cam.y - x.water.atCamera) : null, w: x.beat && x.beat.lift ? x.beat.lift.w : null, lift: x.beat && x.beat.lift ? x.beat.lift.active : null, phase: x.beat ? x.beat.phase : null, holdLeftS: x.beat ? x.beat.holdLeftS : null });
+      // the picture of the held view: once the rise is over (3.3 s in; an `under` view is held from the first moment)
+      if (!shotAfter && t >= (eye === 'under' ? 1.2 : 3.3)) { shotAfter = true; u = x; row.afterStill = await still(page, eye === 'under' ? `${tag}-the-ending-beat-holds-this-view-under-the-water` : `${tag}-after-the-ending-beat`); }
+      if (shotAfter && x.beat && x.beat.phase === 'idle' && x.beat.lift && !x.beat.lift.active) { gone = t; break; }
+      await page.waitForTimeout(200);
+    }
+    const said = await page.evaluate((t) => (window.__VERB_BUS || []).filter((e) => /^ending:/.test(e.type) && e.ms >= t - 5).map((e) => ({ type: e.type, afterS: +((e.ms - t) / 1000).toFixed(2), d: e.d })), r0.t);
+    row.said = said; row.goneAtS = gone;
+    u = u ?? await look(page);
+    row.after = { cam: u.cam, waterAtCamera: u.water ? u.water.atCamera : null, aboveM: u.cam && u.water ? r2(u.cam.y - u.water.atCamera) : null, offViewDeg: u.cam ? Math.round(Math.abs(wrap(u.cam.yaw - f.face)) * 57.3 * 10) / 10 : null, pitchDeg: u.cam ? Math.round(u.cam.pitch * 573) / 10 : null, lift: u.beat ? u.beat.lift : null, beat: u.beat ? { phase: u.beat.phase, lifted: u.beat.lifted, holdLeftS: u.beat.holdLeftS } : null, rise: samples, chase: u.rigCam, sameAsChase: u.cam && u.rigCam ? Math.hypot(u.cam.x - u.rigCam.x, u.cam.y - u.rigCam.y, u.cam.z - u.rigCam.z) < 0.02 : null };
+    row.heldLeastAboveM = (() => { const h = samples.filter((p) => p.w === 1 && typeof p.above === 'number').map((p) => p.above); return h.length ? Math.min(...h) : null; })();
+    // and afterwards: the chase camera again, for the ending beat only
+    await page.waitForTimeout(600);
     const z = await look(page);
     row.back = { cam: z.cam, lift: z.beat ? z.beat.lift : null, chase: z.rigCam, sameAsChase: z.cam && z.rigCam ? Math.hypot(z.cam.x - z.rigCam.x, z.cam.y - z.rigCam.y, z.cam.z - z.rigCam.z) < 0.02 : null, underM: z.cam && z.water ? r2(z.water.atCamera - z.cam.y) : null };
-    row.back.still = await still(page, `${tag}-back-down`);
+    if (eye !== 'under') row.back.still = await still(page, `${tag}-back-down`);
+    else {
+      // for a person to compare: what the same place would show if the eye rose here too (it does not: the place's view is under the water)
+      await page.evaluate((face) => { try { return window.__ARCADE.endingBeat.look(face); } catch (e) { return false; } }, f.face);
+      await page.waitForTimeout(3300);
+      row.ifLifted = { still: await still(page, `${tag}-if-the-eye-rose-here-instead-NOT-what-the-game-does`) };
+      await page.evaluate(() => { try { window.__ARCADE.endingBeat.end(); } catch (e) { /* not there */ } });
+      await page.waitForTimeout(1800);
+    }
     rows.push(row);
     await page.close().catch(() => {});
   }
   // ---- a player who has asked their system for less motion: the rise with no turn, and slower (the first place again, arriving 25 degrees off its view)
-  { const f = want[0], mood = moodFor(f.hours), off = 25, deg = +((f.face * 180) / Math.PI + off).toFixed(1);
+  { const f = (rows.find((r) => r.eye !== 'under') ? want.find((w) => w.id === rows.find((r) => r.eye !== 'under').id) : want[0]), mood = moodFor(f.hours), off = 25, deg = +((f.face * 180) / Math.PI + off).toFixed(1);
     const bx = +(f.x - Math.sin(f.face) * 3).toFixed(1), bz = +(f.z - Math.cos(f.face) * 3).toFixed(1);
     const turned = async (reduced) => {
       const page = await bootPlain(context, `bayMood=${mood}&bayStart=${bx},${bz},${deg}`);
@@ -333,13 +348,19 @@ async function partViews(context) {
     result.lessMotion = { place: f.id, arrivedOffDeg: off, plain, less };
     judge('arriving 25 degrees off the view, the beat turns the camera to it; for a player whose system asks for less motion it does not turn, rises more slowly, and still ends above the water', plain.gentle === false && Math.abs(plain.turnedDeg) >= 15 && plain.offViewDeg <= 4 && less.gentle === true && Math.abs(less.turnedDeg) < 1 && less.aboveM >= 1.0 && less.wAt1p4s < plain.wAt1p4s, brief(result.lessMotion, 600)); }
   result.samples = rows;
-  judge('before the beat the eye is under the water at every one of them (what 02 measured: the views are faced and not seen)', rows.every((r) => typeof r.before.underM === 'number' && r.before.underM > 0.15), brief(rows.map((r) => ({ id: r.id, underM: r.before.underM })), 700));
-  judge('the ending beat lifts the eye above the water at the camera at every one of them (a metre or more), and it is still above some seconds on', rows.every((r) => r.begun === true && r.after.aboveM >= 1.0 && r.held.aboveM >= 0.8), brief(rows.map((r) => ({ id: r.id, begun: r.begun, aboveM: r.after.aboveM, heldAboveM: r.held.aboveM })), 700));
-  judge('lifted, the camera looks along the place\'s view (within 4 degrees) and nearly level', rows.every((r) => r.after.offViewDeg !== null && r.after.offViewDeg <= 4 && Math.abs(r.after.pitchDeg) <= 8), brief(rows.map((r) => ({ id: r.id, offViewDeg: r.after.offViewDeg, pitchDeg: r.after.pitchDeg })), 700));
-  judge('the rise is a rise: the eye\'s height does not fall back on the way up (a fifth of a metre is the swell under it), and nothing jumps (no more than 1.1 m in a quarter of a second)', rows.every((r) => r.after.rise.every((p, i, a) => i === 0 || (p.y >= a[i - 1].y - 0.2 && Math.abs(p.y - a[i - 1].y) <= 1.1))), brief(rows.map((r) => ({ id: r.id, y: r.after.rise.filter((_, i) => i % 2 === 1).map((p) => p.y) })), 900));
-  judge('and it comes back down to the chase camera, exactly (the lift gone, the eye where the chase rig has it, under the water again)', rows.every((r) => r.back.lift && r.back.lift.active === false && r.back.sameAsChase === true && r.back.underM > 0.1), brief(rows.map((r) => ({ id: r.id, lift: r.back.lift && r.back.lift.ended, sameAsChase: r.back.sameAsChase, underM: r.back.underM })), 700));
-  judge('three pictures of each were taken (for a person: whether the view is the one the place\'s author meant is theirs to say)', result.stills.length >= rows.length * 3, `${result.stills.length} stills of ${rows.length} places`);
-  note('what this part is not', 'the dolphin is PUT where an ending leaves it (08\'s ?bayStart), with the interface off (?uiOff) and the hour set (?bayMood), and the beat is begun by its own `look()`; a whole outing ending by itself is the outing part');
+  const up = rows.filter((r) => r.eye !== 'under'), down = rows.filter((r) => r.eye === 'under');
+  const saidOf = (r, type) => (r.said || []).find((e) => e.type === type);
+  judge('before the beat the eye is under the water at every one of them (what 02 measured: a view above the surface is faced and not seen)', rows.every((r) => typeof r.before.underM === 'number' && r.before.underM > 0.15), brief(rows.map((r) => ({ id: r.id, underM: r.before.underM })), 700));
+  judge('the beat knows which views are above the water and which under it, and says so when it begins: `ending:view` with the place, its eye, whether the eye is lifted and how long the results are asked to wait', rows.every((r) => r.begun === true && saidOf(r, 'ending:view') && saidOf(r, 'ending:view').d.place === r.id && saidOf(r, 'ending:view').d.eye === r.eye && saidOf(r, 'ending:view').d.lifted === (r.eye !== 'under') && r.holdMsAtStart > 2000 && r.holdMsAtStart <= 4400), brief(rows.map((r) => ({ id: r.id, eye: r.eye, holdMs: r.holdMsAtStart, said: saidOf(r, 'ending:view') ? saidOf(r, 'ending:view').d : null })), 1100));
+  if (up.length) {
+    judge('at a place whose view is above the water the eye is lifted above the water at the camera (a metre and a half or more once it is up) and is never nearer than 0.8 m to it while the view is held', up.every((r) => r.after.aboveM >= 1.5 && r.heldLeastAboveM !== null && r.heldLeastAboveM >= 0.8), brief(up.map((r) => ({ id: r.id, aboveM: r.after.aboveM, leastWhileHeldM: r.heldLeastAboveM })), 700));
+    judge('lifted, the camera looks along the place\'s view (within 4 degrees), a little above level', up.every((r) => r.after.offViewDeg !== null && r.after.offViewDeg <= 4 && r.after.pitchDeg > 0 && r.after.pitchDeg <= 6), brief(up.map((r) => ({ id: r.id, offViewDeg: r.after.offViewDeg, pitchDeg: r.after.pitchDeg })), 700));
+    judge('the rise is a rise: on the way up the eye\'s height does not fall back (a fifth of a metre is the swell under it), and nothing jumps (no more than 1.1 m between looks a quarter of a second apart)', up.every((r) => { const a = r.after.rise.filter((p) => p.t <= 2.4 && typeof p.y === 'number'); return a.every((p, i) => i === 0 || (p.y >= a[i - 1].y - 0.2 && Math.abs(p.y - a[i - 1].y) <= 1.1 * Math.max(1, (p.t - a[i - 1].t) / 0.25))); }), brief(up.map((r) => ({ id: r.id, y: r.after.rise.filter((p) => p.t <= 2.6).map((p) => p.y) })), 900));
+    judge('the results are let through when the view has been held (`ending:ready`, 3.6 to 4.8 s after the ending: the rise, then the hold), and with no card on the screen the eye then comes back down to the chase camera exactly, under the water again', up.every((r) => saidOf(r, 'ending:ready') && saidOf(r, 'ending:ready').afterS >= 3.6 && saidOf(r, 'ending:ready').afterS <= 4.8 && r.goneAtS !== null && r.back.lift && r.back.lift.active === false && r.back.sameAsChase === true && r.back.underM > 0.1), brief(up.map((r) => ({ id: r.id, readyAfterS: saidOf(r, 'ending:ready') ? saidOf(r, 'ending:ready').afterS : null, goneAtS: r.goneAtS, sameAsChase: r.back.sameAsChase, underM: r.back.underM })), 900));
+  }
+  if (down.length) judge('at a place whose view is under the water nothing is lifted: the camera is the chase camera throughout, under the water, and the results are let through after the hold alone (2.2 to 2.9 s)', down.every((r) => r.after.sameAsChase === true && r.after.rise.every((p) => p.lift === false && (p.above === null || p.above < 0)) && saidOf(r, 'ending:ready') && saidOf(r, 'ending:ready').afterS >= 2.2 && saidOf(r, 'ending:ready').afterS <= 2.9), brief(down.map((r) => ({ id: r.id, sameAsChase: r.after.sameAsChase, readyAfterS: saidOf(r, 'ending:ready') ? saidOf(r, 'ending:ready').afterS : null, highestEyeOverWaterM: Math.max(...r.after.rise.map((p) => (typeof p.above === 'number' ? p.above : -9))) })), 700));
+  judge('pictures of each were taken (for a person: whether the view is the one the place\'s author meant is theirs to say)', result.stills.length >= rows.length * 3, `${result.stills.length} stills of ${rows.length} places (${up.length} with a view above the water, ${down.length} under it)`);
+  note('what this part is not', 'the dolphin is PUT where an ending leaves it (08\'s ?bayStart), with the interface off (?uiOff) and the hour set (?bayMood), and the beat is begun by its own `rehearse(place)`, which is what `outing:end` calls; a whole outing ending by itself is the outing part');
   judge('nothing was thrown in the page', pageErrors.length === 0, pageErrors.join(' | ').slice(0, 300) || 'none');
 }
 

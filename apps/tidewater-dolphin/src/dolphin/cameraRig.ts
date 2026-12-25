@@ -254,9 +254,11 @@ export const ENDING_CAM = {
   FALL_S: 1.3,
   /** behind the dolphin along the view, at least this far (the chase distance where that is further) */
   DIST: 6.8,
-  /** the aim: this far beyond the dolphin along the view, this high above the water (a level look, the horizon a little above the middle) */
+  /** the aim: this far beyond the dolphin along the view, this high above the water: a look two degrees above level, the
+   *  horizon a little below the middle of the picture (at 1.2 m, a degree below level, the sea stack's top was at the
+   *  picture's edge and half the picture was water: looked at 2026-12-25) */
   AIM_AHEAD: 36,
-  AIM_ABOVE: 1.2,
+  AIM_ABOVE: 3.4,
   /** a view further round than this from where the camera already is is not turned to: the eye rises where it is */
   MAX_TURN: 1.3,
   /** a dolphin deeper than this is not at the surface: no lift (the eye would leave it behind) */

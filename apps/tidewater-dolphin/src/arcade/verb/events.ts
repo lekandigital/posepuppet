@@ -23,8 +23,10 @@
 //
 // The ending beat (verb/ending.module.ts, 2026-12-25):
 //
-//   ending:view    an outing has ended and the eye is up (or rising) to show where: { place, face, holdS }.
-//                  `holdS` is how long the results are asked to wait. Not published when there is no lift
+//   ending:view    an outing has ended and its view is being held before the results: { place, face, eye, lifted, holdS }.
+//                  `eye`: 'above' (the eye is up, or rising: `lifted`) or 'under' (the place's view is under the
+//                  water and is held as it is). `holdS`: how long the results are asked to wait. Not published
+//                  when there is no beat (aboard a craft; deep, with a view above)
 //   ending:ready   the view has been held: the results may come
 //
 // Taken over from Keel: `jump` is still published at landing (same payload) so anything written
@@ -39,7 +41,7 @@ declare module '../kernel/events' {
     'trial:step': { step: string; index: number; of: number; cue: string };
     'trial:done': { summary: unknown };
     'trial:cancel': { step: string };
-    'ending:view': { place: string | null; face: number | null; holdS: number };
+    'ending:view': { place: string | null; face: number | null; eye: 'above' | 'under'; lifted: boolean; holdS: number };
     'ending:ready': Record<string, never>;
   }
 }

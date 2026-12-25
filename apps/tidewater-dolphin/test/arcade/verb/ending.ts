@@ -13,7 +13,7 @@
 import { ok, done } from '../_t';
 import { CameraRig, ENDING_CAM } from '../../../src/dolphin/cameraRig';
 import { PerspectiveCamera, Vector3 } from '../../../vendor/tidewater/src/engine/index.js';
-import { ENDING, EndingBeat, type EndingFrame, type EndingRig } from '../../../src/arcade/verb/ending';
+import { ENDING, EndingBeat, eyeOf, type EndingFrame, type EndingRig } from '../../../src/arcade/verb/ending';
 import { cameraDigest, fresh, openCollision, swell, FRAME, type RefState } from './_camref';
 
 /** what `npx tsx test/arcade/verb/_camref.ts` printed on game/01-verb cd3e34e7 (2026-12-25, before the lift) */
@@ -99,7 +99,7 @@ function atSurface(yaw: number, speed = 5): { st: RefState; rig: CameraRig; cam:
   ok('the horizon is level', maxRollDeg < 0.2, { maxRollDeg: +maxRollDeg.toFixed(3) });
   const f = fwdOf(w.cam);
   const lookYaw = Math.atan2(f.x, f.z), offView = Math.abs(wrap(lookYaw - face)) * 57.2958;
-  ok('the camera looks along the place\'s view (within 3 degrees), nearly level', offView < 3 && Math.abs(Math.asin(f.y)) * 57.2958 < 6, { offViewDeg: +offView.toFixed(2), pitchDeg: +(Math.asin(f.y) * 57.2958).toFixed(2), turnedDeg: Math.round(l.turnedDeg) });
+  ok('the camera looks along the place\'s view (within 3 degrees), a little above level', offView < 3 && Math.asin(f.y) * 57.2958 > 0.5 && Math.asin(f.y) * 57.2958 < 6, { offViewDeg: +offView.toFixed(2), pitchDeg: +(Math.asin(f.y) * 57.2958).toFixed(2), turnedDeg: Math.round(l.turnedDeg) });
   const p = inPicture(w.cam, w.st.x, w.st.y, w.st.z);
   ok('the dolphin is in the picture, below the middle and near the centre line', p.front && Math.abs(p.nx) < 0.25 && p.ny < -0.25 && p.ny > -0.95, { nx: +p.nx.toFixed(2), ny: +p.ny.toFixed(2) });
   ok('the eye never moves faster than the chase rig\'s own continuity bound (55 m/s) on the way up', worstStep / FRAME < 55, { fastestMps: +(worstStep / FRAME).toFixed(1) });
@@ -199,7 +199,8 @@ function atSurface(yaw: number, speed = 5): { st: RefState; rig: CameraRig; cam:
     cancel() { log.push('cancel'); up = false; },
   };
   const beat = new EndingBeat(rig);
-  const place = { id: 'stack', x: 0, z: 0, face: Math.PI };
+  const place = { id: 'stack', x: 0, z: 0, face: Math.PI, eye: 'above' as const };
+  const AT = { dolphin: true, surface: true };
   const fr = (o: Partial<EndingFrame>): EndingFrame => ({ dt: FRAME, dolphin: true, x: 0, z: 100, yaw: Math.PI, target: null, cardOpen: false, liftActive: up, ...o });
   const run = (sec: number, o: Partial<EndingFrame>): void => { for (let i = 0; i < Math.round(sec / FRAME); i++) { settle = Math.max(0, settle - FRAME); beat.update(fr(o)); } };
 
@@ -212,7 +213,7 @@ function atSurface(yaw: number, speed = 5): { st: RefState; rig: CameraRig; cam:
   run(0.1, { z: ENDING.APPROACH_M - 1, target: place });
   ok('near it and heading for it the eye begins to rise, still following the dolphin (no view yet: the player is steering)', beat.phase === 'approach' && log.join() === 'begin null' && beat.holdLeftS() === 0, { log });
   run(2.5, { z: 6, target: place });
-  beat.onEnd(place.face, true);
+  beat.onEnd(place, AT);
   ok('at the ending the view is turned to and the results are asked to wait: the turn that is left, then the hold', beat.phase === 'hold' && log[1] === 'begin 3.14' && Math.abs(beat.holdLeftS() - (ENDING_CAM.RISE_S + ENDING.HOLD_S)) < 0.05 && beat.place === 'stack', { holdLeftS: beat.holdLeftS(), log });
   run(1.0, { z: 6, cardOpen: true });
   ok('the wait counts down in real time, card open and bay held or not', Math.abs(beat.holdLeftS() - (ENDING_CAM.RISE_S + ENDING.HOLD_S - 1.0)) < 0.05);
@@ -225,7 +226,7 @@ function atSurface(yaw: number, speed = 5): { st: RefState; rig: CameraRig; cam:
 
   // ---- an outing ended by its clock or by Finish, anywhere: the eye rises where it is
   log.length = 0; settle = 0;
-  beat.onEnd(null, true);
+  beat.onEnd(null, AT);
   ok('ended away from any finishing place: a lift with no view, and the rise then the hold to wait for', beat.phase === 'hold' && log.join() === 'begin null' && Math.abs(beat.holdLeftS() - (ENDING_CAM.RISE_S + ENDING.HOLD_S)) < 0.05, { holdLeftS: beat.holdLeftS() });
   ok('the results are never asked to wait longer than the cap', beat.holdLeftS() <= ENDING.HOLD_MAX_S);
   run(ENDING.HOLD_MAX_S + 0.1, {});
@@ -234,11 +235,30 @@ function atSurface(yaw: number, speed = 5): { st: RefState; rig: CameraRig; cam:
 
   // ---- nothing to show: no wait
   log.length = 0; refuse = true;
-  beat.onEnd(place.face, true);
+  beat.onEnd(place, AT);
   ok('a lift the rig refuses (a leap has the lens, the dolphin is deep) asks no wait of the results', beat.phase === 'idle' && beat.holdLeftS() === 0 && beat.last === 'no-lift');
   refuse = false; log.length = 0;
-  beat.onEnd(place.face, false);
-  ok('an ending aboard a craft, or under the water, asks no lift and no wait', beat.phase === 'idle' && log.length === 0 && beat.holdLeftS() === 0);
+  beat.onEnd(place, { dolphin: false, surface: true });
+  ok('an ending aboard a craft asks no lift and no wait', beat.phase === 'idle' && log.length === 0 && beat.holdLeftS() === 0);
+  beat.onEnd(place, { dolphin: true, surface: false });
+  ok('nor one deep under the water at a place whose view is above it', beat.phase === 'idle' && log.length === 0 && beat.holdLeftS() === 0);
+
+  // ---- a place whose view is UNDER the water (the meadow's manatees, the drowned temple): nothing is lifted
+  const under = { id: 'place:meadow', x: 0, z: 0, face: Math.PI, eye: eyeOf('place:meadow') };
+  ok('the four places whose own line speaks of what is under the water are known as such, and a place may say it itself', under.eye === 'under' && eyeOf('place:bowl') === 'under' && eyeOf('wall') === 'under' && eyeOf('colonnade') === 'under' && eyeOf('place:stack') === 'above' && eyeOf('home') === 'above' && eyeOf('place:stack', 'under') === 'under' && eyeOf('place:meadow', 'above') === 'above' && eyeOf('somewhere-new') === 'above');
+  log.length = 0;
+  beat.onGlide();
+  run(1, { z: 10, target: under });
+  ok('on the way in to such a place the eye does not rise', beat.phase === 'idle' && log.length === 0);
+  beat.onEnd(under, AT);
+  ok('at its ending nothing is lifted, and the results are asked to wait the hold all the same: the view is held as it is', beat.phase === 'hold' && log.length === 0 && beat.lifted === false && Math.abs(beat.holdLeftS() - ENDING.HOLD_S) < 0.01 && beat.place === 'place:meadow', { holdLeftS: beat.holdLeftS(), log });
+  run(ENDING.HOLD_S + 0.1, { z: 10, cardOpen: true });
+  ok('then the results may come', beat.phase === 'shown' && beat.last === 'held' && beat.holdLeftS() === 0);
+  run(0.2, { z: 10, cardOpen: false });
+  ok('and when they are put away nothing has to come down', beat.phase === 'idle' && log.length === 0);
+  beat.onEnd(under, { dolphin: true, surface: false });
+  ok('such a view is held from any depth (the dolphin down at the temple)', beat.phase === 'hold' && log.length === 0);
+  run(ENDING.HOLD_S + ENDING.NO_CARD_S + 0.3, {});
 
   // ---- an approach that does not become an ending
   log.length = 0;
@@ -260,7 +280,7 @@ function atSurface(yaw: number, speed = 5): { st: RefState; rig: CameraRig; cam:
   ok('dropped (the dolphin is no longer the player): at once', beat.phase === 'idle' && log[log.length - 1] === 'cancel');
 
   // ---- a lift lost during the hold (a leap took the lens): the results wait for nothing
-  beat.onEnd(null, true);
+  beat.onEnd(null, AT);
   up = false;
   run(0.1, {});
   ok('a lift lost during the hold ends the wait', beat.phase === 'idle' && beat.holdLeftS() === 0);

@@ -26,14 +26,14 @@ import { defineModule } from '../kernel';
 import type { Arcade } from '../index';
 import type { CameraRig } from '../../dolphin/cameraRig';
 import { ENDING_CAM } from '../../dolphin/cameraRig';
-import { ENDING, EndingBeat, type EndingTarget } from './ending';
+import { ENDING, EndingBeat, eyeOf, type EndingTarget, type ViewEye } from './ending';
 import './events';
 
 interface DolphinLike {
   rig: CameraRig;
   state(): { phase: 'swim' | 'air'; x: number; y: number; z: number; yaw: number; waterlineM: number };
 }
-interface PlaceLike { id: string; x: number; z: number; finish?: { face?: number } }
+interface PlaceLike { id: string; x: number; z: number; finish?: { face?: number; eye?: unknown } }
 
 /** what the interface and the harness reach through `arcade.endingBeat` */
 export interface EndingBeatApi {
@@ -49,6 +49,10 @@ export interface EndingBeatApi {
   /** for looking at a view without playing an outing to it: raise the eye here, facing `face` (sim yaw, rad) or the camera's own heading; `end()` brings it down */
   look(face?: number | null): boolean;
   end(): void;
+  /** where a finishing place's view is, as the beat will treat it ('above': the eye rises; 'under': the view is held as it is) */
+  eyeFor(place: string): ViewEye;
+  /** the whole beat as an outing that ended at `place` just now would make it (the dolphin where it is; no card is put up, so it ends by itself). False if there is no such place */
+  rehearse(place: string): boolean;
   state(): Record<string, unknown>;
 }
 
@@ -87,12 +91,20 @@ export default defineModule({
       if (!p) { try { p = (k.registry.places.byId(id) ?? k.registry.places.byId(id.replace(/^place:/, ''))) as unknown as PlaceLike | undefined; } catch { p = undefined; } }
       if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return null;
       const face = p.finish && typeof p.finish.face === 'number' && Number.isFinite(p.finish.face) ? p.finish.face : null;
-      return { id, x: p.x, z: p.z, face };
+      return { id, x: p.x, z: p.z, face, eye: eyeOf(id, p.finish ? p.finish.eye : undefined) };
     };
-    const here = (): { dolphin: boolean; x: number; z: number; yaw: number } => {
+    const here = (): { dolphin: boolean; surface: boolean; x: number; z: number; yaw: number } => {
       const d = dol.state();
       const surface = d.phase === 'swim' && d.waterlineM - d.y <= ENDING_CAM.MAX_DEPTH;
-      return { dolphin: on && app.playerMode === 'dolphin' && surface, x: d.x, z: d.z, yaw: d.yaw };
+      return { dolphin: on && app.playerMode === 'dolphin', surface, x: d.x, z: d.z, yaw: d.yaw };
+    };
+    /** the outing has ended (or is rehearsed as ended) at `at`, or nowhere in particular */
+    const ended = (at: EndingTarget | null): void => {
+      const h = here();
+      const was = beat.beats;
+      endedAtMs = performance.now();
+      beat.onEnd(at ? { id: at.id, face: at.face, eye: at.eye } : null, { dolphin: h.dolphin, surface: h.surface });
+      if (beat.beats !== was) k.bus.emit('ending:view', { place: at ? at.id : null, face: at ? at.face : null, eye: at ? at.eye : 'above', lifted: beat.lifted, holdS: Math.round(beat.holdLeftS() * 100) / 100 });
     };
 
     k.bus.on('outing:glide', (d) => { target = placeOf((d as { place?: string }).place); beat.onGlide(); });
@@ -101,11 +113,7 @@ export default defineModule({
       target = null;
       if (!on) return;
       // the view is the place's when the outing ended at it; anywhere else the eye rises where it is
-      const at = g && Math.hypot(g.x - h.x, g.z - h.z) <= ENDING.APPROACH_M ? g : null;
-      const was = beat.beats;
-      endedAtMs = performance.now();
-      beat.onEnd(at ? at.face : null, h.dolphin);
-      if (beat.beats !== was) k.bus.emit('ending:view', { place: at ? at.id : null, face: at ? at.face : null, holdS: Math.round(beat.holdLeftS() * 100) / 100 });
+      ended(g && Math.hypot(g.x - h.x, g.z - h.z) <= ENDING.APPROACH_M ? g : null);
     });
     // a leap takes the lens (the waterline shot is its own view above the water)
     k.bus.on('air:start', (d) => { if (!(d as { hop?: boolean }).hop && beat.phase === 'approach') beat.stop(); });
@@ -118,7 +126,7 @@ export default defineModule({
         rig.setShotWater(app.cameraWaterHeight ?? 0);
         if (app.playerMode !== 'dolphin') { if (beat.phase !== 'idle' || rig.endingLift().active) { beat.drop(); rig.cancelEndingLift('mode'); } return; }
         const h = here();
-        beat.update({ dt, dolphin: h.dolphin, x: h.x, z: h.z, yaw: h.yaw, target, cardOpen: k.hud.card.open === 'ending', liftActive: rig.endingLift().active });
+        beat.update({ dt, dolphin: h.dolphin && h.surface, x: h.x, z: h.z, yaw: h.yaw, target, cardOpen: k.hud.card.open === 'ending', liftActive: rig.endingLift().active });
         const hold = beat.phase === 'hold';
         if (wasHold && !hold && beat.last === 'held') k.bus.emit('ending:ready', {});
         wasHold = hold;
@@ -131,8 +139,8 @@ export default defineModule({
     const state = (): Record<string, unknown> => {
       const l = rig.endingLift();
       return {
-        on, phase: beat.phase, t: r2(beat.t), holdLeftS: r2(beat.holdLeftS()), place: beat.place, face: beat.face === null ? null : r2(beat.face), last: beat.last, beats: beat.beats,
-        target: target ? { id: target.id, face: target.face === null ? null : r2(target.face) } : null, gentle: gentle(),
+        on, phase: beat.phase, t: r2(beat.t), holdLeftS: r2(beat.holdLeftS()), place: beat.place, face: beat.face === null ? null : r2(beat.face), lifted: beat.lifted, last: beat.last, beats: beat.beats,
+        target: target ? { id: target.id, face: target.face === null ? null : r2(target.face), eye: target.eye } : null, gentle: gentle(),
         lift: { active: l.active, up: l.up, w: r2(l.w), eye: { x: r2(l.eye.x), y: r2(l.eye.y), z: r2(l.eye.z) }, aboveWaterM: r2(l.aboveWaterM), turnedDeg: Math.round(l.turnedDeg), ended: l.ended, lifts: l.lifts },
       };
     };
@@ -145,6 +153,8 @@ export default defineModule({
       enabled: () => on,
       look(face = null) { return rig.beginEndingLift({ face, gentle: gentle() }); },
       end() { rig.endEndingLift(); },
+      eyeFor(place) { const p = placeOf(place); return p ? p.eye : eyeOf(place); },
+      rehearse(place) { const p = placeOf(place); if (!p || !on) return false; ended(p); return true; },
       state,
     };
     (arcade as unknown as { endingBeat: EndingBeatApi }).endingBeat = api;
