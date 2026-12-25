@@ -28,6 +28,7 @@ import { whaleAheadOf, whalePose, type WhaleLike, type WhalePose } from './whale
 import { CALM_SWELL, better, choiceOf, courseNeeds, cueCoveredBy, formatNumber, isFreeBody, otherBodyChance, suitsTheSea, type Companion, type OutingContext, type OutingEvent, type PlayerNow } from './events';
 import { ribbon } from './ribbon';
 import { Postcard } from './postcard';
+import { Soundings } from './soundings';
 import { Lights } from './Lights.js';
 import { loadSwimmers } from './Swimmers.js';
 import { breachLineStandIn, crossingStandIn, deepHoldStandIn, porpoiseSprintStandIn } from '../events/current/standins';
@@ -37,9 +38,11 @@ import { FLYER_ID, standInFlyerDef } from './standin-flyer';
 interface SwimmerView { visible: boolean; apply(dt: number, pose: unknown, lift?: number): void; look(o: { tint?: number[]; glow?: number[]; ghost?: number }): void }
 const built: { lights: InstanceType<typeof Lights> | null; swimmers: Map<string, SwimmerView> | null } = { lights: null, swimmers: null };
 
-/** Water-query slots. Tidewater has 64 in all, shared by everyone, so this takes few: one under
- *  Luma, and eight along the ribbon (the motes between them take a height filled in from those). */
-const Q_SWIM = 1, Q_MOTES = 8;
+/** Where the sea's height is wanted: under Luma, and at eight places along the ribbon (the motes
+ *  between them take a height filled in from those). Tidewater has 64 water-query points in all,
+ *  shared by everyone: the director takes what there is, down to two or one, and shares them in time
+ *  (soundings.ts). */
+const Q_MOTES = 8;
 /** where along the current the ribbon's eight heights are read: the first, and the spacing, metres */
 const Q_FIRST = 6, Q_STEP = 15;
 /** higher than this over the sea is out of the water (Luma does not follow there) */
@@ -119,12 +122,18 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   if (bay.rejected.length) console.info('[arcade director] finishing places not taken in this world:', bay.rejected.map((r) => `${r.id} (${r.why})`).join(', '));
   const mine = arcade.progress.section('current', { pace: 4.2, finishes: [] as string[], day: '', nth: 0 });
   const lights = built.lights, swimmers = built.swimmers;
-  let slot = -1;
-  // (if the pool is full the current still runs: its light then sits at the mean level of the sea)
-  try { slot = app.query ? app.query.allocate('current', Q_SWIM + Q_MOTES) : -1; } catch { slot = -1; console.warn('[arcade director] no water-query slots left: the current rides at mean sea level'); }
-  const heights = new Float32Array(Q_SWIM + Q_MOTES);
-  const qpts = new Float32Array((Q_SWIM + Q_MOTES) * 2);
+  // The sea's height along the light and under Luma: nine points if they can be had, else as few as
+  // one, shared in time. (In a build with every lane only two are left when the director installs:
+  // asking for nine or nothing, as this did until 2026-12-24, got nothing on every load.)
+  const soundings = new Soundings();
+  const slots = soundings.claim(app.query as never);
+  if (slots === 0) console.warn('[arcade director] no water-query points left: the current rides at mean sea level');
+  else if (slots < 1 + Q_MOTES) console.info(`[arcade director] ${slots} water-query point${slots === 1 ? '' : 's'} for the current (nine were asked for): shared in time`);
   const sea = (): number => app.cameraWaterHeight ?? 0;
+  /** the sea's height at a place: from the soundings near it, when they are sane; else the mean level */
+  const seaAt = (x: number, z: number): number => { const h = soundings.at(x, z), level = sea(); return h !== null && Math.abs(h - level) < 3 ? h : level; };
+  const lumaSea = (): number => { const h = soundings.lumaH, level = sea(); return h !== null && Math.abs(h - level) < 3 ? h : seaAt(luma.body.x, luma.body.z); };
+  const wanted: Pt[] = [];
   // (a companion keeps out of the stone itself: six metres inside the ways' own margin)
   const canGo = (x: number, z: number): boolean => water.inWater(x, z) && !keepOut.some((c) => Math.hypot(x - c.x, z - c.z) < c.r - 6);
 
@@ -456,14 +465,12 @@ function startDirector(k: Kernel, arcade: Arcade): void {
   k.registry.systems.add({
     id: 'director', order: 60,
     queueQueries() {
-      if (slot < 0 || !app.query) return;
-      for (let i = 0; i < Q_SWIM + Q_MOTES; i++) app.query.setPoint(slot + i, qpts[i * 2], qpts[i * 2 + 1]);
+      soundings.issue(app.query as never);
     },
     drive(dt, freeCam) {
-      // ---- water heights asked for last frame
-      if (slot >= 0 && app.query && app.query.cpuValid) {
-        for (let i = 0; i < Q_SWIM + Q_MOTES; i++) { const h = app.query.cpu[(slot + i) * 4]; if (Number.isFinite(h)) heights[i] = h; }
-      }
+      // ---- the sea's height where it was last asked
+      soundings.take(app.query as never);
+      wanted.length = 0;
       const paused = freeCam || k.hud.card.pauses;
       const p = now();
       const here: Pt = { x: p.x, z: p.z };
@@ -522,11 +529,11 @@ function startDirector(k: Kernel, arcade: Arcade): void {
         // Back in it for a second: she comes.
         if (wet(p)) { inT += dt; outT = 0; lastWet = here; if (inT > 1) leftAt = null; }
         else { outT += dt; inT = 0; if ((outT > 1.5 || p.free || p.kind === 'bird' || p.kind === 'fly') && !leftAt) leftAt = lastWet ?? { x: luma.body.x, z: luma.body.z }; }
-        luma.update({ dt: k.hud.card.pauses ? 0 : dt, player: p, line, waterH: slot >= 0 && Math.abs(heights[0] - sea()) < 3 ? heights[0] : sea(), canGo, resting, holdAtEnd: !!o && ((o.phase === 'gate' && !o.gateOpen) || (!!o.sight && !o.sight.open)), waitAt: leftAt });
+        luma.update({ dt: k.hud.card.pauses ? 0 : dt, player: p, line, waterH: lumaSea(), canGo, resting, holdAtEnd: !!o && ((o.phase === 'gate' && !o.gateOpen) || (!!o.sight && !o.sight.open)), waitAt: leftAt });
         const L = swimmers.get('luma');
         if (L) { L.visible = true; L.apply(dt, luma.body.pose()); }
         // the pod: at its stations, or swimming away after being let go (it fades as it goes, and is then taken in)
-        pod.update(k.hud.card.pauses ? 0 : dt, heights[0], canGo).forEach((m, i) => {
+        pod.update(k.hud.card.pauses ? 0 : dt, lumaSea(), canGo).forEach((m, i) => {
           const S = swimmers.get(`pod${i + 1}`);
           if (!S) return;
           S.visible = m.visible;
@@ -542,8 +549,6 @@ function startDirector(k: Kernel, arcade: Arcade): void {
           G.visible = !!gp;
           if (gp) G.apply(dt, { x: gp.x, y: gp.y, z: gp.z, yaw: gp.yaw, pitch: gp.pitch, roll: 0, speed: gp.speed, airborne: gp.y > 0.4, kickRate: Math.min(2, gp.speed / 3.2) });
         }
-        // where her water height is asked for next
-        qpts[0] = luma.body.x; qpts[1] = luma.body.z;
       }
       // ---- the light
       if (lights) {
@@ -553,18 +558,19 @@ function startDirector(k: Kernel, arcade: Arcade): void {
           const seen = o.sight;
           const gate = o.gate && o.phase === 'gate' && !o.aside && !(card(o.seg.event!.id)?.accept === 'near') ? { ...o.gate, open: o.gateOpen, gather: o.restNeed > 0 ? Math.min(1, o.restT / o.restNeed) : 1 } : seen ? { ...seen.gate, open: seen.open, gather: seen.gather } : null;
           const ev = run ? run.ev : null;
-          // the water's height at eight points up the current, asked for now and read a frame or two on
-          if (line && line.length >= 2) for (let j = 0; j < Q_MOTES; j++) { const at = pointAlong(line, Q_FIRST + j * Q_STEP); qpts[(Q_SWIM + j) * 2] = at.x; qpts[(Q_SWIM + j) * 2 + 1] = at.z; }
+          // the water's height at eight places up the current: asked for in turn, and read from what was answered near each mote
+          if (line && line.length >= 2) for (let j = 0; j < Q_MOTES; j++) { const at = pointAlong(line, Q_FIRST + j * Q_STEP); wanted.push({ x: at.x, z: at.z }); }
           const level = sea();
-          const hAt = (j: number): number => { const h = heights[Q_SWIM + j]; return slot >= 0 && Math.abs(h - level) < 3 ? h : level; };
           ribbon({
             line, t: k.time.t, sea: level, gate, s0: o.lineS0, fromEnd: o.lineFromEnd,
-            height: (s) => { const f = Math.min(Q_MOTES - 1, Math.max(0, (s - Q_FIRST) / Q_STEP)); const j = Math.min(Q_MOTES - 2, Math.floor(f)); return hAt(j) + (hAt(j + 1) - hAt(j)) * (f - j); },
+            height: (s) => { if (!line) return level; const at = pointAlong(line, s); return seaAt(at.x, at.z); },
             flow: ev && ev.id === 'against-the-tide' ? -1 : 1, resting: o.phase === 'easy' && o.seg.kind === 'rest', racing: !!run,
           }, (x, y, z, size, r, g, b, soft) => lights.mote(x, y, z, size, r, g, b, soft));
         }
         lights.end();
       }
+      // where the sea's height is asked for next: under Luma, and along the light
+      soundings.want(swimmers && !freeCam ? { x: luma.body.x, z: luma.body.z } : null, wanted);
     },
     update(f) {
       const o = outing;
@@ -684,6 +690,8 @@ function startDirector(k: Kernel, arcade: Arcade): void {
       // what an event that is taken by coming near something is near (the humpback), with her heading
       target: (() => { const e2 = o && o.seg && o.seg.event ? card(o.seg.event.id) : null; if (!o || !e2 || e2.accept !== 'near' || (o.phase !== 'gate' && o.phase !== 'event')) return null; const w = whale(); return w ? { x: Math.round(w.x * 10) / 10, y: Math.round(w.y * 10) / 10, z: Math.round(w.z * 10) / 10, yaw: Math.round(w.yaw * 100) / 100, speed: Math.round(w.speed * 10) / 10 } : null; })(),
       cue: cueText, body: body(), motes: lights ? lights.n : 0,
+      // the water-query points the current holds (nine at most; two are enough), and the soundings in hand
+      sea: soundings.state(),
       // a body that asks nothing (chapter 0), and whether the player is out of the water (Luma bides where they left it)
       free: freeBody(), out: !!leftAt,
       // the body the current is waiting for the player to board (while it leads to the float)
