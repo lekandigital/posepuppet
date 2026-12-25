@@ -137,7 +137,8 @@ const look = (page) => page.evaluate(() => {
     card: S.card ?? null, pauses: safe(() => !!A.kernel.hud.card.pauses), page: a ? a.page : null, mode: S.mode ?? null,
     verb: v ? { tier: v.tier, surge: v.surge, kicks: v.kicks, hold: v.hold ?? null, trial: v.trial ?? null, trialDue: v.trialDue ?? null, cue: v.cue, cal: v.cal ?? null, shot: v.shot, leaps: v.leaps, launching: v.launching, inAir: v.inAir } : null,
     beat: S.endingBeat ?? null, cam, water, rigCam,
-    clock: safe(() => (dir && dir.clock ? dir.clock() : null)), cur: { phase: cur.phase ?? null, kind: cur.kind ?? null, aim: cur.aim ?? null, to: cur.to ?? null, t: cur.t ?? null },
+    clock: safe(() => (dir && dir.clock ? dir.clock() : null)), cur: { phase: cur.phase ?? null, kind: cur.kind ?? null, event: cur.event ?? null, run: cur.run ?? null, aim: cur.aim ?? null, to: cur.to ?? null, t: cur.t ?? null },
+    evNumber: safe(() => { const n = A.kernel.hud.number.entries().find(([key]) => key === 'event'); return n && n[1] ? { label: n[1].label ?? null, value: n[1].value ?? null, unit: n[1].unit ?? null, cue: n[1].cue ?? '' } : null; }),
     finishes: out.finishes ?? null, world: out.world ?? null, hour: out.hour ?? null, last: out.last ? { by: out.last.by, finish: out.last.finish, plannedSec: out.last.plannedSec, ranSec: out.last.ranSec, view: out.last.view } : null,
     ending: S.ending ? { title: S.ending.title, outing: S.ending.outing } : null,
     has: { setHold: safe(() => typeof A.verb.setHold === 'function'), cancelTrial: safe(() => typeof A.verb.cancelTrial === 'function'), endingBeat: safe(() => typeof A.endingBeat.holdMs === 'function') },
@@ -342,6 +343,10 @@ async function partOuting(context) {
   judge('Today\'s own button launches the outing', L.held, `"${L.label}" → page ${L.s.page}`);
   // swim along the light by the keyboard: Space held, A or D toward the director's aim
   const looks = []; let down = null, sign = 0, probe = null, endedAt = null, lastEach = -1, firstLift = null, lastLook = null, cardAt = null, resultsAt = null;
+  // the verb's own events, when the director runs one: played with the keys a desk has (C held is the squat, letting go the burst)
+  const evSeen = {}; let cDown = false, cAt = 0, spaceDown = true, evWas = null;
+  const setC = async (on) => { if (on !== cDown) { if (on) await page.keyboard.down('KeyC'); else await page.keyboard.up('KeyC'); cDown = on; cAt = Date.now(); } };
+  const setSpace = async (on) => { if (on !== spaceDown) { if (on) await page.keyboard.down('Space'); else await page.keyboard.up('Space'); spaceDown = on; } };
   const t0 = Date.now();
   await page.keyboard.down('Space');
   try {
@@ -353,6 +358,22 @@ async function partOuting(context) {
       if (Math.floor(t) !== lastEach) { lastEach = Math.floor(t); looks.push({ t: Math.round(t), x: s.x, z: s.z, sp: s.speed, phase: s.cur.phase, kind: s.cur.kind, to: s.cur.to, rem: s.clock ? s.clock.remainingSec : null, beat: s.beat ? s.beat.phase : null, w: s.beat && s.beat.lift ? s.beat.lift.w : null, camY: s.cam ? s.cam.y : null, page: s.page, card: s.card }); }
       if (s.card === 'ending' || (s.clock && s.clock.state === 'ended')) { endedAt = t; break; }
       if (s.page !== 'Play' || s.card !== 'none') { await page.waitForTimeout(150); continue; }
+      // ---- an event of the verb's under the real director
+      const ev = s.cur.run ? s.cur.run.id : null;
+      if (ev !== evWas) { if (evWas && evSeen[evWas]) evSeen[evWas].endedAt = r2(t); evWas = ev; await setC(false); await setSpace(true); }
+      if (ev && /^(breach-line|deep-hold|porpoise-sprint)$/.test(ev)) {
+        const E = evSeen[ev] = evSeen[ev] ?? { beganAt: r2(t), numbers: [], said: null, still: null };
+        const held = (Date.now() - cAt) / 1000;
+        if (ev === 'deep-hold') { if (!cDown && held > 1.5) await setC(true); else if (cDown && held > 9) await setC(false); }
+        else if (ev === 'breach-line') {
+          // kicks to build the surge (Space tapped), then C held a moment and let go: a leap; again
+          await setSpace(Math.floor(t * 2.5) % 2 === 0);
+          if (!cDown && held > 5.5 && s.phase === 'swim') await setC(true); else if (cDown && held > 1.8) await setC(false);
+        }
+        if (s.cur.run && (E.numbers.length === 0 || E.numbers[E.numbers.length - 1] !== s.cur.run.number)) E.numbers.push(s.cur.run.number);
+        if (s.evNumber) E.said = s.evNumber;
+        if (!E.still && s.cur.run && s.cur.run.t > 6) E.still = await still(page, `event-${ev}`);
+      }
       const aim = s.cur.aim;
       if (aim) {
         const err = wrap(Math.atan2(aim.x - s.x, aim.z - s.z) - s.yaw);
@@ -366,7 +387,7 @@ async function partOuting(context) {
       } else if (down) { await page.keyboard.up(down); down = null; }
       await page.waitForTimeout(90);
     }
-  } finally { if (down) await page.keyboard.up(down).catch(() => {}); await page.keyboard.up('Space').catch(() => {}); }
+  } finally { if (down) await page.keyboard.up(down).catch(() => {}); await page.keyboard.up('Space').catch(() => {}); await page.keyboard.up('KeyC').catch(() => {}); }
   // ---- the ending beat: looked at ten times a second for nine seconds from the ending
   const beat = [];
   const e0 = Date.now();
@@ -383,9 +404,14 @@ async function partOuting(context) {
   if (cap) { try { cap.stop(); video = await cap.finish(); result.capture = { ...cap.stats(), firstT: video.firstT, errors: video.errors }; } catch (e) { note('the recording', `could not be closed: ${String(e.message || e).slice(0, 200)}`); } }
   s = await look(page);
   const ends = await bus(page, /^outing:end$/), views = await bus(page, /^ending:(view|ready)$/), glide = await bus(page, /^outing:glide$/);
-  const O = result.samples = { launchedAt: r2(launchedAt), endedAfterS: endedAt === null ? null : r2(endedAt), turnKey: sign, firstLift, cardAtS: cardAt, resultsAfterEndS: resultsAt, last: s.last, ending: s.ending, glide: glide.map((e) => e.d), endingEvents: views.map((e) => ({ type: e.type, d: e.d })), looks, beat };
+  const evEnds = await bus(page, /^event:(offer|accept|decline|end)$/);
+  const O = result.samples = { events: evSeen, eventBus: evEnds.map((e) => ({ type: e.type, d: e.d })), launchedAt: r2(launchedAt), endedAfterS: endedAt === null ? null : r2(endedAt), turnKey: sign, firstLift, cardAtS: cardAt, resultsAfterEndS: resultsAt, last: s.last, ending: s.ending, glide: glide.map((e) => e.d), endingEvents: views.map((e) => ({ type: e.type, d: e.d })), looks, beat };
   if (endedAt === null) { judge('the game ends the outing itself', false, `after ${Math.round((Date.now() - t0) / 1000)} s it had not ended: ${brief(looks.slice(-3))}`); return; }
   judge('the game ended the outing itself, once, with nobody pressing Finish', ends.length === 1 && s.last && (s.last.by === 'arrived' || s.last.by === 'time'), `ended ${Math.round(endedAt)} s after the launch, by "${s.last && s.last.by}" at ${s.last && s.last.finish}; planned ${s.last && s.last.plannedSec} s, ran ${s.last && s.last.ranSec} s`);
+  // ---- K013: the verb's events through the real director
+  { const mine = evEnds.filter((e) => e.type === 'event:end' && /^(breach-line|deep-hold|porpoise-sprint)$/.test(e.d && e.d.event));
+    if (/(^|&)events=/.test(FLAGS)) judge('the director offered and ran the verb\'s own events in this outing, each to its end with its own number and unit', mine.length >= 1 && mine.every((e) => typeof e.d.number === 'number' && typeof e.d.unit === 'string'), `${brief(evEnds.map((e) => `${e.type} ${e.d && e.d.event}${e.type === 'event:end' ? ` ${e.d.number} ${e.d.unit} mark ${e.d.mark}` : ''}`), 500)}; what the interface was told while each ran: ${brief(Object.fromEntries(Object.entries(evSeen).map(([k2, v2]) => [k2, v2.said])), 400)}`);
+    else note('events in this outing', brief(evEnds.map((e) => `${e.type} ${e.d && e.d.event}${e.type === 'event:end' ? ` ${e.d.number} ${e.d.unit} mark ${e.d.mark}` : ''}`), 500)); }
   const v = s.last ? s.last.view : null;
   note('the ending as the director recorded it (its camera figures are read at the ending\'s own frame)', brief(v, 700));
   if (s.has.endingBeat && !/(^|&)endCam=off(&|$)/.test(FLAGS)) {
