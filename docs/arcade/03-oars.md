@@ -129,6 +129,11 @@ the box under `~/tidewater-store/work/09-lab-r2/runs/<run>/`.
 | `row03-FX-look-moanara-breezy-01` | FX, Moanara, 12-25 | keyboard, staged; 19 stills and a 51 s film (on the box); 15 stills looked at | the loaded hull in a trough (sea -1.03 m), on a crest (+1.18 m) and beam-on to the sea; the catch (both blades buried, 180 N each); the extraction; W with A (port blade 2 cm, starboard 1 m: 7 N against 42 N: she turns to port) and W with D (the reverse: 64 N against 10 N); holding water (both blades square, 0.37 m/s). `dry: true` in all 19. Beam-on to the sea for 8 s: water over a deck end in 33 % of frames (most 0.29 m), as in December (29 %). **Four of the stills are useless and are my staging's, not the game's:** the free camera I placed "above" and "abeam" was under the water or in the dark in `02`, `10`, `12` and `14` |
 | `row03-FX-cards-moanara-breezy-01`, `…-calm-01`, `…-breezy-rowboat-01` | FX, Moanara | read | **how the director sees the cards now:** today (Breezy, `world:weather` swell 0.49) with only the scull's regatta allowed: nothing composed, "no event could be offered: an easy swim"; the calm day (0.23): the regatta, 110 s; today with only the rowboat's allowed: the rowboat's regatta, 140 s, the outing 460 s |
 | `row03-FX-course-scull-bay500-moanara-breezy-01`, `…-calm-01` | FX, Moanara, 12-25 and 12-19 | keyboard, staged, one row each (67 stills each; the 43 of the outer 320 m of the Breezy row looked at) | **the 500 m bay course, retested.** Breezy: 145.8 s; deck end wet 10.3 % (4 to 21 % by 50 m stretch; most 0.22 m); sea up to 2.4 m low to high in a stretch; camera never under (least 0.91 m above); **the scull in sight in 43 of 43 stills from 180 m to the line, her hull mostly behind a crest in 2**. Calm: 4.8 % (most 0.13 m); sea up to 1.65 m; never under |
+| `row03-FX-course3-scull-director-moanara-longswell-01` | FX, Moanara, 12-18 (a long swell, 0.88) | keyboard, staged, three rows (99 stills) | **the long swell on the director's line: water over a deck end on 11.0, 12.7 and 12.2 % of frames (12 % over the three; most 0.31 m)**; the sea up to 3.4 m low to high within a 50 m stretch; camera never under (least 0.95 m above its sea); dry inside |
+| `row03-FX-cards-moanara-longswell-01` | FX, Moanara, 12-18 | read | the day says "Overcast, a long swell running" (`longSwell: true`, swell 0.88; 08's name for the sea it made is still "Breezy"); `world:weather` said 0.88; with only the scull's regatta allowed the director composed **nothing** ("no event could be offered: an easy swim") |
+| `row03-FX-course-scull-bay500-legacy-breezy-01` | FX, **the original island**, 12-25 | keyboard, staged, one row (66 stills) | **the 500 m bay course in December's own world, today's sea:** 145.8 s; deck end wet 11.8 % of frames (most 0.30 m); sea -1.33 to 1.60 m amidships; camera never under; dry inside. Its 66 stills had not been looked at when this line was written (16:05 EST): the count of stills without the boat is added below once they are |
+| `row03-FX-course2-scull-director-legacy-calm-01`, `…-breezy-01` | FX, the original island, 12-19 and 12-25 | keyboard, staged, two rows each (66 stills each) | the director's line in the original island: Calm 6.8 and 5.7 % (6.2 %; most 0.28 m); Breezy 9.6 and 12.7 % (11.2 %; most 0.25 m). Camera never under in either |
+| `row03-FX-look-legacy-breezy-rowboat-film-01` | FX, the original island, 12-25 | keyboard, staged; stills and a film (on the box) | the loaded rowboat in today's sea (head-on -1.24 to 1.11 m). Not looked at yet when this line was written (16:05 EST) |
 | `row03-B-budget-moanara-01` | B, Moanara, 12-25 | read | **63 of 64** in every state: `arcade:row` 2 at points 52 and 53, `current` 9 at 54 to 62, no `flight-skim`; `state().current.sea.slots` 9; no refusal on the console |
 
 ### The water query (settled with 04; `COORDINATION/DECISIONS.md`, 2026-12-25 10:58)
@@ -179,14 +184,23 @@ keyboard, 3.45 m/s, the Moanara Isles, the director's line):
 |---|---|---|---|---|---|---|
 | Calm (12-19) | 5.8 % | 3.7 % | 2.2 % | 3.8 % | 0.18 m | four rows 2.2 to 5.8 % |
 | Breezy (12-25) | 8.4 % | 11.1 % | 8.2 % | 9.2 % | 0.19 m | four rows 8.2 to 11.1 % |
+| Long swell (12-18) | 11.0 % | 12.7 % | 12.2 % | 12.0 % | 0.31 m | (rowed in the afternoon) |
 
-Every calm row is below every breezy row: **on a calm day water comes over her deck ends about
-half as often (about 4 % of frames against 9 %), not never**, and no deeper or shallower to speak
-of. On the 500 m bay course, one row each: 4.8 % against 10.3 %. By body the share is higher than
-by keyboard in the same sea (6.5 and 7.8 % on the calm day). The long swell (48 days a year) was
-not rowed today. So the condition halves the fault it was asked to answer and removes none of it;
-whether that is worth offering the scull's race on 129 days of the year instead of 317 is put to
-Lekan (`LEKAN.md`). It stays in, as the brief asked.
+The same line in the original island, two rows each: Calm 6.8 and 5.7 % (6.2 %; most 0.28 m);
+Breezy 9.6 and 12.7 % (11.2 %; most 0.25 m).
+
+Every calm row is below every breezy row, and every breezy row of the Moanara Isles below every
+long-swell row: **on a calm day water comes over her deck ends about half as often as on an
+ordinary day and a third as often as in a long swell (about 4 %, 9 % and 12 % of frames in the
+Moanara Isles; 6 % and 11 % in the original island), not never**, and no deeper or shallower to
+speak of (most 0.13 to 0.31 m). On the 500 m bay course, one row each: 4.8 % against 10.3 % in the
+Moanara Isles, 11.8 % in the original island in today's sea. By body the share is higher than by
+keyboard in the same sea (6.5 and 7.8 % on the calm day). What grows most with the day is not the
+share but the sea itself: up to 1.6 m low to high in a 50 m stretch on the calm day, 2.4 m on
+today's, 3.4 m in the long swell. So the condition halves the fault it was asked to answer and
+removes none of it. 02's contract has two values only (`'calm'`: swell 0.3 or under; `'any'`):
+there is no "not in a long swell". Whether halving it is worth offering the scull's race on 129
+days of the year instead of 365 is put to Lekan (`LEKAN.md`). It stays in, as the brief asked.
 
 ### A result for every ID of the brief
 
