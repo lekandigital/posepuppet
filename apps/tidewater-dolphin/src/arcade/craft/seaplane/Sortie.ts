@@ -490,7 +490,8 @@ export class Sortie {
     }
     const closed = P.lever < 0.02, C = this.cue, aided = this.assist !== 'expert';
     if (closed) {
-      if (this.height < 14 && s.airspeed > ALIGHT_MAX * A.stall && aided) return { key: '…', text: `Too fast to alight: holding off until ${Math.round(ALIGHT_MAX * A.stall * 3.6)} km/h` };
+      // (not while she is being let down onto open water at the player's asking: then nothing is holding her off, and the line would be untrue)
+      if (this.height < 14 && s.airspeed > ALIGHT_MAX * A.stall && aided && !((this.ctl.down ?? 0) > 0)) return { key: '…', text: `Too fast to alight: holding off until ${Math.round(ALIGHT_MAX * A.stall * 3.6)} km/h` };
       if (this.height < 15) return { key: '…', text: 'Wings level: she is settling onto the water' };
       if (C.over) return { key: body ? '↔' : 'E', text: body ? 'She will not stop before the float: arms out, and go round' : 'She will not stop before the float: open the throttle (E) and go round' };
       if (aided) return { key: '…', text: body ? 'Throttle closed: gliding down to alight. Arms out to go round again' : 'Throttle closed: gliding down to alight. E to go round again' };
@@ -512,6 +513,9 @@ export class Sortie {
     const km = (d: number): string => (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m');
     if (s.mode === 'air') {
       if (this.racing || this.yieldMark) return null;
+      // low over the water and too fast to alight (a low pass, a skim): nobody is looking for the way home, and behind her
+      // the mark's label lay on her own wake in the chase view (18's request of 2026-12-22 16:30, 09's finding)
+      if (this.height < 12 && s.airspeed > ALIGHT_MAX * this.A.stall) return null;
       const d = Math.hypot(s.x - ALIGHT_AT.x, s.z - ALIGHT_AT.z);
       return d < 120 ? null : { x: ALIGHT_AT.x, y: 2, z: ALIGHT_AT.z, label: 'alight here · ' + km(d) };
     }

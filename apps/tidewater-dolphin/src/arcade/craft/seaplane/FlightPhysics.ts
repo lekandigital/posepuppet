@@ -179,6 +179,9 @@ export interface FlightControls {
   throttle: number;
   /** how many g the back-pressure a pilot adds in a turn may reach (default 1.6) */
   turnG?: number;
+  /** (assist() says, for whoever words a cue) how far a let-down onto open water is being asked for, 0..1: 0 while she
+   *  is held off or nothing is asked; 1 when the water itself is the height she is let down to */
+  down?: number;
 }
 
 export interface FlightState {
@@ -453,13 +456,27 @@ export const ROTATE_AT = 1.1;
 export const SLOW_AT = 1.25;
 const HOLD_OFF = 3.5;
 const ROUND_G = 0.6;
+/** Onto open water at speed, when it is asked for (2026-12-25; see assist()). She is let down to a SINK at the water,
+ *  m/s, not to an angle: the sink allowed is this at the water and grows by one over SKIM_ROUND_S for each metre she is
+ *  up, so she arrives along the surface whatever her speed (0.8 degrees, which is the flare's, is 0.7 m/s at 180 km/h
+ *  and 1.7 at 440). Flown by 18 on 2026-12-22 in all three aircraft, both presets, at 1.6 to 2.5 times the stall and
+ *  leans of 0.2 to 1.0: every touch at 0.33 to 0.53 m/s, no damage (docs/arcade/18-flight.md, "A body and the old keys") */
+export const SKIM_SINK = 0.4;
+export const SKIM_ROUND_S = 4;
+/** the stick forward of this asks for the water (standard level); the climb-out then acts only while it is not */
+export const SKIM_LEAN = 0.05;
+/** the fullest level keeps its floor for a newcomer: there the floor is brought down by the lean, from its full height
+ *  at the first of these to the water at the second. A lean of a third is a slouch or a tracker's wander and changes
+ *  nothing; a lean of two thirds is meant */
+export const SKIM_MEANT: readonly [number, number] = [0.35, 0.65];
 const FLARE_REF = 40;
 const PATH_TAU = 1.5;
 
-export function assist(a: Airframe, s: FlightState, stick: PilotStick, height: number, out: FlightControls, level: AssistLevel = 'standard'): FlightControls {
+export function assist(a: Airframe, s: FlightState, stick: PilotStick, height: number, out: FlightControls, level: AssistLevel = 'standard', openWater = 0): FlightControls {
   const A = aero(a), K = AID[level];
   const x = clamp(stick.x, -1, 1), y = clamp(stick.y, -1, 1);
   out.throttle = clamp(stick.lever, 0, 1);
+  out.down = 0;
   if (s.mode === 'water') {
     out.pitch = y; out.roll = x * 0.5; out.turnG = 1.6;
     // the take-off run: part of the swing is met for her; the rest is the player's to hold with a lean
@@ -488,13 +505,30 @@ export function assist(a: Airframe, s: FlightState, stick: PilotStick, height: n
   // while that limit is what holds her, the pull itself is fed forward (so she follows the curve)
   const round = (h0: number): number => Math.sqrt(2 * G0 * ROUND_G * Math.max(height - h0, 0)) / V;
   let pull = 0;
-  if (K.climbTo > 0 && height < K.climbTo && out.throttle > 0.5 && y > -0.15) {
-    // climb-out: power on, no descent asked for
+  // Open water, asked for (2026-12-25). `openWater` is the flight layer's share of open water under and ahead of her
+  // (flyer.clear: deep enough to be in, nothing solid in it), passed for the rigid aircraft only. 04's point mass passes
+  // nothing and is held off exactly as before: it has no skim, and let down fast it is a hard arrival. `down` is how far
+  // the water is meant, 0..1: at the standard level any lean forward; at the fullest, the lean brings the floor down.
+  // Nothing here is a speed limit and nothing asks her to slow down: at any speed a lean forward is a let-down to the
+  // surface. She is still caught: the lean alone never puts her in steeper than SKIM_SINK (the sea may still be rough)
+  const open = openWater > 0.5 && K.alight;
+  const down = !open ? 0 : K.floor > 0 ? sstep(SKIM_MEANT[0], SKIM_MEANT[1], -y) : y < -SKIM_LEAN ? 1 : 0;
+  if (K.climbTo > 0 && height < K.climbTo && out.throttle > 0.5 && y > (open && K.floor <= 0 ? -SKIM_LEAN : -0.15)) {
+    // climb-out: power on, no descent asked for (over open water at the standard level a lean of a twentieth is a
+    // descent asked for: at 0.15 an unsteady lean of 0.2 to 0.3 was climbed back up and never let her touch)
     want = Math.max(want, Math.min(5 * DEG, (K.climbTo - height + 5) * 0.5 * DEG));
-  } else if (K.floor > 0 && !closed && want < 0) {
+  } else if (K.floor > 0 && !closed && want < 0 && down <= 0) {
     // floor: with the power on, a descent levels out above the sea (to alight, close the throttle)
     const floor = height > K.floor ? -round(K.floor) : Math.min(((K.floor - height) * 0.35) / V, 4 * DEG);
     if (floor > want) { want = floor; pull = height > K.floor ? ROUND_G : 0; }
+  } else if (down > 0 && (V > ALIGHT_MAX * A.stall || (K.floor > 0 && !closed))) {
+    // the let-down: to the height the lean has brought the floor to (the water itself at the standard level, and at
+    // the fullest with a lean that is meant), arriving at a sink and not at an angle; no pull is fed forward. Under
+    // that height she is eased back up to it, as the floor does
+    const h0 = K.floor * (1 - down);
+    const floor = height >= h0 ? -Math.asin(clamp((SKIM_SINK * down + (height - h0) / SKIM_ROUND_S) / V, 0, 0.9)) : Math.min(((h0 - height) * 0.35) / V, 4 * DEG);
+    if (floor > want) want = floor;
+    out.down = down;
   } else if (K.alight && V > ALIGHT_MAX * A.stall) {
     // hold-off: too fast to alight, she is held a few metres up until the speed comes off
     const floor = height > HOLD_OFF ? -round(HOLD_OFF) : Math.min((HOLD_OFF - height) * 0.35 / V, 4 * DEG);

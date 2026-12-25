@@ -22,8 +22,8 @@
 //   the water    (2026-12-22, skim.ts) too fast to alight, the sea is met by her hull or her floats and what
 //                happens is the water's: a touch, a bounce, damage, or a crash at that step (04's own event for
 //                one, 'crash-water', so everything that follows a mishap follows this). Slow enough to alight,
-//                it is 04's alighting as above. A body that flies the rigid aircraft meets the water the same way
-//                if she reaches it, but 04's own aid still holds a body off the water at speed (see substep)
+//                it is 04's alighting as above. A body that flies the rigid aircraft meets the water the same way:
+//                since 2026-12-25 04's aid lets her down onto open water when the player leans for it (see substep)
 //
 // Nothing here knows about keys or the mouse: controls.ts fills `cmd` once a frame.
 
@@ -197,10 +197,13 @@ export class Flyer {
     const cap = capability(this.damage, this.S, this.cap);
     const c = host.ctl;
     // what is asked on the water, and (for a body) in the air: 04's aid, or this layer's
-    // (a body's asking is 04's aid, unchanged: its own floor and hold-off still keep a body off the water at speed. Tried
-    // on 2026-12-22 with that hold-off taken away: its round-out then threw her at the sea at four to six metres a second,
-    // which is no way to treat somebody leaning. Left as it was; it is 04's, and Lekan's to decide)
-    if (body) this.aid(a, s, host.pilot, s.y - host.surface, c, host.assist);
+    // (a body's asking is 04's aid. Until 2026-12-25 its floor and hold-off kept a body off the water at speed whatever
+    // was under her: with that hold-off simply taken away (tried on 2026-12-22) its round-out threw her at the sea at
+    // four to six metres a second, which is no way to treat somebody leaning. Now 04's aid has a let-down to a SINK at
+    // the water for open water that is asked for, and is told here how open the water is: this layer's own figure, the
+    // one the Instructor uses. Only the rigid aircraft passes it: 04's point mass, above, passes nothing and is held off
+    // as it always was. With the skim left out (?flyWithout=skim) nothing is passed either)
+    if (body) this.aid(a, s, host.pilot, s.y - host.surface, c, host.assist, this.skimOn ? this.clear : 0);
     if (s.mode === 'water') {
       // 04's water model; only the asking is ours
       this.rigid = false;
