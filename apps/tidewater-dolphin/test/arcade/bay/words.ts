@@ -72,6 +72,9 @@ if (P.meadow) {
   ok('the manatee meadow is "off the end of the pier": to seaward of the pier head and within sixty metres of it', /off the end of the pier/.test(P.meadow.text) && P.meadow.z > pier.zEnd && d < 60, { fromThePierEndM: r1(d), seawardM: r1(P.meadow.z - pier.zEnd) });
 }
 if (P.moorings) ok('the mooring field is "east of the pier" and in its shelter: 20 to 70 m east of it, level with the pier head', /east of the pier/.test(P.moorings.silhouette ?? '') && P.moorings.x - pier.x > 20 && P.moorings.x - pier.x < 70 && Math.abs(P.moorings.z - pier.zEnd) < 25, { eastM: r1(P.moorings.x - pier.x) });
+// (the wreck garden's soldier is drawn in the stone head's weathered stone with weed on it, three times life, on his back:
+// pale, the colour of the sand, never white in a picture: bay08b-A19b-views-extra-01, both worlds and by moonlight)
+if (P.garden) ok('the wreck garden\'s figure is called what he looks like (pale stone, on his back in the seagrass), not white', /pale stone figure on his back in the seagrass/.test(P.garden.silhouette ?? '') && !/white/i.test(lines(P.garden).join(' ')), { silhouette: P.garden.silhouette });
 if (P.head && S.roof) ok('the stone head is "west of the colonnade"', /west of the colonnade/.test(P.head.silhouette ?? '') && P.head.x < S.roof.x - 5, { westM: r1(S.roof.x - P.head.x) });
 if (P.buoy) {
   const bx = P.buoy.x - dock.x, bz = P.buoy.z - dock.z;

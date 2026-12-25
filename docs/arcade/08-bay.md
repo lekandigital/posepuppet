@@ -114,7 +114,7 @@ hidden by one, and every place can be found from the first minute.
 | 7 | `lighthouse` | The lighthouse | 1 | 226, 21, 136 | A white tower on the eastern headland; lit, in a week that has earned it | The landmark of the east side, and where the butterfly lives |
 | 8 | `whale` | The humpback | 1 | where she is | A long dark back and a blow, out beyond the mouth of the bay | To swim under her |
 | 9 | `meadow` | The manatee meadow | 1 | 47, −5, 76 | Pale sand and green blades under bright water, two slow grey shapes over them | The gentlest water in the bay; they do not mind company |
-| 10 | `garden` | The wreck garden | 1 | 101, −7, 130 | A white figure lying in the weed beside a small hull, nine metres down | To work out what happened here |
+| 10 | `garden` | The wreck garden | 1 | 101, −7, 130 | A pale stone figure on his back in the seagrass beside a small hull, nine metres down (ten in the Moanara Isles; "A white figure lying in the weed" until 2026-12-25) | To work out what happened here |
 | 11 | `moorings` | The mooring field | 2 | 97, 0, 46 | A scatter of white buoys east of the pier | Slalom water; and at night, in a week that has earned it, a field of lights |
 | 12 | `buoy` | The far buoy | 2 | 142, 0, 530 | A tall cage buoy with a light, far out to the south-east | The longest swim there is; the lighthouse is still in sight |
 | 13 | `stack` | The sea stack | 3 | 107, −2, 220 | A tall leaning tower with a lower shoulder, standing clear of the eastern shore | The one landmark that stands in the dolphin's own water |

@@ -122,7 +122,10 @@ export function tidewaterPlaces(app: {
     id: 'garden', name: 'The wreck garden', chapter: 1,
     text: 'A skiff in the seagrass with what she carried: a marble soldier on his back and two drums of a column.',
     x: S.garden.x, y: S.garden.y + 2, z: S.garden.z, radius: 11,
-    silhouette: `A white figure lying in the weed beside a small hull, ${metresInWords(S.garden.bed ?? S.garden.y + 0.8)} metres down.`, reason: 'To work out what happened here.',
+    // ("A white figure" until 2026-12-25: in twelve pictures of him, by day in both worlds and by moonlight, he is pale
+    // weathered stone the colour of the sand, with weed over him: the scenery draws him in the stone head's stone, and
+    // the brightest things there are the seagrass blades. A player told to look for white would look past him.)
+    silhouette: `A pale stone figure on his back in the seagrass beside a small hull, ${metresInWords(S.garden.bed ?? S.garden.y + 0.8)} metres down.`, reason: 'To work out what happened here.',
   });
   if (S.moorings) add({
     id: 'moorings', name: 'The mooring field', chapter: 2,
