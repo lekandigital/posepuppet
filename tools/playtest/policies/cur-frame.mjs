@@ -93,7 +93,7 @@ async function boot(context, { save = true, query = '' } = {}) {
   await page.evaluate(() => {
     window.__CUR_BUS = [];
     const cut = (d) => { try { return JSON.parse(JSON.stringify(d, (k, v) => (typeof v === 'string' && v.length > 80 ? v.slice(0, 80) : v))); } catch (e) { return null; } };
-    try { window.__ARCADE.kernel.bus.onAny((e) => { if (window.__CUR_BUS.length < 8000 && /^(outing:|event:|current:|welcome:|surge:|world:appearance|craft:|settings:change|tide:|chapter:|log:|mark:|postcard:)/.test(e.type)) window.__CUR_BUS.push({ type: e.type, ms: Math.round(e.ms), d: cut(e.data) }); }); } catch (e) { window.__CUR_BUS_ERROR = String(e && e.message); }
+    try { window.__ARCADE.kernel.bus.onAny((e) => { if (window.__CUR_BUS.length < 8000 && /^(outing:|event:|current:|welcome:|surge:|world:appearance|craft:|settings:change|tide:|chapter:|log:|mark:|postcard:|deep:touch)/.test(e.type)) window.__CUR_BUS.push({ type: e.type, ms: Math.round(e.ms), d: cut(e.data) }); }); } catch (e) { window.__CUR_BUS_ERROR = String(e && e.message); }
   }).catch(() => {});
   result.interface = iface; result.address = address;
   result.world = await page.evaluate(() => { try { const a = window.__app; return { terrainSize: a.terrainData ? a.terrainData.size ?? null : null, director: window.__ARCADE.state(['outing']).outing ? window.__ARCADE.state(['outing']).outing.world : null }; } catch (e) { return null; } }).catch(() => null);
@@ -351,6 +351,12 @@ async function partClock(context, { steer = true } = {}) {
     judge('the ending records the place chosen, that it suits the hour the world was showing, and the game\'s actual camera', !!v && !!v.place && v.suitsHour === true && !!v.camera && typeof v.cameraOffDeg === 'number', brief(v));
     if (v && v.arrived) judge('arrived at the finishing place, the player and the camera were facing its view (within 35 degrees)', v.headingOffDeg <= 35 && v.cameraOffDeg <= 35, `place ${v.place} (${v.authoredBy}), face ${v.face}; the player's heading ${v.headingOffDeg} degrees off it, the camera's ${v.cameraOffDeg}; ${v.fromPlaceM} m from the place`);
     else note('the view at the ending', `the outing ended by "${s.last && s.last.by}" ${v ? v.fromPlaceM : '?'} m from ${v ? v.place : '?'}: not an arrival, so the facing is not judged (${brief(v)})`);
+    // stone on the way home (06's report of 2026-12-22: the dolphin met the sea stack at 6.4 m/s, 2.7 s after outing:glide, in every outing)
+    const glide = await bus(page, /^outing:glide$/), touches = await bus(page, /^deep:touch$/);
+    const g0 = glide.length ? glide[glide.length - 1].ms : null;
+    const afterGlide = g0 === null ? [] : touches.filter((e) => e.ms >= g0);
+    if (g0 === null) note('stone on the way home', 'no outing:glide was said (the outing ended before its way home)');
+    else judge('on the way home the dolphin met no stone', afterGlide.length === 0, `deep:touch after outing:glide: ${afterGlide.length} (${brief(afterGlide.slice(0, 3).map((e) => ({ s: +((e.ms - g0) / 1000).toFixed(1), d: e.d })))}); in the whole outing ${touches.length}`);
     const evs = (s.last && s.last.actual ? s.last.actual : []).filter((r) => r.kind === 'event');
     note('the events of that Dip', brief(evs.map((r) => `${r.event}:${r.outcome}`)));
     const off = D.looks.filter((l) => l.phase === 'easy' && typeof l.off === 'number');

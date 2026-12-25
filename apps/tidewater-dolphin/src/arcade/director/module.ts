@@ -247,6 +247,12 @@ function startDirector(k: Kernel, arcade: Arcade): void {
         const def = k.registry.craft.get(c.body);
         if (!fleet.has(c.body) || !def || !book.available(def.chapter)) continue;
         if (!bodies && !only.length) continue;
+        // A body that asks nothing (a flying animal) is never asked for by today's current: its events
+        // are its own to begin (05's ?birdEvent=), unless one is asked for here by name (?events=). The
+        // current would have led the player to the float for an animal that lives on the lighthouse rail,
+        // and counted an animal soaring a kilometre from a gate as having left the event (05's entry of
+        // 2026-12-09 18:05 said both; Lekan, 2026-12-20: "neither animal needs an outing").
+        if (isFreeBody(def) && !only.includes(c.id)) continue;
       }
       if (c.accept === 'near' && !(c.target && c.target())) continue;
       out.push(choiceOf(c));
