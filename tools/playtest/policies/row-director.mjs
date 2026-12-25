@@ -17,6 +17,7 @@
 // day the composer may draw another event. Both are said in the record: this is the director's own
 // route, not the game's first minute.
 import base from './cur-outing.mjs';
+import { PICTURE } from './row-picture.mjs';
 
 const WATCH = `
   try {
@@ -59,7 +60,7 @@ const WATCH = `
 `;
 
 // (the page is sent this function's source: 02's policy, called as it is, and the watch after it)
-const policy = new Function('s', 't', 'mem', 'goal', `const play = ${base.policy.toString()};\n  const act = play(s, t, mem, goal);\n${WATCH}\n  return act;`);
+const policy = new Function('s', 't', 'mem', 'goal', `const play = ${base.policy.toString()};\n  const act = play(s, t, mem, goal);\n${PICTURE}\n${WATCH}\n  return act;`);
 
 export default {
   ...base,

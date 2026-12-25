@@ -56,6 +56,7 @@ let mirror = null, served = null, capture = null;
 try { mirror = await import('../lib/mirror.mjs'); } catch { /* no mirror in this tree */ }
 try { served = await import('../lib/served.mjs'); } catch { /* no served-build check in this tree */ }
 try { capture = await import('../lib/capture.mjs'); } catch { /* no capture in this tree */ }
+import { seeTheBay } from './row-picture.mjs';
 const MIRROR = !!(mirror && mirror.mirrorWanted && mirror.mirrorWanted());
 
 const pageErrors = [], consoleLines = [];
@@ -178,7 +179,7 @@ async function partLook(context) {
   const id = opt('boat', 'scull');
   const at = opt('at', '5,330').split(',').map(Number);
   let n = 0;
-  if (MIRROR) console.log('  mirror:', JSON.stringify(await page.evaluate(mirror.installMirror, { fps: 30 }).catch((e) => String(e))));
+  if (MIRROR) { console.log('  mirror:', JSON.stringify(await page.evaluate(mirror.installMirror, { fps: 30 }).catch((e) => String(e)))); result.picture = await page.evaluate(seeTheBay).catch((e) => ({ remounted: false, why: String(e) })); console.log('  the bay under the interface:', JSON.stringify(result.picture)); await sleep(page, 1200); }
   const facts = () => page.evaluate((id) => {
     const a = window.__app, c = window.__ARCADE.fleet.crafts.find((x) => x.id === id), t = c.telemetry(), r = (v, k = 100) => Math.round(v * k) / k;
     const cam = a.camera.position;
@@ -284,7 +285,7 @@ async function partCourse(context) {
   const len = Math.hypot(L.fx - L.sx, L.fz - L.sz), ux = (L.fx - L.sx) / len, uz = (L.fz - L.sz) / len, psi = Math.atan2(ux, uz);
   const { spawnSync } = await import('node:child_process');
   mkdirSync(resolve(dir, 'sheet-frames'), { recursive: true });
-  if (MIRROR) console.log('  mirror:', JSON.stringify(await page.evaluate(mirror.installMirror, { fps: 15 }).catch((e) => String(e))));
+  if (MIRROR) { console.log('  mirror:', JSON.stringify(await page.evaluate(mirror.installMirror, { fps: 15 }).catch((e) => String(e)))); result.picture = await page.evaluate(seeTheBay).catch((e) => ({ remounted: false, why: String(e) })); console.log('  the bay under the interface:', JSON.stringify(result.picture)); await sleep(page, 1200); }
   await page.evaluate((id) => { const A = window.__ARCADE; if (A.fleet.active) A.fleet.leave(true); A.fleet.board(id); A.fleet.active.pushOff = 0; }, id);
   await sleep(page, 2500);
   const fast = id === 'scull' ? 3.4 : 2.1;
