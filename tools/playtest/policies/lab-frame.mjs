@@ -100,7 +100,7 @@ const EXPECT_WORLD = opt('expect-world', '');
 const where = process.env.PLAYTEST_WHERE || (process.platform === 'darwin' ? 'mac' : hostname());
 const MIRROR = mirrorWanted();
 /** the fewest judged checks a part can honestly end with */
-const MIN = { today: 9, keys: 7, glass: 14, sound: 9, release: 5, lock: 4, roster: 4, aloft: 6, look: 3, providers: 2, expire: 5, interrupt: 6, denied: 4, returning: 6, slow: 5 };
+const MIN = { today: 10, keys: 7, glass: 14, sound: 9, release: 5, lock: 4, roster: 4, aloft: 6, look: 3, providers: 2, expire: 5, interrupt: 6, denied: 4, returning: 6, slow: 5 };
 
 // ---------------------------------------------------------------- the record
 const checks = [], pageErrors = [], consoleErrors = [], requests = { audio: [], models: [], modules: [], world: [], failed: [] };
@@ -318,9 +318,21 @@ async function partToday(context) {
   judge('one real Space is one kick', k1 - k0 === 1, `Space pressed once with the focus on ${f0}: the swim simulation counted ${k1 - k0}`);
   await still(page, 'play');
   // Pause by its own button, the clock, Resume
+  // (so that "held" can be told from "was not moving": two more kicks, and how fast it is going just before the press)
+  await page.keyboard.press('Space'); await page.waitForTimeout(350); await page.keyboard.press('Space'); await page.waitForTimeout(350);
+  const m0 = await st(page); await page.waitForTimeout(500); const m1 = await st(page);
+  const speedBefore = Math.hypot(m1.x - m0.x, m1.z - m0.z) / 0.5;
   await F(page).getByRole('button', { name: 'Pause', exact: true }).first().click({ timeout: 8000 });
   const P = await until(page, (x) => x.astra.page === 'Paused' && x.card === 'menu', 5000);
   const p0 = await st(page); await page.waitForTimeout(2000); const p1 = await st(page);
+  // (2026-12-25: "Pause holds the bay" below asked the clocks only, and passed on a build whose dolphin swam on behind
+  // the menu: 10 First Light measured 15 to 18 m in 7 s on candidate A. The place is asked now. Half a metre in two
+  // seconds is the lab's own allowance for a body coming to rest; a body that was not moving cannot show it either way.)
+  {
+    const moved = Math.hypot(p1.x - p0.x, p1.z - p0.z), text = `it was going ${speedBefore.toFixed(1)} m/s when Pause was pressed and travelled ${moved.toFixed(2)} m in the next two seconds behind "Paused"`;
+    if (speedBefore < 0.5) cannot('Pause holds the dolphin where it is', `${text}: too slow at the press for this to show anything`);
+    else judge('Pause holds the dolphin where it is', moved <= 0.5, text);
+  }
   judge('Pause holds the bay', P.held && p1.pauses === true && p1.playSec - p0.playSec <= 0.1, `the Pause button: page "${P.s.astra.page}", card "${P.s.card}"${p1.pauses ? ' (pauses)' : ' (does NOT pause)'}; the play clock went ${p0.playSec} → ${p1.playSec} s in two seconds (the sea's own ${(p1.sea - p0.sea).toFixed(2)} s: the water is not stopped)`);
   await still(page, 'paused');
   await resume(page);
