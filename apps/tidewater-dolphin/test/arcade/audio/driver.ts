@@ -119,6 +119,13 @@ for (const n of readdirSync(join(APP, 'src', 'arcade', 'audio', 'parts'))) for (
 ok(`the list of ${ANSWERED.length} events the parts answer is exactly what their code handles`, [...inCode].sort().join() === [...ANSWERED].sort().join(), { missing: [...inCode].filter((t) => !ANSWERED.includes(t)), extra: ANSWERED.filter((t) => !inCode.has(t)) });
 rig.emit('row:feather', { craft: 'scull' });
 ok('an event nobody told sound about is counted, so it is noticed instead of passing in silence', rig.audio.unknown.get('row:feather') === 1 && !rig.audio.unknown.has('body:lost'));
+// (2026-12-25: every event the combined trial declares or publishes was laid against the two lists. Two were in
+// neither and are silent on purpose: 07's `ui:glass` and 02's new `outing:homeward`.)
+{
+  const r2 = await makeRig();
+  const made = [...r2.emit('ui:glass', { style: 'reference' }), ...r2.emit('outing:homeward', { dropped: 1, remainingSec: 80 })];
+  ok('the interface\'s `ui:glass` and the current\'s `outing:homeward` are known to the sound and start nothing', made.length === 0 && !r2.audio.unknown.has('ui:glass') && !r2.audio.unknown.has('outing:homeward') && !!SILENT['ui:glass'] && !!SILENT['outing:homeward'], { made, unknown: [...r2.audio.unknown.keys()] });
+}
 
 // ------------------------------------------------------------------ one event, one voice
 const r2 = await makeRig();

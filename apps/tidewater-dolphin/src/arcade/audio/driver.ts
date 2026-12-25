@@ -225,6 +225,8 @@ export const SILENT: Record<string, string> = {
   'deep:layer': 'Going into the deep layer and coming out of it (prompt 19) is heard as depth itself: the weight of water follows the listener\'s depth continuously, and a signal at one depth would be a step in it.',
   'settings:change': 'The interface saying a setting was changed (prompt 07). The narration switch is applied immediately, including the legacy level rule (a narration level of zero put back to the default when narration is switched on: adapter.ts narrationSwitchedOn, called by module.ts).',
   'ui:theme': 'The interface changing between its light and dark themes (prompt 07): something seen. Listed because it arrives in any build that has the interface: of the 68 kinds of event the merged game sent the sound over twenty-one plays on 2026-12-23 it was the only one in neither list.',
+  'ui:glass': 'The interface saying which glass style is drawn (prompt 07): something seen. Published whenever a player changes the style in Settings; in neither list until every event the combined trial declares or publishes was laid against these two lists on 2026-12-25.',
+  'outing:homeward': 'The outing turning for home because the time that is left is the way home\'s (prompt 02, 2026-12-25): the events not begun are put down without a word. Nothing is announced here either: `outing:glide` follows it when the player is swimming, and that is the event with the way-home line and its music.',
   'audio:tape': 'The sound\'s own record of what it was told, published only under ?soundProbe for the harness to keep.',
   'audio:probe': 'The sound\'s own measurements, published only under ?soundProbe for the harness to keep.',
 };
