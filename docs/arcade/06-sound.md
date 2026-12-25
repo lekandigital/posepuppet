@@ -2,6 +2,8 @@
 
 > **Current decision, 23 December 2026.** See [section 18](#18-david-the-supplied-voxcpm2-recordings--23-december-2026). David is the supplied VoxCPM2 recording set, enabled by default. The earlier reader, selection rules, approval and playback evidence below are historical. The new game captures and Prompt 10 handoff are in section 18.
 
+> **25 December 2026.** [Section 19](#19-the-older-evidence-gaps-in-the-default-interface-and-both-worlds--25-december-2026) is the newest: the same sound, unchanged, checked in the default interface (Astra's frame) and in both worlds on a trial of First Light's candidate A; what was measured, what differs from 23 December, and what nobody has heard. Section 18 still governs every choice.
+
 ## 2026-12-23, morning · Approved, and the newest part of this record is section 17
 
 **Lekan listened on 2026-12-23 and approved the sound design, the music, the narrator, the effects and the mix.** Section 17 is what came after: his three final decisions on narration; a save with the narration level at zero (the level goes back to 1 when the player switches narration on); the final review of the original requirements against the code and a seventh round of renders from the final code; one defect that review found and mended (the camera's movement round the player's aircraft bent the pitch of her own engine); and the handoffs for Prompt 10A, for 09 and for 10. No level, sound, asset, cue or event of the approved sound was changed.
@@ -1241,3 +1243,101 @@ Run `tools/arcade/check.sh` from the root and `npx tsx test/arcade.ts audio` fro
 **Local evidence.** `~/Downloads/Context Dumps/2026-12-23/Tidewater 06 VoxCPM2 David/` contains `First Light.md` with every tested input, `PROGRESS.md`, `Commands.md`, `Listening evidence.md`, patches, trace and measurement files. `~/Downloads/Tidewater David 2026-12-23/` contains `Listen to David.html`, `Listening guide.md`, `runs/final-audio/`, the film and raw captures. The fresh [Mac Swim](http://127.0.0.1:5206/?noSave&length=swim&today=1) uses the production game and ignores saved progress. Press Swim. On the [saving route](http://127.0.0.1:5206/) explicitly choose Voyage then Swim before starting to avoid the first implicit Dip.
 
 **Disposition.** Freeze 06 for local Prompt 10 integration. Keep publication on hold. Human listening to this recording set, final cross-branch UI acceptance and public redistribution rights remain outstanding. Nothing was pushed or deployed.
+
+## 19. The older evidence gaps, in the default interface and both worlds · 25 December 2026
+
+Lekan's brief of 2026-12-24 for 06 ("Sound · finish the older evidence gaps only": G034, G038, G043 and H25 to verify; G028, G029, G030, G032, G033, G035, G036, G037 and G041 to keep intact), run on 2026-12-25 by Claude Fable 5.2 with no helpers. It commissions no new audio. **Nothing in the mix, the voice, the music, the cues or the assets was changed. Nobody has listened to anything in this section:** every figure is a script's, and the listening page of the run is for Lekan. Section 18 governs every choice; this section adds evidence, one small list change and three things found.
+
+### 19.1 What changed on the branch
+
+| | |
+|---|---|
+| `2f7d28ea` | The three narration browser checks and the sound-on lab adapter reach the default interface (below, 19.3). Tools only |
+| `ff2cd503` | 07's `ui:glass` and 02's new `outing:homeward` listed as silent by design (`driver.ts` `SILENT`), one test (`test/arcade/audio/driver.ts`, 98 checks). All 91 events the combined trial declares or publishes were laid against the sound's two lists; these two were in neither and would have been counted in `audio.unknown`. No sound is changed |
+| `7c7f192c`, `47550c3b` | Tools: waits on the audio clock in the startup check, `habitat-sound.mjs` (19.5), `weather-sound.mjs --flags`, `sound-outing-tiring-each.mjs` (19.4) |
+| Not changed | `mix.ts`, `parts/`, `engine/`, `graph/`, `acoustics.ts`, `adapter.ts`, `module.ts`, every file under `public/audio/arcade/` (195 sounds, the manifest's SHA-256 still `2839041e…`), every test but the one added |
+
+### 19.2 The trial, and where it ran
+
+The game was not run on the Mac (its disk and swap were at their limits all day). Everything was played on the box's AMD card through the lab's harness and the shared play slots, in the lab's headless Chrome (no loudspeaker: every recording is a digital capture of what would have reached one).
+
+| | |
+|---|---|
+| Trial | `/Users/lekan/Dev/tidewater-game/06-sound-trial-A-20261225`, detached, on no branch: First Light's candidate A `65368d37` + 02 `ad7a6fc1` + 07 `59b3ad1b` + 06 laid over, by `git merge-tree` and `git commit-tree` (nothing merged into a branch); `docs/arcade/FLAGS.md` regenerated (79 flags); the sound-on adapter, its policies and the capture preload copied into `tools/playtest/` as trial-only files |
+| First copy played | trial `55936b35` (06 at `2f7d28ea`): game `3d31770906bfaa14`, harness `77230c9f94f140c5` (box.sh's verified copies) |
+| Second copy played | trial `50fb6b02` / `8a5411e2` (06 at `7c7f192c`, and the trial-only policy of 19.4): game `a06d56bd562f9ade`, harness `0457691adcb71c98` |
+| Worlds | The Moanara Isles (the default; the page's own word `archipelago`, the engine's domain 8,192 m) and the original island (`world=legacy`), each read from the page and named in every result |
+| Interface | Astra's own package in its frame (`window.__GLASS.mode === 'astra'`), read from the page in every check |
+| Run folder | `~/Downloads/Context Dumps/2026-12-25/Tidewater 06 Sound - stage B of the 24 December pack (2026-12-25)/`: `PROGRESS.md`, `listen/index.html` (the one listening page), `evidence/box/` (every result and log), `tools/` |
+
+### 19.3 G043 · real audio through the default interface
+
+**What was wrong with the checks, not the game.** `narration-startup.mjs`, `narration-sheet.mjs` and `narration-returning.mjs` waited for the hand port's `.ba-shell .apv`; since 2026-12-23 the default interface is Astra's package in a frame and has no such element (07's answer in `REQUESTS.md`, 2026-12-23 21:25). They now ask the page which interface it has and drive that one: Astra's frame by its own buttons (`harness/astra.mjs`: the same handles 07's `astra-ui/checks/game.mjs` uses), or the hand port under `--flags=ui=port` as before. `--flags=world=legacy` plays the original island.
+
+**New cases.** `default`: the true default address (no flag; the lab's browser refuses the camera), a first-ever saving profile, nothing chosen. `normal`: a saving profile of its own, Voyage then Swim chosen on Today as a player does. The sound-on lab adapter takes `SOUND_TODAY=<length>`: a recorded outing is begun on Astra's Today by real presses before the body plays.
+
+**What the checks found on first contact.** Two of the startup check's own waits were by the wall clock, and on the loaded box a just-made audio context runs behind it (a 1.8 s line still sounding 2.9 s after it began; a master gain not yet moved 0.4 s after a mute). They now wait on the audio clock and keep both times. That is the check's fault, not the sound's; it says nothing of a real output device, which was last checked on the Mac on 2026-12-23 (18.4) and could not be checked today.
+
+Results are in 19.9's table with every other run.
+
+### 19.4 G034 · David in the mix
+
+**Identity.** Every narration source the game started in the recorded plays was one of the six `voice.voxcpm2.*` entries, its buffer the bank's decoded buffer, on the game's one audio context with one driver; and in the recording itself the best match at that moment, among all 24 clips of the four readers (the shipped six and the eighteen archived), was that same clip (`tools/box/cue-match.py`, the method of 18.4).
+
+**Timing, held.** A flat entry's line waits 0.8 s; the way-home line 1.3 s after the event's mark; the music is 6.0 dB down (0.5012) while a line sounds and until it ends; lines are at least 25 s apart. In the first Swim the surge fell 12.6 s into the first event, 15 s after the offer's line, and the swell line was held back by that rule, as it should be: so the Swims after it were played by a body that tires in every event (`sound-outing-tiring-each.mjs`).
+
+**What differs from 23 December (reported; nothing was remixed).** By the project's own measure (`make/output-measure.py`: while words are being said, the middle of how far the line stands over everything else in the speech band), in the first Swim in the Moanara Isles:
+
+| Line | 23 December (original island, hand port) | 25 December (Moanara, Astra) |
+|---|---|---|
+| start | 13.9 dB (lowest window -2.0; under 3 dB for 14 %) | 19.1 dB (14.6; 0 %) |
+| offer | 11.0 (7.3; 0 %) | 11.2 (7.1; 0 %) |
+| peak | 10.9 (3.7; 0 %) | **7.5 (2.9; 11 %)** |
+| way home | 11.4 (3.3; 0 %) | **7.5 (-1.6; 27 %)** |
+
+At the way-home line Tidewater's own soundscape (the vendored engine's wildlife, surf and wind) was 14 dB louder than at the opening and the offer (-29 dB against -43; -35 at the peak): the dolphin was at the tern shoal (`world:appearance { what: 'birds-diving' }` 2 s before the line) and had passed the humpback 7 s before. Narration lowers the arcade's music by 6 dB and nothing of Tidewater's own. At the peak all four music layers and the event's own were up. Whether either line is hard to follow is for a person: the two excerpts head the listening page.
+
+**The opening when the launch press is the first press of the visit** (the default route under Astra: Today, then the launch button). The context is made by that press and the line is scheduled 20 ms into its life, while the arcade's master is still coming down from 1 to the host's volume: the line's first tenth of a second is 1.6 dB over its own level (0.3 dB on 23 December, when an earlier press had woken the context). Measured (`tools/box/line-gain.py`); not changed.
+
+### 19.5 G038 · wildlife, the hour, the weather, under water
+
+The arcade adds nothing for wildlife or weather. The gulls and terns, the island's songbirds and doves, the dawn chorus, the midday lull, wind, trees, crickets, the reef and the humpback are Tidewater's own soundscape (`vendor/tidewater/src/audio/SoundScape.js`, never edited), fed each frame by the host with the camera's place, its distance from the coast, the wind, the daylight and whether it is under water. `habitat-sound.mjs` reads, at the same stations under different days in one visit, what that soundscape is given, what it drives and where it places each call, and what came out.
+
+**A gap of timing, from the source (certain; nothing was changed):** the soundscape's dawn chorus sounds between 05:00 and 07:54 (`_birdActivity`: `smooth(5.0, 5.8, h) * (1 - smooth(6.6, 7.9, h))`). The days the game composes are at 8.6, 10.8, 13.0, 15.2, 16.4, 17.4, 12.2, an overcast 11.5 to 14.5, and the moon night at 21.6 (02's `progress/calendar.ts` `HOURS`). **No day of the default game falls in the chorus's hours, so it is never heard.** The midday lull (10:30 to 16:00) does fall on the calendar's 10.8, 13.0 and 15.2. Whether a dawn belongs in the calendar is Lekan's to say (and then 02's and 08's to build); the sound needs nothing.
+
+The stations, the days and the placement of every call are in 19.9 and on the listening page.
+
+### 19.6 H25 · each aircraft and craft across what it does
+
+**Alone, by the mechanics (round 8 of the offline renders, the trial's own code, the real driver in real Chrome, CPU only, not a run of the game).** All twenty sequences, nothing clipped. The figures are round 7's (17.3), as they must be: no file of the engines, the propellers, the placing or the pitch of a pass has changed since `0b512a7f` (`git diff 0b512a7f 2f7d28ea -- src/arcade/audio` touches `audio.flags.ts`, `driver.ts`, `graph/core.ts`, `mix.ts`, `module.ts` and `parts/voice.ts` only).
+
+| | M.33 | S.6B | M.C.72 |
+|---|---|---|---|
+| Blade line (2nd harmonic) off `rpm / 60 x blades x 2` through the sweep, median / p95 (cents) | 2.3 / 6.4 | 2.2 / 4.7 | 1.4 / 4.4 |
+| Firing line off its figure, median (cents) | 3.3 | 17.8 | 24.8 (two engines, deliberately apart) |
+| A pass by a still listener: predicted coming / going; heard within (median) | 1.324 / 0.803; 0.10 % | 1.930 / 0.675; 0.31 % | 2.000 / 0.658; 0.14 % |
+| Abeam over far out | 16.9 dB | 16.7 dB | 17.3 dB |
+| Cockpit over outside, 160 to 630 Hz; wider between the ears | +2.5 dB; 10.9 dB | +6.1; 10.5 | +6.5; 9.6 |
+| Lift-off: the 2 to 9 kHz band a tenth of a second on; the touch brings back | -5.7 dB; +23.7 dB | (in the run folder) | (in the run folder) |
+
+**In the game** (recorded sorties, 18's flights, the scull, both animals): `tools/box/envelope.py` lays the blade and firing lines found in the game's actual output against the tape's own rpm, by what the craft was doing. Results in 19.9.
+
+**What this is not.** A line being where the mechanics put it does not make an engine sound like that engine. Every engine, propeller and animal sound is an approximation and says so in its manifest entry (section 9). A reference recording of a D-12, an R or an AS.6 has never been laid beside them. That listening is Lekan's.
+
+### 19.7 The kept behaviours, each with today's evidence
+
+Filled in 19.9 as the runs came in: G028 (the six recordings by identity, on disk, over the network and in the output), G029 (the six cues by real outing conditions), G030 (on for a fresh save; Off honoured; no rewrite on open; a zero level put back at the switch), G032 (the opening prepared without holding the game; a failed clip misses its own cue and nobody else reads), G033 (the Dip silent; flight and free exploration quiet; 25 s between lines), G035 (one listener, one driver through four bodies; no pitch bend from the camera), G036 (skim, rowing, clean entry, stone under water, weather), G037 (the butterfly quiet; the Pteranodon's guessed call off by default and with no switch in Astra's Sound page), G041 (the music's layers follow the surge tier).
+
+### 19.8 What nobody has heard, and what is Lekan's
+
+1. Whether David is clear at the peak and on the way home in the Moanara Isles (19.4): the two excerpts.
+2. Whether each aircraft sounds like its own engine (19.6): the sweeps, passes and cruise pairs, and the recorded sorties.
+3. Whether each place sounds like where it is (19.5).
+4. A dawn in the calendar, or not (19.5).
+5. The Pteranodon's guessed call has no switch in the default interface (Astra's Sound page is Sound · M, Narration, Everything, Music): it stays off, as his rule of 2026-12-20 has it, and can be turned on only under `?ui=port` or `?soundPteroVoice`. A row for it would be a new control in his approved design.
+6. As before: the public redistribution rights of the supplied voice (18.5).
+
+### 19.9 Every run
+
+(Written at the end of the run: see the table in `STATUS/06-sound.md` and `REPORT.md` in the run folder until then.)
+
