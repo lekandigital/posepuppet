@@ -20,7 +20,7 @@ import { ISLAND_COURSE, CourseRun, lapText, lapMark, courseForWorld, worldOf, ty
 import { GhostRecorder, sampleGhost, type GhostRun, type GhostPose } from './ghost';
 import { GhostPlanes } from './GhostPlane.js';
 import { FLY_UNLOCKS, flyUnlocked } from './unlocks';
-import { TOUCH_AT, TOUCH_MARKS, RETURN_MARKS, touchMark, returnMark } from './cards';
+import { TOUCH_AT, TOUCH_MARKS, RETURN_MARKS, touchMark, returnMark, flyNeeds } from './cards';
 
 export { TOUCH_AT };
 
@@ -84,6 +84,9 @@ type Card = EventCard & { better?: 'higher' | 'lower'; done?(): boolean; cue?():
 // plan already allows a minute for). While she is aboard and still on the water the thing is kept sixty metres off her
 // bow: further than the 21 m that is a yes, nearer than the 70 m that after a while is a no. Before she is boarded it
 // is her berth (the director asks at composing time whether the thing is about at all).
+// ONE MORE THING stood in the way, and only a played outing showed it (2026-12-25, 13:47 and 15:14): "never left by
+// distance" is true only of an event with no course. A card that asks for ROOM is laid a course, and is left 75 m off
+// it whatever it accepts by. So these cards ask for no room (cards.ts, flyNeeds).
 const AHEAD_M = 60;
 const nearHer = (body: string): { accept: 'near'; target(): { x: number; z: number } | null } => ({
   accept: 'near',
@@ -110,7 +113,7 @@ const lapCard = (body: string): Card => {
     id, body, name: 'The pylon lap', effort: 'easy', usesLegs: false, unit: 's',
     // (read when asked, not when the card is made: the card is registered before the world is known)
     get seconds(): [number, number] { return course.cardSeconds; },
-    get needs() { return { room: course.lengthM, chapter: body === 'm33' ? 4 : 6 }; },
+    needs: flyNeeds(body === 'm33' ? 4 : 6),
     better: 'lower', demo: 'none', peak: false, ...nearHer(body),
     begin() { begin(id, 'lap', body); },
     update(dt) { if (H.event) H.event.t += dt; },
@@ -129,7 +132,7 @@ const lapCard = (body: string): Card => {
 
 const touchCard: Card = {
   id: 'touch-and-go', body: 'm33', name: 'Touch and go', effort: 'easy', seconds: [60, 150], usesLegs: false, unit: 'm',
-  needs: { room: 2500, chapter: 4 }, better: 'lower', demo: 'none', peak: false, ...nearHer('m33'),
+  needs: flyNeeds(4), better: 'lower', demo: 'none', peak: false, ...nearHer('m33'),
   begin() { begin('touch-and-go', 'touch', 'm33'); },
   update(dt) { if (H.event) H.event.t += dt; },
   number() { return H.event?.number ?? 0; },
@@ -145,7 +148,7 @@ const touchCard: Card = {
 
 const returnCard: Card = {
   id: 'scenic-return', body: 'm33', name: 'The scenic return', effort: 'easy', seconds: [70, 200], usesLegs: false, unit: 'm',
-  needs: { room: 2500, chapter: 4 }, better: 'lower', demo: 'none', peak: false, ...nearHer('m33'),
+  needs: flyNeeds(4), better: 'lower', demo: 'none', peak: false, ...nearHer('m33'),
   begin() { begin('scenic-return', 'return', 'm33'); },
   update(dt) { if (H.event) H.event.t += dt; },
   number() { return H.event?.number ?? 0; },

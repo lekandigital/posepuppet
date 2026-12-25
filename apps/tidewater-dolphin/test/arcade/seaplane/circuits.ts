@@ -200,6 +200,18 @@ import { ok, done } from '../_t';
     const { Sortie, ALIGHT_AT } = await import('../../../src/arcade/craft/seaplane/Sortie');
     const K = await import('../../../src/arcade/events/seaplane/cards');
     const { ground, BERTHS } = await import('./_headless');
+    // ---- what the three cards ask of 02's director (2026-12-25, F005): a chapter, and no room. A card with room is laid a
+    // course, and an event with a course is left 75 m off it after eight seconds: every flying event in an outing was put
+    // down, unscored, eight seconds after lift-off (played in a page twice before it was seen). The cards themselves are in
+    // module.ts, which needs the engine: its source is read.
+    {
+      const { readFileSync } = await import('node:fs');
+      const { fileURLToPath } = await import('node:url');
+      const src = readFileSync(fileURLToPath(new URL('../../../src/arcade/events/seaplane/module.ts', import.meta.url)), 'utf8');
+      ok('a seaplane\'s card asks for her chapter and for no room of the bay', JSON.stringify(K.flyNeeds(4)) === '{"chapter":4}' && JSON.stringify(K.flyNeeds(6)) === '{"chapter":6}');
+      ok('all three cards take their needs from that one rule, and none says "room" (the M.33\'s from chapter four, a racer\'s from six)', (src.match(/needs: flyNeeds\(/g) || []).length === 3 && !/\broom:/.test(src) && /needs: flyNeeds\(body === 'm33' \? 4 : 6\)/.test(src));
+      ok('and each is taken on by being near her, not through a gate', (src.match(/\.\.\.nearHer\(/g) || []).length === 3 && /accept: 'near'/.test(src));
+    }
     const spec: Record<string, { draft: number; ride: number }> = { m33: { draft: 0.45, ride: 0.38 }, s6b: { draft: 0.5, ride: 0.43 }, mc72: { draft: 0.52, ride: 0.44 } };
     for (const id of ['m33', 's6b', 'mc72']) for (const level of ['full', 'standard'] as Level[]) {
       // coming home up the bay's line at cruise power, 110 m up, six kilometres out
