@@ -18,10 +18,21 @@ const make = (animal, minutes) => ({
     const { out, fails, F, ev, need } = score(o);
     const asked = Object.keys(ev).filter((k) => /^event:|^craft:refuse/.test(k));
     need(F.boarded === true, `the fleet's board('${animal}') did not take it (${F.boarded})`);
-    need((F.airSeconds || 0) >= minutes * 60 * 0.5, `it was in the air only ${F.airSeconds || 0} s of ${minutes * 60}`);
+    // (The monarch's wander SETTLES on purpose: "coming down on a flower when one is near, lifting off again", five
+    // seconds of every nine at rest. Written on 2026-12-09, when the flowers near it were a few; since 08's headland
+    // has nineteen flowering plants there is nearly always one within its aim, and in a build with everyone it was at
+    // rest for more than half of three minutes: 29 landings, "in the air only 84 s of 180" (06, 2026-12-23). That was
+    // this policy's own hand, not the flight. For the monarch the measure is now: the animal the whole time, in the
+    // air or at rest on what it settled on, and in the air for at least a quarter of it. The Pteranodon's is as it was.)
+    const perched = Math.round(F.perched || 0), total = minutes * 60;
+    if (animal === 'butterfly') {
+      need((F.airSeconds || 0) + perched >= total * 0.85, `it was flying or at rest for only ${(F.airSeconds || 0) + perched} s of ${total}`);
+      need((F.airSeconds || 0) >= total * 0.25, `it was in the air only ${F.airSeconds || 0} s of ${total}`);
+    } else need((F.airSeconds || 0) >= total * 0.5, `it was in the air only ${F.airSeconds || 0} s of ${total}`);
+    out.restSeconds = perched;
     need(asked.length === 0, `events or refusals in free flight: ${asked.join(', ')}`);
     out.airSeconds = F.airSeconds || 0;
-    out.verdict = fails.length ? `FAIL: ${fails.join('; ')}` : `PASS: chosen by the fleet's board(id) with nothing in the way, ${F.airSeconds} s in the air over ${minutes} minutes, and nothing was asked: no cue, number, card, marker, prompt or event`;
+    out.verdict = fails.length ? `FAIL: ${fails.join('; ')}` : `PASS: chosen by the fleet's board(id) with nothing in the way, ${F.airSeconds} s in the air${animal === 'butterfly' ? ` and ${perched} s at rest on what it settled on` : ''} over ${minutes} minutes, and nothing was asked: no cue, number, card, marker, prompt or event`;
     return out;
   },
 });
