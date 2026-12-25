@@ -100,19 +100,22 @@ async function boot(query, { today = false, debug = true } = {}) {
   if (process.env.FLY_MIRROR) {
     await page.evaluate(installMirror, { fps: 30 }).catch(() => null);
     // (07's Astra draws the bay itself, from the game's canvas; where that canvas presents nothing (the box) it is given
-    // the mirror's instead, as 07's own picture checks do. Without this every still and film of 2026-12-25's first
-    // run was Astra's display over black)
-    await page.waitForTimeout(400);
-    await page.evaluate(() => { const g = window.__GLASS, m = document.querySelector('#fly-mirror'); if (g && g.astra && typeof g.astra.remount === 'function' && m) g.astra.remount(m); }).catch(() => null);
+    // the mirror's instead, as 07's own picture checks do: without it a still is Astra's display over black. ONLY when
+    // the plan asks for pictures (`:pic=1`): on candidate A's 07 (`24986a9d`) the keys Astra passes on to the game
+    // stopped arriving after it ("W.KeyboardEvent is not a constructor", 2026-12-25: a dolphin swum by keys took 114 s
+    // over a swim of eleven); on 07's `59b3ad1b` they arrive)
+    if (pics()) { await page.waitForTimeout(400); await page.evaluate(() => { const g = window.__GLASS, m = document.querySelector('#fly-mirror'); if (g && g.astra && typeof g.astra.remount === 'function' && m) g.astra.remount(m); }).catch(() => null); }
   }
   page.__q = q;
   return page;
 }
+/** does the plan in hand want pictures of the bay (its own `:pic=1`)? */
+const pics = () => popt('pic', '') === '1';
 /** what a file of the plan in hand is called after (so that two plans of one run do not write the same name) */
 const fileTag = () => `${mood ? '-' + mood : ''}${/world=legacy/.test(extra) ? '-legacy' : ''}`;
 const shot = async (page, name) => { if (process.env.FLY_MIRROR) await page.evaluate(mirrorFresh).catch(() => null); const f = `${String(shots++).padStart(2, '0')}-${name}${fileTag()}.jpg`; await page.screenshot({ path: `${out}/${f}`, type: 'jpeg', quality: 86 }); return f; };
 async function startFilm(page, name = 'film') {
-  if (!film) return;
+  if (!film || !pics()) return;
   ff = spawn('ffmpeg', ['-n', '-loglevel', 'error', '-f', 'image2pipe', '-use_wallclock_as_timestamps', '1', '-i', '-', '-vf', 'fps=30', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '25', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${out}/${name}${fileTag()}.mp4`], { stdio: ['pipe', 'ignore', 'inherit'] });
   ff.stdin.on('error', () => {});
   stopCast = await screencast(context, page, (jpeg) => { if (ff && ff.stdin.writable) ff.stdin.write(jpeg); }, { maxWidth: 1280, maxHeight: 720, quality: 82 });
