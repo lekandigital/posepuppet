@@ -150,6 +150,8 @@ const evRows = (s: Sim) => s.outing.actual.filter((r) => r.kind === 'event');
 const restsHeld = (s: Sim): boolean => evRows(s).filter((r) => r.outcome === 'done').every((r) => (r.restBefore ?? 0) >= (r.restNeeded ?? 0) - 0.11);
 const types = (s: Sim): string[] => s.emitted.map((e) => e.type);
 
+/** the way home of a plan written by hand: two minutes, as a swim's is (an outing lasts its plan's time since 2026-12-25: clock.ts) */
+const GLIDE_S = 120;
 /** a plan written by hand: warm, then the events given with a rest after each, the last rest a glide */
 function handPlan(events: OutingEvent[], seconds = 20, peak = 0): OutingPlan {
   const segments: Segment[] = [{ kind: 'warm', seconds: 15, effort: 'easy' }];
@@ -157,9 +159,9 @@ function handPlan(events: OutingEvent[], seconds = 20, peak = 0): OutingPlan {
   events.forEach((c, i) => {
     if (i === peak) peakIndex = segments.length;
     segments.push({ kind: 'event', seconds, effort: c.effort, event: choiceOf(c), peak: i === peak || undefined });
-    segments.push({ kind: i === events.length - 1 ? 'glide' : 'rest', seconds: 25, effort: 'easy' });
+    segments.push({ kind: i === events.length - 1 ? 'glide' : 'rest', seconds: i === events.length - 1 ? GLIDE_S : 25, effort: 'easy' });
   });
-  if (!events.length) segments.push({ kind: 'glide', seconds: 25, effort: 'easy' });
+  if (!events.length) segments.push({ kind: 'glide', seconds: GLIDE_S, effort: 'easy' });
   return { date: '2027-05-05', nth: 0, seed: 12345, length: 'dip', mood: 'steady', segments, peakIndex, totalSec: segments.reduce((s, x) => s + x.seconds, 0), eased: 0, welcomeBack: false, first: false, explicit: { length: false, mood: false }, offer: null, skill: null, notes: [] };
 }
 const cardsOf = (list: OutingEvent[]): Record<string, OutingEvent> => Object.fromEntries(list.map((c) => [c.id, c]));
@@ -284,16 +286,23 @@ const cardsOf = (list: OutingEvent[]): Record<string, OutingEvent> => Object.fro
   ok('the line still leads from where they left it', (() => { const l = sim.outing.line({ x: sim.P.x, z: sim.P.z }); return !!l && l.length >= 2 && dist(l[0], home) < 6; })());
   run(sim, 4.2);
   ok('when they come back it resumes, and reaches its ending', sim.ended.join() === 'true' && evRows(sim).every((r) => r.outcome === 'done') && restsHeld(sim), { ended: sim.ended, rows: evRows(sim).map((r) => r.outcome) });
-  // a player who simply stops: nothing times out against them
+  // A player who simply stops. (Until 2026-12-25 nothing timed out against them: a quarter of an hour on, the outing
+  // was where it had been. An outing now lasts its plan's time: the WAY still waits where it was, and when the time
+  // has run the ending comes. clock.ts has the rule.)
   const cards2 = cardsOf([fake('one')]);
   const still = makeSim(handPlan(Object.values(cards2)), cards2);
   run(still, 4.2, { until: (s) => s.outing.t > 4 });
+  const stoppedAt = still.outing.along;
+  run(still, 4.2, { maxT: 30, steer: () => null });
+  ok('a player who stops in the warm-up for half a minute is still in the warm-up, where they stopped: the way has not moved on without them, and nothing is declined', still.outing.i === 0 && still.outing.along === stoppedAt && !still.outing.over && still.emitted.every((e) => e.type !== 'event:decline'));
   run(still, 4.2, { maxT: 900, steer: () => null });
-  ok('a player who stops in the warm-up for a quarter of an hour is still in the warm-up', still.outing.phase === 'easy' && still.outing.seg.kind === 'warm' && !still.outing.over && still.emitted.every((e) => e.type !== 'event:decline'));
+  ok('if they never move again, the ending comes when the outing\'s time has run, once, with nothing held against them', still.ended.join() === 'true' && still.outing.endedBy === 'time' && Math.abs(still.outing.ran - still.outing.total) < 0.3 && still.emitted.every((e) => e.type !== 'event:decline') && still.outing.declined === 0, { ran: still.outing.ran, total: still.outing.total, by: still.outing.endedBy });
   const gateWait = makeSim(handPlan(Object.values(cardsOf([fake('one')]))), cardsOf([fake('one')]));
   run(gateWait, 4.2, { until: (s) => s.outing.phase === 'gate' });
+  run(gateWait, 4.2, { maxT: 20, steer: () => null });
+  ok('one who stops short of an open gate is still being offered it twenty seconds on', gateWait.outing.phase === 'gate' && gateWait.outing.gateOpen && !gateWait.outing.over && !types(gateWait).includes('event:decline'));
   run(gateWait, 4.2, { maxT: 900, steer: () => null });
-  ok('and one who stops short of an open gate for a quarter of an hour is still being offered it', gateWait.outing.phase === 'gate' && gateWait.outing.gateOpen && !gateWait.outing.over && !types(gateWait).includes('event:decline'));
+  ok('when it and a way home no longer fit the time left the current turns for home: the event is put down without a word (not declined), and the ending comes when the time has run', gateWait.ended.join() === 'true' && gateWait.outing.endedBy === 'time' && !types(gateWait).includes('event:decline') && gateWait.outing.declined === 0 && types(gateWait).filter((t) => t === 'outing:homeward').length === 1 && evRows(gateWait)[0].outcome === 'skipped', { rows: evRows(gateWait).map((r) => r.outcome), by: gateWait.outing.endedBy });
 }
 
 // ------------------------------------------------------------------ the finish always succeeds
@@ -376,7 +385,9 @@ const cardsOf = (list: OutingEvent[]): Record<string, OutingEvent> => Object.fro
   const holder3 = { whale: { at: { x: 20, z: 150 } as Pt | null }, air: { total: 0 } };
   const e3 = escort() as OutingEvent & { bind(fn: () => Pt | null): void };
   e3.bind(() => holder3.whale.at);
-  const sim3 = makeSim(handPlan([e3], 35), cardsOf([e3]), { shared: holder3 });
+  // (in an outing with room for it: the offer stands only while the event and a way home still fit the time left)
+  const after3 = fake('after');
+  const sim3 = makeSim(handPlan([e3, after3], 35), cardsOf([e3, after3]), { shared: holder3 });
   run(sim3, 4.2, { until: (s) => s.outing.phase === 'gate' });
   const t0 = sim3.t;
   // (straight away from her)
@@ -392,8 +403,8 @@ const cardsOf = (list: OutingEvent[]): Record<string, OutingEvent> => Object.fro
   ok('an event for another body leads to the float first: the outing waits to be boarded', sim.outing.phase === 'board' && sim.emitted.some((e) => e.type === 'outing:segment' && e.data.name === 'board') && !types(sim).includes('event:offer'));
   const l = sim.outing.line({ x: sim.P.x, z: sim.P.z });
   ok('and the current leads to where she lies', !!l && l.length === 2 && l[1].x === 27 && l[1].z === 5, l);
-  run(sim, 4.2, { maxT: 600, steer: () => null });
-  ok('it waits there as long as it takes (ten minutes): nothing times out', sim.outing.phase === 'board' && !sim.outing.over && row.calls.begin === 0);
+  run(sim, 4.2, { maxT: 12, steer: () => null });
+  ok('it waits there for the player to board (twelve seconds on, nothing has moved on)', sim.outing.phase === 'board' && !sim.outing.over && row.calls.begin === 0);
   sim.body.is = 'scull';
   sim.outing.update(DT, sim.P);
   ok('once aboard the current carries on from the boat: a gate for her event, wider than a swimmer\'s', sim.outing.phase === 'gate' && !!sim.outing.gate && sim.outing.gate.width === 18, sim.outing.gate);
@@ -403,8 +414,8 @@ const cardsOf = (list: OutingEvent[]): Record<string, OutingEvent> => Object.fro
   ok('after it she is brought home: the outing waits for the player to step off', sim.outing.phase === 'ashore' && row.calls.end === 1 && sim.emitted.some((e) => e.type === 'outing:segment' && e.data.name === 'ashore'), sim.outing.phase);
   const la = sim.outing.line({ x: sim.P.x, z: sim.P.z });
   ok('and the current leads back to the float', !!la && la.length === 2 && la[1].x === 30 && la[1].z === 5);
-  run(sim, 3, { maxT: 300, steer: () => null });
-  ok('it waits there too', sim.outing.phase === 'ashore' && !sim.outing.over);
+  run(sim, 3, { maxT: 12, steer: () => null });
+  ok('it waits there too (twelve seconds on)', sim.outing.phase === 'ashore' && !sim.outing.over);
   sim.body.is = 'dolphin';
   run(sim, 4.2);
   ok('ashore again, the outing carries on as a dolphin to its ending', sim.ended.join() === 'true' && swim.calls.begin === 1 && swim.calls.end === 1 && sim.outing.actual.map((r) => r.kind).join() === 'warm,board,event,ashore,rest,event,glide', sim.outing.actual.map((r) => r.kind));

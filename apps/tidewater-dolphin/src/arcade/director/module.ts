@@ -449,7 +449,7 @@ function startDirector(k: Kernel, arcade: Arcade): void {
     // the plan and what happened stay readable after the ending (the harness reads them)
     lastOuting = { plan: timeline(pl), actual: o.actual, results: o.results, finished, declined: o.declined,
       // the clock: how it ended, what was left on it then, the plan's time against the time it really ran, and how the stretches were laid to keep it
-      by, clockLeft: o.endedWith, plannedSec: pl.totalSec, ranSec: Math.round(o.ran * 10) / 10, stretched: o.stretched, borrowed: Math.round(o.borrowed), overran: Math.round(o.overran), homeTrim: o.homeTrim, explicit: pl.explicit, first: pl.first, welcomeBack: pl.welcomeBack, waitMax: o.waitMax, waitAll: o.waitAll, finish: finish ? finish.id : null, view: endView, notes: [...pl.notes, ...o.layer.notes], length: pl.length, mood: pl.mood, date: pl.date, nth: pl.nth };
+      by, clockLeft: o.endedWith, plannedSec: pl.totalSec, ranSec: Math.round(o.ran * 10) / 10, stretched: o.stretched, dropped: o.dropped, homeTrim: o.homeTrim, explicit: pl.explicit, first: pl.first, welcomeBack: pl.welcomeBack, waitMax: o.waitMax, waitAll: o.waitAll, finish: finish ? finish.id : null, view: endView, notes: [...pl.notes, ...o.layer.notes], length: pl.length, mood: pl.mood, date: pl.date, nth: pl.nth };
   };
   let lastOuting: Record<string, unknown> | null = null;
   /** the last ending's place and view: what was chosen, and what the camera actually showed (for the record and the harness) */

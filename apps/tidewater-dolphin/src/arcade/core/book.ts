@@ -28,6 +28,10 @@ declare module '../kernel/events' {
     'outing:aside': { index: number };
     /** ... and taken up again where it was, because they are back in the water */
     'outing:resume': { index: number };
+    /** The time that is left is the way home's: the events not yet begun were put down (how many), and
+     *  the way home is laid for what remains. Once an outing at most; not said when the plan simply
+     *  reaches its glide (that is `outing:glide`, which follows this when the player is swimming). */
+    'outing:homeward': { dropped: number; remainingSec: number };
 
   }
 }
