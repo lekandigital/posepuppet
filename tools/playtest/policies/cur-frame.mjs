@@ -144,6 +144,8 @@ const st = (page) => page.evaluate(() => {
     verb: S.verb ? { tier: S.verb.tier ?? null, surge: S.verb.surge ?? null, kicks: S.verb.kicks ?? null } : null, bayLife: S.bayLife ? { pod: S.bayLife.pod ?? null, tier: S.bayLife.tier ?? null, whale: S.bayLife.whale ?? null } : null,
     playSec: S.session && typeof S.session.playSec === 'number' ? +S.session.playSec.toFixed(2) : null,
     x: +d.x.toFixed(1), z: +d.z.toFixed(1), y: +d.y.toFixed(2), yaw: +d.yaw.toFixed(3), speed: +(d.speed ?? 0).toFixed(2), kicks: d.kickCount, cam, water, saved, playerMode: S.mode ?? null, hudCue: (() => { try { const c = A.kernel.hud.cue.get(); return c ? c.text ?? null : null; } catch (e) { return null; } })(),
+    // (an event's own line is not the cue: the director gives it with the event's big number, hud.number 'event')
+    evLine: (() => { try { const n = A.kernel.hud.number.entries().find(([key]) => key === 'event'); return n && n[1] ? { label: n[1].label ?? null, cue: n[1].cue ?? '' } : null; } catch (e) { return null; } })(),
   };
 });
 const F = (page) => page.frameLocator('.ba-astra iframe');
@@ -506,7 +508,7 @@ async function partEscort(context) {
       if (during(x)) {
         if (began === null) { began = t; turnAtStart = turned; await still(page, 'beside-her'); }
         const f = inHerFrame(x, w);
-        rows.push({ t: Math.round(t - began), ahead: +f.ahead.toFixed(0), side: +f.side.toFixed(0), d: +Math.hypot(x.x - w.x, x.z - w.z).toFixed(1), sp: x.speed, her: w.speed, n: x.cur.run ? x.cur.run.number : null, turned: +(turned - turnAtStart).toFixed(1), cue: x.hudCue ?? x.cur.cue ?? '' });
+        rows.push({ t: Math.round(t - began), ahead: +f.ahead.toFixed(0), side: +f.side.toFixed(0), d: +Math.hypot(x.x - w.x, x.z - w.z).toFixed(1), sp: x.speed, her: w.speed, n: x.cur.run ? x.cur.run.number : null, turned: +(turned - turnAtStart).toFixed(1), cue: (x.evLine && x.evLine.cue) || x.hudCue || '' });
       } else if (began !== null && endedEv === null) endedEv = t;
     },
   });
@@ -522,7 +524,7 @@ async function partEscort(context) {
   let wound = 0; for (let i = 1; i < rows.length; i++) wound += wrap(Math.atan2(rows[i].side, rows[i].ahead) - Math.atan2(rows[i - 1].side, rows[i - 1].ahead));
   const circles = Math.abs(wound) / 6.283;
   if (STYLE === 'circle') note('circling (the old way)', `went round her ${circles.toFixed(1)} times; the swimmer's heading changed by ${turned.toFixed(1)} rad in all over ${total} s (a full circle is 6.3)`);
-  else judge('without circling her: the swimmer never goes round her (less than one circle about her in all)', circles < 1, `went round her ${circles.toFixed(2)} of a circle over ${total} s; lines shown: ${brief([...new Set(rows.map((r) => r.cue).filter(Boolean))])}`);
+  else judge('without circling her: the swimmer never goes round her (less than one circle about her in all)', circles < 1, `went round her ${circles.toFixed(2)} of a circle over ${total} s; the event's own lines, as the game gave them to the hud with its number (whether the interface draws them is 07's): ${brief([...new Set(rows.map((r) => r.cue).filter(Boolean))])}`);
   note('how far the swimmer\'s own heading changed in all', `${turned.toFixed(1)} rad over ${total} s (a full circle is 6.3). A keyboard steers by holding a key, and holds it while lying almost still in a glide: this is the script's hand, not a measure of the escort`);
   const evEnd = await bus(page, /^event:end$/);
   note('the event\'s own number', brief(evEnd.filter((e) => e.d.event === 'escort').map((e) => e.d)));

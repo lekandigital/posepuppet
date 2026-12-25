@@ -506,8 +506,11 @@ script, not the game, and says what was done about it.
 
 **Common to all of them.** *Tested revision:* `game/02-current` at the tip named at the end of
 this section; in the page, the three trials above (the trial each line names). *Dirty state:*
-none: every run was of a committed tree (the worktree and each trial were clean when copied, and
-the box's copy was checked byte for byte). *Route:* as said at the top of the last section.
+of the game, none: every run was of a committed, clean trial tree, and the box's copy was checked
+byte for byte against it. Of the check script, this: between the third and fourth batches
+`cur-frame.mjs` was changed and used from the worktree before it was committed (each run's log
+names the fingerprint of the harness copy it used); all of it is in `f7ce482c` and `82bd4356`, and
+every run from `cur-c2bbca98-pod-pictures-legacy-02` on used the committed script. *Route:* as said at the top of the last section.
 *Kinds of evidence:* **source** (read in the code at `64e189a6` and candidate A), **Node** (a rule
 tested without a browser), **lab** (09's harness), **page** (this branch's `cur-frame.mjs`),
 **body layer** (synthetic poses through the real input chain). All of it is synthetic. **Real
@@ -780,3 +783,102 @@ again in the default game where a run above touches it.
 | K022 progress version 2, earlier records kept through export, import and migration | `progress.ts` 109 | a version 2 save opened unchanged (`welcome`) | The document gained each day's seconds for a week (`byDay`, and for a week begun before them what it had till then) and a record's and a ghost's `course` and `body`: all optional, all read as absent in an older save, none written into one by opening it. Still version 2 |
 | K023 generous active weeks, 5, 75 and 150 minutes, a forgiving return | `week.ts` 35, `tide.ts` 37, `gaps.ts` 44 | Astra's week panel (the three marks, "Another 5 minutes lights the tide") | Nothing |
 | K025 three marks, rolling par, records, the log by chapters | `marks.ts` 48, `log.ts` 36, `chapters.ts` 25, `course.ts` 37 | the escort's mark in its event's result ("High water", 55 s) | A record now belongs to its course and body (P03). On an unchanged course a kept record, its par and marks are the same record |
+
+## For the integration owner (10 First Light): the handoff
+
+**Take** `game/02-current` at **TIP_FINAL** (local; from `64e189a6`, the tip in candidate A; 35
+files of 02's own and the generated `docs/arcade/FLAGS.md`). Nothing is pushed. A hand-made
+bundle of the branch is in `~/.local/state/posepuppet/bundles/` (named in `STATUS/02-current.md`).
+
+**How it goes in.** `git merge-tree` of candidate A with this branch has one conflict,
+`docs/arcade/FLAGS.md`, a generated file: regenerate it with `tools/arcade/gen-flags.mjs` (79
+flags in the trial). Nothing else touches another owner's file. Done four times as a rehearsal
+(trials `863bad41`, `5d6999f4`, `f2536ebd`, `c2bbca98`, each on no branch): types clean, the whole
+arcade suite passing on the original island (4,252 of 4,252 in the last) and with candidate A's
+own one failure on Moanara (4,216 and 1: `bay/swim.ts`, the sea stack at burst pace, 08's and 19's).
+
+**Do not apply** `docs/arcade/08-bay/02-pod.patch` with this branch: the pod is in
+(`director/pod.ts`), reconciled.
+
+**Take with it, from 07** (its working tree of 2026-12-25, not yet a commit): `ended` from
+`summary.outing.by`; `07-today-plan.patch` (Today takes the book's plan before the saved setting);
+`progress.weekDays()` in the week; and, when 07 answers, the one line of
+`07-reflect-scale.patch`. Both patches were tried together in a trial of mine (`73bea632`, on no
+branch, never to be taken from there): the results are at the end of this section.
+
+**What the combined game gains, and what to play to see it** (each a part of
+`tools/playtest/policies/cur-frame.mjs`, written for 09's `box.sh run '<command>' --serve`, about
+two to six minutes each; `--flags=world=legacy` for the original island):
+
+| Play | Proves |
+|---|---|
+| `plan` | Today, the book and the director agree on a fresh saving profile; a choice wins; a plan made while one runs is the next; Pause; Finish once |
+| `welcome` | five days away: the easy Dip (with 07's change, also in Today); an older save untouched by looking |
+| `clock`, `adrift`, and 09's `lab-frame expire` | the countdown is the director's clock; an outing ends itself at its time or by arriving; the ending's place, heading and camera; no stone on the way home |
+| `pod` (`--pictures` for stills) | a real second tier: exactly two companions, and they leave to their own sides |
+| `escort` (`&bayWhale=inshore` for her weekend) | a swimmer who glides is with the humpback and does not circle her |
+| `reflect` | the two answers after an outing and what they do to the next (fails on four checks until 07's one line is in) |
+| `view` | each finishing place from where an ending leaves the dolphin, and from above the water (pictures) |
+
+**Known when you take it** (each asked of its owner; none blocks the merge):
+1. The ending's views are faced and not seen: the chase camera is under the water (01; Lekan).
+2. The best moment's picture has no place in Astra's results (07; Lekan).
+3. The humpback's pace (08). The escort's lane is 02's answer meanwhile.
+4. A passage run by boat or air is drawn as a labelled point of light (03, 04, 18; RIVAL).
+5. The control's round minutes against the composed time (07 keeps them).
+6. The water query: 02 takes what points are left, down to one (4 in the trials); the budget is
+   still yours, 18's and 03's to settle.
+7. 09's own `handover` step `outing-with-a-row` (2026-12-22, `events=crossing,narrows,pod-run`)
+   no longer composes a hand-over, **in candidate A as much as with this branch**: the composer
+   as it is in A and this branch's give that day and pool the same plan (narrows, pod run, pod
+   run, narrows; checked side by side in Node). 03's crossing has since become at least 60 s (the
+   scull's; the rowboat's is `crossing:rowboat`, at least 70) and fits only as a peak, and that
+   day's draw makes the pod run the peak. Played on the trial, the step ran 9:16 of a planned
+   10:20 by body with every event taken, and its own check says "wanted the rowboat; boarded
+   nothing". A hand-over is composed for certain by `events=crossing:rowboat,narrows` (the last
+   runs, below). 09's to change in its scenario.
+
+**The timeout rule is a decision of 02's that Lekan has not yet confirmed** (`LEKAN.md`). If he
+wants the old rule, it is the three lines named above and 09's `expire` will fail again.
+
+**What I left that is not in the branch:** the trial worktrees
+`/Users/lekan/Dev/tidewater-game/02-current-trial-A-20261225` (at `863bad41`) and `…-20261225b`
+(at `c2bbca98`), clones of 2 MB; results and logs in `02-current/.local/`; on the box, in the
+lab's area, the game copies of the trials and runs named `cur-…`. Removing any of it is Lekan's
+to say.
+
+## Checks that failed, were skipped, or could not be made
+
+**Failed, and what each failure was.**
+- Candidate A's own: `bay/swim.ts` on Moanara (the sea stack at burst pace), in every trial. 08's and 19's.
+- Faults of the GAME found by a failing or a looked-at run, all fixed on this branch except the
+  two that are another owner's: the point's view facing away from its lighthouse (`8d48ce93`); the
+  pod's companions crossing each other as they left (`f7ce482c`); Astra's answers saved one place
+  low (07's; asked); "Finished early" for an outing that arrived (07's; in its working tree).
+- Faults of this branch's CHECK SCRIPT, each said in the table of runs: the swimmer that did not
+  move with the interface off (`view`, `podlook`, twice); the escort's "circling" measured as
+  every change of heading (two runs); the hour asked to suit a place named in the address (one);
+  the pod's sides read while the companions were still coming up (one). Each was corrected and
+  the part played again; the failed results are kept beside the passing ones, never written over.
+
+**Skipped.**
+- Anything by a person. Anything by a real body: every page run is the keyboard, except the
+  hand-over, which is synthetic poses through the real input chain.
+- Sound, and normal-speed motion as a recording: no audio was captured and no video was taken;
+  the motion evidence is positions sampled one to four times a second, and stills. The box's
+  frame rate is the box's (28.6 a second under a shared card), not the game's.
+- The Mac: no game was run on it (6 GiB free against the limit of 8). All play was on the box.
+- A hand-over by an aircraft inside an outing, in a page: there is no synthetic player that can
+  fly an event inside 02's outing. Node only (`clock.ts`).
+- One of 08's five finishing places chosen by the hour itself in a played outing (Node only).
+- A tier earned during a pod-run event, in a page (Node only).
+- 07's working tree: not played by me (it is in no commit). Its two seams that 02 asked for were
+  played in a trial of my own with the two patches.
+- The best moment's picture: not looked at.
+- Paid services: none were run.
+
+**Could not be made here.**
+- A ghost of a best run seen in a page beside a second run (K026, P03): the passage record and its
+  course key are read from one run; the comparison rules are Node's.
+- Whether a chosen reflection survives export and import through Astra's own backup control
+  (07's); the document keeps it (`progress.ts`).
