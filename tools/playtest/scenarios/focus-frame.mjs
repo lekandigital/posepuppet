@@ -18,7 +18,7 @@ export default {
   asks: 'Does the game open on Astra\'s own interface by itself; is an outing launched, paused, resumed and finished by the frame\'s own controls; does no key pressed in a menu reach the game; do all four glass styles really draw and the chosen one survive a reload; do the Sound control, M and Pause do to the real mixer what they say; is the pointer taken and given back in flight; are the Pteranodon and the butterfly both in the roster; and is every system Astra reads really in the build?',
   steps: ({ flags, world, where }) => { const o = { flags, world }; return [
     frame('today', o), frame('keys', o), frame('glass', o), frame('sound', o), frame('release', o), frame('lock', { ...o, more: where === 'mac' ? [] : ['--headed'] }), frame('roster', o), frame('providers', o),
-    frame('expire', o), frame('interrupt', { ...o, more: where === 'mac' ? [] : ['--headed'] }), frame('denied', o), frame('returning', o), frame('slow', o),
+    frame('expire', o), frame('interrupt', o), frame('denied', o), frame('returning', o), frame('slow', o),
     { ...frame('today', { flags: [flags, 'ui=port'].filter(Boolean).join('&'), world }), id: 'control-port', control: { expect: 'fail', says: 'the hand port asked for by address (?ui=port): never the default interface' } },
     { ...frame('today', { flags: [flags, 'ui=legacy'].filter(Boolean).join('&'), world }), id: 'control-legacy', control: { expect: 'fail', says: 'the earliest interface asked for by address (?ui=legacy): never the default interface' } },
   ]; },

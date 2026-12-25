@@ -23,6 +23,7 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve, basename } from 'node:path';
 import { IDS } from './scenarios/_ids.mjs';
+import { sort } from './lib/sorting.mjs';
 
 const folders = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const opt = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
@@ -32,22 +33,6 @@ const read = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch 
 function latest(dir) {
   const files = readdirSync(dir).filter((f) => /^scenario(-\d+)?\.json$/.test(f)).sort((a, b) => (Number((a.match(/-(\d+)/) || [0, 1])[1]) - Number((b.match(/-(\d+)/) || [0, 1])[1])));
   return files.length ? { file: files.at(-1), json: read(resolve(dir, files.at(-1))) } : null;
-}
-export function sort(step) {
-  const cls = step.class;
-  if (cls === 'control') return 'control';
-  if (cls === 'control-unexpected') return 'failed';
-  if (step.state === 'not run') return cls === 'unavailable' ? 'blocked' : 'unrun';
-  if (step.state === 'failed to run') return cls === 'environment' ? 'blocked' : 'failed';
-  if (step.expect && step.expect.ok === false) return 'failed';
-  if (cls === 'pass') return 'passed';
-  if (cls === 'fail' || cls === 'harness') return 'failed';
-  // (a policy that was played and said SKIP declined to judge: skipped. A feature or policy that is not there, or a
-  // machine that could not play: blocked)
-  if (cls === 'unavailable') return /^SKIP/.test(String(step.verdict ?? step.why ?? '')) ? 'skipped' : 'blocked';
-  if (cls === 'environment') return 'blocked';
-  if (cls === 'inconclusive') return 'skipped';
-  return 'skipped'; // an unknown class is never promoted to a pass, whatever its verdict's first word
 }
 const tables = [];
 for (const f of folders) {

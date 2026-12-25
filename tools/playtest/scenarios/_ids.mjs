@@ -13,7 +13,7 @@ export const IDS = [
   { id: 'G044', title: 'The game exercised through realistic players, keyboard, seated and free-flying input (keep intact)',
     steps: ['alive', 'alive-seated', 'alive-keyboard', 'animal-free', 'flight'], person: [] },
   { id: 'G045', title: 'Repeatable reports tied to the served build and actual game events (keep intact)',
-    steps: ['*'], offline: ['lab-pipeline', 'lab-facts', 'lab-frame-fixture'], person: [],
+    steps: ['*'], offline: ['lab-pipeline', 'lab-facts', 'lab-split'], person: [],
     note: 'judged from the tables themselves: every step\'s served build verified, every pass borne out by the bus' },
   { id: 'G046', title: 'Real movement recordings kept private; accidental strokes, kicks and flapping detected',
     steps: [], offline: ['lab-tapes'], person: ['whether each known detector miss matters to a player (a stroke counted on a lean; kicks counted while rowing): the counts are reported beside their targets, the consequence is a person\'s to weigh'] },

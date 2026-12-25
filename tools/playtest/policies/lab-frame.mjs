@@ -730,24 +730,39 @@ async function partInterrupt(context) {
   if (!L.held) return;
   for (let i = 0; i < 3; i++) { await page.keyboard.press('Space'); await page.waitForTimeout(800); }
   const a = await st(page);
-  // (1) the window loses the focus for three seconds, with the dive key held when it goes
+  // (1) the window loses the focus and the tab is hidden for three seconds, with the dive key held when it goes.
+  // First by bringing another tab to the front. A browser driven like this one keeps every page "in front" (focused
+  // and visible whatever is done: the Mac's headless Chrome, and the box's with a window, alike), so where that does
+  // not take the focus away the page is TOLD what a browser tells it: `blur` on the window and on the frame's window,
+  // and `visibilitychange` with the document hidden. That is a script's doing and the record says so; what it cannot
+  // show is a hidden tab's frames stopping (a real browser stops drawing a hidden tab).
   const other = await context.newPage(); await other.goto('about:blank');
   await page.bringToFront(); await page.keyboard.down('KeyC'); await page.waitForTimeout(500);
   const held = await st(page);
-  await other.bringToFront(); await other.waitForTimeout(3000);
-  const away = await page.evaluate(() => ({ visibility: document.visibilityState, focus: document.hasFocus() })).catch(() => ({ visibility: '?', focus: null }));
+  await other.bringToFront(); await other.waitForTimeout(600);
+  let away = await page.evaluate(() => ({ visibility: document.visibilityState, focus: document.hasFocus() })).catch(() => ({ visibility: '?', focus: null }));
+  const real = away.focus === false;
+  if (!real) {
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true }); Object.defineProperty(document, 'hidden', { get: () => true, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('blur'));
+      const f = document.querySelector('.ba-astra iframe'); if (f && f.contentWindow) f.contentWindow.dispatchEvent(new Event('blur'));
+    });
+  }
+  await page.waitForTimeout(3000);
+  const gone = await st(page);
+  if (!real) await page.evaluate(() => { delete document.visibilityState; delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); });
   await page.bringToFront(); await page.waitForTimeout(300);
   const back = await st(page);
   await page.keyboard.up('KeyC').catch(() => {}); await page.waitForTimeout(1200);
   let z = await st(page);
   await other.close();
-  note('what "away" was on this machine', `with another tab in front the game's page was "${away.visibility}" and ${away.focus ? 'still had' : 'did not have'} the focus; the dive was ${held.verb ? (held.verb.diving ? 'held' : 'NOT held') : 'not readable'} when it went`);
-  if (away.focus !== false) cannot('the outing survives the window losing the focus', `bringing another tab to the front did not take the focus from the game's page in this browser (focus ${away.focus}, visibility "${away.visibility}"): the case did not arise here`);
-  else {
-    judge('the outing survives the window losing the focus', !!z.astra.active && JSON.stringify(z.astra.active) === JSON.stringify(a.astra.active) && ['Play', 'Paused'].includes(z.astra.page) && z.who === a.who, `before: page "${a.astra.page}", the play clock ${a.playSec} s; back: page "${z.astra.page}", card "${z.card}", the play clock ${z.playSec} s (${(z.playSec - a.playSec).toFixed(1)} s over about five and a half); the same outing ${JSON.stringify(z.astra.active).slice(0, 100)}`);
-    if (back.verb) judge('a key held when the focus went is not left held', back.verb.diving === false, `the dive ${back.verb.diving ? 'was STILL held on coming back, before the key was let go' : 'had been let go by the game when the focus went'}`);
-    else cannot('a key held when the focus went is not left held', 'this build has no `verb` state to read (01)');
-  }
+  const how = real ? 'another tab was brought to the front and the browser took the focus away' : 'the page was TOLD it had lost the focus and been hidden (blur and visibilitychange sent by script: this browser keeps every page in front)';
+  note('how the interruption was made', `${how}; the dive was ${held.verb ? (held.verb.diving ? 'held' : 'NOT held') : 'not readable'} when it went`);
+  judge('the outing survives losing the focus and being hidden', !!z.astra.active && JSON.stringify(z.astra.active) === JSON.stringify(a.astra.active) && ['Play', 'Paused'].includes(z.astra.page) && z.who === a.who, `before: page "${a.astra.page}", the play clock ${a.playSec} s; back: page "${z.astra.page}", card "${z.card}", the play clock ${z.playSec} s; the same outing ${JSON.stringify(z.astra.active).slice(0, 100)} (${real ? 'a real loss of focus' : 'said by script'})`);
+  if (gone.verb && held.verb && held.verb.diving) judge('a key held when the focus went is let go by the game', gone.verb.diving === false, `the dive ${gone.verb.diving ? 'was STILL held three seconds after the focus went (the key had not come up: a player who clicks away would come back still diving)' : 'had been let go by the game when the focus went'} (${real ? 'a real loss of focus' : 'said by script'})`);
+  else cannot('a key held when the focus went is let go by the game', held.verb ? 'the dive was not held when the focus went (the C key did not start one here), so there was nothing to let go' : 'this build has no `verb` state to read (01)');
+  note('reported', `on coming back, before the key came up: diving ${back.verb ? back.verb.diving : '?'}; the session's play clock ran ${(gone.playSec - held.playSec).toFixed(1)} s while away`);
   if (z.astra.page === 'Paused') { await resume(page); z = await st(page); }
   // (2) the tab is closed in the middle of the outing, and the game opened again in the same profile
   await page.keyboard.press('Space'); await page.waitForTimeout(700);

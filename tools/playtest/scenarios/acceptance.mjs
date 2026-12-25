@@ -35,7 +35,7 @@ const safe = ['no-penetration', 'camera-clear', 'above-bed'];
 const NEED = 'body,session,craft,fleet,ui,verb,current,outing,flight,fly,row,bird,bay,deep,ruins,passage,breach,audio';
 const frame = (part, { flags, world, more = [] } = {}, extra = {}) => ({ id: `frame-${part}`, script: 'policies/lab-frame.mjs', says: 'real presses and keys in the frame',
   args: ({ dir, url }) => [part, dir, url, ...(flags ? [`--flags=${flags}`] : []), ...(world ? [`--expect-world=${world}`] : []), ...more], ...extra });
-const water = (which, extra = {}) => ({ id: `water-${which}`, script: 'policies/lab-water.mjs', says: '18\'s own script, read by the lab', args: ({ dir, url }) => [which, dir, url],
+const water = (which, extra = {}, more = []) => ({ id: `water-${which}`, script: 'policies/lab-water.mjs', says: '18\'s own script, read by the lab', args: ({ dir, url }) => [which, dir, url, ...more],
   ...(TRACE ? {} : { skip: "18 Flight's script (tools/playtest/policies/wt-trace.mjs) is not in this tree" }), ...extra });
 export default {
   name: 'acceptance', title: 'Acceptance set for an integration build (second version, 2026-12-24)',
@@ -46,14 +46,17 @@ export default {
     // (the browser's own pointer lock: a headless browser grants none. Off the Mac it is played in a browser with a window
     // on a virtual display; on the Mac it stays headless and says "could not be judged", until a person or --headed)
     frame('lock', { ...o, more: where === 'mac' ? [] : ['--headed'] }),
-    frame('expire', o), frame('interrupt', { ...o, more: where === 'mac' ? [] : ['--headed'] }), frame('denied', o), frame('returning', o), frame('slow', o),
+    frame('expire', o), frame('interrupt', o), frame('denied', o), frame('returning', o), frame('slow', o),
     // ---- the same build as it would be shipped: built once, served as plain files (a missing file is a 404 there)
     { id: 'production', script: 'production.mjs', says: 'built and served as plain files', args: ({ dir }) => [dir, 'providers,today,returning', `--need=${NEED}`, ...(flags ? [`--flags=${flags}`] : []), ...(world ? [`--expect-world=${world}`] : [])] },
     { ...frame('today', { flags: [flags, 'ui=port'].filter(Boolean).join('&'), world }), id: 'control-interface', control: { expect: 'fail', says: 'an earlier interface asked for by address (?ui=port): never the default, so never a pass' } },
     // ---- alive: a standing body, a seated body, the keyboard
     { id: 'alive', policy: 'tw-tour', persona: 'regular', seconds: 300 },
     { id: 'alive-seated', policy: 'tw-tour', persona: 'seated:chair', seconds: 300 },
-    { id: 'alive-keyboard', policy: 'tw-tour', persona: 'keyboard', seconds: 300 },
+    // (the keyboard player's keys go to whatever has the focus, as a person's do, so that they pass through the interface's
+    // own key path: a key dispatched on the window is thrown at by 07's handler on a build of 2026-12-24 and reaches the
+    // game beside the interface, not through it)
+    { id: 'alive-keyboard', policy: 'tw-tour', persona: 'keyboard', seconds: 300, options: ['--keys-to=focus'] },
     // ---- glass and sound by the page's own state (the frame's parts above are the real controls)
     { id: 'glass-restore-enhanced', policy: 'lab-glass-restore-enhanced' },
     { id: 'sound', policy: 'lab-sound' },
@@ -63,7 +66,9 @@ export default {
     { id: 'narration-missing', policy: 'lab-narration-missing' },
     // ---- flight, and the water at speed (18's own script, unchanged, read by the lab)
     { id: 'flight', policy: 'lab-flight' },
-    water('graze'), water('steps'),
+    // (the M.33 a player is given by default is the blue one: the red colourway needs ?m33Livery=porco-rosso in a build of
+    // 2026-12-24, which is 04's, 18's and Lekan's to settle. So the first is flown as the default aircraft, the second red.)
+    water('graze', {}, ['--blue']), water('steps'),
     water('without', { id: 'control-water', control: { expect: 'pass', says: 'the open-water layer switched off (?flyWithout=skim): no contact, and 18\'s own piece fails' } }),
     // ---- under water: the tour, stone at speed, and the same tour with the layer off
     { id: 'swim-tour', policy: 'deep-tour-keys', requires: ['deep-reached:12', ...safe, 'surfaced'] },

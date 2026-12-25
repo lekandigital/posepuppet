@@ -21,7 +21,8 @@
 //   without    `graze` with ?flyWithout=skim (the layer switched off): no contact, and 18's piece fails, as it must.
 //              A CONTROL in the lab's table: it shows that the check can fail; it is not a test of anything
 //
-// The aircraft is the red M.33 (?m33Livery=porco-rosso, `--expectModel=m33-porco-rosso.glb`) unless --blue.
+// The aircraft is the red M.33 (?m33Livery=porco-rosso, `--expectModel=m33-porco-rosso.glb`) unless --blue, which
+// flies the M.33 a player is given with no flag in the address (`--expectModel=m33.glb`).
 // The result is `<dir>/result.json` (`ok` and a `verdict` only when the flight was flown and read; `class`
 // "unavailable" when the tree has no wt-trace.mjs or no water piece; "harness" when 18's script wrote no result: none
 // of those is a pass). 18's own record, stills and films are in `<dir>/flight/`. Nothing of 18's is edited.
@@ -76,7 +77,16 @@ const judge = (name, ok, text) => checks.push({ name, ok: !!ok, text, judged: tr
 const note = (name, text) => checks.push({ name, ok: true, text, judged: false });
 const asserts = W.asserts ?? [], bad = asserts.filter((a) => !a.ok), contacts = W.contacts ?? [], crashes = W.crashes ?? [], unmeant = crashes.filter((c) => !c.meant && c.expect !== 'either');
 const S = W.setup ?? {};
-judge('the script itself raised no error', (R.errors ?? []).length === 0, (R.errors ?? []).length ? R.errors.slice(0, 3).join(' | ') : 'none');
+// (18's script counts every error the page threw during the flight as its own failure. They are sorted here by what
+// they say, so that a table tells a fault of the flight from another owner's line throwing under it.)
+{
+  const errs = R.errors ?? [], kinds = [...new Set(errs.map((e) => String(e).slice(0, 120)))];
+  // 07's interface, host.ts onPageKey (found 2026-12-25 on candidate A): a key event whose target is not an element
+  // (18's script and the lab's own keys are dispatched on the window) is asked for `.closest`. A person's key always
+  // has an element for its target, so no player can cause it; the key still reaches the game.
+  const scripted = errs.filter((e) => /closest is not a function/.test(String(e))).length;
+  judge('the page threw nothing during the flight', errs.length === 0, errs.length ? `${errs.length} error(s) of ${kinds.length} kind(s): ${kinds.slice(0, 3).join(' | ')}${scripted ? ` · ${scripted} of them are the interface's key handler asked about a key that came from no element (07's \`astra-ui/host.ts\`, onPageKey: only a scripted key does that, a person's cannot; the key still reached the game)` : ''}` : 'none');
+}
 note('what was flown', `profile ${S.profile ?? '?'}, preset ${S.preset ?? '?'}, ${S.kmh ?? '?'} km/h, variant ${S.variant ?? '?'}, the assistance ${S.groundAssist ? 'on' : 'off'}, stall ${S.stallKmh ?? '?'} km/h, the sea ${JSON.stringify(S.sea ?? null)}; what 18 promises here: ${JSON.stringify(S.promised ?? null).slice(0, 220)}`);
 if (which === 'without') {
   judge('the build says its open-water rule is off', S.openWaterRule === false, `openWaterRule ${S.openWaterRule}`);

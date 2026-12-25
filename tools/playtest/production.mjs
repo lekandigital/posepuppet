@@ -112,7 +112,9 @@ for (const part of parts) {
 }
 await new Promise((ok) => server.close(ok));
 // (favicon.ico is asked for by every browser and is in no build: the one 404 that is not a finding)
-const missing = [...new Set(notFound)].filter((p) => p !== '/favicon.ico');
-judge('nothing the page asked for was missing from the build', missing.length === 0, missing.length ? `404 for: ${missing.slice(0, 12).join(', ')}` : 'every file asked for was in dist/ (but /favicon.ico, which no build has)');
+// (and the lab's own question to the page, lib/world.mjs: a single module a built game does not serve)
+const OWN = new Set(['/favicon.ico', '/vendor/tidewater/src/world/WorldLayout.js']);
+const missing = [...new Set(notFound)].filter((p) => !OWN.has(p));
+judge('nothing the page asked for was missing from the build', missing.length === 0, missing.length ? `404 for: ${missing.slice(0, 12).join(', ')}` : 'every file the page asked for was in dist/ (the two 404s that are not findings: /favicon.ico, which no build has, and the lab\'s own question about the world)');
 record.notFound = missing;
 end({ kept: `${COPY} and its dist/ are left as they are` });
