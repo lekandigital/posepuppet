@@ -16,7 +16,8 @@ unit tests, from synthetic players through the real input chain, or from frames 
 ## 0. Stage B of the 24 December pack (2026-12-25): a menu holds the dolphin, the ending beat, K010, K014
 
 Prompt `B1-Prompt-01-Dolphin.txt` of Lekan's 24 December pack, run by Claude Fable 5.2 on 2026-12-25
-inside one orchestrating session, with no helpers. This section is the newest and stands first; the
+inside one orchestrating session, with no helpers, in two sittings (10:14 to 13:29 EST, when the
+whole stage was stopped because the Mac's disk was nearly full; and from 15:20 EST). This section is the newest and stands first; the
 sections after it are the record of 2026-12-06 to 12-09 and are as they were written.
 
 **Nothing here says any of it is right to a person.** Every "player" below is a script. What a
@@ -31,6 +32,8 @@ person has to judge is in `COORDINATION/HUMAN_TEST_ADDITIONS.md` (2026-12-25, 01
 | 07, 2026-12-25: a sea trial cannot be called off | `arcade.verb.cancelTrial()` (0.5) |
 | 19, 2026-12-20: the sea trial's "both arms up" boards a craft beside the float in Moanara; a leap that lands in water too shallow to swim in | The first: a guard in the verb's module, built and not played (0.5). The second: answered, nothing changed (0.5) |
 | 08, 2026-12-25 11:42: each of its five ending views says from where it is seen (`finish.look`) | Read by the beat: above or under, the eye's height, the tilt (0.4) |
+| 08, 2026-12-25 12:58: the first Space of a visit, held, is one kick and a drift | Not the verb's kick model: read to 07's key routing and the swim controls' blur; a first held Space swam at once in my own outing. Answered, nothing changed (0.5) |
+| 06, 2026-12-25 12:10: a swimmer's listener is under the water for 98 % of a Swim | Nothing changes in the rig; the ending beat lifts the listener out of the water while David speaks, which 06 has not measured. Answered (0.5) |
 | K010 (verify): the aerial spin, the timed swell bonus, the keyboard breach and the waterline shot in active play; view recovery, low motion, a readable splash | Recorded in the current build by two new policies (0.6) |
 | K014 (partial): the timed porpoise passage against the implemented distance sprint | Reconciled in words, nothing changed, one decision for Lekan (0.7) |
 | K006, K007, K008, K011, K013: keep intact | A result for each (0.8) |
@@ -53,7 +56,7 @@ changed; `src/dolphin/sim.ts` and `src/input/swimControls.ts` are not touched.
 | Breach's round under the hold | `src/arcade/play/breach.module.ts` | A round's clock does not run while the verb is held |
 | Flags | `src/arcade/verb/verb.flags.ts`: `endCam` (off), `menuHold` (switch); `docs/arcade/FLAGS.md` regenerated (26 on the branch) | |
 | Tests | `test/arcade/verb/ending.ts` (63), `hold.ts` (9), `_camref.ts`, two more in `calibration.ts` | 74 new checks; the verb's are 355 in nine files, the branch's 548 in twenty |
-| Policies | `tools/playtest/policies/verb-frame.mjs` (from outside the page: `digest`, `hold`, `views`, `outing`), `verb-air.mjs`, `verb-keys.mjs` | |
+| Policies | `tools/playtest/policies/verb-frame.mjs` (from outside the page: `digest`, `hold`, `views`, `outing`, `keys`; `bundle` plays several under one play slot), `verb-air.mjs`, `verb-keys.mjs`, `verb-pack.mjs` (several body policies under one play slot) | |
 
 ### 0.3 A menu holds the dolphin
 
@@ -275,6 +278,21 @@ own speed, and it is not a frame rate.
   the verb's path.
 - **07, nothing of the game done behind a card that holds the bay** (2026-12-20 08:08). For the
   dolphin that is the hold of 0.3.
+- **08, "the first Space of a visit, held, is one kick and a drift"** (2026-12-25 12:58). Not the
+  verb. With Space held the swim controls give `swim: 1` every frame and the simulation thrusts
+  toward the cruise, which the verb never sets under 5 m/s; one kick and then a third of a metre a
+  second is what no key held looks like. In my own recorded outing the first Space of the visit was
+  held from the first second and the dolphin made 3.7 m in that second and about 5 m in each after
+  it. Read in the source, and not played: 07's `ui/astra-ui/host.ts` moves a key that arrives in the
+  page's own document into Astra's frame; the focus going there is a blur of the page's window, and
+  the swim controls forget every held key on a blur. A script's held key sends no second key-down
+  and crawls; a real keyboard's repeat should rescue a person in about half a second. Nobody has
+  pressed a real key to check that. Nothing of the verb was changed.
+- **06, the swimmer's listener** (2026-12-25 12:10). The chase camera's depth is part of the
+  framings Lekan's decision 7 keeps, so nothing changes in the rig; if a swimmer is to hear the
+  birds it is the host's line about the dolphin's depth. One thing for 06 that is new with this
+  branch: at an ending above the water the listener leaves the water about four seconds before the
+  ending and stays out through the results, while David's ending line is said. Not measured.
 
 ### 0.6 K010: the spin, the swell bonus, the keyboard's breach, the waterline shot
 
@@ -374,10 +392,11 @@ the passages as the timed form), or the event should become the design's timed c
 
 - The landmark tapes (`/Users/lekan/Dev/posepuppet-playtest/.local/playtest/tapes`) were read by
   the golden-signal check and by nothing else of mine; no file there is newer than this sitting,
-  and a fingerprint of their names, sizes and times taken before and after is the same
-  (`0cc38829792d93f6`).
+  and a fingerprint of their names, sizes and times taken before, after the first sitting and
+  again at 15:37 EST in the second is the same (`0cc38829792d93f6`).
 - `tools/playtest/tests/golden-signals.json` is byte for byte Keel's and candidate A's.
-- Golden signals 23 of 23 on the branch and in the trial. The default simulation's replay digest
+- Golden signals 23 of 23 on the branch and in the trial (the Mac, before 11:49); on the box, at
+  the tip, 18 of 18 streams byte for byte (the five landmark tapes are on the Mac only). The default simulation's replay digest
   (held in `test/arcade/verb/sim.ts`) is the Keel tag's. The chase camera's digest (0.2) is the one
   made on `cd3e34e7`.
 - The replay digest as the PAGE computes it (the host's own `runScript`: a fresh simulation over the world's real sea bed) is the same before and after a hold, a called-off trial and an outing's start in each world: `73500578` in the Moanara Isles, `a30492c1` on the original island (trial of candidate A with this branch). The same script on candidate A's own page, for comparison: *(queued on the box when this was written, 2026-12-25 13:05 EST: see `COORDINATION/STATUS/01-verb.md` for whether it has been played since)*
