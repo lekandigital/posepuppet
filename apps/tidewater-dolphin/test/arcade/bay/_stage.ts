@@ -50,6 +50,9 @@ export async function bayStage(): Promise<BayStage | null> {
   const cam: Any = await import(resolve(APP, 'src', 'arcade', 'underwater', 'camera.ts'));
   const tw: Any = await import(resolve(APP, 'src', 'dolphin', 'tidewaterWorld.ts'));
   const rig: Any = await import(resolve(APP, 'src', 'dolphin', 'cameraRig.ts'));
+  // the body's own spheres ([along the nose, up, radius]), for measuring it against stone from OUTSIDE the simulation
+  const simMod: Any = await import(resolve(APP, 'src', 'dolphin', 'sim.ts'));
+  const BODY: number[][] = (simMod.DEEP_SIM && simMod.DEEP_SIM.BODY) || [];
   const { BAY_CATEGORIES, TOP_LIMIT }: Any = await import('../../../src/additions/BayScenery.js');
   const { MODELS }: Any = await import('../../../src/additions/SceneryAdditions.js');
   const { StructureField, recordMatrix }: Any = await import('../../../src/additions/GLBScenery.js');
@@ -109,7 +112,7 @@ export async function bayStage(): Promise<BayStage | null> {
       const on = o.deep !== false;
       const bed = new tw.TidewaterCameraCollision(on ? { terrain: w.terrain, terrainHeight: w.bareGround } : sampler, w.colliders, rig.RIG.COLLISION_RADIUS, 5);
       const deepCam = on ? new cam.DeepCameraCollision(bed, deep.solid) : null;
-      const c: Any = { minEyeStone: Infinity, minEyeBed: Infinity, minBoom: 1, frames: 0, eyeInStone: 0 };
+      const c: Any = { minEyeStone: Infinity, minEyeBed: Infinity, minBoom: 1, frames: 0, eyeInStone: 0, minBodyStone: Infinity, bodyInStone: 0, airFrames: 0, airInStone: 0, airMinBodyStone: Infinity };
       const named = typeof o.start === 'string' ? starts[o.start] : null;
       const st = named ?? (route ? route.start : { x: 0, z: 66, psi: Math.PI });
       return {
@@ -118,8 +121,21 @@ export async function bayStage(): Promise<BayStage | null> {
         state: () => ({ bayMap: map, bay: { sites: Object.keys(sites).length } }),
         camera: deepCam ?? bed,
         deepExtra: () => (deepCam ? { cam: { boom: deepCam.lastBoom, eye: deepCam.lastEyeClearM, booms: deepCam.stats.boom, eyes: deepCam.stats.eye, sights: deepCam.stats.sight } } : {}),
-        onFrame: (p: { x: number; y: number; z: number }) => {
+        onFrame: (p: { x: number; y: number; z: number }, sim?: Any) => {
           c.frames++;
+          // The body against the stone itself, every frame, in the water AND in the air (the simulation's own figure,
+          // deep.stone, is not kept in a flight: on 2026-12-25 a leap flew through the sea stack and only the landing
+          // showed in it). Each sphere as the simulation places it: forward by the heading and the nose, up by the bank.
+          if (sim && BODY.length) {
+            const sy = Math.sin(sim.yaw), cy = Math.cos(sim.yaw), sp = Math.sin(sim.pitch), cp = Math.cos(sim.pitch);
+            const fx = sy * cp, fy = -sp, fz = cy * cp, cr = Math.cos(sim.roll), sr = Math.sin(sim.roll);
+            const ux = sy * sp * cr + cy * sr, uy = cp * cr, uz = cy * sp * cr - sy * sr;
+            let least = Infinity;
+            for (const b of BODY) { const dd = set.sample(sim.x + fx * b[0]! + ux * b[1]!, sim.y + fy * b[0]! + uy * b[1]!, sim.z + fz * b[0]! + uz * b[1]!, n) - b[2]!; if (dd < least) least = dd; }
+            if (least < c.minBodyStone) c.minBodyStone = least;
+            if (least < 0) c.bodyInStone++;
+            if (sim.phase === 'air') { c.airFrames++; if (least < c.airMinBodyStone) c.airMinBodyStone = least; if (least < 0) c.airInStone++; }
+          }
           const d = set.sample(p.x, p.y, p.z, n);
           if (d < c.minEyeStone) c.minEyeStone = d;
           if (d < 0.1) c.eyeInStone++;

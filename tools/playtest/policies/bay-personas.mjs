@@ -15,7 +15,8 @@
 //   and the negatives, where stone must hold:
 //   pier       straight at a pier of the drowned bridge, held          crown    the climb held under its middle arch
 //   capstone   the climb held under the roof stone                     post     at one of its columns, on the slant
-//   stack      straight at the sea stack at the surface, held
+//   stack      straight at the sea stack at the surface, held; then let go and watched for five seconds (a
+//              leap out of the press comes after the keys are up: 2026-12-25, the test's clock hid one)
 //
 // Inputs (a player's own, nothing else):
 //   keys    W / S pitch, A / D turn, Space swim, X brake, Shift the burst: real key events
@@ -123,6 +124,7 @@ const SWIMMER = function (s, t, mem, P, G) {
       routes.pier = [
         { tag: 'line up on the pier', x: px - fx * 22, z: pz - fz * 22, y: mid, r: 3 },
         { tag: 'straight at the pier', x: px, z: pz, y: mid, r: 0.1, press: G.seconds || 6, fast: !!G.fast },
+        { tag: 'let go, and watched', watch: 5 },
       ];
       routes.crown = [
         { tag: 'down to the arch', x: B.x - fx * 16, z: B.z - fz * 16, y: mid, r: 3 },
@@ -142,12 +144,16 @@ const SWIMMER = function (s, t, mem, P, G) {
       routes.post = [
         { tag: 'line up on the column, on the slant', x: p0.x - 9, z: p0.z - 15.6, y: mid, r: 2.5 },
         { tag: 'at the column, on the slant', x: p0.x, z: p0.z, y: mid, r: 0.1, press: G.seconds || 6, fast: !!G.fast },
+        { tag: 'let go, and watched', watch: 5 },
       ];
     }
     if (St) {
       routes.stack = [
         { tag: 'line up on the stack', x: St.x - 30, z: St.z + 14, y: -1.4, r: 5 },
         { tag: 'straight at the stack', x: St.x, z: St.z, y: -1.4, r: 0.1, press: G.seconds || 6, fast: !!G.fast },
+        // (the keys come up and the look goes on: what the press set going is still the press's doing. On 2026-12-25 the
+        // burst's press ended a tenth of a second before the dolphin leapt through the stack on the original island)
+        { tag: 'let go, and watched', watch: 5 },
       ];
     }
     // every place that stands still in swimmable water, nearest first from the spawn
@@ -193,6 +199,12 @@ const SWIMMER = function (s, t, mem, P, G) {
 
   // ---- steering and depth, as intents
   let turn = 0, pitchWant = null, swim = 1, brake = false;
+  if (leg.watch !== undefined) {
+    // nothing pressed, everything still read (above): the swimmer is left to whatever the last leg set going
+    if (s.phase === 'air') mem.airLooks = (mem.airLooks || 0) + 1;
+    if (el > leg.watch && s.phase !== 'air') { next('watched'); return { tag: leg.tag }; }
+    return keys ? { tag: leg.tag, keys: [], noBody: true } : { tag: leg.tag, pose: {} };
+  }
   if (leg.hold !== undefined) {
     if (el > leg.hold) { next('held'); return { tag: leg.tag }; }
     brake = !leg.climb; swim = 0;
@@ -258,7 +270,7 @@ export function swimmerFor(body, goal) {
 export function summary(mem) {
   const f = (v, d = 2) => (typeof v === 'number' && Math.abs(v) < 90 ? +v.toFixed(d) : null);
   return {
-    'legs': (mem.legs ?? []).map((l) => `${l.tag} ${l.s} s${l.why === 'reached' || l.why === 'held' || l.why === 'pressed' ? '' : ' ' + l.why}`).join(' → '),
+    'legs': (mem.legs ?? []).map((l) => `${l.tag} ${l.s} s${l.why === 'reached' || l.why === 'held' || l.why === 'pressed' || l.why === 'watched' ? '' : ' ' + l.why}`).join(' → '),
     'places that said they were arrived at': (mem.arrived ?? []).join(', '),
     'swim-throughs threaded (looks inside each opening)': mem.threads ?? {},
     'deepest (m below the surface)': f(mem.maxDepth, 1),
@@ -305,7 +317,9 @@ export function verdict(mem, route, body) {
     if (mem.layerOff) return 'SKIP: no underwater layer in this build: there is no stone to hold (play it on a merge with game/19-underwater)';
     if (!(mem.touches > 0) && fail.length === 0) return `SKIP: the line missed (least water to stone ${Number(stone).toFixed(2)} m), so nothing was tested: this is not a collision result; play it again`;
     if (!(mem.touches > 0)) fail.push('it never met the stone (the line missed)');
-    return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: held against the ${route === 'pier' ? 'bridge\'s pier' : route === 'post' ? 'roof\'s column, on the slant' : 'sea stack'} for ${(mem.legs ?? []).slice(-1)[0]?.s ?? '?'} s: never inside it (least water to stone ${Number(stone).toFixed(2)} m), ${mem.touches} touch(es), ${mem.pushes} correction(s)`;
+    // (a leap out of a press at stone is the stone's doing or the player's: either way it is said)
+    const leaps = mem.leapt ?? 0;
+    return fail.length ? `FAIL: ${fail.join('; ')}` : `PASS: held against the ${route === 'pier' ? 'bridge\'s pier' : route === 'post' ? 'roof\'s column, on the slant' : 'sea stack'} for ${(mem.legs ?? []).filter((l) => l.why === 'pressed').slice(-1)[0]?.s ?? '?'} s and watched for ${(mem.legs ?? []).filter((l) => l.why === 'watched').slice(-1)[0]?.s ?? 0} s after: never inside it (least water to stone ${Number(stone).toFixed(2)} m), ${mem.touches} touch(es), ${mem.pushes} correction(s), ${leaps} leap(s)`;
   }
   if (route === 'crown' || route === 'capstone') {
     if (mem.layerOff) return 'SKIP: no underwater layer in this build: there is no roof to hold (play it on a merge with game/19-underwater)';

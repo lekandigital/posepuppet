@@ -68,6 +68,45 @@ for (const [route, fast, what] of [['pier', false, 'a pier of the drowned bridge
   const m = p.r.mem as Any;
   ok(`KEYBOARD held at ${what} for six seconds: it is met, and no part of the body is ever inside it`, p.v.startsWith('PASS') && m.touches >= 1 && m.minStone > 0.03, { leastToStoneM: r2(m.minStone), touches: m.touches, corrections: m.pushes, deepestOverlapM: r2(m.worstPen), verdict: p.v.slice(0, 140) });
   ok('…and the camera\'s eye stays out of the stone', p.cam.eyeInStone === 0, { leastEyeToStoneM: r2(p.cam.minEyeStone), shortestBoom: r2(p.cam.minBoom) });
+  // (the same press measured from OUTSIDE the simulation, every frame, in the water and in the air, until five seconds
+  // after the keys are up: the simulation's own figure is not kept in a flight, and the press's clock ended a tenth of
+  // a second before the leap through the stack on the original island, 2026-12-25)
+  ok('…measured against the stone itself at every frame, in the water and in the air, until five seconds after the keys are up: no part of the body in it', p.cam.bodyInStone === 0 && p.cam.airInStone === 0 && p.cam.minBodyStone > 0, { leastBodyToStoneM: r2(p.cam.minBodyStone), framesInStone: p.cam.bodyInStone, framesInTheAir: p.cam.airFrames, ofThemInStone: p.cam.airInStone, leaps: m.leapt ?? 0, watchedS: (m.legs as Any[]).filter((l) => l.why === 'watched').map((l) => l.s)[0] ?? 0 });
+}
+
+// ================================================================ a leap made on purpose at the one stone that stands out of the water
+// (2026-12-25: a flight asked nothing of stone. From 14 m a keyboard leap at the stack spent 135 of its 145 frames
+// with a part of the body inside the rock, in both worlds. 19 refuses a flight whose arc would meet stone: b23628e2.)
+if ((want('leap') || want('negatives')) && (S.sites as Any).stack) {
+  const St = (S.sites as Any).stack;
+  const wrap = (v: number): number => Math.atan2(Math.sin(v), Math.cos(v));
+  let plays = 0, flights = 0, airFrames = 0, inStone = 0, least = Infinity;
+  const worst: Any[] = [];
+  for (const bearing of [0, 90, 180, 270]) for (const from of [12, 14, 16, 20]) {
+    const a = bearing * Math.PI / 180;
+    const sx = St.x + Math.sin(a) * 40, sz = St.z + Math.cos(a) * 40;
+    // (a start on land or in the shallows is not a run-in: that bearing is left out in a world that has none)
+    if (-S.w.terrain.heightAt(sx, sz) < 6) continue;
+    const world = S.world({ start: { x: sx, y: -4, z: sz, yaw: Math.atan2(St.x - sx, St.z - sz) } });
+    // run in at the burst four metres down, straight at the stack's middle; `from` metres off it the nose is pulled up and held
+    const policy = (s: Any, t: number, mem: Any): Any => {
+      const dx = St.x - s.x, dz = St.z - s.z, dist = Math.hypot(dx, dz);
+      const turn = wrap(Math.atan2(dx, dz) - s.yaw) * (s.steer ?? 1);
+      const k: string[] = ['Space', 'ShiftLeft'];
+      if (s.phase === 'air') mem.flew = true;
+      if (mem.flew && s.phase === 'swim') { mem.after = (mem.after ?? 0) + 1; return mem.after > 150 ? { tag: 'done', done: true } : { tag: 'back in the water', keys: [], noBody: true }; }
+      if (mem.up || dist < from) { mem.up = true; mem.upLooks = (mem.upLooks ?? 0) + 1; if (mem.upLooks > 360) return { tag: 'done', done: true }; if (s.phase === 'swim') k.push('KeyS'); }
+      else { if (Math.abs(turn) > 0.03) k.push(turn > 0 ? 'KeyD' : 'KeyA'); const e = (-4 - s.y) * -0.35 - s.pitch; if (e > 0.1) k.push('KeyW'); else if (e < -0.1) k.push('KeyS'); }
+      return t > 40 ? { tag: 'done', done: true } : { tag: mem.up ? 'nose up' : 'run in', keys: k, noBody: true };
+    };
+    const r = S.playOffline({ name: `bay-leap-${bearing}-${from}`, seconds: 45, flags: 'assist=full', performer: BODIES.keys.performer, policy }, { world });
+    plays++;
+    if (world.cam.airFrames > 0) flights++;
+    airFrames += world.cam.airFrames; inStone += world.cam.bodyInStone;
+    if (world.cam.minBodyStone < least) least = world.cam.minBodyStone;
+    if (world.cam.bodyInStone > 0) worst.push({ bearing, from, framesInStone: world.cam.bodyInStone, ofThemInTheAir: world.cam.airInStone, deepestM: r2(-world.cam.minBodyStone), flew: !!(r.mem as Any).flew });
+  }
+  ok(`KEYBOARD, a leap made on purpose at the sea stack (the burst, the nose pulled up 12, 14, 16 and 20 m from its middle, from up to four sides): no frame, in the air or in the water, with a part of the body in stone`, plays >= 4 && inStone === 0 && least > 0, { plays, ofThemFlew: flights, framesInTheAir: airFrames, framesInStone: inStone, leastBodyToStoneM: r2(least), failed: worst.slice(0, 6) });
 }
 for (const [route, what, site] of [['crown', 'the drowned bridge\'s middle arch', 'bridge'], ['capstone', 'the roof stone', 'roof']] as const) {
   if (!want(route) && !want('negatives')) continue;
