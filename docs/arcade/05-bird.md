@@ -1669,8 +1669,8 @@ fly (down, at the wall's foot) runs to its limit. It left when the pilot's own r
 (home 70.5 s after the flower; 13 to 18 s in four of five such flights on 12-22, 65 s in the fifth: the "dither at
 the tower's foot" was this place). The pilot laid its aim through the corner because it was already inside the
 margin it keeps from the house; a person would see the wall and move the mouse. But the law pins the animal
-harder the longer it is held, and that is the animal's. Mended on this branch after this run was read: see "The
-monarch held against a wall" below, if that section exists; if it does not, it is the first thing left.
+harder the longer it is held, and that is the animal's. Mended after this run was read: "The monarch held
+against a wall", below.
 
 **F033 and F031 in a page.** The breezy afternoon by the line and the mark alone (keys; T7 `t25-m1`, X7
 `t25-n2`, X `t25g-q2`): flower in 13.1, 12.8 and 12.7 s, home in 14.2, 11.8 and 13.9 s. The page said "Wind from
@@ -1730,6 +1730,32 @@ lifting the arms, and that a course asked for the player is not counted as the p
 asked, in both worlds; the Pteranodon by Mouse Aim 14 of 14; the monarch chosen through the game and flown rail,
 flower, rail by keys on the breezy afternoon; the glide 11.93 m/s sinking 0.65 in Moanara against 11.95 and 0.65
 on unchanged A.
+
+### F032, the second mend: the monarch held against a wall (`75928d45`)
+
+`butterfly/Butterfly.ts`, `driftStep` and `WALL_HOLD_S`. The wind a monarch corrects for under Mouse Aim was the
+air's movement over the last half second, and none at rest ("off a perch it finds its drift as it goes"). Now it
+is also none for 0.3 s after the lighthouse's or the keeper's wall has taken speed from it: held by a wall it is
+carried nowhere, so it heads where the aim points and goes along the wall; free of the wall it finds its drift
+again over a second. The aim's law itself (`core/aim.ts`) is not changed, and away from a wall the figure is
+computed as it was, to the last digit. The offline copy of the frame (`test/arcade/bird/_bay.ts`) calls the same
+function.
+
+`test/arcade/bird/slow.ts`, five new checks (15 in all), flown on the box in a trial of candidate A with this
+commit (`05-bird-trial-A-75928d45-20261225`, trial merge `e65a834a`). The case is the page's own, turned so that
+the wall is a plane: the aim laid across the wall thirty degrees off straight at it and five degrees down, the air
+moving 1.34 m/s along the wall and out from it, a metre over level ground, the beat held.
+
+| | In the ten seconds after it touches | Heading off the aim | Swings |
+|---|---|---|---|
+| before (three seeds) | 0.01, -0.09 and -0.13 m along the wall the aim's way | 60 degrees | none: it does not move |
+| now | 24.7 m | 0 degrees | none |
+| now, the wind pressing it onto the wall | 9.7 m | 0 degrees | none |
+
+`bay.ts` on the same trial: 46 of 46 (the sixty flights in five moods by keys and by Mouse Aim, and the newcomer's;
+by Mouse Aim home in 5.4 to 17.6 s). `tools/arcade/check.sh` there: 12 of 13, the one being candidate A's own sea
+stack in Moanara (arcade 4,003 pass, 1 fails; types, unit 101, controls 99, golden 18 of 18, 78 flags). The page
+flight that stuck, flown again on this code: `STATUS/05-bird.md`.
 
 ### Three things about the driver's own hand
 
