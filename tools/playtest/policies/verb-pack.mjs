@@ -5,6 +5,7 @@
 // afternoon. verb-frame.mjs `bundle` does the same for its own parts.)
 //
 //   node tools/playtest/policies/verb-pack.mjs <new folder> --policies=verb-probe,verb-chaser,… [-- <play.mjs options for every one>]
+//   A policy may carry options of its own after a plus sign:  --policies=verb-air+capture,verb-probe   (verb-air is played with --capture)
 //
 // How the slot is held. This process takes one play slot from the shared locks (the same call
 // play.mjs makes: it waits its turn, and waits for a measurement) and keeps it until the last
@@ -29,7 +30,8 @@ const cut = argv.indexOf('--');
 const own = cut < 0 ? argv : argv.slice(0, cut);
 const forEach = cut < 0 ? [] : argv.slice(cut + 1);
 const dir = own.find((a) => !a.startsWith('--'));
-const list = (own.find((a) => a.startsWith('--policies=')) ?? '').slice('--policies='.length).split(',').map((s) => s.trim()).filter(Boolean);
+const items = (own.find((a) => a.startsWith('--policies=')) ?? '').slice('--policies='.length).split(',').map((s) => s.trim()).filter(Boolean).map((x) => { const [p, ...o] = x.split('+'); return { p, own: o.map((k) => `--${k}`) }; });
+const list = items.map((it) => it.p);
 const usage = () => { console.error('usage: verb-pack.mjs <new folder> --policies=<policy>,<policy>,… [-- <play.mjs options for every one>]'); process.exit(2); };
 if (!dir || !list.length) usage();
 for (const p of list) {
@@ -37,10 +39,10 @@ for (const p of list) {
   if (!existsSync(join(HERE, `${p}.mjs`))) { console.error(`verb-pack: no policy ${p}.mjs beside this script`); process.exit(2); }
 }
 if (new Set(list).size !== list.length) { console.error('verb-pack: a policy is named twice (each has one folder)'); process.exit(2); }
-if (forEach.some((a) => a.startsWith('--out=') || a.startsWith('--policy=') || a === '--measure')) { console.error('verb-pack: --out, --policy and --measure are not options for every one'); process.exit(2); }
+if ([...forEach, ...items.flatMap((it) => it.own)].some((a) => a.startsWith('--out=') || a.startsWith('--policy=') || a === '--measure' || !/^--[a-z][a-z0-9-]*(=[A-Za-z0-9._:,-]*)?$/.test(a))) { console.error('verb-pack: --out, --policy and --measure are not options of a pack, and an option is --name or --name=value'); process.exit(2); }
 const out = resolve(dir);
 if (existsSync(out) && readdirSync(out).length) { console.error(`verb-pack: ${out} is not empty. A record is never written over: name a new folder.`); process.exit(3); }
-if (has('dry')) { console.log(JSON.stringify({ out, list, forEach }, null, 1)); process.exit(0); }
+if (has('dry')) { console.log(JSON.stringify({ out, items, forEach }, null, 1)); process.exit(0); }
 function has(k) { return own.includes(`--${k}`); }
 
 const { acquirePlaySlot } = await import(resolve(HERE, '../../arcade/lib/locks.mjs'));
@@ -56,9 +58,10 @@ const tidy = () => { try { child?.kill('SIGTERM'); } catch { /* gone */ } try { 
 process.on('exit', tidy);
 
 const rows = [];
-for (const p of list) {
+for (const it of items) {
+  const p = it.p;
   const d = join(out, p);
-  const args = [resolve(HERE, '../play.mjs'), 'tidewater', `--policy=${p}`, '--inject', `--out=${d}`, ...forEach];
+  const args = [resolve(HERE, '../play.mjs'), 'tidewater', `--policy=${p}`, '--inject', `--out=${d}`, ...it.own, ...forEach];
   console.log(`--- ${p}`);
   const began = Date.now();
   const code = await new Promise((done) => {
@@ -69,7 +72,7 @@ for (const p of list) {
   child = null;
   let rec = null;
   try { rec = JSON.parse(readFileSync(join(d, 'run.json'), 'utf8')); } catch { /* no record */ }
-  const row = { policy: p, exit: code, seconds: Math.round((Date.now() - began) / 1000), verdict: rec?.verdict ?? null, class: rec?.class ?? null, outcome: rec?.outcome ?? null, served: rec?.served ? { verified: rec.served.verified, game: rec.served.game } : null };
+  const row = { policy: p, options: it.own, exit: code, seconds: Math.round((Date.now() - began) / 1000), verdict: rec?.verdict ?? null, class: rec?.class ?? null, outcome: rec?.outcome ?? null, served: rec?.served ? { verified: rec.served.verified, game: rec.served.game } : null };
   rows.push(row);
   console.log(`[verb-pack] ${p}: exit ${code} · ${row.verdict ?? 'no verdict'}`);
 }
