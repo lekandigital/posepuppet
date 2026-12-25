@@ -512,6 +512,8 @@ export interface LayInput {
   /** things worth passing (places the player has not found yet), and how much they draw the way toward them (0 none … 2 strongly: a welcome back passes one thing the player has not seen) */
   prefer?: Pt[];
   preferWeight?: number;
+  /** end at this finishing place, whatever the hour (?finish=, for looking at an ending view); ignored when it is not in this bay */
+  finishAt?: string | null;
 }
 
 /** Lays a composed outing through the bay one stretch at a time: the easy segments up to the next
@@ -603,6 +605,9 @@ export class RouteLayer {
   }
 
   private finishFor(from: Pt, want: number): Anchor {
+    const named = this.inp.finishAt ? this.bay.byId(this.inp.finishAt) : null;
+    if (named && named.finish) return named;
+    if (this.inp.finishAt) this.notes.push(`${this.inp.finishAt}: not a finishing place in this water; the hour chooses`);
     const fins = finishesFor(this.bay, this.inp.hour);
     const recent = (this.inp.recentFinishes ?? []).slice(-2);
     const pool = fins.filter((a) => !recent.includes(a.id));

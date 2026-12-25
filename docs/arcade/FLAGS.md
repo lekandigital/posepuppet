@@ -25,6 +25,7 @@ Add them to the page URL: `http://127.0.0.1:5201/?open&date=2026-12-25`. The pla
 | `allout` | nothing (present or absent) | 02-current | Allow all-out events in a new player's first two weeks. |
 | `chapter` | 1 to 6 | 02-current | Pretend the log has reached this chapter (for looking at later chapters). |
 | `events` | ids, comma separated | 02-current | Offer only these events today, e.g. events=narrows,escort (tests and looking at one event). |
+| `finish` | a value | 02-current | End today's current at a named finishing place, whatever the hour (for looking at an ending view): home, beach, wall, colonnade, mouth, outerwest, point, or another owner's place as place:<id> (place:meadow, place:moorings, place:buoy, place:stack, place:bowl). Ignored when that place is not in this world's water. |
 | `first` | nothing (present or absent) | 02-current | Treat this visit as the very first current (a run that saves nothing is otherwise never "first", so that whole outings can be tested). |
 | `journey` | nothing (present or absent) | 02-current | Keep the log's chapters in force in a run that saves nothing (a ?noSave run is otherwise open bay). |
 | `length` | dip | swim | voyage | 02-current | The length of the outing: 4, 10 or 18 minutes. |
@@ -38,7 +39,7 @@ Add them to the page URL: `http://127.0.0.1:5201/?open&date=2026-12-25`. The pla
 | `persona` | newcomer | regular | chaser | lazy | seated | tired | erratic | 09-lab | The synthetic player the harness is running as (recorded with the run; the game may show it in development). |
 | `noAudio` | nothing (present or absent) | host | No sound at all: Tidewater's soundscape is not created, and the sound seam stays silent. |
 
-29 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/director/current.flags.ts`.
+30 flags, from: `apps/tidewater-dolphin/src/arcade/kernel/keel.flags.ts`, `apps/tidewater-dolphin/src/arcade/director/current.flags.ts`.
 
 The Checkpoint 10 app has flags of its own that are not the arcade layer's (`noDolphin`, `noClouds`, `fly`, `scale`,
 `bench`, …); they are in `apps/tidewater-dolphin/README.md`.

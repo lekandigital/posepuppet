@@ -290,6 +290,7 @@ function startDirector(k: Kernel, arcade: Arcade): void {
         return c.accept === 'near' ? { ...n, near: whaleAhead(45) ?? undefined } : n;
       },
       recentFinishes: mine.data.finishes,
+      finishAt: k.flags.get('finish') || null,
       // places not found yet draw the way toward them: a little on any day, strongly on a welcome back
       prefer: k.registry.places.list.filter((pl) => !arcade.progress.data.places[pl.id] && !pl.follow && water.inWater(pl.x, pl.z)).map((pl) => ({ x: pl.x, z: pl.z })),
       preferWeight: plan.welcomeBack ? 2 : 0.5,
