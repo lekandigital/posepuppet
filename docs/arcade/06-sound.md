@@ -1342,16 +1342,16 @@ The arcade adds nothing for wildlife or weather. The gulls and terns, the island
 | | M.33 (sortie of 2026-12-23, the original island) | M.33 (18's look flight, today, the Moanara Isles) | **S.6B (sortie, today, the Moanara Isles: her first recording in the game)** |
 |---|---|---|---|
 | Lab verdict; faults; peak | PASS; 0; nothing at full scale | (18's script: the flight ended as meant; 19.7, G035); 0; -5.5 dBFS | **PASS**; 0; -8.0 dBFS, nothing at full scale; the served build verified, 1,107 of 1,107 files |
-| The sounds started at `craft:engine` | the M.33's | the M.33's | **`eng.s6b.starter`, `eng.s6b.catch`: her own** |
+| The sounds started at `craft:engine` | (not read again today) | `eng.m33.starter`, `eng.m33.catch` | **`eng.s6b.starter`, `eng.s6b.catch`: her own** |
 | The take-off run: blade line; twice it; level | +0.1 cents; -24.5 dBFS | -1.5 cents (100 % of frames); -0.5; -25.1 | **59.0 Hz, +0.6 cents (98 %)**; 118.0 Hz, +0.7 (100 %); -24.3 dBFS (propeller 1,770 rpm from an engine at 3,200: geared) |
 | Full power in the air | +0.6 cents; -29.6 | 0.0 cents (100 %); -0.1; -30.0 | 47.4 Hz, -0.4 cents (93 %); +0.2 (100 %); -29.9 |
 | Cruise | +1.4 cents (88.8 s); -36.2 | not in this flight | 1.7 s only, with the lever moving (+15 cents over those frames: too short to say); -31.7 |
 | Throttle closed in the air | the lines do not stand out (as designed); -41.0 | not in this flight | the lines do not stand out; -39.1 over 37 s. **The wind is there to be heard: 200 Hz to 2 kHz rises 3.6 dB and 2 to 9 kHz 5.8 dB from the slowest quarter (214 km/h up) to the fastest (to 376), r 0.68 and 0.74 with airspeed** (the M.33's glide of 23 December, 135 to 238 km/h: 0.0 and 0.29) |
 | Ticking over; taxiing; on the water again | -35.4; -28.6; -33.6 | -35.9; -30.5; none | -28.9; -33.1; -32.5 (80.7 s) |
 | Lift-off, alighting | | `craft:takeoff` | `sea.slap` 90 ms to its body; `sea.touch` 62 ms (185 km/h, not hard); none over 150 ms |
-| Craft to listener, frames over 20 m/s | 0.0 cents | 0.0 cents in 1,179 frames, through three changes of view | 0.0 cents in 2,784 frames; the chase camera 21.5 to 44.5 m behind her |
+| Craft to listener, frames over 20 m/s | (17.4, 18.4) | 0.0 cents in 1,179 frames, through three changes of view | 0.0 cents in 2,784 frames; the chase camera 21.5 to 44.5 m behind her |
 
-The firing line stands out in under a quarter of the S.6B's frames at any power in the game (in the sweep by herself it is 17.8 cents off its figure, above): with her propeller geared down, the blade line and its double carry her pitch, as in the renders. The M.C.72's sortie, the scull, 18's long water flight and the M.33's sortie with the cockpit view held: 19.9 says which had a slot.
+The firing line stands out in under a quarter of the S.6B's frames at any power in the game (in the sweep by herself it is 17.8 cents off its figure, above): with her propeller geared down, the blade line and its double carry her pitch. The M.C.72's sortie, the scull, 18's long water flight and the M.33's sortie with the cockpit view held: 19.9 says which had a slot.
 
 **What this is not.** A line being where the mechanics put it does not make an engine sound like that engine. Every engine, propeller and animal sound is an approximation and says so in its manifest entry (section 9). A reference recording of a D-12, an R or an AS.6 has never been laid beside them. That listening is Lekan's.
 
