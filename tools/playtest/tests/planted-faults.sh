@@ -7,6 +7,8 @@
 # the same faults in the engine itself, on the box. It is not part of check.sh.)
 #
 #   tools/playtest/tests/planted-faults.sh [gate] [cue]
+#   PLANT_BASE=<commit> tools/playtest/tests/planted-faults.sh [gate] [cue]      both faults planted on THAT commit (an
+#          integration candidate: "recovery on real code" is the same commit unplanted, which its acceptance table plays)
 #
 #   gate   at this worktree's HEAD: the body's signals never reach the dolphin (the gate never opens).
 #          A Regular player swims the tour. Required: "working and going nowhere", and a kick that was
@@ -28,6 +30,7 @@ cd "$ROOT"
 WANT="${*:-gate cue}"
 FAILED=0
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+[ -z "${PLANT_BASE:-}" ] || { git rev-parse --verify --quiet "${PLANT_BASE}^{commit}" > /dev/null || { echo "planted-faults: PLANT_BASE=$PLANT_BASE is not a commit here" >&2; exit 2; }; echo "(both faults are planted on $(git rev-parse --short=8 "$PLANT_BASE"), as commits no branch points at)"; }
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/planted-faults.XXXXXX")"     # the scratch copies and logs of this call (left for the system to clear)
 mkdir -p "$ROOT/.local/planted"
 
@@ -56,7 +59,7 @@ expect() {
 for f in $WANT; do
   case "$f" in
     gate)
-      c="$(plant HEAD apps/tidewater-dolphin/src/arcade/index.ts 's/setBodyGate\(\(\) => !this\.body\.gateClosed\(\)\)/setBodyGate(() => false)/' 'the body gate never opens: nothing the body does reaches the dolphin')" || { FAILED=$(( FAILED + 1 )); continue; }
+      c="$(plant "${PLANT_BASE:-HEAD}" apps/tidewater-dolphin/src/arcade/index.ts 's/setBodyGate\(\(\) => !this\.body\.gateClosed\(\)\)/setBodyGate(() => false)/' 'the body gate never opens: nothing the body does reaches the dolphin')" || { FAILED=$(( FAILED + 1 )); continue; }
       d="$(scratch "$c" fault-gate)" || { FAILED=$(( FAILED + 1 )); continue; }
       n="fault-gate-$STAMP"
       "$BOXSH" play tw-tour --from="$d" --persona=regular --seconds=70 --name="$n" > "$ROOT/.local/planted/$n.log" 2>&1; echo "   (fault gate: box.sh exit $?; log .local/planted/$n.log)"
@@ -64,8 +67,8 @@ for f in $WANT; do
       expect "$n" 'kick moves had no' 'the gate never opens → a kick with no answer'
       ;;
     cue)
-      git rev-parse --verify --quiet game/01-verb > /dev/null || { echo "skip cue: no branch game/01-verb here"; continue; }
-      c="$(plant game/01-verb apps/tidewater-dolphin/src/arcade/verb/core.ts "s/this\\.emit\\('dive:start', /void (/" 'the verb no longer publishes dive:start')" || { FAILED=$(( FAILED + 1 )); continue; }
+      git rev-parse --verify --quiet "${PLANT_BASE:-game/01-verb}^{commit}" > /dev/null || { echo "skip cue: no commit ${PLANT_BASE:-game/01-verb} here"; FAILED=$(( FAILED + 1 )); continue; }
+      c="$(plant "${PLANT_BASE:-game/01-verb}" apps/tidewater-dolphin/src/arcade/verb/core.ts "s/this\\.emit\\('dive:start', /void (/" 'the verb no longer publishes dive:start')" || { FAILED=$(( FAILED + 1 )); continue; }
       d="$(scratch "$c" fault-cue)" || { FAILED=$(( FAILED + 1 )); continue; }
       n="fault-cue-$STAMP"
       "$BOXSH" play verb-regular --from="$d" --seconds=120 --name="$n" > "$ROOT/.local/planted/$n.log" 2>&1; echo "   (fault cue: box.sh exit $?; log .local/planted/$n.log)"

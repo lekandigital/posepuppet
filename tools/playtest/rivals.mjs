@@ -16,7 +16,8 @@
 // REGENERATE WHENEVER THE VERB'S TUNING CHANGES (01's src/arcade/verb/tuning.ts, the swim
 // simulation's options, a passage's places): a rival's time is only a rival if a player in the
 // same build could swim it. `make` in the merged tree, then copy the file over 02's:
-//   apps/tidewater-dolphin/src/arcade/progress/rivals.data.ts   (written there directly when that folder exists)
+//   apps/tidewater-dolphin/src/arcade/progress/rivals.data.ts   (ONLY with --to=<that file>, by 02 or 10 in their own
+//   tree: since 2026-12-25 `make` and `export` write into the run's own folder and never into the tree they run in)
 //
 // A rival is a synthetic player's run through the real input chain. Nobody real is ranked.
 import { spawnSync } from 'node:child_process';
@@ -73,7 +74,11 @@ if (cmd === 'make') {
     console.log(`[rivals] skill ${k}: ${v ? v[1] : `no verdict (exit ${r.status})`}`);
   }
   const L = ladders(gather([out]));
-  const to = opt('to', existsSync(dirname(GAME_FILE)) ? GAME_FILE : join(out, 'rivals.data.ts'));
+  // (2026-12-25: this wrote straight over the game's own rivals file whenever the tree it ran in had 02's folder, and
+  // on the box the tree it runs in is the fingerprinted copy of a build. It is written into the run's own folder now;
+  // the game's file is written only when --to= names it, and never by a run of the lab's.)
+  const to = resolve(opt('to', join(out, 'rivals.data.ts')));
+  if (existsSync(to)) { console.error(`[rivals] ${to} exists: a ladder is never written over. Name a new folder or a new --to=.`); process.exit(2); }
   write(L, to);
   writeFileSync(join(out, 'rivals.data.json'), JSON.stringify(L.rivals));
   writeFileSync(join(out, 'RIVALS.md'), ['# Rival ladders', '', `Made ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC by \`tools/playtest/rivals.mjs make\` from the lab's bodies at skills ${skills.join(', ')}. A rival is a synthetic player's run through the real input chain; nobody real is ranked.`, '', ...table(L), '', `${L.rivals.length} rivals written to \`${to.replace(REPO + '/', '')}\`.`, ''].join('\n'));
@@ -86,5 +91,5 @@ if (cmd === 'make') {
   if (!G.length) { console.error('rivals.mjs: no ghosts.json under those folders (a run leaves one when it completes a passage, an event or a lap)'); process.exit(1); }
   const L = ladders(G);
   console.log(table(L).join('\n'));
-  if (cmd === 'export') { const to = resolve(opt('to', existsSync(dirname(GAME_FILE)) ? GAME_FILE : join(resolve(rest[0]), 'rivals.data.ts'))); write(L, to); console.log(`[rivals] ${L.rivals.length} rivals on ${L.routes.length} routes → ${to}`); }
+  if (cmd === 'export') { const to = resolve(opt('to', join(resolve(rest[0]), 'rivals.data.ts'))); if (existsSync(to) && to !== GAME_FILE) { console.error(`[rivals] ${to} exists: a ladder is never written over. Name a new --to=.`); process.exit(2); } write(L, to); console.log(`[rivals] ${L.rivals.length} rivals on ${L.routes.length} routes → ${to}`); }
 } else { console.error(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 20).join('\n')); process.exit(2); }
