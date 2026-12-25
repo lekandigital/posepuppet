@@ -685,12 +685,13 @@ async function runPlan() {
         ok(`[${name}] "Level out": the climb is let go ("released"), and Astra shows nothing held`, levelled && s.animals.course === null && s.animals.ended && s.animals.ended.why === 'released' && a2.course === 'free', { pressed: levelled, ended: s.animals.ended, astraCourse: a2.course });
         // a pause from Astra's own key, with a climb in hand
         if ((await read(page)).bird.mode === 'air') {
-          const again = await press(/^Climb$/); await page.waitForTimeout(600);
+          // (whichever Astra offers at this height: "Climb" down low, "Skim" up high)
+          const again = (await press(/^Climb$/)) || (await press(/^Skim$/)); await page.waitForTimeout(600);
           const before = await read(page);
           await page.keyboard.press('Escape'); await page.waitForTimeout(500);
           const h1 = await read(page); await page.waitForTimeout(1500); const h2 = await read(page);
           await shot(page, `${id}-paused`);
-          ok(`[${name}] paused from the interface (Escape) with a climb in hand: the animal is held where it is and the climb is let go ("paused")`, again && before.animals.course === 'climb' && h2.bird.held === true && Math.hypot(h2.bird.x - h1.bird.x, h2.bird.y - h1.bird.y, h2.bird.z - h1.bird.z) < 0.02 && h2.animals.course === null && h2.animals.ended.why === 'paused', { card: h2.card && { kind: h2.card.kind, pauses: h2.card.pauses }, movedM: r2(Math.hypot(h2.bird.x - h1.bird.x, h2.bird.y - h1.bird.y, h2.bird.z - h1.bird.z)), ended: h2.animals.ended });
+          ok(`[${name}] paused from the interface (Escape) with a climb or a descent in hand: the animal is held where it is and what was held is let go ("paused")`, again && before.animals.course !== null && h2.bird.held === true && Math.hypot(h2.bird.x - h1.bird.x, h2.bird.y - h1.bird.y, h2.bird.z - h1.bird.z) < 0.02 && h2.animals.course === null && h2.animals.ended.why === 'paused', { card: h2.card && { kind: h2.card.kind, pauses: h2.card.pauses }, movedM: r2(Math.hypot(h2.bird.x - h1.bird.x, h2.bird.y - h1.bird.y, h2.bird.z - h1.bird.z)), ended: h2.animals.ended, pressed: again, inHandBefore: before.animals.course, aglBefore: before.bird.agl });
           await page.keyboard.press('Escape'); await page.waitForTimeout(500);
           const g1 = await read(page); await page.waitForTimeout(700); const g2 = await read(page);
           ok(`[${name}] resumed, it is no longer held and goes on from where it hung`, g2.bird.held === false && Math.hypot(g2.bird.x - h2.bird.x, g2.bird.y - h2.bird.y, g2.bird.z - h2.bird.z) > 0.3, { held: g2.bird.held, mode: g2.bird.mode, movedM: r2(Math.hypot(g2.bird.x - h2.bird.x, g2.bird.y - h2.bird.y, g2.bird.z - h2.bird.z)), airspeedBefore: before.bird.airspeed, after: g1.bird.airspeed });
