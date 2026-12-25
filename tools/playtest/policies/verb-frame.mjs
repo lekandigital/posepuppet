@@ -414,7 +414,9 @@ async function partOuting(context) {
   const t0 = Date.now();
   await page.keyboard.down('Space');
   try {
-    while ((Date.now() - t0) / 1000 < 9 * 60) {
+    // (thirteen minutes: a Dip's plan is not always the 490 s of the first one played. `verb-b56b6afa-outings-01`'s
+    // outing to the meadow was given up by this script at nine minutes with 78 s still on the outing's own clock)
+    while ((Date.now() - t0) / 1000 < 13 * 60) {
       s = await look(page);
       const t = (Date.now() - t0) / 1000;
       if (s.beat && s.beat.lift && s.beat.lift.active && firstLift === null) firstLift = { t: r2(t), phase: s.beat.phase, place: s.beat.place, x: s.x, z: s.z };
