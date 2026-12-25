@@ -87,6 +87,14 @@ export interface Sampled { x: number; y: number; z: number; yaw: number; pitch: 
 export interface RunResult { score: Record<string, unknown>; notes: { t: number; note: string }[]; mem: Record<string, unknown>; seconds: number; events: string[]; sortie: Sortie; lost: number; wallMs: number }
 
 /** Fly one sortie. */
+/** the page's state().flight, as far as a policy reads it, for a sortie that has been given a flyer (18's Flyer: read by its shape, so this file imports nothing of the flight layer) */
+function flightBlock(sortie: Sortie): Record<string, unknown> | undefined {
+  const f = (sortie as unknown as { flyer: null | { rigid?: boolean; skimOn?: boolean; clear?: number; skim?: { touching: boolean; load: number; depth: number; clearance: number; contacts: number; hit: number; peak: number; crash: string }; damage?: { airframe: number } } }).flyer;
+  if (!f || !f.skim) return undefined;
+  const K = f.skim;
+  return { rigid: !!f.rigid, skim: { on: !!f.skimOn, touching: !!f.rigid && K.touching, load: K.load, depth: K.depth, clearance: f.rigid ? K.clearance : 99, contacts: K.contacts, hit: K.hit, peak: K.peak, crash: K.crash, clear: f.clear ?? 1 }, damage: { airframe: f.damage ? f.damage.airframe : 0 } };
+}
+
 export function flySortie(pol: Policy, o: RunOpts): RunResult {
   const wall = Date.now();
   const persona = o.persona, assist = o.assist ?? (persona === 'regular' ? 'standard' : 'full');
@@ -166,6 +174,8 @@ export function flySortie(pol: Policy, o: RunOpts): RunResult {
       arcade: {
         mode: F.active ? 'arcade' : 'dolphin', near: !F.active && F.nearT > 0 ? o.plane : null, berths: BERTHS, prompt: prompt(),
         craft: F.active ? { id: o.plane, x: s.x, y: s.y, z: s.z, psi: s.chi, speed: sortie.speed, status: sortie.status(), source: F.source, ...sortie.telemetry() } : null,
+        // (when a test has set a flyer of the flight layer on the sortie: the part of the page's `flight` block a policy reads)
+        flight: flightBlock(sortie),
         flyCourse: { course: theCourse.id, lengthM: theCourse.lengthM, pylons: theCourse.pylons.map((p) => [p.x, p.z]), centre: [theCourse.centre.x, theCourse.centre.z], line: [theCourse.line.a.x, theCourse.line.a.z, theCourse.line.b.x, theCourse.line.b.z], running: st.running, t: st.t, next: st.next, cuts: st.cuts, laps: st.laps, last: laps.last, ghost: laps.against && st.running, best: laps.best },
         session: { activeSec: 0, distanceM: { fly: sortie.s.distance } },
       },

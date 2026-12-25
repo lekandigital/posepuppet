@@ -11,10 +11,11 @@
 //      meant, and she is let down the same way.
 //   4. an unsteady lean, a moving chop, the lean let go, leaned back, the lever shut while fast.
 //   5. what is NOT changed: no lean, not open water, slow enough to alight, the expert level: the same answer from
-//      `assist()` to the last bit, with and without open water.
+//      `assist()` to the last bit, with and without open water (six metres up and more; under that, over open water,
+//      her bank is kept to what leaves her wing dry, and nothing else differs).
 import { ok, done } from '../_t';
 import { rig, airborne, fly, type Rig } from './_fly';
-import { aero, assist, AID, SKIM_SINK, SKIM_LEAN, SKIM_MEANT, M33, S6B, MC72, type AssistLevel, type FlightControls, type FlightState } from '../../../src/arcade/craft/seaplane/FlightPhysics';
+import { aero, assist, AID, MAX_BANK, SKIM_SINK, SKIM_LEAN, SKIM_MEANT, SKIM_BANK, SKIM_BANK_PER_M, M33, S6B, MC72, type AssistLevel, type FlightControls, type FlightState } from '../../../src/arcade/craft/seaplane/FlightPhysics';
 import type { Sea } from '../../../src/arcade/flight/skim';
 import type { PresetId } from '../../../src/arcade/flight/modes';
 
@@ -143,17 +144,35 @@ const say = (what: string, R: Out): void => { if (table) console.log(`     ${wha
     }
     return { n, differ };
   };
-  const any = (): { lever: number; fast: number; height: number } => ({ lever: rnd(), fast: 1.05 + rnd() * 1.8, height: rnd() * 60 });
+  // (six metres up and more: under that her bank is kept small over open water, which is checked by itself below)
+  const any = (): { lever: number; fast: number; height: number } => ({ lever: rnd(), fast: 1.05 + rnd() * 1.8, height: 6 + rnd() * 54 });
   const noLean = same('standard', () => ({ ...any(), y: -SKIM_LEAN + rnd() * (1 + SKIM_LEAN) }));
-  ok(`the standard level with no lean forward (the stick anywhere from ${-SKIM_LEAN} to full back): open water changes nothing, at any speed, height or throttle, EXCEPT where the climb-out used to refuse a small lean`, noLean.differ === 0, noLean);
+  ok(`the standard level with no lean forward (the stick anywhere from ${-SKIM_LEAN} to full back), six metres up and more: open water changes nothing, at any speed or throttle`, noLean.differ === 0, noLean);
   const slow = same('standard', () => ({ ...any(), fast: 1.05 + rnd() * 0.44, y: rnd() * 2 - 1, lever: rnd() * 0.5 }));
   ok('the standard level slow enough to alight (under 1.5 times the stall) with the lever at a half or less: the flare and the alighting are as they were at any lean', slow.differ === 0, slow);
   const fullSmall = same('full', () => ({ ...any(), y: -SKIM_MEANT[0] + rnd() * (1 + SKIM_MEANT[0]) }));
   ok(`the fullest level with a lean of up to ${SKIM_MEANT[0]}: nothing changes (its floor, its climb-out, its glide)`, fullSmall.differ === 0, fullSmall);
   const expert = same('expert', () => ({ ...any(), y: rnd() * 2 - 1 }));
   ok('the expert level has no aid near the water and gets none: nothing changes at any lean', expert.differ === 0 && !AID.expert.alight, expert);
-  const meant = same('standard', () => ({ lever: 0.6, fast: 1.8, height: 2 + rnd() * 20, y: -0.3 - rnd() * 0.7 }));
-  ok('and where it should change, it does: the standard level too fast to alight with a lean forward, 2 to 22 m up (all but the few where the stick\'s limit hides it)', meant.differ > 0.95 * meant.n, meant);
+  const meant = same('standard', () => ({ lever: 0.6, fast: 1.8, height: 6 + rnd() * 16, y: -0.3 - rnd() * 0.7 }));
+  ok('and where it should change, it does: the standard level too fast to alight with a lean forward, 6 to 22 m up (all but the few where the stick\'s limit hides it)', meant.differ > 0.95 * meant.n, meant);
+  // ---- her bank near the water: kept to what leaves her wing and floats dry, over open water only
+  {
+    const bankAt = (level: AssistLevel, height: number, open: number, a = M33): number => {
+      const A = aero(a), st = { mode: 'air', v: 1.9 * A.stall, airspeed: 1.9 * A.stall, gamma: 0, phi: 0, power: 0.6, alpha: 0.05, events: [] } as unknown as FlightState;
+      assist(a, st, { x: 1, y: 0, lever: 0.6 }, height, c0, level, open);
+      return (Math.abs(c0.roll) * MAX_BANK * 180) / Math.PI;
+    };
+    const DEGS = 180 / Math.PI;
+    ok('a full lean sideways over open water: at the water she is banked 8 degrees and no more (the M.33\'s tip floats are wet at 8.6); 17 at a metre, 35 at three; from six metres up it is the 60 it always was', Math.abs(bankAt('standard', 0, 1) - SKIM_BANK * DEGS) < 0.01 && Math.abs(bankAt('standard', 1, 1) - (SKIM_BANK + SKIM_BANK_PER_M) * DEGS) < 0.01 && Math.abs(bankAt('standard', 3, 1) - 35) < 0.01 && Math.abs(bankAt('standard', 6, 1) - 60) < 0.01, [0, 1, 3, 6, 30].map((h) => r2(bankAt('standard', h, 1))));
+    ok('...at the fullest level the same; at the expert level, and wherever the water is not said to be open (04\'s point mass, shallows, a shore), 60 or 72 degrees at any height, as before', Math.abs(bankAt('full', 0, 1) - 8) < 0.01 && Math.abs(bankAt('expert', 0, 1) - 72) < 0.01 && Math.abs(bankAt('standard', 0, 0) - 60) < 0.01 && Math.abs(bankAt('full', 0, 0.4) - 60) < 0.01, { full: r2(bankAt('full', 0, 1)), expert: r2(bankAt('expert', 0, 1)), notOpen: r2(bankAt('standard', 0, 0)) });
+    // flown: a full lean sideways held while she skims
+    const r = rig('m33', 'arcade'); const f = r.flyer; f.bodyRigid = true; f.cmd.source = 'body'; r.sortie.assist = 'standard'; f.clear = 1;
+    airborne(r, { height: 12, fast: 1.8, throttle: 0.6 }); f.cmd.source = 'body';
+    let bankWet = 0, wet = 0;
+    fly(r, 30, (q) => { q.sortie.pilot.y = -0.5; q.sortie.pilot.x = q.t > 4 ? 1 : 0; q.flyer.cmd.throttle = 0.6; if (f.rigid && f.skim.wet) { wet++; bankWet = Math.max(bankWet, Math.abs(f.air.phi)); } return q.events.includes('mishap'); });
+    ok('flown: the M.33 let down onto the water with the lean held FULL to one side as well: she touches, is never banked past 16 degrees with her hull wet (a wing is caught at 35), catches no wing, and takes no damage', wet > 0 && bankWet < 16 / DEGS && !r.events.includes('mishap') && f.skim.crash === '' && f.damage.airframe === 0, { wetSteps: wet, bankWetDeg: r2(bankWet * DEGS), crash: f.skim.crash, events: r.events.filter((e) => e !== 'throttle') });
+  }
   // not open water (the flight layer's share under a half: shallows, a shore, something solid ahead): the hold-off
   const shore = [-0.4, -1.0].map((lean) => flight({ id: 'm33', fast: 1.8, lean, open: 0.4 }));
   ok('over water that is not open (a share of 0.4) she is held off as before', shore.every((R) => !R.touched && R.heldAtM > 3.4), shore.map((R) => r2(R.heldAtM)));

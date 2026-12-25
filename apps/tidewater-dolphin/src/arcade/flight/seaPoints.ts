@@ -76,6 +76,9 @@ export class SeaPoints {
     return idx;
   }
 
+  /** She is not low (or not flying): nothing is asked through, and nothing is lent. */
+  rest(): void { this.idx.length = 0; this.lent = 0; this.from = null; }
+
   /** for the harness: what the skim holds and what it is lent */
   state(): { points: number; own: number; lent: number; from: string | null } {
     return { points: this.idx.length, own: this.own, lent: this.lent, from: this.from };

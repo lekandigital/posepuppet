@@ -259,7 +259,7 @@ export default defineModule({
      *  the water under her and for two seconds ahead is open (over 1.3 m deep, and with nothing solid in it) */
     const seaFor = (p: Plane, f: Flyer, dt: number, now: number): void => {
       const core = p.core, s = core.s, air = f.air;
-      if (!f.skimOn || !f.rigid || core.height > 30) { f.sea = null; f.clear = 1; qAsk = 0; if (patch.count) patch.clear(); return; }
+      if (!f.skimOn || !f.rigid || core.height > 30) { f.sea = null; f.clear = 1; qAsk = 0; seaPts.rest(); if (patch.count) patch.clear(); return; }
       const w = (arcade.fleet as unknown as FleetWater).waterAt(p);
       let clear = 1;
       for (const t of CLEAR_AHEAD) {

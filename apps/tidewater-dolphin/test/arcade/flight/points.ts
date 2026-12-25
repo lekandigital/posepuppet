@@ -52,6 +52,8 @@ import { ok, done } from '../_t';
     const again = [...p.use(q)];
     ok('a second live frame gives the same eight (nothing is claimed twice)', JSON.stringify(again) === JSON.stringify(idx) && q.asked.length === asked);
     ok('asking which points to use sets none of them (the questions are put in queueQueries, after the director\'s)', q.inputs.every((v) => v === 0));
+    p.rest();
+    ok('when she is not low nothing is asked through and nothing is said to be lent; low again, the same eight', p.state().points === 0 && p.state().lent === 0 && p.state().from === null && JSON.stringify([...p.use(q)]) === JSON.stringify(idx) && q.asked.length === asked);
   }
   // ---- with the fleet at five (an animal on a rail given none): the same loan, three free
   {

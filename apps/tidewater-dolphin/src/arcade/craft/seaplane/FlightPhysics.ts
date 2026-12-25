@@ -463,6 +463,16 @@ const ROUND_G = 0.6;
  *  leans of 0.2 to 1.0: every touch at 0.33 to 0.53 m/s, no damage (docs/arcade/18-flight.md, "A body and the old keys") */
 export const SKIM_SINK = 0.4;
 export const SKIM_ROUND_S = 4;
+/** ...and the seconds grow with her speed above this, m/s, up to twice as many: a racer's path answers more slowly (she
+ *  may be asked for no more than half a g), and let down in the M.33's four seconds from a fast descent begun high she
+ *  arrived at one and a half to two metres a second (whole sorties by body, 2026-12-25: test/arcade/flight/bodyskim.ts) */
+export const SKIM_ROUND_V = 55;
+/** near the water her bank is kept to what leaves her wing and her floats dry (the M.33's tip floats are wet at 8.6
+ *  degrees; a touch banked past 12 is a hard one and past 35 a wreck, by 04's own alighting rule and by the skim's):
+ *  this much at the water, rad, and this much more for each metre she is up. Only where a let-down can bring her to the
+ *  water at all: over open water, in the rigid aircraft, at the two aided levels */
+export const SKIM_BANK = 8 * DEG;
+export const SKIM_BANK_PER_M = 9 * DEG;
 /** the stick forward of this asks for the water (standard level); the climb-out then acts only while it is not */
 export const SKIM_LEAN = 0.05;
 /** the fullest level keeps its floor for a newcomer: there the floor is brought down by the lean, from its full height
@@ -488,7 +498,9 @@ export function assist(a: Airframe, s: FlightState, stick: PilotStick, height: n
   const V = Math.max(s.v, 5), fast = V / A.stall;
   // bank: no steeper than the speed in hand can carry in a level turn (with a margin)
   const nHave = K.speed * fast * fast;
-  const bankMax = nHave > 1.02 ? Math.acos(1 / nHave) : 0.2;
+  let bankMax = nHave > 1.02 ? Math.acos(1 / nHave) : 0.2;
+  // (low over open water, where she can now be let down onto it: no steeper than leaves her wing and floats dry)
+  if (openWater > 0.5 && K.alight) bankMax = Math.min(bankMax, SKIM_BANK + SKIM_BANK_PER_M * Math.max(height, 0));
   const xs = Math.sign(x) * Math.pow(Math.abs(x), K.expo);
   out.roll = clamp(xs * K.bank, -bankMax, bankMax) / MAX_BANK;
   out.yaw = 0;
@@ -526,7 +538,8 @@ export function assist(a: Airframe, s: FlightState, stick: PilotStick, height: n
     // the fullest with a lean that is meant), arriving at a sink and not at an angle; no pull is fed forward. Under
     // that height she is eased back up to it, as the floor does
     const h0 = K.floor * (1 - down);
-    const floor = height >= h0 ? -Math.asin(clamp((SKIM_SINK * down + (height - h0) / SKIM_ROUND_S) / V, 0, 0.9)) : Math.min(((h0 - height) * 0.35) / V, 4 * DEG);
+    const T = SKIM_ROUND_S * clamp(V / SKIM_ROUND_V, 1, 2);
+    const floor = height >= h0 ? -Math.asin(clamp((SKIM_SINK * down + (height - h0) / T) / V, 0, 0.9)) : Math.min(((h0 - height) * 0.35) / V, 4 * DEG);
     if (floor > want) want = floor;
     out.down = down;
   } else if (K.alight && V > ALIGHT_MAX * A.stall) {

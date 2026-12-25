@@ -4,6 +4,12 @@
 // throttle at the float and step off (both arms up). No keys, no test hooks. (04 Seaplanes)
 //
 //   FLY_PLANE=m33|s6b|mc72  FLY_PERSONA=regular|newcomer|erratic  [FLY_ASSIST=full|standard|expert] [FLY_SEED=n] [FLY_EVENT=scenic-return]
+//   [FLY_SKIM=0.4]  (2026-12-25, F006) on the way out, at cruise power over open water, the player leans FORWARD by this
+//                   share of a full lean and holds it: until six seconds after her hull first touches the sea, or for 75 s
+//                   if it never does (as it never did before 2026-12-25: the aid held a body 3.5 m off at speed, 12 m at
+//                   the fullest level). Then they stand up and the sortie goes on as it always did. What became of her is
+//                   in the report (`a lean forward for the water`) and, ten times a second, in `skim trace`. The power is
+//                   whatever the player had on (a regular: cruise).
 //   TIDEWATER_URL=http://127.0.0.1:5204 node tools/playtest/play.mjs tidewater --policy=fly-sortie --inject
 //
 // The three players (generated bodies, not people; see docs/arcade/design/GAMEPLAY_VALIDATION.md):
@@ -23,15 +29,16 @@ const ASSIST = process.env.FLY_ASSIST ?? (PERSONA === 'regular' ? 'standard' : '
 const SEED = Number(process.env.FLY_SEED ?? 1);
 // FLY_EVENT=scenic-return|touch-and-go|pylon-lap: begin that event card on boarding (?flyEvent), and report its number
 const EVENT = process.env.FLY_EVENT ?? '';
+const SKIM = Math.min(Math.max(Number(process.env.FLY_SKIM ?? 0) || 0, 0), 1);
 const NAMES = { m33: 'Macchi M.33', s6b: 'Supermarine S.6B', mc72: 'Macchi-Castoldi M.C.72' };
 
 export default {
-  name: `fly-sortie-${PLANE}-${PERSONA}`,
+  name: `fly-sortie-${PLANE}-${PERSONA}${SKIM ? '-skim' : ''}`,
   describe: `A whole sortie in the ${NAMES[PLANE]} by body, as a ${PERSONA} player (flying aid: ${ASSIST}): board, start, cast off, take off, climb, turn back, alight, taxi back and step off.`,
   seconds: 660,
   flags: `assist=${ASSIST}&persona=${PERSONA}${EVENT ? '&flyEvent=' + EVENT : ''}`,
-  state: ['fly', 'prompt', 'flyCourse'],
-  goal: { plane: PLANE, persona: PERSONA, assist: ASSIST, seed: SEED, climbTo: PLANE === 'm33' ? 80 : 120, outM: PLANE === 'm33' ? 1500 : 3000, laps: Number(process.env.FLY_LAPS ?? 0) },
+  state: ['fly', 'prompt', 'flyCourse', 'flight'],
+  goal: { plane: PLANE, persona: PERSONA, assist: ASSIST, seed: SEED, skim: SKIM, climbTo: PLANE === 'm33' ? 80 : 120, outM: PLANE === 'm33' ? 1500 : 3000, laps: Number(process.env.FLY_LAPS ?? 0) },
   policy: withMirror(function (s, t, mem, goal) {
     const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
     const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -194,7 +201,8 @@ export default {
 
     // ---------------------------------------------------------------- in the air
     if (c.mode === 'air' && (mem.stage === 'runout' || mem.stage === 'taxi' || mem.stage === 'stop')) go('out'); // (bounced back into the air, or opened up by mistake)
-    if (c.mode === 'water' && (mem.stage === 'climb' || mem.stage === 'out' || mem.stage === 'back' || mem.stage === 'goround' || mem.stage === 'toLine' || mem.stage === 'lap')) {
+    if (c.mode === 'water' && mem.stage === 'skim' && L.skim) { L.skim.endedBy = 'on the water (04\'s alighting)'; L.skimRows = mem.skim.rows; }
+    if (c.mode === 'water' && (mem.stage === 'climb' || mem.stage === 'out' || mem.stage === 'skim' || mem.stage === 'back' || mem.stage === 'goround' || mem.stage === 'toLine' || mem.stage === 'lap')) {
       // back on the water without meaning to be (a mistake closed the throttle): taxi home from wherever she is
       go('runout'); mem.tWater = t; L.alightKmh = L.alightKmh ?? Math.round(c.kmh); L.alightAtM = L.alightAtM ?? Math.round(dHome); L.unplanned = true;
       return out({ tag: 'on the water (unplanned)', note: `alighted ${Math.round(dHome)} m from the float without meaning to` });
@@ -255,6 +263,31 @@ export default {
       if (FC.next < PYL.length && lead > 0 && Math.hypot(T.x - c.x, T.z - c.z) < lead) T = corner(FC.next + 1);
       const e = toRight(T.x, T.z);
       return out({ tag: `lap ${mem.lapN}: ${FC.next < PYL.length ? 'to pylon ' + (FC.next + 1) : 'to the line'}`, pose: { ...(pw || {}), ...stick(steer(e), hold) } });
+    }
+    // ---------------------------------------------------------------- a lean forward for the water (FLY_SKIM)
+    if (mem.stage === 'out' && goal.skim && !mem.skim && c.mode === 'air' && dHome > 500 && c.z > 500 && c.height > 20 && since > 5) {
+      mem.skim = { t0: t, tTouch: -1, last: -1, low: [], rows: [] };
+      L.skim = { lean: goal.skim, fromM: Math.round(c.height), atKmh: Math.round(c.kmh), touched: false, afterS: null, kmhAtTouch: null, metMs: null, contacts: 0, pushMostW: 0, deepestCm: 0, lowestM: 99, heldAtM: null, damage: 0, crash: '', seaPoints: null, endedBy: '' };
+      go('skim');
+      return out({ tag: 'leaning forward', note: `${Math.round(dHome)} m out at ${Math.round(c.kmh)} km/h and ${Math.round(c.height)} m: leaning forward ${goal.skim} of a full lean, for the water` });
+    }
+    if (mem.stage === 'skim') {
+      const F = A.flight || {}, K = F.skim || {}, S = mem.skim, Q = L.skim;
+      const up = F.rigid && K.clearance !== undefined && K.clearance < 90 ? K.clearance : c.height;
+      Q.lowestM = Math.min(Q.lowestM, +up.toFixed(2));
+      if (F.sea && F.sea.points) Q.seaPoints = F.sea;
+      if (K.touching && S.tTouch < 0) { S.tTouch = t; Q.touched = true; Q.afterS = +(t - S.t0).toFixed(1); Q.kmhAtTouch = Math.round(c.kmh); Q.metMs = K.hit ?? null; }
+      if (S.tTouch >= 0) { Q.contacts = Math.max(Q.contacts, K.contacts || 0); Q.pushMostW = Math.max(Q.pushMostW, K.peak || 0, K.load || 0); Q.deepestCm = Math.max(Q.deepestCm, Math.round((K.depth || 0) * 100)); Q.metMs = Math.max(Q.metMs ?? 0, K.hit || 0); }
+      Q.damage = F.damage ? F.damage.airframe : 0; Q.crash = K.crash || '';
+      // ten times a second, for whoever reads the water: seconds, her lowest point over the water, km/h, vertical speed,
+      // the stick, touching, the water's push in weights, how far under, contacts, the sink it was met at, airframe damage
+      if (t - S.last >= 0.1 && S.rows.length < 700) { S.last = t; S.rows.push([+(t - S.t0).toFixed(2), +up.toFixed(2), Math.round(c.kmh), +(c.vs ?? 0).toFixed(2), -goal.skim, K.touching ? 1 : 0, +(K.load || 0).toFixed(2), +(K.depth || 0).toFixed(3), K.contacts || 0, +(K.hit || 0).toFixed(2), +(Q.damage || 0).toFixed(3), +(K.clear ?? -1).toFixed(2)]); }
+      S.low.push(up); if (S.low.length > 300) S.low.shift();   // (the last ten seconds or so: where she was held, if she was)
+      const end = (why) => { Q.endedBy = why; if (S.low.length) Q.heldAtM = +(S.low.reduce((a, b) => a + b, 0) / S.low.length).toFixed(1); L.skimRows = S.rows; go('out'); return out({ tag: 'standing up', note: Q.touched ? `touched the sea ${Q.afterS} s after leaning, at ${Q.kmhAtTouch} km/h, met at ${Q.metMs} m/s; ${Q.contacts} contact(s), pushed ${Q.pushMostW} of her weight at most, damage ${Q.damage}: standing up (${why})` : `never touched: lowest ${Q.lowestM} m, held ${Q.heldAtM} m up at the end: standing up (${why})` }); };
+      if (S.tTouch >= 0 && t - S.tTouch > 6) return end('six seconds after the first touch');
+      if (S.tTouch < 0 && t - S.t0 > 75) return end('seventy-five seconds and no touch');
+      const pw = power(newcomer ? (mem.cruise ? 2 : 3) : 2);
+      return out({ tag: Q.touched ? 'leaning forward (on the water)' : 'leaning forward (for the water)', pose: { ...(pw || {}), ...stick(steer(wrap(c.chi - 0), 2, 0.5), -goal.skim) } });
     }
     if (mem.stage === 'out') {
       // out to sea. A regular comes back to cruise power and turns for home at a set distance; a newcomer flies on until the prompt says to turn back
@@ -368,6 +401,7 @@ export default {
       'throttle closed': L.closedAtM ? `${L.closedAtM} m out, ${L.closedKmh} km/h, ${L.closedH} m up` : '-',
       alighting: L.alightKmh ? `${L.alightKmh} km/h, ${L.alightAtM} m from the float${L.unplanned ? ' (unplanned)' : ''}` : 'did not alight',
       ...(wantLaps ? { laps: laps.map((l, i) => `lap ${i + 1}: ${l.seconds} s, ${l.clean ? 'clean' : 'pylon cut'}, mark ${l.mark}, ${l.line}${l.ghost ? ', flown against the ghost of the lap before' : ''}`).join(' · ') || 'none', 'a better line gave a better time': laps.length >= 2 ? (laps[1].seconds < laps[0].seconds ? `yes, by ${(laps[0].seconds - laps[1].seconds).toFixed(1)} s` : 'no') : '-' } : {}),
+      ...(L.skim ? { 'a lean forward for the water': L.skim.touched ? `a lean of ${L.skim.lean} from ${L.skim.fromM} m at ${L.skim.atKmh} km/h: touched after ${L.skim.afterS} s at ${L.skim.kmhAtTouch} km/h, met at ${L.skim.metMs} m/s, ${L.skim.contacts} contact(s), pushed ${L.skim.pushMostW} W at most, ${L.skim.deepestCm} cm under at most, damage ${L.skim.damage}${L.skim.crash ? ', CRASH ' + L.skim.crash : ''}; ${L.skim.endedBy}` : `a lean of ${L.skim.lean} from ${L.skim.fromM} m at ${L.skim.atKmh} km/h: NEVER TOUCHED, lowest ${L.skim.lowestM} m, held ${L.skim.heldAtM} m up; ${L.skim.endedBy}`, 'the skim\'s water-query points': L.skim.seaPoints ? JSON.stringify(L.skim.seaPoints) : 'not said by this build', skim: L.skim, 'skim trace': { columns: ['s', 'overWaterM', 'kmh', 'vs', 'stickY', 'touching', 'pushW', 'underM', 'contacts', 'metMs', 'damage', 'openWater'], rows: L.skimRows || (mem.skim ? mem.skim.rows : []) } } : {}),
       ...(ev ? { event: `${ev.id}: ${ev.number === null || ev.number === undefined ? 'no number yet' : Math.round(ev.number) + (ev.id.startsWith('pylon') ? ' s' : ' m')}${ev.done ? ', done' : ''}${ev.touched ? ', touched' : ''}${ev.flewOn ? ', flew on' : ''}` } : {}),
       'go-rounds': L.goRounds ?? 0, 'taxi back (s)': L.taxiS ?? '-', mishaps: L.mishaps ?? 0, 'tows back': L.tows ?? 0, 'times lost by the tracker': L.lost ?? 0,
       mistakes: (L.mistakes || []).length ? L.mistakes.join('; ') : 'none',
