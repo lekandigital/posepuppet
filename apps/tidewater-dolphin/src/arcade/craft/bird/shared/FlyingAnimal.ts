@@ -23,6 +23,7 @@ import { newFlight, noIntent, seeded, stillAir, wrapPi, type AirSample, type Fli
 import { ChaseCam, type CamSpec, type CamView, type EngineCamera } from './camera';
 import { BoundKeys, defaultSettings, type BirdSettings } from './settings';
 import type { RestState, Surface } from './events';
+import { courseOver, flyCourse, mayBegin, newCourse, takenBack, type Course, type CourseEnd, type CourseKind, type CourseLaw } from './course';
 import { AnimalModel } from './AnimalModel.js';
 import { MODES, SOURCES, type Trace } from './trace';
 
@@ -83,6 +84,9 @@ export interface AnimalLinks {
   pointer?(): Pointer;
   /** a setting was changed from the keys (the view): keep it */
   saved?(): void;
+  /** a card that holds the bay is open (the kernel's `hud.card.pauses`): the animal in hand hangs where it is, takes
+   *  no key, mouse or body, and flies on with the speed it had when the card closes */
+  held?(): boolean;
 }
 
 const wind0 = { x: 0, z: 0 };
@@ -214,7 +218,13 @@ export abstract class FlyingAnimal implements Craft {
     // the sea under it (the fleet's one water point for this craft, a frame late)
     const w = ctx.water(this);
     if (Number.isFinite(w.h)) this.seaH = w.h;
-    if (this.aboard && active) {
+    // A card that holds the bay (a menu, Today, the results): the animal in hand is held as it is while the free
+    // camera is out. Until 2026-12-25 it flew on behind the card with nobody's hand on it (07's request of 2026-12-20;
+    // Lekan's rule for the dolphin of 2026-12-25: under a menu the player's simulation is not stepped). Whatever was
+    // being held for the player is let go, and what the mouse did meanwhile is not kept.
+    const held = this.aboard && active && !!this.links?.held?.();
+    if (held) { if (this.course) this.release('paused'); if (this.links?.pointer) this.links.pointer(); }
+    if (this.aboard && active && !held) {
       this.aboardT += dt;
       // (asked to leave it in the air: for the next few seconds the fleet's line says why it cannot be: see canLeave)
       if (this.leaveAsked > 0) this.leaveAsked -= dt;
@@ -237,13 +247,15 @@ export abstract class FlyingAnimal implements Craft {
       if (K.action('view', true)) { this.settings.view = (this.settings.view + 1) % 2; this.links?.saved?.(); }
       if (K.action('home', true)) { this.toHome(); this.cam.reset(); }
       this.pointing(dt, it, P);
+      this.holdCourse(dt, it, P);
       this.air.sample(this.s.x, this.s.y, this.s.z, this.t, this.airNow);
       this.shapeAir(dt);
       this.step(dt, ctx, it);
       this.tell(dt, it);
     } else if (!this.aboard) this.idle(dt);
-    // (aboard and not active: the free camera is out; it hangs where it is)
-    const frozen = this.aboard && !active;
+    // (aboard and not active: the free camera is out, or a card holds the bay; it hangs where it is)
+    const frozen = this.aboard && (!active || held);
+    this.heldNow = held;
     this.animate(frozen ? 0 : dt);
     // (posed first: the model is held by a body joint, and where that joint is depends on the pose)
     const d = this.draw;
@@ -288,6 +300,62 @@ export abstract class FlyingAnimal implements Craft {
       // (the aim asks no more nose-up than the species' own key does: for most, all of it)
       if (K.action('noseUp') || K.action('noseDown')) A.pitch = Math.max(-0.5, Math.min(0.5, A.gamma)); else it.pitch = Math.min(st.pitch, this.keyRamp().keyNoseUp ?? 1);
     }
+  }
+
+  // ------------------------------------------------------------------ a course held for the player (shared/course.ts)
+
+  /** what is being held for the player now (Astra's Climb or Skim), and how the last one ended */
+  course: Course | null = null;
+  courseEnded: { kind: CourseKind; why: CourseEnd; t: number } | null = null;
+  /** a card is holding the bay this frame (update) */
+  private heldNow = false;
+
+  /** how this species flies a course (its own figures) */
+  protected abstract courseLaw(kind: CourseKind): CourseLaw;
+  /** the nose that holds its height on working wings just now (null: it cannot hold its height by beating) */
+  protected levelNose(): number | null { return null; }
+
+  /**
+   * Ask it to climb or to come down for the player (the interface's Climb and Skim). True if it took it; false with
+   * a line that can be shown when it cannot (nobody aboard, a card holding the bay, at rest and asked down, too tired
+   * to climb). Asking again replaces what was held. It ends by itself (course.ts) or with release().
+   */
+  ask(kind: CourseKind, o: { seconds?: number } = {}): { ok: boolean; why?: string } {
+    if (kind !== 'climb' && kind !== 'descend') return { ok: false, why: 'No such course' };
+    if (!this.aboard) return { ok: false, why: 'Nobody is flying it' };
+    if (this.heldNow || this.links?.held?.()) return { ok: false, why: 'The bay is held' };
+    const law = this.courseLaw(kind), may = mayBegin(kind, law, this.grounded(), this.s.reserve);
+    if (!may.ok) return may;
+    if (this.course) this.release('released');
+    this.course = newCourse(kind, law, o.seconds);
+    this.emit('bird:course', { species: this.species.id, craft: this.id, kind, on: true });
+    return { ok: true };
+  }
+
+  /** let go of what is held for the player (nothing is held: nothing happens) */
+  release(why: CourseEnd = 'released'): void {
+    const c = this.course;
+    if (!c) return;
+    this.course = null;
+    this.courseEnded = { kind: c.kind, why, t: Math.round(c.t * 100) / 100 };
+    // (the aim is laid on the path it has, as when a nose key is let go: letting go moves nothing)
+    if (this.aim.on) this.aim.pitch = Math.max(-0.5, Math.min(0.5, this.aim.gamma));
+    this.emit('bird:course', { species: this.species.id, craft: this.id, kind: c.kind, on: false, why });
+  }
+
+  /** one frame of it: taken back by the player, over by the animal's own state, or flown */
+  private holdCourse(dt: number, it: Intent, P: Pointer): void {
+    const c = this.course;
+    if (!c) return;
+    const K = this.keys;
+    if (takenBack(c, it, { nose: K.action('noseUp') || K.action('noseDown'), tuck: K.action('tuck'), flare: K.action('flare'), beatHit: K.action('beat', true), aimOn: this.aim.on, aimDy: this.aim.on && !this.freeLook.held ? P.dy : 0 })) { this.release('player'); return; }
+    const rest = this.grounded(), mode = rest ? 'rest' : this.mode === 'landing' ? 'landing' : 'air';
+    const over = courseOver(c, dt, mode, this.agl(), this.s.reserve);
+    if (over) { this.release(over); return; }
+    flyCourse(c, it, this.t, this.keyBeatHz(), rest);
+    if (c.arrived) { const n = this.levelNose(); if (n !== null) it.pitch = n; }
+    // (under Mouse Aim the nose is the course's while it lasts, as it is a held key's: the aim is carried along)
+    if (this.aim.on && c.law.nose !== null) this.aim.pitch = Math.max(-0.5, Math.min(0.5, this.aim.gamma));
   }
 
   /** may the aim steer it now? (in the air; a species may add its own launch) */
@@ -339,7 +407,8 @@ export abstract class FlyingAnimal implements Craft {
     const V = this.camView;
     V.yaw = this.aim.on ? this.aim.yaw : null; V.pitch = this.aim.on ? this.aim.pitch * AIM_VIEW_PITCH : 0;
     V.lookYaw = this.freeLook.yaw; V.lookPitch = this.freeLook.pitch;
-    this.cam.update(dt, { ...p, vx: air ? s.vx : 0, vy: air ? s.vy : 0, vz: air ? s.vz : 0 }, spec, (x, z) => this.ground(x, z), this.seaH, V);
+    // (held behind a card: the animal hangs, and so does its picture)
+    if (!this.heldNow) this.cam.update(dt, { ...p, vx: air ? s.vx : 0, vy: air ? s.vy : 0, vz: air ? s.vz : 0 }, spec, (x, z) => this.ground(x, z), this.seaH, V);
     this.clearCamera();
     this.cam.apply(this.host.camera, spec);
     if (this.trace && this.trace.on) this.trace.push(this.traceRow(dt, spec));
@@ -375,9 +444,11 @@ export abstract class FlyingAnimal implements Craft {
     this.cam.reset();
     this.aim.on = false; this.freeLook.yaw = 0; this.freeLook.pitch = 0; this.freeLook.held = false;
     this.restSaid = '';
+    this.course = null; this.courseEnded = null;
   }
 
   leave(_ctx: CraftContext): void {
+    this.release('left');
     this.aboard = false; this.leaveAsked = 0;
     this.intent = noIntent();
     this.aim.on = false; this.freeLook.yaw = 0; this.freeLook.pitch = 0; this.freeLook.held = false;
@@ -394,6 +465,8 @@ export abstract class FlyingAnimal implements Craft {
     return this.leaveAsked > 0 ? { ok: false, why: 'Come down and settle first (or Backspace to leave from the air)' } : { ok: false };
   }
   private leaveAsked = 0;
+  /** the player has just asked to leave it in the air: the fleet's line is saying why not, and nothing else should be said over it */
+  protected get leaving(): boolean { return this.leaveAsked > 0; }
 
   abstract help(): CraftHelp;
   abstract status(): string;
@@ -408,6 +481,7 @@ export abstract class FlyingAnimal implements Craft {
 
   /** back where it lives, at rest */
   toHome(): void {
+    this.release('home');
     const h = this.home, s = this.s;
     Object.assign(s, newFlight(h.x, h.y, h.z, h.psi));
     this.on = h.on; this.plant = h.plant;
@@ -431,7 +505,8 @@ export abstract class FlyingAnimal implements Craft {
   protected beatMade(it: Intent, beats: number): void {
     const sp = this.species;
     this.beatsSeen += beats;
-    if (it.source === 'body') {
+    // (a beat given for the player by a course is not the player's work: it is not counted)
+    if (it.source === 'body' && !it.asked) {
       this.lastBodyBeat = this.t;
       if (this.links) this.links.work();
       // the kernel's own event, with the species (keyboard beats are simply allowed: they are not counted)
@@ -502,6 +577,10 @@ export abstract class FlyingAnimal implements Craft {
       aim: this.aim.on ? { yaw: r(this.aim.yaw, 3), pitch: r(this.aim.pitch, 3) } : null,
       look: this.freeLook.held || this.freeLook.yaw !== 0 || this.freeLook.pitch !== 0 ? { yaw: r(this.freeLook.yaw, 3), pitch: r(this.freeLook.pitch, 3), held: this.freeLook.held } : null,
       view: this.settings.view,
+      // a climb or a descent being held for the player (shared/course.ts), how the last one ended, and whether a card holds the bay
+      course: this.course ? { kind: this.course.kind, t: r(this.course.t), left: r(Math.max(0, this.course.of - this.course.t)), arrived: this.course.arrived } : null,
+      courseEnded: this.courseEnded,
+      held: this.heldNow,
     };
   }
 

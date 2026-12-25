@@ -71,32 +71,47 @@ for (const mouse of [false, true]) {
 }
 console.log('     ' + JSON.stringify(table, null, 1).replace(/\n/g, '\n     '));
 
-// ---------------------------------------------------------------- a newcomer: the keys, the picture and the read-out only
-// It is told nothing of the wind's direction or of where shelter is. It flies at the flowers it sees, comes down when the
-// Breeze row says "stronger than you: slack low down and behind things", settles when the Flower or Rail row appears, and
-// for the way home goes low round the lighthouse the way the breeze carries it until the row says sheltered and the
-// figure is small, and climbs there. That it gets home at all on a breezy day is what the read-out is for.
+// ---------------------------------------------------------------- a newcomer in the game's default interface (F031, 2026-12-25)
+// The default interface (07's Astra) draws no read-out. What it does draw of the monarch's is one line and one mark
+// (butterfly/guide.ts): how to settle on what is within reach; in a breeze stronger than it is, where the wind is from
+// and "fly low"; and on a breezy day the tower's "Sheltered side" and then the "Rail". This pilot has the keys, the
+// picture, that line and that mark, and nothing else: nothing of the wind's direction, of where shelter is, or of the
+// read-out's figures. It flies at the flowers it sees, low when the line says so; home, it flies at the mark.
 {
-  const runs = Object.keys(MOODS).flatMap((mood) => [7, 9].map((seed) => flyBay(mood, { knows: 'screen', seed })));
-  ok('a newcomer who knows only the keys and what the screen shows reaches the flowers and settles, in every mood', runs.every((r) => r.toFlowerS !== null && r.toFlowerS < 45 && r.landedOn !== null), runs.map((r) => `${r.mood}: ${r.toFlowerS} s`));
-  ok('  and finds the way home by the read-out alone, in every mood: slack air close under the lighthouse, and up (within five minutes; it takes the breezy ones two or three tries at times)', runs.every((r) => r.ok && r.homeS !== null && r.homeS < 300), runs.map((r) => (r.ok ? `${r.mood}: home ${r.homeS} s${r.rounds ? ', ' + (r.rounds + 1) + ' tries' : ''}` : `${r.mood}: ${r.fail}`)));
-  const found = runs.map((r) => (r.marks as { found?: { bearingFromTowerDeg: number } }).found).filter(Boolean) as { bearingFromTowerDeg: number }[];
-  ok('  where it finds the slack air is the lighthouse\'s lee (to the east of the tower: the breeze blows east), though nobody told it', found.length === runs.length && found.every((f) => f.bearingFromTowerDeg > 0 && f.bearingFromTowerDeg < 150), found.map((f) => f.bearingFromTowerDeg));
+  const SIX = [7, 8, 9, 10, 11, 12];
+  const runs = Object.keys(MOODS).flatMap((mood) => SIX.map((seed) => flyBay(mood, { knows: 'guide', seed })));
+  const breezy = runs.filter((r) => /haze|evening|moonbreeze/.test(r.mood)), calm = runs.filter((r) => /noon|moonlit$/.test(r.mood));
+  ok('a newcomer who has only the keys, the picture, the monarch\'s one line and its one mark reaches the flowers and settles, in every mood, within a quarter of a minute', runs.every((r) => r.toFlowerS !== null && r.toFlowerS < 15 && r.landedOn !== null), Object.keys(MOODS).map((m) => `${m}: ${span(runs.filter((r) => r.mood === m).map((r) => r.toFlowerS))} s`));
+  ok('  and is home on the rail within half a minute every time: by the mark, in a breeze, in 15 to 26 s (by the Breeze row alone, on 2026-12-22, it was 18 to 149 s and two or three tries)', runs.every((r) => r.ok && r.homeS !== null && r.homeS < 30), Object.keys(MOODS).map((m) => `${m}: ${span(runs.filter((r) => r.mood === m).map((r) => r.homeS))} s`));
+  ok('  in a calm near home nothing is marked and it flies straight back in under eight seconds', calm.every((r) => (r.homeS as number) < 8 && !Object.keys(r.marks).some((k) => k.startsWith('mark:'))), calm.map((r) => r.homeS));
+  ok('  on a breezy day it is shown the sheltered side and then the rail, and goes round again at most once (four flights of eighteen)', breezy.every((r) => Object.keys(r.marks).some((k) => k.startsWith('mark:Sheltered side')) && Object.keys(r.marks).some((k) => k.startsWith('mark:Rail')) && r.rounds <= 1) && breezy.filter((r) => r.rounds > 0).length <= 5, { roundsAgain: breezy.filter((r) => r.rounds > 0).length, of: breezy.length });
+  ok('  it is never carried away: within 20 m of the tower in every flight', runs.every((r) => r.furthestFromTowerM < 20), Math.max(...runs.map((r) => r.furthestFromTowerM)));
+  // the pilot of 2026-12-22 who goes by the read-out's Breeze figure alone (low round the tower until the figure falls,
+  // then up) and does not look at the mark. Kept as a measure, not a promise: it is a pilot nobody is any more (the mark
+  // is drawn in every interface), and since the slow flight was mended on 2026-12-25 (core/flight.ts: a monarch no
+  // longer hangs in the dead air under the tower, which is where this pilot read its figure) it finds the lee less often
+  const row = SIX.map((seed) => flyBay('haze', { knows: 'screen', seed }));
+  ok('  (by the Breeze figure alone, ignoring the mark, the flowers are still reached every time, and the way home is slower or not found: the mark is what finds it)', row.every((r) => r.toFlowerS !== null && r.toFlowerS < 20) && row.every((r) => !r.ok || (r.homeS as number) > 30), row.map((r) => (r.ok ? `home ${r.homeS} s` : r.fail)));
 }
 
 // ---------------------------------------------------------------- what a pilot needs to know, and where it should start
 {
   // one who reads nothing: straight at the flower at the flower's height, wings working (the steering rule of 12-20)
   const blind = [7, 8].map((seed) => flyBay('haze', { knows: 'nothing', seed }));
-  const reads = [7, 8].map((seed) => flyBay('haze', { knows: 'screen', seed }));
-  ok('on the sunny breezy afternoon a pilot who reads nothing and flies straight at the flowers at their height is not sure of them: neither of these two flights reaches one (of twelve seeds three do, and eight of twelve in the evening; the one flown in a page on 2026-12-22 did), where one who does what the Breeze row says is on a flower in a quarter of a minute every time', blind.every((r) => r.toFlowerS === null) && reads.every((r) => r.toFlowerS !== null && r.toFlowerS < 20), { readsNothing: blind.map((r) => r.fail), readsTheRow: reads.map((r) => r.toFlowerS) });
+  const reads = [7, 8].map((seed) => flyBay('haze', { knows: 'guide', seed }));
+  ok('on the sunny breezy afternoon a pilot who reads nothing and flies straight at the flowers at their height is not sure of them: neither of these two flights reaches one (of twelve seeds three do, and eight of twelve in the evening; the one flown in a page on 2026-12-22 did), where one who does what the monarch\'s line says ("stronger than you: fly low") is on a flower in a quarter of a minute every time', blind.every((r) => r.toFlowerS === null) && reads.every((r) => r.toFlowerS !== null && r.toFlowerS < 20), { readsNothing: blind.map((r) => r.fail), readsTheLine: reads.map((r) => r.toFlowerS) });
   const calm = [7, 8].map((seed) => flyBay('noon', { knows: 'nothing', seed }));
   ok('  in a calm that same pilot is down and home without trouble (the technique is only for a breeze)', calm.every((r) => r.ok && (r.toFlowerS as number) < 15 && (r.homeS as number) < 15), calm.map((r) => `flower ${r.toFlowerS} s, home ${r.homeS} s`));
   // the perch it lives on (the rail's north flank, facing the keeper's flowers) against the rail's place in the tower's
   // lee, for a pilot who knows the route. An EXPERIMENT in this file only: the game's perch is where it was.
-  const home = [7, 8].map((seed) => flyBay('haze', { seed })), lee = [7, 8].map((seed) => flyBay('haze', { seed, startSide: 1 }));
-  const mean = (a: Flown[], f: (r: Flown) => number) => a.reduce((t, r) => t + f(r), 0) / a.length;
-  ok('begun on the rail\'s sheltered side instead of where it lives, the breezy flight to the flowers is no better: it leaves facing down the wind, takes three times as long and goes three times as far from the tower (so the perch stays where it is)', mean(lee, (r) => r.toFlowerS as number) > 2.5 * mean(home, (r) => r.toFlowerS as number) && mean(lee, (r) => r.furthestFromTowerM) > 2.5 * mean(home, (r) => r.furthestFromTowerM), { fromWhereItLives: home.map((r) => `${r.toFlowerS} s, ${r.furthestFromTowerM} m`), fromTheLeeSide: lee.map((r) => `${r.toFlowerS} s, ${r.furthestFromTowerM} m`) });
+  const PAIRS = [7, 8, 9, 10, 11, 12];
+  const home = PAIRS.map((seed) => flyBay('haze', { seed })), lee = PAIRS.map((seed) => flyBay('haze', { seed, startSide: 1 }));
+  const eve = PAIRS.map((seed) => flyBay('evening', { seed })), eveLee = PAIRS.map((seed) => flyBay('evening', { seed, startSide: 1 }));
+  // (Until 2026-12-25 this read "three times as long and three times as far from the tower": a monarch that left the lee
+  // side facing down the wind hung on its wingbeats and was carried. That was the slow flight mended in core/flight.ts
+  // that day, not the place: with it mended the lee side is a second or so slower every time and, one evening flight in
+  // six, far worse. Nothing is gained by moving the perch, so it stays where it is; that it would be ruinous is no longer so)
+  ok('begun on the rail\'s sheltered side instead of where it lives, the breezy flight to the flowers is no better: slower every time on the sunny afternoon (by one to two seconds), and never quicker in the evening by more than a second (so the perch stays where it is)', lee.every((r, i) => r.ok && (r.toFlowerS as number) > (home[i].toFlowerS as number)) && eveLee.every((r, i) => r.ok && (r.toFlowerS as number) > (eve[i].toFlowerS as number) - 1), { hazeFromWhereItLives: home.map((r) => `${r.toFlowerS} s, ${r.furthestFromTowerM} m`), hazeFromTheLeeSide: lee.map((r) => `${r.toFlowerS} s, ${r.furthestFromTowerM} m`), eveningFromWhereItLives: eve.map((r) => `${r.toFlowerS} s`), eveningFromTheLeeSide: eveLee.map((r) => `${r.toFlowerS} s, ${r.furthestFromTowerM} m`) });
   const straight = ['noon', 'moonlit'].flatMap((m) => [flyBay(m, { seed: 7 }), flyBay(m, { seed: 8, mouse: true })]);
   ok('in a calm the pilot who knows the route comes straight home to the place it lives on, in ten seconds or so (the wind shadow is for a breeze)', straight.every((r) => r.ok && (r.homeS as number) < 14 && (r.homeSide === 2 || r.homeSide === 3)), straight.map((r) => `${r.mood}: home ${r.homeS} s on side ${r.homeSide}`));
 }

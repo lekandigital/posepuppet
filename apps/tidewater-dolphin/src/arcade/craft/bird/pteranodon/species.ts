@@ -52,7 +52,12 @@ export const PTERANODON: Species = {
   },
   // the wing finger swept back: a narrower, faster wing (a membrane cannot be furled away in flight)
   fold: { span: 0.6, area: 0.66, seconds: 1.2 },
-  // the pteroid lowered and the membrane slackened: a deep section for flying slowly and for the flare
+  // the pteroid lowered and the membrane slackened: a deep section for flying slowly and for the flare.
+  // (`self`, the share of `pitchRad` the flare raises the nose by with no nose asked, is left at the core's quarter:
+  // it is part of the flared flight held by test/arcade/bird/glide.ts since 2026-12-20. With a quarter, a flare alone
+  // touches at 11.3 m/s against the 11.5 a clean landing allows; with the nose held up as well, at 8.5 to 8.9. Six
+  // tenths would make the flare alone 10.7 to 10.9: measured on 2026-12-25 and put to Lekan, not applied:
+  // test/arcade/bird/landing.ts)
   camber: { clMax: 0.5, cdProfile: 0.07, seconds: 0.9, pitchRad: 0.1 },
   control: {
     turn: 'bank',

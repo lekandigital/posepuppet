@@ -22,11 +22,13 @@ import type { CraftContext, CraftHelp } from '../../../kernel/craft';
 import { flightStep } from '../core/flight';
 import { clamp, smooth, wrapPi, type Flight, type Intent } from '../core/types';
 import type { CamSpec } from '../shared/camera';
+import type { CourseKind, CourseLaw } from '../shared/course';
 import type { RestState } from '../shared/events';
 import { FlyingAnimal, type AnimalHost, type Home, type Model } from '../shared/FlyingAnimal';
 import { keyFor } from '../shared/settings';
 import type { Perch, Perches } from './flowers';
-import { axisOf, insideWalls, towerShadow, type Placed } from './lighthouse';
+import { guide, type Guide } from './guide';
+import { insideWalls, towerShadow, type Placed } from './lighthouse';
 import { manner } from './manner';
 import { bankLee, nearGround } from './nearAir';
 import type { Plants } from './plants';
@@ -74,15 +76,31 @@ export function touchGround(s: Flight, ground: (x: number, z: number) => number,
   s.y = g + footY + 0.006;
   if (s.vy < 0.35) s.vy = 0.35;
 }
+/** a settling can be taken back until this share of it is done (after that its feet are as good as down) */
+export const ABORT_UNTIL = 0.8;
+/** Has the player changed their mind about a settling that is `u` (0..1) done? A new beat, with the wings no longer asked in. */
+export function settleAborted(u: number, fold: boolean, newBeat: boolean): boolean {
+  return newBeat && !fold && u < ABORT_UNTIL;
+}
 /** how far from the perch it left before that perch is somewhere to settle again, m */
 export const CLEAR_M = 1.6;
 /** the view's change from rest to flight and back (its height over the animal, how far ahead it looks: 22 degrees of
  *  tilt on the lighthouse's rail) is made as a spring of this period: about two seconds, from still to still, never faster than 35 degrees a second */
 export const POSE_EASE_S = 0.4;
-/** a breeze over this carries a monarch whatever it does (it flies 4.8 m/s level): the read-out says so, m/s */
-export const STRONG_BREEZE = 4.6;
+export { STRONG_BREEZE } from './guide';
 /** how much of the full nose-up the W key gives the butterfly */
 export const KEY_NOSE_UP = 0.55;
+/** How it flies a course held for the player (shared/course.ts). CLIMB is its W key and its beat key held: it climbs
+ *  as it flies. DESCEND is its S key held: the stoop (manner.ts: the beats stop, the wings half in, about four metres
+ *  a second down through its air and still steered: what brings it down through the air that rises over the headland
+ *  on a sunny afternoon, which eased wings alone hardly do). At 1.2 m over the ground or the sea (where its own
+ *  stoop gives way to working wings) it has arrived: its wings open, it is a metre up at its lowest, and it stays,
+ *  level on working wings as its held beat key flies it (`steadyNose`), about a metre and a half up, for what is left
+ *  of its fourteen seconds: a skim, low down where a breeze is slack. */
+export const COURSE: { climb: CourseLaw; descend: CourseLaw } = {
+  climb: { nose: KEY_NOSE_UP, beat: true, seconds: 8 },
+  descend: { nose: -1, beat: true, seconds: 14, floorM: 1.2, stay: true },
+};
 /** how far above and below where its camera takes it to be the monarch may get before the camera is drawn after it,
  *  as shares of the camera's distance: what keeps it in its own picture. (Without them it was out of the picture for
  *  43 % of a flight by keys and 65 % of one by body, 2026-12-20: the view from 0.36 m shows 0.2 m above and below, and
@@ -232,6 +250,8 @@ export class ButterflyCraft extends FlyingAnimal {
 
   grounded(): boolean { return this.mode === 'perched' || this.mode === 'home'; }
   protected keyBeatHz(): number { return 2.2; }
+  protected courseLaw(kind: CourseKind): CourseLaw { return kind === 'climb' ? COURSE.climb : COURSE.descend; }
+  protected levelNose(): number | null { return steadyNose(this.vyS); }
 
   protected restState(): RestState | null {
     if (this.mode !== 'perched' && this.mode !== 'home') return null;
@@ -343,6 +363,11 @@ export class ButterflyCraft extends FlyingAnimal {
       case 'landing': {
         // to the perch, feet first, in the time the landing clip takes
         this.landT += dt;
+        // Changed its mind: a NEW beat (the beat key pressed again, or a body's arms lifted) before the feet are down,
+        // with the wings no longer asked in, and it is away again from where it is, not committed to a perch it no
+        // longer wants. (A beat key simply still held from the flight is not a change of mind. Until 2026-12-25 a
+        // settling begun could not be taken back: up to 2.2 s of gliding in, then 0.4 s on the perch.)
+        if (settleAborted(this.landT / this.landDur, it.fold, it.source === 'body' ? it.beats > 0 : this.keys.action('beat', true))) { this.abortLanding(it); break; }
         const p = this.target as Perch, u = Math.min(this.landT / this.landDur, 1), k = smooth(0, 1, u), f = this.landFrom;
         // from where it was, at the speed it had, to rest on the perch (a cubic that begins with its own velocity and
         // ends still: it does not stop dead in the air and start again)
@@ -380,7 +405,7 @@ export class ButterflyCraft extends FlyingAnimal {
   private steady(it: Intent, dt: number): Intent {
     const s = this.s;
     this.vyS += (s.vy - this.vyS) * (1 - Math.exp(-dt / 0.3));
-    if (it.source !== 'keyboard' || this.aim.on || it.hold <= 0 || it.fold || this.keys.action('noseUp') || this.keys.action('noseDown')) return it;
+    if (it.source !== 'keyboard' || it.asked || this.aim.on || it.hold <= 0 || it.fold || this.keys.action('noseUp') || this.keys.action('noseDown')) return it;
     return { ...it, pitch: steadyNose(this.vyS) };
   }
   private vyS = 0;
@@ -424,6 +449,20 @@ export class ButterflyCraft extends FlyingAnimal {
     this.beatMade({ ...it, strength: Math.max(0.8, it.strength) }, 1);
     this.leftPerch = this.perch; this.aloftT = 0;
     this.on = 'air'; this.plant = undefined; this.perch = null;
+  }
+
+  /** away again from a settling it has not finished: wings working, up and a little ahead, the perch it was going to
+   *  left alone until it has gone a wing's reach from it (as a perch it has just left is) */
+  private abortLanding(it: Intent): void {
+    const s = this.s, sp = this.species, fx = Math.sin(s.psi), fz = Math.cos(s.psi);
+    this.mode = 'air';
+    s.vx = fx * 0.8; s.vz = fz * 0.8; s.vy = 0.9; s.open = 1; s.theta = 0.25;
+    s.beatsLeft = sp.beat.perGesture; s.beatStrength = Math.max(0.8, it.strength); s.phase = 0;
+    this.leftPerch = this.target; this.target = null;
+    // (counted as the first moment of a flight again: nothing is settled on for LIFT_OFF_S, so the same key press does not settle it straight back)
+    this.aloftT = 0; this.armsMoved = true;
+    this.on = 'air'; this.plant = undefined; this.perch = null;
+    this.beatMade({ ...it, strength: Math.max(0.8, it.strength) }, 1);
   }
 
   private land(p: Perch, quick = 0): void {
@@ -529,21 +568,46 @@ export class ButterflyCraft extends FlyingAnimal {
 
   hint(): { key: string; text: string } | null {
     if (this.mode === 'perched') return { key: '␣', text: this.intent.source === 'body' ? 'Lift your arms and let them fall to fly' : 'Space to fly' };
+    // in the air: how to settle on what it is flying at, and, only in a breeze stronger than it is, where the wind is
+    // from and what to do about it (guide.ts). Never over the fleet's own line when the player has asked to leave it
+    if (this.mode === 'air' && !this.leaving) return this.guideNow().hint;
     return null;
   }
+
+  /** the way home when it has to be found: the tower's sheltered side on a breezy day, then the rail; the lighthouse
+   *  when it is far off (guide.ts). The kernel draws it as the craft's home label, kept at the picture's edge */
+  homeMark(): { x: number; y: number; z: number; label: string } | null {
+    return this.aboard && (this.mode === 'air' || this.mode === 'takeoff') ? this.guideNow().mark : null;
+  }
+
+  /** what its player is told about the wind and what is within reach, worked out once a frame */
+  guideNow(): Guide {
+    if (this.guideT === this.t && this.guided) return this.guided;
+    const s = this.s, surf = this.surface(s.x, s.z), h = s.y - surf.h, flying = this.mode === 'air';
+    const aim = flying ? this.perches.aimed(s.x, s.y, s.z, Math.sin(s.psi), Math.cos(s.psi), this.leftPerch) : null;
+    // (low over the ground with nothing nearer, drawn-in wings settle on the ground: step())
+    const reach = aim ? { on: aim.perch.on, plant: aim.perch.plant as string, dist: aim.dist } : flying && !surf.water && h < 0.55 ? { on: 'ground' as const, plant: 'ground', dist: h } : null;
+    this.guided = guide({
+      flying, x: s.x, y: s.y, z: s.z, viewYaw: this.cam.ready ? this.cam.yaw : s.psi, agl: h,
+      air: this.airNow, wind: this.wind, lighthouse: this.lighthouse, rail: this.perches.extras, home: this.home, ground: this.groundAt,
+      reach: this.aloftT > LIFT_OFF_S ? reach : null,
+      settleKey: this.intent.source === 'body' ? null : keyFor(this.settings, 'tuck') || 'Q',
+    });
+    this.guideT = this.t;
+    return this.guided;
+  }
+  private guided: Guide | null = null;
+  private guideT = -1;
 
   readout(): string[][] {
     const s = this.s;
     const rows: string[][] = [['Warmth', `${Math.round(this.warmth)} °C`]];
     if (this.mode === 'air') {
       rows.unshift(['Height', `${this.agl() < 10 ? this.agl().toFixed(1) : Math.round(this.agl())} m`], ['Airspeed', `${s.airspeed.toFixed(1)} m/s`]);
-      // (information, not a task: a breeze over its own speed carries it, and where to find slack air)
-      const breeze = Math.hypot(this.airNow.x, this.airNow.z);
-      // (within thirty metres of the lighthouse the thing to get behind is named: it is the one in the picture, and its
-      // lee is the way back up to the rail. 2026-12-22: a pilot who reads this row gets to the flowers and home in a
-      // breeze that defeats one who does not: test/arcade/bird/bay.ts)
-      const L = this.lighthouse, A = L ? axisOf(L) : null, byTower = !!A && Math.hypot(s.x - A.x, s.z - A.z) < 30;
-      rows.push(['Breeze', `${breeze.toFixed(1)} m/s${this.airNow.shelter > 0.3 ? ' (sheltered)' : breeze > STRONG_BREEZE ? ` · stronger than you: slack low down and behind ${byTower ? 'the lighthouse' : 'things'}` : ''}`]);
+      // (information, not a task: a breeze over its own speed carries it, where it is from, and where to find slack
+      // air. 2026-12-22: a pilot who reads this row gets to the flowers and home in a breeze that defeats one who does
+      // not: test/arcade/bird/bay.ts. The words are guide.ts's, which also says them where no read-out is drawn)
+      rows.push(['Breeze', this.guideNow().breeze]);
       // what it is flying at, when it is near enough to settle on, and how (information: nothing is asked. Until
       // 2026-12-22 the row named the flower and not the way onto it, which was only in the help sheet)
       const aim = this.perches.aimed(s.x, s.y, s.z, Math.sin(s.psi), Math.cos(s.psi));

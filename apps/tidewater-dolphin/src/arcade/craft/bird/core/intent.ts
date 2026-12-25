@@ -75,7 +75,7 @@ export class IntentReader {
 
   read(keys: KeysLike, body: BodyLike | null, now: number, dt: number, o: ReadOptions): Intent {
     const c = this.intent;
-    c.beats = 0; c.vault = 0;
+    c.beats = 0; c.vault = 0; c.asked = false;
     if (FLIGHT_KEYS.some((k) => keys.down(k))) this.keyboardUntil = now + 1.5;
     const useBody = !!body && body.confidence > 0.35 && now > this.keyboardUntil;
 

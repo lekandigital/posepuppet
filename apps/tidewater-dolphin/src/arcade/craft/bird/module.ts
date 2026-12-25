@@ -27,10 +27,21 @@ import { FlyingAnimal, type AnimalHost, type Home } from './shared/FlyingAnimal'
 import { MousePointer } from './shared/pointer';
 import { defaultSettings, sanitize, type BirdSettings } from './shared/settings';
 import { chooseSpots } from './shared/choose';
+import type { CourseEnd, CourseKind } from './shared/course';
 import { findLedge, findPatch } from './shared/home';
 import { animals } from './shared/roster';
 import './shared/events';
 import { Trace } from './shared/trace';
+
+/** `arcade.animals`: the animals' side of a control on the screen (07 Glass). See shared/course.ts */
+export interface AnimalsApi {
+  /** ask the animal in hand to climb ('climb': at rest, lift off and climb) or come down ('descend') for the player */
+  course(kind: CourseKind, o?: { seconds?: number }): { ok: boolean; why?: string };
+  /** let go of it: the next frame is the player's own */
+  release(): void;
+  /** what is held now, how the last one ended, and whether a card is holding the bay (null: no flying animal in hand) */
+  state(): { craft: string; species: string; flying: boolean; course: CourseKind | null; left: number; ended: { kind: CourseKind; why: CourseEnd } | null; held: boolean } | null;
+}
 
 const SEAWARD = 0; // heading: out to sea (+z)
 const CHOOSE = chooseSpots(FLOAT);
@@ -184,6 +195,7 @@ export default defineModule({
         emit: (type, data) => k.bus.emit(type as never, data as never),
         pointer: () => pointer.take(),
         saved: () => sec.save(),
+        held: () => k.hud.card.pauses,
       };
       // become it from its spot off the float's west end, or where it lives: whichever the player is near
       const spot = CHOOSE[c.id];
@@ -198,6 +210,22 @@ export default defineModule({
       const c = fleet.active;
       return c instanceof FlyingAnimal ? c.state() : null;
     });
+
+    // ---- arcade.animals: what a control on the screen may ask of the animal in hand (07 Glass: Astra's Climb and
+    // Skim). Three calls, and nothing else of an animal is reached from outside. shared/course.ts says what a course
+    // is and every way it ends; DECISIONS.md, 2026-12-25.
+    const inHand = (): FlyingAnimal | null => (app.playerMode === 'arcade' && fleet.active instanceof FlyingAnimal ? fleet.active : null);
+    const api: AnimalsApi = {
+      course(kind, o) { const c = inHand(); return c ? c.ask(kind, o) : { ok: false, why: 'No flying animal is in hand' }; },
+      release() { const c = inHand(); if (c) c.release('released'); },
+      state() {
+        const c = inHand();
+        if (!c) return null;
+        const h = c.course, e = c.courseEnded;
+        return { craft: c.id, species: c.species.id, flying: !c.grounded(), course: h ? h.kind : null, left: h ? Math.round(Math.max(0, h.of - h.t) * 10) / 10 : 0, ended: e ? { kind: e.kind, why: e.why } : null, held: k.hud.card.pauses };
+      },
+    };
+    (arcade as unknown as { animals: AnimalsApi }).animals = api;
     k.registry.state.add('birds', () => animals.map((c) => ({ id: c.id, home: { x: Math.round(c.home.x * 10) / 10, y: Math.round(c.home.y * 10) / 10, z: Math.round(c.home.z * 10) / 10, on: c.home.on }, choose: CHOOSE[c.id] ?? null, mode: c.mode, aboard: c.aboard, thermals: c.thermals.length })));
 
     let asked = k.flags.get('animal');

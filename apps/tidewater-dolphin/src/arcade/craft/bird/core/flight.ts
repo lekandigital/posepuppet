@@ -95,15 +95,29 @@ function step(sp: Species, s: Flight, c: Intent, newBeats: number, air: AirSampl
   // ---- attitude: held about the trimmed glide; in a bank the wing is asked for the extra a turn needs
   const pull = (1 / Math.max(Math.cos(s.bank), 0.5) - 1) * Math.max(tr.cl - sp.aero.cl0, 0) / sp.aero.slope;
   // (the nose may be raised to just short of the stall for the wing as held: further with the wing cambered)
-  let thetaWant = tr.theta + pull + (c.pitch >= 0 ? c.pitch * (C.pitchUpRad + sp.camber.pitchRad * s.camber) : c.pitch * C.pitchDownRad) + 0.25 * sp.camber.pitchRad * s.camber;
+  let thetaWant = tr.theta + pull + (c.pitch >= 0 ? c.pitch * (C.pitchUpRad + sp.camber.pitchRad * s.camber) : c.pitch * C.pitchDownRad) + (sp.camber.self ?? 0.25) * sp.camber.pitchRad * s.camber;
   // a working wing lifts the nose: what the beat gives goes into height at the speed it was flying. Slower
   // than its glide it stands on its wingbeats: the body steepens (a launch, a hover) so that they hold it up
   if (beating) {
     const slowness = B.burstW > 0 ? clamp(1 - V / tr.v, 0, 1) : 0;
     thetaWant += B.pitchRad * (1 + 2.2 * slowness) * s.beatStrength * s.vigor * (B.burstW > 0 ? 0.25 + 0.75 * smooth(0, 0.12, s.reserve) : 1);
   }
-  // a stalled wing weathercocks: the nose falls toward the air coming at it until the wing flies again
-  if (s.stall > 0) thetaWant += (gamma + 0.6 * tr.alpha - thetaWant) * s.stall;
+  // a stalled wing weathercocks: the nose falls toward the air coming at it until the wing flies again.
+  // Not an animal that is standing on its own wingbeats (the beat itself carries it: liftG) with hardly any air
+  // going past it level: its body is where its beats hold it, which is where it is asked. Until 2026-12-25 a monarch
+  // hanging at under a metre a second was taken for a stalled glider: its nose was swung to wherever it was drifting (up when it
+  // rose, down when it sank: 58 degrees down to 45 up, once a second, against the keeper's wall under Mouse Aim) and
+  // no nose asked short of the stoop could make it lean forward and fly on. From three quarters of its glide speed
+  // (ahead or sideways) the wing is a wing again, exactly as before; a wing that is not beating always was and is. And a nose asked nearly
+  // all the way up (a body leaning right back: the keys and the aim ask a little over half) still means what it meant:
+  // it slows, hangs on its wingbeats and climbs, as a butterfly flying slowly does; easing that lean is what flies it on.
+  if (s.stall > 0) {
+    // (the air going past it level, from ahead or from the side: rising, sinking and drifting backward are not flying)
+    let past = 0;
+    if (beating && B.liftG > 0) { const sn = Math.sin(s.psi), cs = Math.cos(s.psi); past = Math.hypot(Math.max(0, ax * sn + az * cs), ax * -cs + az * sn); }
+    const hangs = beating && B.liftG > 0 ? (1 - smooth(0.25 * tr.v, 0.75 * tr.v, past)) * (1 - smooth(0.75, 0.95, c.pitch)) : 0;
+    thetaWant += (gamma + 0.6 * tr.alpha - thetaWant) * s.stall * (1 - hangs);
+  }
   s.theta += (thetaWant - s.theta) * (1 - Math.exp(-dt / Math.max(C.pitchLag, 1e-3)));
   const alpha = wrapPi(s.theta - gamma);
 

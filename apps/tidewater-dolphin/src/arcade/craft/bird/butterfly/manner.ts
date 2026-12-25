@@ -57,7 +57,8 @@ export function stoopFor(pitch: number): number {
  * `agl`: its height over the ground or the sea, m (not given: high up).
  */
 export function manner(it: Intent, s: Flight, agl = Infinity): Intent {
-  if (it.fold || it.source === 'body') return it;
+  // (a nose held for the player by a course is a key's, whoever is flying: shared/course.ts)
+  if (it.fold || (it.source === 'body' && !it.asked)) return it;
   const k = stoopFor(it.pitch) * clamp((agl - PULL_OUT_BY) / (PULL_OUT_FROM - PULL_OUT_BY), 0, 1);
   if (k <= 0) return it;
   if (k >= 0.9) {

@@ -41,7 +41,12 @@ export interface Species {
   fold: { span: number; area: number; seconds: number };
   /** slow-flight camber (a membrane wing can deepen its section): what full camber adds to the wing, and how
    *  much further the nose may be raised with it (rad): the flare */
-  camber: { clMax: number; cdProfile: number; seconds: number; pitchRad: number };
+  camber: {
+    clMax: number; cdProfile: number; seconds: number; pitchRad: number;
+    /** how much of `pitchRad` the flare raises the nose by ITSELF, with no nose asked (absent: a quarter). A flare
+     *  that leaves the nose where it was adds drag and little else: the animal arrives as fast as it glided */
+    self?: number;
+  };
   // ---- how it is steered
   control: {
     /** 'bank': it turns by rolling and letting the lift pull it round. 'yaw': it turns its body and the air follows */
@@ -112,6 +117,9 @@ export interface Intent {
   /** 0..1: crouched, ready to push */
   crouch: number;
   source: 'body' | 'keyboard';
+  /** this frame's nose and beats are being held for the player by a course asked from outside (shared/course.ts):
+   *  flown as a key's are, and its beats are not the player's own work */
+  asked?: boolean;
 }
 
 export const noIntent = (): Intent => ({ turn: 0, pitch: 0, spread: 1, beats: 0, strength: 0, hold: 0, fold: false, flare: 0, vault: 0, crouch: 0, source: 'keyboard' });

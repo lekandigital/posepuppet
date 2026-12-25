@@ -30,6 +30,9 @@ declare module '../../../kernel/events' {
     'bird:rest': { species: string; craft: string; state: RestState; on: Surface; plant?: string };
     /** it stalled, or flew again */
     'bird:stall': { species: string; craft: string; stalled: boolean };
+    /** a climb or a descent held for the player from a control on the screen began (`on`) or ended (`why`: released,
+     *  player, time, reached, spent, landed, paused, left, home): shared/course.ts */
+    'bird:course': { species: string; craft: string; kind: 'climb' | 'descend'; on: boolean; why?: string };
   }
 }
 

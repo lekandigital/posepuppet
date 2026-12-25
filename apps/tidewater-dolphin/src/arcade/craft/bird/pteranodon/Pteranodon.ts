@@ -20,10 +20,12 @@
 
 import type { CraftContext, CraftHelp } from '../../../kernel/craft';
 import { flightStep, trimOf, wingOf } from '../core/flight';
-import { G0, clamp, smooth, wrapPi, type Intent } from '../core/types';
+import { G0, clamp, smooth, wrapPi, type Intent, type Species } from '../core/types';
 import type { CamSpec } from '../shared/camera';
+import type { CourseKind, CourseLaw } from '../shared/course';
 import type { RestState } from '../shared/events';
 import { FlyingAnimal, type AnimalHost, type Home, type Model } from '../shared/FlyingAnimal';
+import { keyFor } from '../shared/settings';
 import { PTERANODON, SCALE } from './species';
 
 /** timings inside the model's own launch clip (seconds of clip), read off stills of it in the engine */
@@ -56,6 +58,28 @@ export function vaultClock(c: { t: number; pushed: boolean }, dt: number): 'gath
 export const LANDING = { reachAt: 2.85, touchAt: 3.05, end: 4.5 };
 
 const DEG = Math.PI / 180;
+
+/** the speed it flies at with the wing spread and fully cambered just short of its stall, m/s (8.5): what a landing is judged against */
+export function flareSpeed(sp: Species = PTERANODON): number {
+  const slow = wingOf(sp, 1, 1);
+  return Math.sqrt((2 * sp.massKg * G0) / (1.2 * slow.area * slow.clMax));
+}
+/** over the ground no faster than this, and sinking no faster than `CLEAN_SINK`, it lands on its feet; else it tumbles */
+export const CLEAN_OVER_FLARE = 1.35, CLEAN_SINK = 2.6;
+/** does a touch at `vh` m/s over the ground, sinking `sink` m/s, land it on its feet? */
+export function landsClean(vh: number, sink: number, sp: Species = PTERANODON): boolean {
+  return vh < CLEAN_OVER_FLARE * flareSpeed(sp) && sink < CLEAN_SINK;
+}
+/** flaring, over the ground faster than this share of its flare speed (10.2 m/s), its player is told to raise the nose */
+export const SLOW_OVER_FLARE = 1.2;
+/** below this height over the ground or the sea, coming down, its player is told about the flare, m */
+export const APPROACH_M = 14;
+
+/** how it flies a course held for the player (courseLaw below) */
+export const COURSE: { climb: CourseLaw; descend: CourseLaw } = {
+  climb: { nose: null, beat: true, seconds: 10, reserveToBegin: 0.25, reserveToStop: 0.125 },
+  descend: { nose: -0.6, beat: false, seconds: 30, floorM: 8 },
+};
 
 export class PteranodonCraft extends FlyingAnimal {
   boardText = 'Fly as the Pteranodon';
@@ -130,6 +154,18 @@ export class PteranodonCraft extends FlyingAnimal {
 
   grounded(): boolean { return this.mode === 'stand' || this.mode === 'home' || this.mode === 'water'; }
   protected keyBeatHz(): number { return 1.5; }
+
+  /**
+   * A course held for the player (shared/course.ts). CLIMB is its beat key held: deep strokes, flat out, the nose left
+   * to the player. It is dear, as its own beats are: ten seconds of it is a little under a third of its strength, it
+   * is refused on less than a quarter and it stops with an eighth still in hand (what a go-around needs). DESCEND is
+   * its nose-down key held at six tenths, wings still: faster, and sinking nearly three metres a second; it has arrived
+   * eight metres over the ground or the sea and lets go there (it cannot hold a height by beating): its nose comes up
+   * by itself, the speed it gathered carries it level, and the player flares, beats, or lets it glide on.
+   */
+  protected courseLaw(kind: CourseKind): CourseLaw {
+    return kind === 'climb' ? COURSE.climb : COURSE.descend;
+  }
   protected groundSpeed(): number { return this.walk * 0.9; }
 
   protected restState(): RestState | null {
@@ -235,8 +271,7 @@ export class PteranodonCraft extends FlyingAnimal {
     const feet = 0.75 * this.footY;
     if (h <= feet && s.vy <= 0.2) {
       const vh = Math.hypot(s.vx, s.vz), sinkNow = -s.vy;
-      const slow = wingOf(sp, 1, 1), vFlare = Math.sqrt((2 * sp.massKg * G0) / (1.2 * slow.area * slow.clMax));
-      const clean = vh < 1.35 * vFlare && sinkNow < 2.6;
+      const clean = landsClean(vh, sinkNow, sp);
       if (surf.water) {
         this.mode = 'water'; this.waterT = 0; this.on = 'water';
         s.vx *= 0.2; s.vz *= 0.2; s.vy = 0; s.y = this.seaH + 0.22 * SCALE; s.bank = 0; s.theta = 0; s.beatsLeft = 0;
@@ -336,10 +371,27 @@ export class PteranodonCraft extends FlyingAnimal {
   }
 
   hint(): { key: string; text: string } | null {
-    // only how to begin, and only while it is at rest: in the air nothing is said
+    // In the air nothing is said, except on the way down to a landing (F035, 2026-12-25): under fourteen metres and
+    // sinking, how to flare; flaring, whether it will land on its feet as it is going, and that a beat goes round again.
+    // (The flare was in the help sheet and nowhere else: a first landing was a tumble.) Never over the fleet's own line
+    if (this.mode === 'air' && !this.leaving) return this.approachLine();
+    // otherwise only how to begin, and only while it is at rest
     if (this.mode === 'stand') return { key: '␣', text: this.intent.source === 'body' ? 'Squat and stand fast to vault into the air' : 'Hold Space and let go to vault into the air' };
     if (this.mode === 'water') return this.s.reserve < 0.4 ? { key: '…', text: 'Afloat: it is getting its strength back' } : { key: '␣', text: 'A push will lift it off the water' };
     return null;
+  }
+
+  /** the line for a landing: nothing above APPROACH_M or while it is climbing or beating its way up */
+  private approachLine(): { key: string; text: string } | null {
+    const s = this.s, h = this.agl();
+    if (h > APPROACH_M || s.vy > 0.3 || s.beatsLeft > 0) return null;
+    const body = this.intent.source === 'body';
+    if (s.camber < 0.35) return { key: body ? '↑' : keyFor(this.settings, 'flare') || 'Shift', text: body ? 'Arms wide and high to flare for landing' : `Hold ${keyFor(this.settings, 'flare') || 'Shift'} to flare for landing` };
+    const vh = Math.hypot(s.vx, s.vz), beat = body ? 'beat your arms' : keyFor(this.settings, 'beat') || 'Space', up = body ? 'lean back' : `hold ${keyFor(this.settings, 'noseUp') || 'W'}`;
+    if (!landsClean(vh, -s.vy, this.species)) return { key: '!', text: `Too fast to land on its feet: ${up}, or ${beat} to go round again` };
+    // (a flare with the nose left where it was arrives a hair inside what a clean landing allows: say so while there is height to use)
+    if (vh > SLOW_OVER_FLARE * flareSpeed(this.species)) return { key: '↑', text: `Flaring: ${up} to slow it` };
+    return { key: '✓', text: 'Flaring: it will land on its feet' };
   }
 
   readout(): string[][] {

@@ -60,7 +60,13 @@ export function tapFor(a) {
  */
 export function bayPlayer(world, opts = {}) {
   const { home: H, rail, axis: AX, flowers, wind, ground } = world;
-  const byMouse = !!opts.mouse, sens = opts.sensitivity ?? 1, newcomer = opts.knows === 'screen', naive = opts.knows === 'nothing';
+  // ('guide': a newcomer in the game's DEFAULT interface, which draws no read-out. It has the keys, the picture, the one
+  // line the monarch says (`b.hint`: how to settle; in a breeze stronger than it is, where the wind is from and to fly
+  // low) and the one mark it puts up (`b.mark`: "Sheltered side", then "Rail", or "Lighthouse" from far off:
+  // butterfly/guide.ts). Outbound it flies as 'screen' does, taking "stronger than you" and "to settle" from the line;
+  // home, it flies at the mark and climbs when the mark is the rail. It knows nothing of the wind or the place.)
+  const guided = opts.knows === 'guide';
+  const byMouse = !!opts.mouse, sens = opts.sensitivity ?? 1, newcomer = opts.knows === 'screen' || guided, naive = opts.knows === 'nothing';
   const W = Math.hypot(wind.x, wind.z), wx = W > 1e-6 ? wind.x / W : 0, wz = W > 1e-6 ? wind.z / W : 1;
   const breezy = W > 5;
   const g0 = (x, z) => Math.max(ground(x, z), 0);
@@ -91,15 +97,23 @@ export function bayPlayer(world, opts = {}) {
   };
   /** the place to fly at for P: P itself, or, with the house in the way and the monarch not over its roof, the corner
    *  of the house to go round (the one that makes the shorter way; never the corner that is against the tower) */
+  // (the corner it has set out for is kept while it can still be seen and is not much the longer way: a player who has
+  // chosen a way round goes round. Until 2026-12-25 the shorter of two nearly equal ways was chosen afresh at every
+  // look: blown out over the house's far side in one offline flight, the aim was laid on one corner and then the other
+  // five times a second and the monarch flew off between them)
+  let going = null;
   const round = (b, P) => {
-    if (!HOUSE || b.y > HOUSE.top + 0.8 || !crosses(b.x, b.z, P.x, P.z, wall)) return P;
-    let best = null;
+    if (!HOUSE || b.y > HOUSE.top + 0.8 || !crosses(b.x, b.z, P.x, P.z, wall)) { going = null; return P; }
+    let best = null, kept = null;
     for (const c of wide) {
       if (Math.hypot(c.x - AX.x, c.z - AX.z) < 6.5) continue;                       // (against the tower: no way through)
       if (crosses(b.x, b.z, c.x, c.z, wall)) continue;                               // (not to be seen from here)
       const len = Math.hypot(c.x - b.x, c.z - b.z) + Math.hypot(P.x - c.x, P.z - c.z) + (crosses(c.x, c.z, P.x, P.z, wall) ? 8 : 0);
       if (!best || len < best.len) best = { c, len };
+      if (c === going) kept = { c, len };
     }
+    if (kept && best && kept.len < best.len + 4) best = kept;
+    going = best ? best.c : null;
     return best ? { x: best.c.x, y: P.y, z: best.c.z } : P;
   };
   /** the height that is "low" where it is: under a metre over the ground here and the ground it is about to be over
@@ -131,9 +145,17 @@ export function bayPlayer(world, opts = {}) {
   /** keys to a point, keeping its height */
   const keysTo = (b, P, band = 0.5, straight = false) => ({ keys: ['Space'], turn: straight ? null : turnKey(b, bearing(b, P.x, P.z)), nose: noseKey(b, b.y - P.y, band) });
   /** the mouse: move the aim toward a bearing and a slope, most of the way in a quarter of a second */
+  // (turning right round, a hand keeps turning the way it began. What is seen of the aim is a moment old, and the
+  // shorter way to a bearing dead astern changes sides as the aim passes half-way: until 2026-12-25 a monarch that had
+  // flown past the tower with its aim on the far side had its aim moved fifty degrees one way and then the other at
+  // every look, and flew straight on, away from where the hand meant it to go)
+  let turning = 0;
   const lay = (b, dtLook, yaw, pitch) => {
     const A = b.aim || { yaw: b.psi, pitch: 0 }, f = 1 - Math.exp(-dtLook / 0.25), k = AIM_RAD_PER_COUNT * sens;
-    return [clamp((-wrap(yaw - A.yaw) * f) / k, -400, 400), clamp((-(clamp(pitch, -1.1, 1.1) - A.pitch) * f) / k, -300, 300)];
+    let e = wrap(yaw - A.yaw);
+    if (Math.abs(e) > 2.2 && turning && Math.sign(e) !== turning) e += turning * 2 * Math.PI;
+    turning = Math.abs(e) > 0.5 ? Math.sign(e) : Math.abs(e) < 0.3 ? 0 : turning;
+    return [clamp((-e * f) / k, -400, 400), clamp((-(clamp(pitch, -1.1, 1.1) - A.pitch) * f) / k, -300, 300)];
   };
   /** the aim to a point, keeping its height: far off, the height first (well above it the aim goes steeply down: the
    *  stoop); close, the slope straight to it. The left button held: wings working */
@@ -210,7 +232,7 @@ export function bayPlayer(world, opts = {}) {
         break;
       case 'lift2':
         // (in a calm the way home is the straight one, to the place it lives on: the wind shadow is for a breeze)
-        if (t - tPhase > 0.6 && flying) go(newcomer ? 'seek' : naive || !breezy ? 'straight-home' : 'to-lee', t);
+        if (t - tPhase > 0.6 && flying) go(guided ? 'marked' : newcomer ? 'seek' : naive || !breezy ? 'straight-home' : 'to-lee', t);
         else if (t - tPhase > 3) { fail = 'it did not fly again from the flower'; done = true; }
         break;
       case 'straight-home': {
@@ -271,6 +293,34 @@ export function bayPlayer(world, opts = {}) {
         mem.out = !b.sheltered && b.breeze > 3 ? (mem.out || 0) + dtLook : 0;
         if (off > 12 || mem.out > 1.2) { rounds++; marks['blown-out@' + Math.round(t - t0)] = { off: r1(off), breeze: r1(b.breeze) }; go('best', t); mem.keep = k; break; }
         out = { keys: ['Space'], turn: turnKey(b, bearing(b, T.x, T.z)), nose: over < -0.6 ? { key: 'KeyW', for: 9 } : noseKey(b, over, 0.6) };
+        break;
+      }
+      case 'marked': {
+        // ---- a newcomer's way home by the mark alone (the game's default interface)
+        if (b.mode === 'perched') {
+          if (b.on === 'lighthouse') { marks.home = { t: r1(t - t0) }; done = true; break; }
+          strays++; marks['stray@' + Math.round(t - t0)] = { on: b.on, phase }; out = { keys: ['Space'] }; break;
+        }
+        if (!flying) break;
+        const T = rail.reduce((best, q) => (Math.hypot(q.x - b.x, q.z - b.z) < Math.hypot(best.x - b.x, best.z - b.z) ? q : best));
+        if (b.reach === 'rail') { out = settle(b, dtLook, T); break; }
+        if (t - (marks.lift2 + t0) > 300) { fail = 'the rail was not reached'; done = true; break; }
+        const M = b.mark;
+        if (M && mem.label !== M.label) { mem.label = M.label; marks[`mark:${M.label}@${Math.round(t - t0)}`] = { x: r1(M.x), y: r1(M.y), z: r1(M.z) }; if (M.label === 'Sheltered side' && mem.wasRail) rounds++; mem.wasRail = M.label === 'Rail'; }
+        if (!M) {
+          // nothing is marked (a calm, near home): straight at the lighthouse it can see, at the rail's height
+          out = byMouse ? aimTo(b, dtLook, { x: H.x, y: H.y + 0.15, z: H.z }) : straightAt(b, H, mem);
+        } else if (M.label === 'Rail') {
+          // in the slack air: up, nose at the mark
+          const over = b.y - M.y, d = Math.hypot(M.x - b.x, M.z - b.z), yaw = bearing(b, M.x, M.z);
+          out = byMouse
+            ? { keys: [], button: true, mouse: lay(b, dtLook, yaw, over < -0.7 ? (d < 2.6 ? Math.atan2(-over + 0.2, Math.max(d, 0.5)) : 0.03) : over > 0.9 ? -0.7 : Math.atan2(-over, Math.max(d, 0.6))) }
+            : { keys: ['Space'], turn: turnKey(b, yaw), nose: over < -0.7 ? (d < 2.6 ? { key: 'KeyW', for: 9 } : null) : noseKey(b, over, 0.9) };
+        } else {
+          // at the mark: low on the way when it is the sheltered side or the line says the wind is the stronger
+          const low = M.label === 'Sheltered side' || b.strong;
+          out = to(b, dtLook, { x: M.x, y: low ? Math.max(Math.min(M.y, b.y), lowAt(b) - 0.4) : M.y, z: M.z }, 0.45);
+        }
         break;
       }
       case 'to-lee': {
