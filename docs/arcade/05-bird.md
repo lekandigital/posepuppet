@@ -1450,11 +1450,18 @@ sides. A beat given for the player is flagged and is never counted as the player
 `test/arcade/bird/slow.ts`, 10 checks. Under Mouse Aim, its beat button held, flown at a wall with
 the aim into it:
 
-| The aim | Before (the core of `eaa3b786`) | Now |
+| The aim | Before (the flight core of `eaa3b786`) | Now |
 |---|---|---|
-| level to 10 degrees up, a 4 m wall | nose 57 down to 54 up, 19 to 28 swings in 27 s; never over | nose 10 down to 12 up, no swing; over in 5 to 7 s |
-| 18 and 30 degrees up, a 4 m wall | 3 to 11 swings; over in 7 to 15 s | no swing; over in 4.2 to 4.4 s |
-| 10 to 45 degrees up, a 12 m wall (the tower's) | (30 degrees, measured part-way through the work: 11 swings) | no swing, nose 1 down to 21 up; over in 12 to 14.5 s |
+| level, a 4 m wall | nose 50 down to 54 up, 17 swings in 21 s; never over | 10 down to 2 down, no swing; over in 7.0 s |
+| 3 degrees up | 56 down to 49 up, 14 swings; never over | 6 down to 8 up; over in 5.7 s |
+| 10 degrees up | 56 down to 53 up, 39 swings; never over | 1 down to 12 up; over in 5.0 s |
+| 18 degrees up | 57 down to 50 up, 17 swings; over in 15.2 s | 8 to 15 up; over in 4.4 s |
+| 30 degrees up | 32 down to 52 up, one swing; over in 7.3 s | 16 to 20 up; over in 4.2 s |
+| 10 degrees up, a 12 m wall (the tower's) | 56 down to 53 up, 39 swings; never over | 1 down to 14 up; over in 14.5 s |
+| 30 and 45 degrees up, a 12 m wall | 19 down to 47 up and over in 18.8 s; 12 to 52 up and never over | 16 to 21 up; over in 12.5 and 12.3 s |
+
+(A swing: the nose through twenty degrees up and then twenty down, or the other way. The same aim,
+law and manner in both columns; only the flight core differs: `.local/scratch25/wallbefore.mts`.)
 
 Hanging with its nose asked ALL THE WAY up (a body leaning right back) it still stops making way,
 hangs and climbs exactly as it did: that is left alone on purpose. Eased from there it is flying
