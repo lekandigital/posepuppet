@@ -76,8 +76,9 @@ shut the same view is sharp). Not focus, not texture, not clipping. Asked of 05 
 
 **Found and not mended, each asked of its owner:** the placed sea stack has no wash at its waterline (Lekan); a body
 that begins inside a place never "arrives" there, so the monarch does not find the lighthouse it lives on (the
-kernel, 10); the village beach cannot be found from the water (Lekan); the first Space of a visit, held, is one
-kick and a drift (01, 07).
+kernel, 10); the village beach cannot be found from the water (Lekan); the first key of a visit, held, is one
+kick and a drift (the interface moves that key into its frame and the swim controls forget it: 07 and 10; not the
+verb, as 01 showed).
 
 **For First Light:** take this branch's tip with 19's `b23628e2`. On candidate A + `b23628e2` + this branch at
 `6b39c986`, on the box (`trials/08-bay-trial-A19tip-20261225`): types clean, the bay's tests 162 of 162 in Moanara and

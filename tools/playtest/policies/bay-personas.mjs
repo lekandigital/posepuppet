@@ -290,10 +290,12 @@ const SWIMMER = function (s, t, mem, P, G) {
     if (pitchWant !== null) { const e = pitchWant - s.pitch; if (e > 0.1) k.push('KeyW'); else if (e < -0.1) k.push('KeyS'); }
     const pace = mem.pace ?? 5.4;
     if (brake || (leg.hold === undefined && s.speed > pace + 2.2)) k.push('KeyX');
-    // (Space is a kick. In a build with 01's verb the FIRST press of a visit, held, is one kick and a drift: 1.7 m/s
-    // falling to 0.33 m/s in twelve seconds with the key still down; a second press gives the cruise and holding it keeps
-    // it. Found 2026-12-25 in the default game: the swimmer made 33 m in its first minute. So while it is nearly still
-    // it taps, half a second down and half a second up, as a person told "Tap Space to kick" does.)
+    // (Under Astra's frame the FIRST key of a visit that is pressed while the focus is in the page, held, is one kick
+    // and a drift: 1.7 m/s falling to 0.33 m/s in twelve seconds with the key still down. Found 2026-12-25 in the
+    // default game: the swimmer made 33 m in its first minute. Not the verb (01, REQUESTS.md 2026-12-25 15:32): the
+    // interface passes that key into its frame, the page's window blurs, and the swim controls forget a held key on a
+    // blur; a script's held key sends no repeat, so nothing says it is down until the next press. So while it is
+    // nearly still the swimmer taps, half a second down and half a second up, as a person told "Tap Space to kick" does.)
     else if (swim > 0 && s.speed < pace && !(s.speed < 1.5 && Math.floor(t * 2) % 2 === 1)) k.push('Space');
     if (leg.fast) k.push('ShiftLeft');
     return { tag: leg.tag, keys: k, noBody: true };
