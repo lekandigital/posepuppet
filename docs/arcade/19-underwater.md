@@ -1958,3 +1958,182 @@ What the page adds to the offline table (11.4), as I read it:
     node tools/playtest/play.mjs tidewater --policy=deep-glance-corner --inject --persona=keyboard --capture --flags='assist=expert'                 # in the page, as it is
     node tools/playtest/play.mjs tidewater --policy=deep-glance-corner --inject --persona=keyboard --capture --flags='assist=expert&deepCam=swing'   # … with the swing
     #   by hand: http://127.0.0.1:<port>/?deepCam=swing        with ?deepDebug the toast says the boom, the cut, the eye, the lens and the swing
+
+## 12. Stage B of the 24 December pack: the sea stack, a cold start raced, the bed's steps, the camera kept (2026-12-25)
+
+Lekan's prompt 19 of the pack of 24 December ("Underwater · validate the actual world at speed": K054, K055, K056
+to verify; K049 to K053 to keep intact), run as one owner among seven on candidate A (`65368d37`: every owner's tip
+of 24 December, the Moanara Isles the default world, `world=legacy` the original island). Sixth sitting, 10:14 EST on.
+The game's one change is commit `b23628e2` (`src/dolphin/sim.ts`, the opt-in path only). After it: `a3ab5e8f`,
+`03d0311e`, `95a0b431` (checks, routes, diagnoses: nothing of the game). Tests were made in a trial of candidate A
+with this branch laid over, on no branch (`49d2ca37`, `/Users/lekan/Dev/tidewater-game/19-underwater-trial-A-20261225`).
+
+### 12.1 The sea stack: a leap through stone (fixed here, by agreement with 08)
+
+Candidate A's one failing check in the default world was 08's `bay/swim.ts`: "held at the sea stack, at the surface,
+at the burst's pace": `leastToStoneM -1.07`, `deepestOverlapM 1.2`. Lekan asked that 08 and 19 agree who fixes it.
+Both diagnosed it apart and wrote the same thing a minute apart (`REQUESTS.md`, 2026-12-25 10:23 and 10:24); the
+agreement is `DECISIONS.md` 2026-12-25 10:31: 19 fixes, 08 tests.
+
+**What it was.** Not the stack. Traced frame by frame (`_stacktrace.ts`): at 10.5 s the dolphin is sliding at 8.3 m/s
+up the sloping flank of the stack's main rock at the surface; the layer eases the nose away from stone under it by
+pitch; nose up at that pace is 3.2 m/s of climb at the surface, which is the PARENT simulation's breach rule; it
+leaps; and a flight is ballistic and asked nothing of stone: it flew through the rock for 1.3 s, 1.2 m over the
+water, 0.55 m from the stack's middle. 08's stack is the first solid that stands out of the water in the dolphin's
+own depth; `launch()` refused only stone STRAIGHT above. Made on purpose (`_stackleap.ts`: the climb key held at the
+burst from 14 m) it happens on the original island too: 44 frames of flight in stone in each world. That world's run
+of the check passed only because it stopped looking a tenth of a second before the leap (08's finding).
+
+**The change** (`b23628e2`; with `?deep=off` not a line of it runs; the default replay digest and the 23 golden
+signals are unchanged):
+
+- **A flight is not begun where its arc would pass through stone** (`arcMeetsStone`, `flightRefused`; at the surface
+  breach, at the end of the verb's launch, at a hop). The arc is walked once with the body's own spheres pointed the
+  way the body HEADS (beside stone that is not the way it is carried: my first version used the velocity, and a
+  dolphin sliding along the flank nose-in leapt straight up and put its nose 0.27 m into the face at the top), on the
+  arc and, coming down, laid flat too. The air asked for round the body grows from none where it leaves the water to
+  0.3 m a third of a second on, so a leap AWAY from stone it is touching is still made.
+- **Against stone a surface breach is the player's to ask for** (the climb ordered within half a second of a touch).
+- **Within half a metre of its resting ceiling the nose is not eased UP along stone under it**: there it is a wall,
+  and Full Assist turns the nose along it. Without this the nose stood up to -0.66 rad against the flank in 0.6 s.
+- **Found on the way:** a body lifted out of that slope by the push-outs was put back down into it by the surface
+  clamp: 0.14 m of its nose inside the rock for half a second at the burst's pace, while `deep.stone` said 0.05 m
+  (the figure was read before the clamp). It is now moved out sideways (`pushOutLevel`) and the figure read after.
+- `deep.arcRefused` in the state block: flights not begun for this reason (one for as long as it goes on being asked).
+- NOT built: stone tested during a flight. With the arc exact there was no frame for it to catch, and a flight bent
+  by rock in mid-air is a motion nobody has looked at.
+
+**Measured** (offline, Node: source and synthetic), in the trial:
+
+| | candidate A | with `b23628e2` |
+|---|---|---|
+| `bay/swim.ts`, the stack at the burst's pace, Moanara | FAIL: -1.07 m, overlap 1.2 m | PASS: 0.05 m, overlap 0.03 m, no leap |
+| … the original island | PASS (stopped looking before the leap at 11.30 s) | PASS: 0.05 m, no leap |
+| the whole `bay` area, Moanara / original island | 135 and 1 fail / 136 | 136 / 136 |
+| the body measured from outside at every frame of that play | in stone 73 frames (the flight) | never: 0.05 m at the least, both paces, both worlds |
+| the leap made on purpose, 12 to 20 m, five bearings, both worlds (40 plays) | 44 frames in stone from 14 m | none in the air, none in the water; 35 plays had a leap refused; 24 leaps that cleared the stack were made |
+| steps not made at the stack (a shiver) | | 0 in all four plays |
+| `underwater`, Moanara / original island | 351 / 386 | 351 / 386 (the same checks); with today's new files 390 / 425 |
+| `verb` | | 281 of 281 |
+
+`tools/arcade/check.sh` on this branch alone: all pass (arcade 879 in 30 files at `b23628e2`; golden signals 23 of 23;
+29 flags). New checks: `air.ts` (18, on made-up stone: 11 of them fail on the simulation of `21f623fd`) and
+`stack.ts` (the real stack, in a tree that has 08: 4 of 4 in each world).
+
+### 12.2 K054: a cold start RACED at the arch, the roof stone and the stack
+
+`coldstart.ts` (12-22) holds the hand-over, the order and the pace at the ruins. What was never done is a race at
+08's stone without waiting for `deep.ready`: 08's own routes wait. New: the racer
+(`tools/playtest/policies/deep-cold-personas.mjs`: at once, on the burst, Shift held from the first look, never
+waits; a miss is a SKIP, a block met is a FAIL) and `coldbay.ts`, which plays it offline in a world whose volumes
+are being built WHILE it swims, by the page's own rule (`build.ts`), on a clock that is the work itself, and
+measures the body against the TRUE stone (every volume, built or not) at every frame.
+
+| Raced cold (offline; sixty, thirty, twenty frames a second; 1.74 and 7.45 ms a slice: six races each) | Moanara | Original island |
+|---|---|---|
+| the bridge's middle arch, from 08's start 30 m off it | 6 of 6 through, at 8.99 m/s, 4.1 s after the start | 6 of 6 |
+| the roof stone, from 08's start at the head of the colonnade | 6 of 6, at 8.99 m/s | 6 of 6 |
+| the sea stack at the surface, from 08's start off it | 6 of 6 met and held | 6 of 6 |
+| the roof stone, from the spawn (the dolphin starts facing away) | 6 of 6, 12.1 s after the start | 6 of 6 |
+| the arch, from the spawn | 6 of 6, 18.9 s after the start | 4 of 6; 2 SKIP (the racer's own line missed the arch at thirty frames a second, its stone whole) |
+| frames with a part of the body inside the TRUE stone | 0 in 30 races | 0 in 30 races |
+| the worst case for the building (20 frames a second, the loaded box's cost), the arch from 30 m | 10 m off at 3.4 s with 7 of 70 volumes built, the bridge among them; the nearest structure still unbuilt 13.9 m off | 6 of 73 built, the nearest unbuilt 11.3 m off |
+| every volume whole (the slowest race) | 27 s | 28 s |
+
+So the stone a fast player reaches is whole when it is reached, because what is nearest is built first; the whole bay
+takes up to 28 s at the loaded box's cost at thirty frames a second, and that does not matter to the race. In the
+page: 12.6.
+
+### 12.3 K055: the bed's upright steps, and the head beside stone
+
+**The lift is real and larger than was recorded.** `_lowpass.ts` (new): 2.8 km of low straight passes over the ruins'
+field a world, the dive held so that the body skims, every simulation step measured:
+
+| As it is (`a3ab5e8f`) | Moanara, Full | Moanara, Expert | Original island, Full | Original island, Expert |
+|---|---|---|---|---|
+| cruise: steps lifted over 5 / 10 / 20 cm | 23 / 10 / 5 | 34 / 15 / 1 | 23 / 7 / 2 | 17 / 7 / 1 |
+| cruise: the largest lift in one step; rise in one frame | 0.32; 0.36 m | 0.20; 0.24 m | 0.53; 0.58 m | 0.52; 0.57 m |
+| burst: steps lifted over 5 / 10 / 20 cm | 30 / 18 / 6 | 30 / 20 / 7 | 31 / 15 / 5 | 26 / 14 / 5 |
+| burst: the largest lift in one step; in one frame | 0.55; 0.63 m | 0.54; 0.64 m | 0.35; 0.43 m | 0.54; 0.57 m |
+
+(12-22 recorded 0.30 and 0.37 m: those were the two places its sweep happened to cross.) The bed is a height with
+risers in it (terraces of 0.36 to 0.61 m under the nose within 0.6 m of travel at the worst place, x -41, z 144 in
+Moanara), straight up is the way out of sand, and the nose's sphere meets the riser whole: the body is lifted the
+riser's height in one step. Half a metre in a hundred-and-twentieth of a second is a visible hop of a 2.9 m animal,
+about three times a kilometre of flying that low. It is the bed alone: no stone within reach at any of them.
+
+**A refinement was written and is NOT on the branch.** The bed 0.15 s ahead of each part of the body looked at and
+the body raised in time (`riseForBed`): cruise 23 lifts over 5 cm → 1 (0.32 → 0.08 m), burst 30 → 6 (0.55 → 0.20 m)
+in Moanara. But `route.ts` in Moanara then fails 2 of 51 (the keyboard tour at Expert ends in a leap nobody asked
+for), and one burst line ends held at low stone over the bed where the lift used to throw it over. It changes the
+path of every low pass, so every tuned route would have to be played again. The patch and its figures are in the
+run folder's `candidate/`; whether it is taken up is Lekan's (`LEKAN.md`).
+
+**The head beside stone**, from the body's own figures (`DEEP_SIM.BODY`; the model measured at rest): nose-on, the
+front sphere's tip is where the model's beak is (1.20 m): the beak stops 0.05 m from stone, not early. Side-on the
+sphere is 0.40 m wide where the melon is 0.28: the head keeps 0.17 m of water. On the slant the beak's tip is
+0.45 - 0.40 cos θ from the face when the shoulder stops it: 0.10 m at 30 degrees off the face's normal, 0.17 at 45,
+0.25 at 60, 0.35 at 75. That is what cured the carved head (the nose no longer goes where the chest cannot); nothing
+is refined. **Not inspected in a picture today**: the profile stills (a free camera abeam of a dolphin set against the
+wall) need play slots the box did not give (12.6).
+
+### 12.4 K056: the camera kept; the swing off
+
+Nothing of the camera is changed. **The default camera's path AND the dolphin's own play are the same, position
+for position, in 24 of 24 offline plays** at candidate A and at the trial tip (roof, column, tour, corner; the view
+left alone and dragged; sixty and thirty frames a second; both worlds). The swing stays off unless `deepCam=swing`.
+
+Compared as the prompt asks (offline, the same swim both ways; "close" is the eye within 1.6 m of the dolphin's
+middle; under the temple's roof the climb is held against the underside, which is the dolphin all but still):
+
+| | Default: close (s) at 60 / 30 fps | With the swing |
+|---|---|---|
+| under the roof, the view left alone, original island | 0.33 / 0.63 | 0 / 0.63 |
+| … Moanara | 0.83 / 1.07 | 0.03 / 0.50 |
+| under the roof, the view dragged, original island | 1.38 / 0.37 | the same (it does nothing under the pointer) |
+| … Moanara | 1.65 / 2.23 | the same |
+| held against a column, the view left alone, both worlds | 0 / 0 | 0 / 0 |
+| … the view dragged, original island / Moanara | 0 and 0.33 / 1.47 and 0.50 | the same |
+| the eye itself to stone; the near plane | 0.45 m at the least; never in stone (0.30 m) | the same |
+
+New to what 12-23 knew: **at thirty frames a second the swing does less under the roof** (nothing on the original
+island, half in Moanara). `evidence/camera/` in the run folder.
+
+### 12.5 Turns in a column gap; a column met at the burst
+
+`gap.ts` (new, by real keys, every frame measured from outside): the slalom down a row of the colonnade (in through
+one gap, the next steered for the moment its middle is reached) at the cruise: every gap, Full and Expert, 12 s on
+the original island (three gaps of 5 m), 11 and 25 s in Moanara (two gaps); on the burst at least two gaps a row
+(a turn of more than a right angle at nine metres a second is wider than a gap; in Full Assist the assist's own
+turn along a column fights the hand: 69 s for two gaps in Moanara). A column met head on at 8.99 m/s (1.6 m from its
+middle, the first stone touched), slid round, ten metres off within 1.5 s. Never inside stone (0.05 m); no step
+refused in any. 7 of 7 in each world.
+
+### 12.6 In the browser
+<!-- BROWSER 12 -->
+(to be filled in from the plays: see the run folder's `REPORT.md` and `EVIDENCE.md`)
+<!-- /BROWSER 12 -->
+
+### 12.7 What this does not settle
+
+- **Nothing of today's change has been seen by a person**, and until the plays of 12.6 are in, not in a page.
+- **A cold start's stack:** until its volume is built nothing of the stack is solid above 2.5 m under (08's choice,
+  9.8), so a leap in the first seconds of a page that began beside it would not be refused. It is built first when
+  the swimmer is near (whole before the dolphin was within 10 m in every race).
+- **The bed's lift** (12.3) stands as it was.
+- **Full Assist on the burst among columns** is slow to come round (12.5): the assist and the hand. Not changed.
+- The slalom, the column and the stack were played by keys. The standing, waist-up and seated bodies are in the
+  tours, the oblique meetings and the corner (sections 8 to 11; in the page today as far as 12.6 says).
+- The limits of 9.8, 10.8 and 11.6 stand.
+
+### 12.8 To play it again
+
+    npx tsx test/arcade/underwater/air.ts                       # a flight and stone, on made-up stone (18)
+    npx tsx test/arcade/underwater/gap.ts                       # turns in a column gap; a column at the burst (7)
+    # in a tree that has 08 (a candidate, a trial merge):
+    npx tsx test/arcade/underwater/stack.ts                     # the real stack (4);  TW_WORLD=legacy for the original island
+    npx tsx test/arcade/underwater/coldbay.ts                   # a cold start raced (10);  coldbay.ts arch bridge 30 7.45 --trace  one race
+    npx tsx test/arcade/underwater/_stacktrace.ts fast 6 9.5 12.2     # 08's stack case, frame by frame
+    npx tsx test/arcade/underwater/_stackleap.ts 14 270 S              # the leap made on purpose: <metres> <bearing> <S|none>
+    npx tsx test/arcade/underwater/_lowpass.ts full --profile          # the bed's lifts in low passes
+    node tools/playtest/play.mjs tidewater --policy=deep-cold-arch-start --inject --persona=keyboard    # in the page; also -slab-start, -stack-start, -arch, -slab, -stack, …-start-slow
