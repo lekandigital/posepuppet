@@ -131,9 +131,12 @@ the box under `~/tidewater-store/work/09-lab-r2/runs/<run>/`.
 | `row03-FX-course-scull-bay500-moanara-breezy-01`, `…-calm-01` | FX, Moanara, 12-25 and 12-19 | keyboard, staged, one row each (67 stills each; the 43 of the outer 320 m of the Breezy row looked at) | **the 500 m bay course, retested.** Breezy: 145.8 s; deck end wet 10.3 % (4 to 21 % by 50 m stretch; most 0.22 m); sea up to 2.4 m low to high in a stretch; camera never under (least 0.91 m above); **the scull in sight in 43 of 43 stills from 180 m to the line, her hull mostly behind a crest in 2**. Calm: 4.8 % (most 0.13 m); sea up to 1.65 m; never under |
 | `row03-FX-course3-scull-director-moanara-longswell-01` | FX, Moanara, 12-18 (a long swell, 0.88) | keyboard, staged, three rows (99 stills) | **the long swell on the director's line: water over a deck end on 11.0, 12.7 and 12.2 % of frames (12 % over the three; most 0.31 m)**; the sea up to 3.4 m low to high within a 50 m stretch; camera never under (least 0.95 m above its sea); dry inside |
 | `row03-FX-cards-moanara-longswell-01` | FX, Moanara, 12-18 | read | the day says "Overcast, a long swell running" (`longSwell: true`, swell 0.88; 08's name for the sea it made is still "Breezy"); `world:weather` said 0.88; with only the scull's regatta allowed the director composed **nothing** ("no event could be offered: an easy swim") |
-| `row03-FX-course-scull-bay500-legacy-breezy-01` | FX, **the original island**, 12-25 | keyboard, staged, one row (66 stills) | **the 500 m bay course in December's own world, today's sea:** 145.8 s; deck end wet 11.8 % of frames (most 0.30 m); sea -1.33 to 1.60 m amidships; camera never under; dry inside. Its 66 stills had not been looked at when this line was written (16:05 EST): the count of stills without the boat is added below once they are |
+| `row03-FX-course-scull-bay500-legacy-breezy-01` | FX, **the original island**, 12-25 | keyboard, staged, one row (66 stills) | **the 500 m bay course in December's own world, today's sea:** 145.8 s; deck end wet 11.8 % of frames (most 0.30 m); sea -1.33 to 1.60 m amidships; camera never under; dry inside. **The scull in sight in 42 of the 42 stills from about 165 m to the line (looked at, every one); her hull mostly behind a crest in 1 and cut short by one in 2 more; no still without the boat** |
 | `row03-FX-course2-scull-director-legacy-calm-01`, `…-breezy-01` | FX, the original island, 12-19 and 12-25 | keyboard, staged, two rows each (66 stills each) | the director's line in the original island: Calm 6.8 and 5.7 % (6.2 %; most 0.28 m); Breezy 9.6 and 12.7 % (11.2 %; most 0.25 m). Camera never under in either |
-| `row03-FX-look-legacy-breezy-rowboat-film-01` | FX, the original island, 12-25 | keyboard, staged; stills and a film (on the box) | the loaded rowboat in today's sea (head-on -1.24 to 1.11 m). Not looked at yet when this line was written (16:05 EST) |
+| `row03-FX-look-legacy-breezy-rowboat-film-01` | FX, the original island, 12-25 | keyboard, staged; 19 stills and a 51 s film (on the box); 12 stills and a sheet of 16 frames cut from the film looked at | **the loaded rowboat in today's sea** (head-on -1.24 to 1.11 m amidships): in a trough from the quarter, on a crest from the player's camera, from abeam and from the quarter, and beam-on to the sea; the catch (both blades buried, 120 N each); the extraction (both blades clear and level); W with A (port blade 2 cm, starboard buried: 5 N against 59 N) and W with D (the reverse: 42 N against 4 N); holding water (both blades buried, -28 N each, 0.69 m/s). `dry: true` in all 19, and in every picture that looks into her from behind and above her planks, thwarts and stretcher are dry. The film, at the speed it happens: straight on at 6.6 to 7.4 km/h, one oar lifted clear and she turns, the other, then hold water from 5.7 to 1.9 km/h in about two seconds, and at rest. She reports no sea against her deck ends (she floats on one point), so no share of wet frames can be said for her. **Four stills useless, as in the scull's look and for the same reason** (`02`, `10`, `12`, `14`: the free camera had flown on; mended in `69ac1e39` for later runs) |
+| `row03-FX-course-rowboat-director-moanara-longswell-01` | FX, Moanara, 12-18 (the long swell) | keyboard, staged, one row (58 stills, not looked at) | the rowboat on the director's line in the long swell: 127.1 s for the 250 m at 2.0 m/s; the sea -2.0 to 1.38 m amidships (3.4 m low to high within one 50 m stretch); roll up to 9.6 degrees, pitch 11.1; camera never under (least 0.96 m above); dry inside |
+| `row03-FX-cards-moanara-longswell-rowboat-01` | FX, Moanara, 12-18 | read | on the long-swell day with only the rowboat's regatta allowed the director composed **the rowboat's regatta, 140 s, the outing 460 s**: the rowboat races in any sea, the scull only in a calm |
+| `row03-FX-cards-moanara-breezy-nodirector-01` | FX, Moanara, `?noCurrent` | read | with no director: rowing's own start is offered (`rowEvents.director: false`); **nobody publishes the day, so 08 makes no sea of it: no `world:weather`, `arcade.bay.world()` null, whatever `date=` says** (the bay has the vendored default sea) |
 | `row03-B-budget-moanara-01` | B, Moanara, 12-25 | read | **63 of 64** in every state: `arcade:row` 2 at points 52 and 53, `current` 9 at 54 to 62, no `flight-skim`; `state().current.sea.slots` 9; no refusal on the console |
 
 ### The water query (settled with 04; `COORDINATION/DECISIONS.md`, 2026-12-25 10:58)
@@ -219,14 +222,19 @@ worlds. *Route:* a director's outing with the scull's regatta as its peak
   The camera was not changed. **December's "one frame in ten without the boat" on the open-sea leg
   of the 500 m bay course was NOT reproduced:** rowed again today in today's sea (the Moanara
   Isles, keyboard), she was in sight in 43 of 43 stills from 180 m to the line, her hull mostly
-  behind a crest in 2 of them (and once more in a staged still at the same place). That is not
-  the same as cured: it is another world, a keyboard, 43 stills against December's 48, and the
-  box's 11 to 23 frames a second. Nothing at a real frame rate has been seen by anybody.
+  behind a crest in 2 of them (and once more in a staged still at the same place). **And in
+  December's own world, the original island, in today's sea: in sight in 42 of 42 stills from
+  about 165 m to the line, her hull mostly behind a crest in 1 and cut short by one in 2 more.**
+  That is not the same as cured: it is a keyboard and not a body, 43 and 42 stills against
+  December's 48, and the box's 11 to 23 frames a second. Nothing at a real frame rate has been
+  seen by anybody. The camera was never under its own sea in any measured frame of any row, in a
+  calm, on today's sea or in the long swell (least 0.83 m above).
 - *Wet ends:* halved on a calm day, not cured (about 4 % of frames against 9 % by keyboard on the
-  director's line, three rows each; 6.5 to 7.8 % by body on the calm day). The sea is not altered
+  director's line, three rows each, and 12 % in a long swell; 6 % against 11 % in the original
+  island; 6.5 to 7.8 % by body on the calm day). The sea is not altered
   and no weather is hidden: only the scull's regatta asks for calm, and by the director's own
-  rule, read in the page, it is composed on the calm day and not on today's, while the rowboat's
-  is composed today.
+  rule, read in the page, it is composed on the calm day and not on today's nor on a long-swell
+  day, while the rowboat's is composed on both of those.
 - *Next dependency:* Lekan on the long regatta and on the calm condition; a person at a real frame
   rate for the camera in the open sea.
 
