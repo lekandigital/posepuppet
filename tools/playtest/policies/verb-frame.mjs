@@ -25,6 +25,12 @@
 //   outing   A whole Dip in the default interface, swum along the light by the keyboard to its end,
 //            RECORDED at the run's own speed: the first thirty seconds, the last thirty, and the
 //            ending beat (the eye's rise, the hold, the results). The ending's own figures.
+//   keys     K010 at a KEYBOARD, in the default interface, with real keys: Space tapped to the second
+//            tier, C held to dive and wind the coil, let go to burst; three leaps, RECORDED. For each:
+//            the dive said, the burst, the height, the entry; the cut to the waterline shot, whether
+//            the dolphin was on the screen and the lens above the water while it was in the air, how
+//            soon after the entry the view was the chase camera's again; a sheet of frames of each
+//            leap (the splash on re-entry is for a person to look at)
 //   bundle   Several of the parts above in ONE browser and so one play slot, one after the other,
 //            each with its own flags and its own record in a folder of its own under <new folder>:
 //            --parts='<part>[!before]@<folder name>@<flags>;<part>@<folder name>@<flags>;…'
@@ -41,7 +47,7 @@ import { mirrorWanted, installMirror, mirrorFresh } from '../lib/mirror.mjs';
 import { verifyServed, servedLine } from '../lib/served.mjs';
 import { startCapture } from '../lib/capture.mjs';
 
-const PARTS = ['digest', 'hold', 'views', 'outing', 'bundle'];
+const PARTS = ['digest', 'hold', 'views', 'outing', 'keys', 'bundle'];
 const pos = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const opt = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
 const has = (k) => process.argv.includes(`--${k}`);
@@ -53,7 +59,7 @@ let FLAGS = opt('flags', '');
 let BEFORE = has('before');
 const where = process.env.PLAYTEST_WHERE || (process.platform === 'darwin' ? 'mac' : hostname());
 const MIRROR = mirrorWanted();
-const MIN = { digest: 1, hold: 8, views: 4, outing: 5 };
+const MIN = { digest: 1, hold: 8, views: 4, outing: 5, keys: 5 };
 
 // ---------------------------------------------------------------- the record
 let checks = [], pageErrors = [], consoleLines = [];
@@ -145,7 +151,8 @@ const look = (page) => page.evaluate(() => {
   const ui = S.ui || {}, a = ui.astra || null, v = S.verb || null, cur = S.current || {}, out = S.outing || {};
   const dir = safe(() => A.director || A.current || null);
   return {
-    wall: r3(performance.now() / 1000), x: r3(d.x), y: r3(d.y), z: r3(d.z), yaw: r3(d.yaw), speed: r3(d.speed), phase: d.phase, simT: r3(d.time), kicks: d.kickCount, source: d.source,
+    wall: r3(performance.now() / 1000), x: r3(d.x), y: r3(d.y), z: r3(d.z), yaw: r3(d.yaw), speed: r3(d.speed), phase: d.phase, simT: r3(d.time), kicks: d.kickCount, source: d.source, depthHere: r3(d.depthHere),
+    shotStats: v && v.shotStats ? v.shotStats.last : null, leap: v ? v.leap : null,
     playSec: r3(S.session && S.session.playSec), swimM: r3(S.session && S.session.distanceM && S.session.distanceM.swim), clockT: r3(S.clock && S.clock.t),
     card: S.card ?? null, pauses: safe(() => !!A.kernel.hud.card.pauses), page: a ? a.page : null, mode: S.mode ?? null,
     verb: v ? { tier: v.tier, surge: v.surge, kicks: v.kicks, hold: v.hold ?? null, trial: v.trial ?? null, trialDue: v.trialDue ?? null, cue: v.cue, cal: v.cal ?? null, shot: v.shot, leaps: v.leaps, launching: v.launching, inAir: v.inAir } : null,
@@ -511,6 +518,104 @@ async function partOuting(context) {
   judge('nothing was thrown in the page', pageErrors.length === 0, pageErrors.join(' | ').slice(0, 300) || 'none');
 }
 
+// ---------------------------------------------------------------- keys (K010: the breach at a keyboard)
+async function partKeys(context) {
+  const b = await bootDefault(context); const { page } = b;
+  if (!judge('the default interface came up by itself (Astra\'s frame), on Today', b.cameUp && b.iface.frame && b.iface.mode === 'astra', brief(b.iface))) return;
+  if (MIRROR) {
+    result.mirror = await page.evaluate(installMirror, { fps: 30 }).catch((e) => ({ error: String(e.message || e) })); mirrored = true;
+    result.remount = await page.evaluate(async () => { try { await window.__GLASS.astra.remount(document.querySelector('#fly-mirror') ?? undefined); return 'remounted on the mirror'; } catch (e) { return String(e && e.message); } }).catch((e) => String(e));
+    await page.waitForTimeout(2500);
+  }
+  const t0Epoch = Date.now();
+  let cap = null;
+  try { cap = await startCapture({ context, page, outDir: resolve(dir), width: 1440, height: 900, t0Epoch, maxSeconds: 300 }); } catch (e) { note('the recording', `could not be started: ${String(e.message || e).slice(0, 200)}`); }
+  const L = await launchOuting(page);
+  judge('Today\'s own button launches the outing', L.held, `"${L.label}" → page ${L.s.page}`);
+  const now = () => (Date.now() - t0Epoch) / 1000;
+  const leaps = []; let sign = 0, down = null;
+  const turnTo = async (s, aim) => {
+    // which key turns which way is found once (D held a moment); then A or D toward the aim
+    const err = wrap(Math.atan2(aim.x - s.x, aim.z - s.z) - s.yaw);
+    if (sign === 0) { const y0 = s.yaw; await page.keyboard.down('KeyD'); await page.waitForTimeout(700); await page.keyboard.up('KeyD'); const y1 = (await look(page)).yaw; const dy = wrap(y1 - y0); if (Math.abs(dy) > 0.02) sign = dy > 0 ? 1 : -1; return err; }
+    const want = Math.abs(err) < 0.2 ? null : (err > 0) === (sign > 0) ? 'KeyD' : 'KeyA';
+    if (want !== down) { if (down) await page.keyboard.up(down); if (want) await page.keyboard.down(want); down = want; }
+    return err;
+  };
+  try {
+    // open water: the spawn heads for the island; a point far to seaward is steered for throughout
+    const start = await look(page);
+    const sea = { x: start.x, z: start.z + 400 };
+    for (let n = 0; n < 3; n++) {
+      const E = { n: n + 1 };
+      // ---- Space tapped (a kick each), steering for open water, until the surge is at the second tier over deep water
+      const k0 = Date.now(); let s = await look(page), err = 9;
+      while ((Date.now() - k0) / 1000 < 45) {
+        await page.keyboard.down('Space'); await page.waitForTimeout(110); await page.keyboard.up('Space');
+        s = await look(page);
+        err = await turnTo(s, sea);
+        if (s.verb && s.verb.tier >= 2 && Math.abs(err) < 0.35 && (s.depthHere ?? 0) > 6 && s.phase === 'swim' && (Date.now() - k0) / 1000 > 3) break;
+        await page.waitForTimeout(240);
+      }
+      if (down) { await page.keyboard.up(down); down = null; }
+      E.kickedS = r2((Date.now() - k0) / 1000); E.tierAtDive = s.verb ? s.verb.tier : null; E.depthHere = s.depthHere; E.source = s.source; E.shots0 = s.verb && s.verb.shot ? s.verb.shot.n : 0;
+      const bus0 = await page.evaluate(() => window.__VERB_BUS.length);
+      // ---- C held: the dive, the coil; let go: the burst
+      E.cDownAt = r2(now());
+      await page.keyboard.down('KeyC'); await page.waitForTimeout(1800);
+      const held = await look(page);
+      E.heldDepthY = held.y; E.cueWhileHeld = held.verb ? held.verb.cue : null;
+      await page.keyboard.up('KeyC');
+      E.cUpAt = r2(now()); const upWall = held.wall + 0; const upMs = await page.evaluate(() => performance.now());
+      // ---- the leap: looked at twelve times a second until two and a half seconds after the entry
+      const track = []; let entryAt = null, backAt = null, airAt = null;
+      const a0 = Date.now();
+      while ((Date.now() - a0) / 1000 < 12) {
+        const x = await look(page), t = r2((Date.now() - a0) / 1000);
+        const shotOn = !!(x.verb && x.verb.shot && x.verb.shot.on);
+        track.push({ t, phase: x.phase, y: x.y, shot: shotOn, camY: x.cam ? x.cam.y : null, above: x.cam && x.water ? r2(x.cam.y - x.water.atCamera) : null, sameAsChase: x.cam && x.rigCam ? Math.hypot(x.cam.x - x.rigCam.x, x.cam.y - x.rigCam.y, x.cam.z - x.rigCam.z) < 0.02 : null });
+        if (x.phase === 'air' && airAt === null) airAt = t;
+        if (airAt !== null && x.phase === 'swim' && entryAt === null) entryAt = t;
+        if (entryAt !== null && backAt === null && !shotOn) backAt = t;
+        if (entryAt !== null && t - entryAt > 2.5) { E.after = { shots: x.verb && x.verb.shot ? x.verb.shot.n : null, ended: x.verb && x.verb.shot ? x.verb.shot.ended : null, stats: x.shotStats, leap: x.leap, sameAsChase: track[track.length - 1].sameAsChase }; break; }
+        await page.waitForTimeout(70);
+      }
+      const ev = (await page.evaluate((i) => window.__VERB_BUS.slice(i), bus0)).filter((e) => /^(dive:start|coil:full|burst|air:start|air:apex|entry)$/.test(e.type));
+      const of = (type) => ev.find((e) => e.type === type);
+      E.said = ev.map((e) => e.type);
+      E.diveSaidMs = of('dive:start') ? Math.round(of('dive:start').ms - (upMs - (E.cUpAt - E.cDownAt) * 1000)) : null;
+      E.burst = of('burst') ? of('burst').d : null;
+      E.letGoToSurfaceS = of('air:start') ? r2((of('air:start').ms - upMs) / 1000) : null;
+      E.vy = of('air:start') ? of('air:start').d.vy : null;
+      E.apexM = of('air:apex') ? of('air:apex').d.metres : null;
+      E.entry = of('entry') ? of('entry').d.kind : null;
+      E.cutMade = !!(E.after && E.after.shots !== null && E.after.shots > E.shots0);
+      E.viewBackS = entryAt !== null && backAt !== null ? r2(backAt - entryAt) : null;
+      E.lensInAir = (() => { const a = track.filter((p) => p.phase === 'air' && p.shot); return { looks: a.length, above: a.filter((p) => typeof p.above === 'number' && p.above > 0).length }; })();
+      E.onVideo = { from: r2(E.cUpAt - 0.6), to: r2(E.cUpAt + (entryAt ?? 4) + 2.2) };
+      void upWall;
+      leaps.push(E);
+      console.log(`  leap ${E.n}: tier ${E.tierAtDive} · ${E.apexM} m · ${E.entry} · C let go to the surface ${E.letGoToSurfaceS} s · cut ${E.cutMade} · view back ${E.viewBackS} s`);
+    }
+  } finally { if (down) await page.keyboard.up(down).catch(() => {}); await page.keyboard.up('Space').catch(() => {}); await page.keyboard.up('KeyC').catch(() => {}); }
+  let video = null;
+  if (cap) { try { await cap.stop(); video = await cap.finish(); result.capture = { ...cap.stats(), firstT: video.firstT, errors: video.errors }; } catch (e) { note('the recording', `could not be closed: ${String(e.message || e).slice(0, 200)}`); } }
+  result.samples = leaps;
+  judge('three leaps at the keyboard, each of 1.2 m or more', leaps.length === 3 && leaps.every((l) => typeof l.apexM === 'number' && l.apexM >= 1.2), brief(leaps.map((l) => ({ tier: l.tierAtDive, apexM: l.apexM, vy: l.vy, entry: l.entry, depthHere: l.depthHere })), 500));
+  judge('each was the keyboard\'s own: the dive said while C was held, a burst when it was let go, the dolphin out of the water within a second and a half, an entry judged', leaps.every((l) => l.source === 'keyboard' && l.said.includes('dive:start') && l.burst && l.burst.power > 0 && l.letGoToSurfaceS !== null && l.letGoToSurfaceS <= 1.5 && (l.entry === 'clean' || l.entry === 'flat')), brief(leaps.map((l) => ({ source: l.source, said: l.said, burst: l.burst, letGoToSurfaceS: l.letGoToSurfaceS, entry: l.entry })), 900));
+  judge('the cut to the waterline shot was made for each, and while the dolphin was in the air the lens was above the water at the camera at 85 % or more of this script\'s looks (it floats at the waterline on purpose: a swell may lap it)', leaps.every((l) => l.cutMade && l.lensInAir.looks > 0 && l.lensInAir.above / l.lensInAir.looks >= 0.85), brief(leaps.map((l) => ({ cut: l.cutMade, lensInAir: l.lensInAir, game: l.after ? l.after.stats : null })), 600));
+  judge('by the game\'s own count the dolphin was on the screen with the lens above the water for 85 % or more of each leap\'s airborne frames', leaps.every((l) => l.after && l.after.stats && l.after.stats.air > 0 && l.after.stats.on / l.after.stats.air >= 0.85), brief(leaps.map((l) => (l.after ? l.after.stats : null)), 400));
+  judge('the view recovers: the chase camera again within 1.6 s of each entry, and exactly the chase rig\'s own pose two and a half seconds after it', leaps.every((l) => l.viewBackS !== null && l.viewBackS <= 1.6 && l.after && l.after.sameAsChase === true), brief(leaps.map((l) => ({ viewBackS: l.viewBackS, ended: l.after ? l.after.ended : null, sameAsChase: l.after ? l.after.sameAsChase : null })), 400));
+  if (video && video.video) {
+    const firstS = (video.firstT || 0) / 1000;
+    const sheet = (name, from, len, n) => { const out = resolve(dir, name); const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-n', '-ss', String(Math.max(0, from - firstS).toFixed(2)), '-i', video.video, '-t', String(len), '-vf', `fps=${(n / len).toFixed(4)},scale=480:-2,tile=4x${Math.ceil(n / 4)}`, '-frames:v', '1', '-q:v', '4', out]); return r.status === 0 ? name : `failed: ${String(r.stderr).slice(0, 160)}`; };
+    const cut = (name, from, len) => { const out = resolve(dir, name); const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-n', '-ss', String(Math.max(0, from - firstS).toFixed(2)), '-i', video.video, '-t', String(len), '-c:v', 'libx264', '-crf', '30', '-preset', 'veryfast', '-an', out]); return r.status === 0 ? name : `failed: ${String(r.stderr).slice(0, 160)}`; };
+    result.clips = { sheets: leaps.map((l) => sheet(`sheet-leap-${l.n}.jpg`, l.onVideo.from, Math.max(3, l.onVideo.to - l.onVideo.from), 16)), clip: leaps[1] ? cut('clip-leap-2.mp4', leaps[1].onVideo.from - 1, Math.max(4, leaps[1].onVideo.to - leaps[1].onVideo.from) + 2) : null };
+    judge('the recording was made and a sheet of sixteen frames cut for each leap (the splash on re-entry is for a person to look at)', result.clips.sheets.every((x) => !/^failed/.test(x)), brief(result.clips, 400));
+  } else note('the recording', 'none was made on this machine');
+  judge('nothing was thrown in the page', pageErrors.length === 0, pageErrors.join(' | ').slice(0, 300) || 'none');
+}
+
 // ---------------------------------------------------------------- run
 let code = 6;
 try {
@@ -520,7 +625,7 @@ try {
     result.served = served;
     if (!served.verified) process.exit(finish({ class: 'environment', outcome: `not played: the served build is not the meant build (${servedLine(served)})` }));
   }
-  const RUN = { digest: partDigest, hold: partHold, views: partViews, outing: partOuting };
+  const RUN = { digest: partDigest, hold: partHold, views: partViews, outing: partOuting, keys: partKeys };
   const servedOnce = result.served;
   const items = part === 'bundle' ? opt('parts', '').split(';').filter(Boolean).map((x) => { const [p, name, ...fl] = x.split('@'); return { p: p.replace(/!before$/, ''), before: /!before$/.test(p), name, flags: fl.join('@') }; }) : null;
   if (items && (!items.length || items.some((it) => !RUN[it.p] || !/^[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(it.name || '')))) { console.error('verb-frame bundle: --parts=<part>[!before]@<folder name>@<flags>;…'); process.exit(2); }
