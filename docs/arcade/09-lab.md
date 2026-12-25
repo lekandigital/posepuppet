@@ -950,3 +950,234 @@ $F/tools/playtest/box.sh scenario focus-swimming --from=<a pinned tree of 19's n
 $F/tools/playtest/box.sh scenario baseline --from=00-keel --name=keel-followup-01                                # the historical baseline, if wanted
 ```
 
+
+## 10. Making a failure meaningful, and the first pinned candidate (2026-12-24 and 25)
+
+Lekan's brief of 2026-12-23 for 09 ("Playtest Lab · make a failure meaningful"): audit the acceptance set and every
+policy it requires for obsolete interface selectors, false positives and skips treated as passes; retire
+`lab-naturalist` as a production acceptance test; reach the default interface through its real frame; one deliberate
+failure for each risky gate, with recovery on real code; a split table (passed, failed, skipped, blocked, unrun, needs
+a person); keyboard, seated, standing, expired and interrupted sessions in one build; and acceptance only on a
+candidate pinned by 10. The harness was built on 2026-12-24 against 07's combined trial folder (a rehearsal: never a
+result about a candidate). 10 pinned **candidate A** (`65368d37`) on 2026-12-25 at 00:19 EST; what was played on it
+is in 10.7 on.
+
+Everything of sections 1 to 9 is HISTORICAL from here: those tables were played on owners' branches and trial trees,
+with the first version of the acceptance set, and are kept as they were. None of them is current acceptance.
+
+### 10.1 The audit: what the set of 2026-12-21 could no longer tell
+
+Read against the owners' handoffs of 2026-12-22 and 23 (`COORDINATION/REQUESTS.md`) and the code of 07's Astra host
+(`src/arcade/ui/astra-ui/host.ts`, `game.ts`). Each row is a way the old set could have called a wrong build right,
+or a right build wrong.
+
+| Step of the old set | What was wrong with it on a build of 2026-12-23 or later | What was done |
+|---|---|---|
+| `naturalist` (`lab-naturalist`) | The build has one narrator and no choice of one (06, `2de0df4`): the policy can only say SKIP, so the table could never settle, and narration went unjudged | Retired from acceptance. In its place: `lab-narration-off` and `lab-narration-missing` (10.4) |
+| `glass` (`lab-glass`) | It looks for the earlier interface's controls (`[data-id="glass"] .ba-seg button[data-v=…]`, `[data-ctl="glass"] …`, a "Settings" tile) and reads `data-ba-glass-draw` on the page, which under Astra's interface is "css" whatever is drawn (07 holds its own compositor off there). It presses by `element.click()`, which reaches an element whatever lies over it | Retired from acceptance. `lab-frame.mjs glass` chooses each style by its own radio with a real press, and compares the pictures (10.3) |
+| `glass-restore` (`lab-glass-restore`) | It saves Astra Reference and passes when the game starts in it. Astra Reference is now what a save with NO style starts in: the check could not fail | Retired from acceptance. The reload in `lab-frame.mjs glass` is on Enhanced, which is not the default; `lab-glass-restore-enhanced` stays |
+| `mute`, `pause` (`lab-mute`, `lab-pause`) | Both pass against Astra as they are (07, 2026-12-23). But both press M and Escape by dispatched events, neither touches a control, and both load the game with `soundAuto` (06's switch for automated play: a sound context opened at once, not by the player's first press) | Kept, as readings of the mixer. The controls themselves, with no sound flag in the address, are `lab-frame.mjs sound` |
+| `skim` (`lab-skim`) | It holds the limits 18 proposed on 2026-12-21 and withdrew on 2026-12-22 (never over 2.6 g, no damage, a dry near miss at a metre and a half, the strip never reading "alighting"), and reads the `skim` piece, in which she is placed in the air. 18's piece is now `water`: a real take-off, contact required | Superseded by `lab-water` (18's own script unchanged, read by the lab). `lab-skim.mjs` stays to read the flights of 2026-12-21 |
+| `swim-wall` (`deep-block-wall-fast` with the lab's `fast-impact:7`) | 19 withdrew four of its own passes on 2026-12-22: the first touch had been other stone, metres from the wall. Its route now says SKIP when the first touch is not at the wall or not fast | Kept. A SKIP is sorted as skipped, never passed (the lab's player has always classed it so); the lab's `camera-clear` reads `deep.cam.eye`, which is the eye itself on a copy of 19 from `2a715bc9` on (candidate A has `21f623fd`) |
+| every step | The set went straight to the bay (`noCamera` skips Today by design), so nothing a player does first was ever played: Today, the launch, Pause, Finish | The `frame-` steps open on Today and use its controls |
+| every step | Nothing said which world a run was played in but the address | `lib/world.mjs`: read from the page; `--world=` holds each step to it |
+| the runner (`scenario.mjs`) | A scenario's own check that "could not be judged" did not unsettle the table: with every step passing, the exit status was 0 | Such a check now leaves the table unsettled (exit 4) |
+
+Not wrong, and checked: a policy's own SKIP has always been classed `unavailable` by `play.mjs` (exit 4) and never
+counted; a step whose policy is not in the tree is "not in this tree"; a clean process exit alone has never been a
+pass since 2026-12-20.
+
+### 10.2 Old failures set against newer handoffs, before anything is assigned
+
+| Recorded as open on 2026-12-21 | What the owner has said since | Where it stands |
+|---|---|---|
+| 19: `deep-glance-fast` passed a meeting at 6.55 m/s | 19, 12-22 14:50 and 17:58: fixed in the route (`speedIn` at least 7 m/s at that contact, and at the wall); a third of plays are SKIPs by design | Closed as a finding. The lab holds no limit of its own beyond 19's |
+| 07: a Space with the focus on nothing kicks the dolphin behind an open menu | 07, 12-23: under Astra every key goes to the frame first and none pressed in a menu reaches the game | Asked of the build again in `lab-frame.mjs keys`, with real keys |
+| 18: the M.C.72's 2.65 g against a 2.6 g limit; her keel 2.16 m under; "alighting" at 275 km/h | 18, 12-22 18:24: the limit is withdrawn; the keel figure was read against a level that is gone; the strip is fixed | Closed: the lab no longer holds 18's withdrawn limits |
+| 05 and 10: the Pteranodon never offered on 06's merged tree (the S.6B offered instead) | 05, 12-22 12:22: the game's, and 05's; mended on 12-20 (`70dc76c`, `14467c7`), after the copy of 05 in that tree | To be seen on the candidate: `animal-choose` (in the bay) and `frame-roster` (Astra's roster) |
+| 02 and 10: an outing begun for a player who only flies | 02: the outing is set aside at boarding (`outing:aside`) | Reported by `frame-roster`, not judged |
+| 06 (12-23 05:22): `bird-free-butterfly` fails on 05's final tip ("in the air only 84 s of 180") | 05's answer of 12-22 to the same policy: its synthetic body's arms coming down are wings drawn in, and a monarch with its wings in near the ground settles, as built | The policy's hand, by 05's word. The acceptance set flies the Pteranodon's twin, which passes. A monarch free flight that asks what the animal is built to do is still owed by the lab |
+| 06 (12-23 03:16): five underwater checks fail when 09's tree is merged with 19's | 19: its own offline player, fixed in `ea38d9b6`; 09 has nothing to change | Closed |
+
+### 10.3 What the harness can do now
+
+`tools/playtest/README.md` ("Accepting an integration build") is the manual; each file's header says what it judges.
+
+- **`policies/lab-frame.mjs`**: the default interface from outside the page. Every press is a real pointer press at a
+  point on the screen and every key a real key to whatever has the focus; what is judged is the game's own state.
+  Thirteen parts: `today`, `keys`, `glass`, `sound`, `release`, `lock`, `roster`, `providers`, `expire`,
+  `interrupt`, `denied`, `returning`, `slow`. A build whose default interface is not Astra's frame fails every part.
+- **The start screen is not pressed.** The engine's own start overlay is stood down under the arcade's interface
+  (`display: none`): a player cannot press it, and the interface comes up by itself. The lab's first version clicked
+  it by script, as 07's own check does; it now leaves it alone, and a build that needed the scripted click would fail.
+- **The four styles' pictures.** The water under the glass differs from itself by 4.5 to 5.5 levels of 255 in half a
+  second (measured on the box), and Astra's styles differ in the depth of their refraction (3, 6.5, about 9 and
+  about 12.5, read in its package): over live water two neighbouring styles could not be told apart. A fixed test
+  picture is put under the glass through 07's own `remount`, each style is drawn over it by Astra's real renderer, and
+  every two styles must differ by more than three times what either differs from itself. The live bay is put back.
+- **Sound through the controls that exist.** Astra's play display shows its Sound control only while the sound is
+  off, and for a moment after a change: with the sound on there is nothing there to press. So: M mutes; the control
+  then shown is pressed (the sound comes back); pressed again while it still shows (it mutes: click-to-mute); and
+  Settings · Sound's own switch is pressed both ways. The address carries no sound flag.
+- **Pointer lock.** A headless browser grants none: asked of a blank page with a real press it answers
+  "WrongDocumentError: The root document of this element is not valid for pointer lock" (the Mac's Chrome and the
+  box's alike). So `release` judges what does not need it (after a press on the open water the first Escape
+  releases and does not pause; the second pauses), and `lock` runs in a browser with a window (`--headed`; on the
+  box under `xvfb-run`), where the press must lock the pointer to the game's canvas.
+- **Which world.** `lib/world.mjs` reads the engine's own layout object in the page (2048 m: the original island;
+  8192 m: the Moanara Isles) and counts the Moanara files the page was given. `--world=` on a scenario holds every
+  step that can read it to that world.
+- **A production-shaped build.** `production.mjs` copies the fingerprinted game, builds it once in the copy (the
+  game's config writes its assets beside its source whatever output folder is named, so neither a candidate nor a
+  fingerprinted copy is ever built in), serves `dist/` as plain files, and plays parts of `lab-frame` on it. A
+  missing file is a 404 there; on a dev server it is the page itself with status 200 (10's finding), which is also
+  why `lab-frame` now looks at what came back for each model and sound and not only its status.
+- **A missing provider.** `tests/make-missing-provider.sh` makes a disposable copy of a tree with one owner's module
+  file left out (the arcade layer finds modules by file name: no file, no provider); `scenarios/providers-missing.mjs`
+  must then fail.
+- **Measuring.** `policies/lab-perf.mjs` and `scenarios/measure-frame.mjs`: cold and warm start, frame pacing with
+  the interface up at the screen's own density, through menu changes and remounts and with no interface, input
+  latency, heap. A measurement only on the Mac, alone.
+- **The split table.** `split.mjs` sorts every step of the tables it is given, and every item of the brief
+  (`scenarios/_ids.mjs`), and lists what needs a person. `inventory.mjs` says what evidence is still there.
+
+### 10.4 Narration: what the lab checks, and what it does not
+
+The lab checks three things, on the route a player gets:
+
+1. **Narration saved Off stays off** (`lab-narration-off`): through a whole outing by body the engine's own state says
+   off at every look and begins no line.
+2. **A missing recording is silence, and nobody else reads** (`lab-narration-missing`): with every address under
+   `/audio/arcade/voice/` refused to the page and narration saved On, the engine must count cues as unread for want
+   of their recording (which shows a line was wanted), begin no line, and be given no other file that could be a
+   voice.
+3. **No other narrator is asked for**: every narration file the page requests is listed in each record.
+
+**It does not assert which recordings the narrator's lines are** (the identity of the six loaded buffers), nor that a
+line is read aloud when narration is on. The brief asked for both ("assert real loaded David buffers"), and this is
+the lab session's own decision, not an oversight: by 06's record the six recordings were made with a voice model
+fitted to a reference recording, and their redistribution rights are unconfirmed; nothing in the record shows that
+the person whose voice the reference is agreed to it. The lab therefore does not make a build's health depend on that
+voice being the one heard. 10 took the same position for candidate A ("did not test, compare or vouch for them").
+Lekan can overrule this. 06's own harnesses exist for exactly those checks (`make/harness/narration-startup.mjs`,
+`narration-returning.mjs`, `sound-narration.mjs`); the lab did not run them.
+
+### 10.5 Real tapes on the final 01, 03 and 05 detectors (G046)
+
+Trial worktree `trial-profiles-20261224` (the lab at `97c9dd86` merged, on no branch, with 19 `21f623fd` carrying 01,
+03 `ec0ec280` and 05 `eaa3b786`; detached `2979b34e`). The private tapes were read where they are; only counts were
+printed (`evidence/tapes/` in the run folder). Detectors in that tree: kick v2, stroke v2, 01's legs, 05's flap.
+
+| Tape (a real person) | Detector, as the game configures it | Observed | Target | The regression line (2026-12-09) | What it means for a player |
+|---|---|---|---|---|---|
+| leaning forward and back | kicks (dolphin) | 0 | 0 | 0 | nothing |
+| leaning left and right | kicks (dolphin) | 0 | 0 | 0 | nothing |
+| leaning forward and back | strokes (rowing) | **1** | 0 | 1: no worse | a rower who rocks at the catch without pulling can be given one stroke: a short push of the boat, once |
+| leaning left and right | strokes (rowing) | 0 | 0 | 0 | nothing |
+| six pulls with rests, standing | kicks (dolphin) | **3** | 0 | 3: no worse | only if a player makes rowing pulls while they are the dolphin: three kicks nobody meant |
+| about 24 quick strokes, from the knees up | kicks (dolphin) | **18** | 0 | 18: no worse | the same case, worse at speed: a kick for three strokes in four |
+| six pulls with rests | kicks while rowing (torso only) | **2** | 0 | 2: no worse | the boat does nothing with a kick, but the session's kick total counts them whoever the player is (03's own note in `craft/row/boats.ts`): two kicks on a rower's record that were never made |
+| about 24 quick strokes | kicks while rowing (torso only) | **4** | 0 | 4: no worse | the same |
+| six pulls with rests | strokes (rowing) | 6 | 6 | at target | every pull counted once |
+| about 24 quick strokes | strokes (rowing) | 24 | 24 ± 1 | at target | every stroke counted |
+| arms beaten as wings | kicks (dolphin) | **1** | 0 | 1: no worse | a player who flaps while they are the dolphin gets one kick |
+| arms beaten as wings | strokes (rowing) | 0 | 0 | at target | nothing |
+| the two leaning and the two rowing tapes | wing beats | 0 each | 0 | at target | no accidental flapping from leaning or rowing |
+| all five | hops (01's legs) | 0 each | 0 | at target | no accidental hop |
+| a person standing still | kicks, strokes | 0, 0 | 0 | at target | nothing |
+
+17 lines at target, 6 known misses, **no regression**: the six misses are the six of 2026-12-09, each exactly at its
+recorded figure, on detectors that have since changed owners' hands. They are detector misses with a named
+consequence, not failures of the build; whether each matters is a person's to weigh (the two "kicks as the dolphin
+while making rowing pulls" cases need a player doing the wrong activity's movement).
+
+New and reported, with no target: on the one real tape of arms beaten as wings, 05's flap detector (as the animals
+configure it before a wing calibration) counts **1** beat. Counted from the tape's own landmarks by the lab (both
+wrists rising above the shoulders and coming down again), the tape holds 2 such beats in 25.6 s. Two beats is too
+little to judge a detector by: a tape with a real run of wing beats is needed (Lekan's own recordings, through
+`intake.mjs`), and 05's request of 2026-12-09 for a tape regression of the flap detector is still open for that reason.
+
+The recordings stay private: `intake.mjs` writes landmark tapes only, outside every worktree, and nothing of a tape is
+printed but counts.
+
+### 10.6 Rehearsals of the new checks (07's combined trial folder; NOT a candidate, and not acceptance)
+
+Played on the box against `07-glass-trial-20261223` (a plain folder of every lane's tip of 2026-12-23 with 07's
+working files; game `16fbcb38fa7bdd72`, each served build verified byte for byte), to find the lab's own mistakes
+before a candidate was spent on them. The original island only: that folder has no other world.
+
+| Run (`09-lab/.local/box/<run>/`) | Harness | What it showed |
+|---|---|---|
+| `frame-dev-01` | `bb6c21f1` | the lab's own: the Paused page's Resume is not found by its accessible name (found by what it shows since) |
+| `frame-dev-02` | `6f22dbd6` | `today` 11 of 11, `keys` 10 of 10, `roster` 6 of 6. Four things of the lab's own: the start screen was clicked by script (a player cannot see it); the sound part looked for a control that is not shown while the sound is on; two neighbouring styles could not be told apart over moving water; `providers` was asked of an address with `noAudio`, where the sound seam is closed and Astra rightly says so |
+| `frame-dev-03` | `ca176b4c` | the table below |
+
+`frame-dev-03`, fifteen steps:
+
+| Step | Result | What it said |
+|---|---|---|
+| `today` | pass, 11 of 11 | Today up by itself with nothing pressed, the bay held (clock 0.2 s); "Swim" launches; one Space one kick; Pause holds; Resume; Finish asked once; Done to Today |
+| `keys` | pass, 10 of 10 | Space, D, C and W held two seconds on Today, Paused, Settings, and with the Music slider in focus: no kick, no bank, the clock still |
+| `glass` | pass, 17 of 17 | four styles by their own radios; over the fixed picture every pair differs (0.83 to 4.96 of 255 a colour; each style against itself 0 to 0.11); Enhanced restored after a reload |
+| `sound` | pass, 15 of 15 | M: master 0.48 → 0.003; the control then shown ("Sound off") pressed: back to 0.468; pressed again while it read "Sound on": muted; Pause: world bus 1 → 0.009 in 0.5 s with the master at 0.48; Settings · Sound's switch both ways; narration saved Off: no line |
+| `release` | pass, 7 of 7 | after a press on the open water the first Escape releases ("released") and does not pause; the second pauses |
+| `lock` | pass, 9 of 9 | in a browser with a window (under `xvfb-run`): the press locks the pointer to the game's canvas, `flight.locked` true; Escape gives it back without pausing. Reported: at the float with the engine stopped the aim did not move under the locked pointer |
+| `roster` | pass, 6 of 6 | Pteranodon and Butterfly offered by name; launched as `pteranodon`; its model given; no passage clock. Reported: the director starts an outing and sets it aside (`outing:start`, `outing:aside`) |
+| `providers` | pass, 4 of 4 | Astra's list of what is missing is empty with the sound on |
+| `expire` | **FAIL** | a Dip, swum by a keyboard player who only kicks: the countdown reached zero at 240 s and 151 s later the outing was still under way, phase "easy", nothing said |
+| `interrupt` | could not be judged (the lab's limit) | a headless browser does not take the focus from a page when another tab is brought forward (played in a browser with a window since). Closed mid-outing and opened again: Today, no outing under way, the save readable, a new outing takes a key |
+| `denied` | FAIL: **the lab's own mistake** | it asked for the body's source to be "none"; the body layer says source "camera", phase "denied", which is the game knowing it was refused (corrected). Reported: after the refusal no sentence about the camera is on the page, and Astra's way of playing reads "Full body" |
+| `returning` | pass, 8 of 8 | an older save's glass style, levels and narration Off shown; nothing rewritten by opening the game or its settings; a finished outing only added to it |
+| `slow` | pass, 6 of 6 | processor four times slower: 17.9 → 5.8 frames a second on the shared box; five keys, five kicks; Pause and Resume as they should. Reported: the session's play clock ran 5.1 s in 9.6 s |
+| `control-port`, `control-legacy` | controls, behaved | asked for by address, neither interface is the default: both fail the gate, as they must |
+
+Two of these are about the game and are told to owners only as rehearsal findings, to be seen again on the candidate
+(10.7): the countdown standing at zero, and what a player is told after the camera is refused.
+
+### 10.7 Candidate A: first contact (2026-12-25, a partial table under a "pre" name)
+
+10 First Light pinned **candidate A** on 2026-12-25 at 00:19 EST: commit `65368d370d25709222c031a4e16ba7ca15dfceaa`
+(on no branch; `refs/first-light/candidate/A-20261224`), folder `10-candidate-A-20261224`, every owner's committed
+tip of 2026-12-24 14:14 EST unchanged with the Moanara branch merged: 19 `21f623fd` (carrying 01 `cd3e34e7`), 02
+`64e189a6`, 03 `ec0ec280`, 18-flight-polish `27abede6` (carrying 04 `45b93625`), `asset/m33-porco-rosso`
+`34833f8a`, 05 `eaa3b786`, 06 `6462e0b2`, 08 `a5b6b7fa`, 09 `85e4d576`, 07 `24986a9d`, archipelago `aa4cfad7`.
+The lab reads that folder and never writes into it. Its game layer fingerprints as `b00f9f7588956bd3`, the figure in
+10's own manifest; the copy on the box (1,573 files) verifies byte for byte, and every step below was refused unless
+the server's bytes matched it. The harness in A is the lab's at `85e4d576`; the lab's later commits are played OVER A
+from frozen copies of the lab's own worktree (`--from=<the candidate folder>`), as 10 asked.
+
+Where things could be played: the box only, by its Wi-Fi address (`TW_BOX=box-wifi`; the wired one is down). The Mac
+had 5 GiB free, under the 8 GiB game-run limit: nothing was run there, and the limit was not touched.
+
+`accept-A-20261224-moanara-pre-01` (harness `13e53c0c`; seven steps, the ones that had never been run; the Moanara
+Isles, read in the page as an 8192 m domain with its coast file given). It is a partial table and is kept as it was
+played; the full tables are 10.9.
+
+| Step | Result | What it said |
+|---|---|---|
+| `frame-providers` | pass, 7 of 7 | Astra's list of what the build lacks is empty; all eighteen state blocks of a complete build are there (01 verb · 02 current, outing · 03 row · 04 fly · 05 bird · 06 audio · 07 ui · 08 bay · 18 flight · 19 deep, ruins); the sound engine running; twenty module files given to the page |
+| `frame-interrupt` | could not be judged: **the lab's own limit** | a browser with a window keeps a driven page in front just as a headless one does. Corrected (10.8). Closed mid-outing and opened again: Today, no outing under way, the save readable, a new outing takes a key |
+| `frame-denied` | pass, 7 of 7 | at the plain address the game opens on Today by itself; "Full body" asked for; the browser asked for the camera once and refused; the body layer says "camera, denied"; the game still played by the keyboard. **Reported:** after the refusal no sentence about the camera is anywhere on the screen, and Astra's way of playing reads "Full body" |
+| `production` | FAIL: **the lab's own mistake** | the copy built is the fingerprinted source (1,573 files); it builds; `dist` is 402 files, 178 MB, fingerprint `58932cd639503ed6`; on it `providers` 7 of 7, `today` 13 of 13, `returning` 10 of 10, in the Moanara world. The one file "missing" was the lab's own question to the page about its world (corrected, 10.8). Nothing the page itself asked for was missing |
+| `narration-missing` | pass | a whole Swim by body (487 s, home reached); six recordings refused to the page; narration on by the engine's own word at all 1,154 looks; **5 cues counted as unread, no line begun, no other voice given** |
+| `water-graze` | **FAIL** | 18's nine assertions all held (six contacts at about 197 km/h, no arrival counted, flying at the end); the red M.33's file given. But the page threw "TypeError: t.closest is not a function" dozens of times during the flight: 07's key handler (`astra-ui/host.ts`, `onPageKey`) asks `.closest` of a key event whose target is not an element. 18's script and the lab's keyboard players send their keys to the window. A person's key always comes from an element, so no player can cause it; the key reaches the game all the same, beside the interface instead of through it |
+| `control-water` | control did not behave: **the lab's own mistake** | with the layer off: no contact, and 18's piece fails, as it must. The lab then judged the same page errors in a control (corrected, 10.8) |
+
+### 10.8 The lab's own mistakes of this sitting
+
+Each was met in a rehearsal or in the first contact with A, corrected before the tables of 10.9, and none was sent
+to an owner as theirs.
+
+1. The Paused page's Resume was looked for by its accessible name; it is found by what it shows.
+2. The engine's start screen was clicked by script. A player cannot see it under this interface. It is left alone.
+3. The sound part looked for a Sound control on the play display with the sound on. Astra shows none then.
+4. Two neighbouring glass styles were compared over moving water. They are compared over a fixed picture.
+5. `providers` was asked of an address with `noAudio`. Astra rightly said the sound was not there.
+6. `denied` asked for the body's source to be "none". "camera, denied" is the game knowing it was refused.
+7. `interrupt` expected a driven browser to take the focus from a page when another tab comes forward. Neither a
+   headless one nor one with a window does. The page is now told what a browser tells it (blur on the window and
+   the frame, the document hidden), and the record says that a script said it.
+8. `production` counted the lab's own question about the world (a single module a built game does not serve) as a
+   file missing from the build. A built game is now asked the app's own word (`app.world`) as well.
+9. `lab-water` judged what the page threw in its control, which is only about the gate failing with the layer off.
+10. `scenarios/_ids.mjs` named an offline check that did not exist (`lab-frame-fixture`). Removed.
