@@ -1,5 +1,176 @@
 # 03 Oars: rowing made whole
 
+> **Newest first.** "Stage B" below is the work of 2026-12-25. Everything after it is the record of
+> 2026-12-06 to 12-09 as it was written; it is still true of the branch except where Stage B says
+> otherwise (the regatta inside an outing, when rowing asks for its water points, the cards' names).
+
+## Stage B, 2026-12-25: both boats in the game that has a director, a calendar's weather and a second world
+
+Lekan's brief of 2026-12-24 ("Oars · make both boats work at sea": K034, and K030, K031, K033 to be
+kept intact), run as one prompt of his pack of that day. Claude Fable 5.2, no helpers, 10:14 EST
+onward. Branch `game/03-oars` from `ec0ec280` (the tip First Light's candidate A holds) to the tip
+named in `COORDINATION/STATUS/03-oars.md`. Nothing pushed, merged, tagged or deployed. Everything
+played was played on the box's AMD card through 09's frozen runner
+(`~/.local/state/posepuppet/lab-harness/91d578b9`), one play slot at a time, each served build
+checked byte for byte against its source before it was played. **No person has rowed anything.**
+
+**In one paragraph.** Until today the rowing events had only ever been played through rowing's own
+stand-in runner (the day gate), which stands down when 02's director is in the build. In the game
+that First Light is assembling they exist only inside a director's outing, and there **no regatta
+could be finished**: the director ends an event when the time it gave is up and gave the scull's
+500 m 110 s and the rowboat's 250 m 90 s; and it gives an event up when the boat is 75 m from the
+course it laid, in water that ends 336 m out, where a 500 m straight does not fit. Played by body
+on candidate A: ended 215 m short, no mark. Now a regatta inside an outing is rowed down the
+director's own straight line, 250 m for both boats, in a time a rower who is rowing can make, and
+the scull's is offered on calm days; played by body in a trial of candidate A it is rowed to its
+line and marked. The scull's 500 m is NOT in the game that has a director: where it should live is
+a question for Lekan. Separately, rowing's two water-query points are now asked for when rowing
+installs: in a build with 02's director of today they were refused, silently.
+
+### The builds played
+
+| Name here | Folder (on no branch) | Is |
+|---|---|---|
+| **A** | `03-oars-trial-A-20261225` | candidate A `65368d37` with only this branch's new playtest files. The "before" |
+| **FX** | `03-oars-trial-A-fix-20261225` | candidate A with this branch's files laid over (game copy `4f91a7f38ad3a2c4` on the box). The "after", by the project's trial procedure |
+| **B** | `03-oars-trial-A0207-20261225` | candidate A with 02's final tip `ad7a6fc1`, 07's committed follow-up `59b3ad1b`, 04's side of the water-query budget `6e2b38a9`, and this branch, each laid over as files (each lane changes only its own files against what A holds of it; `FLAGS.md` regenerated). What rowing meets in the build candidate B will be made from. Never to be taken from |
+
+Both worlds, under their two names: **the Moanara Isles** (the default) and **`world=legacy`** (the
+original island). Days are 02's calendar, made into a sea by 08: **2026-12-25** is today's, swell
+0.49, Tidewater's own "Breezy"; **2026-12-19** is swell 0.23, 08's "Calm"; **2026-12-18** is a long
+swell, 0.88. Of the 365 days of 2026 the calendar makes 129 calm, 188 breezy and 48 long-swell.
+
+### What was found, in the order it was found
+
+**1. The cards carried no sea condition, and 08 really does change the sea.** (Source, then the
+page.) `row-sea.mjs cards` on A, Moanara, 2026-12-19: 08 had set "Calm" and said `world:weather
+{ swell: 0.23 }`; all six rowing cards read `conditions: null`; the scull's regatta was composed as
+a 110 s peak. `…-cards-moanara-calm-01`.
+
+**2. Inside an outing no regatta could be finished.** (Source; Node against 02's own composer; then
+by body in the page.) 02's `director/Outing.ts` ends an event when `r.t >= seg.seconds`, and
+`compose.ts` gives a peak `clamp(S.peak, seconds[0], seconds[1])`: 110 s for the scull's card
+(`[110, 330]`) and 90 s for the rowboat's (`[90, 300]`) in every swim and voyage (36 composed). By
+body on 2026-12-09 the scull's 500 m took 117.6 to 147 s and the rowboat's 250 m 107.8 to 111 s.
+**Played, A, the original island, 2026-12-25, by body through 02's own `cur-outing` policy with a
+watch on the card (`row-director.mjs`; `open&length=swim&events=regatta`):** the director laid a
+wandering 500 m course of its own from a gate at (41, 65) toward its anchor `wall`; the card raced
+500 m straight on from that gate; the player, following the director's light as a player would,
+was 57 m off her own lane; **the director ended the race at 110 s with 215 m to row: no mark, "The
+race was left unfinished"**, and wrote the event down as done. `…-A-director-regatta-legacy-breezy-01`.
+
+**3. A 500 m straight does not fit in the director's water at all.** (Source.) It gives an event up
+when the player is more than 75 m from the course it laid for eight seconds, or, with no course,
+140 m from the gate. Its anchors end at `offing`, z = 336; the float is at z = -2. The scull's bay
+course runs to z = 560.
+
+**4. In candidate A's interface a rower is shown as the dolphin, and no event shows its number.**
+(The page: the recordings.) Through the whole race the frame says "Dolphin", counts strokes as
+"kicks" and offers Kick and Dive; nothing says the clock, the place or the distance to the line.
+The first is 07's and is mended in its follow-up `59b3ad1b` (the frame follows the body in the
+bay). The second is not: 07's interface draws no `hud.number`, and during an event the director
+puts the card's line in that slot and clears the cue. It is so for every lane's events, not only
+rowing's. Asked of 07 and 10, and of Lekan (it is his approved design).
+
+**5. In a build with 02's director of today, rowing had no water points.** (Source and the two
+probes; Node.) Rowing asked for its two on a boat's first frame, after every module had installed.
+With 02's `b1597358` the director takes what is left when it installs: the skim's 8, the current's
+4, and rowing was refused on its first frame without a word (all five of 02's trials of A this
+morning were in that state; nothing there was measuring a boat).
+
+**6. A captured run on the box showed the default interface over a black window.** Astra's frame
+draws the bay from the canvas it was mounted on, which the box never presents; the harness's mirror
+paints under the interface, where the frame does not look. `row-picture.mjs` hands the mirror's
+canvas to 07's frame through its own `remount`; every recording and still after 11:00 has the bay
+in it.
+
+### What was changed (all in rowing's own files)
+
+| Commit | What |
+|---|---|
+| `e282de6b` | `craft/row/water.js` `reserve()`, `craft/row/module.ts`: rowing's two water-query points (`arcade:row`) are asked for **when rowing installs (order 30)**, once; a boat built with no module still asks lazily. Nothing else of the two points changes |
+| `d1a82f77` | `events/row/course.ts`: `DIRECTOR_LINE` (02's anchors `mid`, `colonnade`, `bowl`, `mouth`, `offing`: 258 m, no anchor more than 2.8 m off the straight line between its ends, open water in both worlds) and `laneAlong()`. `events/row/events.ts`: a regatta's `course()` asks for that line by name (`via`), so the director's gate stands on it and the course it hands back IS the race; begun by the director the race is laid along that course, **250 m for both boats**; the rowboat's card says **140 s** (was 90); the scull's regatta says **`conditions: 'calm'`**, every other rowing card `'any'`; a 250 m time is kept as `regatta@250`, apart from the scull's 500 m best, and her crews are set against the par for the length rowed; both regattas are named "The regatta" (the length is said where the race is shown). `test/arcade/row/director.ts`, new |
+| `e7156f1e`, `d7c044cf`, `d90b0116` | tools only: `row-sea.mjs` (`budget`, `cards`, `look`, `course`), `row-director.mjs`, `row-picture.mjs`, the outing with the whole fleet at the float |
+
+**Not changed:** the boats, the stroke, the blades, the float, the camera, the pars, the crossing
+and the power ten, the 500 m bay course and the stand-in runner (a build without a director plays
+exactly as on 2026-12-09), the ocean, anything outside rowing's own directories.
+
+### What a regatta inside an outing is now
+
+The director's gate stands at its anchor `mid`, (2, 78), 80 m off the west end of the float, facing
+out through the mouth of the bay. A boat rowed through it starts the clock (a flying start); four
+lanes run 250 m to (12, 328); three ghost crews; place and time. The scull's par for 250 m is
+71.5 s (half her 500 m par), the rowboat's 110 s. The director gives the scull 110 s and the
+rowboat 140 s: a rower a quarter slower than par still crosses the line (89 s and 137 s). The
+scull's is offered only on a day 08 has made calm; the rowboat's in any sea.
+
+### What was played, in the order played
+
+Every row: the build, the world, the day, what kind of evidence it is. "By body" is a synthetic
+body through the real tracker chain with no key pressed (09's harness, 02's `cur-outing` as the
+player); "keyboard, staged" is a boat put on a course through the page's own handles and rowed with
+W: it shows how she looks and what the sea does to her, never that a body can row her. Results are
+in `03-oars/.local/box/<run>/` on the Mac (reports, sheets, `result.json`); the recordings stay on
+the box under `~/tidewater-store/work/09-lab-r2/runs/<run>/`.
+
+| Run | Build, world, day | Kind | Result |
+|---|---|---|---|
+| `row03-A-budget-moanara-01`, `…-legacy-01` | A, both worlds, 12-25 | the page's own state, read | 62 of 64 before anything is boarded and with each of the seven craft in hand; by holder below |
+| `row03-A-cards-moanara-calm-01` | A, Moanara, 12-19 | read | 08 set "Calm" and said so; every rowing card `conditions: null`; the scull's regatta composed, 110 s |
+| `row03-A-director-regatta-legacy-breezy-01` | A, original, 12-25 | **by body**, recorded (the bay black in this one) | **FAIL, as found: the director ended the scull's regatta at 110 s with 215 m to row; no mark.** 48 strokes, 3.25 m/s; water over a deck end 7.1 % of looks (most 0.22 m); camera never under |
+| `row03-A-course-scull-director-moanara-calm-01` | A, Moanara, 12-19 | keyboard, staged; 34 stills looked at | sea 0.5 to 1.6 m low to high in a 50 m stretch; deck end wet 5.1 % of frames (most 0.12 m); camera never under (least 0.95 m above its sea); the scull in sight in 34 of 34 |
+| `row03-A-course-scull-director-moanara-breezy-02` | A, Moanara, 12-25 | keyboard, staged; 34 stills looked at | sea 0.9 to 2.4 m; deck end wet 9.5 % (most 0.17 m; 14 % in the worst 50 m); camera never under; in sight in 34 of 34, her stern deck cut by a crest in 2 |
+| `row03-FX-director-regatta-legacy-calm-01` | FX, original, 12-19 | **by body**, recorded, sheet looked at | **PASS: third of four in 72.9 s over 250 m, one mark, in the 110 s given.** Gate (2, 78); 31 strokes, 3.43 m/s; 3.2 m off her lane at most; deck end wet 7.8 % of looks (most 0.19 m); camera never under |
+| `row03-FX-director-regatta-boat-moanara-breezy-01` | FX, Moanara, 12-25 | **by body**, recorded, sheet looked at | **PASS: third of four in 113.6 s over 250 m, one mark, in the 140 s given.** 49 strokes, 2.20 m/s; sea -1.20 to 1.38 m amidships; camera never under |
+| `row03-B-budget-moanara-01` | B, Moanara, 12-25 | read | **63 of 64** in every state: `arcade:row` 2 at points 52 and 53, `current` 9 at 54 to 62, no `flight-skim`; `state().current.sea.slots` 9; no refusal on the console |
+
+### The water query (settled with 04; `COORDINATION/DECISIONS.md`, 2026-12-25 10:58)
+
+The engine answers 64 points a frame and throws when asked for more. Measured by holder in the page
+(`row-sea.mjs budget`: the engine's own `query.slots`, and for each holder how many of its points
+were asked at a NEW place in each of 180 frames), before anything is boarded and with each of the
+seven craft in hand in turn (boarded through the fleet's own `board(id)`; a rowing boat then rowed
+six seconds by the keyboard):
+
+| | Candidate A (both worlds) | FX (A with this branch) | B (with 02's tip and 04's side) |
+|---|---|---|---|
+| The engine's own (the camera, `boatHull` 32, `whale`, `player`, `wildlife` 8, `bobber`) | 44 | 44 | 44 |
+| `dolphin` | 1 | 1 | 1 |
+| `arcade` (the fleet: one a craft) | 7 | 7 | 7 |
+| `arcade:row` | 2, asked last (a boat's first frame) | 2, asked at install, before the skim | 2, at points 52 and 53 |
+| `flight-skim` | 8 | 6 (its own rule: twelve less four) | none (it borrows the current's last eight while an aircraft is low) |
+| `current` | refused (asked for 9) | refused (asked for 9; candidate A's director) | 9 |
+| In all | 62 | 60 | 63 |
+| Holders asking at a new place per frame, at rest | 5 (43 points) | | 6 (52 points) |
+| … with a rowing boat in hand | 7 (46 points) | | 8 (47 points) |
+| … with an aircraft or an animal in hand at its berth | 5 (43 points) | | 6 (44 points) |
+
+Rowing's two are one pair for both boats, shared in time (`craft/row/water.js`): with nobody aboard
+the scull's two END points at her berth have them every answer; with a boat in hand they alternate
+with her two blades (ages of 0 and 1 answers, measured). **What changed today is only WHEN they are
+asked for** (`e282de6b`): at rowing's own place in the order of installation, so that they no
+longer depend on who comes later. The count never moved while any craft was boarded or rowed.
+
+### The calm condition, honestly
+
+The scull's regatta carries `conditions: 'calm'` because the brief asks for the rough-water problem
+of 2026-12-09 to be answered by lanes or weather, and because 08's long-swell days (48 a year)
+raise the sea well above the default. But what was measured today does not show a dry shell on a
+calm day:
+
+| Sea (08's own, by date) | How | Water over a deck end, share of frames | Most | The sea under her, low to high |
+|---|---|---|---|---|
+| Calm, 12-19, Moanara, the director's line | keyboard, one row | 5.1 % | 0.12 m | up to 1.6 m in a 50 m stretch |
+| Breezy, 12-25, Moanara, the director's line | keyboard, one row | 9.5 % | 0.17 m | up to 2.4 m |
+| Calm, 12-19, original island, the director's line | by body, the race | 7.8 % | 0.19 m | 1.47 m over the race |
+| Breezy, 12-25, original island, the director's own course in A | by body, 110 s | 7.1 % | 0.22 m | 1.82 m |
+
+One row is one minute of one sea, and these four differ by less than two rows of the same sea
+might. (Three rows in each sea were queued when this was written: see the end of this section.)
+
+## The record of 2026-12-06 to 12-09, as written
+
 Prompt 03 of the Tidewater game package (v2; continued under v3's note of 2026-12-09). Claude
 Fable 5.2, no helpers. Worked 2026-12-06 07:39 to 13:55 EST, 2026-12-08 09:00 to 09:20 and 18:00 to
 20:55, and 2026-12-09 from 03:55. Branch `game/03-oars`, from `game-keel-v1`. I pushed nothing.
