@@ -125,6 +125,7 @@ the box under `~/tidewater-store/work/09-lab-r2/runs/<run>/`.
 | `row03-FX-director-regatta-boat-moanara-breezy-01` | FX, Moanara, 12-25 | **by body**, recorded, sheet looked at | **PASS: third of four in 113.6 s over 250 m, one mark, in the 140 s given.** 49 strokes, 2.20 m/s; sea -1.20 to 1.38 m amidships; camera never under |
 | `row03-B-director-regatta-moanara-calm-01` | B, Moanara, 12-19 | **by body**, recorded, four frames looked at | **PASS: third of four in 72.7 s over 250 m, one mark, in the 110 s given**, with 02's timeout rule, 07's follow-up and 04's side in the build. 2.3 m from the line of the director's leg at most; deck end wet 6.5 % of looks (most 0.28 m); camera never under; the water query 63 of 64 through the race, the current holding its nine. The frame says "Single scull", counts strokes and offers Row; the director's line is shown before the gate ("The regatta. Through the gate to take it; go by to leave it.") and after the race ("Bring her home to the float, and raise both arms to step off."); nothing of the race is shown while it runs. Off the boat 124.8 s after the race; the outing ended by itself at 379 s of a planned 410 |
 | `row03-B-director-crossing-moanara-breezy-01` | B, Moanara, 12-25 | **by body**, recorded, sheet looked at | **PASS: the scull's crossing rowed to its end inside an outing: 7.81 m a stroke, two marks, 53.9 s of the 60 s given.** The director's gate at (19, 67), its course 192 m toward `mouth`; 23 strokes at 3.37 m/s; 4.8 m from the line of the director's leg at most; deck end wet 9.0 % of looks (most 0.19 m); camera never under (least 0.92 m above); the water query 63 of 64. The frame says "Single scull" and shows the gate's line, "the far mark · 40 m" and a stroke count while it runs. Off the boat 104.5 s after it ended; the director's own record: ended by "arrived" at 415.5 s of a planned 510, the way home trimmed 100.2 s, the countdown never rose |
+| `row03-B-director-powerten-legacy-breezy-01` | B, the original island, 12-25 | **by body**, recorded, sheet looked at | **PASS: the scull's power ten rowed to its end inside an outing, twice in one outing** (the director composed it before the peak and as the peak, 40 s given each time): **3.90 m/s at the tenth stroke, "10 of ten were full length", one mark, in 25.2 s; then 3.72 m/s, one mark, in 24.2 s.** The gate at (24, 68), a course of 110 m toward `bowl`; 3.8 m from the line of the director's leg at most; deck end wet 8.1 % of looks (most 0.26 m); camera never under (least 0.91 m above); the water query 63 of 64. The frame says "Single scull", shows the gate's line and a stroke count. Off the boat 41.3 s after the second; the director's record: ended by "arrived" at 502.8 s of a planned 590, the way home trimmed 94 s, the countdown never rose |
 | `row03-FX-course3-scull-director-moanara-calm-01`, `…-breezy-01` | FX, Moanara, 12-19 and 12-25 | keyboard, staged, three rows each (101 and 102 stills) | the director's line: Calm 5.8, 3.7 and 2.2 % of frames with water over a deck end (3.8 % over the three; most 0.18 m); Breezy 8.4, 11.1 and 8.2 % (9.2 %; most 0.19 m). Camera never under in either |
 | `row03-FX-look-moanara-breezy-01` | FX, Moanara, 12-25 | keyboard, staged; 19 stills and a 51 s film (on the box); 15 stills looked at | the loaded hull in a trough (sea -1.03 m), on a crest (+1.18 m) and beam-on to the sea; the catch (both blades buried, 180 N each); the extraction; W with A (port blade 2 cm, starboard 1 m: 7 N against 42 N: she turns to port) and W with D (the reverse: 64 N against 10 N); holding water (both blades square, 0.37 m/s). `dry: true` in all 19. Beam-on to the sea for 8 s: water over a deck end in 33 % of frames (most 0.29 m), as in December (29 %). **Four of the stills are useless and are my staging's, not the game's:** the free camera I placed "above" and "abeam" was under the water or in the dark in `02`, `10`, `12` and `14` |
 | `row03-FX-cards-moanara-breezy-01`, `…-calm-01`, `…-breezy-rowboat-01` | FX, Moanara | read | **how the director sees the cards now:** today (Breezy, `world:weather` swell 0.49) with only the scull's regatta allowed: nothing composed, "no event could be offered: an easy swim"; the calm day (0.23): the regatta, 110 s; today with only the rowboat's allowed: the rowboat's regatta, 140 s, the outing 460 s |
@@ -264,9 +265,13 @@ and a port-only pull and hold water, as stills from the player's camera with the
 and forces beside each, and as a film of each boat at the speed it happens (looked at as a sheet
 of 16 frames cut from each on the box): on one side only the outside blade pulls (the scull 42 N
 against 7, the rowboat 59 N against 5) and she turns toward the light blade; holding water takes
-the scull from 9.6 to 0.9 km/h and the rowboat from 5.7 to 1.9 km/h in about two seconds. *Not seen today:* the tiers and the power ten by body in the game that has a director (the
-power ten inside an outing was queued behind the box's play slots). The December proof (the closed loop and twelve policies at `ec0ec280`) stands for the
-grammar itself; the checks that hold it (275 of rowing's) pass at the tip.
+the scull from 9.6 to 0.9 km/h and the rowboat from 5.7 to 1.9 km/h in about two seconds. **The power ten by body in the game that has a director (B, the original island, today's sea):
+earned and rowed twice in one outing, 3.90 and 3.72 m/s at the tenth stroke, "10 of ten were full
+length", a mark each** (`row03-B-director-powerten-legacy-breezy-01`). *Not seen today:* the
+tiers of the run in free rowing by body in today's builds (the free outing with the whole fleet
+is queued), and whole or half strokes (the December policies `row-outing-whole`, `-lazy` were
+not played again). The December proof (the closed loop and twelve policies at `ec0ec280`) stands
+for the grammar itself; the checks that hold it (275 of rowing's) pass at the tip.
 
 **K033 (keep): the crossing, the power ten and the regatta available on both boats with meaningful
 scoring.** *It was not intact in candidate A, and that is the finding of the day:* the regatta
@@ -276,9 +281,11 @@ are given 60 to 70 s and 50 to 70 s, and their own courses scale with the time g
 (`course(seconds)`). **The scull's crossing was played by body under the director, in the build
 with the final 02, 07 and 04 (B), the Moanara Isles, today's sea: rowed to its end in 53.9 s of the
 60 s given, 7.81 m a stroke, two marks** (`row03-B-director-crossing-moanara-breezy-01`).
-The power ten, and the rowboat's crossing and power ten, inside an outing by body: queued on
-the box at 15:41 EST (`.local/logs/queue-5.log`); this paragraph says what they showed once they
-are read. *Meaningful to the
+**The scull's power ten the same way, on the original island: twice in one outing, a mark each
+(3.90 and 3.72 m/s at the tenth stroke, 25.2 and 24.2 s of the 40 s given)**
+(`row03-B-director-powerten-legacy-breezy-01`). The rowboat's regatta by body is above (FX);
+the rowboat's crossing and power ten inside an outing, and her regatta with 02's timeout rule in,
+were queued on the box when this was written (16:45 EST; `.local/logs/queue-5.log`). *Meaningful to the
 player:* the mark and the place are published and kept as before; in the default interface they
 are not shown while the event runs (07's, asked).
 
