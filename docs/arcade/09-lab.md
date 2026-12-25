@@ -1181,3 +1181,118 @@ to an owner as theirs.
    file missing from the build. A built game is now asked the app's own word (`app.world`) as well.
 9. `lab-water` judged what the page threw in its control, which is only about the gate failing with the layer off.
 10. `scenarios/_ids.mjs` named an offline check that did not exist (`lab-frame-fixture`). Removed.
+
+### 10.9 Candidate A, both worlds: the two acceptance tables (2026-12-25)
+
+`accept-A-20261224-moanara-01` (the default world) and `accept-A-20261224-legacy-01` (`world=legacy`, the original
+island). Game `b00f9f7588956bd3` (`65368d37`, detached, nothing uncommitted: 10's manifest); served
+`2dedd0fb37155c08`, verified byte for byte before the first step and by every step; harness `game/09-lab` `91d578b9`
+as a frozen copy laid over A. The box (AMD), one job at a time, 34 steps a table. Synthetic players and real presses:
+nothing here is a person's.
+
+**True route.** The thirteen `frame-` steps and `production` open the game as a player gets it: the default
+interface by itself, Today, the launch by Today's own button, real presses and real keys to whatever has the focus
+(`/?today=1`, with `noCamera`, `noAudio` or `noSave` where the part says so; `frame-denied` is the plain address).
+The steps played by an automated body go straight to the bay: the game shows Today only to a player it may offer the
+camera to. 18's water flights are 18's flight harness (`?bench&flyHarness`), not a player's opening.
+
+| | Moanara (8192 m) | The original island (2048 m) |
+|---|---|---|
+| passed | 27 | 26 |
+| failed | 4: `frame-expire`, `water-graze`, `water-steps`, `animal-route` | 4: the same four |
+| skipped | 0 | 1: `swim-wall` (19's policy: the first stone met was on the run-in; "play it again") |
+| controls that behaved | 3: `control-interface`, `control-water`, `control-swim` | 3 |
+| of those, NOT what they say (10.10) | `pause` (a false pass) | `pause` (a false pass); the three water rows (the wrong world) |
+
+What failed, and whose it is:
+
+- **`frame-expire`, both worlds: the build's.** A Dip launched by Today's own button, a keyboard player who kicks
+  and follows nothing. The countdown the player is shown reached zero 240 s after the launch; 151 s later the outing
+  was still under way (phase "easy") with nothing said. A carries 02 at `64e189a6`; 02 has since changed the rule on
+  its branch (`4a39ea0f`: an outing ends when its time has run) and asked Lekan, whose design said an outing left
+  alone waits. The lab's check implied a rule in its name and should not have: from `3ca5c63a` it judges only that a
+  countdown does not stand at zero while the outing goes on, which either rule can satisfy.
+- **`water-graze`, `water-steps` (Moanara): 07's key handler, not the flight.** Every one of 18's assertions held:
+  9 of 9 with six contacts at about 197 km/h; 8 of 8 with seven, ended at steps:11 as meant; the aircraft file
+  drawn was the one named. The one failing check is the lab's "the page threw nothing during the flight":
+  `TypeError: t.closest is not a function`, 48 to 52 times, from `astra-ui/host.ts` line 654 (`onPageKey`) asked
+  about a key event whose target is the window. Only a scripted key does that. 18's script counts every page error
+  as its own failure, so the same would fail 18's own run.
+- **`animal-route` (05's `bird-route-body`), both worlds: not assigned.** Moanara: off the lighthouse's rail (it
+  dropped 0.95 m; the policy allows 0.6), a heliconia in 16.8 s, off again, home to the ground 18.05 m from the rail.
+  The original island: 553 s in the air, 74 gusts, the flowers never reached in 260 s. 05's handoff of 2026-12-22
+  gives this route "on 05 alone" only and says of its keyboard twin that in a breezy bay a miss "is the pilot, not a
+  fault". 06 reported the same kind of miss for `bird-free-butterfly` on 2026-12-23. It stays in the set as
+  `animal-route-body` and is 05's to read; the set's `animal-route` is now 05's own check for a build with the bay
+  in it (`bird-bay.mjs route --choose --mood=haze`: the monarch taken through the game, a pilot that knows the wind).
+
+What held, in both worlds: the game opens on Astra's frame by itself, and an outing is launched, paused, resumed and
+finished by the frame's own controls (13 of 13); no key reaches the game behind Today, Paused or Settings (12 of 12);
+the four glass styles are each chosen by their own radio, drawn by Astra's own renderer, differ over a fixed picture
+(0.56 to 13.6 of 255 between pairs) and Enhanced survives a reload (19 of 19); M, the play display's Sound control
+and Settings · Sound's switch move the real master, Pause holds the world bus and is not a mute, narration saved Off
+stays off (15 of 15); the pointer is locked to the canvas by a press in a browser with a window, and the first Escape
+gives it back without pausing (11 of 11; 9 of 9 headless); the roster offers both animals and launches the
+Pteranodon as nothing else (8 of 8); a session survives losing the focus (said by script) and a close mid-outing
+(10 of 10); a refused camera leaves the game playable by keys (7 of 7); a returning save is not rewritten and an
+outing only adds to it (10 of 10); at about 7 frames a second one key is still one kick (8 of 8); every provider is
+there (7 of 7); alive by a standing body, a seated body and the keyboard; the saved style restored; the mixer; a
+whole Swim with narration off and with its recordings refused (silence, nobody else reads); a whole flight with a
+soft arrival; the tour of the ruins; stone at 8.99 m/s in Moanara; the Pteranodon offered at its place, taken by
+both arms, and flown freely for 176 s of 180 with nothing asked.
+
+**P08, the production-shaped build.** A's fingerprinted source is copied (1,573 files, each the same), built once by
+its own config (538 modules; `dist` 402 files, 178 MB, fingerprint `58932cd639503ed6`) and served as plain files, a
+404 for anything not there. On it `providers` 7 of 7, `today` 13 of 13 and `returning` 10 of 10, in each world;
+nothing the page asked for was missing. Twenty module files are given to the page on the dev server, the twenty of
+10's manifest. With `audio/module.ts` left out of a disposable copy (`providers-missing-A-nosound-01`, the dev
+server): Astra says "06 sound: not in this build", there is no `audio` block and no engine, and the providers part
+FAILS as it must. That control on a BUILT copy was not in this table (10.10, item 16).
+
+Reported and not judged: at about 7 frames a second (a browser's throttle) the session's play clock ran 5.8 s in
+9.2 s (Moanara) and 6.4 s in 9.1 s (the original island); on the box at two device pixels, a trial of `lab-perf`
+with other runs going, the play display ran at 14.5 frames a second and the bay alone (`uiOff`) at 50.7 (NOT a
+measurement); `lab-pipeline` on the box against its own fixture: 42 of 42.
+
+### 10.10 What the tables showed about the lab itself
+
+Seven more mistakes of the lab's own, each found by reading the tables of 10.9 against their own records and stills.
+None was sent to an owner as theirs. The rows they spoil are withdrawn by name in the split table and were played
+again under new names (10.12).
+
+11. **A FALSE PASS: `pause` said "the menu held the bay" while the dolphin swam on behind it.** The step's own record:
+    14.80 m (Moanara) and 14.98 m (the original island) travelled behind the open menu. The policy reported the
+    distance and excused it ("a glide from before is not a key"); `lab-frame today`'s "Pause holds the bay" asked
+    the clocks only. Lekan's rule is that the outing's place is kept beneath a menu, and 10 measured the same fault
+    by other means (its blocker 2). Both now judge the distance (half a metre allowed, the lab's own figure). A is
+    expected to fail both.
+12. The original-island table's three water rows were flown in the default world: the table's world was not handed to
+    18's script, and the rows could not say which world they were in, so the table's own check did not catch it.
+    `lab-water` now hands it on, reads the world in the page through 18's own `--eval`, and judges it.
+13. Every still of the `frame-` parts but the glass one shows the interface over black. The box presents no WebGPU
+    canvas, and only the glass part put up the frame mirror. Nobody could judge a look from them. A part `look`
+    takes pictures for a person with the mirror up.
+14. `frame-denied` reported that the page shows nothing outside Astra's frame after the camera is refused. The still
+    shows the body layer's chip "BODY · CAMERA DENIED". The reading asked `offsetParent`, which is null for anything
+    laid out fixed.
+15. `handover`'s step `outing-with-a-row` named events that compose no boat on its day (`crossing` became the
+    scull's event on 2026-12-09). 02 found it and said what does compose one.
+16. The missing-provider control was played on the dev server only. P08 asks for the failure on a built copy.
+17. No step took a flying animal the way a player does and then flew it: the roster part stopped at the launch, and
+    the free flight was put aboard by a call. `frame-aloft` does: Astra's roster, Today's button, a real Space held
+    and let go, ninety seconds by keys.
+
+### 10.11 For other owners, from candidate A
+
+Each is in `COORDINATION/REQUESTS.md` under 2026-12-25 with its evidence; none is a change the lab made.
+
+| For | What | Evidence |
+|---|---|---|
+| 10, kernel, 01 | behind an open menu the dolphin travels on: 14.8 and 15.0 m in the hold, a keyboard player, both worlds | `…-01/pause/report.md`; 10's own probe |
+| 02, 07 | the countdown stands at zero for 151 s with the outing under way (A); fixed on 02's branch, the rule is Lekan's | `…-01/frame-expire/result.json` |
+| 07 | `onPageKey` throws at a key whose target is not an element; one guard | `…-moanara-01/water-graze/flight/result.json` |
+| 07, 01 | after the camera is refused Astra says nothing and shows "Full body"; the only sign is the body layer's chip | `…/frame-denied/stills/02-camera-refused.jpg` |
+| 10, kernel | at about 7 frames a second the play clock runs at 0.63 to 0.70 of the wall clock | `…/frame-slow/result.json` |
+| 05 | the monarch's route by body fails in both worlds of A; is it the pilot of 12-20 or the flight? | `…-01/animal-route/` |
+| 19 | the wall run skipped on the original island (first stone on the run-in at 3.07 m/s) | `…-legacy-01/swim-wall/` |
+| 05 | on the real fly tape the flap detector counts 1 beat where the lab's landmark count is 2 (10.5) | `evidence/tapes/` in the run folder |
