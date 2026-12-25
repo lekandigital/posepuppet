@@ -28,6 +28,7 @@ import { CAST } from './mooring';
 import { SEATS } from './seats';
 import { INSTRUMENTS, handDeg, readings } from './instruments';
 import { ENGINES } from './figures';
+import { liveryFor, LIVERIES } from './livery';
 
 export { VIEWS, ALIGHT_AT, BAY_MOUTH };
 
@@ -133,9 +134,14 @@ export class Seaplane {
 	async load( base ) {
 
 		const m = this.model;
-		const porcoRosso = this.id === 'm33' && this.world.app?.qs?.get( 'm33Livery' ) === 'porco-rosso';
-		const file = porcoRosso ? 'm33-porco-rosso.glb' : this.spec.file;
-		await m.load( base + file, { repair: true, hideMeshes: /propblur|propdisc/i, double: !! this.spec.inside } );
+		// her paint (livery.ts): the M.33 is the red Porco Rosso one unless the address asks for the blue by name
+		// (?m33Livery=blue); the racers have one finish each. What was loaded is kept, and told in telemetry()
+		const set = LIVERIES[ this.id ];
+		const paint = liveryFor( this.id, set ? this.world.app?.qs?.get( set.flag ) : null, this.spec.file );
+		if ( paint.unknown ) console.warn( `[arcade seaplane] ?${ set.flag }=${ this.world.app.qs.get( set.flag ) } is not a finish of the ${ this.name }: ${ Object.keys( set.files ).join( ', ' ) } (${ paint.livery } loaded)` );
+		this.livery = paint.livery;
+		this.modelFile = paint.file;
+		await m.load( base + paint.file, { repair: true, hideMeshes: /propblur|propdisc/i, double: !! this.spec.inside } );
 		// Old panes needed a cockpit-view workaround. The authored pane has its
 		// own optical material and stays visible from either side.
 		this.panes = m.authored ? [] : Object.keys( m.nodes ).filter( ( n ) => /vitre/i.test( n ) ).map( ( n ) => m.nodes[ n ] );
@@ -494,7 +500,8 @@ export class Seaplane {
 
 	// for the play-test harness, the session and the sound (06 reads power, rpm and mode from here)
 	// (dryHull: true once the sea is kept out of her hull, false while it is not yet, null for an aircraft with no hull in the water)
-	telemetry() { return { ...this.core.telemetry(), dryHull: this.spec.dry ? !! this.dry : null }; }
+	// (model, livery: the file she was loaded from and her paint, as load() chose them; hands: how many cockpit needles are bound)
+	telemetry() { return { ...this.core.telemetry(), dryHull: this.spec.dry ? !! this.dry : null, model: this.modelFile ?? null, livery: this.livery ?? null, hands: this.hands ? this.hands.length : 0 }; }
 
 	wakeScale() { return this.core.wakeScale(); }
 

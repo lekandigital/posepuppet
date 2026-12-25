@@ -1080,7 +1080,7 @@ try {
   result.build = await page.evaluate(async () => { try { const r = await fetch('/wt-build.json', { cache: 'no-store' }); const t = await r.text(); return r.ok && t.trim().startsWith('{') ? JSON.parse(t) : { none: true }; } catch (e) { return { error: String(e) }; } });
   // (a worktree served as it stands has no build file: it is named by the commit this script itself was run from)
   if (result.build.none) { try { result.build = { servedFromWorktree: true, head: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), branch: execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8' }).trim(), uncommitted: execFileSync('git', ['status', '--short'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).length }; } catch { /* not a repository */ } }
-  // (which aircraft files the page really asked for: the red M.33 is m33-porco-rosso.glb, the blue one m33.glb)
+  // (which aircraft files the page really asked for: the red M.33 is m33-porco-rosso.glb, the default since 2026-12-25; the blue one, m33.glb, by ?m33Livery=blue)
   result.models = models.filter((m) => m.includes(`/${plane}`));
   note(`page up: ${JSON.stringify(result.build)} · ${result.env.webgpu ? result.env.webgpu.vendor + '/' + result.env.webgpu.architecture : 'no webgpu'} · ${viewport.width}x${viewport.height}`);
   // (the sea, by the engine's own preset buttons: Calm, Breezy (its default), Choppy, Storm)

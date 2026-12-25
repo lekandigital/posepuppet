@@ -1,5 +1,7 @@
 # Macchi M.33 Porco Rosso colorway
 
+> **Since 2026-12-25 the red M.33 is the default** (Lekan's decision; `COORDINATION/DECISIONS.md`, "Lekan's answers", item 2; built by 04 in `src/arcade/craft/seaplane/livery.ts`). The usual URL now loads `m33-porco-rosso.glb`; `?m33Livery=blue` loads the light-blue M.33, and `?m33Livery=porco-rosso` still loads the red one. The paragraph below describes the selection as this asset was delivered on 2026-12-09.
+
 Tidewater selects the red M.33 when its URL includes `?m33Livery=porco-rosso`. The usual URL selects the light-blue Baltimore M.33. Both use the same flight model, cockpit instruments, rig and propeller animation. The M.C.72 and S.6B retain their existing models and paint.
 
 The red finish uses the airframe's original Emmanuel Baranger texture for panel, seam and wear detail. The glaze, satin wing fabric, warm spinner, varnished timber planing surfaces and vertical Italian tricolor follow the film's palette. The airframe keeps its M.33 shape and distinct cockpit. [Studio Ghibli reference stills](https://www.ghibli.jp/works/porco/)

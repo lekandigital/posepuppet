@@ -379,7 +379,8 @@ if (video && existsSync(frames)) {
 }
 // which aircraft file the page really asked for, and whether a finish that was asked for is the one that was loaded
 {
-  const want = /[?&]m33Livery=porco-rosso(&|$)/.test(result.url || '') && plane === 'm33' ? 'm33-porco-rosso.glb' : `${plane}.glb`;
+  // (since 2026-12-25 the M.33 is the red one unless the address asks for the blue by name: craft/seaplane/livery.ts)
+  const want = plane === 'm33' ? (/[?&]m33Livery=blue(&|$)/i.test(result.url || '') ? 'm33.glb' : 'm33-porco-rosso.glb') : `${plane}.glb`;
   result.models = [...new Set(models)].filter((m) => m.startsWith(plane));
   result.livery = { wanted: want, loaded: result.models.includes(want) };
   if (!result.livery.loaded && result.models.length) { result.ok = false; result.liveryError = `asked for ${want}; the page loaded ${result.models.join(', ')}`; }
