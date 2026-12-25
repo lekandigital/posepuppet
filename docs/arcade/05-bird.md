@@ -1682,9 +1682,10 @@ with its dot; Astra's pill carries the line ("Slack air here: climb to the rail"
 picture, "Sheltered side is behind you" / "Rail is behind you"; for a second coming round the keeper's house a
 wall fills the picture, and for two frames in the crown of a tree the picture is leaves and dark (faults 5 and 6
 of the list below, still there). Astra's bar says "Dolphin" with "Kick" and "Dive" in this film because the
-flight was begun by `?animal=`. From the traces of five flights on the final code (`tools/camera_measures.py`):
-the monarch is in its picture in every frame; in the second and a half before a settling the flower is in the
-picture for 100, 100, 100 and 46 % of the time and the rail for 76, 14, 8, 8 and 3 %. **The rail is seldom in the
+flight was begun by `?animal=`. From the traces of four flights on the final code, five times out to a flower and
+home (`tools/camera_measures.py`): the monarch is in its picture in every frame; in the second and a half before a
+settling the flower is in the picture for 100, 100, 100, 100 and 46 % of the time and the rail for 76, 14, 8, 8
+and 3 %. **The rail is seldom in the
 picture as it comes up to it from below; not mended.** The box drew these at 15 to 25 frames a second, two frames
 to a wingbeat, so how much of the wingbeat is in the camera cannot be read from them: that rests on the five
 flights of 12-22 replayed offline ("F033" above).
@@ -1722,8 +1723,12 @@ events (the page policies `bird-event-warm-air` and `bird-event-flowers` of 12-2
 **F036.** A synthetic standing body flew the Pteranodon on the final code (above: PASS, landed on its feet). The
 monarch's body route of 12-20 FAILS on the calendar's breezy afternoon in the bay, on this code as on unchanged
 A (flowers never reached; told "Headwind, stronger than you: get behind the lighthouse" and "… fly low"): that
-pilot reads no wind, and no body pilot yet flies by the line and the mark. The seated runs are in
-`STATUS/05-bird.md`. Offline nothing of the body's path changed except that a settling can be taken back by
+pilot reads no wind, and no body pilot yet flies by the line and the mark. Seated (`t25g-pteranodon-seated`,
+`t25g-body-seated-legacy`): the Pteranodon PASSES (vaulted by a beat of the arms, flew the whole flight, was told
+"Too fast to land on its feet: lean back, or beat your arms to go round again" and then "Flaring: it will land on
+its feet", and landed on the ground on its feet); the monarch's seated route FAILS as the standing one does (the
+flowers never reached in 260 s of beating into the wind). **So by a synthetic body the monarch does not get to the
+flowers on a breezy afternoon in the bay. Whether a person's arms do is not known.** Offline nothing of the body's path changed except that a settling can be taken back by
 lifting the arms, and that a course asked for the player is not counted as the player's beats.
 
 **What must not have changed (F026, F028, F030, F034), on T.** The roster and a launch from Today with nothing
