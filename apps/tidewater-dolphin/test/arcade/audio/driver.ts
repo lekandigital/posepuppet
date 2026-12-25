@@ -126,6 +126,15 @@ ok('an event nobody told sound about is counted, so it is noticed instead of pas
   const made = [...r2.emit('ui:glass', { style: 'reference' }), ...r2.emit('outing:homeward', { dropped: 1, remainingSec: 80 })];
   ok('the interface\'s `ui:glass` and the current\'s `outing:homeward` are known to the sound and start nothing', made.length === 0 && !r2.audio.unknown.has('ui:glass') && !r2.audio.unknown.has('outing:homeward') && !!SILENT['ui:glass'] && !!SILENT['outing:homeward'], { made, unknown: [...r2.audio.unknown.keys()] });
 }
+// (2026-12-25, afternoon: every event each owner's tip declares or publishes by name was laid against the two lists
+// again. Four are in neither and are not in candidate A: 01's `ending:view`, `ending:ready` and `trial:cancel`, and
+// 05's `bird:course`. Each is silent on purpose, so the next combined build does not count it as unknown.)
+{
+  const r3 = await makeRig();
+  const names = ['ending:view', 'ending:ready', 'trial:cancel', 'bird:course'];
+  const made = [...r3.emit('ending:view', { place: 'place:stack', face: [0, 0, 1], eye: 'above', lifted: true, holdS: 2.4 }), ...r3.emit('ending:ready', {}), ...r3.emit('trial:cancel', { step: 2 }), ...r3.emit('bird:course', { species: 'pteranodon', craft: 'pteranodon', kind: 'climb', on: true })];
+  ok('the verb\'s `ending:view`, `ending:ready` and `trial:cancel` and the animals\' `bird:course` are known to the sound and start nothing', made.length === 0 && names.every((n) => !r3.audio.unknown.has(n) && !!SILENT[n]), { made, unknown: [...r3.audio.unknown.keys()] });
+}
 
 // ------------------------------------------------------------------ one event, one voice
 const r2 = await makeRig();
