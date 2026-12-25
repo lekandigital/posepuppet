@@ -79,6 +79,13 @@ const RACER = function (s, t, mem, G) {
     if (!legs.length) { mem.said.none = `this world has no '${G.route}' (its site found no bed)`; return { tag: 'nothing to race to', done: true }; }
   }
 
+  // (2026-12-25) In a captured run on a machine that presents no canvas (the box), Astra's frame is given the harness's
+  // frame mirror as its scene, once: without it the film is the interface over a black bay (every captured play of
+  // this day's queue 3 was). As 08's swimmer, 04's mirrorToAstra and 02's cur-frame do. Nothing of the game changes.
+  if (typeof window !== 'undefined' && !mem.sceneAsked && window.__FLY_MIRROR && !window.__FLY_MIRROR.toAstra && window.__GLASS && window.__GLASS.astra && typeof window.__GLASS.astra.remount === 'function') {
+    const m = document.querySelector('#fly-mirror');
+    if (m) { mem.sceneAsked = true; window.__FLY_MIRROR.toAstra = true; try { Promise.resolve(window.__GLASS.astra.remount(m)).catch(() => {}); } catch (e) { /* the film is then the interface over black, as before */ } }
+  }
   // ---- what this look shows
   const dl = Math.min(0.25, Math.max(0, t - mem.lastT)); mem.lastT = t;
   if (now && mem.lastNow) { const ms = now - mem.lastNow; mem.looks++; mem.lookMsSum += ms; if (ms > mem.frameMsMax) mem.frameMsMax = ms; }

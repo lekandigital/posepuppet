@@ -58,6 +58,13 @@ const DIVER = function (s, t, mem, P, G) {
   const D = A.deep || { off: true, on: false, depth: -s.y, bed: (s.depthHere ?? 0) + s.y, bodyBed: 99, stone: 99, touches: 0, pushes: 0 };
   const Rn = A.ruins, V = A.verb;
   const keys = P.input === 'keys';
+  // (2026-12-25) In a captured run on a machine that presents no canvas (the box), Astra's frame is given the harness's
+  // frame mirror as its scene, once: without it the film is the interface over a black bay (every captured play of
+  // this day's queue 3 was). As 08's swimmer, 04's mirrorToAstra and 02's cur-frame do. Nothing of the game changes.
+  if (typeof window !== 'undefined' && !mem.sceneAsked && window.__FLY_MIRROR && !window.__FLY_MIRROR.toAstra && window.__GLASS && window.__GLASS.astra && typeof window.__GLASS.astra.remount === 'function') {
+    const m = document.querySelector('#fly-mirror');
+    if (m) { mem.sceneAsked = true; window.__FLY_MIRROR.toAstra = true; try { Promise.resolve(window.__GLASS.astra.remount(m)).catch(() => {}); } catch (e) { /* the film is then the interface over black, as before */ } }
+  }
   if (mem.i === undefined) {
     Object.assign(mem, { i: 0, legAt: t, legs: [], maxDepth: 0, minBed: 99, minBodyBed: 99, minStone: 99, minCut: 99, minEye: 99, minNear: 99, eyeSaid: false, minBoom: 1, touches0: D.touches || 0, pushes0: D.pushes || 0, blocked: [], through: false, holdAt: null, said: {}, seq: 0, trail: [], stuckS: 0, deepS: 0, layerOn: [], startT: null, floorHit: null, speedAtBed: [], g: null, pinch0: null });
   }
