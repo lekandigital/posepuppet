@@ -27,6 +27,9 @@
 //         astra     F029 through 07's own controls (needs a build with 07's lines for an animal: see the handoff):
 //                   Astra's "Lift off", "Climb", "Skim" and "Level out" pressed in its frame, the animal's height after
 //                   each; a pause; and what the hint pill and the home mark show in a breeze
+//         swim      F027 with nothing injected: the game opens as the dolphin, which is swum BY KEYS to each animal's
+//                   place on the water off the float's west end (--animal=pteranodon,butterfly) and takes it with Enter:
+//                   what is offered on the way, what wins, where the swimmer is and how far from every other craft
 //         edge      07's request of 2026-12-25 07:32 (needs 07's follow-up, 59b3ad1b): each animal flown out toward the
 //                   terrain's limit under Astra (staged: set down 260 m inside it, heading out): whether Astra's "Edge of
 //                   the bay" is said, and what its "Turn back" does to an animal (it holds the animal's own turn key)
@@ -45,7 +48,7 @@ const args = process.argv.slice(2), opt = (n, d = null) => { const a = args.find
 const pos = args.filter((a) => !a.startsWith('--'));
 const plan = pos[0] ?? 'course', out = pos[1] ?? `.local/bird-stage-${plan}`, base = pos[2] ?? process.env.TIDEWATER_URL ?? 'http://127.0.0.1:5405';
 const extra = opt('flags', ''), film = args.includes('--film'), mood = opt('mood', '');
-const PLANS = ['course', 'wall', 'settle', 'landing', 'posture', 'guide', 'menu', 'astra', 'edge', 'events'];
+const PLANS = ['course', 'wall', 'settle', 'landing', 'posture', 'guide', 'menu', 'astra', 'edge', 'events', 'swim'];
 if (!PLANS.includes(plan)) { console.error(`no such plan: ${plan} (${PLANS.join(', ')})`); process.exit(2); }
 if (existsSync(`${out}/result.json`)) { console.error(`${out} already holds a result: not written over`); process.exit(2); }
 mkdirSync(out, { recursive: true });
@@ -138,6 +141,46 @@ const seaStart = (page, agl, speed) => page.evaluate(([agl, speed]) => {
 }, [agl, speed]);
 
 try {
+  // ============================================================================================ swim (F027)
+  if (plan === 'swim') {
+    for (const id of opt('animal', 'pteranodon,butterfly').split(',')) {
+      const page = await boot('', { debug: true });
+      const dol = () => page.evaluate((id) => { const d = window.__TIDEWATER_DOLPHIN.state(), A = window.__ARCADE, q = A.state(['near', 'prompt', 'mode', 'birds', 'berths']); const me = (q.birds || []).find((b) => b.id === id); return { x: d.x, y: d.y, z: d.z, yaw: d.yaw, speed: d.speed, near: q.near || null, prompt: q.prompt || null, mode: q.mode, spot: me ? me.choose : null, steer: typeof A.steerSign === 'number' ? A.steerSign : 1, berths: q.berths || {} }; }, id);
+      let d = await dol(); const tC = Date.now(), now = () => (Date.now() - tC) / 1000, offers = []; let offered = null, kickT = 0;
+      ok(`[${id}] the game opens as the dolphin; the ${id} is still to be chosen, and nothing is injected (keys only)`, d.mode !== 'arcade' && !!d.spot, { mode: d.mode, place: d.spot, metresOff: d.spot ? Math.round(Math.hypot(d.spot.x - d.x, d.spot.z - d.z)) : null });
+      while (d.spot && now() < 150) {
+        d = await dol();
+        const nearId = d.near && typeof d.near === 'object' ? d.near.id : d.near;
+        if (nearId && offers.at(-1) !== nearId) offers.push(nearId);
+        if (nearId === id && d.prompt && /Enter/.test(d.prompt.text || '')) {
+          const others = Object.keys(d.berths).filter((k) => k !== id && Number.isFinite(d.berths[k].x)).map((k) => ({ id: k, m: r1(Math.hypot(d.berths[k].x - d.x, d.berths[k].z - d.z)) })).sort((a, b) => a.m - b.m);
+          offered = { seconds: r1(now()), text: d.prompt.text, at: { x: r1(d.x), z: r1(d.z) }, spot: { x: r1(d.spot.x), z: r1(d.spot.z) }, fromItsSpotM: r1(Math.hypot(d.spot.x - d.x, d.spot.z - d.z)), reachM: 5.5, nearestOthers: others.slice(0, 3) };
+          break;
+        }
+        const dist = Math.hypot(d.spot.x - d.x, d.spot.z - d.z), e = wrap(Math.atan2(d.spot.x - d.x, d.spot.z - d.z) - d.yaw), turn = e * d.steer, want = new Set();
+        if (turn > 0.12) want.add('KeyD'); else if (turn < -0.12) want.add('KeyA');
+        if (-d.y > 1.2) want.add('KeyS');
+        if (dist > 9 || d.speed < 0.6) want.add('Space');
+        for (const k of [...held]) if (!want.has(k)) await up(page, k);
+        for (const k of want) await down(page, k);
+        if (d.speed < 0.3 && dist > 4 && now() > 4 && now() - kickT > 0.65) { kickT = now(); await tap(page, 'ShiftLeft', 60); }
+        await page.waitForTimeout(100);
+      }
+      await upAll(page);
+      ok(`[${id}] swum by keys to its place on the water, the game offers the ${id} there and nothing else wins`, !!offered, offered ?? { offers, seconds: r1(now()) });
+      await shot(page, `${id}-offered`);
+      await tap(page, 'Enter');
+      let s = await read(page);
+      for (let i = 0; i < 40 && s.mode !== 'arcade'; i++) { await page.waitForTimeout(100); s = await read(page); }
+      await page.waitForTimeout(800); s = await read(page);
+      await shot(page, `${id}-taken`);
+      ok(`[${id}] Enter: the player is the ${id}, at rest where it lives`, s.mode === 'arcade' && s.bird && s.bird.species === id && ['stand', 'perched'].includes(s.bird.mode), { craft: s.craft && s.craft.id, mode: s.bird && s.bird.mode, on: s.bird && s.bird.on });
+      notes[`swim:${id}`] = { offersSeen: offers, won: offered, became: s.craft && s.craft.id };
+      events.length = 0;
+      await page.close();
+    }
+  }
+
   // ============================================================================================ course (F029)
   if (plan === 'course') {
     const who = (opt('animal', 'pteranodon,butterfly')).split(',');
