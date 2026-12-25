@@ -25,6 +25,9 @@
 //   outing   A whole Dip in the default interface, swum along the light by the keyboard to its end,
 //            RECORDED at the run's own speed: the first thirty seconds, the last thirty, and the
 //            ending beat (the eye's rise, the hold, the results). The ending's own figures.
+//   bundle   Several of the parts above in ONE browser and so one play slot, one after the other,
+//            each with its own flags and its own record in a folder of its own under <new folder>:
+//            --parts='<part>[!before]@<folder name>@<flags>;<part>@<folder name>@<flags>;…'
 //
 // The result is `<folder>/result.json` (never written over). Exit: 0 pass · 1 fail · 4 inconclusive
 // · 5 not the meant build · 6 the script broke. Every "player" here is this script: nothing in it
@@ -38,26 +41,35 @@ import { mirrorWanted, installMirror, mirrorFresh } from '../lib/mirror.mjs';
 import { verifyServed, servedLine } from '../lib/served.mjs';
 import { startCapture } from '../lib/capture.mjs';
 
-const PARTS = ['digest', 'hold', 'views', 'outing'];
+const PARTS = ['digest', 'hold', 'views', 'outing', 'bundle'];
 const pos = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const opt = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
 const has = (k) => process.argv.includes(`--${k}`);
-const [part, dir, url] = pos;
+let [part, dir, url] = pos;
 if (!PARTS.includes(part) || !dir || !url) { console.error(`usage: verb-frame.mjs <${PARTS.join('|')}> <new folder> <url> [--flags=<query>] [--before]`); process.exit(2); }
 if (existsSync(resolve(dir, 'result.json')) || (existsSync(dir) && readdirSync(dir).length)) { console.error(`verb-frame: ${dir} is not empty. A record is never written over: name a new folder.`); process.exit(2); }
-mkdirSync(resolve(dir, 'stills'), { recursive: true });
-const FLAGS = opt('flags', '');
-const BEFORE = has('before');
+mkdirSync(part === 'bundle' ? resolve(dir) : resolve(dir, 'stills'), { recursive: true });
+let FLAGS = opt('flags', '');
+let BEFORE = has('before');
 const where = process.env.PLAYTEST_WHERE || (process.platform === 'darwin' ? 'mac' : hostname());
 const MIRROR = mirrorWanted();
 const MIN = { digest: 1, hold: 8, views: 4, outing: 5 };
 
 // ---------------------------------------------------------------- the record
-const checks = [], pageErrors = [], consoleLines = [];
+let checks = [], pageErrors = [], consoleLines = [];
 const judge = (name, ok, text) => { checks.push({ name, judged: true, ok: !!ok, text: String(text ?? '') }); console.log(`  ${ok ? 'yes ' : 'NO  '} ${name}: ${text ?? ''}`); return !!ok; };
 const note = (name, text) => { checks.push({ name, judged: false, ok: null, text: String(text ?? '') }); console.log(`  note ${name}: ${text ?? ''}`); };
-const result = { script: 'verb-frame', part, url, flags: FLAGS || null, before: BEFORE, at: new Date().toISOString(), where, evidence: 'synthetic: this script, by real presses and real keys in a headless browser; no person', served: null, checks, stills: [], samples: null };
+const fresh = () => ({ script: 'verb-frame', part, url, flags: FLAGS || null, before: BEFORE, at: new Date().toISOString(), where, evidence: 'synthetic: this script, by real presses and real keys in a headless browser; no person', served: null, checks, stills: [], samples: null });
+let result = fresh();
 let stillN = 0, mirrored = false;
+/** a part of a bundle: its own flags, its own folder, its own record */
+function begin(p, d, flags, before) {
+  part = p; dir = d; FLAGS = flags; BEFORE = before;
+  if (existsSync(resolve(dir, 'result.json')) || (existsSync(dir) && readdirSync(dir).length)) throw new Error(`${dir} is not empty: a record is never written over`);
+  mkdirSync(resolve(dir, 'stills'), { recursive: true });
+  checks = []; pageErrors = []; consoleLines = []; stillN = 0; mirrored = false;
+  result = fresh();
+}
 function finish(extra = {}) {
   Object.assign(result, extra);
   result.pageErrors = pageErrors.slice(0, 12); result.console = consoleLines.slice(0, 40);
@@ -508,15 +520,40 @@ try {
     result.served = served;
     if (!served.verified) process.exit(finish({ class: 'environment', outcome: `not played: the served build is not the meant build (${servedLine(served)})` }));
   }
-  const { browser, context } = await launch({ viewport: { width: 1440, height: 900 }, headless: true, label: `verb-frame ${part}` });
+  const RUN = { digest: partDigest, hold: partHold, views: partViews, outing: partOuting };
+  const servedOnce = result.served;
+  const items = part === 'bundle' ? opt('parts', '').split(';').filter(Boolean).map((x) => { const [p, name, ...fl] = x.split('@'); return { p: p.replace(/!before$/, ''), before: /!before$/.test(p), name, flags: fl.join('@') }; }) : null;
+  if (items && (!items.length || items.some((it) => !RUN[it.p] || !/^[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(it.name || '')))) { console.error('verb-frame bundle: --parts=<part>[!before]@<folder name>@<flags>;…'); process.exit(2); }
+  const { browser, context } = await launch({ viewport: { width: 1440, height: 900 }, headless: true, label: items ? `verb-frame bundle of ${items.length}: ${items.map((it) => it.name).join(', ')} (one slot)` : `verb-frame ${part}` });
   try {
-    await ({ digest: partDigest, hold: partHold, views: partViews, outing: partOuting }[part])(context);
-    code = finish();
+    if (!items) { await RUN[part](context); code = finish(); }
+    else {
+      // one browser, one play slot: each part in turn, each with its own record; the worst result is the bundle's
+      const root = dir, codes = [];
+      for (const it of items) {
+        begin(it.p, join(root, it.name), it.flags, it.before);
+        result.served = servedOnce; result.bundle = { of: items.length, root };
+        console.log(`--- ${it.name}: ${it.p}${it.before ? ' (before)' : ''} ${it.flags || '(no flags)'}`);
+        let c;
+        try { await RUN[it.p](context); c = finish(); }
+        catch (e) {
+          const msg = String(e && e.stack ? e.stack : e).slice(0, 900);
+          console.error(`verb-frame ${it.name}: ${msg}`);
+          const made = checks.some((k2) => k2.judged && k2.ok !== null);
+          if (made) { judge('the part was played to its end', false, `it stopped at: ${msg.split('\n')[0]}`); c = finish({ stopped: msg }); }
+          else c = finish({ class: 'harness', outcome: `the script broke before any check: ${msg.split('\n')[0]}`, stopped: msg });
+        }
+        codes.push(c);
+        for (const pg of context.pages()) await pg.close().catch(() => {});
+      }
+      console.log(`[verb-frame bundle] ${items.map((it, i) => `${it.name}: ${codes[i]}`).join(' · ')}`);
+      code = codes.includes(1) ? 1 : codes.includes(6) ? 6 : codes.includes(5) ? 5 : codes.includes(4) ? 4 : 0;
+    }
   } finally { await browser.close().catch(() => {}); }
 } catch (e) {
   const msg = String(e && e.stack ? e.stack : e).slice(0, 900);
   console.error(`verb-frame: ${msg}`);
-  if (!existsSync(resolve(dir, 'result.json'))) {
+  if (part !== 'bundle' && !existsSync(resolve(dir, 'result.json'))) {
     const made = checks.some((c) => c.judged && c.ok !== null);
     if (made) { judge('the part was played to its end', false, `it stopped at: ${msg.split('\n')[0]}`); code = finish({ stopped: msg }); }
     else code = finish({ class: 'harness', outcome: `the script broke before any check: ${msg.split('\n')[0]}`, stopped: msg });
