@@ -24,9 +24,11 @@ export interface Page { k: Kernel; arcade: Arcade; book: Book; events: { type: s
 export const day = (y: number, m: number, d: number, h = 12, min = 0): Date => new Date(y, m - 1, d, h, min, 0, 0);
 
 /** open the game at a moment, as a page load does (the moment can be moved on: page.at.now = …) */
-export function open(store: StorageLike | null, date: Date, flags = ''): Page {
+export function open(store: StorageLike | null, date: Date, flags = '', before?: (k: Kernel) => void): Page {
   const at = { now: date };
   const k = createKernel({ qs: new URLSearchParams(flags), now: () => at.now });
+  // (what another owner's module would have registered by the first frame, when the book starts)
+  before?.(k);
   for (const [id, name, chapter, kind] of [['scull', 'Single scull', 2, 'row'], ['m33', 'Macchi M.33', 4, 'fly'], ['s6b', 'Supermarine S.6B', 5, 'fly'], ['mc72', 'Macchi-Castoldi M.C.72', 6, 'fly'], ['monarch', 'Butterfly', 0, 'bird']] as const) k.registry.craft.add({ id, kind, name, chapter, berth: { x: 0, z: 0, psi: 0 }, create: () => ({}) } as never);
   for (const e of EVENTS) k.registry.events.add({ ...e, begin() {}, update() {}, number: () => 0, end: () => 1 } as never);
   k.registry.events.add({ id: 'crossing', name: 'The crossing', body: 'scull', effort: 'steady', seconds: [50, 110], usesLegs: true, unit: 'm a stroke', begin() {}, update() {}, number: () => 0, end: () => 1 } as never);
