@@ -77,15 +77,24 @@ const counts = (tape, profile) => {
   return out;
 };
 let ok = 0, known = 0, bad = 0, skipped = 0;
+const rows = [];
 for (const [tape, profile, what, target, tol, was] of T) {
   if (!have.has(tape)) { skipped++; console.log(`skip  ${tape}: not on this machine`); continue; }
   const n = counts(tape, profile)[what];
   if (n === null) { skipped++; console.log(`skip  ${tape} as ${profile}: this tree's core gives no ${what}`); continue; }
   const miss = Math.abs(n - target);
   const line = `${tape} · ${profile} profile · ${what}: ${n} (target ${target}${tol ? ` ± ${tol}` : ''})`;
+  rows.push({ tape, profile, what, observed: n, target, tolerance: tol, known: was, result: miss <= tol ? 'at target' : was !== null && miss <= Math.abs(was - target) ? 'known miss' : 'REGRESSION' });
   if (miss <= tol) { ok++; console.log(`ok    ${line}`); }
   else if (was !== null && miss <= Math.abs(was - target)) { known++; console.log(`known ${line}: misses its target, no worse than the ${was} recorded on 2026-12-09`); }
   else { bad++; console.log(`FAIL  ${line}: WORSE than the ${was ?? 'target'} recorded: a detector has regressed on real footage`); }
 }
+// counted and REPORTED, with no target (2026-12-24): what a detector makes of the movement it is FOR, on a tape nobody
+// has counted by eye. Not judged: a number here is neither right nor wrong until a person counts the tape.
+const SEEN = HAVE.flap ? [['fly-performer-lite', 'dolphin', 'flaps', 'the performer beating his arms as wings: nobody has counted his beats by eye, and this is the dolphin\'s profile, not 05\'s own flight']] : [];
+for (const [tape, profile, what, why] of SEEN) { if (!have.has(tape)) continue; const n = counts(tape, profile)[what]; rows.push({ tape, profile, what, observed: n, target: null, result: 'seen, no target' }); console.log(`seen  ${tape} · ${profile} profile · ${what}: ${n} (no target: ${why})`); }
+// --json=<new file>: the rows (names and counts only: nothing of a tape), for the split table
+const jsonTo = (process.argv.find((a) => a.startsWith('--json=')) ?? '').slice(7);
+if (jsonTo) { if (existsSync(jsonTo)) { console.error(`lab-tapes: ${jsonTo} exists: nothing is written over`); process.exit(2); } const { writeFileSync } = await import('node:fs'); writeFileSync(jsonTo, JSON.stringify({ at: new Date().toISOString(), detectors: HAVE, ok: bad === 0, text: `${ok} at target, ${known} known misses, ${bad} regressions, ${skipped} skipped`, rows }, null, 1), { flag: 'wx' }); }
 console.log(`\nlab-tapes: ${ok} at target, ${known} known misses (reported, not hidden), ${bad} regressions, ${skipped} skipped`);
 process.exit(bad ? 1 : 0);

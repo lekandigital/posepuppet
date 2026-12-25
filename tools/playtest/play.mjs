@@ -90,6 +90,7 @@ import { judge, renderLab } from './lib/judge.mjs';
 import { factsFromRun, checkRequires } from './lib/facts.mjs';
 import { ghostsFromRun } from './lib/ghosts.mjs';
 import { mirrorWanted, installMirror, still } from './lib/mirror.mjs';
+import { worldSrc, worldOf } from './lib/world.mjs';
 import { verifyServed, servedLine } from './lib/served.mjs';
 import { installStamp, checkFootage } from './lib/footage.mjs';
 import { describeSource, sourceLine } from './lib/source.mjs';
@@ -165,7 +166,7 @@ const run = { game: { id: adapter.id, label: adapter.label }, policy: { name: po
   reactionMs, started: new Date().toISOString(), capture, measurement: measure, flags: gameFlags, outDir, where, sampleEvery, loadStart: loadavg().map((x) => +x.toFixed(1)), cores: cpus().length };
 let dump, pdump, final = null, mirror = null;
 const memory = [], stillLags = [];
-const loaded = { ok: [], missing: [] };
+const loaded = { ok: [], missing: [], world: [] };
 let collected = null;
 /** a long list out of the page, a piece at a time (one call for a whole run's record has killed the page: 02's finding) */
 const readParts = async (page, obj, name, count, chunk) => { const out = []; for (let from = 0; from < count; from += chunk) out.push(...(await page.evaluate(([o, n, f, c]) => window[o].part(n, f, c), [obj, name, from, chunk]))); return out; };
@@ -184,7 +185,7 @@ try {
   }
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
-  page.on('response', (res) => { const u = res.url().replace(/^https?:\/\/[^/]+/, '').split('?')[0]; if (/^\/(models|audio)\//.test(u)) { if (res.status() >= 400) { if (loaded.missing.length < 60) loaded.missing.push(`${res.status()} ${u}`); } else if (loaded.ok.length < 600) loaded.ok.push(u); } });
+  page.on('response', (res) => { const u = res.url().replace(/^https?:\/\/[^/]+/, '').split('?')[0]; if (/^\/world\//.test(u)) { if (loaded.world.length < 200) loaded.world.push(u); } else if (/^\/(models|audio)\//.test(u)) { if (res.status() >= 400) { if (loaded.missing.length < 60) loaded.missing.push(`${res.status()} ${u}`); } else if (loaded.ok.length < 600) loaded.ok.push(u); } });
   const url = adapter.url(adapter.base(), gameFlags, { save: pol.save === true, audio: flag('audio') });
   if (flag('audio')) run.audioOn = true;
   if (pol.save === true) run.saves = true;
@@ -238,6 +239,8 @@ try {
   const pm = await page.evaluate(() => window.__PLAYER.meta());
   pdump = { ...pm, done: doneAt !== null };
   for (const name of ['log', 'events', 'notes', 'told', 'outings']) pdump[name] = await readParts(page, '__PLAYER', name, pm.counts[name] ?? 0, name === 'log' ? 3000 : 4000);
+  // which world did the page build? (lib/world.mjs: read from the page and from what it was given, never from the address alone)
+  run.world = worldOf(await page.evaluate((src) => new Function(`return (${src})`)()(), worldSrc).catch(() => null), loaded.world);
   if (adapter.finalSrc) final = await page.evaluate((src) => new Function(`return (${src})`)()(), adapter.finalSrc).catch(() => null);
   if (pol.collect) {
     collected = {};

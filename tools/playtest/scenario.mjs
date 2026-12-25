@@ -4,6 +4,8 @@
 //
 //   node tools/playtest/scenario.mjs <name> [--out=<dir>] [--only=<step>[,<step>]] [--fresh] [--capture]
 //        [--flags=<url query added to every step>] [--scale=<0..1: shorten every step>] [--jobs=1|2] [--dry]
+//        [--world=archipelago|legacy]  the world this table is OF: handed to the steps (a step that can read which world
+//                                      the page built is held to it), written in the table and its record
 //   node tools/playtest/scenario.mjs --list
 //
 // On the box (where play belongs): tools/playtest/box.sh scenario <name> [options …]
@@ -72,7 +74,7 @@ if (process.env.PLAYTEST_SOURCE_MANIFEST && process.env.TIDEWATER_URL && !scen.g
   servedAll = await verifyServed({ url: process.env.TIDEWATER_URL, manifest: process.env.PLAYTEST_SOURCE_MANIFEST }).catch((e) => ({ verified: false, asked: 0, differentCount: 0, unreadableCount: 1, different: [], unreadable: [String(e.message || e)] }));
   if (!servedAll.verified && !flag('allow-unverified')) { console.error(`scenario.mjs: refused: ${servedLine(servedAll)}`); process.exit(5); }
 }
-const steps = (typeof scen.steps === 'function' ? scen.steps({ have, where, flags: opt('flags', '') }) : scen.steps).filter((s) => !only || only.has(s.id));
+const steps = (typeof scen.steps === 'function' ? scen.steps({ have, where, flags: opt('flags', ''), world: opt('world', null) }) : scen.steps).filter((s) => !only || only.has(s.id));
 if (!steps.length) { console.error(`scenario.mjs: no step of "${name}" matches --only=${opt('only')}`); process.exit(2); }
 
 // ---------------------------------------------------------------- play the steps
@@ -171,6 +173,7 @@ M.push(`# Scenario: ${scen.title}`, '');
 M.push(`**What it is for:** ${scen.asks}`, '');
 M.push(`- Played ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC on ${where === 'mac' ? 'the Mac' : where === 'box' ? 'the box (frame rates there are the box\'s, never the game\'s)' : where}${tree ? ` · tree: ${tree}` : ''}`);
 if (servedAll) M.push(`- Build served, checked before the first step: ${servedLine(servedAll)}`);
+if (opt('world')) M.push(`- World this table is of (--world=): **${opt('world')}**${opt('flags') ? ` · flags given to every step: \`${opt('flags')}\`` : ''}`);
 M.push(`- ${R.filter((x) => x.run).length} of ${R.length} steps have a result; ${R.filter((x) => x.state === 'not run').length} could not be run${scale < 1 ? ` · every step shortened to ${Math.round(scale * 100)} % of its length` : ''}`, '');
 M.push(`| Step | Policy | Persona | Result | Played s | ${cols.map((c) => c.title).join(' | ')}${cols.length ? ' | ' : ''}Warning signs | Frames a second | Build served |`);
 M.push(`|---|---|---|---|---|${cols.map(() => '---|').join('')}---|---|---|`);
@@ -211,7 +214,7 @@ writeFileSync(resolve(outDir, `SCENARIO${nth}.md`), M.join('\n') + '\n', { flag:
 const failedSteps = R.filter((x) => x.cls === 'fail' || x.cls === 'harness' || (x.expect && !x.expect.ok));
 const inconclusive = R.filter((x) => !failedSteps.includes(x) && x.cls !== 'pass' && x.cls !== 'control');
 const failedChecks = checks.filter((c) => c.ok === false);
-const summary = { scenario: name, title: scen.title, where, tree, served: servedAll ? { verified: servedAll.verified, sha: servedAll.sha, expected: servedAll.expected, checked: servedAll.checked, game: servedAll.game } : null, at: new Date().toISOString(), steps: R.map((x) => ({ id: x.id, policy: x.step.policy ?? x.step.script, persona: x.run && x.run.persona ? x.run.persona.spec : x.step.persona ?? null, state: x.state, class: x.cls, folder: x.folder, why: x.why, verdict: x.verdict, passed: x.passed, expect: x.expect, repro: x.run ? x.run.repro ?? null : null, served: x.run && x.run.served ? { verified: x.run.served.verified, sha: x.run.served.sha } : null, source: x.run ? x.run.source ?? null : null, warnings: x.lab ? x.lab.warnings.map((w) => w.text) : [], playedS: x.run && x.run.analysis ? x.run.analysis.durationS : null, fps: x.run && x.run.analysis && x.run.analysis.frame ? x.run.analysis.frame.fps : null, pressure: x.run ? x.run.pressure ?? [] : [], columns: Object.fromEntries(cols.map((c) => [c.title, cell(c.value, x)])) })), checks,
+const summary = { scenario: name, title: scen.title, where, tree, world: opt('world', null), flags: opt('flags', '') || null, served: servedAll ? { verified: servedAll.verified, sha: servedAll.sha, expected: servedAll.expected, checked: servedAll.checked, game: servedAll.game } : null, at: new Date().toISOString(), steps: R.map((x) => ({ id: x.id, policy: x.step.policy ?? x.step.script, persona: x.run && x.run.persona ? x.run.persona.spec : x.step.persona ?? null, state: x.state, class: x.cls, folder: x.folder, why: x.why, verdict: x.verdict, passed: x.passed, expect: x.expect, repro: x.run ? x.run.repro ?? null : null, served: x.run && x.run.served ? { verified: x.run.served.verified, sha: x.run.served.sha } : null, source: x.run ? x.run.source ?? null : null, world: x.run && x.run.world ? x.run.world.id ?? null : null, route: x.run ? x.run.route ?? null : null, warnings: x.lab ? x.lab.warnings.map((w) => w.text) : [], playedS: x.run && x.run.analysis ? x.run.analysis.durationS : null, fps: x.run && x.run.analysis && x.run.analysis.frame ? x.run.analysis.frame.fps : null, pressure: x.run ? x.run.pressure ?? [] : [], columns: Object.fromEntries(cols.map((c) => [c.title, cell(c.value, x)])) })), checks,
   ok: failedSteps.length === 0 && failedChecks.length === 0 && inconclusive.length === 0, failed: failedSteps.length, inconclusive: inconclusive.length, played: R.filter((x) => x.run).length, notRun: notRun.length };
 writeFileSync(resolve(outDir, `scenario${nth}.json`), JSON.stringify(summary, null, 1), { flag: 'wx' });
 
