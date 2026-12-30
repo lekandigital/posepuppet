@@ -1,16 +1,15 @@
 <!doctype html>
 <!--
 BodyArcade Tidewater Dolphin (Checkpoint 10) — app shell. Derived from Tidewater's index.html
-(vendor/tidewater/index.html): same mount points, loader, fonts and stylesheet (served from the
-unmodified vendored tree); the title, loader copy and tips describe the dolphin instead of the
-fishing game. The key art is Tidewater's own.
+(vendor/tidewater/index.html): same mount points, fonts and stylesheet (served from the
+unmodified vendored tree); the title describes the dolphin instead of the
+fishing game. The loading screen is Luma's Wake's own (test/loading-preview.html shows it without the game).
 -->
 <html lang="en">
 <head>
 	<meta charset="utf-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
 	<title>Tidewater · BodyArcade Dolphin</title>
-	<link rel="preload" as="image" href="ui/keyart-720.jpg" imagesrcset="ui/keyart-720.jpg 1280w, ui/keyart.jpg 2560w" imagesizes="100vw" />
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Caveat+Brush&family=Kalam:wght@400;700&display=swap" rel="stylesheet" />
@@ -18,6 +17,39 @@ fishing game. The key art is Tidewater's own.
 	<style>
 		html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
 		#app, #app canvas { display: block; }
+		body #loader {
+			/* The menu can already be open under the loader, including the fallback modal. */
+			z-index: 10000;
+			transition: none; /* no fade at either end: it cuts straight to the game */
+			background: #f17d00;
+			color: #021421;
+			font: 500 11px/1.35 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+			padding: max(18px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-left));
+		}
+		/* One pixel, stretched: every frame is a single solid colour. */
+		#loader .field { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+		#loader.tw-error .field { display: none; }
+		@media (prefers-reduced-motion: reduce) {
+			#loader .field { display: none; }
+		}
+		#loader h1 { margin: 0; font: inherit; font-size: 13px; font-weight: 600; }
+		#loader .loader-progress {
+			position: absolute; bottom: max(9%, 24px + env(safe-area-inset-bottom));
+			left: 50%; transform: translateX(-50%); width: min(320px, 72%);
+			display: flex; align-items: center; gap: 12px;
+		}
+		#loader .loader-bar { flex: 1; height: 4px; background: rgb(2 20 33 / 22%); }
+		/* Names of our own, so the vendored UI does not also try to move the bar. */
+		#loader .loader-level { position: absolute; inset: 0; width: 100%; height: 100%; }
+		#loader .loader-percent { color: inherit; font-variant-numeric: tabular-nums; width: 4.5ch; text-align: right; }
+		#loader:not(.tw-error) .loader-status {
+			position: absolute; width: 1px; height: 1px; clip-path: inset(50%);
+		}
+		#loader.tw-error .loader-status {
+			display: block; margin-top: 1rem; max-width: 48ch; color: inherit;
+			font-size: 14px; overflow-wrap: anywhere;
+		}
+		#loader.tw-error .loader-progress { display: none; }
 		#fps { position: fixed; top: 10px; left: 12px; z-index: 50; font: 500 12px/1.2 'JetBrains Mono', ui-monospace, monospace;
 			color: #e8f6ff; background: rgba(8, 14, 22, 0.55); padding: 5px 9px; border-radius: 6px; pointer-events: none;
 			backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); letter-spacing: 0.02em; }
@@ -26,38 +58,267 @@ fishing game. The key art is Tidewater's own.
 <body>
 	<div id="app"></div>
 	<div id="fps">-- fps</div>
-	<div id="loader" role="status" aria-live="polite" aria-label="Loading Tidewater">
-		<img class="loader-art" src="ui/keyart-720.jpg" srcset="ui/keyart-720.jpg 1280w, ui/keyart.jpg 2560w" sizes="100vw" alt="" decoding="async" fetchpriority="high" onload="this.classList.add('is-in')" />
-		<div class="loader-scrim"></div>
-		<div class="loader-inner">
-			<div class="loader-brand">
-				<p class="loader-kicker">BodyArcade · a dolphin in the Tidewater island</p>
-				<h1 class="loader-title">TIDEWATER</h1>
-				<p class="loader-tagline">Swim the bay, work the reef, breach into the sunlight — the island, sea and sky are Tidewater's own.</p>
-			</div>
-			<div class="loader-panel">
-				<div class="loader-row">
-					<span class="loader-status">Starting…</span>
-					<span class="loader-meta"><span class="loader-pct">0%</span><span class="loader-time">0:00</span></span>
-				</div>
-				<div class="loader-bar"><div class="loader-fill"></div><div class="loader-glint"></div></div>
-				<div class="loader-note">The first launch compiles the shaders and can take a minute or two. Later visits load much faster.</div>
-				<div class="loader-tips">
-					<span class="loader-tip-label">Tip</span>
-					<div class="loader-tip-list">
-						<p class="loader-tip">Hold <kbd>Space</kbd> to swim. Let go and you glide. <kbd>Shift</kbd> charges; <kbd>X</kbd> brakes to a hover.</p>
-						<p class="loader-tip"><kbd>W</kbd> dives, <kbd>S</kbd> climbs. <kbd>A</kbd> and <kbd>D</kbd> turn — tight when slow, wide when fast.</p>
-						<p class="loader-tip">Speed plus a nose-up near the surface breaches: dive a little first, then hold <kbd>S</kbd>. Cruise is five metres a second; charge reaches nine.</p>
-						<p class="loader-tip"><kbd>V</kbd> cycles Follow, Remote and Surface cameras. <kbd>R</kbd> recenters. Drag the view to look around; the camera settles behind you again as you swim.</p>
-						<p class="loader-tip">A gamepad works too: left stick steers, the right trigger swims (squeeze gently to cruise slowly), LB charges, LT brakes, the right stick looks.</p>
-						<p class="loader-tip">Click “Play with your body” to swim with your camera: stand tall for a moment, then kick, lean, crouch, and push both hands forward to burst. Nothing leaves this computer.</p>
-						<p class="loader-tip">The settings panel (<kbd>H</kbd>) exposes Tidewater's sea state, time of day, clouds, haze and post-processing.</p>
-						<p class="loader-tip">Play tab (<kbd>H</kbd>): switch to Tidewater's own walking or boat, turn its fishing on, or compare the original scene with the scenery additions.</p>
-					</div>
-				</div>
-			</div>
+	<div id="loader" role="status" aria-live="polite" aria-label="Loading Luma’s Wake">
+		<canvas class="field" width="1" height="1" aria-hidden="true"></canvas>
+		<h1>Luma’s Wake</h1>
+		<span>dev preview</span>
+		<span class="loader-status">Starting…</span>
+		<div class="loader-progress" aria-hidden="true">
+			<div class="loader-bar"><canvas class="loader-level" width="2048" height="1"></canvas></div>
+			<span class="loader-percent">0%</span>
 		</div>
 	</div>
+	<script>
+		// The loading sequence has three parts: a slow drift between solid colours, a TV colour test,
+		// then the drift again until the game opens. It has no length of its own. main.ts reports the
+		// real load, which decides how many colours go by and when the test cuts in.
+		window.loadingSequence = (() => {
+			const loader = document.getElementById('loader');
+			const query = new URLSearchParams(location.search);
+			const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+			const COLOURS = {
+				red: [240, 56, 33], orange: [241, 125, 0], yellow: [240, 213, 0], green: [0, 194, 51], blue: [0, 174, 240]
+			};
+
+			// Runs in a worker, so it carries on while the page is busy building the game. It keeps film
+			// time: if the graphics chip stalls on a shader, the film waits and picks up at the same frame.
+			// Nothing on screen can skip ahead.
+			function film({ port, field, level, COLOURS, hue, last, still }) {
+				// Neighbours on this line fade into each other cleanly, so the drift moves one step at a time.
+				const SPECTRUM = Object.keys(COLOURS);
+				// Halfway between green and blue is mint. That fade bends towards this deep sea colour instead.
+				const DEEP = [0, 92, 134];
+				// The tempo of one colour, in ms. Yellow to green and green to blue are bigger changes to the
+				// eye, so their fades take longer and every drift looks equally slow.
+				const HOLD = 1200, FADES = [4200, 4200, 4600, 5400], CUT = 880;
+				// The colour the test ends on lingers this long before it starts to drift.
+				const AFTERGLOW = 2200;
+				// Every order of the five without a clash. Red never touches green or blue, and blue only
+				// touches green.
+				const ORDERS = [
+					'red orange yellow green blue', 'red yellow orange green blue',
+					'orange red yellow green blue', 'yellow red orange green blue'
+				].flatMap(order => [order.split(' '), order.split(' ').reverse()]);
+				const goes = (a, b) => ORDERS.some(order => Math.abs(order.indexOf(a) - order.indexOf(b)) === 1);
+				// The longest one step of the drift and one test can take.
+				const STEP = HOLD + Math.max(...FADES), TEST = CUT * (SPECTRUM.length + 1);
+				// The drift speeds up to BRISK if the game is already waiting for it, and slows down to
+				// LANGUID if there is plenty of loading left.
+				const BRISK = 1.5, LANGUID = 1 / 1.4;
+
+				const began = performance.now();
+				const turns = new Map([[hue, 0]]); // when each colour last had its turn in the slow parts
+				const turn = name => turns.get(name) ?? -1;
+				let load = 0, waiting = false, finishing = false, stopped = false;
+				let part = 'drift', closed = false, previous = null;
+
+				// How much longer the load should take, judging by its pace so far and by the last one here.
+				function expected() {
+					if (waiting) return 0;
+					const elapsed = performance.now() - began;
+					return Math.min(load > 0 ? elapsed * (1 - load) / load : Infinity, last > elapsed ? last - elapsed : Infinity);
+				}
+				const halfway = () => load >= 0.5 || (last > 0 && performance.now() - began >= last / 2);
+				const tell = colours => port.postMessage({ part, colours });
+
+				function* drift(hold = HOLD) {
+					const at = SPECTRUM.indexOf(hue);
+					// Go to the neighbour seen longest ago, or towards blue on a tie.
+					const to = [at + 1, at - 1].filter(i => SPECTRUM[i])
+						.sort((a, b) => turn(SPECTRUM[a]) - turn(SPECTRUM[b]))[0];
+					const step = Math.min(at, to), fade = FADES[step];
+					const a = COLOURS[hue], b = COLOURS[SPECTRUM[to]];
+					tell(`${hue} → ${SPECTRUM[to]}`);
+					yield {
+						length: hold + fade,
+						colour(t) {
+							const u = t <= hold ? 0 : (1 - Math.cos(Math.PI * (t - hold) / fade)) / 2;
+							return a.map((from, i) => step === 3
+								? (1 - u) ** 2 * from + 2 * u * (1 - u) * DEEP[i] + u * u * b[i]
+								: from + (b[i] - from) * u);
+						}
+					};
+					hue = SPECTRUM[to];
+					turns.set(hue, performance.now());
+				}
+
+				function* test() {
+					// Any clean order that also follows on from the colour already up without going straight back
+					// to it, and not the last order again.
+					const orders = ORDERS.filter(order => order !== previous
+						&& (order[0] === hue || (goes(order[0], hue) && order[1] !== hue)));
+					previous = orders[Math.floor(Math.random() * orders.length)];
+					// Let the colour the drift arrived at rest for a beat before the first cut.
+					const hues = previous[0] === hue ? previous : [hue, ...previous];
+					tell(hues.join(' '));
+					yield { length: CUT * hues.length, colour: t => COLOURS[hues[Math.min(hues.length - 1, Math.floor(t / CUT))]] };
+					hue = hues.at(-1);
+					turns.set(hue, performance.now());
+				}
+
+				// About one trip through the colours, so a very long load keeps moving through all the parts.
+				const lap = () => 4 + Math.floor(Math.random() * 3);
+				function* sequence() {
+					// Add colours while there is room for one more before the test and the last part.
+					let colours = lap();
+					do yield* drift(); while (--colours > 0 && !halfway() && expected() > STEP + TEST + STEP);
+					for (;;) {
+						closed = false;
+						part = 'test';
+						yield* test();
+						part = 'close';
+						colours = lap();
+						// The game may open from the end of the first drift. A long load goes round again.
+						do {
+							yield* drift(closed ? HOLD : AFTERGLOW);
+							closed = true;
+							if (waiting) port.postMessage({ opened: true });
+						} while (--colours > 0 || expected() < TEST + STEP);
+					}
+				}
+				const moves = sequence();
+				let move = still ? null : moves.next().value, at = 0, rate = 1;
+
+				// The least the sequence still needs before the game can open.
+				function needed() {
+					if (closed || still) return 0;
+					const close = STEP / BRISK;
+					return (move.length - at) / rate + (part === 'drift' ? TEST + close : part === 'test' ? close : 0);
+				}
+
+				const paint = field.getContext('2d'), ink = level.getContext('2d');
+				ink.fillStyle = '#021421';
+				let done = 0, speed = 0.01, percent = 0, before = began;
+				// Is the screen frozen? The graphics chip answers a fence only when it has caught up, so an old
+				// unanswered one means nothing drawn since then has been seen. (After 5 s, stop believing it.)
+				const gl = self.OffscreenCanvas && new OffscreenCanvas(1, 1).getContext('webgl2');
+				let fence = null, asked = 0;
+				function frozen(now) {
+					if (!gl) return false;
+					if (!fence || gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.SIGNALED) {
+						if (fence) gl.deleteSync(fence);
+						gl.clear(gl.COLOR_BUFFER_BIT);
+						fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+						gl.flush();
+						asked = now;
+					}
+					return now - asked > 70 && now - asked < 5000;
+				}
+
+				const next = self.requestAnimationFrame?.bind(self) ?? (frame => setTimeout(frame, 16));
+				function frame() {
+					if (stopped) return;
+					const now = performance.now(), dt = Math.min(50, now - before);
+					before = now;
+					if (frozen(now)) return next(frame);
+
+					if (!still) {
+						const slack = expected() / (3 * STEP);
+						const want = waiting ? (closed ? 1 : BRISK) : slack === Infinity ? 1 : Math.max(LANGUID, Math.min(1, 1 / slack));
+						// Ease into a change of pace. The test always runs at its own.
+						rate = part === 'test' ? 1 : rate + (want - rate) * (1 - Math.exp(-dt / 500));
+						at += dt * rate;
+						if (at >= move.length) {
+							at -= move.length;
+							move = moves.next().value;
+						}
+						paint.fillStyle = `rgb(${move.colour(at).map(Math.round)})`;
+						paint.fillRect(0, 0, 1, 1);
+					}
+
+					// The bar only ever moves forward, and the load only changes its speed, like fast forward.
+					const left = 1 - done;
+					let pace;
+					if (finishing) pace = Math.max(0.3, left / 0.4);
+					else if (waiting) pace = left / (needed() / 1000 + 0.8);
+					else {
+						// Head for whichever is further behind, the load or the sequence. Never quite stop.
+						const elapsed = now - began;
+						pace = Math.max((Math.min(load, elapsed / (elapsed + needed())) - done) / 2, 0.004 * left);
+					}
+					speed += (pace - speed) * (1 - Math.exp(-dt / 400));
+					done = Math.min(1, done + speed * dt / 1000);
+					ink.clearRect(0, 0, level.width, 1);
+					ink.fillRect(0, 0, done * level.width, 1);
+					if (Math.floor(done * 100) !== percent) port.postMessage({ percent: percent = Math.floor(done * 100) });
+					if (finishing && done === 1) {
+						finishing = false;
+						port.postMessage({ full: true });
+					}
+					next(frame);
+				}
+
+				port.onmessage = ({ data }) => {
+					if (data.load) load = Math.max(load, data.load);
+					if (data.waiting) { waiting = true; load = 1; }
+					if (data.finishing) finishing = true;
+					if (data.still) still = true;
+					if (data.stop) stopped = true;
+					if (waiting && (closed || still)) port.postMessage({ opened: true });
+				};
+				frame();
+			}
+
+			let hue = 'orange', last = 0; // last: how long the previous load on this device took, in ms
+			const saves = !query.has('noSave');
+			if (saves) {
+				try {
+					const key = 'lumaswake.nextLoader';
+					if (localStorage.getItem(key) === 'green') hue = 'green';
+					localStorage.setItem(key, hue === 'green' ? 'orange' : 'green');
+					last = Number(localStorage.getItem('lumaswake.loadTime')) || 0;
+				} catch { /* Private browsing can block storage. */ }
+			}
+			loader.style.backgroundColor = `rgb(${COLOURS[hue]})`;
+
+			const began = performance.now();
+			const { port1: port, port2 } = new MessageChannel();
+			const percent = loader.querySelector('.loader-percent');
+			let opened, full, worker;
+			const isOpen = new Promise(resolve => { opened = resolve; });
+			const isFull = new Promise(resolve => { full = resolve; });
+			port.onmessage = ({ data }) => {
+				if (data.part) Object.assign(loader.dataset, { part: data.part, colours: data.colours });
+				if ('percent' in data) percent.textContent = data.percent + '%';
+				if (data.opened) opened();
+				if (data.full) full();
+			};
+			const start = { port: port2, COLOURS, hue, last, still: reduced.matches || query.has('bench') };
+			const screens = [loader.querySelector('.field'), loader.querySelector('.loader-level')];
+			if (screens[0].transferControlToOffscreen) {
+				const [field, level] = screens.map(canvas => canvas.transferControlToOffscreen());
+				worker = new Worker(URL.createObjectURL(new Blob([`onmessage = event => (${film})(event.data)`], { type: 'text/javascript' })));
+				// The film is decoration: if it ever fails, the game still opens.
+				worker.onerror = event => { console.warn('loading sequence', event.message); opened(); full(); };
+				worker.postMessage({ ...start, field, level }, [port2, field, level]);
+			} else film({ ...start, field: screens[0], level: screens[1] });
+			reduced.addEventListener('change', () => { if (reduced.matches) port.postMessage({ still: true }); });
+			const within = (promise, ms) => Promise.race([promise, new Promise(resolve => setTimeout(resolve, ms))]);
+
+			return {
+				// The real load, 0..1.
+				report(load) { port.postMessage({ load }); },
+				// The game can open. Resolves once all three parts have played, which is at once on most loads.
+				async ready() {
+					if (saves && !start.still) try {
+						localStorage.setItem('lumaswake.loadTime', String(Math.round(performance.now() - began)));
+					} catch { /* Private browsing can block storage. */ }
+					port.postMessage({ waiting: true });
+					await within(isOpen, 40000);
+				},
+				// Runs the bar out to the end, in under a second.
+				async full() {
+					if (query.has('bench')) return;
+					port.postMessage({ finishing: true });
+					await within(isFull, 2500);
+				},
+				stop() {
+					port.postMessage({ stop: true });
+					worker?.terminate();
+				}
+			};
+		})();
+	</script>
 	<script type="module" src="/src/main.ts"></script>
 </body>
 </html>
