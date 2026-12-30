@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Loading preview</title>
+<script>
+	// The real loading screen with a simulated load in place of the game: nothing to download, no GPU.
+	// Dev server only: /test/loading-preview.html?load=15 (seconds the pretend load takes)
+	fetch('/').then(page => page.text()).then(html => {
+		html = html
+			.replace(/<script src="\/posthog-static\.js"><\/script>/, '')
+			.replace(/src="\/src\/main\.ts[^"]*"/, 'src="/test/loading-preview.js"');
+		document.open();
+		document.write(html);
+		document.close();
+	});
+</script>

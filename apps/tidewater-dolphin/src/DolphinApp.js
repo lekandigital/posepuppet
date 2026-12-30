@@ -483,8 +483,8 @@ fn terrainWetness( xz: vec2f, h: f32 ) -> vec2f {
 		// ---- compile pipelines asynchronously (keeps the page responsive), then prime a few
 		// frames behind the loading screen so any remaining first-use stalls happen there
 		// stage weights: in the browser the pipeline compile below takes far longer than everything before it
-		await progress( 0.36, 'Compiling shaders…', 0.95 );
-		await this.precompile();
+		await progress( 0.36, 'Compiling shaders…' );
+		await this.precompile( ( done ) => onProgress( 0.36 + 0.59 * done ) );
 		this.additions.attach(); // (?lazyAdditions: the imported scenery joins the scene only now)
 		await progress( 0.96, 'Warming up…' );
 		for ( let i = 0; i < 2; i ++ ) {
@@ -505,7 +505,17 @@ fn terrainWetness( xz: vec2f, h: f32 ) -> vec2f {
 	// screen). The precompile frame visits every mesh of every pass, hidden or out of view, and the
 	// pipelines compile in parallel in the background (GPU.renderPipeline); the refraction pass and
 	// the hull mask are forced on so their variants are built too.
-	async precompile() {
+	// `report` gets the share of pipelines that have really compiled, 0..1.
+	async precompile( report = () => {} ) {
+
+		const compile = async ( from, to ) => {
+
+			const total = GPU._pending.size;
+			const timer = setInterval( () => report( from + ( to - from ) * Math.max( 0, 1 - GPU._pending.size / total ) ), 100 );
+			try { await GPU.pipelinesReady(); } finally { clearInterval( timer ); }
+			report( to );
+
+		};
 
 		const mr = this.engine.meshRenderer;
 		const refr = this.refraction.enabled;
@@ -519,7 +529,7 @@ fn terrainWetness( xz: vec2f, h: f32 ) -> vec2f {
 
 		}
 
-		await GPU.pipelinesReady();
+		await compile( 0, 0.25 );
 		mr.precompiling = true;
 		this.refraction.enabled = true;
 		const sr = this.sceneRenderer, hm = sr.hullMaskRT;
@@ -546,7 +556,7 @@ fn terrainWetness( xz: vec2f, h: f32 ) -> vec2f {
 		this.waterMaterial.hullOverride = null;
 		mr.precompiling = false;
 		this.refraction.enabled = refr;
-		await GPU.pipelinesReady();
+		await compile( 0.25, 1 );
 		await GPU.queue.onSubmittedWorkDone();
 
 	}
@@ -936,9 +946,19 @@ fn terrainWetness( xz: vec2f, h: f32 ) -> vec2f {
 
 	// ---------------------------------------------------------------- loop
 
-	start() {
+	async start() {
 
+		// The warm-up in init() may have been cleared by a resize. Draw again while the loader is still up.
+		for ( let i = 0; i < 2; i ++ ) {
+
+			await new Promise( requestAnimationFrame );
+			this.frame( 1 / 60 );
+
+		}
+		await GPU.queue.onSubmittedWorkDone();
 		this.engine.start( ( dt, t ) => this.frame( dt, t ) );
+		// Let the browser composite the scene and controls before the loader goes.
+		await new Promise( requestAnimationFrame );
 
 	}
 
