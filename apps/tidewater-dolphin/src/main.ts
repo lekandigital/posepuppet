@@ -23,15 +23,39 @@ const app = new DolphinApp();
 ( window as unknown as { __ui: UI } ).__ui = ui;
 installCredits( ui );
 
-app.init( ( ( p: number, text: string, until?: number ) => ui.setLoading( p, text, until ) ) as () => void ).then( async () => {
+// Plays from first paint, alongside the game download and shader compilation (index.html).
+const sequence = ( window as unknown as { loadingSequence: {
+	report( load: number ): void;
+	ready(): Promise<void>;
+	full(): Promise<void>;
+	stop(): void;
+} } ).loadingSequence;
+
+function showProgress( p: number, text?: string ) {
+
+	sequence.report( p );
+	if ( text ) ui.setLoading( p, text );
+
+}
+
+app.init( showProgress as () => void ).then( async () => {
 
 	app.ui = new DolphinAppUI( app, ui );
 	// BodyArcade arcade layer (additive; ?noArcade leaves it out entirely)
-	installArcade( app as never );
-	ui.setLoading( 1, 'Ready' );
-	await ui.hideLoader();
+	const arcade = installArcade( app as never ) as { uiReady?: Promise<void> } | null;
+	const benchmark = app.qs.has( 'bench' );
+	showProgress( 0.98, 'Opening the bay…' );
+	if ( ! benchmark ) await arcade?.uiReady; // the menu, where it takes time to mount
+	await sequence.ready();
+	// The bar runs out to the end while the first live frames are drawn, then the loader cuts straight to them.
+	await Promise.all( [ sequence.full(), benchmark ? null : app.start() ] );
+	// Cut in the same frame as a finished drawing of the bay, so there is never an empty one between them.
+	await new Promise( requestAnimationFrame );
+	ui.hideLoader();
+	// The loader stays in the DOM. Release its animations when play starts.
+	sequence.stop();
 	// frame-time benchmark and reference shots (Tidewater's core/Bench.js): it drives the frames itself
-	if ( app.qs.has( 'bench' ) ) {
+	if ( benchmark ) {
 
 		const { Bench } = await import( '../vendor/tidewater/src/core/Bench.js' );
 		const w = window as unknown as { __bench: unknown; __job: unknown };
@@ -41,7 +65,7 @@ app.init( ( ( p: number, text: string, until?: number ) => ui.setLoading( p, tex
 		if ( app.qs.has( 'wdbg' ) && app.waterMaterial ) app.waterMaterial.debugMode.value = Number( app.qs.get( 'wdbg' ) );
 		if ( app.qs.has( 'shots' ) ) w.__job = bench.shots( app.qs.get( 'shots' )!.split( ',' ), { tag: app.qs.get( 'tag' ) || 'shot', dt: Number( app.qs.get( 'dt' ) ) || 0, seq: Number( app.qs.get( 'seq' ) ) || 1, every: Number( app.qs.get( 'every' ) ) || 1 } );
 
-	} else app.start();
+	}
 	ui.showStartOverlay( () => {
 
 		if ( app.audio ) app.audio.resume();
@@ -50,6 +74,7 @@ app.init( ( ( p: number, text: string, until?: number ) => ui.setLoading( p, tex
 
 } ).catch( ( e: Error ) => {
 
+	sequence.stop();
 	console.error( e );
 	ui.setLoadingError( 'Something went wrong: ' + e.message );
 
