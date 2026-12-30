@@ -54,6 +54,13 @@ import type { TodayCardData } from './cards/today';
 import type { LogCardData } from './cards/log';
 import type { GuideDataLike } from './logic/models';
 
+declare module '../index' {
+  interface Arcade {
+    /** The menu surface has mounted, or its local fallback has taken over. */
+    uiReady?: Promise<void>;
+  }
+}
+
 declare module '../kernel/events' {
   interface ArcadeEvents {
     /** the glass style changed (ui/styles/): 'original' | 'astra' | 'enhanced' | 'reference' */
@@ -500,7 +507,7 @@ export default defineModule({
         legacyCards.show(c);
         host.yield(true);
       };
-      host.mount(root).then(() => {
+      arcade.uiReady = host.mount(root).then(() => {
         k.hud.card.attach({ show: onCard, close: () => { legacyCards.close(); host.yield(false); } });
       }, (err) => {
         // Astra's surface could not start here: the approved design as first brought in is shown, in the player's own style
